@@ -1,11 +1,11 @@
 {
   "id": "deploy-requires-review",
-  "description": "Block deploy unless a review-report KI exists and passed",
+  "description": "Block deploy unless a review-report KI exists and a human approved it",
   "appliesToPhase": ["deploy"],
   "condition": {
     "requireKi": "review-report",
-    "requireKiStatus": "passed"
+    "requireKiStatus": "human-approved"
   },
   "action": "block",
-  "message": "Deployment requires a passing review-report KI."
+  "message": "Deployment requires a human-approved review-report KI."
 }
