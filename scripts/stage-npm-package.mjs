@@ -50,7 +50,9 @@ const packageName = (specifier) =>
 export function bareImports(bundleSource) {
   const names = new Set();
   for (const [, specifier] of bundleSource.matchAll(
-    /\b(?:from|import)\s*\(?\s*["']([^"'./][^"']*)["']/g
+    // The lookbehind skips "from" and "import" written as strings, such as an
+    // option named --from, whose closing quote would otherwise start a match.
+    /(?<!["'\w$.])(?:from|import)\s*\(?\s*["']([^"'./][^"']*)["']/g
   )) {
     const name = packageName(specifier);
     if (!specifier.startsWith('node:') && !builtinModules.includes(name)) {
