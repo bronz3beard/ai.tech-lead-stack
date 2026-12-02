@@ -3,6 +3,7 @@
 exports[`Workflow Posture read-only workflows snapshots the read-only set to a committed list 1`] = `
 [
   "ask",
+  "project-status",
 ]
 `;
 
@@ -21,6 +22,8 @@ exports[`Workflow Posture write-capable workflows snapshots the write-capable se
   "dev-team-sub-max",
   "dev-team-sub-pro",
   "feature-orchestrator",
+  "handover-prepare",
+  "handover-resume",
   "hr-ad-distributor",
   "hr-candidate-sourcer",
   "hr-endorsement-synthesizer",
@@ -46,6 +49,7 @@ exports[`Workflow Posture write-capable workflows snapshots the write-capable se
   "pm-task-specifier",
   "pr-automator",
   "pr-design-review-init",
+  "project-resume",
   "qa-handover",
   "reflexion-loop",
   "reflexion-loop-sub-max",

@@ -19,11 +19,15 @@ dev-team-sub-max|.ai/skills/dev-team-sub-max.md
 dev-team-sub-pro|.ai/skills/dev-team-sub-pro.md
 feature-design-assistant|.ai/skills/feature-design-assistant.md
 feature-orchestrator|.ai/skills/feature-orchestrator.md
+handover-prepare|.ai/skills/handover-prepare.md
+handover-resume|.ai/skills/handover-resume.md
 mission-architect|.ai/skills/mission-architect.md
 planning-expert|.ai/skills/planning-expert.md
 planning-expert-quick|.ai/skills/planning-expert-quick.md
 pr-automator|.ai/skills/pr-automator.md
 product-strategist|.ai/skills/product-strategist.md
+project-resume|.ai/skills/project-resume.md
+project-status|.ai/skills/project-status.md
 qa-handover-generator|.ai/skills/qa-handover-generator.md
 reflexion-loop|.ai/skills/reflexion-loop.md
 reflexion-loop-local|.ai/skills/reflexion-loop-local.md
@@ -56,6 +60,8 @@ workflow-dev-team-sub-max|.agents/workflows/dev-team-sub-max.md
 workflow-dev-team-sub-pro|.agents/workflows/dev-team-sub-pro.md
 workflow-dev-team|.agents/workflows/dev-team.md
 workflow-feature-orchestrator|.agents/workflows/feature-orchestrator.md
+workflow-handover-prepare|.agents/workflows/handover-prepare.md
+workflow-handover-resume|.agents/workflows/handover-resume.md
 workflow-init|.agents/workflows/init.md
 workflow-mission-architect|.agents/workflows/mission-architect.md
 workflow-onboard-dev|.agents/workflows/onboard-dev.md
@@ -63,6 +69,8 @@ workflow-plan-quick|.agents/workflows/plan-quick.md
 workflow-plan|.agents/workflows/plan.md
 workflow-pr-automator|.agents/workflows/pr-automator.md
 workflow-pr-design-review-init|.agents/workflows/pr-design-review-init.md
+workflow-project-resume|.agents/workflows/project-resume.md
+workflow-project-status|.agents/workflows/project-status.md
 workflow-qa-handover|.agents/workflows/qa-handover.md
 workflow-reflexion-loop-sub-max|.agents/workflows/reflexion-loop-sub-max.md
 workflow-reflexion-loop-sub-pro|.agents/workflows/reflexion-loop-sub-pro.md

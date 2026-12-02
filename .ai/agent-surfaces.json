@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-10-14T20:38:27.955Z",
+  "generatedAt": "2026-12-02T21:20:16.868Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -373,6 +373,48 @@
         "mcp"
       ],
       "kind": "orchestrator",
+      "mcpCallable": true,
+      "ideEligible": true
+    },
+    {
+      "name": "handover-prepare",
+      "fetchName": "handover-prepare",
+      "skill": "handover-prepare",
+      "cost": "~1650 tokens",
+      "costTokens": 1661,
+      "domain": "eng",
+      "domainKey": "eng",
+      "description": "Prepare a handover to another local or cloud agent in your private handover repository; sends nothing",
+      "skillPath": ".ai/skills/handover-prepare.md",
+      "workflowPath": ".agents/workflows/handover-prepare.md",
+      "surface": "public",
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
+      "kind": "skill",
+      "mcpCallable": true,
+      "ideEligible": true
+    },
+    {
+      "name": "handover-resume",
+      "fetchName": "handover-resume",
+      "skill": "handover-resume",
+      "cost": "~1500 tokens",
+      "costTokens": 1558,
+      "domain": "eng",
+      "domainKey": "eng",
+      "description": "Receive a handover from another local or cloud agent, verify it against the repository, then resume",
+      "skillPath": ".ai/skills/handover-resume.md",
+      "workflowPath": ".agents/workflows/handover-resume.md",
+      "surface": "public",
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
+      "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
     },
@@ -921,6 +963,47 @@
         "mcp"
       ],
       "kind": "skill",
+      "mcpCallable": true,
+      "ideEligible": true
+    },
+    {
+      "name": "project-resume",
+      "fetchName": "project-resume",
+      "skill": "project-resume",
+      "cost": "~1700 tokens",
+      "costTokens": 1784,
+      "domain": "eng",
+      "domainKey": "eng",
+      "description": "Restore a project after a new session, model switch or interruption, from records not memory",
+      "skillPath": ".ai/skills/project-resume.md",
+      "workflowPath": ".agents/workflows/project-resume.md",
+      "surface": "public",
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
+      "kind": "skill",
+      "mcpCallable": true,
+      "ideEligible": true
+    },
+    {
+      "name": "project-status",
+      "fetchName": "project-status",
+      "skill": "project-status",
+      "cost": "~1500 tokens",
+      "costTokens": 1515,
+      "domain": "eng",
+      "domainKey": "eng",
+      "description": "Report project status from the continuity record and the real repository",
+      "skillPath": ".ai/skills/project-status.md",
+      "workflowPath": ".agents/workflows/project-status.md",
+      "surface": "public",
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
+      "kind": "report",
       "mcpCallable": true,
       "ideEligible": true
     },
