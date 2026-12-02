@@ -33,7 +33,10 @@ export class HookHandlers {
     const graph = await this.fsService.loadGraph();
     if (!graph || !graph.nodes) return { allowed: true };
 
-    const node = graph.nodes.find((n: any) => n.id === safeSkillName);
+    // The generated graph names nodes by `name`; `id` is kept for older graphs.
+    const node = graph.nodes.find(
+      (n: any) => (n.name ?? n.id) === safeSkillName
+    );
     if (!node) return { allowed: true };
 
     const phase = node.phase;
