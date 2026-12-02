@@ -63,10 +63,11 @@ the same shared core (`packages/core`). Both can also change code:
   `apply_patch` tool can write them too (close-up 7).
 
 The overview comes first. It is followed by the **web app flow**, then the **IDE
-flow**, and finally the telemetry both flows share. Colours are the same in
-every diagram: purple for people, blue for the dashboard, green for the shared
-core and MCP server, and pink for storage and outside services. Dashed lines are
-optional or conditional calls. Thick arrows are writes to code or to a Git repo.
+flow**, the telemetry both flows share, and finally how work moves between
+agents (close-up 10). Colours are the same in every diagram: purple for people,
+blue for the dashboard, green for the shared core and MCP server, and pink for
+storage and outside services. Dashed lines are optional or conditional calls.
+Thick arrows are writes to code or to a Git repo.
 
 ```mermaid
 flowchart LR
@@ -82,10 +83,12 @@ flowchart LR
   repo["Your project repo<br/>on GitHub"]
   code[("Files on your machine<br/>(MCP working directory)")]
   ext[("Postgres · AI providers<br/>E2B · ClickUp · Figma · Discord · Ollama")]
+  handover[("Your handover repo<br/>(private, optional)")]
 
   dev -->|"uses"| dash
   agent -->|"calls MCP tools"| mcp
   agent ==>|"edits"| code
+  agent ==>|"continuity records<br/>(close-up 10)"| handover
   mcp ==>|"reads · apply_patch writes"| code
   dash -->|"uses"| libs
   mcp -->|"uses"| libs
@@ -101,7 +104,7 @@ flowchart LR
   class dev,agent actor
   class dash app
   class mcp,libs coreNode
-  class repo,code,ext extNode
+  class repo,code,ext,handover extNode
 ```
 
 #### Web app flow
@@ -479,6 +482,44 @@ flowchart LR
   class db extNode
 ```
 
+#### Between agents
+
+##### 10. Handovers and resume
+
+`/tls:project-status`, `/tls:project-resume`, `/tls:handover-prepare` and
+`/tls:handover-resume` run the `tech-lead-stack continuity` command in your
+project. It only reads the project's git, and keeps one continuity record per
+work item in a separate private handover repository that you own, so the project
+stays clean. It writes the record into your local clone and never pushes: you
+push the handover, and a cloud agent pushes only its own branch when its rules
+allow. Slices and work items still come from the Slice Ledger and ClickUp. Setup
+and the full flow: [docs/handovers.md](docs/handovers.md).
+
+```mermaid
+flowchart LR
+  you(("You"))
+  agent(("Local or cloud<br/>coding agent"))
+  cli["continuity command<br/>cli/continuity.ts"]
+  project[("Project repo<br/>read-only")]
+  store[("Handover repo<br/>private · one record per work item")]
+  clickup["ClickUp<br/>read-only"]
+
+  agent -->|"status · prepare · receive"| cli
+  cli -->|"reads git"| project
+  cli ==>|"writes the record<br/>in your local clone"| store
+  you ==>|"reviews and pushes"| store
+  agent -.->|"reads tasks"| clickup
+
+  click cli "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/packages/core/src/cli/continuity.ts"
+
+  classDef actor fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
+  classDef coreNode fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d
+  classDef extNode fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
+  class you,agent actor
+  class cli coreNode
+  class project,store,clickup extNode
+```
+
 <br />
 
 > [!NOTE] **Related project — **SML Gate** (`small-language-model-gate`, CLI
@@ -510,6 +551,10 @@ flowchart LR
 | **Seeing how the code works**     | `/show-it`              | Cheapest visual that carries the idea.       |
 | **Exploring a big system**        | `/show-it-deep`         | Interactive diagram via archify (opt-in).    |
 | **Measuring AI adoption**         | `/ai-impact-baseline`   | Same metrics before vs after AI, visualised. |
+| **Where does the work stand?**    | `/project-status`       | From records and evidence, never memory.     |
+| **Picking work up again**         | `/project-resume`       | Next eligible slice; nothing redone.         |
+| **Handing to another agent**      | `/handover-prepare`     | Prepared is not sent: you push.              |
+| **Receiving a handover**          | `/handover-resume`      | Verify against the repo before resuming.     |
 
 ## Which tier am I on?
 
@@ -711,6 +756,8 @@ bash /path/to/tech-lead-stack/scripts/cleanup.sh .
 | [Workflow catalogue](docs/workflows.md)            | All engineering, product management and HR workflows.                                                 |
 | [The web app](docs/web-app.md)                     | The hosted dashboard and its routes.                                                                  |
 | [Visual explanations](docs/visual-explanations.md) | `show-it` and `show-it-deep`: which to use, what each costs, and setting up archify.                  |
+| [Handovers and resuming work](docs/handovers.md)   | Switching between local and cloud agents or models mid-slice, and the private handover repository.    |
+| [Handovers Q&A](docs/handovers-faq.md)             | Why and when to use handovers, what travels, how records are checked, and what can go wrong.          |
 | [Methodology](docs/methodology.md)                 | The four pillars, skill handoffs, policies, execution targets, analytics and the Reflexion loop.      |
 | [Architecture](docs/architecture.md)               | How RTK and the MCP server fit together, and how skills are discovered.                               |
 | [CI/CD](docs/ci.md)                                | What CI validates, and a fix for the "profile locked" browser error.                                  |

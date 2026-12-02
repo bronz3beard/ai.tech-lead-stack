@@ -134,6 +134,14 @@ everywhere and needs no setup. /tls:show-it-deep makes one interactive, explorab
 third-party tool I install myself (npx skills add tt-a1i/archify -g, needs Node.js 18+). It costs roughly 3-5 times the
 tokens and only works in apps that can run commands. Never install archify for me: if I ask, show me that command and the
 visual explanations guide, and let me run it. Both skills only create files in .ai/output/visuals/ and never change code.
+Handovers (optional, NOT needed for setup): /tls:project-status, /tls:project-resume, /tls:handover-prepare and
+/tls:handover-resume let me switch between local and cloud agents or models halfway through a task, and pick work up in
+a fresh session from records instead of chat memory. They keep one record per work item in a private GitHub repository I
+create myself (for example tls-handovers), never inside my project. TLS_HANDOVER_STORE in ~/.tech-lead-stack/.env is the
+path of my local clone of it. The command behind them is npx -y tech-lead-stack@latest continuity ("continuity help" lists
+its subcommands); it only reads my project and never pushes. Bring this up only if I ask about handovers, switching
+agents or resuming work. Never create, clone or push that repository for me: show me the commands in the handovers guide
+and let me run them.
 Usage metrics: every skill and tool use is recorded in the database named by DATABASE_URL. The web app's /dashboard
 reads the same database, so both must use the same one. Without DATABASE_URL nothing is recorded and everything else
 still works.
@@ -149,6 +157,8 @@ Guides:
 - Reflexion loop: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/methodology.md
 - Web app: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/web-app.md
 - Visual explanations: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/visual-explanations.md
+- Handovers: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/handovers.md
+- Handovers, questions and answers: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/handovers-faq.md
 - Gateways: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/mcp-proxy-setup.md
 - All skills: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/skills.md
 - Settings: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/configuration.md
@@ -156,14 +166,14 @@ Guides:
 
 ALLOWED
 Commands: `npx -y tech-lead-stack@latest init`, `npx -y tech-lead-stack@latest doctor`, `npx -y tech-lead-stack@latest uninstall`,
-`node -v`, `bash "<folder>/scripts/cleanup.sh"`, `cp -pn "<folder>/.env" ~/.tech-lead-stack/.env`,
+`npx -y tech-lead-stack@latest continuity`, `node -v`, `bash "<folder>/scripts/cleanup.sh"`, `cp -pn "<folder>/.env" ~/.tech-lead-stack/.env`,
 `grep -n "<folder>" ~/.tech-lead-stack/.env`.
 init options: `--yes`, `--dry-run`, `--ide`, `--gateway`, `--no-rtk`, `--no-project`. doctor options: `--json`.
 uninstall options: `--apply`. cleanup.sh options: `--global`, `--apply`.
 App names for --ide: `claude-code`, `claude-desktop`, `cursor`, `continue`, `gemini`, `cline`.
 Settings: `DATABASE_URL`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`, `OPENAI_API_KEY`,
 `LOCAL_MODEL_ENDPOINT`, `LOCAL_MODEL_NAME`, `LOCAL_MODEL_CLASS`, `DOWNSTREAM_MCP`, `TLS_ADAPTER`,
-`NEXT_PUBLIC_CHAT_HTML_PREVIEW`.
+`NEXT_PUBLIC_CHAT_HTML_PREVIEW`, `TLS_HANDOVER_STORE`.
 Toolbox tools: `list_skills`, `get_skills`, `get_skill`, `verify_mission_alignment`, `list_knowledge_items`,
 `read_knowledge_item`, `create_knowledge_item`, `approve_knowledge_item`, `plan_pipeline`, `reflexion_loop`,
 `reflexion_loop_sub_max`, `reflexion_loop_sub_pro`, `reflexion_resume`, `reflexion_status`, `repo_map`, `code_search`,
@@ -204,6 +214,9 @@ Add this to your project's `AGENTS.md` (or `CLAUDE.md`, `.cursorrules`,
   `npx -y tech-lead-stack@latest init`.
 - Settings live in `~/.tech-lead-stack/.env`. Never ask for keys in chat.
 - Our tier: <local | sub-pro | sub-max | byo>. Gateway: <none | slm-gate | ...>.
+- Handovers (if used): records live in our private handover repository
+  (`TLS_HANDOVER_STORE`), never in this project. Start a session with
+  `/tls:project-resume`; hand work over with `/tls:handover-prepare`.
 ```
 
 ## Validation record
