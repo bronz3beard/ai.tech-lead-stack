@@ -23,6 +23,10 @@ const USAGE = `Usage: tech-lead-stack [command]
   doctor         Check your setup. Read-only. Add --json for AI assistants.
   uninstall      Undo what init did. Shows what it would remove; add --apply
                  to remove it. Your settings file and RTK are kept.
+  continuity     Handover and resume records for the project in this folder,
+                 kept in your private handover repository. Reads the project
+                 repository only and never pushes. "continuity help" lists
+                 its commands.
   --version      Print the version.
   help           Show this message.`;
 
@@ -49,6 +53,13 @@ switch (command) {
       args,
       version: await packageVersion(),
     });
+    break;
+  }
+  case 'continuity': {
+    // Loads ~/.tech-lead-stack/.env, where TLS_HANDOVER_STORE usually lives.
+    await import('../mcp-server/config.js');
+    const { runContinuity } = await import('./continuity.js');
+    process.exitCode = runContinuity({ args, env: process.env, cwd: process.cwd() });
     break;
   }
   case '--version':
