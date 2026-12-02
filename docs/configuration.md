@@ -34,6 +34,18 @@ variables:
 - `REFLEXION_MAX_WALLCLOCK_MS`: (Optional) The maximum wall-clock time in
   milliseconds allowed for the Reflexion loop when running locally.
 
+## Handovers and resuming work
+
+- `TLS_HANDOVER_STORE`: (Optional) The absolute path of your local clone of the
+  private handover repository. The `continuity` command and the
+  `project-status`, `project-resume`, `handover-prepare` and `handover-resume`
+  skills keep one record per work item there, so your projects stay clean. Put
+  it in `~/.tech-lead-stack/.env`, or pass `--store <path>`. It must be its own
+  git repository, outside every project and never under a `.ai` folder. A cloud
+  agent sets it to wherever it cloned the handover repository. Setup and rules:
+  [Handovers and resuming work](handovers.md); why and when to use it:
+  [questions and answers](handovers-faq.md).
+
 ## Web App Settings
 
 - `NEXT_PUBLIC_CHAT_HTML_PREVIEW`: (Optional, off unless set to `"true"`) Adds a
