@@ -2,6 +2,7 @@
 
 exports[`Workflow Posture read-only workflows snapshots the read-only set to a committed list 1`] = `
 [
+  "aristotle",
   "ask",
   "project-status",
 ]

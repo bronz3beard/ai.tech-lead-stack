@@ -502,27 +502,29 @@ export default function ChatMessageList({
             </div>
           )}
 
-          {errorText && (
-            <div className="flex justify-start">
-              <div className="max-w-[85%] bg-red-500/10 border border-red-500/20 rounded-2xl px-5 py-4 flex items-start gap-4 shadow-lg backdrop-blur-sm">
-                <div className="mt-1 border-2 border-red-500/30 rounded-full p-1">
-                  <div className="w-2 h-2 bg-red-500 rounded-full" />
-                </div>
-                <div>
-                  <div className="text-[10px] font-bold text-red-400 uppercase tracking-widest mb-1.5 opacity-80">
-                    Execution Interrupt
-                  </div>
-                  <div className="text-sm text-red-200 font-medium leading-relaxed">
-                    {errorText}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
           {messages[messages.length - 1]?.role !== 'assistant' &&
             !statusText &&
             !errorText && <StreamingIndicator />}
+        </div>
+      )}
+
+      {/* Outside the loading block: the server sends its error and then ends
+          the stream, so this must stay visible once loading is over. */}
+      {errorText && (
+        <div role="alert" className="flex justify-start pt-2">
+          <div className="max-w-[85%] bg-red-500/10 border border-red-500/20 rounded-2xl px-5 py-4 flex items-start gap-4 shadow-lg backdrop-blur-sm">
+            <div className="mt-1 border-2 border-red-500/30 rounded-full p-1">
+              <div className="w-2 h-2 bg-red-500 rounded-full" />
+            </div>
+            <div>
+              <div className="text-[10px] font-bold text-red-400 uppercase tracking-widest mb-1.5 opacity-80">
+                Execution Interrupt
+              </div>
+              <div className="text-sm text-red-200 font-medium leading-relaxed">
+                {errorText}
+              </div>
+            </div>
+          </div>
         </div>
       )}
 

@@ -54,6 +54,22 @@ export function providerOf(modelId: string): ProviderFamily {
 }
 
 /**
+ * The base URL to give the Anthropic SDK, or undefined to use its default.
+ *
+ * Anthropic's own clients (Claude Code included) read ANTHROPIC_BASE_URL
+ * WITHOUT the version path and add `/v1` themselves; the AI SDK expects it WITH
+ * `/v1`. A proxy configured the first way would get requests at
+ * `<base>/messages` and answer 404, so both spellings are accepted here.
+ */
+export function anthropicBaseUrl(
+  raw: string | undefined = process.env.ANTHROPIC_BASE_URL
+): string | undefined {
+  const base = raw?.trim().replace(/\/+$/, '');
+  if (!base) return undefined;
+  return /\/v\d+$/.test(base) ? base : `${base}/v1`;
+}
+
+/**
  * Build a LanguageModel for `modelId` using the supplied key. The SDK is chosen
  * purely from the model id, so any responsibility can be pointed at any model.
  */
@@ -69,7 +85,9 @@ export function createModel(modelId: string, apiKey: string): LanguageModel {
   const key = apiKey.trim();
   switch (providerOf(modelId)) {
     case 'anthropic':
-      return createAnthropic({ apiKey: key })(modelId);
+      return createAnthropic({ apiKey: key, baseURL: anthropicBaseUrl() })(
+        modelId
+      );
     case 'google':
       return createGoogleGenerativeAI({ apiKey: key })(modelId);
     case 'openai':

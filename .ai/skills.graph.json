@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-02T21:20:16.857Z",
+  "generatedAt": "2026-12-03T21:01:56.446Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -67,6 +67,30 @@
       ],
       "surface": "public",
       "cost": "~3200 tokens"
+    },
+    {
+      "name": "aristotle-maieutic-engine",
+      "phase": "intent",
+      "kind": "skill",
+      "domain": "shared",
+      "ownership": {
+        "drive": "human",
+        "approve": "human"
+      },
+      "targets": [
+        "local",
+        "api",
+        "subscription"
+      ],
+      "minModelClass": "mid",
+      "consumes": [
+        "intent-brief"
+      ],
+      "emits": [
+        "intent-brief"
+      ],
+      "surface": "public",
+      "cost": "~4700 tokens"
     },
     {
       "name": "ask",
@@ -1107,6 +1131,26 @@
     {
       "from": "ai-impact-baseline",
       "to": "weekly-leadership-report",
+      "type": "suggests"
+    },
+    {
+      "from": "aristotle-maieutic-engine",
+      "to": "ask",
+      "type": "suggests"
+    },
+    {
+      "from": "aristotle-maieutic-engine",
+      "to": "feature-design-assistant",
+      "type": "suggests"
+    },
+    {
+      "from": "aristotle-maieutic-engine",
+      "to": "solutioning-facilitator",
+      "type": "suggests"
+    },
+    {
+      "from": "aristotle-maieutic-engine",
+      "to": "planning-expert",
       "type": "suggests"
     },
     {

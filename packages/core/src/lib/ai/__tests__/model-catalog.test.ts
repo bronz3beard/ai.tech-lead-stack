@@ -1,6 +1,33 @@
 import { MODELS } from '../constants';
-import { MODEL_CATALOG, catalogEntry, providerOf } from '../model-registry';
+import {
+  MODEL_CATALOG,
+  anthropicBaseUrl,
+  catalogEntry,
+  providerOf,
+} from '../model-registry';
 import { PRICE_PER_MTOK } from '../reflexion/pricing';
+
+describe('anthropicBaseUrl', () => {
+  it('returns undefined when no base URL is set, so the SDK default applies', () => {
+    expect(anthropicBaseUrl('')).toBeUndefined();
+    expect(anthropicBaseUrl('   ')).toBeUndefined();
+  });
+
+  it('adds /v1 to a proxy URL written the way Anthropic clients expect it', () => {
+    expect(anthropicBaseUrl('http://localhost:8787')).toBe(
+      'http://localhost:8787/v1'
+    );
+    expect(anthropicBaseUrl('http://localhost:8787/')).toBe(
+      'http://localhost:8787/v1'
+    );
+  });
+
+  it('leaves a URL that already ends in a version path unchanged', () => {
+    expect(anthropicBaseUrl('https://gateway.example.com/anthropic/v1/')).toBe(
+      'https://gateway.example.com/anthropic/v1'
+    );
+  });
+});
 
 describe('MODEL_CATALOG', () => {
   const ids = MODEL_CATALOG.map((m) => m.id);

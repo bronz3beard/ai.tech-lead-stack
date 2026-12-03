@@ -92,6 +92,7 @@
     "build": "pnpm -r build",
     "check-types": "pnpm -r check-types",
     "reflexion:eval": "pnpm --filter @zenithfoundry/tech-lead-stack run reflexion:eval",
+    "aristotle:eval": "pnpm --filter @bronz3beard/tls-dashboard run aristotle:eval",
     "calibrate-skill-costs": "pnpm --filter @zenithfoundry/tech-lead-stack run calibrate-skill-costs",
     "db:generate": "pnpm --filter @zenithfoundry/tech-lead-stack run db:generate",
     "db:migrate": "pnpm --filter @zenithfoundry/tech-lead-stack exec prisma migrate deploy",

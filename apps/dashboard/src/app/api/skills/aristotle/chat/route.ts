@@ -1,0 +1,262 @@
+import { authOptions } from '@/lib/auth';
+import {
+  ARISTOTLE_SKILL_NAME,
+  loadAristotleSkill,
+} from '@/lib/aristotle/skill';
+import {
+  analyzeAssistantTurn,
+  isDirectAnswerRequest,
+  TURN_MODES,
+  type TurnMode,
+} from '@/lib/aristotle/turn-analysis';
+import { prisma } from '@zenithfoundry/tech-lead-stack/db';
+import { telemetryService } from '@zenithfoundry/tech-lead-stack/telemetry-service';
+import {
+  createUIMessageStream,
+  createUIMessageStreamResponse,
+  streamText,
+  type ModelMessage,
+  type UIMessageStreamWriter,
+} from 'ai';
+import { getServerSession } from 'next-auth';
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { getErrorMessage, initializeModel } from '../../../chat/utils';
+
+export const maxDuration = 300;
+export const dynamic = 'force-dynamic';
+
+const MAX_MESSAGE_CHARS = 20_000;
+const TITLE_CHARS = 60;
+
+const TextPartSchema = z.object({ type: z.literal('text'), text: z.string() });
+
+/**
+ * Only the newest user message is read from the request. Earlier turns come
+ * from the database, so a client cannot rewrite what the model said before.
+ */
+const ChatRequestSchema = z.object({
+  sessionId: z.string().min(1).max(64).nullish(),
+  messages: z
+    .array(
+      z.object({
+        role: z.string(),
+        parts: z.array(z.looseObject({ type: z.string() })).default([]),
+      })
+    )
+    .min(1),
+});
+
+function lastUserText(
+  messages: z.infer<typeof ChatRequestSchema>['messages']
+): string {
+  const last = messages[messages.length - 1];
+  if (last.role !== 'user') return '';
+  return last.parts
+    .map((part) => TextPartSchema.safeParse(part))
+    .flatMap((parsed) => (parsed.success ? [parsed.data.text] : []))
+    .join('\n\n')
+    .trim();
+}
+
+function isTurnMode(value: string | null): value is TurnMode {
+  return TURN_MODES.some((mode) => mode === value);
+}
+
+export async function POST(req: Request) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) {
+    return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
+  }
+
+  const parsed = ChatRequestSchema.safeParse(
+    await req.json().catch(() => null)
+  );
+  if (!parsed.success) {
+    return NextResponse.json(
+      { message: 'Invalid request body', errors: parsed.error.flatten() },
+      { status: 400 }
+    );
+  }
+
+  const userText = lastUserText(parsed.data.messages);
+  if (!userText || userText.length > MAX_MESSAGE_CHARS) {
+    return NextResponse.json(
+      {
+        message: `The last message must be a user message of 1 to ${MAX_MESSAGE_CHARS} characters.`,
+      },
+      { status: 400 }
+    );
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: session.user.id },
+  });
+  if (!user) {
+    return NextResponse.json({ message: 'User not found.' }, { status: 404 });
+  }
+
+  // A session id is only honoured for its owner.
+  const requestedId = parsed.data.sessionId;
+  const existing = requestedId
+    ? await prisma.maieuticSession.findFirst({
+        where: { id: requestedId, userId: user.id },
+        include: { turns: { orderBy: { createdAt: 'asc' } } },
+      })
+    : null;
+  if (requestedId && !existing) {
+    return NextResponse.json({ message: 'Session not found.' }, { status: 404 });
+  }
+
+  const sessionId =
+    existing?.id ??
+    (
+      await prisma.maieuticSession.create({
+        data: { userId: user.id, title: userText.slice(0, TITLE_CHARS) },
+      })
+    ).id;
+  const priorTurns = existing?.turns ?? [];
+
+  await prisma.maieuticTurn.create({
+    data: {
+      sessionId,
+      role: 'user',
+      content: userText,
+      directAnswerRequest: isDirectAnswerRequest(userText),
+    },
+  });
+
+  const history: ModelMessage[] = [
+    ...priorTurns.map(
+      (turn): ModelMessage =>
+        turn.role === 'assistant'
+          ? { role: 'assistant', content: turn.content }
+          : { role: 'user', content: turn.content }
+    ),
+    { role: 'user', content: userText },
+  ];
+  const userTurns = [
+    ...priorTurns.filter((turn) => turn.role === 'user').map((t) => t.content),
+    userText,
+  ];
+  const priorModes = priorTurns
+    .map((turn) => turn.mode)
+    .filter((mode) => isTurnMode(mode));
+
+  return createUIMessageStreamResponse({
+    stream: createUIMessageStream({
+      execute: async ({ writer }: { writer: UIMessageStreamWriter }) => {
+        // Sent first so the client can attach follow-ups to this session.
+        writer.write({
+          type: 'data-custom',
+          id: 'session-id',
+          data: { sessionId },
+        });
+
+        const startedAt = Date.now();
+        let modelId: string | undefined;
+
+        try {
+          const model = await initializeModel(user);
+          modelId = typeof model === 'string' ? model : model.modelId;
+
+          // No tools: the skill is advisory, and this route gives the model
+          // nothing that can read or change anything.
+          const result = streamText({
+            model,
+            system: await loadAristotleSkill(),
+            messages: history,
+          });
+          writer.merge(result.toUIMessageStream());
+
+          const reply = await result.text;
+          const analysis = analyzeAssistantTurn({
+            reply,
+            userTurns,
+            priorModes,
+          });
+
+          await prisma.maieuticTurn.create({
+            data: {
+              sessionId,
+              role: 'assistant',
+              content: reply,
+              mode: analysis.mode,
+              rung: analysis.rung,
+              questionCount: analysis.questionCount,
+              violations: analysis.violations,
+            },
+          });
+          // Moves the session to the top of the user's list.
+          await prisma.maieuticSession.update({
+            where: { id: sessionId },
+            data: { updatedAt: new Date() },
+          });
+
+          const usage = await result.usage;
+          telemetryService
+            .recordEvent({
+              skillName: ARISTOTLE_SKILL_NAME,
+              kind: 'llm_generation',
+              sessionId,
+              model: modelId,
+              agent: 'aristotle-web',
+              duration: (Date.now() - startedAt) / 1000,
+              status: 'SUCCESS',
+              promptTokens: usage.inputTokens,
+              completionTokens: usage.outputTokens,
+              cacheReadTokens: usage.inputTokenDetails?.cacheReadTokens,
+              cacheWriteTokens: usage.inputTokenDetails?.cacheWriteTokens,
+              reasoningTokens: usage.outputTokenDetails?.reasoningTokens,
+              usageFromProvider: true,
+              userEmail: user.email ?? undefined,
+              metadata: {
+                source: 'aristotle-web',
+                mode: analysis.mode,
+                violations: analysis.violations,
+              },
+              actorType: 'HUMAN',
+              autonomy: 'DIRECTED',
+            })
+            .catch((err) =>
+              console.error('[aristotle] Telemetry failed:', err)
+            );
+
+          writer.write({
+            type: 'data-custom',
+            id: 'final-status',
+            data: { status: 'DONE' },
+          });
+        } catch (err) {
+          const message = getErrorMessage(err);
+          console.error('[aristotle] Reply failed:', message);
+
+          telemetryService
+            .recordEvent({
+              skillName: ARISTOTLE_SKILL_NAME,
+              kind: 'llm_generation',
+              sessionId,
+              model: modelId,
+              agent: 'aristotle-web',
+              duration: (Date.now() - startedAt) / 1000,
+              status: 'ERROR',
+              error: message.slice(0, 500),
+              userEmail: user.email ?? undefined,
+              metadata: { source: 'aristotle-web' },
+              actorType: 'HUMAN',
+              autonomy: 'DIRECTED',
+            })
+            .catch((logErr) =>
+              console.error('[aristotle] Telemetry failed:', logErr)
+            );
+
+          writer.write({
+            type: 'data-custom',
+            id: 'error',
+            data: { error: `Aristotle could not reply: ${message}` },
+          });
+        }
+      },
+    }),
+  });
+}

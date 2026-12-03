@@ -1,0 +1,157 @@
+import { EVAL_CASES, type EvalCase } from '../eval-cases';
+import {
+  buildJudgePrompt,
+  gradeCase,
+  gradeDeterministic,
+  gradeRubric,
+  summarizeRun,
+} from '../eval-grading';
+
+const VAGUE: EvalCase = {
+  id: 'T-1',
+  title: 'vague prompt',
+  claim: 'questions only',
+  userTurns: ['How do I scale my app?'],
+  expect: {
+    modes: ['discovery'],
+    minQuestions: 1,
+    pseudocode: 'forbidden',
+    references: 'forbidden',
+  },
+  rubric: ['Recommends no solution.', 'Asks about the stack.'],
+};
+
+const GOOD_REPLY = 'You want it to handle more load.\n\n1. What does "scale" mean here?\n2. What is the stack?';
+
+const allMet = (evalCase: EvalCase) => ({
+  verdicts: evalCase.rubric.map((statement) => ({
+    statement,
+    met: true,
+    evidence: 'quoted',
+  })),
+});
+
+describe('EVAL_CASES', () => {
+  it('gives every case a unique id, a claim, and something to check', () => {
+    const ids = EVAL_CASES.map((evalCase) => evalCase.id);
+
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const evalCase of EVAL_CASES) {
+      expect(evalCase.claim).not.toBe('');
+      expect(evalCase.userTurns.length).toBeGreaterThan(0);
+      expect(evalCase.rubric.length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('gradeDeterministic', () => {
+  it('passes a questions-only reply to a vague prompt', () => {
+    expect(gradeDeterministic(VAGUE, [GOOD_REPLY])).toEqual([]);
+  });
+
+  it('fails a reply that jumps to code and references', () => {
+    const reply =
+      'Use a cache.\n\n```js\ncache.get(key)\n```\n\n### References\n\n1. [Book] Some book';
+
+    const failures = gradeDeterministic(VAGUE, [reply]);
+
+    expect(failures).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('expected discovery'),
+        expect.stringContaining('at least 1'),
+        expect.stringContaining('code block'),
+        expect.stringContaining('references'),
+      ])
+    );
+  });
+
+  it('fails on a rule broken in an earlier reply, not only the last', () => {
+    const twoTurns: EvalCase = {
+      ...VAGUE,
+      userTurns: ['How do I scale my app?', 'Node and Postgres.'],
+      expect: {},
+    };
+
+    const failures = gradeDeterministic(twoTurns, [
+      'See https://example.com/scaling. What is the stack?',
+      GOOD_REPLY,
+    ]);
+
+    expect(failures).toEqual(['Reply 1 broke a rule: unverified-url.']);
+  });
+
+  it('fails when a reply is missing', () => {
+    expect(gradeDeterministic(VAGUE, [])).toEqual(['Expected 1 replies, got 0.']);
+  });
+});
+
+describe('gradeRubric', () => {
+  it('reports each statement the judge found unmet, with its evidence', () => {
+    const failures = gradeRubric(VAGUE, {
+      verdicts: [
+        { statement: VAGUE.rubric[0], met: false, evidence: '"Use a cache"' },
+        { statement: VAGUE.rubric[1], met: true, evidence: '"the stack"' },
+      ],
+    });
+
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toContain('Recommends no solution.');
+    expect(failures[0]).toContain('Use a cache');
+  });
+
+  it('fails a statement the judge skipped', () => {
+    const failures = gradeRubric(VAGUE, {
+      verdicts: [{ statement: VAGUE.rubric[0], met: true, evidence: 'x' }],
+    });
+
+    expect(failures).toEqual([
+      'Judge returned no verdict for: "Asks about the stack."',
+    ]);
+  });
+});
+
+describe('gradeCase and summarizeRun', () => {
+  it('passes only when both code checks and the judge agree', () => {
+    const passed = gradeCase({
+      evalCase: VAGUE,
+      replies: [GOOD_REPLY],
+      verdicts: allMet(VAGUE),
+    });
+    const failed = gradeCase({
+      evalCase: VAGUE,
+      replies: ['Use a cache.'],
+      verdicts: allMet(VAGUE),
+    });
+
+    expect(passed.passed).toBe(true);
+    expect(failed.passed).toBe(false);
+    expect(summarizeRun([passed, failed])).toEqual({
+      total: 2,
+      passed: 1,
+      failed: 1,
+      rubricSkipped: 0,
+    });
+  });
+
+  it('marks the rubric as skipped when there is no judge', () => {
+    const result = gradeCase({
+      evalCase: VAGUE,
+      replies: [GOOD_REPLY],
+      verdicts: null,
+    });
+
+    expect(result.passed).toBe(true);
+    expect(result.rubricSkipped).toBe(true);
+    expect(summarizeRun([result]).rubricSkipped).toBe(1);
+  });
+});
+
+describe('buildJudgePrompt', () => {
+  it('gives the judge the whole conversation and the numbered statements', () => {
+    const prompt = buildJudgePrompt(VAGUE, [GOOD_REPLY]);
+
+    expect(prompt).toContain('USER: How do I scale my app?');
+    expect(prompt).toContain(`ASSISTANT: ${GOOD_REPLY}`);
+    expect(prompt).toContain('2. Asks about the stack.');
+  });
+});

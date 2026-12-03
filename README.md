@@ -123,12 +123,15 @@ Slash-command workflows always come from the toolbox. The ClickUp and Figma
 tools only read, and only work when the project has those keys saved. Feature
 discovery streams a planning conversation; its one tool, `write_to_sandbox`,
 runs in your browser (close-up 3). Both routes also read your user and project
-records.
+records. The Aristotle page is a second chat that runs one skill with no tools:
+it reads that skill from the toolbox and saves each session, with what a rule
+check found in every reply ([guide](docs/web-app.md)).
 
 ```mermaid
 flowchart LR
   discovery["Feature discovery<br/>api/orchestrator/discovery"]
   chat["Chat<br/>api/chat"]
+  aristotle["Aristotle page<br/>api/skills/aristotle/chat"]
 
   db[("Postgres")]
   ai["AI model providers"]
@@ -144,15 +147,20 @@ flowchart LR
   chat -.->|"reads code (repo linked)"| github
   chat -->|"slash workflows · skills<br/>when no repo is linked"| toolbox
   chat -->|"records events"| core
+  aristotle -->|"saves sessions, turns<br/>and rule checks"| db
+  aristotle -->|"streams replies"| ai
+  aristotle -->|"reads its one skill"| toolbox
+  aristotle -->|"records events"| core
 
   click chat "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/apps/dashboard/src/app/api/chat/route.ts"
+  click aristotle "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/apps/dashboard/src/app/api/skills/aristotle/chat/route.ts"
   click discovery "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/apps/dashboard/src/app/api/orchestrator/discovery/route.ts"
 
   classDef actor fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
   classDef app fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
   classDef coreNode fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d
   classDef extNode fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
-  class chat,discovery app
+  class chat,discovery,aristotle app
   class core coreNode
   class tools,github,toolbox,ai,db extNode
 ```
@@ -449,16 +457,16 @@ flowchart LR
 
 ##### 9. Where telemetry goes
 
-Web chat, the skill editor, web reflexion and several MCP tools record events
-through one telemetry service. It writes each event to the `AnalyticsEvent`
-table, the single source of truth. Each event has a `kind`; only
-`llm_generation` events carry a cost. The Metrics dashboard reads those events
-and reflexion runs with grouped queries. See
+Web chat, the Aristotle page, the skill editor, web reflexion and several MCP
+tools record events through one telemetry service. It writes each event to the
+`AnalyticsEvent` table, the single source of truth. Each event has a `kind`;
+only `llm_generation` events carry a cost. The Metrics dashboard reads those
+events and reflexion runs with grouped queries. See
 [docs/methodology.md](docs/methodology.md#analytics) for what each kind means.
 
 ```mermaid
 flowchart LR
-  webchat["Web chat · skill editor<br/>api/chat · api/skills/chat"]
+  webchat["Web chat · Aristotle page · skill editor<br/>api/chat · api/skills/aristotle/chat<br/>api/skills/chat"]
   webreflex["Web reflexion<br/>and resume routes"]
   mcpcalls["MCP get_* · plan_pipeline<br/>reflexion_loop · reflexion_resume"]
   telemetry["Telemetry service<br/>telemetry-service.ts"]
@@ -548,6 +556,7 @@ flowchart LR
 | **Merging to main**               | `/pr-automator`         | Synthesized diffs with visual proof.         |
 | **Full feature loop (Sandbox)**   | `/feature-orchestrator` | End-to-end implementation from idea.         |
 | **Asking codebase questions**     | `/ask`                  | High-density technical advice.               |
+| **Thinking a problem through**    | `/aristotle`            | Questions first; the answer when you ask.    |
 | **Seeing how the code works**     | `/show-it`              | Cheapest visual that carries the idea.       |
 | **Exploring a big system**        | `/show-it-deep`         | Interactive diagram via archify (opt-in).    |
 | **Measuring AI adoption**         | `/ai-impact-baseline`   | Same metrics before vs after AI, visualised. |

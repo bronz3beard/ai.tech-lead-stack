@@ -70,6 +70,7 @@ model User {
   sessions          Session[]
   accessGrants      ProjectAccess[]
   reflexionRuns     ReflexionRun[]
+  maieuticSessions  MaieuticSession[]
 }
 
 model AnalyticsEvent {
@@ -211,4 +212,41 @@ model ReflexionRun {
 
   @@index([userId, updatedAt])
   @@index([intentPhase, createdAt])
+}
+
+// One conversation on the web-only Aristotle page (/skills/aristotle). Token
+// usage and cost are not stored here: they are AnalyticsEvent rows with
+// skillName 'aristotle-maieutic-engine' and sessionId = this id.
+model MaieuticSession {
+  id        String         @id @default(cuid())
+  userId    String
+  title     String         @default("New inquiry")
+  // The user's own verdict, null until they give one:
+  // 'discovered' | 'told' | 'unresolved'.
+  outcome   String?
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  turns     MaieuticTurn[]
+
+  @@index([userId, updatedAt])
+}
+
+model MaieuticTurn {
+  id                  String          @id @default(cuid())
+  sessionId           String
+  role                String // 'user' | 'assistant'
+  content             String
+  // Assistant turns only: what apps/dashboard/src/lib/aristotle/turn-analysis.ts
+  // found in the reply when it was written.
+  mode                String?
+  rung                Int?
+  questionCount       Int?
+  violations          String[]        @default([])
+  // User turns only: the user asked to skip the questions ("just tell me").
+  directAnswerRequest Boolean         @default(false)
+  createdAt           DateTime        @default(now())
+  session             MaieuticSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
 }

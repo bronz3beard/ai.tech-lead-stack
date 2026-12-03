@@ -18,21 +18,69 @@ routing).
 
 ## Local Execution Tier
 
-To use the fully offline `local` execution tier, set the following environment
-variables:
+The `local` tier uses a model you run on your own computer with Ollama, LM
+Studio or any other server that speaks the OpenAI API. Nothing leaves your
+machine, and no API key or subscription is needed.
 
-- `LOCAL_MODEL_ENDPOINT`: The baseURL of the OpenAI-compatible local model
-  server (e.g., `http://localhost:11434/v1` for Ollama).
-- `LOCAL_MODEL_NAME`: The ID of the local model (e.g., `qwen2.5-coder:3b`,
-  `llama-3.1:8b`).
-- `LOCAL_MODEL_CLASS`: (Optional) The class of the local model (`small`, `mid`,
-  `large`) used for filtering skills that require a minimum model size. As a
-  rule of thumb:
-  - `small`: < 10B parameters (e.g., `qwen2.5-coder:3b`, `qwen2.5-coder:7b`)
-  - `mid`: 10B - 35B parameters (e.g., `qwen2.5-coder:32b`)
-  - `large`: > 35B parameters (e.g., `qwen2.5-coder:72b`, `llama-3.1:70b`)
-- `REFLEXION_MAX_WALLCLOCK_MS`: (Optional) The maximum wall-clock time in
-  milliseconds allowed for the Reflexion loop when running locally.
+### Set it up
+
+1. Download the model and start the server. With Ollama:
+
+   ```bash
+   ollama pull gpt-oss:120b
+   ollama serve          # or open the Ollama app
+   ```
+
+2. Add three lines to your settings file: the `.env` at the top of the
+   repository if you cloned it, or `~/.tech-lead-stack/.env` if you installed
+   with `npx`. None of them is a secret. This example is Ollama serving
+   `gpt-oss:120b`:
+
+   ```bash
+   LOCAL_MODEL_ENDPOINT="http://localhost:11434/v1"
+   LOCAL_MODEL_NAME="gpt-oss:120b"
+   LOCAL_MODEL_CLASS="large"
+   ```
+
+3. Check it. `doctor` should report "Offline tier (local): ready":
+
+   ```bash
+   curl http://localhost:11434/v1/models
+   npx -y tech-lead-stack@latest doctor
+   ```
+
+4. Restart your editor or terminal agent so the MCP server reads the new lines.
+
+### What each setting means
+
+| Setting                      | What to put                                                                                                                                                                                                                            |
+| :--------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LOCAL_MODEL_ENDPOINT`       | The server's OpenAI-compatible address, ending in `/v1`. Ollama: `http://localhost:11434/v1`. LM Studio: `http://localhost:1234/v1`.                                                                                                   |
+| `LOCAL_MODEL_NAME`           | The model's exact name, tag included, as the server lists it (`ollama list`). It must match character for character: a name starting with `gpt`, `claude` or `gemini` that does not match is sent to that company's cloud API instead. |
+| `LOCAL_MODEL_CLASS`          | Optional. `small` (under 10B parameters, e.g. `qwen2.5-coder:7b`), `mid` (10B to 35B, e.g. `qwen2.5-coder:32b`) or `large` (over 35B, e.g. `gpt-oss:120b`, `llama3.1:70b`).                                                            |
+| `REFLEXION_MAX_WALLCLOCK_MS` | Optional. Time limit in milliseconds for one local reflexion run. No limit when unset.                                                                                                                                                 |
+
+### What uses them
+
+- **The local reflexion loop and dev team** (`reflexion-loop-local`,
+  `dev-team-local`) call the model directly at `LOCAL_MODEL_ENDPOINT`.
+- **`plan_pipeline`** leaves out skills that need a bigger model than
+  `LOCAL_MODEL_CLASS`. Each skill declares its smallest class as `minModelClass`
+  in its file: `ask` works on `small`, `aristotle-maieutic-engine` needs `mid`.
+  With `LOCAL_MODEL_CLASS` unset, nothing is left out.
+- **`pnpm run aristotle:eval -- --model "$LOCAL_MODEL_NAME"`** grades the
+  Aristotle skill on your model. See [the web app guide](web-app.md).
+
+### What they do not do
+
+They do not switch your editor or terminal agent to the local model. Choose the
+model in that app (for example Continue, Cline, or an agent started against
+Ollama). Every skill whose `targets` include `local` then runs on it the usual
+way: `/tls:ask` or `/tls:aristotle` in Claude Code, or by asking for the skill
+by name in other apps.
+
+The web app does not read these settings. Its pages use the API keys saved in
+`/settings`, or the server's own keys.
 
 ## Handovers and resuming work
 

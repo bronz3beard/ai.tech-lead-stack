@@ -14,6 +14,7 @@ copy-paste IDE prompt; only the IDE/MCP surface edits code.
 | `/reflexion`                       | Web frontend for the Reflexion loop      |
 | `/skills/roles`                    | Role definitions                         |
 | `/skills/solutioning`              | Collaborative solutioning interface      |
+| `/skills/aristotle`                | Socratic thinking partner                |
 | `/skills/new`                      | New skill scaffolding                    |
 | `/feature-development/discovery`   | Phase 0 Discovery interface              |
 | `/feature-development/in-progress` | Implementation tracker                   |
@@ -98,6 +99,88 @@ serverless host such as Vercel. Whichever you pick:
    ```
 
 Point every MCP server whose usage you want to see at the same `DATABASE_URL`.
+
+## Aristotle: the page for one skill
+
+`/skills/aristotle` is a chat page for signed-in users. It runs one skill, the
+Aristotle Maieutic Engine: it asks questions so you work the answer out
+yourself, and gives the direct answer when you say "just tell me". On this page
+it has no tools, so it cannot read your code or change anything.
+
+### The same skill everywhere
+
+The skill is one file, `.ai/skills/aristotle-maieutic-engine.md`, and every
+surface reads that file:
+
+| Where                        | How you start it                                | What it can look at                 |
+| :--------------------------- | :---------------------------------------------- | :---------------------------------- |
+| This page                    | Open `/skills/aristotle`                        | Only what you type or paste         |
+| Agent Chat (`/chat`)         | Type `/aristotle`                               | The connected repository            |
+| An editor or terminal agent  | `/tls:aristotle`, or ask for the skill by name  | Your code, read-only                |
+| A local model (Ollama, etc.) | The same command, in a client set to that model | Whatever tools that client gives it |
+
+The page adds a short note to the skill (`WEB_SURFACE_NOTE` in
+`src/lib/aristotle/skill.ts`) telling the model it has no tools here. Only this
+page keeps the session history, verdicts and rule checks described below; the
+other surfaces record a skill call in `AnalyticsEvent`, like every other skill.
+
+To use it with a local model, see
+[Local Execution Tier](configuration.md#local-execution-tier). The skill is
+written for a model of class `mid` or larger: with `LOCAL_MODEL_CLASS` set to
+`small`, `plan_pipeline` leaves it out. This page itself does not use a local
+model; it uses the API keys saved in `/settings`.
+
+### What the page records
+
+Run `pnpm run db:migrate` once to create its two tables.
+
+| Where                       | What                                                                        |
+| :-------------------------- | :-------------------------------------------------------------------------- |
+| `MaieuticSession`           | One row per conversation, with the user's own verdict on how it went        |
+| `MaieuticTurn`              | Every message, plus what a rule check found in each reply                   |
+| `AnalyticsEvent` (existing) | Tokens and cost per reply, under the skill name `aristotle-maieutic-engine` |
+
+After a reply, the user can mark the session **I worked it out**, **I needed the
+answer** or **Not solved**. The sidebar's "Skill health" panel turns those
+verdicts and the rule checks into rates. Admins see every user's sessions;
+everyone else sees their own.
+
+The rule check (`src/lib/aristotle/turn-analysis.ts`) is plain code, not a model
+call. It flags a reply that asks more than three questions, lists more than
+seven references or one without a type tag, writes a link the user did not
+supply, has a code block of 40 lines or more, leaves a heading empty, answers
+"just tell me" with more questions, or asks questions only for a fifth turn in a
+row.
+
+### Checking that the skill does what it says
+
+```bash
+pnpm run aristotle:eval                    # all cases
+pnpm run aristotle:eval -- --case AR-002   # one case
+pnpm run aristotle:eval -- --strict        # fail, not skip, when a key is missing
+```
+
+To test a local model, set `LOCAL_MODEL_ENDPOINT` and `LOCAL_MODEL_NAME` (see
+[Local Execution Tier](configuration.md#local-execution-tier)) and name it as
+the model. It answers for free; the second-model grading still uses a paid key.
+
+```bash
+pnpm run aristotle:eval -- --model "$LOCAL_MODEL_NAME"
+```
+
+This runs the scripted conversations in `src/lib/aristotle/eval-cases.ts`
+against a real model, using the real skill file as this page sends it (with the
+no-tools note). Each case names the claim in the skill it tests. Replies are
+graded twice: by the rule check above, and by a second model from a different
+vendor that answers yes or no to the statements listed in the case. The command
+exits with an error when any case fails.
+
+It makes paid model calls (about 25 for a full run) and needs at least one of
+`ANTHROPIC_API_KEY`, `GEMINI_API_KEY` or `OPENAI_API_KEY`; two vendors are
+needed for the second-model grading. Model output varies between runs, so a case
+can pass once and fail the next time: read a single failure as a prompt to look,
+and a repeated one as a defect. When you change the skill file, run it before
+and after.
 
 ## Optional: preview web pages in the chat
 
