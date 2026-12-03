@@ -9,7 +9,9 @@
     "lint:next": "eslint src",
     "check-types": "tsc --noEmit --pretty --skipLibCheck",
     "test": "jest",
-    "aristotle:eval": "tsx scripts/aristotle-eval.ts"
+    "aristotle:eval": "tsx scripts/aristotle-eval.ts",
+    "aristotle:audit": "tsx scripts/aristotle-audit.ts",
+    "aristotle:retention": "tsx scripts/aristotle-retention.ts"
   },
   "dependencies": {
     "@ai-sdk/react": "^4.0.130",

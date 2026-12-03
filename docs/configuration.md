@@ -69,7 +69,16 @@ machine, and no API key or subscription is needed.
   in its file: `ask` works on `small`, `aristotle-maieutic-engine` needs `mid`.
   With `LOCAL_MODEL_CLASS` unset, nothing is left out.
 - **`pnpm run aristotle:eval -- --model "$LOCAL_MODEL_NAME"`** grades the
-  Aristotle skill on your model. See [the web app guide](web-app.md).
+  Aristotle skill on your model. Add `--surface plain` to grade the skill as an
+  editor or a local model receives it. See [the web app guide](web-app.md).
+- **The Aristotle page**, only when `ARISTOTLE_MODEL` is set to the same name as
+  `LOCAL_MODEL_NAME`: every reply on `/skills/aristotle` then runs on your
+  machine.
+
+Usage records say where a model ran. A name the local server would list
+(`name:tag`, such as `gpt-oss:120b`) and the configured `LOCAL_MODEL_NAME` are
+recorded as `local`; every other known model as `cloud`. The dashboard's
+Aristotle panel shows the two apart.
 
 ### What they do not do
 
@@ -79,8 +88,9 @@ Ollama). Every skill whose `targets` include `local` then runs on it the usual
 way: `/tls:ask` or `/tls:aristotle` in Claude Code, or by asking for the skill
 by name in other apps.
 
-The web app does not read these settings. Its pages use the API keys saved in
-`/settings`, or the server's own keys.
+Apart from the Aristotle page described above, the web app does not read these
+settings. Its pages use the API keys saved in `/settings`, or the server's own
+keys.
 
 ## Handovers and resuming work
 

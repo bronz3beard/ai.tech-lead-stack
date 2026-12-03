@@ -4,6 +4,7 @@ import {
   gradeCase,
   gradeDeterministic,
   gradeRubric,
+  summarizePassRates,
   summarizeRun,
 } from '../eval-grading';
 
@@ -143,6 +144,38 @@ describe('gradeCase and summarizeRun', () => {
     expect(result.passed).toBe(true);
     expect(result.rubricSkipped).toBe(true);
     expect(summarizeRun([result]).rubricSkipped).toBe(1);
+  });
+});
+
+describe('summarizePassRates', () => {
+  it('reports a pass rate per case across repeated runs', () => {
+    const pass = gradeCase({
+      evalCase: VAGUE,
+      replies: [GOOD_REPLY],
+      verdicts: allMet(VAGUE),
+    });
+    const fail = gradeCase({
+      evalCase: VAGUE,
+      replies: ['Use a cache.'],
+      verdicts: allMet(VAGUE),
+    });
+
+    const [rate] = summarizePassRates([pass, fail, fail, pass]);
+
+    expect(rate).toMatchObject({ id: 'T-1', runs: 4, passes: 2, passRate: 0.5 });
+  });
+
+  it('counts how many runs produced each failure', () => {
+    const fail = gradeCase({
+      evalCase: VAGUE,
+      replies: ['Use a cache.'],
+      verdicts: allMet(VAGUE),
+    });
+
+    const [rate] = summarizePassRates([fail, fail]);
+
+    expect(Object.values(rate.failureCounts).every((n) => n === 2)).toBe(true);
+    expect(Object.keys(rate.failureCounts).length).toBeGreaterThan(0);
   });
 });
 

@@ -18,17 +18,24 @@ jest.mock('@zenithfoundry/tech-lead-stack/db', () => ({
       findMany: jest.fn(),
       findFirst: jest.fn(),
       updateMany: jest.fn(),
+      deleteMany: jest.fn(),
     },
+    analyticsEvent: { findMany: jest.fn(), groupBy: jest.fn() },
   },
 }));
 
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 import { getServerSession } from 'next-auth';
 import { GET as getMetrics } from '../../metrics/route';
-import { GET, PATCH } from '../route';
+import { DELETE, GET, PATCH } from '../route';
 
 const get = (query = '') =>
   GET({ url: `http://test/api/skills/aristotle/sessions${query}` } as Request);
+
+const del = (query = '') =>
+  DELETE({
+    url: `http://test/api/skills/aristotle/sessions${query}`,
+  } as Request);
 
 const patch = (body: unknown) =>
   PATCH({ json: async () => body } as unknown as Request);
@@ -105,12 +112,46 @@ describe('/api/skills/aristotle/sessions', () => {
       data: { outcome: 'discovered' },
     });
   });
+
+  it('returns 401 for DELETE when nobody is signed in', async () => {
+    (getServerSession as jest.Mock).mockResolvedValue(null);
+
+    expect((await del('?sessionId=s1')).status).toBe(401);
+    expect(prisma.maieuticSession.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('returns 400 for DELETE without a session id', async () => {
+    expect((await del()).status).toBe(400);
+    expect(prisma.maieuticSession.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('deletes only a session the user owns', async () => {
+    (prisma.maieuticSession.deleteMany as jest.Mock).mockResolvedValue({ count: 0 });
+
+    const res = await del('?sessionId=someone-elses');
+
+    expect(res.status).toBe(404);
+    expect(prisma.maieuticSession.deleteMany).toHaveBeenCalledWith({
+      where: { id: 'someone-elses', userId: 'user-1' },
+    });
+  });
+
+  it('confirms which session was deleted', async () => {
+    (prisma.maieuticSession.deleteMany as jest.Mock).mockResolvedValue({ count: 1 });
+
+    const res = await del('?sessionId=s1');
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ deleted: 's1' });
+  });
 });
 
 describe('GET /api/skills/aristotle/metrics', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (prisma.maieuticSession.findMany as jest.Mock).mockResolvedValue([]);
+    (prisma.analyticsEvent.findMany as jest.Mock).mockResolvedValue([]);
+    (prisma.analyticsEvent.groupBy as jest.Mock).mockResolvedValue([]);
   });
 
   it('returns 401 when nobody is signed in', async () => {
@@ -138,6 +179,48 @@ describe('GET /api/skills/aristotle/metrics', () => {
     expect(body.scope).toBe('all-users');
     expect(prisma.maieuticSession.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: {} })
+    );
+  });
+
+  it('reports web sessions and editor skill loads by where the model ran', async () => {
+    signInAs('ADMIN');
+    (prisma.maieuticSession.findMany as jest.Mock).mockResolvedValue([
+      {
+        outcome: 'discovered',
+        judgedOutcome: null,
+        turns: [
+          { role: 'user', violations: [], directAnswerRequest: false },
+          {
+            role: 'assistant',
+            violations: [],
+            directAnswerRequest: false,
+            modelLocation: 'local',
+          },
+        ],
+      },
+    ]);
+    (prisma.analyticsEvent.groupBy as jest.Mock).mockResolvedValue([
+      { provider: 'local', _count: { _all: 2 } },
+      { provider: 'anthropic', _count: { _all: 5 } },
+      { provider: null, _count: { _all: 1 } },
+    ]);
+
+    const body = await (await getMetrics()).json();
+
+    expect(body.byLocation.local.sessions).toBe(1);
+    expect(body.byLocation.cloud.sessions).toBe(0);
+    expect(body.editorSkillLoads).toEqual({ local: 2, cloud: 5, unknown: 1 });
+  });
+
+  it('keeps editor rows of other users out of a non-admin report', async () => {
+    signInAs('DEVELOPER');
+
+    await getMetrics();
+
+    expect(prisma.analyticsEvent.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ userId: 'user-1', kind: 'tool_call' }),
+      })
     );
   });
 });

@@ -1,4 +1,4 @@
-import type { TurnMode } from './turn-analysis';
+import type { TurnMode } from '@zenithfoundry/tech-lead-stack/aristotle/turn-analysis';
 
 /**
  * One scripted conversation that holds the Aristotle skill to a claim it makes

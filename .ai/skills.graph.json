@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-03T21:01:56.446Z",
+  "generatedAt": "2026-12-03T21:42:09.864Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -90,7 +90,7 @@
         "intent-brief"
       ],
       "surface": "public",
-      "cost": "~4700 tokens"
+      "cost": "~4900 tokens"
     },
     {
       "name": "ask",

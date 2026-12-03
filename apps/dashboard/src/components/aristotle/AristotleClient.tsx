@@ -1,6 +1,8 @@
 'use client';
 
-import type { AristotleMetrics, Outcome } from '@/lib/aristotle/session-metrics';
+import type { AristotleMetricsReport } from '@/lib/aristotle/metrics-loader';
+import type { Outcome } from '@/lib/aristotle/session-metrics';
+import { Menu } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import AristotleChat from './AristotleChat';
 import AristotleSidebar from './AristotleSidebar';
@@ -12,11 +14,8 @@ export interface SessionSummary {
   updatedAt: string;
 }
 
-export interface MetricsResponse {
-  scope: 'own' | 'all-users';
-  capped: boolean;
-  metrics: AristotleMetrics;
-}
+/** What GET /api/skills/aristotle/metrics returns. */
+export type MetricsResponse = AristotleMetricsReport;
 
 async function fetchJson<T>(url: string, signal: AbortSignal): Promise<T> {
   const res = await fetch(url, { signal });
@@ -36,6 +35,9 @@ export default function AristotleClient() {
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [metrics, setMetrics] = useState<MetricsResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  // The session list is a drawer below the `md` width; always shown above it.
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   // Aborting on cleanup means an older, slower response can never overwrite a
   // newer one when refreshes overlap.
@@ -69,21 +71,70 @@ export default function AristotleClient() {
   const selectSession = useCallback((id: string | null) => {
     setSessionId(id);
     setMountKey((key) => key + 1);
+    setIsDrawerOpen(false);
   }, []);
+
+  // One delete at a time: `deletingId` disables every delete button until the
+  // request settles, so the same session cannot be deleted twice.
+  const deleteSession = useCallback(
+    async (id: string) => {
+      setDeletingId(id);
+      try {
+        const res = await fetch(
+          `/api/skills/aristotle/sessions?sessionId=${encodeURIComponent(id)}`,
+          { method: 'DELETE' }
+        );
+        if (!res.ok) throw new Error(`Delete responded ${res.status}`);
+        if (id === sessionId) selectSession(null);
+        refresh();
+      } catch (err) {
+        console.error('[aristotle] Failed to delete session:', err);
+        setLoadError('Could not delete that inquiry. Try again.');
+      } finally {
+        setDeletingId(null);
+      }
+    },
+    [sessionId, selectSession, refresh]
+  );
 
   const outcome =
     sessions.find((session) => session.id === sessionId)?.outcome ?? null;
 
   return (
-    <div className="flex h-full bg-zinc-950 text-zinc-100 overflow-hidden">
+    <div className="relative flex h-full bg-zinc-950 text-zinc-100 overflow-hidden">
+      {isDrawerOpen && (
+        <button
+          type="button"
+          aria-label="Close inquiries"
+          tabIndex={-1}
+          onClick={() => setIsDrawerOpen(false)}
+          className="md:hidden absolute inset-0 z-30 bg-black/60"
+        />
+      )}
       <AristotleSidebar
         sessions={sessions}
         activeSessionId={sessionId}
         metrics={metrics}
         loadError={loadError}
+        isOpen={isDrawerOpen}
+        deletingId={deletingId}
         onSelect={selectSession}
+        onDelete={deleteSession}
+        onClose={() => setIsDrawerOpen(false)}
       />
       <main className="flex-1 flex flex-col min-w-0 border-l border-zinc-800">
+        <div className="md:hidden flex items-center border-b border-zinc-800 px-2 py-1.5">
+          <button
+            type="button"
+            aria-expanded={isDrawerOpen}
+            aria-controls="aristotle-inquiries"
+            onClick={() => setIsDrawerOpen(true)}
+            className="flex items-center gap-2 px-2 py-1.5 rounded-md text-sm text-zinc-300 hover:bg-zinc-800"
+          >
+            <Menu className="h-4 w-4" aria-hidden />
+            Inquiries
+          </button>
+        </div>
         <AristotleChat
           key={mountKey}
           sessionId={sessionId}

@@ -64,6 +64,25 @@ describe('countQuestions', () => {
   it('ignores question marks inside inline code', () => {
     expect(countQuestions('Leave `??` where the gap is. Ready?')).toBe(1);
   });
+
+  it('counts a numbered item as one question when a clarifying question follows it', () => {
+    const reply = `1. **What does "scale" mean?** More users, or more data?
+2. **What is the stack?** Which database and host?
+3. **Where does it hurt?** How did you measure it?`;
+
+    expect(countQuestions(reply)).toBe(3);
+    expect(analyze(reply).violations).not.toContain('too-many-questions');
+  });
+
+  it('counts every question mark outside a list', () => {
+    expect(countQuestions('What stack? What load?\n\nAnd what budget?')).toBe(3);
+  });
+
+  it('still flags a fourth numbered question', () => {
+    const reply = '1. What stack?\n2. What load?\n3. What budget?\n4. What deadline?';
+
+    expect(analyze(reply).violations).toContain('too-many-questions');
+  });
 });
 
 describe('isDirectAnswerRequest', () => {
@@ -141,6 +160,41 @@ describe('analyzeAssistantTurn', () => {
     });
 
     expect(analysis.violations).not.toContain('unverified-url');
+  });
+
+  it('allows a URL that a search tool returned for this reply', () => {
+    const analysis = analyzeAssistantTurn({
+      reply: 'Start with https://example.com/guide. What does it claim?',
+      userTurns: ['What should I read?'],
+      priorModes: [],
+      searchSources: [{ url: 'https://example.com/guide', title: 'Guide' }],
+    });
+
+    expect(analysis.violations).not.toContain('unverified-url');
+  });
+
+  it('allows a URL on a site that a redirect-only search source names', () => {
+    const analysis = analyzeAssistantTurn({
+      reply: 'Start with https://www.css-tricks.com/debouncing/. What does it claim?',
+      userTurns: ['What should I read?'],
+      priorModes: [],
+      searchSources: [
+        { url: 'https://search.example/redirect/abc', title: 'css-tricks.com' },
+      ],
+    });
+
+    expect(analysis.violations).not.toContain('unverified-url');
+  });
+
+  it('still flags a URL on a site the search did not return', () => {
+    const analysis = analyzeAssistantTurn({
+      reply: 'Start with https://invented.example/post. What does it claim?',
+      userTurns: ['What should I read?'],
+      priorModes: [],
+      searchSources: [{ url: 'https://example.com/guide', title: 'Guide' }],
+    });
+
+    expect(analysis.violations).toContain('unverified-url');
   });
 
   it('flags more than seven references and any without a tag', () => {

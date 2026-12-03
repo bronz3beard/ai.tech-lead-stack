@@ -232,4 +232,46 @@ describe('TelemetryService', () => {
       expect(lastData()).toMatchObject({ model: 'unknown-model', agent: 'Antigravity' });
     });
   });
+
+  describe('local or cloud', () => {
+    it('marks a cloud model as cloud', async () => {
+      await telemetryService.recordEvent({
+        skillName: 'aristotle-maieutic-engine',
+        kind: 'skill_invocation',
+        model: 'claude-sonnet-5-5',
+        duration: 1,
+        status: 'SUCCESS',
+      });
+
+      expect(lastData()).toMatchObject({ provider: 'anthropic' });
+      expect(lastData().metadata.modelLocation).toBe('cloud');
+    });
+
+    it('marks a tagged local model as local, not as its look-alike cloud vendor', async () => {
+      await telemetryService.recordEvent({
+        skillName: 'aristotle-maieutic-engine',
+        kind: 'skill_invocation',
+        model: 'gpt-oss:120b',
+        agent: 'claude-code',
+        duration: 1,
+        status: 'SUCCESS',
+      });
+
+      expect(lastData()).toMatchObject({ provider: 'local', agent: 'claude-code' });
+      expect(lastData().model).not.toBe('unknown-model');
+      expect(lastData().metadata.modelLocation).toBe('local');
+    });
+
+    it('says unknown when the caller sent no usable model name', async () => {
+      await telemetryService.recordEvent({
+        skillName: 'aristotle-maieutic-engine',
+        kind: 'skill_invocation',
+        model: 'Cursor',
+        duration: 1,
+        status: 'SUCCESS',
+      });
+
+      expect(lastData().metadata.modelLocation).toBe('unknown');
+    });
+  });
 });

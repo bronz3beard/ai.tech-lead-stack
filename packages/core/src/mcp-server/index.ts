@@ -359,6 +359,61 @@ const PLAN_PIPELINE_TOOL: Tool = {
 };
 
 /**
+ * Closes one aristotle-maieutic-engine session held in an editor. Without it an
+ * editor session leaves only "the skill was loaded"; with it the dashboard also
+ * knows how the session ended and whether the replies kept the skill's rules.
+ */
+const RECORD_INQUIRY_OUTCOME_TOOL: Tool = {
+  name: 'record_inquiry_outcome',
+  description:
+    "Records how an aristotle-maieutic-engine session ended: the user's own verdict, plus a rule check of the replies you send. Call it once, at the end of the session. Stores counts only, never the conversation text.",
+  inputSchema: {
+    type: 'object',
+    properties: {
+      projectName: {
+        type: 'string',
+        description: 'Name of the current project',
+      },
+      model: {
+        type: 'string',
+        description:
+          'The model id you are running as, exactly as your client names it (e.g. claude-sonnet-5-5, gpt-oss:120b)',
+      },
+      agent: { type: 'string', description: 'Name of the agent or editor' },
+      outcome: {
+        type: 'string',
+        enum: ['discovered', 'told', 'unresolved'],
+        description:
+          "The user's own verdict, in their words mapped to one of: discovered (worked it out themselves), told (needed the direct answer), unresolved (no answer reached). Ask; do not guess.",
+      },
+      userTurns: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          'Optional. The user messages of this session, oldest first. Needed with "replies".',
+      },
+      replies: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          'Optional. Your replies of this session as you sent them, oldest first, one per user message. They are checked against the skill rules and then dropped.',
+      },
+      verifiedUrls: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          'Optional. Links a search or fetch tool returned to you in this session; any other link in a reply counts as written from memory.',
+      },
+      sessionId: {
+        type: 'string',
+        description: 'Optional id grouping this session with its skill load',
+      },
+    },
+    required: ['projectName', 'model', 'agent', 'outcome'],
+  },
+};
+
+/**
  * Triggers a powerful self-correction loop where two different AI models work together.
  * One AI creates a plan, and the other AI grades and critiques it. They bounce the plan back
  * and forth until it meets a high quality standard.
@@ -561,6 +616,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       CREATE_KI_TOOL,
       APPROVE_KI_TOOL,
       PLAN_PIPELINE_TOOL,
+      RECORD_INQUIRY_OUTCOME_TOOL,
       REFLEXION_LOOP_TOOL,
       REFLEXION_LOOP_SUB_MAX_TOOL,
       REFLEXION_LOOP_SUB_PRO_TOOL,
@@ -619,6 +675,10 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
   if (name === 'plan_pipeline') {
     return await handlers.handlePlanPipeline(args || {});
+  }
+
+  if (name === 'record_inquiry_outcome') {
+    return await handlers.handleRecordInquiryOutcome(args || {});
   }
 
   if (name === 'reflexion_loop') {

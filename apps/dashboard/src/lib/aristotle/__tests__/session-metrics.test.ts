@@ -1,4 +1,8 @@
 import {
+  sessionLocation,
+  summarizeByLocation,
+  summarizeEditorInquiries,
+  summarizeJudgeAgreement,
   summarizeSessions,
   type SessionForMetrics,
   type TurnForMetrics,
@@ -82,5 +86,99 @@ describe('summarizeSessions', () => {
 
     expect(metrics.directAnswerSessionRate).toBe(0.5);
     expect(metrics.medianUserTurns).toBe(1.5);
+  });
+});
+
+const assistantAt = (modelLocation: string | null): TurnForMetrics => ({
+  ...assistant(),
+  modelLocation,
+});
+
+describe('summarizeByLocation', () => {
+  it('puts each session under the place its newest reply ran', () => {
+    const byLocation = summarizeByLocation([
+      { outcome: 'discovered', turns: [user(), assistantAt('local')] },
+      { outcome: 'told', turns: [user(), assistantAt('cloud')] },
+      { outcome: null, turns: [user(), assistantAt('cloud'), user(), assistantAt('local')] },
+    ]);
+
+    expect(byLocation.local.sessions).toBe(2);
+    expect(byLocation.cloud.sessions).toBe(1);
+    expect(byLocation.local.discoveredRate).toBe(1);
+    expect(byLocation.cloud.discoveredRate).toBe(0);
+  });
+
+  it('files sessions stored before the location was recorded as unknown', () => {
+    const session: SessionForMetrics = {
+      outcome: null,
+      turns: [user(), assistantAt(null)],
+    };
+
+    expect(sessionLocation(session)).toBe('unknown');
+    expect(summarizeByLocation([session]).unknown.sessions).toBe(1);
+  });
+});
+
+describe('summarizeJudgeAgreement', () => {
+  it('compares only sessions that have both verdicts', () => {
+    const agreement = summarizeJudgeAgreement([
+      { outcome: 'discovered', judgedOutcome: 'discovered', turns: [] },
+      { outcome: 'discovered', judgedOutcome: 'told', turns: [] },
+      { outcome: 'told', judgedOutcome: null, turns: [] },
+      { outcome: null, judgedOutcome: 'told', turns: [] },
+    ]);
+
+    expect(agreement).toEqual({ audited: 2, agreed: 1, agreementRate: 0.5 });
+  });
+
+  it('reports an unknown rate before any session was audited', () => {
+    expect(summarizeJudgeAgreement([]).agreementRate).toBeNull();
+  });
+});
+
+describe('summarizeEditorInquiries', () => {
+  const record = (overrides: Record<string, unknown> = {}) => ({
+    aristotle: {
+      surface: 'editor',
+      outcome: 'discovered',
+      rulesChecked: true,
+      userTurns: 2,
+      assistantTurns: 2,
+      compliantTurns: 2,
+      violationCounts: {},
+      directAnswerRequest: false,
+      highestRung: 1,
+      ...overrides,
+    },
+  });
+
+  it('adds up verdicts, rule checks and where the model ran', () => {
+    const metrics = summarizeEditorInquiries([
+      { provider: 'local', metadata: record() },
+      {
+        provider: 'anthropic',
+        metadata: record({
+          outcome: 'unresolved',
+          compliantTurns: 1,
+          violationCounts: { 'too-many-questions': 1 },
+        }),
+      },
+    ]);
+
+    expect(metrics.sessions).toBe(2);
+    expect(metrics.sessionsByLocation).toEqual({ local: 1, cloud: 1, unknown: 0 });
+    expect(metrics.resolvedRate).toBe(0.5);
+    expect(metrics.compliantTurnRate).toBe(0.75);
+    expect(metrics.violationCounts).toEqual({ 'too-many-questions': 1 });
+  });
+
+  it('skips a row whose metadata is not an inquiry record', () => {
+    const metrics = summarizeEditorInquiries([
+      { provider: 'local', metadata: { source: 'mcp' } },
+      { provider: null, metadata: null },
+    ]);
+
+    expect(metrics.sessions).toBe(0);
+    expect(metrics.compliantTurnRate).toBeNull();
   });
 });

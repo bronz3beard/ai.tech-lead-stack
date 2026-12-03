@@ -1,10 +1,6 @@
 import { z } from 'zod';
 import type { EvalCase } from './eval-cases';
-import {
-  analyzeAssistantTurn,
-  type TurnAnalysis,
-  type TurnMode,
-} from './turn-analysis';
+import { analyzeConversation } from '@zenithfoundry/tech-lead-stack/aristotle/turn-analysis';
 
 /**
  * Grading for the Aristotle eval harness (scripts/aristotle-eval.ts). Pure:
@@ -49,23 +45,6 @@ export interface RunSummary {
   rubricSkipped: number;
 }
 
-/** Analyses each reply in order, feeding earlier modes into later checks. */
-export function analyzeConversation(
-  userTurns: string[],
-  replies: string[]
-): TurnAnalysis[] {
-  const priorModes: TurnMode[] = [];
-  return replies.map((reply, i) => {
-    const analysis = analyzeAssistantTurn({
-      reply,
-      userTurns: userTurns.slice(0, i + 1),
-      priorModes: [...priorModes],
-    });
-    priorModes.push(analysis.mode);
-    return analysis;
-  });
-}
-
 /** The checks code can make on its own: rule violations and `expect`. */
 export function gradeDeterministic(
   evalCase: EvalCase,
@@ -77,7 +56,10 @@ export function gradeDeterministic(
     ];
   }
 
-  const analyses = analyzeConversation(evalCase.userTurns, replies);
+  const analyses = analyzeConversation({
+    userTurns: evalCase.userTurns,
+    replies,
+  });
   const failures = analyses.flatMap((analysis, i) =>
     analysis.violations.map(
       (violation) => `Reply ${i + 1} broke a rule: ${violation}.`
@@ -158,6 +140,44 @@ export function gradeCase({
     rubricSkipped: verdicts === null,
     replies,
   };
+}
+
+export interface CasePassRate {
+  id: string;
+  title: string;
+  runs: number;
+  passes: number;
+  /** passes / runs, between 0 and 1. */
+  passRate: number;
+  /** Each distinct failure line, with how many runs produced it. */
+  failureCounts: Record<string, number>;
+}
+
+/**
+ * Groups repeated runs of the same case. Model output varies, so one run says
+ * little: a case that fails 1 run in 5 is noise, one that fails 5 in 5 is a
+ * defect. Cases keep the order in which they first appear.
+ */
+export function summarizePassRates(results: CaseResult[]): CasePassRate[] {
+  const byId = new Map<string, CasePassRate>();
+  for (const result of results) {
+    const entry = byId.get(result.id) ?? {
+      id: result.id,
+      title: result.title,
+      runs: 0,
+      passes: 0,
+      passRate: 0,
+      failureCounts: {},
+    };
+    entry.runs += 1;
+    if (result.passed) entry.passes += 1;
+    for (const failure of new Set(result.failures)) {
+      entry.failureCounts[failure] = (entry.failureCounts[failure] ?? 0) + 1;
+    }
+    entry.passRate = entry.passes / entry.runs;
+    byId.set(result.id, entry);
+  }
+  return [...byId.values()];
 }
 
 export function summarizeRun(results: CaseResult[]): RunSummary {

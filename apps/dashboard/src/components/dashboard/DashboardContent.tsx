@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { BarChart, LineChart } from '@/components/ui/chart';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { AiImpactResult } from '@/lib/ai-impact-loader';
+import type { AristotleMetricsReport } from '@/lib/aristotle/metrics-loader';
 import type { TraceData } from '@/lib/analytics-service';
 import { computeStepMetrics } from '@/lib/step-metrics';
 import { bucketSum, utcDay } from '@/lib/time-buckets';
@@ -24,6 +25,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useMemo, useState } from 'react';
 import { AgenticHealthSection } from './AgenticHealthSection';
 import { AiImpactPanel } from './AiImpactPanel';
+import { AristotlePanel } from './AristotlePanel';
 import { PhaseCostPanel } from './PhaseCostPanel';
 import { SpendPanel } from './SpendPanel';
 import { StepAnalyticsTable } from './StepAnalyticsTable';
@@ -37,6 +39,7 @@ export function DashboardContent({
   spend,
   spendScopeLabel,
   aiImpact,
+  aristotle,
 }: {
   traces: TraceData[];
   projects: { id: string; name: string; ownerId: string | null }[];
@@ -50,6 +53,8 @@ export function DashboardContent({
   spendScopeLabel: string;
   /** BETA AI-vs-not comparison; only loaded when a single project is selected. */
   aiImpact?: AiImpactResult;
+  /** Aristotle skill numbers for every user; only loaded for an admin. */
+  aristotle?: AristotleMetricsReport;
 }) {
   // Every card reads the TLS Postgres store, the single source of truth for telemetry.
   const scopeLabel = `Source: TLS store · ${dataWindow}`;
@@ -328,6 +333,8 @@ export function DashboardContent({
         <SpendPanel spend={spend} scopeLabel={spendScopeLabel} />
 
         {aiImpact && <AiImpactPanel result={aiImpact} />}
+
+        {aristotle && <AristotlePanel report={aristotle} />}
 
         {agenticHealth && <AgenticHealthSection summary={agenticHealth} />}
 

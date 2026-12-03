@@ -1,6 +1,12 @@
 /** @jest-environment jsdom */
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
+import {
+  summarizeByLocation,
+  summarizeEditorInquiries,
+  summarizeJudgeAgreement,
+  summarizeSessions,
+} from '@/lib/aristotle/session-metrics';
 import type { MetricsResponse, SessionSummary } from '../AristotleClient';
 import AristotleSidebar from '../AristotleSidebar';
 
@@ -14,36 +20,34 @@ const metricsWith = (
 ): MetricsResponse => ({
   scope: 'own',
   capped: false,
-  metrics: {
-    sessions: 2,
-    ratedSessions: 0,
-    outcomeCounts: { discovered: 0, told: 0, unresolved: 0 },
-    resolvedRate: null,
-    discoveredRate: null,
-    assistantTurns: 0,
-    compliantTurnRate: null,
-    violationCounts: {},
-    directAnswerSessionRate: null,
-    medianUserTurns: null,
-    ...overrides,
-  },
+  metrics: { ...summarizeSessions([]), sessions: 2, ...overrides },
+  byLocation: summarizeByLocation([]),
+  judge: summarizeJudgeAgreement([]),
+  editor: summarizeEditorInquiries([]),
+  editorSkillLoads: { local: 0, cloud: 0, unknown: 0 },
 });
 
 const renderSidebar = (
   props: Partial<React.ComponentProps<typeof AristotleSidebar>> = {}
 ) => {
   const onSelect = jest.fn();
+  const onDelete = jest.fn();
+  const onClose = jest.fn();
   render(
     <AristotleSidebar
       sessions={SESSIONS}
       activeSessionId="s1"
       metrics={metricsWith({})}
       loadError={null}
+      isOpen
+      deletingId={null}
       onSelect={onSelect}
+      onDelete={onDelete}
+      onClose={onClose}
       {...props}
     />
   );
-  return { onSelect };
+  return { onSelect, onDelete, onClose };
 };
 
 describe('AristotleSidebar', () => {
@@ -97,5 +101,71 @@ describe('AristotleSidebar', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('Could not load your sessions.');
     expect(screen.queryByText('No inquiries yet.')).not.toBeInTheDocument();
+  });
+
+  describe('deleting an inquiry', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    it('deletes after the user confirms', () => {
+      jest.spyOn(window, 'confirm').mockReturnValue(true);
+      const { onDelete } = renderSidebar();
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Delete inquiry: Slow dedupe' })
+      );
+
+      expect(onDelete).toHaveBeenCalledWith('s2');
+    });
+
+    it('deletes nothing when the user cancels', () => {
+      jest.spyOn(window, 'confirm').mockReturnValue(false);
+      const { onDelete } = renderSidebar();
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Delete inquiry: Slow dedupe' })
+      );
+
+      expect(onDelete).not.toHaveBeenCalled();
+    });
+
+    it('disables every delete button while one delete is in flight', () => {
+      renderSidebar({ deletingId: 's1' });
+
+      expect(
+        screen.getByRole('button', { name: 'Delete inquiry: Slow dedupe' })
+      ).toBeDisabled();
+    });
+  });
+
+  it('closes the small-screen drawer from its close button and on Escape', () => {
+    const { onClose } = renderSidebar();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close inquiries' }));
+    fireEvent.keyDown(screen.getByRole('navigation'), { key: 'Escape' });
+
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows how many sessions ran on a local and on a cloud model', () => {
+    const local = {
+      outcome: null,
+      turns: [
+        {
+          role: 'assistant',
+          violations: [],
+          directAnswerRequest: false,
+          modelLocation: 'local',
+        },
+      ],
+    };
+    renderSidebar({
+      metrics: {
+        ...metricsWith({}),
+        byLocation: summarizeByLocation([local, local]),
+      },
+    });
+
+    expect(screen.getByText('On a local model').nextSibling).toHaveTextContent('2');
+    expect(screen.getByText('On a cloud model').nextSibling).toHaveTextContent('0');
   });
 });

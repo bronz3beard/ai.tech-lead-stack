@@ -21,10 +21,10 @@
  *  - NO '@/' path alias in this file. It is imported by tsx CLI scripts where the
  *    alias does not resolve (same reason providers-env.ts avoids '@/').
  */
-import { createAnthropic } from '@ai-sdk/anthropic';
-import { createGoogleGenerativeAI } from '@ai-sdk/google';
-import { createOpenAI } from '@ai-sdk/openai';
-import type { LanguageModel } from 'ai';
+import { anthropic, createAnthropic } from '@ai-sdk/anthropic';
+import { createGoogleGenerativeAI, google } from '@ai-sdk/google';
+import { createOpenAI, openai } from '@ai-sdk/openai';
+import type { LanguageModel, ToolSet } from 'ai';
 
 export type ProviderFamily = 'anthropic' | 'google' | 'openai' | 'local';
 
@@ -51,6 +51,36 @@ export function providerOf(modelId: string): ProviderFamily {
     `model-registry: cannot infer a provider for model id "${modelId}". ` +
       `Add a rule to PREFIX_RULES or pass an explicit family.`
   );
+}
+
+export type ModelLocation = 'local' | 'cloud' | 'unknown';
+
+/**
+ * A model server's `name:tag` id, as Ollama and LM Studio write them:
+ * `gpt-oss:120b`, `qwen3.5:4b`, `llama3.1:latest`. The tag must hold a letter,
+ * which keeps out hosted ids that end in a bare revision (`...-v2:0`).
+ */
+const LOCAL_TAGGED_ID = /^[a-z0-9][a-z0-9._-]*:[a-z0-9._-]*[a-z][a-z0-9._-]*$/i;
+
+/**
+ * Where a model runs, for analytics: on the user's machine or at a provider.
+ *
+ * This is deliberately looser than `providerOf`, which decides where a call is
+ * SENT and so only trusts LOCAL_MODEL_ENDPOINT + LOCAL_MODEL_NAME. An editor
+ * agent reports its own model name to the MCP server, and that server may have
+ * no local settings at all, so the shape of the id is used as well. Without
+ * this, `gpt-oss:120b` is read as an OpenAI cloud model because of its prefix.
+ */
+export function modelLocation(modelId: string | null | undefined): ModelLocation {
+  const id = (modelId ?? '').trim();
+  if (!id || id === 'unknown-model') return 'unknown';
+  // Ollama serves some models from its own cloud under a `-cloud` tag.
+  if (/[:-]cloud$/i.test(id)) return 'cloud';
+  if (process.env.LOCAL_MODEL_NAME && id === process.env.LOCAL_MODEL_NAME) {
+    return 'local';
+  }
+  if (LOCAL_TAGGED_ID.test(id)) return 'local';
+  return PREFIX_RULES.some(([re]) => re.test(id)) ? 'cloud' : 'unknown';
 }
 
 /**
@@ -94,6 +124,29 @@ export function createModel(modelId: string, apiKey: string): LanguageModel {
       return createOpenAI({ apiKey: key })(modelId);
     case 'local':
       return createOpenAI({ baseURL: process.env.LOCAL_MODEL_ENDPOINT, apiKey: key || 'local' })(modelId);
+  }
+}
+
+/**
+ * The vendor-run web search tool for a model, under the tool name that vendor
+ * expects, or null when the model has none (a local model). The vendor runs the
+ * search and bills it to the same API key; this server fetches nothing.
+ *
+ * Lives here, not in the dashboard, because only this package depends on the
+ * vendor SDKs.
+ */
+export function webSearchTools(modelId: string): ToolSet | null {
+  switch (providerOf(modelId)) {
+    case 'anthropic':
+      // One search per reply: every search adds its full results to the input
+      // (measured: 3 searches cost about 69,000 input tokens for one reply).
+      return { web_search: anthropic.tools.webSearch_20250305({ maxUses: 1 }) };
+    case 'google':
+      return { google_search: google.tools.googleSearch({}) };
+    case 'openai':
+      return { web_search: openai.tools.webSearch({}) };
+    case 'local':
+      return null;
   }
 }
 

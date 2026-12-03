@@ -1,12 +1,14 @@
 /**
  * Deterministic checks of one Aristotle reply against the rules the skill
- * states about itself (src/app/skills/aristotle/aristotle-maieutic-engine.md).
+ * states about itself (.ai/skills/aristotle-maieutic-engine.md).
  *
  * Pure text in, facts out: no model call, so the same function grades live
- * turns in the chat route and scripted turns in the eval harness.
+ * turns on the web page, scripted turns in the eval harness, and the replies an
+ * editor agent hands to the `record_inquiry_outcome` MCP tool. It lives in this
+ * package, not in the dashboard, because the MCP server is built from here.
  *
- * No '@/' imports here: the eval script loads this file through tsx, where
- * the alias does not resolve.
+ * No imports: the MCP server bundles this file and the eval script loads it
+ * through tsx.
  */
 
 export const TURN_MODES = [
@@ -57,7 +59,7 @@ const DIRECT_ANSWER_REQUEST =
 const CODE_PLACEHOLDER = '[code block]';
 const HEADING = /^#{1,6}\s+\S/;
 const LIST_ITEM = /^\s*(?:\d+[.)]|[-*+])\s+/;
-const URL = /https?:\/\/[^\s<>"'`)\]]+/g;
+const URL_PATTERN = /https?:\/\/[^\s<>"'`)\]]+/g;
 
 export interface TurnAnalysis {
   mode: TurnMode;
@@ -129,9 +131,23 @@ function withoutInlineCode(prose: string): string {
   return prose.replace(/`[^`\n]*`/g, '');
 }
 
-/** Counts question marks that end a clause; `??` and `?!` count once. */
+/** Question marks that end a clause; `??` and `?!` count once. */
+function questionMarks(text: string): number {
+  return text.match(/\?+(?=[\s"'”’)\]*_!.,:;]|$)/g)?.length ?? 0;
+}
+
+/**
+ * Counts the questions a reply asks. A list item is one question however many
+ * question marks it holds: the skill's own template gives a turn three numbered
+ * slots, and "What does scale mean? More users, or more data?" in one slot is
+ * one question with a prompt, not two. Outside a list, each question mark that
+ * ends a clause counts.
+ */
 export function countQuestions(prose: string): number {
-  return withoutInlineCode(prose).match(/\?+(?=[\s"'”’)\]*_!.,:;]|$)/g)?.length ?? 0;
+  return proseItems(withoutInlineCode(prose)).reduce((sum, item) => {
+    const marks = questionMarks(item);
+    return sum + (LIST_ITEM.test(item) ? Math.min(marks, 1) : marks);
+  }, 0);
 }
 
 /**
@@ -209,7 +225,9 @@ function hasEmptyHeading(prose: string): boolean {
 }
 
 function urlsIn(text: string): string[] {
-  return (text.match(URL) ?? []).map((url) => url.replace(/[.,;:!?]+$/, ''));
+  return (text.match(URL_PATTERN) ?? []).map((url) =>
+    url.replace(/[.,;:!?]+$/, '')
+  );
 }
 
 function parseRung(prose: string): number | null {
@@ -247,12 +265,65 @@ export interface AnalyzeTurnInput {
   userTurns: string[];
   /** Modes of the earlier assistant replies in this session, oldest first. */
   priorModes: TurnMode[];
+  /**
+   * What a search tool returned while writing this reply. Empty when the model
+   * had no such tool, which is the default on every surface.
+   */
+  searchSources?: SearchSource[];
+}
+
+/** One page a provider's web search returned. */
+export interface SearchSource {
+  url: string;
+  title?: string;
+}
+
+const HOSTNAME = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i;
+
+function hostOf(url: string): string | null {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * True when the model could have seen this URL: the user wrote it, or the
+ * search returned it. Claude and OpenAI return the page's own URL, so that is
+ * an exact match. Gemini returns a Google redirect link and names only the site
+ * (title "css-tricks.com"), so for those sources the check is that the site
+ * matches: weaker, and the most the data allows.
+ */
+function isKnownUrl({
+  url,
+  userTurns,
+  searchSources,
+}: {
+  url: string;
+  userTurns: string[];
+  searchSources: SearchSource[];
+}): boolean {
+  const exact = new Set([
+    ...userTurns.flatMap(urlsIn),
+    ...searchSources.flatMap((source) => urlsIn(source.url)),
+  ]);
+  if (exact.has(url)) return true;
+
+  const sites = new Set(
+    searchSources
+      .map((source) => source.title?.trim().replace(/^www\./, '') ?? '')
+      .filter((title) => HOSTNAME.test(title))
+  );
+  const host = hostOf(url);
+  return host !== null && sites.has(host);
 }
 
 export function analyzeAssistantTurn({
   reply,
   userTurns,
   priorModes,
+  searchSources = [],
 }: AnalyzeTurnInput): TurnAnalysis {
   const { prose, codeBlocks } = splitCodeBlocks(reply);
   const questionCount = countQuestions(prose);
@@ -279,10 +350,10 @@ export function analyzeAssistantTurn({
     violations.push('untagged-reference');
   }
 
-  // The page gives the model no way to fetch a link, so a URL the user did not
-  // supply is one it could not have verified.
-  const userUrls = new Set(userTurns.flatMap(urlsIn));
-  if (urlsIn(prose).some((url) => !userUrls.has(url))) {
+  // Any URL the model could not have seen is one it wrote from memory.
+  if (
+    urlsIn(prose).some((url) => !isKnownUrl({ url, userTurns, searchSources }))
+  ) {
     violations.push('unverified-url');
   }
 
@@ -320,4 +391,30 @@ export function analyzeAssistantTurn({
     gapCount: codeBlocks.join('\n').match(/\?\?/g)?.length ?? 0,
     violations,
   };
+}
+
+/**
+ * Checks each reply of one conversation in order, feeding the earlier modes
+ * into the later checks. `userTurns[i]` is the message `replies[i]` answers.
+ */
+export function analyzeConversation({
+  userTurns,
+  replies,
+  searchSources = [],
+}: {
+  userTurns: string[];
+  replies: string[];
+  searchSources?: SearchSource[];
+}): TurnAnalysis[] {
+  const priorModes: TurnMode[] = [];
+  return replies.map((reply, i) => {
+    const analysis = analyzeAssistantTurn({
+      reply,
+      userTurns: userTurns.slice(0, i + 1),
+      priorModes: [...priorModes],
+      searchSources,
+    });
+    priorModes.push(analysis.mode);
+    return analysis;
+  });
 }

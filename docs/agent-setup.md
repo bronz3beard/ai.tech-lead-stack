@@ -114,7 +114,8 @@ example /tls:plan, /tls:plan-quick, /tls:ask, /tls:aristotle, /tls:code-review, 
 ("use the tech-lead-stack plan skill"); the app fetches it with the get_skill tool.
 Thinking a problem through: /tls:aristotle asks me questions so I work the answer out myself, and gives the direct
 answer as soon as I say "just tell me". It never changes code. The web app has the same skill as its own page,
-/skills/aristotle, which also keeps my past sessions.
+/skills/aristotle, which also keeps my past sessions. At the end of a session in an editor it may ask me how it went
+and record my answer with the record_inquiry_outcome tool: that stores counts for the dashboard, never what I wrote.
 The dev team: you act as the tech lead. You hand it a goal and the standards it must meet; a team of AI roles sizes
 itself to the job, plans, builds and reviews in stages, and stops to ask you only at set checkpoints. You review and
 merge; it never pushes code. Pick the one for your tier: /tls:dev-team-sub-pro, /tls:dev-team-sub-max, /tls:dev-team,
@@ -192,7 +193,8 @@ Settings: `DATABASE_URL`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_GENERAT
 `LOCAL_MODEL_ENDPOINT`, `LOCAL_MODEL_NAME`, `LOCAL_MODEL_CLASS`, `DOWNSTREAM_MCP`, `TLS_ADAPTER`,
 `NEXT_PUBLIC_CHAT_HTML_PREVIEW`, `TLS_HANDOVER_STORE`.
 Toolbox tools: `list_skills`, `get_skills`, `get_skill`, `verify_mission_alignment`, `list_knowledge_items`,
-`read_knowledge_item`, `create_knowledge_item`, `approve_knowledge_item`, `plan_pipeline`, `reflexion_loop`,
+`read_knowledge_item`, `create_knowledge_item`, `approve_knowledge_item`, `plan_pipeline`, `record_inquiry_outcome`,
+`reflexion_loop`,
 `reflexion_loop_sub_max`, `reflexion_loop_sub_pro`, `reflexion_resume`, `reflexion_status`, `repo_map`, `code_search`,
 `read_region`, `apply_patch`.
 Tiers: `local`, `sub-pro`, `sub-max`, `byo`.

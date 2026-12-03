@@ -123,9 +123,11 @@ Slash-command workflows always come from the toolbox. The ClickUp and Figma
 tools only read, and only work when the project has those keys saved. Feature
 discovery streams a planning conversation; its one tool, `write_to_sandbox`,
 runs in your browser (close-up 3). Both routes also read your user and project
-records. The Aristotle page is a second chat that runs one skill with no tools:
-it reads that skill from the toolbox and saves each session, with what a rule
-check found in every reply ([guide](docs/web-app.md)).
+records. The Aristotle page is a second chat that runs one skill with no tools
+(or web search only, when an administrator turns it on): it reads that skill
+from the toolbox and saves each session, with what a rule check found in every
+reply and whether the model ran locally or in the cloud
+([guide](docs/web-app.md)).
 
 ```mermaid
 flowchart LR
@@ -340,6 +342,8 @@ checks the hook rules in `.ai/hooks` and can refuse the call. Knowledge Items
 (KIs) are stored in your home directory, in `~/.gemini/antigravity/knowledge`.
 `verify_mission_alignment` writes `.ai/.mission-alignment.json` into the toolbox
 checkout. `get_*` and `plan_pipeline` calls are recorded as telemetry.
+`record_inquiry_outcome` writes nothing but telemetry: how an Aristotle session
+in your editor ended, as counts, never the conversation.
 
 ```mermaid
 flowchart LR
@@ -356,7 +360,7 @@ flowchart LR
   mcp -->|"reads skills, graph, policies<br/>· writes .mission-alignment.json"| toolbox
   mcp -.->|"reads, if a client project is found"| project
   mcp -->|"reads and writes KIs"| kis
-  mcp -->|"get_* and plan_pipeline<br/>record events"| telemetry
+  mcp -->|"get_*, plan_pipeline and<br/>record_inquiry_outcome<br/>record events"| telemetry
 
   click mcp "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/packages/core/src/mcp-server/index.ts"
 

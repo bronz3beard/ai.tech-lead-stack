@@ -23,6 +23,8 @@ export interface TelemetryOverrides {
   sessionId?: string;
   /** Defaults to 'skill_invocation'. */
   kind?: TelemetryKind;
+  /** Added to the row's metadata beside userName, skillCost and source. */
+  metadata?: Record<string, unknown>;
 }
 
 export interface ITelemetry {
@@ -108,6 +110,7 @@ export class Telemetry implements ITelemetry {
             gitBranch,
             prNumber,
             metadata: {
+              ...overrides?.metadata,
               userName,
               skillCost: skillCost || 'unknown',
               source: 'mcp',

@@ -91,3 +91,31 @@ export async function PATCH(req: Request) {
 
   return NextResponse.json({ outcome: parsed.data.outcome });
 }
+
+/**
+ * Deletes one of the caller's sessions and, by cascade, every message in it.
+ * The session's usage rows (tokens, cost, rule counts) hold no conversation
+ * text and are kept, so spend totals do not change.
+ */
+export async function DELETE(req: Request) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) {
+    return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
+  }
+
+  const sessionId = SessionIdSchema.safeParse(
+    new URL(req.url).searchParams.get('sessionId')
+  );
+  if (!sessionId.success) {
+    return NextResponse.json({ message: 'Invalid sessionId' }, { status: 400 });
+  }
+
+  const { count } = await prisma.maieuticSession.deleteMany({
+    where: { id: sessionId.data, userId: session.user.id },
+  });
+  if (count === 0) {
+    return NextResponse.json({ message: 'Session not found.' }, { status: 404 });
+  }
+
+  return NextResponse.json({ deleted: sessionId.data });
+}

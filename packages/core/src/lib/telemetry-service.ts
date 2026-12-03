@@ -2,7 +2,11 @@ import type { AnalyticsEvent } from '@prisma/client';
 import { displayLabel } from './labels';
 import { prisma } from './prisma';
 import { normalizeProjectName, normalizeSkillName } from './trace-utils';
-import { MODEL_CATALOG, providerOf } from './ai/model-registry';
+import {
+  MODEL_CATALOG,
+  modelLocation,
+  providerOf,
+} from './ai/model-registry';
 import { estimateCostUsd } from './ai/reflexion/pricing';
 
 /**
@@ -58,6 +62,8 @@ function resolveEnvironment(explicit?: string): string {
 
 function resolveProvider(modelId: string): string | null {
   if (modelId === 'unknown-model') return null;
+  // Before the prefix rules: `gpt-oss:120b` runs on the user's machine.
+  if (modelLocation(modelId) === 'local') return 'local';
   try {
     return providerOf(modelId);
   } catch {
@@ -100,8 +106,7 @@ function resolveModel(params: { model?: string; agent?: string }) {
     } else {
       // 3. Accept it as a REAL model id if it matches a known provider prefix
       const isProviderPrefix = /^(claude-|gemini-|gpt-|o[1-9])/i.test(originalModel);
-      const isLocalModel =
-        process.env.LOCAL_MODEL_NAME && originalModel === process.env.LOCAL_MODEL_NAME;
+      const isLocalModel = modelLocation(originalModel) === 'local';
 
       if (isProviderPrefix || isLocalModel) {
         validatedModel = originalModel;
@@ -213,6 +218,8 @@ export class TelemetryService {
           ...params.metadata,
           ...(invalidModelValue && { invalidModel: invalidModelValue }),
           ...(pricingFallback && { pricingFallback: true }),
+          // 'local' | 'cloud' | 'unknown': where the model ran.
+          modelLocation: modelLocation(validatedModel),
           llmCall: params.kind === 'llm_generation',
           userEmail: params.userEmail,
           projectName: normalizedProject,

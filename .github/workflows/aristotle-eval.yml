@@ -1,0 +1,85 @@
+name: Aristotle Eval
+
+# Holds the aristotle-maieutic-engine skill to the claims it makes about itself,
+# against real models. Every run costs model calls, so it is NOT part of CI on
+# push: it runs once a week, and by hand after a change to the skill file.
+on:
+  schedule:
+    - cron: '15 3 * * 1' # Mondays 03:15 UTC
+  workflow_dispatch:
+    inputs:
+      model:
+        description: 'Tutor model id (empty: the web app default)'
+        required: false
+        default: ''
+      surface:
+        description: 'web = the page (no tools note added); plain = the skill as editors and local models get it'
+        type: choice
+        options: [web, plain]
+        default: web
+      runs:
+        description: 'Runs per case (1-20)'
+        required: false
+        default: '3'
+      min_pass_rate:
+        description: 'Share of runs each case must pass (0-1). 0.66 lets 2 of 3 pass.'
+        required: false
+        default: '0.66'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aristotle-eval-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  aristotle-eval:
+    name: Aristotle Eval
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Forks have no model keys; the schedule only makes sense in the home repo.
+    if: github.event_name == 'workflow_dispatch' || github.repository == 'bronz3beard/ai.tech-lead-stack'
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      # Inputs go through the environment, never into the script text.
+      EVAL_MODEL: ${{ inputs.model }}
+      EVAL_SURFACE: ${{ inputs.surface || 'web' }}
+      EVAL_RUNS: ${{ inputs.runs || '3' }}
+      EVAL_MIN_PASS_RATE: ${{ inputs.min_pass_rate || '0.66' }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - name: Get pnpm store directory
+        shell: bash
+        run: |
+          echo "STORE_PATH=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+
+      - name: Setup pnpm cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
+
+      # --strict: a missing key or judge fails the job instead of skipping cases.
+      - name: Run Aristotle Eval
+        shell: bash
+        run: |
+          args=(--strict --surface "$EVAL_SURFACE" --runs "$EVAL_RUNS" --min-pass-rate "$EVAL_MIN_PASS_RATE")
+          if [ -n "$EVAL_MODEL" ]; then args+=(--model "$EVAL_MODEL"); fi
+          pnpm run aristotle:eval -- "${args[@]}"

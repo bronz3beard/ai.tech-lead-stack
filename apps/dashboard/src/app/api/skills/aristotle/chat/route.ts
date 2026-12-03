@@ -4,17 +4,26 @@ import {
   loadAristotleSkill,
 } from '@/lib/aristotle/skill';
 import {
+  createModel,
+  modelLocation,
+  providerOf,
+  webSearchTools,
+} from '@zenithfoundry/tech-lead-stack/ai/model-registry';
+import {
   analyzeAssistantTurn,
   isDirectAnswerRequest,
   TURN_MODES,
+  type SearchSource,
   type TurnMode,
-} from '@/lib/aristotle/turn-analysis';
+} from '@zenithfoundry/tech-lead-stack/aristotle/turn-analysis';
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 import { telemetryService } from '@zenithfoundry/tech-lead-stack/telemetry-service';
+import type { User } from '@prisma/client';
 import {
   createUIMessageStream,
   createUIMessageStreamResponse,
   streamText,
+  type LanguageModel,
   type ModelMessage,
   type UIMessageStreamWriter,
 } from 'ai';
@@ -61,6 +70,23 @@ function lastUserText(
 
 function isTurnMode(value: string | null): value is TurnMode {
   return TURN_MODES.some((mode) => mode === value);
+}
+
+/**
+ * The model for this page. ARISTOTLE_MODEL pins one model for every user (the
+ * floor the eval was passed with); unset, the user's own preferred model is
+ * used, as in Agent Chat. A pinned local model (LOCAL_MODEL_NAME, served at
+ * LOCAL_MODEL_ENDPOINT) needs no key, so it bypasses the per-user key lookup.
+ */
+async function resolveModel(
+  user: User
+): Promise<{ model: LanguageModel; modelId: string }> {
+  const pinned = process.env.ARISTOTLE_MODEL?.trim() || undefined;
+  const model =
+    pinned && providerOf(pinned) === 'local'
+      ? createModel(pinned, '')
+      : await initializeModel(user, pinned);
+  return { model, modelId: typeof model === 'string' ? model : model.modelId };
 }
 
 export async function POST(req: Request) {
@@ -157,24 +183,44 @@ export async function POST(req: Request) {
         let modelId: string | undefined;
 
         try {
-          const model = await initializeModel(user);
-          modelId = typeof model === 'string' ? model : model.modelId;
+          const resolved = await resolveModel(user);
+          modelId = resolved.modelId;
 
-          // No tools: the skill is advisory, and this route gives the model
-          // nothing that can read or change anything.
+          // The skill is advisory: this route never gives the model anything
+          // that can read or change the user's files. The one optional tool is
+          // the vendor's own web search (ARISTOTLE_WEB_SEARCH="true"), which
+          // the vendor runs and bills to the same key; a local model has none.
+          const searchTools =
+            process.env.ARISTOTLE_WEB_SEARCH === 'true'
+              ? webSearchTools(resolved.modelId)
+              : null;
+
           const result = streamText({
-            model,
-            system: await loadAristotleSkill(),
+            model: resolved.model,
+            system: await loadAristotleSkill({ webSearch: searchTools !== null }),
             messages: history,
+            ...(searchTools && { tools: searchTools }),
           });
+          // Keeps the model call running if the browser goes away, so the
+          // reply is still stored and shows up when the session is reopened.
+          void result.consumeStream();
           writer.merge(result.toUIMessageStream());
 
           const reply = await result.text;
+          const searchSources: SearchSource[] = searchTools
+            ? (await result.sources).flatMap((source) =>
+                source.sourceType === 'url'
+                  ? [{ url: source.url, title: source.title }]
+                  : []
+              )
+            : [];
           const analysis = analyzeAssistantTurn({
             reply,
             userTurns,
             priorModes,
+            searchSources,
           });
+          const location = modelLocation(resolved.modelId);
 
           await prisma.maieuticTurn.create({
             data: {
@@ -185,6 +231,8 @@ export async function POST(req: Request) {
               rung: analysis.rung,
               questionCount: analysis.questionCount,
               violations: analysis.violations,
+              model: resolved.modelId,
+              modelLocation: location,
             },
           });
           // Moves the session to the top of the user's list.
@@ -210,10 +258,14 @@ export async function POST(req: Request) {
               reasoningTokens: usage.outputTokenDetails?.reasoningTokens,
               usageFromProvider: true,
               userEmail: user.email ?? undefined,
+              // The telemetry service adds `modelLocation` (local | cloud) to
+              // every row's metadata from the model id.
               metadata: {
                 source: 'aristotle-web',
                 mode: analysis.mode,
                 violations: analysis.violations,
+                webSearch: searchTools !== null,
+                searchSources: searchSources.length,
               },
               actorType: 'HUMAN',
               autonomy: 'DIRECTED',
