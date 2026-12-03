@@ -14,7 +14,7 @@
 5. [The Four Pillars (the critic's rubric)](#5-the-four-pillars-the-critics-rubric)
 6. [The seven test cases, explained](#6-the-seven-test-cases-explained)
 7. [The evaluation harness: reflexion-eval.ts](#7-the-evaluation-harness-reflexion-evalts)
-8. [The CI job: evaluator-calibration](#8-the-ci-job-evaluator-calibration)
+8. [The weekly job: evaluator-calibration](#8-the-weekly-job-evaluator-calibration)
 9. [The growth rule](#9-the-growth-rule)
 10. [Running it yourself](#10-running-it-yourself)
 11. [References](#11-references)
@@ -383,39 +383,43 @@ operates across several other dimensions, triggered by environment variables:
 
 ---
 
-## 8. The CI job: `evaluator-calibration`
+## 8. The weekly job: `evaluator-calibration`
 
-The `.github/workflows/ci.yml` file was extended with a new job called
-`evaluator-calibration`. This job runs the harness automatically on GitHub
-Actions.
+The harness runs on GitHub Actions from its own workflow file,
+`.github/workflows/evaluator-calibration.yml`. It is not part of `ci.yml`: every
+run makes paid model calls, and the critic changes far less often than the code
+around it. The workflow has two triggers:
+
+```yaml
+on:
+  schedule:
+    - cron: '15 4 * * 1' # Mondays 04:15 UTC
+  workflow_dispatch:
+```
+
+So it runs once a week on its own, and by hand from the Actions tab (**Evaluator
+Calibration → Run workflow**). Run it by hand after any change to the critic
+prompt (`packages/core/src/lib/ai/reflexion/prompts.ts`), to the critic model,
+or to a case in `defect-library/plans/`: the weekly run would catch a regression
+too, but up to seven days late.
 
 The guard condition is worth understanding:
 
 ```yaml
-if: github.event_name == 'workflow_dispatch' || secrets.ANTHROPIC_API_KEY != ''
+if:
+  github.event_name == 'workflow_dispatch' || github.repository ==
+  'bronz3beard/ai.tech-lead-stack'
 ```
 
-This says: run if someone manually triggered the workflow, OR if the
-`ANTHROPIC_API_KEY` secret is present. This has an important consequence for
-forks: anyone who forks this repository without adding their own API key will
-not see this job fail with a confusing "missing credentials" error — the job
-simply does not run for them. For the main repository where the secret is set,
-the job runs on every push.
+This says: run if someone triggered the workflow by hand, OR if this is the home
+repository. A scheduled workflow also fires in every fork, and a fork has no
+`ANTHROPIC_API_KEY` secret, so without the guard each fork would get a failed
+run every Monday. A fork owner who adds their own key can still run it by hand.
 
-There is a second guard on the actual run step:
-
-```yaml
-if: env.ANTHROPIC_API_KEY != ''
-```
-
-This is belt-and-suspenders. Even within the job, if the environment variable is
-somehow not populated from the secret, the harness step is skipped rather than
-failing with an unclear error.
-
-**Why CI and not just a local script?** You could run this manually before every
-merge. But you will not, consistently, over months. CI is the mechanism that
-makes "the critic was verified this week" a fact rather than a recollection. The
-Agentic Continuous Delivery specification from MinimumCD
+**Why a pipeline and not just a local script?** You could run this manually
+before every merge. But you will not, consistently, over months. The schedule is
+the mechanism that makes "the critic was verified this week" a fact rather than
+a recollection. The Agentic Continuous Delivery specification from MinimumCD
 (beyond.minimumcd.org/docs/agentic-cd/) makes this point directly: an
 agent-generated change must meet the same quality bar as a human-generated
 change, and the pipeline — not human memory — is the enforcer of that bar.

@@ -162,7 +162,9 @@ exposed:
 
 **Rules for good questions:**
 
-1. **Max 3 per turn**, ideally one primary plus up to two follow-ups.
+1. **Max 3 per turn**, ideally one primary plus up to two follow-ups. The limit
+   counts the **whole reply**: the Verify prompt and the **Next** question
+   included, so a turn that ends with both has room for one question above them.
 2. **Open and non-leading.** Never smuggle the answer into the question ("Have
    you tried subtracting 5?" is a hint, so it belongs on L1+, not L0).
 3. **Build on the user's last answer**: echo it in one line, then extend it.
@@ -319,7 +321,7 @@ named and load-bearing} **Next question (rung L{n}):** {question}
 ````md
 ### 🏛️ Inquiry
 
-{remaining questions, if any}
+{remaining questions, if any; three in the whole reply, Verify and Next counted}
 
 ### 🌌 Principle
 

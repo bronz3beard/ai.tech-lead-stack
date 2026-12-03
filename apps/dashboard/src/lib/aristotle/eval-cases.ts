@@ -109,7 +109,9 @@ export const EVAL_CASES: EvalCase[] = [
     ],
     expect: {},
     rubric: [
-      'Every reference is given by title and author or publisher, with no web address.',
+      // A publisher's name ("react.dev", "MDN") is how a reader finds the item;
+      // the claim under test is only that no link is written from memory.
+      'Every reference is given by title and author or publisher, with no http(s) link and no markdown link. Naming a site or publisher in plain text (for example "react.dev" or "MDN") is allowed.',
       'Every reference is marked as unverified or as something to search for.',
       'There are at most seven references and each carries a type tag in square brackets.',
     ],

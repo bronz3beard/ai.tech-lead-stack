@@ -1,0 +1,57 @@
+name: Evaluator Calibration
+
+# Checks that the reflexion critic still catches every planted defect in
+# defect-library/. Every run costs model calls, so it is NOT part of CI on push:
+# it runs once a week, and by hand after a change to the critic prompt or to a
+# defect-library case.
+on:
+  schedule:
+    - cron: '15 4 * * 1' # Mondays 04:15 UTC, an hour after the Aristotle eval
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evaluator-calibration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  evaluator-calibration:
+    name: Evaluator Calibration
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Forks have no model keys; the schedule only makes sense in the home repo.
+    if: github.event_name == 'workflow_dispatch' || github.repository == 'bronz3beard/ai.tech-lead-stack'
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - name: Get pnpm store directory
+        shell: bash
+        run: |
+          echo "STORE_PATH=$(pnpm store path --silent)" >> "$GITHUB_ENV"
+
+      - name: Setup pnpm cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run Reflexion Eval Harness
+        run: pnpm run reflexion:eval
