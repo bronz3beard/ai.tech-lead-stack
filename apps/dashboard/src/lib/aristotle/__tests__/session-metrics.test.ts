@@ -87,6 +87,31 @@ describe('summarizeSessions', () => {
     expect(metrics.directAnswerSessionRate).toBe(0.5);
     expect(metrics.medianUserTurns).toBe(1.5);
   });
+
+  it('counts replies that were rewritten or cut before they were sent', () => {
+    const metrics = summarizeSessions([
+      {
+        outcome: null,
+        turns: [
+          user(),
+          assistant(),
+          user(),
+          { ...assistant(), draftViolations: ['unverified-url'] },
+          user(),
+          {
+            ...assistant(),
+            draftViolations: ['too-many-questions'],
+            questionsCut: 2,
+          },
+        ],
+      },
+    ]);
+
+    // What was sent broke no rule; two first drafts did.
+    expect(metrics.compliantTurnRate).toBe(1);
+    expect(metrics.rewrittenTurns).toBe(2);
+    expect(metrics.cutTurns).toBe(1);
+  });
 });
 
 const assistantAt = (modelLocation: string | null): TurnForMetrics => ({

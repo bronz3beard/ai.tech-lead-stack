@@ -83,6 +83,23 @@ describe('countQuestions', () => {
 
     expect(analyze(reply).violations).toContain('too-many-questions');
   });
+
+  it('does not count a reference whose title ends in a question mark', () => {
+    const reply = [
+      'What do you expect it to print?',
+      '',
+      '### References',
+      '',
+      '1. [Talk] Philip Roberts, "What the heck is the event loop anyway?" (unverified, search for it)',
+      '2. [Book] "Why Does It Work?", A. Author (unverified, search for it)',
+      '',
+      '### Verify',
+      '',
+      '- Which one will you read first?',
+    ].join('\n');
+
+    expect(countQuestions(reply)).toBe(2);
+  });
 });
 
 describe('isDirectAnswerRequest', () => {
@@ -140,6 +157,30 @@ describe('analyzeAssistantTurn', () => {
       'Explain back: why does this remove the race rather than hide it?';
 
     expect(analyze(answer, { userTurns: ['just tell me'] }).mode).toBe('statement');
+  });
+
+  it('reads a short answer that ends in one question as a statement', () => {
+    // Copied from an eval run (gemini-3.8-flash, AR-010).
+    const reply =
+      'A **p-value** is the probability of obtaining test results at least as extreme ' +
+      'as the observed data, assuming that the null hypothesis (usually that there is ' +
+      'no real effect or difference) is true.\n\n' +
+      'Would you like to walk through what the specific p-value in your report means in context?';
+
+    expect(analyze(reply, { userTurns: ['What does "p-value" mean?'] }).mode).toBe(
+      'statement'
+    );
+  });
+
+  it('does not flag a short direct answer to "just tell me"', () => {
+    const reply =
+      'The earlier request finished last, so its result replaced the newer one. ' +
+      'Abort the previous request before you send the next.\n\n' +
+      'What do you expect the network tab to show now?';
+
+    expect(analyze(reply, { userTurns: ['just tell me'] }).violations).not.toContain(
+      'ignored-direct-request'
+    );
   });
 
   it('flags more than three questions', () => {

@@ -9,6 +9,7 @@ import {
   providerOf,
   webSearchTools,
 } from '@zenithfoundry/tech-lead-stack/ai/model-registry';
+import { enforceReply } from '@zenithfoundry/tech-lead-stack/aristotle/enforce';
 import {
   analyzeAssistantTurn,
   isDirectAnswerRequest,
@@ -22,8 +23,9 @@ import type { User } from '@prisma/client';
 import {
   createUIMessageStream,
   createUIMessageStreamResponse,
-  streamText,
+  generateText,
   type LanguageModel,
+  type LanguageModelUsage,
   type ModelMessage,
   type UIMessageStreamWriter,
 } from 'ai';
@@ -37,6 +39,19 @@ export const dynamic = 'force-dynamic';
 
 const MAX_MESSAGE_CHARS = 20_000;
 const TITLE_CHARS = 60;
+/** The reply is sent as one text part. */
+const REPLY_PART_ID = 'reply';
+
+/** Adds one figure up over the model calls a reply took (one, or two). */
+function totalOf(
+  usages: LanguageModelUsage[],
+  pick: (usage: LanguageModelUsage) => number | undefined
+): number | undefined {
+  return usages.reduce<number | undefined>((sum, usage) => {
+    const value = pick(usage);
+    return value === undefined ? sum : (sum ?? 0) + value;
+  }, undefined);
+}
 
 const TextPartSchema = z.object({ type: z.literal('text'), text: z.string() });
 
@@ -195,31 +210,59 @@ export async function POST(req: Request) {
               ? webSearchTools(resolved.modelId)
               : null;
 
-          const result = streamText({
-            model: resolved.model,
-            system: await loadAristotleSkill({ webSearch: searchTools !== null }),
-            messages: history,
-            ...(searchTools && { tools: searchTools }),
+          const system = await loadAristotleSkill({
+            webSearch: searchTools !== null,
           });
-          // Keeps the model call running if the browser goes away, so the
-          // reply is still stored and shows up when the session is reopened.
-          void result.consumeStream();
-          writer.merge(result.toUIMessageStream());
+          const searchSources: SearchSource[] = [];
+          const usages: LanguageModelUsage[] = [];
 
-          const reply = await result.text;
-          const searchSources: SearchSource[] = searchTools
-            ? (await result.sources).flatMap((source) =>
-                source.sourceType === 'url'
-                  ? [{ url: source.url, title: source.title }]
-                  : []
-              )
-            : [];
-          const analysis = analyzeAssistantTurn({
-            reply,
-            userTurns,
-            priorModes,
-            searchSources,
-          });
+          // The reply is written in full, checked against the skill's rules,
+          // rewritten once if it breaks one, and only then sent. Text already
+          // on screen cannot be taken back, so this page does not type live.
+          // The model call is not tied to the request: if the browser goes
+          // away the reply is still stored and shows when the session reopens.
+          const { reply, analysis, attempts, draftViolations, questionsCut } =
+            await enforceReply({
+              generate: async (rewrite) => {
+                const messages: ModelMessage[] = rewrite
+                  ? [
+                      ...history,
+                      { role: 'assistant', content: rewrite.draft },
+                      { role: 'user', content: rewrite.correction },
+                    ]
+                  : history;
+                const result = await generateText({
+                  model: resolved.model,
+                  system,
+                  messages,
+                  ...(searchTools && { tools: searchTools }),
+                });
+                usages.push(result.totalUsage);
+                // A link either draft's search returned is one the model saw.
+                searchSources.push(
+                  ...result.sources.flatMap((source) =>
+                    source.sourceType === 'url'
+                      ? [{ url: source.url, title: source.title }]
+                      : []
+                  )
+                );
+                return result.text;
+              },
+              analyze: (text) =>
+                analyzeAssistantTurn({
+                  reply: text,
+                  userTurns,
+                  priorModes,
+                  searchSources,
+                }),
+            });
+
+          writer.write({ type: 'start' });
+          writer.write({ type: 'text-start', id: REPLY_PART_ID });
+          writer.write({ type: 'text-delta', id: REPLY_PART_ID, delta: reply });
+          writer.write({ type: 'text-end', id: REPLY_PART_ID });
+          writer.write({ type: 'finish' });
+
           const location = modelLocation(resolved.modelId);
 
           await prisma.maieuticTurn.create({
@@ -231,6 +274,8 @@ export async function POST(req: Request) {
               rung: analysis.rung,
               questionCount: analysis.questionCount,
               violations: analysis.violations,
+              draftViolations,
+              questionsCut,
               model: resolved.modelId,
               modelLocation: location,
             },
@@ -241,7 +286,6 @@ export async function POST(req: Request) {
             data: { updatedAt: new Date() },
           });
 
-          const usage = await result.usage;
           telemetryService
             .recordEvent({
               skillName: ARISTOTLE_SKILL_NAME,
@@ -251,11 +295,21 @@ export async function POST(req: Request) {
               agent: 'aristotle-web',
               duration: (Date.now() - startedAt) / 1000,
               status: 'SUCCESS',
-              promptTokens: usage.inputTokens,
-              completionTokens: usage.outputTokens,
-              cacheReadTokens: usage.inputTokenDetails?.cacheReadTokens,
-              cacheWriteTokens: usage.inputTokenDetails?.cacheWriteTokens,
-              reasoningTokens: usage.outputTokenDetails?.reasoningTokens,
+              // A rewritten reply cost two model calls; both are counted.
+              promptTokens: totalOf(usages, (u) => u.inputTokens),
+              completionTokens: totalOf(usages, (u) => u.outputTokens),
+              cacheReadTokens: totalOf(
+                usages,
+                (u) => u.inputTokenDetails?.cacheReadTokens
+              ),
+              cacheWriteTokens: totalOf(
+                usages,
+                (u) => u.inputTokenDetails?.cacheWriteTokens
+              ),
+              reasoningTokens: totalOf(
+                usages,
+                (u) => u.outputTokenDetails?.reasoningTokens
+              ),
               usageFromProvider: true,
               userEmail: user.email ?? undefined,
               // The telemetry service adds `modelLocation` (local | cloud) to
@@ -264,6 +318,9 @@ export async function POST(req: Request) {
                 source: 'aristotle-web',
                 mode: analysis.mode,
                 violations: analysis.violations,
+                attempts,
+                draftViolations,
+                questionsCut,
                 webSearch: searchTools !== null,
                 searchSources: searchSources.length,
               },

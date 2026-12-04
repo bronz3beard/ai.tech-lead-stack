@@ -12,6 +12,16 @@
  *   pnpm run aristotle:eval -- --surface plain   the skill as editors and local
  *                                                models get it (default: web,
  *                                                the page's no-tools note added)
+ *   pnpm run aristotle:eval -- --no-enforce      grade the model's first drafts as
+ *                                                written. By default the web surface
+ *                                                runs the page's check-and-rewrite
+ *                                                step and reports what it had to fix;
+ *                                                the plain surface never does, as an
+ *                                                editor has no such step (--enforce
+ *                                                turns it on there)
+ *   pnpm run aristotle:eval -- --skill compact   the short variant of the skill
+ *                                                (src/lib/aristotle/skill-compact.md),
+ *                                                which is used by this eval only
  *   pnpm run aristotle:eval -- --runs 5          each case 5 times, pass rate per case
  *   pnpm run aristotle:eval -- --runs 5 --min-pass-rate 0.8
  *   pnpm run aristotle:eval -- --json            machine-readable report
@@ -25,12 +35,19 @@
  * Relative imports only: tsx does not resolve the app's '@/' alias.
  */
 import { modelLocation } from '@zenithfoundry/tech-lead-stack/ai/model-registry';
+import { enforceReply } from '@zenithfoundry/tech-lead-stack/aristotle/enforce';
+import {
+  analyzeAssistantTurn,
+  type TurnMode,
+} from '@zenithfoundry/tech-lead-stack/aristotle/turn-analysis';
 import {
   generateText,
   Output,
   type LanguageModel,
   type ModelMessage,
 } from 'ai';
+import { readFile } from 'fs/promises';
+import { resolve } from 'path';
 import { EVAL_CASES, type EvalCase } from '../src/lib/aristotle/eval-cases';
 import {
   buildJudgePrompt,
@@ -38,12 +55,15 @@ import {
   JUDGE_SYSTEM,
   JudgeVerdictsSchema,
   summarizePassRates,
+  summarizeRepairs,
   summarizeRun,
   type CaseResult,
+  type ReplyRepair,
 } from '../src/lib/aristotle/eval-grading';
 import {
   loadAristotleSkill,
   loadAristotleSkillBody,
+  WEB_SURFACE_NOTE,
 } from '../src/lib/aristotle/skill';
 import {
   buildModel,
@@ -62,6 +82,17 @@ import {
 const SURFACES = ['web', 'plain'] as const;
 type Surface = (typeof SURFACES)[number];
 
+/**
+ * Which skill text the tutor gets.
+ * - full: the shared skill from .ai/skills, as every client gets it.
+ * - compact: a short variant with worked examples, kept beside this eval to
+ *   measure whether a smaller model follows a shorter prompt better. Nothing
+ *   else loads it.
+ */
+const SKILLS = ['full', 'compact'] as const;
+type SkillVariant = (typeof SKILLS)[number];
+const COMPACT_SKILL = resolve(__dirname, '../src/lib/aristotle/skill-compact.md');
+
 const MAX_RUNS = 20;
 
 interface Options {
@@ -69,6 +100,9 @@ interface Options {
   tutorModel?: string;
   judgeModel?: string;
   surface: Surface;
+  skill: SkillVariant;
+  /** Run the page's check-and-rewrite step on every reply before grading. */
+  enforce: boolean;
   runs: number;
   minPassRate: number;
   json: boolean;
@@ -90,6 +124,20 @@ function parseArgs(argv: string[]): Options {
   if (!isSurface(surface)) {
     throw new Error(`--surface must be one of: ${SURFACES.join(', ')}.`);
   }
+  const skill = SKILLS.find((name) => name === (valueOf('--skill') ?? 'full'));
+  if (!skill) {
+    throw new Error(`--skill must be one of: ${SKILLS.join(', ')}.`);
+  }
+  if (argv.includes('--enforce') && argv.includes('--no-enforce')) {
+    throw new Error('Give --enforce or --no-enforce, not both.');
+  }
+  // The page repairs replies and an editor does not, so each surface defaults
+  // to what its users actually receive.
+  const enforce = argv.includes('--enforce')
+    ? true
+    : argv.includes('--no-enforce')
+      ? false
+      : surface === 'web';
   const runs = Number(valueOf('--runs') ?? 1);
   if (!Number.isInteger(runs) || runs < 1 || runs > MAX_RUNS) {
     throw new Error(`--runs must be a whole number from 1 to ${MAX_RUNS}.`);
@@ -104,6 +152,8 @@ function parseArgs(argv: string[]): Options {
     tutorModel: valueOf('--model') ?? process.env.ARISTOTLE_EVAL_MODEL,
     judgeModel: valueOf('--judge') ?? process.env.ARISTOTLE_EVAL_JUDGE_MODEL,
     surface,
+    skill,
+    enforce,
     runs,
     minPassRate,
     json: argv.includes('--json'),
@@ -111,23 +161,82 @@ function parseArgs(argv: string[]): Options {
   };
 }
 
+/**
+ * Writes to stdout and waits until it has been flushed. The script ends with
+ * process.exit, which would cut a report larger than the pipe's buffer short.
+ */
+function writeOut(text: string): Promise<void> {
+  return new Promise((done) => process.stdout.write(`${text}\n`, () => done()));
+}
+
+async function loadSystem({
+  skill,
+  surface,
+}: Pick<Options, 'skill' | 'surface'>): Promise<string> {
+  if (skill === 'full') {
+    return surface === 'plain' ? loadAristotleSkillBody() : loadAristotleSkill();
+  }
+  const compact = (await readFile(COMPACT_SKILL, 'utf8')).trim();
+  return surface === 'plain' ? compact : `${compact}\n\n${WEB_SURFACE_NOTE}`;
+}
+
 async function runCase({
   evalCase,
   system,
   tutor,
   judge,
+  enforce,
 }: {
   evalCase: EvalCase;
   system: string;
   tutor: LanguageModel;
   judge: LanguageModel | null;
+  enforce: boolean;
 }): Promise<CaseResult> {
   const messages: ModelMessage[] = [];
   const replies: string[] = [];
+  const repairs: ReplyRepair[] = [];
+  const priorModes: TurnMode[] = [];
+
+  const ask = async (extra: ModelMessage[] = []) =>
+    (
+      await generateText({
+        model: tutor,
+        system,
+        messages: [...messages, ...extra],
+      })
+    ).text;
 
   for (const userTurn of evalCase.userTurns) {
     messages.push({ role: 'user', content: userTurn });
-    const { text } = await generateText({ model: tutor, system, messages });
+    let text: string;
+
+    if (enforce) {
+      // The same steps, in the same order, as the page's chat route.
+      const userTurns = evalCase.userTurns.slice(0, replies.length + 1);
+      const enforced = await enforceReply({
+        generate: (rewrite) =>
+          ask(
+            rewrite
+              ? [
+                  { role: 'assistant', content: rewrite.draft },
+                  { role: 'user', content: rewrite.correction },
+                ]
+              : []
+          ),
+        analyze: (reply) =>
+          analyzeAssistantTurn({ reply, userTurns, priorModes }),
+      });
+      text = enforced.reply;
+      priorModes.push(enforced.analysis.mode);
+      repairs.push({
+        draftViolations: enforced.draftViolations,
+        questionsCut: enforced.questionsCut,
+      });
+    } else {
+      text = await ask();
+    }
+
     messages.push({ role: 'assistant', content: text });
     replies.push(text);
   }
@@ -143,7 +252,7 @@ async function runCase({
       ).output
     : null;
 
-  return gradeCase({ evalCase, replies, verdicts });
+  return gradeCase({ evalCase, replies, verdicts, repairs });
 }
 
 async function main(): Promise<number> {
@@ -177,23 +286,28 @@ async function main(): Promise<number> {
     if (options.strict) return 1;
   }
 
-  const system =
-    options.surface === 'plain'
-      ? await loadAristotleSkillBody()
-      : await loadAristotleSkill();
+  const system = await loadSystem(options);
   const tutor = buildModel(tutorModel);
   const judge = judgeModel ? buildModel(judgeModel) : null;
   const tutorLocation = modelLocation(tutorModel);
   log(
     `Tutor: ${tutorModel} (${tutorLocation}) · Judge: ${judgeModel ?? 'none'} · ` +
-      `Surface: ${options.surface} · Runs per case: ${options.runs}\n`
+      `Surface: ${options.surface} · Skill: ${options.skill} · ` +
+      `Check and rewrite: ${options.enforce ? 'on' : 'off'} · ` +
+      `Runs per case: ${options.runs}\n`
   );
 
   // One call at a time keeps provider rate limits out of the results.
   const results: CaseResult[] = [];
   for (const evalCase of cases) {
     for (let run = 1; run <= options.runs; run++) {
-      const result = await runCase({ evalCase, system, tutor, judge });
+      const result = await runCase({
+        evalCase,
+        system,
+        tutor,
+        judge,
+        enforce: options.enforce,
+      });
       results.push(result);
       const runLabel = options.runs > 1 ? `  run ${run}/${options.runs}` : '';
       log(
@@ -205,21 +319,25 @@ async function main(): Promise<number> {
 
   const summary = summarizeRun(results);
   const passRates = summarizePassRates(results);
+  const repairs = options.enforce ? summarizeRepairs(results) : null;
   const belowBar = passRates.filter(
     (entry) => entry.passRate < options.minPassRate
   );
 
   if (options.json) {
-    console.log(
+    await writeOut(
       JSON.stringify(
         {
           tutorModel,
           tutorLocation,
           judgeModel,
           surface: options.surface,
+          skill: options.skill,
+          enforced: options.enforce,
           runsPerCase: options.runs,
           minPassRate: options.minPassRate,
           summary,
+          repairs,
           passRates,
           results,
         },
@@ -236,6 +354,16 @@ async function main(): Promise<number> {
           log(`        ${count}x ${failure}`);
         }
       }
+    }
+    if (repairs) {
+      const broken = Object.entries(repairs.draftViolationCounts)
+        .map(([rule, count]) => `${rule} ${count}`)
+        .join(', ');
+      log(
+        `\nCheck and rewrite: ${repairs.rewritten} of ${repairs.replies} replies ` +
+          `had a first draft that broke a rule${broken ? ` (${broken})` : ''}; ` +
+          `${repairs.cut} still needed a question cut by code.`
+      );
     }
     log(
       `\n${summary.passed}/${summary.total} runs passed` +

@@ -23,6 +23,10 @@ export interface TurnForMetrics {
   directAnswerRequest: boolean;
   /** Assistant turns: 'local' | 'cloud'. Null on turns stored before this existed. */
   modelLocation?: string | null;
+  /** Assistant turns: rules the first draft broke before it was rewritten. */
+  draftViolations?: string[];
+  /** Assistant turns: questions code removed to hold the limit of three. */
+  questionsCut?: number;
 }
 
 export interface SessionForMetrics {
@@ -44,6 +48,13 @@ export interface AristotleMetrics {
   /** Share of assistant turns that broke none of the skill's rules. */
   compliantTurnRate: number | null;
   violationCounts: Record<string, number>;
+  /**
+   * Replies whose first draft broke a rule, so the model was asked to rewrite
+   * it. `violationCounts` describes what was sent; this is the model unaided.
+   */
+  rewrittenTurns: number;
+  /** Replies where code removed a question even after the rewrite. */
+  cutTurns: number;
   /** Share of sessions where the user asked to skip the questions. */
   directAnswerSessionRate: number | null;
   medianUserTurns: number | null;
@@ -235,6 +246,11 @@ export function summarizeSessions(
       assistantTurns.length
     ),
     violationCounts,
+    rewrittenTurns: assistantTurns.filter(
+      (turn) => (turn.draftViolations?.length ?? 0) > 0
+    ).length,
+    cutTurns: assistantTurns.filter((turn) => (turn.questionsCut ?? 0) > 0)
+      .length,
     directAnswerSessionRate: rate(directAnswerSessions, sessions.length),
     medianUserTurns: median(userTurnsPerSession),
   };

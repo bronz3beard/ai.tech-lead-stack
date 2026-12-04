@@ -43,7 +43,7 @@ export const MAX_CONSECUTIVE_DISCOVERY_TURNS = 4;
  */
 const DISCOVERY_MAX_STATEMENT_CHARS = 300;
 
-const REFERENCE_TAGS = [
+export const REFERENCE_TAGS = [
   '[GitHub]',
   '[Research Paper]',
   '[Official Docs]',
@@ -88,38 +88,24 @@ export function splitCodeBlocks(text: string): {
 } {
   const proseLines: string[] = [];
   const codeBlocks: string[] = [];
-  let fence: string | null = null;
-  let current: string[] = [];
+  let current: string[] | null = null;
 
-  for (const line of text.split('\n')) {
-    const marker = line.trim().match(/^(`{3,}|~{3,})/)?.[1];
-
-    if (fence === null) {
-      if (marker) {
-        fence = marker;
-        current = [];
-      } else {
-        proseLines.push(line);
-      }
-      continue;
-    }
-
-    const closes =
-      marker !== undefined &&
-      marker[0] === fence[0] &&
-      marker.length >= fence.length &&
-      line.trim() === marker;
-    if (closes) {
+  for (const { line, kind } of scanLines(text)) {
+    if (kind === 'prose') {
+      proseLines.push(line);
+    } else if (kind === 'code') {
+      current?.push(line);
+    } else if (current === null) {
+      current = [];
+    } else {
       codeBlocks.push(current.join('\n'));
       proseLines.push(CODE_PLACEHOLDER);
-      fence = null;
-    } else {
-      current.push(line);
+      current = null;
     }
   }
 
   // A reply cut off mid-block still counts as a block.
-  if (fence !== null) {
+  if (current !== null) {
     codeBlocks.push(current.join('\n'));
     proseLines.push(CODE_PLACEHOLDER);
   }
@@ -127,12 +113,41 @@ export function splitCodeBlocks(text: string): {
   return { prose: proseLines.join('\n'), codeBlocks };
 }
 
-function withoutInlineCode(prose: string): string {
+export type LineKind = 'prose' | 'fence' | 'code';
+
+/**
+ * Labels each line of a reply: prose, a fence line that opens or closes a code
+ * block, or a line inside one. A block left open runs to the end of the reply.
+ */
+export function scanLines(text: string): { line: string; kind: LineKind }[] {
+  let fence: string | null = null;
+
+  return text.split('\n').map((line) => {
+    const marker = line.trim().match(/^(`{3,}|~{3,})/)?.[1];
+
+    if (fence === null) {
+      if (!marker) return { line, kind: 'prose' };
+      fence = marker;
+      return { line, kind: 'fence' };
+    }
+
+    const closes =
+      marker !== undefined &&
+      marker[0] === fence[0] &&
+      marker.length >= fence.length &&
+      line.trim() === marker;
+    if (!closes) return { line, kind: 'code' };
+    fence = null;
+    return { line, kind: 'fence' };
+  });
+}
+
+export function withoutInlineCode(prose: string): string {
   return prose.replace(/`[^`\n]*`/g, '');
 }
 
 /** Question marks that end a clause; `??` and `?!` count once. */
-function questionMarks(text: string): number {
+export function questionMarks(text: string): number {
   return text.match(/\?+(?=[\s"'”’)\]*_!.,:;]|$)/g)?.length ?? 0;
 }
 
@@ -141,13 +156,47 @@ function questionMarks(text: string): number {
  * question marks it holds: the skill's own template gives a turn three numbered
  * slots, and "What does scale mean? More users, or more data?" in one slot is
  * one question with a prompt, not two. Outside a list, each question mark that
- * ends a clause counts.
+ * ends a clause counts. A reference is a citation, not a question, even when
+ * its title ends in a question mark ("What the heck is the event loop anyway?").
  */
 export function countQuestions(prose: string): number {
-  return proseItems(withoutInlineCode(prose)).reduce((sum, item) => {
-    const marks = questionMarks(item);
-    return sum + (LIST_ITEM.test(item) ? Math.min(marks, 1) : marks);
-  }, 0);
+  return questionGroups(prose.split('\n')).reduce(
+    (sum, group) => sum + group.questions,
+    0
+  );
+}
+
+/** One item of prose and how many questions it counts for. */
+export interface QuestionGroup {
+  /** Indices of this item's lines, in the lines given. */
+  lines: number[];
+  /** 0 for an item that asks nothing, and for a reference. */
+  questions: number;
+  listItem: boolean;
+}
+
+/**
+ * The counting rule itself, item by item, so that the code which cuts
+ * questions (question-cap.ts) removes exactly what this counts.
+ */
+export function questionGroups(lines: string[]): QuestionGroup[] {
+  let inReferences = false;
+
+  return groupLines(lines).map((indices) => {
+    const first = lines[indices[0]];
+    if (isHeading(first)) inReferences = /references?/i.test(first);
+
+    const listItem = isListItem(first);
+    const marks = questionMarks(
+      withoutInlineCode(indices.map((i) => lines[i].trim()).join(' '))
+    );
+    const asks = listItem ? Math.min(marks, 1) : marks;
+    return {
+      lines: indices,
+      questions: listItem && inReferences ? 0 : asks,
+      listItem,
+    };
+  });
 }
 
 /**
@@ -155,36 +204,60 @@ export function countQuestions(prose: string): number {
  * lines), or a heading.
  */
 function proseItems(prose: string): string[] {
-  const items: string[] = [];
-  let current: string[] = [];
+  const lines = prose.split('\n');
+  return groupLines(lines).map((group) =>
+    group.map((i) => lines[i].trim()).join(' ')
+  );
+}
+
+/** True for a line that starts a numbered or bulleted list item. */
+export function isListItem(line: string): boolean {
+  return LIST_ITEM.test(line);
+}
+
+/** True for a markdown heading line. */
+export function isHeading(line: string): boolean {
+  return HEADING.test(line.trim());
+}
+
+/**
+ * The same grouping as `proseItems`, as line indices: each group is one item.
+ * Blank lines belong to no group.
+ */
+export function groupLines(lines: string[]): number[][] {
+  const groups: number[][] = [];
+  let current: number[] = [];
   const flush = () => {
-    if (current.length > 0) items.push(current.join(' '));
+    if (current.length > 0) groups.push(current);
     current = [];
   };
 
-  for (const line of prose.split('\n')) {
-    const trimmed = line.trim();
-    if (trimmed === '') {
+  lines.forEach((line, i) => {
+    if (line.trim() === '') {
       flush();
-    } else if (HEADING.test(trimmed)) {
+    } else if (isHeading(line)) {
       // A heading is always its own item, even with text on the next line.
       flush();
-      items.push(trimmed);
-    } else if (LIST_ITEM.test(line)) {
+      groups.push([i]);
+    } else if (isListItem(line)) {
       flush();
-      current.push(trimmed);
+      current.push(i);
     } else {
-      current.push(trimmed);
+      current.push(i);
     }
-  }
+  });
   flush();
-  return items;
+  return groups;
 }
 
-function statementChars(prose: string): number {
-  return proseItems(withoutInlineCode(prose))
-    .filter((item) => !item.includes('?') && item !== CODE_PLACEHOLDER)
-    .reduce((sum, item) => sum + item.length, 0);
+/** How much of the prose states something and how much of it asks. */
+function proseChars(prose: string): { statement: number; question: number } {
+  const chars = { statement: 0, question: 0 };
+  for (const item of proseItems(withoutInlineCode(prose))) {
+    if (item === CODE_PLACEHOLDER) continue;
+    chars[item.includes('?') ? 'question' : 'statement'] += item.length;
+  }
+  return chars;
 }
 
 /** List items under a heading that names references, up to the next heading. */
@@ -249,9 +322,13 @@ function classifyMode({
 }): TurnMode {
   if (hasPseudocode || referenceCount > 0) return 'blueprint';
   if (/illuminating principle/i.test(prose)) return 'guided';
+  // A short answer that ends in one question (a definition, "yes, that is
+  // right") is an answer: the asking must outweigh the stating.
+  const { statement, question } = proseChars(prose);
   if (
     questionCount > 0 &&
-    statementChars(prose) <= DISCOVERY_MAX_STATEMENT_CHARS
+    statement <= DISCOVERY_MAX_STATEMENT_CHARS &&
+    statement < question
   ) {
     return 'discovery';
   }

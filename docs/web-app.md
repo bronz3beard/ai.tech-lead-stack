@@ -103,10 +103,11 @@ Point every MCP server whose usage you want to see at the same `DATABASE_URL`.
 ## Aristotle: the page for one skill
 
 `/skills/aristotle` is a chat page for signed-in users. It runs one skill, the
-Aristotle Maieutic Engine: it asks questions so you work the answer out
-yourself, and gives the direct answer when you say "just tell me". On this page
-it cannot read your code or change anything. It has no tools at all unless an
-administrator turns on web search (see [Page settings](#page-settings)).
+Aristotle Maieutic Engine, on any subject, code or not: it asks one question at
+a time so you work the answer out yourself, answers a plain lookup directly, and
+gives the full answer when you say "just tell me". On this page it cannot read
+your code or change anything. It has no tools at all unless an administrator
+turns on web search (see [Page settings](#page-settings)).
 
 ### The same skill everywhere
 
@@ -164,7 +165,7 @@ Run `pnpm run db:migrate` to create its two tables and their later columns.
 | Where                       | What                                                                                             |
 | :-------------------------- | :----------------------------------------------------------------------------------------------- |
 | `MaieuticSession`           | One row per conversation, with the user's own verdict and, once audited, a second model's        |
-| `MaieuticTurn`              | Every message; for each reply, what the rule check found, the model, and `local` or `cloud`      |
+| `MaieuticTurn`              | Every message; for each reply, what the rule check found, what its first draft broke, the model  |
 | `AnalyticsEvent` (existing) | Tokens and cost per reply, and editor outcomes, under the skill name `aristotle-maieutic-engine` |
 
 After a reply, the user can mark the session **I worked it out**, **I needed the
@@ -173,8 +174,12 @@ verdicts and the rule checks into rates, and counts sessions on a cloud and on a
 local model. Admins see every user's sessions; everyone else sees their own.
 Admins also get an **Aristotle** panel on `/dashboard`: the same rates split by
 web page or editor and by cloud or local model, how often editors loaded the
-skill, the rules broken most often, and how often the audit below agrees with
-the users.
+skill, how many replies the page rewrote before sending, the rules broken most
+often, and how often the audit below agrees with the users.
+
+The verdict is the user's own report of how the session went. Treat it as a
+measure of satisfaction: studies of AI tutors find that what people say they
+learned does not track what a test shows they learned.
 
 A reply is stored even if the browser is closed while it is being written; it is
 there when the session is reopened.
@@ -186,7 +191,40 @@ neither the user nor a search supplied, has a code block of 40 lines or more,
 leaves a heading empty, answers "just tell me" with more questions, or asks
 questions only for a fifth turn in a row. A numbered or bulleted item counts as
 one question however many question marks it holds, because the skill's own
-template asks for up to three numbered questions.
+template gives a clarifying turn up to three numbered questions. A reference is
+never a question, even when its title ends in a question mark, and neither is
+anything inside a code block. A reply counts as "questions only" when it asks
+more than it states: a short answer that ends in one question, such as a
+definition or "yes, that is right", is an answer.
+
+The counter is tested against replies that real models wrote
+(`packages/core/src/lib/aristotle/__tests__/fixtures/real-replies.json`), each
+with its questions counted by reading it, not by running the counter. When you
+see the counter get a reply wrong, add that reply and its count there before
+changing the rule.
+
+### Holding replies to the rules
+
+Telling a model a rule does not guarantee it. So the page checks every reply
+before the user sees it (`packages/core/src/lib/aristotle/enforce.ts`):
+
+1. The model writes the reply in full and the rule check runs on it.
+2. If it breaks a rule, the model is told which and asked once to write it
+   again. The rewrite is used unless it breaks more rules than the first draft.
+3. If the result still asks more than three questions, code removes every
+   question past the third (`question-cap.ts`): whole list items or whole
+   sentences, nothing reworded, code blocks untouched.
+
+Step 3 is the only guarantee: no reply from this page asks more than three
+questions. The other rules get one retry and are recorded if they survive it.
+
+The cost is that the page no longer types the reply out as it is written: text
+already on screen cannot be taken back, so the reply appears complete. A reply
+that needed a rewrite takes two model calls, and both are counted in its usage
+row. Each reply's row keeps what its first draft broke and how many questions
+were cut, so the panel shows how the model does unaided as well as what was
+sent. Editors and terminal agents have no such step: there the skill's text is
+all there is.
 
 ### Deleting conversations
 
@@ -227,6 +265,8 @@ pnpm run aristotle:eval -- --strict        # fail, not skip, when a key is missi
 pnpm run aristotle:eval -- --runs 5        # each case 5 times, pass rate per case
 pnpm run aristotle:eval -- --runs 5 --min-pass-rate 0.8
 pnpm run aristotle:eval -- --surface plain # the skill as editors and local models get it
+pnpm run aristotle:eval -- --no-enforce    # grade first drafts, without the page's rewrite step
+pnpm run aristotle:eval -- --skill compact # the short variant of the skill (this eval only)
 pnpm run aristotle:eval -- --model claude-sonnet-5-5   # compare models
 ```
 
@@ -244,10 +284,28 @@ no-tools note). Each case names the claim in the skill it tests. Replies are
 graded twice: by the rule check above, and by a second model from a different
 vendor that answers yes or no to the statements listed in the case.
 
+The cases are not all about code. Nine use software questions and six use other
+subjects (a statistics definition, algebra, an essay, the seasons, a pricing
+decision, a history thesis), because the skill is for any subject and a model
+chosen on coding cases alone is chosen on coding.
+
 `--surface plain` leaves the page's note out, so the model gets exactly what
 `get_skill` serves to an editor or a local model. The eval gives the model no
 tools on either surface, so `plain` measures a model that has to ask the user to
 paste what it cannot see.
+
+On the web surface the eval runs the page's
+[check-and-rewrite step](#holding-replies-to-the-rules) on every reply, so it
+grades what a user would receive, and prints how many first drafts broke a rule
+and how many replies still needed a question cut. That first-draft figure is the
+model's own rule-keeping; use it to compare models. `--no-enforce` grades the
+first drafts as written. The plain surface never runs the step, as an editor has
+none (`--enforce` turns it on there).
+
+`--skill compact` swaps the skill for a short variant with worked examples
+(`src/lib/aristotle/skill-compact.md`, about 900 tokens against about 5,400). It
+exists to measure whether a smaller local model follows a short prompt better
+than the full one. Only this eval loads it: no page, editor or MCP tool does.
 
 Model output varies between runs, so one run says little. `--runs N` repeats
 every case and prints a pass rate per case with each failure and how often it
@@ -255,7 +313,7 @@ happened: a case that fails one run in five is noise, one that fails five in
 five is a defect. The command exits with an error when any case's pass rate is
 below `--min-pass-rate` (default 1: every run must pass).
 
-It makes paid model calls (about 25 for one run of every case) and needs at
+It makes paid model calls (about 40 for one run of every case) and needs at
 least one of `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` or `OPENAI_API_KEY`; two
 vendors are needed for the second-model grading. When you change the skill file,
 run it before and after.

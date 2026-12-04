@@ -93,7 +93,8 @@ export function AristotlePanel({ report }: { report: AristotleMetricsReport }) {
         <p className="text-slate-400">
           Every user, all time
           {report.capped ? ' (newest 1,000 web sessions)' : ''}. Not affected
-          by the filters above. Verdicts are the users&apos; own.{' '}
+          by the filters above. Verdicts are what users said about their own
+          session: a measure of satisfaction, not of what they learned.{' '}
           <Link href="/skills/aristotle" className="text-indigo-400 underline">
             Open Aristotle
           </Link>
@@ -114,10 +115,10 @@ export function AristotlePanel({ report }: { report: AristotleMetricsReport }) {
                   With a verdict
                 </TableHead>
                 <TableHead className="text-slate-300 font-semibold text-right">
-                  Got to an answer
+                  Said they got an answer
                 </TableHead>
                 <TableHead className="text-slate-300 font-semibold text-right">
-                  Worked it out themselves
+                  Said they worked it out
                 </TableHead>
                 <TableHead className="text-slate-300 font-semibold text-right">
                   Replies checked
@@ -185,6 +186,16 @@ export function AristotlePanel({ report }: { report: AristotleMetricsReport }) {
               {report.judge.audited === 0
                 ? 'No session audited yet (pnpm run aristotle:audit)'
                 : `${report.judge.agreed} of ${report.judge.audited} (${percent(report.judge.agreementRate)})`}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-slate-400">
+              Web replies rewritten before sending
+            </dt>
+            <dd className="text-slate-200">
+              {report.metrics.assistantTurns === 0
+                ? 'No reply recorded yet'
+                : `${report.metrics.rewrittenTurns} of ${report.metrics.assistantTurns} · ${report.metrics.cutTurns} had a question cut by code`}
             </dd>
           </div>
           <div>

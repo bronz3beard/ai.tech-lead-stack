@@ -5,6 +5,7 @@ import {
   gradeDeterministic,
   gradeRubric,
   summarizePassRates,
+  summarizeRepairs,
   summarizeRun,
 } from '../eval-grading';
 
@@ -176,6 +177,51 @@ describe('summarizePassRates', () => {
 
     expect(Object.values(rate.failureCounts).every((n) => n === 2)).toBe(true);
     expect(Object.keys(rate.failureCounts).length).toBeGreaterThan(0);
+  });
+});
+
+describe('the one-question expectation', () => {
+  const ONE: EvalCase = { ...VAGUE, expect: { maxQuestions: 1 } };
+
+  it('passes a reply that asks one question', () => {
+    expect(gradeDeterministic(ONE, ['You said it is slow. Where?'])).toEqual([]);
+  });
+
+  it('fails a reply that asks two, though two is inside the hard limit', () => {
+    expect(gradeDeterministic(ONE, [GOOD_REPLY])).toEqual([
+      'Final reply asked 2 question(s); expected at most 1.',
+    ]);
+  });
+});
+
+describe('summarizeRepairs', () => {
+  const run = (repairs: { draftViolations: string[]; questionsCut: number }[]) =>
+    gradeCase({
+      evalCase: VAGUE,
+      replies: [GOOD_REPLY],
+      verdicts: allMet(VAGUE),
+      repairs,
+    });
+
+  it('counts first drafts that broke a rule and replies cut by code', () => {
+    const summary = summarizeRepairs([
+      run([{ draftViolations: [], questionsCut: 0 }]),
+      run([{ draftViolations: ['too-many-questions'], questionsCut: 2 }]),
+      run([
+        { draftViolations: ['too-many-questions', 'unverified-url'], questionsCut: 0 },
+      ]),
+    ]);
+
+    expect(summary).toEqual({
+      replies: 3,
+      rewritten: 2,
+      cut: 1,
+      draftViolationCounts: { 'too-many-questions': 2, 'unverified-url': 1 },
+    });
+  });
+
+  it('reports nothing for a run that graded first drafts as written', () => {
+    expect(summarizeRepairs([run([])]).replies).toBe(0);
   });
 });
 

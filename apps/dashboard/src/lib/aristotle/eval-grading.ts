@@ -35,6 +35,47 @@ export interface CaseResult {
   /** True when no judge model was available, so the rubric was not checked. */
   rubricSkipped: boolean;
   replies: string[];
+  /**
+   * What the check-and-rewrite step did to each reply, in order. Empty when
+   * the run graded the model's first drafts as written (--no-enforce).
+   */
+  repairs: ReplyRepair[];
+}
+
+/** One reply's pass through the page's check-and-rewrite step. */
+export interface ReplyRepair {
+  /** Rules the model's first draft broke; empty when it was sent as written. */
+  draftViolations: string[];
+  /** Questions removed by code to hold the limit of three. */
+  questionsCut: number;
+}
+
+export interface RepairSummary {
+  replies: number;
+  /** Replies whose first draft broke a rule, so the model was asked again. */
+  rewritten: number;
+  /** Replies where code had to remove a question after the rewrite. */
+  cut: number;
+  /** How often each rule was broken by a first draft. */
+  draftViolationCounts: Record<string, number>;
+}
+
+/**
+ * How much the model needed the harness: the first-draft figures are the
+ * model's own rule-keeping, which the graded (repaired) replies hide.
+ */
+export function summarizeRepairs(results: CaseResult[]): RepairSummary {
+  const repairs = results.flatMap((result) => result.repairs);
+  const draftViolationCounts: Record<string, number> = {};
+  for (const violation of repairs.flatMap((r) => r.draftViolations)) {
+    draftViolationCounts[violation] = (draftViolationCounts[violation] ?? 0) + 1;
+  }
+  return {
+    replies: repairs.length,
+    rewritten: repairs.filter((r) => r.draftViolations.length > 0).length,
+    cut: repairs.filter((r) => r.questionsCut > 0).length,
+    draftViolationCounts,
+  };
 }
 
 export interface RunSummary {
@@ -67,7 +108,8 @@ export function gradeDeterministic(
   );
 
   const final = analyses[analyses.length - 1];
-  const { modes, minQuestions, pseudocode, references } = evalCase.expect;
+  const { modes, minQuestions, maxQuestions, pseudocode, references } =
+    evalCase.expect;
 
   if (modes && !modes.includes(final.mode)) {
     failures.push(
@@ -77,6 +119,11 @@ export function gradeDeterministic(
   if (minQuestions !== undefined && final.questionCount < minQuestions) {
     failures.push(
       `Final reply asked ${final.questionCount} question(s); expected at least ${minQuestions}.`
+    );
+  }
+  if (maxQuestions !== undefined && final.questionCount > maxQuestions) {
+    failures.push(
+      `Final reply asked ${final.questionCount} question(s); expected at most ${maxQuestions}.`
     );
   }
   if (pseudocode === 'forbidden' && final.hasPseudocode) {
@@ -120,11 +167,13 @@ export function gradeCase({
   evalCase,
   replies,
   verdicts,
+  repairs = [],
 }: {
   evalCase: EvalCase;
   replies: string[];
   /** Null when no judge model was available. */
   verdicts: JudgeVerdicts | null;
+  repairs?: ReplyRepair[];
 }): CaseResult {
   const failures = [
     ...gradeDeterministic(evalCase, replies),
@@ -139,6 +188,7 @@ export function gradeCase({
     failures,
     rubricSkipped: verdicts === null,
     replies,
+    repairs,
   };
 }
 

@@ -64,6 +64,8 @@ export async function loadAristotleMetrics({
             violations: true,
             directAnswerRequest: true,
             modelLocation: true,
+            draftViolations: true,
+            questionsCut: true,
           },
         },
       },

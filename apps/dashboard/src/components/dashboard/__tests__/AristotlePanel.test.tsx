@@ -77,6 +77,28 @@ describe('AristotlePanel', () => {
     expect(screen.getByText(/No session audited yet/)).toBeInTheDocument();
   });
 
+  it('shows how many web replies the page rewrote before sending', () => {
+    const repaired: SessionForMetrics = {
+      outcome: null,
+      turns: [
+        { role: 'assistant', violations: [], directAnswerRequest: false },
+        {
+          role: 'assistant',
+          violations: [],
+          directAnswerRequest: false,
+          draftViolations: ['too-many-questions'],
+          questionsCut: 1,
+        },
+      ],
+    };
+
+    render(<AristotlePanel report={reportOf([repaired])} />);
+
+    expect(
+      screen.getByText('1 of 2 · 1 had a question cut by code')
+    ).toBeInTheDocument();
+  });
+
   it('counts editor skill loads by where the model ran', () => {
     render(
       <AristotlePanel
