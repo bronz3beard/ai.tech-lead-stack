@@ -49,14 +49,14 @@
     "prepare": "pnpm run mcp:build"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "^4.0.113",
-    "@ai-sdk/google": "^4.0.130",
-    "@ai-sdk/openai": "^4.0.127",
+    "@ai-sdk/anthropic": "^4.0.71",
+    "@ai-sdk/google": "^4.0.87",
+    "@ai-sdk/openai": "^4.0.83",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "adm-zip": "^0.6.1",
-    "ai": "7.0.187",
+    "ai": "7.0.127",
     "dotenv": "^18.0.10",
     "gray-matter": "^4.0.3",
     "js-yaml": "^5.5.0",
