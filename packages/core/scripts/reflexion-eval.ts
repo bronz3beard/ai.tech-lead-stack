@@ -7,6 +7,7 @@ import fs from 'fs';
 import matter from 'gray-matter';
 import path from 'path';
 import { MODELS } from '../src/lib/ai/constants';
+import { anthropicBaseUrl } from '../src/lib/ai/model-registry';
 import {
   runReflexion,
   type ReflexionRunner,
@@ -48,7 +49,9 @@ export function buildCriticRunner() {
     return null; // Gracefully degrade if no keys
   }
 
-  const anthropic = claudeKey ? createAnthropic({ apiKey: claudeKey }) : null;
+  const anthropic = claudeKey
+    ? createAnthropic({ apiKey: claudeKey, baseURL: anthropicBaseUrl() })
+    : null;
   const google = geminiKey
     ? createGoogleGenerativeAI({ apiKey: geminiKey })
     : null;

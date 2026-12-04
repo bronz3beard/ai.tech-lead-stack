@@ -1,6 +1,115 @@
 import { MODELS } from '../constants';
-import { MODEL_CATALOG, catalogEntry, providerOf } from '../model-registry';
+import {
+  MODEL_CATALOG,
+  anthropicBaseUrl,
+  catalogEntry,
+  modelLocation,
+  providerOf,
+  webSearchTools,
+} from '../model-registry';
 import { PRICE_PER_MTOK } from '../reflexion/pricing';
+
+describe('modelLocation', () => {
+  const saved = process.env.LOCAL_MODEL_NAME;
+  afterEach(() => {
+    if (saved === undefined) delete process.env.LOCAL_MODEL_NAME;
+    else process.env.LOCAL_MODEL_NAME = saved;
+  });
+
+  it.each(['claude-sonnet-5-5', 'gemini-3.8-flash', 'gpt-6.1-sol'])(
+    'reads %s as a cloud model',
+    (id) => {
+      expect(modelLocation(id)).toBe('cloud');
+    }
+  );
+
+  it.each(['gpt-oss:120b', 'qwen3.5:4b', 'llama3.1:latest'])(
+    'reads the tagged id %s as local with no local settings at all',
+    (id) => {
+      delete process.env.LOCAL_MODEL_NAME;
+
+      expect(modelLocation(id)).toBe('local');
+    }
+  );
+
+  it('reads the configured local model as local even without a tag', () => {
+    process.env.LOCAL_MODEL_NAME = 'my-finetune';
+
+    expect(modelLocation('my-finetune')).toBe('local');
+  });
+
+  it('reads a model served from a model server cloud tag as cloud', () => {
+    expect(modelLocation('gpt-oss:120b-cloud')).toBe('cloud');
+  });
+
+  it('does not guess for a hosted id with a bare revision or an unknown name', () => {
+    expect(modelLocation('anthropic.claude-sonnet-v2:0')).toBe('unknown');
+    expect(modelLocation('Cursor')).toBe('unknown');
+    expect(modelLocation(undefined)).toBe('unknown');
+  });
+
+  it('does not read an id with two colons or an empty tag as local', () => {
+    expect(modelLocation('a:b:c')).toBe('unknown');
+    expect(modelLocation('qwen3.5:')).toBe('unknown');
+  });
+
+  it('answers at once for a very long id an editor might send', () => {
+    const started = Date.now();
+
+    expect(modelLocation(`0:${'a'.repeat(100_000)}!`)).toBe('unknown');
+    expect(Date.now() - started).toBeLessThan(500);
+  });
+});
+
+describe('webSearchTools', () => {
+  const saved = {
+    endpoint: process.env.LOCAL_MODEL_ENDPOINT,
+    name: process.env.LOCAL_MODEL_NAME,
+  };
+  afterEach(() => {
+    if (saved.endpoint === undefined) delete process.env.LOCAL_MODEL_ENDPOINT;
+    else process.env.LOCAL_MODEL_ENDPOINT = saved.endpoint;
+    if (saved.name === undefined) delete process.env.LOCAL_MODEL_NAME;
+    else process.env.LOCAL_MODEL_NAME = saved.name;
+  });
+
+  it.each([
+    ['claude-sonnet-5-5', 'web_search'],
+    ['gemini-3.8-flash', 'google_search'],
+    ['gpt-6.1-sol', 'web_search'],
+  ])('gives %s its vendor search under the name that vendor expects', (id, key) => {
+    expect(Object.keys(webSearchTools(id) ?? {})).toEqual([key]);
+  });
+
+  it('gives a local model no search tool', () => {
+    process.env.LOCAL_MODEL_ENDPOINT = 'http://localhost:11434/v1';
+    process.env.LOCAL_MODEL_NAME = 'gpt-oss:120b';
+
+    expect(webSearchTools('gpt-oss:120b')).toBeNull();
+  });
+});
+
+describe('anthropicBaseUrl', () => {
+  it('returns undefined when no base URL is set, so the SDK default applies', () => {
+    expect(anthropicBaseUrl('')).toBeUndefined();
+    expect(anthropicBaseUrl('   ')).toBeUndefined();
+  });
+
+  it('adds /v1 to a proxy URL written the way Anthropic clients expect it', () => {
+    expect(anthropicBaseUrl('http://localhost:8787')).toBe(
+      'http://localhost:8787/v1'
+    );
+    expect(anthropicBaseUrl('http://localhost:8787/')).toBe(
+      'http://localhost:8787/v1'
+    );
+  });
+
+  it('leaves a URL that already ends in a version path unchanged', () => {
+    expect(anthropicBaseUrl('https://gateway.example.com/anthropic/v1/')).toBe(
+      'https://gateway.example.com/anthropic/v1'
+    );
+  });
+});
 
 describe('MODEL_CATALOG', () => {
   const ids = MODEL_CATALOG.map((m) => m.id);

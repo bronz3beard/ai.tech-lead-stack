@@ -1,6 +1,6 @@
 {
   "name": "tech-lead-stack-workspace",
-  "version": "2.3.0",
+  "version": "2.5.0",
   "engines": {
     "node": ">=22.5.0"
   },
@@ -92,9 +92,17 @@
     "build": "pnpm -r build",
     "check-types": "pnpm -r check-types",
     "reflexion:eval": "pnpm --filter @zenithfoundry/tech-lead-stack run reflexion:eval",
+    "aristotle:eval": "pnpm --filter @bronz3beard/tls-dashboard run aristotle:eval",
+    "aristotle:audit": "pnpm --filter @bronz3beard/tls-dashboard run aristotle:audit",
+    "aristotle:retention": "pnpm --filter @bronz3beard/tls-dashboard run aristotle:retention",
     "calibrate-skill-costs": "pnpm --filter @zenithfoundry/tech-lead-stack run calibrate-skill-costs",
     "db:generate": "pnpm --filter @zenithfoundry/tech-lead-stack run db:generate",
     "db:migrate": "pnpm --filter @zenithfoundry/tech-lead-stack exec prisma migrate deploy",
+    "docker:up": "docker compose up -d db",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f db",
+    "docker:psql": "docker compose exec db psql -U postgres -d agent_dashboard",
+    "docker:reset": "docker compose down -v && docker compose up -d db",
     "web:dev": "pnpm --filter @bronz3beard/tls-dashboard run dev",
     "test:cleanup": "node --test scripts/__tests__/cleanup.test.mjs",
     "test:critic": "node --test scripts/__tests__/resolve-critic.test.mjs",

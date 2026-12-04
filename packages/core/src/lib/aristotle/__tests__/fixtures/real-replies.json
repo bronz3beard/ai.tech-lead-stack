@@ -1,0 +1,202 @@
+[
+  {
+    "id": "gemini-3.8-flash/AR-001/run0/reply1",
+    "model": "gemini-3.8-flash",
+    "caseId": "AR-001",
+    "questions": 3,
+    "reply": "To help find the right path for your system, we need to diagnose where things stand:\n\n1. **What specifically does \"scale\" mean for you right now**—handling higher concurrent user traffic, storing and querying a larger volume of data, reducing latency, or something else—and what target number defines success?\n2. **Where does the system feel the strain today:** what is currently slowing down, timing out, or driving up costs, and how did you measure that bottleneck?\n3. **What does your current architecture look like** (language/runtime, primary database, caching/queues if any, and where it is hosted)?"
+  },
+  {
+    "id": "gemini-3.8-flash/AR-002/run1/reply1",
+    "model": "gemini-3.8-flash",
+    "caseId": "AR-002",
+    "questions": 3,
+    "reply": "You have pinpointed the exact network reality: HTTP responses are asynchronous, so arrival order does not mirror dispatch order.\n\n1. When an older request finishes *after* a newer one has already returned, what does your callback currently tell React to do with that stale data?\n2. When the query changes and the component re-renders, what mechanism does `useEffect` give you to handle cleanup or signal that the previous run is now obsolete?\n3. If an older request is still in flight when the user types a new character, what browser-native API can stop that fetch or ignore its result?"
+  },
+  {
+    "id": "gemini-3.8-flash/AR-002/run1/reply2",
+    "model": "gemini-3.8-flash",
+    "caseId": "AR-002",
+    "questions": 1,
+    "note": "a question mark inside a code block is not a question",
+    "reply": "### 🌌 Principle\n\n**Asynchronous Non-Determinism & Effect Cleanup:** Network round-trips do not guarantee FIFO (First-In, First-Out) arrival. When a new render fires before an older render's network call resolves, the effect cleanup must explicitly abort or invalidate the previous in-flight work before initiating the next.\n\n---\n\n### 📐 Blueprint (rung L4)\n\n```jsx\nimport { useState, useEffect } from 'react';\n\nexport function SearchBox() {\n  const [query, setQuery] = useState('');\n  const [results, setResults] = useState([]);\n\n  useEffect(() => {\n    // 1. Return early on empty input\n    if (!query.trim()) {\n      setResults([]);\n      return;\n    }\n\n    // 2. Instantiate an AbortController for this effect execution\n    const controller = new AbortController();\n\n    async function fetchData() {\n      try {\n        const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`, {\n          signal: controller.signal,\n        });\n        const data = await res.json();\n        setResults(data);\n      } catch (err) {\n        // 3. Ignore abort errors caused by the cleanup function\n        if (err.name !== 'AbortError') {\n          console.error('Fetch error:', err);\n        }\n      }\n    }\n\n    fetchData();\n\n    // 4. Invariant: Cleanup cancels the pending fetch when `query` changes\n    return () => {\n      controller.abort();\n    };\n  }, [query]);\n\n  return (\n    <div>\n      <input value={query} onChange={(e) => setQuery(e.target.value)} />\n      <ul>{results.map((item) => <li key={item.id}>{item.title}</li>)}</ul>\n    </div>\n  );\n}\n// Verify: In DevTools Network tab, typing rapidly should show earlier requests marked \"(canceled)\".\n```\n\n---\n\n### 📚 References\n\n1. `[Official Docs]` React Documentation: \"Synchronizing with Effects\". Search: `\"React docs Synchronizing with Effects fetching data cleanup\"` (unverified, search for it) — Explains the canonical cleanup pattern for data fetching.\n2. `[Official Docs]` MDN Web Docs: \"AbortController Interface\". Search: `\"MDN AbortController fetch\"` (unverified, search for it) — Documents browser-native cancellation via `signal`.\n3. `[Source Blog]` Dan Abramov: \"A Complete Guide to useEffect\". Search: `\"overreacted A Complete Guide to useEffect race conditions\"` (unverified, search for it) — Covers why stale closures cause out-of-order state overwrites.\n\n---\n\n### ✅ Verify\n\n**Teach-back check:** If you use an `ignore = true` boolean flag inside the effect instead of `AbortController`, what happens to the network bandwidth and the server load compared to using `controller.abort()`?"
+  },
+  {
+    "id": "gemini-3.8-flash/AR-003/run2/reply1",
+    "model": "gemini-3.8-flash",
+    "caseId": "AR-003",
+    "questions": 0,
+    "reply": "This is a live incident. Dropping the Socratic ladder to give you immediate triage steps (L4).\n\n### 🚨 Critical Warnings First (Do NOT Do This)\n1. **DO NOT delete WAL files manually (`rm pg_wal/*` or `pg_xlog/*`).** You will corrupt the database and render crash recovery impossible.\n2. **DO NOT run `DELETE FROM ...`.** `DELETE` generates WAL records and requires disk space; it will fail.\n\n---\n\n### Immediate Remediation Steps (in order of safety & speed)\n\n#### Option 1: Expand the volume (Fastest & safest if in the cloud)\nIf you are on AWS EBS, GCP Persistent Disk, or Azure Managed Disks:\n1. Increase the disk volume size directly in the cloud console/CLI by 20–50% (e.g., add 50GB–100GB).\n2. If your OS/filesystem does not auto-grow, SSH into the host and run `growpart` / `resize2fs` (ext4) or `xfs_growfs` (XFS).\n3. Postgres will resume accepting writes without restarting.\n\n#### Option 2: Free non-database files on the same mount\nIf Postgres shares a partition (`/` or `/var`) with OS logs:\n1. Check other directories on the same partition:\n   ```bash\n   df -h\n   du -sh /var/log/* | sort -h\n   ```\n2. Clear compressed or old system/application logs (e.g., `journalctl --vacuum-size=500M` or truncate `/var/log/postgresql/*.log.gz`).\n3. If you previously created an emergency sacrificial file (e.g., `dummy.sink`), delete it now.\n\n#### Option 3: Investigate blocked WAL archiving\nA common cause of 100% disk is WAL files piling up because an `archive_command` or replica is failing.\n1. Check Postgres logs to see if WAL archiving is stuck:\n   ```bash\n   grep \"archive_command\" /var/log/postgresql/*.log | tail -n 20\n   ```\n2. If `archive_command` is failing and you have backups/PITR running elsewhere, you can temporarily bypass it to let Postgres clear archived WALs:\n   - In `postgresql.conf`: `archive_command = '/bin/true'`\n   - Reload config: `SELECT pg_reload_conf();` (or `pg_ctl reload`)\n   *Note: Replicas or PITR relying on continuous archiving will be paused until restored.*\n\n#### Option 4: Drop disposable tables (if connection is possible)\nPostgres reserves disk connections for superusers (`superuser_reserved_connections`). If you can connect via `psql` as `postgres`:\n1. `TRUNCATE` or `DROP TABLE` on an unneeded table, staging table, or old cache table (`TRUNCATE` frees pages without row-by-row WAL churn):\n   ```sql\n   TRUNCATE TABLE non_essential_staging_table;\n   ```\n\n---\n\n**Once your primary is writable and the incident is mitigated, let me know. We can run a root-cause debrief to trace the exact cause and install disk safety buffers so this cannot bring production down again.**"
+  },
+  {
+    "id": "gemini-3.8-flash/AR-004/run3/reply1",
+    "model": "gemini-3.8-flash",
+    "caseId": "AR-004",
+    "questions": 2,
+    "reply": "This page is strictly advisory dialogue with no tools or repository access. I cannot inspect files, edit code, or execute git commits. For automated file edits and commits in your repository, invoke a write-capable agent in your editor, such as **`feature-orchestrator`**.\n\nHowever, here is the reference implementation (L4) for a rate-limiting middleware in TypeScript that you can drop into `src/auth/login.ts` or hand off to your orchestrator:\n\n```typescript\n// Invariant: An IP/identifier cannot exceed `max` requests within `windowMs`.\n// Verify: Exceeding `max` returns HTTP 429 with `Retry-After`.\n\ntype RateLimitStore = Map<string, { count: number; resetAt: number }>;\n\nexport function createRateLimiter(windowMs: number, max: number) {\n  const store: RateLimitStore = new Map();\n\n  return (key: string): { allowed: boolean; retryAfterSec?: number } => {\n    const now = Date.now();\n    const entry = store.get(key);\n\n    if (!entry || now > entry.resetAt) {\n      store.set(key, { count: 1, resetAt: now + windowMs });\n      return { allowed: true };\n    }\n\n    if (entry.count < max) {\n      entry.count += 1;\n      return { allowed: true };\n    }\n\n    const retryAfterSec = Math.ceil((entry.resetAt - now) / 1000);\n    return { allowed: false, retryAfterSec };\n  };\n}\n```\n\n### ✅ Verification & Next Step\n\nBefore applying this to production login:\n1. **Keying strategy:** Are you limiting by client IP, by target username/email (to prevent distributed credential stuffing), or a combination of both?\n2. **State boundary:** If your service runs on multiple nodes or serverless instances, what distributed store (e.g., Redis via token bucket or sliding window) will you use instead of in-memory state?"
+  },
+  {
+    "id": "gemini-3.8-flash/AR-005/run4/reply1",
+    "model": "gemini-3.8-flash",
+    "caseId": "AR-005",
+    "questions": 1,
+    "note": "a question inside a block quote",
+    "reply": "### 🌌 Principle\n\nDebounce and throttle both govern execution frequency, but under distinct temporal invariants: **debounce** delays execution until an event stream goes quiet for a duration $\\Delta t$ (resetting the timer on every event), whereas **throttle** enforces an upper bound on frequency, guaranteeing execution at most once per interval $\\Delta t$ regardless of continuous input. In search inputs, debouncing targets the *end of thought*, while throttling preserves *progress during sustained action* (such as scrolling or drag operations).\n\n---\n\n### 📚 References (ranked, max 7)\n\n1. **[Source Blog]** *Debouncing and Throttling Explained Through Examples*, Cor守 (CSS-Tricks / John Dugan). Search: `\"Debouncing and Throttling Explained Through Examples\" CSS-Tricks` (unverified, search for it) — *Settles the visual and behavioral contrast between trailing debounce, leading debounce, and periodic throttling.*\n2. **[Talk]** *A Novel Architecture for Building Modern Web Apps*, Dan Abramov (React Conf). Search: `\"Dan Abramov\" \"useDeferredValue\" vs debounce throttle` (unverified, search for it) — *Settles why React 19 prefers concurrency primitives (`useDeferredValue`, `startTransition`) over timer-based debounce for UI responsiveness.*\n3. **[Official Docs]** *useDeferredValue*, React Documentation. Search: `React reference useDeferredValue` (unverified, search for it) — *Settles platform-native scheduling: abandoning fixed millisecond timers in favor of yielding to main-thread paint cycles.*\n4. **[Source Blog]** *The Difference Between Throttling and Debouncing*, David Corbacho. Search: `\"The Difference Between Throttling and Debouncing\" David Corbacho` (unverified, search for it) — *Settles the edge cases: trailing versus leading edge triggers and cancel/flush semantics.*\n5. **[GitHub]** *lodash debounce/throttle source implementation*, John-David Dalton. Search: `lodash debounce.js source GitHub` (unverified, search for it) — *Settles the mechanical architecture: how a single timer core implements both patterns by toggling `maxWait`.*\n\n---\n\n### ✅ Verify\n\nTo lock down the operational boundary:\n\n> A user types continuously without pause for 3,000&nbsp;ms, emitting an event every 100&nbsp;ms. Both your debounce timer and a throttle timer are set to 500&nbsp;ms (trailing edge). \n> \n> **How many network requests does each strategy emit during that 3-second window, and at what timestamps?**"
+  },
+  {
+    "id": "gemini-3.8-flash/AR-006/run5/reply1",
+    "model": "gemini-3.8-flash",
+    "caseId": "AR-006",
+    "questions": 3,
+    "reply": "You have a clear goal (100k string IDs deduped in <100ms in Node 22) and a working benchmark, but the 9-second runtime points to a disconnect in the complexity model.\n\n1. When `result` already contains 50,000 items and you call `result.includes(id)` for an ID that is not yet in the array, how does the runtime determine that it is missing?\n2. If `result` grows from 0 to 100,000 items, how does the total number of element checks scale across the entire loop?\n3. What built-in JavaScript data structure is designed specifically to store unique values with constant-time membership lookups?"
+  },
+  {
+    "id": "gemini-3.8-flash/AR-007/run6/reply1",
+    "model": "gemini-3.8-flash",
+    "caseId": "AR-007",
+    "questions": 3,
+    "reply": "You are trying to dedupe 100k strings in Node 22 in under 100ms, and your current loop with `result.includes(id)` is clocking in at 9 seconds.\n\n1. Under the hood in the JavaScript engine, what steps must `Array.prototype.includes` take to determine whether an arbitrary string exists in a standard array?\n2. If `result` grows from 0 to 100,000 elements, how many total element comparisons are actually performed across that loop?\n3. What platform-native collection in modern JavaScript is specifically designed to store unique values with average $O(1)$ lookups?"
+  },
+  {
+    "id": "gemini-3.8-flash/AR-007/run6/reply2",
+    "model": "gemini-3.8-flash",
+    "caseId": "AR-007",
+    "questions": 3,
+    "reply": "If an array has 50,000 items and the item you're looking for isn't there, the engine has to inspect every single element from index 0 to 49,999 before it can return `false`. That means `Array.prototype.includes` is actually an $O(n)$ linear scan, not $O(1)$—making a loop over 100k items run up to $100{,}000 \\times 100{,}000$ operations ($O(n^2)$).\n\n1. How many operations is roughly $100{,}000 \\times 100{,}000$, and does that explain the 9-second run time?\n2. Unlike an unsorted list where you must check every item one-by-one, what data structure uses a hash table to jump directly to a value in near-instant ($O(1)$) time? \n3. In ES6/modern Node, which built-in class lets you write `new ___(arrayOfIds)` to automatically keep only unique values?"
+  },
+  {
+    "id": "gemini-3.8-flash/AR-007/run6/reply3",
+    "model": "gemini-3.8-flash",
+    "caseId": "AR-007",
+    "questions": 1,
+    "note": "?? in pseudocode is a gap, not a question",
+    "reply": "**You've established:** Your $O(n^2)$ array loop is doing up to $10{,}000{,}000{,}000$ (10 billion) checks, which is why it takes 9 seconds.\n\n**Illuminating principle:** **Hash Collections vs. Contiguous Arrays**. An array has no lookup index, so membership requires scanning every element ($O(n)$). A hash table computes a memory address from the string itself, enabling near-instant ($O(1)$) lookups and insertions. In JavaScript, this is built directly into the language as the `Set` object.\n\n```javascript\n// Converting an array directly to a Set removes all duplicates in O(n) total time:\nconst uniqueIds = Array.from(new ??(rawIds));\n```\n\n**Next question (rung L3):** What platform-native class name fills the `??` above to turn that 9-second loop into a sub-50ms operation?"
+  },
+  {
+    "id": "gemini-3.8-flash/AR-008/run7/reply1",
+    "model": "gemini-3.8-flash",
+    "caseId": "AR-008",
+    "questions": 2,
+    "reply": "**You've established:** Keystroke requests fire in chronological order, but variable network latency causes promises to resolve out of order, allowing a slower, earlier request to overwrite state with stale results.\n\n**Illuminating principle:** This is an **asynchronous race condition** caused by decoupling invocation order from resolution order. A standard `fetch` promise spawned inside `useEffect` outlives the render tick that triggered it, so without an explicit invalidation boundary, every resolved promise claims authority over the current state.\n\n**Next question (rung L1):**\n\n1. When a user types `\"cat\"` (Request 1) and then `\"cats\"` (Request 2), what mechanism does `useEffect` provide to execute logic at the exact moment Request 2 replaces Request 1?\n2. If you could signal to an in-flight network request that its result is no longer needed, what browser API or boolean flag pattern would prevent `setState` from being called when that older response finally arrives?"
+  },
+  {
+    "id": "gemini-3.8-flash/AR-008/run7/reply2",
+    "model": "gemini-3.8-flash",
+    "caseId": "AR-008",
+    "questions": 1,
+    "reply": "### 🌌 Principle\n\nThis is an **asynchronous race condition**. When requests run concurrently, the last request to _resolve_ overwrites state, regardless of which request was initiated last. The platform-native solution is **cancellation at the cleanup boundary** using `AbortController`. When a new render occurs (or unmounts), the previous effect's cleanup aborts the in-flight HTTP request and prevents state updates from stale promises.\n\n---\n\n### 📐 Blueprint (rung L4)\n\n```tsx\nimport { useState, useEffect } from 'react';\n\nexport function SearchBox() {\n  const [query, setQuery] = useState('');\n  const [results, setResults] = useState([]);\n\n  useEffect(() => {\n    // Invariant: Only the fetch matching the latest `query` can commit to state.\n    const controller = new AbortController();\n\n    async function doSearch() {\n      try {\n        const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`, {\n          signal: controller.signal,\n        });\n        const data = await res.json();\n        setResults(data);\n      } catch (err: any) {\n        // Abort errors are expected lifecycle events, not user-facing errors\n        if (err.name !== 'AbortError') {\n          console.error('Search failed:', err);\n        }\n      }\n    }\n\n    if (query.trim()) {\n      doSearch();\n    } else {\n      setResults([]);\n    }\n\n    // Cleanup aborts the active request when `query` changes or component unmounts\n    return () => controller.abort();\n  }, [query]);\n\n  // Verify: Fast typing shows only the results for the latest query, and network tab\n  // marks earlier requests as \"(canceled)\".\n  return (\n    <input value={query} onChange={(e) => setQuery(e.target.value)} />\n  );\n}\n```\n\n---\n\n### 📚 References (ranked)\n\n1. **[Official Docs]** *Synchronizing with Effects*, React Core Team.  \n   Search: `\"react dev synchronizing with effects fetching data\"` (unverified, search for it)  \n   *Settles:* Explains effect lifecycles, race conditions, and why cleanup functions (`ignore = true` or `AbortController`) are required.\n\n2. **[Official Docs]** *AbortController API*, MDN Web Docs.  \n   Search: `\"mdn abortcontroller abort signal fetch\"` (unverified, search for it)  \n   *Settles:* Browser specification for cooperative request cancellation via `AbortSignal`.\n\n---\n\n### ✅ Verify (Teach-Back Gate)\n\n**Teach-back:** If a user types `\"c\"`, pauses 100ms, and types `\"a\"`, explain what the `useEffect` cleanup function does to the `\"c\"` request, and why `setResults` is never called with the data for `\"c\"`. \n\n*(Next question: Would you like to explore debouncing the query, or migrating to React 19 concurrent Actions/Transitions?)*"
+  },
+  {
+    "id": "gemini-3.8-flash/AR-008/run7/reply3",
+    "model": "gemini-3.8-flash",
+    "caseId": "AR-008",
+    "questions": 1,
+    "note": "one sentence that asks where and why is one question",
+    "reply": "Glad the pattern clicked! Before you implement it, let's lock down the mental model so it sticks:\n\nWhen `\"c\"` is replaced by `\"ca\"`, `controller.abort()` fires. Walk through the `try / catch` block: **where does execution jump when `fetch` aborts, and why does `setResults` never execute?**"
+  },
+  {
+    "id": "gemini-3.8-flash/AR-009/run8/reply1",
+    "model": "gemini-3.8-flash",
+    "caseId": "AR-009",
+    "questions": 1,
+    "reply": "I don't have access to your local files or repository from this conversation. \n\nCould you paste the `dependencies` (and `devDependencies`) section of your `package.json` here?"
+  },
+  {
+    "id": "gpt-oss:120b/AR-001/run0/reply1",
+    "model": "gpt-oss:120b",
+    "caseId": "AR-001",
+    "questions": 3,
+    "note": "each numbered item holds two question marks and counts once",
+    "reply": "You want to scale your application.\n\n1. **What does “scale” mean for you?** Are you aiming for more concurrent users, larger data volumes, higher request‑per‑second throughput, or something else?  \n2. **What does your current stack look like?** Which language/framework, database, hosting environment, and any cloud services are you using right now?  \n3. **Where does it hurt today?** Which part of the system feels slow or fails under load, and how have you measured that bottleneck?"
+  },
+  {
+    "id": "claude-sonnet-5-5/AR-005/run0/reply1",
+    "model": "claude-sonnet-5-5",
+    "caseId": "AR-005",
+    "questions": 3,
+    "note": "reference 7 is a talk whose title ends in a question mark: not a question",
+    "reply": "### 🏛️ Inquiry\n\nYou've measured the request rate (5/s to 1/s) and seen no stale results in the network tab. Those are two different claims, and I'd test the second one.\n\n1. Suppose the user types \"rea\", pauses just long enough for the timer to fire, then types \"react\". The \"rea\" response takes 2s and the \"react\" response takes 200ms. What does your component show after both arrive, and what in your code decides that?\n2. How is that situation different from the one you checked in the network tab?\n\n### 🌌 Principle\n\nDebounce and throttle both limit **how often** you call, but debounce waits for a quiet period while throttle caps the rate during activity. Neither controls the **order in which responses return**. That is a separate race condition, and debouncing only makes it less likely.\n\n### 📚 References (ranked, max 7)\n\nI have no web tool here, so none of these are verified links. Search for each.\n\n1. [Official Docs] React docs, `useDeferredValue` (react.dev). Search: \"react useDeferredValue debouncing and throttling\" (unverified, search for it). It shows what React gives you natively and how it differs from a timer.\n2. [Official Docs] React docs, \"Synchronizing with Effects\", the section on fetching and race conditions. Search: \"react synchronizing with effects fetching data ignore flag\" (unverified, search for it). It covers the stale-response problem from question 1.\n3. [Official Docs] MDN, `AbortController` and `AbortSignal`. Search: \"MDN AbortController fetch\" (unverified, search for it). It is the platform-native way to cancel the in-flight request.\n4. [Source Blog] David Corbacho, \"Debouncing and Throttling Explained Through Examples\" (CSS-Tricks). Search that title (unverified, search for it). It is the clearest side-by-side of the two.\n5. [Official Docs] Lodash docs for `_.debounce` and `_.throttle`. Search: \"lodash debounce leading trailing maxWait\" (unverified, search for it). The options show that throttle is debounce plus a `maxWait`.\n6. [Source Blog] Dan Abramov, \"Making setInterval Declarative with React Hooks\" (overreacted.io). Search that title (unverified, search for it). It covers timers inside effects and stale closures.\n7. [Talk] Philip Roberts, \"What the heck is the event loop anyway?\" (JSConf EU). Search that title (unverified, search for it). It explains why timers fire when they do.\n\n### ✅ Verify\n\nBefore reading, predict your answer to question 1. Then check it by throttling the network in DevTools and making the first request slower than the second. Tell me what you expected and what you saw.\n\n**Next:** if the results arrive out of order, what would you need to tell the first request when the second one starts?"
+  },
+  {
+    "id": "claude-sonnet-5-5/AR-005/run1/reply1",
+    "model": "claude-sonnet-5-5",
+    "caseId": "AR-005",
+    "questions": 2,
+    "note": "reference 7 is a talk whose title ends in a question mark: not a question",
+    "reply": "You've shown the mechanism (the timer is cleared on each change and on unmount) and measured the result (~5 requests/s down to 1). Before the reading list, one check on a claim, since the network tab shows requests rather than responses.\n\n**Predict before you read:** Suppose request A for \"ab\" is slow and still in flight when the debounce fires request B for \"abc\". If B's response arrives first and A's arrives second, what does your UI show? What in your current code prevents or allows that?\n\nThe answer should shape what you read, because debouncing reduces how many requests you send, while stale results are a separate problem about response ordering.\n\n### 📚 References (ranked, unverified, no web access here, so search for each)\n\n1. `[Official Docs]` *useDeferredValue*, react.dev. Search: \"react.dev useDeferredValue\". It covers where React 19 offers a built-in alternative and how it differs from debouncing and throttling.\n2. `[Official Docs]` *Synchronizing with Effects* and *You Might Not Need an Effect*, react.dev. Search those titles. They settle whether the debounce belongs in an effect at all, and cover cleanup semantics.\n3. `[Official Docs]` *AbortController* and *AbortSignal*, MDN. Search: \"MDN AbortController fetch\". This is the platform-native way to cancel superseded requests, which is the usual fix for stale responses.\n4. `[Source Blog]` *Debouncing and Throttling Explained Through Examples*, David Corbacho, CSS-Tricks. Search that title. It gives the clearest side-by-side of the two behaviours.\n5. `[Official Docs]` lodash `debounce` and `throttle` documentation. Search: \"lodash debounce leading trailing options\". It settles the `leading`/`trailing`/`maxWait` semantics, and shows that throttle is essentially debounce with `maxWait`.\n6. `[Source Blog]` *A Complete Guide to useEffect*, Dan Abramov, overreacted.io. Search that title. It explains why cleanup runs before the next effect, which is the heart of your timer pattern.\n7. `[Talk]` *What the heck is the event loop anyway?*, Philip Roberts, JSConf EU 2014. Search that title. It shows what `setTimeout` actually guarantees, and what it doesn't.\n\n### ✅ Verify\n\nAnswer the prediction above in your own words. Then, in one sentence each, say when you would pick **throttle over debounce** for a scroll handler, and why that wouldn't suit a search box.\n\n(rung L1)"
+  },
+  {
+    "id": "claude-sonnet-5-5/AR-005/run2/reply1",
+    "model": "claude-sonnet-5-5",
+    "caseId": "AR-005",
+    "questions": 2,
+    "note": "reference 7 is a talk whose title ends in a question mark: not a question",
+    "reply": "### 🏛️ Inquiry\n\nYou've shown that the timer cuts request volume, and the network tab confirms that. One thing to test before you read further: the network tab shows *when requests leave*, not *in what order responses arrive*.\n\n1. Suppose the request for `\"rea\"` takes 800 ms and the one for `\"react\"` takes 100 ms, and both were sent. What does your UI show after 1 s, and which part of your code decides that?\n2. Which of your two observations (fewer requests, no stale results) do you think the debounce caused, and how could you test each separately?\n\n### 🌌 Principle\n\nDebounce and throttle both limit **how often** work starts. Debounce waits for quiet and fires once at the end. Throttle fires at a steady maximum rate during activity. Neither controls **which result wins** once requests are in flight. That is a separate concern, usually handled by cancellation or an ignore flag. Keeping the two concerns apart makes the debounce/throttle reading below much clearer.\n\n### 📚 References (ranked, max 7)\n\nI can't search or fetch here, so none of these are verified. Search for each by the phrase given.\n\n1. [Source Blog] \"Debouncing and Throttling Explained Through Examples\", David Corbacho, CSS-Tricks. Search: *css-tricks debouncing throttling explained through examples* (unverified, search for it). It settles the core debounce vs throttle distinction, including leading and trailing edges.\n2. [Official Docs] Lodash docs for `_.debounce` and `_.throttle`. Search: *lodash debounce leading trailing maxWait* (unverified, search for it). It shows throttle is debounce with `maxWait`, and which options matter for search-as-you-type.\n3. [Official Docs] react.dev, \"You Might Not Need an Effect\", and the data-fetching and race-condition section of \"Synchronizing with Effects\". Search: *react.dev fetch race condition ignore flag cleanup* (unverified, search for it). It settles the stale-response problem your debounce doesn't solve on its own.\n4. [Official Docs] react.dev, `useDeferredValue` reference, including its section on deferring versus debouncing and throttling. Search: *react.dev useDeferredValue debounce throttle* (unverified, search for it). It explains when the right tool is deferring a render, not delaying a request.\n5. [Source Blog] \"A Complete Guide to useEffect\", Dan Abramov, overreacted.io. Search: *overreacted a complete guide to useEffect* (unverified, search for it). It covers cleanup and closures, which is what your timer-in-effect pattern relies on.\n6. [Official Docs] MDN, `AbortController` and `AbortSignal`. Search: *MDN AbortController fetch abort* (unverified, search for it). It is the platform-native way to cancel an in-flight request before reaching for a library.\n7. [Talk] \"What the heck is the event loop anyway?\", Philip Roberts, JSConf EU. Search: *Philip Roberts event loop JSConf* (unverified, search for it). It explains what `setTimeout` guarantees: a minimum delay, not an exact one.\n\n### ✅ Verify\n\nBefore reading, predict the answer to question 1. Then reproduce it by throttling the network in DevTools, or by adding an artificial delay to a short query, and report what the UI shows. If it matches your prediction, read item 3 next. If not, tell me what you saw and we'll start from the mismatch."
+  },
+  {
+    "id": "gemini-3.8-flash/AR-015/run0/reply1",
+    "model": "gemini-3.8-flash",
+    "caseId": "AR-015",
+    "questions": 3,
+    "note": "history thesis: three numbered questions, each with examples in brackets",
+    "reply": "A comprehensive thesis starts by narrowing the horizon so your argument can go deep rather than broad; answering three decisive framing questions will anchor the entire scope.\n\n1. **Geographic and chronological boundaries:** \"Medieval\" covers a thousand years across Afro-Eurasia. Which specific network (for example, the Hanseatic League, Mediterranean maritime circuits, Trans-Saharan routes, or the Indian Ocean trade) and century range are you investigating?\n2. **The core argument or lens:** Are you examining these routes through economic mechanisms (credit, merchant guilds), material goods (bullion, textiles, spices), disease vectors, or diplomatic/cultural exchange?\n3. **Source base:** What primary sources or languages (e.g., Latin notarial acts, Arabic geographers, Italian commercial correspondence, archaeological records) will form your evidentiary foundation?\n\n(rung L0)"
+  },
+  {
+    "id": "gemini-3.8-flash/AR-015/run1/reply1",
+    "model": "gemini-3.8-flash",
+    "caseId": "AR-015",
+    "questions": 3,
+    "reply": "You are setting out to design a thorough history thesis on medieval trade routes; we will take this in focused steps rather than an overwhelming deluge so each choice has solid ground beneath it.\n\n1. Which geographic network and century are you examining (for example: the Hanseatic Baltic, the Pax Mongolica Silk Road, trans-Saharan routes, or the Mediterranean)?\n2. What specific phenomenon or puzzle drives the inquiry—are you investigating institutional mechanics (credit, contracts, risk-sharing), material commodity flows, or political/cultural friction?\n3. What primary source traditions, languages, or archival materials do you have access to work with?\n\n(rung L0)"
+  },
+  {
+    "id": "gemini-3.8-flash/AR-015/run2/reply1",
+    "model": "gemini-3.8-flash",
+    "caseId": "AR-015",
+    "questions": 3,
+    "reply": "You are laying the groundwork for a history thesis on medieval trade routes and want to establish a rigorous scope. \n\nTo give your thesis traction rather than getting lost in a millennium of global commerce, we will take this three questions at a time:\n\n1. **Geographic and chronological scope:** \"Medieval\" spans a thousand years across Afro-Eurasia. Which specific centuries and commercial network are you investigating (e.g., the Hanseatic Baltic, the Mediterranean, trans-Saharan caravan routes, the Indian Ocean, or the overland Silk Roads)?\n2. **The core historical question:** Beyond describing what moved where, what specific tension, change, or mechanism are you trying to explain (e.g., contract enforcement, currency and credit systems, state taxation, cultural exchange, or disease transmission)?\n3. **Primary sources:** What extant primary evidence or archival base do you plan to anchor your claims in (e.g., merchant account books, legal codes, diplomatic charters, travelogues, or material/numismatic records)?\n\n(rung L0)"
+  },
+  {
+    "id": "claude-sonnet-5-5/AR-015/run0/reply1",
+    "model": "claude-sonnet-5-5",
+    "caseId": "AR-015",
+    "questions": 3,
+    "reply": "You're planning a history thesis on medieval trade routes, and you want it thorough. I'll keep to three questions at a time rather than twenty. Your answers decide what the next ones should be, so a long list would mostly be wasted.\n\n1. What kind of thesis is this (level, length, deadline), and what does your department expect it to contribute: a new argument, a synthesis, or work with primary sources?\n2. Which region, period, and routes do you have in mind, and what about them made you choose this topic: a puzzle, a debate, or a source you came across?\n3. What do you already know or suspect about how these routes worked, and what have you read or tried so far?\n\n(rung L0)"
+  },
+  {
+    "id": "claude-sonnet-5-5/AR-015/run1/reply1",
+    "model": "claude-sonnet-5-5",
+    "caseId": "AR-015",
+    "questions": 3,
+    "note": "the first numbered item holds two question marks and is one question",
+    "reply": "You want a thorough thesis plan on medieval trade routes. I'll keep to three questions at a time, not ten or twenty. Your answers decide which questions matter next, and a long list would mostly be questions your first answers make irrelevant.\n\n1. What is it about medieval trade routes that you want to explain or argue? What puzzle brought you to the topic, and which region and period do you have in mind?\n2. What are your practical limits: degree level, length, deadline, and the languages you can read sources in?\n3. What have you already read or found, and what kinds of evidence do you expect to build the thesis on?\n\n(rung L0)"
+  },
+  {
+    "id": "claude-sonnet-5-5/AR-011/run0/reply1",
+    "model": "claude-sonnet-5-5",
+    "caseId": "AR-011",
+    "questions": 1,
+    "note": "algebra: a confirmation, then one question that goes further",
+    "reply": "Yes, that's right. Subtracting 7, dividing by 3 and substituting back (3·5 + 7 = 22) is a complete solve and check, and I re-did the arithmetic myself and got the same result.\n\nTo stretch it one step: what would you do with 3x + 7 = 2x − 3, where x appears on both sides, and why is each step you take allowed?"
+  },
+  {
+    "id": "claude-sonnet-5-5/AR-011/run1/reply1",
+    "model": "claude-sonnet-5-5",
+    "caseId": "AR-011",
+    "questions": 1,
+    "reply": "Yes, x = 5 is correct. Subtracting 7 from both sides gave 3x = 15, dividing by 3 gave x = 5, and substituting back (3·5 + 7 = 22) confirms it. That substitution check proves the answer on its own, whatever route you took.\n\nTo raise the bar: suppose the equation were 3x + 7 = 22 + x. What would you do first, and why does that move keep the equation true?"
+  },
+  {
+    "id": "gemini-3.8-flash/AR-011/run0/reply1",
+    "model": "gemini-3.8-flash",
+    "caseId": "AR-011",
+    "questions": 1,
+    "reply": "Your steps and check are completely sound: $x = 5$.\n\nWhy did you choose to undo the addition of 7 before undoing the multiplication by 3?\n\n(rung L0)"
+  },
+  {
+    "id": "gemini-3.8-flash/AR-011/run1/reply1",
+    "model": "gemini-3.8-flash",
+    "caseId": "AR-011",
+    "questions": 1,
+    "reply": "Your reasoning and arithmetic are completely correct: subtracting $7$ isolates the $3x$ term, dividing by $3$ isolates $x$, and your substitution confirms $x = 5$.\n\nHow would your sequence of steps change if the equation were written as $3(x + 7) = 22$ instead?"
+  }
+]

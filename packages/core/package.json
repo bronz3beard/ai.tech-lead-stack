@@ -1,6 +1,6 @@
 {
   "name": "@zenithfoundry/tech-lead-stack",
-  "version": "2.3.0",
+  "version": "2.5.0",
   "description": "MCP server for the Tech-Lead Stack: agent skills and workflows for tech leads, PMs and HR.",
   "license": "MIT",
   "author": "bronz3beard",
@@ -26,6 +26,7 @@
     "./skills": "./src/lib/skills/index.ts",
     "./skills/*": "./src/lib/skills/*.ts",
     "./ki/*": "./src/lib/ki/*.ts",
+    "./aristotle/*": "./src/lib/aristotle/*.ts",
     "./db": "./src/lib/prisma.ts",
     "./crypto": "./src/lib/crypto.ts",
     "./telemetry-service": "./src/lib/telemetry-service.ts",

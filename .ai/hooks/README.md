@@ -15,7 +15,7 @@ Each JSON file in this directory represents a guard with the following structure
   "appliesToPhase": ["deploy", "build"],
   "condition": {
     "requireKi": "review-report",
-    "requireKiStatus": "passed",
+    "requireKiStatus": "human-approved",
     "actorTypeNot": "USER",
     "consumesApprovedKi": true,
     "diffContains": ["**/auth/**", "**/payments/**", "infra/**"]
@@ -24,6 +24,10 @@ Each JSON file in this directory represents a guard with the following structure
   "message": "The message returned when the guard is triggered."
 }
 ```
+
+`requireKiStatus` must be a KI approval status: `draft`, `human-approved` or
+`rejected`. Any other value can never match, so the guard would refuse every
+time.
 
 ## Ownership Axis
 Guards map strongly to the ownership axis:

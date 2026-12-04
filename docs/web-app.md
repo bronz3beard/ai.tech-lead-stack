@@ -14,6 +14,7 @@ copy-paste IDE prompt; only the IDE/MCP surface edits code.
 | `/reflexion`                       | Web frontend for the Reflexion loop      |
 | `/skills/roles`                    | Role definitions                         |
 | `/skills/solutioning`              | Collaborative solutioning interface      |
+| `/skills/aristotle`                | Socratic thinking partner                |
 | `/skills/new`                      | New skill scaffolding                    |
 | `/feature-development/discovery`   | Phase 0 Discovery interface              |
 | `/feature-development/in-progress` | Implementation tracker                   |
@@ -98,6 +99,243 @@ serverless host such as Vercel. Whichever you pick:
    ```
 
 Point every MCP server whose usage you want to see at the same `DATABASE_URL`.
+
+## Aristotle: the page for one skill
+
+`/skills/aristotle` is a chat page for signed-in users. It runs one skill, the
+Aristotle Maieutic Engine ("maieutic" is said "may-YOO-tik", /meɪˈjuːtɪk/: the
+Socratic art of drawing an answer out of someone with questions), on any
+subject, code or not: it asks one question at a time so you work the answer out
+yourself, answers a plain lookup directly, and gives the full answer when you
+say "just tell me". On this page it cannot read your code or change anything. It
+has no tools at all unless an administrator turns on web search (see
+[Page settings](#page-settings)).
+
+### The same skill everywhere
+
+The skill is one file, `.ai/skills/aristotle-maieutic-engine.md`, and every
+surface reads that file:
+
+| Where                        | How you start it                                | What it can look at                 |
+| :--------------------------- | :---------------------------------------------- | :---------------------------------- |
+| This page                    | Open `/skills/aristotle`                        | Only what you type or paste         |
+| Agent Chat (`/chat`)         | Type `/aristotle`                               | The connected repository            |
+| An editor or terminal agent  | `/tls:aristotle`, or ask for the skill by name  | Your code, read-only                |
+| A local model (Ollama, etc.) | The same command, in a client set to that model | Whatever tools that client gives it |
+
+The page adds a short note to the skill (`WEB_SURFACE_NOTE` in
+`src/lib/aristotle/skill.ts`) telling the model it has no tools here. Only this
+page keeps the conversation itself.
+
+In an editor, loading the skill records a skill call in `AnalyticsEvent`, like
+every other skill. At the end of the session the skill asks the agent to call
+the `record_inquiry_outcome` tool once, with the user's verdict and the replies
+it sent. The server runs the same rule check on those replies and stores the
+counts (verdict, replies checked, rules broken), never the text. An agent that
+does not call the tool leaves only the skill call. This works once the release
+that contains the tool is the one your editor runs.
+
+Every record says whether the model ran on your machine or at a provider:
+`local` for a model server name such as `gpt-oss:120b` or the configured
+`LOCAL_MODEL_NAME`, `cloud` for every other known model.
+
+To use it with a local model, see
+[Local Execution Tier](configuration.md#local-execution-tier). The skill is
+written for a model of class `mid` or larger: with `LOCAL_MODEL_CLASS` set to
+`small`, `plan_pipeline` leaves it out. This page uses the API keys saved in
+`/settings` unless `ARISTOTLE_MODEL` points it at one model for everyone.
+
+### Page settings
+
+Both are optional and are read by the web app's server. `.env.example` explains
+each in full.
+
+| Setting                | What it does                                                                                                                                              |
+| :--------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ARISTOTLE_MODEL`      | One model for every user of the page, instead of each user's preferred model. Set it to `LOCAL_MODEL_NAME` to run the page on a local model, with no key. |
+| `ARISTOTLE_WEB_SEARCH` | `"true"` gives the model its vendor's web search so it can list real links. The vendor bills each search to the same key. Off by default.                 |
+
+With web search on, a link in a reply is accepted only when the search returned
+it or the user wrote it. Claude and OpenAI return page addresses, so the check
+is exact. Gemini returns redirect links and names only the site, so the check is
+that the site matches. A local model has no vendor search.
+
+### What the page records
+
+Run `pnpm run db:migrate` to create its two tables and their later columns.
+
+| Where                       | What                                                                                             |
+| :-------------------------- | :----------------------------------------------------------------------------------------------- |
+| `MaieuticSession`           | One row per conversation, with the user's own verdict and, once audited, a second model's        |
+| `MaieuticTurn`              | Every message; for each reply, what the rule check found, what its first draft broke, the model  |
+| `AnalyticsEvent` (existing) | Tokens and cost per reply, and editor outcomes, under the skill name `aristotle-maieutic-engine` |
+
+After a reply, the user can mark the session **I worked it out**, **I needed the
+answer** or **Not solved**. The sidebar's "Skill health" panel turns those
+verdicts and the rule checks into rates, and counts sessions on a cloud and on a
+local model. Admins see every user's sessions; everyone else sees their own.
+Admins also get an **Aristotle** panel on `/dashboard`: the same rates split by
+web page or editor and by cloud or local model, how often editors loaded the
+skill, how many replies the page rewrote before sending, the rules broken most
+often, and how often the audit below agrees with the users.
+
+The verdict is the user's own report of how the session went. Treat it as a
+measure of satisfaction: studies of AI tutors find that what people say they
+learned does not track what a test shows they learned.
+
+A reply is stored even if the browser is closed while it is being written; it is
+there when the session is reopened.
+
+The rule check (`packages/core/src/lib/aristotle/turn-analysis.ts`) is plain
+code, not a model call. It flags a reply that asks more than three questions,
+lists more than seven references or one without a type tag, writes a link that
+neither the user nor a search supplied, has a code block of 40 lines or more,
+leaves a heading empty, answers "just tell me" with more questions, or asks
+questions only for a fifth turn in a row. A numbered or bulleted item counts as
+one question however many question marks it holds, because the skill's own
+template gives a clarifying turn up to three numbered questions. A reference is
+never a question, even when its title ends in a question mark, and neither is
+anything inside a code block. A reply counts as "questions only" when it asks
+more than it states: a short answer that ends in one question, such as a
+definition or "yes, that is right", is an answer.
+
+The counter is tested against replies that real models wrote
+(`packages/core/src/lib/aristotle/__tests__/fixtures/real-replies.json`), each
+with its questions counted by reading it, not by running the counter. When you
+see the counter get a reply wrong, add that reply and its count there before
+changing the rule.
+
+### Holding replies to the rules
+
+Telling a model a rule does not guarantee it. So the page checks every reply
+before the user sees it (`packages/core/src/lib/aristotle/enforce.ts`):
+
+1. The model writes the reply in full and the rule check runs on it.
+2. If it breaks a rule, the model is told which and asked once to write it
+   again. The rewrite is used unless it breaks more rules than the first draft,
+   or talks about the check instead of answering (a local model with thinking
+   off did this in testing); then the first draft is kept.
+3. If the result still asks more than three questions, code removes every
+   question past the third (`question-cap.ts`): whole list items or whole
+   sentences, nothing reworded, code blocks untouched.
+
+Step 3 is the only guarantee: no reply from this page asks more than three
+questions. The other rules get one retry and are recorded if they survive it.
+
+The cost is that the page no longer types the reply out as it is written: text
+already on screen cannot be taken back, so the reply appears complete. A reply
+that needed a rewrite takes two model calls, and both are counted in its usage
+row. Each reply's row keeps what its first draft broke and how many questions
+were cut, so the panel shows how the model does unaided as well as what was
+sent. Editors and terminal agents have no such step: there the skill's text is
+all there is.
+
+### Deleting conversations
+
+A user can delete any of their own sessions from the list (the bin icon beside
+its title). The session and every message in it are removed at once and cannot
+be restored. Its usage rows (tokens, cost, rule counts) hold no conversation
+text and stay, so spend totals do not change.
+
+Nothing is deleted automatically. An administrator who wants a time limit runs:
+
+```bash
+pnpm run aristotle:retention -- --days 180            # count what would go
+pnpm run aristotle:retention -- --days 180 --apply    # delete it
+```
+
+### Checking the verdicts
+
+The verdict buttons are the users' own word. To check them, a second model reads
+rated sessions and gives its own verdict from the same three; the dashboard
+panel then shows how often the two agree.
+
+```bash
+pnpm run aristotle:audit                 # newest 20 rated, unaudited sessions
+pnpm run aristotle:audit -- --limit 50
+pnpm run aristotle:audit -- --dry-run    # print verdicts, store nothing
+```
+
+This sends the full text of each chosen conversation to the judge model's
+vendor, which is usually not the vendor the user was talking to. To keep the
+text on your machine, name a local model: `--judge "$LOCAL_MODEL_NAME"`.
+
+### Checking that the skill does what it says
+
+```bash
+pnpm run aristotle:eval                    # all cases
+pnpm run aristotle:eval -- --case AR-002   # one case
+pnpm run aristotle:eval -- --strict        # fail, not skip, when a key is missing
+pnpm run aristotle:eval -- --runs 5        # each case 5 times, pass rate per case
+pnpm run aristotle:eval -- --runs 5 --min-pass-rate 0.8
+pnpm run aristotle:eval -- --surface plain # the skill as editors and local models get it
+pnpm run aristotle:eval -- --no-enforce    # grade first drafts, without the page's rewrite step
+pnpm run aristotle:eval -- --model claude-sonnet-5-5   # compare models
+```
+
+To test a local model, set `LOCAL_MODEL_ENDPOINT` and `LOCAL_MODEL_NAME` (see
+[Local Execution Tier](configuration.md#local-execution-tier)) and name it as
+the model. It answers for free; the second-model grading still uses a paid key.
+
+```bash
+pnpm run aristotle:eval -- --model "$LOCAL_MODEL_NAME"
+```
+
+To test another local model without changing `.env`, set the name for that one
+command. `--reasoning` sets how much the model thinks before it answers (`none`,
+`low`, `medium`, `high` or `xhigh`); without it the model's own default applies.
+Ollama reads `none` as thinking off.
+
+```bash
+LOCAL_MODEL_NAME=gemma4:31b pnpm run aristotle:eval -- --model gemma4:31b --reasoning none
+```
+
+Four local models were compared this way in December 2026; `gemma4:31b` with
+thinking off came out level with the cloud models. The scores and the method are
+in [Aristotle on a local model](aristotle-local-models.md).
+
+This runs the scripted conversations in `src/lib/aristotle/eval-cases.ts`
+against a real model, using the real skill file as this page sends it (with the
+no-tools note). Each case names the claim in the skill it tests. Replies are
+graded twice: by the rule check above, and by a second model from a different
+vendor that answers yes or no to the statements listed in the case.
+
+The cases are not all about code. Nine use software questions and seven use
+other subjects (a statistics definition, a right and a wrong algebra answer, an
+essay, the seasons, a pricing decision, a history thesis), because the skill is
+for any subject and a model chosen on coding cases alone is chosen on coding.
+
+`--surface plain` leaves the page's note out, so the model gets exactly what
+`get_skill` serves to an editor or a local model. The eval gives the model no
+tools on either surface, so `plain` measures a model that has to ask the user to
+paste what it cannot see.
+
+On the web surface the eval runs the page's
+[check-and-rewrite step](#holding-replies-to-the-rules) on every reply, so it
+grades what a user would receive, and prints how many first drafts broke a rule
+and how many replies still needed a question cut. That first-draft figure is the
+model's own rule-keeping; use it to compare models. `--no-enforce` grades the
+first drafts as written. The plain surface never runs the step, as an editor has
+none (`--enforce` turns it on there).
+
+Model output varies between runs, so one run says little. `--runs N` repeats
+every case and prints a pass rate per case with each failure and how often it
+happened: a case that fails one run in five is noise, one that fails five in
+five is a defect. The command exits with an error when any case's pass rate is
+below `--min-pass-rate` (default 1: every run must pass).
+
+It makes paid model calls (about 40 for one run of every case) and needs at
+least one of `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` or `OPENAI_API_KEY`; two
+vendors are needed for the second-model grading. When you change the skill file,
+run it before and after.
+
+The **Aristotle Eval** GitHub workflow (`.github/workflows/aristotle-eval.yml`)
+runs it with `--strict` every Monday and whenever you start it by hand, where
+you can choose the model, the surface and the number of runs. It is not part of
+the checks on every push, because every run costs model calls. It needs the
+`ANTHROPIC_API_KEY` and `GEMINI_API_KEY` repository secrets.
+
+To hold the page to a model that passes, set `ARISTOTLE_MODEL` to its id.
 
 ## Optional: preview web pages in the chat
 

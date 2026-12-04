@@ -7,6 +7,7 @@ import { Telemetry } from './telemetry.js';
 import { AlignmentHandlers } from './handlers/alignment.js';
 import { CodebaseHandlers } from './handlers/codebase.js';
 import { HookHandlers } from './handlers/hooks.js';
+import { InquiryHandlers } from './handlers/inquiry.js';
 import { KnowledgeHandlers } from './handlers/knowledge-items.js';
 import { PipelineHandlers } from './handlers/pipeline.js';
 import { ReflexionHandlers } from './handlers/reflexion.js';
@@ -25,6 +26,7 @@ export class Handlers {
   private reflexionHandlers: ReflexionHandlers;
   private pipelineHandlers: PipelineHandlers;
   private codebaseHandlers: CodebaseHandlers;
+  private inquiryHandlers: InquiryHandlers;
 
   constructor(
     private fsService: FileSystemService,
@@ -39,6 +41,13 @@ export class Handlers {
     this.reflexionHandlers = new ReflexionHandlers();
     this.pipelineHandlers = new PipelineHandlers(this.fsService, this.telemetry);
     this.codebaseHandlers = new CodebaseHandlers();
+    this.inquiryHandlers = new InquiryHandlers(this.telemetry);
+  }
+
+  async handleRecordInquiryOutcome(
+    args: Record<string, unknown>
+  ): Promise<CallToolResult> {
+    return this.inquiryHandlers.handleRecordInquiryOutcome(args);
   }
 
   async evaluateHooks(

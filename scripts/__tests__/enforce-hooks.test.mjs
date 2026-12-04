@@ -17,7 +17,7 @@ test('enforce-hooks.mjs blocks deploy without review-report', (t) => {
     });
   } catch (err) {
     failed = true;
-    assert.match(err.stderr.toString(), /\[HOOK BLOCKED\] Deployment requires a passing review-report KI/);
+    assert.match(err.stderr.toString(), /\[HOOK BLOCKED\] Deployment requires a human-approved review-report KI/);
   }
   
   // If the hook is active, it should fail

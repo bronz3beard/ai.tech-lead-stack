@@ -41,6 +41,16 @@ describe('bareImports', () => {
       'zod',
     ]);
   });
+
+  it('ignores the words from and import inside string literals', () => {
+    const source = [
+      'const from = required(values, "from");',
+      'const to = required(values, "to");',
+      "const kind = pick('import', 'export');",
+    ].join('\n');
+
+    assert.deepStrictEqual([...bareImports(source)], []);
+  });
 });
 
 describe('buildManifest', () => {
