@@ -60,7 +60,18 @@ export type ModelLocation = 'local' | 'cloud' | 'unknown';
  * `gpt-oss:120b`, `qwen3.5:4b`, `llama3.1:latest`. The tag must hold a letter,
  * which keeps out hosted ids that end in a bare revision (`...-v2:0`).
  */
-const LOCAL_TAGGED_ID = /^[a-z0-9][a-z0-9._-]*:[a-z0-9._-]*[a-z][a-z0-9._-]*$/i;
+function isLocalTaggedId(id: string): boolean {
+  // Checked in parts: one pattern for the whole id backtracks badly on a long
+  // input, and an editor agent supplies this string.
+  const [name, tag, ...rest] = id.split(':');
+  return (
+    rest.length === 0 &&
+    tag !== undefined &&
+    /^[a-z0-9][a-z0-9._-]*$/i.test(name) &&
+    /^[a-z0-9._-]+$/i.test(tag) &&
+    /[a-z]/i.test(tag)
+  );
+}
 
 /**
  * Where a model runs, for analytics: on the user's machine or at a provider.
@@ -79,7 +90,7 @@ export function modelLocation(modelId: string | null | undefined): ModelLocation
   if (process.env.LOCAL_MODEL_NAME && id === process.env.LOCAL_MODEL_NAME) {
     return 'local';
   }
-  if (LOCAL_TAGGED_ID.test(id)) return 'local';
+  if (isLocalTaggedId(id)) return 'local';
   return PREFIX_RULES.some(([re]) => re.test(id)) ? 'cloud' : 'unknown';
 }
 

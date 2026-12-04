@@ -278,6 +278,15 @@ the model. It answers for free; the second-model grading still uses a paid key.
 pnpm run aristotle:eval -- --model "$LOCAL_MODEL_NAME"
 ```
 
+To test another local model without changing `.env`, set the name for that one
+command. `--reasoning` sets how much the model thinks before it answers (`none`,
+`low`, `medium`, `high` or `xhigh`); without it the model's own default applies.
+Ollama reads `none` as thinking off.
+
+```bash
+LOCAL_MODEL_NAME=qwen3.8:27b pnpm run aristotle:eval -- --model qwen3.8:27b --reasoning none
+```
+
 This runs the scripted conversations in `src/lib/aristotle/eval-cases.ts`
 against a real model, using the real skill file as this page sends it (with the
 no-tools note). Each case names the claim in the skill it tests. Replies are

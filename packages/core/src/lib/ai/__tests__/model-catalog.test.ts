@@ -47,6 +47,18 @@ describe('modelLocation', () => {
     expect(modelLocation('Cursor')).toBe('unknown');
     expect(modelLocation(undefined)).toBe('unknown');
   });
+
+  it('does not read an id with two colons or an empty tag as local', () => {
+    expect(modelLocation('a:b:c')).toBe('unknown');
+    expect(modelLocation('qwen3.5:')).toBe('unknown');
+  });
+
+  it('answers at once for a very long id an editor might send', () => {
+    const started = Date.now();
+
+    expect(modelLocation(`0:${'a'.repeat(100_000)}!`)).toBe('unknown');
+    expect(Date.now() - started).toBeLessThan(500);
+  });
 });
 
 describe('webSearchTools', () => {

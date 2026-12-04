@@ -93,6 +93,9 @@ const SKILLS = ['full', 'compact'] as const;
 type SkillVariant = (typeof SKILLS)[number];
 const COMPACT_SKILL = resolve(__dirname, '../src/lib/aristotle/skill-compact.md');
 
+const REASONING = ['none', 'low', 'medium', 'high', 'xhigh'] as const;
+type Reasoning = (typeof REASONING)[number];
+
 const MAX_RUNS = 20;
 
 interface Options {
@@ -103,6 +106,11 @@ interface Options {
   skill: SkillVariant;
   /** Run the page's check-and-rewrite step on every reply before grading. */
   enforce: boolean;
+  /**
+   * Thinking effort for a local tutor (Ollama reads it as its think setting).
+   * Unset leaves the model's own default.
+   */
+  reasoning?: Reasoning;
   runs: number;
   minPassRate: number;
   json: boolean;
@@ -138,6 +146,11 @@ function parseArgs(argv: string[]): Options {
     : argv.includes('--no-enforce')
       ? false
       : surface === 'web';
+  const reasoningArg = valueOf('--reasoning');
+  const reasoning = REASONING.find((effort) => effort === reasoningArg);
+  if (reasoningArg !== undefined && !reasoning) {
+    throw new Error(`--reasoning must be one of: ${REASONING.join(', ')}.`);
+  }
   const runs = Number(valueOf('--runs') ?? 1);
   if (!Number.isInteger(runs) || runs < 1 || runs > MAX_RUNS) {
     throw new Error(`--runs must be a whole number from 1 to ${MAX_RUNS}.`);
@@ -154,6 +167,7 @@ function parseArgs(argv: string[]): Options {
     surface,
     skill,
     enforce,
+    reasoning,
     runs,
     minPassRate,
     json: argv.includes('--json'),
@@ -186,12 +200,14 @@ async function runCase({
   tutor,
   judge,
   enforce,
+  reasoning,
 }: {
   evalCase: EvalCase;
   system: string;
   tutor: LanguageModel;
   judge: LanguageModel | null;
   enforce: boolean;
+  reasoning?: Reasoning;
 }): Promise<CaseResult> {
   const messages: ModelMessage[] = [];
   const replies: string[] = [];
@@ -204,6 +220,9 @@ async function runCase({
         model: tutor,
         system,
         messages: [...messages, ...extra],
+        ...(reasoning && {
+          providerOptions: { openai: { reasoningEffort: reasoning } },
+        }),
       })
     ).text;
 
@@ -294,6 +313,7 @@ async function main(): Promise<number> {
     `Tutor: ${tutorModel} (${tutorLocation}) · Judge: ${judgeModel ?? 'none'} · ` +
       `Surface: ${options.surface} · Skill: ${options.skill} · ` +
       `Check and rewrite: ${options.enforce ? 'on' : 'off'} · ` +
+      `Thinking: ${options.reasoning ?? 'model default'} · ` +
       `Runs per case: ${options.runs}\n`
   );
 
@@ -307,6 +327,7 @@ async function main(): Promise<number> {
         tutor,
         judge,
         enforce: options.enforce,
+        reasoning: options.reasoning,
       });
       results.push(result);
       const runLabel = options.runs > 1 ? `  run ${run}/${options.runs}` : '';
@@ -334,6 +355,7 @@ async function main(): Promise<number> {
           surface: options.surface,
           skill: options.skill,
           enforced: options.enforce,
+          reasoning: options.reasoning ?? null,
           runsPerCase: options.runs,
           minPassRate: options.minPassRate,
           summary,
