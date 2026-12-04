@@ -16,6 +16,21 @@ const nextConfig: NextConfig = {
    */
   outputFileTracingRoot: path.resolve(__dirname, '../../'),
   /**
+   * Skills are read at request time from a computed path, which the tracer
+   * cannot follow (fs-service.ts marks it turbopackIgnore), so these routes'
+   * deploys would otherwise ship without the skill files they need.
+   */
+  outputFileTracingIncludes: {
+    '/api/skills/aristotle/chat': [
+      '../../.ai/skills/aristotle-maieutic-engine.md',
+    ],
+    // list_skills, get_skill (with policies) and slash-command workflows.
+    '/api/chat': [
+      '../../.ai/{skills,pm-skills,hr-skills,policies}/*.md',
+      '../../.agents/{workflows,pm-workflows,hr-workflows}/*.md',
+    ],
+  },
+  /**
    * Pins Turbopack's workspace root to the monorepo root.
    */
   turbopack: {
