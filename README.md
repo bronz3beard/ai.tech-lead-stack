@@ -123,12 +123,17 @@ Slash-command workflows always come from the toolbox. The ClickUp and Figma
 tools only read, and only work when the project has those keys saved. Feature
 discovery streams a planning conversation; its one tool, `write_to_sandbox`,
 runs in your browser (close-up 3). Both routes also read your user and project
-records.
+records. The Aristotle page is a second chat that runs one skill with no tools
+(or web search only, when an administrator turns it on): it reads that skill
+from the toolbox and saves each session, with what a rule check found in every
+reply and whether the model ran locally or in the cloud
+([guide](docs/web-app.md)).
 
 ```mermaid
 flowchart LR
   discovery["Feature discovery<br/>api/orchestrator/discovery"]
   chat["Chat<br/>api/chat"]
+  aristotle["Aristotle page<br/>api/skills/aristotle/chat"]
 
   db[("Postgres")]
   ai["AI model providers"]
@@ -144,15 +149,20 @@ flowchart LR
   chat -.->|"reads code (repo linked)"| github
   chat -->|"slash workflows · skills<br/>when no repo is linked"| toolbox
   chat -->|"records events"| core
+  aristotle -->|"saves sessions, turns<br/>and rule checks"| db
+  aristotle -->|"streams replies"| ai
+  aristotle -->|"reads its one skill"| toolbox
+  aristotle -->|"records events"| core
 
   click chat "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/apps/dashboard/src/app/api/chat/route.ts"
+  click aristotle "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/apps/dashboard/src/app/api/skills/aristotle/chat/route.ts"
   click discovery "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/apps/dashboard/src/app/api/orchestrator/discovery/route.ts"
 
   classDef actor fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
   classDef app fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
   classDef coreNode fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d
   classDef extNode fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
-  class chat,discovery app
+  class chat,discovery,aristotle app
   class core coreNode
   class tools,github,toolbox,ai,db extNode
 ```
@@ -332,6 +342,8 @@ checks the hook rules in `.ai/hooks` and can refuse the call. Knowledge Items
 (KIs) are stored in your home directory, in `~/.gemini/antigravity/knowledge`.
 `verify_mission_alignment` writes `.ai/.mission-alignment.json` into the toolbox
 checkout. `get_*` and `plan_pipeline` calls are recorded as telemetry.
+`record_inquiry_outcome` writes nothing but telemetry: how an Aristotle session
+in your editor ended, as counts, never the conversation.
 
 ```mermaid
 flowchart LR
@@ -348,7 +360,7 @@ flowchart LR
   mcp -->|"reads skills, graph, policies<br/>· writes .mission-alignment.json"| toolbox
   mcp -.->|"reads, if a client project is found"| project
   mcp -->|"reads and writes KIs"| kis
-  mcp -->|"get_* and plan_pipeline<br/>record events"| telemetry
+  mcp -->|"get_*, plan_pipeline and<br/>record_inquiry_outcome<br/>record events"| telemetry
 
   click mcp "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/packages/core/src/mcp-server/index.ts"
 
@@ -449,16 +461,16 @@ flowchart LR
 
 ##### 9. Where telemetry goes
 
-Web chat, the skill editor, web reflexion and several MCP tools record events
-through one telemetry service. It writes each event to the `AnalyticsEvent`
-table, the single source of truth. Each event has a `kind`; only
-`llm_generation` events carry a cost. The Metrics dashboard reads those events
-and reflexion runs with grouped queries. See
+Web chat, the Aristotle page, the skill editor, web reflexion and several MCP
+tools record events through one telemetry service. It writes each event to the
+`AnalyticsEvent` table, the single source of truth. Each event has a `kind`;
+only `llm_generation` events carry a cost. The Metrics dashboard reads those
+events and reflexion runs with grouped queries. See
 [docs/methodology.md](docs/methodology.md#analytics) for what each kind means.
 
 ```mermaid
 flowchart LR
-  webchat["Web chat · skill editor<br/>api/chat · api/skills/chat"]
+  webchat["Web chat · Aristotle page · skill editor<br/>api/chat · api/skills/aristotle/chat<br/>api/skills/chat"]
   webreflex["Web reflexion<br/>and resume routes"]
   mcpcalls["MCP get_* · plan_pipeline<br/>reflexion_loop · reflexion_resume"]
   telemetry["Telemetry service<br/>telemetry-service.ts"]
@@ -548,6 +560,7 @@ flowchart LR
 | **Merging to main**               | `/pr-automator`         | Synthesized diffs with visual proof.         |
 | **Full feature loop (Sandbox)**   | `/feature-orchestrator` | End-to-end implementation from idea.         |
 | **Asking codebase questions**     | `/ask`                  | High-density technical advice.               |
+| **Thinking a problem through**    | `/aristotle`            | Questions first; the answer when you ask.    |
 | **Seeing how the code works**     | `/show-it`              | Cheapest visual that carries the idea.       |
 | **Exploring a big system**        | `/show-it-deep`         | Interactive diagram via archify (opt-in).    |
 | **Measuring AI adoption**         | `/ai-impact-baseline`   | Same metrics before vs after AI, visualised. |
@@ -750,18 +763,20 @@ bash /path/to/tech-lead-stack/scripts/cleanup.sh .
 
 **Reference**
 
-| Document                                           | What it covers                                                                                        |
-| :------------------------------------------------- | :---------------------------------------------------------------------------------------------------- |
-| [Available skills](docs/skills.md)                 | Every skill by lifecycle phase, with its estimated context footprint. Generated from the skill files. |
-| [Workflow catalogue](docs/workflows.md)            | All engineering, product management and HR workflows.                                                 |
-| [The web app](docs/web-app.md)                     | The hosted dashboard and its routes.                                                                  |
-| [Visual explanations](docs/visual-explanations.md) | `show-it` and `show-it-deep`: which to use, what each costs, and setting up archify.                  |
-| [Handovers and resuming work](docs/handovers.md)   | Switching between local and cloud agents or models mid-slice, and the private handover repository.    |
-| [Handovers Q&A](docs/handovers-faq.md)             | Why and when to use handovers, what travels, how records are checked, and what can go wrong.          |
-| [Methodology](docs/methodology.md)                 | The four pillars, skill handoffs, policies, execution targets, analytics and the Reflexion loop.      |
-| [Architecture](docs/architecture.md)               | How RTK and the MCP server fit together, and how skills are discovered.                               |
-| [CI/CD](docs/ci.md)                                | What CI validates, and a fix for the "profile locked" browser error.                                  |
-| [Resources](docs/resources.md)                     | Methodology sources, tooling and editor documentation.                                                |
+| Document                                                       | What it covers                                                                                              |
+| :------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------- |
+| [Available skills](docs/skills.md)                             | Every skill by lifecycle phase, with its estimated context footprint. Generated from the skill files.       |
+| [Workflow catalogue](docs/workflows.md)                        | All engineering, product management and HR workflows.                                                       |
+| [The web app](docs/web-app.md)                                 | The hosted dashboard and its routes.                                                                        |
+| [The Aristotle skill](.ai/skills/aristotle-maieutic-engine.md) | The Socratic tutor for any subject: its rules, hint ladder and templates. "Maieutic" is said "may-YOO-tik". |
+| [Aristotle on a local model](docs/aristotle-local-models.md)   | Which local model runs Aristotle best: the scores, how they were measured, how to repeat it.                |
+| [Visual explanations](docs/visual-explanations.md)             | `show-it` and `show-it-deep`: which to use, what each costs, and setting up archify.                        |
+| [Handovers and resuming work](docs/handovers.md)               | Switching between local and cloud agents or models mid-slice, and the private handover repository.          |
+| [Handovers Q&A](docs/handovers-faq.md)                         | Why and when to use handovers, what travels, how records are checked, and what can go wrong.                |
+| [Methodology](docs/methodology.md)                             | The four pillars, skill handoffs, policies, execution targets, analytics and the Reflexion loop.            |
+| [Architecture](docs/architecture.md)                           | How RTK and the MCP server fit together, and how skills are discovered.                                     |
+| [CI/CD](docs/ci.md)                                            | What CI validates, and a fix for the "profile locked" browser error.                                        |
+| [Resources](docs/resources.md)                                 | Methodology sources, tooling and editor documentation.                                                      |
 
 **Guides, designs and decisions**
 

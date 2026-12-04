@@ -44,24 +44,24 @@ model Session {
 }
 
 model User {
-  id                String           @id @default(cuid())
+  id                String            @id @default(cuid())
   name              String?
-  email             String?          @unique
+  email             String?           @unique
   emailVerified     DateTime?
   image             String?
   password_hash     String?
-  role              Role             @default(DEVELOPER)
-  claudeApiKey      String?          @map("claudApiKey")
+  role              Role              @default(DEVELOPER)
+  claudeApiKey      String?           @map("claudApiKey")
   openaiApiKey      String?
   geminiApiKey      String?
   julesApiKey       String?
   e2bApiKey         String?
   requirementsModel String?
   auditModel        String?
-  createdAt         DateTime         @default(now())
+  createdAt         DateTime          @default(now())
   firstName         String?
   lastName          String?
-  preferredModel    String?          @default("gemini")
+  preferredModel    String?           @default("gemini")
   settings          Json?
   accounts          Account[]
   analyticsEvents   AnalyticsEvent[]
@@ -70,6 +70,7 @@ model User {
   sessions          Session[]
   accessGrants      ProjectAccess[]
   reflexionRuns     ReflexionRun[]
+  maieuticSessions  MaieuticSession[]
 }
 
 model AnalyticsEvent {
@@ -211,4 +212,55 @@ model ReflexionRun {
 
   @@index([userId, updatedAt])
   @@index([intentPhase, createdAt])
+}
+
+// One conversation on the web-only Aristotle page (/skills/aristotle). Token
+// usage and cost are not stored here: they are AnalyticsEvent rows with
+// skillName 'aristotle-maieutic-engine' and sessionId = this id.
+model MaieuticSession {
+  id            String         @id @default(cuid())
+  userId        String
+  title         String         @default("New inquiry")
+  // The user's own verdict, null until they give one:
+  // 'discovered' | 'told' | 'unresolved'.
+  outcome       String?
+  // Written by `pnpm run aristotle:audit`: a second model's reading of the
+  // same transcript, in the same three words, to compare with `outcome`.
+  judgedOutcome String?
+  judgeModel    String?
+  judgedAt      DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  turns         MaieuticTurn[]
+
+  @@index([userId, updatedAt])
+}
+
+model MaieuticTurn {
+  id                  String          @id @default(cuid())
+  sessionId           String
+  role                String // 'user' | 'assistant'
+  content             String
+  // Assistant turns only: what apps/dashboard/src/lib/aristotle/turn-analysis.ts
+  // found in the reply when it was written.
+  mode                String?
+  rung                Int?
+  questionCount       Int?
+  violations          String[]        @default([])
+  // Assistant turns only: the rules the model's first draft broke before the
+  // reply was rewritten (empty when it was sent as written), and how many
+  // questions code removed to hold the limit of three.
+  draftViolations     String[]        @default([])
+  questionsCut        Int             @default(0)
+  // Assistant turns only: the model that wrote the reply, and where it ran:
+  // 'local' | 'cloud' | 'unknown'.
+  model               String?
+  modelLocation       String?
+  // User turns only: the user asked to skip the questions ("just tell me").
+  directAnswerRequest Boolean         @default(false)
+  createdAt           DateTime        @default(now())
+  session             MaieuticSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
 }

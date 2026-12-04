@@ -25,6 +25,7 @@ export const config = {
     '/chat/:path*',
     '/dashboard/:path*',
     '/skills/new/:path*',
+    '/skills/aristotle/:path*',
     '/settings/:path*',
     '/feature-development/:path*',
   ],

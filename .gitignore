@@ -82,6 +82,10 @@ packages/*/dist/
 # Local code-search index (Ollama embeddings) built by `npm run index:build`
 .tls-index/
 
+# Leftovers from a patch that did not apply cleanly
+*.orig
+*.rej
+
 # Python virtualenv created by install.sh for requirements.txt
 .venv/
 

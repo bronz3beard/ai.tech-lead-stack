@@ -6,6 +6,7 @@ import {
   Globe,
   Hammer,
   LayoutDashboard,
+  Lightbulb,
   LogIn,
   LogOut,
   Menu,
@@ -73,6 +74,7 @@ const navigationGroups: NavGroup[] = [
       { name: 'Interlink Skills', href: '/skills/roles', icon: BookOpen, description: 'Explore available interlink skills.' },
       { name: 'Forge Skill', href: '/skills/new', icon: Hammer, protected: true, description: 'Create and forge new skills.' },
       { name: 'Solutioning', href: '/skills/solutioning', icon: Users, description: 'Facilitate a live, multi-role solutioning session.' },
+      { name: 'Aristotle', href: '/skills/aristotle', icon: Lightbulb, protected: true, description: 'Think a problem through with questions before code.' },
     ],
   },
 ];

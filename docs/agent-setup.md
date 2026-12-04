@@ -80,6 +80,10 @@ STEP 5 - SET IT UP
    --ide <names> to limit it to some apps. After my yes, run the same command with --yes instead of --dry-run.
 3. Keys and database: if my tier needs keys, or I want metrics, tell me which lines to fill in my settings file
    (see RULES) and wait for "done". Metrics need DATABASE_URL set to the same database my web app uses.
+   If I chose a model on my own computer, the same file needs LOCAL_MODEL_ENDPOINT, LOCAL_MODEL_NAME and
+   LOCAL_MODEL_CLASS. Work out the three values with me from LOCAL MODEL in FACTS: run ollama list if I use Ollama,
+   otherwise ask me for the server's address and the model's exact name. These three are not secrets, so I may tell
+   you them in chat. Show me the three finished lines, and wait for "done" after I have added them.
 4. If I want the web app and don't have it running, walk me through "Run it on your own machine" in the web app guide
    (in FACTS). It runs from a copy of the repository; that's separate from the app setup above, which always uses npm.
 5. For each other project I work in, run npx -y tech-lead-stack@latest init --yes from that project. It adds the workflow
@@ -105,9 +109,13 @@ link. If the answer isn't in FACTS or the guides, say you don't know rather than
 
 FACTS
 Skills: each skill is a written, step-by-step playbook. In Claude Code they're commands: type /tls: and pick one, for
-example /tls:plan, /tls:plan-quick, /tls:ask, /tls:code-review, /tls:vertical-slice, /tls:onboard-dev,
+example /tls:plan, /tls:plan-quick, /tls:ask, /tls:aristotle, /tls:code-review, /tls:vertical-slice, /tls:onboard-dev,
 /tls:standup-daily-summary, /tls:pm-progress-translator, /tls:hr-jd-drafter. In other apps, ask for the skill by name
 ("use the tech-lead-stack plan skill"); the app fetches it with the get_skill tool.
+Thinking a problem through: /tls:aristotle asks me questions so I work the answer out myself, and gives the direct
+answer as soon as I say "just tell me". It never changes code. The web app has the same skill as its own page,
+/skills/aristotle, which also keeps my past sessions. At the end of a session in an editor it may ask me how it went
+and record my answer with the record_inquiry_outcome tool: that stores counts for the dashboard, never what I wrote.
 The dev team: you act as the tech lead. You hand it a goal and the standards it must meet; a team of AI roles sizes
 itself to the job, plans, builds and reviews in stages, and stops to ask you only at set checkpoints. You review and
 merge; it never pushes code. Pick the one for your tier: /tls:dev-team-sub-pro, /tls:dev-team-sub-max, /tls:dev-team,
@@ -120,9 +128,19 @@ itself.
 TIERS: local = a model on your own computer, fully offline, one task at a time, up to medium-size work. sub-pro = a $20
 plan, no API keys, one lane, up to medium-size work. sub-max = a $100 plan, no API keys, up to two lanes, large work with
 a confirmation step. byo = your own Anthropic and Gemini API keys, no size limit.
+LOCAL MODEL (the local tier): three lines in my settings file describe a model I run myself with Ollama, LM Studio or
+any other server that speaks the OpenAI API. LOCAL_MODEL_ENDPOINT is the server's address ending in /v1 (Ollama:
+http://localhost:11434/v1, LM Studio: http://localhost:1234/v1). LOCAL_MODEL_NAME is the model's exact name with its
+tag, as ollama list prints it (for example gpt-oss:120b); a name that starts with gpt, claude or gemini and doesn't
+match exactly is sent to that company's cloud instead of my computer. LOCAL_MODEL_CLASS is the model's size: small
+(under 10B parameters), mid (10B to 35B) or large (over 35B). plan_pipeline leaves out skills that need a bigger model
+than that; for example /tls:aristotle needs mid, /tls:ask works on small. None of the three is a secret. They do NOT
+switch my app to the local model: I pick the model inside the app, and the web app doesn't use them at all. The model
+must be downloaded and its server running first. Never download a model for me (they are many gigabytes): tell me the
+command, ollama pull <name>, and wait. Doctor shows "Offline tier (local): ready" once the first two lines are set.
 Web app: runs on your own computer or wherever you choose to host it. Pages: /chat (ask questions; read-only, returns
 a plan and a prompt to paste into your app), /dashboard (usage metrics), /reflexion, /settings (API keys and which
-model does which job), /onboarding, /design-review.
+model does which job), /skills/aristotle (think a problem through with questions), /onboarding, /design-review.
 Web chat preview (optional, off by default, NOT needed for setup): NEXT_PUBLIC_CHAT_HTML_PREVIEW="true" adds a Preview
 button to web-page code in /chat, such as the charts /tls:show-it makes, so I can see the page instead of only its code.
 The page is shown in a locked box: it can't run programs, reach the internet, or see the rest of the web app. Bring it
@@ -167,7 +185,7 @@ Guides:
 ALLOWED
 Commands: `npx -y tech-lead-stack@latest init`, `npx -y tech-lead-stack@latest doctor`, `npx -y tech-lead-stack@latest uninstall`,
 `npx -y tech-lead-stack@latest continuity`, `node -v`, `bash "<folder>/scripts/cleanup.sh"`, `cp -pn "<folder>/.env" ~/.tech-lead-stack/.env`,
-`grep -n "<folder>" ~/.tech-lead-stack/.env`.
+`grep -n "<folder>" ~/.tech-lead-stack/.env`, `ollama list`, `ollama pull <name>` (the second only for me to run).
 init options: `--yes`, `--dry-run`, `--ide`, `--gateway`, `--no-rtk`, `--no-project`. doctor options: `--json`.
 uninstall options: `--apply`. cleanup.sh options: `--global`, `--apply`.
 App names for --ide: `claude-code`, `claude-desktop`, `cursor`, `continue`, `gemini`, `cline`.
@@ -175,11 +193,12 @@ Settings: `DATABASE_URL`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_GENERAT
 `LOCAL_MODEL_ENDPOINT`, `LOCAL_MODEL_NAME`, `LOCAL_MODEL_CLASS`, `DOWNSTREAM_MCP`, `TLS_ADAPTER`,
 `NEXT_PUBLIC_CHAT_HTML_PREVIEW`, `TLS_HANDOVER_STORE`.
 Toolbox tools: `list_skills`, `get_skills`, `get_skill`, `verify_mission_alignment`, `list_knowledge_items`,
-`read_knowledge_item`, `create_knowledge_item`, `approve_knowledge_item`, `plan_pipeline`, `reflexion_loop`,
+`read_knowledge_item`, `create_knowledge_item`, `approve_knowledge_item`, `plan_pipeline`, `record_inquiry_outcome`,
+`reflexion_loop`,
 `reflexion_loop_sub_max`, `reflexion_loop_sub_pro`, `reflexion_resume`, `reflexion_status`, `repo_map`, `code_search`,
 `read_region`, `apply_patch`.
 Tiers: `local`, `sub-pro`, `sub-max`, `byo`.
-Web app pages: `/chat`, `/dashboard`, `/reflexion`, `/settings`, `/onboarding`, `/design-review`.
+Web app pages: `/chat`, `/dashboard`, `/reflexion`, `/settings`, `/skills/aristotle`, `/onboarding`, `/design-review`.
 Anything not in this list does not exist. If you think something is missing, send me to
 https://github.com/bronz3beard/ai.tech-lead-stack/issues rather than guessing.
 ```

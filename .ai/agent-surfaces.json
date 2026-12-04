@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-02T21:20:16.868Z",
+  "generatedAt": "2026-12-04T16:23:20.780Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -62,6 +62,26 @@
         "mcp"
       ],
       "kind": "report",
+      "mcpCallable": true,
+      "ideEligible": true
+    },
+    {
+      "name": "aristotle",
+      "fetchName": "aristotle-maieutic-engine",
+      "skill": "aristotle-maieutic-engine",
+      "cost": "~5500 tokens",
+      "costTokens": 5578,
+      "domain": "shared",
+      "domainKey": "eng",
+      "description": "Think a problem through with questions before any code is written.",
+      "skillPath": ".ai/skills/aristotle-maieutic-engine.md",
+      "workflowPath": ".agents/workflows/aristotle.md",
+      "surface": "public",
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
+      "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
     },

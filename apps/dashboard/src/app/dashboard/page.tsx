@@ -1,6 +1,7 @@
 import { DashboardContent } from '@/components/dashboard/DashboardContent';
 import { getProjectAccessFilter } from '@/lib/access';
 import { loadAiImpact } from '@/lib/ai-impact-loader';
+import { loadAristotleMetrics } from '@/lib/aristotle/metrics-loader';
 import {
   DEFAULT_ANALYTICS_LIMIT,
   getAnalytics,
@@ -130,7 +131,7 @@ export default async function DashboardPage({
   }));
 
   const singleProject = project && project !== 'all' ? project : undefined;
-  const [agenticHealth, spend, aiImpact] = await Promise.all([
+  const [agenticHealth, spend, aiImpact, aristotle] = await Promise.all([
     loadAgenticHealth({ projectId: project }, accessUser, scope),
     getSpendSummary({
       scope,
@@ -146,6 +147,10 @@ export default async function DashboardPage({
           dateRange,
         })
       : Promise.resolve(undefined),
+    // Every user's Aristotle sessions: an admin-only view.
+    user?.role === 'ADMIN'
+      ? loadAristotleMetrics({ userId: user.id, allUsers: true })
+      : Promise.resolve(undefined),
   ]);
 
   return (
@@ -156,6 +161,7 @@ export default async function DashboardPage({
       dataWindow={describeWindow({ limit: parsedLimit, timeframe, dateRange })}
       spend={spend}
       aiImpact={aiImpact}
+      aristotle={aristotle}
       spendScopeLabel={describeSpendWindow({ timeframe, dateRange })}
       titlePrefix={filterByUser ? 'My Authenticated' : 'Global Telemetry'}
     />
