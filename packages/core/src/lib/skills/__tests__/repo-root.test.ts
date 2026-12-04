@@ -25,6 +25,21 @@ describe('Repo Root & Skill Discovery Resolution', () => {
     expect(root).toBe(findRepoRoot(__dirname));
   });
 
+  it('findRepoRoot searches up from the working directory when startDir is a bundler placeholder', () => {
+    // Production Next builds compile __dirname to "/ROOT/packages/core/...",
+    // a path that does not exist; the app's cwd is apps/dashboard (or its
+    // copy in a serverless function), below the root.
+    const root = findRepoRoot(__dirname);
+    const cwd = jest
+      .spyOn(process, 'cwd')
+      .mockReturnValue(path.join(root, 'apps', 'dashboard'));
+    try {
+      expect(findRepoRoot('/ROOT/packages/core/src/lib/skills')).toBe(root);
+    } finally {
+      cwd.mockRestore();
+    }
+  });
+
   it('FileSystemService self-heals when passed an incorrect repoRoot (e.g. packages/core)', async () => {
     const incorrectRoot = path.resolve(__dirname, '../../..'); // points to packages/core
     expect(fs.existsSync(path.join(incorrectRoot, '.ai', 'skills'))).toBe(false);

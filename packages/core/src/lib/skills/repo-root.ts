@@ -39,7 +39,21 @@ export function findRepoRoot(startDir?: string): string {
   }
 
   const baseDir = startDir ? path.resolve(startDir) : getDefaultDir();
-  let curr = baseDir;
+
+  // Then the working directory and its parents: a production Next build
+  // compiles __dirname to a "/ROOT/..." placeholder that does not exist, and
+  // runs the app from apps/dashboard, below the root.
+  return (
+    searchUp(baseDir) ??
+    searchUp(process.cwd()) ??
+    // Fallback relative traversal if not matched
+    path.resolve(baseDir, '../../..')
+  );
+}
+
+/** The nearest directory at or above `start` that is the repository root. */
+function searchUp(start: string): string | null {
+  let curr = start;
 
   while (curr !== path.parse(curr).root) {
     const hasSkills = fs.existsSync(path.join(curr, '.ai', 'skills'));
@@ -62,16 +76,5 @@ export function findRepoRoot(startDir?: string): string {
 
     curr = path.dirname(curr);
   }
-
-  // Fallback: check process.cwd()
-  const cwd = process.cwd();
-  if (
-    fs.existsSync(path.join(cwd, '.ai', 'skills')) &&
-    fs.existsSync(path.join(cwd, '.agents', 'workflows'))
-  ) {
-    return cwd;
-  }
-
-  // Fallback relative traversal if not matched
-  return path.resolve(baseDir, '../../..');
+  return null;
 }
