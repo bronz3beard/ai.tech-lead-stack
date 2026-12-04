@@ -81,6 +81,18 @@ jobs:
       - name: Test Scripts
         run: pnpm run test:scripts
 
+      # Next.js keeps its build cache in .next/cache; restoring it makes the build
+      # start warm. A new copy is saved when the lockfile or the source changes,
+      # and only after the job passes. Restored here, not earlier, so a failed
+      # check above does not download it.
+      - name: Setup Next.js build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/dashboard/.next/cache
+          key: ${{ runner.os }}-nextjs-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/dashboard/src/**', 'packages/core/src/**') }}
+          restore-keys: |
+            ${{ runner.os }}-nextjs-${{ hashFiles('pnpm-lock.yaml') }}-
+
       - name: Build Project
         run: pnpm run build
 
