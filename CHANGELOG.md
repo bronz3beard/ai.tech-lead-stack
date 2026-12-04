@@ -4,6 +4,13 @@ All notable changes to this project are recorded here. From 1.1.0 on,
 release-please writes each entry from the commit messages on `main` (see
 [docs/releasing.md](docs/releasing.md)); nobody edits this file by hand.
 
+## [2.5.1](https://github.com/bronz3beard/ai.tech-lead-stack/compare/v2.5.0...v2.5.1) (2026-12-04)
+
+
+### Fixed
+
+* **dashboard:** deploy skill files and find repo root in production builds ([#184](https://github.com/bronz3beard/ai.tech-lead-stack/issues/184)) ([230baaf](https://github.com/bronz3beard/ai.tech-lead-stack/commit/230baafb079bc8ffebb55420958afa7c1115daba))
+
 ## [2.5.0](https://github.com/bronz3beard/ai.tech-lead-stack/compare/v2.4.0...v2.5.0) (2026-12-04)
 
 
