@@ -763,18 +763,20 @@ bash /path/to/tech-lead-stack/scripts/cleanup.sh .
 
 **Reference**
 
-| Document                                           | What it covers                                                                                        |
-| :------------------------------------------------- | :---------------------------------------------------------------------------------------------------- |
-| [Available skills](docs/skills.md)                 | Every skill by lifecycle phase, with its estimated context footprint. Generated from the skill files. |
-| [Workflow catalogue](docs/workflows.md)            | All engineering, product management and HR workflows.                                                 |
-| [The web app](docs/web-app.md)                     | The hosted dashboard and its routes.                                                                  |
-| [Visual explanations](docs/visual-explanations.md) | `show-it` and `show-it-deep`: which to use, what each costs, and setting up archify.                  |
-| [Handovers and resuming work](docs/handovers.md)   | Switching between local and cloud agents or models mid-slice, and the private handover repository.    |
-| [Handovers Q&A](docs/handovers-faq.md)             | Why and when to use handovers, what travels, how records are checked, and what can go wrong.          |
-| [Methodology](docs/methodology.md)                 | The four pillars, skill handoffs, policies, execution targets, analytics and the Reflexion loop.      |
-| [Architecture](docs/architecture.md)               | How RTK and the MCP server fit together, and how skills are discovered.                               |
-| [CI/CD](docs/ci.md)                                | What CI validates, and a fix for the "profile locked" browser error.                                  |
-| [Resources](docs/resources.md)                     | Methodology sources, tooling and editor documentation.                                                |
+| Document                                                       | What it covers                                                                                              |
+| :------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------- |
+| [Available skills](docs/skills.md)                             | Every skill by lifecycle phase, with its estimated context footprint. Generated from the skill files.       |
+| [Workflow catalogue](docs/workflows.md)                        | All engineering, product management and HR workflows.                                                       |
+| [The web app](docs/web-app.md)                                 | The hosted dashboard and its routes.                                                                        |
+| [The Aristotle skill](.ai/skills/aristotle-maieutic-engine.md) | The Socratic tutor for any subject: its rules, hint ladder and templates. "Maieutic" is said "may-YOO-tik". |
+| [Aristotle on a local model](docs/aristotle-local-models.md)   | Which local model runs Aristotle best: the scores, how they were measured, how to repeat it.                |
+| [Visual explanations](docs/visual-explanations.md)             | `show-it` and `show-it-deep`: which to use, what each costs, and setting up archify.                        |
+| [Handovers and resuming work](docs/handovers.md)               | Switching between local and cloud agents or models mid-slice, and the private handover repository.          |
+| [Handovers Q&A](docs/handovers-faq.md)                         | Why and when to use handovers, what travels, how records are checked, and what can go wrong.                |
+| [Methodology](docs/methodology.md)                             | The four pillars, skill handoffs, policies, execution targets, analytics and the Reflexion loop.            |
+| [Architecture](docs/architecture.md)                           | How RTK and the MCP server fit together, and how skills are discovered.                                     |
+| [CI/CD](docs/ci.md)                                            | What CI validates, and a fix for the "profile locked" browser error.                                        |
+| [Resources](docs/resources.md)                                 | Methodology sources, tooling and editor documentation.                                                      |
 
 **Guides, designs and decisions**
 

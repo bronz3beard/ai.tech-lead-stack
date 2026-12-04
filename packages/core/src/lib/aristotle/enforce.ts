@@ -34,10 +34,27 @@ const FIXES: Record<Violation, string> = {
     'This would be the fifth questions-only reply in a row. Climb a rung: give a concrete hint, a named principle or a gapped example.',
 };
 
+const CHECK_LABEL = 'Automatic check';
+
+/**
+ * True when a rewrite quotes the correction it was sent: the model is talking
+ * about the check instead of answering the user. Seen from a local model with
+ * thinking off, which reasoned aloud in the reply.
+ */
+function echoesCorrection(rewrite: string, violations: Violation[]): boolean {
+  const text = rewrite.toLowerCase();
+  // The first sentence of each instruction names the fault in words a reply to
+  // the user would not use ("It asks more than 3 questions").
+  const faults = violations.map((violation) => FIXES[violation].split('. ')[0]);
+  return [CHECK_LABEL, ...faults].some((phrase) =>
+    text.includes(phrase.toLowerCase())
+  );
+}
+
 /** The message that asks the model to rewrite a draft that broke rules. */
 export function correctionPrompt(violations: Violation[]): string {
   return [
-    '[Automatic check, not a message from the user.] Your draft above was NOT sent, because it breaks rules of the skill:',
+    `[${CHECK_LABEL}, not a message from the user.] Your draft above was NOT sent, because it breaks rules of the skill:`,
     ...violations.map((violation) => `- ${FIXES[violation]}`),
     "Write your reply to the user's last message again, in full, with these problems fixed and everything else kept. Do not mention this check or the draft.",
   ].join('\n');
@@ -90,6 +107,7 @@ export async function enforceReply({
   const rewrittenAnalysis = analyze(rewritten);
   const useRewrite =
     rewritten.trim() !== '' &&
+    !echoesCorrection(rewritten, draftAnalysis.violations) &&
     rewrittenAnalysis.violations.length <= draftAnalysis.violations.length;
 
   const { text, cut } = capQuestions(useRewrite ? rewritten : draft);

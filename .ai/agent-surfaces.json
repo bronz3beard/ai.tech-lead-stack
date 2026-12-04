@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-04T00:13:47.194Z",
+  "generatedAt": "2026-12-04T16:23:20.780Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -69,8 +69,8 @@
       "name": "aristotle",
       "fetchName": "aristotle-maieutic-engine",
       "skill": "aristotle-maieutic-engine",
-      "cost": "~5400 tokens",
-      "costTokens": 5445,
+      "cost": "~5500 tokens",
+      "costTokens": 5578,
       "domain": "shared",
       "domainKey": "eng",
       "description": "Think a problem through with questions before any code is written.",

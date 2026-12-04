@@ -144,6 +144,11 @@ export default function AristotleChat({
           <section className="max-w-2xl mx-auto mt-12 space-y-6">
             <div className="space-y-2">
               <h1 className="text-2xl font-bold">Aristotle</h1>
+              <p className="text-sm text-zinc-500">
+                The Aristotle <dfn>Maieutic</dfn> Engine. Maieutic is said
+                &quot;may-YOO-tik&quot;: the Socratic art of drawing an answer
+                out of someone with questions.
+              </p>
               <p className="text-zinc-400">
                 A thinking partner that asks before it answers. Describe what
                 you are trying to work out and it will help you get there

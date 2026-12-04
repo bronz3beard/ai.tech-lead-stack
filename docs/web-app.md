@@ -103,11 +103,13 @@ Point every MCP server whose usage you want to see at the same `DATABASE_URL`.
 ## Aristotle: the page for one skill
 
 `/skills/aristotle` is a chat page for signed-in users. It runs one skill, the
-Aristotle Maieutic Engine, on any subject, code or not: it asks one question at
-a time so you work the answer out yourself, answers a plain lookup directly, and
-gives the full answer when you say "just tell me". On this page it cannot read
-your code or change anything. It has no tools at all unless an administrator
-turns on web search (see [Page settings](#page-settings)).
+Aristotle Maieutic Engine ("maieutic" is said "may-YOO-tik", /meɪˈjuːtɪk/: the
+Socratic art of drawing an answer out of someone with questions), on any
+subject, code or not: it asks one question at a time so you work the answer out
+yourself, answers a plain lookup directly, and gives the full answer when you
+say "just tell me". On this page it cannot read your code or change anything. It
+has no tools at all unless an administrator turns on web search (see
+[Page settings](#page-settings)).
 
 ### The same skill everywhere
 
@@ -210,7 +212,9 @@ before the user sees it (`packages/core/src/lib/aristotle/enforce.ts`):
 
 1. The model writes the reply in full and the rule check runs on it.
 2. If it breaks a rule, the model is told which and asked once to write it
-   again. The rewrite is used unless it breaks more rules than the first draft.
+   again. The rewrite is used unless it breaks more rules than the first draft,
+   or talks about the check instead of answering (a local model with thinking
+   off did this in testing); then the first draft is kept.
 3. If the result still asks more than three questions, code removes every
    question past the third (`question-cap.ts`): whole list items or whole
    sentences, nothing reworded, code blocks untouched.
@@ -266,7 +270,6 @@ pnpm run aristotle:eval -- --runs 5        # each case 5 times, pass rate per ca
 pnpm run aristotle:eval -- --runs 5 --min-pass-rate 0.8
 pnpm run aristotle:eval -- --surface plain # the skill as editors and local models get it
 pnpm run aristotle:eval -- --no-enforce    # grade first drafts, without the page's rewrite step
-pnpm run aristotle:eval -- --skill compact # the short variant of the skill (this eval only)
 pnpm run aristotle:eval -- --model claude-sonnet-5-5   # compare models
 ```
 
@@ -284,8 +287,12 @@ command. `--reasoning` sets how much the model thinks before it answers (`none`,
 Ollama reads `none` as thinking off.
 
 ```bash
-LOCAL_MODEL_NAME=qwen3.8:27b pnpm run aristotle:eval -- --model qwen3.8:27b --reasoning none
+LOCAL_MODEL_NAME=gemma4:31b pnpm run aristotle:eval -- --model gemma4:31b --reasoning none
 ```
+
+Four local models were compared this way in December 2026; `gemma4:31b` with
+thinking off came out level with the cloud models. The scores and the method are
+in [Aristotle on a local model](aristotle-local-models.md).
 
 This runs the scripted conversations in `src/lib/aristotle/eval-cases.ts`
 against a real model, using the real skill file as this page sends it (with the
@@ -293,10 +300,10 @@ no-tools note). Each case names the claim in the skill it tests. Replies are
 graded twice: by the rule check above, and by a second model from a different
 vendor that answers yes or no to the statements listed in the case.
 
-The cases are not all about code. Nine use software questions and six use other
-subjects (a statistics definition, algebra, an essay, the seasons, a pricing
-decision, a history thesis), because the skill is for any subject and a model
-chosen on coding cases alone is chosen on coding.
+The cases are not all about code. Nine use software questions and seven use
+other subjects (a statistics definition, a right and a wrong algebra answer, an
+essay, the seasons, a pricing decision, a history thesis), because the skill is
+for any subject and a model chosen on coding cases alone is chosen on coding.
 
 `--surface plain` leaves the page's note out, so the model gets exactly what
 `get_skill` serves to an editor or a local model. The eval gives the model no
@@ -310,11 +317,6 @@ and how many replies still needed a question cut. That first-draft figure is the
 model's own rule-keeping; use it to compare models. `--no-enforce` grades the
 first drafts as written. The plain surface never runs the step, as an editor has
 none (`--enforce` turns it on there).
-
-`--skill compact` swaps the skill for a short variant with worked examples
-(`src/lib/aristotle/skill-compact.md`, about 900 tokens against about 5,400). It
-exists to measure whether a smaller local model follows a short prompt better
-than the full one. Only this eval loads it: no page, editor or MCP tool does.
 
 Model output varies between runs, so one run says little. `--runs N` repeats
 every case and prints a pass rate per case with each failure and how often it

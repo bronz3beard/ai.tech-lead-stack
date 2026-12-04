@@ -72,6 +72,19 @@ describe('enforceReply', () => {
     expect(result.analysis.violations).toEqual(['unverified-url']);
   });
 
+  it('discards a rewrite that talks about the check, and sends the draft cut to the limit', async () => {
+    // The opening of a real rewrite (qwen3.8:27b, thinking off, AR-005).
+    const talksAboutCheck =
+      "I'll fix the question count. I have two questions in the \"Next question\" section.\n\n" +
+      'Wait, the draft says "It asks more than 3 questions". Let me count the actual questions.';
+    const { generate } = scripted([FIVE_QUESTIONS, talksAboutCheck]);
+
+    const result = await enforceReply({ generate, analyze });
+
+    expect(result.reply).toBe('1. a?\n2. b?\n3. c?');
+    expect(result.questionsCut).toBe(2);
+  });
+
   it('falls back to the draft, cut to the limit, when the rewrite call fails', async () => {
     const { generate } = scripted([FIVE_QUESTIONS, new Error('rate limited')]);
 

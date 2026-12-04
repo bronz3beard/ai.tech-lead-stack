@@ -66,11 +66,14 @@ machine, and no API key or subscription is needed.
   `dev-team-local`) call the model directly at `LOCAL_MODEL_ENDPOINT`.
 - **`plan_pipeline`** leaves out skills that need a bigger model than
   `LOCAL_MODEL_CLASS`. Each skill declares its smallest class as `minModelClass`
-  in its file: `ask` works on `small`, `aristotle-maieutic-engine` needs `mid`.
-  With `LOCAL_MODEL_CLASS` unset, nothing is left out.
+  in its file: `ask` works on `small`, `aristotle-maieutic-engine` ("maieutic"
+  is said "may-YOO-tik") needs `mid`. With `LOCAL_MODEL_CLASS` unset, nothing is
+  left out.
 - **`pnpm run aristotle:eval -- --model "$LOCAL_MODEL_NAME"`** grades the
   Aristotle skill on your model. Add `--surface plain` to grade the skill as an
-  editor or a local model receives it. See [the web app guide](web-app.md).
+  editor or a local model receives it. See [the web app guide](web-app.md), and
+  [Aristotle on a local model](aristotle-local-models.md) for which local model
+  to pick and why.
 - **The Aristotle page**, only when `ARISTOTLE_MODEL` is set to the same name as
   `LOCAL_MODEL_NAME`: every reply on `/skills/aristotle` then runs on your
   machine.

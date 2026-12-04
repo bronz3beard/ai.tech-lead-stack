@@ -19,9 +19,8 @@
  *                                                the plain surface never does, as an
  *                                                editor has no such step (--enforce
  *                                                turns it on there)
- *   pnpm run aristotle:eval -- --skill compact   the short variant of the skill
- *                                                (src/lib/aristotle/skill-compact.md),
- *                                                which is used by this eval only
+ *   pnpm run aristotle:eval -- --reasoning none  thinking effort for a local model
+ *                                                (none, low, medium, high, xhigh)
  *   pnpm run aristotle:eval -- --runs 5          each case 5 times, pass rate per case
  *   pnpm run aristotle:eval -- --runs 5 --min-pass-rate 0.8
  *   pnpm run aristotle:eval -- --json            machine-readable report
@@ -46,8 +45,6 @@ import {
   type LanguageModel,
   type ModelMessage,
 } from 'ai';
-import { readFile } from 'fs/promises';
-import { resolve } from 'path';
 import { EVAL_CASES, type EvalCase } from '../src/lib/aristotle/eval-cases';
 import {
   buildJudgePrompt,
@@ -63,7 +60,6 @@ import {
 import {
   loadAristotleSkill,
   loadAristotleSkillBody,
-  WEB_SURFACE_NOTE,
 } from '../src/lib/aristotle/skill';
 import {
   buildModel,
@@ -82,17 +78,6 @@ import {
 const SURFACES = ['web', 'plain'] as const;
 type Surface = (typeof SURFACES)[number];
 
-/**
- * Which skill text the tutor gets.
- * - full: the shared skill from .ai/skills, as every client gets it.
- * - compact: a short variant with worked examples, kept beside this eval to
- *   measure whether a smaller model follows a shorter prompt better. Nothing
- *   else loads it.
- */
-const SKILLS = ['full', 'compact'] as const;
-type SkillVariant = (typeof SKILLS)[number];
-const COMPACT_SKILL = resolve(__dirname, '../src/lib/aristotle/skill-compact.md');
-
 const REASONING = ['none', 'low', 'medium', 'high', 'xhigh'] as const;
 type Reasoning = (typeof REASONING)[number];
 
@@ -103,7 +88,6 @@ interface Options {
   tutorModel?: string;
   judgeModel?: string;
   surface: Surface;
-  skill: SkillVariant;
   /** Run the page's check-and-rewrite step on every reply before grading. */
   enforce: boolean;
   /**
@@ -131,10 +115,6 @@ function parseArgs(argv: string[]): Options {
   const surface = valueOf('--surface') ?? 'web';
   if (!isSurface(surface)) {
     throw new Error(`--surface must be one of: ${SURFACES.join(', ')}.`);
-  }
-  const skill = SKILLS.find((name) => name === (valueOf('--skill') ?? 'full'));
-  if (!skill) {
-    throw new Error(`--skill must be one of: ${SKILLS.join(', ')}.`);
   }
   if (argv.includes('--enforce') && argv.includes('--no-enforce')) {
     throw new Error('Give --enforce or --no-enforce, not both.');
@@ -165,7 +145,6 @@ function parseArgs(argv: string[]): Options {
     tutorModel: valueOf('--model') ?? process.env.ARISTOTLE_EVAL_MODEL,
     judgeModel: valueOf('--judge') ?? process.env.ARISTOTLE_EVAL_JUDGE_MODEL,
     surface,
-    skill,
     enforce,
     reasoning,
     runs,
@@ -181,17 +160,6 @@ function parseArgs(argv: string[]): Options {
  */
 function writeOut(text: string): Promise<void> {
   return new Promise((done) => process.stdout.write(`${text}\n`, () => done()));
-}
-
-async function loadSystem({
-  skill,
-  surface,
-}: Pick<Options, 'skill' | 'surface'>): Promise<string> {
-  if (skill === 'full') {
-    return surface === 'plain' ? loadAristotleSkillBody() : loadAristotleSkill();
-  }
-  const compact = (await readFile(COMPACT_SKILL, 'utf8')).trim();
-  return surface === 'plain' ? compact : `${compact}\n\n${WEB_SURFACE_NOTE}`;
 }
 
 async function runCase({
@@ -220,8 +188,18 @@ async function runCase({
         model: tutor,
         system,
         messages: [...messages, ...extra],
+        // The SDK drops the effort for a model id it does not know as a
+        // reasoning model, which is every local one, unless it is forced; and
+        // forcing switches the system prompt to the "developer" role, which a
+        // local server may not read, so that is held at "system".
         ...(reasoning && {
-          providerOptions: { openai: { reasoningEffort: reasoning } },
+          providerOptions: {
+            openai: {
+              reasoningEffort: reasoning,
+              forceReasoning: true,
+              systemMessageMode: 'system',
+            },
+          },
         }),
       })
     ).text;
@@ -305,13 +283,16 @@ async function main(): Promise<number> {
     if (options.strict) return 1;
   }
 
-  const system = await loadSystem(options);
+  const system =
+    options.surface === 'plain'
+      ? await loadAristotleSkillBody()
+      : await loadAristotleSkill();
   const tutor = buildModel(tutorModel);
   const judge = judgeModel ? buildModel(judgeModel) : null;
   const tutorLocation = modelLocation(tutorModel);
   log(
     `Tutor: ${tutorModel} (${tutorLocation}) · Judge: ${judgeModel ?? 'none'} · ` +
-      `Surface: ${options.surface} · Skill: ${options.skill} · ` +
+      `Surface: ${options.surface} · ` +
       `Check and rewrite: ${options.enforce ? 'on' : 'off'} · ` +
       `Thinking: ${options.reasoning ?? 'model default'} · ` +
       `Runs per case: ${options.runs}\n`
@@ -353,7 +334,6 @@ async function main(): Promise<number> {
           tutorLocation,
           judgeModel,
           surface: options.surface,
-          skill: options.skill,
           enforced: options.enforce,
           reasoning: options.reasoning ?? null,
           runsPerCase: options.runs,
