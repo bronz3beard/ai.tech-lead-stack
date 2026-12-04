@@ -4,6 +4,13 @@ All notable changes to this project are recorded here. From 1.1.0 on,
 release-please writes each entry from the commit messages on `main` (see
 [docs/releasing.md](docs/releasing.md)); nobody edits this file by hand.
 
+## [2.5.0](https://github.com/bronz3beard/ai.tech-lead-stack/compare/v2.4.0...v2.5.0) (2026-12-04)
+
+
+### Added
+
+* **aristotle:** maieutic engine skill, web page, evals and reply checks ([#179](https://github.com/bronz3beard/ai.tech-lead-stack/issues/179)) ([4fe6718](https://github.com/bronz3beard/ai.tech-lead-stack/commit/4fe6718084a3d7722e7c2ab2b336c2cf16985d45))
+
 ## [2.4.0](https://github.com/bronz3beard/ai.tech-lead-stack/compare/v2.3.0...v2.4.0) (2026-12-02)
 
 
