@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-04T16:23:20.780Z",
+  "generatedAt": "2026-12-07T14:21:08.644Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -1137,7 +1137,7 @@
       "fetchName": "regression-bug-fix",
       "skill": "regression-bug-fix",
       "cost": "~800 tokens",
-      "costTokens": 788,
+      "costTokens": 848,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Unified Feedback & Regression Fix",

@@ -66,6 +66,12 @@ verifies the fix phase in an IDE/MCP agent.
   Requirement."
 - **Outcome:** Minimal `remediation_plan.md`.
 
+### Step 1.5: Prove-It TDD Gate
+
+- **Action:** Write a failing test that reproduces the reported bug.
+- **Verification:** Confirm the test fails before any implementation changes.
+- **Outcome:** A red test case that proves the bug exists.
+
 ### Step 2: Implementation (Methodology Alignment)
 
 - **Action:** Apply fixes using standard **RTK tokens**.
