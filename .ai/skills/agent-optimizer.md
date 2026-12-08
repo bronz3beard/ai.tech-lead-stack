@@ -85,15 +85,5 @@ verifies the implement phase in an IDE/MCP agent.
 
 ## 🛠 Outcome Actions
 
-- **Efficiency:** Use `rtk run` for all potentially verbose operations.
 - **Sustainability:** If context exceeds 80% limit, trigger a "Checkpoint
   Summary" and start a fresh session.
-
-## RTK Reference (MinimumCD standard)
-
-| Category         | Command Wrapper          | Typical Savings |
-| :--------------- | :----------------------- | :-------------- |
-| **Tests**        | `rtk run test <cmd>`     | 90-99%          |
-| **Build**        | `rtk run build`          | 80-90%          |
-| **Git**          | `rtk run git [args]`     | 80%             |
-| **Search/Files** | `rtk run search [query]` | 60-75%          |
