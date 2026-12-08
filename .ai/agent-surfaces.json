@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-08T22:35:04.665Z",
+  "generatedAt": "2026-12-08T23:17:49.227Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -24,7 +24,7 @@
       "fetchName": "agent-optimizer",
       "skill": "agent-optimizer",
       "cost": "~950 tokens",
-      "costTokens": 935,
+      "costTokens": 808,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Precision tool for Token-Efficiency, Context Density Management, and Noise Reduction. Enforces the RTK (Rust Token Killer) methodology.",

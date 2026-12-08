@@ -37,3 +37,7 @@
 - [Claude Code MCP](https://code.claude.com/docs/en/mcp)
 - [Cursor Documentation](https://docs.cursor.com/)
 - [Continue Documentation](https://docs.continue.dev/)
+
+## Sources of adopted practices
+
+- [sickn33/agentic-awesome-skills](https://github.com/sickn33/agentic-awesome-skills)
