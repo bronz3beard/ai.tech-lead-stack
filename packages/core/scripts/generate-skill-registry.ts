@@ -2,9 +2,14 @@ import * as fs from 'fs';
 import matter from 'gray-matter';
 import * as path from 'path';
 import * as prettier from 'prettier';
-import { z } from 'zod';
 
 import { fileURLToPath } from 'url';
+
+import {
+  artifactTypeEnum,
+  frontmatterSchema,
+  type SkillFrontmatter,
+} from '../src/lib/skills/frontmatter-schema';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -34,63 +39,7 @@ const DOMAINS = [
   { key: 'hr', skills: '.ai/hr-skills', workflows: '.agents/hr-workflows' },
 ] as const;
 
-const artifactTypeEnum = z.enum([
-  'intent-brief',
-  'spec',
-  'plan',
-  'slice-set',
-  'diff',
-  'evidence',
-  'review-report',
-  'qa-handover',
-  'changelog',
-  'release',
-  'design-tokens',
-  'screenshot-set',
-  'kb-item',
-]);
-
-const phaseEnum = z.enum([
-  'intent',
-  'specify',
-  'plan',
-  'build',
-  'maintain',
-  'review',
-  'scale',
-  'deploy',
-  'polish',
-]);
-
-const frontmatterSchema = z.object({
-  name: z.string(),
-  description: z.string(),
-  cost: z.string().regex(/^~[0-9]+\s+tokens$/),
-  modes: z.array(z.enum(['read-only', 'write', 'mcp'])).min(1),
-  surface: z.enum(['public', 'internal']),
-  category: z.string().optional(),
-  how: z.string().optional(),
-  useCase: z.string().optional(),
-  phase: phaseEnum.optional(),
-  kind: z.enum(['skill', 'orchestrator', 'policy', 'report']),
-  domain: z.enum(['eng', 'product', 'hiring', 'shared']).optional(),
-  spans: z.array(phaseEnum).optional(),
-  ownership: z
-    .object({
-      drive: z.enum(['human', 'ai', 'human-ai']),
-      approve: z.enum(['human', 'ai', 'none']),
-      escalate: z.enum(['human', 'ai', 'none']).optional(),
-    })
-    .optional(),
-  targets: z.array(z.enum(['local', 'subscription', 'api'])).optional(),
-  minModelClass: z.enum(['small', 'mid', 'large']).optional(),
-  consumes: z.array(artifactTypeEnum).optional(),
-  emits: z.array(artifactTypeEnum).optional(),
-  requires: z.array(z.string()).optional(),
-  suggests: z.array(z.string()).optional(),
-});
-
-type Skill = z.infer<typeof frontmatterSchema>;
+type Skill = SkillFrontmatter;
 
 function parseSkills(): Skill[] {
   const files = fs

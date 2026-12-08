@@ -1,0 +1,53 @@
+import { frontmatterSchema } from '../frontmatter-schema';
+
+const valid = {
+  name: 'demo',
+  description: 'A demo skill.',
+  cost: '~100 tokens',
+  modes: ['read-only'],
+  surface: 'public',
+  phase: 'build',
+  kind: 'skill',
+  domain: 'eng',
+  ownership: { drive: 'human', approve: 'human' },
+  targets: ['local'],
+  minModelClass: 'small',
+};
+
+describe('frontmatterSchema', () => {
+  it('accepts a complete frontmatter block', () => {
+    expect(frontmatterSchema.safeParse(valid).success).toBe(true);
+  });
+
+  it.each(['model', 'tools', 'effort'])(
+    'rejects the client-specific key %s',
+    (key) => {
+      const result = frontmatterSchema.safeParse({ ...valid, [key]: 'x' });
+      expect(result.success).toBe(false);
+    }
+  );
+
+  it('rejects an unknown key inside ownership', () => {
+    const result = frontmatterSchema.safeParse({
+      ...valid,
+      ownership: { drive: 'human', approve: 'human', model: 'x' },
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it.each(['minModelClass', 'kind', 'domain', 'ownership', 'targets'] as const)(
+    'requires %s',
+    (key) => {
+      const { [key]: _omitted, ...rest } = valid;
+      const result = frontmatterSchema.safeParse(rest);
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]?.path).toEqual([key]);
+    }
+  );
+
+  it("rejects modes without 'read-only'", () => {
+    const result = frontmatterSchema.safeParse({ ...valid, modes: ['write'] });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(['modes']);
+  });
+});

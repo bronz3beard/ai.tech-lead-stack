@@ -1,0 +1,40 @@
+# Fails a pull request whose description does not say in which order to merge
+# it and how to resolve its conflicts (AGENTS.md, "Git discipline"). It is its
+# own workflow, not a step of ci.yml, because it also runs when the description
+# is edited ("edited"), and an edit should not start the whole build again.
+name: PR description
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  merging-section:
+    name: Merging section
+    runs-on: ubuntu-latest
+    steps:
+      # The base branch, not the pull request: a pull request must not be able
+      # to change the script that checks it. A change to the checker therefore
+      # takes effect for the pull requests after the one that makes it.
+      - name: Checkout the base branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.ref }}
+          persist-credentials: false
+
+      # The description reaches the script through the environment, never
+      # through the command line: it is text anyone can write.
+      - name: Check the Merging section
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          if [ ! -f scripts/check-pr-merging.mjs ]; then
+            echo "::notice::The checker is not on the base branch yet: nothing was checked."
+            exit 0
+          fi
+          node scripts/check-pr-merging.mjs

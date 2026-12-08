@@ -188,8 +188,10 @@ files disagree with each other.
 ### What it does
 
 The script reads every `.md` file in `.ai/skills/`, parses the YAML frontmatter
-using `gray-matter`, validates it against a Zod schema, and then generates five
-outputs:
+using `gray-matter`, validates it against the shared Zod schema in
+`packages/core/src/lib/skills/frontmatter-schema.ts` (the one the dashboard's
+skill form also uses), and then generates five outputs. The schema is strict: an
+unknown key or a missing `minModelClass` fails the run.
 
 **1. `.ai/cursor-skills.manifest`** — regenerated completely from frontmatter.
 Only skills with `surface: public` are written to the skills section. All
@@ -320,6 +322,15 @@ checks all of the above plus:
 The validator outputs GitHub Actions error annotation format
 (`::error file=...::`) so failures show up as inline annotations in CI rather
 than buried in log output.
+
+> [!NOTE] Since 2026-12 the per-field grep checks are gone. The validator runs
+> `packages/core/scripts/validate-skill-frontmatter.ts`, which checks each file
+> against the shared Zod schema in
+> `packages/core/src/lib/skills/frontmatter-schema.ts`: the same rules as above,
+> plus required `kind`, `domain`, `ownership`, `targets` and `minModelClass`,
+> and no unknown keys. The hand-written
+> `.ai/schemas/skill.frontmatter.schema.json` copy, which nothing read, was
+> removed. The Zod schema is the only definition.
 
 The combined effect: every change to a skill file is now validated for both its
 own correctness (required fields, correct formats) and for its effect on the

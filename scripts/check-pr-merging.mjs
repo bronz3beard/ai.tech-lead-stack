@@ -1,0 +1,127 @@
+#!/usr/bin/env node
+/**
+ * Fails a pull request whose description does not say how to merge it
+ * (AGENTS.md, "Git discipline").
+ *
+ * The description needs a "## Merging" (or "### Merging") heading with two
+ * list items under it: one whose label holds "order" and one whose label holds
+ * "conflict", each with words after the label. HTML comments do not count as
+ * words, so the pull request template as it comes fails. A label is the text
+ * before the first ":" or the bold start of the item, which is how both the
+ * template ("- Merge order: after #12") and a tool that writes its own text
+ * ("- **Order.** Merge ...") pass the same rule.
+ *
+ * A value that only puts the answer off ("TBD", "later", "?") does not count
+ * either. The check cannot judge more than that: whether the stated order is
+ * right stays with the reviewer.
+ *
+ * Pull requests whose text no person or agent writes are let through:
+ * Dependabot's and the release pull request. They are known by their author,
+ * which GitHub sets. A branch name would not do: anyone can choose one.
+ *
+ * Usage (CI): PR_BODY=... PR_AUTHOR=... node scripts/check-pr-merging.mjs
+ */
+import { fileURLToPath } from 'node:url';
+
+const ITEM = /^\s*[-*] (?:\*\*(.+?)\*\*|([^:]+):)\s*(.*)$/;
+
+/** Dependabot, and the GitHub App that release-please acts as (release-please.yml). */
+const EXEMPT_AUTHORS = ['dependabot[bot]', 'tech-lead-stack-release[bot]'];
+
+/** A value that says nothing yet. */
+const PUT_OFF = /^(?:tbd|tba|todo|later|see later|n\/a|[?.\-–—]+)\.?$/i;
+
+/** True for a pull request whose description is written by a tool we do not control. */
+export function isExempt(author) {
+  return EXEMPT_AUTHORS.includes(author);
+}
+
+/**
+ * The text without HTML comments. An unclosed "<!--" runs to the end, as GitHub
+ * hides it. Repeated until nothing changes, so removing one comment cannot
+ * leave a new "<!--" behind ("<!<!---->--").
+ */
+function withoutComments(text) {
+  let previous;
+  do {
+    previous = text;
+    text = text.replace(/<!--[\s\S]*?(?:-->|$)/g, '');
+  } while (text !== previous);
+  return text;
+}
+
+/**
+ * The lines under the first "Merging" heading, up to the next heading of its
+ * level or above. Null when there is no such heading.
+ */
+export function mergingSection(body) {
+  const lines = withoutComments(body).split(/\r?\n/);
+  const start = lines.findIndex((line) => /^#{2,3} Merging\s*$/.test(line));
+  if (start === -1) return null;
+  const level = lines[start].indexOf(' ');
+  const rest = lines.slice(start + 1);
+  const next = new RegExp(`^#{1,${level}} `);
+  const end = rest.findIndex((line) => next.test(line));
+  return end === -1 ? rest : rest.slice(0, end);
+}
+
+/** What the description lacks; empty when it says the order and the conflicts. */
+export function findProblems(body) {
+  const section = mergingSection(body);
+  if (section === null) return ['it has no "## Merging" section'];
+
+  // A wrapped item continues on indented lines: read them as part of it.
+  const items = [];
+  for (const line of section) {
+    if (/^\s{2,}\S/.test(line) && items.length > 0) {
+      items[items.length - 1] += ` ${line.trim()}`;
+    } else {
+      items.push(line);
+    }
+  }
+  const labelled = items
+    .map((item) => item.match(ITEM))
+    .filter(Boolean)
+    .map((match) => ({
+      label: (match[1] ?? match[2]).toLowerCase(),
+      value: match[3].trim(),
+    }));
+  const says = (word) =>
+    labelled.some(
+      (item) =>
+        item.label.includes(word) &&
+        item.value !== '' &&
+        !PUT_OFF.test(item.value)
+    );
+
+  return [
+    ...(says('order')
+      ? []
+      : [
+          '"## Merging" does not say the merge order ("- Merge order: any order", or which open pull requests go first)',
+        ]),
+    ...(says('conflict')
+      ? []
+      : [
+          '"## Merging" does not say the conflicts ("- Conflicts: none expected", or per file how to resolve it)',
+        ]),
+  ];
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const author = process.env.PR_AUTHOR ?? '';
+  if (isExempt(author)) {
+    console.log(`Merging section: not required for ${author}.`);
+    process.exit(0);
+  }
+  const problems = findProblems(process.env.PR_BODY ?? '');
+  if (problems.length > 0) {
+    console.error('The pull request description does not say how to merge it:');
+    for (const problem of problems) console.error(`  - ${problem}`);
+    console.error(
+      'Edit the description (the template in .github/pull_request_template.md has the section). This check runs again when you save it.'
+    );
+    process.exit(1);
+  }
+  console.log('Merging section: the merge order and the conflicts are stated.');
+}

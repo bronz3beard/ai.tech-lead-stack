@@ -36,26 +36,42 @@ export const ownershipEscalateEnum = z.enum(['human', 'ai', 'none']);
 export const targetsEnum = z.enum(['local', 'subscription', 'api']);
 export const minModelClassEnum = z.enum(['small', 'mid', 'large']);
 
-const baseSchema = z.object({
+/**
+ * The skill frontmatter contract, the one schema CI (`generate:registry
+ * --check`) and the dashboard both validate against. Strict: an unknown key
+ * fails, so a client-specific field (`model`, `tools`, `effort`) cannot creep
+ * in and tie a skill to one client. `minModelClass` is the client-neutral way
+ * to say how strong a model a skill needs.
+ */
+const baseSchema = z.strictObject({
   name: z.string(),
   description: z.string(),
   cost: z.string().regex(/^~[0-9]+\s+tokens$/),
-  modes: z.array(z.enum(['read-only', 'write', 'mcp'])).min(1),
+  // Every skill must work in read-only chat; write/mcp are additions.
+  modes: z
+    .array(z.enum(['read-only', 'write', 'mcp']))
+    .refine((modes) => modes.includes('read-only'), {
+      message: "'modes' must include 'read-only'",
+    }),
   surface: z.enum(['public', 'internal']),
   category: z.string().optional(),
   how: z.string().optional(),
   useCase: z.string().optional(),
   phase: phaseEnum.optional(),
-  kind: kindEnum.default('skill'),
-  domain: domainEnum.optional(),
+  kind: kindEnum,
+  domain: domainEnum,
   spans: z.array(phaseEnum).optional(),
-  ownership: z.object({
+  ownership: z.strictObject({
     drive: ownershipDriveEnum,
     approve: ownershipApproveEnum,
     escalate: ownershipEscalateEnum.optional(),
-  }).optional(),
-  targets: z.array(targetsEnum).optional(),
-  minModelClass: minModelClassEnum.optional(),
+  }),
+  targets: z.array(targetsEnum),
+  minModelClass: minModelClassEnum,
+  // Read by the skill listing (fs-service) to hide support skills.
+  internal: z.boolean().optional(),
+  // Descriptive only today: no code reads it.
+  capabilities: z.array(z.string()).optional(),
   consumes: z.array(artifactTypeEnum).optional(),
   emits: z.array(artifactTypeEnum).optional(),
   requires: z.array(z.string()).optional(),

@@ -5,10 +5,19 @@
 This repository uses **GitHub Actions** to validate:
 
 1. **Skill Integrity**: Ensures all `.md` files in `.ai/skills/` have valid YAML
-   frontmatter.
+   frontmatter that matches the skill contract
+   (`packages/core/src/lib/skills/frontmatter-schema.ts`). Every skill must
+   declare `minModelClass`, and an unknown key fails, so client-specific fields
+   such as `model`, `tools` or `effort` cannot tie a skill to one client.
 2. **Markdown Linting**: Prevents malformed instructions that could confuse
    agents.
 3. **Script Permissions**: Ensures all tools in `scripts/` remain executable.
+4. **Pull Request Description**: Fails a pull request whose `## Merging` section
+   does not state the merge order and the conflicts
+   (`.github/workflows/pr-description.yml`, `scripts/check-pr-merging.mjs`).
+   Dependabot's pull requests and the release pull request are let through,
+   known by their author. The check runs the script from `main`, not from the
+   pull request, so a pull request cannot change the check it must pass.
 
 ## Pro-Tip: The "Profile Locked" Error
 
