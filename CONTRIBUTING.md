@@ -50,7 +50,10 @@ merged back through a pull request. The details are in
 4. Run the checks below and make sure they all pass.
 5. Open a pull request against `main` and fill in the
    [pull request template](.github/pull_request_template.md), including the
-   output of the checks.
+   output of the checks and the `## Merging` section: in which order to merge
+   your pull request relative to the open ones, and how to resolve each
+   conflict it can have. A check fails the pull request while either line is
+   empty, and runs again when you edit the description.
 6. CI must pass and the change must be approved by a code owner. Pull requests
    are squash-merged, so your PR title becomes the commit message on `main`.
 

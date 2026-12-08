@@ -340,6 +340,15 @@ Search the repository for a PR template in the following precedence order:
   - **`## Release Readiness`:** If the user stated ready for release, mark
     `Ready for release: Yes` and `Needs additional work: No`.
   - **`## FYI 🙋`:** List relevant team handles (excluding the PR author).
+  - **`## Merging`** (mandatory; append it when the template has none): run
+    `gh pr list --state open --base <BASE_BRANCH> --json number,files` and
+    compare with `git diff --name-only <BASE_BRANCH>...HEAD`.
+    - `Merge order:` "any order" when no open PR changes a file of this branch;
+      otherwise "after #N" for each one that does, lowest number first.
+    - `Conflicts:` "none expected", or one entry per shared file with how to
+      resolve it (a generated file: run its generator again; a hand-written one:
+      keep both changes).
+    - Never leave either line empty: CI fails the PR.
 
 ---
 
@@ -425,7 +434,8 @@ If the user instructed not to collect evidence:
 
 1. `gh pr create --draft` executed cleanly.
 2. The PR body strictly followed the repository's PR template without missing
-   sections.
+   sections, and its `## Merging` section states the merge order and the
+   conflicts.
 3. Commit history was reviewed and converted into accurate semantic bullets
    (`- add:`, `- update:`, `- fix:`).
 4. Relevant repository labels were automatically confirmed and attached.

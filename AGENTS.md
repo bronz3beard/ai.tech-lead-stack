@@ -112,6 +112,12 @@ Work only on the feature branch named in your task. Never merge, never touch
 which forbids `git push`/`git add` for agents in local checkouts — as a cloud
 agent you may commit, but to **your own branch only**.)
 
+**Every PR description says how to merge it.** Fill the `## Merging` section of
+the PR template: the merge order ("any order", or which open PRs go first) and
+the conflicts ("none expected", or per file how to resolve it). Look at the open
+PRs before you write it. CI fails a PR that leaves either line empty
+(`scripts/check-pr-merging.mjs`); editing the description runs the check again.
+
 ## Code style
 
 Strict TypeScript, no `any` without a justifying comment, early returns, Zod

@@ -44,3 +44,12 @@ use the below semantics for listing what is in this PR
 
 - Ready for release: (Yes/No)
 - Needs additional work: (Yes/No)
+
+## Merging
+
+> Required: CI fails a pull request that leaves either line empty. Look at the
+> open pull requests first.
+
+- Merge order: <!-- "any order", or which open pull requests go first: "after #12" -->
+- Conflicts: <!-- "none expected", or per file: `path`: how to resolve it -->
+
