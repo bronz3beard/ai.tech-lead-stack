@@ -70,6 +70,12 @@ verifies the fix phase in an IDE/MCP agent.
 
 - **Action:** Write a failing test that reproduces the reported bug.
 - **Verification:** Confirm the test fails before any implementation changes.
+  - **Read-only chat:** Give the test (target file and code) and the exact
+    command that runs it. The user runs it and pastes the output back. The gate
+    passes only when that output shows the test failing for the reported reason.
+    Never claim the test was run.
+  - **IDE / MCP agent:** Write the test and run it yourself; it must fail for
+    the reported reason.
 - **Outcome:** A red test case that proves the bug exists.
 
 ### Step 2: Implementation (Methodology Alignment)
