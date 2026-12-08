@@ -37,11 +37,25 @@ export function isExempt(author) {
 }
 
 /**
+ * The text without HTML comments. An unclosed "<!--" runs to the end, as GitHub
+ * hides it. Repeated until nothing changes, so removing one comment cannot
+ * leave a new "<!--" behind ("<!<!---->--").
+ */
+function withoutComments(text) {
+  let previous;
+  do {
+    previous = text;
+    text = text.replace(/<!--[\s\S]*?(?:-->|$)/g, '');
+  } while (text !== previous);
+  return text;
+}
+
+/**
  * The lines under the first "Merging" heading, up to the next heading of its
  * level or above. Null when there is no such heading.
  */
 export function mergingSection(body) {
-  const lines = body.replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/);
+  const lines = withoutComments(body).split(/\r?\n/);
   const start = lines.findIndex((line) => /^#{2,3} Merging\s*$/.test(line));
   if (start === -1) return null;
   const level = lines[start].indexOf(' ');

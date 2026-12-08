@@ -51,6 +51,18 @@ describe('the Merging section of a pull request description', () => {
     assert.deepEqual(findProblems(body), ['it has no "## Merging" section']);
   });
 
+  test('an unclosed comment hides the rest of the description', () => {
+    const problems = findProblems(filled('any order', '<!-- none expected'));
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], /conflicts/);
+  });
+
+  test('a comment rebuilt by nesting does not count as words', () => {
+    const problems = findProblems(filled('any order', '<!<!---->-- none -->'));
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], /conflicts/);
+  });
+
   test('words under a later heading do not count', () => {
     const body =
       '## Merging\n\n- Merge order:\n- Conflicts:\n\n## Notes\n\n- Merge order: any order\n- Conflicts: none\n';
