@@ -41,11 +41,17 @@ const retiredRung = z.strictObject({
   reason: text,
 });
 
-export const rungSchema = z.discriminatedUnion('status', [
-  proposedRung,
-  activeRung,
-  retiredRung,
-]);
+export const rungSchema = z
+  .discriminatedUnion('status', [proposedRung, activeRung, retiredRung])
+  .superRefine((rung, ctx) => {
+    if (rung.addedBy === 'ai' && rung.rationale === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['rationale'],
+        message: 'a rung added by ai needs a rationale',
+      });
+    }
+  });
 
 export type Rung = z.infer<typeof rungSchema>;
 export type RungStatus = Rung['status'];
@@ -87,3 +93,16 @@ export const ladderSchema = z
   });
 
 export type Ladder = z.infer<typeof ladderSchema>;
+
+/** W1: a message once `today` (YYYY-MM-DD) is past `nextReviewDue`, else null. */
+export function reviewWarning({
+  ladder,
+  today,
+}: {
+  ladder: Ladder;
+  today: string;
+}): string | null {
+  return today > ladder.nextReviewDue
+    ? `control ladder review overdue since ${ladder.nextReviewDue}`
+    : null;
+}

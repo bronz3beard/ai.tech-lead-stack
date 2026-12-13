@@ -1,4 +1,8 @@
-import { ladderSchema, rungSchema } from '../control-ladder-schema';
+import {
+  ladderSchema,
+  reviewWarning,
+  rungSchema,
+} from '../control-ladder-schema';
 
 const proposed = {
   id: 'CL-TYPE',
@@ -40,6 +44,7 @@ describe('rungSchema', () => {
       rung({ status: 'retired', ...retirement }),
       ['reason'],
     ],
+    ['S6 ai, no rationale', rung({ rationale: undefined }), ['rationale']],
   ])('rejects %s', (_label, input, path) => {
     expect(issuePaths(input)).toContainEqual(path);
   });
@@ -85,5 +90,19 @@ describe('ladderSchema', () => {
     ['empty rungs', { ...ladder, rungs: [] }, ['rungs']],
   ])('rejects %s', (_label, input, path) => {
     expect(ladderPaths(input)).toContainEqual(path);
+  });
+});
+
+describe('reviewWarning', () => {
+  const parsed = ladderSchema.parse(ladder);
+
+  it('returns null on the due date', () => {
+    expect(reviewWarning({ ladder: parsed, today: '2027-03-12' })).toBeNull();
+  });
+
+  it('W1 warns one day after the due date', () => {
+    expect(reviewWarning({ ladder: parsed, today: '2027-03-13' })).toBe(
+      'control ladder review overdue since 2027-03-12'
+    );
   });
 });
