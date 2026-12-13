@@ -49,3 +49,41 @@ export const rungSchema = z.discriminatedUnion('status', [
 
 export type Rung = z.infer<typeof rungSchema>;
 export type RungStatus = Rung['status'];
+
+/** Values that appear more than once under `key`. */
+function duplicates(rungs: Rung[], key: 'id' | 'order') {
+  const seen = new Set<string | number>();
+  const repeated = new Set<string | number>();
+  for (const value of rungs.map((r) => r[key])) {
+    (seen.has(value) ? repeated : seen).add(value);
+  }
+  return [...repeated];
+}
+
+export const ladderSchema = z
+  .strictObject({
+    version: z.literal(LADDER_FILE_VERSION),
+    reviewedAt: z.iso.date(),
+    nextReviewDue: z.iso.date(),
+    rungs: z.array(rungSchema).min(1),
+  })
+  .superRefine((ladder, ctx) => {
+    if (ladder.nextReviewDue <= ladder.reviewedAt) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['nextReviewDue'],
+        message: 'nextReviewDue must be after reviewedAt',
+      });
+    }
+    for (const key of ['id', 'order'] as const) {
+      for (const value of duplicates(ladder.rungs, key)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['rungs'],
+          message: `duplicate rung ${key}: ${value}`,
+        });
+      }
+    }
+  });
+
+export type Ladder = z.infer<typeof ladderSchema>;

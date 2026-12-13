@@ -1,4 +1,4 @@
-import { rungSchema } from '../control-ladder-schema';
+import { ladderSchema, rungSchema } from '../control-ladder-schema';
 
 const proposed = {
   id: 'CL-TYPE',
@@ -42,5 +42,48 @@ describe('rungSchema', () => {
     ],
   ])('rejects %s', (_label, input, path) => {
     expect(issuePaths(input)).toContainEqual(path);
+  });
+});
+
+const ladder = {
+  version: 1,
+  reviewedAt: '2026-12-12',
+  nextReviewDue: '2027-03-12',
+  rungs: [proposed, rung({ id: 'CL-TEST', order: 20 })],
+};
+const ladderPaths = (input: unknown) =>
+  ladderSchema.safeParse(input).error?.issues.map((i) => i.path) ?? [];
+
+describe('ladderSchema', () => {
+  it('parses a valid ladder', () => {
+    expect(ladderPaths(ladder)).toEqual([]);
+  });
+
+  it.each([
+    ['S1 unknown key', { ...ladder, extra: 1 }, []],
+    [
+      'S3 duplicate id',
+      { ...ladder, rungs: [proposed, rung({ order: 30 })] },
+      ['rungs'],
+    ],
+    [
+      'S4 duplicate order',
+      { ...ladder, rungs: [proposed, rung({ id: 'CL-X' })] },
+      ['rungs'],
+    ],
+    [
+      'S7 invalid date',
+      { ...ladder, reviewedAt: '2027-13-01' },
+      ['reviewedAt'],
+    ],
+    [
+      'S7 due == reviewed',
+      { ...ladder, nextReviewDue: '2026-12-12' },
+      ['nextReviewDue'],
+    ],
+    ['S8 version 2', { ...ladder, version: 2 }, ['version']],
+    ['empty rungs', { ...ladder, rungs: [] }, ['rungs']],
+  ])('rejects %s', (_label, input, path) => {
+    expect(ladderPaths(input)).toContainEqual(path);
   });
 });
