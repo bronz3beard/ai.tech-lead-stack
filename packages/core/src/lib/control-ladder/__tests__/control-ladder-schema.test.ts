@@ -1,4 +1,8 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import {
+  LADDER_REPO_PATH,
   ladderSchema,
   reviewWarning,
   rungSchema,
@@ -104,5 +108,16 @@ describe('reviewWarning', () => {
     expect(reviewWarning({ ladder: parsed, today: '2027-03-13' })).toBe(
       'control ladder review overdue since 2027-03-12'
     );
+  });
+});
+
+describe(`the committed ${LADDER_REPO_PATH}`, () => {
+  const file = path.resolve(__dirname, '../../../../../..', LADDER_REPO_PATH);
+  it('parses and holds the seven seed rungs, all proposed', () => {
+    const seed = ladderSchema.parse(JSON.parse(readFileSync(file, 'utf8')));
+    const ids = 'CAPABILITY TYPE TEST GATE EVAL JUDGE HUMAN'.split(' ');
+    expect(seed.rungs.map((r) => r.id)).toEqual(ids.map((id) => `CL-${id}`));
+    expect(seed.rungs.map((r) => r.order)).toEqual([5, 10, 20, 30, 40, 50, 60]);
+    expect(seed.rungs.every((r) => r.status === 'proposed')).toBe(true);
   });
 });
