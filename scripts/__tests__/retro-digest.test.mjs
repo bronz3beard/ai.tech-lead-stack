@@ -36,9 +36,22 @@ describe('retro-digest CLI', () => {
     assert.strictEqual(JSON.parse(r.stdout).modelClassSource, 'env');
   });
   for (const args of [['--run', LOOP_A], ['--kind', 'nope', '--run', LOOP_A], ['--kind', 'loop-out'],
-    ['--kind', 'loop-out', '--run', LOOP_A, '--model-class', 'tiny'], ['--kind', 'loop-out', '--run', LOOP_A, '--nope', 'x']]) {
+    ['--kind', 'loop-out', '--run', LOOP_A, '--model-class', 'tiny'], ['--kind', 'loop-out', '--run', LOOP_A, '--nope', 'x'],
+    ['--kind', 'loop-out', '--run', LOOP_A, '--category', 'vibes'], ['--kind', 'loop-out', '--run', LOOP_A, '--max-bytes', '0']]) {
     it(`usage error (exit 2): ${args.join(' ').replace(LOOP_A, '<run>')}`, async () => assert.strictEqual((await run(args)).code, 2));
   }
+  it('--category prints one category view; signal and transcript-only gaps are in the full digest', async () => {
+    const full = JSON.parse((await run(['--kind', 'loop-out', '--run', LOOP_A])).stdout);
+    assert.deepStrictEqual(full.categoriesWithSignal, ['gate-friction', 'automated-checks', 'reviewer-rules']);
+    assert.ok(full.absent.some((a) => a.field === 'navigation' && a.reason === 'needs-transcript-adapter'));
+    const view = JSON.parse((await run(['--kind', 'loop-out', '--run', LOOP_A, '--category', 'gate-friction'])).stdout);
+    assert.deepStrictEqual([view.category, view.candidates.map((c) => c.ruleId)], ['gate-friction', ['loop.rounds']]);
+  });
+  it('a cap too small for the fixed fields exits 41', async () => {
+    const r = await run(['--kind', 'loop-out', '--run', LOOP_A, '--max-bytes', '50']);
+    assert.strictEqual(r.code, 41);
+    assert.match(r.stderr, /hard cap of 50 bytes/);
+  });
   it('a missing run folder exits 40 and names the path', async () => {
     const r = await run(['--kind', 'loop-out', '--run', '/no/such/run']);
     assert.strictEqual(r.code, 40);

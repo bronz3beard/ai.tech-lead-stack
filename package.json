@@ -43,6 +43,7 @@
       "pr-body-inject": "node scripts/pr-body-inject.mjs",
       "resolve-labels": "node scripts/resolve-labels.mjs",
       "resolve-critic": "node scripts/resolve-critic.mjs",
+      "retro-digest": "node scripts/retro-digest.mjs",
       "visual-verifier": "node scripts/visual-verifier.mjs",
       "weekly-leadership-report": "cat .ai/skills/weekly-leadership-report.md",
       "vertical-slice": {

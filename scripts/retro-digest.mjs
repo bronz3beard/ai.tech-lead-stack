@@ -9,10 +9,13 @@ import { parseArgs } from 'node:util';
 import { loopOut } from './retro/adapters/loop-out.mjs';
 import { resolveModelClass } from './retro/model-class.mjs';
 import { applyRules } from './retro/rules.mjs';
+import { capBytes } from './retro/cap.mjs';
+import { CATEGORIES, TRANSCRIPT_ONLY, categoriesWithSignal, categoryView } from './retro/view.mjs';
 
 const STACK_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ADAPTERS = { 'loop-out': loopOut };
-const OPTIONS = { kind: { type: 'string' }, run: { type: 'string' }, 'model-class': { type: 'string' } };
+const OPTIONS = { kind: { type: 'string' }, run: { type: 'string' }, 'model-class': { type: 'string' },
+  category: { type: 'string' }, 'max-bytes': { type: 'string', default: '8000' } };
 const readOptional = (file) => readFile(file, 'utf8').catch(() => undefined);
 const fail = (code, message) => (process.stderr.write(`retro-digest: ${message}\n`), code);
 
@@ -22,6 +25,8 @@ async function main() {
     ({ values: args } = parseArgs({ options: OPTIONS, strict: true }));
     if (!ADAPTERS[args.kind]) throw new Error(`--kind must be one of: ${Object.keys(ADAPTERS).join(', ')}`);
     if (!args.run) throw new Error('--run <path> is required');
+    if (args.category && !CATEGORIES.includes(args.category)) throw new Error(`--category must be one of: ${CATEGORIES.join(', ')}`);
+    if (!/^[1-9]\d*$/.test(args['max-bytes'])) throw new Error('--max-bytes must be a positive integer');
     cls = resolveModelClass({
       flag: args['model-class'],
       env: process.env.LOCAL_MODEL_CLASS,
@@ -45,8 +50,16 @@ async function main() {
     runKind: args.kind, runPath: path.relative(process.cwd(), runPath) || '.', ...fields,
   };
   const rules = applyRules(digest);
-  Object.assign(digest, { candidates: rules.candidates, absent: [...(fields.absent ?? []), ...rules.absent] });
-  process.stdout.write(`${JSON.stringify(digest, null, 2)}\n`);
+  const transcript = TRANSCRIPT_ONLY.map((c) => ({ field: c, reason: 'needs-transcript-adapter' }));
+  Object.assign(digest, { candidates: rules.candidates, absent: [...(fields.absent ?? []), ...rules.absent, ...transcript] });
+  const maxBytes = Number(args['max-bytes']);
+  try {
+    process.stdout.write(args.category
+      ? capBytes({ value: categoryView(digest, args.category), maxBytes })
+      : capBytes({ value: digest, maxBytes, refresh: (d) => { d.categoriesWithSignal = categoriesWithSignal(d); } }));
+  } catch (error) {
+    return fail(41, error.message);
+  }
   return 0;
 }
 
