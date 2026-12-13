@@ -2,6 +2,16 @@ import { readFile, rename, writeFile } from 'node:fs/promises';
 
 import { type Ladder, ladderSchema } from './control-ladder-schema';
 
+/** Valid JSON that breaks the schema (a rule failure, not an unreadable file). */
+export class LadderSchemaError extends Error {
+  constructor(
+    origin: string,
+    readonly issues: string[]
+  ) {
+    super(`${origin} breaks the ladder schema:\n${issues.join('\n')}`);
+  }
+}
+
 /** Reads and validates a ladder file; the error names the path and the issues. */
 export async function readLadderFile(file: string): Promise<Ladder> {
   return parseLadder({ text: await readFile(file, 'utf8'), origin: file });
@@ -26,9 +36,7 @@ export function parseLadder({
     const issues = result.error.issues.map(
       (i) => `${i.path.join('.') || '(root)'}: ${i.message}`
     );
-    throw new Error(
-      `${origin} breaks the ladder schema:\n${issues.join('\n')}`
-    );
+    throw new LadderSchemaError(origin, issues);
   }
   return result.data;
 }
