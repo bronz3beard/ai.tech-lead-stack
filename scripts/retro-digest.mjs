@@ -1,0 +1,52 @@
+#!/usr/bin/env node
+// Deterministic digest of a finished run for `retro`: no model, no network. JSON on stdout, `mode:` on stderr.
+// retro-digest.mjs --kind loop-out --run <path> [--model-class small|mid|large] · exit 0 ok, 2 usage, 40 run unreadable
+import { readFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { loopOut } from './retro/adapters/loop-out.mjs';
+import { resolveModelClass } from './retro/model-class.mjs';
+
+const STACK_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ADAPTERS = { 'loop-out': loopOut };
+const OPTIONS = { kind: { type: 'string' }, run: { type: 'string' }, 'model-class': { type: 'string' } };
+const readOptional = (file) => readFile(file, 'utf8').catch(() => undefined);
+const fail = (code, message) => (process.stderr.write(`retro-digest: ${message}\n`), code);
+
+async function main() {
+  let args, cls;
+  try {
+    ({ values: args } = parseArgs({ options: OPTIONS, strict: true }));
+    if (!ADAPTERS[args.kind]) throw new Error(`--kind must be one of: ${Object.keys(ADAPTERS).join(', ')}`);
+    if (!args.run) throw new Error('--run <path> is required');
+    cls = resolveModelClass({
+      flag: args['model-class'],
+      env: process.env.LOCAL_MODEL_CLASS,
+      stackEnvText: await readOptional(path.join(STACK_ROOT, '.env')),
+      homeEnvText: await readOptional(path.join(os.homedir(), '.tech-lead-stack', '.env')),
+    });
+  } catch (error) {
+    return fail(2, error.message);
+  }
+  const runPath = path.resolve(args.run);
+  let fields;
+  try {
+    fields = await ADAPTERS[args.kind](runPath);
+  } catch (error) {
+    return fail(40, `run source missing or unreadable: ${runPath} (${error.code ?? error.message})`);
+  }
+  const mode = cls.modelClass === 'small' ? 'script-only' : 'full';
+  process.stderr.write(`mode: ${mode}\n`);
+  const digest = {
+    schemaVersion: 1, mode, modelClass: cls.modelClass, modelClassSource: cls.source,
+    runKind: args.kind, runPath: path.relative(process.cwd(), runPath) || '.', ...fields,
+  };
+  process.stdout.write(`${JSON.stringify(digest, null, 2)}\n`);
+  return 0;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exitCode = await main();
+}
