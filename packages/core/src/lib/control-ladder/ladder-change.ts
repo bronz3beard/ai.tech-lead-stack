@@ -1,0 +1,34 @@
+import type { Ladder, Rung } from './control-ladder-schema';
+
+/**
+ * Change rules: the ladder at a baseline (the base branch, or the last commit)
+ * against the current one. `baseline: null` (no file there) is a ladder with
+ * zero rungs, never a reason to skip, so every rule runs on first creation.
+ * Returns one message per broken rule; empty when the change is allowed.
+ */
+export function checkLadderChange({
+  baseline,
+  current,
+}: {
+  baseline: Ladder | null;
+  current: Ladder;
+}): string[] {
+  const before = baseline?.rungs ?? [];
+  const old = new Map<string, Rung>(before.map((r) => [r.id, r]));
+  const currentIds = new Set(current.rungs.map((r) => r.id));
+  const problems: string[] = [];
+
+  // C1 no removal
+  for (const id of old.keys()) {
+    if (!currentIds.has(id)) {
+      problems.push(`rung ${id} was removed; retire it instead`);
+    }
+  }
+  // C2 no shrink
+  if (current.rungs.length < before.length) {
+    problems.push(
+      `rung count fell from ${before.length} to ${current.rungs.length}`
+    );
+  }
+  return problems;
+}
