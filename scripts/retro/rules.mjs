@@ -1,6 +1,9 @@
 // Deterministic candidates from a digest (retro plan §1.3). Thresholds live here, nowhere else.
 export const MAX_ROUNDS = 2;
 export const UNFINISHED = ['CAPPED', 'PARKED', 'ABORTED', 'UNREVIEWED'];
+// Changed-file caps per PR batch, from `.ai/skills/planning-expert.md` ("Target: 24", "Hard ceiling: 45").
+export const SOFT_FILES = 24;
+export const HARD_FILES = 45;
 
 const rounds = (d) => Math.max(d.gates?.length ?? 0, d.scores?.length ?? 0);
 const present = (d, keys) => keys.filter((k) => d[k] !== undefined);
@@ -33,6 +36,11 @@ const RULES = [
     fires: (d) => (d.friction ?? []).length > 0, evidence: (d) => d.friction.map(({ file }) => ({ path: file })),
     title: 'The lane filed friction reports',
     change: 'Read each friction file and decide which ones become a rule, a doc fix or an issue.' },
+  { ruleId: 'plan.overrun', category: 'plan-quality', classification: 'judgement', rung: 'CL-GATE',
+    fires: (d) => Boolean(d.plannedVsActual?.overSoft || d.plannedVsActual?.unplanned.length),
+    evidence: () => ['plannedVsActual'],
+    title: 'The change went beyond its plan',
+    change: 'Compare the unplanned files and the file count with the plan: split the batch, or fix the plan before the next one.' },
 ];
 
 /** Rule candidates are pointer-only ProposalItems (verify null: the owner defines "done"). */
