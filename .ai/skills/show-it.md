@@ -21,7 +21,7 @@ ownership:
   drive: human-ai
   approve: human
 targets: [local, api, subscription]
-minModelClass: small
+minModelClass: mid
 consumes: [intent-brief]
 emits: [intent-brief]
 suggests: [ask, feature-design-assistant, show-it-deep]

@@ -53,12 +53,13 @@ machine, and no API key or subscription is needed.
 
 ### What each setting means
 
-| Setting                      | What to put                                                                                                                                                                                                                            |
-| :--------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `LOCAL_MODEL_ENDPOINT`       | The server's OpenAI-compatible address, ending in `/v1`. Ollama: `http://localhost:11434/v1`. LM Studio: `http://localhost:1234/v1`.                                                                                                   |
-| `LOCAL_MODEL_NAME`           | The model's exact name, tag included, as the server lists it (`ollama list`). It must match character for character: a name starting with `gpt`, `claude` or `gemini` that does not match is sent to that company's cloud API instead. |
-| `LOCAL_MODEL_CLASS`          | Optional. `small` (under 10B parameters, e.g. `qwen2.5-coder:7b`), `mid` (10B to 35B, e.g. `qwen2.5-coder:32b`) or `large` (over 35B, e.g. `gpt-oss:120b`, `llama3.1:70b`).                                                            |
-| `REFLEXION_MAX_WALLCLOCK_MS` | Optional. Time limit in milliseconds for one local reflexion run. No limit when unset.                                                                                                                                                 |
+| Setting                       | What to put                                                                                                                                                                                                                                                                                                                                                                                  |
+| :---------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LOCAL_MODEL_ENDPOINT`        | The server's OpenAI-compatible address, ending in `/v1`. Ollama: `http://localhost:11434/v1`. LM Studio: `http://localhost:1234/v1`.                                                                                                                                                                                                                                                         |
+| `LOCAL_MODEL_NAME`            | The model's exact name, tag included, as the server lists it (`ollama list`). It must match character for character: a name starting with `gpt`, `claude` or `gemini` that does not match is sent to that company's cloud API instead.                                                                                                                                                       |
+| `LOCAL_MODEL_CLASS`           | Optional. `small` (under 10B parameters, e.g. `qwen2.5-coder:7b`), `mid` (10B to 35B, e.g. `qwen2.5-coder:32b`) or `large` (over 35B, e.g. `gpt-oss:120b`, `llama3.1:70b`). Any other value, such as `medium`, is an error from `plan_pipeline`.                                                                                                                                             |
+| `LOCAL_SKILL_CLASS_OVERRIDES` | Optional. Your own floor for chosen skills, as `skill=class` pairs: `pr-automator=small,planning-expert=mid`. It replaces the shipped `minModelClass` on this machine only, and does nothing while `LOCAL_MODEL_CLASS` is unset. A mistake is an error from `plan_pipeline`. See [Which skills fit your local model](local-model-fit.md#change-it-for-you-only-local_skill_class_overrides). |
+| `REFLEXION_MAX_WALLCLOCK_MS`  | Optional. Time limit in milliseconds for one local reflexion run. No limit when unset.                                                                                                                                                                                                                                                                                                       |
 
 ### What uses them
 
@@ -68,7 +69,10 @@ machine, and no API key or subscription is needed.
   `LOCAL_MODEL_CLASS`. Each skill declares its smallest class as `minModelClass`
   in its file: `ask` works on `small`, `aristotle-maieutic-engine` ("maieutic"
   is said "may-YOO-tik") needs `mid`. With `LOCAL_MODEL_CLASS` unset, nothing is
-  left out.
+  left out. **The shipped floors are estimates, not measurements, so check them
+  against the models you can run and change the ones that are wrong.** A skill
+  you run by name is never blocked by its floor. See
+  [Which skills fit your local model](local-model-fit.md).
 - **`pnpm run aristotle:eval -- --model "$LOCAL_MODEL_NAME"`** grades the
   Aristotle skill on your model. Add `--surface plain` to grade the skill as an
   editor or a local model receives it. See [the web app guide](web-app.md), and

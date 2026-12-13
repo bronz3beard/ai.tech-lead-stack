@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-08T23:17:49.220Z",
+  "generatedAt": "2026-12-12T18:59:31.973Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -44,7 +44,7 @@
         "approve": "human"
       },
       "targets": ["local", "api", "subscription"],
-      "minModelClass": "small",
+      "minModelClass": "mid",
       "consumes": [],
       "emits": ["evidence"],
       "surface": "public",
@@ -204,7 +204,7 @@
         "approve": "human"
       },
       "targets": ["local", "api", "subscription"],
-      "minModelClass": "small",
+      "minModelClass": "mid",
       "consumes": ["diff"],
       "emits": ["review-report"],
       "surface": "public",
@@ -311,7 +311,7 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": ["api", "subscription"],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "large",
       "consumes": [],
       "emits": [],
@@ -376,7 +376,7 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": ["api", "subscription"],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "large",
       "consumes": [],
       "emits": [],
@@ -391,7 +391,7 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": ["api", "subscription"],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "large",
       "consumes": [],
       "emits": [],
@@ -440,7 +440,7 @@
         "approve": "human"
       },
       "targets": ["local", "api", "subscription"],
-      "minModelClass": "small",
+      "minModelClass": "mid",
       "consumes": ["spec"],
       "emits": ["plan"],
       "surface": "public",
@@ -456,7 +456,7 @@
         "approve": "human"
       },
       "targets": ["local", "api", "subscription"],
-      "minModelClass": "small",
+      "minModelClass": "mid",
       "consumes": ["review-report"],
       "emits": ["release"],
       "surface": "public",
@@ -522,7 +522,7 @@
         "approve": "human"
       },
       "targets": ["local", "api", "subscription"],
-      "minModelClass": "small",
+      "minModelClass": "mid",
       "consumes": ["review-report"],
       "emits": ["release"],
       "surface": "public",
@@ -537,7 +537,7 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": ["local", "api", "subscription"],
+      "targets": ["api", "subscription"],
       "minModelClass": "small",
       "consumes": ["spec"],
       "emits": ["plan"],
@@ -569,7 +569,7 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": ["local", "api", "subscription"],
+      "targets": ["api", "subscription"],
       "minModelClass": "small",
       "consumes": ["spec"],
       "emits": ["plan"],
@@ -585,7 +585,7 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": ["local", "api", "subscription"],
+      "targets": ["api", "subscription"],
       "minModelClass": "small",
       "consumes": ["spec"],
       "emits": ["plan"],
@@ -634,7 +634,7 @@
         "approve": "human"
       },
       "targets": ["local", "api", "subscription"],
-      "minModelClass": "small",
+      "minModelClass": "mid",
       "consumes": ["intent-brief"],
       "emits": ["intent-brief"],
       "surface": "public",
@@ -649,7 +649,7 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": ["api", "subscription"],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "mid",
       "consumes": ["intent-brief"],
       "emits": ["intent-brief"],
@@ -666,7 +666,7 @@
         "approve": "human"
       },
       "targets": ["local", "api", "subscription"],
-      "minModelClass": "small",
+      "minModelClass": "mid",
       "consumes": ["intent-brief"],
       "emits": ["spec"],
       "surface": "public",
@@ -778,7 +778,7 @@
         "approve": "human"
       },
       "targets": ["local", "api", "subscription"],
-      "minModelClass": "small",
+      "minModelClass": "mid",
       "consumes": ["review-report"],
       "emits": ["release"],
       "surface": "public",
