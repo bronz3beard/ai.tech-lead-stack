@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { devTeam } from './retro/adapters/dev-team.mjs';
 import { loopOut } from './retro/adapters/loop-out.mjs';
 import { resolveModelClass } from './retro/model-class.mjs';
 import { applyRules } from './retro/rules.mjs';
@@ -13,7 +14,7 @@ import { capBytes } from './retro/cap.mjs';
 import { CATEGORIES, TRANSCRIPT_ONLY, categoriesWithSignal, categoryView } from './retro/view.mjs';
 
 const STACK_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const ADAPTERS = { 'loop-out': loopOut };
+const ADAPTERS = { 'loop-out': loopOut, 'dev-team': devTeam };
 const OPTIONS = { kind: { type: 'string' }, run: { type: 'string' }, 'model-class': { type: 'string' },
   category: { type: 'string' }, 'max-bytes': { type: 'string', default: '8000' } };
 const readOptional = (file) => readFile(file, 'utf8').catch(() => undefined);

@@ -24,6 +24,15 @@ const RULES = [
     evidence: (d) => present(d, ['status', 'budget']).filter((k) => k !== 'status' || d.status === 'CAPPED'),
     title: 'The run hit its turn or revision cap',
     change: 'Check the cap against the slice size and record the trajectory, so the next run is sized before it starts.' },
+  { ruleId: 'devteam.rework', category: 'gate-friction', classification: 'mechanical', rung: 'CL-TEST',
+    fires: (d) => (d.lanes ?? []).some((l) => (l.slices ?? []).some((s) => s.rounds > MAX_ROUNDS)),
+    evidence: () => ['lanes'],
+    title: 'A slice needed more than two review rounds',
+    change: 'Turn the finding that kept coming back into a test or fixture, so the next slice meets it before review.' },
+  { ruleId: 'devteam.friction', category: 'handoff', classification: 'judgement', rung: 'CL-HUMAN',
+    fires: (d) => (d.friction ?? []).length > 0, evidence: (d) => d.friction.map(({ file }) => ({ path: file })),
+    title: 'The lane filed friction reports',
+    change: 'Read each friction file and decide which ones become a rule, a doc fix or an issue.' },
 ];
 
 /** Rule candidates are pointer-only ProposalItems (verify null: the owner defines "done"). */
@@ -31,7 +40,7 @@ export function applyRules(digest) {
   const candidates = RULES.filter((r) => r.fires(digest)).map((r, i) => ({
     id: `RP-${String(i + 1).padStart(2, '0')}`, source: 'rule', ruleId: r.ruleId, category: r.category,
     classification: r.classification, rung: r.rung, title: r.title, change: r.change,
-    evidence: r.evidence(digest).map((digestKey) => ({ digestKey })), verify: null,
+    evidence: r.evidence(digest).map((e) => (typeof e === 'string' ? { digestKey: e } : e)), verify: null,
   }));
   return { candidates, absent: [{ field: 'tools', reason: 'needs-analytics-or-transcript' }] };
 }
