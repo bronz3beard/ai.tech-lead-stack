@@ -76,6 +76,60 @@ describe('control-ladder.sh validate', () => {
     assert.match(out, /^CL-CAPABILITY proposed→active by owner$/m);
   });
 
+  test('C8: only an owner may change a status; anyone may run without it', () => {
+    const owners = write(
+      'CODEOWNERS',
+      '/.ai/control-ladder.json @bronz3beard\n'
+    );
+    const [first, ...others] = seed.rungs;
+    const approval = { approvedBy: 'owner', approvedAt: '2026-12-13' };
+    const rungs = [{ ...first, status: 'active', ...approval }, ...others];
+    const active = write('c8.json', { ...seed, rungs });
+    const by = (author) =>
+      run(
+        'validate',
+        '--file',
+        active,
+        '--base-file',
+        seedFile,
+        '--pr-author',
+        author,
+        '--codeowners',
+        owners
+      );
+    const agent = by('some-agent[bot]');
+    assert.equal(agent.code, 1);
+    assert.match(
+      agent.err,
+      /^::error file=.*::rung CL-CAPABILITY proposed→active needs a pull request by an owner/m
+    );
+    assert.doesNotMatch(agent.out, /valid/);
+    const owner = by('bronz3beard');
+    assert.equal(owner.code, 0);
+    assert.match(
+      owner.out,
+      /^author check: passed for bronz3beard \(owners: bronz3beard\)$/m
+    );
+    assert.match(
+      validate(seedFile).out,
+      /^author check: not run \(no --pr-author\)$/m
+    );
+  });
+
+  test('C8 inputs that cannot be trusted exit 2', () => {
+    const glob = write('CODEOWNERS-glob', '* @bronz3beard\n');
+    const base = ['validate', '--file', seedFile, '--base-file', seedFile];
+    const empty = run(...base, '--pr-author', '');
+    assert.equal(empty.code, 2);
+    assert.match(empty.err, /--pr-author is empty/);
+    const unclear = run(...base, '--pr-author', 'x', '--codeowners', glob);
+    assert.equal(unclear.code, 2);
+    assert.match(
+      unclear.err,
+      /no owners on a \/\.ai\/control-ladder\.json line/
+    );
+  });
+
   test('both or neither baseline flag, or an unreadable baseline, exits 2', () => {
     const both = ['--base-file', seedFile, '--base-ref', 'HEAD'];
     for (const flags of [[], both]) {

@@ -1,6 +1,7 @@
 /** The control-ladder CLI, run by `scripts/control-ladder.sh`. Exit codes:
  * 0 valid (warnings allowed), 1 a schema or change rule failed, 2 usage or
  * environment error (bad arguments, an unreadable or non-JSON file). */
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -11,8 +12,12 @@ import {
   LADDER_REPO_PATH,
   reviewWarning,
 } from '../src/lib/control-ladder/control-ladder-schema';
+import { ownersOf } from '../src/lib/control-ladder/codeowners';
 import { readBaseline } from '../src/lib/control-ladder/git-baseline';
-import { checkLadderChange } from '../src/lib/control-ladder/ladder-change';
+import {
+  checkLadderChange,
+  checkTransitionAuthor,
+} from '../src/lib/control-ladder/ladder-change';
 import {
   LadderSchemaError,
   readLadderFile,
@@ -20,7 +25,7 @@ import {
 
 const stackRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const USAGE =
-  'usage: control-ladder validate (--base-ref <ref> | --base-file <path>) [--file <path>] [--today YYYY-MM-DD]';
+  'usage: control-ladder validate (--base-ref <ref> | --base-file <path>) [--file <path>] [--today YYYY-MM-DD] [--pr-author <login> [--codeowners <path>]]';
 
 /** An expected failure: exit 1 prints `::error` annotations, exit 2 plain text. */
 class ExitError extends Error {
@@ -44,7 +49,14 @@ function parseOptions(args: string[]) {
   } as const;
   try {
     const text = { type: 'string' } as const;
-    const options = { file, today, 'base-ref': text, 'base-file': text };
+    const codeowners = {
+      type: 'string',
+      default: path.join(stackRoot, '.github/CODEOWNERS'),
+    } as const;
+    const options = {
+      ...{ file, today, codeowners, 'pr-author': text },
+      ...{ 'base-ref': text, 'base-file': text },
+    };
     return parseArgs({ args, options }).values;
   } catch (error) {
     throw new ExitError(2, [(error as Error).message, USAGE]);
@@ -84,6 +96,16 @@ async function readCurrent(file: string, baseline: Ladder | null) {
   });
 }
 
+/** The owners of the ladder file; an unreadable or unclear CODEOWNERS is exit 2. */
+async function ladderOwners(codeowners: string): Promise<string[]> {
+  try {
+    const text = await readFile(codeowners, 'utf8');
+    return ownersOf({ codeowners: text, path: LADDER_REPO_PATH });
+  } catch (error) {
+    throw new ExitError(2, [`${codeowners}: ${(error as Error).message}`]);
+  }
+}
+
 async function validate(args: string[]): Promise<void> {
   const values = parseOptions(args);
   if (!z.iso.date().safeParse(values.today).success) {
@@ -94,6 +116,20 @@ async function validate(args: string[]): Promise<void> {
   const current = await readCurrent(values.file, baseline);
   const problems = checkLadderChange({ baseline, current });
   if (problems.length > 0) throw new ExitError(1, problems);
+  const author = values['pr-author'];
+  let authorCheck = 'author check: not run (no --pr-author)';
+  if (author !== undefined) {
+    if (!author.trim()) throw new ExitError(2, ['--pr-author is empty', USAGE]);
+    const owners = await ladderOwners(values.codeowners);
+    const refused = checkTransitionAuthor({
+      baseline,
+      current,
+      author,
+      owners,
+    });
+    if (refused.length > 0) throw new ExitError(1, refused);
+    authorCheck = `author check: passed for ${author} (owners: ${owners.join(', ')})`;
+  }
   const warning = reviewWarning({ ladder: current, today: values.today });
   if (warning) console.log(`::warning file=${LADDER_REPO_PATH}::${warning}`);
   const count = (status: string) =>
@@ -108,6 +144,7 @@ async function validate(args: string[]): Promise<void> {
     const by = rung.status === 'active' ? rung.approvedBy : rung.retiredBy;
     console.log(`${rung.id} ${was}→${rung.status} by ${by}`);
   }
+  console.log(authorCheck);
 }
 
 const [command, ...rest] = process.argv.slice(2);
