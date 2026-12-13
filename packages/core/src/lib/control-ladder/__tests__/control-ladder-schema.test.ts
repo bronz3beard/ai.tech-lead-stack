@@ -1,0 +1,46 @@
+import { rungSchema } from '../control-ladder-schema';
+
+const proposed = {
+  id: 'CL-TYPE',
+  order: 10,
+  name: 'Type, schema or structural constraint',
+  deterministic: true,
+  kind: 'computational-guide',
+  source: 'https://martinfowler.com/articles/harness-engineering.html',
+  addedBy: 'ai',
+  rationale: 'Report section 6.2.',
+  status: 'proposed',
+};
+const approval = { approvedBy: 'owner', approvedAt: '2026-12-12' };
+const retirement = { retiredBy: 'owner', retiredAt: '2026-12-13' };
+const rung = (patch: object) => ({ ...proposed, ...patch });
+
+/** The issue paths zod reports for `input`; empty when it parses. */
+const issuePaths = (input: unknown) =>
+  rungSchema.safeParse(input).error?.issues.map((i) => i.path) ?? [];
+
+describe('rungSchema', () => {
+  it.each([
+    ['proposed', proposed],
+    ['active', rung({ status: 'active', ...approval })],
+    ['retired', rung({ status: 'retired', ...retirement, reason: 'x' })],
+  ])('parses a valid %s rung', (_label, input) => {
+    expect(issuePaths(input)).toEqual([]);
+  });
+
+  it.each([
+    ['S1 unknown key', rung({ extra: 1 }), []],
+    ['S2 lower-case id', rung({ id: 'cl-type' }), ['id']],
+    ['S2 empty suffix', rung({ id: 'CL-' }), ['id']],
+    ['S2 no prefix', rung({ id: 'TYPE' }), ['id']],
+    ['S5 active, no approvedBy', rung({ status: 'active' }), ['approvedBy']],
+    ['S5 proposed with approvedAt', rung({ approvedAt: '2026-12-12' }), []],
+    [
+      'S5 retired no reason',
+      rung({ status: 'retired', ...retirement }),
+      ['reason'],
+    ],
+  ])('rejects %s', (_label, input, path) => {
+    expect(issuePaths(input)).toContainEqual(path);
+  });
+});
