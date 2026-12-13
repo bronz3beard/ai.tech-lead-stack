@@ -17,6 +17,7 @@ import { readBaseline } from '../src/lib/control-ladder/git-baseline';
 import {
   checkLadderChange,
   checkTransitionAuthor,
+  statusChanges,
 } from '../src/lib/control-ladder/ladder-change';
 import {
   LadderSchemaError,
@@ -137,10 +138,8 @@ async function validate(args: string[]): Promise<void> {
   console.log(
     `control ladder valid: ${current.rungs.length} rungs (${count('active')} active, ${count('proposed')} proposed, ${count('retired')} retired)`
   );
-  const before = new Map(baseline?.rungs.map((r) => [r.id, r.status]));
-  for (const rung of current.rungs) {
-    const was = before.get(rung.id);
-    if (!was || was === rung.status || rung.status === 'proposed') continue;
+  for (const { rung, was } of statusChanges({ baseline, current })) {
+    if (rung.status === 'proposed') continue; // C5 has already failed it
     const by = rung.status === 'active' ? rung.approvedBy : rung.retiredBy;
     console.log(`${rung.id} ${was}→${rung.status} by ${by}`);
   }
