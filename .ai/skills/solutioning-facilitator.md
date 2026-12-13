@@ -19,7 +19,7 @@ ownership:
   drive: human-ai
   approve: human
 targets: [local, api, subscription]
-minModelClass: small
+minModelClass: mid
 consumes: [intent-brief]
 emits: [spec]
 suggests: [planning-expert, vertical-slice-decomposer, ask]

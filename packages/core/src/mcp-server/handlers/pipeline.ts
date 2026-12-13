@@ -1,3 +1,10 @@
+import {
+  assertKnownSkills,
+  CLASS_OVERRIDES_ENV,
+  LOCAL_MODEL_CLASS_ENV,
+  parseClassOverrides,
+  parseLocalModelClass,
+} from '../../lib/skills/class-overrides.js';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
 import { Telemetry } from '../telemetry.js';
 
@@ -26,6 +33,27 @@ export class PipelineHandlers {
       };
     }
 
+    let classOverrides: ReturnType<typeof parseClassOverrides>;
+    let localClass: ReturnType<typeof parseLocalModelClass>;
+    try {
+      localClass = parseLocalModelClass(process.env[LOCAL_MODEL_CLASS_ENV]);
+      classOverrides = parseClassOverrides(process.env[CLASS_OVERRIDES_ENV]);
+      assertKnownSkills(
+        classOverrides,
+        graph.nodes.map((n: any) => n.name)
+      );
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: 'text',
+            text: `Error: ${error instanceof Error ? error.message : String(error)}`,
+          },
+        ],
+        isError: true,
+      };
+    }
+
     const phases = ['intent', 'specify', 'plan', 'build', 'review', 'deploy'];
     const chain: string[] = [];
 
@@ -42,10 +70,11 @@ export class PipelineHandlers {
         ) {
           if (!targets.some((t: string) => n.targets.includes(t))) return false;
         }
-        if (process.env.LOCAL_MODEL_CLASS && n.minModelClass) {
+        const floor = classOverrides.get(n.name) ?? n.minModelClass;
+        if (localClass && floor) {
           const w: Record<string, number> = { small: 1, mid: 2, large: 3 };
-          const l = w[process.env.LOCAL_MODEL_CLASS.toLowerCase()] || 0;
-          const r = w[n.minModelClass.toLowerCase()] || 0;
+          const l = w[localClass];
+          const r = w[floor.toLowerCase()] || 0;
           if (r > l) {
             excludedDueToModelClass = true;
             return false;

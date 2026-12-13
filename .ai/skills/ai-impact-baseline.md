@@ -25,7 +25,7 @@ ownership:
   drive: human-ai
   approve: human
 targets: [local, api, subscription]
-minModelClass: small
+minModelClass: mid
 consumes: []
 emits: [evidence]
 requires: [show-it]

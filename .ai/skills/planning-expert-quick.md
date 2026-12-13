@@ -24,7 +24,7 @@ ownership:
   drive: human-ai
   approve: human
 targets: [local, api, subscription]
-minModelClass: small
+minModelClass: mid
 consumes: [spec]
 emits: [plan]
 requires: [pr-automator]

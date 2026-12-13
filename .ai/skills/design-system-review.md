@@ -15,7 +15,7 @@ ownership:
   drive: human-ai
   approve: human
 targets: [local, api, subscription]
-minModelClass: small
+minModelClass: mid
 consumes: [diff]
 emits: [review-report]
 requires: [accessibility-auditor, style-logic-exporter]

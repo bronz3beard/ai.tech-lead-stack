@@ -239,6 +239,96 @@ describe('Handlers.handleReflexionLoop project model routing', () => {
       expect(idxSpecify).toBeLessThan(idxPlan);
       expect(idxPlan).toBeLessThan(idxBuild);
     });
+
+    describe('model class floors and LOCAL_SKILL_CLASS_OVERRIDES', () => {
+      const envKeys = ['LOCAL_MODEL_CLASS', 'LOCAL_SKILL_CLASS_OVERRIDES'];
+      const saved: Record<string, string | undefined> = {};
+
+      beforeEach(() => {
+        for (const key of envKeys) saved[key] = process.env[key];
+        for (const key of envKeys) delete process.env[key];
+      });
+
+      afterEach(() => {
+        for (const key of envKeys) {
+          if (saved[key] === undefined) delete process.env[key];
+          else process.env[key] = saved[key];
+        }
+      });
+
+      const planWith = async (env: Record<string, string>) => {
+        Object.assign(process.env, env);
+        const mockFsService = new FileSystemService('root') as jest.Mocked<FileSystemService>;
+        const mockTelemetry = new Telemetry() as jest.Mocked<Telemetry>;
+        const mockKiService = new KiService() as jest.Mocked<KiService>;
+        const mockAlignmentService = new AlignmentService('root') as jest.Mocked<AlignmentService>;
+        mockFsService.loadGraph.mockResolvedValue({
+          nodes: [
+            { name: 'quick-plan', phase: 'plan', minModelClass: 'mid' },
+            { name: 'light-plan', phase: 'plan', minModelClass: 'small' },
+          ],
+          edges: [],
+          artifactFlow: [],
+        });
+        mockTelemetry.withAnalytics.mockImplementation(async (a, b, c, d, e, cb) => cb());
+        const handlers = new Handlers(mockFsService, mockTelemetry, mockAlignmentService, mockKiService);
+        return handlers.handlePlanPipeline({ intent: 'test' });
+      };
+
+      it('leaves out a skill whose floor is above LOCAL_MODEL_CLASS', async () => {
+        const res = await planWith({ LOCAL_MODEL_CLASS: 'small' });
+        expect(res.content[0].text).toContain('[light-plan]');
+        expect(res.content[0].text).not.toContain('quick-plan');
+      });
+
+      it('an override can lower a floor so the skill is offered', async () => {
+        const res = await planWith({
+          LOCAL_MODEL_CLASS: 'small',
+          LOCAL_SKILL_CLASS_OVERRIDES: 'quick-plan=small',
+        });
+        expect(res.content[0].text).toContain('quick-plan');
+      });
+
+      it('an override can raise a floor so the skill is left out', async () => {
+        const res = await planWith({
+          LOCAL_MODEL_CLASS: 'mid',
+          LOCAL_SKILL_CLASS_OVERRIDES: 'light-plan=large',
+        });
+        expect(res.content[0].text).toContain('[quick-plan]');
+        expect(res.content[0].text).not.toContain('light-plan');
+      });
+
+      it('has no effect while LOCAL_MODEL_CLASS is unset', async () => {
+        const res = await planWith({
+          LOCAL_SKILL_CLASS_OVERRIDES: 'light-plan=large',
+        });
+        expect(res.content[0].text).toContain('quick-plan, light-plan');
+      });
+
+      it('returns an error, not an empty plan, for an unknown LOCAL_MODEL_CLASS', async () => {
+        const res = await planWith({ LOCAL_MODEL_CLASS: 'medium' });
+        expect(res.isError).toBe(true);
+        expect(res.content[0].text).toContain('LOCAL_MODEL_CLASS: "medium"');
+      });
+
+      it('returns an error for a malformed override', async () => {
+        const res = await planWith({
+          LOCAL_MODEL_CLASS: 'mid',
+          LOCAL_SKILL_CLASS_OVERRIDES: 'quick-plan=huge',
+        });
+        expect(res.isError).toBe(true);
+        expect(res.content[0].text).toContain('LOCAL_SKILL_CLASS_OVERRIDES');
+      });
+
+      it('returns an error for an override naming an unknown skill', async () => {
+        const res = await planWith({
+          LOCAL_MODEL_CLASS: 'mid',
+          LOCAL_SKILL_CLASS_OVERRIDES: 'quik-plan=small',
+        });
+        expect(res.isError).toBe(true);
+        expect(res.content[0].text).toContain('no skill named "quik-plan"');
+      });
+    });
   });
 });
 

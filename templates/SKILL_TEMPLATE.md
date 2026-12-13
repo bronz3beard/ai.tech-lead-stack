@@ -16,7 +16,8 @@ ownership:
   approve: none # human | ai | none
 # targets: local | subscription | api
 targets: [local, subscription, api]
-# minModelClass: small | mid | large
+# minModelClass: small | mid | large (smallest local model that runs it well; an
+# estimate users tune, see docs/local-model-fit.md)
 minModelClass: mid
 # consumes: [artifact-types]
 consumes: []
