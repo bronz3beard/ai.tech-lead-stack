@@ -1,15 +1,17 @@
 /** The control-ladder CLI, run by `scripts/control-ladder.sh`. Exit codes:
- * 0 valid (warnings allowed), 1 a schema rule failed, 2 usage or environment
- * error (bad arguments, an unreadable or non-JSON file). */
+ * 0 valid (warnings allowed), 1 a schema or change rule failed, 2 usage or
+ * environment error (bad arguments, an unreadable or non-JSON file). */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 
 import {
+  type Ladder,
   LADDER_REPO_PATH,
   reviewWarning,
 } from '../src/lib/control-ladder/control-ladder-schema';
+import { checkLadderChange } from '../src/lib/control-ladder/ladder-change';
 import {
   LadderSchemaError,
   readLadderFile,
@@ -17,7 +19,7 @@ import {
 
 const stackRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const USAGE =
-  'usage: control-ladder validate [--file <path>] [--today YYYY-MM-DD]';
+  'usage: control-ladder validate --base-file <path> [--file <path>] [--today YYYY-MM-DD]';
 
 /** An expected failure: exit 1 prints `::error` annotations, exit 2 plain text. */
 class ExitError extends Error {
@@ -40,10 +42,33 @@ function parseOptions(args: string[]) {
     default: new Date().toISOString().slice(0, 10),
   } as const;
   try {
-    return parseArgs({ args, options: { file, today } }).values;
+    const options = { file, today, 'base-file': { type: 'string' } } as const;
+    return parseArgs({ args, options }).values;
   } catch (error) {
     throw new ExitError(2, [(error as Error).message, USAGE]);
   }
+}
+
+/** The ladder to compare with; an unusable baseline is an environment error. */
+async function readBase(file: string | undefined): Promise<Ladder> {
+  if (!file) throw new ExitError(2, ['--base-file is required', USAGE]);
+  return readLadderFile(file).catch((error: Error) => {
+    throw new ExitError(2, [`baseline: ${error.message}`]);
+  });
+}
+
+/** A schema failure is a rule failure (exit 1), and so is deleting the file
+ * while the baseline has one (C7); any other read failure is exit 2. */
+async function readCurrent(file: string, baseline: Ladder | null) {
+  return readLadderFile(file).catch((error: NodeJS.ErrnoException) => {
+    if (error instanceof LadderSchemaError) {
+      throw new ExitError(1, error.issues);
+    }
+    if (error.code === 'ENOENT' && baseline) {
+      throw new ExitError(1, [`${file} is missing; retire rungs instead`]);
+    }
+    throw new ExitError(2, [error.message]);
+  });
 }
 
 async function validate(args: string[]): Promise<void> {
@@ -51,11 +76,10 @@ async function validate(args: string[]): Promise<void> {
   if (!z.iso.date().safeParse(values.today).success) {
     throw new ExitError(2, [`--today is not a date: ${values.today}`, USAGE]);
   }
-  const current = await readLadderFile(values.file).catch((error: Error) => {
-    throw error instanceof LadderSchemaError
-      ? new ExitError(1, error.issues)
-      : new ExitError(2, [error.message]);
-  });
+  const baseline = await readBase(values['base-file']);
+  const current = await readCurrent(values.file, baseline);
+  const problems = checkLadderChange({ baseline, current });
+  if (problems.length > 0) throw new ExitError(1, problems);
   const warning = reviewWarning({ ladder: current, today: values.today });
   if (warning) console.log(`::warning file=${LADDER_REPO_PATH}::${warning}`);
   const count = (status: string) =>

@@ -28,9 +28,9 @@ function run(...args) {
 }
 
 const validate = (file, today = '2026-12-13') =>
-  run('validate', '--file', file, '--today', today);
+  run('validate', '--file', file, '--today', today, '--base-file', seedFile);
 
-describe('control-ladder.sh validate (content)', () => {
+describe('control-ladder.sh validate', () => {
   test('the seed exits 0 with the summary line', () => {
     const { code, out } = validate(seedFile);
     assert.equal(code, 0);
@@ -48,13 +48,33 @@ describe('control-ladder.sh validate (content)', () => {
     assert.match(err, /^::error file=\.ai\/control-ladder\.json::version: /m);
   });
 
-  test('a file that is missing or not JSON exits 2 with a plain message', () => {
-    const missing = validate(path.join(dir, 'absent.json'));
-    assert.equal(missing.code, 2);
-    assert.match(missing.err, /^ENOENT: .*absent\.json/);
-    const broken = validate(write('broken.json', '{ nope'));
-    assert.equal(broken.code, 2);
-    assert.match(broken.err, /^\S*broken\.json is not valid JSON/);
+  test('a file that is not JSON exits 2 with a plain message', () => {
+    const { code, err } = validate(write('broken.json', '{ nope'));
+    assert.equal(code, 2);
+    assert.match(err, /^\S*broken\.json is not valid JSON/);
+  });
+
+  test('a removed rung exits 1 with an ::error annotation', () => {
+    const removed = { ...seed, rungs: seed.rungs.slice(1) };
+    const { code, err } = validate(write('removed.json', removed));
+    assert.equal(code, 1);
+    assert.match(err, /^::error file=.*::rung CL-CAPABILITY was removed/m);
+  });
+
+  test('deleting a file the baseline has exits 1 (C7)', () => {
+    const { code, err } = validate(path.join(dir, 'absent.json'));
+    assert.equal(code, 1);
+    assert.match(err, /^::error file=.*absent\.json is missing/m);
+  });
+
+  test('no baseline, or an unreadable one, exits 2', () => {
+    const none = run('validate', '--file', seedFile);
+    assert.equal(none.code, 2);
+    assert.match(none.err, /--base-file is required/);
+    const absent = path.join(dir, 'absent.json');
+    const bad = run('validate', '--file', seedFile, '--base-file', absent);
+    assert.equal(bad.code, 2);
+    assert.match(bad.err, /^baseline: ENOENT/);
   });
 
   test('an overdue review warns and still exits 0', () => {
