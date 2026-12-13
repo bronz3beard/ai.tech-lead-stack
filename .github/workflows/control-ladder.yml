@@ -1,0 +1,66 @@
+# Checks a pull request's .ai/control-ladder.json against the base branch:
+# schema, change rules and, for every status transition, that the pull
+# request's author is an owner of the file (rule C8). The enforcer comes from
+# the base branch, never the pull request: a pull request must not be able to
+# change the code that checks it. A change to the enforcer therefore takes
+# effect for the pull requests after the one that makes it.
+name: Control ladder
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Control ladder
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the base branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.ref }}
+          persist-credentials: false
+
+      - name: Find the enforcer on the base branch
+        id: enforcer
+        run: |
+          if [ -f scripts/control-ladder.sh ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::The control-ladder enforcer is not on the base branch yet: nothing was checked."
+          fi
+
+      - name: Setup Node.js
+        if: steps.enforcer.outputs.present == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Install pnpm
+        if: steps.enforcer.outputs.present == 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Install the base branch's dependencies
+        if: steps.enforcer.outputs.present == 'true'
+        run: pnpm install --frozen-lockfile
+
+      # The login and the number reach the script through the environment,
+      # never through the command line. A ladder file missing from the pull
+      # request is passed as a path that does not exist, which rule C7 fails.
+      - name: Validate the pull request's ladder against the base
+        if: steps.enforcer.outputs.present == 'true'
+        env:
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          git fetch --depth=1 origin "refs/pull/${PR_NUMBER}/merge"
+          ladder="$RUNNER_TEMP/ladder.json"
+          if git cat-file -e FETCH_HEAD:.ai/control-ladder.json 2>/dev/null; then
+            git show FETCH_HEAD:.ai/control-ladder.json > "$ladder"
+          fi
+          bash scripts/control-ladder.sh validate --file "$ladder" \
+            --base-ref HEAD --pr-author "$PR_AUTHOR"

@@ -24,3 +24,30 @@ test('CODEOWNERS gives the ladder, its enforcer and its wiring to the owner', ()
     assert.ok(lines.indexOf(`${owned} @bronz3beard`) > star, owned);
   }
 });
+
+test('the workflow runs the base branch enforcer on the pull request ladder', () => {
+  const workflow = read('.github/workflows/control-ladder.yml');
+  for (const expected of [
+    /^permissions:\n {2}contents: read$/m,
+    /ref: \$\{\{ github\.event\.pull_request\.base\.ref \}\}/,
+    /persist-credentials: false/,
+    /pnpm install --frozen-lockfile/,
+    /git fetch --depth=1 origin "refs\/pull\/\$\{PR_NUMBER\}\/merge"/,
+    /PR_AUTHOR: \$\{\{ github\.event\.pull_request\.user\.login \}\}/,
+    /validate --file "\$ladder" \\\n\s+--base-ref HEAD --pr-author "\$PR_AUTHOR"/,
+    /::notice::The control-ladder enforcer is not on the base branch yet/,
+  ]) {
+    assert.match(workflow, expected);
+  }
+});
+
+test('no workflow expression is interpolated into a run script', () => {
+  const lines = read('.github/workflows/control-ladder.yml').split('\n');
+  let blockIndent = Infinity;
+  for (const line of lines) {
+    const indent = line.search(/\S/);
+    if (indent >= 0 && indent < blockIndent) blockIndent = Infinity;
+    if (blockIndent !== Infinity) assert.doesNotMatch(line, /\$\{\{/, line);
+    if (/^\s*run: \|$/.test(line)) blockIndent = indent + 1;
+  }
+});
