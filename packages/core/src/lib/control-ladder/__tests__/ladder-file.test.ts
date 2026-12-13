@@ -1,9 +1,9 @@
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { type Ladder } from '../control-ladder-schema';
-import { readLadderFile } from '../ladder-file';
+import { readLadderFile, writeLadderFile } from '../ladder-file';
 
 const ladder: Ladder = {
   version: 1,
@@ -34,6 +34,27 @@ describe('ladder file I/O', () => {
   it('reads and validates a ladder file', async () => {
     await writeFile(file, JSON.stringify(ladder));
     expect(await readLadderFile(file)).toEqual(ladder);
+  });
+
+  it('round-trips a ladder, two-space JSON with a final newline', async () => {
+    await writeLadderFile(file, ladder);
+    expect(await readLadderFile(file)).toEqual(ladder);
+    expect(await readFile(file, 'utf8')).toBe(
+      `${JSON.stringify(ladder, null, 2)}\n`
+    );
+  });
+
+  it('writes the given bytes, not a trimmed copy', async () => {
+    const padded = { ...ladder, rungs: [{ ...ladder.rungs[0], name: ' A ' }] };
+    await writeLadderFile(file, padded);
+    expect(await readFile(file, 'utf8')).toContain('"name": " A "');
+  });
+
+  it('never writes an invalid ladder and leaves the old file as it was', async () => {
+    await writeLadderFile(file, ladder);
+    const before = await readFile(file, 'utf8');
+    await expect(writeLadderFile(file, invalid)).rejects.toThrow();
+    expect(await readFile(file, 'utf8')).toBe(before);
   });
 
   it('names the path when the file is not JSON or breaks the schema', async () => {

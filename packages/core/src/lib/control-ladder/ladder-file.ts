@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, rename, writeFile } from 'node:fs/promises';
 
 import { type Ladder, ladderSchema } from './control-ladder-schema';
 
@@ -31,4 +31,17 @@ export function parseLadder({
     );
   }
   return result.data;
+}
+
+/**
+ * Validates, then writes `ladder` exactly as given (not the schema's trimmed
+ * copy) atomically: temp file + rename. An invalid ladder is never written.
+ */
+export async function writeLadderFile(
+  file: string,
+  ladder: Ladder
+): Promise<void> {
+  ladderSchema.parse(ladder);
+  await writeFile(`${file}.tmp`, `${JSON.stringify(ladder, null, 2)}\n`);
+  await rename(`${file}.tmp`, file);
 }
