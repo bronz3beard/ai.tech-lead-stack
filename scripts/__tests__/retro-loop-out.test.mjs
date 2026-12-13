@@ -58,6 +58,12 @@ describe('loop-out adapter', () => {
     [{ rounds: [{ round: 1, holistic: 3 }, { round: 2, verdict: 'approve' }] }, [[1, 3]]],
     [{ revision: 2, score: 9 }, [[2, 9]]],
   ];
+  it('reads the turn budget only when both numbers are recorded', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'retro-budget-'));
+    await writeFile(path.join(dir, 'state.json'), JSON.stringify({ turn: 12, turnBudget: 12 }));
+    assert.deepStrictEqual((await loopOut(dir)).budget, { used: 12, limit: 12 });
+    assert.strictEqual((await loopOut(path.join(FIXTURES, 'loop-run-a'))).budget, undefined);
+  });
   for (const [state, expected] of SHAPES) {
     it(`normalises scores from ${Object.keys(state).join('+')}`, async () => {
       const dir = await mkdtemp(path.join(os.tmpdir(), 'retro-shape-'));

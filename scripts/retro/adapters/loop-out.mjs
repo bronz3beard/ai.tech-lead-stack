@@ -18,7 +18,7 @@ export async function loopOut(runPath) {
     runId: matches(state.runId, /^[\w.-]{1,80}$/) ? state.runId : path.basename(runPath),
     status: matches(state.status, /^[A-Z][A-Z_]{1,30}$/) ? state.status : null,
     separation: { isolation: matches(isolation, /^L[0-3]$/) ? isolation : null, criticAdvisory: hasAdvisory(state.criticAdvisory) },
-    ...(scores && { scores }), ...(gates.length > 0 && { gates }), absent,
+    ...(scores && { scores }), ...(gates.length > 0 && { gates }), ...budgetOf(state), absent,
   };
 }
 
@@ -40,6 +40,12 @@ function normaliseScores(s) {
     if (valid.length > 0) return valid.sort((a, b) => a.revision - b.revision);
   }
   return undefined;
+}
+
+/** Turns used against the turn budget, when the run recorded both (`turnsUsed` or `turn`). */
+function budgetOf(s) {
+  const used = s.turnsUsed ?? s.turn;
+  return Number.isFinite(used) && Number.isFinite(s.turnBudget) ? { budget: { used, limit: s.turnBudget } } : {};
 }
 
 async function readGates(runPath, absent) {

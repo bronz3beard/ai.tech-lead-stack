@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { loopOut } from './retro/adapters/loop-out.mjs';
 import { resolveModelClass } from './retro/model-class.mjs';
+import { applyRules } from './retro/rules.mjs';
 
 const STACK_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ADAPTERS = { 'loop-out': loopOut };
@@ -43,6 +44,8 @@ async function main() {
     schemaVersion: 1, mode, modelClass: cls.modelClass, modelClassSource: cls.source,
     runKind: args.kind, runPath: path.relative(process.cwd(), runPath) || '.', ...fields,
   };
+  const rules = applyRules(digest);
+  Object.assign(digest, { candidates: rules.candidates, absent: [...(fields.absent ?? []), ...rules.absent] });
   process.stdout.write(`${JSON.stringify(digest, null, 2)}\n`);
   return 0;
 }
