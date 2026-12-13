@@ -36,12 +36,11 @@ export async function readBaseline({
     );
   }
   const spec = `${ref}:${LADDER_REPO_PATH}`;
-  try {
-    await runGit(['cat-file', '-e', spec]);
-  } catch {
-    return { commit, ladder: null };
-  }
-  const text = await runGit(['show', spec]);
+  // Empty output means the file is absent; any git failure propagates, so a
+  // broken lookup is never mistaken for "no ladder at the baseline".
+  const entry = await runGit(['ls-tree', commit, '--', LADDER_REPO_PATH]);
+  if (!entry.trim()) return { commit, ladder: null };
+  const text = await runGit(['show', `${commit}:${LADDER_REPO_PATH}`]);
   return { commit, ladder: parseLadder({ text, origin: spec }) };
 }
 

@@ -67,14 +67,34 @@ describe('control-ladder.sh validate', () => {
     assert.match(err, /^::error file=.*absent\.json is missing/m);
   });
 
-  test('no baseline, or an unreadable one, exits 2', () => {
-    const none = run('validate', '--file', seedFile);
-    assert.equal(none.code, 2);
-    assert.match(none.err, /--base-file is required/);
+  test('each transition is listed with who made it', () => {
+    const [first, ...others] = seed.rungs;
+    const approval = { approvedBy: 'owner', approvedAt: '2026-12-13' };
+    const rungs = [{ ...first, status: 'active', ...approval }, ...others];
+    const { code, out } = validate(write('active.json', { ...seed, rungs }));
+    assert.equal(code, 0);
+    assert.match(out, /^CL-CAPABILITY proposed→active by owner$/m);
+  });
+
+  test('both or neither baseline flag, or an unreadable baseline, exits 2', () => {
+    const both = ['--base-file', seedFile, '--base-ref', 'HEAD'];
+    for (const flags of [[], both]) {
+      const { code, err } = run('validate', '--file', seedFile, ...flags);
+      assert.equal(code, 2);
+      assert.match(err, /give one of --base-ref or --base-file/);
+    }
     const absent = path.join(dir, 'absent.json');
     const bad = run('validate', '--file', seedFile, '--base-file', absent);
     assert.equal(bad.code, 2);
     assert.match(bad.err, /^baseline: ENOENT/);
+  });
+
+  test('a baseline ref that is not here exits 2, never a skip (real git)', () => {
+    const ref = 'refs/heads/no-such-ref-ladder';
+    const { code, out, err } = run('validate', '--base-ref', ref);
+    assert.equal(code, 2);
+    assert.match(err, /no-such-ref-ladder.*fetch-depth/s);
+    assert.doesNotMatch(out, /valid/);
   });
 
   test('an overdue review warns and still exits 0', () => {

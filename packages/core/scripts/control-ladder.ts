@@ -11,6 +11,7 @@ import {
   LADDER_REPO_PATH,
   reviewWarning,
 } from '../src/lib/control-ladder/control-ladder-schema';
+import { readBaseline } from '../src/lib/control-ladder/git-baseline';
 import { checkLadderChange } from '../src/lib/control-ladder/ladder-change';
 import {
   LadderSchemaError,
@@ -19,7 +20,7 @@ import {
 
 const stackRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const USAGE =
-  'usage: control-ladder validate --base-file <path> [--file <path>] [--today YYYY-MM-DD]';
+  'usage: control-ladder validate (--base-ref <ref> | --base-file <path>) [--file <path>] [--today YYYY-MM-DD]';
 
 /** An expected failure: exit 1 prints `::error` annotations, exit 2 plain text. */
 class ExitError extends Error {
@@ -42,19 +43,31 @@ function parseOptions(args: string[]) {
     default: new Date().toISOString().slice(0, 10),
   } as const;
   try {
-    const options = { file, today, 'base-file': { type: 'string' } } as const;
+    const text = { type: 'string' } as const;
+    const options = { file, today, 'base-ref': text, 'base-file': text };
     return parseArgs({ args, options }).values;
   } catch (error) {
     throw new ExitError(2, [(error as Error).message, USAGE]);
   }
 }
 
-/** The ladder to compare with; an unusable baseline is an environment error. */
-async function readBase(file: string | undefined): Promise<Ladder> {
-  if (!file) throw new ExitError(2, ['--base-file is required', USAGE]);
-  return readLadderFile(file).catch((error: Error) => {
-    throw new ExitError(2, [`baseline: ${error.message}`]);
-  });
+/** The ladder to compare with (null: none at the ref) and the line naming it. */
+async function readBase(values: { 'base-ref'?: string; 'base-file'?: string }) {
+  const { 'base-ref': ref, 'base-file': file } = values;
+  if (Boolean(ref) === Boolean(file)) {
+    throw new ExitError(2, ['give one of --base-ref or --base-file', USAGE]);
+  }
+  try {
+    if (file) return { ladder: await readLadderFile(file), label: file };
+    const { commit, ladder } = await readBaseline({ ref: ref as string });
+    if (ladder) return { ladder, label: `${commit} (${ref})` };
+    return {
+      ladder,
+      label: `no ladder at ${ref}, compared with an empty ladder`,
+    };
+  } catch (error) {
+    throw new ExitError(2, [`baseline: ${(error as Error).message}`]);
+  }
 }
 
 /** A schema failure is a rule failure (exit 1), and so is deleting the file
@@ -76,7 +89,8 @@ async function validate(args: string[]): Promise<void> {
   if (!z.iso.date().safeParse(values.today).success) {
     throw new ExitError(2, [`--today is not a date: ${values.today}`, USAGE]);
   }
-  const baseline = await readBase(values['base-file']);
+  const { ladder: baseline, label } = await readBase(values);
+  console.log(`baseline: ${label}`);
   const current = await readCurrent(values.file, baseline);
   const problems = checkLadderChange({ baseline, current });
   if (problems.length > 0) throw new ExitError(1, problems);
@@ -87,6 +101,13 @@ async function validate(args: string[]): Promise<void> {
   console.log(
     `control ladder valid: ${current.rungs.length} rungs (${count('active')} active, ${count('proposed')} proposed, ${count('retired')} retired)`
   );
+  const before = new Map(baseline?.rungs.map((r) => [r.id, r.status]));
+  for (const rung of current.rungs) {
+    const was = before.get(rung.id);
+    if (!was || was === rung.status || rung.status === 'proposed') continue;
+    const by = rung.status === 'active' ? rung.approvedBy : rung.retiredBy;
+    console.log(`${rung.id} ${was}→${rung.status} by ${by}`);
+  }
 }
 
 const [command, ...rest] = process.argv.slice(2);

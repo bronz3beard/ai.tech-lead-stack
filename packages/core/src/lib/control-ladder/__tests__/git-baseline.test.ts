@@ -24,7 +24,10 @@ const fakeGit =
   };
 
 /** The ref resolves to commit `sha` and the ladder file exists there. */
-const atCommit = { 'rev-parse': 'sha\n', 'cat-file': '' };
+const atCommit = {
+  'rev-parse': 'sha\n',
+  'ls-tree': `100644 blob 1a2b3c\t${LADDER_REPO_PATH}\n`,
+};
 
 describe('readBaseline', () => {
   it('throws BaselineRefError naming the ref and fetch-depth when the ref is missing', async () => {
@@ -35,11 +38,18 @@ describe('readBaseline', () => {
   });
 
   it('returns null when the ladder file is absent at the ref', async () => {
-    const runGit = fakeGit({ ...atCommit, 'cat-file': new Error('exit 1') });
+    const runGit = fakeGit({ ...atCommit, 'ls-tree': '' });
     expect(await readBaseline({ ref: 'HEAD', runGit })).toEqual({
       commit: 'sha',
       ladder: null,
     });
+  });
+
+  it('rejects, never returns null, when git fails while looking for the file', async () => {
+    const runGit = fakeGit({ ...atCommit, 'ls-tree': new Error('fatal') });
+    await expect(readBaseline({ ref: 'HEAD', runGit })).rejects.toThrow(
+      'fatal'
+    );
   });
 
   it('parses the ladder found at the ref', async () => {
