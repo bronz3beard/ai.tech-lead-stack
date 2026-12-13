@@ -142,4 +142,23 @@ describe('checkLadderChange C4–C6', () => {
   ])('allows %s', (_label, before, after) => {
     expect(change(before, after)).toEqual([]);
   });
+
+  it.each([
+    ['deterministic', { deterministic: false }],
+    ['order', { order: 15 }],
+    ['approvedBy', { approvedBy: 'someone-else' }],
+  ])('C6 fails a change to %s of an active rung', (key, patch) => {
+    expect(change(active, { ...active, ...patch })).toEqual([
+      `active rung CL-A: ${key} cannot change; retire it and propose a new id`,
+    ]);
+  });
+
+  it.each([
+    ['reason', { reason: 'other' }],
+    ['source', { source: 'https://example.com/other' }],
+  ])('C6 fails a change to %s of a retired rung, once', (_key, patch) => {
+    expect(change(retired, { ...retired, ...patch })).toEqual([
+      'retired rung CL-A cannot change',
+    ]);
+  });
 });

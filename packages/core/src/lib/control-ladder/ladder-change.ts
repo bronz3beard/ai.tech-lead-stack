@@ -46,8 +46,9 @@ export function checkLadderChange({
     const was = old.get(rung.id);
     if (!was) continue;
     // C4 provenance frozen: an AI rung can never be relabelled as human
+    // (a retired rung's edits are reported once, by C6)
     for (const key of ['addedBy', 'source'] as const) {
-      if (rung[key] !== was[key]) {
+      if (was.status !== 'retired' && rung[key] !== was[key]) {
         problems.push(`rung ${rung.id}: ${key} cannot change`);
       }
     }
@@ -57,6 +58,43 @@ export function checkLadderChange({
         `rung ${rung.id} cannot go back from ${was.status} to proposed`
       );
     }
+    // C6 an active rung only becomes retired; a retired rung never changes.
+    // A status change already reported by C3 or C5 is not reported again.
+    if (was.status === 'active' && rung.status !== 'proposed') {
+      for (const key of FROZEN_WHEN_ACTIVE) {
+        if (field(rung, key) !== field(was, key)) {
+          problems.push(
+            `active rung ${rung.id}: ${key} cannot change; retire it and propose a new id`
+          );
+        }
+      }
+    }
+    if (
+      rung.status === 'retired' &&
+      was.status === 'retired' &&
+      !sameFields(rung, was)
+    ) {
+      problems.push(`retired rung ${rung.id} cannot change`);
+    }
   }
   return problems;
+}
+
+const FROZEN_WHEN_ACTIVE = [
+  'order',
+  'name',
+  'deterministic',
+  'kind',
+  'approvedBy',
+  'approvedAt',
+] as const;
+
+/** A rung field by name; undefined when this status has no such field. */
+const field = (rung: Rung, key: string): unknown =>
+  (rung as Record<string, unknown>)[key];
+
+/** Same keys with the same values (every rung field is a primitive). */
+function sameFields(a: Rung, b: Rung): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  return [...keys].every((key) => field(a, key) === field(b, key));
 }
