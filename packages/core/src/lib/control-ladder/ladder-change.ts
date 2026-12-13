@@ -1,4 +1,9 @@
-import type { Ladder, Rung } from './control-ladder-schema';
+import {
+  type Ladder,
+  LADDER_REPO_PATH,
+  type Rung,
+  type RungStatus,
+} from './control-ladder-schema';
 
 /**
  * Change rules: the ladder at a baseline (the base branch, or the last commit)
@@ -97,4 +102,46 @@ const field = (rung: Rung, key: string): unknown =>
 function sameFields(a: Rung, b: Rung): boolean {
   const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
   return [...keys].every((key) => field(a, key) === field(b, key));
+}
+
+/** A rung whose status differs from the baseline; new rungs are not changes. */
+export type StatusChange = { rung: Rung; was: RungStatus };
+
+export function statusChanges({
+  baseline,
+  current,
+}: {
+  baseline: Ladder | null;
+  current: Ladder;
+}): StatusChange[] {
+  const old = new Map(baseline?.rungs.map((r) => [r.id, r.status]));
+  return current.rungs.flatMap((rung) => {
+    const was = old.get(rung.id);
+    return was && was !== rung.status ? [{ rung, was }] : [];
+  });
+}
+
+/**
+ * C8: a status change is allowed only in a pull request whose author owns the
+ * ladder file (owners from the base branch's CODEOWNERS, so a pull request
+ * cannot add its own author). GitHub logins are case-insensitive. Proposing a
+ * new rung needs no owner.
+ */
+export function checkTransitionAuthor({
+  baseline,
+  current,
+  author,
+  owners,
+}: {
+  baseline: Ladder | null;
+  current: Ladder;
+  author: string;
+  owners: string[];
+}): string[] {
+  const login = author.toLowerCase();
+  if (owners.some((owner) => owner.toLowerCase() === login)) return [];
+  return statusChanges({ baseline, current }).map(
+    ({ rung, was }) =>
+      `rung ${rung.id} ${was}→${rung.status} needs a pull request by an owner of ${LADDER_REPO_PATH}; ${author} is not one`
+  );
 }

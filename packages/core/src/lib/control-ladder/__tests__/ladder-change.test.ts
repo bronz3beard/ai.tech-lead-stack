@@ -1,5 +1,9 @@
 import { ladderSchema, type Ladder } from '../control-ladder-schema';
-import { checkLadderChange } from '../ladder-change';
+import {
+  checkLadderChange,
+  checkTransitionAuthor,
+  statusChanges,
+} from '../ladder-change';
 
 const rung = (id: string, order: number, patch: object = {}) => ({
   id,
@@ -160,5 +164,45 @@ describe('checkLadderChange C4–C6', () => {
     expect(change(retired, { ...retired, ...patch })).toEqual([
       'retired rung CL-A cannot change',
     ]);
+  });
+});
+
+describe('checkTransitionAuthor (C8)', () => {
+  const owners = ['bronz3beard'];
+  const activated = ladderOf(
+    rung('CL-A', 10, { status: 'active', ...approval }),
+    rung('CL-B', 20)
+  );
+  const check = (current: Ladder, author: string, from = baseline) =>
+    checkTransitionAuthor({ baseline: from, current, author, owners });
+
+  it('fails the direct edit: an agent activates a rung, approvedBy filled in', () => {
+    expect(check(activated, 'some-agent[bot]')).toEqual([
+      'rung CL-A proposed→active needs a pull request by an owner of .ai/control-ladder.json; some-agent[bot] is not one',
+    ]);
+  });
+
+  it('passes the same change by an owner, in any letter case', () => {
+    expect(check(activated, 'bronz3beard')).toEqual([]);
+    expect(check(activated, 'Bronz3Beard')).toEqual([]);
+  });
+
+  it('fails active → retired by a non-owner', () => {
+    const retire = { retiredBy: 'x', retiredAt: '2026-12-14', reason: 'r' };
+    const patch = { status: 'retired', ...approval, ...retire };
+    const retired = ladderOf(rung('CL-A', 10, patch), rung('CL-B', 20));
+    expect(check(retired, 'someone', activated)).toEqual([
+      expect.stringMatching(/^rung CL-A active→retired needs/),
+    ]);
+  });
+
+  it('lets anyone propose a new rung, which is not a status change', () => {
+    const grown = ladderOf(
+      rung('CL-A', 10),
+      rung('CL-B', 20),
+      rung('CL-C', 30)
+    );
+    expect(statusChanges({ baseline, current: grown })).toEqual([]);
+    expect(check(grown, 'some-agent[bot]')).toEqual([]);
   });
 });
