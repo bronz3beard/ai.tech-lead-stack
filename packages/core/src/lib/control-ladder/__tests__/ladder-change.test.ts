@@ -97,3 +97,49 @@ describe('checkLadderChange', () => {
     ]);
   });
 });
+
+describe('checkLadderChange C4–C6', () => {
+  const active = rung('CL-A', 10, { status: 'active', ...approval });
+  const retire = {
+    status: 'retired',
+    retiredBy: 'o',
+    retiredAt: '2026-12-14',
+    reason: 'x',
+  };
+  const retired = rung('CL-A', 10, retire);
+  const change = (before: object, after: object) =>
+    checkLadderChange({ baseline: ladderOf(before), current: ladderOf(after) });
+
+  it.each([
+    ['addedBy', { addedBy: 'human' }],
+    ['source', { source: 'https://example.com/other' }],
+  ])('C4 fails a change to %s', (key, patch) => {
+    expect(change(rung('CL-A', 10), rung('CL-A', 10, patch))).toEqual([
+      `rung CL-A: ${key} cannot change`,
+    ]);
+  });
+
+  it('C5 fails active → proposed', () => {
+    expect(change(active, rung('CL-A', 10))).toEqual([
+      'rung CL-A cannot go back from active to proposed',
+    ]);
+  });
+
+  it('C5 fails retired → proposed', () => {
+    expect(change(retired, rung('CL-A', 10))).toContainEqual(
+      'rung CL-A cannot go back from retired to proposed'
+    );
+  });
+
+  it.each([
+    ['proposed → retired', rung('CL-A', 10), retired],
+    ['active → retired', active, rung('CL-A', 10, { ...retire, ...approval })],
+    [
+      'a renamed proposed rung',
+      rung('CL-A', 10),
+      rung('CL-A', 10, { name: 'new' }),
+    ],
+  ])('allows %s', (_label, before, after) => {
+    expect(change(before, after)).toEqual([]);
+  });
+});

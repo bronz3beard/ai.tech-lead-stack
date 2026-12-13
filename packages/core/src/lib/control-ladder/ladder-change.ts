@@ -42,5 +42,21 @@ export function checkLadderChange({
       problems.push(`rung ${rung.id} cannot become active again once retired`);
     }
   }
+  for (const rung of current.rungs) {
+    const was = old.get(rung.id);
+    if (!was) continue;
+    // C4 provenance frozen: an AI rung can never be relabelled as human
+    for (const key of ['addedBy', 'source'] as const) {
+      if (rung[key] !== was[key]) {
+        problems.push(`rung ${rung.id}: ${key} cannot change`);
+      }
+    }
+    // C5 forward-only status (retired → active is reported by C3)
+    if (rung.status === 'proposed' && was.status !== 'proposed') {
+      problems.push(
+        `rung ${rung.id} cannot go back from ${was.status} to proposed`
+      );
+    }
+  }
   return problems;
 }
