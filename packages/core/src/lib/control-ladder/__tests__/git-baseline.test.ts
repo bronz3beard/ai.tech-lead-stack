@@ -2,7 +2,12 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { LADDER_REPO_PATH } from '../control-ladder-schema';
-import { BaselineRefError, readBaseline, type RunGit } from '../git-baseline';
+import {
+  BaselineRefError,
+  gitUserName,
+  readBaseline,
+  type RunGit,
+} from '../git-baseline';
 
 const ladderJson = readFileSync(
   path.resolve(__dirname, '../../../../../..', LADDER_REPO_PATH),
@@ -48,5 +53,22 @@ describe('readBaseline', () => {
     await expect(readBaseline({ ref: 'HEAD', runGit })).rejects.toThrow(
       'HEAD:.ai/control-ladder.json is not valid JSON'
     );
+  });
+});
+
+describe('gitUserName', () => {
+  it('returns the trimmed name', async () => {
+    expect(await gitUserName({ runGit: fakeGit({ config: 'Owner\n' }) })).toBe(
+      'Owner'
+    );
+  });
+
+  it('throws when the name is empty or unset', async () => {
+    await expect(
+      gitUserName({ runGit: fakeGit({ config: '\n' }) })
+    ).rejects.toThrow('git config user.name is not set');
+    await expect(
+      gitUserName({ runGit: fakeGit({ config: new Error('exit 1') }) })
+    ).rejects.toThrow('git config user.name is not set');
   });
 });

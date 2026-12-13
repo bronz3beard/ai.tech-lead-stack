@@ -44,3 +44,12 @@ export async function readBaseline({
   const text = await runGit(['show', spec]);
   return { commit, ladder: parseLadder({ text, origin: spec }) };
 }
+
+/** `git config user.name`; throws when it is empty or unset. */
+export async function gitUserName({
+  runGit = defaultRunGit,
+}: { runGit?: RunGit } = {}): Promise<string> {
+  const name = (await runGit(['config', 'user.name']).catch(() => '')).trim();
+  if (!name) throw new Error('git config user.name is not set');
+  return name;
+}
