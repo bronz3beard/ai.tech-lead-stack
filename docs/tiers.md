@@ -13,7 +13,8 @@ There are four tiers. The name in brackets is the one the code, telemetry and
   a time and token budget. Needs `LOCAL_MODEL_ENDPOINT` and `LOCAL_MODEL_NAME`;
   set `LOCAL_MODEL_CLASS` too, so skills that need a bigger model are left out
   (see [Configuration](configuration.md#local-execution-tier) for a worked
-  Ollama example).
+  Ollama example). The skill floors are estimates you should tune:
+  [Which skills fit your local model](local-model-fit.md).
 - **no keys + $20/mo (`sub-pro`)** -> `reflexion-loop-sub-pro` +
   `dev-team-sub-pro`; ceiling M; Risk-2 refused at intake and escalated if
   discovered mid-flight

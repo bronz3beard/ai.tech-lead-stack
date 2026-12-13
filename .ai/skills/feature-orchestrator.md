@@ -24,7 +24,7 @@ spans: [intent, specify, plan, build, maintain, review, deploy]
 ownership:
   drive: human-ai
   approve: human
-targets: [api, subscription]
+targets: [local, api, subscription]
 minModelClass: large
 requires: [feature-design-assistant]
 suggests:

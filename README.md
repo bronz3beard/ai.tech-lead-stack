@@ -769,6 +769,7 @@ bash /path/to/tech-lead-stack/scripts/cleanup.sh .
 | [Workflow catalogue](docs/workflows.md)                        | All engineering, product management and HR workflows.                                                       |
 | [The web app](docs/web-app.md)                                 | The hosted dashboard and its routes.                                                                        |
 | [The Aristotle skill](.ai/skills/aristotle-maieutic-engine.md) | The Socratic tutor for any subject: its rules, hint ladder and templates. "Maieutic" is said "may-YOO-tik". |
+| [Which skills fit your local model](docs/local-model-fit.md)   | What each skill's `minModelClass` floor means, which skills need a bigger model, and how to change a floor. |
 | [Aristotle on a local model](docs/aristotle-local-models.md)   | Which local model runs Aristotle best: the scores, how they were measured, how to repeat it.                |
 | [Visual explanations](docs/visual-explanations.md)             | `show-it` and `show-it-deep`: which to use, what each costs, and setting up archify.                        |
 | [Handovers and resuming work](docs/handovers.md)               | Switching between local and cloud agents or models mid-slice, and the private handover repository.          |

@@ -22,7 +22,7 @@ domain: eng
 ownership:
   drive: human-ai
   approve: human
-targets: [api, subscription]
+targets: [local, api, subscription]
 minModelClass: mid
 consumes: [intent-brief]
 emits: [intent-brief]

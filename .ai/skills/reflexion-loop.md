@@ -19,7 +19,7 @@ domain: eng
 ownership:
   drive: human-ai
   approve: human
-targets: [local, api, subscription]
+targets: [api, subscription]
 minModelClass: small
 consumes: [spec]
 emits: [plan]
