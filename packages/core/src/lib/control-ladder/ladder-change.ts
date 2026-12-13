@@ -30,5 +30,17 @@ export function checkLadderChange({
       `rung count fell from ${before.length} to ${current.rungs.length}`
     );
   }
+  // C3 no rung becomes active except through proposed → active
+  for (const rung of current.rungs) {
+    const was = old.get(rung.id);
+    if (!was && rung.status !== 'proposed') {
+      problems.push(
+        `new rung ${rung.id} must start as proposed, not ${rung.status}`
+      );
+    }
+    if (was?.status === 'retired' && rung.status === 'active') {
+      problems.push(`rung ${rung.id} cannot become active again once retired`);
+    }
+  }
   return problems;
 }
