@@ -1,0 +1,56 @@
+/**
+ * One eval-harness run on a target repo (plan E2h): inventory, repo meta,
+ * controls, then the graph (the producers' outputs join next). Async reads only; no
+ * model, network or child process.
+ */
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+
+import { parseSource } from './ast';
+import { collectControls } from './collect-controls';
+import { buildGraph } from './graph';
+import type { GraphFile } from './graph-schema';
+import { buildInventory } from './inventory';
+import type { InventoryFile } from './inventory-schema';
+import { readRepoMeta } from './repo-meta';
+import type { LadderRungs } from './required-controls';
+import { walk } from './walk';
+
+export async function runHarness({
+  root,
+  mode,
+  ladder,
+  now,
+}: {
+  root: string;
+  mode: InventoryFile['mode'];
+  ladder: LadderRungs & { reviewedAt: string };
+  now: Date;
+}): Promise<GraphFile> {
+  const inventory = await buildInventory({ root, mode });
+  const { code, tests, manifests } = await walk(root);
+  const parsed = await Promise.all(
+    [...code, ...tests].map(async (f) => {
+      const text = await readFile(path.join(root, f), 'utf8');
+      return [f, parseSource({ path: f, text })] as const;
+    })
+  );
+  const meta = await readRepoMeta({ root, manifestFiles: manifests });
+  const found = collectControls({
+    touchpoints: inventory.touchpoints,
+    sources: new Map(parsed),
+    tests,
+    meta,
+  });
+  return buildGraph({
+    generatedAt: now.toISOString(),
+    inventory,
+    ladder,
+    ...found,
+    sources: [],
+    findings: [],
+    aiImpact: null,
+    retroEntries: [],
+    problems: meta.problems,
+  });
+}
