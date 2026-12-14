@@ -65,7 +65,7 @@ function created(provider: string, call: ts.CallExpression): Candidate {
   };
 }
 
-/** The model factory an expression stands for. */
+/** The model factory an expression stands for, following one `const`. */
 function factoryOf(sf: ts.SourceFile, expr: ts.Expression): Candidate | null {
   const imports = factoryImports(sf);
   const createdBy = (call: ts.CallExpression) => {
@@ -78,9 +78,22 @@ function factoryOf(sf: ts.SourceFile, expr: ts.Expression): Candidate | null {
   if (ts.isCallExpression(target)) return createdBy(target);
   if (!ts.isIdentifier(target)) return null;
   const f = imports.get(target.text);
-  return f && !f.create
-    ? { name: f.provider as Candidate['name'], locality: 'cloud' }
-    : null;
+  if (f && !f.create)
+    return { name: f.provider as Candidate['name'], locality: 'cloud' };
+  let found: Candidate | null = null;
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isVariableDeclaration(node) &&
+      ts.isIdentifier(node.name) &&
+      node.name.text === target.text &&
+      node.initializer &&
+      ts.isCallExpression(node.initializer)
+    )
+      found ??= createdBy(node.initializer);
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return found;
 }
 
 export function classifyProvider({

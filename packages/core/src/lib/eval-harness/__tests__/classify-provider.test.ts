@@ -24,6 +24,15 @@ describe('classifyProvider', () => {
       ['anthropic', 'cloud', null],
     ],
     [
+      'a createAnthropic binding',
+      [
+        "import { createAnthropic } from '@ai-sdk/anthropic';",
+        'const a = createAnthropic({ apiKey });',
+      ],
+      "a('claude-opus-5-5')",
+      ['anthropic', 'cloud', null],
+    ],
+    [
       'google.chat(…) from @ai-sdk/google',
       ["import { google } from '@ai-sdk/google';"],
       "google.chat('gemini-3')",
@@ -39,6 +48,15 @@ describe('classifyProvider', () => {
       'createOpenAI with baseURL process.env.LOCAL_MODEL_ENDPOINT',
       ["import { createOpenAI } from '@ai-sdk/openai';"],
       "createOpenAI({ baseURL: process.env.LOCAL_MODEL_ENDPOINT })('gemma4:31b')",
+      ['openai-compatible', 'local', null],
+    ],
+    [
+      'createOpenAI with a localhost baseURL',
+      [
+        "import { createOpenAI } from '@ai-sdk/openai';",
+        "const o = createOpenAI({ baseURL: 'http://127.0.0.1:11434/v1' });",
+      ],
+      "o('llama3.1:8b')",
       ['openai-compatible', 'local', null],
     ],
     [
