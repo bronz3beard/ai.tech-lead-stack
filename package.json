@@ -82,6 +82,7 @@
     "lint:next": "pnpm --filter @bronz3beard/tls-dashboard run lint:next",
     "validate:skills": "bash scripts/validate-skills.sh",
     "validate:hooks": "node scripts/enforce-hooks.mjs",
+    "validate:ladder": "bash scripts/control-ladder.sh validate --base-ref HEAD",
     "validate:gherkin": "node scripts/validate-gherkin.mjs",
     "check:agent-setup": "node scripts/check-agent-setup.mjs",
     "validate:scripts": "bash scripts/validate-scripts.sh",

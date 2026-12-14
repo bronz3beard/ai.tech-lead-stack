@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "reviewedAt": "2026-12-12",
+  "nextReviewDue": "2027-03-12",
+  "rungs": [
+    {
+      "id": "CL-P",
+      "order": 10,
+      "name": "rung CL-P",
+      "deterministic": true,
+      "kind": "computational-guide",
+      "source": "https://example.com/source",
+      "addedBy": "ai",
+      "rationale": "test fixture",
+      "status": "proposed"
+    },
+    {
+      "id": "CL-A",
+      "order": 20,
+      "name": "rung CL-A",
+      "deterministic": true,
+      "kind": "computational-sensor",
+      "source": "https://example.com/source",
+      "addedBy": "human",
+      "status": "active",
+      "approvedBy": "owner",
+      "approvedAt": "2026-12-12"
+    },
+    {
+      "id": "CL-R",
+      "order": 30,
+      "name": "rung CL-R",
+      "deterministic": false,
+      "kind": "human",
+      "source": "https://example.com/source",
+      "addedBy": "human",
+      "status": "retired",
+      "retiredBy": "owner",
+      "retiredAt": "2026-12-12",
+      "reason": "test fixture"
+    }
+  ]
+}
