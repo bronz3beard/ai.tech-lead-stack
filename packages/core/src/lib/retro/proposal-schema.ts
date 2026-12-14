@@ -7,8 +7,9 @@ import { z } from 'zod';
  */
 const PROBLEMS: [RegExp, string][] = [
   [/[a-z][a-z0-9+.-]*:\/\//i, 'a URL'],
-  // A root "/" counts unless a space follows ("type / test" is prose); a drive root always counts.
-  [/(^|[\s(`'"])(\/(?=\S|$)|[A-Za-z]:\\)/, 'an absolute path'],
+  // A root "/" counts unless a space follows ("type / test" is prose); a drive (C:\ or C:/) and a UNC
+  // path (\\server) always count.
+  [/(^|[\s(`'"])(\/(?=\S|$)|[A-Za-z]:[\\/]|\\\\)/, 'an absolute path'],
   [/~/, 'a home path (~)'],
   [/(^|[\s/\\(`'"])\.\.([/\\\s`'")]|$)/, 'a .. segment'],
   [
@@ -30,3 +31,44 @@ export const pointerString = (max: number) =>
         }
       }
     });
+
+export const RETRO_CATEGORIES = [
+  'navigation',
+  'automated-checks',
+  'reviewer-rules',
+  'steering-diet',
+  'tool-economy',
+  'plan-quality',
+  'gate-friction',
+  'handoff',
+] as const;
+
+const EvidenceSchema = z.union([
+  z
+    .object({
+      path: pointerString(300),
+      line: z.number().int().min(1).optional(),
+    })
+    .strict(),
+  z.object({ digestKey: pointerString(80) }).strict(),
+]);
+
+/** One proposed change. Its fields include the §5.5 ledger-entry fields, so R3 can map it 1:1. */
+export const ProposalItemSchema = z
+  .object({
+    id: z.string().regex(/^RP-[0-9]{2}$/),
+    source: z.enum(['rule', 'model']),
+    ruleId: pointerString(80).optional(),
+    category: z.enum(RETRO_CATEGORIES),
+    classification: z.enum(['mechanical', 'judgement']),
+    rung: z.string().regex(/^CL-[A-Z]+$/),
+    title: pointerString(80),
+    change: pointerString(400),
+    target: pointerString(300).optional(),
+    evidence: z.array(EvidenceSchema).min(1),
+    owner: pointerString(80).optional(),
+    verify: pointerString(400).nullable(),
+  })
+  .strict();
+
+export type ProposalItem = z.infer<typeof ProposalItemSchema>;

@@ -9,6 +9,8 @@ describe('pointerString (pointer-only text)', () => {
     ['an absolute path', '/etc/passwd', /absolute path/],
     ['the root path', '/', /absolute path/],
     ['a Windows drive root', 'C:\\', /absolute path/],
+    ['a Windows path with /', 'C:/secret.txt', /absolute path/],
+    ['a UNC path', '\\\\server\\share\\f', /absolute path/],
     ['a Windows absolute path', 'C:\\x\\y.ts', /absolute path/],
     ['a home path', 'edit ~/x', /home path/],
     ['a .. segment', 'a/../b.md', /\.\. segment/],
