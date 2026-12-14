@@ -27,6 +27,12 @@ export const REQUIRED_BY_CLASS: Record<TouchpointClass, readonly string[]> = {
 /** Added for any class with blast radius 1 or more. */
 export const BLAST_REQUIRED: readonly string[] = ACT;
 
+/** One fixed sentence per non-deterministic rung the table names. */
+export const WHY_NOT_DETERMINISTIC: Readonly<Record<string, string>> = {
+  'CL-JUDGE':
+    'Open-ended text has no single reference output: reference cases cover known inputs, an advisory judge covers the rest.',
+};
+
 const TABLE_IDS = [
   ...new Set([...Object.values(REQUIRED_BY_CLASS).flat(), ...BLAST_REQUIRED]),
 ].sort();
@@ -39,6 +45,14 @@ export function assertTableIdsInLadder(ladder: LadderRungs): void {
   if (missing.length)
     throw new Error(
       `required-controls names rungs missing from the ladder: ${missing.join(', ')}`
+    );
+  const unexplained = ladder.rungs
+    .filter((r) => TABLE_IDS.includes(r.id) && !r.deterministic)
+    .filter((r) => WHY_NOT_DETERMINISTIC[r.id] === undefined)
+    .map((r) => r.id);
+  if (unexplained.length)
+    throw new Error(
+      `non-deterministic rungs without a whyNotDeterministic sentence: ${unexplained.join(', ')}`
     );
 }
 

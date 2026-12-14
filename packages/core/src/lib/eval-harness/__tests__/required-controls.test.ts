@@ -4,6 +4,7 @@ import {
   assertTableIdsInLadder,
   type LadderRungs,
   requiredFor,
+  WHY_NOT_DETERMINISTIC,
 } from '../required-controls';
 
 const rung = (
@@ -77,5 +78,19 @@ describe('assertTableIdsInLadder', () => {
     expect(() => assertTableIdsInLadder({ rungs })).toThrow(
       'required-controls names rungs missing from the ladder: CL-EVAL'
     );
+  });
+
+  it('throws when a non-deterministic table rung has no sentence', () => {
+    const rungs = ladder().rungs.map((r) =>
+      r.id === 'CL-EVAL' ? { ...r, deterministic: false } : r
+    );
+    expect(() => assertTableIdsInLadder({ rungs })).toThrow(
+      'non-deterministic rungs without a whyNotDeterministic sentence: CL-EVAL'
+    );
+  });
+
+  it('has one single-line sentence per explained rung', () => {
+    for (const sentence of Object.values(WHY_NOT_DETERMINISTIC))
+      expect(sentence).toMatch(/^[^\n]{1,200}$/);
   });
 });
