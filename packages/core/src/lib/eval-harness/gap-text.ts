@@ -109,6 +109,16 @@ const RUNG_FAILURE: Partial<Record<TouchpointClass, Record<string, string>>> = {
     'CL-JUDGE':
       'Open-ended answers outside the reference cases are never scored.',
   },
+  prompt: {
+    'CL-TYPE':
+      'Malformed frontmatter or a missing input contract ships without a validator noticing.',
+    'CL-GATE':
+      'A change to the prompt merges without its validator running on the pull request.',
+    'CL-CAPABILITY':
+      'The prompt may ask for any action its host allows; no boundary is declared and checked.',
+    'CL-EVAL':
+      "A wording change degrades the prompt's behaviour; no reference cases catch it.",
+  },
 };
 
 export function gapText({
