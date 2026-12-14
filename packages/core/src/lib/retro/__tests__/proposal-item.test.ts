@@ -12,6 +12,8 @@ describe('ProposalItem', () => {
   });
 
   it.each([
+    ['mechanical + CL-JUDGE', { rung: 'CL-JUDGE' }, /mechanical needs/],
+    ['model item, verify null', { ...MODEL_ITEM, verify: null }, /verify null/],
     ['no evidence', { evidence: [] }, /too_small|>=1|at least/i],
     [
       'evidence path with ..',

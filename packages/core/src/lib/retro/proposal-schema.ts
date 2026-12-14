@@ -42,6 +42,7 @@ export const RETRO_CATEGORIES = [
   'gate-friction',
   'handoff',
 ] as const;
+const MECHANICAL_RUNGS = ['CL-TYPE', 'CL-TEST', 'CL-GATE'];
 
 const EvidenceSchema = z.union([
   z
@@ -69,6 +70,25 @@ export const ProposalItemSchema = z
     owner: pointerString(80).optional(),
     verify: pointerString(400).nullable(),
   })
-  .strict();
+  .strict()
+  .superRefine((item, ctx) => {
+    if (
+      item.classification === 'mechanical' &&
+      !MECHANICAL_RUNGS.includes(item.rung)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['rung'],
+        message: 'mechanical needs CL-TYPE, CL-TEST or CL-GATE',
+      });
+    }
+    if (item.verify === null && item.source !== 'rule') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['verify'],
+        message: 'only rule items may leave verify null',
+      });
+    }
+  });
 
 export type ProposalItem = z.infer<typeof ProposalItemSchema>;
