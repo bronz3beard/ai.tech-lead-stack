@@ -5,10 +5,17 @@
  * Async reads only; no model, network or child process (LR2). A file that does
  * not parse is skipped and named in `problems` ("what I could not see").
  */
+import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 import { z } from 'zod';
 
+import {
+  type Hook,
+  parseHook,
+  parseWorkflow,
+  type Workflow,
+} from './detect-gates';
 import type { Manifest } from './package-scripts';
 import { readIfPresent } from './sources';
 
@@ -19,7 +26,26 @@ const manifestSchema = z.looseObject({
 
 export interface RepoMeta {
   manifests: Manifest[];
+  hooks: Hook[];
+  workflows: Workflow[];
   problems: string[];
+}
+
+const notParsed = (file: string, error: unknown) =>
+  `${file}: not parsed (${error instanceof z.ZodError ? z.prettifyError(error).split('\n')[0] : String(error)})`;
+
+/** Sorted repo-relative files in `dir` whose names match `name`. */
+async function filesIn(root: string, dir: string, name: RegExp) {
+  const entries = await readdir(path.join(root, dir)).catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return [];
+      throw error;
+    }
+  );
+  return entries
+    .filter((e) => name.test(e))
+    .sort()
+    .map((e) => `${dir}/${e}`);
 }
 
 /** Each file's text (files that vanished are skipped). */
@@ -42,13 +68,27 @@ export async function readRepoMeta({
   const problems: string[] = [];
   const manifests: Manifest[] = [];
   for (const { file, text } of await texts(root, manifestFiles)) {
-    const { name, scripts } = manifestSchema.parse(JSON.parse(text));
-    const dir =
-      path.posix.dirname(file) === '.' ? '' : path.posix.dirname(file);
-    manifests.push({ dir, ...(name ? { name } : {}), scripts: scripts ?? {} });
+    try {
+      const { name, scripts } = manifestSchema.parse(JSON.parse(text));
+      const dir =
+        path.posix.dirname(file) === '.' ? '' : path.posix.dirname(file);
+      manifests.push({
+        dir,
+        ...(name ? { name } : {}),
+        scripts: scripts ?? {},
+      });
+    } catch (error) {
+      problems.push(notParsed(file, error));
+    }
   }
+  const hookFiles = await filesIn(root, '.ai/hooks', /\.json$/);
+  const hooks = (await texts(root, hookFiles)).map(parseHook);
+  const workflowFiles = await filesIn(root, '.github/workflows', /\.ya?ml$/);
+  const workflows = (await texts(root, workflowFiles)).map(parseWorkflow);
   return {
     manifests,
+    hooks,
+    workflows,
     problems,
   };
 }
