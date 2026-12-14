@@ -3,6 +3,7 @@
  * environment error (bad arguments, an unreadable or non-JSON file). */
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
@@ -13,7 +14,15 @@ import {
   reviewWarning,
 } from '../src/lib/control-ladder/control-ladder-schema';
 import { ownersOf } from '../src/lib/control-ladder/codeowners';
-import { readBaseline } from '../src/lib/control-ladder/git-baseline';
+import {
+  gitUserName,
+  readBaseline,
+} from '../src/lib/control-ladder/git-baseline';
+import {
+  actionExitCode,
+  assertInteractive,
+  runLadderAction,
+} from '../src/lib/control-ladder/ladder-actions';
 import {
   checkLadderChange,
   checkTransitionAuthor,
@@ -25,8 +34,21 @@ import {
 } from '../src/lib/control-ladder/ladder-file';
 
 const stackRoot = fileURLToPath(new URL('../../..', import.meta.url));
-const USAGE =
-  'usage: control-ladder validate (--base-ref <ref> | --base-file <path>) [--file <path>] [--today YYYY-MM-DD] [--pr-author <login> [--codeowners <path>]]';
+const USAGE = [
+  'usage: control-ladder validate (--base-ref <ref> | --base-file <path>) [--file <path>] [--today YYYY-MM-DD] [--pr-author <login> [--codeowners <path>]]',
+  '       control-ladder activate <id> [--file <path>] [--today YYYY-MM-DD]',
+  '       control-ladder retire <id> --reason <text> [--file <path>] [--today YYYY-MM-DD]',
+].join('\n');
+const file = {
+  type: 'string',
+  default: path.join(stackRoot, LADDER_REPO_PATH),
+} as const;
+const today = {
+  type: 'string',
+  default: new Date().toISOString().slice(0, 10),
+} as const;
+
+type Action = 'activate' | 'retire';
 
 /** An expected failure: exit 1 prints `::error` annotations, exit 2 plain text. */
 class ExitError extends Error {
@@ -40,14 +62,6 @@ class ExitError extends Error {
 
 /** Bad arguments are a usage error: the parser's message, then the usage line. */
 function parseOptions(args: string[]) {
-  const file = {
-    type: 'string',
-    default: path.join(stackRoot, LADDER_REPO_PATH),
-  } as const;
-  const today = {
-    type: 'string',
-    default: new Date().toISOString().slice(0, 10),
-  } as const;
   try {
     const text = { type: 'string' } as const;
     const codeowners = {
@@ -107,11 +121,74 @@ async function ladderOwners(codeowners: string): Promise<string[]> {
   }
 }
 
+function checkToday(value: string) {
+  if (!z.iso.date().safeParse(value).success) {
+    throw new ExitError(2, [`--today is not a date: ${value}`, USAGE]);
+  }
+}
+
+/** `<id>`, and for retire a non-blank `--reason`; anything else is exit 2. */
+function parseAction(action: Action, args: string[]) {
+  let parsed;
+  try {
+    const options = { file, today, reason: { type: 'string' } } as const;
+    parsed = parseArgs({ args, options, allowPositionals: true });
+  } catch (error) {
+    throw new ExitError(2, [(error as Error).message, USAGE]);
+  }
+  const { positionals, values } = parsed;
+  if (positionals.length !== 1) {
+    throw new ExitError(2, [`${action} takes one rung id`, USAGE]);
+  }
+  if (action === 'retire' && !values.reason?.trim()) {
+    throw new ExitError(2, ['retire needs --reason <text>', USAGE]);
+  }
+  if (action === 'activate' && values.reason !== undefined) {
+    throw new ExitError(2, ['activate takes no --reason', USAGE]);
+  }
+  checkToday(values.today);
+  return { ...values, id: positionals[0] };
+}
+
+/** Arguments, then the terminal check, before the ladder is read. */
+async function act(action: Action, args: string[]): Promise<void> {
+  const {
+    id,
+    file: ladderFile,
+    today: day,
+    reason,
+  } = parseAction(action, args);
+  try {
+    assertInteractive({
+      stdinIsTTY: process.stdin.isTTY === true,
+      stdoutIsTTY: process.stdout.isTTY === true,
+    });
+  } catch (error) {
+    throw new ExitError(1, [(error as Error).message]);
+  }
+  await readCurrent(ladderFile, null);
+  const actor = await gitUserName().catch((error: Error) => {
+    throw new ExitError(2, [error.message]);
+  });
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    const ask = (question: string) => rl.question(question);
+    const input = { file: ladderFile, action, id, reason, actor, today: day };
+    if (!(await runLadderAction({ ...input, ask }))) {
+      throw new ExitError(1, [`answer did not match ${id}; nothing written`]);
+    }
+  } catch (error) {
+    if (error instanceof ExitError) throw error;
+    throw new ExitError(actionExitCode(error), [(error as Error).message]);
+  } finally {
+    rl.close();
+  }
+  console.log(`${id} ${action}d; commit ${LADDER_REPO_PATH} and open a PR`);
+}
+
 async function validate(args: string[]): Promise<void> {
   const values = parseOptions(args);
-  if (!z.iso.date().safeParse(values.today).success) {
-    throw new ExitError(2, [`--today is not a date: ${values.today}`, USAGE]);
-  }
+  checkToday(values.today);
   const { ladder: baseline, label } = await readBase(values);
   console.log(`baseline: ${label}`);
   const current = await readCurrent(values.file, baseline);
@@ -148,8 +225,10 @@ async function validate(args: string[]): Promise<void> {
 
 const [command, ...rest] = process.argv.slice(2);
 try {
-  if (command !== 'validate') throw new ExitError(2, [USAGE]);
-  await validate(rest);
+  if (command === 'validate') await validate(rest);
+  else if (command === 'activate' || command === 'retire') {
+    await act(command, rest);
+  } else throw new ExitError(2, [USAGE]);
 } catch (error) {
   const failure =
     error instanceof ExitError ? error : new ExitError(2, [String(error)]);

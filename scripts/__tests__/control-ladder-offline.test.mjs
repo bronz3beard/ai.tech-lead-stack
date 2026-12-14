@@ -156,4 +156,11 @@ test('a tripwire on every network and process API never fires', () => {
   assert.doesNotMatch(r.stderr, /TRIPWIRE:/);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /control ladder valid: 7 rungs/);
+  // A missing --file: a read before the terminal check would exit 2.
+  const none = path.join(dir, 'missing.json');
+  const act = ['--import', 'tsx', entry, 'activate', 'CL-TYPE', '--file', none];
+  const refused = node('--import', tripwire, ...act);
+  assert.doesNotMatch(refused.stderr, /TRIPWIRE:/);
+  assert.equal(refused.status, 1, refused.stderr);
+  assert.match(refused.stderr, /needs a terminal you opened yourself/);
 });
