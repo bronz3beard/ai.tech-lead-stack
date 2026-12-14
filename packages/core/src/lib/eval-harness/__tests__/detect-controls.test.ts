@@ -119,6 +119,11 @@ async function c(model) {
 async function d(model) {
   if (model) { var v = await generateText({ model }); }
   return Schema.parse(v);
+}
+async function e(model) {
+  class K { static { var w = 2; } }
+  if (model) { var w = await generateText({ model }); }
+  return Schema.parse(w);
 }`,
   });
   const sources = new Map([[sf.fileName, sf]]);
@@ -150,6 +155,10 @@ async function d(model) {
     expect(
       typeControls({ touchpoints: [at(15)], sources }).map((c) => c.evidence)
     ).toEqual(['parse of the result at line 16']);
+    const skipsStatic = typeControls({ touchpoints: [at(20)], sources });
+    expect(skipsStatic.map((c) => c.evidence)).toEqual([
+      'parse of the result at line 21',
+    ]);
   });
 
   it('ignores a parse in a nested callback, of another value, or of a shadowing local', () => {

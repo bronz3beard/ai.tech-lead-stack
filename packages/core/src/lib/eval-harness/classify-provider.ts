@@ -143,7 +143,13 @@ function nestedVar(
 ): ts.VariableDeclaration | undefined {
   let found: ts.VariableDeclaration | undefined;
   const visit = (node: ts.Node): void => {
-    if (found || ts.isFunctionLike(node)) return;
+    // A function or a class static block scopes its own `var`s.
+    if (
+      found ||
+      ts.isFunctionLike(node) ||
+      ts.isClassStaticBlockDeclaration(node)
+    )
+      return;
     if (
       ts.isVariableDeclarationList(node) &&
       (node.flags & ts.NodeFlags.BlockScoped) === 0
