@@ -167,7 +167,12 @@ describe('retro-validate.sh assemble', () => {
   test('an -o path git does not ignore exits 3 and writes nothing', () => {
     const dir = repo();
     write(dir, DIGEST, SCRIPT_ONLY);
-    assert.equal(run(dir, ['assemble', DIGEST, '-o', OUT], '1').code, 3);
+    const { code, err } = run(dir, ['assemble', DIGEST, '-o', OUT], '1');
+    assert.equal(code, 3);
+    assert.match(
+      err,
+      /^::error file=\.dev-team\/retro\/proposals\/proposals\.json::/m
+    );
     assert.equal(fs.existsSync(path.join(dir, OUT)), false);
   });
 
@@ -226,14 +231,37 @@ describe('retro-validate.sh assemble', () => {
     assert.match(err, /script-only/);
   });
 
-  test('an invalid pass exits 1, a pass git does not ignore exits 3; neither writes', () => {
+  test('an invalid pass, or one from another run, exits 1 and writes nothing', () => {
     const dir = repo();
     write(dir, DIGEST, FULL);
-    write(dir, FILE, { ...PASS, category: 'handoff' });
     const args = ['assemble', DIGEST, FILE, '-o', OUT];
+    write(dir, FILE, { ...PASS, category: 'handoff' });
     assert.equal(run(dir, args).code, 1);
-    write(dir, FILE, PASS);
-    assert.equal(run(dir, args, '1').code, 3);
+    write(dir, FILE, { ...PASS, runId: 'r0' });
+    const { code, err } = run(dir, args);
+    assert.equal(code, 1);
+    assert.match(err, /runId r0 is not the digest's r1/);
+    assert.equal(fs.existsSync(path.join(dir, OUT)), false);
+  });
+
+  test('a digest or a pass reached through a symlink exits 3, naming it', () => {
+    const dir = repo();
+    fs.mkdirSync(path.join(dir, 'docs'));
+    write(dir, 'docs/digest.json', FULL);
+    write(dir, 'docs/pass.json', PASS);
+    write(dir, DIGEST, FULL);
+    fs.symlinkSync(path.join(dir, 'docs/pass.json'), path.join(dir, FILE));
+    const viaPass = run(dir, ['assemble', DIGEST, FILE, '-o', OUT]);
+    assert.equal(viaPass.code, 3);
+    assert.match(
+      viaPass.err,
+      /^::error file=.*gate-friction\.json::.*symlink/m
+    );
+    fs.rmSync(path.join(dir, DIGEST));
+    fs.symlinkSync(path.join(dir, 'docs/digest.json'), path.join(dir, DIGEST));
+    const viaDigest = run(dir, ['assemble', DIGEST, '-o', OUT]);
+    assert.equal(viaDigest.code, 3);
+    assert.match(viaDigest.err, /^::error file=.*digest\.json::.*symlink/m);
     assert.equal(fs.existsSync(path.join(dir, OUT)), false);
   });
 });

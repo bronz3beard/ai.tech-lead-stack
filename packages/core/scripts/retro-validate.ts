@@ -6,7 +6,8 @@
  *   assemble <digest.json> [pass…] -o <out>   (R5c) the proposals file from the items of the
  *                 passes (full mode; none or all empty → the digest candidates; script-only takes
  *                 no passes, exit 2) in a fixed order (see rank); the first 5, renumbered RP-01…;
- *                 exit 1 for an invalid pass, 3 when <out> or a pass is refused as above.
+ *                 exit 1 for an invalid pass or one from another run, 3 when <out>, the digest
+ *                 or a pass is refused as above.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -91,6 +92,7 @@ async function assemble(args: string[]): Promise<number> {
   const rest = o === -1 ? args : [...args.slice(0, o), ...args.slice(o + 2)];
   const [digestFile, ...passFiles] = rest;
   if (!digestFile || !out) return usage();
+  if ((await refused(out)) || (await refused(digestFile))) return 3;
   const digest = await readValid(digestFile, DigestSchema);
   if (!digest) return 1;
   if (digest.mode === 'script-only' && passFiles.length > 0) {
@@ -99,12 +101,17 @@ async function assemble(args: string[]): Promise<number> {
     );
     return 2;
   }
-  if (await refused(out)) return 3;
   const passed: ProposalItem[] = [];
   for (const file of passFiles) {
     if (await refused(file)) return 3;
     const pass = await readValid(file, CategoryPassSchema);
     if (!pass) return 1;
+    if (pass.runId !== digest.runId) {
+      console.error(
+        `::error file=${file}::runId ${pass.runId} is not the digest's ${digest.runId}`
+      );
+      return 1;
+    }
     passed.push(...pass.items);
   }
   const pool = passed.length > 0 ? passed : digest.candidates;
