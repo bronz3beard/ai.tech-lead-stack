@@ -73,11 +73,40 @@ describe('detectSafeguards: retry by loop', () => {
       ],
       'loop-try@3',
     ],
+    [
+      'a parse of the result',
+      [
+        'while (true) {',
+        '  const r = await generateText({});',
+        '  const ok = schema.safeParse(r.output);',
+        '}',
+      ],
+      'loop-parse@4',
+    ],
+    [
+      'a parse of a destructured result',
+      [
+        'do {',
+        '  const { output } = await generateText({});',
+        '  schema.parse(output);',
+        '} while (again);',
+      ],
+      'loop-parse@4',
+    ],
   ])('finds %s', (_label, lines, form) => {
     expect(retry(...lines)).toEqual([true, [form]]);
   });
 
   it.each([
+    [
+      'a parse of another value, the call outside any try',
+      [
+        'for (const f of files) {',
+        '  const c = JSON.parse(configText);',
+        '  await generateText({});',
+        '}',
+      ],
+    ],
     [
       'a try in the loop that does not contain the call',
       [

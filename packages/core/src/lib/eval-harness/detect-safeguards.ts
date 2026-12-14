@@ -46,9 +46,36 @@ const isLoop = (n: ts.Node): n is ts.IterationStatement =>
   ts.isWhileStatement(n) ||
   ts.isDoStatement(n);
 
+/** Names bound by `const r = await call(…)` or `const { a, b } = await call(…)`. */
+function resultNames(call: ts.CallExpression): Set<string> {
+  let n: ts.Node = call;
+  while (
+    ts.isAwaitExpression(n.parent) ||
+    ts.isParenthesizedExpression(n.parent)
+  )
+    n = n.parent;
+  const d = n.parent;
+  if (!ts.isVariableDeclaration(d) || d.initializer !== n) return new Set();
+  const names = new Set<string>();
+  const collect = (b: ts.BindingName): void => {
+    if (ts.isIdentifier(b)) names.add(b.text);
+    else b.elements.forEach((e) => ts.isBindingElement(e) && collect(e.name));
+  };
+  collect(d.name);
+  return names;
+}
+
+/** The root identifier of `x` or `x.a.b`. */
+const rootName = (e: ts.Expression): string | null =>
+  ts.isIdentifier(e)
+    ? e.text
+    : ts.isPropertyAccessExpression(e)
+      ? rootName(e.expression)
+      : null;
+
 /**
- * (b) The nearest loop around the call, inside the same function, has a
- * `try … catch` around the call.
+ * (b) The nearest loop around the call, inside the same function, either has a
+ * `try … catch` around the call or parses the call's own result.
  */
 function loopRetry(
   sf: ts.SourceFile,
@@ -72,7 +99,24 @@ function loopRetry(
       form: 'loop-try',
       line: lineOf(sf, tryAround),
     };
-  return null;
+  const names = resultNames(call);
+  let parse: ts.CallExpression | null = null;
+  const visit = (node: ts.Node): void => {
+    if (
+      !parse &&
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      ['parse', 'safeParse'].includes(node.expression.name.text) &&
+      node.arguments[0] &&
+      names.has(rootName(node.arguments[0]) ?? '')
+    )
+      parse = node;
+    ts.forEachChild(node, visit);
+  };
+  visit(loop.statement);
+  return parse
+    ? { safeguard: 'retry', form: 'loop-parse', line: lineOf(sf, parse) }
+    : null;
 }
 
 export function detectSafeguards({
