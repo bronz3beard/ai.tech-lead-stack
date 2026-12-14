@@ -59,3 +59,44 @@ for (const [name, args, message] of [
     assert.equal(r.same, true);
   });
 }
+
+/** The same, inside a pseudo-terminal from BSD `script`; stdin is /dev/null. */
+function runInTerminal(home, ...args) {
+  const file = path.join(home, 'ladder.json');
+  fs.copyFileSync(seed, file);
+  const command = [
+    'bash',
+    'scripts/control-ladder.sh',
+    ...args,
+    '--file',
+    file,
+  ];
+  const r = spawnSync('script', ['-q', '/dev/null', ...command], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: { PATH: process.env.PATH, HOME: home },
+  });
+  const same = fs.readFileSync(file, 'utf8') === fs.readFileSync(seed, 'utf8');
+  return { ...r, same };
+}
+
+const bsdScript =
+  process.platform === 'darwin' ? {} : { skip: 'needs BSD script' };
+const tempHome = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ladder-home-'));
+
+test('in a terminal, a missing git user.name is exit 2', bsdScript, () => {
+  const r = runInTerminal(tempHome(), 'activate', 'CL-TYPE');
+  assert.equal(r.status, 2, r.stdout);
+  assert.match(r.stdout, /git config user.name is not set/);
+  assert.equal(r.same, true);
+});
+
+test('in a terminal, no answer writes nothing', bsdScript, () => {
+  const home = tempHome();
+  fs.writeFileSync(path.join(home, '.gitconfig'), '[user]\n\tname = Owner\n');
+  const r = runInTerminal(home, 'activate', 'CL-TYPE');
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stdout, /"id": "CL-TYPE"/);
+  assert.equal(r.same, true);
+});

@@ -3,6 +3,7 @@
  * environment error (bad arguments, an unreadable or non-JSON file). */
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
@@ -13,8 +14,15 @@ import {
   reviewWarning,
 } from '../src/lib/control-ladder/control-ladder-schema';
 import { ownersOf } from '../src/lib/control-ladder/codeowners';
-import { readBaseline } from '../src/lib/control-ladder/git-baseline';
-import { assertInteractive } from '../src/lib/control-ladder/ladder-actions';
+import {
+  gitUserName,
+  readBaseline,
+} from '../src/lib/control-ladder/git-baseline';
+import {
+  actionExitCode,
+  assertInteractive,
+  runLadderAction,
+} from '../src/lib/control-ladder/ladder-actions';
 import {
   checkLadderChange,
   checkTransitionAuthor,
@@ -144,7 +152,12 @@ function parseAction(action: Action, args: string[]) {
 
 /** Arguments, then the terminal check, before the ladder is read. */
 async function act(action: Action, args: string[]): Promise<void> {
-  parseAction(action, args);
+  const {
+    id,
+    file: ladderFile,
+    today: day,
+    reason,
+  } = parseAction(action, args);
   try {
     assertInteractive({
       stdinIsTTY: process.stdin.isTTY === true,
@@ -153,7 +166,24 @@ async function act(action: Action, args: string[]): Promise<void> {
   } catch (error) {
     throw new ExitError(1, [(error as Error).message]);
   }
-  throw new ExitError(2, [`${action} is wired up in the next slice`]);
+  await readCurrent(ladderFile, null);
+  const actor = await gitUserName().catch((error: Error) => {
+    throw new ExitError(2, [error.message]);
+  });
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    const ask = (question: string) => rl.question(question);
+    const input = { file: ladderFile, action, id, reason, actor, today: day };
+    if (!(await runLadderAction({ ...input, ask }))) {
+      throw new ExitError(1, [`answer did not match ${id}; nothing written`]);
+    }
+  } catch (error) {
+    if (error instanceof ExitError) throw error;
+    throw new ExitError(actionExitCode(error), [(error as Error).message]);
+  } finally {
+    rl.close();
+  }
+  console.log(`${id} ${action}d; commit ${LADDER_REPO_PATH} and open a PR`);
 }
 
 async function validate(args: string[]): Promise<void> {
