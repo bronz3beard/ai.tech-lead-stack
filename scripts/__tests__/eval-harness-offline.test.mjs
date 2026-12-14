@@ -4,15 +4,47 @@
 // The detectors hold module names such as '@ai-sdk/openai' and
 // 'node:child_process' as data, so the walk checks the syntax tree (imports,
 // calls, `process.env` reads), not the text.
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const entry = path.join(repoRoot, 'packages/core/scripts/eval-harness.ts');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'eh-offline-'));
+after(() => fs.rmSync(dir, { recursive: true, force: true }));
+// The target repo, apart from the tripwire files and tsx's cache in `dir`.
+const repo = path.join(dir, 'repo');
+fs.mkdirSync(repo);
+fs.writeFileSync(
+  path.join(repo, 'chat.ts'),
+  "import { generateText } from 'ai';\nexport const go = (model) => generateText({ model });\n"
+);
+/** Node arguments that run `inventory` on the temp repo, through tsx. */
+const inventory = [
+  ...['--import', 'tsx', entry, 'inventory', '--root', repo],
+  ...['--model-class', 'small'],
+];
+
+/** Runs node from the repo root with only PATH, HOME and TMPDIR set. TMPDIR is
+ * the test's own dir, so tsx's cache lands where the permission run may write. */
+const node = (...args) =>
+  spawnSync(process.execPath, args, {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    env: { PATH: process.env.PATH, HOME: process.env.HOME, TMPDIR: dir },
+  });
+/** The run succeeded and found the one touchpoint. */
+const assertInventory = (r) => {
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, /^mode: script-only$/m);
+  const ids = JSON.parse(r.stdout).touchpoints.map((t) => t.id);
+  assert.deepEqual(ids, ['chat.ts#generateText:1']);
+};
 
 // node:util is the CLI's parseArgs.
 const ALLOWED = new Set([
@@ -89,4 +121,67 @@ test('the CLI imports nothing that can reach a network or a model', () => {
     const { dependencies = {} } = JSON.parse(fs.readFileSync(json, 'utf8'));
     assert.deepEqual(dependencies, {}, `${pkg} pulls in nothing`);
   }
+});
+
+test('the walk catches a computed import, a fetch and an env read', () => {
+  const cases = [
+    ['import(name);', /computed import/],
+    ["await fetch('https://x');", /calls fetch/],
+    ['globalThis.fetch(u);', /calls fetch/],
+    ['new WebSocket(u);', /calls WebSocket/],
+    ['const k = process.env.OPENAI_API_KEY;', /process\.env\.OPENAI_API_KEY/],
+    ['const k = process.env[name];', /process\.env\.\[\]/],
+  ];
+  for (const [code, message] of cases) {
+    assert.throws(() => scan('x.ts', code), message, code);
+  }
+  assert.deepEqual(scan('x.ts', "const m = '@ai-sdk/openai';"), []);
+});
+
+test('with the network denied by Node, the CLI still inventories', (t) => {
+  if (!process.allowedNodeEnvironmentFlags.has('--allow-net')) {
+    return t.skip('needs --allow-net (Node >= 25)');
+  }
+  const permission = ['--permission', '--allow-fs-read=*', '--allow-worker'];
+  assertInventory(
+    node(...permission, `--allow-fs-write=${dir}/*`, ...inventory)
+  );
+});
+
+// Every network and process API exits 97. A Unix socket by path is local IPC
+// (tsx's loader opens one to its own pipe), not a network, so it is let through.
+const TRIPWIRE = `
+import cp from 'node:child_process'; import dns from 'node:dns';
+import http from 'node:http'; import https from 'node:https';
+import net from 'node:net'; import { syncBuiltinESMExports } from 'node:module';
+const trip = (name) => () => {
+  process.stderr.write('TRIPWIRE:' + name + '\\n'); process.exit(97);
+};
+globalThis.fetch = trip('fetch');
+const connect = net.Socket.prototype.connect;
+net.Socket.prototype.connect = function (...args) {
+  const target = Array.isArray(args[0]) ? args[0][0] : args[0];
+  if (typeof target === 'string' || typeof target?.path === 'string') {
+    return connect.apply(this, args);
+  }
+  return trip('net.Socket.connect')();
+};
+dns.lookup = trip('dns.lookup'); dns.promises.lookup = trip('dns.promises.lookup');
+http.request = trip('http.request'); https.request = trip('https.request');
+for (const name of ['spawn', 'spawnSync', 'exec', 'execSync', 'execFile',
+  'execFileSync', 'fork']) cp[name] = trip('child_process.' + name);
+syncBuiltinESMExports();
+`;
+
+test('a tripwire on every network and process API never fires', () => {
+  const tripwire = path.join(dir, 'tripwire.mjs');
+  fs.writeFileSync(tripwire, TRIPWIRE);
+  const control = path.join(dir, 'control.mjs');
+  fs.writeFileSync(control, "await fetch('https://example.com');\n");
+  const fired = node('--import', tripwire, control);
+  assert.equal(fired.status, 97, 'the tripwire fires on fetch');
+  assert.match(fired.stderr, /TRIPWIRE:fetch/);
+  const r = node('--import', tripwire, ...inventory);
+  assert.doesNotMatch(r.stderr, /TRIPWIRE:/);
+  assertInventory(r);
 });
