@@ -96,6 +96,49 @@ describe('assertTableIdsInLadder', () => {
   });
 });
 
+describe('LR7 requirements', () => {
+  const local = {
+    name: 'openai-compatible',
+    locality: 'local',
+    evidence: 'baseURL',
+  } as const;
+  const tool = (over: Partial<Touchpoint> = {}) =>
+    tp({
+      class: 'tool-use',
+      provider: local,
+      modelId: null,
+      usesTools: true,
+      hasRetry: true,
+      hasContextBudget: true,
+      ...over,
+    });
+  const unmet = (t: Touchpoint) =>
+    requiredFor({ touchpoint: t, ladder: ladder() })
+      .lr7.filter((c) => !c.met)
+      .map((c) => c.id);
+
+  it('fails each check on its own for a local tool-use touchpoint', () => {
+    expect(unmet(tool())).toEqual([]);
+    expect(unmet(tool({ hasRetry: false }))).toEqual(['LR7-retry']);
+    expect(unmet(tool({ hasContextBudget: false }))).toEqual([
+      'LR7-context-budget',
+    ]);
+    expect(unmet(tool({ usesSchema: true }))).toEqual(['LR7-schema-tools']);
+  });
+
+  it('adds CL-TYPE for a local text touchpoint, with no retry check', () => {
+    const r = requiredFor({
+      touchpoint: tp({ provider: local }),
+      ladder: ladder(),
+    });
+    expect(r.required).toEqual(['CL-TYPE', 'CL-EVAL', 'CL-JUDGE']);
+    expect(r.lr7.map((c) => c.id)).toEqual([
+      'LR7-context-budget',
+      'LR7-schema-tools',
+    ]);
+  });
+});
+
 describe('isSmallModel', () => {});
 
 describe('isSmallModel', () => {});

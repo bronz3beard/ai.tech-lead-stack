@@ -74,6 +74,22 @@ export function isSmallModel(modelId: string | null): boolean {
   return size !== null && Number(size[1]) <= 14;
 }
 
+/** LR7 applies to local models. */
+function lr7Applies({ provider }: Touchpoint): boolean {
+  return provider.locality === 'local';
+}
+
+/** The LR7 checks, by id; retry only for structured or tool output. */
+function lr7Checks(t: Touchpoint): Requirements['lr7'] {
+  return [
+    { id: 'LR7-context-budget', met: t.hasContextBudget },
+    ...(t.usesSchema || t.usesTools
+      ? [{ id: 'LR7-retry', met: t.hasRetry }]
+      : []),
+    { id: 'LR7-schema-tools', met: !(t.usesSchema && t.usesTools) },
+  ];
+}
+
 export interface Requirements {
   /** Active required rung ids, in ladder order. */
   required: string[];
@@ -88,9 +104,11 @@ export function requiredFor({
   touchpoint: Touchpoint;
   ladder: LadderRungs;
 }): Requirements {
+  const lr7 = lr7Applies(touchpoint);
   const wanted = new Set([
     ...REQUIRED_BY_CLASS[touchpoint.class],
     ...(touchpoint.blast >= 1 ? BLAST_REQUIRED : []),
+    ...(lr7 ? ['CL-TYPE'] : []),
   ]);
   const rungs = ladder.rungs
     .filter((r) => wanted.has(r.id))
@@ -100,6 +118,6 @@ export function requiredFor({
     unvetted: rungs.flatMap((r) =>
       r.status === 'active' ? [] : [{ id: r.id, status: r.status }]
     ),
-    lr7: [],
+    lr7: lr7 ? lr7Checks(touchpoint) : [],
   };
 }
