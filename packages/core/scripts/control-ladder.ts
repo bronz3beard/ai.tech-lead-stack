@@ -27,6 +27,14 @@ import {
 const stackRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const USAGE =
   'usage: control-ladder validate (--base-ref <ref> | --base-file <path>) [--file <path>] [--today YYYY-MM-DD] [--pr-author <login> [--codeowners <path>]]';
+const file = {
+  type: 'string',
+  default: path.join(stackRoot, LADDER_REPO_PATH),
+} as const;
+const today = {
+  type: 'string',
+  default: new Date().toISOString().slice(0, 10),
+} as const;
 
 /** An expected failure: exit 1 prints `::error` annotations, exit 2 plain text. */
 class ExitError extends Error {
@@ -40,14 +48,6 @@ class ExitError extends Error {
 
 /** Bad arguments are a usage error: the parser's message, then the usage line. */
 function parseOptions(args: string[]) {
-  const file = {
-    type: 'string',
-    default: path.join(stackRoot, LADDER_REPO_PATH),
-  } as const;
-  const today = {
-    type: 'string',
-    default: new Date().toISOString().slice(0, 10),
-  } as const;
   try {
     const text = { type: 'string' } as const;
     const codeowners = {
@@ -107,11 +107,15 @@ async function ladderOwners(codeowners: string): Promise<string[]> {
   }
 }
 
+function checkToday(value: string) {
+  if (!z.iso.date().safeParse(value).success) {
+    throw new ExitError(2, [`--today is not a date: ${value}`, USAGE]);
+  }
+}
+
 async function validate(args: string[]): Promise<void> {
   const values = parseOptions(args);
-  if (!z.iso.date().safeParse(values.today).success) {
-    throw new ExitError(2, [`--today is not a date: ${values.today}`, USAGE]);
-  }
+  checkToday(values.today);
   const { ladder: baseline, label } = await readBase(values);
   console.log(`baseline: ${label}`);
   const current = await readCurrent(values.file, baseline);
