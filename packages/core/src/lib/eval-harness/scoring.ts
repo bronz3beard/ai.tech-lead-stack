@@ -1,0 +1,60 @@
+/**
+ * Touchpoint priority (plan §6.4; weights are a proposal, E-D4):
+ * `priority = blast × (1 + exposure) × (1 + recurrence) × (1 − coverage)`.
+ *  A rung is
+ * met only by a control of that rung id (E-D1).
+ */
+import type { AuditFinding } from '../findings/audit-finding-schema';
+import type { Requirements } from './required-controls';
+
+export const SEVERITY_WEIGHT: Readonly<
+  Record<AuditFinding['severity'], number>
+> = { critical: 4, high: 3, medium: 2, low: 1, info: 0 };
+
+export interface Score {
+  coverage: number;
+  exposure: number;
+  recurrence: number;
+  priority: number;
+}
+
+/** The requirement ids (rungs, then LR7 checks) that are not met. */
+export function unmetRequirements({
+  requirements,
+  present,
+}: {
+  requirements: Requirements;
+  present: readonly string[];
+}): string[] {
+  return [
+    ...requirements.required.filter((id) => !present.includes(id)),
+    ...requirements.lr7.filter((c) => !c.met).map((c) => c.id),
+  ];
+}
+
+export function scoreTouchpoint(input: {
+  blast: number;
+  requirements: Requirements;
+  /** Rung ids of the controls attached to the touchpoint. */
+  present: readonly string[];
+  /** Severities of the findings joined to the touchpoint. */
+  severities: readonly AuditFinding['severity'][];
+  recurrence: number;
+}): Score {
+  const { required, lr7 } = input.requirements;
+  const total = required.length + lr7.length;
+  const unmet = unmetRequirements(input).length;
+  const coverage = total === 0 ? 1 : (total - unmet) / total;
+  const exposure = input.severities.reduce(
+    (sum, s) => sum + SEVERITY_WEIGHT[s],
+    0
+  );
+  const priority =
+    input.blast * (1 + exposure) * (1 + input.recurrence) * (1 - coverage);
+  return {
+    coverage,
+    exposure,
+    recurrence: input.recurrence,
+    priority,
+  };
+}
