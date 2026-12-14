@@ -69,19 +69,20 @@ export function buildGraph(input: {
   touchpoints: readonly Touchpoint[];
   controls: readonly Control[];
   checks: readonly Check[];
-  /** Findings sources (ai-impact and the retro ledger join next). */
+  /** Findings sources, then ai-impact, then the retro ledger. */
   sources: readonly SourceStatus[];
   findings: readonly AuditFinding[];
+  aiImpact: GraphFile['aiImpact'];
+  retroEntries: readonly RetroEntry[];
   /** Files that could not be read or parsed. */
   problems: readonly string[];
 }): GraphFile {
   const { ladder, sources } = input;
-  const { findings, edges } = joinByFile({ ...input, retroEntries: [] });
+  const { findings, edges } = joinByFile(input);
   const touchpoints = scoreTouchpoints({
     ...input,
     findings,
     edges,
-    retroEntries: [],
     unknown: unknownInputs(sources),
   });
   const gaps = touchpoints.flatMap((t) =>
@@ -100,11 +101,15 @@ export function buildGraph(input: {
       retired: rungIds('retired'),
     },
     sources,
-    aiImpact: null,
+    aiImpact: input.aiImpact,
     touchpoints,
     controls: input.controls,
     findings,
-    retroEntries: [],
+    retroEntries: input.retroEntries.map(({ id, file, status }) => ({
+      id,
+      file,
+      status,
+    })),
     edges,
     gaps: sortGaps({ gaps, ladder }),
     checks: input.checks,

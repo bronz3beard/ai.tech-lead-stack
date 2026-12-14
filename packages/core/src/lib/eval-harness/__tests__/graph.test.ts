@@ -1,5 +1,7 @@
+import type { AuditFinding } from '../../findings/audit-finding-schema';
 import { buildGraph, scoreTouchpoints } from '../graph';
 import { graphFileSchema } from '../graph-schema';
+import type { SourceStatus } from '../sources';
 import { ladderV1 as ladder, touchpoint } from './fixtures/inputs';
 
 const chat = touchpoint();
@@ -49,23 +51,70 @@ describe('scoreTouchpoints', () => {
 });
 
 describe('buildGraph', () => {
-  it('builds a schema-valid graph with ranked gaps', () => {
-    const graph = buildGraph({
-      generatedAt: '2026-12-14T00:00:00Z',
-      inventory: { mode: 'script-only', notScanned: [] },
-      ladder,
-      touchpoints: [chat],
-      controls,
-      checks: [],
-      sources: [],
-      findings: [],
-      problems: [],
-    });
+  const source = (
+    id: string,
+    status: SourceStatus['status']
+  ): SourceStatus => ({
+    id,
+    status,
+    file: null,
+    command: status === 'not-run' ? `/tls:${id}` : null,
+    errors: [],
+  });
+  const finding: AuditFinding = {
+    id: 'f1',
+    source: 'security-audit',
+    file: 'src/chat.ts',
+    category: 'injection',
+    severity: 'high',
+    kind: 'judgement',
+    evidence: 'never copied into the graph',
+  };
+  const input = {
+    generatedAt: '2026-12-14T00:00:00Z',
+    inventory: { mode: 'script-only' as const, notScanned: [] },
+    ladder,
+    touchpoints: [chat],
+    controls,
+    checks: [],
+    sources: [source('security-audit', 'ok'), source('clean-code', 'not-run')],
+    findings: [finding],
+    aiImpact: {
+      generatedAt: '2026-12-10',
+      sufficient: false,
+      gitDeltas: ['churn'],
+    },
+    retroEntries: [],
+    problems: [],
+  };
+
+  it('builds a valid graph: edges, ranked gaps, lower bound, no evidence text', () => {
+    const graph = buildGraph(input);
     expect(graphFileSchema.safeParse(graph).success).toBe(true);
+    expect(graph.edges).toEqual([
+      { from: 'security-audit:f1', to: chat.id, kind: 'finding' },
+    ]);
+    expect(graph.touchpoints[0].score).toMatchObject({
+      priority: 6,
+      unknownInputs: ['exposure:clean-code'],
+    });
     expect(graph.gaps.map((g) => g.requirement)).toEqual([
       'CL-TYPE',
       'CL-GATE',
       'CL-JUDGE',
     ]);
+    expect(graph.ladder).toMatchObject({ proposed: ['CL-CAPABILITY'] });
+    expect(graph.couldNotSee[0]).toBe(
+      'clean-code: not run (run: /tls:clean-code)'
+    );
+    expect(JSON.stringify(graph)).not.toContain('never copied');
+  });
+
+  it('keeps ai-impact repo-level: no edge, no priority change', () => {
+    const graph = buildGraph(input);
+    expect(graph.aiImpact).toEqual(input.aiImpact);
+    expect(graph.touchpoints).toEqual(
+      buildGraph({ ...input, aiImpact: null }).touchpoints
+    );
   });
 });
