@@ -39,3 +39,19 @@ export function renderDraft(
   }
   return ['```bash', command, ...body, DELIMITER, '```', ''].join('\n');
 }
+
+/** A --title in double quotes (backslash escapes) or in single quotes ('\'' escapes). */
+const TITLE = /--title (?:"((?:[^"\\]|\\.)*)"|'((?:[^']|'\\'')*)')/;
+
+/** The title of every `gh issue create` line in the inbox, for dedupe. */
+export function titlesIn(inbox: string): string[] {
+  return inbox.split('\n').flatMap((line) => {
+    const m = line.startsWith('gh issue create') ? TITLE.exec(line) : null;
+    if (!m) return [];
+    return [
+      m[1] !== undefined
+        ? m[1].replace(/\\([\\$`"])/g, '$1') // bash keeps any other backslash
+        : m[2].replaceAll(`'\\''`, "'"),
+    ];
+  });
+}

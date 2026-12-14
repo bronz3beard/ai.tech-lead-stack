@@ -4,7 +4,7 @@ import { chmod, mkdtemp, readdir, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { renderDraft } from '../issue-draft';
+import { renderDraft, titlesIn } from '../issue-draft';
 import { ProposalItemSchema, type ProposalItem } from '../proposal-schema';
 import { MODEL_ITEM, RULE_ITEM } from './items.fixture';
 
@@ -66,5 +66,25 @@ describe('renderDraft', () => {
     expect(draft({ change: 'a\nRETRO_EOF\nb' })).toThrow(/RETRO_EOF/);
     expect(draft({ title: 'x ``` y' })).toThrow(/backtick/);
     expect(draft({ title: 'one\ntwo' })).toThrow(/one line/);
+  });
+});
+
+describe('titlesIn', () => {
+  it('reads the title of every gh issue create line, double- or single-quoted', () => {
+    const inbox = [
+      '## Competitive analysis',
+      '',
+      '```bash',
+      'gh issue create --label competitive-analysis --title "feat: one \\"quoted\\"" --body "x"',
+      'gh issue create --title "keep \\q, drop \\$ \\` \\\\" --body "x"', // as bash reads them
+      '```',
+      '',
+      renderDraft({ ...model, title: "it's two" }, RUN),
+    ].join('\n');
+    expect(titlesIn(inbox)).toEqual([
+      'feat: one "quoted"',
+      'keep \\q, drop $ ` \\',
+      "it's two",
+    ]);
   });
 });
