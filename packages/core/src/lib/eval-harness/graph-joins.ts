@@ -3,7 +3,9 @@
  * findings and retro entries joined to touchpoints by file, and what the
  * script could not see. Pure.
  */
-import { ENTRIES_DIR } from './retro-entries';
+import type { AuditFinding } from '../findings/audit-finding-schema';
+import type { Touchpoint } from './inventory-schema';
+import { ENTRIES_DIR, type RetroEntry } from './retro-entries';
 import type { SourceStatus } from './sources';
 
 export const RETRO_SOURCE = 'retro-ledger';
@@ -61,4 +63,47 @@ export function couldNotSee({
     ...problems,
     ...DETECTOR_GAPS,
   ];
+}
+
+const code = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** Finding nodes (no evidence text) and the edges from findings and retro
+ * entries to the touchpoints in the files they name. */
+export function joinByFile({
+  findings,
+  retroEntries,
+  touchpoints,
+}: {
+  findings: readonly AuditFinding[];
+  retroEntries: readonly RetroEntry[];
+  touchpoints: readonly Pick<Touchpoint, 'id' | 'file'>[];
+}) {
+  const nodes = findings
+    .map((f) => ({
+      id: `${f.source}:${f.id}`,
+      source: f.source,
+      file: f.file,
+      severity: f.severity,
+      category: f.category,
+    }))
+    .sort((a, b) => code(a.id, b.id));
+  const to = (files: readonly string[]) =>
+    touchpoints.filter((t) => files.includes(t.file)).map((t) => t.id);
+  const edges = [
+    ...nodes.flatMap((f) =>
+      to([f.file]).map((id) => ({
+        from: f.id,
+        to: id,
+        kind: 'finding' as const,
+      }))
+    ),
+    ...retroEntries.flatMap((e) =>
+      to(e.joinPaths).map((id) => ({
+        from: e.id,
+        to: id,
+        kind: 'retro-entry' as const,
+      }))
+    ),
+  ];
+  return { findings: nodes, edges };
 }

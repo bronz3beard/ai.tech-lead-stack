@@ -1,4 +1,10 @@
-import { couldNotSee, DETECTOR_GAPS, unknownInputs } from '../graph-joins';
+import type { AuditFinding } from '../../findings/audit-finding-schema';
+import {
+  couldNotSee,
+  DETECTOR_GAPS,
+  joinByFile,
+  unknownInputs,
+} from '../graph-joins';
 import type { SourceStatus } from '../sources';
 
 const source = (id: string, status: SourceStatus['status']): SourceStatus => ({
@@ -55,5 +61,47 @@ describe('couldNotSee', () => {
         problems: [],
       })[0]
     ).toBe('retro-ledger: 2 entries invalid; recurrence is a lower bound');
+  });
+});
+
+describe('joinByFile', () => {
+  const finding = (id: string, file: string): AuditFinding => ({
+    id,
+    source: 'security-audit',
+    file,
+    category: 'injection',
+    severity: 'high',
+    kind: 'judgement',
+    evidence: 'not copied',
+  });
+  const touchpoints = [
+    { id: 'src/a.ts#x:1', file: 'src/a.ts' },
+    { id: 'src/a.ts#x:2', file: 'src/a.ts' },
+  ];
+
+  it('joins findings and retro entries by file, without evidence text', () => {
+    const joined = joinByFile({
+      findings: [finding('f2', 'src/a.ts'), finding('f1', 'src/other.ts')],
+      retroEntries: [
+        {
+          id: 'RL-1',
+          file: 'RL-1.json',
+          status: null,
+          joinPaths: ['src/a.ts'],
+        },
+      ],
+      touchpoints,
+    });
+    expect(joined.findings.map((f) => f.id)).toEqual([
+      'security-audit:f1',
+      'security-audit:f2',
+    ]);
+    expect(JSON.stringify(joined)).not.toContain('not copied');
+    expect(joined.edges).toEqual([
+      { from: 'security-audit:f2', to: 'src/a.ts#x:1', kind: 'finding' },
+      { from: 'security-audit:f2', to: 'src/a.ts#x:2', kind: 'finding' },
+      { from: 'RL-1', to: 'src/a.ts#x:1', kind: 'retro-entry' },
+      { from: 'RL-1', to: 'src/a.ts#x:2', kind: 'retro-entry' },
+    ]);
   });
 });
