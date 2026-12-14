@@ -88,3 +88,129 @@ for (const [name, text] of [
     assert.equal(r.stdout, '');
   });
 }
+
+// E2h: `run` writes graph.json under the dated output folder.
+const NOW = '2026-12-14T09:30:00Z';
+const graphFile = path.join(
+  target,
+  '.ai/output/eval-harness/2026-12-14/graph.json'
+);
+
+test('run --now twice writes byte-identical graph.json and report.md', () => {
+  const reportFile = path.join(path.dirname(graphFile), 'report.md');
+  const first = run('run', '--root', target, '--now', NOW);
+  assert.equal(first.status, 0, first.stderr);
+  assert.equal(first.stdout, `graph: ${graphFile}\nreport: ${reportFile}\n`);
+  const bytes = [graphFile, reportFile].map((f) => fs.readFileSync(f));
+  const second = run('run', '--root', target, '--now', NOW);
+  assert.equal(second.status, 0, second.stderr);
+  assert.deepEqual(
+    [graphFile, reportFile].map((f) => fs.readFileSync(f)),
+    bytes
+  );
+  assert.equal(JSON.parse(bytes[0]).generatedAt, '2026-12-14T09:30:00.000Z');
+  assert.match(String(bytes[1]), /^# eval-harness report$/m);
+  assert.doesNotMatch(String(bytes[1]), /<!-- model:/);
+});
+
+for (const [name, args, message] of [
+  ['an unknown run flag', ['run', '--nope'], /usage: eval-harness/],
+  ['a bad --now', ['run', '--now', 'yesterday'], /--now: /],
+]) {
+  test(`${name} is a usage error (exit 2)`, () => {
+    const r = run(...args, '--root', target);
+    assert.equal(r.status, 2, r.stderr);
+    assert.match(r.stderr, message);
+    assert.equal(r.stdout, '');
+  });
+}
+
+test('a ladder missing a required-controls rung exits 2', () => {
+  const file = path.join(target, 'no-eval.json');
+  const rungs = seed.rungs.filter((r) => r.id !== 'CL-EVAL');
+  fs.writeFileSync(file, JSON.stringify({ ...seed, rungs }));
+  const r = run('run', '--root', target, '--ladder', file, '--now', NOW);
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /missing from the ladder: CL-EVAL/);
+});
+
+test('summary --max-bytes 2000 prints the latest ranked gaps within the cap', () => {
+  assert.equal(run('run', '--root', target, '--now', NOW).status, 0);
+  const r = run('summary', '--root', target, '--max-bytes', '2000');
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(Buffer.byteLength(r.stdout.trimEnd()) <= 2000, r.stdout);
+  const out = JSON.parse(r.stdout);
+  const graph = JSON.parse(fs.readFileSync(graphFile, 'utf8'));
+  assert.equal(out.generatedAt, graph.generatedAt);
+  assert.equal(out.gapCount, graph.gaps.length);
+  assert.deepEqual(out.gaps, graph.gaps.slice(0, out.gaps.length));
+  const dropped = out.truncated.find((t) => t.field === 'gaps')?.dropped ?? 0;
+  assert.equal(out.gaps.length + dropped, out.gapCount);
+});
+
+test('summary drops couldNotSee, then checks, before any ranked gap', () => {
+  assert.equal(run('run', '--root', target, '--now', NOW).status, 0);
+  const full = run('summary', '--root', target, '--max-bytes', '1000000');
+  const size = Buffer.byteLength(full.stdout.trimEnd());
+  const r = run('summary', '--root', target, '--max-bytes', String(size - 1));
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.deepEqual(
+    out.truncated.map((t) => t.field),
+    ['couldNotSee'],
+    r.stdout
+  );
+  assert.equal(out.gaps.length, out.gapCount);
+});
+
+test('summary exits 41 when even the fixed fields exceed --max-bytes', () => {
+  assert.equal(run('run', '--root', target, '--now', NOW).status, 0);
+  const r = run('summary', '--root', target, '--max-bytes', '50');
+  assert.equal(r.status, 41, r.stderr);
+  assert.match(r.stderr, /the cap is 50/);
+  assert.equal(r.stdout, '');
+});
+
+test('summary without a graph.json exits 2', () => {
+  const empty = fs.mkdtempSync(path.join(target, 'empty-'));
+  const r = run('summary', '--root', empty);
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /no graph\.json .*; run `eval-harness run` first/);
+});
+
+test('summary rejects a --max-bytes that is not a positive integer (exit 2)', () => {
+  const r = run('summary', '--root', target, '--max-bytes', '0');
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /--max-bytes: /);
+});
+
+test('show prints one touchpoint subgraph from the latest graph', () => {
+  assert.equal(run('run', '--root', target, '--now', NOW).status, 0);
+  const id = 'chat.ts#generateText:1';
+  const r = run('show', id, '--root', target, '--max-bytes', '4000');
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(Buffer.byteLength(r.stdout.trimEnd()) <= 4000, r.stdout);
+  const out = JSON.parse(r.stdout);
+  const graph = JSON.parse(fs.readFileSync(graphFile, 'utf8'));
+  assert.deepEqual(out.touchpoint, graph.touchpoints[0]);
+  const gaps = graph.gaps.filter((g) => g.touchpointId === id);
+  assert.deepEqual(out.gaps, gaps.slice(0, out.gaps.length));
+  assert.ok(out.gaps.length > 0);
+});
+
+for (const [name, args, message] of [
+  [
+    'an unknown touchpoint',
+    ['show', 'nope.ts#x:1'],
+    /no touchpoint nope\.ts#x:1/,
+  ],
+  ['show without an id', ['show'], /usage: eval-harness/],
+]) {
+  test(`${name} exits 2`, () => {
+    assert.equal(run('run', '--root', target, '--now', NOW).status, 0);
+    const r = run(...args, '--root', target);
+    assert.equal(r.status, 2, r.stderr);
+    assert.match(r.stderr, message);
+    assert.equal(r.stdout, '');
+  });
+}

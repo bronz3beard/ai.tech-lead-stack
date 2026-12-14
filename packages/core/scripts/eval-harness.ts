@@ -1,24 +1,39 @@
 /** The eval-harness CLI, run by `scripts/eval-harness.sh`. Exit codes: 0 ok,
- * 2 usage or environment (bad command, flag or model class; the ladder is
- * unreadable or invalid), 3 the ladder has no active rungs. Reads files only:
- * no model, network or child process (LR2). */
+ * 2 usage or environment (bad command, flag, model class, `--now` or
+ * `--max-bytes`; the ladder is unreadable, invalid or lacks a required-controls
+ * rung; no `graph.json` to read; an unknown touchpoint), 3 the ladder has no active rungs, 41 the
+ * output cannot fit `--max-bytes`. `inventory` prints; `run` writes
+ * `graph.json` and `report.md` under the target's
+ * `.ai/output/eval-harness/<date>/`; `summary` prints the latest ranked gaps and
+ * `show <touchpointId>` one touchpoint's subgraph, both byte-capped (LR4). No model, network or child process (LR2). */
 import { readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
+import { z } from 'zod';
+
 import { LADDER_REPO_PATH } from '../src/lib/control-ladder/control-ladder-schema';
 import { readLadderFile } from '../src/lib/control-ladder/ladder-file';
+import { CapExceeded, capJson } from '../src/lib/eval-harness/cap';
 import { buildInventory } from '../src/lib/eval-harness/inventory';
 import { resolveModelClass } from '../src/lib/eval-harness/model-class';
+import { assertTableIdsInLadder } from '../src/lib/eval-harness/required-controls';
+import { renderReport } from '../src/lib/eval-harness/report';
+import {
+  readLatestGraph,
+  runHarness,
+  writeOutput,
+} from '../src/lib/eval-harness/run-harness';
 
 const stackRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const USAGE =
-  'usage: eval-harness inventory [--root <dir>] [--model-class small|mid|large] [--ladder <path>]';
+  'usage: eval-harness inventory|run|summary|show <touchpointId> [--root <dir>] [--model-class small|mid|large] [--ladder <path>] [--now <iso datetime>] [--max-bytes <n>]';
+const COMMANDS = ['inventory', 'run', 'summary', 'show'] as const;
 
 /** An expected failure: the message on stderr, then exit `code`. */
-function fail(code: 2 | 3, message: string): never {
+function fail(code: 2 | 3 | 41, message: string): never {
   process.stderr.write(`${message}\n`);
   process.exit(code);
 }
@@ -28,10 +43,20 @@ function parseOptions(args: string[]) {
     root: { type: 'string', default: process.cwd() },
     'model-class': { type: 'string' },
     ladder: { type: 'string', default: path.join(stackRoot, LADDER_REPO_PATH) },
+    now: { type: 'string' },
+    'max-bytes': { type: 'string', default: '8000' },
   } as const;
   try {
-    const parsed = parseArgs({ args, options, allowPositionals: true });
-    if (parsed.positionals.join(' ') === 'inventory') return parsed.values;
+    const { positionals, values } = parseArgs({
+      args,
+      options,
+      allowPositionals: true,
+    });
+    const [name, ...rest] = positionals;
+    const command = COMMANDS.find((c) => c === name);
+    const arity = command === 'show' ? 1 : 0;
+    if (command && rest.length === arity)
+      return { command, values, touchpointId: rest[0] };
   } catch (error) {
     fail(2, `${(error as Error).message}\n${USAGE}`);
   }
@@ -63,6 +88,14 @@ async function resolveMode(flag: string | undefined) {
   }
 }
 
+/** The run's clock: `--now` (ISO datetime with offset) or the current time. */
+function runDate(now: string | undefined): Date {
+  if (now === undefined) return new Date();
+  if (!z.iso.datetime({ offset: true }).safeParse(now).success)
+    fail(2, `--now: not an ISO datetime with offset: ${now}\n${USAGE}`);
+  return new Date(now);
+}
+
 /** The ladder must parse and have an active rung before anything runs. */
 async function checkLadder(file: string) {
   const ladder = await readLadderFile(file).catch((error: Error) =>
@@ -71,12 +104,111 @@ async function checkLadder(file: string) {
   if (!ladder.rungs.some((rung) => rung.status === 'active')) {
     fail(3, `${file}: no active rungs; run H1`);
   }
+  return ladder;
 }
 
-const values = parseOptions(process.argv.slice(2));
+/** `--max-bytes`: a positive integer. */
+function maxBytesOf(text: string): number {
+  const parsed = z.coerce.number().int().positive().safeParse(text);
+  if (!parsed.success)
+    fail(2, `--max-bytes: not a positive integer: ${text}\n${USAGE}`);
+  return parsed.data;
+}
+
+/** Ranked gaps from the latest `graph.json`. The gaps are the point, so
+ * `couldNotSee`, then `checks`, are dropped before any gap, and the lowest
+ * priority gap goes first; `sources` (with not-run statuses) always stays. */
+async function summary(root: string, maxBytes: number) {
+  const graph = await readLatestGraph(root).catch((error: Error) =>
+    fail(2, error.message)
+  );
+  const value = {
+    generatedAt: graph.generatedAt,
+    mode: graph.mode,
+    sources: graph.sources.map((s) => ({ id: s.id, status: s.status })),
+    gapCount: graph.gaps.length,
+    gaps: graph.gaps,
+    checks: graph.checks,
+    couldNotSee: graph.couldNotSee,
+  };
+  printCapped({
+    value,
+    maxBytes,
+    dropOrder: ['couldNotSee', 'checks', 'gaps'],
+  });
+}
+
+/** One touchpoint with its gaps, controls, checks and linked nodes. */
+async function show({
+  root,
+  id,
+  maxBytes,
+}: {
+  root: string;
+  id: string;
+  maxBytes: number;
+}) {
+  const graph = await readLatestGraph(root).catch((error: Error) =>
+    fail(2, error.message)
+  );
+  const touchpoint = graph.touchpoints.find((t) => t.id === id);
+  if (!touchpoint) fail(2, `show: no touchpoint ${id} in the latest graph`);
+  const linked = new Set(
+    graph.edges.filter((e) => e.to === id).map((e) => e.from)
+  );
+  const value = {
+    generatedAt: graph.generatedAt,
+    mode: graph.mode,
+    touchpoint,
+    gaps: graph.gaps.filter((g) => g.touchpointId === id),
+    controls: graph.controls.filter((c) => c.attachedTo.includes(id)),
+    checks: graph.checks.filter((c) => c.subject === id),
+    findings: graph.findings.filter((f) => linked.has(f.id)),
+    retroEntries: graph.retroEntries.filter((r) => linked.has(r.id)),
+  };
+  const dropOrder = ['retroEntries', 'findings', 'controls', 'checks', 'gaps'];
+  printCapped({ value, maxBytes, dropOrder });
+}
+
+/** Prints capped JSON; exits 41 when the fixed fields alone exceed the cap. */
+function printCapped(input: Parameters<typeof capJson>[0]) {
+  try {
+    process.stdout.write(`${capJson(input)}\n`);
+  } catch (error) {
+    if (error instanceof CapExceeded) fail(41, error.message);
+    throw error;
+  }
+}
+
+const { command, values, touchpointId } = parseOptions(process.argv.slice(2));
+const root = path.resolve(values.root);
 const mode = await resolveMode(values['model-class']);
 process.stderr.write(`mode: ${mode}\n`);
-await checkLadder(values.ladder);
-const root = path.resolve(values.root);
-const inventory = await buildInventory({ root, mode });
-process.stdout.write(`${JSON.stringify(inventory, null, 2)}\n`);
+const ladder = await checkLadder(values.ladder);
+if (command === 'inventory') {
+  const inventory = await buildInventory({ root, mode });
+  process.stdout.write(`${JSON.stringify(inventory, null, 2)}\n`);
+} else if (command === 'summary') {
+  await summary(root, maxBytesOf(values['max-bytes']));
+} else if (command === 'show') {
+  if (touchpointId === undefined) fail(2, USAGE);
+  const maxBytes = maxBytesOf(values['max-bytes']);
+  await show({ root, id: touchpointId, maxBytes });
+} else {
+  const now = runDate(values.now);
+  try {
+    assertTableIdsInLadder(ladder);
+  } catch (error) {
+    fail(2, `ladder: ${(error as Error).message}`);
+  }
+  const graph = await runHarness({ root, mode, ladder, now });
+  const kinds = new Map(ladder.rungs.map((r) => [r.id, r.kind]));
+  const outputs = [
+    ['graph', 'graph.json', `${JSON.stringify(graph, null, 2)}\n`],
+    ['report', 'report.md', renderReport({ graph, kinds })],
+  ] as const;
+  for (const [label, name, text] of outputs) {
+    const file = await writeOutput({ root, now, name, text });
+    process.stdout.write(`${label}: ${file}\n`);
+  }
+}

@@ -1,0 +1,199 @@
+import {
+  ciGateControls,
+  hookControls,
+  parseHook,
+  parseWorkflow,
+  runnerIn,
+} from '../detect-gates';
+import type { Manifest } from '../package-scripts';
+
+describe('parseWorkflow', () => {
+  it.each([
+    ['a map', 'on:\n  pull_request:\n    branches: [main]\n  push:', true],
+    ['a list', 'on: [push, pull_request]', true],
+    ['a string', 'on: pull_request', true],
+    ['push only', 'on:\n  push:', false],
+  ])('reads the pull_request trigger from %s', (_label, on, expected) => {
+    const text = `${on}\njobs:\n  a:\n    steps:\n      - run: pnpm test\n      - uses: x\n  b:\n    steps:\n      - run: |\n          npm run lint`;
+    expect(parseWorkflow({ file: '.github/workflows/ci.yml', text })).toEqual({
+      file: '.github/workflows/ci.yml',
+      pullRequest: expected,
+      runs: ['pnpm test', 'npm run lint\n'],
+    });
+  });
+
+  it('reports a file that is not a workflow', () => {
+    expect(parseWorkflow({ file: 'w.yml', text: 'a: [' })).toMatchObject({
+      file: 'w.yml',
+      error: expect.stringMatching(/./),
+    });
+  });
+});
+
+describe('parseHook', () => {
+  it('reads the id, action and diffContains globs, ignoring other keys', () => {
+    const text = JSON.stringify({
+      id: 'protected-paths',
+      action: 'require-human-approve',
+      appliesToPhase: ['build'],
+      condition: { diffContains: ['**/auth/**'] },
+    });
+    expect(parseHook({ file: '.ai/hooks/p.json', text })).toEqual({
+      file: '.ai/hooks/p.json',
+      id: 'protected-paths',
+      action: 'require-human-approve',
+      diffContains: ['**/auth/**'],
+    });
+  });
+
+  it('gives no globs to a hook without diffContains and reports bad JSON', () => {
+    const text =
+      '{"id":"x","action":"block","condition":{"actorTypeNot":"USER"}}';
+    expect(parseHook({ file: 'h.json', text })).toMatchObject({
+      diffContains: [],
+    });
+    expect(parseHook({ file: 'h.json', text: '{' })).toMatchObject({
+      error: expect.stringMatching(/./),
+    });
+  });
+});
+
+describe('hookControls', () => {
+  const tp = (file: string) => ({ id: `${file}#generateText:1`, file });
+  const hook = (id: string, action: string, diffContains: string[]) => ({
+    file: `.ai/hooks/${id}.json`,
+    id,
+    action,
+    diffContains,
+  });
+
+  it('gives CL-HUMAN for require-human-approve and CL-GATE otherwise, by glob', () => {
+    const found = hookControls({
+      touchpoints: [
+        tp('src/auth/login.ts'),
+        tp('infra/deploy.ts'),
+        tp('src/x.ts'),
+      ],
+      hooks: [
+        hook('protected', 'require-human-approve', ['**/auth/**']),
+        hook('infra', 'block', ['infra/**']),
+        hook('none', 'block', ['docs/**']),
+        hook('actor', 'block', []),
+        { file: '.ai/hooks/bad.json', error: 'x' },
+      ],
+    });
+    expect(found.map((c) => `${c.id} ${c.attachedTo}`)).toEqual([
+      'CL-GATE:.ai/hooks/infra.json infra/deploy.ts#generateText:1',
+      'CL-GATE:.ai/hooks/none.json ',
+      'CL-HUMAN:.ai/hooks/protected.json src/auth/login.ts#generateText:1',
+    ]);
+  });
+});
+
+describe('runnerIn', () => {
+  it.each([
+    ['npx jest --ci', 'jest'],
+    ['node --test scripts/x.test.mjs', 'node --test'],
+    ['pnpm -r test', 'pnpm -r test'],
+    ["sh -c 'npm test'", 'npm test'],
+    ['pnpm run test:scripts', undefined],
+    ['npm run jest-config', undefined],
+  ])('%s ⇒ %s', (text, expected) => {
+    expect(runnerIn(text)).toBe(expected);
+  });
+});
+
+describe('ciGateControls', () => {
+  const tp = (file: string) => ({
+    id: `${file}#generateText:1`,
+    file,
+    class: 'text-generation' as const,
+  });
+  const touchpoints = [
+    ...['src/a.ts', 'src/b.ts', 'packages/core/src/c.ts'].map(tp),
+    { ...tp('.ai/skills/s.md'), class: 'prompt' as const },
+    { ...tp('.claude/agents/a.md'), class: 'prompt' as const },
+  ];
+  const manifests: Manifest[] = [
+    {
+      dir: '',
+      scripts: {
+        'test:scripts': 'node --test x.mjs',
+        'validate:skills': 'bash scripts/v.sh',
+      },
+    },
+    { dir: 'packages/core', scripts: { 'test:unit': 'jest' } },
+    {
+      dir: '.claude',
+      name: 'cfg',
+      scripts: { 'validate:agents': 'node v.mjs .claude/agents' },
+    },
+    {
+      dir: 'tools',
+      name: 'other',
+      scripts: { 'validate:agents': 'node v.mjs' },
+    },
+  ];
+  const wf = (file: string, pullRequest: boolean, runs: string[]) => ({
+    file,
+    pullRequest,
+    runs,
+  });
+  const gates = (workflows: ReturnType<typeof wf>[]) =>
+    ciGateControls({
+      touchpoints,
+      workflows,
+      manifests,
+      tested: new Set([touchpoints[0].id, touchpoints[2].id]),
+      shellTexts: new Map([['scripts/v.sh', 'ls .ai/skills']]),
+    }).map((c) => `${c.id} | ${c.evidence} | ${c.attachedTo}`);
+
+  it('gates every tested touchpoint when a pull_request step runs a test runner, one alias level', () => {
+    // The plan's rule: a runner in the step, not "this runner runs T's test"
+    // (a pinned false positive, listed under detector limits).
+    expect(
+      gates([wf('ci.yml', true, ['pnpm run build', 'pnpm run test:scripts'])])
+    ).toEqual([
+      'CL-GATE:ci.yml | pull_request runs node --test | packages/core/src/c.ts#generateText:1,src/a.ts#generateText:1',
+    ]);
+  });
+
+  it("expands the touchpoint's own package scripts", () => {
+    expect(gates([wf('ci.yml', true, ['pnpm run test:unit'])])).toEqual([
+      'CL-GATE:ci.yml | pull_request runs jest | packages/core/src/c.ts#generateText:1',
+    ]);
+  });
+
+  it('lists a push-only or runner-less workflow with nothing attached', () => {
+    expect(
+      gates([
+        wf('push.yml', false, ['pnpm test']),
+        wf('codeql.yml', true, ['codeql analyze']),
+      ])
+    ).toEqual([
+      'CL-GATE:codeql.yml | pull_request runs no test runner | ',
+      'CL-GATE:push.yml | not triggered by pull_request | ',
+    ]);
+  });
+
+  it('gates a prompt when a pull_request step runs the validate script naming its folder', () => {
+    expect(gates([wf('ci.yml', true, ['pnpm run validate:skills'])])).toEqual([
+      'CL-GATE:ci.yml | pull_request runs "validate:skills" | .ai/skills/s.md#generateText:1',
+    ]);
+  });
+
+  it('reads a --filter step from the package it selects, and a plain step from the root', () => {
+    const run = (step: string) => gates([wf('ci.yml', true, [step])]);
+    expect(run('pnpm --filter cfg run validate:agents')).toEqual([
+      'CL-GATE:ci.yml | pull_request runs "validate:agents" | .claude/agents/a.md#generateText:1',
+    ]);
+    for (const step of [
+      'pnpm --filter other run validate:agents',
+      'pnpm run validate:agents',
+      'pnpm -F nope validate:agents',
+    ])
+      expect(run(step)).toEqual([
+        'CL-GATE:ci.yml | pull_request runs no test runner | ',
+      ]);
+  });
+});

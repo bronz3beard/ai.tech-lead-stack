@@ -20,6 +20,9 @@ const FILES = [
   'tools/x.py',
   'tools/y.py',
   'svc/main.go',
+  'package.json',
+  'packages/x/package.json',
+  'node_modules/y/package.json',
 ];
 
 describe('walk', () => {
@@ -33,9 +36,11 @@ describe('walk', () => {
   });
   afterAll(() => rm(root, { recursive: true, force: true }));
 
-  it('lists code and prompt files sorted, skipping build dirs and tests', async () => {
+  it('lists code, test, manifest and prompt files sorted, skipping build dirs', async () => {
     expect(await walk(root)).toEqual({
       code: ['src/a.ts', 'src/b.mjs'],
+      tests: ['src/__tests__/a.test.ts', 'src/c.spec.ts', 'src/d.test.ts'],
+      manifests: ['package.json', 'packages/x/package.json'],
       prompts: ['.ai/skills/README.md', '.ai/skills/s.md'],
       notScanned: [
         { extension: '.go', count: 1 },

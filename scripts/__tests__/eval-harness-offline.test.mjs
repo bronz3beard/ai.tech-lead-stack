@@ -185,3 +185,17 @@ test('a tripwire on every network and process API never fires', () => {
   assert.doesNotMatch(r.stderr, /TRIPWIRE:/);
   assertInventory(r);
 });
+
+test('under the tripwire, run and summary also never fire', () => {
+  const tripwire = path.join(dir, 'tripwire.mjs');
+  fs.writeFileSync(tripwire, TRIPWIRE);
+  for (const args of [
+    ['run', '--root', repo, '--now', '2026-12-14T09:30:00Z'],
+    ['summary', '--root', repo, '--max-bytes', '2000'],
+  ]) {
+    const cli = ['--import', 'tsx', entry, ...args, '--model-class', 'small'];
+    const r = node('--import', tripwire, ...cli);
+    assert.doesNotMatch(r.stderr, /TRIPWIRE:/);
+    assert.equal(r.status, 0, r.stderr);
+  }
+});

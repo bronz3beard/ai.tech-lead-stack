@@ -1,0 +1,155 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+import { readRepoMeta } from '../repo-meta';
+
+let root: string;
+const put = async (file: string, text: string) => {
+  await mkdir(path.dirname(path.join(root, file)), { recursive: true });
+  await writeFile(path.join(root, file), text);
+};
+const record = (modelId: string, labelsFile: string) => ({
+  judgeFile: 'scripts/judge.ts',
+  modelId,
+  labelsFile,
+  measuredAt: '2026-12-01',
+  guards: ['src/chat.ts'],
+});
+
+beforeAll(async () => {
+  root = await mkdtemp(path.join(os.tmpdir(), 'eh-meta-'));
+  const scripts = { 'validate:skills': 'bash scripts/v.sh', eval: 'tsx e.ts' };
+  await put('package.json', JSON.stringify({ name: 'app', scripts }));
+  await put('packages/a/package.json', '{');
+  await put('scripts/v.sh', 'ls .ai/skills\n');
+  await put(
+    '.ai/hooks/h.json',
+    '{"id":"h","action":"block","condition":{"diffContains":["src/**"]}}'
+  );
+  await put('.ai/hooks/README.md', '# hooks');
+  await put(
+    '.github/workflows/ci.yml',
+    'on: pull_request\njobs:\n  t:\n    steps:\n      - run: npm test\n'
+  );
+  await put(
+    '.ai/judge-calibration.json',
+    JSON.stringify({
+      version: 1,
+      records: [
+        record('a', 'evals/l.jsonl'),
+        record('b', 'evals/missing.jsonl'),
+      ],
+    })
+  );
+  await put(
+    'evals/l.jsonl',
+    '{"id":"1","human":true,"judge":true}\n{"id":"2","human":false,"judge":false}\n'
+  );
+});
+afterAll(() => rm(root, { recursive: true, force: true }));
+
+describe('readRepoMeta', () => {
+  it('reads manifests and names one that does not parse', async () => {
+    const meta = await readRepoMeta({
+      root,
+      manifestFiles: ['package.json', 'packages/a/package.json'],
+    });
+    expect(meta.manifests).toEqual([
+      {
+        dir: '',
+        name: 'app',
+        scripts: { 'validate:skills': 'bash scripts/v.sh', eval: 'tsx e.ts' },
+      },
+    ]);
+    expect(meta.problems).toEqual([
+      expect.stringMatching(/^packages\/a\/package\.json: not parsed/),
+    ]);
+  });
+
+  it('reads hooks and workflows', async () => {
+    const meta = await readRepoMeta({
+      root,
+      manifestFiles: ['package.json', 'packages/a/package.json'],
+    });
+    expect(meta.hooks).toEqual([
+      {
+        file: '.ai/hooks/h.json',
+        id: 'h',
+        action: 'block',
+        diffContains: ['src/**'],
+      },
+    ]);
+    expect(meta.workflows).toEqual([
+      {
+        file: '.github/workflows/ci.yml',
+        pullRequest: true,
+        runs: ['npm test'],
+      },
+    ]);
+  });
+
+  it('names hooks and workflows that do not parse', async () => {
+    const bad = await mkdtemp(path.join(os.tmpdir(), 'eh-bad-'));
+    await mkdir(path.join(bad, '.ai/hooks'), { recursive: true });
+    await mkdir(path.join(bad, '.github/workflows'), { recursive: true });
+    await writeFile(path.join(bad, '.ai/hooks/h.json'), '{');
+    await writeFile(path.join(bad, '.github/workflows/w.yml'), 'jobs: 1\n');
+    const meta = await readRepoMeta({ root: bad, manifestFiles: [] });
+    await rm(bad, { recursive: true, force: true });
+    expect(meta.problems).toEqual([
+      expect.stringMatching(/^\.ai\/hooks\/h\.json: not parsed \(/),
+      expect.stringMatching(/^\.github\/workflows\/w\.yml: not parsed \(/),
+    ]);
+  });
+
+  it('reads the shell files scripts call', async () => {
+    const meta = await readRepoMeta({
+      root,
+      manifestFiles: ['package.json', 'packages/a/package.json'],
+    });
+    expect([...meta.shellTexts]).toEqual([['scripts/v.sh', 'ls .ai/skills\n']]);
+  });
+
+  it('reads the calibration and its labels', async () => {
+    const meta = await readRepoMeta({
+      root,
+      manifestFiles: ['package.json', 'packages/a/package.json'],
+    });
+    expect(meta.calibration.map((r) => r.modelId)).toEqual(['a', 'b']);
+    expect([...meta.labels]).toEqual([
+      [
+        'evals/l.jsonl',
+        [
+          { id: '1', human: true, judge: true },
+          { id: '2', human: false, judge: false },
+        ],
+      ],
+      ['evals/missing.jsonl', null],
+    ]);
+  });
+
+  it('is empty for a repo without any of these files', async () => {
+    const bare = await mkdtemp(path.join(os.tmpdir(), 'eh-bare-'));
+    const meta = await readRepoMeta({ root: bare, manifestFiles: [] });
+    await rm(bare, { recursive: true, force: true });
+    expect(meta).toEqual({
+      manifests: [],
+      hooks: [],
+      workflows: [],
+      shellTexts: new Map(),
+      calibration: [],
+      labels: new Map(),
+      problems: [],
+    });
+  });
+
+  it('lists an invalid calibration file or label line as a problem', async () => {
+    await put('.ai/judge-calibration.json', '{"version":2}');
+    const meta = await readRepoMeta({ root, manifestFiles: [] });
+    expect(meta.calibration).toEqual([]);
+    expect(meta.problems).toEqual([
+      expect.stringMatching(/^\.ai\/judge-calibration\.json: not parsed/),
+    ]);
+  });
+});

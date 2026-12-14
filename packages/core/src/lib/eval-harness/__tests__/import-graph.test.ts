@@ -1,4 +1,5 @@
-import { resolveImport } from '../import-graph';
+import { parseSource } from '../ast';
+import { importGraph, reaches, resolveImport } from '../import-graph';
 
 const files = new Set([
   'src/a.ts',
@@ -31,5 +32,42 @@ describe('resolveImport', () => {
     ['a path above the root', '../../x'],
   ])('gives null for %s', (_label, specifier) => {
     expect(resolveImport({ from: 'src/a.ts', specifier, files })).toBeNull();
+  });
+});
+
+describe('importGraph and reaches', () => {
+  const graph = importGraph(
+    [
+      ['test/a.test.ts', "import { run } from '../src/run.js';"],
+      ['src/run.ts', "import x from './mid';\nimport z from 'zod';"],
+      ['src/mid.ts', "export * from './deep';\nimport('./run');"],
+      ['src/deep.ts', "import './mid';"],
+      ['src/alone.ts', ''],
+    ].map(([path, text]) => parseSource({ path, text }))
+  );
+
+  it('maps each file to the scanned files it imports, bare specifiers ignored', () => {
+    expect(graph.get('src/run.ts')).toEqual(['src/mid.ts']);
+  });
+
+  it('reaches a file two hops away through a .js specifier', () => {
+    expect(reaches({ graph, from: 'test/a.test.ts', to: 'src/deep.ts' })).toBe(
+      true
+    );
+  });
+
+  it('is safe on a cycle and false when nothing leads there', () => {
+    expect(reaches({ graph, from: 'src/deep.ts', to: 'src/alone.ts' })).toBe(
+      false
+    );
+    expect(reaches({ graph, from: 'src/deep.ts', to: 'src/run.ts' })).toBe(
+      true
+    );
+  });
+
+  it('does not count a file as reaching itself', () => {
+    expect(reaches({ graph, from: 'src/alone.ts', to: 'src/alone.ts' })).toBe(
+      false
+    );
   });
 });

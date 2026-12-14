@@ -1,0 +1,195 @@
+import { parseSource } from '../ast';
+import { collectControls, markJudges } from '../collect-controls';
+import type { Touchpoint } from '../inventory-schema';
+import type { RepoMeta } from '../repo-meta';
+
+const tp = (file: string, modelId: string | null): Touchpoint => ({
+  id: `${file}#generateText:1`,
+  file,
+  line: 1,
+  callee: 'generateText',
+  class: 'text-generation',
+  provider: { name: 'anthropic', locality: 'cloud', evidence: 'x' },
+  modelId,
+  usesTools: false,
+  usesSchema: false,
+  hasOutputCap: false,
+  hasRetry: false,
+  hasContextBudget: false,
+  safeguardEvidence: [],
+  role: 'subject',
+  blast: 1,
+  blastSignals: [],
+});
+describe('markJudges', () => {
+  it('marks code touchpoints in an eval or audit entry file as judges', () => {
+    const touchpoints = [tp('scripts/judge.ts', 'm1'), tp('src/chat.ts', 'm1')];
+    const manifests = [
+      { dir: '', scripts: { 'judge:eval': 'tsx scripts/judge.ts' } },
+    ];
+    expect(markJudges({ touchpoints, manifests }).map((t) => t.role)).toEqual([
+      'judge',
+      'subject',
+    ]);
+  });
+});
+
+const files = {
+  'src/chat.ts':
+    "import { generateText } from 'ai';\nexport const go = generateText;\n",
+  'src/chat.test.ts': "import { go } from './chat';\ngo;\n",
+  'scripts/judge.ts': "import { go } from '../src/chat';\ngo;\n",
+};
+const sources = new Map(
+  Object.entries(files).map(([path, text]) => [
+    path,
+    parseSource({ path, text }),
+  ])
+);
+const meta = (modelId: string): RepoMeta => ({
+  manifests: [
+    {
+      dir: '',
+      scripts: { 'judge:eval': 'tsx scripts/judge.ts', test: 'jest' },
+    },
+  ],
+  hooks: [
+    {
+      file: '.ai/hooks/h.json',
+      id: 'h',
+      action: 'block',
+      diffContains: ['src/**'],
+    },
+  ],
+  workflows: [
+    { file: '.github/workflows/ci.yml', pullRequest: true, runs: ['npm test'] },
+  ],
+  shellTexts: new Map(),
+  calibration: [
+    {
+      judgeFile: 'scripts/judge.ts',
+      modelId,
+      labelsFile: 'l.jsonl',
+      measuredAt: '2026-12-01',
+      guards: ['src/chat.ts'],
+    },
+  ],
+  labels: new Map([
+    [
+      'l.jsonl',
+      [
+        { id: '1', human: true, judge: true },
+        { id: '2', human: false, judge: true },
+      ],
+    ],
+  ]),
+  problems: [],
+});
+const run = (judgeModel: string | null) =>
+  collectControls({
+    touchpoints: [tp('scripts/judge.ts', judgeModel), tp('src/chat.ts', 'm1')],
+    sources,
+    tests: ['src/chat.test.ts'],
+    meta: meta('m1'),
+  });
+
+describe('collectControls', () => {
+  it('joins tests, evals and types', () => {
+    const { controls } = run('m1');
+    const chat = 'src/chat.ts#generateText:1';
+    expect(
+      controls
+        .filter((c) => c.attachedTo.includes(chat))
+        .filter((c) => ['CL-TEST', 'CL-EVAL', 'CL-TYPE'].includes(c.rung))
+        .map((c) => c.id)
+    ).toEqual(['CL-EVAL:package.json:judge:eval', 'CL-TEST:src/chat.test.ts']);
+  });
+
+  it('joins hooks and pull_request workflows', () => {
+    const { controls } = run('m1');
+    const chat = 'src/chat.ts#generateText:1';
+    expect(
+      controls
+        .filter((c) => c.attachedTo.includes(chat))
+        .filter((c) => ['CL-GATE', 'CL-HUMAN'].includes(c.rung))
+        .map((c) => c.id)
+    ).toEqual(['CL-GATE:.ai/hooks/h.json', 'CL-GATE:.github/workflows/ci.yml']);
+  });
+
+  it('gives a calibrated judge its control', () => {
+    const { controls } = run('m1');
+    const chat = 'src/chat.ts#generateText:1';
+    expect(
+      controls
+        .filter((c) => c.attachedTo.includes(chat))
+        .filter((c) => ['CL-JUDGE'].includes(c.rung))
+        .map((c) => c.id)
+    ).toEqual([`CL-JUDGE:scripts/judge.ts#generateText:1:${chat}`]);
+  });
+
+  it('gives no judge control when the model is not pinned in code', () => {
+    const { controls, checks } = run(null);
+    expect(controls.some((c) => c.rung === 'CL-JUDGE')).toBe(false);
+    expect(checks).toEqual([
+      {
+        id: 'P15',
+        subject: 'scripts/judge.ts#generateText:1',
+        computed: false,
+        detail: 'model id not pinned in code',
+      },
+    ]);
+  });
+
+  it('computes P15 from the labels and flags a same-model judge', () => {
+    const { checks } = run('m1');
+    const chat = 'src/chat.ts#generateText:1';
+    expect(checks).toEqual([
+      {
+        id: 'P15',
+        subject: 'scripts/judge.ts#generateText:1',
+        computed: true,
+        detail: 'm1: TPR 1.00, TNR 0.00 (1 positive, 1 negative)',
+      },
+      {
+        id: 'P21',
+        subject: `scripts/judge.ts#generateText:1 → ${chat}`,
+        computed: true,
+        detail: 'same-model judge (m1)',
+      },
+    ]);
+  });
+
+  it('does not compute P15 from labels without both classes', () => {
+    const labels = new Map([
+      ['l.jsonl', [{ id: '1', human: true, judge: true }]],
+    ]);
+    const { checks } = collectControls({
+      touchpoints: [tp('scripts/judge.ts', 'm1'), tp('src/other.ts', 'm2')],
+      sources,
+      tests: [],
+      meta: { ...meta('m1'), labels },
+    });
+    expect(checks).toEqual([
+      {
+        id: 'P15',
+        subject: 'scripts/judge.ts#generateText:1',
+        computed: false,
+        detail:
+          'm1: labels need at least one human-positive and one human-negative row',
+      },
+    ]);
+  });
+
+  it('flags a same-model judge (P21) without a calibration record', () => {
+    const { checks } = collectControls({
+      touchpoints: [tp('scripts/judge.ts', 'm1'), tp('src/chat.ts', 'm1')],
+      sources,
+      tests: [],
+      meta: { ...meta('m1'), calibration: [] },
+    });
+    expect(checks.map((c) => `${c.id} ${c.detail}`)).toEqual([
+      'P15 uncalibrated for m1 (records exist for: none)',
+      'P21 same-model judge (m1)',
+    ]);
+  });
+});

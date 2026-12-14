@@ -1,0 +1,165 @@
+/**
+ * The target repo's non-code files the control joins read (plan E2h):
+ * manifests (name and scripts), `.ai/hooks/*.json`, `.github/workflows/*.y(a)ml`,
+ * the `.sh` files scripts call, and the judge calibration with its labels.
+ * Async reads only; no model, network or child process (LR2). A file that does
+ * not parse is skipped and named in `problems` ("what I could not see").
+ */
+import { readdir } from 'node:fs/promises';
+import path from 'node:path';
+
+import { z } from 'zod';
+
+import {
+  type Hook,
+  parseHook,
+  parseWorkflow,
+  type Workflow,
+} from './detect-gates';
+import {
+  type CalibrationRecord,
+  judgeCalibrationSchema,
+  type LabelRow,
+  labelRowSchema,
+} from './judge-calibration';
+import { expandAlias, type Manifest, shellFiles } from './package-scripts';
+import { readIfPresent } from './sources';
+
+export const CALIBRATION_FILE = '.ai/judge-calibration.json';
+
+const manifestSchema = z.looseObject({
+  name: z.string().optional(),
+  scripts: z.record(z.string(), z.string()).optional(),
+});
+
+export interface RepoMeta {
+  manifests: Manifest[];
+  hooks: Hook[];
+  workflows: Workflow[];
+  /** Repo-relative `.sh` path → text, for the files scripts call. */
+  shellTexts: Map<string, string>;
+  calibration: CalibrationRecord[];
+  /** Labels file → valid rows, or null when missing or not parsed. */
+  labels: Map<string, LabelRow[] | null>;
+  problems: string[];
+}
+
+const notParsed = (file: string, error: unknown) =>
+  `${file}: not parsed (${error instanceof z.ZodError ? z.prettifyError(error).split('\n')[0] : String(error)})`;
+
+/** Sorted repo-relative files in `dir` whose names match `name`. */
+async function filesIn(root: string, dir: string, name: RegExp) {
+  const entries = await readdir(path.join(root, dir)).catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return [];
+      throw error;
+    }
+  );
+  return entries
+    .filter((e) => name.test(e))
+    .sort()
+    .map((e) => `${dir}/${e}`);
+}
+
+/** Each file's text (files that vanished are skipped). */
+async function texts(root: string, files: readonly string[]) {
+  const read = await Promise.all(
+    files.map(async (file) => ({ file, text: await readIfPresent(root, file) }))
+  );
+  return read.flatMap(({ file, text }) =>
+    text === null ? [] : [{ file, text }]
+  );
+}
+
+export async function readRepoMeta({
+  root,
+  manifestFiles,
+}: {
+  root: string;
+  manifestFiles: readonly string[];
+}): Promise<RepoMeta> {
+  const problems: string[] = [];
+  const manifests: Manifest[] = [];
+  for (const { file, text } of await texts(root, manifestFiles)) {
+    try {
+      const { name, scripts } = manifestSchema.parse(JSON.parse(text));
+      const dir =
+        path.posix.dirname(file) === '.' ? '' : path.posix.dirname(file);
+      manifests.push({
+        dir,
+        ...(name ? { name } : {}),
+        scripts: scripts ?? {},
+      });
+    } catch (error) {
+      problems.push(notParsed(file, error));
+    }
+  }
+  const hookFiles = await filesIn(root, '.ai/hooks', /\.json$/);
+  const hooks = (await texts(root, hookFiles)).map(parseHook);
+  const workflowFiles = await filesIn(root, '.github/workflows', /\.ya?ml$/);
+  const workflows = (await texts(root, workflowFiles)).map(parseWorkflow);
+  for (const parsed of [...hooks, ...workflows])
+    if ('error' in parsed)
+      problems.push(
+        `${parsed.file}: not parsed (${parsed.error.split('\n')[0]})`
+      );
+  const shells = [
+    ...new Set(
+      manifests.flatMap(({ dir, scripts }) =>
+        Object.values(scripts).flatMap((text) =>
+          shellFiles({ dir, text: expandAlias({ manifests, dir, text }) })
+        )
+      )
+    ),
+  ].sort();
+  const shellTexts = new Map(
+    (await texts(root, shells)).map(({ file, text }) => [file, text])
+  );
+  const calibration = await readCalibration(root, problems);
+  const labels = new Map<string, LabelRow[] | null>();
+  for (const file of [...new Set(calibration.map((r) => r.labelsFile))].sort())
+    labels.set(file, await readLabels({ root, file, problems }));
+  return {
+    manifests,
+    hooks,
+    workflows,
+    shellTexts,
+    calibration,
+    labels,
+    problems,
+  };
+}
+
+async function readCalibration(root: string, problems: string[]) {
+  const text = await readIfPresent(root, CALIBRATION_FILE);
+  if (text === null) return [];
+  try {
+    return judgeCalibrationSchema.parse(JSON.parse(text)).records;
+  } catch (error) {
+    problems.push(notParsed(CALIBRATION_FILE, error));
+    return [];
+  }
+}
+
+/** JSONL rows; one bad line makes the whole file unusable. */
+async function readLabels({
+  root,
+  file,
+  problems,
+}: {
+  root: string;
+  file: string;
+  problems: string[];
+}): Promise<LabelRow[] | null> {
+  const text = await readIfPresent(root, file);
+  if (text === null) return null;
+  try {
+    return text
+      .split('\n')
+      .filter((line) => line.trim() !== '')
+      .map((line) => labelRowSchema.parse(JSON.parse(line)));
+  } catch (error) {
+    problems.push(notParsed(file, error));
+    return null;
+  }
+}

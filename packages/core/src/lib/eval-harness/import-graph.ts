@@ -5,6 +5,10 @@
  */
 import path from 'node:path';
 
+import type ts from 'typescript';
+
+import { importsOf } from './ast';
+
 const EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.mjs', '.cjs'];
 const TS_FOR: Record<string, string> = {
   '.js': '.ts',
@@ -33,4 +37,42 @@ export function resolveImport({
     ...EXTENSIONS.map((e) => `${base}/index${e}`),
   ];
   return candidates.find((c) => files.has(c)) ?? null;
+}
+
+/** Each parsed file → the parsed files it imports relatively, sorted. */
+export function importGraph(
+  sources: readonly ts.SourceFile[]
+): Map<string, string[]> {
+  const files = new Set(sources.map((sf) => sf.fileName));
+  return new Map(
+    sources.map((sf) => {
+      const to = importsOf(sf).flatMap(({ specifier }) => {
+        const f = resolveImport({ from: sf.fileName, specifier, files });
+        return f ? [f] : [];
+      });
+      return [sf.fileName, [...new Set(to)].sort()];
+    })
+  );
+}
+
+/** Whether `from` imports `to` directly or through other files (cycle safe). */
+export function reaches({
+  graph,
+  from,
+  to,
+}: {
+  graph: ReadonlyMap<string, readonly string[]>;
+  from: string;
+  to: string;
+}): boolean {
+  const seen = new Set<string>();
+  const queue = [...(graph.get(from) ?? [])];
+  while (queue.length > 0) {
+    const f = queue.shift()!;
+    if (f === to) return true;
+    if (seen.has(f)) continue;
+    seen.add(f);
+    queue.push(...(graph.get(f) ?? []));
+  }
+  return false;
 }
