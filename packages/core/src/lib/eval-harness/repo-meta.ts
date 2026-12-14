@@ -1,7 +1,7 @@
 /**
  * The target repo's non-code files the control joins read (plan E2h):
- * manifests (name and scripts), `.ai/hooks/*.json`, `.github/workflows/*.y(a)ml`.
- *
+ * manifests (name and scripts), `.ai/hooks/*.json`, `.github/workflows/*.y(a)ml`,
+ * and the `.sh` files scripts call.
  * Async reads only; no model, network or child process (LR2). A file that does
  * not parse is skipped and named in `problems` ("what I could not see").
  */
@@ -16,7 +16,7 @@ import {
   parseWorkflow,
   type Workflow,
 } from './detect-gates';
-import type { Manifest } from './package-scripts';
+import { expandAlias, type Manifest, shellFiles } from './package-scripts';
 import { readIfPresent } from './sources';
 
 const manifestSchema = z.looseObject({
@@ -28,6 +28,8 @@ export interface RepoMeta {
   manifests: Manifest[];
   hooks: Hook[];
   workflows: Workflow[];
+  /** Repo-relative `.sh` path → text, for the files scripts call. */
+  shellTexts: Map<string, string>;
   problems: string[];
 }
 
@@ -85,10 +87,23 @@ export async function readRepoMeta({
   const hooks = (await texts(root, hookFiles)).map(parseHook);
   const workflowFiles = await filesIn(root, '.github/workflows', /\.ya?ml$/);
   const workflows = (await texts(root, workflowFiles)).map(parseWorkflow);
+  const shells = [
+    ...new Set(
+      manifests.flatMap(({ dir, scripts }) =>
+        Object.values(scripts).flatMap((text) =>
+          shellFiles({ dir, text: expandAlias({ manifests, dir, text }) })
+        )
+      )
+    ),
+  ].sort();
+  const shellTexts = new Map(
+    (await texts(root, shells)).map(({ file, text }) => [file, text])
+  );
   return {
     manifests,
     hooks,
     workflows,
+    shellTexts,
     problems,
   };
 }

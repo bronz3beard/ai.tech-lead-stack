@@ -14,6 +14,7 @@ beforeAll(async () => {
   const scripts = { 'validate:skills': 'bash scripts/v.sh', eval: 'tsx e.ts' };
   await put('package.json', JSON.stringify({ name: 'app', scripts }));
   await put('packages/a/package.json', '{');
+  await put('scripts/v.sh', 'ls .ai/skills\n');
   await put(
     '.ai/hooks/h.json',
     '{"id":"h","action":"block","condition":{"diffContains":["src/**"]}}'
@@ -64,5 +65,13 @@ describe('readRepoMeta', () => {
         runs: ['npm test'],
       },
     ]);
+  });
+
+  it('reads the shell files scripts call', async () => {
+    const meta = await readRepoMeta({
+      root,
+      manifestFiles: ['package.json', 'packages/a/package.json'],
+    });
+    expect([...meta.shellTexts]).toEqual([['scripts/v.sh', 'ls .ai/skills\n']]);
   });
 });
