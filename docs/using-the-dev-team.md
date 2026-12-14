@@ -46,13 +46,14 @@ anti-micromanagement rule exists to prevent.
 
 To orient this skill within Andrew Ng's three-loop AI workflow model:
 
-| Loop | Cycle Time | Actor | Scope |
-| :--- | :--- | :--- | :--- |
-| **INNER** | Minutes | Agent-driven | Execution lanes (`dev-team-*`) and autonomous revisions (`reflexion-loop-*`). |
-| **MIDDLE** | Hours | Developer-driven | Strategic gates, PARKs, the interview inbox, plan approvals, and design waivers. |
-| **OUTER** | Days to weeks | Users and market | End-user feedback, analytics, and business impact. See [Closing the outer loop](#16-closing-the-outer-loop). <!-- Note: renumbering sections above will break this anchor --> |
+| Loop       | Cycle Time    | Actor            | Scope                                                                                                                                                                         |
+| :--------- | :------------ | :--------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **INNER**  | Minutes       | Agent-driven     | Execution lanes (`dev-team-*`) and autonomous revisions (`reflexion-loop-*`).                                                                                                 |
+| **MIDDLE** | Hours         | Developer-driven | Strategic gates, PARKs, the interview inbox, plan approvals, and design waivers.                                                                                              |
+| **OUTER**  | Days to weeks | Users and market | End-user feedback, analytics, and business impact. See [Closing the outer loop](#16-closing-the-outer-loop). <!-- Note: renumbering sections above will break this anchor --> |
 
-The dev team and its loop engines automate the INNER loop, intentionally surfacing to you at the MIDDLE loop for steering and approval.
+The dev team and its loop engines automate the INNER loop, intentionally
+surfacing to you at the MIDDLE loop for steering and approval.
 
 ---
 
@@ -111,8 +112,9 @@ available model budget and subscription level:
   enforces a disciplined Builder+Checker pair directly on your branch without
   burning turn budget on worktree setup.
 
-> [!NOTE]
-> For platform limits, pricing changes, and CLI quota behaviors as of August 2026, see the Platform Facts in the [README](../README.md#which-tier-am-i-on).
+> [!NOTE] For platform limits, pricing changes, and CLI quota behaviors as of
+> August 2026, see the Platform Facts in the
+> [README](../README.md#which-tier-am-i-on).
 
 ### What happens when you hit a model limit
 
@@ -131,13 +133,19 @@ orchestrators handle quota exhaustion seamlessly without losing work:
      and records any change as a swap event.
 
 2. **The Fallback Ladder (Tier-Dependent):**
-   - On `$100+` `sub-max` runs, the orchestrator walks this ladder laterally or downward:
+   - On `$100+` `sub-max` runs, the orchestrator walks this ladder laterally or
+     downward:
      - **Rung 1:** Same model class, different vendor (isolation preserved).
      - **Rung 2:** Same vendor, lower model class (recomputes isolation level).
-     - **Rung 3:** Small/fast class (THROUGHPUT roles only; assurance roles never fall here).
-     - **Rung 4:** No capacity anywhere -> Consolidate into Findings Ledger, PARK, report reset window.
-   - On `$20` `sub-pro` runs, there is no headroom to spend probing fallback rungs. The ladder is **COMPRESSED**, and model exhaustion triggers Mode B (consolidate-and-park) immediately.
-   - *Note:* A **SURFACE swap** is not a rung. The CLI and IDE share one quota pool; switching between them does not restore capacity.
+     - **Rung 3:** Small/fast class (THROUGHPUT roles only; assurance roles
+       never fall here).
+     - **Rung 4:** No capacity anywhere -> Consolidate into Findings Ledger,
+       PARK, report reset window.
+   - On `$20` `sub-pro` runs, there is no headroom to spend probing fallback
+     rungs. The ladder is **COMPRESSED**, and model exhaustion triggers Mode B
+     (consolidate-and-park) immediately.
+   - _Note:_ A **SURFACE swap** is not a rung. The CLI and IDE share one quota
+     pool; switching between them does not restore capacity.
 
 3. **UNREVIEWED vs PROVISIONAL Slices:**
    - **PROVISIONAL Slices:** Work where an audit _completed_, but under a
@@ -180,9 +188,10 @@ hit — but executes nothing. This is the mode to use when you want to see the
 plan and sanity-check the sizing before committing real work. It is safe:
 nothing changes on disk.
 
-**IDE / MCP-enabled agent (Antigravity, Claude Code, Cline, Cursor, VS Code with the MCP server):**
-The team has full write access, creates git worktrees, runs the `rtk` tools,
-executes the plan, and produces real diffs. This is where actual work happens.
+**IDE / MCP-enabled agent (Antigravity, Claude Code, Cline, Cursor, VS Code with
+the MCP server):** The team has full write access, creates git worktrees, runs
+the `rtk` tools, executes the plan, and produces real diffs. This is where
+actual work happens.
 
 The practical consequence: if you want to _preview_ how the team will approach
 your task, paste it in the read-only web UI first. If you want the work done,
@@ -229,12 +238,12 @@ The five signals:
 
 The total maps to a crew size:
 
-| Size | Score | Crew                                          | Lanes | Loop hardening                      |
-| ---- | ----- | --------------------------------------------- | ----- | ----------------------------------- |
-| XS   | 0–1   | Developer only                                | 1     | self-check + autoeval               |
-| S    | 2–3   | Developer + Reviewer                          | 1     | reviewer gate                       |
-| M    | 4–5   | Planner + Developer + Reviewer                | 1–2   | plan gate + review gate             |
-| L    | 6–8   | PM-analyst + Planner + Dev ×N + Reviewer + QA | 2     | reflexion-hardened plan recommended |
+| Size | Score | Crew                                          | Lanes | Loop hardening                                                               |
+| ---- | ----- | --------------------------------------------- | ----- | ---------------------------------------------------------------------------- |
+| XS   | 0–1   | Developer only                                | 1     | self-check + autoeval                                                        |
+| S    | 2–3   | Developer + Reviewer                          | 1     | reviewer gate                                                                |
+| M    | 4–5   | Planner + Developer + Reviewer                | 1–2   | plan gate + review gate                                                      |
+| L    | 6–8   | PM-analyst + Planner + Dev ×N + Reviewer + QA | 2     | reflexion-hardened plan recommended                                          |
 | XL   | 9–10  | mission-architect + full L crew               | 2     | reflexion-loop plan gate mandatory + Tech-Lead confirmation gate (~60 turns) |
 
 Three hard rules the orchestrator follows here: idle personas are never spun up
@@ -242,6 +251,18 @@ Three hard rules the orchestrator follows here: idle personas are never spun up
 sizing decision and its scores are always printed before any work starts; and a
 size can be revised at a gate but never silently — if the task turns out bigger
 than it first looked, the team tells you and re-sizes openly.
+
+**Reusing an approved plan.** If you already hardened the plan with a reflexion
+loop and approved it, name the file in the task — for example
+`.loop-out/<runId>/plan.md` or `.reflexion-out/plan.md`. Every dev-team tier
+then skips the hardening step at the sizing gate: it checks that the run's
+`state.json` says `PASSED` or `PROVISIONAL` (`.loop-out`) or `passed` or
+`user-approve` (`.reflexion-out`), prints the scores as usual, and writes the
+plan path and revision into the lane file. Naming the file approves it as it
+stands, so finish any edits first. A `CAPPED` run, or a task that has grown
+beyond the plan, is hardened again. Reuse never lifts a tier's limits: sub-max
+still asks you to confirm XL, sub-pro still refuses L, XL and Risk-2 tasks, and
+local still refuses L and XL.
 
 **How to use this as the Tech Lead:** when the scores print, check them against
 your own gut. If you think a task is trivial and it sized XS, good. If you think
@@ -293,7 +314,8 @@ matches your expectation, let it proceed.
 its own git worktree, branch, and state file at `.dev-team/lanes/<lane-id>.md`.
 This is the source of truth for what is happening. You can `cat` these files at
 any time to see status. One writer per lane means no two agents ever edit the
-same worktree.
+same worktree. When the task reuses an approved plan, the lane file records its
+path and revision.
 
 **Phase 3 — Persona Execution.** Each role runs as a chain of existing skills:
 the planner uses `planning-expert` or `vertical-slice-decomposer`, the developer
@@ -346,7 +368,8 @@ healthy run _will_ park on it.
 
 ## 8. Parallel lanes: running several tasks at once
 
-For M-sized tasks and above, the team can run 2 lanes concurrently. Each lane is a separate git worktree with a single writer, so they never collide.
+For M-sized tasks and above, the team can run 2 lanes concurrently. Each lane is
+a separate git worktree with a single writer, so they never collide.
 
 The Lane Ledger (Phase 2) is the source of truth. After any detour, the team
 reprints it so you can always see the state of every lane at a glance:
@@ -399,8 +422,8 @@ maximum autonomy it ever has, and even that is opt-in.
 
 ### Friction files or a retro?
 
-Friction files are triggered by a failure, during the run, by the team itself.
-A **retro** is the other way round: you start it, after any finished run
+Friction files are triggered by a failure, during the run, by the team itself. A
+**retro** is the other way round: you start it, after any finished run
 (dev-team, reflexion loop, plan or plan-quick), even one that went well. It
 reads a deterministic digest of the run and proposes at most five changes to the
 agent environment, each with evidence. You approve each one in your own
@@ -547,8 +570,18 @@ code.
 
 ## 16. Closing the outer loop
 
-The repository contains skills capable of handling outer-loop concerns—such as `product-strategist`, `competitive-analysis`, `weekly-leadership-report`, and `qa-handover-generator`—but no automated system currently routes external signals back into planning. The intended flow is: external signal -> `product-strategist` or `competitive-analysis` -> spec revision -> `planning-expert` -> `dev-team`. Today, this handoff is **MANUAL**.
+The repository contains skills capable of handling outer-loop concerns—such as
+`product-strategist`, `competitive-analysis`, `weekly-leadership-report`, and
+`qa-handover-generator`—but no automated system currently routes external
+signals back into planning. The intended flow is: external signal ->
+`product-strategist` or `competitive-analysis` -> spec revision ->
+`planning-expert` -> `dev-team`. Today, this handoff is **MANUAL**.
 
-No automated pipeline for outer-loop orchestration exists yet. This is candidate future work.
+No automated pipeline for outer-loop orchestration exists yet. This is candidate
+future work.
 
-In regulated environments, the outer loop is where policy, governance, audit, and accountability live. This aligns directly with the repository's existing evidence artifacts (e.g., the `.dev-team/` logs, `.loop-out/` outputs, and the Model Provenance Ledger), ensuring every execution decision leaves a clear, auditable trail.
+In regulated environments, the outer loop is where policy, governance, audit,
+and accountability live. This aligns directly with the repository's existing
+evidence artifacts (e.g., the `.dev-team/` logs, `.loop-out/` outputs, and the
+Model Provenance Ledger), ensuring every execution decision leaves a clear,
+auditable trail.

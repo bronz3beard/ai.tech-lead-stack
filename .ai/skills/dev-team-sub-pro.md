@@ -6,7 +6,7 @@ description: >
   worktrees, enforcing turn budgets, builder/checker roles, cross-vendor model
   isolation, Mode B quota handling, and tier-ceiling enforcement without
   requiring API keys.
-cost: ~3500 tokens
+cost: ~3700 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Orchestrators
@@ -155,6 +155,16 @@ code policy.)_
 > budget. Decompose with `vertical-slice-decomposer` or escalate to
 > dev-team-sub-max."_ STOP. (Enforced by `tier-policy.ts`)
 
+**Approved plan reuse:** A plan is approved when the task names its file and
+that run's state says so: `.loop-out/<runId>/state.json` `status` is `PASSED` or
+`PROVISIONAL`, or `.reflexion-out/state.json` `stopReason` is `passed` or
+`user-approve`. Naming the file approves it as it stands. Then skip the
+`reflexion-loop-sub-pro` run and hand the plan to the Builder. Still print the
+scores; a reused plan never lifts the refusal rules above. Harden as normal for
+any other status (including `CAPPED`), a missing `state.json`, or a task wider
+than the plan (an acceptance criterion with no matching plan slice). Record the
+plan path and `revision` in the lane file.
+
 ## Phase 2 — Single-Lane & Quota Ledger (COMPRESSED)
 
 - Slice turn budget: **20 turns max**. Branch-based (no git worktrees).
@@ -163,7 +173,8 @@ code policy.)_
 - Lane Ledger: `lane-1` | task | size | Builder+Checker | current branch |
   `.dev-team/lanes/lane-1.md` | Active | gate.
 - **CHECKPOINT-BEFORE-GATE:** Write `.dev-team/lanes/lane-1.md` BEFORE entering
-  any gate.
+  any gate. When a plan is reused, the lane file carries
+  `- Plan: <plan path> (revision <N>, <status or stopReason>) — reused, not re-hardened`.
 
 ## Phase 3 — Two-Hat Execution, Mode B Protocol & Slices (UNREVIEWED vs PROVISIONAL)
 

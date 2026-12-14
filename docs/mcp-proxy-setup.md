@@ -55,8 +55,8 @@ Substitute any other proxy's registered name and the shape is identical.
 
 **The gateway's environment reaches this stack.** A gateway that spawns the
 stack usually passes its own environment down, and dotenv never overrides a
-variable that is already set, so any setting the stack reads must be set for
-the gateway's process or in the stack's own `.env` before the gateway starts it.
+variable that is already set, so any setting the stack reads must be set for the
+gateway's process or in the stack's own `.env` before the gateway starts it.
 
 ---
 
@@ -84,10 +84,10 @@ something else. With 53 generated commands, that is 53 quiet failures.
 The name chosen at install is recorded in `~/.tech-lead-stack/installed.json`,
 and the automatic refresh keeps using it: the gateway starts the toolbox server
 at each session (slm-gate passes its environment through, so
-`TLS_AUTO_REFRESH=0` reaches it too), and that server rewrites the commands
-with the same tool names. If you later rename the gateway, re-run the
-installer. A toolbox reached over HTTP (`DOWNSTREAM_MCP` with a `url`) runs on
-another machine and cannot refresh local files.
+`TLS_AUTO_REFRESH=0` reaches it too), and that server rewrites the commands with
+the same tool names. If you later rename the gateway, re-run the installer. A
+toolbox reached over HTTP (`DOWNSTREAM_MCP` with a `url`) runs on another
+machine and cannot refresh local files.
 
 ---
 
@@ -117,8 +117,8 @@ discarded it; the fix reuses that fact for command generation.
 
 ### What it decides
 
-| Registered servers matching this checkout | Result                                              |
-| ----------------------------------------- | --------------------------------------------------- |
+| Registered servers matching this checkout  | Result                                               |
+| ------------------------------------------ | ---------------------------------------------------- |
 | None                                       | Default `tech-lead-stack`. A plain direct install.   |
 | Exactly one, at user scope                 | That server's name is baked into the commands.       |
 | More than one, at user scope               | Default kept, warning printed — it will not guess.   |
@@ -231,10 +231,10 @@ Already using slm-gate and only want the tools? Skip Steps 1 and 3. The
 published `tech-lead-stack` package starts the server straight from npm, so
 nothing needs cloning or building. You need Node.js 22.5 or later (`node -v`).
 
-The quickest way: `npx -y tech-lead-stack@latest init`. It finds the free slm-gate
-entry in each editor and sets the two values below for you (`--dry-run` shows
-the plan first). To do it by hand instead, set these two values in the `env` of
-your existing `slm-gate` entry:
+The quickest way: `npx -y tech-lead-stack@latest init`. It finds the free
+slm-gate entry in each editor and sets the two values below for you (`--dry-run`
+shows the plan first). To do it by hand instead, set these two values in the
+`env` of your existing `slm-gate` entry:
 
 ```json
 "TLS_ADAPTER": "on",
@@ -277,9 +277,9 @@ Reach for an override when:
 
 - the warning about multiple matching servers appeared and you know which one
   the client lists;
-- your proxy reaches this stack in a way that does not name the checkout path
-  (a fixed alias in the proxy's own config file, for instance), so detection
-  cannot see it;
+- your proxy reaches this stack in a way that does not name the checkout path (a
+  fixed alias in the proxy's own config file, for instance), so detection cannot
+  see it;
 - you are deliberately registering a second, separately-named server.
 
 ---

@@ -111,8 +111,10 @@ on a subscription login or a pay-as-you-go API key:
 
 For a CLI rung, run the probe's `command` array with the critic prompt (plan +
 rubric + diagnosis only) appended as its **final argument**, e.g.
-`<command...> "$(cat .loop-out/<runId>/critic-prompt-r1.txt)"`. Never pipe the
-prompt on stdin — `agy` ignores stdin.
+`<command...> "$(cat .loop-out/<runId>/critic-prompt-r1.txt)" < /dev/null`.
+Never pipe the prompt on stdin — `agy` ignores stdin. Always close stdin with
+`< /dev/null`: when stdin is not a terminal (a background or harness shell),
+`codex exec` waits for more input on it and never starts.
 
 > [!WARNING] The standalone `gemini` CLI stopped serving personal Google logins
 > (AI Pro/Ultra, free Code Assist) on 18 June 2026; a pay-as-you-go

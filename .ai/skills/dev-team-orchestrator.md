@@ -5,7 +5,7 @@ description: >
   "dev team" you manage as a technical product manager. Sizes the crew to the
   task, runs multiple task lanes in parallel without collision, interviews the
   human only at gates, and files friction defects automatically on its own repo.
-cost: ~2600 tokens
+cost: ~3500 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Orchestrators
@@ -126,6 +126,16 @@ Total score → size → crew preset:
 | L    | 6–8   | PM-analyst + Planner + Dev ×N + Reviewer + QA | 2–3            | reflexion-hardened plan recommended  |
 | XL   | 9–10  | mission-architect strategy + full L crew      | 3+             | `reflexion-loop` plan gate mandatory |
 
+**Approved plan reuse:** A plan is approved when the task names its file and
+that run's state says so: `.loop-out/<runId>/state.json` `status` is `PASSED` or
+`PROVISIONAL`, or `.reflexion-out/state.json` `stopReason` is `passed` or
+`user-approve`. Naming the file approves it as it stands. Then skip the
+`reflexion-loop` run in Loop Hardening and hand the plan to the Planner for
+decomposition. Still print the scores. Harden as normal for any other status
+(including `CAPPED`), a missing `state.json`, or a task wider than the plan (an
+acceptance criterion with no matching plan slice). Record the plan path and
+`revision` in the lane file.
+
 ## Phase 2 — Lane Ledger
 
 One row per task lane, tracking concurrent work.
@@ -158,6 +168,8 @@ One row per task lane, tracking concurrent work.
 - Task: <description>
 - Status: <status>
 - Next Gate: <gate>
+- Plan: <none | <plan path> (revision <N>, <status or stopReason>) — reused, not
+  re-hardened>
 - Current Artifacts: <links/paths>
 ```
 
