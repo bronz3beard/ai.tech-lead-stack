@@ -1,7 +1,8 @@
 /**
  * Touchpoint priority (plan §6.4; weights are a proposal, E-D4):
  * `priority = blast × (1 + exposure) × (1 + recurrence) × (1 − coverage)`.
- *  A rung is
+ * An unknown input (a findings source invalid or not run, the retro ledger
+ * partial) is counted as 0 and the result marked as a lower bound. A rung is
  * met only by a control of that rung id (E-D1).
  */
 import type { AuditFinding } from '../findings/audit-finding-schema';
@@ -16,6 +17,10 @@ export interface Score {
   exposure: number;
   recurrence: number;
   priority: number;
+  /** True when an unknown input could raise the priority. */
+  lowerBound: boolean;
+  /** `exposure:<source>` or `recurrence:retro`; empty when exact. */
+  unknownInputs: string[];
 }
 
 /** The requirement ids (rungs, then LR7 checks) that are not met. */
@@ -40,6 +45,7 @@ export function scoreTouchpoint(input: {
   /** Severities of the findings joined to the touchpoint. */
   severities: readonly AuditFinding['severity'][];
   recurrence: number;
+  unknownInputs: readonly string[];
 }): Score {
   const { required, lr7 } = input.requirements;
   const total = required.length + lr7.length;
@@ -51,10 +57,14 @@ export function scoreTouchpoint(input: {
   );
   const priority =
     input.blast * (1 + exposure) * (1 + input.recurrence) * (1 - coverage);
+  const exact = input.blast === 0 || coverage === 1;
+  const unknownInputs = exact ? [] : [...input.unknownInputs];
   return {
     coverage,
     exposure,
     recurrence: input.recurrence,
     priority,
+    lowerBound: unknownInputs.length > 0,
+    unknownInputs,
   };
 }

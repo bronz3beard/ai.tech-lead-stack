@@ -11,6 +11,7 @@ const base = {
   present: ['CL-TYPE'],
   severities: ['high' as const],
   recurrence: 0,
+  unknownInputs: [],
 };
 
 describe('scoreTouchpoint', () => {
@@ -20,10 +21,58 @@ describe('scoreTouchpoint', () => {
       exposure: 3,
       recurrence: 0,
       priority: 4,
+      lowerBound: false,
+      unknownInputs: [],
     });
   });
 
   it('multiplies by 1 + recurrence: two retro entries ⇒ × 3', () => {
     expect(scoreTouchpoint({ ...base, recurrence: 2 }).priority).toBe(12);
+  });
+
+  it('marks a lower bound when a findings source or the retro ledger is unknown', () => {
+    for (const unknown of ['exposure:clean-code', 'recurrence:retro']) {
+      expect(
+        scoreTouchpoint({ ...base, unknownInputs: [unknown] })
+      ).toMatchObject({
+        priority: 4,
+        lowerBound: true,
+        unknownInputs: [unknown],
+      });
+    }
+  });
+
+  it('is exactly 0, not a lower bound, at blast 0 or full coverage', () => {
+    const unknownInputs = ['exposure:clean-code'];
+    for (const s of [
+      scoreTouchpoint({ ...base, blast: 0, unknownInputs }),
+      scoreTouchpoint({
+        ...base,
+        present: ['CL-TYPE', 'CL-GATE'],
+        unknownInputs,
+      }),
+    ])
+      expect(s).toMatchObject({
+        priority: 0,
+        lowerBound: false,
+        unknownInputs: [],
+      });
+  });
+
+  it('counts LR7 checks as requirements, and no requirements as full coverage', () => {
+    const lr7 = [
+      { id: 'LR7-retry', met: false },
+      { id: 'LR7-schema-tools', met: true },
+    ];
+    expect(
+      scoreTouchpoint({ ...base, requirements: { ...requirements, lr7 } })
+        .coverage
+    ).toBe(0.5);
+    expect(
+      scoreTouchpoint({
+        ...base,
+        requirements: { required: [], unvetted: [], lr7: [] },
+      }).coverage
+    ).toBe(1);
   });
 });
