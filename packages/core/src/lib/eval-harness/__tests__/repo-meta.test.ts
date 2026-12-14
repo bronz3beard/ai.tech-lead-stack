@@ -89,6 +89,20 @@ describe('readRepoMeta', () => {
     ]);
   });
 
+  it('names hooks and workflows that do not parse', async () => {
+    const bad = await mkdtemp(path.join(os.tmpdir(), 'eh-bad-'));
+    await mkdir(path.join(bad, '.ai/hooks'), { recursive: true });
+    await mkdir(path.join(bad, '.github/workflows'), { recursive: true });
+    await writeFile(path.join(bad, '.ai/hooks/h.json'), '{');
+    await writeFile(path.join(bad, '.github/workflows/w.yml'), 'jobs: 1\n');
+    const meta = await readRepoMeta({ root: bad, manifestFiles: [] });
+    await rm(bad, { recursive: true, force: true });
+    expect(meta.problems).toEqual([
+      expect.stringMatching(/^\.ai\/hooks\/h\.json: not parsed \(/),
+      expect.stringMatching(/^\.github\/workflows\/w\.yml: not parsed \(/),
+    ]);
+  });
+
   it('reads the shell files scripts call', async () => {
     const meta = await readRepoMeta({
       root,

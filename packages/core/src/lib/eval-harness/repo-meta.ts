@@ -98,6 +98,11 @@ export async function readRepoMeta({
   const hooks = (await texts(root, hookFiles)).map(parseHook);
   const workflowFiles = await filesIn(root, '.github/workflows', /\.ya?ml$/);
   const workflows = (await texts(root, workflowFiles)).map(parseWorkflow);
+  for (const parsed of [...hooks, ...workflows])
+    if ('error' in parsed)
+      problems.push(
+        `${parsed.file}: not parsed (${parsed.error.split('\n')[0]})`
+      );
   const shells = [
     ...new Set(
       manifests.flatMap(({ dir, scripts }) =>
