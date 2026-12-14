@@ -1,0 +1,145 @@
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+import { readLatestGraph, runHarness, writeOutput } from '../run-harness';
+import { ladderV1 } from './fixtures/inputs';
+
+let root: string;
+const put = async (file: string, text: string) => {
+  await mkdir(path.dirname(path.join(root, file)), { recursive: true });
+  await writeFile(path.join(root, file), text);
+};
+
+beforeAll(async () => {
+  root = await mkdtemp(path.join(os.tmpdir(), 'eh-run-'));
+  await put(
+    'src/chat.ts',
+    "import { generateText } from 'ai';\nexport const go = (model) => generateText({ model });\n"
+  );
+  await put('src/chat.test.ts', "import { go } from './chat';\ngo;\n");
+  await put('package.json', JSON.stringify({ scripts: { test: 'jest' } }));
+});
+afterAll(() => rm(root, { recursive: true, force: true }));
+
+const now = new Date('2026-12-14T09:30:00Z');
+
+describe('runHarness', () => {
+  it('builds the graph of a repo: touchpoints, controls, source statuses', async () => {
+    const graph = await runHarness({
+      root,
+      mode: 'script-only',
+      ladder: ladderV1,
+      now,
+    });
+    expect(graph.generatedAt).toBe('2026-12-14T09:30:00.000Z');
+    expect(graph.touchpoints.map((t) => [t.id, t.present])).toEqual([
+      ['src/chat.ts#generateText:1', ['CL-TEST']],
+    ]);
+    expect(graph.sources.map((s) => `${s.id} ${s.status}`)).toEqual([
+      'security-audit not-run',
+      'technical-debt-auditor not-run',
+      'clean-code not-run',
+      'product-strategist not-run',
+      'ai-impact-baseline not-run',
+      'retro-ledger not-enabled',
+    ]);
+  });
+
+  it('names an unreadable test file in couldNotSee and keeps going', async () => {
+    const test = path.join(root, 'src/locked.test.ts');
+    await writeFile(test, 'export {};\n');
+    await chmod(test, 0o000);
+    try {
+      const graph = await runHarness({
+        root,
+        mode: 'script-only',
+        ladder: ladderV1,
+        now,
+      });
+      expect(graph.couldNotSee).toContain(
+        'src/locked.test.ts: not read (EACCES)'
+      );
+      expect(graph.touchpoints).toHaveLength(1);
+    } finally {
+      await rm(test, { force: true });
+    }
+  });
+
+  it('refuses a ladder missing a required-controls rung', async () => {
+    const ladder = {
+      ...ladderV1,
+      rungs: ladderV1.rungs.filter((r) => r.id !== 'CL-EVAL'),
+    };
+    await expect(
+      runHarness({ root, mode: 'script-only', ladder, now })
+    ).rejects.toThrow(
+      'required-controls names rungs missing from the ladder: CL-EVAL'
+    );
+  });
+});
+
+describe('writeOutput', () => {
+  it('writes a file under the dated output folder, leaving no temp file', async () => {
+    const graph = await runHarness({
+      root,
+      mode: 'script-only',
+      ladder: ladderV1,
+      now,
+    });
+    const file = await writeOutput({
+      root,
+      now,
+      name: 'graph.json',
+      text: JSON.stringify(graph),
+    });
+    expect(path.relative(root, file)).toBe(
+      '.ai/output/eval-harness/2026-12-14/graph.json'
+    );
+    expect(JSON.parse(await readFile(file, 'utf8'))).toEqual(graph);
+    expect(await readdir(path.dirname(file))).toEqual(['graph.json']);
+  });
+});
+
+describe('readLatestGraph', () => {
+  it('reads the newest dated graph.json, schema-checked', async () => {
+    const graph = await runHarness({
+      root,
+      mode: 'script-only',
+      ladder: ladderV1,
+      now,
+    });
+    const write = (date: string, generatedAt: string) =>
+      put(
+        `.ai/output/eval-harness/${date}/graph.json`,
+        JSON.stringify({ ...graph, generatedAt })
+      );
+    await write('2026-12-13', '2026-12-13T00:00:00.000Z');
+    await write('2026-12-15', '2026-12-15T00:00:00.000Z');
+    await mkdir(path.join(root, '.ai/output/eval-harness/notes'));
+    expect((await readLatestGraph(root)).generatedAt).toBe(
+      '2026-12-15T00:00:00.000Z'
+    );
+  });
+
+  it('skips a newer dated folder that has no graph.json', async () => {
+    await put('.ai/output/eval-harness/2026-12-16/report.md', '# partial\n');
+    expect((await readLatestGraph(root)).generatedAt).toBe(
+      '2026-12-15T00:00:00.000Z'
+    );
+  });
+
+  it('says to run first when there is no graph', async () => {
+    await expect(readLatestGraph(path.join(root, 'src'))).rejects.toThrow(
+      'no graph.json under .ai/output/eval-harness; run `eval-harness run` first'
+    );
+  });
+});

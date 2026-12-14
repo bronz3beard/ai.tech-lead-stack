@@ -102,12 +102,15 @@ function ownDeclarations(n: ts.Node): ts.BindingName[] {
 }
 
 /**
- * What `id` refers to at its use, nearest enclosing scope first: the
- * initializer of a plain `const id = …`; null for any other binding (`let`,
- * `var`, destructuring, a parameter, a catch or loop variable, a function or
- * class); undefined when no local binding exists (an import or a global).
+ * The declaration `id` refers to at its use, nearest enclosing scope first:
+ * the `const`/`let`/`var` declaration that binds it (also by destructuring;
+ * a `var` in a nested block belongs to its function);
+ * null for a parameter, a catch or loop variable, a function or a class;
+ * undefined when no local binding exists (an import or a global).
  */
-export function bindingOf(id: ts.Identifier): ts.Expression | null | undefined {
+export function declarationOf(
+  id: ts.Identifier
+): ts.VariableDeclaration | null | undefined {
   for (let n: ts.Node | undefined = id.parent; n; n = n.parent) {
     if (ownDeclarations(n).some((b) => binds(b, id.text))) return null;
     if (!ts.isBlock(n) && !ts.isSourceFile(n) && !ts.isModuleBlock(n)) continue;
@@ -116,11 +119,7 @@ export function bindingOf(id: ts.Identifier): ts.Expression | null | undefined {
         const d = st.declarationList.declarations.find((d) =>
           binds(d.name, id.text)
         );
-        if (d)
-          return st.declarationList.flags & ts.NodeFlags.Const &&
-            ts.isIdentifier(d.name)
-            ? (d.initializer ?? null)
-            : null;
+        if (d) return d;
       }
       if (
         (ts.isFunctionDeclaration(st) || ts.isClassDeclaration(st)) &&
@@ -128,8 +127,49 @@ export function bindingOf(id: ts.Identifier): ts.Expression | null | undefined {
       )
         return null;
     }
+    const isFunctionScope =
+      ts.isSourceFile(n) || (ts.isBlock(n) && ts.isFunctionLike(n.parent));
+    const hoisted = isFunctionScope ? nestedVar(n, id.text) : undefined;
+    if (hoisted) return hoisted;
   }
   return undefined;
+}
+
+/** A `var` declaration of `text` in a block nested in `scope` (not in a
+ * nested function): `var` is scoped to the whole function. */
+function nestedVar(
+  scope: ts.Node,
+  text: string
+): ts.VariableDeclaration | undefined {
+  let found: ts.VariableDeclaration | undefined;
+  const visit = (node: ts.Node): void => {
+    // A function or a class static block scopes its own `var`s.
+    if (
+      found ||
+      ts.isFunctionLike(node) ||
+      ts.isClassStaticBlockDeclaration(node)
+    )
+      return;
+    if (
+      ts.isVariableDeclarationList(node) &&
+      (node.flags & ts.NodeFlags.BlockScoped) === 0
+    )
+      found = node.declarations.find((d) => binds(d.name, text));
+    ts.forEachChild(node, visit);
+  };
+  ts.forEachChild(scope, visit);
+  return found;
+}
+
+/**
+ * What `id` refers to: the initializer of a plain `const id = …`; null for
+ * any other binding; undefined when no local binding exists.
+ */
+export function bindingOf(id: ts.Identifier): ts.Expression | null | undefined {
+  const d = declarationOf(id);
+  if (!d) return d;
+  const isConst = (d.parent.flags & ts.NodeFlags.Const) !== 0;
+  return isConst && ts.isIdentifier(d.name) ? (d.initializer ?? null) : null;
 }
 
 /** The model factory an expression stands for, following one `const`. */

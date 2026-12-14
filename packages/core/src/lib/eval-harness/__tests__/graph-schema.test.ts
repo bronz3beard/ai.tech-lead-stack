@@ -1,0 +1,44 @@
+import { graphFileSchema } from '../graph-schema';
+
+const minimal = {
+  schemaVersion: 1,
+  generatedAt: '2026-12-14T00:00:00Z',
+  mode: 'script-only',
+  ladder: { reviewedAt: '2026-12-12', active: [], proposed: [], retired: [] },
+  sources: [],
+  aiImpact: null,
+  touchpoints: [],
+  controls: [],
+  findings: [],
+  retroEntries: [],
+  edges: [],
+  gaps: [],
+  checks: [],
+  couldNotSee: [],
+};
+
+describe('graphFileSchema', () => {
+  it('accepts a minimal graph and rejects unknown keys', () => {
+    expect(graphFileSchema.safeParse(minimal).success).toBe(true);
+    expect(graphFileSchema.safeParse({ ...minimal, extra: 1 }).success).toBe(
+      false
+    );
+  });
+
+  it('rejects a non-deterministic gap without its sentence', () => {
+    const gap = {
+      touchpointId: 't',
+      requirement: 'CL-JUDGE',
+      deterministic: false,
+      failureMode: 'f',
+      cheapestControl: 'c',
+      effort: 'L',
+      priority: 1,
+      lowerBound: false,
+      unknownInputs: [],
+    };
+    expect(graphFileSchema.safeParse({ ...minimal, gaps: [gap] }).success).toBe(
+      false
+    );
+  });
+});

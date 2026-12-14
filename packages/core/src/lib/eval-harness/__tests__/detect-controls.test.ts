@@ -1,0 +1,246 @@
+import { parseSource } from '../ast';
+import {
+  evalControls,
+  judgeFiles,
+  promptTypeControls,
+  testControls,
+  typeControls,
+} from '../detect-controls';
+import { importGraph } from '../import-graph';
+import type { TouchpointClass } from '../inventory-schema';
+import type { Manifest } from '../package-scripts';
+
+const graph = importGraph(
+  [
+    ['src/__tests__/chat.test.ts', "import { x } from '../mid';"],
+    ['src/mid.ts', "import { chat } from './chat.js';"],
+    ['src/chat.ts', ''],
+    ['src/other.ts', ''],
+    ['scripts/eval.ts', "import '../src/mid';"],
+    ['scripts/judge.ts', ''],
+    ['scripts/unrelated.test.ts', ''],
+  ].map(([path, text]) => parseSource({ path, text }))
+);
+const tp = (file: string, cls: TouchpointClass = 'text-generation') => ({
+  id: `${file}#generateText:1`,
+  file,
+  class: cls,
+});
+const touchpoints = [
+  tp('src/chat.ts'),
+  tp('src/other.ts'),
+  tp('scripts/judge.ts', 'structured-output'),
+];
+const manifests: Manifest[] = [
+  {
+    dir: '',
+    scripts: {
+      'reflexion:eval': 'pnpm --filter core run reflexion:eval',
+      eval: 'tsx scripts/eval.ts',
+      'judge:audit': 'tsx scripts/judge.ts',
+      evaluate: 'tsx scripts/other.ts',
+    },
+  },
+];
+
+describe('testControls', () => {
+  it('attaches a test to every touchpoint whose file it reaches, two hops away', () => {
+    expect(
+      testControls({
+        touchpoints,
+        graph,
+        tests: ['scripts/unrelated.test.ts', 'src/__tests__/chat.test.ts'],
+      })
+    ).toEqual([
+      {
+        id: 'CL-TEST:src/__tests__/chat.test.ts',
+        rung: 'CL-TEST',
+        file: 'src/__tests__/chat.test.ts',
+        evidence: 'imports src/chat.ts',
+        attachedTo: ['src/chat.ts#generateText:1'],
+      },
+    ]);
+  });
+});
+
+describe('evalControls', () => {
+  it('attaches an eval script whose entry reaches the touchpoint file', () => {
+    expect(
+      evalControls({ touchpoints, graph, manifests, sources: new Map() })
+    ).toEqual([
+      {
+        id: 'CL-EVAL:package.json:eval',
+        rung: 'CL-EVAL',
+        file: 'package.json',
+        evidence: '"eval" runs scripts/eval.ts',
+        attachedTo: ['src/chat.ts#generateText:1'],
+      },
+    ]);
+  });
+
+  it('gives no CL-EVAL to a touchpoint inside the eval entry itself', () => {
+    const own = [tp('scripts/eval.ts')];
+    expect(
+      evalControls({
+        touchpoints: own,
+        graph,
+        manifests,
+        sources: new Map(),
+      })[0].attachedTo
+    ).toEqual([]);
+  });
+});
+
+describe('judgeFiles', () => {
+  it('lists the entry files of eval and audit scripts, sorted', () => {
+    expect(judgeFiles({ manifests })).toEqual([
+      'scripts/eval.ts',
+      'scripts/judge.ts',
+    ]);
+  });
+});
+
+describe('typeControls', () => {
+  const sf = parseSource({
+    path: 'src/t.ts',
+    text: `async function a(model) {
+  const { output } = await generateText({ model });
+  return Schema.safeParse(output.data);
+}
+async function b(model) {
+  const r = await generateText({ model });
+  const go = () => Schema.parse(r);
+  return Other.parse(config);
+}
+async function c(model) {
+  const result = await generateText({ model });
+  if (model) { const result = config; Schema.parse(result); }
+}
+async function d(model) {
+  if (model) { var v = await generateText({ model }); }
+  return Schema.parse(v);
+}
+async function e(model) {
+  class K { static { var w = 2; } }
+  if (model) { var w = await generateText({ model }); }
+  return Schema.parse(w);
+}`,
+  });
+  const sources = new Map([[sf.fileName, sf]]);
+  const at = (line: number, patch: object = {}) => ({
+    id: `src/t.ts#generateText:${line}`,
+    file: 'src/t.ts',
+    line,
+    callee: 'generateText',
+    class: 'text-generation' as TouchpointClass,
+    usesSchema: false,
+    ...patch,
+  });
+
+  it('finds a schema key on structured output and a parse of the result', () => {
+    const found = typeControls({
+      touchpoints: [
+        at(2),
+        at(6, { class: 'structured-output', usesSchema: true }),
+      ],
+      sources,
+    });
+    expect(found.map((c) => `${c.id} ${c.evidence} ${c.attachedTo}`)).toEqual([
+      'CL-TYPE:src/t.ts#generateText:2 safeParse of the result at line 3 src/t.ts#generateText:2',
+      'CL-TYPE:src/t.ts#generateText:6 schema key at the call src/t.ts#generateText:6',
+    ]);
+  });
+
+  it('finds a parse of a var result declared in a nested block (function scope)', () => {
+    expect(
+      typeControls({ touchpoints: [at(15)], sources }).map((c) => c.evidence)
+    ).toEqual(['parse of the result at line 16']);
+    const skipsStatic = typeControls({ touchpoints: [at(20)], sources });
+    expect(skipsStatic.map((c) => c.evidence)).toEqual([
+      'parse of the result at line 21',
+    ]);
+  });
+
+  it('ignores a parse in a nested callback, of another value, or of a shadowing local', () => {
+    expect(typeControls({ touchpoints: [at(6), at(11)], sources })).toEqual([]);
+  });
+});
+
+describe('promptTypeControls', () => {
+  const skill = tp('.ai/skills/s.md', 'prompt');
+  const agent = tp('.claude/agents/a.md', 'prompt');
+  const scripts = {
+    'validate:skills': 'bash scripts/validate-skills.sh',
+    'check:other': 'node scripts/other.mjs .claude',
+    'build:skills': 'node scripts/build.mjs .claude/agents',
+  };
+
+  it('attaches a validate script whose .sh file names the prompt folder', () => {
+    const found = promptTypeControls({
+      touchpoints: [skill, agent, tp('src/x.ts')],
+      manifests: [{ dir: '', scripts }],
+      shellTexts: new Map([
+        ['scripts/validate-skills.sh', 'for f in .ai/skills/*.md'],
+      ]),
+    });
+    expect(
+      found.map((c) => `${c.id}|${c.file}|${c.evidence}|${c.attachedTo}`)
+    ).toEqual([
+      'CL-TYPE:package.json:validate:skills|package.json|"validate:skills" checks .ai/skills|.ai/skills/s.md#generateText:1',
+    ]);
+  });
+});
+
+describe('evalControls for prompts', () => {
+  it('attaches a prompt whose folder the eval entry names in a string', () => {
+    const entry = parseSource({
+      path: 'scripts/eval.ts',
+      text: "const dir = path.join(root, '.ai/skills');",
+    });
+    const [control] = evalControls({
+      touchpoints: [
+        tp('.ai/skills/s.md', 'prompt'),
+        tp('.claude/agents/a.md', 'prompt'),
+      ],
+      graph,
+      manifests,
+      sources: new Map([[entry.fileName, entry]]),
+    });
+    expect(control.attachedTo).toEqual(['.ai/skills/s.md#generateText:1']);
+  });
+});
+
+describe('a root script that runs a package script with --filter', () => {
+  const filtered: Manifest[] = [
+    {
+      dir: '',
+      scripts: {
+        'aristotle:eval': 'pnpm --filter dash run aristotle:eval',
+        'aristotle:audit': 'pnpm --filter dash run aristotle:audit',
+      },
+    },
+    {
+      dir: 'apps/dash',
+      scripts: {
+        'aristotle:eval': 'tsx scripts/aristotle-eval.ts',
+        'aristotle:audit': 'tsx scripts/aristotle-audit.ts',
+      },
+    },
+  ];
+
+  it("is covered by the package's own manifest: one control, both judge files", () => {
+    const controls = evalControls({
+      touchpoints: [],
+      graph,
+      manifests: filtered,
+      sources: new Map(),
+    });
+    expect(controls.map((c) => c.id)).toEqual([
+      'CL-EVAL:apps/dash/package.json:aristotle:eval',
+    ]);
+    expect(judgeFiles({ manifests: filtered })).toEqual([
+      'apps/dash/scripts/aristotle-audit.ts',
+      'apps/dash/scripts/aristotle-eval.ts',
+    ]);
+  });
+});

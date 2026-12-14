@@ -1,0 +1,160 @@
+/**
+ * Every control the detectors find in a target repo (plan E2h), with the
+ * judge rule applied (E-D8, LR6): touchpoints in eval or audit entry files are
+ * judges; a judge earns `CL-JUDGE` only through a calibration record for its
+ * literal model id. P15 (TPR/TNR, computed from labels) and P21 (same-model
+ * judge) are reported per judge. Pure: the caller reads the files.
+ */
+import type ts from 'typescript';
+
+import {
+  type Control,
+  evalControls,
+  judgeFiles,
+  promptTypeControls,
+  testControls,
+  typeControls,
+} from './detect-controls';
+import { ciGateControls, hookControls } from './detect-gates';
+import { importGraph, reaches } from './import-graph';
+import type { Touchpoint } from './inventory-schema';
+import {
+  type CalibrationRecord,
+  calibrationFor,
+  computeRates,
+  judgeControl,
+} from './judge-calibration';
+import type { Manifest } from './package-scripts';
+import type { RepoMeta } from './repo-meta';
+
+export interface Check {
+  id: 'P15' | 'P21';
+  subject: string;
+  computed: boolean;
+  detail: string;
+}
+
+/** Code touchpoints in the entry file of an eval or audit script are judges. */
+export function markJudges({
+  touchpoints,
+  manifests,
+}: {
+  touchpoints: readonly Touchpoint[];
+  manifests: readonly Manifest[];
+}): Touchpoint[] {
+  const judges = new Set(judgeFiles({ manifests }));
+  return touchpoints.map((t): Touchpoint =>
+    t.class !== 'prompt' && judges.has(t.file) ? { ...t, role: 'judge' } : t
+  );
+}
+
+/** P15 for a calibrated judge: TPR and TNR from its labels, only when both
+ * human classes are present (otherwise one rate is undefined). */
+function rateCheck(record: CalibrationRecord, meta: RepoMeta) {
+  const rows = meta.labels.get(record.labelsFile);
+  if (!rows)
+    return {
+      computed: false,
+      detail: `labels ${record.labelsFile} not readable`,
+    };
+  const { tpr, tnr, positives, negatives } = computeRates(rows);
+  if (positives === 0 || negatives === 0)
+    return {
+      computed: false,
+      detail: `${record.modelId}: labels need at least one human-positive and one human-negative row`,
+    };
+  return {
+    computed: true,
+    detail: `${record.modelId}: TPR ${tpr.toFixed(2)}, TNR ${tnr.toFixed(2)} (${positives} positive, ${negatives} negative)`,
+  };
+}
+
+/** `CL-JUDGE` controls and the P15/P21 checks, judge by judge. A judge's
+ * subjects are those its file reaches by import and those its record guards;
+ * P21 compares literal model ids, so it needs no calibration. */
+function judgeResults({
+  touchpoints,
+  meta,
+  graph,
+}: {
+  touchpoints: readonly Touchpoint[];
+  meta: RepoMeta;
+  graph: ReadonlyMap<string, readonly string[]>;
+}) {
+  const controls: Control[] = [];
+  const checks: Check[] = [];
+  for (const judge of touchpoints.filter((t) => t.role === 'judge')) {
+    const found = calibrationFor({ judge, records: meta.calibration });
+    const guards = 'record' in found ? found.record.guards : [];
+    const subjects = touchpoints.filter(
+      (t) =>
+        t.role === 'subject' &&
+        (guards.includes(t.file) ||
+          reaches({ graph, from: judge.file, to: t.file }))
+    );
+    checks.push({
+      id: 'P15',
+      subject: judge.id,
+      ...('record' in found
+        ? rateCheck(found.record, meta)
+        : { computed: false, detail: found.reason }),
+    });
+    for (const target of subjects) {
+      if (judge.modelId !== null && target.modelId === judge.modelId)
+        checks.push({
+          id: 'P21',
+          subject: `${judge.id} → ${target.id}`,
+          computed: true,
+          detail: `same-model judge (${judge.modelId})`,
+        });
+      if (!guards.includes(target.file)) continue;
+      const result = judgeControl({
+        judge,
+        target,
+        records: meta.calibration,
+        labels: meta.labels,
+      });
+      if ('control' in result) controls.push(result.control);
+    }
+  }
+  return { controls, checks };
+}
+
+export function collectControls({
+  touchpoints: found,
+  sources,
+  tests,
+  meta,
+}: {
+  touchpoints: readonly Touchpoint[];
+  /** Parsed code and test files by repo-relative path. */
+  sources: ReadonlyMap<string, ts.SourceFile>;
+  tests: readonly string[];
+  meta: RepoMeta;
+}): { touchpoints: Touchpoint[]; controls: Control[]; checks: Check[] } {
+  const { manifests, hooks, workflows, shellTexts } = meta;
+  const touchpoints = markJudges({ touchpoints: found, manifests });
+  const graph = importGraph([...sources.values()]);
+  const testsFound = testControls({ touchpoints, graph, tests });
+  const tested = new Set(testsFound.flatMap((c) => c.attachedTo));
+  const judged = judgeResults({ touchpoints, meta, graph });
+  const controls = [
+    ...testsFound,
+    ...evalControls({ touchpoints, graph, manifests, sources }),
+    ...typeControls({
+      touchpoints: touchpoints.filter((t) => t.class !== 'prompt'),
+      sources,
+    }),
+    ...promptTypeControls({ touchpoints, manifests, shellTexts }),
+    ...hookControls({ touchpoints, hooks }),
+    ...ciGateControls({
+      touchpoints,
+      workflows,
+      manifests,
+      tested,
+      shellTexts,
+    }),
+    ...judged.controls,
+  ].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return { touchpoints, controls, checks: judged.checks };
+}
