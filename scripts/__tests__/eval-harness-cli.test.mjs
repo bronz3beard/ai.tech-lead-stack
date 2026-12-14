@@ -168,3 +168,34 @@ test('summary rejects a --max-bytes that is not a positive integer (exit 2)', ()
   assert.equal(r.status, 2, r.stderr);
   assert.match(r.stderr, /--max-bytes: /);
 });
+
+test('show prints one touchpoint subgraph from the latest graph', () => {
+  assert.equal(run('run', '--root', target, '--now', NOW).status, 0);
+  const id = 'chat.ts#generateText:1';
+  const r = run('show', id, '--root', target, '--max-bytes', '4000');
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(Buffer.byteLength(r.stdout.trimEnd()) <= 4000, r.stdout);
+  const out = JSON.parse(r.stdout);
+  const graph = JSON.parse(fs.readFileSync(graphFile, 'utf8'));
+  assert.deepEqual(out.touchpoint, graph.touchpoints[0]);
+  const gaps = graph.gaps.filter((g) => g.touchpointId === id);
+  assert.deepEqual(out.gaps, gaps.slice(0, out.gaps.length));
+  assert.ok(out.gaps.length > 0);
+});
+
+for (const [name, args, message] of [
+  [
+    'an unknown touchpoint',
+    ['show', 'nope.ts#x:1'],
+    /no touchpoint nope\.ts#x:1/,
+  ],
+  ['show without an id', ['show'], /usage: eval-harness/],
+]) {
+  test(`${name} exits 2`, () => {
+    assert.equal(run('run', '--root', target, '--now', NOW).status, 0);
+    const r = run(...args, '--root', target);
+    assert.equal(r.status, 2, r.stderr);
+    assert.match(r.stderr, message);
+    assert.equal(r.stdout, '');
+  });
+}

@@ -1,11 +1,11 @@
 /** The eval-harness CLI, run by `scripts/eval-harness.sh`. Exit codes: 0 ok,
  * 2 usage or environment (bad command, flag, model class, `--now` or
  * `--max-bytes`; the ladder is unreadable, invalid or lacks a required-controls
- * rung; no `graph.json` to summarise), 3 the ladder has no active rungs, 41 the
+ * rung; no `graph.json` to read; an unknown touchpoint), 3 the ladder has no active rungs, 41 the
  * output cannot fit `--max-bytes`. `inventory` prints; `run` writes
  * `graph.json` and `report.md` under the target's
- * `.ai/output/eval-harness/<date>/`; `summary` prints the latest ranked gaps,
- * byte-capped (LR4). No model, network or child process (LR2). */
+ * `.ai/output/eval-harness/<date>/`; `summary` prints the latest ranked gaps and
+ * `show <touchpointId>` one touchpoint's subgraph, both byte-capped (LR4). No model, network or child process (LR2). */
 import { readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -29,8 +29,8 @@ import {
 
 const stackRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const USAGE =
-  'usage: eval-harness inventory|run|summary [--root <dir>] [--model-class small|mid|large] [--ladder <path>] [--now <iso datetime>] [--max-bytes <n>]';
-const COMMANDS = ['inventory', 'run', 'summary'] as const;
+  'usage: eval-harness inventory|run|summary|show <touchpointId> [--root <dir>] [--model-class small|mid|large] [--ladder <path>] [--now <iso datetime>] [--max-bytes <n>]';
+const COMMANDS = ['inventory', 'run', 'summary', 'show'] as const;
 
 /** An expected failure: the message on stderr, then exit `code`. */
 function fail(code: 2 | 3 | 41, message: string): never {
@@ -52,8 +52,11 @@ function parseOptions(args: string[]) {
       options,
       allowPositionals: true,
     });
-    const command = COMMANDS.find((c) => positionals.join(' ') === c);
-    if (command) return { command, values };
+    const [name, ...rest] = positionals;
+    const command = COMMANDS.find((c) => c === name);
+    const arity = command === 'show' ? 1 : 0;
+    if (command && rest.length === arity)
+      return { command, values, touchpointId: rest[0] };
   } catch (error) {
     fail(2, `${(error as Error).message}\n${USAGE}`);
   }
@@ -126,16 +129,56 @@ async function summary(root: string, maxBytes: number) {
     checks: graph.checks,
     couldNotSee: graph.couldNotSee,
   };
-  const dropOrder = ['gaps', 'checks', 'couldNotSee'];
+  printCapped({
+    value,
+    maxBytes,
+    dropOrder: ['gaps', 'checks', 'couldNotSee'],
+  });
+}
+
+/** One touchpoint with its gaps, controls, checks and linked nodes. */
+async function show({
+  root,
+  id,
+  maxBytes,
+}: {
+  root: string;
+  id: string;
+  maxBytes: number;
+}) {
+  const graph = await readLatestGraph(root).catch((error: Error) =>
+    fail(2, error.message)
+  );
+  const touchpoint = graph.touchpoints.find((t) => t.id === id);
+  if (!touchpoint) fail(2, `show: no touchpoint ${id} in the latest graph`);
+  const linked = new Set(
+    graph.edges.filter((e) => e.to === id).map((e) => e.from)
+  );
+  const value = {
+    generatedAt: graph.generatedAt,
+    mode: graph.mode,
+    touchpoint,
+    gaps: graph.gaps.filter((g) => g.touchpointId === id),
+    controls: graph.controls.filter((c) => c.attachedTo.includes(id)),
+    checks: graph.checks.filter((c) => c.subject === id),
+    findings: graph.findings.filter((f) => linked.has(f.id)),
+    retroEntries: graph.retroEntries.filter((r) => linked.has(r.id)),
+  };
+  const dropOrder = ['retroEntries', 'findings', 'controls', 'checks', 'gaps'];
+  printCapped({ value, maxBytes, dropOrder });
+}
+
+/** Prints capped JSON; exits 41 when the fixed fields alone exceed the cap. */
+function printCapped(input: Parameters<typeof capJson>[0]) {
   try {
-    process.stdout.write(`${capJson({ value, maxBytes, dropOrder })}\n`);
+    process.stdout.write(`${capJson(input)}\n`);
   } catch (error) {
     if (error instanceof CapExceeded) fail(41, error.message);
     throw error;
   }
 }
 
-const { command, values } = parseOptions(process.argv.slice(2));
+const { command, values, touchpointId } = parseOptions(process.argv.slice(2));
 const root = path.resolve(values.root);
 const mode = await resolveMode(values['model-class']);
 process.stderr.write(`mode: ${mode}\n`);
@@ -145,6 +188,10 @@ if (command === 'inventory') {
   process.stdout.write(`${JSON.stringify(inventory, null, 2)}\n`);
 } else if (command === 'summary') {
   await summary(root, maxBytesOf(values['max-bytes']));
+} else if (command === 'show') {
+  if (touchpointId === undefined) fail(2, USAGE);
+  const maxBytes = maxBytesOf(values['max-bytes']);
+  await show({ root, id: touchpointId, maxBytes });
 } else {
   const now = runDate(values.now);
   try {
