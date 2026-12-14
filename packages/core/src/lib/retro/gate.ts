@@ -1,6 +1,6 @@
-import { appendFile } from 'node:fs/promises';
+import { appendFile, readFile } from 'node:fs/promises';
 
-import { renderDraft } from './issue-draft';
+import { renderDraft, titlesIn } from './issue-draft';
 import { ProposalsFileSchema, type ProposalsFile } from './proposal-schema';
 import { readValid, refused } from './retro-files';
 
@@ -21,8 +21,9 @@ type Answer = (typeof ANSWERS)[number];
 
 /**
  * Shows each proposal's exact issue draft and asks until the human types approve, reject or skip.
- * The approved drafts are appended to the inbox once, at the end, under
- * `## retro <date> <runId>`; the inbox is never rewritten.
+ * An approved title the inbox already holds is skipped. The approved drafts
+ * are appended to the inbox once, at the end, under `## retro <date> <runId>`;
+ * the inbox is never rewritten.
  */
 export async function runGate({
   proposals,
@@ -37,6 +38,11 @@ export async function runGate({
   ask: (question: string) => Promise<string>;
   show: (text: string) => void;
 }): Promise<string> {
+  const before = await readFile(inbox, 'utf8').catch((error) => {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return '';
+    throw error;
+  });
+  const titles = new Set(titlesIn(before));
   const count = { approve: 0, reject: 0, skip: 0 };
   const drafts: string[] = [];
   for (const item of proposals.items) {
@@ -46,8 +52,13 @@ export async function runGate({
     while (!ANSWERS.includes(answer as Answer)) {
       answer = (await ask('Type approve, reject or skip: ')).trim();
     }
+    if (answer === 'approve' && titles.has(item.title)) {
+      show(`Already in the inbox, skipped: ${item.title}`);
+      answer = 'skip';
+    }
     count[answer as Answer] += 1;
     if (answer !== 'approve') continue;
+    titles.add(item.title);
     drafts.push(draft);
   }
   if (drafts.length > 0) {

@@ -110,4 +110,14 @@ describe('runGate', () => {
       `existing\n\n## retro 2026-12-13 r1\n\n${drafts[0]}`
     );
   });
+
+  it('skips an approved title the inbox already holds, and then writes nothing', async () => {
+    const before = `\`\`\`bash\ngh issue create --title "${RULE_ITEM.title}" --body "x"\n\`\`\`\n`;
+    await writeFile(INBOX, before);
+    const result = await gate([RULE_ITEM], ['approve']);
+    expect(result.summary).toBe(
+      'approved 0, rejected 0, skipped 1; nothing else written'
+    );
+    expect(result.inbox).toBe(before);
+  });
 });
