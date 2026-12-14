@@ -101,3 +101,47 @@ export async function readFindingsSources(root: string): Promise<{
   }
   return { sources, findings };
 }
+
+const aiImpactSchema = z.looseObject({
+  generatedAt: z.string().min(1),
+  sufficient: z.boolean(),
+  deltas: z.looseObject({ git: z.record(z.string(), z.unknown()) }),
+});
+
+/** The latest ai-impact `report.json`, narrowly: when, whether the sample was
+ * sufficient, which git deltas exist. It is repo-level (no per-file data), so
+ * it adds no edge and changes no priority. */
+export async function readAiImpact(root: string): Promise<{
+  source: SourceStatus;
+  summary: {
+    generatedAt: string;
+    sufficient: boolean;
+    gitDeltas: string[];
+  } | null;
+}> {
+  const id = 'ai-impact-baseline';
+  const command =
+    './.ai/rtk-run run ai-impact-baseline (in the stack repo: node scripts/ai-impact-baseline.mjs)';
+  const file = await latestDated({
+    root,
+    dir: '.ai/output/ai-impact',
+    name: 'report.json',
+  });
+  const text = file ? await readIfPresent(root, file) : null;
+  if (file === null || text === null)
+    return {
+      source: { id, status: 'not-run', file: null, command, errors: [] },
+      summary: null,
+    };
+  const { generatedAt, sufficient, deltas } = aiImpactSchema.parse(
+    JSON.parse(text)
+  );
+  return {
+    source: { id, status: 'ok', file, command: null, errors: [] },
+    summary: {
+      generatedAt,
+      sufficient,
+      gitDeltas: Object.keys(deltas.git).sort(),
+    },
+  };
+}

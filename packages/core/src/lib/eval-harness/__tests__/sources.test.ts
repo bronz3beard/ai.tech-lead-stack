@@ -2,7 +2,12 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { latestDated, readFindingsSources, readIfPresent } from '../sources';
+import {
+  latestDated,
+  readAiImpact,
+  readFindingsSources,
+  readIfPresent,
+} from '../sources';
 
 const finding = (source: string, id: string) => ({
   id,
@@ -99,5 +104,53 @@ describe('latestDated', () => {
   it('gives null for a missing folder, and readIfPresent null for a missing file', async () => {
     expect(await latestDated({ root, dir: 'none', name: 'f.json' })).toBeNull();
     expect(await readIfPresent(root, 'out/2026-12-13/f.json')).toBeNull();
+  });
+});
+
+describe('readAiImpact', () => {
+  let root: string;
+  beforeAll(async () => {
+    root = await mkdtemp(path.join(os.tmpdir(), 'eh-impact-'));
+  });
+  afterAll(() => rm(root, { recursive: true, force: true }));
+  const report = '.ai/output/ai-impact/2026-12-13/report.json';
+
+  it('is not-run, with both commands, when there is no report', async () => {
+    expect(await readAiImpact(root)).toEqual({
+      source: {
+        id: 'ai-impact-baseline',
+        status: 'not-run',
+        file: null,
+        command:
+          './.ai/rtk-run run ai-impact-baseline (in the stack repo: node scripts/ai-impact-baseline.mjs)',
+        errors: [],
+      },
+      summary: null,
+    });
+  });
+
+  it('reads only generatedAt, sufficient and the git delta names', async () => {
+    await mkdir(path.join(root, path.dirname(report)), { recursive: true });
+    const deltas = {
+      git: { commitsPerWeek: { before: 1, after: 2 } },
+      github: {},
+    };
+    await writeFile(
+      path.join(root, report),
+      JSON.stringify({
+        generatedAt: '2026-12-13T00:00:00Z',
+        sufficient: false,
+        deltas,
+        repo: { dir: '/x' },
+      })
+    );
+    expect(await readAiImpact(root)).toMatchObject({
+      source: { status: 'ok', file: report },
+      summary: {
+        generatedAt: '2026-12-13T00:00:00Z',
+        sufficient: false,
+        gitDeltas: ['commitsPerWeek'],
+      },
+    });
   });
 });
