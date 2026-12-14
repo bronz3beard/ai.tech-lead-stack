@@ -113,11 +113,21 @@ describe('reviewWarning', () => {
 
 describe(`the committed ${LADDER_REPO_PATH}`, () => {
   const file = path.resolve(__dirname, '../../../../../..', LADDER_REPO_PATH);
-  it('parses and holds the seven seed rungs, all proposed', () => {
-    const seed = ladderSchema.parse(JSON.parse(readFileSync(file, 'utf8')));
+  // Statuses change as the owner activates rungs (H1), so only what can never
+  // change is pinned: rungs are never deleted, and the schema already requires
+  // approvedBy/approvedAt on every active rung.
+  it('parses and still holds the seven seed rungs with their order', () => {
+    const ladder = ladderSchema.parse(JSON.parse(readFileSync(file, 'utf8')));
+    const order = new Map(ladder.rungs.map((r) => [r.id, r.order]));
     const ids = 'CAPABILITY TYPE TEST GATE EVAL JUDGE HUMAN'.split(' ');
-    expect(seed.rungs.map((r) => r.id)).toEqual(ids.map((id) => `CL-${id}`));
-    expect(seed.rungs.map((r) => r.order)).toEqual([5, 10, 20, 30, 40, 50, 60]);
-    expect(seed.rungs.every((r) => r.status === 'proposed')).toBe(true);
+    expect(ids.map((id) => order.get(`CL-${id}`))).toEqual([
+      5, 10, 20, 30, 40, 50, 60,
+    ]);
+  });
+
+  it('keeps CL-CAPABILITY proposed (report section 6.2)', () => {
+    const ladder = ladderSchema.parse(JSON.parse(readFileSync(file, 'utf8')));
+    const capability = ladder.rungs.find((r) => r.id === 'CL-CAPABILITY');
+    expect(capability?.status).toBe('proposed');
   });
 });

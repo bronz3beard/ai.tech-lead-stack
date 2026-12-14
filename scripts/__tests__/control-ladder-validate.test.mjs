@@ -31,12 +31,17 @@ const validate = (file, today = '2026-12-13') =>
   run('validate', '--file', file, '--today', today, '--base-file', seedFile);
 
 describe('control-ladder.sh validate', () => {
-  test('the seed exits 0 with the summary line', () => {
+  test('the committed ladder exits 0 with the summary line', () => {
+    // The owner activates rungs over time, so the counts come from the file.
+    const count = (status) =>
+      seed.rungs.filter((r) => r.status === status).length;
     const { code, out } = validate(seedFile);
     assert.equal(code, 0);
-    assert.match(
-      out,
-      /control ladder valid: 7 rungs \(0 active, 7 proposed, 0 retired\)/
+    assert.ok(
+      out.includes(
+        `control ladder valid: ${seed.rungs.length} rungs (${count('active')} active, ${count('proposed')} proposed, ${count('retired')} retired)`
+      ),
+      out
     );
   });
 
