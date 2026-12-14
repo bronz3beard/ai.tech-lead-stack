@@ -27,6 +27,7 @@ policies:
   - user-sovereignty
   - diagnosis-first
   - four-pillars
+  - findings-file
 ---
 
 # Clean Code & SOLID Auditor
@@ -134,3 +135,6 @@ verifies the implement phase in an IDE/MCP agent.
 
 - **On Pass:** Proceed to `pr-automator`.
 - **On Fail:** Return to `planning-expert` for a structural refactoring plan.
+- **Findings file:** in write mode, after the SOLID gates and before any
+  implement step, leave `findings.json` per the `findings-file` policy
+  (`source: clean-code`), with severity from its rubric.
