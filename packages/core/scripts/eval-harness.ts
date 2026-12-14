@@ -1,21 +1,28 @@
 /** The eval-harness CLI, run by `scripts/eval-harness.sh`. Exit codes: 0 ok,
- * 2 usage or environment (bad command, flag or model class; the ladder is
- * unreadable or invalid), 3 the ladder has no active rungs. Reads files only:
- * no model, network or child process (LR2). */
+ * 2 usage or environment (bad command, flag, model class or `--now`; the
+ * ladder is unreadable, invalid or lacks a required-controls rung), 3 the
+ * ladder has no active rungs. `inventory` prints; `run` writes `graph.json`
+ * under the target's `.ai/output/eval-harness/<date>/`. No model, network or
+ * child process (LR2). */
 import { readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
+import { z } from 'zod';
+
 import { LADDER_REPO_PATH } from '../src/lib/control-ladder/control-ladder-schema';
 import { readLadderFile } from '../src/lib/control-ladder/ladder-file';
 import { buildInventory } from '../src/lib/eval-harness/inventory';
 import { resolveModelClass } from '../src/lib/eval-harness/model-class';
+import { assertTableIdsInLadder } from '../src/lib/eval-harness/required-controls';
+import { runHarness, writeGraph } from '../src/lib/eval-harness/run-harness';
 
 const stackRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const USAGE =
-  'usage: eval-harness inventory [--root <dir>] [--model-class small|mid|large] [--ladder <path>]';
+  'usage: eval-harness inventory|run [--root <dir>] [--model-class small|mid|large] [--ladder <path>] [--now <iso datetime>]';
+const COMMANDS = ['inventory', 'run'] as const;
 
 /** An expected failure: the message on stderr, then exit `code`. */
 function fail(code: 2 | 3, message: string): never {
@@ -28,10 +35,16 @@ function parseOptions(args: string[]) {
     root: { type: 'string', default: process.cwd() },
     'model-class': { type: 'string' },
     ladder: { type: 'string', default: path.join(stackRoot, LADDER_REPO_PATH) },
+    now: { type: 'string' },
   } as const;
   try {
-    const parsed = parseArgs({ args, options, allowPositionals: true });
-    if (parsed.positionals.join(' ') === 'inventory') return parsed.values;
+    const { positionals, values } = parseArgs({
+      args,
+      options,
+      allowPositionals: true,
+    });
+    const command = COMMANDS.find((c) => positionals.join(' ') === c);
+    if (command) return { command, values };
   } catch (error) {
     fail(2, `${(error as Error).message}\n${USAGE}`);
   }
@@ -63,6 +76,14 @@ async function resolveMode(flag: string | undefined) {
   }
 }
 
+/** The run's clock: `--now` (ISO datetime with offset) or the current time. */
+function runDate(now: string | undefined): Date {
+  if (now === undefined) return new Date();
+  if (!z.iso.datetime({ offset: true }).safeParse(now).success)
+    fail(2, `--now: not an ISO datetime with offset: ${now}\n${USAGE}`);
+  return new Date(now);
+}
+
 /** The ladder must parse and have an active rung before anything runs. */
 async function checkLadder(file: string) {
   const ladder = await readLadderFile(file).catch((error: Error) =>
@@ -71,12 +92,24 @@ async function checkLadder(file: string) {
   if (!ladder.rungs.some((rung) => rung.status === 'active')) {
     fail(3, `${file}: no active rungs; run H1`);
   }
+  return ladder;
 }
 
-const values = parseOptions(process.argv.slice(2));
+const { command, values } = parseOptions(process.argv.slice(2));
 const mode = await resolveMode(values['model-class']);
 process.stderr.write(`mode: ${mode}\n`);
-await checkLadder(values.ladder);
+const ladder = await checkLadder(values.ladder);
 const root = path.resolve(values.root);
-const inventory = await buildInventory({ root, mode });
-process.stdout.write(`${JSON.stringify(inventory, null, 2)}\n`);
+if (command === 'inventory') {
+  const inventory = await buildInventory({ root, mode });
+  process.stdout.write(`${JSON.stringify(inventory, null, 2)}\n`);
+} else {
+  const now = runDate(values.now);
+  try {
+    assertTableIdsInLadder(ladder);
+  } catch (error) {
+    fail(2, `ladder: ${(error as Error).message}`);
+  }
+  const graph = await runHarness({ root, mode, ladder, now });
+  process.stdout.write(`graph: ${await writeGraph({ root, graph, now })}\n`);
+}

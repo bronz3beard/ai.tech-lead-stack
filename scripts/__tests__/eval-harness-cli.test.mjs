@@ -88,3 +88,42 @@ for (const [name, text] of [
     assert.equal(r.stdout, '');
   });
 }
+
+// E2h: `run` writes graph.json under the dated output folder.
+const NOW = '2026-12-14T09:30:00Z';
+const graphFile = path.join(
+  target,
+  '.ai/output/eval-harness/2026-12-14/graph.json'
+);
+
+test('run --now twice writes a byte-identical graph.json', () => {
+  const first = run('run', '--root', target, '--now', NOW);
+  assert.equal(first.status, 0, first.stderr);
+  assert.equal(first.stdout, `graph: ${graphFile}\n`);
+  const bytes = fs.readFileSync(graphFile);
+  const second = run('run', '--root', target, '--now', NOW);
+  assert.equal(second.status, 0, second.stderr);
+  assert.deepEqual(fs.readFileSync(graphFile), bytes);
+  assert.equal(JSON.parse(bytes).generatedAt, '2026-12-14T09:30:00.000Z');
+});
+
+for (const [name, args, message] of [
+  ['an unknown run flag', ['run', '--nope'], /usage: eval-harness/],
+  ['a bad --now', ['run', '--now', 'yesterday'], /--now: /],
+]) {
+  test(`${name} is a usage error (exit 2)`, () => {
+    const r = run(...args, '--root', target);
+    assert.equal(r.status, 2, r.stderr);
+    assert.match(r.stderr, message);
+    assert.equal(r.stdout, '');
+  });
+}
+
+test('a ladder missing a required-controls rung exits 2', () => {
+  const file = path.join(target, 'no-eval.json');
+  const rungs = seed.rungs.filter((r) => r.id !== 'CL-EVAL');
+  fs.writeFileSync(file, JSON.stringify({ ...seed, rungs }));
+  const r = run('run', '--root', target, '--ladder', file, '--now', NOW);
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /missing from the ladder: CL-EVAL/);
+});
