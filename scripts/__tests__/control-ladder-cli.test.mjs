@@ -95,8 +95,9 @@ test('in a terminal, a missing git user.name is exit 2', bsdScript, () => {
 test('in a terminal, no answer writes nothing', bsdScript, () => {
   const home = tempHome();
   fs.writeFileSync(path.join(home, '.gitconfig'), '[user]\n\tname = Owner\n');
-  const r = runInTerminal(home, 'activate', 'CL-TYPE');
+  // CL-CAPABILITY stays proposed on the committed ladder (section 6.2).
+  const r = runInTerminal(home, 'activate', 'CL-CAPABILITY');
   assert.equal(r.status, 1, r.stdout);
-  assert.match(r.stdout, /"id": "CL-TYPE"/);
+  assert.match(r.stdout, /"id": "CL-CAPABILITY"/);
   assert.equal(r.same, true);
 });
