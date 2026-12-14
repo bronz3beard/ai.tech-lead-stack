@@ -133,12 +133,39 @@ describe('modelIdOf', () => {
 });
 
 describe('classifyProvider, cases a reviewer found (E1c.4)', () => {
+  const dyn = ['unknown', 'dynamic', candidates];
   const unknown = ['openai-compatible', 'unknown', null];
   const openai = "import { createOpenAI } from '@ai-sdk/openai';";
+  const anthropic = "import { createAnthropic } from '@ai-sdk/anthropic';";
   it.each([
     ['a shorthand baseURL', [openai, 'createOpenAI({ baseURL })(id)'], unknown],
     ['a spread', [openai, 'createOpenAI({ ...opts })(id)'], unknown],
     ['options in a variable', [openai, 'createOpenAI(opts)(id)'], unknown],
+    [
+      'a let binding',
+      [anthropic, 'let a = createAnthropic({});', 'a(id)'],
+      dyn,
+    ],
+    [
+      'a parameter shadowing a const',
+      [anthropic, 'const a = createAnthropic({});', 'function f(a) {', 'a(id)'],
+      dyn,
+    ],
+    [
+      'a const in another function',
+      [anthropic, 'function g() { const a = createAnthropic({}); }', 'a(id)'],
+      dyn,
+    ],
+    [
+      'a local const shadowing an import',
+      [
+        "import { anthropic } from '@ai-sdk/anthropic';",
+        'function f() {',
+        'const anthropic = pick();',
+        'anthropic(id)',
+      ],
+      dyn,
+    ],
   ])('%s', (_label, lines, expected) => {
     const head = lines.slice(0, -1);
     const close = head.some((l) => l.endsWith('{')) ? '}' : '';

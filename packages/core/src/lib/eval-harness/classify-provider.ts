@@ -74,6 +74,39 @@ function created(provider: string, call: ts.CallExpression): Candidate {
   };
 }
 
+/**
+ * What `id` refers to at its use, nearest enclosing scope first: the
+ * initializer of a `const`; null for any other binding (`let`, `var`, a
+ * parameter, a function); undefined when no local binding exists (an import).
+ */
+function bindingOf(id: ts.Identifier): ts.Expression | null | undefined {
+  for (let n: ts.Node | undefined = id.parent; n; n = n.parent) {
+    if (
+      ts.isFunctionLike(n) &&
+      n.parameters.some((p) => p.name.getText() === id.text)
+    )
+      return null;
+    if (!ts.isBlock(n) && !ts.isSourceFile(n) && !ts.isModuleBlock(n)) continue;
+    for (const st of n.statements) {
+      if (ts.isVariableStatement(st)) {
+        const d = st.declarationList.declarations.find(
+          (d) => ts.isIdentifier(d.name) && d.name.text === id.text
+        );
+        if (d)
+          return st.declarationList.flags & ts.NodeFlags.Const
+            ? (d.initializer ?? null)
+            : null;
+      }
+      if (
+        (ts.isFunctionDeclaration(st) || ts.isClassDeclaration(st)) &&
+        st.name?.text === id.text
+      )
+        return null;
+    }
+  }
+  return undefined;
+}
+
 /** The model factory an expression stands for, following one `const`. */
 function factoryOf(sf: ts.SourceFile, expr: ts.Expression): Candidate | null {
   const imports = factoryImports(sf);
@@ -86,23 +119,14 @@ function factoryOf(sf: ts.SourceFile, expr: ts.Expression): Candidate | null {
   const target = ts.isPropertyAccessExpression(expr) ? expr.expression : expr;
   if (ts.isCallExpression(target)) return createdBy(target);
   if (!ts.isIdentifier(target)) return null;
-  const f = imports.get(target.text);
-  if (f && !f.create)
-    return { name: f.provider as Candidate['name'], locality: 'cloud' };
-  let found: Candidate | null = null;
-  const visit = (node: ts.Node): void => {
-    if (
-      ts.isVariableDeclaration(node) &&
-      ts.isIdentifier(node.name) &&
-      node.name.text === target.text &&
-      node.initializer &&
-      ts.isCallExpression(node.initializer)
-    )
-      found ??= createdBy(node.initializer);
-    ts.forEachChild(node, visit);
-  };
-  visit(sf);
-  return found;
+  const init = bindingOf(target);
+  if (init === undefined) {
+    const f = imports.get(target.text);
+    return f && !f.create
+      ? { name: f.provider as Candidate['name'], locality: 'cloud' }
+      : null;
+  }
+  return init && ts.isCallExpression(init) ? createdBy(init) : null;
 }
 
 export function classifyProvider({
