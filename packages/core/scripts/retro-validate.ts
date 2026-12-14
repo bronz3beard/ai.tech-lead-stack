@@ -3,7 +3,9 @@
  *   pass <file>   one model pass (CategoryPass): exit 0 valid, 1 invalid (one ::error per issue),
  *                 3 refused (the file is not under .dev-team, is reached through a symlink, or git
  *                 does not ignore it); any other use exits 2.
- *   assemble <digest.json> -o <out>   (R5c) the first 5 digest candidates, renumbered; 3 as above.
+ *   assemble <digest.json> -o <out>   (R5c) the proposals file from the digest candidates in a
+ *                 fixed order (see rank); the first 5, renumbered RP-01…; exit 3 when <out> is
+ *                 refused as above.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -14,6 +16,8 @@ import {
   CategoryPassSchema,
   ProposalItemSchema,
   ProposalsFileSchema,
+  RETRO_CATEGORIES,
+  type ProposalItem,
 } from '../src/lib/retro/proposal-schema';
 
 const USAGE =
@@ -75,6 +79,11 @@ async function pass(file: string): Promise<number> {
   return 0;
 }
 
+/** Mechanical before judgement, then the category order of retro plan §1.1. */
+const rank = (item: ProposalItem) =>
+  (item.classification === 'mechanical' ? 0 : RETRO_CATEGORIES.length) +
+  RETRO_CATEGORIES.indexOf(item.category);
+
 async function assemble(args: string[]): Promise<number> {
   const [digestFile, flag, out, ...extra] = args;
   if (!digestFile || flag !== '-o' || !out || extra.length > 0) return usage();
@@ -82,7 +91,8 @@ async function assemble(args: string[]): Promise<number> {
   if (!digest) return 1;
   if (await refused(out)) return 3;
   const pool = digest.candidates;
-  const items = [...pool].slice(0, 5).map((item, i) => ({
+  const sorted = [...pool].sort((a, b) => rank(a) - rank(b)); // stable: ties keep input order
+  const items = sorted.slice(0, 5).map((item, i) => ({
     ...item,
     id: `RP-${String(i + 1).padStart(2, '0')}`,
   }));

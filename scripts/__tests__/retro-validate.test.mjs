@@ -132,7 +132,7 @@ const readOut = (dir) =>
   JSON.parse(fs.readFileSync(path.join(dir, OUT), 'utf8'));
 
 describe('retro-validate.sh assemble', () => {
-  test('script-only: 5 of the candidates kept, renumbered', () => {
+  test('script-only: mechanical first, then category order; 5 kept, renumbered', () => {
     const dir = repo();
     write(dir, DIGEST, SCRIPT_ONLY);
     const { code, out } = run(dir, ['assemble', DIGEST, '-o', OUT]);
@@ -140,14 +140,28 @@ describe('retro-validate.sh assemble', () => {
     assert.match(out, /^proposals: 5 items \(1 dropped\)$/m);
     const file = readOut(dir);
     assert.deepEqual(
-      file.items.map((i) => i.id),
-      ['RP-01', 'RP-02', 'RP-03', 'RP-04', 'RP-05']
+      file.items.map((i) => `${i.id} ${i.classification} ${i.category}`),
+      [
+        'RP-01 mechanical navigation',
+        'RP-02 mechanical plan-quality',
+        'RP-03 mechanical handoff',
+        'RP-04 judgement navigation',
+        'RP-05 judgement gate-friction',
+      ]
     );
     assert.deepEqual(
       [file.mode, file.runId, file.runKind],
       ['script-only', 'r1', 'dev-team']
     );
     assert.ok(file.items.every((i) => i.source === 'rule'));
+  });
+
+  test('a digest of another schema version exits 1', () => {
+    const dir = repo();
+    write(dir, DIGEST, { ...JSON.parse(SCRIPT_ONLY), schemaVersion: 2 });
+    const { code, err } = run(dir, ['assemble', DIGEST, '-o', OUT]);
+    assert.equal(code, 1);
+    assert.match(err, /schemaVersion/);
   });
 
   test('an -o path git does not ignore exits 3 and writes nothing', () => {
