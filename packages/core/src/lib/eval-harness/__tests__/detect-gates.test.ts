@@ -125,7 +125,13 @@ describe('ciGateControls', () => {
     { dir: 'packages/core', scripts: { 'test:unit': 'jest' } },
     {
       dir: '.claude',
+      name: 'cfg',
       scripts: { 'validate:agents': 'node v.mjs .claude/agents' },
+    },
+    {
+      dir: 'tools',
+      name: 'other',
+      scripts: { 'validate:agents': 'node v.mjs' },
     },
   ];
   const wf = (file: string, pullRequest: boolean, runs: string[]) => ({
@@ -176,11 +182,18 @@ describe('ciGateControls', () => {
     ]);
   });
 
-  it("finds a prompt's check script in its own package through --filter", () => {
-    expect(
-      gates([wf('ci.yml', true, ['pnpm --filter cfg run validate:agents'])])
-    ).toEqual([
+  it('reads a --filter step from the package it selects, and a plain step from the root', () => {
+    const run = (step: string) => gates([wf('ci.yml', true, [step])]);
+    expect(run('pnpm --filter cfg run validate:agents')).toEqual([
       'CL-GATE:ci.yml | pull_request runs "validate:agents" | .claude/agents/a.md#generateText:1',
     ]);
+    for (const step of [
+      'pnpm --filter other run validate:agents',
+      'pnpm run validate:agents',
+      'pnpm -F nope validate:agents',
+    ])
+      expect(run(step)).toEqual([
+        'CL-GATE:ci.yml | pull_request runs no test runner | ',
+      ]);
   });
 });

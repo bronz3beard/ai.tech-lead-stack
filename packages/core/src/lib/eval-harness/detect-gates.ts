@@ -11,7 +11,7 @@ import { z } from 'zod';
 
 import { CHECK_KEY, type Control, scriptText } from './detect-controls';
 import type { Touchpoint } from './inventory-schema';
-import { aliasNames, expandAlias, type Manifest } from './package-scripts';
+import { aliasCalls, expandAlias, type Manifest } from './package-scripts';
 
 export type Workflow =
   | { file: string; pullRequest: boolean; runs: string[] }
@@ -140,8 +140,8 @@ const packageOf = (manifests: readonly Manifest[], file: string) =>
  * attached when a `pull_request` step runs a test runner, after one level of
  * script aliases from the root and the touchpoint's own package. A prompt is
  * attached when a `pull_request` step runs a `validate*`, `lint*` or
- * `check*` script (of its package or the root) whose text names the
- * prompt's folder (as `CL-TYPE`). */
+ * `check*` script whose text names the prompt's folder (as `CL-TYPE`), read
+ * from the package the step's `--filter` selects, else from the root. */
 export function ciGateControls({
   touchpoints,
   workflows,
@@ -157,19 +157,28 @@ export function ciGateControls({
 }): Control[] {
   const code = touchpoints.filter((t) => tested.has(t.id));
   const prompts = touchpoints.filter((t) => t.class === 'prompt');
-  /** Prompts whose check script `name` (in the prompt's own package, then
-   * the root) names their folder. */
-  const checked = (name: string) =>
-    CHECK_KEY.test(name)
-      ? prompts.filter((p) =>
-          [packageOf(manifests, p.file), ''].some((dir) => {
-            const own = manifests.find((m) => m.dir === dir)?.scripts[name];
-            if (own === undefined) return false;
-            const text = scriptText({ manifests, dir, text: own, shellTexts });
-            return text.includes(path.posix.dirname(p.file));
-          })
-        )
-      : [];
+  /** The manifest a step runs in: the one `--filter` selects (by name or
+   * folder), else the root. */
+  const selected = (filter: string | null) =>
+    manifests.find((m) =>
+      filter === null
+        ? m.dir === ''
+        : m.name === filter || m.dir === path.posix.normalize(filter)
+    );
+  /** Prompts whose folder the selected package's check script names. */
+  const checked = ({
+    name,
+    filter,
+  }: {
+    name: string;
+    filter: string | null;
+  }) => {
+    const m = selected(filter);
+    const own = m?.scripts[name];
+    if (!m || own === undefined || !CHECK_KEY.test(name)) return [];
+    const text = scriptText({ manifests, dir: m.dir, text: own, shellTexts });
+    return prompts.filter((p) => text.includes(path.posix.dirname(p.file)));
+  };
   return workflows
     .flatMap((wf) => {
       if ('error' in wf) return [];
@@ -180,9 +189,9 @@ export function ciGateControls({
           '',
           ...code.map((t) => packageOf(manifests, t.file)),
         ]);
-        for (const name of aliasNames(run)) {
-          const named = checked(name);
-          if (named.length > 0) runners.add(`"${name}"`);
+        for (const call of aliasCalls(run)) {
+          const named = checked(call);
+          if (named.length > 0) runners.add(`"${call.name}"`);
           for (const p of named) hit.add(p.id);
         }
         for (const dir of dirs) {
