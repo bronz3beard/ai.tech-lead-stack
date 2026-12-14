@@ -45,6 +45,14 @@ use the below semantics for listing what is in this PR
 - Ready for release: (Yes/No)
 - Needs additional work: (Yes/No)
 
+## Related issues
+
+> Required: CI fails a pull request that names no issue and does not say
+> "none". Search the open issues first. GitHub closes an issue on merge only
+> with a closing keyword ("Closes #12") in a pull request into `main`.
+
+- Issues: <!-- "Closes #12", "Part of #12", or "none" -->
+
 ## Merging
 
 > Required: CI fails a pull request that leaves either line empty. Look at the
