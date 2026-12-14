@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-12T18:59:31.983Z",
+  "generatedAt": "2026-12-13T16:59:09.255Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -953,6 +953,23 @@
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
+    },
+    {
+      "name": "retro",
+      "fetchName": "retro",
+      "skill": "retro",
+      "cost": "~741 tokens",
+      "costTokens": 740,
+      "domain": "eng",
+      "domainKey": "eng",
+      "description": "Retrospective on a finished run (dev-team, reflexion loop, plan or plan-quick). A script builds a deterministic digest; proposals are evidence-linked changes to the agent environment, preferring a check over a rule. Propose-only: the human approves each item in their own terminal and approved items become issue drafts. Nothing else is stored.",
+      "skillPath": ".ai/skills/retro.md",
+      "workflowPath": null,
+      "surface": "public",
+      "modes": ["read-only", "write"],
+      "kind": "skill",
+      "mcpCallable": false,
+      "ideEligible": false
     },
     {
       "name": "security-audit",

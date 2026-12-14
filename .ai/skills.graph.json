@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-12T18:59:31.973Z",
+  "generatedAt": "2026-12-13T16:59:09.247Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -607,6 +607,22 @@
       "emits": ["diff"],
       "surface": "public",
       "cost": "~800 tokens"
+    },
+    {
+      "name": "retro",
+      "phase": "maintain",
+      "kind": "skill",
+      "domain": "eng",
+      "ownership": {
+        "drive": "human",
+        "approve": "human"
+      },
+      "targets": ["local", "api", "subscription"],
+      "minModelClass": "small",
+      "consumes": ["evidence"],
+      "emits": [],
+      "surface": "public",
+      "cost": "~741 tokens"
     },
     {
       "name": "security-audit",
@@ -1359,6 +1375,21 @@
     {
       "from": "regression-bug-fix",
       "to": "mission-architect",
+      "type": "suggests"
+    },
+    {
+      "from": "retro",
+      "to": "agent-optimizer",
+      "type": "suggests"
+    },
+    {
+      "from": "retro",
+      "to": "competitive-analysis",
+      "type": "suggests"
+    },
+    {
+      "from": "retro",
+      "to": "reflexion-loop",
       "type": "suggests"
     },
     {
