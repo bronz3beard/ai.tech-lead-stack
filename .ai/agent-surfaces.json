@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-14T02:20:06.700Z",
+  "generatedAt": "2026-12-14T11:13:36.721Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -959,14 +959,14 @@
       "fetchName": "security-audit",
       "skill": "security-audit",
       "cost": "~900 tokens",
-      "costTokens": 888,
+      "costTokens": 970,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Security Audit",
       "skillPath": ".ai/skills/security-audit.md",
       "workflowPath": ".agents/workflows/security-audit.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": ["read-only", "write", "mcp"],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
