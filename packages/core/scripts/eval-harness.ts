@@ -1,5 +1,6 @@
-/** The eval-harness CLI, run by `scripts/eval-harness.sh`. Reads files only:
- * no model, network or child process (LR2). */
+/** The eval-harness CLI, run by `scripts/eval-harness.sh`. Exit codes: 0 ok,
+ * 2 usage (bad command, flag or model class). Reads files only: no model,
+ * network or child process (LR2). */
 import { readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,14 +14,24 @@ const stackRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const USAGE =
   'usage: eval-harness inventory [--root <dir>] [--model-class small|mid|large]';
 
+/** An expected failure: the message on stderr, then exit `code`. */
+function fail(code: 2, message: string): never {
+  process.stderr.write(`${message}\n`);
+  process.exit(code);
+}
+
 function parseOptions(args: string[]) {
   const options = {
     root: { type: 'string', default: process.cwd() },
     'model-class': { type: 'string' },
   } as const;
-  const parsed = parseArgs({ args, options, allowPositionals: true });
-  if (parsed.positionals.join(' ') === 'inventory') return parsed.values;
-  throw new Error(`unknown command: ${args.join(' ')}\n${USAGE}`);
+  try {
+    const parsed = parseArgs({ args, options, allowPositionals: true });
+    if (parsed.positionals.join(' ') === 'inventory') return parsed.values;
+  } catch (error) {
+    fail(2, `${(error as Error).message}\n${USAGE}`);
+  }
+  return fail(2, `unknown command: ${args.join(' ')}\n${USAGE}`);
 }
 
 /** A missing `.env` is no source; any other read error fails. */
@@ -41,7 +52,11 @@ async function resolveMode(flag: string | undefined) {
     stackEnvText: await envText(path.join(stackRoot, '.env')),
     homeEnvText: await envText(home),
   };
-  return resolveModelClass(sources).mode;
+  try {
+    return resolveModelClass(sources).mode;
+  } catch (error) {
+    return fail(2, (error as Error).message);
+  }
 }
 
 const values = parseOptions(process.argv.slice(2));

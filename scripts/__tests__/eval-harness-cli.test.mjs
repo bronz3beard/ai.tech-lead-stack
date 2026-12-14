@@ -1,5 +1,5 @@
 // E1i: the eval-harness CLI through its wrapper, with only PATH and HOME set
-// (LR3: the mode line on stderr).
+// (LR3: the mode line on stderr; usage errors exit 2).
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -37,3 +37,23 @@ test('inventory --model-class small prints script-only and a valid inventory', (
     ['chat.ts#generateText:1']
   );
 });
+
+test('inventory --model-class large prints full', () => {
+  const r = run('inventory', '--root', target, '--model-class', 'large');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, /^mode: full$/m);
+  assert.equal(JSON.parse(r.stdout).mode, 'full');
+});
+
+for (const [name, args, message] of [
+  ['a bad class', ['inventory', '--model-class', 'medium'], /not a class/],
+  ['an unknown command', ['promote'], /usage: eval-harness/],
+  ['an unknown flag', ['inventory', '--nope'], /usage: eval-harness/],
+]) {
+  test(`${name} is a usage error (exit 2)`, () => {
+    const r = run(...args, '--root', target);
+    assert.equal(r.status, 2, r.stderr);
+    assert.match(r.stderr, message);
+    assert.equal(r.stdout, '');
+  });
+}
