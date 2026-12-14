@@ -6,6 +6,9 @@
  */
 import { z } from 'zod';
 
+import { touchpointSchema } from './inventory-schema';
+import { gapSchema } from './scoring';
+
 export const GRAPH_SCHEMA_VERSION = 1;
 
 const text = z.string().min(1);
@@ -17,6 +20,25 @@ const sourceSchema = z.strictObject({
   command: text.nullable(),
   errors: z.array(z.string()),
 });
+const scoredTouchpointSchema = touchpointSchema.extend({
+  requirements: z.strictObject({
+    required: ids,
+    unvetted: z.array(
+      z.strictObject({ id: text, status: z.enum(['proposed', 'retired']) })
+    ),
+    lr7: z.array(z.strictObject({ id: text, met: z.boolean() })),
+  }),
+  present: ids,
+  score: z.strictObject({
+    coverage: z.number().min(0).max(1),
+    exposure: z.number().min(0),
+    recurrence: z.number().int().min(0),
+    priority: z.number().min(0),
+    lowerBound: z.boolean(),
+    unknownInputs: ids,
+  }),
+});
+
 export const graphFileSchema = z.strictObject({
   schemaVersion: z.literal(GRAPH_SCHEMA_VERSION),
   generatedAt: z.iso.datetime({ offset: true }),
@@ -35,6 +57,44 @@ export const graphFileSchema = z.strictObject({
       gitDeltas: ids,
     })
     .nullable(),
+  touchpoints: z.array(scoredTouchpointSchema),
+  controls: z.array(
+    z.strictObject({
+      id: text,
+      rung: text,
+      file: text.nullable(),
+      evidence: text,
+      attachedTo: ids,
+    })
+  ),
+  findings: z.array(
+    z.strictObject({
+      id: text,
+      source: text,
+      file: text,
+      severity: z.enum(['critical', 'high', 'medium', 'low', 'info']),
+      category: text,
+    })
+  ),
+  retroEntries: z.array(
+    z.strictObject({ id: text, file: text, status: text.nullable() })
+  ),
+  edges: z.array(
+    z.strictObject({
+      from: text,
+      to: text,
+      kind: z.enum(['finding', 'retro-entry']),
+    })
+  ),
+  gaps: z.array(gapSchema),
+  checks: z.array(
+    z.strictObject({
+      id: z.enum(['P15', 'P21']),
+      subject: text,
+      computed: z.boolean(),
+      detail: text,
+    })
+  ),
   couldNotSee: ids,
 });
 
