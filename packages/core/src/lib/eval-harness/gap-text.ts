@@ -29,6 +29,14 @@ const CODE_FIX: Record<string, Fix> = {
     'Check an allowlist of tools, commands or paths in code before acting.',
     'M'
   ),
+  'CL-EVAL': fix(
+    'Add an eval script whose entry file imports this file and checks reference cases.',
+    'M'
+  ),
+  'CL-JUDGE': fix(
+    'Pin the judge model id in code and calibrate it with labelled rows in .ai/judge-calibration.json.',
+    'L'
+  ),
 };
 
 const unchecked = (what: string) =>
@@ -55,6 +63,30 @@ const RUNG_FAILURE: Partial<Record<TouchpointClass, Record<string, string>>> = {
     'CL-GATE': unchecked('the tools or their handlers'),
     'CL-CAPABILITY':
       'The model can call every tool it is given; no allowlist is checked in code.',
+  },
+  'agent-cli': {
+    'CL-TYPE': "The agent's output is used without checking its shape.",
+    'CL-GATE': unchecked('the agent command'),
+    'CL-CAPABILITY':
+      'The spawned agent runs with whatever permissions its CLI defaults to.',
+  },
+  'mcp-tool-surface': {
+    'CL-TYPE':
+      'Tool call arguments from a client reach the handlers without a checked shape.',
+    'CL-GATE': unchecked('the tool handlers'),
+    'CL-CAPABILITY':
+      'Any connected client can call every tool; no capability boundary is checked in code.',
+  },
+  'text-generation': {
+    'CL-TYPE':
+      'Generated text is used as data (parsed, stored, run) without a checked shape.',
+    'CL-GATE': unchecked('the prompt or the call'),
+    'CL-CAPABILITY':
+      'Nothing limits what the generated text may trigger downstream.',
+    'CL-EVAL':
+      'A prompt or model change degrades answers on known inputs; no reference cases catch it.',
+    'CL-JUDGE':
+      'Open-ended answers outside the reference cases are never scored.',
   },
 };
 

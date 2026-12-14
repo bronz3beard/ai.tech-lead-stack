@@ -9,6 +9,17 @@ describe('gapText', () => {
     );
   });
 
+  it('covers the other code classes', () => {
+    expect(
+      gapText({ cls: 'text-generation', requirement: 'CL-JUDGE' })
+        .cheapestControl
+    ).toMatch(/calibrate/);
+    expect(
+      gapText({ cls: 'mcp-tool-surface', requirement: 'CL-CAPABILITY' })
+        .failureMode
+    ).toMatch(/client/);
+  });
+
   it('throws for a pair without text', () => {
     expect(() => gapText({ cls: 'prompt', requirement: 'CL-JUDGE' })).toThrow(
       'no gap text for prompt CL-JUDGE'
