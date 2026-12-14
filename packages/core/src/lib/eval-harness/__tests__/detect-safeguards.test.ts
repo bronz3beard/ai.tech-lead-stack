@@ -54,3 +54,52 @@ describe('detectSafeguards: retry by repair key or wrapper', () => {
     ).toBe(false);
   });
 });
+
+describe('detectSafeguards: retry by loop', () => {
+  const retry = (...lines: string[]) => {
+    const { hasRetry, safeguardEvidence } = safeguards(...lines);
+    return [hasRetry, safeguardEvidence.map((e) => `${e.form}@${e.line}`)];
+  };
+
+  it.each([
+    [
+      'a try in the loop around the call',
+      [
+        'for (let i = 0; i < 2; i++) {',
+        '  try {',
+        '    return await generateText({});',
+        '  } catch {}',
+        '}',
+      ],
+      'loop-try@3',
+    ],
+  ])('finds %s', (_label, lines, form) => {
+    expect(retry(...lines)).toEqual([true, [form]]);
+  });
+
+  it.each([
+    [
+      'a try in the loop that does not contain the call',
+      [
+        'for (const f of files) {',
+        '  try { x(); } catch {}',
+        '  await generateText({});',
+        '}',
+      ],
+    ],
+    [
+      'a try without a loop',
+      ['try {', '  await generateText({});', '} catch {}'],
+    ],
+    [
+      'a loop outside the enclosing function',
+      [
+        'for (const f of files) {',
+        '  const g = async () => { try { await generateText({}); } catch {} };',
+        '}',
+      ],
+    ],
+  ])('does not count %s', (_label, lines) => {
+    expect(retry(...lines)).toEqual([false, []]);
+  });
+});

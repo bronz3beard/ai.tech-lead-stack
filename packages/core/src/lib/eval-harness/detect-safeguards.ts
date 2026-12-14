@@ -39,6 +39,42 @@ function retryWrapper(
   return null;
 }
 
+const isLoop = (n: ts.Node): n is ts.IterationStatement =>
+  ts.isForStatement(n) ||
+  ts.isForInStatement(n) ||
+  ts.isForOfStatement(n) ||
+  ts.isWhileStatement(n) ||
+  ts.isDoStatement(n);
+
+/**
+ * (b) The nearest loop around the call, inside the same function, has a
+ * `try … catch` around the call.
+ */
+function loopRetry(
+  sf: ts.SourceFile,
+  call: ts.CallExpression
+): Evidence | null {
+  let tryAround: ts.TryStatement | null = null;
+  let loop: ts.IterationStatement | null = null;
+  for (let n: ts.Node = call; n.parent && !ts.isFunctionLike(n); n = n.parent) {
+    const p = n.parent;
+    if (ts.isTryStatement(p) && p.tryBlock === n && p.catchClause)
+      tryAround ??= p;
+    if (isLoop(p)) {
+      loop = p;
+      break;
+    }
+  }
+  if (!loop) return null;
+  if (tryAround)
+    return {
+      safeguard: 'retry',
+      form: 'loop-try',
+      line: lineOf(sf, tryAround),
+    };
+  return null;
+}
+
 export function detectSafeguards({
   sf,
   call,
@@ -50,7 +86,7 @@ export function detectSafeguards({
   const repair = REPAIR_KEYS.find((k) => keys.includes(k));
   const retry: Evidence | null = repair
     ? { safeguard: 'retry', form: repair, line: lineOf(sf, call) }
-    : retryWrapper(sf, call);
+    : (retryWrapper(sf, call) ?? loopRetry(sf, call));
   const evidence = [retry].filter((e): e is Evidence => e !== null);
   return {
     hasRetry: evidence.some((e) => e.safeguard === 'retry'),
