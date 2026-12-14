@@ -115,7 +115,9 @@ function maxBytesOf(text: string): number {
   return parsed.data;
 }
 
-/** Ranked gaps from the latest `graph.json`, lowest priority dropped first. */
+/** Ranked gaps from the latest `graph.json`. The gaps are the point, so
+ * `couldNotSee`, then `checks`, are dropped before any gap, and the lowest
+ * priority gap goes first; `sources` (with not-run statuses) always stays. */
 async function summary(root: string, maxBytes: number) {
   const graph = await readLatestGraph(root).catch((error: Error) =>
     fail(2, error.message)
@@ -132,7 +134,7 @@ async function summary(root: string, maxBytes: number) {
   printCapped({
     value,
     maxBytes,
-    dropOrder: ['gaps', 'checks', 'couldNotSee'],
+    dropOrder: ['couldNotSee', 'checks', 'gaps'],
   });
 }
 

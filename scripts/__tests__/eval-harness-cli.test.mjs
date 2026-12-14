@@ -144,8 +144,23 @@ test('summary --max-bytes 2000 prints the latest ranked gaps within the cap', ()
   assert.equal(out.generatedAt, graph.generatedAt);
   assert.equal(out.gapCount, graph.gaps.length);
   assert.deepEqual(out.gaps, graph.gaps.slice(0, out.gaps.length));
-  const dropped = out.truncated.find((t) => t.field === 'gaps');
-  assert.equal(out.gaps.length + dropped.dropped, out.gapCount);
+  const dropped = out.truncated.find((t) => t.field === 'gaps')?.dropped ?? 0;
+  assert.equal(out.gaps.length + dropped, out.gapCount);
+});
+
+test('summary drops couldNotSee, then checks, before any ranked gap', () => {
+  assert.equal(run('run', '--root', target, '--now', NOW).status, 0);
+  const full = run('summary', '--root', target, '--max-bytes', '1000000');
+  const size = Buffer.byteLength(full.stdout.trimEnd());
+  const r = run('summary', '--root', target, '--max-bytes', String(size - 1));
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.deepEqual(
+    out.truncated.map((t) => t.field),
+    ['couldNotSee'],
+    r.stdout
+  );
+  assert.equal(out.gaps.length, out.gapCount);
 });
 
 test('summary exits 41 when even the fixed fields exceed --max-bytes', () => {
