@@ -1,4 +1,9 @@
-import { hookControls, parseHook, parseWorkflow } from '../detect-gates';
+import {
+  hookControls,
+  parseHook,
+  parseWorkflow,
+  runnerIn,
+} from '../detect-gates';
 
 describe('parseWorkflow', () => {
   it.each([
@@ -80,5 +85,18 @@ describe('hookControls', () => {
       'CL-GATE:.ai/hooks/none.json ',
       'CL-HUMAN:.ai/hooks/protected.json src/auth/login.ts#generateText:1',
     ]);
+  });
+});
+
+describe('runnerIn', () => {
+  it.each([
+    ['npx jest --ci', 'jest'],
+    ['node --test scripts/x.test.mjs', 'node --test'],
+    ['pnpm -r test', 'pnpm -r test'],
+    ["sh -c 'npm test'", 'npm test'],
+    ['pnpm run test:scripts', undefined],
+    ['npm run jest-config', undefined],
+  ])('%s ⇒ %s', (text, expected) => {
+    expect(runnerIn(text)).toBe(expected);
   });
 });

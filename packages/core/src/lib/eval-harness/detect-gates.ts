@@ -112,3 +112,18 @@ export function hookControls({
     })
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
+
+export const RUNNERS = [
+  'jest',
+  'vitest',
+  'node --test',
+  'playwright test',
+  'pnpm -r test',
+  'npm test',
+  'pnpm test',
+];
+/** The first test runner `text` runs, matched as a whole command word. */
+export const runnerIn = (text: string) =>
+  RUNNERS.find((r) =>
+    new RegExp(`(^|[\\s;&|'"])${r}($|[\\s;&|'"])`).test(text)
+  );
