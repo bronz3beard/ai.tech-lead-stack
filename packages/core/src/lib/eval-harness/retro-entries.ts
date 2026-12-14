@@ -5,7 +5,7 @@
  * field is read or returned, so no entry text reaches the graph or a model.
  * Replaced by retro's own entry schema when R3 ships it. Async reads only.
  */
-import { readdir } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { z } from 'zod';
@@ -44,5 +44,22 @@ export async function readRetroEntries(root: string): Promise<{
   if (names === null) return { status: 'not-enabled', entries: [], errors: [] };
   const entries: RetroEntry[] = [];
   const errors: { file: string; errors: string[] }[] = [];
+  for (const name of names.filter((n) => n.endsWith('.json')).sort()) {
+    const file = `${ENTRIES_DIR}/${name}`;
+    const text = await readFile(path.join(root, file), 'utf8');
+    const { id, target, evidence, status } = retroEntryRefSchema.parse(
+      JSON.parse(text)
+    );
+    const paths = [
+      ...(target ? [target] : []),
+      ...(evidence ?? []).map((e) => e.path),
+    ];
+    entries.push({
+      id,
+      file,
+      status: status ?? null,
+      joinPaths: [...new Set(paths)].sort(),
+    });
+  }
   return { status: 'ok', entries, errors };
 }

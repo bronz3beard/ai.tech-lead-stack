@@ -1,8 +1,23 @@
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
 import { readRetroEntries } from '../retro-entries';
+
+const SECRET = 'Let the reviewer sandbox write to a worktree-local TMPDIR';
+const entry = (id: string, patch: object = {}) => ({
+  id,
+  tier: 'observation',
+  target: 'scripts/resolve-critic.mjs',
+  change: SECRET,
+  evidence: [
+    { path: '.dev-team/friction/f.md', line: 25 },
+    { path: 'scripts/resolve-critic.mjs' },
+  ],
+  verify: 'node --test x',
+  status: 'open',
+  ...patch,
+});
 
 describe('readRetroEntries', () => {
   let root: string;
@@ -27,5 +42,35 @@ describe('readRetroEntries', () => {
       entries: [],
       errors: [],
     });
+  });
+
+  it('reads valid entries, joins by target and evidence paths, and never their text', async () => {
+    await mkdir(dir(), { recursive: true });
+    await writeFile(
+      path.join(dir(), 'RL-b.json'),
+      JSON.stringify(entry('RL-b'))
+    );
+    await writeFile(
+      path.join(dir(), 'RL-a.json'),
+      JSON.stringify(entry('RL-a', { target: undefined }))
+    );
+    const result = await readRetroEntries(root);
+    expect(result.status).toBe('ok');
+    expect(result.entries).toEqual([
+      {
+        id: 'RL-a',
+        file: '.dev-team/retro/entries/RL-a.json',
+        status: 'open',
+        joinPaths: ['.dev-team/friction/f.md', 'scripts/resolve-critic.mjs'],
+      },
+      {
+        id: 'RL-b',
+        file: '.dev-team/retro/entries/RL-b.json',
+        status: 'open',
+        joinPaths: ['.dev-team/friction/f.md', 'scripts/resolve-critic.mjs'],
+      },
+    ]);
+    expect(JSON.stringify(result)).not.toContain(SECRET);
+    expect(JSON.stringify(result)).not.toContain('node --test x');
   });
 });
