@@ -83,6 +83,49 @@ export const touchpointSchema = z.strictObject({
   ),
 });
 
+/** Inventory order: file, then line, then id (code-unit order, locale-free). */
+export function compareTouchpoints(
+  a: { file: string; line: number; id: string },
+  b: { file: string; line: number; id: string }
+): number {
+  if (a.file !== b.file) return a.file < b.file ? -1 : 1;
+  if (a.line !== b.line) return a.line - b.line;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+export const inventoryFileSchema = z
+  .strictObject({
+    schemaVersion: z.literal(INVENTORY_SCHEMA_VERSION),
+    mode: z.enum(['script-only', 'full']),
+    touchpoints: z.array(touchpointSchema),
+    /** Files of other languages, counted, listed under "what I could not see". */
+    notScanned: z.array(
+      z.strictObject({
+        extension: z.string(),
+        count: z.number().int().positive(),
+      })
+    ),
+  })
+  .superRefine(({ touchpoints }, ctx) => {
+    const seen = new Set<string>();
+    touchpoints.forEach((t, i) => {
+      if (seen.has(t.id))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['touchpoints', i, 'id'],
+          message: `duplicate id ${t.id}`,
+        });
+      seen.add(t.id);
+      if (i > 0 && compareTouchpoints(touchpoints[i - 1], t) > 0)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['touchpoints', i],
+          message: 'touchpoints must be sorted by file, line, then id',
+        });
+    });
+  });
+
 export type Touchpoint = z.infer<typeof touchpointSchema>;
 export type TouchpointClass = z.infer<typeof touchpointClassSchema>;
 export type Provider = z.infer<typeof providerSchema>;
+export type InventoryFile = z.infer<typeof inventoryFileSchema>;

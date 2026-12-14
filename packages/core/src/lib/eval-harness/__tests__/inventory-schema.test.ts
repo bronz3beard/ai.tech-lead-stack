@@ -1,6 +1,10 @@
 import type { z } from 'zod';
 
-import { providerSchema, touchpointSchema } from '../inventory-schema';
+import {
+  inventoryFileSchema,
+  providerSchema,
+  touchpointSchema,
+} from '../inventory-schema';
 
 const provider = {
   name: 'unknown',
@@ -81,5 +85,33 @@ describe('touchpointSchema', () => {
     ['an empty model id', tp({ modelId: '' }), ['modelId']],
   ])('rejects %s', (_label, input, path) => {
     expect(issuePaths(touchpointSchema, input)).toEqual([path]);
+  });
+});
+
+describe('inventoryFileSchema', () => {
+  const second = tp({ id: 'src/a.ts#generateText:2', line: 9 });
+  const file = (touchpoints: unknown[]) => ({
+    schemaVersion: 1,
+    mode: 'script-only',
+    touchpoints,
+    notScanned: [{ extension: '.py', count: 2 }],
+  });
+
+  it('parses touchpoints sorted by file, line, then id', () => {
+    expect(issuePaths(inventoryFileSchema, file([touchpoint, second]))).toEqual(
+      []
+    );
+  });
+
+  it.each([
+    ['a duplicate id', [touchpoint, tp({ line: 9 })], ['touchpoints', 1, 'id']],
+    ['unsorted touchpoints', [second, touchpoint], ['touchpoints', 1]],
+  ])('rejects %s', (_label, touchpoints, path) => {
+    expect(issuePaths(inventoryFileSchema, file(touchpoints))).toEqual([path]);
+  });
+
+  it('rejects an unknown mode', () => {
+    const input = { ...file([]), mode: 'auto' };
+    expect(issuePaths(inventoryFileSchema, input)).toEqual([['mode']]);
   });
 });
