@@ -1,6 +1,8 @@
 /**
  * Blast radius (plan E1g, §6.4): what code next to a touchpoint can do, from
- * signals in its file. 0 none · 1 file writes · 2 shell or network.
+ * signals in its file. 0 none · 1 file writes · 2 shell or network · 3 auth,
+ * money or migration (Prisma writes, or an `auth`/`payments`/`billing`/
+ * `migrations` path segment). A database client not named `prisma` is a miss.
  */
 import ts from 'typescript';
 
@@ -18,6 +20,23 @@ const isFsWrite = (name: string) =>
 const SHELL_OR_NET = new Set(
   ['child_process', 'http', 'https', 'net'].flatMap((m) => [m, `node:${m}`])
 );
+
+const RISKY_SEGMENTS = new Set(['auth', 'payments', 'billing', 'migrations']);
+const PRISMA_WRITES = new Set(['create', 'update', 'delete', 'upsert']);
+
+/** `prisma.<model>.<write>(…)` or `prisma.$executeRaw…`, on a `prisma` chain. */
+function prismaWrite(node: ts.Node): string | null {
+  const target = ts.isCallExpression(node)
+    ? node.expression
+    : ts.isTaggedTemplateExpression(node)
+      ? node.tag
+      : null;
+  if (!target || !ts.isPropertyAccessExpression(target)) return null;
+  const op = target.name.text;
+  const onPrisma = /\bprisma\b/i.test(target.expression.getText());
+  if (!onPrisma) return null;
+  return PRISMA_WRITES.has(op) || op.startsWith('$executeRaw') ? op : null;
+}
 
 /** Every blast signal in one file. */
 export function signalsIn(sf: ts.SourceFile): BlastSignal[] {
@@ -44,6 +63,14 @@ export function signalsIn(sf: ts.SourceFile): BlastSignal[] {
     if (fsName && isFsWrite(fsName))
       out.push({ level: 1, signal: `fs ${fsName}`, file });
   }
+  for (const segment of file.split('/').filter((x) => RISKY_SEGMENTS.has(x)))
+    out.push({ level: 3, signal: `path segment ${segment}`, file });
+  const visit = (node: ts.Node): void => {
+    const op = prismaWrite(node);
+    if (op) out.push({ level: 3, signal: `prisma ${op}`, file });
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
   return out;
 }
 

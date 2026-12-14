@@ -71,3 +71,48 @@ describe('blast', () => {
     ]);
   });
 });
+
+describe('blast level 3: auth, money or migration', () => {
+  it.each([
+    [
+      'a Prisma create',
+      'src/a.ts',
+      'await prisma.user.create({ data });',
+      '3:prisma create',
+    ],
+    [
+      'a Prisma delete on this.prisma',
+      'src/a.ts',
+      'await this.prisma.run.delete({ where });',
+      '3:prisma delete',
+    ],
+    [
+      'a raw Prisma statement',
+      'src/a.ts',
+      'await prisma.$executeRaw`DELETE FROM x`;',
+      '3:prisma $executeRaw',
+    ],
+    [
+      'a migrations path segment',
+      'db/migrations/001.ts',
+      'x();',
+      '3:path segment migrations',
+    ],
+    [
+      'an auth path segment',
+      'src/auth/login.ts',
+      'x();',
+      '3:path segment auth',
+    ],
+  ])('finds %s', (_label, path, line, signal) => {
+    expect(summary(path, line)).toEqual([3, [signal]]);
+  });
+
+  it.each([
+    ['a create on another object', 'src/a.ts', 'map.create(x);'],
+    ['a Prisma read', 'src/a.ts', 'await prisma.user.findMany();'],
+    ['a segment that only contains the word', 'src/authors/x.ts', 'x();'],
+  ])('ignores %s', (_label, path, line) => {
+    expect(summary(path, line)).toEqual([0, []]);
+  });
+});
