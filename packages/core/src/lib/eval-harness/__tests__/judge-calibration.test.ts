@@ -1,8 +1,9 @@
 import {
-  type LabelRow,
   calibrationFor,
   computeRates,
   judgeCalibrationSchema,
+  judgeControl,
+  type LabelRow,
 } from '../judge-calibration';
 
 const record = (modelId: string, guards = ['src/chat.ts']) => ({
@@ -74,5 +75,57 @@ describe('calibrationFor', () => {
     expect(
       calibrationFor({ judge: judge('model-a'), records: [record('model-a')] })
     ).toEqual({ record: record('model-a') });
+  });
+});
+const target = { id: 'src/chat.ts#generateText:1', file: 'src/chat.ts' };
+const run = (records: ReturnType<typeof record>[], labels: LabelRow[] | null) =>
+  judgeControl({
+    judge: judge('model-a'),
+    target,
+    records,
+    labels: new Map([['evals/labels.jsonl', labels]]),
+  });
+
+describe('judgeControl', () => {
+  it('gives a control with computed rates for a matching record', () => {
+    expect(run([record('model-a')], LABELS)).toEqual({
+      control: {
+        id: 'CL-JUDGE:scripts/judge.ts#generateObject:1:src/chat.ts#generateText:1',
+        rung: 'CL-JUDGE',
+        file: 'scripts/judge.ts',
+        evidence:
+          'model-a: TPR 0.50, TNR 1.00 (2 positive, 2 negative), measured 2026-12-01',
+        attachedTo: ['src/chat.ts#generateText:1'],
+      },
+    });
+  });
+
+  it.each([
+    [
+      'a target outside guards',
+      [record('model-a', ['src/other.ts'])],
+      LABELS,
+      'src/chat.ts is not in the guards of scripts/judge.ts for model-a',
+    ],
+    [
+      'labels with no negative',
+      [record('model-a')],
+      [row('a', true, true)],
+      'labels need at least one human-positive and one human-negative row',
+    ],
+    [
+      'missing labels',
+      [record('model-a')],
+      null,
+      'labels evals/labels.jsonl not readable',
+    ],
+    [
+      'no record',
+      [],
+      LABELS,
+      'uncalibrated for model-a (records exist for: none)',
+    ],
+  ])('gives no control for %s', (_label, records, labels, reason) => {
+    expect(run(records, labels)).toEqual({ reason });
   });
 });

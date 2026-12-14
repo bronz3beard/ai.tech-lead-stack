@@ -7,6 +7,7 @@
 import { z } from 'zod';
 
 import { repoPath } from '../findings/audit-finding-schema';
+import type { Control } from './detect-controls';
 
 const recordSchema = z.strictObject({
   judgeFile: repoPath,
@@ -76,5 +77,44 @@ export function calibrationFor({
       .join(', ') || 'none';
   return {
     reason: `uncalibrated for ${judge.modelId} (records exist for: ${known})`,
+  };
+}
+
+/** The `CL-JUDGE` control judge J gives touchpoint T, or why it gives none.
+ * `labels` maps each labels file to its valid rows, or null when unreadable. */
+export function judgeControl({
+  judge,
+  target,
+  records,
+  labels,
+}: {
+  judge: Judge;
+  target: { id: string; file: string };
+  records: readonly CalibrationRecord[];
+  labels: ReadonlyMap<string, readonly LabelRow[] | null>;
+}): { control: Control } | { reason: string } {
+  const found = calibrationFor({ judge, records });
+  if ('reason' in found) return found;
+  const { record } = found;
+  if (!record.guards.includes(target.file))
+    return {
+      reason: `${target.file} is not in the guards of ${judge.file} for ${record.modelId}`,
+    };
+  const rows = labels.get(record.labelsFile);
+  if (!rows) return { reason: `labels ${record.labelsFile} not readable` };
+  const { tpr, tnr, positives, negatives } = computeRates(rows);
+  if (positives === 0 || negatives === 0)
+    return {
+      reason:
+        'labels need at least one human-positive and one human-negative row',
+    };
+  return {
+    control: {
+      id: `CL-JUDGE:${judge.id}:${target.id}`,
+      rung: 'CL-JUDGE',
+      file: judge.file,
+      evidence: `${record.modelId}: TPR ${tpr.toFixed(2)}, TNR ${tnr.toFixed(2)} (${positives} positive, ${negatives} negative), measured ${record.measuredAt}`,
+      attachedTo: [target.id],
+    },
   };
 }
