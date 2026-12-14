@@ -131,3 +131,18 @@ describe('modelIdOf', () => {
     expect(modelIdOf({ sf, call })).toBe(expected);
   });
 });
+
+describe('classifyProvider, cases a reviewer found (E1c.4)', () => {
+  const unknown = ['openai-compatible', 'unknown', null];
+  const openai = "import { createOpenAI } from '@ai-sdk/openai';";
+  it.each([
+    ['a shorthand baseURL', [openai, 'createOpenAI({ baseURL })(id)'], unknown],
+    ['a spread', [openai, 'createOpenAI({ ...opts })(id)'], unknown],
+    ['options in a variable', [openai, 'createOpenAI(opts)(id)'], unknown],
+  ])('%s', (_label, lines, expected) => {
+    const head = lines.slice(0, -1);
+    const close = head.some((l) => l.endsWith('{')) ? '}' : '';
+    const call = `generateText({ model: ${lines.at(-1)} });`;
+    expect(classify(...head, call, close)).toEqual(expected);
+  });
+});

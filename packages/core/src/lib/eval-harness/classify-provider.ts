@@ -43,22 +43,31 @@ const isLocalUrl = (node: ts.Expression): boolean =>
     node.expression.getText() === 'process.env' &&
     LOCAL_ENV.has(node.name.text));
 
-/** The value of `name: …` in a call's first argument, when it is an object. */
+/** The value of `name: …` (or shorthand `name`) in a call's object argument. */
 const argProp = (call: ts.CallExpression, name: string) => {
   const arg = call.arguments[0];
   if (!arg || !ts.isObjectLiteralExpression(arg)) return undefined;
-  return arg.properties.find(
-    (p): p is ts.PropertyAssignment =>
-      ts.isPropertyAssignment(p) && p.name.getText() === name
-  )?.initializer;
+  const p = arg.properties.find(
+    (p) =>
+      (ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p)) &&
+      p.name.getText() === name
+  );
+  if (!p) return undefined;
+  return ts.isPropertyAssignment(p) ? p.initializer : (p.name as ts.Identifier);
 };
 
 /** What a `createX({ … })` call makes; only openai looks at `baseURL`. */
 function created(provider: string, call: ts.CallExpression): Candidate {
   if (provider !== 'openai')
     return { name: provider as Candidate['name'], locality: 'cloud' };
+  const arg = call.arguments[0];
   const baseURL = argProp(call, 'baseURL');
-  if (!baseURL) return { name: 'openai', locality: 'cloud' };
+  const allKeysVisible =
+    !arg ||
+    (ts.isObjectLiteralExpression(arg) &&
+      !arg.properties.some(ts.isSpreadAssignment));
+  if (!baseURL && allKeysVisible) return { name: 'openai', locality: 'cloud' };
+  if (!baseURL) return { name: 'openai-compatible', locality: 'unknown' };
   return {
     name: 'openai-compatible',
     locality: isLocalUrl(baseURL) ? 'local' : 'unknown',
