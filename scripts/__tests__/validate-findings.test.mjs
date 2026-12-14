@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const entry = path.join(repoRoot, 'packages/core/scripts/validate-findings.ts');
 const runners = {
+  wrapper: ['bash', [path.join(repoRoot, 'scripts/validate-findings.sh')]],
   tsx: [process.execPath, ['--import', 'tsx', entry]],
 };
 const finding = {
@@ -42,13 +43,16 @@ for (const [name, [command, prefix]] of Object.entries(runners)) {
     assert.match(r.stdout, /findings\.json valid: 1 findings/);
   });
 
-  test(`${name}: a schema error fails`, () => {
+  test(`${name}: a schema error and a wrong directory fail`, () => {
     const bad = run(write('security-audit', [{ ...finding, kind: 'guess' }]));
     assert.equal(bad.status, 1, bad.stderr);
     assert.match(
       bad.stdout,
       /::error file=.*findings\.json::findings\.0\.kind/
     );
+    const moved = run(write('clean-code'));
+    assert.equal(moved.status, 1, moved.stderr);
+    assert.match(moved.stdout, /not the directory's clean-code/);
   });
 
   test(`${name}: no arguments is a usage error`, () => {
