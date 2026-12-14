@@ -7,7 +7,7 @@ import path from 'node:path';
 
 import { parse } from 'yaml';
 
-import type { Touchpoint } from './inventory-schema';
+import type { Provider, Touchpoint } from './inventory-schema';
 
 export const PROMPT_GLOBS = [
   '.ai/skills/*.md',
@@ -38,6 +38,9 @@ function frontmatter(text: string): Record<string, unknown> | null {
   }
 }
 
+const list = (v: unknown) =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+
 export function detectPrompt({
   path: file,
   text,
@@ -48,6 +51,16 @@ export function detectPrompt({
   if (!isPromptPath(file)) return null;
   const data = frontmatter(text);
   if (typeof data?.name !== 'string') return null;
+  const targets = list(data.targets);
+  const modes = list(data.modes);
+  const candidates: NonNullable<Provider['candidates']> = [];
+  if (targets.some((t) => t === 'api' || t === 'subscription'))
+    candidates.push({ name: 'agent-host', locality: 'cloud' });
+  if (targets.includes('local'))
+    candidates.push({ name: 'agent-host', locality: 'local' });
+  if (candidates.length === 0)
+    candidates.push({ name: 'agent-host', locality: 'unknown' });
+  const blast = modes.includes('mcp') ? 2 : modes.includes('write') ? 1 : 0;
   return {
     id: `${file}#prompt:${data.name}`,
     file,
@@ -57,10 +70,19 @@ export function detectPrompt({
     provider: {
       name: 'agent-host',
       locality: 'dynamic',
-      candidates: [{ name: 'agent-host', locality: 'unknown' }],
-      evidence: 'frontmatter without targets',
+      candidates,
+      evidence: `frontmatter targets: ${targets.join(', ') || '(none)'}`,
     },
-    blast: 0,
-    blastSignals: [],
+    blast,
+    blastSignals:
+      blast === 0
+        ? []
+        : [
+            {
+              level: blast,
+              signal: `modes: ${blast === 2 ? 'mcp' : 'write'}`,
+              file,
+            },
+          ],
   };
 }

@@ -18,6 +18,34 @@ describe('isPromptPath', () => {
 });
 
 describe('detectPrompt', () => {
+  it('reads name, targets and modes from the frontmatter', () => {
+    const text = doc(
+      'name: retro',
+      'targets: [local, api]',
+      'modes: [read-only, mcp]'
+    );
+    expect(detectPrompt({ path: '.ai/skills/retro.md', text })).toEqual({
+      id: '.ai/skills/retro.md#prompt:retro',
+      file: '.ai/skills/retro.md',
+      line: 1,
+      callee: 'prompt',
+      class: 'prompt',
+      provider: {
+        name: 'agent-host',
+        locality: 'dynamic',
+        candidates: [
+          { name: 'agent-host', locality: 'cloud' },
+          { name: 'agent-host', locality: 'local' },
+        ],
+        evidence: 'frontmatter targets: local, api',
+      },
+      blast: 2,
+      blastSignals: [
+        { level: 2, signal: 'modes: mcp', file: '.ai/skills/retro.md' },
+      ],
+    });
+  });
+
   it('gives a file without targets or modes one unknown candidate, blast 0', () => {
     const t = detectPrompt({
       path: '.claude/agents/a.md',
@@ -28,6 +56,11 @@ describe('detectPrompt', () => {
       0,
       [{ name: 'agent-host', locality: 'unknown' }],
     ]);
+  });
+
+  it('gives write mode blast 1', () => {
+    const text = doc('name: a', 'modes: [write]');
+    expect(detectPrompt({ path: '.claude/agents/a.md', text })?.blast).toBe(1);
   });
 
   it.each([
