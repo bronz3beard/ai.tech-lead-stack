@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-14T02:18:35.606Z",
+  "generatedAt": "2026-12-14T02:20:06.700Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -143,7 +143,7 @@
       "fetchName": "clean-code",
       "skill": "clean-code",
       "cost": "~1350 tokens",
-      "costTokens": 1334,
+      "costTokens": 1388,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Clean Code Audit",
@@ -1043,8 +1043,8 @@
       "name": "strategy-target-evaluation",
       "fetchName": "product-strategist",
       "skill": "product-strategist",
-      "cost": "~850 tokens",
-      "costTokens": 1127,
+      "cost": "~1218 tokens",
+      "costTokens": 1218,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Product Strategy Audit",

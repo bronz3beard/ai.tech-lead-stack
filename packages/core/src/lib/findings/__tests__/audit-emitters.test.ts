@@ -5,7 +5,7 @@ import { parseFrontmatter } from '../../skills/safe-matter';
 
 const REPO_ROOT = path.join(__dirname, '../../../../../..');
 /** The audit skills that leave a findings.json (policy `findings-file`). */
-const EMITTERS = ['technical-debt-auditor'];
+const EMITTERS = ['technical-debt-auditor', 'clean-code', 'product-strategist'];
 
 describe('audit skills that write findings.json', () => {
   it('have the findings-file policy to follow', () => {
