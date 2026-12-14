@@ -20,6 +20,7 @@ describe('scoreTouchpoints', () => {
       ladder,
       findings: [{ id: 'f', severity: 'high' }],
       edges: [{ from: 'f', to: chat.id }],
+      retroEntries: [],
       unknown: [],
       ...over,
     })[0];
@@ -29,6 +30,19 @@ describe('scoreTouchpoints', () => {
       present: ['CL-EVAL'],
       requirements: { required: ['CL-TYPE', 'CL-GATE', 'CL-EVAL', 'CL-JUDGE'] },
       score: { exposure: 3, coverage: 0.25, priority: 6, lowerBound: false },
+    });
+  });
+
+  it('multiplies by joined retro entries and carries unknown inputs', () => {
+    const edges = ['f', 'RL-a', 'RL-b'].map((from) => ({ from, to: chat.id }));
+    const retroEntries = [{ id: 'RL-a' }, { id: 'RL-b' }];
+    expect(
+      score({ edges, retroEntries, unknown: ['recurrence:retro'] }).score
+    ).toMatchObject({
+      recurrence: 2,
+      priority: 18,
+      lowerBound: true,
+      unknownInputs: ['recurrence:retro'],
     });
   });
 });

@@ -1,12 +1,13 @@
 /**
  * Scores for the eval-harness graph (plan E2h): requirements and scores per
- * touchpoint from the controls attached to it and the findings joined to
- * its file. Pure.
+ * touchpoint from the controls attached to it and the findings and retro
+ * entries joined to its file. Pure.
  */
 import type { Control } from './detect-controls';
 import type { GraphFile } from './graph-schema';
 import type { Touchpoint } from './inventory-schema';
 import { type LadderRungs, requiredFor } from './required-controls';
+import type { RetroEntry } from './retro-entries';
 import { scoreTouchpoint } from './scoring';
 
 /** Requirements, present rungs and score per touchpoint (plan §6.4). */
@@ -16,6 +17,7 @@ export function scoreTouchpoints({
   ladder,
   findings,
   edges,
+  retroEntries,
   unknown,
 }: {
   touchpoints: readonly Touchpoint[];
@@ -23,6 +25,7 @@ export function scoreTouchpoints({
   ladder: LadderRungs;
   findings: readonly Pick<GraphFile['findings'][number], 'id' | 'severity'>[];
   edges: readonly { from: string; to: string }[];
+  retroEntries: readonly Pick<RetroEntry, 'id'>[];
   unknown: readonly string[];
 }) {
   return touchpoints.map((touchpoint) => {
@@ -42,7 +45,7 @@ export function scoreTouchpoints({
       requirements,
       present,
       severities: findings.filter((f) => from.has(f.id)).map((f) => f.severity),
-      recurrence: 0,
+      recurrence: retroEntries.filter((e) => from.has(e.id)).length,
       unknownInputs: unknown,
     });
     return { ...touchpoint, requirements, present, score };
