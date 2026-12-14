@@ -37,6 +37,27 @@ const CODE_FIX: Record<string, Fix> = {
     'Pin the judge model id in code and calibrate it with labelled rows in .ai/judge-calibration.json.',
     'L'
   ),
+  'LR7-context-budget': fix(
+    'Bound the input with a token budget (truncateToTokens, capJson) or set providerOptions.ollama.num_ctx.',
+    'S'
+  ),
+  'LR7-retry': fix(
+    'Validate the output and retry once on failure (safeParse in a loop, or experimental_repairText).',
+    'S'
+  ),
+  'LR7-schema-tools': fix(
+    'Split the call: tools in one call, the structured output in a second.',
+    'M'
+  ),
+};
+
+const LR7_FAILURE: Record<string, string> = {
+  'LR7-context-budget':
+    "An input longer than a small model's context is cut silently, so the answer rests on part of it.",
+  'LR7-retry':
+    'One malformed structured answer from a small model fails the run instead of being retried once.',
+  'LR7-schema-tools':
+    'Tools and a structured output in one call: small models often break one of the two.',
 };
 
 const unchecked = (what: string) =>
@@ -97,7 +118,8 @@ export function gapText({
   cls: TouchpointClass;
   requirement: string;
 }): GapText {
-  const failureMode = RUNG_FAILURE[cls]?.[requirement];
+  const failureMode =
+    RUNG_FAILURE[cls]?.[requirement] ?? LR7_FAILURE[requirement];
   const fixFor = CODE_FIX[requirement];
   if (failureMode === undefined || fixFor === undefined)
     throw new Error(`no gap text for ${cls} ${requirement}`);

@@ -20,6 +20,12 @@ describe('gapText', () => {
     ).toMatch(/client/);
   });
 
+  it('gives LR7 text for any class', () => {
+    const text = gapText({ cls: 'agent-cli', requirement: 'LR7-retry' });
+    expect(text.failureMode).toMatch(/retried once/);
+    expect(text.effort).toBe('S');
+  });
+
   it('throws for a pair without text', () => {
     expect(() => gapText({ cls: 'prompt', requirement: 'CL-JUDGE' })).toThrow(
       'no gap text for prompt CL-JUDGE'
