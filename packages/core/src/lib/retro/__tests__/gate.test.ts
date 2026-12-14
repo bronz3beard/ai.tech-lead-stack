@@ -1,8 +1,10 @@
 /** @jest-environment node */
-import { chmod, mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { preflight } from '../gate';
+import { INBOX, preflight, runGate } from '../gate';
+import { renderDraft } from '../issue-draft';
+import { ProposalItemSchema, ProposalsFileSchema } from '../proposal-schema';
 import { RULE_ITEM } from './items.fixture';
 
 const FILE = '.dev-team/retro/proposals/proposals.json';
@@ -69,5 +71,43 @@ describe('preflight', () => {
   it('returns 1 for an invalid proposals file', async () => {
     await writeFile(FILE, JSON.stringify({ ...PROPOSALS, mode: 'auto' }));
     expect(await preflight(FILE)).toBe(1);
+  });
+});
+
+describe('runGate', () => {
+  const item = (id: string, title: string) => ({ ...RULE_ITEM, id, title });
+  /** Runs the gate on `items` with scripted answers; returns its summary, what it showed and the inbox. */
+  async function gate(items: object[], answers: string[]) {
+    const proposals = ProposalsFileSchema.parse({ ...PROPOSALS, items });
+    const shown: string[] = [];
+    const summary = await runGate({
+      proposals,
+      inbox: INBOX,
+      date: '2026-12-13',
+      ask: async () => answers.shift() ?? 'skip',
+      show: (text) => shown.push(text),
+    });
+    return { summary, shown, inbox: await readFile(INBOX, 'utf8') };
+  }
+
+  it('shows each exact draft, asks until a typed word, and appends only the approved drafts', async () => {
+    await writeFile(INBOX, 'existing\n');
+    const items = [
+      item('RP-01', 'One'),
+      item('RP-02', 'Two'),
+      item('RP-03', 'Three'),
+    ];
+    const run = { runId: 'r1', date: '2026-12-13' };
+    const drafts = items.map((i) =>
+      renderDraft(ProposalItemSchema.parse(i), run)
+    );
+    const result = await gate(items, ['yes', 'approve', 'reject', 'skip']);
+    expect(result.summary).toBe(
+      'approved 1, rejected 1, skipped 1; nothing else written'
+    );
+    expect(drafts.every((d) => result.shown.includes(d))).toBe(true);
+    expect(result.inbox).toBe(
+      `existing\n\n## retro 2026-12-13 r1\n\n${drafts[0]}`
+    );
   });
 });
