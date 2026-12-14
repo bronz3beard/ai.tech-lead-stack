@@ -3,9 +3,10 @@
  *   pass <file>   one model pass (CategoryPass): exit 0 valid, 1 invalid (one ::error per issue),
  *                 3 refused (the file is not under .dev-team, is reached through a symlink, or git
  *                 does not ignore it); any other use exits 2.
- *   assemble <digest.json> -o <out>   (R5c) the proposals file from the digest candidates in a
- *                 fixed order (see rank); the first 5, renumbered RP-01…; exit 3 when <out> is
- *                 refused as above.
+ *   assemble <digest.json> [pass…] -o <out>   (R5c) the proposals file from the items of the
+ *                 passes (full mode; none or all empty → the digest candidates; script-only takes
+ *                 no passes, exit 2) in a fixed order (see rank); the first 5, renumbered RP-01…;
+ *                 exit 1 for an invalid pass, 3 when <out> or a pass is refused as above.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -21,7 +22,7 @@ import {
 } from '../src/lib/retro/proposal-schema';
 
 const USAGE =
-  'Usage: retro-validate pass <file> | assemble <digest.json> -o <out>';
+  'Usage: retro-validate pass <file> | assemble <digest.json> [pass…] -o <out>';
 const REFUSED = {
   escapes:
     'retro files live under .dev-team/ and are never reached through a symlink',
@@ -85,12 +86,28 @@ const rank = (item: ProposalItem) =>
   RETRO_CATEGORIES.indexOf(item.category);
 
 async function assemble(args: string[]): Promise<number> {
-  const [digestFile, flag, out, ...extra] = args;
-  if (!digestFile || flag !== '-o' || !out || extra.length > 0) return usage();
+  const o = args.indexOf('-o');
+  const out = o === -1 ? undefined : args[o + 1];
+  const rest = o === -1 ? args : [...args.slice(0, o), ...args.slice(o + 2)];
+  const [digestFile, ...passFiles] = rest;
+  if (!digestFile || !out) return usage();
   const digest = await readValid(digestFile, DigestSchema);
   if (!digest) return 1;
+  if (digest.mode === 'script-only' && passFiles.length > 0) {
+    console.error(
+      '::error::script-only mode (small model class): assemble takes no pass files'
+    );
+    return 2;
+  }
   if (await refused(out)) return 3;
-  const pool = digest.candidates;
+  const passed: ProposalItem[] = [];
+  for (const file of passFiles) {
+    if (await refused(file)) return 3;
+    const pass = await readValid(file, CategoryPassSchema);
+    if (!pass) return 1;
+    passed.push(...pass.items);
+  }
+  const pool = passed.length > 0 ? passed : digest.candidates;
   const sorted = [...pool].sort((a, b) => rank(a) - rank(b)); // stable: ties keep input order
   const items = sorted.slice(0, 5).map((item, i) => ({
     ...item,

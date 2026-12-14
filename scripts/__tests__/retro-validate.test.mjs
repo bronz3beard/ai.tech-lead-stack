@@ -179,7 +179,61 @@ describe('retro-validate.sh assemble', () => {
     ]) {
       const { code, err } = run(repo(), args);
       assert.equal(code, 2, args.join(' '));
-      assert.match(err, /assemble <digest\.json> -o <out>/);
+      assert.match(err, /assemble <digest\.json> \[pass…\] -o <out>/);
     }
+  });
+
+  const FULL = { ...JSON.parse(SCRIPT_ONLY), mode: 'full' };
+  const NAV = '.dev-team/retro/proposals/navigation.json';
+  const modelItem = {
+    ...ITEM,
+    ruleId: undefined, // dropped by JSON.stringify
+    source: 'model',
+    category: 'navigation',
+    classification: 'judgement',
+    rung: 'CL-HUMAN',
+    verify: 'The next run opens the plan file first.',
+  };
+  const NAV_PASS = { ...PASS, category: 'navigation', items: [modelItem] };
+
+  test('full: the items come from the passes, in the same fixed order', () => {
+    const dir = repo();
+    write(dir, DIGEST, FULL);
+    write(dir, NAV, NAV_PASS);
+    write(dir, FILE, PASS);
+    const { code, out } = run(dir, ['assemble', DIGEST, NAV, FILE, '-o', OUT]);
+    assert.equal(code, 0);
+    assert.match(out, /^proposals: 2 items \(0 dropped\)$/m);
+    assert.deepEqual(
+      readOut(dir).items.map((i) => `${i.id} ${i.source} ${i.category}`),
+      ['RP-01 rule gate-friction', 'RP-02 model navigation']
+    );
+  });
+
+  test('full without passes falls back to the candidates', () => {
+    const dir = repo();
+    write(dir, DIGEST, FULL);
+    assert.equal(run(dir, ['assemble', DIGEST, '-o', OUT]).code, 0);
+    assert.equal(readOut(dir).items.length, 5);
+  });
+
+  test('script-only with a pass file exits 2', () => {
+    const dir = repo();
+    write(dir, DIGEST, SCRIPT_ONLY);
+    write(dir, FILE, PASS);
+    const { code, err } = run(dir, ['assemble', DIGEST, FILE, '-o', OUT]);
+    assert.equal(code, 2);
+    assert.match(err, /script-only/);
+  });
+
+  test('an invalid pass exits 1, a pass git does not ignore exits 3; neither writes', () => {
+    const dir = repo();
+    write(dir, DIGEST, FULL);
+    write(dir, FILE, { ...PASS, category: 'handoff' });
+    const args = ['assemble', DIGEST, FILE, '-o', OUT];
+    assert.equal(run(dir, args).code, 1);
+    write(dir, FILE, PASS);
+    assert.equal(run(dir, args, '1').code, 3);
+    assert.equal(fs.existsSync(path.join(dir, OUT)), false);
   });
 });
