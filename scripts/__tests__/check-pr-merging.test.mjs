@@ -4,7 +4,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { findProblems, isExempt } from '../check-pr-merging.mjs';
+import {
+  findIssueProblems,
+  findProblems,
+  isExempt,
+} from '../check-pr-merging.mjs';
 
 const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -97,6 +101,51 @@ describe('the Merging section of a pull request description', () => {
   test('bold labels without words after them fail', () => {
     const body = '## Merging\n\n- **Order.**\n- **Conflicts.**\n';
     assert.equal(findProblems(body).length, 2);
+  });
+});
+
+describe('the Related issues section of a pull request description', () => {
+  const issues = (value) =>
+    template.replace(/- Issues:.*/, `- Issues: ${value}`);
+
+  test('the template as it comes fails', () => {
+    const problems = findIssueProblems(template);
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], /Related issues/);
+  });
+
+  test('an issue number, an issue link or an explicit none passes', () => {
+    assert.deepEqual(findIssueProblems(issues('Closes #12')), []);
+    assert.deepEqual(findIssueProblems(issues('Part of #12, #14')), []);
+    assert.deepEqual(
+      findIssueProblems(issues('https://github.com/o/r/issues/12 (follow-up)')),
+      []
+    );
+    assert.deepEqual(findIssueProblems(issues('none, a typo fix')), []);
+  });
+
+  test('words without an issue or "none" fail', () => {
+    assert.equal(findIssueProblems(issues('the retro work')).length, 1);
+    assert.equal(findIssueProblems(issues('TBD')).length, 1);
+  });
+
+  test('a closing keyword anywhere passes without the section', () => {
+    assert.deepEqual(
+      findIssueProblems('Closes #207\n\n### The change\n\nText.'),
+      []
+    );
+    assert.deepEqual(findIssueProblems('This fixes #3.'), []);
+  });
+
+  test('a keyword in a comment or a quote, or "none" in a comment, does not count', () => {
+    assert.equal(findIssueProblems('<!-- Closes #207 -->').length, 1);
+    assert.equal(findIssueProblems('Clo<!-- x -->ses #12').length, 1);
+    assert.equal(findIssueProblems('> GitHub reads "Closes #12".').length, 1);
+    assert.equal(findIssueProblems(issues('<!-- none -->')).length, 1);
+  });
+
+  test('a description without the section or a keyword fails', () => {
+    assert.equal(findIssueProblems('## Description\n\nText.').length, 1);
   });
 });
 
