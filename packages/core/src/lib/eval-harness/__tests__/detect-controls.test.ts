@@ -111,6 +111,10 @@ async function b(model) {
   const r = await generateText({ model });
   const go = () => Schema.parse(r);
   return Other.parse(config);
+}
+async function c(model) {
+  const result = await generateText({ model });
+  if (model) { const result = config; Schema.parse(result); }
 }`,
   });
   const sources = new Map([[sf.fileName, sf]]);
@@ -138,8 +142,8 @@ async function b(model) {
     ]);
   });
 
-  it('ignores a parse in a nested callback and a parse of another value', () => {
-    expect(typeControls({ touchpoints: [at(6)], sources })).toEqual([]);
+  it('ignores a parse in a nested callback, of another value, or of a shadowing local', () => {
+    expect(typeControls({ touchpoints: [at(6), at(11)], sources })).toEqual([]);
   });
 });
 

@@ -6,7 +6,7 @@
 import ts from 'typescript';
 
 import { lineOf, objectKeys } from './ast';
-import { bindingOf } from './classify-provider';
+import { bindingOf, declarationOf } from './classify-provider';
 import type { Touchpoint } from './inventory-schema';
 
 type Evidence = Touchpoint['safeguardEvidence'][number];
@@ -57,37 +57,31 @@ const isLoop = (n: ts.Node): n is ts.IterationStatement =>
   ts.isWhileStatement(n) ||
   ts.isDoStatement(n);
 
-/** Names bound by `const r = await call(…)` or `const { a, b } = await call(…)`. */
-function resultNames(call: ts.CallExpression): Set<string> {
-  let n: ts.Node = call;
+/** Whether `id` refers to the declaration the call initialises
+ * (`const r = await call(…)`, `const { a } = await call(…)`). */
+function isResultOf(id: ts.Identifier, call: ts.CallExpression): boolean {
+  const d = declarationOf(id);
+  let init = d?.initializer;
   while (
-    ts.isAwaitExpression(n.parent) ||
-    ts.isParenthesizedExpression(n.parent)
+    init &&
+    (ts.isAwaitExpression(init) || ts.isParenthesizedExpression(init))
   )
-    n = n.parent;
-  const d = n.parent;
-  if (!ts.isVariableDeclaration(d) || d.initializer !== n) return new Set();
-  const names = new Set<string>();
-  const collect = (b: ts.BindingName): void => {
-    if (ts.isIdentifier(b)) names.add(b.text);
-    else b.elements.forEach((e) => ts.isBindingElement(e) && collect(e.name));
-  };
-  collect(d.name);
-  return names;
+    init = init.expression;
+  return init === call;
 }
 
 /** The root identifier of `x` or `x.a.b`. */
-const rootName = (e: ts.Expression): string | null =>
+const rootId = (e: ts.Expression): ts.Identifier | null =>
   ts.isIdentifier(e)
-    ? e.text
+    ? e
     : ts.isPropertyAccessExpression(e)
-      ? rootName(e.expression)
+      ? rootId(e.expression)
       : null;
 
 /**
  * The first `.parse(x)` / `.safeParse(x)` inside `scope` (not inside a nested
- * function) whose `x` is a name bound by the call's own declaration, or a
- * property of it.
+ * function) whose `x` refers to the call's own declaration (resolved by
+ * scope, so a shadowing local does not count), or a property of it.
  */
 export function parseOfResult({
   scope,
@@ -96,7 +90,6 @@ export function parseOfResult({
   scope: ts.Node;
   call: ts.CallExpression;
 }): ts.CallExpression | null {
-  const names = resultNames(call);
   let parse: ts.CallExpression | null = null;
   const visit = (node: ts.Node): void => {
     if (parse || ts.isFunctionLike(node)) return; // a callback is another scope
@@ -104,10 +97,11 @@ export function parseOfResult({
       ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(node.expression) &&
       ['parse', 'safeParse'].includes(node.expression.name.text) &&
-      node.arguments[0] &&
-      names.has(rootName(node.arguments[0]) ?? '')
-    )
-      parse = node;
+      node.arguments[0]
+    ) {
+      const id = rootId(node.arguments[0]);
+      if (id && isResultOf(id, call)) parse = node;
+    }
     ts.forEachChild(node, visit);
   };
   visit(scope);
