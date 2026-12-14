@@ -17,7 +17,8 @@ import { readLadderFile } from '../src/lib/control-ladder/ladder-file';
 import { buildInventory } from '../src/lib/eval-harness/inventory';
 import { resolveModelClass } from '../src/lib/eval-harness/model-class';
 import { assertTableIdsInLadder } from '../src/lib/eval-harness/required-controls';
-import { runHarness, writeGraph } from '../src/lib/eval-harness/run-harness';
+import { renderReport } from '../src/lib/eval-harness/report';
+import { runHarness, writeOutput } from '../src/lib/eval-harness/run-harness';
 
 const stackRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const USAGE =
@@ -111,5 +112,13 @@ if (command === 'inventory') {
     fail(2, `ladder: ${(error as Error).message}`);
   }
   const graph = await runHarness({ root, mode, ladder, now });
-  process.stdout.write(`graph: ${await writeGraph({ root, graph, now })}\n`);
+  const kinds = new Map(ladder.rungs.map((r) => [r.id, r.kind]));
+  const outputs = [
+    ['graph', 'graph.json', `${JSON.stringify(graph, null, 2)}\n`],
+    ['report', 'report.md', renderReport({ graph, kinds })],
+  ] as const;
+  for (const [label, name, text] of outputs) {
+    const file = await writeOutput({ root, now, name, text });
+    process.stdout.write(`${label}: ${file}\n`);
+  }
 }

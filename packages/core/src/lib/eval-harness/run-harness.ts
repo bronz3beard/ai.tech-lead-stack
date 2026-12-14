@@ -76,21 +76,23 @@ export async function runHarness({
   });
 }
 
-/** Writes `graph.json` for the run's UTC date; returns its absolute path. */
-export async function writeGraph({
+/** Writes one output file for the run's UTC date; returns its absolute path. */
+export async function writeOutput({
   root,
-  graph,
   now,
+  name,
+  text,
 }: {
   root: string;
-  graph: GraphFile;
   now: Date;
+  name: string;
+  text: string;
 }): Promise<string> {
   const dir = path.join(root, OUTPUT_DIR, now.toISOString().slice(0, 10));
   await mkdir(dir, { recursive: true });
-  const file = path.join(dir, 'graph.json');
+  const file = path.join(dir, name);
   const temp = `${file}.${process.pid}.tmp`;
-  await writeFile(temp, `${JSON.stringify(graph, null, 2)}\n`);
+  await writeFile(temp, text);
   await rename(temp, file);
   return file;
 }

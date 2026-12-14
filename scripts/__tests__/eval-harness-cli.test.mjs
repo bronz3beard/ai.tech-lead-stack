@@ -96,15 +96,21 @@ const graphFile = path.join(
   '.ai/output/eval-harness/2026-12-14/graph.json'
 );
 
-test('run --now twice writes a byte-identical graph.json', () => {
+test('run --now twice writes byte-identical graph.json and report.md', () => {
+  const reportFile = path.join(path.dirname(graphFile), 'report.md');
   const first = run('run', '--root', target, '--now', NOW);
   assert.equal(first.status, 0, first.stderr);
-  assert.equal(first.stdout, `graph: ${graphFile}\n`);
-  const bytes = fs.readFileSync(graphFile);
+  assert.equal(first.stdout, `graph: ${graphFile}\nreport: ${reportFile}\n`);
+  const bytes = [graphFile, reportFile].map((f) => fs.readFileSync(f));
   const second = run('run', '--root', target, '--now', NOW);
   assert.equal(second.status, 0, second.stderr);
-  assert.deepEqual(fs.readFileSync(graphFile), bytes);
-  assert.equal(JSON.parse(bytes).generatedAt, '2026-12-14T09:30:00.000Z');
+  assert.deepEqual(
+    [graphFile, reportFile].map((f) => fs.readFileSync(f)),
+    bytes
+  );
+  assert.equal(JSON.parse(bytes[0]).generatedAt, '2026-12-14T09:30:00.000Z');
+  assert.match(String(bytes[1]), /^# eval-harness report$/m);
+  assert.doesNotMatch(String(bytes[1]), /<!-- model:/);
 });
 
 for (const [name, args, message] of [

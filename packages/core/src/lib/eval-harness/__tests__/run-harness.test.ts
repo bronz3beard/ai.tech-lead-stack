@@ -9,7 +9,7 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 
-import { runHarness, writeGraph } from '../run-harness';
+import { runHarness, writeOutput } from '../run-harness';
 import { ladderV1 } from './fixtures/inputs';
 
 let root: string;
@@ -66,15 +66,20 @@ describe('runHarness', () => {
   });
 });
 
-describe('writeGraph', () => {
-  it('writes graph.json under the dated output folder, leaving no temp file', async () => {
+describe('writeOutput', () => {
+  it('writes a file under the dated output folder, leaving no temp file', async () => {
     const graph = await runHarness({
       root,
       mode: 'script-only',
       ladder: ladderV1,
       now,
     });
-    const file = await writeGraph({ root, graph, now });
+    const file = await writeOutput({
+      root,
+      now,
+      name: 'graph.json',
+      text: JSON.stringify(graph),
+    });
     expect(path.relative(root, file)).toBe(
       '.ai/output/eval-harness/2026-12-14/graph.json'
     );
