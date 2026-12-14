@@ -11,9 +11,11 @@ import {
   type Control,
   evalControls,
   judgeFiles,
+  promptTypeControls,
   testControls,
   typeControls,
 } from './detect-controls';
+import { ciGateControls, hookControls } from './detect-gates';
 import { importGraph } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import type { Manifest } from './package-scripts';
@@ -45,16 +47,26 @@ export function collectControls({
   tests: readonly string[];
   meta: RepoMeta;
 }): { touchpoints: Touchpoint[]; controls: Control[] } {
-  const { manifests } = meta;
+  const { manifests, hooks, workflows, shellTexts } = meta;
   const touchpoints = markJudges({ touchpoints: found, manifests });
   const graph = importGraph([...sources.values()]);
   const testsFound = testControls({ touchpoints, graph, tests });
+  const tested = new Set(testsFound.flatMap((c) => c.attachedTo));
   const controls = [
     ...testsFound,
     ...evalControls({ touchpoints, graph, manifests, sources }),
     ...typeControls({
       touchpoints: touchpoints.filter((t) => t.class !== 'prompt'),
       sources,
+    }),
+    ...promptTypeControls({ touchpoints, manifests, shellTexts }),
+    ...hookControls({ touchpoints, hooks }),
+    ...ciGateControls({
+      touchpoints,
+      workflows,
+      manifests,
+      tested,
+      shellTexts,
     }),
   ].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   return { touchpoints, controls };

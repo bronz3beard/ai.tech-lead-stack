@@ -53,8 +53,17 @@ const meta = (): RepoMeta => ({
       scripts: { 'judge:eval': 'tsx scripts/judge.ts', test: 'jest' },
     },
   ],
-  hooks: [],
-  workflows: [],
+  hooks: [
+    {
+      file: '.ai/hooks/h.json',
+      id: 'h',
+      action: 'block',
+      diffContains: ['src/**'],
+    },
+  ],
+  workflows: [
+    { file: '.github/workflows/ci.yml', pullRequest: true, runs: ['npm test'] },
+  ],
   shellTexts: new Map(),
   calibration: [],
   labels: new Map(),
@@ -78,5 +87,16 @@ describe('collectControls', () => {
         .filter((c) => ['CL-TEST', 'CL-EVAL', 'CL-TYPE'].includes(c.rung))
         .map((c) => c.id)
     ).toEqual(['CL-EVAL:package.json:judge:eval', 'CL-TEST:src/chat.test.ts']);
+  });
+
+  it('joins hooks and pull_request workflows', () => {
+    const { controls } = run('m1');
+    const chat = 'src/chat.ts#generateText:1';
+    expect(
+      controls
+        .filter((c) => c.attachedTo.includes(chat))
+        .filter((c) => ['CL-GATE', 'CL-HUMAN'].includes(c.rung))
+        .map((c) => c.id)
+    ).toEqual(['CL-GATE:.ai/hooks/h.json', 'CL-GATE:.github/workflows/ci.yml']);
   });
 });
