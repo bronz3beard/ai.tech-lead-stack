@@ -130,6 +130,13 @@ describe('readLatestGraph', () => {
     );
   });
 
+  it('skips a newer dated folder that has no graph.json', async () => {
+    await put('.ai/output/eval-harness/2026-12-16/report.md', '# partial\n');
+    expect((await readLatestGraph(root)).generatedAt).toBe(
+      '2026-12-15T00:00:00.000Z'
+    );
+  });
+
   it('says to run first when there is no graph', async () => {
     await expect(readLatestGraph(path.join(root, 'src'))).rejects.toThrow(
       'no graph.json under .ai/output/eval-harness; run `eval-harness run` first'

@@ -107,21 +107,26 @@ export async function writeOutput({
   return file;
 }
 
-/** The newest dated `graph.json` under the output folder, schema-checked. */
+/** The newest dated `graph.json` under the output folder, schema-checked; a
+ * dated folder without one (an interrupted run) is skipped. */
 export async function readLatestGraph(root: string): Promise<GraphFile> {
   const dir = path.join(root, OUTPUT_DIR);
   const names = await readdir(dir).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return [];
     throw error;
   });
-  const latest = names
-    .filter((n) => z.iso.date().safeParse(n).success)
-    .sort()
-    .at(-1);
-  if (latest === undefined)
-    throw new Error(
-      `no graph.json under ${OUTPUT_DIR}; run \`eval-harness run\` first`
+  const dates = names.filter((n) => z.iso.date().safeParse(n).success);
+  for (const date of dates.sort().reverse()) {
+    const file = path.join(dir, date, 'graph.json');
+    const text = await readFile(file, 'utf8').catch(
+      (error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return undefined;
+        throw error;
+      }
     );
-  const text = await readFile(path.join(dir, latest, 'graph.json'), 'utf8');
-  return graphFileSchema.parse(JSON.parse(text));
+    if (text !== undefined) return graphFileSchema.parse(JSON.parse(text));
+  }
+  throw new Error(
+    `no graph.json under ${OUTPUT_DIR}; run \`eval-harness run\` first`
+  );
 }
