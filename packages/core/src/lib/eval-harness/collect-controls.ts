@@ -18,7 +18,11 @@ import {
 import { ciGateControls, hookControls } from './detect-gates';
 import { importGraph } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
-import { calibrationFor, judgeControl } from './judge-calibration';
+import {
+  calibrationFor,
+  computeRates,
+  judgeControl,
+} from './judge-calibration';
 import type { Manifest } from './package-scripts';
 import type { RepoMeta } from './repo-meta';
 
@@ -59,6 +63,16 @@ function judgeResults(touchpoints: readonly Touchpoint[], meta: RepoMeta) {
       continue;
     }
     const { record } = found;
+    const rows = meta.labels.get(record.labelsFile);
+    const rates = rows ? computeRates(rows) : null;
+    checks.push({
+      id: 'P15',
+      subject: judge.id,
+      computed: rates !== null,
+      detail: rates
+        ? `${record.modelId}: TPR ${rates.tpr.toFixed(2)}, TNR ${rates.tnr.toFixed(2)} (${rates.positives} positive, ${rates.negatives} negative)`
+        : `labels ${record.labelsFile} not readable`,
+    });
     const targets = touchpoints.filter(
       (t) => t.role === 'subject' && record.guards.includes(t.file)
     );
@@ -70,6 +84,13 @@ function judgeResults(touchpoints: readonly Touchpoint[], meta: RepoMeta) {
         labels: meta.labels,
       });
       if ('control' in result) controls.push(result.control);
+      if (target.modelId === judge.modelId)
+        checks.push({
+          id: 'P21',
+          subject: `${judge.id} → ${target.id}`,
+          computed: true,
+          detail: `same-model judge (${judge.modelId})`,
+        });
     }
   }
   return { controls, checks };

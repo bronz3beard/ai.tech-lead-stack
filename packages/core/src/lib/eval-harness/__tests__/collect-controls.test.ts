@@ -139,4 +139,23 @@ describe('collectControls', () => {
       },
     ]);
   });
+
+  it('computes P15 from the labels and flags a same-model judge', () => {
+    const { checks } = run('m1');
+    const chat = 'src/chat.ts#generateText:1';
+    expect(checks).toEqual([
+      {
+        id: 'P15',
+        subject: 'scripts/judge.ts#generateText:1',
+        computed: true,
+        detail: 'm1: TPR 1.00, TNR 0.00 (1 positive, 1 negative)',
+      },
+      {
+        id: 'P21',
+        subject: `scripts/judge.ts#generateText:1 → ${chat}`,
+        computed: true,
+        detail: 'same-model judge (m1)',
+      },
+    ]);
+  });
 });
