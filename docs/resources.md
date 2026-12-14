@@ -41,3 +41,4 @@
 ## Sources of adopted practices
 
 - [sickn33/agentic-awesome-skills](https://github.com/sickn33/agentic-awesome-skills)
+- [NVIDIA/SkillEvaluator](https://github.com/NVIDIA/SkillEvaluator)

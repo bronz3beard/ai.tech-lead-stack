@@ -99,3 +99,13 @@ verifies the audit phase in an IDE/MCP agent.
 - **On Pass:** Proceed to `pr-automator` with "Evidence Capture."
 - **On Fail:** Report blocking issues using the "Critique Template" and block
   completion until all high-risk items are resolved.
+
+## 📊 Preregistered Benchmarking
+
+- **Preregistration:** Lock evaluation criteria and baselines before execution.
+- **Blind Judging:** Use cross-family pairwise judges to assess skill efficacy.
+- **Multi-Tier Validation:**
+  - **Tier 1:** Static analysis for security and quality.
+  - **Tier 2:** Deduplication checks to ensure unique value.
+  - **Tier 3:** Live A/B testing to measure actual performance lift.
+- **CI Integration:** Run benchmark suites in CI to detect regressions.
