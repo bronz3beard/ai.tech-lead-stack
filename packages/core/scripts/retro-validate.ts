@@ -3,19 +3,36 @@
  *   pass <file>   one model pass (CategoryPass): exit 0 valid, 1 invalid (one ::error per issue),
  *                 3 refused (the file is not under .dev-team, is reached through a symlink, or git
  *                 does not ignore it); any other use exits 2.
+ *   assemble <digest.json> -o <out>   (R5c) the first 5 digest candidates, renumbered; 3 as above.
  */
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import { z } from 'zod';
 
 import { safeRetroPath } from '../src/lib/retro/ignored-path';
-import { CategoryPassSchema } from '../src/lib/retro/proposal-schema';
+import {
+  CategoryPassSchema,
+  ProposalItemSchema,
+  ProposalsFileSchema,
+} from '../src/lib/retro/proposal-schema';
 
-const USAGE = 'Usage: retro-validate pass <file>';
+const USAGE =
+  'Usage: retro-validate pass <file> | assemble <digest.json> -o <out>';
 const REFUSED = {
   escapes:
     'retro files live under .dev-team/ and are never reached through a symlink',
   'not-ignored': 'git does not ignore this file; add .dev-team/ to .gitignore',
 };
+/** The digest fields assemble reads (retro plan §1.1); the others are ignored. */
+const DigestSchema = ProposalsFileSchema.pick({
+  schemaVersion: true,
+  runId: true,
+  runKind: true,
+  mode: true,
+})
+  .extend({ candidates: z.array(ProposalItemSchema) })
+  .loose();
+
 const usage = () => {
   console.error(USAGE);
   return 2;
@@ -58,8 +75,35 @@ async function pass(file: string): Promise<number> {
   return 0;
 }
 
+async function assemble(args: string[]): Promise<number> {
+  const [digestFile, flag, out, ...extra] = args;
+  if (!digestFile || flag !== '-o' || !out || extra.length > 0) return usage();
+  const digest = await readValid(digestFile, DigestSchema);
+  if (!digest) return 1;
+  if (await refused(out)) return 3;
+  const pool = digest.candidates;
+  const items = [...pool].slice(0, 5).map((item, i) => ({
+    ...item,
+    id: `RP-${String(i + 1).padStart(2, '0')}`,
+  }));
+  const { runId, runKind, mode } = digest;
+  const proposals = ProposalsFileSchema.parse({
+    schemaVersion: 1,
+    runId,
+    runKind,
+    mode,
+    items,
+  });
+  await mkdir(path.dirname(out), { recursive: true });
+  await writeFile(out, `${JSON.stringify(proposals, null, 2)}\n`);
+  const dropped = pool.length - items.length;
+  console.log(`proposals: ${items.length} items (${dropped} dropped)`);
+  return 0;
+}
+
 async function main([command, ...args]: string[]): Promise<number> {
   if (command === 'pass' && args.length === 1) return pass(args[0]);
+  if (command === 'assemble') return assemble(args);
   return usage();
 }
 

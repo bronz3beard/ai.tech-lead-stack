@@ -120,3 +120,52 @@ describe('retro-validate.sh pass', () => {
     }
   });
 });
+
+const DIGEST = '.dev-team/retro/digest.json';
+const OUT = '.dev-team/retro/proposals/proposals.json';
+// A script-only digest with six rule candidates of mixed classification and category.
+const SCRIPT_ONLY = fs.readFileSync(
+  new URL('./fixtures/retro/digests/script-only.json', import.meta.url),
+  'utf8'
+);
+const readOut = (dir) =>
+  JSON.parse(fs.readFileSync(path.join(dir, OUT), 'utf8'));
+
+describe('retro-validate.sh assemble', () => {
+  test('script-only: 5 of the candidates kept, renumbered', () => {
+    const dir = repo();
+    write(dir, DIGEST, SCRIPT_ONLY);
+    const { code, out } = run(dir, ['assemble', DIGEST, '-o', OUT]);
+    assert.equal(code, 0);
+    assert.match(out, /^proposals: 5 items \(1 dropped\)$/m);
+    const file = readOut(dir);
+    assert.deepEqual(
+      file.items.map((i) => i.id),
+      ['RP-01', 'RP-02', 'RP-03', 'RP-04', 'RP-05']
+    );
+    assert.deepEqual(
+      [file.mode, file.runId, file.runKind],
+      ['script-only', 'r1', 'dev-team']
+    );
+    assert.ok(file.items.every((i) => i.source === 'rule'));
+  });
+
+  test('an -o path git does not ignore exits 3 and writes nothing', () => {
+    const dir = repo();
+    write(dir, DIGEST, SCRIPT_ONLY);
+    assert.equal(run(dir, ['assemble', DIGEST, '-o', OUT], '1').code, 3);
+    assert.equal(fs.existsSync(path.join(dir, OUT)), false);
+  });
+
+  test('without a digest or -o, exits 2 with the usage', () => {
+    for (const args of [
+      ['assemble'],
+      ['assemble', DIGEST],
+      ['assemble', '-o', OUT],
+    ]) {
+      const { code, err } = run(repo(), args);
+      assert.equal(code, 2, args.join(' '));
+      assert.match(err, /assemble <digest\.json> -o <out>/);
+    }
+  });
+});
