@@ -103,7 +103,8 @@ function ownDeclarations(n: ts.Node): ts.BindingName[] {
 
 /**
  * The declaration `id` refers to at its use, nearest enclosing scope first:
- * the `const`/`let`/`var` declaration that binds it (also by destructuring);
+ * the `const`/`let`/`var` declaration that binds it (also by destructuring;
+ * a `var` in a nested block belongs to its function);
  * null for a parameter, a catch or loop variable, a function or a class;
  * undefined when no local binding exists (an import or a global).
  */
@@ -126,8 +127,32 @@ export function declarationOf(
       )
         return null;
     }
+    const isFunctionScope =
+      ts.isSourceFile(n) || (ts.isBlock(n) && ts.isFunctionLike(n.parent));
+    const hoisted = isFunctionScope ? nestedVar(n, id.text) : undefined;
+    if (hoisted) return hoisted;
   }
   return undefined;
+}
+
+/** A `var` declaration of `text` in a block nested in `scope` (not in a
+ * nested function): `var` is scoped to the whole function. */
+function nestedVar(
+  scope: ts.Node,
+  text: string
+): ts.VariableDeclaration | undefined {
+  let found: ts.VariableDeclaration | undefined;
+  const visit = (node: ts.Node): void => {
+    if (found || ts.isFunctionLike(node)) return;
+    if (
+      ts.isVariableDeclarationList(node) &&
+      (node.flags & ts.NodeFlags.BlockScoped) === 0
+    )
+      found = node.declarations.find((d) => binds(d.name, text));
+    ts.forEachChild(node, visit);
+  };
+  ts.forEachChild(scope, visit);
+  return found;
 }
 
 /**

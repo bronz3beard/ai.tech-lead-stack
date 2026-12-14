@@ -115,6 +115,10 @@ async function b(model) {
 async function c(model) {
   const result = await generateText({ model });
   if (model) { const result = config; Schema.parse(result); }
+}
+async function d(model) {
+  if (model) { var v = await generateText({ model }); }
+  return Schema.parse(v);
 }`,
   });
   const sources = new Map([[sf.fileName, sf]]);
@@ -140,6 +144,12 @@ async function c(model) {
       'CL-TYPE:src/t.ts#generateText:2 safeParse of the result at line 3 src/t.ts#generateText:2',
       'CL-TYPE:src/t.ts#generateText:6 schema key at the call src/t.ts#generateText:6',
     ]);
+  });
+
+  it('finds a parse of a var result declared in a nested block (function scope)', () => {
+    expect(
+      typeControls({ touchpoints: [at(15)], sources }).map((c) => c.evidence)
+    ).toEqual(['parse of the result at line 16']);
   });
 
   it('ignores a parse in a nested callback, of another value, or of a shadowing local', () => {
