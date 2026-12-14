@@ -1,5 +1,5 @@
 import { parseSource } from '../ast';
-import { classifyProvider } from '../classify-provider';
+import { classifyProvider, factoriesIn } from '../classify-provider';
 import { detectSdkCalls } from '../detect-sdk-calls';
 
 const candidates = [{ name: 'anthropic' as const, locality: 'cloud' as const }];
@@ -81,5 +81,27 @@ describe('classifyProvider', () => {
     expect(classify(...header, `generateText({ model: ${model} });`)).toEqual(
       expected
     );
+  });
+});
+
+describe('factoriesIn', () => {
+  it('lists every factory call in a file, sorted and unique', () => {
+    const sf = parseSource({
+      path: 'src/registry.ts',
+      text: [
+        "import { anthropic, createAnthropic } from '@ai-sdk/anthropic';",
+        "import { google } from '@ai-sdk/google';",
+        "import { createOpenAI } from '@ai-sdk/openai';",
+        'const local = createOpenAI({ baseURL: process.env.OLLAMA_URL });',
+        "const a = createAnthropic({}); anthropic('x');",
+        "google.chat('g'); createOpenAI({})('y'); other('z');",
+      ].join('\n'),
+    });
+    expect(factoriesIn(sf)).toEqual([
+      { name: 'anthropic', locality: 'cloud' },
+      { name: 'google', locality: 'cloud' },
+      { name: 'openai', locality: 'cloud' },
+      { name: 'openai-compatible', locality: 'local' },
+    ]);
   });
 });

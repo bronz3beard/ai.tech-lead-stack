@@ -4,7 +4,7 @@
  */
 import ts from 'typescript';
 
-import { importsOf } from './ast';
+import { callsOf, importsOf } from './ast';
 import type { Provider } from './inventory-schema';
 
 type Candidate = NonNullable<Provider['candidates']>[number];
@@ -117,4 +117,27 @@ export function classifyProvider({
     candidates,
     evidence: `model built elsewhere: ${passed}`,
   };
+}
+
+/** Sorted by name then locality, without repeats (the schema's order). */
+export function sortCandidates(cs: Candidate[]): Candidate[] {
+  const byKey = new Map(cs.map((c) => [`${c.name}\u0000${c.locality}`, c]));
+  return [...byKey.keys()].sort().map((k) => byKey.get(k)!);
+}
+
+/**
+ * Every model factory called in a file: `createX(…)` and the default
+ * providers (`anthropic('id')`, `google.chat('id')`). Joined over the scanned
+ * tree, these are the candidates of a `dynamic` touchpoint.
+ */
+export function factoriesIn(sf: ts.SourceFile): Candidate[] {
+  const imports = factoryImports(sf);
+  return sortCandidates(
+    callsOf(sf).flatMap(({ node, callee, receiver }) => {
+      const f = imports.get(receiver ?? callee);
+      if (!f) return [];
+      if (f.create) return receiver ? [] : [created(f.provider, node)];
+      return [{ name: f.provider as Candidate['name'], locality: 'cloud' }];
+    })
+  );
 }
