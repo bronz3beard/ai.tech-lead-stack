@@ -1,9 +1,11 @@
 import {
+  ciGateControls,
   hookControls,
   parseHook,
   parseWorkflow,
   runnerIn,
 } from '../detect-gates';
+import type { Manifest } from '../package-scripts';
 
 describe('parseWorkflow', () => {
   it.each([
@@ -98,5 +100,54 @@ describe('runnerIn', () => {
     ['npm run jest-config', undefined],
   ])('%s ⇒ %s', (text, expected) => {
     expect(runnerIn(text)).toBe(expected);
+  });
+});
+
+describe('ciGateControls', () => {
+  const tp = (file: string) => ({
+    id: `${file}#generateText:1`,
+    file,
+    class: 'text-generation' as const,
+  });
+  const touchpoints = ['src/a.ts', 'src/b.ts', 'packages/core/src/c.ts'].map(
+    tp
+  );
+  const manifests: Manifest[] = [
+    { dir: '', scripts: { 'test:scripts': 'node --test x.mjs', build: 'tsc' } },
+    { dir: 'packages/core', scripts: { 'test:unit': 'jest' } },
+  ];
+  const wf = (file: string, pullRequest: boolean, runs: string[]) => ({
+    file,
+    pullRequest,
+    runs,
+  });
+  const gates = (workflows: ReturnType<typeof wf>[]) =>
+    ciGateControls({
+      touchpoints,
+      workflows,
+      manifests,
+      tested: new Set([touchpoints[0].id, touchpoints[2].id]),
+    }).map((c) => `${c.id} | ${c.evidence} | ${c.attachedTo}`);
+
+  it('gates every tested touchpoint when a pull_request step runs a test runner, one alias level', () => {
+    // The plan's rule: a runner in the step, not "this runner runs T's test"
+    // (a pinned false positive, listed under detector limits).
+    expect(
+      gates([wf('ci.yml', true, ['pnpm run build', 'pnpm run test:scripts'])])
+    ).toEqual([
+      'CL-GATE:ci.yml | pull_request runs node --test | packages/core/src/c.ts#generateText:1,src/a.ts#generateText:1',
+    ]);
+  });
+
+  it('lists a push-only or runner-less workflow with nothing attached', () => {
+    expect(
+      gates([
+        wf('push.yml', false, ['pnpm test']),
+        wf('codeql.yml', true, ['codeql analyze']),
+      ])
+    ).toEqual([
+      'CL-GATE:codeql.yml | pull_request runs no test runner | ',
+      'CL-GATE:push.yml | not triggered by pull_request | ',
+    ]);
   });
 });

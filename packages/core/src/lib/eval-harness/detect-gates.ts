@@ -11,6 +11,7 @@ import { z } from 'zod';
 
 import type { Control } from './detect-controls';
 import type { Touchpoint } from './inventory-schema';
+import { expandAlias, type Manifest } from './package-scripts';
 
 export type Workflow =
   | { file: string; pullRequest: boolean; runs: string[] }
@@ -127,3 +128,45 @@ export const runnerIn = (text: string) =>
   RUNNERS.find((r) =>
     new RegExp(`(^|[\\s;&|'"])${r}($|[\\s;&|'"])`).test(text)
   );
+
+/** One `CL-GATE` per workflow. A tested touchpoint (one with `CL-TEST`) is
+ * attached when a `pull_request` step runs a test runner, after one level of
+ * root script aliases. */
+export function ciGateControls({
+  touchpoints,
+  workflows,
+  manifests,
+  tested,
+}: {
+  touchpoints: readonly Pick<Touchpoint, 'id' | 'file' | 'class'>[];
+  workflows: readonly Workflow[];
+  manifests: readonly Manifest[];
+  tested: ReadonlySet<string>;
+}): Control[] {
+  const code = touchpoints.filter((t) => tested.has(t.id));
+  return workflows
+    .flatMap((wf) => {
+      if ('error' in wf) return [];
+      const runners = new Set<string>();
+      const hit = new Set<string>();
+      for (const run of wf.pullRequest ? wf.runs : []) {
+        const runner = runnerIn(expandAlias({ manifests, dir: '', text: run }));
+        if (!runner) continue;
+        runners.add(runner);
+        for (const t of code) hit.add(t.id);
+      }
+      const evidence = !wf.pullRequest
+        ? 'not triggered by pull_request'
+        : `pull_request runs ${[...runners].sort().join(', ') || 'no test runner'}`;
+      return [
+        {
+          id: `CL-GATE:${wf.file}`,
+          rung: 'CL-GATE',
+          file: wf.file,
+          evidence,
+          attachedTo: [...hit].sort(),
+        },
+      ];
+    })
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
