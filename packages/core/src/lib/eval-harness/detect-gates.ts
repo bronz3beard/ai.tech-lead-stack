@@ -129,9 +129,16 @@ export const runnerIn = (text: string) =>
     new RegExp(`(^|[\\s;&|'"])${r}($|[\\s;&|'"])`).test(text)
   );
 
+/** The folder of the nearest `package.json` above `file`. */
+const packageOf = (manifests: readonly Manifest[], file: string) =>
+  manifests
+    .map((m) => m.dir)
+    .filter((d) => d === '' || file.startsWith(`${d}/`))
+    .sort((a, b) => b.length - a.length)[0] ?? '';
+
 /** One `CL-GATE` per workflow. A tested touchpoint (one with `CL-TEST`) is
  * attached when a `pull_request` step runs a test runner, after one level of
- * root script aliases. */
+ * script aliases from the root and the touchpoint's own package. */
 export function ciGateControls({
   touchpoints,
   workflows,
@@ -150,10 +157,17 @@ export function ciGateControls({
       const runners = new Set<string>();
       const hit = new Set<string>();
       for (const run of wf.pullRequest ? wf.runs : []) {
-        const runner = runnerIn(expandAlias({ manifests, dir: '', text: run }));
-        if (!runner) continue;
-        runners.add(runner);
-        for (const t of code) hit.add(t.id);
+        const dirs = new Set([
+          '',
+          ...code.map((t) => packageOf(manifests, t.file)),
+        ]);
+        for (const dir of dirs) {
+          const runner = runnerIn(expandAlias({ manifests, dir, text: run }));
+          if (!runner) continue;
+          runners.add(runner);
+          for (const t of code)
+            if (packageOf(manifests, t.file) === dir) hit.add(t.id);
+        }
       }
       const evidence = !wf.pullRequest
         ? 'not triggered by pull_request'

@@ -139,6 +139,12 @@ describe('ciGateControls', () => {
     ]);
   });
 
+  it("expands the touchpoint's own package scripts", () => {
+    expect(gates([wf('ci.yml', true, ['pnpm run test:unit'])])).toEqual([
+      'CL-GATE:ci.yml | pull_request runs jest | packages/core/src/c.ts#generateText:1',
+    ]);
+  });
+
   it('lists a push-only or runner-less workflow with nothing attached', () => {
     expect(
       gates([
