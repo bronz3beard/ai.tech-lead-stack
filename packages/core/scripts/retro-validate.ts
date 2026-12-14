@@ -9,11 +9,10 @@
  *                 exit 1 for an invalid pass or one from another run, 3 when <out>, the digest
  *                 or a pass is refused as above.
  */
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
 
-import { safeRetroPath } from '../src/lib/retro/ignored-path';
 import {
   CategoryPassSchema,
   ProposalItemSchema,
@@ -21,14 +20,10 @@ import {
   RETRO_CATEGORIES,
   type ProposalItem,
 } from '../src/lib/retro/proposal-schema';
+import { readValid, refused } from '../src/lib/retro/retro-files';
 
 const USAGE =
   'Usage: retro-validate pass <file> | assemble <digest.json> [pass…] -o <out>';
-const REFUSED = {
-  escapes:
-    'retro files live under .dev-team/ and are never reached through a symlink',
-  'not-ignored': 'git does not ignore this file; add .dev-team/ to .gitignore',
-};
 /** The digest fields assemble reads (retro plan §1.1); the others are ignored. */
 const DigestSchema = ProposalsFileSchema.pick({
   schemaVersion: true,
@@ -43,35 +38,6 @@ const usage = () => {
   console.error(USAGE);
   return 2;
 };
-
-/** Prints why, and returns true, when retro may not read or write `file`. */
-async function refused(file: string): Promise<boolean> {
-  const where = await safeRetroPath(file);
-  if (where !== 'escapes' && where !== 'not-ignored') return false;
-  console.error(`::error file=${file}::${REFUSED[where]}`);
-  return true;
-}
-
-/** The parsed file, or undefined after one ::error per problem. */
-async function readValid<T>(
-  file: string,
-  schema: z.ZodType<T>
-): Promise<T | undefined> {
-  let data: unknown;
-  try {
-    data = JSON.parse(await readFile(file, 'utf8'));
-  } catch (error) {
-    console.error(`::error file=${file}::${(error as Error).message}`);
-    return undefined;
-  }
-  const result = schema.safeParse(data);
-  if (result.success) return result.data;
-  for (const issue of result.error.issues) {
-    const at = issue.path.join('.') || '(file)';
-    console.error(`::error file=${file}::${at}: ${issue.message}`);
-  }
-  return undefined;
-}
 
 async function pass(file: string): Promise<number> {
   if (await refused(file)) return 3;
