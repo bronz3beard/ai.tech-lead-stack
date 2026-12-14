@@ -4,8 +4,13 @@
  * keys the joins read); a file that does not parse is reported, not guessed.
  * Pure: callers pass the texts.
  */
+import path from 'node:path';
+
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
+
+import type { Control } from './detect-controls';
+import type { Touchpoint } from './inventory-schema';
 
 export type Workflow =
   | { file: string; pullRequest: boolean; runs: string[] }
@@ -75,4 +80,35 @@ export function parseHook({
   } catch (error) {
     return { file, error: message(error) };
   }
+}
+
+const HUMAN_ACTION = 'require-human-approve';
+
+/** One control per hook with `diffContains` globs: `CL-HUMAN` when it asks a
+ * human to approve, else `CL-GATE`; attached to touchpoints whose file matches
+ * a glob. Hooks without globs are not path joins; unreadable hooks are
+ * reported by the caller. */
+export function hookControls({
+  touchpoints,
+  hooks,
+}: {
+  touchpoints: readonly Pick<Touchpoint, 'id' | 'file'>[];
+  hooks: readonly Hook[];
+}): Control[] {
+  return hooks
+    .flatMap((h) => ('error' in h || h.diffContains.length === 0 ? [] : [h]))
+    .map((h) => {
+      const rung = h.action === HUMAN_ACTION ? 'CL-HUMAN' : 'CL-GATE';
+      const hit = touchpoints.filter((t) =>
+        h.diffContains.some((glob) => path.matchesGlob(t.file, glob))
+      );
+      return {
+        id: `${rung}:${h.file}`,
+        rung,
+        file: h.file,
+        evidence: `hook "${h.id}" (${h.action}) on ${h.diffContains.join(', ')}`,
+        attachedTo: hit.map((t) => t.id).sort(),
+      };
+    })
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }

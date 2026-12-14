@@ -1,4 +1,4 @@
-import { parseHook, parseWorkflow } from '../detect-gates';
+import { hookControls, parseHook, parseWorkflow } from '../detect-gates';
 
 describe('parseWorkflow', () => {
   it.each([
@@ -48,5 +48,37 @@ describe('parseHook', () => {
     expect(parseHook({ file: 'h.json', text: '{' })).toMatchObject({
       error: expect.stringMatching(/./),
     });
+  });
+});
+
+describe('hookControls', () => {
+  const tp = (file: string) => ({ id: `${file}#generateText:1`, file });
+  const hook = (id: string, action: string, diffContains: string[]) => ({
+    file: `.ai/hooks/${id}.json`,
+    id,
+    action,
+    diffContains,
+  });
+
+  it('gives CL-HUMAN for require-human-approve and CL-GATE otherwise, by glob', () => {
+    const found = hookControls({
+      touchpoints: [
+        tp('src/auth/login.ts'),
+        tp('infra/deploy.ts'),
+        tp('src/x.ts'),
+      ],
+      hooks: [
+        hook('protected', 'require-human-approve', ['**/auth/**']),
+        hook('infra', 'block', ['infra/**']),
+        hook('none', 'block', ['docs/**']),
+        hook('actor', 'block', []),
+        { file: '.ai/hooks/bad.json', error: 'x' },
+      ],
+    });
+    expect(found.map((c) => `${c.id} ${c.attachedTo}`)).toEqual([
+      'CL-GATE:.ai/hooks/infra.json infra/deploy.ts#generateText:1',
+      'CL-GATE:.ai/hooks/none.json ',
+      'CL-HUMAN:.ai/hooks/protected.json src/auth/login.ts#generateText:1',
+    ]);
   });
 });
