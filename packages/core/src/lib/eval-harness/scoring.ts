@@ -132,3 +132,25 @@ export function gapsFor({
     });
   });
 }
+
+const code = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** Priority desc, then touchpoint id, then ladder order; LR7 checks (not
+ * rungs) after the rungs, by id. Code-unit order, locale-free. */
+export function sortGaps({
+  gaps,
+  ladder,
+}: {
+  gaps: readonly Gap[];
+  ladder: LadderRungs;
+}): Gap[] {
+  const order = new Map(ladder.rungs.map((r) => [r.id, r.order]));
+  const rank = (g: Gap) => order.get(g.requirement) ?? Infinity;
+  return [...gaps].sort(
+    (a, b) =>
+      b.priority - a.priority ||
+      code(a.touchpointId, b.touchpointId) ||
+      rank(a) - rank(b) ||
+      code(a.requirement, b.requirement)
+  );
+}

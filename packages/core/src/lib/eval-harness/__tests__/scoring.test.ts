@@ -1,5 +1,5 @@
 import type { Touchpoint } from '../inventory-schema';
-import { gapSchema, gapsFor, scoreTouchpoint } from '../scoring';
+import { gapSchema, gapsFor, scoreTouchpoint, sortGaps } from '../scoring';
 
 const requirements = {
   required: ['CL-TYPE', 'CL-GATE'],
@@ -151,5 +151,39 @@ describe('gaps', () => {
       whyNotDeterministic: expect.stringMatching(/^Open-ended text/),
       failureMode: expect.stringMatching(/never scored/),
     });
+  });
+
+  it('orders by priority, then touchpoint id, then ladder order, LR7 checks last', () => {
+    const g = (
+      touchpointId: string,
+      requirement: string,
+      priority: number
+    ) => ({
+      ...gap,
+      touchpointId,
+      requirement,
+      priority,
+      deterministic: true,
+      effort: 'L' as const,
+    });
+    const sorted = sortGaps({
+      gaps: [
+        g('b', 'CL-EVAL', 2),
+        g('a', 'LR7-retry', 2),
+        g('a', 'LR7-context-budget', 2),
+        g('a', 'CL-JUDGE', 2),
+        g('a', 'CL-EVAL', 2),
+        g('z', 'CL-EVAL', 9),
+      ],
+      ladder,
+    });
+    expect(sorted.map((x) => `${x.touchpointId} ${x.requirement}`)).toEqual([
+      'z CL-EVAL',
+      'a CL-EVAL',
+      'a CL-JUDGE',
+      'a LR7-context-budget',
+      'a LR7-retry',
+      'b CL-EVAL',
+    ]);
   });
 });
