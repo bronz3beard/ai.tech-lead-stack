@@ -74,26 +74,48 @@ function created(provider: string, call: ts.CallExpression): Candidate {
   };
 }
 
+/** Whether a binding name (identifier or destructuring pattern) binds `text`. */
+function binds(name: ts.BindingName, text: string): boolean {
+  if (ts.isIdentifier(name)) return name.text === text;
+  return name.elements.some(
+    (e) => ts.isBindingElement(e) && binds(e.name, text)
+  );
+}
+
+/** Declarations a scope node introduces for its own body. */
+function ownDeclarations(n: ts.Node): ts.BindingName[] {
+  if (ts.isFunctionLike(n)) return n.parameters.map((p) => p.name);
+  if (ts.isCatchClause(n) && n.variableDeclaration)
+    return [n.variableDeclaration.name];
+  if (
+    (ts.isForStatement(n) ||
+      ts.isForInStatement(n) ||
+      ts.isForOfStatement(n)) &&
+    n.initializer &&
+    ts.isVariableDeclarationList(n.initializer)
+  )
+    return n.initializer.declarations.map((d) => d.name);
+  return [];
+}
+
 /**
  * What `id` refers to at its use, nearest enclosing scope first: the
- * initializer of a `const`; null for any other binding (`let`, `var`, a
- * parameter, a function); undefined when no local binding exists (an import).
+ * initializer of a plain `const id = …`; null for any other binding (`let`,
+ * `var`, destructuring, a parameter, a catch or loop variable, a function or
+ * class); undefined when no local binding exists (an import or a global).
  */
 export function bindingOf(id: ts.Identifier): ts.Expression | null | undefined {
   for (let n: ts.Node | undefined = id.parent; n; n = n.parent) {
-    if (
-      ts.isFunctionLike(n) &&
-      n.parameters.some((p) => p.name.getText() === id.text)
-    )
-      return null;
+    if (ownDeclarations(n).some((b) => binds(b, id.text))) return null;
     if (!ts.isBlock(n) && !ts.isSourceFile(n) && !ts.isModuleBlock(n)) continue;
     for (const st of n.statements) {
       if (ts.isVariableStatement(st)) {
-        const d = st.declarationList.declarations.find(
-          (d) => ts.isIdentifier(d.name) && d.name.text === id.text
+        const d = st.declarationList.declarations.find((d) =>
+          binds(d.name, id.text)
         );
         if (d)
-          return st.declarationList.flags & ts.NodeFlags.Const
+          return st.declarationList.flags & ts.NodeFlags.Const &&
+            ts.isIdentifier(d.name)
             ? (d.initializer ?? null)
             : null;
       }

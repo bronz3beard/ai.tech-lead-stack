@@ -137,6 +137,7 @@ describe('classifyProvider, cases a reviewer found (E1c.4)', () => {
   const unknown = ['openai-compatible', 'unknown', null];
   const openai = "import { createOpenAI } from '@ai-sdk/openai';";
   const anthropic = "import { createAnthropic } from '@ai-sdk/anthropic';";
+  const imp = "import { anthropic } from '@ai-sdk/anthropic';";
   it.each([
     ['a shorthand baseURL', [openai, 'createOpenAI({ baseURL })(id)'], unknown],
     ['a spread', [openai, 'createOpenAI({ ...opts })(id)'], unknown],
@@ -164,6 +165,26 @@ describe('classifyProvider, cases a reviewer found (E1c.4)', () => {
         'const anthropic = pick();',
         'anthropic(id)',
       ],
+      dyn,
+    ],
+    [
+      'a destructured parameter shadowing an import',
+      [imp, 'function f({ anthropic }) {', 'anthropic(id)'],
+      dyn,
+    ],
+    [
+      'a destructured const shadowing an import',
+      [imp, 'function f() {', 'const [anthropic] = pick();', 'anthropic(id)'],
+      dyn,
+    ],
+    [
+      'a catch variable',
+      [imp, 'try {} catch (anthropic) {', 'anthropic(id)'],
+      dyn,
+    ],
+    [
+      'a loop variable',
+      [imp, 'for (const anthropic of all) {', 'anthropic(id)'],
       dyn,
     ],
   ])('%s', (_label, lines, expected) => {
