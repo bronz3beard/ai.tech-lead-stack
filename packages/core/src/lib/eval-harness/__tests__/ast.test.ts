@@ -1,4 +1,4 @@
-import { importsOf, parseSource } from '../ast';
+import { callsOf, importsOf, parseSource } from '../ast';
 
 const sf = parseSource({
   path: 'src/a.ts',
@@ -32,6 +32,21 @@ describe('importsOf', () => {
       { specifier: 'ai', named: [], namespace: 'sdk' },
       { specifier: './x', named: [], namespace: null },
       { specifier: './lazy', named: [], namespace: null },
+    ]);
+  });
+});
+
+describe('callsOf', () => {
+  it('gives callee, receiver, 1-based line and object-literal keys', () => {
+    const calls = callsOf(sf).map(({ callee, receiver, line, keys }) => ({
+      callee,
+      receiver,
+      line,
+      keys,
+    }));
+    expect(calls).toEqual([
+      { callee: 'gt', receiver: null, line: 6, keys: ['model', 'prompt'] },
+      { callee: 'streamText', receiver: 'sdk', line: 11, keys: ['tools'] },
     ]);
   });
 });
