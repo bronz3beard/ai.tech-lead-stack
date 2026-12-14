@@ -17,8 +17,33 @@ const graph = buildGraph({
   touchpoints: [chat],
   controls: [control('CL-TYPE'), control('CL-EVAL')],
   checks: [],
-  sources: [],
-  findings: [],
+  sources: [
+    {
+      id: 'security-audit',
+      status: 'ok',
+      file: 'f.json',
+      command: null,
+      errors: [],
+    },
+    {
+      id: 'clean-code',
+      status: 'not-run',
+      file: null,
+      command: '/tls:clean-code-audit',
+      errors: [],
+    },
+  ],
+  findings: [
+    {
+      id: 'f1',
+      source: 'security-audit',
+      file: chat.file,
+      category: 'c',
+      severity: 'high',
+      kind: 'judgement',
+      evidence: 'e',
+    },
+  ],
   aiImpact: null,
   retroEntries: [],
   problems: [],
@@ -65,10 +90,24 @@ describe('renderReport', () => {
     );
   });
 
+  it('prints a lower-bound priority with its unknown inputs, never bare', () => {
+    expect(report).not.toMatch(/\| 4 \|/);
+    expect(
+      gapRows.every((l) => l.includes('≥ 4 (unknown: exposure:clean-code)'))
+    ).toBe(true);
+  });
+
   it('marks rungs by kind in the coverage matrix', () => {
     expect(report).toContain(
       '| CL-TYPE ✓ | CL-GATE ✗, CL-EVAL ✓ | CL-JUDGE ✗ | · |'
     );
     expect(report).toContain('CL-CAPABILITY (proposed)');
+  });
+
+  it('has no model text, and lists the sources', () => {
+    expect(report).not.toContain('<!-- model:');
+    expect(report).toContain(
+      '| clean-code | not-run | /tls:clean-code-audit |'
+    );
   });
 });

@@ -76,6 +76,18 @@ export function renderReport({
     g.effort,
     g.whyNotDeterministic ?? '',
   ]);
+  const checks = graph.checks.map((c) => [
+    c.id,
+    c.subject,
+    c.computed ? 'computed' : 'not computed',
+    c.detail,
+  ]);
+  const sources = graph.sources.map((s) => [
+    s.id,
+    s.status,
+    s.command ?? s.file ?? '',
+  ]);
+  const ai = graph.aiImpact;
   return [
     '# eval-harness report',
     '',
@@ -113,6 +125,22 @@ export function renderReport({
           gaps
         )
       : ['No gaps.']),
+    '',
+    '## 3. Checks',
+    '',
+    ...(checks.length
+      ? table(['Check', 'Subject', 'Status', 'Evidence'], checks)
+      : ['No judges found.']),
+    '',
+    '## 4. What I could not see',
+    '',
+    ...graph.couldNotSee.map((line) => `- ${line}`),
+    '',
+    ...table(['Source', 'Status', 'Command or file'], sources),
+    '',
+    ai
+      ? `ai-impact (repo level, ${ai.generatedAt}): sample ${ai.sufficient ? 'sufficient' : 'insufficient'}; git deltas: ${ai.gitDeltas.join(', ') || 'none'}. Correlation, not causation; it changes no priority.`
+      : 'ai-impact: not available.',
     '',
     '',
   ].join('\n');
