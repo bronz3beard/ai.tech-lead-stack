@@ -46,7 +46,7 @@ const sources = new Map(
     parseSource({ path, text }),
   ])
 );
-const meta = (): RepoMeta => ({
+const meta = (modelId: string): RepoMeta => ({
   manifests: [
     {
       dir: '',
@@ -65,16 +65,32 @@ const meta = (): RepoMeta => ({
     { file: '.github/workflows/ci.yml', pullRequest: true, runs: ['npm test'] },
   ],
   shellTexts: new Map(),
-  calibration: [],
-  labels: new Map(),
+  calibration: [
+    {
+      judgeFile: 'scripts/judge.ts',
+      modelId,
+      labelsFile: 'l.jsonl',
+      measuredAt: '2026-12-01',
+      guards: ['src/chat.ts'],
+    },
+  ],
+  labels: new Map([
+    [
+      'l.jsonl',
+      [
+        { id: '1', human: true, judge: true },
+        { id: '2', human: false, judge: true },
+      ],
+    ],
+  ]),
   problems: [],
 });
-const run = (judgeModel: string | null = 'm1') =>
+const run = (judgeModel: string | null) =>
   collectControls({
     touchpoints: [tp('scripts/judge.ts', judgeModel), tp('src/chat.ts', 'm1')],
     sources,
     tests: ['src/chat.test.ts'],
-    meta: meta(),
+    meta: meta('m1'),
   });
 
 describe('collectControls', () => {
@@ -98,5 +114,29 @@ describe('collectControls', () => {
         .filter((c) => ['CL-GATE', 'CL-HUMAN'].includes(c.rung))
         .map((c) => c.id)
     ).toEqual(['CL-GATE:.ai/hooks/h.json', 'CL-GATE:.github/workflows/ci.yml']);
+  });
+
+  it('gives a calibrated judge its control', () => {
+    const { controls } = run('m1');
+    const chat = 'src/chat.ts#generateText:1';
+    expect(
+      controls
+        .filter((c) => c.attachedTo.includes(chat))
+        .filter((c) => ['CL-JUDGE'].includes(c.rung))
+        .map((c) => c.id)
+    ).toEqual([`CL-JUDGE:scripts/judge.ts#generateText:1:${chat}`]);
+  });
+
+  it('gives no judge control when the model is not pinned in code', () => {
+    const { controls, checks } = run(null);
+    expect(controls.some((c) => c.rung === 'CL-JUDGE')).toBe(false);
+    expect(checks).toEqual([
+      {
+        id: 'P15',
+        subject: 'scripts/judge.ts#generateText:1',
+        computed: false,
+        detail: 'model id not pinned in code',
+      },
+    ]);
   });
 });

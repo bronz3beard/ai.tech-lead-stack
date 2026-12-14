@@ -18,8 +18,16 @@ import {
 import { ciGateControls, hookControls } from './detect-gates';
 import { importGraph } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
+import { calibrationFor, judgeControl } from './judge-calibration';
 import type { Manifest } from './package-scripts';
 import type { RepoMeta } from './repo-meta';
+
+export interface Check {
+  id: 'P15' | 'P21';
+  subject: string;
+  computed: boolean;
+  detail: string;
+}
 
 /** Code touchpoints in the entry file of an eval or audit script are judges. */
 export function markJudges({
@@ -35,6 +43,38 @@ export function markJudges({
   );
 }
 
+/** `CL-JUDGE` controls and the P15/P21 checks, judge by judge. */
+function judgeResults(touchpoints: readonly Touchpoint[], meta: RepoMeta) {
+  const controls: Control[] = [];
+  const checks: Check[] = [];
+  for (const judge of touchpoints.filter((t) => t.role === 'judge')) {
+    const found = calibrationFor({ judge, records: meta.calibration });
+    if ('reason' in found) {
+      checks.push({
+        id: 'P15',
+        subject: judge.id,
+        computed: false,
+        detail: found.reason,
+      });
+      continue;
+    }
+    const { record } = found;
+    const targets = touchpoints.filter(
+      (t) => t.role === 'subject' && record.guards.includes(t.file)
+    );
+    for (const target of targets) {
+      const result = judgeControl({
+        judge,
+        target,
+        records: meta.calibration,
+        labels: meta.labels,
+      });
+      if ('control' in result) controls.push(result.control);
+    }
+  }
+  return { controls, checks };
+}
+
 export function collectControls({
   touchpoints: found,
   sources,
@@ -46,12 +86,13 @@ export function collectControls({
   sources: ReadonlyMap<string, ts.SourceFile>;
   tests: readonly string[];
   meta: RepoMeta;
-}): { touchpoints: Touchpoint[]; controls: Control[] } {
+}): { touchpoints: Touchpoint[]; controls: Control[]; checks: Check[] } {
   const { manifests, hooks, workflows, shellTexts } = meta;
   const touchpoints = markJudges({ touchpoints: found, manifests });
   const graph = importGraph([...sources.values()]);
   const testsFound = testControls({ touchpoints, graph, tests });
   const tested = new Set(testsFound.flatMap((c) => c.attachedTo));
+  const judged = judgeResults(touchpoints, meta);
   const controls = [
     ...testsFound,
     ...evalControls({ touchpoints, graph, manifests, sources }),
@@ -68,6 +109,7 @@ export function collectControls({
       tested,
       shellTexts,
     }),
+    ...judged.controls,
   ].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  return { touchpoints, controls };
+  return { touchpoints, controls, checks: judged.checks };
 }
