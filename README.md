@@ -777,6 +777,7 @@ bash /path/to/tech-lead-stack/scripts/cleanup.sh .
 | [Methodology](docs/methodology.md)                             | The four pillars, skill handoffs, policies, execution targets, analytics and the Reflexion loop.            |
 | [Architecture](docs/architecture.md)                           | How RTK and the MCP server fit together, and how skills are discovered.                                     |
 | [CI/CD](docs/ci.md)                                            | What CI validates, and a fix for the "profile locked" browser error.                                        |
+| [The control ladder](docs/control-ladder.md)                   | The rungs file: how a rung is proposed, activated and retired, and what CI enforces.                        |
 | [Resources](docs/resources.md)                                 | Methodology sources, tooling and editor documentation.                                                      |
 
 **Guides, designs and decisions**

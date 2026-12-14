@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "reviewedAt": "2026-12-12",
+  "nextReviewDue": "2027-03-12",
+  "rungs": [
+    {
+      "id": "CL-CAPABILITY",
+      "order": 5,
+      "name": "Capability restriction: sandbox, least privilege, allowlist, budget",
+      "deterministic": true,
+      "kind": "computational-guide",
+      "source": "https://github.com/ai-boost/awesome-harness-engineering",
+      "addedBy": "ai",
+      "rationale": "Report 6.2: no v1 rung covers making the failure impossible.",
+      "status": "proposed"
+    },
+    {
+      "id": "CL-TYPE",
+      "order": 10,
+      "name": "Type, schema or structural constraint",
+      "deterministic": true,
+      "kind": "computational-guide",
+      "source": "https://martinfowler.com/articles/harness-engineering.html",
+      "addedBy": "ai",
+      "rationale": "Report 6.2 v1 rung 1; seeded by an agent, owner activates (H1).",
+      "status": "proposed"
+    },
+    {
+      "id": "CL-TEST",
+      "order": 20,
+      "name": "Unit, integration or golden test with a reference outcome",
+      "deterministic": true,
+      "kind": "computational-sensor",
+      "source": "https://martinfowler.com/articles/harness-engineering.html",
+      "addedBy": "ai",
+      "rationale": "Report 6.2 v1 rung 2; seeded by an agent, owner activates (H1).",
+      "status": "proposed"
+    },
+    {
+      "id": "CL-GATE",
+      "order": 30,
+      "name": "Hook, lint rule, pre-commit or CI gate",
+      "deterministic": true,
+      "kind": "computational-sensor",
+      "source": "https://openai.com/index/harness-engineering/",
+      "addedBy": "ai",
+      "rationale": "Report 6.2 v1 rung 3; seeded by an agent, owner activates (H1).",
+      "status": "proposed"
+    },
+    {
+      "id": "CL-EVAL",
+      "order": 40,
+      "name": "Code-based eval with a reference solution and outcome grading",
+      "deterministic": true,
+      "kind": "computational-sensor",
+      "source": "https://www.anthropic.com/research/demystifying-evals-for-ai-agents",
+      "addedBy": "ai",
+      "rationale": "Report 6.2 v1 rung 4; seeded by an agent, owner activates (H1).",
+      "status": "proposed"
+    },
+    {
+      "id": "CL-JUDGE",
+      "order": 50,
+      "name": "Calibrated LLM judge, advisory only, TPR and TNR recorded per model id",
+      "deterministic": false,
+      "kind": "inferential-sensor",
+      "source": "https://www.promptfoo.dev/docs/guides/llm-as-a-judge/",
+      "addedBy": "ai",
+      "rationale": "Report 6.2 v1 rung 5; seeded by an agent, owner activates (H1).",
+      "status": "proposed"
+    },
+    {
+      "id": "CL-HUMAN",
+      "order": 60,
+      "name": "Human review, sampled",
+      "deterministic": false,
+      "kind": "human",
+      "source": "https://www.anthropic.com/research/demystifying-evals-for-ai-agents",
+      "addedBy": "ai",
+      "rationale": "Report 6.2 v1 rung 6; seeded by an agent, owner activates (H1).",
+      "status": "proposed"
+    }
+  ]
+}
