@@ -104,10 +104,13 @@ describe('renderReport', () => {
     expect(report).toContain('CL-CAPABILITY (proposed)');
   });
 
-  it('has no model text, and lists the sources', () => {
+  it('has no model text, and lists sources and the detector limits', () => {
     expect(report).not.toContain('<!-- model:');
     expect(report).toContain(
       '| clean-code | not-run | /tls:clean-code-audit |'
+    );
+    expect(report).toContain(
+      'need not be the one that runs the touchpoint’s test'
     );
   });
 });

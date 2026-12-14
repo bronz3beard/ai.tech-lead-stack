@@ -1,7 +1,7 @@
 /**
  * `report.md` from `graph.json` by a fixed template (plan E2i, §6.5): coverage
  * matrix by ladder kind, ranked gaps, judge checks, and what the script could
- * not see. Pure and deterministic. Script-only
+ * not see with the detector limits. Pure and deterministic. Script-only
  * output holds no model text: model passes (E3) are merged later inside
  * `<!-- model:<touchpointId> -->` blocks only.
  */
@@ -14,6 +14,50 @@ export const KINDS = [
   'human',
 ] as const;
 type Kind = (typeof KINDS)[number];
+
+/** Known misses and false positives, each pinned by a test (plan E1, E2c). */
+export const DETECTOR_LIMITS: readonly [string, string, string][] = [
+  [
+    'SDK calls',
+    'a wrapper that re-exports `generateText` under another name',
+    'none known: the callee must be imported from `ai`',
+  ],
+  [
+    'Provider',
+    'factories created in another file and passed in (reported `dynamic`)',
+    'a `baseURL` env name outside the fixed list (reported `unknown`, never `local`)',
+  ],
+  [
+    'Raw HTTP',
+    'model hosts other than the embeddings path; a URL in a `let`, parameter, property or concatenation',
+    'a non-model service on the same path',
+  ],
+  [
+    'Agent CLI',
+    'commands built by string concatenation',
+    'an array that is printed, not spawned',
+  ],
+  [
+    'Prompts',
+    'prompt files outside the fixed globs',
+    'a markdown file with `name` frontmatter that is not a prompt',
+  ],
+  [
+    'Safeguards',
+    'retries or budgets implemented under other names',
+    'a listed name that does not actually bound the input',
+  ],
+  [
+    'Small-model class',
+    'small models outside the fixed patterns, and any model chosen at run time',
+    'a large model whose id contains a listed word',
+  ],
+  [
+    'CI gate',
+    'runners outside the fixed list',
+    'the runner in a pull_request step need not be the one that runs the touchpoint’s test',
+  ],
+];
 
 const cell = (text: string) => text.replace(/\|/g, '\\|').replace(/\n/g, ' ');
 const row = (cells: readonly string[]) => `| ${cells.map(cell).join(' | ')} |`;
@@ -142,6 +186,12 @@ export function renderReport({
       ? `ai-impact (repo level, ${ai.generatedAt}): sample ${ai.sufficient ? 'sufficient' : 'insufficient'}; git deltas: ${ai.gitDeltas.join(', ') || 'none'}. Correlation, not causation; it changes no priority.`
       : 'ai-impact: not available.',
     '',
+    '### Detector limits',
+    '',
+    ...table(
+      ['Detector', 'Known misses', 'Known false positives'],
+      DETECTOR_LIMITS.map((r) => [...r])
+    ),
     '',
   ].join('\n');
 }
