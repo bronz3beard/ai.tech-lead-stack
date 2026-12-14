@@ -20,6 +20,7 @@ const CREATES = new Set([
   'createGoogleGenerativeAI',
   'createOpenAI',
 ]);
+const LOCAL_ENV = new Set(['LOCAL_MODEL_ENDPOINT', 'OLLAMA_URL']);
 
 /** Local name → `{ provider, create }` for the provider packages' imports. */
 function factoryImports(sf: ts.SourceFile) {
@@ -35,6 +36,13 @@ function factoryImports(sf: ts.SourceFile) {
   return out;
 }
 
+const isLocalUrl = (node: ts.Expression): boolean =>
+  ((ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
+    /localhost|127\.0\.0\.1/.test(node.text)) ||
+  (ts.isPropertyAccessExpression(node) &&
+    node.expression.getText() === 'process.env' &&
+    LOCAL_ENV.has(node.name.text));
+
 /** The value of `name: …` in a call's first argument, when it is an object. */
 const argProp = (call: ts.CallExpression, name: string) => {
   const arg = call.arguments[0];
@@ -45,10 +53,29 @@ const argProp = (call: ts.CallExpression, name: string) => {
   )?.initializer;
 };
 
+/** What a `createX({ … })` call makes; only openai looks at `baseURL`. */
+function created(provider: string, call: ts.CallExpression): Candidate {
+  if (provider !== 'openai')
+    return { name: provider as Candidate['name'], locality: 'cloud' };
+  const baseURL = argProp(call, 'baseURL');
+  if (!baseURL) return { name: 'openai', locality: 'cloud' };
+  return {
+    name: 'openai-compatible',
+    locality: isLocalUrl(baseURL) ? 'local' : 'unknown',
+  };
+}
+
 /** The model factory an expression stands for. */
 function factoryOf(sf: ts.SourceFile, expr: ts.Expression): Candidate | null {
   const imports = factoryImports(sf);
+  const createdBy = (call: ts.CallExpression) => {
+    const f = ts.isIdentifier(call.expression)
+      ? imports.get(call.expression.text)
+      : undefined;
+    return f?.create ? created(f.provider, call) : null;
+  };
   const target = ts.isPropertyAccessExpression(expr) ? expr.expression : expr;
+  if (ts.isCallExpression(target)) return createdBy(target);
   if (!ts.isIdentifier(target)) return null;
   const f = imports.get(target.text);
   return f && !f.create

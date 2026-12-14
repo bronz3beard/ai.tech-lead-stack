@@ -30,6 +30,24 @@ describe('classifyProvider', () => {
       ['google', 'cloud', null],
     ],
     [
+      'createOpenAI without baseURL',
+      ["import { createOpenAI } from '@ai-sdk/openai';"],
+      "createOpenAI({ apiKey })('gpt-5')",
+      ['openai', 'cloud', null],
+    ],
+    [
+      'createOpenAI with baseURL process.env.LOCAL_MODEL_ENDPOINT',
+      ["import { createOpenAI } from '@ai-sdk/openai';"],
+      "createOpenAI({ baseURL: process.env.LOCAL_MODEL_ENDPOINT })('gemma4:31b')",
+      ['openai-compatible', 'local', null],
+    ],
+    [
+      'createOpenAI with another baseURL',
+      ["import { createOpenAI } from '@ai-sdk/openai';"],
+      'createOpenAI({ baseURL: process.env.PROXY_URL })(id)',
+      ['openai-compatible', 'unknown', null],
+    ],
+    [
       'an imported model',
       ["import { model } from './models';"],
       'model',
