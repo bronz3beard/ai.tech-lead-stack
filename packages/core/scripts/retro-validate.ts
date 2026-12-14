@@ -5,6 +5,7 @@
  *                 does not ignore it); any other use exits 2.
  */
 import { readFile } from 'node:fs/promises';
+import { z } from 'zod';
 
 import { safeRetroPath } from '../src/lib/retro/ignored-path';
 import { CategoryPassSchema } from '../src/lib/retro/proposal-schema';
@@ -15,36 +16,51 @@ const REFUSED = {
     'retro files live under .dev-team/ and are never reached through a symlink',
   'not-ignored': 'git does not ignore this file; add .dev-team/ to .gitignore',
 };
+const usage = () => {
+  console.error(USAGE);
+  return 2;
+};
 
-async function main(argv: string[]): Promise<number> {
-  const [command, file, ...rest] = argv;
-  if (command !== 'pass' || !file || rest.length > 0) {
-    console.error(USAGE);
-    return 2;
-  }
+/** Prints why, and returns true, when retro may not read or write `file`. */
+async function refused(file: string): Promise<boolean> {
   const where = await safeRetroPath(file);
-  if (where === 'escapes' || where === 'not-ignored') {
-    console.error(`::error file=${file}::${REFUSED[where]}`);
-    return 3;
-  }
+  if (where !== 'escapes' && where !== 'not-ignored') return false;
+  console.error(`::error file=${file}::${REFUSED[where]}`);
+  return true;
+}
+
+/** The parsed file, or undefined after one ::error per problem. */
+async function readValid<T>(
+  file: string,
+  schema: z.ZodType<T>
+): Promise<T | undefined> {
   let data: unknown;
   try {
     data = JSON.parse(await readFile(file, 'utf8'));
   } catch (error) {
     console.error(`::error file=${file}::${(error as Error).message}`);
-    return 1;
+    return undefined;
   }
-  const result = CategoryPassSchema.safeParse(data);
-  if (!result.success) {
-    for (const issue of result.error.issues) {
-      const at = issue.path.join('.') || '(file)';
-      console.error(`::error file=${file}::${at}: ${issue.message}`);
-    }
-    return 1;
+  const result = schema.safeParse(data);
+  if (result.success) return result.data;
+  for (const issue of result.error.issues) {
+    const at = issue.path.join('.') || '(file)';
+    console.error(`::error file=${file}::${at}: ${issue.message}`);
   }
-  const { category, items } = result.data;
-  console.log(`pass valid: ${category}, ${items.length} items`);
+  return undefined;
+}
+
+async function pass(file: string): Promise<number> {
+  if (await refused(file)) return 3;
+  const result = await readValid(file, CategoryPassSchema);
+  if (!result) return 1;
+  console.log(`pass valid: ${result.category}, ${result.items.length} items`);
   return 0;
+}
+
+async function main([command, ...args]: string[]): Promise<number> {
+  if (command === 'pass' && args.length === 1) return pass(args[0]);
+  return usage();
 }
 
 main(process.argv.slice(2)).then((code) => process.exit(code));
