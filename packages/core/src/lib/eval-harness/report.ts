@@ -7,6 +7,14 @@
  */
 import type { GraphFile } from './graph-schema';
 
+export const KINDS = [
+  'computational-guide',
+  'computational-sensor',
+  'inferential-sensor',
+  'human',
+] as const;
+type Kind = (typeof KINDS)[number];
+
 const cell = (text: string) => text.replace(/\|/g, '\\|').replace(/\n/g, ' ');
 const row = (cells: readonly string[]) => `| ${cells.map(cell).join(' | ')} |`;
 const table = (head: readonly string[], rows: readonly string[][]) => [
@@ -27,7 +35,37 @@ export function priorityText(p: {
     : num(p.priority);
 }
 
-export function renderReport({ graph }: { graph: GraphFile }): string {
+export function renderReport({
+  graph,
+  kinds,
+}: {
+  graph: GraphFile;
+  /** Rung id → ladder kind. */
+  kinds: ReadonlyMap<string, Kind>;
+}): string {
+  const matrix = graph.touchpoints.map((t) => {
+    const ids = [...new Set([...t.requirements.required, ...t.present])];
+    const byKind = KINDS.map((kind) => {
+      const own = ids.filter((id) => kinds.get(id) === kind);
+      const marks = own.map(
+        (id) => `${id} ${t.present.includes(id) ? '✓' : '✗'}`
+      );
+      return marks.join(', ') || '·';
+    });
+    const lr7 = t.requirements.lr7.map((c) => `${c.id} ${c.met ? '✓' : '✗'}`);
+    const unvetted = t.requirements.unvetted.map(
+      (u) => `${u.id} (${u.status})`
+    );
+    return [
+      t.id,
+      t.class,
+      t.provider.locality,
+      ...byKind,
+      lr7.join(', ') || '·',
+      unvetted.join(', ') || '·',
+      priorityText(t.score),
+    ];
+  });
   const gaps = graph.gaps.map((g, i) => [
     String(i + 1),
     g.touchpointId,
@@ -42,6 +80,21 @@ export function renderReport({ graph }: { graph: GraphFile }): string {
     '# eval-harness report',
     '',
     `Generated ${graph.generatedAt} · mode ${graph.mode} · ladder reviewed ${graph.ladder.reviewedAt}. Severity weights and the required-controls table are a proposal (E-D4).`,
+    '',
+    '## 1. Coverage matrix',
+    '',
+    ...table(
+      [
+        'Touchpoint',
+        'Class',
+        'Locality',
+        ...KINDS,
+        'LR7',
+        'Unvetted',
+        'Priority',
+      ],
+      matrix
+    ),
     '',
     '## 2. Ranked gaps',
     '',

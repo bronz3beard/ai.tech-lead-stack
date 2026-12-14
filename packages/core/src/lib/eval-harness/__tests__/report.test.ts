@@ -23,7 +23,16 @@ const graph = buildGraph({
   retroEntries: [],
   problems: [],
 });
-const report = renderReport({ graph });
+const kinds = new Map([
+  ['CL-CAPABILITY', 'computational-guide'],
+  ['CL-TYPE', 'computational-guide'],
+  ['CL-TEST', 'computational-sensor'],
+  ['CL-GATE', 'computational-sensor'],
+  ['CL-EVAL', 'computational-sensor'],
+  ['CL-JUDGE', 'inferential-sensor'],
+  ['CL-HUMAN', 'human'],
+] as const);
+const report = renderReport({ graph, kinds });
 const gapRows = report
   .split('\n')
   .filter((l) => l.startsWith(`| 1 |`) || l.startsWith(`| 2 |`));
@@ -54,5 +63,12 @@ describe('renderReport', () => {
     expect(gapRows.find((l) => l.includes('CL-JUDGE'))).toContain(
       'Open-ended text has no single reference output'
     );
+  });
+
+  it('marks rungs by kind in the coverage matrix', () => {
+    expect(report).toContain(
+      '| CL-TYPE ✓ | CL-GATE ✗, CL-EVAL ✓ | CL-JUDGE ✗ | · |'
+    );
+    expect(report).toContain('CL-CAPABILITY (proposed)');
   });
 });
