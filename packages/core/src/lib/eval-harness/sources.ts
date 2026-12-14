@@ -2,10 +2,13 @@
  * The producers eval-harness joins (plan E2e): the four audits' latest
  * `findings.json` under `.ai/output/<skill>/<YYYY-MM-DD>/`, parsed only with
  * the shared `findingsFileSchema`. A missing file is `not-run` with the
- * command to run. Async reads only; no model, network or child process.
+ * command to run; a file that does not parse is `invalid` and its findings are
+ * not used. Async reads only; no model, network or child process.
  */
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
+
+import { z } from 'zod';
 
 import {
   type AuditFinding,
@@ -57,6 +60,11 @@ export async function readIfPresent(root: string, file: string) {
     throw error;
   });
 }
+
+const errorsOf = (error: unknown) =>
+  error instanceof z.ZodError
+    ? z.prettifyError(error).split('\n')
+    : [String((error as Error).message ?? error)];
 
 export async function readFindingsSources(root: string): Promise<{
   sources: SourceStatus[];

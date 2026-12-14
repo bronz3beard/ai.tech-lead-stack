@@ -4,6 +4,23 @@ import path from 'node:path';
 
 import { latestDated, readFindingsSources, readIfPresent } from '../sources';
 
+const finding = (source: string, id: string) => ({
+  id,
+  source,
+  file: 'src/chat.ts',
+  category: 'injection',
+  severity: 'high',
+  kind: 'judgement',
+  evidence: 'prompt built from user text',
+});
+const file = (source: string, findings: object[]) =>
+  JSON.stringify({
+    schemaVersion: 1,
+    source,
+    generatedAt: '2026-12-14T10:00:00Z',
+    findings,
+  });
+
 describe('readFindingsSources', () => {
   let root: string;
   const put = async (rel: string, text: string) => {
@@ -13,22 +30,29 @@ describe('readFindingsSources', () => {
   beforeAll(async () => {
     root = await mkdtemp(path.join(os.tmpdir(), 'eh-src-'));
     const out = '.ai/output';
-    const ok = {
-      schemaVersion: 1,
-      source: 'security-audit',
-      generatedAt: '2026-12-14T10:00:00Z',
-      findings: [],
-    };
+    await put(
+      `${out}/security-audit/2026-12-01/findings.json`,
+      file('security-audit', [finding('security-audit', 'old')])
+    );
     await put(
       `${out}/security-audit/2026-12-13/findings.json`,
-      JSON.stringify(ok)
+      file('security-audit', [finding('security-audit', 'new')])
+    );
+    await put(`${out}/security-audit/notes/findings.json`, '{');
+    await put(
+      `${out}/clean-code/2026-12-13/findings.json`,
+      '{"schemaVersion": 2}'
+    );
+    await put(
+      `${out}/product-strategist/2026-12-13/findings.json`,
+      file('clean-code', [])
     );
   });
   afterAll(() => rm(root, { recursive: true, force: true }));
 
-  it('reads the latest date folder, and reports missing producers', async () => {
+  it('reads the latest date folder, and reports invalid and missing producers', async () => {
     const { sources, findings } = await readFindingsSources(root);
-    expect(findings).toEqual([]);
+    expect(findings.map((f) => f.id)).toEqual(['new']);
     expect(sources.map((s) => [s.id, s.status, s.file, s.command])).toEqual([
       [
         'security-audit',
@@ -37,13 +61,22 @@ describe('readFindingsSources', () => {
         null,
       ],
       ['technical-debt-auditor', 'not-run', null, '/tls:audit-tech-debt'],
-      ['clean-code', 'not-run', null, '/tls:clean-code-audit'],
+      [
+        'clean-code',
+        'invalid',
+        '.ai/output/clean-code/2026-12-13/findings.json',
+        null,
+      ],
       [
         'product-strategist',
-        'not-run',
+        'invalid',
+        '.ai/output/product-strategist/2026-12-13/findings.json',
         null,
-        '/tls:strategy-target-evaluation',
       ],
+    ]);
+    expect(sources[2].errors.join('\n')).toMatch(/schemaVersion/);
+    expect(sources[3].errors).toEqual([
+      'source clean-code is not product-strategist',
     ]);
   });
 });
