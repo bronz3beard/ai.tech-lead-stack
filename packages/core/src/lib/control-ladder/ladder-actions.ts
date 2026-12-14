@@ -49,3 +49,43 @@ export function activateRung({
     approvedAt: today,
   });
 }
+
+/** proposed or active → retired; the id stays, so the ladder never shrinks. */
+export function retireRung({
+  ladder,
+  id,
+  retiredBy,
+  today,
+  reason,
+}: {
+  ladder: Ladder;
+  id: string;
+  retiredBy: string;
+  today: string;
+  reason: string;
+}): Ladder {
+  if (!reason.trim()) throw new Error('a reason is required to retire a rung');
+  const rung = rungToChange({ ladder, id, from: ['proposed', 'active'] });
+  return replace(ladder, {
+    ...rung,
+    status: 'retired',
+    retiredBy,
+    retiredAt: today,
+    reason: reason.trim(),
+  });
+}
+
+/** Activation and retirement run only in a terminal the owner opened. */
+export function assertInteractive({
+  stdinIsTTY,
+  stdoutIsTTY,
+}: {
+  stdinIsTTY: boolean;
+  stdoutIsTTY: boolean;
+}): void {
+  if (!stdinIsTTY || !stdoutIsTTY) {
+    throw new Error(
+      "needs a terminal you opened yourself (an agent's shell has none)"
+    );
+  }
+}

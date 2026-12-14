@@ -1,5 +1,5 @@
 import { ladderSchema, type Ladder } from '../control-ladder-schema';
-import { activateRung } from '../ladder-actions';
+import { activateRung, assertInteractive, retireRung } from '../ladder-actions';
 import { checkLadderChange } from '../ladder-change';
 import fixture from './fixtures/ladder-three-statuses.json';
 
@@ -34,5 +34,46 @@ describe('activateRung', () => {
     expect(() => activateRung({ ladder, id, approvedBy: 'me', today })).toThrow(
       id
     );
+  });
+});
+
+describe('retireRung', () => {
+  it.each(['CL-P', 'CL-A'])('retires %s and keeps it (no shrink)', (id) => {
+    const args = { ladder, id, retiredBy: 'me', today, reason: ' why ' };
+    const after = retireRung(args);
+    const index = ladder.rungs.findIndex((r) => r.id === id);
+    expectOnlyChanged(after, index, {
+      ...ladder.rungs[index],
+      status: 'retired',
+      retiredBy: 'me',
+      retiredAt: today,
+      reason: 'why',
+    });
+    expectLegal(after);
+  });
+  it.each([
+    ['CL-P', '  ', 'reason'],
+    ['CL-R', 'x', 'CL-R'],
+    ['CL-NONE', 'x', 'CL-NONE'],
+  ])('refuses %s with reason "%s"', (id, reason, message) => {
+    const args = { ladder, id, retiredBy: 'me', today, reason };
+    expect(() => retireRung(args)).toThrow(message);
+  });
+});
+
+describe('assertInteractive', () => {
+  it.each([
+    [false, false],
+    [false, true],
+    [true, false],
+  ])('refuses stdin TTY %s, stdout TTY %s', (stdinIsTTY, stdoutIsTTY) => {
+    expect(() => assertInteractive({ stdinIsTTY, stdoutIsTTY })).toThrow(
+      'needs a terminal you opened yourself'
+    );
+  });
+  it('allows a terminal on both ends', () => {
+    expect(() =>
+      assertInteractive({ stdinIsTTY: true, stdoutIsTTY: true })
+    ).not.toThrow();
   });
 });
