@@ -9,6 +9,14 @@ const put = async (file: string, text: string) => {
   await mkdir(path.dirname(path.join(root, file)), { recursive: true });
   await writeFile(path.join(root, file), text);
 };
+const record = (modelId: string, labelsFile: string) => ({
+  judgeFile: 'scripts/judge.ts',
+  modelId,
+  labelsFile,
+  measuredAt: '2026-12-01',
+  guards: ['src/chat.ts'],
+});
+
 beforeAll(async () => {
   root = await mkdtemp(path.join(os.tmpdir(), 'eh-meta-'));
   const scripts = { 'validate:skills': 'bash scripts/v.sh', eval: 'tsx e.ts' };
@@ -23,6 +31,16 @@ beforeAll(async () => {
   await put(
     '.github/workflows/ci.yml',
     'on: pull_request\njobs:\n  t:\n    steps:\n      - run: npm test\n'
+  );
+  await put(
+    '.ai/judge-calibration.json',
+    JSON.stringify({
+      version: 1,
+      records: [
+        record('a', 'evals/l.jsonl'),
+        record('b', 'evals/missing.jsonl'),
+      ],
+    })
   );
 });
 afterAll(() => rm(root, { recursive: true, force: true }));
@@ -73,5 +91,22 @@ describe('readRepoMeta', () => {
       manifestFiles: ['package.json', 'packages/a/package.json'],
     });
     expect([...meta.shellTexts]).toEqual([['scripts/v.sh', 'ls .ai/skills\n']]);
+  });
+
+  it('reads the calibration', async () => {
+    const meta = await readRepoMeta({
+      root,
+      manifestFiles: ['package.json', 'packages/a/package.json'],
+    });
+    expect(meta.calibration.map((r) => r.modelId)).toEqual(['a', 'b']);
+  });
+
+  it('lists an invalid calibration file or label line as a problem', async () => {
+    await put('.ai/judge-calibration.json', '{"version":2}');
+    const meta = await readRepoMeta({ root, manifestFiles: [] });
+    expect(meta.calibration).toEqual([]);
+    expect(meta.problems).toEqual([
+      expect.stringMatching(/^\.ai\/judge-calibration\.json: not parsed/),
+    ]);
   });
 });

@@ -1,7 +1,7 @@
 /**
  * The target repo's non-code files the control joins read (plan E2h):
  * manifests (name and scripts), `.ai/hooks/*.json`, `.github/workflows/*.y(a)ml`,
- * and the `.sh` files scripts call.
+ * the `.sh` files scripts call, and the judge calibration.
  * Async reads only; no model, network or child process (LR2). A file that does
  * not parse is skipped and named in `problems` ("what I could not see").
  */
@@ -16,8 +16,14 @@ import {
   parseWorkflow,
   type Workflow,
 } from './detect-gates';
+import {
+  type CalibrationRecord,
+  judgeCalibrationSchema,
+} from './judge-calibration';
 import { expandAlias, type Manifest, shellFiles } from './package-scripts';
 import { readIfPresent } from './sources';
+
+export const CALIBRATION_FILE = '.ai/judge-calibration.json';
 
 const manifestSchema = z.looseObject({
   name: z.string().optional(),
@@ -30,6 +36,7 @@ export interface RepoMeta {
   workflows: Workflow[];
   /** Repo-relative `.sh` path → text, for the files scripts call. */
   shellTexts: Map<string, string>;
+  calibration: CalibrationRecord[];
   problems: string[];
 }
 
@@ -99,11 +106,24 @@ export async function readRepoMeta({
   const shellTexts = new Map(
     (await texts(root, shells)).map(({ file, text }) => [file, text])
   );
+  const calibration = await readCalibration(root, problems);
   return {
     manifests,
     hooks,
     workflows,
     shellTexts,
+    calibration,
     problems,
   };
+}
+
+async function readCalibration(root: string, problems: string[]) {
+  const text = await readIfPresent(root, CALIBRATION_FILE);
+  if (text === null) return [];
+  try {
+    return judgeCalibrationSchema.parse(JSON.parse(text)).records;
+  } catch (error) {
+    problems.push(notParsed(CALIBRATION_FILE, error));
+    return [];
+  }
 }
