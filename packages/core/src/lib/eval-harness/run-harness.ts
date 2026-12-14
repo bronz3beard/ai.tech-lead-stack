@@ -4,14 +4,16 @@
  * `<root>/.ai/output/eval-harness/<date>/graph.json` through a temp file and a
  * rename. Async reads and writes only; no model, network or child process.
  */
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+
+import { z } from 'zod';
 
 import { parseSource } from './ast';
 import { collectControls } from './collect-controls';
 import { buildGraph } from './graph';
 import { RETRO_SOURCE } from './graph-joins';
-import type { GraphFile } from './graph-schema';
+import { type GraphFile, graphFileSchema } from './graph-schema';
 import { buildInventory } from './inventory';
 import type { InventoryFile } from './inventory-schema';
 import { readRepoMeta } from './repo-meta';
@@ -103,4 +105,23 @@ export async function writeOutput({
   await writeFile(temp, text);
   await rename(temp, file);
   return file;
+}
+
+/** The newest dated `graph.json` under the output folder, schema-checked. */
+export async function readLatestGraph(root: string): Promise<GraphFile> {
+  const dir = path.join(root, OUTPUT_DIR);
+  const names = await readdir(dir).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  });
+  const latest = names
+    .filter((n) => z.iso.date().safeParse(n).success)
+    .sort()
+    .at(-1);
+  if (latest === undefined)
+    throw new Error(
+      `no graph.json under ${OUTPUT_DIR}; run \`eval-harness run\` first`
+    );
+  const text = await readFile(path.join(dir, latest, 'graph.json'), 'utf8');
+  return graphFileSchema.parse(JSON.parse(text));
 }

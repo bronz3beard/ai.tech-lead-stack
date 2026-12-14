@@ -10,7 +10,7 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 
-import { runHarness, writeOutput } from '../run-harness';
+import { readLatestGraph, runHarness, writeOutput } from '../run-harness';
 import { ladderV1 } from './fixtures/inputs';
 
 let root: string;
@@ -106,5 +106,33 @@ describe('writeOutput', () => {
     );
     expect(JSON.parse(await readFile(file, 'utf8'))).toEqual(graph);
     expect(await readdir(path.dirname(file))).toEqual(['graph.json']);
+  });
+});
+
+describe('readLatestGraph', () => {
+  it('reads the newest dated graph.json, schema-checked', async () => {
+    const graph = await runHarness({
+      root,
+      mode: 'script-only',
+      ladder: ladderV1,
+      now,
+    });
+    const write = (date: string, generatedAt: string) =>
+      put(
+        `.ai/output/eval-harness/${date}/graph.json`,
+        JSON.stringify({ ...graph, generatedAt })
+      );
+    await write('2026-12-13', '2026-12-13T00:00:00.000Z');
+    await write('2026-12-15', '2026-12-15T00:00:00.000Z');
+    await mkdir(path.join(root, '.ai/output/eval-harness/notes'));
+    expect((await readLatestGraph(root)).generatedAt).toBe(
+      '2026-12-15T00:00:00.000Z'
+    );
+  });
+
+  it('says to run first when there is no graph', async () => {
+    await expect(readLatestGraph(path.join(root, 'src'))).rejects.toThrow(
+      'no graph.json under .ai/output/eval-harness; run `eval-harness run` first'
+    );
   });
 });
