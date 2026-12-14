@@ -1,8 +1,52 @@
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { latestDated, readIfPresent } from '../sources';
+import { latestDated, readFindingsSources, readIfPresent } from '../sources';
+
+describe('readFindingsSources', () => {
+  let root: string;
+  const put = async (rel: string, text: string) => {
+    await mkdir(path.dirname(path.join(root, rel)), { recursive: true });
+    await writeFile(path.join(root, rel), text);
+  };
+  beforeAll(async () => {
+    root = await mkdtemp(path.join(os.tmpdir(), 'eh-src-'));
+    const out = '.ai/output';
+    const ok = {
+      schemaVersion: 1,
+      source: 'security-audit',
+      generatedAt: '2026-12-14T10:00:00Z',
+      findings: [],
+    };
+    await put(
+      `${out}/security-audit/2026-12-13/findings.json`,
+      JSON.stringify(ok)
+    );
+  });
+  afterAll(() => rm(root, { recursive: true, force: true }));
+
+  it('reads the latest date folder, and reports missing producers', async () => {
+    const { sources, findings } = await readFindingsSources(root);
+    expect(findings).toEqual([]);
+    expect(sources.map((s) => [s.id, s.status, s.file, s.command])).toEqual([
+      [
+        'security-audit',
+        'ok',
+        '.ai/output/security-audit/2026-12-13/findings.json',
+        null,
+      ],
+      ['technical-debt-auditor', 'not-run', null, '/tls:audit-tech-debt'],
+      ['clean-code', 'not-run', null, '/tls:clean-code-audit'],
+      [
+        'product-strategist',
+        'not-run',
+        null,
+        '/tls:strategy-target-evaluation',
+      ],
+    ]);
+  });
+});
 
 describe('latestDated', () => {
   let root: string;

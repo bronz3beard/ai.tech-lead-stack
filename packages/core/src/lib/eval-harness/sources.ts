@@ -1,9 +1,16 @@
 /**
- * The producers eval-harness joins (plan E2e), read from dated folders under
- * `.ai/output/`. Async reads only; no model, network or child process.
+ * The producers eval-harness joins (plan E2e): the four audits' latest
+ * `findings.json` under `.ai/output/<skill>/<YYYY-MM-DD>/`, parsed only with
+ * the shared `findingsFileSchema`. A missing file is `not-run` with the
+ * command to run. Async reads only; no model, network or child process.
  */
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
+
+import {
+  type AuditFinding,
+  findingsFileSchema,
+} from '../findings/audit-finding-schema';
 
 export interface SourceStatus {
   id: string;
@@ -49,4 +56,40 @@ export async function readIfPresent(root: string, file: string) {
     if (isMissing(error)) return null;
     throw error;
   });
+}
+
+export async function readFindingsSources(root: string): Promise<{
+  sources: SourceStatus[];
+  findings: AuditFinding[];
+}> {
+  const sources: SourceStatus[] = [];
+  const findings: AuditFinding[] = [];
+  for (const { id, command } of FINDINGS_SOURCES) {
+    const file = await latestDated({
+      root,
+      dir: `.ai/output/${id}`,
+      name: 'findings.json',
+    });
+    const text = file ? await readIfPresent(root, file) : null;
+    if (file === null || text === null) {
+      sources.push({ id, status: 'not-run', file: null, command, errors: [] });
+      continue;
+    }
+    try {
+      const parsed = findingsFileSchema.parse(JSON.parse(text));
+      if (parsed.source !== id)
+        throw new Error(`source ${parsed.source} is not ${id}`);
+      sources.push({ id, status: 'ok', file, command: null, errors: [] });
+      findings.push(...parsed.findings);
+    } catch (error) {
+      sources.push({
+        id,
+        status: 'invalid',
+        file,
+        command: null,
+        errors: errorsOf(error),
+      });
+    }
+  }
+  return { sources, findings };
 }
