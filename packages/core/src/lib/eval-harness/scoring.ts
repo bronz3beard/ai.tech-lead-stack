@@ -8,7 +8,13 @@
 import { z } from 'zod';
 
 import type { AuditFinding } from '../findings/audit-finding-schema';
-import type { Requirements } from './required-controls';
+import { gapText } from './gap-text';
+import type { Touchpoint } from './inventory-schema';
+import {
+  type LadderRungs,
+  type Requirements,
+  WHY_NOT_DETERMINISTIC,
+} from './required-controls';
 
 export const SEVERITY_WEIGHT: Readonly<
   Record<AuditFinding['severity'], number>
@@ -94,3 +100,35 @@ export const gapSchema = z
   });
 
 export type Gap = z.infer<typeof gapSchema>;
+
+/** One gap per unmet requirement; LR7 checks are deterministic. */
+export function gapsFor({
+  touchpoint,
+  requirements,
+  present,
+  score,
+  ladder,
+}: {
+  touchpoint: Pick<Touchpoint, 'id' | 'class'>;
+  requirements: Requirements;
+  present: readonly string[];
+  score: Score;
+  ladder: LadderRungs;
+}): Gap[] {
+  return unmetRequirements({ requirements, present }).map((requirement) => {
+    const rung = ladder.rungs.find((r) => r.id === requirement);
+    const deterministic = rung?.deterministic ?? true;
+    return gapSchema.parse({
+      touchpointId: touchpoint.id,
+      requirement,
+      deterministic,
+      ...gapText({ cls: touchpoint.class, requirement }),
+      ...(deterministic
+        ? {}
+        : { whyNotDeterministic: WHY_NOT_DETERMINISTIC[requirement] }),
+      priority: score.priority,
+      lowerBound: score.lowerBound,
+      unknownInputs: score.unknownInputs,
+    });
+  });
+}

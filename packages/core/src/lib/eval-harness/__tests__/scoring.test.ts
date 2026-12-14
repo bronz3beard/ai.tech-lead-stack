@@ -1,4 +1,5 @@
-import { gapSchema, scoreTouchpoint } from '../scoring';
+import type { Touchpoint } from '../inventory-schema';
+import { gapSchema, gapsFor, scoreTouchpoint } from '../scoring';
 
 const requirements = {
   required: ['CL-TYPE', 'CL-GATE'],
@@ -77,6 +78,22 @@ describe('scoreTouchpoint', () => {
   });
 });
 
+const ladder = {
+  rungs: [
+    {
+      id: 'CL-EVAL',
+      order: 40,
+      status: 'active' as const,
+      deterministic: true,
+    },
+    {
+      id: 'CL-JUDGE',
+      order: 50,
+      status: 'active' as const,
+      deterministic: false,
+    },
+  ],
+};
 const gap = {
   touchpointId: 'src/a.ts#generateText:1',
   requirement: 'CL-JUDGE',
@@ -98,5 +115,41 @@ describe('gaps', () => {
     expect(
       gapSchema.safeParse({ ...gap, whyNotDeterministic: 'w' }).success
     ).toBe(true);
+  });
+
+  it('lists each unmet requirement with its text and the touchpoint score', () => {
+    const touchpoint = {
+      id: 'src/a.ts#generateText:1',
+      class: 'text-generation',
+    } as Pick<Touchpoint, 'id' | 'class'>;
+    const requirements = {
+      required: ['CL-EVAL', 'CL-JUDGE'],
+      unvetted: [],
+      lr7: [],
+    };
+    const score = scoreTouchpoint({
+      blast: 2,
+      requirements,
+      present: ['CL-EVAL'],
+      severities: [],
+      recurrence: 0,
+      unknownInputs: [],
+    });
+    const [judge, ...rest] = gapsFor({
+      touchpoint,
+      requirements,
+      present: ['CL-EVAL'],
+      score,
+      ladder,
+    });
+    expect(rest).toEqual([]);
+    expect(judge).toMatchObject({
+      requirement: 'CL-JUDGE',
+      deterministic: false,
+      effort: 'L',
+      priority: 1,
+      whyNotDeterministic: expect.stringMatching(/^Open-ended text/),
+      failureMode: expect.stringMatching(/never scored/),
+    });
   });
 });
