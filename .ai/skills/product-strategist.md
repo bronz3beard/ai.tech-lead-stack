@@ -4,7 +4,7 @@ description: >
   High-density product strategy and roadmap auditor. Use to validate market
   positioning, feature prioritization, and GTM strategy against business
   objectives.
-cost: ~850 tokens
+cost: ~1218 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Discover & Define
@@ -27,6 +27,7 @@ policies:
   - user-sovereignty
   - diagnosis-first
   - four-pillars
+  - findings-file
 ---
 
 # Product Strategist (Heuristic Auditor)
@@ -121,3 +122,9 @@ All `PRODUCT STRATEGY DOCUMENTS` must be audited for:
 3. **Success Framework**: How we measure "Failure" as well as "Success."
 4. **Tech-Sovereignty**: Alignment between strategy and the project's detected
    technical capability.
+
+**Findings file:** in write mode, leave `findings.json` per the `findings-file`
+policy (`source: product-strategist`). Each finding cites the file its evidence
+came from (`README.md`, a roadmap or metrics doc, `package.json`) and is
+`kind: judgement` unless a rule could detect it. A product observation with no
+file evidence stays in the report.

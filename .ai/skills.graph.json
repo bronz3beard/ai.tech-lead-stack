@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-14T12:40:54.068Z",
+  "generatedAt": "2026-12-14T12:50:02.600Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -476,7 +476,7 @@
       "consumes": ["intent-brief"],
       "emits": ["intent-brief"],
       "surface": "public",
-      "cost": "~850 tokens"
+      "cost": "~1218 tokens"
     },
     {
       "name": "project-resume",

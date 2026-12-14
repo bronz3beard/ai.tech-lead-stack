@@ -4,7 +4,7 @@ description: >
   Cross-platform security scanner for AI Agent configurations to detect malware,
   prompt injection, and exfiltration.
 cost: ~900 tokens
-modes: [read-only, mcp]
+modes: [read-only, write, mcp]
 surface: public
 category: Review & Verify
 how:
@@ -27,6 +27,7 @@ policies:
   - user-sovereignty
   - diagnosis-first
   - four-pillars
+  - findings-file
 ---
 
 # Universal Agent Security Audit
@@ -95,3 +96,7 @@ verifies the audit phase in an IDE/MCP agent.
 
 - **Deliver:** Security status report (Clean vs. Infected).
 - **Sovereignty:** Present threats with clear remediation paths; User decides.
+- **Findings file:** in write mode, also leave `findings.json` per the
+  `findings-file` policy (`source: security-audit`). CRITICAL and HIGH map to
+  `critical` and `high`; pattern hits are `kind: mechanical`. Name where a
+  secret is, never its value. Write nothing else: the audit changes no code.
