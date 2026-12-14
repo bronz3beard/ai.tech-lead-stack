@@ -119,6 +119,30 @@ function loopRetry(
     : null;
 }
 
+/** `obj.name` when `obj` is an object literal with that property. */
+const prop = (obj: ts.Node | undefined, name: string) =>
+  obj && ts.isObjectLiteralExpression(obj)
+    ? obj.properties.find(
+        (p): p is ts.PropertyAssignment =>
+          ts.isPropertyAssignment(p) && p.name.getText() === name
+      )?.initializer
+    : undefined;
+
+/** `providerOptions.ollama.num_ctx` on the call. `maxOutputTokens` caps output, not input. */
+function contextBudget(
+  sf: ts.SourceFile,
+  call: ts.CallExpression
+): Evidence | null {
+  const arg = call.arguments[0];
+  if (prop(prop(prop(arg, 'providerOptions'), 'ollama'), 'num_ctx'))
+    return {
+      safeguard: 'context-budget',
+      form: 'num_ctx',
+      line: lineOf(sf, call),
+    };
+  return null;
+}
+
 export function detectSafeguards({
   sf,
   call,
@@ -131,10 +155,12 @@ export function detectSafeguards({
   const retry: Evidence | null = repair
     ? { safeguard: 'retry', form: repair, line: lineOf(sf, call) }
     : (retryWrapper(sf, call) ?? loopRetry(sf, call));
-  const evidence = [retry].filter((e): e is Evidence => e !== null);
+  const evidence = [retry, contextBudget(sf, call)].filter(
+    (e): e is Evidence => e !== null
+  );
   return {
     hasRetry: evidence.some((e) => e.safeguard === 'retry'),
-    hasContextBudget: false,
+    hasContextBudget: evidence.some((e) => e.safeguard === 'context-budget'),
     safeguardEvidence: evidence,
   };
 }

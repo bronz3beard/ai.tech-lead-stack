@@ -132,3 +132,32 @@ describe('detectSafeguards: retry by loop', () => {
     expect(retry(...lines)).toEqual([false, []]);
   });
 });
+
+describe('detectSafeguards: context budget', () => {
+  const budget = (...lines: string[]) => {
+    const { hasContextBudget, safeguardEvidence } = safeguards(...lines);
+    const forms = safeguardEvidence
+      .filter((e) => e.safeguard === 'context-budget')
+      .map((e) => `${e.form}@${e.line}`);
+    return [hasContextBudget, forms];
+  };
+
+  it.each([
+    [
+      'providerOptions.ollama.num_ctx',
+      ['generateText({ providerOptions: { ollama: { num_ctx: 8192 } } });'],
+      'num_ctx@2',
+    ],
+  ])('finds %s', (_label, lines, form) => {
+    expect(budget(...lines)).toEqual([true, [form]]);
+  });
+
+  it.each([
+    [
+      'maxOutputTokens alone',
+      ['generateText({ maxOutputTokens: 500, prompt });'],
+    ],
+  ])('does not count %s', (_label, lines) => {
+    expect(budget(...lines)).toEqual([false, []]);
+  });
+});
