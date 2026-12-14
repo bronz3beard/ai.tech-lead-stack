@@ -42,6 +42,10 @@ beforeAll(async () => {
       ],
     })
   );
+  await put(
+    'evals/l.jsonl',
+    '{"id":"1","human":true,"judge":true}\n{"id":"2","human":false,"judge":false}\n'
+  );
 });
 afterAll(() => rm(root, { recursive: true, force: true }));
 
@@ -93,12 +97,37 @@ describe('readRepoMeta', () => {
     expect([...meta.shellTexts]).toEqual([['scripts/v.sh', 'ls .ai/skills\n']]);
   });
 
-  it('reads the calibration', async () => {
+  it('reads the calibration and its labels', async () => {
     const meta = await readRepoMeta({
       root,
       manifestFiles: ['package.json', 'packages/a/package.json'],
     });
     expect(meta.calibration.map((r) => r.modelId)).toEqual(['a', 'b']);
+    expect([...meta.labels]).toEqual([
+      [
+        'evals/l.jsonl',
+        [
+          { id: '1', human: true, judge: true },
+          { id: '2', human: false, judge: false },
+        ],
+      ],
+      ['evals/missing.jsonl', null],
+    ]);
+  });
+
+  it('is empty for a repo without any of these files', async () => {
+    const bare = await mkdtemp(path.join(os.tmpdir(), 'eh-bare-'));
+    const meta = await readRepoMeta({ root: bare, manifestFiles: [] });
+    await rm(bare, { recursive: true, force: true });
+    expect(meta).toEqual({
+      manifests: [],
+      hooks: [],
+      workflows: [],
+      shellTexts: new Map(),
+      calibration: [],
+      labels: new Map(),
+      problems: [],
+    });
   });
 
   it('lists an invalid calibration file or label line as a problem', async () => {

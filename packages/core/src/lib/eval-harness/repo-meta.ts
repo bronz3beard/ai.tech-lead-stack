@@ -1,7 +1,7 @@
 /**
  * The target repo's non-code files the control joins read (plan E2h):
  * manifests (name and scripts), `.ai/hooks/*.json`, `.github/workflows/*.y(a)ml`,
- * the `.sh` files scripts call, and the judge calibration.
+ * the `.sh` files scripts call, and the judge calibration with its labels.
  * Async reads only; no model, network or child process (LR2). A file that does
  * not parse is skipped and named in `problems` ("what I could not see").
  */
@@ -19,6 +19,8 @@ import {
 import {
   type CalibrationRecord,
   judgeCalibrationSchema,
+  type LabelRow,
+  labelRowSchema,
 } from './judge-calibration';
 import { expandAlias, type Manifest, shellFiles } from './package-scripts';
 import { readIfPresent } from './sources';
@@ -37,6 +39,8 @@ export interface RepoMeta {
   /** Repo-relative `.sh` path → text, for the files scripts call. */
   shellTexts: Map<string, string>;
   calibration: CalibrationRecord[];
+  /** Labels file → valid rows, or null when missing or not parsed. */
+  labels: Map<string, LabelRow[] | null>;
   problems: string[];
 }
 
@@ -107,12 +111,16 @@ export async function readRepoMeta({
     (await texts(root, shells)).map(({ file, text }) => [file, text])
   );
   const calibration = await readCalibration(root, problems);
+  const labels = new Map<string, LabelRow[] | null>();
+  for (const file of [...new Set(calibration.map((r) => r.labelsFile))].sort())
+    labels.set(file, await readLabels({ root, file, problems }));
   return {
     manifests,
     hooks,
     workflows,
     shellTexts,
     calibration,
+    labels,
     problems,
   };
 }
@@ -125,5 +133,28 @@ async function readCalibration(root: string, problems: string[]) {
   } catch (error) {
     problems.push(notParsed(CALIBRATION_FILE, error));
     return [];
+  }
+}
+
+/** JSONL rows; one bad line makes the whole file unusable. */
+async function readLabels({
+  root,
+  file,
+  problems,
+}: {
+  root: string;
+  file: string;
+  problems: string[];
+}): Promise<LabelRow[] | null> {
+  const text = await readIfPresent(root, file);
+  if (text === null) return null;
+  try {
+    return text
+      .split('\n')
+      .filter((line) => line.trim() !== '')
+      .map((line) => labelRowSchema.parse(JSON.parse(line)));
+  } catch (error) {
+    problems.push(notParsed(file, error));
+    return null;
   }
 }
