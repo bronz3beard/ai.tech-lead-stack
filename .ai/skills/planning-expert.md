@@ -39,6 +39,7 @@ suggests:
     ask,
     feature-orchestrator,
     vertical-slice-decomposer,
+    retro,
   ]
 policies:
   - user-sovereignty

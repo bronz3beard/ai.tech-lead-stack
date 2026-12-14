@@ -1,2 +1,11 @@
 # Default owner for everything; the main ruleset requires a code-owner review.
 * @bronz3beard
+
+# The governed control ladder, its enforcer and the enforcer's wiring. The
+# "Control ladder" workflow reads the exact ladder line from the base branch:
+# keep it a single-user line with this exact path (rule C8).
+/.ai/control-ladder.json @bronz3beard
+/packages/core/src/lib/control-ladder/ @bronz3beard
+/packages/core/scripts/control-ladder.ts @bronz3beard
+/scripts/control-ladder.sh @bronz3beard
+/.github/workflows/control-ladder.yml @bronz3beard

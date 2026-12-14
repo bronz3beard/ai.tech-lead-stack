@@ -56,6 +56,7 @@ exports[`Workflow Posture write-capable workflows snapshots the write-capable se
   "reflexion-loop-sub-max",
   "reflexion-loop-sub-pro",
   "regression-bug-fix",
+  "retro",
   "security-audit",
   "show-it",
   "show-it-deep",

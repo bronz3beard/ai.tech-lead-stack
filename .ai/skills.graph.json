@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-14T11:44:46.881Z",
+  "generatedAt": "2026-12-14T12:40:54.068Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -609,6 +609,22 @@
       "cost": "~800 tokens"
     },
     {
+      "name": "retro",
+      "phase": "maintain",
+      "kind": "skill",
+      "domain": "eng",
+      "ownership": {
+        "drive": "human",
+        "approve": "human"
+      },
+      "targets": ["local", "api", "subscription"],
+      "minModelClass": "small",
+      "consumes": ["evidence"],
+      "emits": [],
+      "surface": "public",
+      "cost": "~1429 tokens"
+    },
+    {
       "name": "security-audit",
       "phase": "review",
       "kind": "skill",
@@ -927,6 +943,11 @@
       "type": "suggests"
     },
     {
+      "from": "dev-team-local",
+      "to": "retro",
+      "type": "suggests"
+    },
+    {
       "from": "dev-team-orchestrator",
       "to": "design-system-review",
       "type": "requires"
@@ -992,6 +1013,11 @@
       "type": "suggests"
     },
     {
+      "from": "dev-team-orchestrator",
+      "to": "retro",
+      "type": "suggests"
+    },
+    {
       "from": "dev-team-sub-max",
       "to": "dev-team-orchestrator",
       "type": "suggests"
@@ -1022,6 +1048,11 @@
       "type": "suggests"
     },
     {
+      "from": "dev-team-sub-max",
+      "to": "retro",
+      "type": "suggests"
+    },
+    {
       "from": "dev-team-sub-pro",
       "to": "dev-team-orchestrator",
       "type": "suggests"
@@ -1044,6 +1075,11 @@
     {
       "from": "dev-team-sub-pro",
       "to": "vertical-slice-decomposer",
+      "type": "suggests"
+    },
+    {
+      "from": "dev-team-sub-pro",
+      "to": "retro",
       "type": "suggests"
     },
     {
@@ -1187,6 +1223,11 @@
       "type": "suggests"
     },
     {
+      "from": "planning-expert",
+      "to": "retro",
+      "type": "suggests"
+    },
+    {
       "from": "planning-expert-quick",
       "to": "pr-automator",
       "type": "requires"
@@ -1214,6 +1255,11 @@
     {
       "from": "planning-expert-quick",
       "to": "vertical-slice-decomposer",
+      "type": "suggests"
+    },
+    {
+      "from": "planning-expert-quick",
+      "to": "retro",
       "type": "suggests"
     },
     {
@@ -1302,6 +1348,16 @@
       "type": "suggests"
     },
     {
+      "from": "reflexion-loop",
+      "to": "retro",
+      "type": "suggests"
+    },
+    {
+      "from": "reflexion-loop-local",
+      "to": "retro",
+      "type": "suggests"
+    },
+    {
       "from": "reflexion-loop-sub-max",
       "to": "clean-code",
       "type": "suggests"
@@ -1319,6 +1375,11 @@
     {
       "from": "reflexion-loop-sub-max",
       "to": "reflexion-loop",
+      "type": "suggests"
+    },
+    {
+      "from": "reflexion-loop-sub-max",
+      "to": "retro",
       "type": "suggests"
     },
     {
@@ -1342,6 +1403,11 @@
       "type": "suggests"
     },
     {
+      "from": "reflexion-loop-sub-pro",
+      "to": "retro",
+      "type": "suggests"
+    },
+    {
       "from": "regression-bug-fix",
       "to": "code-review-checklist",
       "type": "requires"
@@ -1359,6 +1425,21 @@
     {
       "from": "regression-bug-fix",
       "to": "mission-architect",
+      "type": "suggests"
+    },
+    {
+      "from": "retro",
+      "to": "agent-optimizer",
+      "type": "suggests"
+    },
+    {
+      "from": "retro",
+      "to": "competitive-analysis",
+      "type": "suggests"
+    },
+    {
+      "from": "retro",
+      "to": "reflexion-loop",
       "type": "suggests"
     },
     {

@@ -17,6 +17,7 @@ minModelClass: small
 ownership:
   drive: ai
   approve: human
+suggests: [retro]
 cost: ~350 tokens
 modes: [read-only, write, mcp]
 surface: public
