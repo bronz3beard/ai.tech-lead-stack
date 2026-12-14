@@ -23,7 +23,9 @@ function under(dir: string, file: string): string | null {
 }
 
 /** `text`, then the text of each script it names (its package, then the
- * root), one level deep. */
+ * root), one level deep. `pnpm --filter <pkg> run <name>` is not followed:
+ * that script is read from the package's own `package.json`, which the walk
+ * lists, so it is found there once. */
 export function expandAlias({
   manifests,
   dir,

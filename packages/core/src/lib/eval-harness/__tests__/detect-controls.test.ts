@@ -190,3 +190,38 @@ describe('evalControls for prompts', () => {
     expect(control.attachedTo).toEqual(['.ai/skills/s.md#generateText:1']);
   });
 });
+
+describe('a root script that runs a package script with --filter', () => {
+  const filtered: Manifest[] = [
+    {
+      dir: '',
+      scripts: {
+        'aristotle:eval': 'pnpm --filter dash run aristotle:eval',
+        'aristotle:audit': 'pnpm --filter dash run aristotle:audit',
+      },
+    },
+    {
+      dir: 'apps/dash',
+      scripts: {
+        'aristotle:eval': 'tsx scripts/aristotle-eval.ts',
+        'aristotle:audit': 'tsx scripts/aristotle-audit.ts',
+      },
+    },
+  ];
+
+  it("is covered by the package's own manifest: one control, both judge files", () => {
+    const controls = evalControls({
+      touchpoints: [],
+      graph,
+      manifests: filtered,
+      sources: new Map(),
+    });
+    expect(controls.map((c) => c.id)).toEqual([
+      'CL-EVAL:apps/dash/package.json:aristotle:eval',
+    ]);
+    expect(judgeFiles({ manifests: filtered })).toEqual([
+      'apps/dash/scripts/aristotle-audit.ts',
+      'apps/dash/scripts/aristotle-eval.ts',
+    ]);
+  });
+});
