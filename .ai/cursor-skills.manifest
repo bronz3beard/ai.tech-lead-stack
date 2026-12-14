@@ -79,6 +79,7 @@ workflow-reflexion-loop-sub-max|.agents/workflows/reflexion-loop-sub-max.md
 workflow-reflexion-loop-sub-pro|.agents/workflows/reflexion-loop-sub-pro.md
 workflow-reflexion-loop|.agents/workflows/reflexion-loop.md
 workflow-regression-bug-fix|.agents/workflows/regression-bug-fix.md
+workflow-retro|.agents/workflows/retro.md
 workflow-security-audit|.agents/workflows/security-audit.md
 workflow-show-it-deep|.agents/workflows/show-it-deep.md
 workflow-show-it|.agents/workflows/show-it.md

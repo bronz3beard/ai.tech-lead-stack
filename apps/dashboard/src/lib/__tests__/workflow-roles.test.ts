@@ -33,6 +33,13 @@ describe('workflow-roles', () => {
     });
   });
 
+  describe('retro', () => {
+    it('grants access to a developer and denies it to a PM', () => {
+      expect(canAccessWorkflow('DEVELOPER', 'retro')).toBe(true);
+      expect(canAccessWorkflow('PM', 'retro')).toBe(false);
+    });
+  });
+
   it('denies an unmapped workflow to a non-admin role', () => {
     expect(canAccessWorkflow('PM', 'not-a-real-workflow')).toBe(false);
   });

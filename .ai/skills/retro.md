@@ -7,7 +7,7 @@ description: >
   rule. Propose-only: the human approves each item in their own terminal and
   approved items become issue drafts. Nothing else is stored.
 cost: ~741 tokens
-modes: [read-only, write]
+modes: [read-only, write, mcp]
 surface: public
 category: Maintain & Improve
 phase: maintain
@@ -32,9 +32,10 @@ policies:
 > a pipeline or a schedule. Never read a previous proposals file or an inbox
 > draft as evidence: each retro sees only the run it was given.
 
-The only files this skill writes are pass files and one proposals file under
-`.dev-team/retro/proposals/`. The scripts refuse (exit 3) any path that is not
-under `.dev-team/`, is reached through a symlink, or is not ignored by git.
+The only files this skill writes are the digest (`.dev-team/retro/digest.json`),
+pass files and one proposals file under `.dev-team/retro/proposals/`. The
+scripts refuse (exit 3) any path that is not under `.dev-team/`, is reached
+through a symlink, or is not ignored by git.
 
 ## Phase 0: Skill acquisition and inputs (MANDATORY)
 
