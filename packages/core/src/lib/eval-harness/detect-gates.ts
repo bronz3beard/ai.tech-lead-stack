@@ -139,8 +139,9 @@ const packageOf = (manifests: readonly Manifest[], file: string) =>
 /** One `CL-GATE` per workflow. A tested touchpoint (one with `CL-TEST`) is
  * attached when a `pull_request` step runs a test runner, after one level of
  * script aliases from the root and the touchpoint's own package. A prompt is
- * attached when a `pull_request` step runs a root `validate*`, `lint*` or
- * `check*` script whose text names the prompt's folder (as `CL-TYPE`). */
+ * attached when a `pull_request` step runs a `validate*`, `lint*` or
+ * `check*` script (of its package or the root) whose text names the
+ * prompt's folder (as `CL-TYPE`). */
 export function ciGateControls({
   touchpoints,
   workflows,
@@ -156,18 +157,19 @@ export function ciGateControls({
 }): Control[] {
   const code = touchpoints.filter((t) => tested.has(t.id));
   const prompts = touchpoints.filter((t) => t.class === 'prompt');
-  const root = manifests.find((m) => m.dir === '')?.scripts ?? {};
-  /** Prompts a root check script names, by script name. */
-  const checked = (name: string) => {
-    if (!CHECK_KEY.test(name) || root[name] === undefined) return [];
-    const text = scriptText({
-      manifests,
-      dir: '',
-      text: root[name],
-      shellTexts,
-    });
-    return prompts.filter((p) => text.includes(path.posix.dirname(p.file)));
-  };
+  /** Prompts whose check script `name` (in the prompt's own package, then
+   * the root) names their folder. */
+  const checked = (name: string) =>
+    CHECK_KEY.test(name)
+      ? prompts.filter((p) =>
+          [packageOf(manifests, p.file), ''].some((dir) => {
+            const own = manifests.find((m) => m.dir === dir)?.scripts[name];
+            if (own === undefined) return false;
+            const text = scriptText({ manifests, dir, text: own, shellTexts });
+            return text.includes(path.posix.dirname(p.file));
+          })
+        )
+      : [];
   return workflows
     .flatMap((wf) => {
       if ('error' in wf) return [];

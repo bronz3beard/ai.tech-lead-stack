@@ -12,7 +12,6 @@ export interface Manifest {
   scripts: Record<string, string>;
 }
 
-const ALIAS = /\b(?:npm|pnpm|yarn)\s+(?:run\s+)?([A-Za-z][\w:.-]*)/g;
 const CODE_FILE = /\.(?:ts|tsx|mts|cts|js|mjs|cjs)$/;
 const SEPARATORS = new Set(['&&', '||', ';', '|']);
 
@@ -22,15 +21,33 @@ function under(dir: string, file: string): string | null {
   return joined.startsWith('../') ? null : joined;
 }
 
-/** The script names `text` runs with `npm|pnpm|yarn [run] <name>`, in order. */
-export const aliasNames = (text: string) => [
-  ...new Set([...text.matchAll(ALIAS)].map((m) => m[1])),
-];
+const MANAGERS = new Set(['npm', 'pnpm', 'yarn']);
+/** Flags that take the next word as their value. */
+const VALUE_FLAGS = new Set(['--filter', '-F', '-C', '--dir', '--prefix']);
+/** Package-manager commands that are not scripts. */
+const BUILTINS = new Set(['exec', 'dlx', 'install', 'i', 'ci', 'add', 'x']);
+const NAME = /^[A-Za-z][\w:.-]*$/;
+
+/** The script names `text` runs with `npm|pnpm|yarn [flags] [run] <name>`,
+ * in order. Flags such as `--filter <pkg>` are skipped. */
+export function aliasNames(text: string): string[] {
+  const words = text.replace(/(&&|\|\||[;|])/g, ' $1 ').split(/\s+/);
+  const names: string[] = [];
+  words.forEach((word, i) => {
+    if (!MANAGERS.has(word)) return;
+    let j = i + 1;
+    while (words[j]?.startsWith('-')) j += VALUE_FLAGS.has(words[j]) ? 2 : 1;
+    if (words[j] === 'run' || words[j] === 'run-script') j += 1;
+    const name = words[j];
+    if (name && NAME.test(name) && !BUILTINS.has(name)) names.push(name);
+  });
+  return [...new Set(names)];
+}
 
 /** `text`, then the text of each script it names (its package, then the
- * root), one level deep. `pnpm --filter <pkg> run <name>` is not followed:
- * that script is read from the package's own `package.json`, which the walk
- * lists, so it is found there once. */
+ * root), one level deep. The package a `--filter <pkg>` selects is not
+ * looked up: its own `package.json`, which the walk lists, yields that
+ * script's controls once. */
 export function expandAlias({
   manifests,
   dir,

@@ -1,4 +1,5 @@
 import {
+  aliasNames,
   entryFile,
   expandAlias,
   type Manifest,
@@ -82,5 +83,17 @@ describe('shellFiles', () => {
         text: 'bash scripts/a.sh && sh ./b.sh x; echo c.sh',
       })
     ).toEqual(['b.sh', 'scripts/a.sh']);
+  });
+});
+
+describe('aliasNames', () => {
+  it.each([
+    ['pnpm --filter docs run validate:prompts', ['validate:prompts']],
+    ['pnpm -F docs --silent check', ['check']],
+    ['npm --prefix=x run a && yarn b; pnpm -r test', ['a', 'b', 'test']],
+    ['pnpm --filter x', []],
+    ['pnpm exec tsc', []],
+  ])('%s ⇒ %j', (text, expected) => {
+    expect(aliasNames(text)).toEqual(expected);
   });
 });

@@ -112,6 +112,7 @@ describe('ciGateControls', () => {
   const touchpoints = [
     ...['src/a.ts', 'src/b.ts', 'packages/core/src/c.ts'].map(tp),
     { ...tp('.ai/skills/s.md'), class: 'prompt' as const },
+    { ...tp('.claude/agents/a.md'), class: 'prompt' as const },
   ];
   const manifests: Manifest[] = [
     {
@@ -122,6 +123,10 @@ describe('ciGateControls', () => {
       },
     },
     { dir: 'packages/core', scripts: { 'test:unit': 'jest' } },
+    {
+      dir: '.claude',
+      scripts: { 'validate:agents': 'node v.mjs .claude/agents' },
+    },
   ];
   const wf = (file: string, pullRequest: boolean, runs: string[]) => ({
     file,
@@ -168,6 +173,14 @@ describe('ciGateControls', () => {
   it('gates a prompt when a pull_request step runs the validate script naming its folder', () => {
     expect(gates([wf('ci.yml', true, ['pnpm run validate:skills'])])).toEqual([
       'CL-GATE:ci.yml | pull_request runs "validate:skills" | .ai/skills/s.md#generateText:1',
+    ]);
+  });
+
+  it("finds a prompt's check script in its own package through --filter", () => {
+    expect(
+      gates([wf('ci.yml', true, ['pnpm --filter cfg run validate:agents'])])
+    ).toEqual([
+      'CL-GATE:ci.yml | pull_request runs "validate:agents" | .claude/agents/a.md#generateText:1',
     ]);
   });
 });
