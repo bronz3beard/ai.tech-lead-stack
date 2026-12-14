@@ -31,6 +31,7 @@ suggests:
     reflexion-loop-sub-max,
     reflexion-loop-sub-pro,
     vertical-slice-decomposer,
+    retro,
   ]
 policies:
   - user-sovereignty

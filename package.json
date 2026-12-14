@@ -31,6 +31,8 @@
       "product-strategist": "cat .ai/skills/product-strategist.md",
       "reflexion-loop": "npx tsx scripts/reflexion-loop.ts",
       "regression-bug-fix": "cat .ai/skills/regression-bug-fix.md",
+      "retro-validate": "bash scripts/retro-validate.sh",
+      "retro-gate": "bash scripts/retro-gate.sh",
       "security-audit": "cat .ai/skills/security-audit.md",
       "slice-baseline": "node scripts/slice-baseline.mjs",
       "solutioning-facilitator": "cat .ai/skills/solutioning-facilitator.md",
@@ -43,6 +45,7 @@
       "pr-body-inject": "node scripts/pr-body-inject.mjs",
       "resolve-labels": "node scripts/resolve-labels.mjs",
       "resolve-critic": "node scripts/resolve-critic.mjs",
+      "retro-digest": "node scripts/retro-digest.mjs",
       "visual-verifier": "node scripts/visual-verifier.mjs",
       "weekly-leadership-report": "cat .ai/skills/weekly-leadership-report.md",
       "vertical-slice": {

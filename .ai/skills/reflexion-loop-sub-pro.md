@@ -25,7 +25,13 @@ minModelClass: small
 consumes: [spec]
 emits: [plan]
 suggests:
-  [clean-code, regression-bug-fix, reflexion-loop-sub-max, reflexion-loop]
+  [
+    clean-code,
+    regression-bug-fix,
+    reflexion-loop-sub-max,
+    reflexion-loop,
+    retro,
+  ]
 policies:
   - user-sovereignty
   - diagnosis-first

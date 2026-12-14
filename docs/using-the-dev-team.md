@@ -397,6 +397,16 @@ One absolute rule restated: even with `DEV_TEAM_AUTOFILE_ISSUES=1`, the team
 still never runs `git push`, `git add`, or `merge`. Auto-filing an issue is the
 maximum autonomy it ever has, and even that is opt-in.
 
+### Friction files or a retro?
+
+Friction files are triggered by a failure, during the run, by the team itself.
+A **retro** is the other way round: you start it, after any finished run
+(dev-team, reflexion loop, plan or plan-quick), even one that went well. It
+reads a deterministic digest of the run and proposes at most five changes to the
+agent environment, each with evidence. You approve each one in your own
+terminal, and only approved items become issue drafts in the inbox. The team
+never starts a retro. See [retro.md](retro.md).
+
 ---
 
 ## 10. Worked example: a small task (XS/S)

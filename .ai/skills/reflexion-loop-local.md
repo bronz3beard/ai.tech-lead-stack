@@ -12,6 +12,7 @@ ownership:
 targets:
   - local
 minModelClass: small
+suggests: [retro]
 cost: ~250 tokens
 modes: [read-only, write, mcp]
 surface: public
