@@ -1,0 +1,73 @@
+/** @jest-environment node */
+import { chmod, mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { preflight } from '../gate';
+import { RULE_ITEM } from './items.fixture';
+
+const FILE = '.dev-team/retro/proposals/proposals.json';
+const PROPOSALS = {
+  schemaVersion: 1,
+  runId: 'r1',
+  runKind: 'dev-team',
+  mode: 'script-only',
+  items: [RULE_ITEM],
+};
+let errors: string[];
+const cwd = process.cwd();
+const oldPath = process.env.PATH;
+
+/** A fake git first on PATH: check-ignore says "ignored" unless the path is named in $FAKE_GIT_TRACKED. */
+beforeAll(async () => {
+  const bin = await mkdtemp(path.join(os.tmpdir(), 'retro-gate-git-'));
+  const git =
+    '#!/bin/sh\ncase "$4" in *"$FAKE_GIT_TRACKED") exit 1;; esac\nexit 0\n';
+  await writeFile(path.join(bin, 'git'), git);
+  await chmod(path.join(bin, 'git'), 0o755);
+  process.env.PATH = `${bin}${path.delimiter}${oldPath}`;
+});
+beforeEach(async () => {
+  process.chdir(await mkdtemp(path.join(os.tmpdir(), 'retro-gate-')));
+  await mkdir('.dev-team/retro/proposals', { recursive: true });
+  await writeFile(FILE, JSON.stringify(PROPOSALS));
+  process.env.FAKE_GIT_TRACKED = 'none';
+  errors = [];
+  jest.spyOn(console, 'error').mockImplementation((m) => errors.push(m));
+});
+afterEach(() => {
+  process.chdir(cwd);
+  jest.restoreAllMocks();
+});
+afterAll(() => {
+  process.env.PATH = oldPath;
+  delete process.env.FAKE_GIT_TRACKED;
+});
+
+describe('preflight', () => {
+  it('returns a valid proposals file when it and the inbox are ignored by git', async () => {
+    expect(await preflight(FILE)).toMatchObject({
+      runId: 'r1',
+      items: [RULE_ITEM],
+    });
+  });
+
+  it('refuses (3) a tracked proposals file or a tracked inbox, naming it', async () => {
+    process.env.FAKE_GIT_TRACKED = 'proposals.json';
+    expect(await preflight(FILE)).toBe(3);
+    process.env.FAKE_GIT_TRACKED = 'inbox.md';
+    expect(await preflight(FILE)).toBe(3);
+    expect(errors).toEqual([
+      expect.stringMatching(
+        /^::error file=.*proposals\.json::git does not ignore/
+      ),
+      expect.stringMatching(
+        /^::error file=\.dev-team\/inbox\.md::git does not ignore/
+      ),
+    ]);
+  });
+
+  it('returns 1 for an invalid proposals file', async () => {
+    await writeFile(FILE, JSON.stringify({ ...PROPOSALS, mode: 'auto' }));
+    expect(await preflight(FILE)).toBe(1);
+  });
+});
