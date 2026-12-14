@@ -1,4 +1,6 @@
-import { providerSchema } from '../inventory-schema';
+import type { z } from 'zod';
+
+import { providerSchema, touchpointSchema } from '../inventory-schema';
 
 const provider = {
   name: 'unknown',
@@ -11,10 +13,8 @@ const provider = {
 };
 
 /** The issue paths zod reports for `input`; empty when it parses. */
-const issuePaths = (
-  schema: { safeParse: typeof providerSchema.safeParse },
-  input: unknown
-) => schema.safeParse(input).error?.issues.map((i) => i.path) ?? [];
+const issuePaths = (schema: z.ZodType, input: unknown) =>
+  schema.safeParse(input).error?.issues.map((i) => i.path) ?? [];
 
 describe('providerSchema', () => {
   it.each([
@@ -43,5 +43,43 @@ describe('providerSchema', () => {
     ],
   ])('rejects %s', (_label, input, path) => {
     expect(issuePaths(providerSchema, input)).toEqual([path]);
+  });
+});
+
+const touchpoint = {
+  id: 'src/a.ts#generateText:1',
+  file: 'src/a.ts',
+  line: 3,
+  callee: 'generateText',
+  class: 'text-generation',
+  provider,
+  modelId: null,
+  usesTools: false,
+  usesSchema: false,
+  hasOutputCap: true,
+  hasRetry: true,
+  hasContextBudget: false,
+  safeguardEvidence: [{ safeguard: 'retry', form: 'pRetry', line: 2 }],
+  role: 'subject',
+  blast: 2,
+  blastSignals: [{ level: 2, signal: 'fetch', file: 'src/a.ts' }],
+};
+const tp = (patch: object) => ({ ...touchpoint, ...patch });
+
+describe('touchpointSchema', () => {
+  it('parses a valid touchpoint', () => {
+    expect(issuePaths(touchpointSchema, touchpoint)).toEqual([]);
+  });
+
+  it.each([
+    ['an unknown key', tp({ extra: 1 }), []],
+    ['an absolute file path', tp({ file: '/src/a.ts' }), ['file']],
+    ['a `..` file path', tp({ file: 'src/../a.ts' }), ['file']],
+    ['blast 4', tp({ blast: 4 }), ['blast']],
+    ['an unknown class', tp({ class: 'chat' }), ['class']],
+    ['an unknown role', tp({ role: 'critic' }), ['role']],
+    ['an empty model id', tp({ modelId: '' }), ['modelId']],
+  ])('rejects %s', (_label, input, path) => {
+    expect(issuePaths(touchpointSchema, input)).toEqual([path]);
   });
 });
