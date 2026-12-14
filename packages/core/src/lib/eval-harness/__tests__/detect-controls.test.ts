@@ -65,7 +65,9 @@ describe('testControls', () => {
 
 describe('evalControls', () => {
   it('attaches an eval script whose entry reaches the touchpoint file', () => {
-    expect(evalControls({ touchpoints, graph, manifests })).toEqual([
+    expect(
+      evalControls({ touchpoints, graph, manifests, sources: new Map() })
+    ).toEqual([
       {
         id: 'CL-EVAL:package.json:eval',
         rung: 'CL-EVAL',
@@ -79,7 +81,12 @@ describe('evalControls', () => {
   it('gives no CL-EVAL to a touchpoint inside the eval entry itself', () => {
     const own = [tp('scripts/eval.ts')];
     expect(
-      evalControls({ touchpoints: own, graph, manifests })[0].attachedTo
+      evalControls({
+        touchpoints: own,
+        graph,
+        manifests,
+        sources: new Map(),
+      })[0].attachedTo
     ).toEqual([]);
   });
 });
@@ -158,5 +165,24 @@ describe('promptTypeControls', () => {
     ).toEqual([
       'CL-TYPE:package.json:validate:skills|package.json|"validate:skills" checks .ai/skills|.ai/skills/s.md#generateText:1',
     ]);
+  });
+});
+
+describe('evalControls for prompts', () => {
+  it('attaches a prompt whose folder the eval entry names in a string', () => {
+    const entry = parseSource({
+      path: 'scripts/eval.ts',
+      text: "const dir = path.join(root, '.ai/skills');",
+    });
+    const [control] = evalControls({
+      touchpoints: [
+        tp('.ai/skills/s.md', 'prompt'),
+        tp('.claude/agents/a.md', 'prompt'),
+      ],
+      graph,
+      manifests,
+      sources: new Map([[entry.fileName, entry]]),
+    });
+    expect(control.attachedTo).toEqual(['.ai/skills/s.md#generateText:1']);
   });
 });

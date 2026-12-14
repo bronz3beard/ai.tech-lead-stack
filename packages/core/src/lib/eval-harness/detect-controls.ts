@@ -78,29 +78,46 @@ export function testControls({
   });
 }
 
-/** One `CL-EVAL` per eval script with an entry file; it covers the
- * touchpoints its entry reaches, never one inside the entry itself. */
+/** String literals in a source file. */
+function literalsIn(sf: ts.SourceFile | undefined): string[] {
+  const out: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isStringLiteralLike(node)) out.push(node.text);
+    ts.forEachChild(node, visit);
+  };
+  if (sf) visit(sf);
+  return out;
+}
+
+/** One `CL-EVAL` per eval script with an entry file. It covers the code
+ * touchpoints its entry reaches (never one inside the entry itself) and the
+ * prompts whose folder the entry names in a string literal. */
 export function evalControls({
   touchpoints,
   graph,
   manifests,
+  sources,
 }: {
   touchpoints: readonly Target[];
   graph: Graph;
   manifests: readonly Manifest[];
+  sources: ReadonlyMap<string, ts.SourceFile>;
 }): Control[] {
-  return scriptEntries(manifests, EVAL_KEY).map(({ dir, key, entry }) => ({
-    id: `CL-EVAL:${manifestFile(dir)}:${key}`,
-    rung: 'CL-EVAL',
-    file: manifestFile(dir),
-    evidence: `"${key}" runs ${entry}`,
-    attachedTo: codeTargets(touchpoints)
-      .filter(
-        (t) => t.file !== entry && reaches({ graph, from: entry, to: t.file })
-      )
-      .map((t) => t.id)
-      .sort(),
-  }));
+  return scriptEntries(manifests, EVAL_KEY).map(({ dir, key, entry }) => {
+    const literals = literalsIn(sources.get(entry));
+    const hit = touchpoints.filter((t) =>
+      t.class === 'prompt'
+        ? literals.some((l) => l.includes(path.posix.dirname(t.file)))
+        : t.file !== entry && reaches({ graph, from: entry, to: t.file })
+    );
+    return {
+      id: `CL-EVAL:${manifestFile(dir)}:${key}`,
+      rung: 'CL-EVAL',
+      file: manifestFile(dir),
+      evidence: `"${key}" runs ${entry}`,
+      attachedTo: hit.map((t) => t.id).sort(),
+    };
+  });
 }
 
 /** Entry files of eval and audit scripts: touchpoints there are judges. */
