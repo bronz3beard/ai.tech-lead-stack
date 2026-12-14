@@ -23,12 +23,13 @@ const validate = [
   ...['validate', '--file', ladder, '--base-file', ladder],
 ];
 
-/** Runs node from the repo root with only PATH and HOME in the environment. */
+/** Runs node from the repo root with only PATH, HOME and TMPDIR set. TMPDIR is
+ * the test's own dir, so tsx's cache lands where the permission run may write. */
 const node = (...args) =>
   spawnSync(process.execPath, args, {
     cwd: repoRoot,
     encoding: 'utf8',
-    env: { PATH: process.env.PATH, HOME: process.env.HOME },
+    env: { PATH: process.env.PATH, HOME: process.env.HOME, TMPDIR: dir },
   });
 
 // node:child_process only in git-baseline.ts, checked below.
