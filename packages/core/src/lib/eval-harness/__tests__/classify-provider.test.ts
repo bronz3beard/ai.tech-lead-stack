@@ -18,6 +18,18 @@ const classify = (...lines: string[]) => {
 describe('classifyProvider', () => {
   it.each([
     [
+      'anthropic(…) from @ai-sdk/anthropic',
+      ["import { anthropic } from '@ai-sdk/anthropic';"],
+      "anthropic('claude-opus-5-5')",
+      ['anthropic', 'cloud', null],
+    ],
+    [
+      'google.chat(…) from @ai-sdk/google',
+      ["import { google } from '@ai-sdk/google';"],
+      "google.chat('gemini-3')",
+      ['google', 'cloud', null],
+    ],
+    [
       'an imported model',
       ["import { model } from './models';"],
       'model',

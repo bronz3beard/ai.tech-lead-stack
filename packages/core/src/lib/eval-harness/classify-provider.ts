@@ -4,9 +4,36 @@
  */
 import ts from 'typescript';
 
+import { importsOf } from './ast';
 import type { Provider } from './inventory-schema';
 
 type Candidate = NonNullable<Provider['candidates']>[number];
+
+const PACKAGES: Record<string, 'anthropic' | 'google' | 'openai'> = {
+  '@ai-sdk/anthropic': 'anthropic',
+  '@ai-sdk/google': 'google',
+  '@ai-sdk/openai': 'openai',
+};
+const DEFAULTS = new Set(['anthropic', 'google', 'openai']);
+const CREATES = new Set([
+  'createAnthropic',
+  'createGoogleGenerativeAI',
+  'createOpenAI',
+]);
+
+/** Local name → `{ provider, create }` for the provider packages' imports. */
+function factoryImports(sf: ts.SourceFile) {
+  const out = new Map<string, { provider: string; create: boolean }>();
+  for (const ref of importsOf(sf)) {
+    const provider = PACKAGES[ref.specifier];
+    if (!provider) continue;
+    for (const n of ref.named) {
+      if (DEFAULTS.has(n.imported) || CREATES.has(n.imported))
+        out.set(n.local, { provider, create: CREATES.has(n.imported) });
+    }
+  }
+  return out;
+}
 
 /** The value of `name: …` in a call's first argument, when it is an object. */
 const argProp = (call: ts.CallExpression, name: string) => {
@@ -18,6 +45,17 @@ const argProp = (call: ts.CallExpression, name: string) => {
   )?.initializer;
 };
 
+/** The model factory an expression stands for. */
+function factoryOf(sf: ts.SourceFile, expr: ts.Expression): Candidate | null {
+  const imports = factoryImports(sf);
+  const target = ts.isPropertyAccessExpression(expr) ? expr.expression : expr;
+  if (!ts.isIdentifier(target)) return null;
+  const f = imports.get(target.text);
+  return f && !f.create
+    ? { name: f.provider as Candidate['name'], locality: 'cloud' }
+    : null;
+}
+
 export function classifyProvider({
   sf,
   call,
@@ -28,6 +66,10 @@ export function classifyProvider({
   candidates: Candidate[];
 }): Provider {
   const model = argProp(call, 'model');
+  if (model && ts.isCallExpression(model)) {
+    const made = factoryOf(sf, model.expression);
+    if (made) return { ...made, evidence: model.getText(sf).slice(0, 120) };
+  }
   const passed = model ? model.getText(sf).slice(0, 100) : '(no model key)';
   return {
     name: 'unknown',
