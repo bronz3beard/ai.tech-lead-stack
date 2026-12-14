@@ -25,7 +25,7 @@ afterAll(() => rm(root, { recursive: true, force: true }));
 const now = new Date('2026-12-14T09:30:00Z');
 
 describe('runHarness', () => {
-  it('builds the graph of a repo: touchpoints and controls', async () => {
+  it('builds the graph of a repo: touchpoints, controls, source statuses', async () => {
     const graph = await runHarness({
       root,
       mode: 'script-only',
@@ -36,5 +36,25 @@ describe('runHarness', () => {
     expect(graph.touchpoints.map((t) => [t.id, t.present])).toEqual([
       ['src/chat.ts#generateText:1', ['CL-TEST']],
     ]);
+    expect(graph.sources.map((s) => `${s.id} ${s.status}`)).toEqual([
+      'security-audit not-run',
+      'technical-debt-auditor not-run',
+      'clean-code not-run',
+      'product-strategist not-run',
+      'ai-impact-baseline not-run',
+      'retro-ledger not-enabled',
+    ]);
+  });
+
+  it('refuses a ladder missing a required-controls rung', async () => {
+    const ladder = {
+      ...ladderV1,
+      rungs: ladderV1.rungs.filter((r) => r.id !== 'CL-EVAL'),
+    };
+    await expect(
+      runHarness({ root, mode: 'script-only', ladder, now })
+    ).rejects.toThrow(
+      'required-controls names rungs missing from the ladder: CL-EVAL'
+    );
   });
 });
