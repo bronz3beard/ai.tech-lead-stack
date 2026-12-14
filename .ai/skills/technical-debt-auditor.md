@@ -24,6 +24,7 @@ policies:
   - user-sovereignty
   - diagnosis-first
   - four-pillars
+  - findings-file
 ---
 
 # Technical Debt Auditor (Health Scanner)
@@ -117,3 +118,8 @@ verifies the audit phase in an IDE/MCP agent.
 2. **Debt Heatmap**: Table of files sorted by "Debt Score."
 3. **Remediation Plan**: ROI-prioritized immediate vs. Long-term.
 4. **Metrics Summary**: Density markers (TODOs per 1K lines, Test Ratio).
+
+**Findings file:** in write mode, also leave `findings.json` per the
+`findings-file` policy (`source: technical-debt-auditor`). Critical, High, Med
+and Low map to `critical`, `high`, `medium` and `low`; marker and metric hits
+are `kind: mechanical`.

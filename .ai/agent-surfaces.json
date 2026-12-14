@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-12T18:59:31.983Z",
+  "generatedAt": "2026-12-14T02:18:35.606Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -92,7 +92,7 @@
       "fetchName": "technical-debt-auditor",
       "skill": "technical-debt-auditor",
       "cost": "~1150 tokens",
-      "costTokens": 1152,
+      "costTokens": 1219,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Technical Debt Audit",
