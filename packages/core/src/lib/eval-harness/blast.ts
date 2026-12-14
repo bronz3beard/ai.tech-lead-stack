@@ -1,6 +1,6 @@
 /**
  * Blast radius (plan E1g, §6.4): what code next to a touchpoint can do, from
- * signals in its file. 0 none · 1 file writes.
+ * signals in its file. 0 none · 1 file writes · 2 shell or network.
  */
 import ts from 'typescript';
 
@@ -15,6 +15,9 @@ const FS_MODULES = new Set(
 const FS_WRITES = 'writeFile appendFile rename rm unlink mkdir'.split(' ');
 const isFsWrite = (name: string) =>
   FS_WRITES.some((w) => name === w || name === `${w}Sync`);
+const SHELL_OR_NET = new Set(
+  ['child_process', 'http', 'https', 'net'].flatMap((m) => [m, `node:${m}`])
+);
 
 /** Every blast signal in one file. */
 export function signalsIn(sf: ts.SourceFile): BlastSignal[] {
@@ -23,11 +26,15 @@ export function signalsIn(sf: ts.SourceFile): BlastSignal[] {
   const fsNames = new Map<string, string>();
   const fsNamespaces = new Set<string>();
   for (const ref of importsOf(sf)) {
+    if (SHELL_OR_NET.has(ref.specifier))
+      out.push({ level: 2, signal: `import ${ref.specifier}`, file });
     if (!FS_MODULES.has(ref.specifier)) continue;
     if (ref.namespace) fsNamespaces.add(ref.namespace);
     for (const n of ref.named) fsNames.set(n.local, n.imported);
   }
   for (const { callee, receiver } of callsOf(sf)) {
+    if (callee === 'fetch' && receiver === null)
+      out.push({ level: 2, signal: 'fetch', file });
     const fsName =
       receiver === null
         ? fsNames.get(callee)
