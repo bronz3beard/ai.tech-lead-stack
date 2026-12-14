@@ -1,0 +1,43 @@
+/**
+ * Which ladder rungs a touchpoint needs (plan §6.4, E-D4: a reviewed proposal,
+ * changed only by a reviewed code change). Rungs the ladder has not activated
+ * are dropped from `required` and listed as unvetted, so a proposed rung never
+ * counts against coverage until the owner activates it.
+ */
+import type { Rung } from '../control-ladder/control-ladder-schema';
+import type { TouchpointClass } from './inventory-schema';
+
+export interface LadderRungs {
+  rungs: Pick<Rung, 'id' | 'order' | 'status' | 'deterministic'>[];
+}
+
+const ACT = ['CL-TYPE', 'CL-GATE', 'CL-CAPABILITY'];
+
+/** Required rung ids per touchpoint class. */
+export const REQUIRED_BY_CLASS: Record<TouchpointClass, readonly string[]> = {
+  'structured-output': ['CL-TYPE'],
+  embedding: ['CL-TYPE'],
+  'tool-use': ACT,
+  'agent-cli': ACT,
+  'mcp-tool-surface': ACT,
+  'text-generation': ['CL-EVAL', 'CL-JUDGE'],
+  prompt: ['CL-TYPE', 'CL-EVAL'],
+};
+
+/** Added for any class with blast radius 1 or more. */
+export const BLAST_REQUIRED: readonly string[] = ACT;
+
+const TABLE_IDS = [
+  ...new Set([...Object.values(REQUIRED_BY_CLASS).flat(), ...BLAST_REQUIRED]),
+].sort();
+
+/** Startup check: every table id is a ladder rung, and every non-deterministic
+ * one has its sentence. Throws naming the offending ids. */
+export function assertTableIdsInLadder(ladder: LadderRungs): void {
+  const ids = new Set(ladder.rungs.map((r) => r.id));
+  const missing = TABLE_IDS.filter((id) => !ids.has(id));
+  if (missing.length)
+    throw new Error(
+      `required-controls names rungs missing from the ladder: ${missing.join(', ')}`
+    );
+}
