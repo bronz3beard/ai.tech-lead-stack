@@ -55,3 +55,43 @@ describe('detectOther: embeddings fetch', () => {
     expect(detect(source)).toEqual([]);
   });
 });
+
+describe('detectOther: agent CLIs and the MCP tool surface', () => {
+  it('finds prompt-running CLI arrays, also across lines', () => {
+    expect(
+      detect(
+        "const a = ['agy', '--model', m, '-p'];",
+        'const c = [',
+        "  'codex',",
+        "  'exec',",
+        '  prompt,',
+        '];',
+        "run('x', ['claude', '--print']); spawn('ollama', ['ollama', 'run', 'gemma4:31b']);"
+      )
+    ).toEqual([
+      ['src/a.ts#agent-cli:agy:1', 1, 'agent-cli', 'google/cloud'],
+      ['src/a.ts#agent-cli:codex:1', 2, 'agent-cli', 'openai/cloud'],
+      ['src/a.ts#agent-cli:claude:1', 7, 'agent-cli', 'anthropic/cloud'],
+      ['src/a.ts#agent-cli:ollama:1', 7, 'agent-cli', 'ollama/local'],
+    ]);
+  });
+
+  it.each([
+    ['a version check', "run('claude', ['--version']);"],
+    ['a config call', "run('claude', ['mcp', 'add', name]);"],
+    ['an unknown CLI', "const x = ['aider', 'run'];"],
+  ])('ignores %s', (_label, source) => {
+    expect(detect(source)).toEqual([]);
+  });
+
+  it('finds the tool request handler as one touchpoint', () => {
+    expect(
+      detect(
+        'server.setRequestHandler(ListToolsRequestSchema, list);',
+        'server.setRequestHandler(CallToolRequestSchema, async (req) => {});'
+      )
+    ).toEqual([
+      ['src/a.ts#mcp-tools:1', 2, 'mcp-tool-surface', 'mcp-client/dynamic'],
+    ]);
+  });
+});
