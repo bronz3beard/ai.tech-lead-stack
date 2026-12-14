@@ -128,6 +128,15 @@ describe('detectSafeguards: retry by loop', () => {
         '}',
       ],
     ],
+    [
+      'a parse inside a callback defined in the loop',
+      [
+        'while (more) {',
+        '  const r = await generateText({});',
+        '  later(() => schema.parse(r));',
+        '}',
+      ],
+    ],
   ])('does not count %s', (_label, lines) => {
     expect(retry(...lines)).toEqual([false, []]);
   });

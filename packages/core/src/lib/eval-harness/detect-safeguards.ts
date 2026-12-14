@@ -112,8 +112,8 @@ function loopRetry(
   const names = resultNames(call);
   let parse: ts.CallExpression | null = null;
   const visit = (node: ts.Node): void => {
+    if (parse || ts.isFunctionLike(node)) return; // a callback is not the loop
     if (
-      !parse &&
       ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(node.expression) &&
       ['parse', 'safeParse'].includes(node.expression.name.text) &&
