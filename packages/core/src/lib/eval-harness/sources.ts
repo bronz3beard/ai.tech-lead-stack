@@ -133,15 +133,25 @@ export async function readAiImpact(root: string): Promise<{
       source: { id, status: 'not-run', file: null, command, errors: [] },
       summary: null,
     };
-  const { generatedAt, sufficient, deltas } = aiImpactSchema.parse(
-    JSON.parse(text)
-  );
-  return {
-    source: { id, status: 'ok', file, command: null, errors: [] },
-    summary: {
-      generatedAt,
-      sufficient,
-      gitDeltas: Object.keys(deltas.git).sort(),
-    },
-  };
+  try {
+    const { generatedAt, sufficient, deltas } = aiImpactSchema.parse(
+      JSON.parse(text)
+    );
+    const gitDeltas = Object.keys(deltas.git).sort();
+    return {
+      source: { id, status: 'ok', file, command: null, errors: [] },
+      summary: { generatedAt, sufficient, gitDeltas },
+    };
+  } catch (error) {
+    return {
+      source: {
+        id,
+        status: 'invalid',
+        file,
+        command: null,
+        errors: errorsOf(error),
+      },
+      summary: null,
+    };
+  }
 }

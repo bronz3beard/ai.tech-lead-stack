@@ -153,4 +153,9 @@ describe('readAiImpact', () => {
       },
     });
   });
+
+  it('is invalid when the narrow fields do not parse', async () => {
+    await writeFile(path.join(root, report), '{"sufficient": "yes"}');
+    expect((await readAiImpact(root)).source.status).toBe('invalid');
+  });
 });
