@@ -16,7 +16,7 @@ import {
   typeControls,
 } from './detect-controls';
 import { ciGateControls, hookControls } from './detect-gates';
-import { importGraph } from './import-graph';
+import { importGraph, reaches } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import {
   type CalibrationRecord,
@@ -69,27 +69,45 @@ function rateCheck(record: CalibrationRecord, meta: RepoMeta) {
   };
 }
 
-/** `CL-JUDGE` controls and the P15/P21 checks, judge by judge. */
-function judgeResults(touchpoints: readonly Touchpoint[], meta: RepoMeta) {
+/** `CL-JUDGE` controls and the P15/P21 checks, judge by judge. A judge's
+ * subjects are those its file reaches by import and those its record guards;
+ * P21 compares literal model ids, so it needs no calibration. */
+function judgeResults({
+  touchpoints,
+  meta,
+  graph,
+}: {
+  touchpoints: readonly Touchpoint[];
+  meta: RepoMeta;
+  graph: ReadonlyMap<string, readonly string[]>;
+}) {
   const controls: Control[] = [];
   const checks: Check[] = [];
   for (const judge of touchpoints.filter((t) => t.role === 'judge')) {
     const found = calibrationFor({ judge, records: meta.calibration });
-    if ('reason' in found) {
-      checks.push({
-        id: 'P15',
-        subject: judge.id,
-        computed: false,
-        detail: found.reason,
-      });
-      continue;
-    }
-    const { record } = found;
-    checks.push({ id: 'P15', subject: judge.id, ...rateCheck(record, meta) });
-    const targets = touchpoints.filter(
-      (t) => t.role === 'subject' && record.guards.includes(t.file)
+    const guards = 'record' in found ? found.record.guards : [];
+    const subjects = touchpoints.filter(
+      (t) =>
+        t.role === 'subject' &&
+        (guards.includes(t.file) ||
+          reaches({ graph, from: judge.file, to: t.file }))
     );
-    for (const target of targets) {
+    checks.push({
+      id: 'P15',
+      subject: judge.id,
+      ...('record' in found
+        ? rateCheck(found.record, meta)
+        : { computed: false, detail: found.reason }),
+    });
+    for (const target of subjects) {
+      if (judge.modelId !== null && target.modelId === judge.modelId)
+        checks.push({
+          id: 'P21',
+          subject: `${judge.id} → ${target.id}`,
+          computed: true,
+          detail: `same-model judge (${judge.modelId})`,
+        });
+      if (!guards.includes(target.file)) continue;
       const result = judgeControl({
         judge,
         target,
@@ -97,13 +115,6 @@ function judgeResults(touchpoints: readonly Touchpoint[], meta: RepoMeta) {
         labels: meta.labels,
       });
       if ('control' in result) controls.push(result.control);
-      if (target.modelId === judge.modelId)
-        checks.push({
-          id: 'P21',
-          subject: `${judge.id} → ${target.id}`,
-          computed: true,
-          detail: `same-model judge (${judge.modelId})`,
-        });
     }
   }
   return { controls, checks };
@@ -126,7 +137,7 @@ export function collectControls({
   const graph = importGraph([...sources.values()]);
   const testsFound = testControls({ touchpoints, graph, tests });
   const tested = new Set(testsFound.flatMap((c) => c.attachedTo));
-  const judged = judgeResults(touchpoints, meta);
+  const judged = judgeResults({ touchpoints, meta, graph });
   const controls = [
     ...testsFound,
     ...evalControls({ touchpoints, graph, manifests, sources }),

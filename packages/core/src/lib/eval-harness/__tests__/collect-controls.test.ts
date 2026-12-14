@@ -179,4 +179,17 @@ describe('collectControls', () => {
       },
     ]);
   });
+
+  it('flags a same-model judge (P21) without a calibration record', () => {
+    const { checks } = collectControls({
+      touchpoints: [tp('scripts/judge.ts', 'm1'), tp('src/chat.ts', 'm1')],
+      sources,
+      tests: [],
+      meta: { ...meta('m1'), calibration: [] },
+    });
+    expect(checks.map((c) => `${c.id} ${c.detail}`)).toEqual([
+      'P15 uncalibrated for m1 (records exist for: none)',
+      'P21 same-model judge (m1)',
+    ]);
+  });
 });
