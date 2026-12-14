@@ -33,3 +33,24 @@ export const judgeCalibrationSchema = z
       seen.add(key);
     });
   });
+
+/** One line of the labels JSONL. */
+export const labelRowSchema = z.strictObject({
+  id: z.string().min(1),
+  human: z.boolean(),
+  judge: z.boolean(),
+});
+export type LabelRow = z.infer<typeof labelRowSchema>;
+
+export function computeRates(rows: readonly LabelRow[]) {
+  const positives = rows.filter((r) => r.human).length;
+  const negatives = rows.length - positives;
+  const truePos = rows.filter((r) => r.human && r.judge).length;
+  const trueNeg = rows.filter((r) => !r.human && !r.judge).length;
+  return {
+    tpr: positives ? truePos / positives : 0,
+    tnr: negatives ? trueNeg / negatives : 0,
+    positives,
+    negatives,
+  };
+}
