@@ -133,3 +133,38 @@ test('a ladder missing a required-controls rung exits 2', () => {
   assert.equal(r.status, 2, r.stderr);
   assert.match(r.stderr, /missing from the ladder: CL-EVAL/);
 });
+
+test('summary --max-bytes 2000 prints the latest ranked gaps within the cap', () => {
+  assert.equal(run('run', '--root', target, '--now', NOW).status, 0);
+  const r = run('summary', '--root', target, '--max-bytes', '2000');
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(Buffer.byteLength(r.stdout.trimEnd()) <= 2000, r.stdout);
+  const out = JSON.parse(r.stdout);
+  const graph = JSON.parse(fs.readFileSync(graphFile, 'utf8'));
+  assert.equal(out.generatedAt, graph.generatedAt);
+  assert.equal(out.gapCount, graph.gaps.length);
+  assert.deepEqual(out.gaps, graph.gaps.slice(0, out.gaps.length));
+  const dropped = out.truncated.find((t) => t.field === 'gaps');
+  assert.equal(out.gaps.length + dropped.dropped, out.gapCount);
+});
+
+test('summary exits 41 when even the fixed fields exceed --max-bytes', () => {
+  assert.equal(run('run', '--root', target, '--now', NOW).status, 0);
+  const r = run('summary', '--root', target, '--max-bytes', '50');
+  assert.equal(r.status, 41, r.stderr);
+  assert.match(r.stderr, /the cap is 50/);
+  assert.equal(r.stdout, '');
+});
+
+test('summary without a graph.json exits 2', () => {
+  const empty = fs.mkdtempSync(path.join(target, 'empty-'));
+  const r = run('summary', '--root', empty);
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /no graph\.json .*; run `eval-harness run` first/);
+});
+
+test('summary rejects a --max-bytes that is not a positive integer (exit 2)', () => {
+  const r = run('summary', '--root', target, '--max-bytes', '0');
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /--max-bytes: /);
+});

@@ -1,9 +1,11 @@
 /** The eval-harness CLI, run by `scripts/eval-harness.sh`. Exit codes: 0 ok,
- * 2 usage or environment (bad command, flag, model class or `--now`; the
- * ladder is unreadable, invalid or lacks a required-controls rung), 3 the
- * ladder has no active rungs. `inventory` prints; `run` writes `graph.json`
- * under the target's `.ai/output/eval-harness/<date>/`. No model, network or
- * child process (LR2). */
+ * 2 usage or environment (bad command, flag, model class, `--now` or
+ * `--max-bytes`; the ladder is unreadable, invalid or lacks a required-controls
+ * rung; no `graph.json` to summarise), 3 the ladder has no active rungs, 41 the
+ * output cannot fit `--max-bytes`. `inventory` prints; `run` writes
+ * `graph.json` and `report.md` under the target's
+ * `.ai/output/eval-harness/<date>/`; `summary` prints the latest ranked gaps,
+ * byte-capped (LR4). No model, network or child process (LR2). */
 import { readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -14,19 +16,24 @@ import { z } from 'zod';
 
 import { LADDER_REPO_PATH } from '../src/lib/control-ladder/control-ladder-schema';
 import { readLadderFile } from '../src/lib/control-ladder/ladder-file';
+import { CapExceeded, capJson } from '../src/lib/eval-harness/cap';
 import { buildInventory } from '../src/lib/eval-harness/inventory';
 import { resolveModelClass } from '../src/lib/eval-harness/model-class';
 import { assertTableIdsInLadder } from '../src/lib/eval-harness/required-controls';
 import { renderReport } from '../src/lib/eval-harness/report';
-import { runHarness, writeOutput } from '../src/lib/eval-harness/run-harness';
+import {
+  readLatestGraph,
+  runHarness,
+  writeOutput,
+} from '../src/lib/eval-harness/run-harness';
 
 const stackRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const USAGE =
-  'usage: eval-harness inventory|run [--root <dir>] [--model-class small|mid|large] [--ladder <path>] [--now <iso datetime>]';
-const COMMANDS = ['inventory', 'run'] as const;
+  'usage: eval-harness inventory|run|summary [--root <dir>] [--model-class small|mid|large] [--ladder <path>] [--now <iso datetime>] [--max-bytes <n>]';
+const COMMANDS = ['inventory', 'run', 'summary'] as const;
 
 /** An expected failure: the message on stderr, then exit `code`. */
-function fail(code: 2 | 3, message: string): never {
+function fail(code: 2 | 3 | 41, message: string): never {
   process.stderr.write(`${message}\n`);
   process.exit(code);
 }
@@ -37,6 +44,7 @@ function parseOptions(args: string[]) {
     'model-class': { type: 'string' },
     ladder: { type: 'string', default: path.join(stackRoot, LADDER_REPO_PATH) },
     now: { type: 'string' },
+    'max-bytes': { type: 'string', default: '8000' },
   } as const;
   try {
     const { positionals, values } = parseArgs({
@@ -96,14 +104,47 @@ async function checkLadder(file: string) {
   return ladder;
 }
 
+/** `--max-bytes`: a positive integer. */
+function maxBytesOf(text: string): number {
+  const parsed = z.coerce.number().int().positive().safeParse(text);
+  if (!parsed.success)
+    fail(2, `--max-bytes: not a positive integer: ${text}\n${USAGE}`);
+  return parsed.data;
+}
+
+/** Ranked gaps from the latest `graph.json`, lowest priority dropped first. */
+async function summary(root: string, maxBytes: number) {
+  const graph = await readLatestGraph(root).catch((error: Error) =>
+    fail(2, error.message)
+  );
+  const value = {
+    generatedAt: graph.generatedAt,
+    mode: graph.mode,
+    sources: graph.sources.map((s) => ({ id: s.id, status: s.status })),
+    gapCount: graph.gaps.length,
+    gaps: graph.gaps,
+    checks: graph.checks,
+    couldNotSee: graph.couldNotSee,
+  };
+  const dropOrder = ['gaps', 'checks', 'couldNotSee'];
+  try {
+    process.stdout.write(`${capJson({ value, maxBytes, dropOrder })}\n`);
+  } catch (error) {
+    if (error instanceof CapExceeded) fail(41, error.message);
+    throw error;
+  }
+}
+
 const { command, values } = parseOptions(process.argv.slice(2));
+const root = path.resolve(values.root);
 const mode = await resolveMode(values['model-class']);
 process.stderr.write(`mode: ${mode}\n`);
 const ladder = await checkLadder(values.ladder);
-const root = path.resolve(values.root);
 if (command === 'inventory') {
   const inventory = await buildInventory({ root, mode });
   process.stdout.write(`${JSON.stringify(inventory, null, 2)}\n`);
+} else if (command === 'summary') {
+  await summary(root, maxBytesOf(values['max-bytes']));
 } else {
   const now = runDate(values.now);
   try {
