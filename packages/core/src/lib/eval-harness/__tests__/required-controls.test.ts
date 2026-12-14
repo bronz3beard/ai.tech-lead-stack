@@ -1,5 +1,10 @@
 import type { Rung } from '../../control-ladder/control-ladder-schema';
-import { assertTableIdsInLadder, type LadderRungs } from '../required-controls';
+import type { Touchpoint } from '../inventory-schema';
+import {
+  assertTableIdsInLadder,
+  type LadderRungs,
+  requiredFor,
+} from '../required-controls';
 
 const rung = (
   id: string,
@@ -18,6 +23,50 @@ const ladder = (capability: Rung['status'] = 'proposed'): LadderRungs => ({
     rung('CL-HUMAN', 60, 'active', false),
   ],
 });
+const tp = (over: Partial<Touchpoint> = {}): Touchpoint => ({
+  id: 'src/a.ts#generateText:1',
+  file: 'src/a.ts',
+  line: 1,
+  callee: 'generateText',
+  class: 'text-generation',
+  provider: { name: 'anthropic', locality: 'cloud', evidence: 'anthropic()' },
+  modelId: 'claude-opus-5-5',
+  usesTools: false,
+  usesSchema: false,
+  hasOutputCap: false,
+  hasRetry: false,
+  hasContextBudget: false,
+  safeguardEvidence: [],
+  role: 'subject',
+  blast: 0,
+  blastSignals: [],
+  ...over,
+});
+
+describe('requiredFor', () => {
+  it('requires only active rungs and lists the others as unvetted', () => {
+    const tool = tp({ class: 'tool-use', usesTools: true });
+    expect(requiredFor({ touchpoint: tool, ladder: ladder() })).toEqual({
+      required: ['CL-TYPE', 'CL-GATE'],
+      unvetted: [{ id: 'CL-CAPABILITY', status: 'proposed' }],
+      lr7: [],
+    });
+    expect(
+      requiredFor({ touchpoint: tool, ladder: ladder('active') }).required
+    ).toEqual(['CL-CAPABILITY', 'CL-TYPE', 'CL-GATE']);
+  });
+
+  it('adds type, gate and capability for blast 1 or more', () => {
+    expect(
+      requiredFor({ touchpoint: tp(), ladder: ladder() }).required
+    ).toEqual(['CL-EVAL', 'CL-JUDGE']);
+    expect(
+      requiredFor({ touchpoint: tp({ blast: 1 }), ladder: ladder('active') })
+        .required
+    ).toEqual(['CL-CAPABILITY', 'CL-TYPE', 'CL-GATE', 'CL-EVAL', 'CL-JUDGE']);
+  });
+});
+
 describe('assertTableIdsInLadder', () => {
   it('passes for the v1 ladder', () => {
     expect(() => assertTableIdsInLadder(ladder())).not.toThrow();

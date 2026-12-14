@@ -5,7 +5,7 @@
  * counts against coverage until the owner activates it.
  */
 import type { Rung } from '../control-ladder/control-ladder-schema';
-import type { TouchpointClass } from './inventory-schema';
+import type { Touchpoint, TouchpointClass } from './inventory-schema';
 
 export interface LadderRungs {
   rungs: Pick<Rung, 'id' | 'order' | 'status' | 'deterministic'>[];
@@ -40,4 +40,34 @@ export function assertTableIdsInLadder(ladder: LadderRungs): void {
     throw new Error(
       `required-controls names rungs missing from the ladder: ${missing.join(', ')}`
     );
+}
+
+export interface Requirements {
+  /** Active required rung ids, in ladder order. */
+  required: string[];
+  unvetted: { id: string; status: 'proposed' | 'retired' }[];
+  lr7: { id: string; met: boolean }[];
+}
+
+export function requiredFor({
+  touchpoint,
+  ladder,
+}: {
+  touchpoint: Touchpoint;
+  ladder: LadderRungs;
+}): Requirements {
+  const wanted = new Set([
+    ...REQUIRED_BY_CLASS[touchpoint.class],
+    ...(touchpoint.blast >= 1 ? BLAST_REQUIRED : []),
+  ]);
+  const rungs = ladder.rungs
+    .filter((r) => wanted.has(r.id))
+    .sort((a, b) => a.order - b.order);
+  return {
+    required: rungs.filter((r) => r.status === 'active').map((r) => r.id),
+    unvetted: rungs.flatMap((r) =>
+      r.status === 'active' ? [] : [{ id: r.id, status: r.status }]
+    ),
+    lr7: [],
+  };
 }
