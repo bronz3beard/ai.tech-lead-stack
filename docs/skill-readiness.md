@@ -29,9 +29,9 @@ Before this PR, the skill discovery situation was broken in three different ways
 depending on where you were working:
 
 **In an MCP-connected IDE** (Antigravity, Claude Code, Cline, Cursor, Continue,
-VS Code with the tech-lead-stack MCP server): the server globs `.ai/skills/*.md` on every call to
-`get_skills` or `list_skills`, so the agent could see all 29 skills. This
-worked.
+VS Code with the tech-lead-stack MCP server): the server globs `.ai/skills/*.md`
+on every call to `get_skills` or `list_skills`, so the agent could see all 29
+skills. This worked.
 
 **In Cursor via the manifest**: Cursor installs skills by reading
 `.ai/cursor-skills.manifest`. Before this PR, that file listed only 19 of the 29
@@ -112,14 +112,12 @@ table. `internal` skills appear in a separate smaller table at the bottom of the
 README. This means Cursor's skill picker stays clean — it shows the skills a
 developer would invoke deliberately, not the plumbing.
 
-The internal skills are: `agent-optimizer`, `dummy-skill`,
-`knowledge-manager`, `mission-control`, `operational-boundaries`, and
-`verification-auditor`.
+The internal skills are: `agent-optimizer`, `dummy-skill`, `knowledge-manager`,
+`mission-control`, `operational-boundaries`, and `verification-auditor`.
 
-> [!NOTE]
-> `codebase-onboarding-intelligence` and `weekly-leadership-report` were listed
-> here as internal in an earlier revision. Both are `surface: public` now and
-> appear in the main skill table and the web app browser. The generated
+> [!NOTE] `codebase-onboarding-intelligence` and `weekly-leadership-report` were
+> listed here as internal in an earlier revision. Both are `surface: public` now
+> and appear in the main skill table and the web app browser. The generated
 > `.ai/agent-surfaces.json` is the authoritative list; this prose is a summary.
 
 ### `cost`
@@ -181,9 +179,9 @@ if the skill already had them.
 **File:** `scripts/generate-skill-registry.ts` **Run with:**
 `npm run generate:registry`
 
-This is the most important piece of infrastructure for keeping documentation accurate. It eliminates
-the class of problem where the manifest, the README table, and the actual skill
-files disagree with each other.
+This is the most important piece of infrastructure for keeping documentation
+accurate. It eliminates the class of problem where the manifest, the README
+table, and the actual skill files disagree with each other.
 
 ### What it does
 
@@ -198,14 +196,12 @@ Only skills with `surface: public` are written to the skills section. All
 workflow files from `.agents/workflows/` are included below them with the
 `workflow-` prefix convention. The header comments are preserved.
 
-**2. The skills table** — the script finds the
-`<!-- SKILLS_TABLE:START -->` and `<!-- SKILLS_TABLE:END -->` markers in
-`docs/skills.md` and replaces everything between them with a freshly generated
-table.
-The table now has a Modes column. Public skills get the full five-column table
-(Skill, Description, How it works, Use Case, Modes, Est. Context Footprint).
-Internal skills get a smaller table underneath with four columns (no How it
-works or Use Case).
+**2. The skills table** — the script finds the `<!-- SKILLS_TABLE:START -->` and
+`<!-- SKILLS_TABLE:END -->` markers in `docs/skills.md` and replaces everything
+between them with a freshly generated table. The table now has a Modes column.
+Public skills get the full five-column table (Skill, Description, How it works,
+Use Case, Modes, Est. Context Footprint). Internal skills get a smaller table
+underneath with four columns (no How it works or Use Case).
 
 **3. `.ai/skills.graph.json`** — the dependency graph consumed by the web app,
 containing one node per skill with its phase, kind, ownership, targets, and the
@@ -251,10 +247,10 @@ declared itself MCP-callable is never offered through an MCP-backed command.
 **Build-time validation.** Generation fails if a workflow names a skill that
 does not exist, names nothing usable, or if an entry would be offered to an IDE
 without declaring `mcp`. That last check is what surfaces contradictions between
-a skill's declared modes and where it is actually exposed. Adding this validation
-caught four real defects on its first run: two workflows with an empty or
-missing `skillName`, one pointing at a skill that was never written, and one
-skill exposed to IDEs without declaring `mcp`.
+a skill's declared modes and where it is actually exposed. Adding this
+validation caught four real defects on its first run: two workflows with an
+empty or missing `skillName`, one pointing at a skill that was never written,
+and one skill exposed to IDEs without declaring `mcp`.
 
 **Consumers.** `install.sh` reads it for `--ide claude-code`. It is the intended
 source for the Cursor and Continue adapters too, which still parse their own

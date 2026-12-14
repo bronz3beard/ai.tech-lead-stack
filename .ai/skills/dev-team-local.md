@@ -18,7 +18,7 @@ ownership:
   drive: ai
   approve: human
 suggests: [retro]
-cost: ~350 tokens
+cost: ~480 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Orchestrators
@@ -38,6 +38,12 @@ environments:
   steps (see `reflexion-loop-local`).
 - **Offline Strictness**: Relies on a wall-clock and token budget without
   applying USD cost limits.
+- **Approved Plan Reuse**: If the task names a plan file whose run state says
+  approved (`.loop-out/<runId>/state.json` `status` `PASSED` or `PROVISIONAL`,
+  or `.reflexion-out/state.json` `stopReason` `passed` or `user-approve`), skip
+  `reflexion-loop-local`, hand the plan to the Builder, and record the plan path
+  and `revision` in the lane file. Still print the scores. Any other state, or a
+  task wider than the plan: harden as normal. The M size ceiling still applies.
 
 Usage: The execution flows exactly like `dev-team-sub-pro`, utilizing local
 endpoints specified in `LOCAL_MODEL_ENDPOINT` and `LOCAL_MODEL_NAME`.

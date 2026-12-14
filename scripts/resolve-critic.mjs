@@ -17,7 +17,8 @@
  *      same model with a STRONG criticAdvisory (see reflexion-loop-sub-max).
  * Gemini rungs are skipped for a Google writer and codex for an OpenAI writer.
  * `command` is an argv array: append the critic prompt as its final argument
- * (agy ignores stdin, so stdin is not a portable way to pass it).
+ * (agy ignores stdin, so stdin is not a portable way to pass it), and run it
+ * with stdin closed (`< /dev/null`): `codex exec` otherwise waits on stdin.
  * Prints the resolution as JSON on stdout. Usage:
  *   node scripts/resolve-critic.mjs --writer <anthropic|google|openai> [--writer-model <id>]
  * --writer-model is required for an anthropic writer, so the Claude critic differs.

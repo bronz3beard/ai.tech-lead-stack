@@ -52,8 +52,8 @@ through the **MCP Server**, which enforces a strict priority of discovery:
 
 - **Customization**: Teams can "fork" a skill for a specific project without
   modifying the global repository.
-- **Auditability**: Every skill retrieval is recorded as an `AnalyticsEvent`
-  to track which model, agent, and project are executing specific logic.
+- **Auditability**: Every skill retrieval is recorded as an `AnalyticsEvent` to
+  track which model, agent, and project are executing specific logic.
 - **Cost Control**: The server captures and reports the "Budgeted Cost" of each
   skill to prevent uncontrolled LLM spend.
 

@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-14T12:50:02.600Z",
+  "generatedAt": "2026-12-14T17:21:55.687Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -224,7 +224,7 @@
       "consumes": [],
       "emits": [],
       "surface": "public",
-      "cost": "~350 tokens"
+      "cost": "~480 tokens"
     },
     {
       "name": "dev-team-orchestrator",
@@ -239,7 +239,7 @@
       "consumes": [],
       "emits": [],
       "surface": "public",
-      "cost": "~2600 tokens"
+      "cost": "~3500 tokens"
     },
     {
       "name": "dev-team-sub-max",
@@ -254,7 +254,7 @@
       "consumes": [],
       "emits": [],
       "surface": "public",
-      "cost": "~4300 tokens"
+      "cost": "~4600 tokens"
     },
     {
       "name": "dev-team-sub-pro",
@@ -269,7 +269,7 @@
       "consumes": [],
       "emits": [],
       "surface": "public",
-      "cost": "~3500 tokens"
+      "cost": "~3700 tokens"
     },
     {
       "name": "Dummy Skill",

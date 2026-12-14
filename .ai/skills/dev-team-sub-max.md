@@ -7,7 +7,7 @@ description: >
   via reflexion-loop-sub-max, manages multi-vendor model isolation (L0-L3) and
   exhaustion limits without losing work, and keeps the full visual fidelity gate
   intact without requiring API keys.
-cost: ~4300 tokens
+cost: ~4600 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Orchestrators
@@ -182,6 +182,17 @@ code policy.)_
 > `.dev-team/inbox.md` stating expected turn cost (~60 turns across lanes)
 > before worktree creation.
 
+**Approved plan reuse:** A plan is approved when the task names its file and
+that run's state says so: `.loop-out/<runId>/state.json` `status` is `PASSED` or
+`PROVISIONAL`, or `.reflexion-out/state.json` `stopReason` is `passed` or
+`user-approve`. Naming the file approves it as it stands. Then skip the
+`reflexion-loop-sub-max` run in Loop Hardening and hand the plan to the Planner
+for decomposition. Still print the scores; XL still needs the Tech-Lead
+confirmation gate. Harden as normal for any other status (including `CAPPED`), a
+missing `state.json`, or a task wider than the plan (an acceptance criterion
+with no matching plan slice). Record the plan path and `revision` in the lane
+file.
+
 ## Phase 2 — Lane & Quota Ledgers
 
 ### Quota Ledger (`.dev-team/quota.md`)
@@ -214,6 +225,8 @@ code policy.)_
 - Status: <status> (Active | Complete | PROVISIONAL | UNREVIEWED)
 - Next Gate: <gate>
 - Phase: <current-phase-number>
+- Plan: <none | <plan path> (revision <N>, <status or stopReason>) — reused, not
+  re-hardened>
 - Active Model: <model-name>
 - Isolation Level: <L0-L3>
 - Critic Rung: <gemini-cli | agy | codex | claude-subagent | claude-cli |

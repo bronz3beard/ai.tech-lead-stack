@@ -90,7 +90,8 @@ sub-agent). Never claim L0 or L1 when overridden by environment variables.
   never by guessing a CLI. Order: Gemini (`gemini-cli`, then `agy`) -> `codex`
   -> Claude (`claude-subagent` inside Claude Code, else `claude-cli`) -> another
   harness model -> same model. Each rung works on a subscription or an API key.
-- Run a CLI rung's `command` with the critic prompt as its final argument; on
+- Run a CLI rung's `command` with the critic prompt as its final argument and
+  stdin closed (`< /dev/null`; otherwise `codex exec` waits on stdin); on
   `claude-subagent`, spawn a fresh sub-agent on exactly the probe's `model`.
 - The standalone `gemini` CLI no longer serves personal Google logins (since 18
   June 2026); its `GOOGLE_CLOUD_PROJECT` error means unsupported account type —
