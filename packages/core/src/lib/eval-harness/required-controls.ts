@@ -56,6 +56,24 @@ export function assertTableIdsInLadder(ladder: LadderRungs): void {
     );
 }
 
+/** Small-model ids (post-r3). A model chosen at run time is never small:
+ * that miss is a stated detector limit. */
+export const SMALL_MODEL_PATTERNS: readonly RegExp[] = [
+  /haiku/,
+  /(^|-)mini(-|$)/,
+  /nano/,
+  /flash-lite/,
+];
+const SIZE_TAG = /[:-](\d+(?:\.\d+)?)b\b/;
+
+export function isSmallModel(modelId: string | null): boolean {
+  if (modelId === null) return false;
+  const id = modelId.toLowerCase();
+  if (SMALL_MODEL_PATTERNS.some((p) => p.test(id))) return true;
+  const size = SIZE_TAG.exec(id);
+  return size !== null && Number(size[1]) <= 14;
+}
+
 export interface Requirements {
   /** Active required rung ids, in ladder order. */
   required: string[];

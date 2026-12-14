@@ -2,6 +2,7 @@ import type { Rung } from '../../control-ladder/control-ladder-schema';
 import type { Touchpoint } from '../inventory-schema';
 import {
   assertTableIdsInLadder,
+  isSmallModel,
   type LadderRungs,
   requiredFor,
   WHY_NOT_DETERMINISTIC,
@@ -92,5 +93,32 @@ describe('assertTableIdsInLadder', () => {
   it('has one single-line sentence per explained rung', () => {
     for (const sentence of Object.values(WHY_NOT_DETERMINISTIC))
       expect(sentence).toMatch(/^[^\n]{1,200}$/);
+  });
+});
+
+describe('isSmallModel', () => {});
+
+describe('isSmallModel', () => {});
+
+describe('isSmallModel', () => {});
+
+describe('isSmallModel', () => {
+  it('classes small model ids by pattern and size tag', () => {
+    const small = [
+      'gpt-4o-mini',
+      'gpt-5-nano',
+      'gemini-2.5-flash-lite',
+      'gemma3:4b',
+      'qwen2.5-14b-instruct',
+    ];
+    const large = [
+      'gpt-oss:120b',
+      'gemma4:31b',
+      'gemini-2.5-flash',
+      'minimax-m2',
+    ];
+    expect(small.filter(isSmallModel)).toEqual(small);
+    expect(large.filter(isSmallModel)).toEqual([]);
+    expect(isSmallModel(null)).toBe(false);
   });
 });
