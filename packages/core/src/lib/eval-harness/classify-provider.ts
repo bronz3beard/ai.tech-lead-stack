@@ -79,7 +79,7 @@ function created(provider: string, call: ts.CallExpression): Candidate {
  * initializer of a `const`; null for any other binding (`let`, `var`, a
  * parameter, a function); undefined when no local binding exists (an import).
  */
-function bindingOf(id: ts.Identifier): ts.Expression | null | undefined {
+export function bindingOf(id: ts.Identifier): ts.Expression | null | undefined {
   for (let n: ts.Node | undefined = id.parent; n; n = n.parent) {
     if (
       ts.isFunctionLike(n) &&

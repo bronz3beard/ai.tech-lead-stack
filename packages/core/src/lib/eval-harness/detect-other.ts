@@ -5,6 +5,7 @@
 import ts from 'typescript';
 
 import { callsOf } from './ast';
+import { bindingOf } from './classify-provider';
 import type { Provider, TouchpointClass } from './inventory-schema';
 
 export interface OtherTouchpoint {
@@ -24,9 +25,13 @@ const literal = (e: ts.Expression) =>
     ? e.text
     : null;
 
-/** A literal, or `process.env.X || '<literal>'`. */
+/** A literal, or `process.env.X || '<literal>'`; an identifier follows its nearest `const`. */
 function urlText(e: ts.Expression | undefined): string | null {
   if (!e) return null;
+  if (ts.isIdentifier(e)) {
+    const init = bindingOf(e);
+    return init && !ts.isIdentifier(init) ? urlText(init) : null;
+  }
   if (
     ts.isBinaryExpression(e) &&
     e.operatorToken.kind === ts.SyntaxKind.BarBarToken &&
