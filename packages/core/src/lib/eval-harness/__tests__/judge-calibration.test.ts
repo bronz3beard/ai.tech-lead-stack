@@ -1,5 +1,6 @@
 import {
   type LabelRow,
+  calibrationFor,
   computeRates,
   judgeCalibrationSchema,
 } from '../judge-calibration';
@@ -43,5 +44,35 @@ describe('computeRates', () => {
       positives: 2,
       negatives: 2,
     });
+  });
+});
+const judge = (modelId: string | null) => ({
+  id: 'scripts/judge.ts#generateObject:1',
+  file: 'scripts/judge.ts',
+  modelId,
+});
+
+describe('calibrationFor', () => {
+  it.each([
+    [
+      'a judge that runs another model',
+      judge('model-b'),
+      'uncalibrated for model-b (records exist for: model-a)',
+    ],
+    [
+      'a model chosen at run time, even with a record',
+      judge(null),
+      'model id not pinned in code',
+    ],
+  ])('gives no record for %s', (_label, j, reason) => {
+    expect(calibrationFor({ judge: j, records: [record('model-a')] })).toEqual({
+      reason,
+    });
+  });
+
+  it('finds the record for the literal model id', () => {
+    expect(
+      calibrationFor({ judge: judge('model-a'), records: [record('model-a')] })
+    ).toEqual({ record: record('model-a') });
   });
 });

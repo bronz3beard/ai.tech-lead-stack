@@ -54,3 +54,27 @@ export function computeRates(rows: readonly LabelRow[]) {
     negatives,
   };
 }
+
+type Judge = { id: string; file: string; modelId: string | null };
+
+/** The calibration record for the judge's literal model id, or why none. */
+export function calibrationFor({
+  judge,
+  records,
+}: {
+  judge: Judge;
+  records: readonly CalibrationRecord[];
+}): { record: CalibrationRecord } | { reason: string } {
+  if (judge.modelId === null) return { reason: 'model id not pinned in code' };
+  const own = records.filter((r) => r.judgeFile === judge.file);
+  const record = own.find((r) => r.modelId === judge.modelId);
+  if (record) return { record };
+  const known =
+    own
+      .map((r) => r.modelId)
+      .sort()
+      .join(', ') || 'none';
+  return {
+    reason: `uncalibrated for ${judge.modelId} (records exist for: ${known})`,
+  };
+}
