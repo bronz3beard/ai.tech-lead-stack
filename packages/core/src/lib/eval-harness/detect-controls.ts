@@ -1,5 +1,9 @@
 /** Controls joined to touchpoints by relative imports (plan E2b): tests, eval
  * scripts, judge files. Pure: callers pass the import graph and manifests. */
+import ts from 'typescript';
+
+import { callsOf, lineOf } from './ast';
+import { enclosingFunction, parseOfResult } from './detect-safeguards';
 import { reaches } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import { entryFile, expandAlias, type Manifest } from './package-scripts';
@@ -97,4 +101,45 @@ export function judgeFiles({ manifests }: { manifests: readonly Manifest[] }) {
   return [
     ...new Set(scriptEntries(manifests, JUDGE_KEY).map((e) => e.entry)),
   ].sort();
+}
+
+type Call = Pick<
+  Touchpoint,
+  'id' | 'file' | 'class' | 'line' | 'callee' | 'usesSchema'
+>;
+
+/** `CL-TYPE` per touchpoint: a schema key on structured output or an
+ * embedding, or a `.parse`/`.safeParse` of the call's own result in the same
+ * function body (not in a nested callback). */
+export function typeControls({
+  touchpoints,
+  sources,
+}: {
+  touchpoints: readonly Call[];
+  sources: ReadonlyMap<string, ts.SourceFile>;
+}): Control[] {
+  return touchpoints.flatMap((t) => {
+    const own = (evidence: string): Control[] => [
+      {
+        id: `CL-TYPE:${t.id}`,
+        rung: 'CL-TYPE',
+        file: t.file,
+        evidence,
+        attachedTo: [t.id],
+      },
+    ];
+    if (['structured-output', 'embedding'].includes(t.class) && t.usesSchema)
+      return own('schema key at the call');
+    const sf = sources.get(t.file);
+    const call = sf
+      ? callsOf(sf).find((c) => c.line === t.line && c.callee === t.callee)
+      : undefined;
+    if (!sf || !call) return [];
+    const fn = enclosingFunction(call.node);
+    const scope = fn && 'body' in fn && fn.body ? fn.body : sf;
+    const parse = parseOfResult({ scope, call: call.node });
+    if (!parse || !ts.isPropertyAccessExpression(parse.expression)) return [];
+    const how = parse.expression.name.text;
+    return own(`${how} of the result at line ${lineOf(sf, parse)}`);
+  });
 }

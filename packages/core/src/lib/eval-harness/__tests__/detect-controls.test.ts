@@ -1,5 +1,10 @@
 import { parseSource } from '../ast';
-import { evalControls, judgeFiles, testControls } from '../detect-controls';
+import {
+  evalControls,
+  judgeFiles,
+  testControls,
+  typeControls,
+} from '../detect-controls';
 import { importGraph } from '../import-graph';
 import type { TouchpointClass } from '../inventory-schema';
 import type { Manifest } from '../package-scripts';
@@ -84,5 +89,48 @@ describe('judgeFiles', () => {
       'scripts/eval.ts',
       'scripts/judge.ts',
     ]);
+  });
+});
+
+describe('typeControls', () => {
+  const sf = parseSource({
+    path: 'src/t.ts',
+    text: `async function a(model) {
+  const { output } = await generateText({ model });
+  return Schema.safeParse(output.data);
+}
+async function b(model) {
+  const r = await generateText({ model });
+  const go = () => Schema.parse(r);
+  return Other.parse(config);
+}`,
+  });
+  const sources = new Map([[sf.fileName, sf]]);
+  const at = (line: number, patch: object = {}) => ({
+    id: `src/t.ts#generateText:${line}`,
+    file: 'src/t.ts',
+    line,
+    callee: 'generateText',
+    class: 'text-generation' as TouchpointClass,
+    usesSchema: false,
+    ...patch,
+  });
+
+  it('finds a schema key on structured output and a parse of the result', () => {
+    const found = typeControls({
+      touchpoints: [
+        at(2),
+        at(6, { class: 'structured-output', usesSchema: true }),
+      ],
+      sources,
+    });
+    expect(found.map((c) => `${c.id} ${c.evidence} ${c.attachedTo}`)).toEqual([
+      'CL-TYPE:src/t.ts#generateText:2 safeParse of the result at line 3 src/t.ts#generateText:2',
+      'CL-TYPE:src/t.ts#generateText:6 schema key at the call src/t.ts#generateText:6',
+    ]);
+  });
+
+  it('ignores a parse in a nested callback and a parse of another value', () => {
+    expect(typeControls({ touchpoints: [at(6)], sources })).toEqual([]);
   });
 });
