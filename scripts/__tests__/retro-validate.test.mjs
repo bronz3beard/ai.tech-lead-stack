@@ -18,9 +18,23 @@ function repo() {
   return dir;
 }
 
-/** Runs the wrapper in `cwd`. */
-function run(cwd, args) {
-  const r = spawnSync('bash', [wrapper, ...args], { cwd, encoding: 'utf8' });
+// A fake git first on PATH: `check-ignore` exits with $FAKE_GIT_EXIT (0 = ignored; 128 = no repo).
+const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'retro-validate-bin-'));
+fs.writeFileSync(
+  path.join(bin, 'git'),
+  '#!/bin/sh\n[ "$FAKE_GIT_EXIT" = 128 ] && echo "fatal: not a git repository" >&2\nexit "$FAKE_GIT_EXIT"\n'
+);
+fs.chmodSync(path.join(bin, 'git'), 0o755);
+
+/** Runs the wrapper in `cwd` with only PATH, HOME and the fake git's exit. */
+function run(cwd, args, gitExit = '0') {
+  const PATH = `${bin}${path.delimiter}${process.env.PATH}`;
+  const env = { PATH, HOME: process.env.HOME, FAKE_GIT_EXIT: gitExit };
+  const r = spawnSync('bash', [wrapper, ...args], {
+    cwd,
+    encoding: 'utf8',
+    env,
+  });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 
@@ -49,10 +63,53 @@ describe('retro-validate.sh pass', () => {
     assert.match(out, /^pass valid: gate-friction, 1 items$/m);
   });
 
-  test('a schema error exits 1', () => {
+  test('a schema error exits 1 with an ::error annotation per issue', () => {
     const dir = repo();
     write(dir, FILE, { ...PASS, items: [{ ...ITEM, category: 'handoff' }] });
-    assert.equal(run(dir, ['pass', FILE]).code, 1);
+    const { code, err } = run(dir, ['pass', FILE]);
+    assert.equal(code, 1);
+    assert.match(
+      err,
+      /^::error file=.*gate-friction\.json::items\.0\.category: item category must be gate-friction$/m
+    );
+  });
+
+  test('a file that is not JSON exits 1 with an annotation', () => {
+    const dir = repo();
+    write(dir, FILE, '{ not json');
+    const { code, err } = run(dir, ['pass', FILE]);
+    assert.equal(code, 1);
+    assert.match(err, /^::error file=.*gate-friction\.json::.*JSON/m);
+  });
+
+  test('a file git does not ignore exits 3 and names .gitignore', () => {
+    const dir = repo();
+    write(dir, FILE, PASS);
+    const { code, err } = run(dir, ['pass', FILE], '1');
+    assert.equal(code, 3);
+    assert.match(err, /\.gitignore/);
+  });
+
+  test('a symlinked folder or file under .dev-team exits 3', () => {
+    const dir = repo();
+    fs.mkdirSync(path.join(dir, 'docs'));
+    write(dir, 'docs/gate-friction.json', PASS);
+    fs.symlinkSync(path.join(dir, 'docs'), path.join(dir, '.dev-team/linked'));
+    fs.symlinkSync(
+      path.join(dir, 'docs/gate-friction.json'),
+      path.join(dir, FILE)
+    );
+    for (const file of ['.dev-team/linked/gate-friction.json', FILE]) {
+      const { code, err } = run(dir, ['pass', file]);
+      assert.equal(code, 3, file);
+      assert.match(err, /symlink/);
+    }
+  });
+
+  test('outside a git repository the pass is still checked', () => {
+    const dir = repo();
+    write(dir, FILE, PASS);
+    assert.equal(run(dir, ['pass', FILE], '128').code, 0);
   });
 
   test('no arguments, or an unknown subcommand, exit 2 with the usage', () => {
