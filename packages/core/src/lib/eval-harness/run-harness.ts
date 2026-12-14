@@ -40,16 +40,24 @@ export async function runHarness({
   assertTableIdsInLadder(ladder);
   const inventory = await buildInventory({ root, mode });
   const { code, tests, manifests } = await walk(root);
+  const unread: string[] = [];
   const parsed = await Promise.all(
     [...code, ...tests].map(async (f) => {
-      const text = await readFile(path.join(root, f), 'utf8');
-      return [f, parseSource({ path: f, text })] as const;
+      try {
+        const text = await readFile(path.join(root, f), 'utf8');
+        return [[f, parseSource({ path: f, text })] as const];
+      } catch (error) {
+        unread.push(
+          `${f}: not read (${(error as NodeJS.ErrnoException).code})`
+        );
+        return [];
+      }
     })
   );
   const meta = await readRepoMeta({ root, manifestFiles: manifests });
   const found = collectControls({
     touchpoints: inventory.touchpoints,
-    sources: new Map(parsed),
+    sources: new Map(parsed.flat()),
     tests,
     meta,
   });
@@ -72,7 +80,7 @@ export async function runHarness({
     findings: findings.findings,
     aiImpact: aiImpact.summary,
     retroEntries: retro.entries,
-    problems: meta.problems,
+    problems: [...unread.sort(), ...meta.problems],
   });
 }
 

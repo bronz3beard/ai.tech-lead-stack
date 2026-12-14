@@ -1,4 +1,5 @@
 import {
+  chmod,
   mkdir,
   mkdtemp,
   readdir,
@@ -51,6 +52,26 @@ describe('runHarness', () => {
       'ai-impact-baseline not-run',
       'retro-ledger not-enabled',
     ]);
+  });
+
+  it('names an unreadable test file in couldNotSee and keeps going', async () => {
+    const test = path.join(root, 'src/locked.test.ts');
+    await writeFile(test, 'export {};\n');
+    await chmod(test, 0o000);
+    try {
+      const graph = await runHarness({
+        root,
+        mode: 'script-only',
+        ladder: ladderV1,
+        now,
+      });
+      expect(graph.couldNotSee).toContain(
+        'src/locked.test.ts: not read (EACCES)'
+      );
+      expect(graph.touchpoints).toHaveLength(1);
+    } finally {
+      await rm(test, { force: true });
+    }
   });
 
   it('refuses a ladder missing a required-controls rung', async () => {
