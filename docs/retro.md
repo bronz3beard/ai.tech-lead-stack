@@ -78,3 +78,48 @@ do for `git add` and `git commit`:
 ```text
 Bash(*retro-gate*)
 ```
+
+## What is written, and what is not
+
+| Written                                                   | Not written                 |
+| --------------------------------------------------------- | --------------------------- |
+| `.dev-team/retro/digest.json`                             | Anything tracked by git     |
+| `.dev-team/retro/proposals/*.json` (passes and proposals) | Any issue, label or comment |
+| Approved drafts appended to `.dev-team/inbox.md`          | Any ledger or memory store  |
+
+The digest holds pointers (file names, counts, verdicts), not run content.
+
+## Privacy
+
+On a private project, run retro on a local model: it targets `local` and needs
+only the `small` class, so the run content never leaves your machine. The
+scripts themselves make no network calls on any tier.
+
+## Limits
+
+- **npm installs.** The digest and validator live in the stack's `scripts/`
+  folder. An install from npm without that folder says "digest not available"
+  and stops.
+- **Not in `plan_pipeline`.** `plan_pipeline` builds agent-run chains and does
+  not walk the `maintain` phase. Retro is started by a human, so it is listed by
+  `list_skills` but never put into a chain.
+- **No judge.** Nothing a model says gates anything: you approve every item.
+
+## Measured runs
+
+One run each on the synthetic fixture `loop-run-a` (three categories with
+signal), ollama 0.40.19, 2026-12-13. This is a run, not a benchmark.
+
+| Model                             | Class, mode        | Seconds per pass | Valid first try | Items                      |
+| --------------------------------- | ------------------ | ---------------- | --------------- | -------------------------- |
+| `gpt-oss:120b` (`--hidethinking`) | large, full        | 10, 12, 14       | 3 of 3          | 1, 3, 2                    |
+| `gemma4:31b` (`--think=false`)    | mid, full          | 6, 6, 3          | 3 of 3          | 1, 1, 0                    |
+| none                              | small, script-only | –                | –               | 1 rule item, no model text |
+
+Before the skill showed the item shape, the same run was valid first try in 1 of
+3 passes on `gpt-oss:120b` and 2 of 3 on `gemma4:31b`: with no candidate in a
+category's digest to copy, both models guessed the field names.
+
+**Valid is not the same as correct.** The digest holds counts, not the review
+text, yet `gpt-oss:120b` named specific defects and CI commands that are not in
+it. That is why every item goes through your gate.
