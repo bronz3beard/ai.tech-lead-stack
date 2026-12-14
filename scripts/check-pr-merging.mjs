@@ -39,24 +39,26 @@ export function isExempt(author) {
 /**
  * The text without HTML comments. An unclosed "<!--" runs to the end, as GitHub
  * hides it. Repeated until nothing changes, so removing one comment cannot
- * leave a new "<!--" behind ("<!<!---->--").
+ * leave a new "<!--" behind ("<!<!---->--"). `gap` replaces each comment: a
+ * space stops the text around one from joining into a word ("Clo<!---->ses").
  */
-function withoutComments(text) {
+function withoutComments(text, gap = '') {
   let previous;
   do {
     previous = text;
-    text = text.replace(/<!--[\s\S]*?(?:-->|$)/g, '');
+    text = text.replace(/<!--[\s\S]*?(?:-->|$)/g, gap);
   } while (text !== previous);
   return text;
 }
 
 /**
- * The lines under the first "Merging" heading, up to the next heading of its
- * level or above. Null when there is no such heading.
+ * The lines under the first heading called `title`, up to the next heading of
+ * its level or above. Null when there is no such heading.
  */
-export function mergingSection(body) {
+function section(body, title) {
   const lines = withoutComments(body).split(/\r?\n/);
-  const start = lines.findIndex((line) => /^#{2,3} Merging\s*$/.test(line));
+  const heading = new RegExp(`^#{2,3} ${title}\\s*$`);
+  const start = lines.findIndex((line) => heading.test(line));
   if (start === -1) return null;
   const level = lines[start].indexOf(' ');
   const rest = lines.slice(start + 1);
@@ -65,27 +67,32 @@ export function mergingSection(body) {
   return end === -1 ? rest : rest.slice(0, end);
 }
 
-/** What the description lacks; empty when it says the order and the conflicts. */
-export function findProblems(body) {
-  const section = mergingSection(body);
-  if (section === null) return ['it has no "## Merging" section'];
-
+/** The list items of a section as { label, value }, lower-case label. */
+function labelledItems(lines) {
   // A wrapped item continues on indented lines: read them as part of it.
   const items = [];
-  for (const line of section) {
+  for (const line of lines) {
     if (/^\s{2,}\S/.test(line) && items.length > 0) {
       items[items.length - 1] += ` ${line.trim()}`;
     } else {
       items.push(line);
     }
   }
-  const labelled = items
+  return items
     .map((item) => item.match(ITEM))
     .filter(Boolean)
     .map((match) => ({
       label: (match[1] ?? match[2]).toLowerCase(),
       value: match[3].trim(),
     }));
+}
+
+/** What the description lacks; empty when it says the order and the conflicts. */
+export function findProblems(body) {
+  const merging = section(body, 'Merging');
+  if (merging === null) return ['it has no "## Merging" section'];
+
+  const labelled = labelledItems(merging);
   const says = (word) =>
     labelled.some(
       (item) =>
