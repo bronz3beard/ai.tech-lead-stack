@@ -7,7 +7,13 @@
  */
 import type ts from 'typescript';
 
-import { type Control, judgeFiles, testControls } from './detect-controls';
+import {
+  type Control,
+  evalControls,
+  judgeFiles,
+  testControls,
+  typeControls,
+} from './detect-controls';
 import { importGraph } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import type { Manifest } from './package-scripts';
@@ -43,8 +49,13 @@ export function collectControls({
   const touchpoints = markJudges({ touchpoints: found, manifests });
   const graph = importGraph([...sources.values()]);
   const testsFound = testControls({ touchpoints, graph, tests });
-  const controls = [...testsFound].sort((a, b) =>
-    a.id < b.id ? -1 : a.id > b.id ? 1 : 0
-  );
+  const controls = [
+    ...testsFound,
+    ...evalControls({ touchpoints, graph, manifests, sources }),
+    ...typeControls({
+      touchpoints: touchpoints.filter((t) => t.class !== 'prompt'),
+      sources,
+    }),
+  ].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   return { touchpoints, controls };
 }

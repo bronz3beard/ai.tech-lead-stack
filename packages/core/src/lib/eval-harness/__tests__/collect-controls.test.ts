@@ -69,7 +69,7 @@ const run = (judgeModel: string | null = 'm1') =>
   });
 
 describe('collectControls', () => {
-  it('joins tests', () => {
+  it('joins tests, evals and types', () => {
     const { controls } = run('m1');
     const chat = 'src/chat.ts#generateText:1';
     expect(
@@ -77,6 +77,6 @@ describe('collectControls', () => {
         .filter((c) => c.attachedTo.includes(chat))
         .filter((c) => ['CL-TEST', 'CL-EVAL', 'CL-TYPE'].includes(c.rung))
         .map((c) => c.id)
-    ).toEqual(['CL-TEST:src/chat.test.ts']);
+    ).toEqual(['CL-EVAL:package.json:judge:eval', 'CL-TEST:src/chat.test.ts']);
   });
 });
