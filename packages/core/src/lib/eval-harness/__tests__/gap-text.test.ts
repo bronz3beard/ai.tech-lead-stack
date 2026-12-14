@@ -2,6 +2,7 @@ import type { Touchpoint } from '../inventory-schema';
 import { touchpointClassSchema } from '../inventory-schema';
 import { gapText } from '../gap-text';
 import { requiredFor } from '../required-controls';
+import { touchpoint } from './fixtures/inputs';
 
 const ladder = {
   rungs: [
@@ -19,25 +20,8 @@ const ladder = {
     deterministic: true,
   })),
 };
-const tp = (over: Partial<Touchpoint>): Touchpoint => ({
-  id: 'src/a.ts#x:1',
-  file: 'src/a.ts',
-  line: 1,
-  callee: 'x',
-  class: 'text-generation',
-  provider: { name: 'anthropic', locality: 'cloud', evidence: 'x' },
-  modelId: null,
-  usesTools: false,
-  usesSchema: false,
-  hasOutputCap: false,
-  hasRetry: false,
-  hasContextBudget: false,
-  safeguardEvidence: [],
-  role: 'subject',
-  blast: 0,
-  blastSignals: [],
-  ...over,
-});
+const tp = (over: Partial<Touchpoint>) =>
+  touchpoint({ modelId: null, ...over });
 
 /** Every (class, requirement) pair the rules can produce. */
 function producedPairs() {
