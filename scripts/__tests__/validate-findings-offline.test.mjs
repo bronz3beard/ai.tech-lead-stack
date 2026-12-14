@@ -62,3 +62,38 @@ test('it runs with the network and child processes denied by Node', (t) => {
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /findings\.json valid: 0 findings/);
 });
+
+// Every network and process entry point exits 97. The one connect let through
+// is tsx's loader pipe to its parent (`<tmp>/tsx-<uid>/<pid>.pipe`), local only.
+const TRIPWIRE = String.raw`import net from 'node:net';
+import dns from 'node:dns';
+import cp from 'node:child_process';
+const trip = (name) => () => {
+  console.error('TRIPWIRE:' + name);
+  process.exit(97);
+};
+const target = (a) => (Array.isArray(a[0]) ? a[0][0] : a[0])?.path ?? '';
+const connect = net.Socket.prototype.connect;
+net.Socket.prototype.connect = function (...a) {
+  if (/[/\\]tsx-\d+[/\\]\d+\.pipe$/.test(target(a))) return connect.apply(this, a);
+  return trip('connect')();
+};
+dns.lookup = trip('dns');
+globalThis.fetch = trip('fetch');
+for (const k of ['spawn', 'spawnSync', 'exec', 'execSync', 'execFile', 'execFileSync', 'fork']) {
+  cp[k] = trip(k);
+}
+`;
+
+test('a tripwire on every network and process API never fires', () => {
+  const tripwire = path.join(dir, 'tripwire.mjs');
+  fs.writeFileSync(tripwire, TRIPWIRE);
+  const trips = (code) => run(['--import', tripwire, '--eval', code], []);
+  assert.equal(trips("fetch('https://example.com')").status, 97, 'fetch trips');
+  const tcp = "require('node:net').connect(9, '127.0.0.1')";
+  assert.equal(trips(tcp).status, 97, 'a TCP connect trips');
+  const r = run(['--import', tripwire, '--import', 'tsx']);
+  assert.doesNotMatch(r.stderr, /TRIPWIRE:/);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /findings\.json valid: 0 findings/);
+});
