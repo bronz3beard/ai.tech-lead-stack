@@ -158,4 +158,25 @@ describe('collectControls', () => {
       },
     ]);
   });
+
+  it('does not compute P15 from labels without both classes', () => {
+    const labels = new Map([
+      ['l.jsonl', [{ id: '1', human: true, judge: true }]],
+    ]);
+    const { checks } = collectControls({
+      touchpoints: [tp('scripts/judge.ts', 'm1'), tp('src/other.ts', 'm2')],
+      sources,
+      tests: [],
+      meta: { ...meta('m1'), labels },
+    });
+    expect(checks).toEqual([
+      {
+        id: 'P15',
+        subject: 'scripts/judge.ts#generateText:1',
+        computed: false,
+        detail:
+          'm1: labels need at least one human-positive and one human-negative row',
+      },
+    ]);
+  });
 });

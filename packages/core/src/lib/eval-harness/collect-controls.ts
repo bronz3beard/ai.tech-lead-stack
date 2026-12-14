@@ -19,6 +19,7 @@ import { ciGateControls, hookControls } from './detect-gates';
 import { importGraph } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import {
+  type CalibrationRecord,
   calibrationFor,
   computeRates,
   judgeControl,
@@ -47,6 +48,27 @@ export function markJudges({
   );
 }
 
+/** P15 for a calibrated judge: TPR and TNR from its labels, only when both
+ * human classes are present (otherwise one rate is undefined). */
+function rateCheck(record: CalibrationRecord, meta: RepoMeta) {
+  const rows = meta.labels.get(record.labelsFile);
+  if (!rows)
+    return {
+      computed: false,
+      detail: `labels ${record.labelsFile} not readable`,
+    };
+  const { tpr, tnr, positives, negatives } = computeRates(rows);
+  if (positives === 0 || negatives === 0)
+    return {
+      computed: false,
+      detail: `${record.modelId}: labels need at least one human-positive and one human-negative row`,
+    };
+  return {
+    computed: true,
+    detail: `${record.modelId}: TPR ${tpr.toFixed(2)}, TNR ${tnr.toFixed(2)} (${positives} positive, ${negatives} negative)`,
+  };
+}
+
 /** `CL-JUDGE` controls and the P15/P21 checks, judge by judge. */
 function judgeResults(touchpoints: readonly Touchpoint[], meta: RepoMeta) {
   const controls: Control[] = [];
@@ -63,16 +85,7 @@ function judgeResults(touchpoints: readonly Touchpoint[], meta: RepoMeta) {
       continue;
     }
     const { record } = found;
-    const rows = meta.labels.get(record.labelsFile);
-    const rates = rows ? computeRates(rows) : null;
-    checks.push({
-      id: 'P15',
-      subject: judge.id,
-      computed: rates !== null,
-      detail: rates
-        ? `${record.modelId}: TPR ${rates.tpr.toFixed(2)}, TNR ${rates.tnr.toFixed(2)} (${rates.positives} positive, ${rates.negatives} negative)`
-        : `labels ${record.labelsFile} not readable`,
-    });
+    checks.push({ id: 'P15', subject: judge.id, ...rateCheck(record, meta) });
     const targets = touchpoints.filter(
       (t) => t.role === 'subject' && record.guards.includes(t.file)
     );
