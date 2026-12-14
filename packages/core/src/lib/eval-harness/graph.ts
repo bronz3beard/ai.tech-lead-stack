@@ -1,14 +1,23 @@
 /**
- * Scores for the eval-harness graph (plan E2h): requirements and scores per
+ * Builds the eval-harness graph (plan E2h): requirements and scores per
  * touchpoint from the controls attached to it and the findings and retro
- * entries joined to its file. Pure.
+ * entries joined to its file, then the ranked gaps. Pure; the result is
+ * parsed with `graphFileSchema`, so `graph.json` never lacks a gap field.
  */
+import type { AuditFinding } from '../findings/audit-finding-schema';
+import type { Check } from './collect-controls';
 import type { Control } from './detect-controls';
-import type { GraphFile } from './graph-schema';
-import type { Touchpoint } from './inventory-schema';
+import { couldNotSee, joinByFile, unknownInputs } from './graph-joins';
+import {
+  GRAPH_SCHEMA_VERSION,
+  type GraphFile,
+  graphFileSchema,
+} from './graph-schema';
+import type { InventoryFile, Touchpoint } from './inventory-schema';
 import { type LadderRungs, requiredFor } from './required-controls';
 import type { RetroEntry } from './retro-entries';
-import { scoreTouchpoint } from './scoring';
+import { gapsFor, scoreTouchpoint, sortGaps } from './scoring';
+import type { SourceStatus } from './sources';
 
 /** Requirements, present rungs and score per touchpoint (plan §6.4). */
 export function scoreTouchpoints({
@@ -49,5 +58,60 @@ export function scoreTouchpoints({
       unknownInputs: unknown,
     });
     return { ...touchpoint, requirements, present, score };
+  });
+}
+
+export function buildGraph(input: {
+  generatedAt: string;
+  inventory: Pick<InventoryFile, 'mode' | 'notScanned'>;
+  ladder: LadderRungs & { reviewedAt: string };
+  /** Touchpoints with roles applied, in inventory order. */
+  touchpoints: readonly Touchpoint[];
+  controls: readonly Control[];
+  checks: readonly Check[];
+  /** Findings sources (ai-impact and the retro ledger join next). */
+  sources: readonly SourceStatus[];
+  findings: readonly AuditFinding[];
+  /** Files that could not be read or parsed. */
+  problems: readonly string[];
+}): GraphFile {
+  const { ladder, sources } = input;
+  const { findings, edges } = joinByFile({ ...input, retroEntries: [] });
+  const touchpoints = scoreTouchpoints({
+    ...input,
+    findings,
+    edges,
+    retroEntries: [],
+    unknown: unknownInputs(sources),
+  });
+  const gaps = touchpoints.flatMap((t) =>
+    gapsFor({ ...t, touchpoint: t, ladder })
+  );
+  const rungIds = (status: string) =>
+    ladder.rungs.filter((r) => r.status === status).map((r) => r.id);
+  return graphFileSchema.parse({
+    schemaVersion: GRAPH_SCHEMA_VERSION,
+    generatedAt: input.generatedAt,
+    mode: input.inventory.mode,
+    ladder: {
+      reviewedAt: ladder.reviewedAt,
+      active: rungIds('active'),
+      proposed: rungIds('proposed'),
+      retired: rungIds('retired'),
+    },
+    sources,
+    aiImpact: null,
+    touchpoints,
+    controls: input.controls,
+    findings,
+    retroEntries: [],
+    edges,
+    gaps: sortGaps({ gaps, ladder }),
+    checks: input.checks,
+    couldNotSee: couldNotSee({
+      ...input.inventory,
+      sources,
+      problems: input.problems,
+    }),
   });
 }

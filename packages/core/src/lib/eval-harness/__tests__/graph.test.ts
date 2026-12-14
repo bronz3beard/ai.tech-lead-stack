@@ -1,4 +1,5 @@
-import { scoreTouchpoints } from '../graph';
+import { buildGraph, scoreTouchpoints } from '../graph';
+import { graphFileSchema } from '../graph-schema';
 import { ladderV1 as ladder, touchpoint } from './fixtures/inputs';
 
 const chat = touchpoint();
@@ -44,5 +45,27 @@ describe('scoreTouchpoints', () => {
       lowerBound: true,
       unknownInputs: ['recurrence:retro'],
     });
+  });
+});
+
+describe('buildGraph', () => {
+  it('builds a schema-valid graph with ranked gaps', () => {
+    const graph = buildGraph({
+      generatedAt: '2026-12-14T00:00:00Z',
+      inventory: { mode: 'script-only', notScanned: [] },
+      ladder,
+      touchpoints: [chat],
+      controls,
+      checks: [],
+      sources: [],
+      findings: [],
+      problems: [],
+    });
+    expect(graphFileSchema.safeParse(graph).success).toBe(true);
+    expect(graph.gaps.map((g) => g.requirement)).toEqual([
+      'CL-TYPE',
+      'CL-GATE',
+      'CL-JUDGE',
+    ]);
   });
 });
