@@ -51,6 +51,25 @@ const CODE_FIX: Record<string, Fix> = {
   ),
 };
 
+const PROMPT_FIX: Record<string, Fix> = {
+  'CL-TYPE': fix(
+    "Validate the prompt's frontmatter in a validate, lint or check script that names its folder.",
+    'S'
+  ),
+  'CL-GATE': fix(
+    "Run the folder's validate, lint or check script in a pull_request workflow.",
+    'S'
+  ),
+  'CL-EVAL': fix(
+    "Add an eval script whose entry file names this prompt's folder and checks reference cases.",
+    'M'
+  ),
+  'LR7-context-budget': fix(
+    'Feed the model byte-capped script output, not whole files, and say so in the prompt.',
+    'S'
+  ),
+};
+
 const LR7_FAILURE: Record<string, string> = {
   'LR7-context-budget':
     "An input longer than a small model's context is cut silently, so the answer rests on part of it.",
@@ -130,7 +149,9 @@ export function gapText({
 }): GapText {
   const failureMode =
     RUNG_FAILURE[cls]?.[requirement] ?? LR7_FAILURE[requirement];
-  const fixFor = CODE_FIX[requirement];
+  const fixFor =
+    (cls === 'prompt' ? PROMPT_FIX[requirement] : undefined) ??
+    CODE_FIX[requirement];
   if (failureMode === undefined || fixFor === undefined)
     throw new Error(`no gap text for ${cls} ${requirement}`);
   return { failureMode, ...fixFor };

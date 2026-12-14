@@ -107,4 +107,10 @@ describe('gapText', () => {
       'no gap text for prompt CL-JUDGE'
     );
   });
+
+  it('gives prompt-specific controls', () => {
+    expect(
+      gapText({ cls: 'prompt', requirement: 'CL-TYPE' }).cheapestControl
+    ).toMatch(/frontmatter/);
+  });
 });
