@@ -1,0 +1,36 @@
+/**
+ * Relative imports between the scanned files (plan E2a; resolution starts in
+ * E1i for the MCP tool handlers). `.js`→`.ts` as the core jest
+ * `moduleNameMapper`, extensionless specifiers, and folder index files.
+ */
+import path from 'node:path';
+
+const EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.mjs', '.cjs'];
+const TS_FOR: Record<string, string> = {
+  '.js': '.ts',
+  '.mjs': '.mts',
+  '.cjs': '.cts',
+};
+
+/** The scanned file a relative specifier points at, else null. */
+export function resolveImport({
+  from,
+  specifier,
+  files,
+}: {
+  from: string;
+  specifier: string;
+  files: ReadonlySet<string>;
+}): string | null {
+  if (!specifier.startsWith('./') && !specifier.startsWith('../')) return null;
+  const base = path.posix.join(path.posix.dirname(from), specifier);
+  if (base.startsWith('../')) return null;
+  const ext = path.posix.extname(base);
+  const candidates = [
+    base,
+    ...(TS_FOR[ext] ? [base.slice(0, -ext.length) + TS_FOR[ext]] : []),
+    ...EXTENSIONS.map((e) => base + e),
+    ...EXTENSIONS.map((e) => `${base}/index${e}`),
+  ];
+  return candidates.find((c) => files.has(c)) ?? null;
+}

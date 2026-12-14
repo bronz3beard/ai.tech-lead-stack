@@ -1,0 +1,225 @@
+import { parseSource } from '../ast';
+import { detectSdkCalls } from '../detect-sdk-calls';
+import { detectSafeguards } from '../detect-safeguards';
+
+/** Safeguards of the file's first `generateText` call. */
+const safeguards = (...lines: string[]) => {
+  const sf = parseSource({
+    path: 'src/a.ts',
+    text: ["import { generateText } from 'ai';", ...lines].join('\n'),
+  });
+  return detectSafeguards({ sf, call: detectSdkCalls(sf)[0].call });
+};
+
+describe('detectSafeguards: retry by repair key or wrapper', () => {
+  it('finds none on a plain call', () => {
+    expect(safeguards('await generateText({ prompt });')).toEqual({
+      hasRetry: false,
+      hasContextBudget: false,
+      safeguardEvidence: [],
+    });
+  });
+
+  it.each([
+    [
+      'experimental_repairText',
+      'generateText({ experimental_repairText: fix });',
+      2,
+    ],
+    [
+      'experimental_repairToolCall',
+      'generateText({ experimental_repairToolCall });',
+      2,
+    ],
+    ['pRetry', 'await pRetry(', '  () => generateText({}),', ');', 2],
+    [
+      'withRetry',
+      'await client.withRetry(async () => {',
+      '  return generateText({});',
+      '});',
+      2,
+    ],
+  ])('finds retry by %s', (form, ...rest) => {
+    const line = rest.at(-1) as number;
+    expect(safeguards(...(rest.slice(0, -1) as string[]))).toMatchObject({
+      hasRetry: true,
+      safeguardEvidence: [{ safeguard: 'retry', form, line }],
+    });
+  });
+
+  it('ignores a call merely next to a retry wrapper', () => {
+    expect(
+      safeguards('await pRetry(() => other());', 'await generateText({});')
+        .hasRetry
+    ).toBe(false);
+  });
+});
+
+describe('detectSafeguards: retry by loop', () => {
+  const retry = (...lines: string[]) => {
+    const { hasRetry, safeguardEvidence } = safeguards(...lines);
+    return [hasRetry, safeguardEvidence.map((e) => `${e.form}@${e.line}`)];
+  };
+
+  it.each([
+    [
+      'a try in the loop around the call',
+      [
+        'for (let i = 0; i < 2; i++) {',
+        '  try {',
+        '    return await generateText({});',
+        '  } catch {}',
+        '}',
+      ],
+      'loop-try@3',
+    ],
+    [
+      'a parse of the result',
+      [
+        'while (true) {',
+        '  const r = await generateText({});',
+        '  const ok = schema.safeParse(r.output);',
+        '}',
+      ],
+      'loop-parse@4',
+    ],
+    [
+      'a parse of a destructured result',
+      [
+        'do {',
+        '  const { output } = await generateText({});',
+        '  schema.parse(output);',
+        '} while (again);',
+      ],
+      'loop-parse@4',
+    ],
+  ])('finds %s', (_label, lines, form) => {
+    expect(retry(...lines)).toEqual([true, [form]]);
+  });
+
+  it.each([
+    [
+      'a parse of another value, the call outside any try',
+      [
+        'for (const f of files) {',
+        '  const c = JSON.parse(configText);',
+        '  await generateText({});',
+        '}',
+      ],
+    ],
+    [
+      'a try in the loop that does not contain the call',
+      [
+        'for (const f of files) {',
+        '  try { x(); } catch {}',
+        '  await generateText({});',
+        '}',
+      ],
+    ],
+    [
+      'a try without a loop',
+      ['try {', '  await generateText({});', '} catch {}'],
+    ],
+    [
+      'a loop outside the enclosing function',
+      [
+        'for (const f of files) {',
+        '  const g = async () => { try { await generateText({}); } catch {} };',
+        '}',
+      ],
+    ],
+    [
+      'a parse inside a callback defined in the loop',
+      [
+        'while (more) {',
+        '  const r = await generateText({});',
+        '  later(() => schema.parse(r));',
+        '}',
+      ],
+    ],
+  ])('does not count %s', (_label, lines) => {
+    expect(retry(...lines)).toEqual([false, []]);
+  });
+});
+
+describe('detectSafeguards: context budget', () => {
+  const budget = (...lines: string[]) => {
+    const { hasContextBudget, safeguardEvidence } = safeguards(...lines);
+    const forms = safeguardEvidence
+      .filter((e) => e.safeguard === 'context-budget')
+      .map((e) => `${e.form}@${e.line}`);
+    return [hasContextBudget, forms];
+  };
+
+  it.each([
+    [
+      'providerOptions.ollama.num_ctx',
+      ['generateText({ providerOptions: { ollama: { num_ctx: 8192 } } });'],
+      'num_ctx@2',
+    ],
+    [
+      'a budget const used as the prompt',
+      [
+        'async function f(x) {',
+        '  const p = truncateToTokens(x, 4000);',
+        '  return generateText({ prompt: p });',
+        '}',
+      ],
+      'truncateToTokens@3',
+    ],
+    [
+      'an awaited budget const inside the messages',
+      [
+        'async () => {',
+        '  const m = await trimToBudget(history);',
+        '  generateText({ messages: [...m, last] });',
+        '};',
+      ],
+      'trimToBudget@3',
+    ],
+  ])('finds %s', (_label, lines, form) => {
+    expect(budget(...lines)).toEqual([true, [form]]);
+  });
+
+  it.each([
+    [
+      'maxOutputTokens alone',
+      ['generateText({ maxOutputTokens: 500, prompt });'],
+    ],
+    [
+      'a budget const not used in the call',
+      ['const p = truncateToTokens(x);', 'generateText({ prompt: raw });'],
+    ],
+    [
+      'a budget const in another function',
+      [
+        'function g() { const p = capJson(x); }',
+        'generateText({ prompt: p });',
+      ],
+    ],
+    [
+      'a property named like the budget const',
+      [
+        'function f() {',
+        '  const p = capJson(x);',
+        '  generateText({ prompt: other.p });',
+        '}',
+      ],
+    ],
+    [
+      'a budget const outside any function',
+      ['const p = capJson(x);', 'generateText({ prompt: p });'],
+    ],
+    [
+      'a module-level budget const read inside a function',
+      [
+        'const p = capJson(x);',
+        'function f() {',
+        '  generateText({ prompt: p });',
+        '}',
+      ],
+    ],
+  ])('does not count %s', (_label, lines) => {
+    expect(budget(...lines)).toEqual([false, []]);
+  });
+});

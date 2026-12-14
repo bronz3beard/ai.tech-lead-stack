@@ -23,6 +23,7 @@
       "create-pr": "bash scripts/gh-pr-create.sh",
       "daily-standup": "cat .ai/skills/daily-standup.md",
       "eval": "node scripts/autoeval-check.mjs",
+      "eval-harness": "bash scripts/eval-harness.sh",
       "feature-design-assistant": "cat .ai/skills/feature-design-assistant.md",
       "feature-orchestrator": "cat .ai/skills/feature-orchestrator.md",
       "mission-architect": "cat .ai/skills/mission-architect.md",

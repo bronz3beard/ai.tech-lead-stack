@@ -13,7 +13,7 @@ export const MAX_EVIDENCE_CHARS = 500;
 const slug = z.string().regex(/^[a-z0-9][a-z0-9-]*$/);
 
 /** Repo-relative POSIX path: no leading `/`, `~` or drive letter, no `\` or `..`. */
-const repoPath = z
+export const repoPath = z
   .string()
   .min(1)
   .refine(
