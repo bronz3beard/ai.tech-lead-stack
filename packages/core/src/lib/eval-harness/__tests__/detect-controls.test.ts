@@ -1,7 +1,8 @@
 import { parseSource } from '../ast';
-import { testControls } from '../detect-controls';
+import { evalControls, judgeFiles, testControls } from '../detect-controls';
 import { importGraph } from '../import-graph';
 import type { TouchpointClass } from '../inventory-schema';
+import type { Manifest } from '../package-scripts';
 
 const graph = importGraph(
   [
@@ -24,6 +25,18 @@ const touchpoints = [
   tp('src/other.ts'),
   tp('scripts/judge.ts', 'structured-output'),
 ];
+const manifests: Manifest[] = [
+  {
+    dir: '',
+    scripts: {
+      'reflexion:eval': 'pnpm --filter core run reflexion:eval',
+      eval: 'tsx scripts/eval.ts',
+      'judge:audit': 'tsx scripts/judge.ts',
+      evaluate: 'tsx scripts/other.ts',
+    },
+  },
+];
+
 describe('testControls', () => {
   it('attaches a test to every touchpoint whose file it reaches, two hops away', () => {
     expect(
@@ -40,6 +53,36 @@ describe('testControls', () => {
         evidence: 'imports src/chat.ts',
         attachedTo: ['src/chat.ts#generateText:1'],
       },
+    ]);
+  });
+});
+
+describe('evalControls', () => {
+  it('attaches an eval script whose entry reaches the touchpoint file', () => {
+    expect(evalControls({ touchpoints, graph, manifests })).toEqual([
+      {
+        id: 'CL-EVAL:package.json:eval',
+        rung: 'CL-EVAL',
+        file: 'package.json',
+        evidence: '"eval" runs scripts/eval.ts',
+        attachedTo: ['src/chat.ts#generateText:1'],
+      },
+    ]);
+  });
+
+  it('gives no CL-EVAL to a touchpoint inside the eval entry itself', () => {
+    const own = [tp('scripts/eval.ts')];
+    expect(
+      evalControls({ touchpoints: own, graph, manifests })[0].attachedTo
+    ).toEqual([]);
+  });
+});
+
+describe('judgeFiles', () => {
+  it('lists the entry files of eval and audit scripts, sorted', () => {
+    expect(judgeFiles({ manifests })).toEqual([
+      'scripts/eval.ts',
+      'scripts/judge.ts',
     ]);
   });
 });
