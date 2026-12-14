@@ -73,4 +73,27 @@ describe('readRetroEntries', () => {
     expect(JSON.stringify(result)).not.toContain(SECRET);
     expect(JSON.stringify(result)).not.toContain('node --test x');
   });
+
+  it('lists an entry with a path outside the repo as invalid and the source as partial', async () => {
+    await mkdir(dir(), { recursive: true });
+    await writeFile(
+      path.join(dir(), 'RL-a.json'),
+      JSON.stringify(entry('RL-a'))
+    );
+    await writeFile(
+      path.join(dir(), 'RL-x.json'),
+      JSON.stringify(entry('RL-x', { target: '../x' }))
+    );
+    await writeFile(
+      path.join(dir(), 'RL-y.json'),
+      JSON.stringify(entry('RL-y', { evidence: [{ path: '/etc/passwd' }] }))
+    );
+    const result = await readRetroEntries(root);
+    expect(result.status).toBe('partial');
+    expect(result.entries.map((e) => e.id)).toEqual(['RL-a']);
+    expect(result.errors.map((e) => e.file)).toEqual([
+      '.dev-team/retro/entries/RL-x.json',
+      '.dev-team/retro/entries/RL-y.json',
+    ]);
+  });
 });
