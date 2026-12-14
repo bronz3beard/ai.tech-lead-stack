@@ -6,6 +6,7 @@ import {
   parseLocalModelClass,
 } from '../../lib/skills/class-overrides.js';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
+import { fitsLocalClass } from '../../lib/skills/local-availability.js';
 import { Telemetry } from '../telemetry.js';
 
 export class PipelineHandlers {
@@ -71,14 +72,9 @@ export class PipelineHandlers {
           if (!targets.some((t: string) => n.targets.includes(t))) return false;
         }
         const floor = classOverrides.get(n.name) ?? n.minModelClass;
-        if (localClass && floor) {
-          const w: Record<string, number> = { small: 1, mid: 2, large: 3 };
-          const l = w[localClass];
-          const r = w[floor.toLowerCase()] || 0;
-          if (r > l) {
-            excludedDueToModelClass = true;
-            return false;
-          }
+        if (!fitsLocalClass(floor, localClass)) {
+          excludedDueToModelClass = true;
+          return false;
         }
         return true;
       });

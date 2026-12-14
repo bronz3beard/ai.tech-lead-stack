@@ -1,0 +1,11 @@
+{
+  "runId": "fixture-loop-a",
+  "status": "PASSED",
+  "activeIsolationLevel": "L0",
+  "criticAdvisory": null,
+  "rounds": [
+    { "round": 1, "verdict": "changes_requested", "findings": 2, "file": "review-r1.json", "note": "SENTINEL-FREE-TEXT" },
+    { "round": 2, "verdict": "changes_requested", "findings": 1, "file": "review-r2.json" },
+    { "round": 3, "verdict": "approve", "findings": 0, "file": "review-r3.json" }
+  ]
+}

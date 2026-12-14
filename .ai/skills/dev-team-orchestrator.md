@@ -31,6 +31,7 @@ suggests:
     verification-auditor,
     vertical-slice-decomposer,
     visual-verifier,
+    retro,
   ]
 policies:
   - user-sovereignty

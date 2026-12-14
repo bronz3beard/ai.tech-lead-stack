@@ -1,0 +1,1 @@
+{ "verdict": "REVISE", "score": 4, "blocking": [ "SENTINEL blocking text" ], "nonBlocking": [ "SENTINEL a", "SENTINEL b" ] }

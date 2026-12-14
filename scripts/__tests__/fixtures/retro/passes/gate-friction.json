@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "runId": "r1",
+  "category": "gate-friction",
+  "items": [
+    {
+      "id": "RP-01",
+      "source": "rule",
+      "ruleId": "devteam.rework",
+      "category": "gate-friction",
+      "classification": "mechanical",
+      "rung": "CL-TEST",
+      "title": "A slice needed more than two review rounds",
+      "change": "Turn the finding that kept coming back into a test or fixture.",
+      "evidence": [
+        {
+          "digestKey": "lanes"
+        }
+      ],
+      "verify": null
+    }
+  ]
+}

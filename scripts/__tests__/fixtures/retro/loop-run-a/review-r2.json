@@ -1,0 +1,1 @@
+{ "verdict": "changes_requested", "findings": [ { "severity": "low", "title": "SENTINEL" }, { "title": "SENTINEL no severity" } ] }
