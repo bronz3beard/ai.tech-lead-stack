@@ -1,4 +1,4 @@
-import { parseWorkflow } from '../detect-gates';
+import { parseHook, parseWorkflow } from '../detect-gates';
 
 describe('parseWorkflow', () => {
   it.each([
@@ -18,6 +18,34 @@ describe('parseWorkflow', () => {
   it('reports a file that is not a workflow', () => {
     expect(parseWorkflow({ file: 'w.yml', text: 'a: [' })).toMatchObject({
       file: 'w.yml',
+      error: expect.stringMatching(/./),
+    });
+  });
+});
+
+describe('parseHook', () => {
+  it('reads the id, action and diffContains globs, ignoring other keys', () => {
+    const text = JSON.stringify({
+      id: 'protected-paths',
+      action: 'require-human-approve',
+      appliesToPhase: ['build'],
+      condition: { diffContains: ['**/auth/**'] },
+    });
+    expect(parseHook({ file: '.ai/hooks/p.json', text })).toEqual({
+      file: '.ai/hooks/p.json',
+      id: 'protected-paths',
+      action: 'require-human-approve',
+      diffContains: ['**/auth/**'],
+    });
+  });
+
+  it('gives no globs to a hook without diffContains and reports bad JSON', () => {
+    const text =
+      '{"id":"x","action":"block","condition":{"actorTypeNot":"USER"}}';
+    expect(parseHook({ file: 'h.json', text })).toMatchObject({
+      diffContains: [],
+    });
+    expect(parseHook({ file: 'h.json', text: '{' })).toMatchObject({
       error: expect.stringMatching(/./),
     });
   });
