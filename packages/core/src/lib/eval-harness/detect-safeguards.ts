@@ -85,6 +85,36 @@ const rootName = (e: ts.Expression): string | null =>
       : null;
 
 /**
+ * The first `.parse(x)` / `.safeParse(x)` inside `scope` (not inside a nested
+ * function) whose `x` is a name bound by the call's own declaration, or a
+ * property of it.
+ */
+export function parseOfResult({
+  scope,
+  call,
+}: {
+  scope: ts.Node;
+  call: ts.CallExpression;
+}): ts.CallExpression | null {
+  const names = resultNames(call);
+  let parse: ts.CallExpression | null = null;
+  const visit = (node: ts.Node): void => {
+    if (parse || ts.isFunctionLike(node)) return; // a callback is another scope
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      ['parse', 'safeParse'].includes(node.expression.name.text) &&
+      node.arguments[0] &&
+      names.has(rootName(node.arguments[0]) ?? '')
+    )
+      parse = node;
+    ts.forEachChild(node, visit);
+  };
+  visit(scope);
+  return parse;
+}
+
+/**
  * (b) The nearest loop around the call, inside the same function, either has a
  * `try … catch` around the call or parses the call's own result.
  */
@@ -110,21 +140,7 @@ function loopRetry(
       form: 'loop-try',
       line: lineOf(sf, tryAround),
     };
-  const names = resultNames(call);
-  let parse: ts.CallExpression | null = null;
-  const visit = (node: ts.Node): void => {
-    if (parse || ts.isFunctionLike(node)) return; // a callback is not the loop
-    if (
-      ts.isCallExpression(node) &&
-      ts.isPropertyAccessExpression(node.expression) &&
-      ['parse', 'safeParse'].includes(node.expression.name.text) &&
-      node.arguments[0] &&
-      names.has(rootName(node.arguments[0]) ?? '')
-    )
-      parse = node;
-    ts.forEachChild(node, visit);
-  };
-  visit(loop.statement);
+  const parse = parseOfResult({ scope: loop.statement, call });
   return parse
     ? { safeguard: 'retry', form: 'loop-parse', line: lineOf(sf, parse) }
     : null;
@@ -151,7 +167,7 @@ function referencesIn(node: ts.Node | undefined, out: ts.Identifier[] = []) {
   return out;
 }
 
-const enclosingFunction = (n: ts.Node) => {
+export const enclosingFunction = (n: ts.Node) => {
   let f = n.parent;
   while (f && !ts.isFunctionLike(f)) f = f.parent;
   return f;
