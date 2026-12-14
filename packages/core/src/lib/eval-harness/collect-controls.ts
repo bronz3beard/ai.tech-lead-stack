@@ -5,9 +5,13 @@
  * literal model id. P15 (TPR/TNR, computed from labels) and P21 (same-model
  * judge) are reported per judge. Pure: the caller reads the files.
  */
-import { judgeFiles } from './detect-controls';
+import type ts from 'typescript';
+
+import { type Control, judgeFiles, testControls } from './detect-controls';
+import { importGraph } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import type { Manifest } from './package-scripts';
+import type { RepoMeta } from './repo-meta';
 
 /** Code touchpoints in the entry file of an eval or audit script are judges. */
 export function markJudges({
@@ -21,4 +25,26 @@ export function markJudges({
   return touchpoints.map((t): Touchpoint =>
     t.class !== 'prompt' && judges.has(t.file) ? { ...t, role: 'judge' } : t
   );
+}
+
+export function collectControls({
+  touchpoints: found,
+  sources,
+  tests,
+  meta,
+}: {
+  touchpoints: readonly Touchpoint[];
+  /** Parsed code and test files by repo-relative path. */
+  sources: ReadonlyMap<string, ts.SourceFile>;
+  tests: readonly string[];
+  meta: RepoMeta;
+}): { touchpoints: Touchpoint[]; controls: Control[] } {
+  const { manifests } = meta;
+  const touchpoints = markJudges({ touchpoints: found, manifests });
+  const graph = importGraph([...sources.values()]);
+  const testsFound = testControls({ touchpoints, graph, tests });
+  const controls = [...testsFound].sort((a, b) =>
+    a.id < b.id ? -1 : a.id > b.id ? 1 : 0
+  );
+  return { touchpoints, controls };
 }

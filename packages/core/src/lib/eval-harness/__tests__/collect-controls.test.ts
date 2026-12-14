@@ -1,5 +1,7 @@
-import { markJudges } from '../collect-controls';
+import { parseSource } from '../ast';
+import { collectControls, markJudges } from '../collect-controls';
 import type { Touchpoint } from '../inventory-schema';
+import type { RepoMeta } from '../repo-meta';
 
 const tp = (file: string, modelId: string | null): Touchpoint => ({
   id: `${file}#generateText:1`,
@@ -29,5 +31,52 @@ describe('markJudges', () => {
       'judge',
       'subject',
     ]);
+  });
+});
+
+const files = {
+  'src/chat.ts':
+    "import { generateText } from 'ai';\nexport const go = generateText;\n",
+  'src/chat.test.ts': "import { go } from './chat';\ngo;\n",
+  'scripts/judge.ts': "import { go } from '../src/chat';\ngo;\n",
+};
+const sources = new Map(
+  Object.entries(files).map(([path, text]) => [
+    path,
+    parseSource({ path, text }),
+  ])
+);
+const meta = (): RepoMeta => ({
+  manifests: [
+    {
+      dir: '',
+      scripts: { 'judge:eval': 'tsx scripts/judge.ts', test: 'jest' },
+    },
+  ],
+  hooks: [],
+  workflows: [],
+  shellTexts: new Map(),
+  calibration: [],
+  labels: new Map(),
+  problems: [],
+});
+const run = (judgeModel: string | null = 'm1') =>
+  collectControls({
+    touchpoints: [tp('scripts/judge.ts', judgeModel), tp('src/chat.ts', 'm1')],
+    sources,
+    tests: ['src/chat.test.ts'],
+    meta: meta(),
+  });
+
+describe('collectControls', () => {
+  it('joins tests', () => {
+    const { controls } = run('m1');
+    const chat = 'src/chat.ts#generateText:1';
+    expect(
+      controls
+        .filter((c) => c.attachedTo.includes(chat))
+        .filter((c) => ['CL-TEST', 'CL-EVAL', 'CL-TYPE'].includes(c.rung))
+        .map((c) => c.id)
+    ).toEqual(['CL-TEST:src/chat.test.ts']);
   });
 });
