@@ -92,3 +92,38 @@ export const ProposalItemSchema = z
   });
 
 export type ProposalItem = z.infer<typeof ProposalItemSchema>;
+
+/** One fresh model pass over one category's digest view (LR4): at most 3 items, all of that category. */
+export const CategoryPassSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    runId: pointerString(80),
+    category: z.enum(RETRO_CATEGORIES),
+    items: z.array(ProposalItemSchema).max(3),
+  })
+  .strict()
+  .superRefine((pass, ctx) => {
+    pass.items.forEach((item, i) => {
+      if (item.category !== pass.category) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['items', i, 'category'],
+          message: `item category must be ${pass.category}`,
+        });
+      }
+    });
+  });
+
+/** What the owner reads: at most 5 items (assemble keeps the first 5 in a fixed order, R5c). */
+export const ProposalsFileSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    runId: pointerString(80),
+    runKind: z.enum(['loop-out', 'dev-team', 'plan']),
+    mode: z.enum(['script-only', 'full']),
+    items: z.array(ProposalItemSchema).max(5),
+  })
+  .strict();
+
+export type CategoryPass = z.infer<typeof CategoryPassSchema>;
+export type ProposalsFile = z.infer<typeof ProposalsFileSchema>;
