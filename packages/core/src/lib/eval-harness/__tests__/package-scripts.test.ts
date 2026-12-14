@@ -1,4 +1,9 @@
-import { expandAlias, type Manifest } from '../package-scripts';
+import {
+  entryFile,
+  expandAlias,
+  type Manifest,
+  shellFiles,
+} from '../package-scripts';
 
 const manifests: Manifest[] = [
   {
@@ -44,5 +49,38 @@ describe('expandAlias', () => {
     expect(
       expandAlias({ manifests, dir: 'packages/core', text: 'pnpm run both' })
     ).toBe('pnpm run both\nnpm run test:scripts && pnpm inner');
+  });
+});
+
+describe('entryFile', () => {
+  it.each([
+    [
+      'tsx scripts/reflexion-eval.ts',
+      'packages/core',
+      'packages/core/scripts/reflexion-eval.ts',
+    ],
+    ['node --env-file=.env ./x/run.mjs --flag', '', 'x/run.mjs'],
+    ['FOO=1 tsx ../core/s.ts', 'apps/web', 'apps/core/s.ts'],
+  ])('%s in %j ⇒ %s', (text, dir, expected) => {
+    expect(entryFile({ dir, text })).toBe(expected);
+  });
+
+  it.each([
+    ['a glob', 'node --test scripts/__tests__/*.test.mjs'],
+    ['no runner', 'pnpm --filter core run reflexion:eval'],
+    ['a path above the root', 'tsx ../../../x.ts'],
+  ])('gives null for %s', (_label, text) => {
+    expect(entryFile({ dir: 'packages/core', text })).toBeNull();
+  });
+});
+
+describe('shellFiles', () => {
+  it('lists the .sh files a script runs with bash or sh', () => {
+    expect(
+      shellFiles({
+        dir: '',
+        text: 'bash scripts/a.sh && sh ./b.sh x; echo c.sh',
+      })
+    ).toEqual(['b.sh', 'scripts/a.sh']);
   });
 });
