@@ -23,7 +23,9 @@
       "source": "https://martinfowler.com/articles/harness-engineering.html",
       "addedBy": "ai",
       "rationale": "Report 6.2 v1 rung 1; seeded by an agent, owner activates (H1).",
-      "status": "proposed"
+      "status": "active",
+      "approvedBy": "bronz3beard",
+      "approvedAt": "2026-12-14"
     },
     {
       "id": "CL-TEST",
@@ -34,7 +36,9 @@
       "source": "https://martinfowler.com/articles/harness-engineering.html",
       "addedBy": "ai",
       "rationale": "Report 6.2 v1 rung 2; seeded by an agent, owner activates (H1).",
-      "status": "proposed"
+      "status": "active",
+      "approvedBy": "bronz3beard",
+      "approvedAt": "2026-12-14"
     },
     {
       "id": "CL-GATE",
@@ -45,7 +49,9 @@
       "source": "https://openai.com/index/harness-engineering/",
       "addedBy": "ai",
       "rationale": "Report 6.2 v1 rung 3; seeded by an agent, owner activates (H1).",
-      "status": "proposed"
+      "status": "active",
+      "approvedBy": "bronz3beard",
+      "approvedAt": "2026-12-14"
     },
     {
       "id": "CL-EVAL",
@@ -56,7 +62,9 @@
       "source": "https://www.anthropic.com/research/demystifying-evals-for-ai-agents",
       "addedBy": "ai",
       "rationale": "Report 6.2 v1 rung 4; seeded by an agent, owner activates (H1).",
-      "status": "proposed"
+      "status": "active",
+      "approvedBy": "bronz3beard",
+      "approvedAt": "2026-12-14"
     },
     {
       "id": "CL-JUDGE",
@@ -67,7 +75,9 @@
       "source": "https://www.promptfoo.dev/docs/guides/llm-as-a-judge/",
       "addedBy": "ai",
       "rationale": "Report 6.2 v1 rung 5; seeded by an agent, owner activates (H1).",
-      "status": "proposed"
+      "status": "active",
+      "approvedBy": "bronz3beard",
+      "approvedAt": "2026-12-14"
     },
     {
       "id": "CL-HUMAN",
@@ -78,7 +88,9 @@
       "source": "https://www.anthropic.com/research/demystifying-evals-for-ai-agents",
       "addedBy": "ai",
       "rationale": "Report 6.2 v1 rung 6; seeded by an agent, owner activates (H1).",
-      "status": "proposed"
+      "status": "active",
+      "approvedBy": "bronz3beard",
+      "approvedAt": "2026-12-14"
     }
   ]
 }
