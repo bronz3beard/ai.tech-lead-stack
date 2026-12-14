@@ -6,7 +6,14 @@ import { callsOf, lineOf } from './ast';
 import { enclosingFunction, parseOfResult } from './detect-safeguards';
 import { reaches } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
-import { entryFile, expandAlias, type Manifest } from './package-scripts';
+import path from 'node:path';
+
+import {
+  entryFile,
+  expandAlias,
+  type Manifest,
+  shellFiles,
+} from './package-scripts';
 
 export interface Control {
   id: string;
@@ -142,4 +149,67 @@ export function typeControls({
     const how = parse.expression.name.text;
     return own(`${how} of the result at line ${lineOf(sf, parse)}`);
   });
+}
+
+const CHECK_KEY = /^(validate|lint|check)/;
+
+/** The text a script runs: its own, one alias level, and the `.sh` files it
+ * calls (`shellTexts`, read by the caller). */
+export function scriptText({
+  manifests,
+  dir,
+  text,
+  shellTexts,
+}: {
+  manifests: readonly Manifest[];
+  dir: string;
+  text: string;
+  shellTexts: ReadonlyMap<string, string>;
+}): string {
+  const expanded = expandAlias({ manifests, dir, text });
+  const shells = shellFiles({ dir, text: expanded });
+  return [expanded, ...shells.map((f) => shellTexts.get(f) ?? '')].join('\n');
+}
+
+/** `CL-TYPE` for prompts: a `validate*`, `lint*` or `check*` script whose text
+ * names the prompt's folder. Prompts are not imported, so the join is by path. */
+export function promptTypeControls({
+  touchpoints,
+  manifests,
+  shellTexts,
+}: {
+  touchpoints: readonly Target[];
+  manifests: readonly Manifest[];
+  shellTexts: ReadonlyMap<string, string>;
+}): Control[] {
+  const prompts = touchpoints.filter((t) => t.class === 'prompt');
+  return manifests.flatMap(({ dir, scripts }) =>
+    Object.keys(scripts)
+      .filter((key) => CHECK_KEY.test(key))
+      .sort()
+      .flatMap((key) => {
+        const text = scriptText({
+          manifests,
+          dir,
+          text: scripts[key],
+          shellTexts,
+        });
+        const hit = prompts.filter((p) =>
+          text.includes(path.posix.dirname(p.file))
+        );
+        if (hit.length === 0) return [];
+        const dirs = [
+          ...new Set(hit.map((p) => path.posix.dirname(p.file))),
+        ].sort();
+        return [
+          {
+            id: `CL-TYPE:${manifestFile(dir)}:${key}`,
+            rung: 'CL-TYPE',
+            file: manifestFile(dir),
+            evidence: `"${key}" checks ${dirs.join(', ')}`,
+            attachedTo: hit.map((p) => p.id).sort(),
+          },
+        ];
+      })
+  );
 }

@@ -2,6 +2,7 @@ import { parseSource } from '../ast';
 import {
   evalControls,
   judgeFiles,
+  promptTypeControls,
   testControls,
   typeControls,
 } from '../detect-controls';
@@ -132,5 +133,30 @@ async function b(model) {
 
   it('ignores a parse in a nested callback and a parse of another value', () => {
     expect(typeControls({ touchpoints: [at(6)], sources })).toEqual([]);
+  });
+});
+
+describe('promptTypeControls', () => {
+  const skill = tp('.ai/skills/s.md', 'prompt');
+  const agent = tp('.claude/agents/a.md', 'prompt');
+  const scripts = {
+    'validate:skills': 'bash scripts/validate-skills.sh',
+    'check:other': 'node scripts/other.mjs .claude',
+    'build:skills': 'node scripts/build.mjs .claude/agents',
+  };
+
+  it('attaches a validate script whose .sh file names the prompt folder', () => {
+    const found = promptTypeControls({
+      touchpoints: [skill, agent, tp('src/x.ts')],
+      manifests: [{ dir: '', scripts }],
+      shellTexts: new Map([
+        ['scripts/validate-skills.sh', 'for f in .ai/skills/*.md'],
+      ]),
+    });
+    expect(
+      found.map((c) => `${c.id}|${c.file}|${c.evidence}|${c.attachedTo}`)
+    ).toEqual([
+      'CL-TYPE:package.json:validate:skills|package.json|"validate:skills" checks .ai/skills|.ai/skills/s.md#generateText:1',
+    ]);
   });
 });
