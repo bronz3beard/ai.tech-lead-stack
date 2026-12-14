@@ -90,12 +90,12 @@ describe('latestDated', () => {
   let root: string;
   beforeAll(async () => {
     root = await mkdtemp(path.join(os.tmpdir(), 'eh-dated-'));
-    for (const d of ['2026-12-01', '2026-12-13', 'notes'])
+    for (const d of ['2026-12-01', '2026-12-13', '2026-99-99', 'notes'])
       await mkdir(path.join(root, 'out', d), { recursive: true });
   });
   afterAll(() => rm(root, { recursive: true, force: true }));
 
-  it('picks the latest YYYY-MM-DD folder and ignores other names', async () => {
+  it('picks the latest real-date folder and ignores other names', async () => {
     expect(await latestDated({ root, dir: 'out', name: 'f.json' })).toBe(
       'out/2026-12-13/f.json'
     );

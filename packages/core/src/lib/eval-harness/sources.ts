@@ -49,7 +49,7 @@ export async function latestDated({
     if (isMissing(error)) return [];
     throw error;
   });
-  const dates = entries.filter((e) => /^\d{4}-\d{2}-\d{2}$/.test(e)).sort();
+  const dates = entries.filter((e) => z.iso.date().safeParse(e).success).sort();
   return dates.length ? `${dir}/${dates[dates.length - 1]}/${name}` : null;
 }
 
