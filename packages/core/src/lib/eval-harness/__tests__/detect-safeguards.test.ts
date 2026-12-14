@@ -170,10 +170,12 @@ describe('detectSafeguards: context budget', () => {
     [
       'an awaited budget const inside the messages',
       [
-        'const m = await trimToBudget(history);',
-        'generateText({ messages: [...m, last] });',
+        'async () => {',
+        '  const m = await trimToBudget(history);',
+        '  generateText({ messages: [...m, last] });',
+        '};',
       ],
-      'trimToBudget@2',
+      'trimToBudget@3',
     ],
   ])('finds %s', (_label, lines, form) => {
     expect(budget(...lines)).toEqual([true, [form]]);
@@ -193,6 +195,28 @@ describe('detectSafeguards: context budget', () => {
       [
         'function g() { const p = capJson(x); }',
         'generateText({ prompt: p });',
+      ],
+    ],
+    [
+      'a property named like the budget const',
+      [
+        'function f() {',
+        '  const p = capJson(x);',
+        '  generateText({ prompt: other.p });',
+        '}',
+      ],
+    ],
+    [
+      'a budget const outside any function',
+      ['const p = capJson(x);', 'generateText({ prompt: p });'],
+    ],
+    [
+      'a module-level budget const read inside a function',
+      [
+        'const p = capJson(x);',
+        'function f() {',
+        '  generateText({ prompt: p });',
+        '}',
       ],
     ],
   ])('does not count %s', (_label, lines) => {

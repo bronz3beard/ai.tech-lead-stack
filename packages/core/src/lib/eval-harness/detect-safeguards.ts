@@ -6,6 +6,7 @@
 import ts from 'typescript';
 
 import { lineOf, objectKeys } from './ast';
+import { bindingOf } from './classify-provider';
 import type { Touchpoint } from './inventory-schema';
 
 type Evidence = Touchpoint['safeguardEvidence'][number];
@@ -138,18 +139,29 @@ const prop = (obj: ts.Node | undefined, name: string) =>
       )?.initializer
     : undefined;
 
-/** Identifiers read anywhere inside `node`. */
-function namesIn(node: ts.Node | undefined, out = new Set<string>()) {
+/** Identifier references inside `node`; property names are not references. */
+function referencesIn(node: ts.Node | undefined, out: ts.Identifier[] = []) {
   if (!node) return out;
-  if (ts.isIdentifier(node)) out.add(node.text);
-  ts.forEachChild(node, (c) => void namesIn(c, out));
+  const p = node.parent;
+  const isName =
+    (ts.isPropertyAccessExpression(p) || ts.isPropertyAssignment(p)) &&
+    p.name === node;
+  if (ts.isIdentifier(node) && !isName) out.push(node);
+  ts.forEachChild(node, (c) => void referencesIn(c, out));
   return out;
 }
 
+const enclosingFunction = (n: ts.Node) => {
+  let f = n.parent;
+  while (f && !ts.isFunctionLike(f)) f = f.parent;
+  return f;
+};
+
 /**
  * `providerOptions.ollama.num_ctx` on the call, or a `const` of the enclosing
- * function, initialised by a listed budget function, read by the call's
- * `prompt`, `messages` or `system`. `maxOutputTokens` caps output, not input.
+ * function (resolved by scope), initialised by a listed budget function and
+ * read by the call's `prompt`, `messages` or `system`. `maxOutputTokens` caps
+ * output, not input; a call outside any function has no such `const`.
  */
 function contextBudget(
   sf: ts.SourceFile,
@@ -162,33 +174,22 @@ function contextBudget(
       form: 'num_ctx',
       line: lineOf(sf, call),
     };
-  const read = new Set<string>();
-  INPUT_KEYS.forEach((k) => namesIn(prop(arg, k), read));
-  let scope: ts.Node = call;
-  while (scope.parent && !ts.isFunctionLike(scope)) scope = scope.parent;
-  let found: Evidence | null = null;
-  const visit = (node: ts.Node): void => {
-    if (found || (node !== scope && ts.isFunctionLike(node))) return;
-    if (
-      ts.isVariableDeclaration(node) &&
-      ts.isIdentifier(node.name) &&
-      read.has(node.name.text) &&
-      node.parent.flags & ts.NodeFlags.Const
-    ) {
-      let init = node.initializer;
-      while (init && ts.isAwaitExpression(init)) init = init.expression;
-      const fn = init && ts.isCallExpression(init) ? calleeName(init) : null;
-      if (fn && BUDGET_FUNCTIONS.has(fn))
-        found = {
-          safeguard: 'context-budget',
-          form: fn,
-          line: lineOf(sf, node),
-        };
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(scope);
-  return found;
+  const fn = enclosingFunction(call);
+  if (!fn) return null;
+  for (const ref of INPUT_KEYS.flatMap((k) => referencesIn(prop(arg, k)))) {
+    let init = bindingOf(ref);
+    if (!init || enclosingFunction(init) !== fn) continue;
+    const declaration = init.parent;
+    while (ts.isAwaitExpression(init)) init = init.expression;
+    const name = ts.isCallExpression(init) ? calleeName(init) : null;
+    if (name && BUDGET_FUNCTIONS.has(name))
+      return {
+        safeguard: 'context-budget',
+        form: name,
+        line: lineOf(sf, declaration),
+      };
+  }
+  return null;
 }
 
 export function detectSafeguards({
