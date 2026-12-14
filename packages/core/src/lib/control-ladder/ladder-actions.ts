@@ -3,6 +3,8 @@ import {
   type Rung,
   type RungStatus,
 } from './control-ladder-schema';
+import { checkLadderChange } from './ladder-change';
+import { readLadderFile, writeLadderFile } from './ladder-file';
 
 /** The rung `id`, which must currently have one of the `from` statuses. */
 function rungToChange({
@@ -88,4 +90,41 @@ export function assertInteractive({
       "needs a terminal you opened yourself (an agent's shell has none)"
     );
   }
+}
+
+/**
+ * Applies `action` to the rung `id` in `file` after the owner types the id back.
+ * The change is computed (and refused) before asking; any other answer writes
+ * nothing. Returns whether the file was written.
+ */
+export async function runLadderAction({
+  file,
+  action,
+  id,
+  reason,
+  actor,
+  today,
+  ask,
+}: {
+  file: string;
+  action: 'activate' | 'retire';
+  id: string;
+  reason?: string;
+  actor: string;
+  today: string;
+  ask: (question: string) => Promise<string>;
+}): Promise<boolean> {
+  const before = await readLadderFile(file);
+  const common = { ladder: before, id, today };
+  const after =
+    action === 'activate'
+      ? activateRung({ ...common, approvedBy: actor })
+      : retireRung({ ...common, retiredBy: actor, reason: reason ?? '' });
+  const shown = before.rungs.find((r) => r.id === id);
+  console.log(JSON.stringify(shown, null, 2));
+  if ((await ask(`Type ${id} to ${action}: `)) !== id) return false;
+  const problems = checkLadderChange({ baseline: before, current: after });
+  if (problems.length > 0) throw new Error(problems.join('\n'));
+  await writeLadderFile(file, after);
+  return true;
 }
