@@ -1,9 +1,10 @@
 /**
  * One eval-harness run on a target repo (plan E2h): inventory, repo meta,
- * controls, the producers' outputs, then the graph. Async reads only; no
- * model, network or child process.
+ * controls, the producers' outputs, then the graph, written to
+ * `<root>/.ai/output/eval-harness/<date>/graph.json` through a temp file and a
+ * rename. Async reads and writes only; no model, network or child process.
  */
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { parseSource } from './ast';
@@ -22,6 +23,8 @@ import {
   type SourceStatus,
 } from './sources';
 import { walk } from './walk';
+
+export const OUTPUT_DIR = '.ai/output/eval-harness';
 
 export async function runHarness({
   root,
@@ -71,4 +74,23 @@ export async function runHarness({
     retroEntries: retro.entries,
     problems: meta.problems,
   });
+}
+
+/** Writes `graph.json` for the run's UTC date; returns its absolute path. */
+export async function writeGraph({
+  root,
+  graph,
+  now,
+}: {
+  root: string;
+  graph: GraphFile;
+  now: Date;
+}): Promise<string> {
+  const dir = path.join(root, OUTPUT_DIR, now.toISOString().slice(0, 10));
+  await mkdir(dir, { recursive: true });
+  const file = path.join(dir, 'graph.json');
+  const temp = `${file}.${process.pid}.tmp`;
+  await writeFile(temp, `${JSON.stringify(graph, null, 2)}\n`);
+  await rename(temp, file);
+  return file;
 }

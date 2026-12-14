@@ -1,8 +1,15 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { runHarness } from '../run-harness';
+import { runHarness, writeGraph } from '../run-harness';
 import { ladderV1 } from './fixtures/inputs';
 
 let root: string;
@@ -56,5 +63,22 @@ describe('runHarness', () => {
     ).rejects.toThrow(
       'required-controls names rungs missing from the ladder: CL-EVAL'
     );
+  });
+});
+
+describe('writeGraph', () => {
+  it('writes graph.json under the dated output folder, leaving no temp file', async () => {
+    const graph = await runHarness({
+      root,
+      mode: 'script-only',
+      ladder: ladderV1,
+      now,
+    });
+    const file = await writeGraph({ root, graph, now });
+    expect(path.relative(root, file)).toBe(
+      '.ai/output/eval-harness/2026-12-14/graph.json'
+    );
+    expect(JSON.parse(await readFile(file, 'utf8'))).toEqual(graph);
+    expect(await readdir(path.dirname(file))).toEqual(['graph.json']);
   });
 });
