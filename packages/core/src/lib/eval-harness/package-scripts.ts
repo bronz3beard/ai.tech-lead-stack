@@ -9,6 +9,8 @@ import path from 'node:path';
 export interface Manifest {
   /** Repo-relative folder of the `package.json` ('' for the root). */
   dir: string;
+  /** The `name` field, which `--filter <name>` selects. */
+  name?: string;
   scripts: Record<string, string>;
 }
 
@@ -28,21 +30,34 @@ const VALUE_FLAGS = new Set(['--filter', '-F', '-C', '--dir', '--prefix']);
 const BUILTINS = new Set(['exec', 'dlx', 'install', 'i', 'ci', 'add', 'x']);
 const NAME = /^[A-Za-z][\w:.-]*$/;
 
-/** The script names `text` runs with `npm|pnpm|yarn [flags] [run] <name>`,
- * in order. Flags such as `--filter <pkg>` are skipped. */
-export function aliasNames(text: string): string[] {
+/** The scripts `text` runs with `npm|pnpm|yarn [flags] [run] <name>`, in
+ * order, with the package a `--filter` or `-F` selects (null: the cwd). */
+export function aliasCalls(text: string) {
   const words = text.replace(/(&&|\|\||[;|])/g, ' $1 ').split(/\s+/);
-  const names: string[] = [];
+  const calls: { name: string; filter: string | null }[] = [];
   words.forEach((word, i) => {
     if (!MANAGERS.has(word)) return;
+    let filter: string | null = null;
     let j = i + 1;
-    while (words[j]?.startsWith('-')) j += VALUE_FLAGS.has(words[j]) ? 2 : 1;
+    while (words[j]?.startsWith('-')) {
+      const eq = words[j].indexOf('=');
+      const flag = eq < 0 ? words[j] : words[j].slice(0, eq);
+      const value = eq < 0 ? words[j + 1] : words[j].slice(eq + 1);
+      if (flag === '--filter' || flag === '-F') filter = value ?? null;
+      j += eq < 0 && VALUE_FLAGS.has(flag) ? 2 : 1;
+    }
     if (words[j] === 'run' || words[j] === 'run-script') j += 1;
     const name = words[j];
-    if (name && NAME.test(name) && !BUILTINS.has(name)) names.push(name);
+    if (name && NAME.test(name) && !BUILTINS.has(name))
+      calls.push({ name, filter });
   });
-  return [...new Set(names)];
+  return calls;
 }
+
+/** The script names `text` runs, in order, without repeats. */
+export const aliasNames = (text: string) => [
+  ...new Set(aliasCalls(text).map((c) => c.name)),
+];
 
 /** `text`, then the text of each script it names (its package, then the
  * root), one level deep. The package a `--filter <pkg>` selects is not

@@ -1,4 +1,5 @@
 import {
+  aliasCalls,
   aliasNames,
   entryFile,
   expandAlias,
@@ -95,5 +96,17 @@ describe('aliasNames', () => {
     ['pnpm exec tsc', []],
   ])('%s ⇒ %j', (text, expected) => {
     expect(aliasNames(text)).toEqual(expected);
+  });
+});
+
+describe('aliasCalls', () => {
+  it('records the package a --filter or -F selects', () => {
+    expect(
+      aliasCalls('pnpm --filter=docs run v && npm run w; pnpm -F ./tools lint')
+    ).toEqual([
+      { name: 'v', filter: 'docs' },
+      { name: 'w', filter: null },
+      { name: 'lint', filter: './tools' },
+    ]);
   });
 });
