@@ -1,4 +1,32 @@
-import { priorityText } from '../report';
+import { buildGraph } from '../graph';
+import { priorityText, renderReport } from '../report';
+import { ladderV1, touchpoint } from './fixtures/inputs';
+
+const chat = touchpoint();
+const control = (rung: string) => ({
+  id: `${rung}:x`,
+  rung,
+  file: null,
+  evidence: 'e',
+  attachedTo: [chat.id],
+});
+const graph = buildGraph({
+  generatedAt: '2026-12-14T00:00:00Z',
+  inventory: { mode: 'script-only', notScanned: [] },
+  ladder: ladderV1,
+  touchpoints: [chat],
+  controls: [control('CL-TYPE'), control('CL-EVAL')],
+  checks: [],
+  sources: [],
+  findings: [],
+  aiImpact: null,
+  retroEntries: [],
+  problems: [],
+});
+const report = renderReport({ graph });
+const gapRows = report
+  .split('\n')
+  .filter((l) => l.startsWith(`| 1 |`) || l.startsWith(`| 2 |`));
 
 describe('priorityText', () => {
   it('prints a lower bound with its unknown inputs, an exact value bare', () => {
@@ -10,6 +38,21 @@ describe('priorityText', () => {
     expect(priorityText(p)).toBe('≥ 4 (unknown: exposure:clean-code)');
     expect(priorityText({ ...p, priority: 1 / 3, lowerBound: false })).toBe(
       '0.33'
+    );
+  });
+});
+
+describe('renderReport', () => {
+  it('shows every gap with its failure mode, cheapest control and effort', () => {
+    expect(gapRows).toHaveLength(2);
+    for (const g of graph.gaps) {
+      const line = gapRows.find((l) => l.includes(`| ${g.requirement} |`));
+      expect(line).toContain(g.failureMode);
+      expect(line).toContain(g.cheapestControl);
+      expect(line).toContain(`| ${g.effort} |`);
+    }
+    expect(gapRows.find((l) => l.includes('CL-JUDGE'))).toContain(
+      'Open-ended text has no single reference output'
     );
   });
 });
