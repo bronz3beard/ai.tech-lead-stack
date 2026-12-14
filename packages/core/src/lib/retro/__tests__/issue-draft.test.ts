@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { renderDraft } from '../issue-draft';
-import { ProposalItemSchema } from '../proposal-schema';
+import { ProposalItemSchema, type ProposalItem } from '../proposal-schema';
 import { MODEL_ITEM, RULE_ITEM } from './items.fixture';
 
 const rule = ProposalItemSchema.parse(RULE_ITEM);
@@ -58,5 +58,13 @@ describe('renderDraft', () => {
         '',
       ].join('\n')
     );
+  });
+
+  it('rejects a field line equal to the delimiter, a triple backtick, or a two-line title', () => {
+    const draft = (patch: Partial<ProposalItem>) => () =>
+      renderDraft({ ...model, ...patch }, RUN);
+    expect(draft({ change: 'a\nRETRO_EOF\nb' })).toThrow(/RETRO_EOF/);
+    expect(draft({ title: 'x ``` y' })).toThrow(/backtick/);
+    expect(draft({ title: 'one\ntwo' })).toThrow(/one line/);
   });
 });

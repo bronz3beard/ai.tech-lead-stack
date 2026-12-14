@@ -17,6 +17,7 @@ export function renderDraft(
   item: ProposalItem,
   run: { runId: string; date: string }
 ): string {
+  if (item.title.includes('\n')) throw new Error('a title must be one line');
   const body = [
     item.change,
     '',
@@ -28,5 +29,13 @@ export function renderDraft(
     `From retro ${run.runId} on ${run.date}`,
   ];
   const command = `gh issue create --title ${quote(item.title)} --label retro --body-file - <<'${DELIMITER}'`;
+  if (body.some((line) => line.split('\n').includes(DELIMITER))) {
+    throw new Error(`a field line equals the heredoc delimiter ${DELIMITER}`);
+  }
+  if ([command, ...body].some((line) => line.includes('```'))) {
+    throw new Error(
+      'a field holds a triple backtick, which would end the block'
+    );
+  }
   return ['```bash', command, ...body, DELIMITER, '```', ''].join('\n');
 }
