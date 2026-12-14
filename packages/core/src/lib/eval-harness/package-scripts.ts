@@ -22,6 +22,11 @@ function under(dir: string, file: string): string | null {
   return joined.startsWith('../') ? null : joined;
 }
 
+/** The script names `text` runs with `npm|pnpm|yarn [run] <name>`, in order. */
+export const aliasNames = (text: string) => [
+  ...new Set([...text.matchAll(ALIAS)].map((m) => m[1])),
+];
+
 /** `text`, then the text of each script it names (its package, then the
  * root), one level deep. `pnpm --filter <pkg> run <name>` is not followed:
  * that script is read from the package's own `package.json`, which the walk
@@ -37,7 +42,7 @@ export function expandAlias({
 }): string {
   const own = manifests.find((m) => m.dir === dir)?.scripts ?? {};
   const root = manifests.find((m) => m.dir === '')?.scripts ?? {};
-  const names = [...new Set([...text.matchAll(ALIAS)].map((m) => m[1]))];
+  const names = aliasNames(text);
   const found = names.flatMap((n) => own[n] ?? root[n] ?? []);
   return [text, ...found].join('\n');
 }

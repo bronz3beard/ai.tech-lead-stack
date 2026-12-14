@@ -109,11 +109,18 @@ describe('ciGateControls', () => {
     file,
     class: 'text-generation' as const,
   });
-  const touchpoints = ['src/a.ts', 'src/b.ts', 'packages/core/src/c.ts'].map(
-    tp
-  );
+  const touchpoints = [
+    ...['src/a.ts', 'src/b.ts', 'packages/core/src/c.ts'].map(tp),
+    { ...tp('.ai/skills/s.md'), class: 'prompt' as const },
+  ];
   const manifests: Manifest[] = [
-    { dir: '', scripts: { 'test:scripts': 'node --test x.mjs', build: 'tsc' } },
+    {
+      dir: '',
+      scripts: {
+        'test:scripts': 'node --test x.mjs',
+        'validate:skills': 'bash scripts/v.sh',
+      },
+    },
     { dir: 'packages/core', scripts: { 'test:unit': 'jest' } },
   ];
   const wf = (file: string, pullRequest: boolean, runs: string[]) => ({
@@ -127,6 +134,7 @@ describe('ciGateControls', () => {
       workflows,
       manifests,
       tested: new Set([touchpoints[0].id, touchpoints[2].id]),
+      shellTexts: new Map([['scripts/v.sh', 'ls .ai/skills']]),
     }).map((c) => `${c.id} | ${c.evidence} | ${c.attachedTo}`);
 
   it('gates every tested touchpoint when a pull_request step runs a test runner, one alias level', () => {
@@ -154,6 +162,12 @@ describe('ciGateControls', () => {
     ).toEqual([
       'CL-GATE:codeql.yml | pull_request runs no test runner | ',
       'CL-GATE:push.yml | not triggered by pull_request | ',
+    ]);
+  });
+
+  it('gates a prompt when a pull_request step runs the validate script naming its folder', () => {
+    expect(gates([wf('ci.yml', true, ['pnpm run validate:skills'])])).toEqual([
+      'CL-GATE:ci.yml | pull_request runs "validate:skills" | .ai/skills/s.md#generateText:1',
     ]);
   });
 });

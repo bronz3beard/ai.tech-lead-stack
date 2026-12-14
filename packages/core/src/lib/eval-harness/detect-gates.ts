@@ -9,9 +9,9 @@ import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
 
-import type { Control } from './detect-controls';
+import { CHECK_KEY, type Control, scriptText } from './detect-controls';
 import type { Touchpoint } from './inventory-schema';
-import { expandAlias, type Manifest } from './package-scripts';
+import { aliasNames, expandAlias, type Manifest } from './package-scripts';
 
 export type Workflow =
   | { file: string; pullRequest: boolean; runs: string[] }
@@ -138,19 +138,36 @@ const packageOf = (manifests: readonly Manifest[], file: string) =>
 
 /** One `CL-GATE` per workflow. A tested touchpoint (one with `CL-TEST`) is
  * attached when a `pull_request` step runs a test runner, after one level of
- * script aliases from the root and the touchpoint's own package. */
+ * script aliases from the root and the touchpoint's own package. A prompt is
+ * attached when a `pull_request` step runs a root `validate*`, `lint*` or
+ * `check*` script whose text names the prompt's folder (as `CL-TYPE`). */
 export function ciGateControls({
   touchpoints,
   workflows,
   manifests,
   tested,
+  shellTexts,
 }: {
   touchpoints: readonly Pick<Touchpoint, 'id' | 'file' | 'class'>[];
   workflows: readonly Workflow[];
   manifests: readonly Manifest[];
   tested: ReadonlySet<string>;
+  shellTexts: ReadonlyMap<string, string>;
 }): Control[] {
   const code = touchpoints.filter((t) => tested.has(t.id));
+  const prompts = touchpoints.filter((t) => t.class === 'prompt');
+  const root = manifests.find((m) => m.dir === '')?.scripts ?? {};
+  /** Prompts a root check script names, by script name. */
+  const checked = (name: string) => {
+    if (!CHECK_KEY.test(name) || root[name] === undefined) return [];
+    const text = scriptText({
+      manifests,
+      dir: '',
+      text: root[name],
+      shellTexts,
+    });
+    return prompts.filter((p) => text.includes(path.posix.dirname(p.file)));
+  };
   return workflows
     .flatMap((wf) => {
       if ('error' in wf) return [];
@@ -161,6 +178,11 @@ export function ciGateControls({
           '',
           ...code.map((t) => packageOf(manifests, t.file)),
         ]);
+        for (const name of aliasNames(run)) {
+          const named = checked(name);
+          if (named.length > 0) runners.add(`"${name}"`);
+          for (const p of named) hit.add(p.id);
+        }
         for (const dir of dirs) {
           const runner = runnerIn(expandAlias({ manifests, dir, text: run }));
           if (!runner) continue;

@@ -168,7 +168,7 @@ export function typeControls({
   });
 }
 
-const CHECK_KEY = /^(validate|lint|check)/;
+export const CHECK_KEY = /^(validate|lint|check)/;
 
 /** The text a script runs: its own, one alias level, and the `.sh` files it
  * calls (`shellTexts`, read by the caller). */
