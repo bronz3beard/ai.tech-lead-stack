@@ -1,4 +1,4 @@
-import { scoreTouchpoint } from '../scoring';
+import { gapSchema, scoreTouchpoint } from '../scoring';
 
 const requirements = {
   required: ['CL-TYPE', 'CL-GATE'],
@@ -74,5 +74,29 @@ describe('scoreTouchpoint', () => {
         requirements: { required: [], unvetted: [], lr7: [] },
       }).coverage
     ).toBe(1);
+  });
+});
+
+const gap = {
+  touchpointId: 'src/a.ts#generateText:1',
+  requirement: 'CL-JUDGE',
+  deterministic: false,
+  failureMode: 'f',
+  cheapestControl: 'c',
+  effort: 'L',
+  priority: 2,
+  lowerBound: false,
+  unknownInputs: [],
+};
+
+describe('gaps', () => {
+  it('rejects a non-deterministic gap without a one-line sentence', () => {
+    expect(gapSchema.safeParse(gap).success).toBe(false);
+    expect(
+      gapSchema.safeParse({ ...gap, whyNotDeterministic: 'a\nb' }).success
+    ).toBe(false);
+    expect(
+      gapSchema.safeParse({ ...gap, whyNotDeterministic: 'w' }).success
+    ).toBe(true);
   });
 });

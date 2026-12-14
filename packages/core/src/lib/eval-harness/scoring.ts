@@ -5,6 +5,8 @@
  * partial) is counted as 0 and the result marked as a lower bound. A rung is
  * met only by a control of that rung id (E-D1).
  */
+import { z } from 'zod';
+
 import type { AuditFinding } from '../findings/audit-finding-schema';
 import type { Requirements } from './required-controls';
 
@@ -68,3 +70,27 @@ export function scoreTouchpoint(input: {
     unknownInputs,
   };
 }
+
+const oneLine = z.string().regex(/^[^\n]{1,200}$/);
+
+/** A gap on a non-deterministic rung must say why in one line. */
+export const gapSchema = z
+  .strictObject({
+    touchpointId: z.string().min(1),
+    /** A rung id or an LR7 check id. */
+    requirement: z.string().min(1),
+    deterministic: z.boolean(),
+    failureMode: oneLine,
+    cheapestControl: oneLine,
+    effort: z.enum(['S', 'M', 'L']),
+    whyNotDeterministic: oneLine.optional(),
+    priority: z.number().min(0),
+    lowerBound: z.boolean(),
+    unknownInputs: z.array(z.string().min(1)),
+  })
+  .refine((g) => g.deterministic || g.whyNotDeterministic !== undefined, {
+    path: ['whyNotDeterministic'],
+    message: 'a non-deterministic rung needs a one-line whyNotDeterministic',
+  });
+
+export type Gap = z.infer<typeof gapSchema>;
