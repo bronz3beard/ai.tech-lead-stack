@@ -84,7 +84,10 @@ function binds(name: ts.BindingName, text: string): boolean {
 
 /** Declarations a scope node introduces for its own body. */
 function ownDeclarations(n: ts.Node): ts.BindingName[] {
-  if (ts.isFunctionLike(n)) return n.parameters.map((p) => p.name);
+  if (ts.isFunctionLike(n)) {
+    const own = ts.isFunctionExpression(n) && n.name ? [n.name] : [];
+    return [...own, ...n.parameters.map((p) => p.name)];
+  }
   if (ts.isCatchClause(n) && n.variableDeclaration)
     return [n.variableDeclaration.name];
   if (

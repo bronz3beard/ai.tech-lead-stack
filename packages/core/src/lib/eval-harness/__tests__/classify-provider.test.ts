@@ -187,6 +187,11 @@ describe('classifyProvider, cases a reviewer found (E1c.4)', () => {
       [imp, 'for (const anthropic of all) {', 'anthropic(id)'],
       dyn,
     ],
+    [
+      'a named function expression shadowing an import',
+      [imp, 'const f = function anthropic() {', 'anthropic(id)'],
+      dyn,
+    ],
   ])('%s', (_label, lines, expected) => {
     const head = lines.slice(0, -1);
     const close = head.some((l) => l.endsWith('{')) ? '}' : '';
