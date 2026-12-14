@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-13T17:08:20.962Z",
+  "generatedAt": "2026-12-13T17:34:44.714Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -622,7 +622,7 @@
       "consumes": ["evidence"],
       "emits": [],
       "surface": "public",
-      "cost": "~741 tokens"
+      "cost": "~1429 tokens"
     },
     {
       "name": "security-audit",
@@ -943,6 +943,11 @@
       "type": "suggests"
     },
     {
+      "from": "dev-team-local",
+      "to": "retro",
+      "type": "suggests"
+    },
+    {
       "from": "dev-team-orchestrator",
       "to": "design-system-review",
       "type": "requires"
@@ -1008,6 +1013,11 @@
       "type": "suggests"
     },
     {
+      "from": "dev-team-orchestrator",
+      "to": "retro",
+      "type": "suggests"
+    },
+    {
       "from": "dev-team-sub-max",
       "to": "dev-team-orchestrator",
       "type": "suggests"
@@ -1038,6 +1048,11 @@
       "type": "suggests"
     },
     {
+      "from": "dev-team-sub-max",
+      "to": "retro",
+      "type": "suggests"
+    },
+    {
       "from": "dev-team-sub-pro",
       "to": "dev-team-orchestrator",
       "type": "suggests"
@@ -1060,6 +1075,11 @@
     {
       "from": "dev-team-sub-pro",
       "to": "vertical-slice-decomposer",
+      "type": "suggests"
+    },
+    {
+      "from": "dev-team-sub-pro",
+      "to": "retro",
       "type": "suggests"
     },
     {
@@ -1203,6 +1223,11 @@
       "type": "suggests"
     },
     {
+      "from": "planning-expert",
+      "to": "retro",
+      "type": "suggests"
+    },
+    {
       "from": "planning-expert-quick",
       "to": "pr-automator",
       "type": "requires"
@@ -1230,6 +1255,11 @@
     {
       "from": "planning-expert-quick",
       "to": "vertical-slice-decomposer",
+      "type": "suggests"
+    },
+    {
+      "from": "planning-expert-quick",
+      "to": "retro",
       "type": "suggests"
     },
     {
@@ -1318,6 +1348,16 @@
       "type": "suggests"
     },
     {
+      "from": "reflexion-loop",
+      "to": "retro",
+      "type": "suggests"
+    },
+    {
+      "from": "reflexion-loop-local",
+      "to": "retro",
+      "type": "suggests"
+    },
+    {
       "from": "reflexion-loop-sub-max",
       "to": "clean-code",
       "type": "suggests"
@@ -1338,6 +1378,11 @@
       "type": "suggests"
     },
     {
+      "from": "reflexion-loop-sub-max",
+      "to": "retro",
+      "type": "suggests"
+    },
+    {
       "from": "reflexion-loop-sub-pro",
       "to": "clean-code",
       "type": "suggests"
@@ -1355,6 +1400,11 @@
     {
       "from": "reflexion-loop-sub-pro",
       "to": "reflexion-loop",
+      "type": "suggests"
+    },
+    {
+      "from": "reflexion-loop-sub-pro",
+      "to": "retro",
       "type": "suggests"
     },
     {

@@ -33,6 +33,7 @@ suggests:
     reflexion-loop-sub-max,
     reflexion-loop,
     visual-verifier,
+    retro,
   ]
 policies:
   - user-sovereignty

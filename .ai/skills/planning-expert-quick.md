@@ -35,6 +35,7 @@ suggests:
     ask,
     planning-expert,
     vertical-slice-decomposer,
+    retro,
   ]
 policies:
   - user-sovereignty
