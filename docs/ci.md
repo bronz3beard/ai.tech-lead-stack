@@ -13,11 +13,13 @@ This repository uses **GitHub Actions** to validate:
    agents.
 3. **Script Permissions**: Ensures all tools in `scripts/` remain executable.
 4. **Pull Request Description**: Fails a pull request whose `## Merging` section
-   does not state the merge order and the conflicts
-   (`.github/workflows/pr-description.yml`, `scripts/check-pr-merging.mjs`).
-   Dependabot's pull requests and the release pull request are let through,
-   known by their author. The check runs the script from `main`, not from the
-   pull request, so a pull request cannot change the check it must pass.
+   does not state the merge order and the conflicts, or that names no issue: a
+   closing keyword such as `Closes #12`, or a `## Related issues` item with an
+   issue or `none` (`.github/workflows/pr-description.yml`,
+   `scripts/check-pr-merging.mjs`). Dependabot's pull requests and the release
+   pull request are let through, known by their author. The check runs the
+   script from `main`, not from the pull request, so a pull request cannot
+   change the check it must pass.
 
 ## Pro-Tip: The "Profile Locked" Error
 

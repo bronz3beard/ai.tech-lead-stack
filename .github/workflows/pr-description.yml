@@ -1,5 +1,6 @@
 # Fails a pull request whose description does not say in which order to merge
-# it and how to resolve its conflicts (AGENTS.md, "Git discipline"). It is its
+# it, how to resolve its conflicts, and which issues it belongs to (AGENTS.md,
+# "Git discipline"). It is its
 # own workflow, not a step of ci.yml, because it also runs when the description
 # is edited ("edited"), and an edit should not start the whole build again.
 name: PR description

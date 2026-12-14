@@ -118,6 +118,11 @@ the conflicts ("none expected", or per file how to resolve it). Look at the open
 PRs before you write it. CI fails a PR that leaves either line empty
 (`scripts/check-pr-merging.mjs`); editing the description runs the check again.
 
+**Every PR description names its issues.** Search the open issues, then fill
+`## Related issues`: `Closes #12` (GitHub closes it on merge, only for PRs into
+`main`), `Part of #12`, or `none`. The same check fails a PR that names no
+issue and does not say `none`.
+
 ## Code style
 
 Strict TypeScript, no `any` without a justifying comment, early returns, Zod
