@@ -115,18 +115,26 @@ describe('readAiImpact', () => {
   afterAll(() => rm(root, { recursive: true, force: true }));
   const report = '.ai/output/ai-impact/2026-12-13/report.json';
 
-  it('is not-run, with both commands, when there is no report', async () => {
+  it('is not-run, with the runner command, when there is no report', async () => {
     expect(await readAiImpact(root)).toEqual({
       source: {
         id: 'ai-impact-baseline',
         status: 'not-run',
         file: null,
-        command:
-          './.ai/rtk-run run ai-impact-baseline (in the stack repo: node scripts/ai-impact-baseline.mjs)',
+        command: './.ai/rtk-run run ai-impact-baseline',
         errors: [],
       },
       summary: null,
     });
+  });
+
+  it('names the node command in the stack repo itself', async () => {
+    const stack = await mkdtemp(path.join(os.tmpdir(), 'eh-stack-'));
+    await mkdir(path.join(stack, 'scripts'));
+    await writeFile(path.join(stack, 'scripts/ai-impact-baseline.mjs'), '');
+    const { source } = await readAiImpact(stack);
+    await rm(stack, { recursive: true, force: true });
+    expect(source.command).toBe('node scripts/ai-impact-baseline.mjs');
   });
 
   it('reads only generatedAt, sufficient and the git delta names', async () => {

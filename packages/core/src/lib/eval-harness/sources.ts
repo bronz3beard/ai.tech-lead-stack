@@ -120,8 +120,11 @@ export async function readAiImpact(root: string): Promise<{
   } | null;
 }> {
   const id = 'ai-impact-baseline';
+  const script = 'scripts/ai-impact-baseline.mjs';
   const command =
-    './.ai/rtk-run run ai-impact-baseline (in the stack repo: node scripts/ai-impact-baseline.mjs)';
+    (await readIfPresent(root, script)) === null
+      ? './.ai/rtk-run run ai-impact-baseline'
+      : `node ${script}`;
   const file = await latestDated({
     root,
     dir: '.ai/output/ai-impact',
