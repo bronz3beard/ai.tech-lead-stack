@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 650" width="720" height="650" role="img" aria-labelledby="t d">
+  <title id="t">The retro flow</title>
+  <desc id="d">You start a retro. A script builds the digest and prints the mode. In full mode one tool-free model pass runs per category; in script-only mode only the rule candidates are used. A script assembles at most five proposals. You approve, reject or skip each one in your own terminal, and approved drafts are appended to the inbox. You file the drafts you want.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #1f2328; }
+    .h { font-size: 15px; font-weight: 600; }
+    .b { font-size: 12.5px; }
+    .lbl { font-size: 12px; font-weight: 600; fill: #57606a; }
+    .box { stroke-width: 1.5; }
+    .human { fill: #ddf4ff; stroke: #0969da; }
+    .script { fill: #f6f8fa; stroke: #57606a; }
+    .model { fill: #fbefff; stroke: #8250df; }
+    .arrow { stroke: #57606a; stroke-width: 1.5; fill: none; }
+    .head { fill: #57606a; }
+    @media (prefers-color-scheme: dark) {
+      text { fill: #e6edf3; }
+      .lbl { fill: #9198a1; }
+      .human { fill: #0c2d4a; stroke: #4493f8; }
+      .script { fill: #161b22; stroke: #9198a1; }
+      .model { fill: #2a1a3f; stroke: #ab7df8; }
+      .arrow { stroke: #9198a1; }
+      .head { fill: #9198a1; }
+    }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path class="head" d="M0,0 L10,5 L0,10 z"/>
+    </marker>
+  </defs>
+
+  <rect class="box human" x="60" y="16" width="600" height="56" rx="8"/>
+  <text class="h" x="360" y="40" text-anchor="middle">You start it</text>
+  <text class="b" x="360" y="60" text-anchor="middle">/tls:retro &lt;run-path&gt; --kind &lt;loop-out | dev-team | plan&gt;</text>
+  <path class="arrow" d="M360,72 V94" marker-end="url(#a)"/>
+
+  <rect class="box script" x="60" y="96" width="600" height="76" rx="8"/>
+  <text class="h" x="360" y="120" text-anchor="middle">1 · Digest</text>
+  <text class="b" x="360" y="140" text-anchor="middle">retro-digest.mjs: no model, no network, at most 8000 bytes</text>
+  <text class="b" x="360" y="159" text-anchor="middle">prints the mode from the model class</text>
+
+  <path class="arrow" d="M260,172 V198" marker-end="url(#a)"/>
+  <text class="lbl" x="250" y="190" text-anchor="end">full (mid, large)</text>
+  <path class="arrow" d="M520,172 V198" marker-end="url(#a)"/>
+  <text class="lbl" x="530" y="190">script-only (small)</text>
+
+  <rect class="box model" x="60" y="200" width="380" height="96" rx="8"/>
+  <text class="h" x="250" y="224" text-anchor="middle">2 · One pass per category</text>
+  <text class="b" x="250" y="245" text-anchor="middle">fresh context, no tool calls</text>
+  <text class="b" x="250" y="264" text-anchor="middle">at most 3 items, each with evidence</text>
+  <text class="b" x="250" y="283" text-anchor="middle">retro-validate pass, one retry</text>
+
+  <rect class="box script" x="460" y="200" width="200" height="96" rx="8"/>
+  <text class="h" x="560" y="236" text-anchor="middle">Rule candidates</text>
+  <text class="b" x="560" y="257" text-anchor="middle">from the digest,</text>
+  <text class="b" x="560" y="276" text-anchor="middle">no model text</text>
+
+  <path class="arrow" d="M250,296 V328" marker-end="url(#a)"/>
+  <path class="arrow" d="M560,296 V328" marker-end="url(#a)"/>
+
+  <rect class="box script" x="60" y="330" width="600" height="60" rx="8"/>
+  <text class="h" x="360" y="354" text-anchor="middle">3 · Assemble</text>
+  <text class="b" x="360" y="374" text-anchor="middle">at most 5 items, mechanical first → .dev-team/retro/proposals/</text>
+  <path class="arrow" d="M360,390 V414" marker-end="url(#a)"/>
+
+  <rect class="box human" x="60" y="416" width="600" height="96" rx="8"/>
+  <text class="h" x="360" y="440" text-anchor="middle">4 · Your gate, in a terminal you opened</text>
+  <text class="b" x="360" y="461" text-anchor="middle">refuses without a terminal or an ignored file</text>
+  <text class="b" x="360" y="480" text-anchor="middle">shows each issue draft: type approve, reject or skip</text>
+  <text class="b" x="360" y="499" text-anchor="middle">approved drafts are appended to .dev-team/inbox.md</text>
+  <path class="arrow" d="M360,512 V536" marker-end="url(#a)"/>
+
+  <rect class="box human" x="60" y="538" width="600" height="48" rx="8"/>
+  <text class="h" x="360" y="567" text-anchor="middle">5 · You file the drafts you want with gh issue create</text>
+
+  <rect class="box human" x="150" y="610" width="16" height="16" rx="3"/>
+  <text class="b" x="174" y="623">you</text>
+  <rect class="box script" x="290" y="610" width="16" height="16" rx="3"/>
+  <text class="b" x="314" y="623">script</text>
+  <rect class="box model" x="440" y="610" width="16" height="16" rx="3"/>
+  <text class="b" x="464" y="623">model</text>
+</svg>

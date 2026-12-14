@@ -7,6 +7,12 @@ agent environment (a check, a reviewer rule, a skill edit), each with evidence.
 You approve each one yourself, in your own terminal. Approved items become issue
 drafts in `.dev-team/inbox.md`; nothing else is stored.
 
+![The retro flow: digest, passes, assemble, then your gate](images/retro-flow.svg)
+
+_Source: `.ai/skills/retro.md`, `scripts/retro-digest.mjs`,
+`packages/core/scripts/retro-validate.ts`,
+`packages/core/scripts/retro-gate.ts`._
+
 ## Starting it
 
 Only you start a retro: `/tls:retro <run-path> --kind <loop-out|dev-team|plan>`.
