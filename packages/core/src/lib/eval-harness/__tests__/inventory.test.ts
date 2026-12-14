@@ -14,10 +14,16 @@ export async function chat(model, tools) {
   await writeFile('log.txt', '');
   for (let i = 0; i < 2; i++) try { return await generateText({ model, tools }); } catch {}
 }`,
+  'src/server.ts': `import { run } from './handlers/run.js';
+server.setRequestHandler(CallToolRequestSchema, run);`,
+  'src/handlers/run.ts': 'export const run = () => fetch(u);',
+  '.ai/skills/s.md': '---\nname: s\ntargets: [local]\n---',
 };
 
 const EXPECTED = [
+  '.ai/skills/s.md#prompt:s dynamic local retry=false blast=0 ',
   'src/chat.ts#generateText:1 dynamic local retry=true blast=1 src/chat.ts',
+  'src/server.ts#mcp-tools:1 dynamic - retry=false blast=2 src/handlers/run.ts',
 ];
 
 const summary = (t: Touchpoint) =>
