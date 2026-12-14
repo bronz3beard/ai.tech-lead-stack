@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "mode": "script-only",
+  "modelClass": "small",
+  "modelClassSource": "flag",
+  "runKind": "dev-team",
+  "runId": "r1",
+  "runPath": ".dev-team",
+  "categoriesWithSignal": ["gate-friction"],
+  "absent": [],
+  "candidates": [
+    {
+      "id": "RP-01",
+      "source": "rule",
+      "ruleId": "devteam.rework",
+      "category": "navigation",
+      "classification": "judgement",
+      "rung": "CL-HUMAN",
+      "title": "A slice needed more than two review rounds",
+      "change": "Turn the finding that kept coming back into a test or fixture.",
+      "evidence": [
+        {
+          "digestKey": "lanes"
+        }
+      ],
+      "verify": null
+    },
+    {
+      "id": "RP-01",
+      "source": "rule",
+      "ruleId": "devteam.rework",
+      "category": "handoff",
+      "classification": "mechanical",
+      "rung": "CL-TEST",
+      "title": "A slice needed more than two review rounds",
+      "change": "Turn the finding that kept coming back into a test or fixture.",
+      "evidence": [
+        {
+          "digestKey": "lanes"
+        }
+      ],
+      "verify": null
+    },
+    {
+      "id": "RP-01",
+      "source": "rule",
+      "ruleId": "devteam.rework",
+      "category": "navigation",
+      "classification": "mechanical",
+      "rung": "CL-TEST",
+      "title": "A slice needed more than two review rounds",
+      "change": "Turn the finding that kept coming back into a test or fixture.",
+      "evidence": [
+        {
+          "digestKey": "lanes"
+        }
+      ],
+      "verify": null
+    },
+    {
+      "id": "RP-01",
+      "source": "rule",
+      "ruleId": "devteam.rework",
+      "category": "gate-friction",
+      "classification": "judgement",
+      "rung": "CL-HUMAN",
+      "title": "A slice needed more than two review rounds",
+      "change": "Turn the finding that kept coming back into a test or fixture.",
+      "evidence": [
+        {
+          "digestKey": "lanes"
+        }
+      ],
+      "verify": null
+    },
+    {
+      "id": "RP-01",
+      "source": "rule",
+      "ruleId": "devteam.rework",
+      "category": "plan-quality",
+      "classification": "mechanical",
+      "rung": "CL-TEST",
+      "title": "A slice needed more than two review rounds",
+      "change": "Turn the finding that kept coming back into a test or fixture.",
+      "evidence": [
+        {
+          "digestKey": "lanes"
+        }
+      ],
+      "verify": null
+    },
+    {
+      "id": "RP-01",
+      "source": "rule",
+      "ruleId": "devteam.rework",
+      "category": "handoff",
+      "classification": "judgement",
+      "rung": "CL-HUMAN",
+      "title": "A slice needed more than two review rounds",
+      "change": "Turn the finding that kept coming back into a test or fixture.",
+      "evidence": [
+        {
+          "digestKey": "lanes"
+        }
+      ],
+      "verify": null
+    }
+  ],
+  "truncated": [],
+  "bytes": 0
+}

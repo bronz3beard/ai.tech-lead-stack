@@ -60,6 +60,7 @@ exports[`Skill Posture write-capable skills snapshots the write-capable set to a
   "reflexion-loop-local",
   "reflexion-loop-sub-max",
   "reflexion-loop-sub-pro",
+  "retro",
   "show-it",
   "show-it-deep",
   "technical-debt-auditor",

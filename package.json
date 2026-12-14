@@ -31,6 +31,8 @@
       "product-strategist": "cat .ai/skills/product-strategist.md",
       "reflexion-loop": "npx tsx scripts/reflexion-loop.ts",
       "regression-bug-fix": "cat .ai/skills/regression-bug-fix.md",
+      "retro-validate": "bash scripts/retro-validate.sh",
+      "retro-gate": "bash scripts/retro-gate.sh",
       "security-audit": "cat .ai/skills/security-audit.md",
       "slice-baseline": "node scripts/slice-baseline.mjs",
       "solutioning-facilitator": "cat .ai/skills/solutioning-facilitator.md",
