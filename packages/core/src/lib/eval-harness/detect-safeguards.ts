@@ -12,6 +12,16 @@ type Evidence = Touchpoint['safeguardEvidence'][number];
 
 const REPAIR_KEYS = ['experimental_repairText', 'experimental_repairToolCall'];
 const RETRY_WRAPPERS = new Set(['pRetry', 'retry', 'withRetry', 'backoff']);
+const BUDGET_FUNCTIONS = new Set([
+  'countTokens',
+  'estimateTokens',
+  'truncate',
+  'truncateToTokens',
+  'trimToBudget',
+  'fitToContext',
+  'capJson',
+]);
+const INPUT_KEYS = ['prompt', 'messages', 'system'];
 
 const calleeName = (call: ts.CallExpression) => {
   const e = call.expression;
@@ -128,7 +138,19 @@ const prop = (obj: ts.Node | undefined, name: string) =>
       )?.initializer
     : undefined;
 
-/** `providerOptions.ollama.num_ctx` on the call. `maxOutputTokens` caps output, not input. */
+/** Identifiers read anywhere inside `node`. */
+function namesIn(node: ts.Node | undefined, out = new Set<string>()) {
+  if (!node) return out;
+  if (ts.isIdentifier(node)) out.add(node.text);
+  ts.forEachChild(node, (c) => void namesIn(c, out));
+  return out;
+}
+
+/**
+ * `providerOptions.ollama.num_ctx` on the call, or a `const` of the enclosing
+ * function, initialised by a listed budget function, read by the call's
+ * `prompt`, `messages` or `system`. `maxOutputTokens` caps output, not input.
+ */
 function contextBudget(
   sf: ts.SourceFile,
   call: ts.CallExpression
@@ -140,7 +162,33 @@ function contextBudget(
       form: 'num_ctx',
       line: lineOf(sf, call),
     };
-  return null;
+  const read = new Set<string>();
+  INPUT_KEYS.forEach((k) => namesIn(prop(arg, k), read));
+  let scope: ts.Node = call;
+  while (scope.parent && !ts.isFunctionLike(scope)) scope = scope.parent;
+  let found: Evidence | null = null;
+  const visit = (node: ts.Node): void => {
+    if (found || (node !== scope && ts.isFunctionLike(node))) return;
+    if (
+      ts.isVariableDeclaration(node) &&
+      ts.isIdentifier(node.name) &&
+      read.has(node.name.text) &&
+      node.parent.flags & ts.NodeFlags.Const
+    ) {
+      let init = node.initializer;
+      while (init && ts.isAwaitExpression(init)) init = init.expression;
+      const fn = init && ts.isCallExpression(init) ? calleeName(init) : null;
+      if (fn && BUDGET_FUNCTIONS.has(fn))
+        found = {
+          safeguard: 'context-budget',
+          form: fn,
+          line: lineOf(sf, node),
+        };
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(scope);
+  return found;
 }
 
 export function detectSafeguards({

@@ -148,6 +148,24 @@ describe('detectSafeguards: context budget', () => {
       ['generateText({ providerOptions: { ollama: { num_ctx: 8192 } } });'],
       'num_ctx@2',
     ],
+    [
+      'a budget const used as the prompt',
+      [
+        'async function f(x) {',
+        '  const p = truncateToTokens(x, 4000);',
+        '  return generateText({ prompt: p });',
+        '}',
+      ],
+      'truncateToTokens@3',
+    ],
+    [
+      'an awaited budget const inside the messages',
+      [
+        'const m = await trimToBudget(history);',
+        'generateText({ messages: [...m, last] });',
+      ],
+      'trimToBudget@2',
+    ],
   ])('finds %s', (_label, lines, form) => {
     expect(budget(...lines)).toEqual([true, [form]]);
   });
@@ -156,6 +174,17 @@ describe('detectSafeguards: context budget', () => {
     [
       'maxOutputTokens alone',
       ['generateText({ maxOutputTokens: 500, prompt });'],
+    ],
+    [
+      'a budget const not used in the call',
+      ['const p = truncateToTokens(x);', 'generateText({ prompt: raw });'],
+    ],
+    [
+      'a budget const in another function',
+      [
+        'function g() { const p = capJson(x); }',
+        'generateText({ prompt: p });',
+      ],
     ],
   ])('does not count %s', (_label, lines) => {
     expect(budget(...lines)).toEqual([false, []]);
