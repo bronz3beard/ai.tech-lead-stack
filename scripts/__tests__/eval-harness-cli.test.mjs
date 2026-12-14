@@ -1,5 +1,6 @@
 // E1i: the eval-harness CLI through its wrapper, with only PATH and HOME set
-// (LR3: the mode line on stderr; usage errors exit 2).
+// (LR3: the mode line on stderr; usage and ladder errors exit 2, a ladder with
+// no active rung exits 3).
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -15,11 +16,17 @@ fs.writeFileSync(
   "import { generateText } from 'ai';\nexport const go = (model) => generateText({ model });\n"
 );
 
+const seed = JSON.parse(
+  fs.readFileSync(path.join(repoRoot, '.ai/control-ladder.json'), 'utf8')
+);
+const ladder = path.join(target, 'ladder.json');
+fs.writeFileSync(ladder, JSON.stringify(seed));
 after(() => fs.rmSync(target, { recursive: true, force: true }));
 
-/** Runs the wrapper from the stack root against the temp target repo. */
+/** Runs the wrapper from the stack root against the temp repo and ladder. */
 function run(...args) {
-  return spawnSync('bash', ['scripts/eval-harness.sh', ...args], {
+  const own = args.includes('--ladder') ? [] : ['--ladder', ladder];
+  return spawnSync('bash', ['scripts/eval-harness.sh', ...args, ...own], {
     cwd: repoRoot,
     encoding: 'utf8',
     env: { PATH: process.env.PATH, HOME: process.env.HOME },
@@ -54,6 +61,30 @@ for (const [name, args, message] of [
     const r = run(...args, '--root', target);
     assert.equal(r.status, 2, r.stderr);
     assert.match(r.stderr, message);
+    assert.equal(r.stdout, '');
+  });
+}
+
+test('a ladder with no active rung exits 3', () => {
+  const file = path.join(target, 'no-active.json');
+  const rungs = seed.rungs.filter((r) => r.status === 'proposed');
+  fs.writeFileSync(file, JSON.stringify({ ...seed, rungs }));
+  const r = run('inventory', '--root', target, '--ladder', file);
+  assert.equal(r.status, 3, r.stderr);
+  assert.match(r.stderr, /no active rungs; run H1/);
+  assert.equal(r.stdout, '');
+});
+
+for (const [name, text] of [
+  ['an invalid', JSON.stringify({ version: 1 })],
+  ['a non-JSON', '{'],
+]) {
+  test(`${name} ladder exits 2`, () => {
+    const file = path.join(target, 'bad.json');
+    fs.writeFileSync(file, text);
+    const r = run('inventory', '--root', target, '--ladder', file);
+    assert.equal(r.status, 2, r.stderr);
+    assert.match(r.stderr, /^ladder: /m);
     assert.equal(r.stdout, '');
   });
 }
