@@ -1,6 +1,8 @@
 import {
   MAX_EVIDENCE_CHARS,
+  MAX_FINDINGS,
   auditFindingSchema,
+  findingsFileSchema,
 } from '../audit-finding-schema';
 
 const finding = {
@@ -37,5 +39,41 @@ describe('auditFindingSchema', () => {
     expect(okFinding({ ...finding, evidence: long })).toBe(false);
     expect(okFinding({ ...finding, severity: 'blocker' })).toBe(false);
     expect(okFinding({ ...finding, kind: 'guess' })).toBe(false);
+  });
+});
+
+const file = (findings: object[] = [finding], extra: object = {}) => ({
+  schemaVersion: 1,
+  source: 'security-audit',
+  generatedAt: '2026-12-13T10:00:00Z',
+  findings,
+  ...extra,
+});
+const ok = (value: object) => findingsFileSchema.safeParse(value).success;
+
+describe('findingsFileSchema', () => {
+  it('accepts a valid file, and an empty one ("ran, found nothing")', () => {
+    expect(ok(file())).toBe(true);
+    expect(ok(file([]))).toBe(true);
+  });
+
+  it('rejects an unknown key, an invalid finding or schema version 2', () => {
+    expect(ok(file([finding], { extra: 1 }))).toBe(false);
+    expect(ok(file([{ ...finding, extra: 1 }]))).toBe(false);
+    expect(ok(file([finding], { schemaVersion: 2 }))).toBe(false);
+  });
+
+  it("rejects a duplicate id, and a finding whose source is not the file's", () => {
+    expect(ok(file([finding, { ...finding }]))).toBe(false);
+    expect(ok(file([{ ...finding, source: 'clean-code' }]))).toBe(false);
+  });
+
+  it(`caps the file at ${MAX_FINDINGS} findings`, () => {
+    const many = Array.from({ length: MAX_FINDINGS + 1 }, (_, i) => ({
+      ...finding,
+      id: `sec-${i}`,
+    }));
+    expect(ok(file(many))).toBe(false);
+    expect(ok(file(many.slice(0, MAX_FINDINGS)))).toBe(true);
   });
 });
