@@ -21,6 +21,22 @@ const SHELL_OR_NET = new Set(
   ['child_process', 'http', 'https', 'net'].flatMap((m) => [m, `node:${m}`])
 );
 
+/** `fetch(…)`, `globalThis.fetch(…)` or `window.fetch(…)`. */
+const GLOBALS = new Set([null, 'globalThis', 'window']);
+
+/** Default imports of the fs modules (`import fs from 'node:fs'`), which act
+ * as namespaces; `importsOf` does not record default bindings. */
+function fsDefaults(sf: ts.SourceFile): string[] {
+  return sf.statements.flatMap((s) =>
+    ts.isImportDeclaration(s) &&
+    ts.isStringLiteral(s.moduleSpecifier) &&
+    FS_MODULES.has(s.moduleSpecifier.text) &&
+    s.importClause?.name
+      ? [s.importClause.name.text]
+      : []
+  );
+}
+
 const RISKY_SEGMENTS = new Set(['auth', 'payments', 'billing', 'migrations']);
 const PRISMA_WRITES = new Set(['create', 'update', 'delete', 'upsert']);
 
@@ -43,7 +59,7 @@ export function signalsIn(sf: ts.SourceFile): BlastSignal[] {
   const file = sf.fileName;
   const out: BlastSignal[] = [];
   const fsNames = new Map<string, string>();
-  const fsNamespaces = new Set<string>();
+  const fsNamespaces = new Set<string>(fsDefaults(sf));
   for (const ref of importsOf(sf)) {
     if (SHELL_OR_NET.has(ref.specifier))
       out.push({ level: 2, signal: `import ${ref.specifier}`, file });
@@ -52,7 +68,7 @@ export function signalsIn(sf: ts.SourceFile): BlastSignal[] {
     for (const n of ref.named) fsNames.set(n.local, n.imported);
   }
   for (const { callee, receiver } of callsOf(sf)) {
-    if (callee === 'fetch' && receiver === null)
+    if (callee === 'fetch' && GLOBALS.has(receiver))
       out.push({ level: 2, signal: 'fetch', file });
     const fsName =
       receiver === null

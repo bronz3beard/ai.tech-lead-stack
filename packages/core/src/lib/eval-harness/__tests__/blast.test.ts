@@ -32,7 +32,18 @@ describe('blast', () => {
       ["import { spawn } from 'node:child_process';"],
       [2, ['2:import node:child_process']],
     ],
+    [
+      'a file write (default import)',
+      ["import fs from 'node:fs';", 'fs.writeFileSync(p, s);'],
+      [1, ['1:fs writeFileSync']],
+    ],
     ['a fetch call', ['await fetch(url);'], [2, ['2:fetch']]],
+    [
+      'a globalThis.fetch call',
+      ['await globalThis.fetch(u);'],
+      [2, ['2:fetch']],
+    ],
+    ['a window.fetch call', ['await window.fetch(u);'], [2, ['2:fetch']]],
     [
       'an https import',
       ["import https from 'node:https';"],
