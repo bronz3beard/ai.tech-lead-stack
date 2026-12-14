@@ -137,6 +137,32 @@ describe('LR7 requirements', () => {
       'LR7-schema-tools',
     ]);
   });
+
+  it('applies to a dynamic provider with a local candidate', () => {
+    const provider: Touchpoint['provider'] = {
+      name: 'mcp-client',
+      locality: 'dynamic',
+      candidates: [{ name: 'ollama', locality: 'local' }],
+      evidence: 'x',
+    };
+    expect(unmet(tool({ provider, hasRetry: false }))).toEqual(['LR7-retry']);
+  });
+
+  it('applies to small cloud models only', () => {
+    const cloud = {
+      name: 'anthropic',
+      locality: 'cloud',
+      evidence: 'x',
+    } as const;
+    const lr7 = (modelId: string) =>
+      requiredFor({
+        touchpoint: tool({ provider: cloud, modelId }),
+        ladder: ladder(),
+      }).lr7.length;
+    expect(lr7('claude-opus-5-5')).toBe(0);
+    expect(lr7('claude-haiku-4-5')).toBe(3);
+    expect(lr7('llama3.1:8b')).toBe(3);
+  });
 });
 
 describe('isSmallModel', () => {});

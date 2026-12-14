@@ -74,9 +74,17 @@ export function isSmallModel(modelId: string | null): boolean {
   return size !== null && Number(size[1]) <= 14;
 }
 
-/** LR7 applies to local models. */
-function lr7Applies({ provider }: Touchpoint): boolean {
-  return provider.locality === 'local';
+/** LR7 applies to local models, dynamic ones that may be local, and small
+ * models named in code. */
+function lr7Applies({ provider, modelId }: Touchpoint): boolean {
+  if (provider.locality === 'local') return true;
+  const candidates = provider.candidates ?? [];
+  if (
+    provider.locality === 'dynamic' &&
+    candidates.some((c) => c.locality === 'local')
+  )
+    return true;
+  return isSmallModel(modelId);
 }
 
 /** The LR7 checks, by id; retry only for structured or tool output. */
