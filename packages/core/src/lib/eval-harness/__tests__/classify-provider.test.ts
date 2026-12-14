@@ -1,5 +1,5 @@
 import { parseSource } from '../ast';
-import { classifyProvider, factoriesIn } from '../classify-provider';
+import { classifyProvider, factoriesIn, modelIdOf } from '../classify-provider';
 import { detectSdkCalls } from '../detect-sdk-calls';
 
 const candidates = [{ name: 'anthropic' as const, locality: 'cloud' as const }];
@@ -103,5 +103,31 @@ describe('factoriesIn', () => {
       { name: 'openai', locality: 'cloud' },
       { name: 'openai-compatible', locality: 'local' },
     ]);
+  });
+});
+
+describe('modelIdOf', () => {
+  it.each([
+    ['a factory call', "anthropic('claude-opus-5-5')", 'claude-opus-5-5'],
+    ['a member factory call', "google.chat('gemini-3')", 'gemini-3'],
+    ['a createX call', "createOpenAI({})('gpt-5')", 'gpt-5'],
+    ['a string', "'gemma4:31b'", 'gemma4:31b'],
+    ['a template without substitutions', '`gpt-5`', 'gpt-5'],
+    ['an identifier', 'model', null],
+    ['a factory call with a variable', 'anthropic(id)', null],
+    ['a non-factory call with a string', "resolveModel('gpt-5')", null],
+  ])('reads the literal model id from %s', (_label, model, expected) => {
+    const sf = parseSource({
+      path: 'src/a.ts',
+      text: [
+        "import { generateText } from 'ai';",
+        "import { anthropic } from '@ai-sdk/anthropic';",
+        "import { google } from '@ai-sdk/google';",
+        "import { createOpenAI } from '@ai-sdk/openai';",
+        `generateText({ model: ${model} });`,
+      ].join('\n'),
+    });
+    const [{ call }] = detectSdkCalls(sf);
+    expect(modelIdOf({ sf, call })).toBe(expected);
   });
 });

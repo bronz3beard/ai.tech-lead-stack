@@ -119,6 +119,31 @@ export function classifyProvider({
   };
 }
 
+const literalText = (node: ts.Node | undefined) =>
+  node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
+    ? node.text
+    : null;
+
+/**
+ * The model id written in code at the call: `model: 'id'`, or a string passed
+ * to a recognised provider factory (`anthropic('id')`, `createOpenAI(…)('id')`).
+ * Anything chosen at run time, or passed to another function, is null.
+ */
+export function modelIdOf({
+  sf,
+  call,
+}: {
+  sf: ts.SourceFile;
+  call: ts.CallExpression;
+}): string | null {
+  const model = argProp(call, 'model');
+  if (model && ts.isCallExpression(model))
+    return factoryOf(sf, model.expression)
+      ? literalText(model.arguments[0])
+      : null;
+  return literalText(model);
+}
+
 /** Sorted by name then locality, without repeats (the schema's order). */
 export function sortCandidates(cs: Candidate[]): Candidate[] {
   const byKey = new Map(cs.map((c) => [`${c.name}\u0000${c.locality}`, c]));
