@@ -14,6 +14,7 @@ import {
 } from '../src/lib/control-ladder/control-ladder-schema';
 import { ownersOf } from '../src/lib/control-ladder/codeowners';
 import { readBaseline } from '../src/lib/control-ladder/git-baseline';
+import { assertInteractive } from '../src/lib/control-ladder/ladder-actions';
 import {
   checkLadderChange,
   checkTransitionAuthor,
@@ -141,8 +142,17 @@ function parseAction(action: Action, args: string[]) {
   return { ...values, id: positionals[0] };
 }
 
+/** Arguments, then the terminal check, before the ladder is read. */
 async function act(action: Action, args: string[]): Promise<void> {
   parseAction(action, args);
+  try {
+    assertInteractive({
+      stdinIsTTY: process.stdin.isTTY === true,
+      stdoutIsTTY: process.stdout.isTTY === true,
+    });
+  } catch (error) {
+    throw new ExitError(1, [(error as Error).message]);
+  }
   throw new ExitError(2, [`${action} is wired up in the next slice`]);
 }
 

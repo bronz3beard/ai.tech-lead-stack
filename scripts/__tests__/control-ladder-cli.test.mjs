@@ -16,7 +16,8 @@ function run(...args) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ladder-cli-'));
   const file = path.join(dir, 'ladder.json');
   fs.copyFileSync(seed, file);
-  const script = ['scripts/control-ladder.sh', ...args, '--file', file];
+  const own = args.includes('--file') ? [] : ['--file', file];
+  const script = ['scripts/control-ladder.sh', ...args, ...own];
   const r = spawnSync('bash', script, {
     cwd: repoRoot,
     encoding: 'utf8',
@@ -31,11 +32,15 @@ for (const args of [
   ['activate', 'CL-TYPE'],
   ['retire', 'CL-TYPE', '--reason', 'x'],
 ]) {
-  test(`valid ${args[0]} arguments reach the action`, () => {
+  test(`${args[0]} refuses without a terminal, before reading the ladder`, () => {
     const r = run(...args);
-    assert.equal(r.status, 2, r.stderr);
-    assert.match(r.stderr, /is wired up in the next slice/);
+    assert.equal(r.status, 1, r.stderr);
+    assert.match(r.stderr, /needs a terminal you opened yourself/);
     assert.equal(r.same, true);
+    const missing = path.join(os.tmpdir(), `no-ladder-${process.pid}.json`);
+    const m = run(...args, '--file', missing); // a read first would exit 2
+    assert.equal(m.status, 1, m.stderr);
+    assert.match(m.stderr, /needs a terminal you opened yourself/);
   });
 }
 
