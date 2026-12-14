@@ -1,0 +1,20 @@
+import { graphFileSchema } from '../graph-schema';
+
+const minimal = {
+  schemaVersion: 1,
+  generatedAt: '2026-12-14T00:00:00Z',
+  mode: 'script-only',
+  ladder: { reviewedAt: '2026-12-12', active: [], proposed: [], retired: [] },
+  sources: [],
+  aiImpact: null,
+  couldNotSee: [],
+};
+
+describe('graphFileSchema', () => {
+  it('accepts a minimal graph and rejects unknown keys', () => {
+    expect(graphFileSchema.safeParse(minimal).success).toBe(true);
+    expect(graphFileSchema.safeParse({ ...minimal, extra: 1 }).success).toBe(
+      false
+    );
+  });
+});
