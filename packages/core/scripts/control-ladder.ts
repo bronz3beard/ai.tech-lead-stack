@@ -25,8 +25,11 @@ import {
 } from '../src/lib/control-ladder/ladder-file';
 
 const stackRoot = fileURLToPath(new URL('../../..', import.meta.url));
-const USAGE =
-  'usage: control-ladder validate (--base-ref <ref> | --base-file <path>) [--file <path>] [--today YYYY-MM-DD] [--pr-author <login> [--codeowners <path>]]';
+const USAGE = [
+  'usage: control-ladder validate (--base-ref <ref> | --base-file <path>) [--file <path>] [--today YYYY-MM-DD] [--pr-author <login> [--codeowners <path>]]',
+  '       control-ladder activate <id> [--file <path>] [--today YYYY-MM-DD]',
+  '       control-ladder retire <id> --reason <text> [--file <path>] [--today YYYY-MM-DD]',
+].join('\n');
 const file = {
   type: 'string',
   default: path.join(stackRoot, LADDER_REPO_PATH),
@@ -35,6 +38,8 @@ const today = {
   type: 'string',
   default: new Date().toISOString().slice(0, 10),
 } as const;
+
+type Action = 'activate' | 'retire';
 
 /** An expected failure: exit 1 prints `::error` annotations, exit 2 plain text. */
 class ExitError extends Error {
@@ -113,6 +118,34 @@ function checkToday(value: string) {
   }
 }
 
+/** `<id>`, and for retire a non-blank `--reason`; anything else is exit 2. */
+function parseAction(action: Action, args: string[]) {
+  let parsed;
+  try {
+    const options = { file, today, reason: { type: 'string' } } as const;
+    parsed = parseArgs({ args, options, allowPositionals: true });
+  } catch (error) {
+    throw new ExitError(2, [(error as Error).message, USAGE]);
+  }
+  const { positionals, values } = parsed;
+  if (positionals.length !== 1) {
+    throw new ExitError(2, [`${action} takes one rung id`, USAGE]);
+  }
+  if (action === 'retire' && !values.reason?.trim()) {
+    throw new ExitError(2, ['retire needs --reason <text>', USAGE]);
+  }
+  if (action === 'activate' && values.reason !== undefined) {
+    throw new ExitError(2, ['activate takes no --reason', USAGE]);
+  }
+  checkToday(values.today);
+  return { ...values, id: positionals[0] };
+}
+
+async function act(action: Action, args: string[]): Promise<void> {
+  parseAction(action, args);
+  throw new ExitError(2, [`${action} is wired up in the next slice`]);
+}
+
 async function validate(args: string[]): Promise<void> {
   const values = parseOptions(args);
   checkToday(values.today);
@@ -152,8 +185,10 @@ async function validate(args: string[]): Promise<void> {
 
 const [command, ...rest] = process.argv.slice(2);
 try {
-  if (command !== 'validate') throw new ExitError(2, [USAGE]);
-  await validate(rest);
+  if (command === 'validate') await validate(rest);
+  else if (command === 'activate' || command === 'retire') {
+    await act(command, rest);
+  } else throw new ExitError(2, [USAGE]);
 } catch (error) {
   const failure =
     error instanceof ExitError ? error : new ExitError(2, [String(error)]);
