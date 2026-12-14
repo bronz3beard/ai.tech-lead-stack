@@ -92,6 +92,15 @@ export function assertInteractive({
   }
 }
 
+/** The CLI exit code for a failed action: a system read or write failure (it
+ * has a numeric `errno`) is an environment error, 2; anything else, such as a
+ * refused rule, a schema failure or a closed prompt, is 1. */
+export function actionExitCode(error: unknown): 1 | 2 {
+  return typeof (error as { errno?: unknown } | null)?.errno === 'number'
+    ? 2
+    : 1;
+}
+
 /**
  * Applies `action` to the rung `id` in `file` after the owner types the id back.
  * The change is computed (and refused) before asking; any other answer writes

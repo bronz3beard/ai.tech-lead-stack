@@ -1,8 +1,15 @@
-import { copyFile, mkdtemp, readFile } from 'node:fs/promises';
+import {
+  chmod,
+  copyFile,
+  mkdtemp,
+  readFile,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { runLadderAction } from '../ladder-actions';
+import { actionExitCode, runLadderAction } from '../ladder-actions';
+import { LadderSchemaError } from '../ladder-file';
 
 const FIXTURE = path.join(__dirname, 'fixtures', 'ladder-three-statuses.json');
 
@@ -54,5 +61,51 @@ describe('runLadderAction', () => {
     ).rejects.toThrow('reason');
     expect(ask).not.toHaveBeenCalled();
     expect(await readFile(file, 'utf8')).toBe(before);
+  });
+});
+
+describe('actionExitCode', () => {
+  /** The error a rejected action produced. */
+  const failure = (action: Promise<boolean>) =>
+    action.then(
+      () => new Error('resolved'),
+      (error: unknown) => error
+    );
+
+  it('is 2 when reading or writing the file fails', async () => {
+    const { file, args } = await setup();
+    const dir = path.dirname(file);
+    const missing = path.join(dir, 'missing.json');
+    const action = { ...args, action: 'activate' } as const;
+    expect(
+      actionExitCode(
+        await failure(runLadderAction({ ...action, file: missing }))
+      )
+    ).toBe(2);
+    await chmod(dir, 0o555); // the write of ladder.json.tmp fails: EACCES
+    const unwritable = await failure(runLadderAction(action));
+    await chmod(dir, 0o755);
+    expect((unwritable as NodeJS.ErrnoException).code).toBe('EACCES');
+    expect(actionExitCode(unwritable)).toBe(2);
+  });
+
+  it('is 1 for a refusal, a schema failure or a closed prompt', async () => {
+    const { file, args } = await setup();
+    const refused = runLadderAction({
+      ...args,
+      id: 'CL-R',
+      action: 'activate',
+    });
+    expect(actionExitCode(await failure(refused))).toBe(1);
+    await writeFile(file, '{"version": 1}\n');
+    const broken = await failure(
+      runLadderAction({ ...args, action: 'activate' })
+    );
+    expect(broken).toBeInstanceOf(LadderSchemaError);
+    expect(actionExitCode(broken)).toBe(1);
+    const closed = Object.assign(new Error('readline was closed'), {
+      code: 'ERR_USE_AFTER_CLOSE',
+    });
+    expect(actionExitCode(closed)).toBe(1);
   });
 });
