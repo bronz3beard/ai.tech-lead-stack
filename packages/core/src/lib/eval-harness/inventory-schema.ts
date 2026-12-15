@@ -8,6 +8,14 @@ import { repoPath } from '../findings/audit-finding-schema';
 
 export const INVENTORY_SCHEMA_VERSION = 1;
 
+export const stackLanguageSchema = z.strictObject({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  files: z.number().int().min(0),
+  manifests: z.array(repoPath),
+  scanned: z.boolean(),
+});
+
 export const touchpointClassSchema = z.enum([
   'text-generation',
   'structured-output',
@@ -126,6 +134,7 @@ export const inventoryFileSchema = z
   });
 
 export type Touchpoint = z.infer<typeof touchpointSchema>;
+export type StackLanguage = z.infer<typeof stackLanguageSchema>;
 export type TouchpointClass = z.infer<typeof touchpointClassSchema>;
 export type Provider = z.infer<typeof providerSchema>;
 export type InventoryFile = z.infer<typeof inventoryFileSchema>;

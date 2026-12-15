@@ -7,6 +7,8 @@
  */
 import path from 'node:path';
 
+import type { StackLanguage } from '../eval-harness/inventory-schema';
+
 /** id | label | extensions | manifests (`*.x`: any name ending in `.x`) |
  * `scanned` when parsed for touchpoints. */
 const TABLE = `
@@ -40,14 +42,6 @@ export const SCANNED_EXTENSIONS: ReadonlySet<string> = new Set(
   LANGUAGES.filter((l) => l.scanned).flatMap((l) => l.extensions)
 );
 
-export interface StackLanguage {
-  id: string;
-  label: string;
-  files: number;
-  manifests: string[];
-  scanned: boolean;
-}
-
 const byCodeUnit = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const isManifest = (pattern: string, name: string) =>
   pattern.startsWith('*') ? name.endsWith(pattern.slice(1)) : name === pattern;
@@ -73,6 +67,13 @@ export function discoverStack(files: readonly string[]): StackLanguage[] {
   return found
     .filter((l) => l.files > 0 || l.manifests.length > 0)
     .sort((a, b) => b.files - a.files || byCodeUnit(a.id, b.id));
+}
+
+/** Up to three manifests, then how many more. */
+export function manifestText(manifests: readonly string[]): string {
+  if (!manifests.length) return 'no manifest';
+  const more = manifests.length > 3 ? ` +${manifests.length - 3} more` : '';
+  return `manifests: ${manifests.slice(0, 3).join(', ')}${more}`;
 }
 
 /** `Python 3 files (not scanned), TypeScript/JavaScript 1 file (scanned)`. */

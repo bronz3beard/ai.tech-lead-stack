@@ -1,6 +1,7 @@
 import {
   discoverStack,
   LANGUAGES,
+  manifestText,
   SCANNED_EXTENSIONS,
   stackLine,
 } from '../stack';
@@ -89,5 +90,12 @@ describe('discoverStack', () => {
       'Go 2 files (not scanned), TypeScript/JavaScript 1 file (scanned)'
     );
     expect(stackLine([])).toBe('no code files or manifests found');
+  });
+
+  it('lists up to three manifests, then how many more', () => {
+    expect(manifestText([])).toBe('no manifest');
+    expect(manifestText(['a', 'b', 'c', 'd', 'e'])).toBe(
+      'manifests: a, b, c +2 more'
+    );
   });
 });
