@@ -1,5 +1,5 @@
 /** The eval-harness CLI, run by `scripts/eval-harness.sh`. Exit codes: 0 ok,
- * 1 a model pass failed validation (`merge`),
+ * 1 a model pass failed validation (`merge`; fix it once, then it is dropped),
  * 2 usage or environment (bad command, flag, model class, `--now` or
  * `--max-bytes`; the ladder is unreadable, invalid or lacks a required-controls
  * rung; no `graph.json` to read; an unknown touchpoint), 3 the ladder has no active rungs, 41 the
@@ -10,7 +10,7 @@
  * full mode only: `pass-prompt <touchpointId>` writes one model-pass prompt and
  * `merge` validates the answers and rewrites `report.md` (LR5). No model,
  * network or child process (LR2). */
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -204,8 +204,15 @@ async function writePassPrompt(root: string, id: string, mode: string) {
   process.stdout.write(`prompt: ${file}\n`);
 }
 
-/** Validates the pass files; when all are valid, rewrites `report.md` with
- * them. Exit 1 while a pass is failing. */
+/** A file's text, or `undefined` when it does not exist. */
+const readIfThere = (file: string) =>
+  readFile(file, 'utf8').catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return undefined;
+    throw error;
+  });
+
+/** Validates the pass files with the one-retry rule; on success rewrites
+ * `report.md` with the merged passes. Exit 1 while a pass is failing. */
 async function mergeCommand(root: string, mode: string, kinds: Kinds) {
   const { graph, dir } = await passesOf(root, 'merge', mode);
   const all = await readdir(dir).catch((error: NodeJS.ErrnoException) => {
@@ -215,13 +222,29 @@ async function mergeCommand(root: string, mode: string, kinds: Kinds) {
   const names = all
     .filter((n) => n.endsWith('.json') && n !== 'attempts.json')
     .sort();
+  if (!names.length) fail(2, `merge: no pass files in ${dir}`);
+  const attemptsFile = path.join(dir, 'attempts.json');
+  let saved: unknown = {};
+  try {
+    saved = JSON.parse((await readIfThere(attemptsFile)) ?? '{}');
+  } catch (error) {
+    fail(2, `merge: invalid ${attemptsFile}: ${(error as Error).message}`);
+  }
+  const attempts = z
+    .record(z.string(), z.number().int().positive())
+    .safeParse(saved);
+  if (!attempts.success) fail(2, `merge: invalid ${attemptsFile}`);
   const files = await Promise.all(
     names.map(async (name) => ({
       name,
       text: await readFile(path.join(dir, name), 'utf8'),
     }))
   );
-  const r = mergePasses({ graph, files, attempts: {} });
+  const r = mergePasses({ graph, files, attempts: attempts.data });
+  for (const name of r.dropped) await rm(path.join(dir, name));
+  if (r.failed.length)
+    await writeFile(attemptsFile, `${JSON.stringify(r.attempts, null, 2)}\n`);
+  else await rm(attemptsFile, { force: true });
   const counts = `merged ${r.merged.length}, failed ${r.failed.length}, dropped ${r.dropped.length}`;
   process.stdout.write(`passes: ${counts}\n`);
   for (const f of r.failed)

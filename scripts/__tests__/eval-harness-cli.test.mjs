@@ -289,11 +289,33 @@ test('merge puts a valid pass in a model block and leaves no attempts file', () 
   assert.ok(!fs.existsSync(path.join(passesDir, 'attempts.json')));
 });
 
-test('merge rejects an invalid pass (exit 1) and adds no model block', () => {
+test('merge fails an invalid pass once (exit 1), then drops it (exit 0)', () => {
   const { file, body } = freshPass();
   fs.writeFileSync(file, JSON.stringify({ ...body, failureMode: 'a\nb' }));
-  const r = merge();
-  assert.equal(r.status, 1, r.stderr);
-  assert.match(r.stderr, /failureMode/);
-  assert.ok(!fs.readFileSync(reportFile, 'utf8').includes('<!-- model:'));
+  const first = merge();
+  assert.equal(first.status, 1, first.stderr);
+  assert.match(first.stderr, /failureMode/);
+  const attempts = path.join(passesDir, 'attempts.json');
+  assert.deepEqual(JSON.parse(fs.readFileSync(attempts, 'utf8')), {
+    [path.basename(file)]: 1,
+  });
+  const second = merge();
+  assert.equal(second.status, 0, second.stderr);
+  assert.ok(!fs.existsSync(file) && !fs.existsSync(attempts));
+  const report = fs.readFileSync(reportFile, 'utf8');
+  assert.ok(!report.includes('<!-- model:'));
+  assert.match(report, /dropped after one retry.*\.json/);
 });
+
+for (const [name, cls, message] of [
+  ['merge in script-only mode', 'small', /full mode only/],
+  ['merge with no pass files', 'large', /no pass files/],
+]) {
+  test(`${name} exits 2`, () => {
+    fs.rmSync(passesDir, { recursive: true, force: true });
+    assert.equal(run('run', '--root', target, '--now', NOW).status, 0);
+    const r = merge(cls);
+    assert.equal(r.status, 2, r.stderr);
+    assert.match(r.stderr, message);
+  });
+}
