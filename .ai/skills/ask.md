@@ -99,9 +99,10 @@ write-capable skill (the Developer Path). `ask` never crosses over.
   - Reading `.ai/skills/` or `.agents/workflows/` via `view_file`/`grep_search`
     (including with `IsSkillFile: true`) is a boundary violation — it bypasses
     telemetry. This restriction is about **skill files only**.
-- **Action:** Identify the project's language, framework, and patterns.
-- **Target files:** `package.json`, `tsconfig.json`, `pyproject.toml`, or the
-  equivalent manifest.
+- **Stack:** call the MCP `discover_stack` tool once and use its result as the
+  stack (reuse a result already in this conversation); never infer the stack by
+  reading files yourself. If the tool is missing, say so and stop.
+- **Action:** Identify the project's framework and patterns.
 - **Guardrail:** Diagnosis before Advice. Never assume an implementation pattern
   without verifying the existing codebase first.
 
