@@ -44,13 +44,13 @@ class picks it, below), then checks the ladder before it runs the command.
 run's clock, so the same input and `--now` give byte-identical `graph.json` and
 `report.md`.
 
-| Exit | Meaning                                                                                                                                                                                                                                                                                                                               |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`  | Done.                                                                                                                                                                                                                                                                                                                                 |
-| `1`  | `merge`: a model pass failed validation. Fix that file once and run `merge` again.                                                                                                                                                                                                                                                    |
-| `2`  | Usage or environment: a bad command, flag, model class, `--now` or `--max-bytes`; a ladder that is unreadable, invalid or lacks a rung the required-controls table names; no `graph.json` yet; an unknown touchpoint, or one outside the top five for a pass; a missing answer or pass file; a full-mode command in script-only mode. |
-| `3`  | The ladder has no active rung. The owner activates rungs ([control ladder](control-ladder.md)).                                                                                                                                                                                                                                       |
-| `41` | The output cannot fit `--max-bytes` even with every droppable list empty.                                                                                                                                                                                                                                                             |
+| Exit | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`  | Done.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `1`  | `merge`: a model pass failed validation. Fix that file once and run `merge` again.                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `2`  | Usage or environment. Any command: a bad command, flag or model class; a ladder that is unreadable or invalid. `run`: a bad `--now`, or a ladder without a rung the required-controls table names. `summary`, `show`: a bad `--max-bytes`. `summary`, `show` and the full-mode commands: no `graph.json` yet. `show`: an unknown touchpoint; `pass-prompt`, `pass-wrap`: one outside the top five. A missing answer file (`pass-wrap`) or no pass files (`merge`). A full-mode command in script-only mode. |
+| `3`  | The ladder has no active rung. The owner activates rungs ([control ladder](control-ladder.md)).                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `41` | The output cannot fit `--max-bytes` even with every droppable list empty.                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 ## How it works
 
@@ -72,3 +72,65 @@ flowchart LR
 `run-harness.ts` runs the left side for `run`;
 `packages/core/scripts/eval-harness.ts` is the CLI. The library is
 `packages/core/src/lib/eval-harness/`.
+
+## Touchpoints
+
+`walk.ts` reads code (`.ts .tsx .mts .cts .js .mjs .cjs`) and prompt files under
+`--root`, sorted, without following symlinks, and skips `node_modules`, `.git`,
+`dist`, `build`, `.next`, `coverage`, `out` and `.turbo`. Test files
+(`__tests__/`, `*.test.*`, `*.spec.*`) and `package.json` files are kept apart
+for the control joins. Files in `.py .go .rb .java .kt .rs .cs .php .swift` are
+only counted, under "what I could not see"; other types are ignored. Code is
+read from its syntax tree; there is no type checker.
+
+| Class               | Found when                                                                                                                                                                                               | Id                                        |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `text-generation`   | `generateText` or `streamText` imported from `ai`, with no `output`, `schema` or `tools` key                                                                                                             | `<file>#<callee>:<n>`                     |
+| `structured-output` | `generateObject` or `streamObject`, or a call above with `output` or `schema`                                                                                                                            | `<file>#<callee>:<n>`                     |
+| `tool-use`          | a call above with a `tools` key (it wins over `output`/`schema`)                                                                                                                                         | `<file>#<callee>:<n>`                     |
+| `embedding`         | `embed` or `embedMany` from `ai`; or a plain `fetch(…)` call (not `window.fetch`) whose URL (a literal, or `process.env.X \|\| '<literal>'`, directly or through one `const`) contains `/api/embeddings` | `<file>#<callee>:<n>`, `<file>#fetch:<n>` |
+| `agent-cli`         | an array literal starting with `codex`, `claude`, `gemini`, `agy` or `ollama` that contains `exec`, `-p`, `--print` or `run`                                                                             | `<file>#agent-cli:<cli>:<n>`              |
+| `mcp-tool-surface`  | a `setRequestHandler(CallToolRequestSchema, …)` call                                                                                                                                                     | `<file>#mcp-tools:1`                      |
+| `prompt`            | a markdown file at `.ai/skills/*.md`, `.ai/*-skills/*.md`, `.claude/skills/*/SKILL.md` or `.claude/agents/*.md` whose leading `---` block is YAML with a string `name`                                   | `<file>#prompt:<name>`                    |
+
+`<n>` counts that callee in the file. **Provider and locality** come from the
+call site only: `anthropic`, `google` and `openai` models (or their `createX`
+factories) from `@ai-sdk/*` are `cloud`; `createOpenAI({ baseURL })` is
+`openai-compatible`, `local` when the URL is a `localhost`/`127.0.0.1` literal
+or `process.env.LOCAL_MODEL_ENDPOINT`/`OLLAMA_URL`, otherwise `unknown`. The
+embeddings `fetch` is `ollama`/`local`. Agent CLIs map `codex`, `claude`,
+`gemini`/`agy` to `cloud` and `ollama` to `local`; the MCP surface is
+`mcp-client`/`dynamic`; a prompt is `agent-host`/`dynamic` with candidates from
+its frontmatter `targets`. A model passed in from elsewhere is `dynamic`, with
+every provider that has a factory call in the tree as a candidate. `modelId` is
+the string literal in the call's `model` property, or the one given to a
+recognised provider factory there; otherwise `null`.
+
+**Safeguards** (LR7), read from the call and its enclosing function: `hasRetry`
+is a `experimental_repairText`/`experimental_repairToolCall` key, a loop that
+wraps the call in its own `try` or parses the call's own result, or a
+`pRetry`/`retry`/`withRetry`/`backoff` callback; `hasContextBudget` is
+`providerOptions.ollama.num_ctx`, or a `const` from `countTokens`,
+`estimateTokens`, `truncate`, `truncateToTokens`, `trimToBudget`, `fitToContext`
+or `capJson` used in `prompt`, `messages` or `system`. `maxOutputTokens` caps
+output, not context, so it never counts.
+
+**Blast radius**, from the touchpoint's own file (for the MCP surface, also the
+files it imports): `0` none, `1` file writes from `fs`, `2` `child_process`,
+`http(s)`, `net` or a `fetch`, `3` a Prisma write or an `auth`, `payments`,
+`billing` or `migrations` path segment. For a prompt it is `2` with `mcp` in its
+`modes`, `1` with `write`.
+
+**Detector limits.** Every report prints this table; each row is pinned by a
+test.
+
+| Detector          | Known misses                                                                                       | Known false positives                                                                 |
+| ----------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| SDK calls         | a wrapper that re-exports `generateText` under another name                                        | none known: the callee must be imported from `ai`                                     |
+| Provider          | factories created in another file and passed in (reported `dynamic`)                               | a `baseURL` env name outside the fixed list (reported `unknown`, never `local`)       |
+| Raw HTTP          | model hosts other than the embeddings path; a URL in a `let`, parameter, property or concatenation | a non-model service on the same path                                                  |
+| Agent CLI         | commands built by string concatenation                                                             | an array that is printed, not spawned                                                 |
+| Prompts           | prompt files outside the fixed globs                                                               | a markdown file with `name` frontmatter that is not a prompt                          |
+| Safeguards        | retries or budgets implemented under other names                                                   | a listed name that does not actually bound the input                                  |
+| Small-model class | small models outside the fixed patterns, and any model chosen at run time                          | a large model whose id contains a listed word                                         |
+| CI gate           | runners outside the fixed list                                                                     | the runner in a pull_request step need not be the one that runs the touchpoint's test |
