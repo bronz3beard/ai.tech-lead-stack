@@ -26,7 +26,7 @@ const control = (rung: string) => ({
 });
 const graph = buildGraph({
   generatedAt: '2026-12-14T00:00:00.000Z',
-  inventory: { mode: 'full', notScanned: [] },
+  inventory: { mode: 'full', stack: [] },
   ladder: ladderV1,
   touchpoints: tps,
   controls: ['CL-TYPE', 'CL-GATE', 'CL-EVAL'].map(control),

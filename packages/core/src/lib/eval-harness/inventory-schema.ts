@@ -6,7 +6,8 @@ import { z } from 'zod';
 
 import { repoPath } from '../findings/audit-finding-schema';
 
-export const INVENTORY_SCHEMA_VERSION = 1;
+/** 2: `stack` (every language found) replaced `notScanned`. */
+export const INVENTORY_SCHEMA_VERSION = 2;
 
 export const stackLanguageSchema = z.strictObject({
   id: z.string().min(1),
@@ -106,13 +107,9 @@ export const inventoryFileSchema = z
     schemaVersion: z.literal(INVENTORY_SCHEMA_VERSION),
     mode: z.enum(['script-only', 'full']),
     touchpoints: z.array(touchpointSchema),
-    /** Files of other languages, counted, listed under "what I could not see". */
-    notScanned: z.array(
-      z.strictObject({
-        extension: z.string(),
-        count: z.number().int().positive(),
-      })
-    ),
+    /** Every language found (`stack.ts`); the unscanned ones are named
+     * under "what I could not see". */
+    stack: z.array(stackLanguageSchema),
   })
   .superRefine(({ touchpoints }, ctx) => {
     const seen = new Set<string>();

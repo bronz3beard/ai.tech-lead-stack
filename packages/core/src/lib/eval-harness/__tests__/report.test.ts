@@ -12,7 +12,7 @@ const control = (rung: string) => ({
 });
 const graph = buildGraph({
   generatedAt: '2026-12-14T00:00:00Z',
-  inventory: { mode: 'script-only', notScanned: [] },
+  inventory: { mode: 'script-only', stack: [] },
   ladder: ladderV1,
   touchpoints: [chat],
   controls: [control('CL-TYPE'), control('CL-EVAL')],

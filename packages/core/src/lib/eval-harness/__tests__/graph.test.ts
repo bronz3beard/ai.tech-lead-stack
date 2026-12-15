@@ -72,7 +72,7 @@ describe('buildGraph', () => {
   };
   const input = {
     generatedAt: '2026-12-14T00:00:00Z',
-    inventory: { mode: 'script-only' as const, notScanned: [] },
+    inventory: { mode: 'script-only' as const, stack: [] },
     ladder,
     touchpoints: [chat],
     controls,
