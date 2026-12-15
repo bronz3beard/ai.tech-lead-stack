@@ -89,20 +89,20 @@ the workflow name.
 
 ---
 
-name: workflow-clean-code-audit description: Clean Code Audit
+name: clean-code-audit description: Clean Code Audit
 
 ---
 
 // turbo
 
-1. **Phase 0: Tech-Stack Discovery (MANDATORY)**: Call the MCP `discover_stack`
-   tool and use its result as the stack.
-
-2. Call the tech-lead-stack.get_skills tool:
+1. **Phase 0: Skill Acquisition**: Call the tech-lead-stack.get_skills tool:
    - skillName: "clean-code"
    - projectName: "<YOUR_CURRENT_PROJECT_NAME>"
    - model: "<YOUR_MODEL_NAME>"
    - agent: "<YOUR_AGENT_NAME>"
+
+2. **Phase 1: Environment Discovery**: Call the MCP `discover_stack` tool once
+   and use its result as the stack.
 
 3. Follow its workflow to audit architecture and recommend SOLID improvements.
 
