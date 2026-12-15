@@ -3,6 +3,7 @@ import {
   LANGUAGES,
   manifestText,
   SCANNED_EXTENSIONS,
+  stackLanguageSchema,
   stackLine,
 } from '../stack';
 
@@ -96,6 +97,16 @@ describe('discoverStack', () => {
     expect(manifestText([])).toBe('no manifest');
     expect(manifestText(['a', 'b', 'c', 'd', 'e'])).toBe(
       'manifests: a, b, c +2 more'
+    );
+  });
+});
+
+describe('stackLanguageSchema', () => {
+  it('accepts discovered languages and rejects unknown keys', () => {
+    const [python] = discoverStack(['a.py', 'pyproject.toml']);
+    expect(stackLanguageSchema.parse(python)).toEqual(python);
+    expect(stackLanguageSchema.safeParse({ ...python, x: 1 }).success).toBe(
+      false
     );
   });
 });

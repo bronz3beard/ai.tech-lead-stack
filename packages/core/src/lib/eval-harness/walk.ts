@@ -8,9 +8,12 @@
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
+import {
+  discoverStack,
+  SCANNED_EXTENSIONS,
+  type StackLanguage,
+} from '../stack/stack';
 import { isPromptPath } from './detect-prompts';
-import type { StackLanguage } from './inventory-schema';
-import { discoverStack, SCANNED_EXTENSIONS } from '../stack/stack';
 
 const SKIP_DIRS = new Set(
   [

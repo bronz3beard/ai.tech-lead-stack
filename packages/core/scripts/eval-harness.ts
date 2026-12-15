@@ -32,7 +32,6 @@ import {
   slugFor,
   wrapAnswer,
 } from '../src/lib/eval-harness/model-pass';
-import type { StackLanguage } from '../src/lib/eval-harness/inventory-schema';
 import { renderReport } from '../src/lib/eval-harness/report';
 import {
   OUTPUT_DIR,
@@ -40,7 +39,11 @@ import {
   runHarness,
   writeOutput,
 } from '../src/lib/eval-harness/run-harness';
-import { LANGUAGES, stackLine } from '../src/lib/stack/stack';
+import {
+  LANGUAGES,
+  type StackLanguage,
+  stackLine,
+} from '../src/lib/stack/stack';
 import {
   TOUCHPOINT_DROP_ORDER,
   touchpointView,

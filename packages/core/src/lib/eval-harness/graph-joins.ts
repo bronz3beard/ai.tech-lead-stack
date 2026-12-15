@@ -4,10 +4,10 @@
  * script could not see. Pure.
  */
 import type { AuditFinding } from '../findings/audit-finding-schema';
-import type { StackLanguage, Touchpoint } from './inventory-schema';
+import { manifestText, type StackLanguage } from '../stack/stack';
+import type { Touchpoint } from './inventory-schema';
 import { ENTRIES_DIR, type RetroEntry } from './retro-entries';
 import type { SourceStatus } from './sources';
-import { manifestText } from '../stack/stack';
 
 export const RETRO_SOURCE = 'retro-ledger';
 

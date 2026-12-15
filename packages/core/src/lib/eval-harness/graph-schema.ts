@@ -6,7 +6,8 @@
  */
 import { z } from 'zod';
 
-import { stackLanguageSchema, touchpointSchema } from './inventory-schema';
+import { stackLanguageSchema } from '../stack/stack';
+import { touchpointSchema } from './inventory-schema';
 import { gapSchema } from './scoring';
 
 /** 2: `stack`, every language found and whether it was scanned. */

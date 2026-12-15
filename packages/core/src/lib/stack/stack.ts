@@ -1,13 +1,26 @@
 /**
- * Stack discovery for eval-harness: the languages under `--root`, from file
- * extensions and manifest names only (no file is read). This table is the one
- * list of languages. Only `scanned` ones are parsed for touchpoints; every
- * other one is named in the output as not scanned, never skipped silently.
- * Pure and deterministic.
+ * Stack discovery, shared by the toolbox: the languages of a repository, from
+ * file extensions and manifest names only (no file is read). This table is the
+ * one list of languages and manifests; eval-harness, reflexion-loop and the
+ * `discover_stack` MCP tool all read it. `scanned` marks the languages
+ * eval-harness parses for touchpoints; it names every other one as not
+ * scanned, never skipped silently. Pure and deterministic.
  */
 import path from 'node:path';
 
-import type { StackLanguage } from '../eval-harness/inventory-schema';
+import { z } from 'zod';
+
+import { repoPath } from '../findings/audit-finding-schema';
+
+export const stackLanguageSchema = z.strictObject({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  files: z.number().int().min(0),
+  manifests: z.array(repoPath),
+  scanned: z.boolean(),
+});
+
+export type StackLanguage = z.infer<typeof stackLanguageSchema>;
 
 /** id | label | extensions | manifests (`*.x`: any name ending in `.x`) |
  * `scanned` when parsed for touchpoints. */

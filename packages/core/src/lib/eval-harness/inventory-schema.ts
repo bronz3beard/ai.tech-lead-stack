@@ -5,17 +5,10 @@
 import { z } from 'zod';
 
 import { repoPath } from '../findings/audit-finding-schema';
+import { stackLanguageSchema } from '../stack/stack';
 
 /** 2: `stack` (every language found) replaced `notScanned`. */
 export const INVENTORY_SCHEMA_VERSION = 2;
-
-export const stackLanguageSchema = z.strictObject({
-  id: z.string().min(1),
-  label: z.string().min(1),
-  files: z.number().int().min(0),
-  manifests: z.array(repoPath),
-  scanned: z.boolean(),
-});
 
 export const touchpointClassSchema = z.enum([
   'text-generation',
@@ -131,7 +124,6 @@ export const inventoryFileSchema = z
   });
 
 export type Touchpoint = z.infer<typeof touchpointSchema>;
-export type StackLanguage = z.infer<typeof stackLanguageSchema>;
 export type TouchpointClass = z.infer<typeof touchpointClassSchema>;
 export type Provider = z.infer<typeof providerSchema>;
 export type InventoryFile = z.infer<typeof inventoryFileSchema>;
