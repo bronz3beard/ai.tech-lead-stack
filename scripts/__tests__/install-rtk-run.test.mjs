@@ -45,3 +45,24 @@ test('through a linked .ai it passes every argument and the exit code', (t) => {
   assert.equal(result.stdout, '[run][a tool][--flag]');
   assert.equal(result.status, 3);
 });
+
+test('follows a relative link to the wrapper file itself', (t) => {
+  const stack = fakeStack(t);
+  const project = scratch(t, 'tls-project-');
+  fs.mkdirSync(path.join(project, '.ai'));
+  const target = path.relative(path.join(project, '.ai'), path.join(stack, '.ai/rtk-run'));
+  fs.symlinkSync(target, path.join(project, '.ai/rtk-run'));
+  assert.equal(run(project, ['list']).stdout, '[list]');
+});
+
+test('lead-clean removes it with the .ai link and keeps the stack copy', (t) => {
+  const project = scratch(t, 'tls-project-');
+  const home = scratch(t, 'tls-home-');
+  fs.symlinkSync(path.join(repoRoot, '.ai'), path.join(project, '.ai'));
+  assert.ok(fs.existsSync(path.join(project, '.ai/rtk-run')));
+  execFileSync('bash', [path.join(repoRoot, 'scripts/cleanup.sh'), project], {
+    env: { ...process.env, HOME: home },
+  });
+  assert.ok(!fs.existsSync(path.join(project, '.ai/rtk-run')));
+  assert.ok(fs.existsSync(wrapper));
+});
