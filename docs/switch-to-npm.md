@@ -187,9 +187,9 @@ If anything stops working, drag it back out and
 [tell us what happened](https://github.com/bronz3beard/ai.tech-lead-stack/issues).
 
 > **From now on,** there is nothing to update by hand: your apps start the
-> newest 1.x version each time. When `doctor` says your commands and skills are
-> from an older version, refresh them with `npx -y tech-lead-stack@latest init`.
-> Any you edited are left alone.
+> newest version of the same major release (2.x today) each time. When `doctor`
+> says your commands and skills are from an older version, refresh them with
+> `npx -y tech-lead-stack@latest init`. Any you edited are left alone.
 
 To remove it all later: `npx -y tech-lead-stack@latest uninstall` shows what it
 would remove, and `--apply` removes it. Your settings file and RTK are kept.

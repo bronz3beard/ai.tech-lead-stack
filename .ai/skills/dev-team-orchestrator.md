@@ -91,8 +91,9 @@ agent.
   files, and named config flags are known. The FIRST output after discovery MUST
   be the Phase 1 sizing scores, with no terminal command between discovery and
   sizing.
-- **Stack ID:** Inspect manifest/config (`package.json`, `tsconfig.json`, etc.)
-  for framework + conventions.
+- **Stack:** call `discover_stack` once (reuse an earlier result); never infer
+  it from files; if missing, say so and stop. Read a manifest it lists only to
+  learn the framework and conventions.
 - **Mission Frame:** Formulate a one-sentence mission statement and a success
   metric.
 - **Runtime-mode determination:** Confirm whether you are in a read-only chat or

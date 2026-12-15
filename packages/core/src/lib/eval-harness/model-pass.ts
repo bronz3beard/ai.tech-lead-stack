@@ -1,0 +1,194 @@
+/**
+ * Full-mode model passes (plan E3b; LR4, LR5). The script writes the exact
+ * prompt for each of the top five touchpoints; a model answers it as a plain
+ * completion with no tools; the answer is bound to that prompt by its SHA-256.
+ * Pure: no file, model or network access here.
+ */
+import { createHash } from 'node:crypto';
+
+import { z } from 'zod';
+
+import { capJson } from './cap';
+import type { GraphFile } from './graph-schema';
+import { TOUCHPOINT_DROP_ORDER, touchpointView } from './views';
+
+export const MODEL_PASS_SCHEMA_VERSION = 1;
+export const MAX_PASSES = 5;
+/** Bytes of touchpoint JSON in one prompt: the `show` default (LR4). */
+export const PROMPT_DATA_BYTES = 8000;
+
+const text = z
+  .string()
+  .regex(/^[^\r\n]{1,200}$/, 'one line of 1 to 200 characters')
+  .refine((s) => !/[a-z][a-z0-9+.-]*:\/\/|www\./i.test(s), 'no URL')
+  // The report wraps model text in HTML comment markers; text must not end them.
+  .refine((s) => !/<!--|--!?>/.test(s), 'no HTML comment marker');
+
+export const modelPassSchema = z.strictObject({
+  schemaVersion: z.literal(MODEL_PASS_SCHEMA_VERSION),
+  touchpointId: z.string().min(1),
+  promptSha256: z.string().regex(/^[0-9a-f]{64}$/),
+  failureMode: text,
+  whyNotDeterministic: text.optional(),
+});
+export type ModelPass = z.infer<typeof modelPassSchema>;
+
+export const sha256 = (s: string) =>
+  createHash('sha256').update(s, 'utf8').digest('hex');
+
+/** The first five distinct touchpoints in gap order, with their top gap. */
+export function passTargets(graph: GraphFile) {
+  const targets: { touchpointId: string; gap: GraphFile['gaps'][number] }[] =
+    [];
+  for (const gap of graph.gaps) {
+    if (targets.length === MAX_PASSES) break;
+    if (targets.some((t) => t.touchpointId === gap.touchpointId)) continue;
+    targets.push({ touchpointId: gap.touchpointId, gap });
+  }
+  return targets;
+}
+
+/** A file-name-safe, stable name for a touchpoint's prompt and pass files. */
+export function slugFor(touchpointId: string): string {
+  const safe = touchpointId.replace(/[^A-Za-z0-9._-]+/g, '-').slice(0, 80);
+  return `${safe}-${sha256(touchpointId).slice(0, 8)}`;
+}
+
+/** The complete prompt for one target touchpoint: fixed instructions plus its
+ * capped `show` JSON. Byte-identical for the same graph. */
+export function passPrompt({
+  graph,
+  touchpointId,
+}: {
+  graph: GraphFile;
+  touchpointId: string;
+}): string {
+  const target = passTargets(graph).find(
+    (t) => t.touchpointId === touchpointId
+  );
+  const view = touchpointView(graph, touchpointId);
+  if (!target || !view)
+    throw new Error(`${touchpointId} is not one of the top 5 gap touchpoints`);
+  const { gap } = target;
+  const keys = gap.deterministic
+    ? '{"failureMode": "..."}'
+    : '{"failureMode": "...", "whyNotDeterministic": "..."}';
+  return [
+    'You are rewording one gap found by eval-harness, a rule-based report.',
+    `Answer with exactly one JSON object of this shape and nothing else (no prose, no code fence, no tool calls): ${keys}`,
+    'Each value is one line, 1 to 200 characters, with no URL.',
+    `failureMode: what concretely goes wrong at touchpoint ${touchpointId} while ${gap.requirement} is missing, using only the data below. Template wording: "${gap.failureMode}"`,
+    ...(gap.deterministic
+      ? []
+      : [
+          `whyNotDeterministic: why ${gap.requirement} cannot be a deterministic check here. Template wording: "${gap.whyNotDeterministic}"`,
+        ]),
+    'Do not add, drop or re-rank gaps; do not invent facts that are not in the data.',
+    '',
+    'Data:',
+    capJson({
+      value: view,
+      maxBytes: PROMPT_DATA_BYTES,
+      dropOrder: TOUCHPOINT_DROP_ORDER,
+    }),
+    '',
+  ].join('\n');
+}
+
+/** The pass file text for a model's raw answer to `passPrompt`. The model
+ * cannot know its prompt's hash, so the script adds `schemaVersion`,
+ * `touchpointId` and `promptSha256` (overriding any the model wrote). An
+ * answer that is not exactly one JSON object is kept as is, so `merge`
+ * rejects it and counts the attempt: nothing is repaired. */
+export function wrapAnswer({
+  graph,
+  touchpointId,
+  answer,
+}: {
+  graph: GraphFile;
+  touchpointId: string;
+  answer: string;
+}): string {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(answer);
+  } catch {
+    return answer;
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed))
+    return answer;
+  const promptSha256 = sha256(passPrompt({ graph, touchpointId }));
+  const meta = { schemaVersion: MODEL_PASS_SCHEMA_VERSION, touchpointId };
+  return `${JSON.stringify({ ...parsed, ...meta, promptSha256 }, null, 2)}\n`;
+}
+
+/** One pass file checked against the script's prompt: the pass, or why it
+ * cannot be merged. */
+export function passErrors(
+  graph: GraphFile,
+  file: { name: string; text: string }
+): { pass?: ModelPass; errors: string[] } {
+  let json: unknown;
+  try {
+    json = JSON.parse(file.text);
+  } catch (error) {
+    return { errors: [`not JSON: ${(error as Error).message}`] };
+  }
+  const parsed = modelPassSchema.safeParse(json);
+  if (!parsed.success)
+    return {
+      errors: parsed.error.issues.map(
+        (i) => `${i.path.join('.') || '(root)'}: ${i.message}`
+      ),
+    };
+  const pass = parsed.data;
+  const id = pass.touchpointId;
+  const target = passTargets(graph).find((t) => t.touchpointId === id);
+  if (!target) return { errors: [`${id} is not one of the top 5 touchpoints`] };
+  const errors = [];
+  if (file.name !== `${slugFor(id)}.json`)
+    errors.push(`the pass for ${id} must be named ${slugFor(id)}.json`);
+  if (pass.promptSha256 !== sha256(passPrompt({ graph, touchpointId: id })))
+    errors.push(
+      `promptSha256 is not the hash of the script's prompt for ${id}`
+    );
+  if (pass.whyNotDeterministic !== undefined && target.gap.deterministic)
+    errors.push(
+      `whyNotDeterministic: ${target.gap.requirement} is deterministic`
+    );
+  if (pass.whyNotDeterministic === undefined && !target.gap.deterministic)
+    errors.push(
+      `whyNotDeterministic: required for ${target.gap.requirement}, which is not deterministic`
+    );
+  return errors.length ? { errors } : { pass, errors };
+}
+
+/** The one-retry rule (LR5). A file's first invalid result fails (attempts 1)
+ * and nothing merges; its second is dropped. `attempts` is empty once every
+ * pass is merged or dropped. Pure: the caller reads and deletes files. */
+export function mergePasses({
+  graph,
+  files,
+  attempts,
+}: {
+  graph: GraphFile;
+  files: readonly { name: string; text: string }[];
+  attempts: Readonly<Record<string, number>>;
+}) {
+  const valid: ModelPass[] = [];
+  const failed: { file: string; errors: string[] }[] = [];
+  const dropped: string[] = [];
+  for (const file of [...files].sort((x, y) => (x.name < y.name ? -1 : 1))) {
+    const { pass, errors } = passErrors(graph, file);
+    if (pass) valid.push(pass);
+    else if ((attempts[file.name] ?? 0) >= 1) dropped.push(file.name);
+    else failed.push({ file: file.name, errors });
+  }
+  const next = Object.fromEntries(failed.map((f) => [f.file, 1]));
+  return {
+    merged: failed.length ? [] : valid,
+    failed,
+    dropped,
+    attempts: next,
+  };
+}

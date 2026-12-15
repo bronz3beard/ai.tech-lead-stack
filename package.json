@@ -30,7 +30,7 @@
       "planning-expert": "cat .ai/skills/planning-expert.md",
       "pr-automator": "cat .ai/skills/pr-automator.md",
       "product-strategist": "cat .ai/skills/product-strategist.md",
-      "reflexion-loop": "npx tsx scripts/reflexion-loop.ts",
+      "reflexion-loop": "bash scripts/reflexion-loop.sh",
       "regression-bug-fix": "cat .ai/skills/regression-bug-fix.md",
       "retro-validate": "bash scripts/retro-validate.sh",
       "retro-gate": "bash scripts/retro-gate.sh",

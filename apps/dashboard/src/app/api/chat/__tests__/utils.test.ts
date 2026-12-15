@@ -383,3 +383,37 @@ describe('getChatTools — get_skill policy injection', () => {
     expect(res.content).toBe(content);
   });
 });
+
+describe('getChatTools — discover_stack', () => {
+  const run = (provider?: unknown) =>
+    (getChatTools(provider as never).discover_stack as any).execute({});
+
+  it("refuses when the chat has no project repository, never the server's files", async () => {
+    await expect(run()).resolves.toEqual({
+      error:
+        'discover_stack: this chat has no project repository to scan; connect the project to a GitHub repository.',
+    });
+  });
+
+  it("returns the project's stack from its file list", async () => {
+    const provider = {
+      listFiles: async () => [
+        'app/main.py',
+        'pyproject.toml',
+        'node_modules/x/a.js',
+      ],
+    };
+    await expect(run(provider)).resolves.toEqual({
+      summary: 'Python 1 file (not scanned)',
+      stack: [
+        {
+          id: 'python',
+          label: 'Python',
+          files: 1,
+          manifests: ['pyproject.toml'],
+          scanned: false,
+        },
+      ],
+    });
+  });
+});

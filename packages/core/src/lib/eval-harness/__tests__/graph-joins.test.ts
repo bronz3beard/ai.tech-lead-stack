@@ -6,6 +6,7 @@ import {
   unknownInputs,
 } from '../graph-joins';
 import type { SourceStatus } from '../sources';
+import { discoverStack } from '../../stack/stack';
 
 const source = (id: string, status: SourceStatus['status']): SourceStatus => ({
   id,
@@ -43,21 +44,25 @@ describe('couldNotSee', () => {
           source('product-strategist', 'invalid'),
           source('retro-ledger', 'not-enabled'),
         ],
-        notScanned: [{ extension: '.py', count: 2 }],
+        stack: discoverStack(
+          'a/requirements.txt b/pyproject.toml a/x.py b/y.py go.mod z.ts'.split(
+            ' '
+          )
+        ),
         problems: ['x.json: not parsed'],
       })
     ).toEqual([
       'clean-code: not run (run: /tls:clean-code)',
       'product-strategist: invalid, not used (first)',
       'retro-ledger: not enabled (.dev-team/retro/entries absent); recurrence counted as 0',
-      'languages not scanned: .py (2 files)',
+      'languages not scanned: Python, 2 files (manifests: a/requirements.txt, b/pyproject.toml)',
       'x.json: not parsed',
       ...DETECTOR_GAPS,
     ]);
     expect(
       couldNotSee({
         sources: [source('retro-ledger', 'partial')],
-        notScanned: [],
+        stack: [],
         problems: [],
       })[0]
     ).toBe('retro-ledger: 2 entries invalid; recurrence is a lower bound');

@@ -19,7 +19,7 @@ ownership:
 targets: [local, api, subscription]
 minModelClass: small
 consumes: [evidence]
-suggests: [agent-optimizer, competitive-analysis, reflexion-loop]
+suggests: [agent-optimizer, competitive-analysis, reflexion-loop, eval-harness]
 policies:
   - user-sovereignty
   - diagnosis-first

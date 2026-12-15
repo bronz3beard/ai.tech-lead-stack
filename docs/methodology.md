@@ -7,10 +7,10 @@ engineering excellence:
 
 1.  **G-Stack (Modularity & Diagnosis-First)**: Inspired by the
     [garrytan/gstack](https://github.com/garrytan/gstack) philosophy, this
-    pillar mandates **Diagnosis before Advice**. Every skill begins with **Phase
-    0: Tech-Stack Discovery**. Agents must understand the project's language,
-    framework, and constraints (by inspecting `package.json`, `tsconfig.json`,
-    etc.) before proposing a single line of code.
+    pillar mandates **Diagnosis before Advice**. Agents must understand the
+    project's language, framework, and constraints before proposing a single
+    line of code. The 30 skills that identify the stack take it from the MCP
+    `discover_stack` tool instead of reading manifests (see below).
 2.  **MinimumCD (Atomic Batches & Continuous Verification)**: This pillar
     prioritizes **small, atomic batches of work** (<100 lines per task) and
     continuous automated verification. It is designed to prevent "Big Bang"
@@ -25,6 +25,27 @@ engineering excellence:
     [GoogleChrome/modern-web-guidance-src](https://github.com/GoogleChrome/modern-web-guidance-src),
     this pillar helps coding agents build better web applications using modern,
     high-performance, accessible, and secure APIs instead of legacy workarounds.
+
+## Stack discovery
+
+The 30 skills that identify the stack (25 with a Tech-Stack Discovery step, and
+`dev-team-orchestrator`, `dev-team-sub-max`, `feature-orchestrator`,
+`planning-expert` and `planning-expert-quick` in their own Phase 0) call the MCP
+`discover_stack` tool once and use its result. It lists the languages, file
+counts and manifests of a folder from file names alone, against one fixed table
+in `packages/core/src/lib/stack/`; `reflexion-loop`, `eval-harness`, the
+dashboard Reflexion route and the /chat `discover_stack` tool use the same
+table. These skills never infer the stack by reading files, and stop if the tool
+is missing.
+
+It is an MCP tool, not a script or a skill-local rule, because:
+
+- the skills reach linked projects only through the MCP server;
+- the published npm package (`npx tech-lead-stack`) ships only the `dist`, `.ai`
+  and `.agents` folders (`scripts/stage-npm-package.mjs`), no `scripts/`, so an
+  `rtk` script would break npm installs;
+- one interface works across agents and clients;
+- the result is deterministic instead of each model's guess.
 
 ## Production-Grade Ethos
 

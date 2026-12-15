@@ -63,7 +63,7 @@ export function scoreTouchpoints({
 
 export function buildGraph(input: {
   generatedAt: string;
-  inventory: Pick<InventoryFile, 'mode' | 'notScanned'>;
+  inventory: Pick<InventoryFile, 'mode' | 'stack'>;
   ladder: LadderRungs & { reviewedAt: string };
   /** Touchpoints with roles applied, in inventory order. */
   touchpoints: readonly Touchpoint[];
@@ -118,5 +118,6 @@ export function buildGraph(input: {
       sources,
       problems: input.problems,
     }),
+    stack: input.inventory.stack,
   });
 }

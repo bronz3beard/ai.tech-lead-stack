@@ -25,18 +25,8 @@ import { runnerFromEnv } from '../src/lib/ai/reflexion/providers-env';
 import { Answers, ReflexionStateV2 } from '../src/lib/ai/reflexion/schema';
 import { FileStateStore } from '../src/lib/ai/reflexion/state-store';
 import { assessTask, enforceTier, type Tier } from '../src/lib/ai/tier-policy';
+import { stackContext } from '../src/lib/stack/context';
 import { formatInterviewMd, parseYamlAnswers } from './reflexion-loop-utils';
-
-const STACK_FILES = [
-  'package.json',
-  'tsconfig.json',
-  'pyproject.toml',
-  'requirements.txt',
-  'go.mod',
-  'Cargo.toml',
-  'pom.xml',
-  'build.gradle',
-];
 
 function arg(flag: string): string | undefined {
   const i = process.argv.indexOf(flag);
@@ -45,18 +35,6 @@ function arg(flag: string): string | undefined {
 
 function hasFlag(flag: string): boolean {
   return process.argv.includes(flag);
-}
-
-function readStack(repo: string, maxCharsPerFile = 1800): string {
-  const chunks: string[] = [];
-  for (const f of STACK_FILES) {
-    const p = path.join(repo, f);
-    if (fs.existsSync(p) && fs.statSync(p).isFile()) {
-      const text = fs.readFileSync(p, 'utf-8').slice(0, maxCharsPerFile);
-      chunks.push(`### ${f}\n\`\`\`\n${text}\n\`\`\``);
-    }
-  }
-  return chunks.slice(0, 8).join('\n\n');
 }
 
 /** Hand-rolled SVG line chart — zero dependencies, renders anywhere. */
@@ -130,19 +108,26 @@ async function main(): Promise<number> {
   const maxRevisions = Number(arg('--max') || 3);
   const passThreshold = Number(arg('--threshold') || 8);
   const tier = arg('--tier') as Tier | undefined;
-  const maxCostUsd = tier === 'local' ? undefined : (arg('--max-cost-usd')
-    ? Number(arg('--max-cost-usd'))
-    : undefined);
+  const maxCostUsd =
+    tier === 'local'
+      ? undefined
+      : arg('--max-cost-usd')
+        ? Number(arg('--max-cost-usd'))
+        : undefined;
   const maxTokens = arg('--max-tokens')
     ? Number(arg('--max-tokens'))
     : undefined;
   const maxWallClockMs = arg('--max-wallclock-ms')
     ? Number(arg('--max-wallclock-ms'))
-    : (tier === 'local' && process.env.REFLEXION_MAX_WALLCLOCK_MS ? Number(process.env.REFLEXION_MAX_WALLCLOCK_MS) : undefined);
+    : tier === 'local' && process.env.REFLEXION_MAX_WALLCLOCK_MS
+      ? Number(process.env.REFLEXION_MAX_WALLCLOCK_MS)
+      : undefined;
   const focus = arg('--focus') ? arg('--focus')!.split(',') : undefined;
-  
+
   const sizeScore = arg('--size-score') ? Number(arg('--size-score')) : 0;
-  const riskSignals = arg('--risk-signals') ? arg('--risk-signals')!.split(',') : [];
+  const riskSignals = arg('--risk-signals')
+    ? arg('--risk-signals')!.split(',')
+    : [];
 
   // Let --out default to .reflexion-out unless resuming from a specific dir
   let outDir = arg('--out') || '.reflexion-out';
@@ -195,7 +180,7 @@ async function main(): Promise<number> {
       answers,
       {
         brief: state.brief,
-        stack: readStack(repo),
+        stack: await stackContext(repo),
         maxRevisions: state.params.maxRevisions,
         passThreshold: state.params.passThreshold,
         budget: { maxCostUsd, maxTotalTokens: maxTokens, maxWallClockMs },
@@ -270,7 +255,9 @@ async function main(): Promise<number> {
       const assessment = assessTask({ sizeScore, riskSignals });
       const enforcement = enforceTier(tier, assessment);
       if (!enforcement.allowed) {
-        console.error(`[reflexion] REFUSED by tier policy (${tier}): ${enforcement.reason}`);
+        console.error(
+          `[reflexion] REFUSED by tier policy (${tier}): ${enforcement.reason}`
+        );
         if (enforcement.escalateTo) {
           console.error(`[reflexion] -> Escalate to ${enforcement.escalateTo}`);
         }
@@ -282,7 +269,7 @@ async function main(): Promise<number> {
       runner,
       {
         brief,
-        stack: readStack(repo),
+        stack: await stackContext(repo),
         maxRevisions,
         passThreshold,
         mode: autoMode ? 'auto' : 'interview',

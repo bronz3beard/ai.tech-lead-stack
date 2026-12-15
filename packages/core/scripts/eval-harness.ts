@@ -1,12 +1,18 @@
 /** The eval-harness CLI, run by `scripts/eval-harness.sh`. Exit codes: 0 ok,
+ * 1 a model pass failed validation (`merge`; fix it once, then it is dropped),
  * 2 usage or environment (bad command, flag, model class, `--now` or
  * `--max-bytes`; the ladder is unreadable, invalid or lacks a required-controls
- * rung; no `graph.json` to read; an unknown touchpoint), 3 the ladder has no active rungs, 41 the
- * output cannot fit `--max-bytes`. `inventory` prints; `run` writes
+ * rung; no `graph.json` to read; an unknown touchpoint), 3 the ladder has no active rungs, 4 no
+ * scanned language and no touchpoint under `--root` (a report would cover nothing), 41 the
+ * output cannot fit `--max-bytes`. `inventory` and `run` print the discovered stack on stderr;
+ * `inventory` prints; `run` writes
  * `graph.json` and `report.md` under the target's
  * `.ai/output/eval-harness/<date>/`; `summary` prints the latest ranked gaps and
- * `show <touchpointId>` one touchpoint's subgraph, both byte-capped (LR4). No model, network or child process (LR2). */
-import { readFile } from 'node:fs/promises';
+ * `show <touchpointId>` one touchpoint's subgraph, both byte-capped (LR4);
+ * full mode only: `pass-prompt <touchpointId>` writes one model-pass prompt,
+ * `pass-wrap <touchpointId>` wraps the model's raw answer, and `merge` validates the answers and rewrites `report.md` (LR5). No model,
+ * network or child process (LR2). */
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,20 +26,46 @@ import { CapExceeded, capJson } from '../src/lib/eval-harness/cap';
 import { buildInventory } from '../src/lib/eval-harness/inventory';
 import { resolveModelClass } from '../src/lib/eval-harness/model-class';
 import { assertTableIdsInLadder } from '../src/lib/eval-harness/required-controls';
+import {
+  mergePasses,
+  passPrompt,
+  slugFor,
+  wrapAnswer,
+} from '../src/lib/eval-harness/model-pass';
 import { renderReport } from '../src/lib/eval-harness/report';
 import {
+  OUTPUT_DIR,
   readLatestGraph,
   runHarness,
   writeOutput,
 } from '../src/lib/eval-harness/run-harness';
+import {
+  LANGUAGES,
+  type StackLanguage,
+  stackLine,
+} from '../src/lib/stack/stack';
+import {
+  TOUCHPOINT_DROP_ORDER,
+  touchpointView,
+} from '../src/lib/eval-harness/views';
 
 const stackRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const USAGE =
-  'usage: eval-harness inventory|run|summary|show <touchpointId> [--root <dir>] [--model-class small|mid|large] [--ladder <path>] [--now <iso datetime>] [--max-bytes <n>]';
-const COMMANDS = ['inventory', 'run', 'summary', 'show'] as const;
+  'usage: eval-harness inventory|run|summary|show <touchpointId>|pass-prompt <touchpointId>|pass-wrap <touchpointId>|merge [--root <dir>] [--model-class small|mid|large] [--ladder <path>] [--now <iso datetime>] [--max-bytes <n>]';
+const COMMANDS = [
+  'inventory',
+  'run',
+  'summary',
+  'show',
+  'pass-prompt',
+  'pass-wrap',
+  'merge',
+] as const;
+
+type Kinds = Parameters<typeof renderReport>[0]['kinds'];
 
 /** An expected failure: the message on stderr, then exit `code`. */
-function fail(code: 2 | 3 | 41, message: string): never {
+function fail(code: 1 | 2 | 3 | 4 | 41, message: string): never {
   process.stderr.write(`${message}\n`);
   process.exit(code);
 }
@@ -54,7 +86,7 @@ function parseOptions(args: string[]) {
     });
     const [name, ...rest] = positionals;
     const command = COMMANDS.find((c) => c === name);
-    const arity = command === 'show' ? 1 : 0;
+    const arity = ['show', 'pass-prompt', 'pass-wrap'].includes(name) ? 1 : 0;
     if (command && rest.length === arity)
       return { command, values, touchpointId: rest[0] };
   } catch (error) {
@@ -107,6 +139,19 @@ async function checkLadder(file: string) {
   return ladder;
 }
 
+/** The stack on stderr; exit 4 when no scanned language has a file and
+ * nothing was found, so an empty report never passes for a clean one. */
+function checkStack(stack: StackLanguage[], touchpoints: number) {
+  const line = stackLine(stack);
+  process.stderr.write(`stack: ${line}\n`);
+  if (touchpoints || stack.some((l) => l.scanned && l.files > 0)) return;
+  const parsed = LANGUAGES.filter((l) => l.scanned).map((l) => l.label);
+  fail(
+    4,
+    `eval-harness: no supported language here: ${line}. It parses ${parsed.join(', ')} only so far; a report would look clean while covering nothing.`
+  );
+}
+
 /** `--max-bytes`: a positive integer. */
 function maxBytesOf(text: string): number {
   const parsed = z.coerce.number().int().positive().safeParse(text);
@@ -151,23 +196,104 @@ async function show({
   const graph = await readLatestGraph(root).catch((error: Error) =>
     fail(2, error.message)
   );
-  const touchpoint = graph.touchpoints.find((t) => t.id === id);
-  if (!touchpoint) fail(2, `show: no touchpoint ${id} in the latest graph`);
-  const linked = new Set(
-    graph.edges.filter((e) => e.to === id).map((e) => e.from)
+  const value = touchpointView(graph, id);
+  if (!value) return fail(2, `show: no touchpoint ${id} in the latest graph`);
+  printCapped({ value, maxBytes, dropOrder: TOUCHPOINT_DROP_ORDER });
+}
+
+/** The latest graph's `passes/` folder (full mode only). */
+async function passesOf(root: string, command: string, mode: string) {
+  if (mode !== 'full') fail(2, `${command}: full mode only (mode: ${mode})`);
+  const graph = await readLatestGraph(root).catch((error: Error) =>
+    fail(2, error.message)
   );
-  const value = {
-    generatedAt: graph.generatedAt,
-    mode: graph.mode,
-    touchpoint,
-    gaps: graph.gaps.filter((g) => g.touchpointId === id),
-    controls: graph.controls.filter((c) => c.attachedTo.includes(id)),
-    checks: graph.checks.filter((c) => c.subject === id),
-    findings: graph.findings.filter((f) => linked.has(f.id)),
-    retroEntries: graph.retroEntries.filter((r) => linked.has(r.id)),
-  };
-  const dropOrder = ['retroEntries', 'findings', 'controls', 'checks', 'gaps'];
-  printCapped({ value, maxBytes, dropOrder });
+  const date = graph.generatedAt.slice(0, 10);
+  return { graph, dir: path.join(root, OUTPUT_DIR, date, 'passes') };
+}
+
+/** Writes the exact prompt for one top-5 touchpoint and prints its path. */
+async function writePassPrompt(root: string, id: string, mode: string) {
+  const { graph, dir } = await passesOf(root, 'pass-prompt', mode);
+  let text = '';
+  try {
+    text = passPrompt({ graph, touchpointId: id });
+  } catch (error) {
+    fail(2, `pass-prompt: ${(error as Error).message}`);
+  }
+  await mkdir(dir, { recursive: true });
+  const file = path.join(dir, `${slugFor(id)}.prompt.txt`);
+  await writeFile(file, text);
+  process.stdout.write(`prompt: ${file}\n`);
+}
+
+/** `<slug>.answer.txt` (the model's raw answer) → `<slug>.json`. */
+async function writePassWrap(root: string, id: string, mode: string) {
+  const { graph, dir } = await passesOf(root, 'pass-wrap', mode);
+  const answerFile = path.join(dir, `${slugFor(id)}.answer.txt`);
+  const answer = await readIfThere(answerFile);
+  if (answer === undefined) fail(2, `pass-wrap: no answer file ${answerFile}`);
+  let text = '';
+  try {
+    text = wrapAnswer({ graph, touchpointId: id, answer });
+  } catch (error) {
+    fail(2, `pass-wrap: ${(error as Error).message}`);
+  }
+  const file = path.join(dir, `${slugFor(id)}.json`);
+  await writeFile(file, text);
+  process.stdout.write(`pass: ${file}\n`);
+}
+
+/** A file's text, or `undefined` when it does not exist. */
+const readIfThere = (file: string) =>
+  readFile(file, 'utf8').catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return undefined;
+    throw error;
+  });
+
+/** Validates the pass files with the one-retry rule; on success rewrites
+ * `report.md` with the merged passes. Exit 1 while a pass is failing. */
+async function mergeCommand(root: string, mode: string, kinds: Kinds) {
+  const { graph, dir } = await passesOf(root, 'merge', mode);
+  const all = await readdir(dir).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return [] as string[];
+    throw error;
+  });
+  const names = all
+    .filter((n) => n.endsWith('.json') && n !== 'attempts.json')
+    .sort();
+  if (!names.length) fail(2, `merge: no pass files in ${dir}`);
+  const attemptsFile = path.join(dir, 'attempts.json');
+  let saved: unknown = {};
+  try {
+    saved = JSON.parse((await readIfThere(attemptsFile)) ?? '{}');
+  } catch (error) {
+    fail(2, `merge: invalid ${attemptsFile}: ${(error as Error).message}`);
+  }
+  const attempts = z
+    .record(z.string(), z.number().int().positive())
+    .safeParse(saved);
+  if (!attempts.success) fail(2, `merge: invalid ${attemptsFile}`);
+  const files = await Promise.all(
+    names.map(async (name) => ({
+      name,
+      text: await readFile(path.join(dir, name), 'utf8'),
+    }))
+  );
+  const r = mergePasses({ graph, files, attempts: attempts.data });
+  for (const name of r.dropped) await rm(path.join(dir, name));
+  if (r.failed.length)
+    await writeFile(attemptsFile, `${JSON.stringify(r.attempts, null, 2)}\n`);
+  else await rm(attemptsFile, { force: true });
+  const counts = `merged ${r.merged.length}, failed ${r.failed.length}, dropped ${r.dropped.length}`;
+  process.stdout.write(`passes: ${counts}\n`);
+  for (const f of r.failed)
+    process.stderr.write(`${f.file}: ${f.errors.join('; ')}\n`);
+  if (r.failed.length)
+    fail(1, 'merge: fix each failing file once, then run merge again');
+  const text = renderReport({ graph, kinds, passes: r });
+  const now = new Date(graph.generatedAt);
+  const file = await writeOutput({ root, now, name: 'report.md', text });
+  process.stdout.write(`report: ${file}\n`);
 }
 
 /** Prints capped JSON; exits 41 when the fixed fields alone exceed the cap. */
@@ -185,11 +311,21 @@ const root = path.resolve(values.root);
 const mode = await resolveMode(values['model-class']);
 process.stderr.write(`mode: ${mode}\n`);
 const ladder = await checkLadder(values.ladder);
+const kinds: Kinds = new Map(ladder.rungs.map((r) => [r.id, r.kind]));
 if (command === 'inventory') {
   const inventory = await buildInventory({ root, mode });
+  checkStack(inventory.stack, inventory.touchpoints.length);
   process.stdout.write(`${JSON.stringify(inventory, null, 2)}\n`);
 } else if (command === 'summary') {
   await summary(root, maxBytesOf(values['max-bytes']));
+} else if (command === 'pass-wrap') {
+  if (touchpointId === undefined) fail(2, USAGE);
+  await writePassWrap(root, touchpointId, mode);
+} else if (command === 'merge') {
+  await mergeCommand(root, mode, kinds);
+} else if (command === 'pass-prompt') {
+  if (touchpointId === undefined) fail(2, USAGE);
+  await writePassPrompt(root, touchpointId, mode);
 } else if (command === 'show') {
   if (touchpointId === undefined) fail(2, USAGE);
   const maxBytes = maxBytesOf(values['max-bytes']);
@@ -202,7 +338,7 @@ if (command === 'inventory') {
     fail(2, `ladder: ${(error as Error).message}`);
   }
   const graph = await runHarness({ root, mode, ladder, now });
-  const kinds = new Map(ladder.rungs.map((r) => [r.id, r.kind]));
+  checkStack(graph.stack, graph.touchpoints.length);
   const outputs = [
     ['graph', 'graph.json', `${JSON.stringify(graph, null, 2)}\n`],
     ['report', 'report.md', renderReport({ graph, kinds })],

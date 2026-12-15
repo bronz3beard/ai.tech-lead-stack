@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-14T17:21:55.687Z",
+  "generatedAt": "2026-12-15T13:38:01.551Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -288,6 +288,22 @@
       "cost": "~200 tokens"
     },
     {
+      "name": "eval-harness",
+      "phase": "review",
+      "kind": "report",
+      "domain": "eng",
+      "ownership": {
+        "drive": "human-ai",
+        "approve": "human"
+      },
+      "targets": ["local", "api", "subscription"],
+      "minModelClass": "small",
+      "consumes": [],
+      "emits": [],
+      "surface": "public",
+      "cost": "~1557 tokens"
+    },
+    {
       "name": "feature-design-assistant",
       "phase": "intent",
       "kind": "skill",
@@ -396,7 +412,7 @@
       "consumes": [],
       "emits": [],
       "surface": "internal",
-      "cost": "~650 tokens"
+      "cost": "~867 tokens"
     },
     {
       "name": "operational-boundaries",
@@ -1083,6 +1099,31 @@
       "type": "suggests"
     },
     {
+      "from": "eval-harness",
+      "to": "security-audit",
+      "type": "suggests"
+    },
+    {
+      "from": "eval-harness",
+      "to": "technical-debt-auditor",
+      "type": "suggests"
+    },
+    {
+      "from": "eval-harness",
+      "to": "clean-code",
+      "type": "suggests"
+    },
+    {
+      "from": "eval-harness",
+      "to": "product-strategist",
+      "type": "suggests"
+    },
+    {
+      "from": "eval-harness",
+      "to": "ai-impact-baseline",
+      "type": "suggests"
+    },
+    {
       "from": "feature-design-assistant",
       "to": "feature-design-assistant",
       "type": "suggests"
@@ -1440,6 +1481,11 @@
     {
       "from": "retro",
       "to": "reflexion-loop",
+      "type": "suggests"
+    },
+    {
+      "from": "retro",
+      "to": "eval-harness",
       "type": "suggests"
     },
     {

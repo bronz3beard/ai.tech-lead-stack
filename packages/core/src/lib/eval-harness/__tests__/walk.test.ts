@@ -20,6 +20,9 @@ const FILES = [
   'tools/x.py',
   'tools/y.py',
   'svc/main.go',
+  'svc/go.mod',
+  '.venv/lib/site.py',
+  'svc/vendor/dep.go',
   'package.json',
   'packages/x/package.json',
   'node_modules/y/package.json',
@@ -36,16 +39,18 @@ describe('walk', () => {
   });
   afterAll(() => rm(root, { recursive: true, force: true }));
 
-  it('lists code, test, manifest and prompt files sorted, skipping build dirs', async () => {
-    expect(await walk(root)).toEqual({
+  it('lists code, test, manifest and prompt files sorted, skipping build and dependency dirs', async () => {
+    const { stack, ...lists } = await walk(root);
+    expect(lists).toEqual({
       code: ['src/a.ts', 'src/b.mjs'],
       tests: ['src/__tests__/a.test.ts', 'src/c.spec.ts', 'src/d.test.ts'],
       manifests: ['package.json', 'packages/x/package.json'],
       prompts: ['.ai/skills/README.md', '.ai/skills/s.md'],
-      notScanned: [
-        { extension: '.go', count: 1 },
-        { extension: '.py', count: 2 },
-      ],
     });
+    expect(stack.map((l) => [l.id, l.files, l.manifests])).toEqual([
+      ['typescript-javascript', 5, ['package.json', 'packages/x/package.json']],
+      ['python', 2, []],
+      ['go', 1, ['svc/go.mod']],
+    ]);
   });
 });

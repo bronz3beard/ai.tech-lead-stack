@@ -9,10 +9,10 @@ is the part that applies to all of them.
 
 `install.sh` writes to two places, and they have different lifetimes:
 
-| Half             | Where                                                                                                       | Lifetime                                    | Removed by                    |
-| :--------------- | :---------------------------------------------------------------------------------------------------------- | :------------------------------------------ | :---------------------------- |
-| **Project link** | Inside the repo you point at: `.ai`, `.agents`, `AGENTS.md` symlinks plus two copied GitHub files           | Per project                                 | `lead-clean` (default)        |
-| **Editor setup** | Your home directory: MCP registrations, generated slash commands, symlinked skills and prompts, shell alias | Per machine, shared by every linked project | `lead-clean --global --apply` |
+| Half             | Where                                                                                                                                | Lifetime                                    | Removed by                    |
+| :--------------- | :----------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------ | :---------------------------- |
+| **Project link** | Inside the repo you point at: `.ai`, `.agents`, `AGENTS.md` symlinks, the copied PR template, and `rtk init`'s `.rtk` and `rtk.json` | Per project                                 | `lead-clean` (default)        |
+| **Editor setup** | Your home directory: MCP registrations, generated slash commands, symlinked skills and prompts, shell alias                          | Per machine, shared by every linked project | `lead-clean --global --apply` |
 
 This split is why cleanup is project-only by default. One editor setup serves
 every project you link, so unlinking one project must never unregister the rest.

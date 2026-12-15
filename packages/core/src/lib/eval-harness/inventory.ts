@@ -56,7 +56,7 @@ export async function buildInventory({
   root: string;
   mode: InventoryFile['mode'];
 }): Promise<InventoryFile> {
-  const { code, prompts, notScanned } = await walk(root);
+  const { code, prompts, stack } = await walk(root);
   const read = (f: string) => readFile(path.join(root, f), 'utf8');
   const sources = await Promise.all(
     code.map(async (f) => parseSource({ path: f, text: await read(f) }))
@@ -106,6 +106,6 @@ export async function buildInventory({
     schemaVersion: INVENTORY_SCHEMA_VERSION,
     mode,
     touchpoints: touchpoints.sort(compareTouchpoints),
-    notScanned,
+    stack,
   });
 }

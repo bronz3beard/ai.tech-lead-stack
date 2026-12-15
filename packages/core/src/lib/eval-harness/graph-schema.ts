@@ -6,10 +6,12 @@
  */
 import { z } from 'zod';
 
+import { stackLanguageSchema } from '../stack/stack';
 import { touchpointSchema } from './inventory-schema';
 import { gapSchema } from './scoring';
 
-export const GRAPH_SCHEMA_VERSION = 1;
+/** 2: `stack`, every language found and whether it was scanned. */
+export const GRAPH_SCHEMA_VERSION = 2;
 
 const text = z.string().min(1);
 const ids = z.array(text);
@@ -96,6 +98,7 @@ export const graphFileSchema = z.strictObject({
     })
   ),
   couldNotSee: ids,
+  stack: z.array(stackLanguageSchema),
 });
 
 export type GraphFile = z.infer<typeof graphFileSchema>;

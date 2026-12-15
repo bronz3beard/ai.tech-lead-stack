@@ -1,6 +1,7 @@
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 import { z } from 'zod';
 import type { PullRequestRecord } from '../ai-impact';
+import { stackContextFrom } from '@zenithfoundry/tech-lead-stack/stack/context';
 
 /** Merged PRs, fetched page by page; GitHub's search caps a query at 1,000 results. */
 const MERGED_PRS_QUERY = `
@@ -71,6 +72,11 @@ export interface GitHubClientConfig {
   repo: string;
   accessToken: string;
 }
+
+const gitTreeSchema = z.object({
+  truncated: z.boolean(),
+  tree: z.array(z.object({ path: z.string(), type: z.string() })),
+});
 
 export class GitHubClient {
   public owner: string;
@@ -304,6 +310,20 @@ export class GitHubClient {
     } catch {
       return null; // missing file / no access -> skip silently
     }
+  }
+
+  /** Every file path on the default branch (one recursive git tree call). */
+  async listFiles(): Promise<string[]> {
+    const res = gitTreeSchema.parse(await this.request('/git/trees/HEAD?recursive=1'));
+    if (res.truncated) {
+      throw new Error('GitHub truncated the file tree; the stack would be undercounted.');
+    }
+    return res.tree.filter((e) => e.type === 'blob').map((e) => e.path);
+  }
+
+  /** The shared stack context (`lib/stack`) for this repository. */
+  async stackContext(): Promise<string> {
+    return stackContextFrom(await this.listFiles(), (file) => this.getFileContent(file));
   }
 }
 

@@ -35,12 +35,24 @@ export class Handlers {
     private kiService: KiService
   ) {
     this.hookHandlers = new HookHandlers(this.fsService, this.kiService);
-    this.skillHandlers = new SkillHandlers(this.fsService, this.telemetry, this.kiService);
-    this.knowledgeHandlers = new KnowledgeHandlers(this.kiService, this.fsService);
+    this.skillHandlers = new SkillHandlers(
+      this.fsService,
+      this.telemetry,
+      this.kiService
+    );
+    this.knowledgeHandlers = new KnowledgeHandlers(
+      this.kiService,
+      this.fsService
+    );
     this.alignmentHandlers = new AlignmentHandlers(this.alignmentService);
     this.reflexionHandlers = new ReflexionHandlers();
-    this.pipelineHandlers = new PipelineHandlers(this.fsService, this.telemetry);
-    this.codebaseHandlers = new CodebaseHandlers();
+    this.pipelineHandlers = new PipelineHandlers(
+      this.fsService,
+      this.telemetry
+    );
+    this.codebaseHandlers = new CodebaseHandlers(() =>
+      this.fsService.findProjectRoot(process.cwd())
+    );
     this.inquiryHandlers = new InquiryHandlers(this.telemetry);
   }
 
@@ -107,6 +119,11 @@ export class Handlers {
 
   async handleRepoMap(args: Record<string, any>) {
     return this.codebaseHandlers.handleRepoMap(args);
+  }
+
+  /** Delegates discover_stack to CodebaseHandlers. */
+  async handleDiscoverStack(args: Record<string, unknown>) {
+    return this.codebaseHandlers.handleDiscoverStack(args);
   }
 
   async handleCodeSearch(args: Record<string, any>) {

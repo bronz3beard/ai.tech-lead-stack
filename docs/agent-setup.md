@@ -155,7 +155,8 @@ visual explanations guide, and let me run it. Both skills only create files in .
 Audit findings files: in an IDE or MCP agent, /tls:audit-tech-debt, /tls:clean-code-audit and
 /tls:strategy-target-evaluation also leave .ai/output/<skill>/<date>/findings.json, a checked list of what they found,
 for other skills to read. .ai/output is gitignored, so it stays on my machine. ./.ai/rtk-run run validate-findings
-<path> checks one. A missing file means that audit has not run. Bring this up only if I ask about audit output.
+<path> checks one. A missing file means that audit has not run. /tls:eval-harness reads these files to rank the gaps
+it finds around AI calls. Bring this up only if I ask about audit output.
 Handovers (optional, NOT needed for setup): /tls:project-status, /tls:project-resume, /tls:handover-prepare and
 /tls:handover-resume let me switch between local and cloud agents or models halfway through a task, and pick work up in
 a fresh session from records instead of chat memory. They keep one record per work item in a private GitHub repository I
@@ -199,8 +200,8 @@ Settings: `DATABASE_URL`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_GENERAT
 Toolbox tools: `list_skills`, `get_skills`, `get_skill`, `verify_mission_alignment`, `list_knowledge_items`,
 `read_knowledge_item`, `create_knowledge_item`, `approve_knowledge_item`, `plan_pipeline`, `record_inquiry_outcome`,
 `reflexion_loop`,
-`reflexion_loop_sub_max`, `reflexion_loop_sub_pro`, `reflexion_resume`, `reflexion_status`, `repo_map`, `code_search`,
-`read_region`, `apply_patch`.
+`reflexion_loop_sub_max`, `reflexion_loop_sub_pro`, `reflexion_resume`, `reflexion_status`, `repo_map`, `discover_stack`,
+`code_search`, `read_region`, `apply_patch`.
 Tiers: `local`, `sub-pro`, `sub-max`, `byo`.
 Web app pages: `/chat`, `/dashboard`, `/reflexion`, `/settings`, `/skills/aristotle`, `/onboarding`, `/design-review`.
 Anything not in this list does not exist. If you think something is missing, send me to

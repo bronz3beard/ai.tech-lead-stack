@@ -336,7 +336,7 @@ Perform a high-density code review before creating a pull request.
 ### How to Trigger
 
 - "Review my implementation using the `code-review-checklist` skill."
-- "Run quality-gatekeeper on my current changes."
+- "Run code-review-checklist on my current changes."
 
 ### What to Expect
 

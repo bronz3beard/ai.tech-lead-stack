@@ -146,9 +146,6 @@ Each reason maps to a rule this toolbox already follows:
 | One skill that switches to archify itself | Rejected           | Every answer would pay for archify instructions, and costs would become unpredictable                            |
 | Other diagram tools                       | Not evaluated      | archify was the requested tool and met the requirements above; no wider comparison was made                      |
 
-The full design record, including token-cost measurements, is in
-[the show-it design document](designs/2026-10-03-show-it-visual-explanations.md).
-
 ### Risks and trade-offs
 
 - **Someone else maintains it.** If archify changes or renames its commands in a

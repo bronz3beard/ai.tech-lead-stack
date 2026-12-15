@@ -1,5 +1,6 @@
 import { buildGraph } from '../graph';
 import { priorityText, renderReport } from '../report';
+import { discoverStack } from '../../stack/stack';
 import { ladderV1, touchpoint } from './fixtures/inputs';
 
 const chat = touchpoint();
@@ -10,9 +11,12 @@ const control = (rung: string) => ({
   evidence: 'e',
   attachedTo: [chat.id],
 });
-const graph = buildGraph({
+const input: Parameters<typeof buildGraph>[0] = {
   generatedAt: '2026-12-14T00:00:00Z',
-  inventory: { mode: 'script-only', notScanned: [] },
+  inventory: {
+    mode: 'script-only',
+    stack: discoverStack(['a.ts', 'b.py', 'c.py', 'go.mod']),
+  },
   ladder: ladderV1,
   touchpoints: [chat],
   controls: [control('CL-TYPE'), control('CL-EVAL')],
@@ -47,7 +51,8 @@ const graph = buildGraph({
   aiImpact: null,
   retroEntries: [],
   problems: [],
-});
+};
+const graph = buildGraph(input);
 const kinds = new Map([
   ['CL-CAPABILITY', 'computational-guide'],
   ['CL-TYPE', 'computational-guide'],
@@ -77,6 +82,30 @@ describe('priorityText', () => {
 });
 
 describe('renderReport', () => {
+  it('opens with the stack and names what is not scanned', () => {
+    expect(graph.stack.map((l) => l.id)).toEqual([
+      'python',
+      'typescript-javascript',
+      'go',
+    ]);
+    const stack = report.slice(
+      report.indexOf('## Stack'),
+      report.indexOf('## 1.')
+    );
+    expect(stack).toContain('| Python | 2 | no manifest | no |');
+    expect(stack).toContain('| Go | 0 | manifests: go.mod | no |');
+    expect(stack).toContain(
+      'Not scanned: Python (2 files). Touchpoints there are not listed; their gaps are unknown, not absent.'
+    );
+    const bare = buildGraph({
+      ...input,
+      inventory: { mode: 'script-only', stack: [] },
+    });
+    expect(renderReport({ graph: bare, kinds })).toContain(
+      'No code files or manifests found.'
+    );
+  });
+
   it('shows every gap with its failure mode, cheapest control and effort', () => {
     expect(gapRows).toHaveLength(2);
     for (const g of graph.gaps) {
@@ -111,6 +140,47 @@ describe('renderReport', () => {
     );
     expect(report).toContain(
       'need not be the one that runs the touchpoint’s test'
+    );
+    expect(report).toContain(
+      '| Stack discovery | languages outside the fixed table'
+    );
+    expect(report).toContain('CI other than GitHub Actions');
+  });
+});
+
+describe('renderReport with model passes (full mode)', () => {
+  const pass = {
+    schemaVersion: 1 as const,
+    touchpointId: chat.id,
+    promptSha256: 'a'.repeat(64),
+    failureMode: 'Model wording.',
+  };
+
+  it('puts a merged pass only inside its model markers, after the template rows', () => {
+    const text = renderReport({
+      graph,
+      kinds,
+      passes: { merged: [pass], dropped: [] },
+    });
+    const block = text.slice(
+      text.indexOf(`<!-- model:${chat.id} -->`),
+      text.indexOf('<!-- /model -->')
+    );
+    expect(block).toContain('Model wording.');
+    expect(text.split('Model wording.')).toHaveLength(2);
+    expect(text).toContain('cannot see whether the agent host used tools');
+    expect(gapRows.every((row) => text.includes(row))).toBe(true);
+  });
+
+  it('lists passes dropped after one retry and keeps their template text', () => {
+    const text = renderReport({
+      graph,
+      kinds,
+      passes: { merged: [], dropped: ['x-1234abcd.json'] },
+    });
+    expect(text).not.toContain('<!-- model:');
+    expect(text).toContain(
+      'Model passes dropped after one retry (template text kept): `x-1234abcd.json`'
     );
   });
 });

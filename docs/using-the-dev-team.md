@@ -17,7 +17,7 @@
 5. [Choosing models](#5-choosing-models)
 6. [How the team sizes itself to the task](#6-how-the-team-sizes-itself-to-the-task)
 7. [What a good task hand-off contains](#7-what-a-good-task-hand-off-contains)
-8. [The five phases, from your seat](#8-the-five-phases-from-your-seat)
+8. [The six phases, from your seat](#8-the-six-phases-from-your-seat)
 9. [Working the gates: the interview inbox](#9-working-the-gates-the-interview-inbox)
 10. [Parallel lanes: running several tasks at once](#10-parallel-lanes-running-several-tasks-at-once)
 11. [Friction defects: when the team tells on itself](#11-friction-defects-when-the-team-tells-on-itself)
@@ -92,14 +92,15 @@ needs.
 
 ## 3. Which tier to choose
 
-The stack provides three tier-aligned dev team orchestrators to fit your
+The stack provides four tier-aligned dev team orchestrators to fit your
 available model budget and subscription level:
 
-| Tier / Skill                | Target Account / Budget                 | Parallel Lanes       | Worktree Isolation      | Hardening Engine                    | Tier Ceiling / Refusal                            |
-| --------------------------- | --------------------------------------- | -------------------- | ----------------------- | ----------------------------------- | ------------------------------------------------- |
-| **`dev-team-orchestrator`** | Full / Enterprise (API Keys configured) | 3+ parallel lanes    | Yes (Git Worktrees)     | `reflexion-loop` (Dual-model)       | Uncapped (XS to XL)                               |
-| **`dev-team-sub-max`**      | ~$100/mo Subscriptions (No API Keys)    | Max 2 parallel lanes | Yes (Git Worktrees)     | `reflexion-loop-sub-max`            | Uncapped (XL requires confirmation gate)          |
-| **`dev-team-sub-pro`**      | ~$20/mo Subscriptions (No API Keys)     | 1 lane (Single pair) | No (Branch on checkout) | `reflexion-loop-sub-pro` (Optional) | Capped at M size / Risk 1 (Refuses L/XL & Risk 2) |
+| Tier / Skill                | Target Account / Budget                       | Parallel Lanes       | Worktree Isolation      | Hardening Engine                    | Tier Ceiling / Refusal                            |
+| --------------------------- | --------------------------------------------- | -------------------- | ----------------------- | ----------------------------------- | ------------------------------------------------- |
+| **`dev-team-orchestrator`** | Full / Enterprise (API Keys configured)       | 3+ parallel lanes    | Yes (Git Worktrees)     | `reflexion-loop` (Dual-model)       | Uncapped (XS to XL)                               |
+| **`dev-team-sub-max`**      | ~$100/mo Subscriptions (No API Keys)          | Max 2 parallel lanes | Yes (Git Worktrees)     | `reflexion-loop-sub-max`            | Uncapped (XL requires confirmation gate)          |
+| **`dev-team-sub-pro`**      | ~$20/mo Subscriptions (No API Keys)           | 1 lane (Single pair) | No (Branch on checkout) | `reflexion-loop-sub-pro` (Optional) | Capped at M size / Risk 1 (Refuses L/XL & Risk 2) |
+| **`dev-team-local`**        | Model at `LOCAL_MODEL_ENDPOINT` (No API Keys) | 1 lane               | No                      | `reflexion-loop-local` (same-model) | Capped at M size / Risk 1                         |
 
 **Rule of thumb:**
 
@@ -111,10 +112,11 @@ available model budget and subscription level:
 - Use **`dev-team-sub-pro`** for standard subscription runs ($20/mo). It
   enforces a disciplined Builder+Checker pair directly on your branch without
   burning turn budget on worktree setup.
+- Use **`dev-team-local`** with the model served at `LOCAL_MODEL_ENDPOINT`,
+  without API keys.
 
 > [!NOTE] For platform limits, pricing changes, and CLI quota behaviors as of
-> August 2026, see the Platform Facts in the
-> [README](../README.md#which-tier-am-i-on).
+> August 2026, see the Platform facts in [Choosing a tier](tiers.md).
 
 ### What happens when you hit a model limit
 
@@ -200,7 +202,7 @@ you a plan first, then the execution.
 
 ---
 
-## 4. Choosing models
+## 5. Choosing models
 
 Model choices for AI responsibilities (`planner`, `implementer`, `auditor`,
 `adjudicator`) are configured flexibly across the platform:
@@ -219,7 +221,7 @@ Model choices for AI responsibilities (`planner`, `implementer`, `auditor`,
 
 ---
 
-## 5. How the team sizes itself to the task
+## 6. How the team sizes itself to the task
 
 Before any work begins, the orchestrator scores your task on five signals, each
 0 to 2, and prints the scores. This is the **Crew Sizing Gate**, and it is the
@@ -238,13 +240,17 @@ The five signals:
 
 The total maps to a crew size:
 
-| Size | Score | Crew                                          | Lanes | Loop hardening                                                               |
-| ---- | ----- | --------------------------------------------- | ----- | ---------------------------------------------------------------------------- |
-| XS   | 0–1   | Developer only                                | 1     | self-check + autoeval                                                        |
-| S    | 2–3   | Developer + Reviewer                          | 1     | reviewer gate                                                                |
-| M    | 4–5   | Planner + Developer + Reviewer                | 1–2   | plan gate + review gate                                                      |
-| L    | 6–8   | PM-analyst + Planner + Dev ×N + Reviewer + QA | 2     | reflexion-hardened plan recommended                                          |
-| XL   | 9–10  | mission-architect + full L crew               | 2     | reflexion-loop plan gate mandatory + Tech-Lead confirmation gate (~60 turns) |
+| Size | Score | Crew                                          | Lanes | Loop hardening                      |
+| ---- | ----- | --------------------------------------------- | ----- | ----------------------------------- |
+| XS   | 0–1   | Developer only                                | 1     | self-check + autoeval               |
+| S    | 2–3   | Developer + Reviewer                          | 1     | reviewer gate                       |
+| M    | 4–5   | Planner + Developer + Reviewer                | 1–2   | plan gate + review gate             |
+| L    | 6–8   | PM-analyst + Planner + Dev ×N + Reviewer + QA | 2–3   | reflexion-hardened plan recommended |
+| XL   | 9–10  | mission-architect + full L crew               | 3+    | reflexion-loop plan gate mandatory  |
+
+These are `dev-team-orchestrator`'s lanes. `dev-team-sub-max` caps L and XL at 2
+lanes, uses `reflexion-loop-sub-max`, and adds a Tech-Lead confirmation gate
+(~60 turns) for XL; `dev-team-sub-pro` and `dev-team-local` stop at M.
 
 Three hard rules the orchestrator follows here: idle personas are never spun up
 (an XS task gets exactly one developer, not a full crew standing around); the
@@ -272,7 +278,7 @@ mis-size before it wastes a run.
 
 ---
 
-## 5. What a good task hand-off contains
+## 7. What a good task hand-off contains
 
 The team is only as good as the goal you give it. A good hand-off has:
 
@@ -299,12 +305,12 @@ provide the destination and the constraints; the team plots the route.
 
 ---
 
-## 6. The five phases, from your seat
+## 8. The six phases, from your seat
 
-**Phase 0 — Discovery.** The team inspects the actual stack (reads
-`package.json`, config, conventions), acquires the skills it needs via the MCP
-tools, forms a one-sentence mission statement, and confirms its runtime mode.
-You do nothing here except watch it correctly identify your project.
+**Phase 0 — Discovery.** The team takes the actual stack from the MCP
+`discover_stack` tool, reads the conventions, acquires the skills it needs via
+the MCP tools, forms a one-sentence mission statement, and confirms its runtime
+mode. You do nothing here except watch it correctly identify your project.
 
 **Phase 1 — Crew Sizing Gate.** The five-signal scores print, and the crew size
 is declared. This is your first checkpoint — glance at the sizing, and if it
@@ -331,7 +337,7 @@ keep working. You answer when you get to it. (Full detail in the next section.)
 
 **Phase 5 — Friction Defect Protocol.** If something goes wrong twice, or a
 skill misbehaves, or a tool is missing, the team writes a friction defect file
-and drafts a GitHub issue. (Full detail in section 9.)
+and drafts a GitHub issue. (Full detail in section 11.)
 
 Throughout: the team runs everything through the MCP skill tools so the Agentic
 Health dashboard records who did what. It never runs `git push`, `git add`, or
@@ -339,7 +345,7 @@ Health dashboard records who did what. It never runs `git push`, `git add`, or
 
 ---
 
-## 7. Working the gates: the interview inbox
+## 9. Working the gates: the interview inbox
 
 This is the mechanism that lets you be hands-off. The team does not interrupt
 you mid-work with questions. It **batches** questions to gate boundaries and
@@ -360,16 +366,19 @@ resume, and walk away again. You are never pulled in mid-stream for a question
 the team could have queued.
 
 **A parked lane is not a failed lane.** It is the system working as designed —
-it hit something it correctly refused to guess about. Your task in section 11
+it hit something it correctly refused to guess about. Your task in section 13
 below has exactly one of these baked in (the Cognito error-code question), and a
 healthy run _will_ park on it.
 
 ---
 
-## 8. Parallel lanes: running several tasks at once
+## 10. Parallel lanes: running several tasks at once
 
-For M-sized tasks and above, the team can run 2 lanes concurrently. Each lane is
-a separate git worktree with a single writer, so they never collide.
+For M-sized tasks and above, the team can run lanes concurrently: 1–2 for M, 2–3
+for L and 3+ for XL with `dev-team-orchestrator`, at most 2 with
+`dev-team-sub-max`. There each lane is a separate git worktree with a single
+writer, so they never collide. `dev-team-sub-pro` and `dev-team-local` run one
+lane on your checkout, without worktrees.
 
 The Lane Ledger (Phase 2) is the source of truth. After any detour, the team
 reprints it so you can always see the state of every lane at a glance:
@@ -392,7 +401,7 @@ chain.
 
 ---
 
-## 9. Friction defects: when the team tells on itself
+## 11. Friction defects: when the team tells on itself
 
 This is the self-improvement mechanism. The team files a friction defect when:
 
@@ -432,7 +441,7 @@ never starts a retro. See [retro.md](retro.md).
 
 ---
 
-## 10. Worked example: a small task (XS/S)
+## 12. Worked example: a small task (XS/S)
 
 _Mock task (illustrative): "Fix the typo 'recieve' to 'receive' in the
 onboarding email template."_
@@ -457,7 +466,7 @@ plan gate._
 
 ---
 
-## 11. Worked example: a large task (L/XL)
+## 13. Worked example: a large task (L/XL)
 
 _Mock task (illustrative, derived from a generic pattern — not any real ticket):
 "Rework the email-verification flow so unverified users get a dedicated
@@ -501,7 +510,7 @@ proceed. This is the system at its most valuable.
 
 ---
 
-## 12. Edge cases and gotchas
+## 14. Edge cases and gotchas
 
 **A UI task with no design inputs will stall.** The design and planning skills
 consume screenshots and Figma links. If your task is visual and you did not
@@ -542,7 +551,7 @@ likely bypassed the MCP skill tools. That is itself worth a friction note.
 
 ---
 
-## 13. Pre-flight checklist before any run
+## 15. Pre-flight checklist before any run
 
 Before you hand the team a task, confirm:
 

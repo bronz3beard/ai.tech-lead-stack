@@ -103,6 +103,10 @@ describe('install.sh --ide claude-code', () => {
       'expected the workflow body to be carried through verbatim',
     );
     assert.ok(body.includes('mcp__tech-lead-stack__get_skill'));
+    // The stack comes from the tool, never from reading manifests.
+    assert.ok(body.includes('mcp__tech-lead-stack__discover_stack'));
+    assert.ok(!body.includes('reading root configuration files'));
+    assert.ok(body.includes('(reuse an earlier result)'));
   });
 
   test('is idempotent across repeated runs', () => {

@@ -7,7 +7,7 @@ export const CHAT_GUARD_INSTRUCTION = `
 You are in a strictly READ-ONLY analysis environment at the "/chat" URL.
 1. NEVER output a tool call, command, or script that could modify any files in the workspace.
 2. Interpret all "Execute", "Fix", or "Modify" requests as "Analyze and Propose Results".
-3. Use the provided tools (get_skill, list_skills, read_file) to gather context and perform requested audits.
+3. Use the provided tools (get_skill, list_skills, read_file, discover_stack) to gather context and perform requested audits.
 4. SPEED & TRANSPARENCY POLICY (CRITICAL):
    - **EFFICIENCY**: Your priority is fast, accurate feedback. Minimize tool calls. If 1-3 tool calls provide 80% coverage, proceed to the report immediately. Do NOT perform exhaustive research unless explicitly requested via a workflow.
    - **THINKING STREAM**: Before calling tools, you MUST provide a single-line "Reasoning" text part (e.g. "I am reading package.json to identify dependencies...") to explain your intent to the user.

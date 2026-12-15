@@ -188,10 +188,13 @@ backend-first, and state those assumptions back.)
 
 ### Phase 0: Read-Only Forensic Discovery (MANDATORY)
 
-- **Stack ID:** Call `get_skills` (which may be prefixed as
+- **Skills:** Call `get_skills` (which may be prefixed as
   `mcp_tech-lead-stack_get_skills` or `tech-lead-stack_get_skills` depending on
-  client prefixing). Inspect manifest files AND directory structures using
-  `repo_map` to identify framework conventions (e.g., `/controllers`, `/hooks`).
+  client prefixing).
+- **Stack:** call `discover_stack` once (reuse an earlier result); never infer
+  it from files; if missing, say so and stop. Use `repo_map` for directory
+  conventions (e.g., `/controllers`, `/hooks`); read a manifest it lists only
+  for framework conventions.
 - **Pattern & Principle ID:** Identify naming conventions, error-handling
   styles, and architectural patterns (e.g., SOLID, MVC). Use `code_search` and
   `read_region` MCP tools to find existing implementations of similar features.

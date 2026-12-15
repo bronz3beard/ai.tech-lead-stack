@@ -24,9 +24,12 @@ for tool execution.
 
 The **MCP Server** serves as the **Intelligence Layer** for your IDE.
 
-- **Skill Discovery**: The server dynamically reads `.ai/skills/*.md` files and
-  exposes them as tools. It uses the `internal: true` flag to hide support-only
-  skills from primary discovery while keeping them available for implementation.
+- **Skill Discovery**: Skills are not separate MCP tools. `list_skills` lists
+  the entries of `.ai/agent-surfaces.json` (or a scan of the skill and workflow
+  folders when that index is missing), leaving out `pm-` entries and skill
+  traces. `get_skill`/`get_skills` return a skill's content, plus a dependency
+  graph footer when the skill is in the graph and the text of the policies it
+  declares.
 - **Telemetry & Metrics**: Executions via the MCP are recorded in Postgres
   (`AnalyticsEvent`) as `skill_invocation` events: which skill, project, agent
   and session. The LLM call runs on the agent's own subscription, so MCP events
@@ -43,15 +46,23 @@ The **MCP Server** serves as the **Intelligence Layer** for your IDE.
 
 To maintain **User Sovereignty** and ensure **Context Hygiene**, the Tech-Lead
 Stack does not simply read static files. Access to all skills is brokered
-through the **MCP Server**, which enforces a strict priority of discovery:
+through the **MCP Server**, which looks a skill up in this order:
 
-1.  **Project-Local Override**: `.ai/skills/` in your current working directory.
-2.  **Global Fallback**: `.ai/skills/` in the `tech-lead-stack` repository.
+1.  **Toolbox first**: `.ai/skills/`, `.ai/pm-skills/` and `.ai/hr-skills/` in
+    the `tech-lead-stack` checkout.
+2.  **Project fallback**: the same folders in the client project, the nearest
+    folder above the server's working directory whose `package.json` name does
+    not contain `tech-lead-stack`.
+
+A project can add skills of its own, which `get_skill` finds by name (while
+`.ai/agent-surfaces.json` exists, `list_skills` does not list them), but it
+cannot replace a toolbox skill of the same name. The policies (`.ai/policies`)
+and the skill graph (`.ai/skills.graph.json`) do prefer the project's copy.
 
 ### Why Go Through the MCP?
 
-- **Customization**: Teams can "fork" a skill for a specific project without
-  modifying the global repository.
+- **Customization**: Teams can add project-only skills without modifying the
+  global repository.
 - **Auditability**: Every skill retrieval is recorded as an `AnalyticsEvent` to
   track which model, agent, and project are executing specific logic.
 - **Cost Control**: The server captures and reports the "Budgeted Cost" of each
@@ -60,22 +71,14 @@ through the **MCP Server**, which enforces a strict priority of discovery:
 ### Priority Logic Snippet:
 
 ```typescript
-// src/lib/skills/fs-service.ts
-
-async readSkill(safeSkillName: string) {
-  // Define Search Paths: Local Project has priority over Global Repo
-  const localSkillsDir = path.join(process.cwd(), ".ai/skills");
-  const searchDirs = [localSkillsDir, this.repoSkillsDir];
-
-  for (const dir of searchDirs) {
-    const skillPath = path.join(dir, `${safeSkillName}.md`);
-    try {
-      // Returns the first match found (Local Override logic)
-      const content = await fs.readFile(skillPath, "utf-8");
-      return { content, path: skillPath };
-    } catch {
-      // Continue to Fallback
-    }
-  }
+// packages/core/src/lib/skills/fs-service.ts — readSkill(safeName, type)
+const searchDirs = [
+  repoDir, // the toolbox's .ai/skills (or .agents/workflows)
+  repoPmDir,
+  repoHrDir,
+  ...(localDir ? [localDir, localPmDir!, localHrDir!] : []), // client project
+];
+for (const dir of searchDirs) {
+  // Returns the first file found: the toolbox copy wins.
 }
 ```

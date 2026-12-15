@@ -60,9 +60,12 @@ verifies the audit phase in an IDE/MCP agent.
     `tech-lead-stack_get_skills` depending on client prefixing).
   - **Chat UI (/chat):** You MUST call the internal `get_skill` tool.
 
+- **Stack:** call `discover_stack` once (reuse an earlier result); never infer
+  it from files; if missing, say so and stop.
 - **Action:** Identify the project's UI foundation.
-- **Target Files:** Inspect `package.json`, `components.json` (Shadcn config),
-  `tailwind.config.*`, and `globals.css`.
+- **Target Files:** Inspect `components.json` (Shadcn config),
+  `tailwind.config.*`, `globals.css`, and the `package.json` manifests
+  `discover_stack` lists.
 - **Confirm:** Which Shadcn/Radix primitives are installed? What Tailwind token
   namespace is in use (`--color-*`, `--spacing-*`, etc.)?
 - **MANDATORY Guardrail:** Focus ONLY on UI/design configuration. Ignore

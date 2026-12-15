@@ -1,5 +1,12 @@
 import { Octokit } from 'octokit';
+import { z } from 'zod';
+
 import { CodeProvider } from './base-provider';
+
+const gitTreeSchema = z.object({
+  truncated: z.boolean(),
+  tree: z.array(z.object({ path: z.string(), type: z.string() })),
+});
 
 export class GitHubCodeProvider implements CodeProvider {
   private octokit: Octokit;
@@ -20,6 +27,21 @@ export class GitHubCodeProvider implements CodeProvider {
     const [owner, repo] = githubFullName.split('/');
     this.owner = owner;
     this.repo = repo;
+  }
+
+  /** Every file path on the default branch (one recursive git tree call). */
+  async listFiles(): Promise<string[]> {
+    const { data } = await this.octokit.rest.git.getTree({
+      owner: this.owner,
+      repo: this.repo,
+      tree_sha: 'HEAD',
+      recursive: 'true',
+    });
+    const tree = gitTreeSchema.parse(data);
+    if (tree.truncated) {
+      throw new Error('GitHub truncated the file tree; the stack would be undercounted.');
+    }
+    return tree.tree.filter((e) => e.type === 'blob').map((e) => e.path);
   }
 
   async readFile(relativePath: string): Promise<string> {

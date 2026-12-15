@@ -18,6 +18,7 @@ dev-team-local|.ai/skills/dev-team-local.md
 dev-team-orchestrator|.ai/skills/dev-team-orchestrator.md
 dev-team-sub-max|.ai/skills/dev-team-sub-max.md
 dev-team-sub-pro|.ai/skills/dev-team-sub-pro.md
+eval-harness|.ai/skills/eval-harness.md
 feature-design-assistant|.ai/skills/feature-design-assistant.md
 feature-orchestrator|.ai/skills/feature-orchestrator.md
 handover-prepare|.ai/skills/handover-prepare.md
@@ -62,6 +63,7 @@ workflow-design-system-review|.agents/workflows/design-system-review.md
 workflow-dev-team-sub-max|.agents/workflows/dev-team-sub-max.md
 workflow-dev-team-sub-pro|.agents/workflows/dev-team-sub-pro.md
 workflow-dev-team|.agents/workflows/dev-team.md
+workflow-eval-harness|.agents/workflows/eval-harness.md
 workflow-feature-orchestrator|.agents/workflows/feature-orchestrator.md
 workflow-handover-prepare|.agents/workflows/handover-prepare.md
 workflow-handover-resume|.agents/workflows/handover-resume.md

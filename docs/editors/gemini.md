@@ -15,6 +15,6 @@ skills by asking for `get_skill` rather than through a picker.
 > [!NOTE] Antigravity is a separate product from Gemini CLI. It stores its state
 > as protobuf under `~/.gemini/antigravity/`, not JSON, so the installer cannot
 > configure or clean it. Register its workflows through Agent Manager by hand,
-> as described in the Antigravity section above.
+> as described in [Antigravity Setup](antigravity.md).
 
 Remove it with `lead-clean --global --apply`.

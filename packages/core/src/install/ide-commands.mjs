@@ -38,6 +38,7 @@ const MCP_TOOLS = [
   'list_knowledge_items',
   'code_search',
   'repo_map',
+  'discover_stack',
   'read_region',
   'apply_patch',
 ];

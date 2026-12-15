@@ -91,10 +91,18 @@ describe('touchpointSchema', () => {
 describe('inventoryFileSchema', () => {
   const second = tp({ id: 'src/a.ts#generateText:2', line: 9 });
   const file = (touchpoints: unknown[]) => ({
-    schemaVersion: 1,
+    schemaVersion: 2,
     mode: 'script-only',
     touchpoints,
-    notScanned: [{ extension: '.py', count: 2 }],
+    stack: [
+      {
+        id: 'python',
+        label: 'Python',
+        files: 2,
+        manifests: [],
+        scanned: false,
+      },
+    ],
   });
 
   it('parses touchpoints sorted by file, line, then id', () => {

@@ -18,6 +18,9 @@ mobile device.
 4. **Final Approval:** Repeat until satisfied, then approve it to generate a
    final `ide-prompt.md`.
 
+You can also start a run by hand from the Actions tab (`workflow_dispatch`, with
+the issue number as input).
+
 ## Setup & Configuration
 
 ### Required Secrets
@@ -34,15 +37,22 @@ if unset):
 
 - `REFLEXION_MAX_COST_USD` (Default: `3`)
 - `REFLEXION_MAX_REVISIONS` (Default: `3`)
+- `REFLEXION_AUTHORIZED_ACTORS` (comma-separated GitHub logins that may start
+  the runner besides owners, members and collaborators; default: `bronz3beard`)
 
 ## Security Model
 
+- **Authorized triggers only:** the run continues only if the actor is listed in
+  `REFLEXION_AUTHORIZED_ACTORS`, or the commenter (for `/reflexion` comments) or
+  the issue's author (for the label) is an owner, member or collaborator. Any
+  other attempt gets a rejection comment and the run fails.
 - **No Push:** The runner is structurally prohibited from pushing code. The
   pipeline communicates via read-only state files and outputs solely as
   artifacts/comments.
 - **Isolated Artifacts:** Loop state and execution outputs are safely zipped
-  into a workflow artifact named `reflexion-state-<issue#>`. The state uses
-  standard GitHub Actions artifact retention window restrictions.
+  into a workflow artifact named `reflexion-state-<issue#>`, kept for 14 days
+  (`retention-days: 14`). After that, a `/reflexion` reply cannot find the
+  earlier state.
 - **Controlled I/O Boundaries:** LLMs only receive the parsed issue brief and
   YAML answers block as an isolated payload.
 - **Untrusted Input Processing:** Comments are defensive-parsed using

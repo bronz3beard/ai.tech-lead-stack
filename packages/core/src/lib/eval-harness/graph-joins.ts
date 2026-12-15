@@ -4,6 +4,7 @@
  * script could not see. Pure.
  */
 import type { AuditFinding } from '../findings/audit-finding-schema';
+import { manifestText, type StackLanguage } from '../stack/stack';
 import type { Touchpoint } from './inventory-schema';
 import { ENTRIES_DIR, type RetroEntry } from './retro-entries';
 import type { SourceStatus } from './sources';
@@ -34,11 +35,11 @@ export function unknownInputs(sources: readonly SourceStatus[]): string[] {
 /** Sources not used, then other limits, in a fixed order. */
 export function couldNotSee({
   sources,
-  notScanned,
+  stack,
   problems,
 }: {
   sources: readonly SourceStatus[];
-  notScanned: readonly { extension: string; count: number }[];
+  stack: readonly StackLanguage[];
   problems: readonly string[];
 }): string[] {
   const fromSources = sources.flatMap((s) => {
@@ -57,9 +58,12 @@ export function couldNotSee({
   });
   return [
     ...fromSources,
-    ...notScanned.map(
-      (n) => `languages not scanned: ${n.extension} (${n.count} files)`
-    ),
+    ...stack
+      .filter((l) => !l.scanned && l.files > 0)
+      .map(
+        (l) =>
+          `languages not scanned: ${l.label}, ${l.files} files (${manifestText(l.manifests)})`
+      ),
     ...problems,
     ...DETECTOR_GAPS,
   ];

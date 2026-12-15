@@ -77,8 +77,9 @@ static HTML page or an annotated screenshot, but **only** under
   - **Chat UI (/chat):** call the internal `get_skill` tool.
   - Reading `.ai/skills/` or `.agents/workflows/` directly bypasses telemetry
     and is forbidden. This applies to **skill files only**.
-- **Action:** read `package.json`, `tsconfig.json`, `pyproject.toml`, or the
-  equivalent manifest to learn the language, framework, and structure.
+- **Stack:** call `discover_stack` once (reuse an earlier result); never infer
+  it from files; if missing, say so and stop. Read a manifest it lists only to
+  learn the framework.
 
 ### Phase 1: Contextual Analysis (read-only)
 

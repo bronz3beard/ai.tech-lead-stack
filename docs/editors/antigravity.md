@@ -89,20 +89,21 @@ the workflow name.
 
 ---
 
-name: workflow-clean-code-audit description: Clean Code Audit
+name: clean-code-audit description: Clean Code Audit
 
 ---
 
 // turbo
 
-1. **Phase 0: Tech-Stack Discovery (MANDATORY)**: Inspect the project root to
-   identify the primary language and framework.
-
-2. Call the tech-lead-stack.get_skills tool:
+1. **Phase 0: Skill Acquisition**: Call the tech-lead-stack.get_skills tool:
    - skillName: "clean-code"
    - projectName: "<YOUR_CURRENT_PROJECT_NAME>"
    - model: "<YOUR_MODEL_NAME>"
    - agent: "<YOUR_AGENT_NAME>"
+
+2. **Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an
+   earlier result); never infer the stack from files; if missing, say so and
+   stop.
 
 3. Follow its workflow to audit architecture and recommend SOLID improvements.
 

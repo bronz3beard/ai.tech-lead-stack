@@ -1,0 +1,316 @@
+# eval-harness
+
+`eval-harness` tells you where a system that uses AI has **no deterministic
+control, eval or harness** around it. A script first discovers the repository's
+stack, then lists the AI touchpoints its detectors find (every report lists
+their known misses), finds the controls already there, joins the audits'
+findings by file, and ranks each missing control by fixed rules, not by a
+model's opinion. A gap is an unmet **active** rung of the
+[control ladder](control-ladder.md) or an unmet LR7 check (for touchpoints on a
+local model, a model that may be local, or a small model named in code), each
+with a fixed failure mode and the cheapest control that closes it. It parses
+TypeScript and JavaScript today; every other language in the stack table is
+named as not scanned, never skipped
+([#217](https://github.com/bronz3beard/ai.tech-lead-stack/issues/217)).
+
+The scripts never call a model, the network or a child process. They read the
+target repository and write only under
+`<root>/.ai/output/eval-harness/<YYYY-MM-DD>/` (gitignored). The skill
+(`/tls:eval-harness`) runs them and, in full mode, lets a model reword the
+failure mode of at most five touchpoints' top gaps. The script checks the
+answer's shape (one line, no URL, bound to its prompt), not whether the wording
+is true.
+
+## Run it
+
+From a linked project: `./.ai/rtk-run run eval-harness run`. In this repository:
+`bash scripts/eval-harness.sh run`. The target is the current directory unless
+you pass `--root <dir>`. It needs a cloned stack: the npm package ships no
+`scripts/` folder, so on an npm-only install the skill stops and says so instead
+of building an inventory by hand.
+
+`eval-harness <command> [--root <dir>] [--model-class small|mid|large] [--ladder <path>] [--now <iso datetime>] [--max-bytes <n>]`
+
+| Command                      | Does                                                                                                           |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `inventory`                  | Prints the inventory (stack, touchpoints, mode) as JSON.                                                       |
+| `run`                        | Inventory, controls, sources, graph and scores; writes `graph.json` and `report.md`.                           |
+| `summary`                    | Prints the ranked gaps of the latest `graph.json`, at most `--max-bytes` (default 8000).                       |
+| `show <touchpointId>`        | Prints one touchpoint with its gaps, controls, checks, linked findings and retro entries, capped the same way. |
+| `pass-prompt <touchpointId>` | Full mode: writes the exact model-pass prompt to `passes/<slug>.prompt.txt`.                                   |
+| `pass-wrap <touchpointId>`   | Full mode: wraps the model's raw `<slug>.answer.txt` into `<slug>.json`.                                       |
+| `merge`                      | Full mode: validates the pass files; when none fails, rewrites `report.md` with them.                          |
+
+Every command prints `mode: script-only` or `mode: full` on stderr (the model
+class picks it, below), then checks the ladder before it runs the command.
+`--ladder` defaults to the stack's `.ai/control-ladder.json`; `--now` fixes the
+run's clock, so the same input and `--now` give byte-identical `graph.json` and
+`report.md`. `inventory` and `run` also print the discovered stack on stderr,
+`stack: <language> <n> files (scanned|not scanned), …`, before they write
+anything.
+
+| Exit | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`  | Done.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `1`  | `merge`: a model pass failed validation. Fix that file once and run `merge` again.                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `2`  | Usage or environment. Any command: a bad command, flag or model class; a ladder that is unreadable or invalid. `run`: a bad `--now`, or a ladder without a rung the required-controls table names. `summary`, `show`: a bad `--max-bytes`. `summary`, `show` and the full-mode commands: no `graph.json` yet. `show`: an unknown touchpoint; `pass-prompt`, `pass-wrap`: one outside the top five. A missing answer file (`pass-wrap`) or no pass files (`merge`). `pass-prompt`, `pass-wrap` or `merge` in script-only mode. |
+| `3`  | The ladder has no active rung. The owner activates rungs ([control ladder](control-ladder.md)).                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `4`  | `inventory`, `run`: no scanned language has files here and there are no touchpoints, so a report would look clean while covering nothing. Nothing is written.                                                                                                                                                                                                                                                                                                                                                                 |
+| `41` | `summary`, `show`: the output cannot fit `--max-bytes` even with every droppable list empty.                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+
+## How it works
+
+```mermaid
+flowchart LR
+    K["lib/stack (shared)<br/>listFiles, discoverStack"] --> W
+    W["walk.ts<br/>stack, code, prompt, test and manifest files"] --> D["detectors<br/>detect-sdk-calls, detect-other, detect-prompts,<br/>classify-provider, detect-safeguards, blast"]
+    D --> I["inventory.ts<br/>stack and touchpoints"]
+    I --> C["controls<br/>repo-meta, package-scripts, import-graph,<br/>detect-controls, detect-gates, judge-calibration,<br/>collect-controls"]
+    I --> G
+    C --> G["graph.ts + graph-joins.ts<br/>scored with scoring.ts, required-controls.ts, gap-text.ts"]
+    S["sources.ts + retro-entries.ts<br/>audit findings, ai-impact, retro ledger"] --> G
+    G --> J[("graph.json")]
+    J --> R["report.ts<br/>report.md"]
+    J --> V["views.ts + cap.ts<br/>summary, show"]
+    V --> M["model-pass.ts<br/>pass-prompt, pass-wrap, merge"]
+    M --> R
+```
+
+`run-harness.ts` runs the left side for `run`;
+`packages/core/scripts/eval-harness.ts` is the CLI. The library is
+`packages/core/src/lib/eval-harness/`. The stack table and walk live in the
+shared `packages/core/src/lib/stack/`, which the MCP `discover_stack` tool and
+`reflexion-loop` also use. The inventory and `graph.json` carry the stack and
+are at schema version 2.
+
+## Touchpoints
+
+`walk.ts` lists every file under `--root` with the shared stack walk (sorted, no
+symlinks, skipping the build and dependency folders of every ecosystem in the
+table: `node_modules`, `.git`, `dist`, `build`, `.next`, `coverage`, `out`,
+`.turbo`, `.venv`, `venv`, `__pycache__`, `target`, `vendor`, `.gradle`,
+`.dart_tool`, `_build`, `Pods`, `obj`). It discovers the stack from extensions
+and manifest names, then reads code (`.ts .tsx .mts .cts .js .mjs .cjs`) and
+prompt files. Test files (`__tests__/`, `*.test.*`, `*.spec.*`) and
+`package.json` files are kept apart for the control joins. The other languages
+of the table (Python, Go, Rust, JVM, .NET, Ruby, PHP, Swift, Dart, Elixir) are
+only counted: the report names them as not scanned. Languages outside the table
+(C, C++, Lua, R, …) are neither scanned nor named. Code is read from its syntax
+tree; there is no type checker.
+
+| Class               | Found when                                                                                                                                                                                               | Id                                        |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `text-generation`   | `generateText` or `streamText` imported from `ai`, with no `output`, `schema` or `tools` key                                                                                                             | `<file>#<callee>:<n>`                     |
+| `structured-output` | `generateObject` or `streamObject`, or a call above with `output` or `schema`, and no `tools` key                                                                                                        | `<file>#<callee>:<n>`                     |
+| `tool-use`          | a call above with a `tools` key (it wins over `output`/`schema`)                                                                                                                                         | `<file>#<callee>:<n>`                     |
+| `embedding`         | `embed` or `embedMany` from `ai`; or a plain `fetch(…)` call (not `window.fetch`) whose URL (a literal, or `process.env.X \|\| '<literal>'`, directly or through one `const`) contains `/api/embeddings` | `<file>#<callee>:<n>`, `<file>#fetch:<n>` |
+| `agent-cli`         | an array literal starting with `codex`, `claude`, `gemini`, `agy` or `ollama` that contains `exec`, `-p`, `--print` or `run`                                                                             | `<file>#agent-cli:<cli>:<n>`              |
+| `mcp-tool-surface`  | a `setRequestHandler(CallToolRequestSchema, …)` call                                                                                                                                                     | `<file>#mcp-tools:1`                      |
+| `prompt`            | a markdown file at `.ai/skills/*.md`, `.ai/*-skills/*.md`, `.claude/skills/*/SKILL.md` or `.claude/agents/*.md` whose leading `---` block is YAML with a string `name`                                   | `<file>#prompt:<name>`                    |
+
+`<n>` counts that callee in the file. **Provider and locality** come from the
+call site only: `anthropic`, `google` and `openai` models (or their `createX`
+factories) from `@ai-sdk/*` are `cloud`; `createOpenAI({ baseURL })` is
+`openai-compatible`, `local` when the URL is a `localhost`/`127.0.0.1` literal
+or `process.env.LOCAL_MODEL_ENDPOINT`/`OLLAMA_URL`, otherwise `unknown`. The
+embeddings `fetch` is `ollama`/`local`. Agent CLIs map `codex`, `claude`,
+`gemini`/`agy` to `cloud` and `ollama` to `local`; the MCP surface is
+`mcp-client`/`dynamic`; a prompt is `agent-host`/`dynamic` with candidates from
+its frontmatter `targets`. A model passed in from elsewhere is `dynamic`, with
+every provider that has a factory call in the tree as a candidate. `modelId` is
+the string literal in the call's `model` property, or the one given to a
+recognised provider factory there; otherwise `null`.
+
+**Safeguards** (LR7), read from the call and its enclosing function: `hasRetry`
+is a `experimental_repairText`/`experimental_repairToolCall` key, a loop that
+wraps the call in its own `try` or parses the call's own result, or a
+`pRetry`/`retry`/`withRetry`/`backoff` callback; `hasContextBudget` is
+`providerOptions.ollama.num_ctx`, or a `const` from `countTokens`,
+`estimateTokens`, `truncate`, `truncateToTokens`, `trimToBudget`, `fitToContext`
+or `capJson` used in `prompt`, `messages` or `system`. `maxOutputTokens` caps
+output, not context, so it never counts.
+
+**Blast radius**, from the touchpoint's own file (for the MCP surface, also the
+files it imports): `0` none, `1` file writes from `fs`, `2` `child_process`,
+`http(s)`, `net` or a `fetch`, `3` a Prisma write or an `auth`, `payments`,
+`billing` or `migrations` path segment. For a prompt it is `2` with `mcp` in its
+`modes`, `1` with `write`.
+
+**Detector limits.** Every report prints this table; each row is pinned by a
+test.
+
+| Detector          | Known misses                                                                                       | Known false positives                                                                 |
+| ----------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| SDK calls         | a wrapper that re-exports `generateText` under another name                                        | none known: the callee must be imported from `ai`                                     |
+| Provider          | factories created in another file and passed in (reported `dynamic`)                               | a `baseURL` env name outside the fixed list (reported `unknown`, never `local`)       |
+| Raw HTTP          | model hosts other than the embeddings path; a URL in a `let`, parameter, property or concatenation | a non-model service on the same path                                                  |
+| Agent CLI         | commands built by string concatenation                                                             | an array that is printed, not spawned                                                 |
+| Prompts           | prompt files outside the fixed globs                                                               | a markdown file with `name` frontmatter that is not a prompt                          |
+| Safeguards        | retries or budgets implemented under other names                                                   | a listed name that does not actually bound the input                                  |
+| Small-model class | small models outside the fixed patterns, and any model chosen at run time                          | a large model whose id contains a listed word                                         |
+| CI gate           | runners outside the fixed list                                                                     | the runner in a pull_request step need not be the one that runs the touchpoint's test |
+
+## Controls
+
+A control counts for a touchpoint only through a path or symbol join, never by
+being somewhere in the repository. A control that joins nothing (for example a
+CodeQL workflow) is listed with no touchpoint and never counts as coverage.
+
+| Rung       | Present for a code touchpoint when                                                                                                                                                                                                                                                                                                            | For a prompt                                                                                                                    |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `CL-TYPE`  | structured output or an embedding with a schema key, or a `.parse`/`.safeParse` of the call's own result in the same function (the whole file for a top-level call)                                                                                                                                                                           | a `validate*`, `lint*` or `check*` script whose text (one alias level, plus the `.sh` files it calls) names the prompt's folder |
+| `CL-TEST`  | a test file reaches the touchpoint's file through relative imports                                                                                                                                                                                                                                                                            | —                                                                                                                               |
+| `CL-GATE`  | a `.ai/hooks/*.json` hook whose `diffContains` glob matches the file and whose `action` is not `require-human-approve`; or the touchpoint has `CL-TEST` and a `pull_request` workflow step runs a test runner (`jest`, `vitest`, `node --test`, `playwright test`, `pnpm -r test`, `npm test`, `pnpm test`) after one level of script aliases | a `pull_request` workflow step runs that `CL-TYPE` script                                                                       |
+| `CL-EVAL`  | the entry file of a script whose key matches `eval` (for example `eval:local`) reaches the file by import; a touchpoint inside the entry file itself gets none                                                                                                                                                                                | an eval entry file names the prompt's folder in a string literal                                                                |
+| `CL-JUDGE` | the judge rule below                                                                                                                                                                                                                                                                                                                          | —                                                                                                                               |
+| `CL-HUMAN` | a hook with `require-human-approve` whose `diffContains` glob matches the file                                                                                                                                                                                                                                                                | —                                                                                                                               |
+
+`CL-CAPABILITY` has no detector in v1: permission rules live in user settings
+and tier ceilings are prose. The report lists it under "what I could not see".
+
+### The judge rule
+
+A code touchpoint in the entry file of a script whose key matches `eval` or
+`audit` is a **judge**. A judge counts as `CL-JUDGE` for a touchpoint only when
+all of these hold:
+
+1. `<root>/.ai/judge-calibration.json` parses and has a record whose `judgeFile`
+   is the judge's file and whose `guards` list the touchpoint's file:
+   `{ "version": 1, "records": [{ "judgeFile", "modelId", "labelsFile", "measuredAt", "guards": [...] }] }`.
+2. That record's `modelId` equals the model id written in the judge's code. A
+   judge whose model is chosen at run time (a flag, an env value, a resolver) is
+   "model id not pinned in code" and earns no control; there is no override.
+3. The script computes TPR and TNR from `labelsFile`, a JSONL file of
+   `{ "id": string, "human": boolean, "judge": boolean }` rows with at least one
+   human-positive and one human-negative row. The record holds no rates, so they
+   cannot be typed in.
+
+Otherwise the judge gives no control. The checks section has one P15 row per
+judge: its computed TPR and TNR, or why there are none
+(`model id not pinned in code`,
+`uncalibrated for <model id> (records exist for: …)`, or a labels file that is
+unreadable or lacks one of the two human classes). A touchpoint missing from the
+record's `guards` simply gets no control. P21 flags a judge that uses the same
+literal model id as a touchpoint it judges. A judge never counts as `CL-GATE`.
+
+### Sources
+
+| Source                                                                         | Read from (target root)                                | Adds                                                                                                                               |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `security-audit`, `technical-debt-auditor`, `clean-code`, `product-strategist` | latest `.ai/output/<skill>/<YYYY-MM-DD>/findings.json` | findings joined to the touchpoints of the same file                                                                                |
+| `ai-impact-baseline`                                                           | latest `.ai/output/ai-impact/<YYYY-MM-DD>/report.json` | one repo-level `aiImpact` node: no file join, no priority change ("correlation, not causation")                                    |
+| retro ledger                                                                   | `.dev-team/retro/entries/*.json`                       | `retroEntries` joined by `target` or `evidence[].path`; only `id`, `target`, `evidence[].path`, `status` are read, never free text |
+
+A findings file is parsed with the shared `findingsFileSchema`. A missing one is
+`not-run`, with the command to run (`/tls:security-audit`,
+`/tls:audit-tech-debt`, `/tls:clean-code-audit`,
+`/tls:strategy-target-evaluation`, `node scripts/ai-impact-baseline.mjs`, or
+`./.ai/rtk-run run ai-impact-baseline` where that script is absent); a file that
+does not parse is `invalid` and is not used (for ai-impact: no `aiImpact` node).
+No retro folder is `not-enabled`; invalid entries make it `partial`.
+
+## Requirements and scoring
+
+A touchpoint's **requirements** are its required rungs plus, when LR7 applies,
+its LR7 checks. Only `active` rungs are required; a `proposed` or `retired` one
+is listed next to the touchpoint as unvetted and never counts against it (so
+`CL-CAPABILITY` counts only once the owner activates it).
+
+| Touchpoint                                  | Required rungs                             |
+| ------------------------------------------- | ------------------------------------------ |
+| `structured-output`, `embedding`            | `CL-TYPE`                                  |
+| `tool-use`, `agent-cli`, `mcp-tool-surface` | `CL-TYPE`, `CL-GATE`, `CL-CAPABILITY`      |
+| `text-generation`                           | `CL-EVAL`, `CL-JUDGE`                      |
+| `prompt`                                    | `CL-TYPE`, `CL-EVAL`                       |
+| any class with blast 1 or more              | adds `CL-TYPE`, `CL-GATE`, `CL-CAPABILITY` |
+| LR7 applies                                 | adds `CL-TYPE`                             |
+
+**LR7** applies to a touchpoint on a `local` model, a `dynamic` one with a local
+candidate, or a literal `modelId` that looks small: it contains `haiku`, `nano`
+or `flash-lite`, has `mini` as a whole dash-separated part, or has a size tag of
+14b or less (`llama3.1:8b`, `gemma3:4b`). Its checks are `LR7-context-budget`
+(met by `hasContextBudget`), `LR7-retry` (structured or tool output only; met by
+`hasRetry`) and `LR7-schema-tools` (met unless one call has both a schema and
+tools).
+
+Each unmet requirement is a **gap** with a fixed `failureMode`,
+`cheapestControl` and effort (`S`, `M`, `L`) from `gap-text.ts`; a gap on a
+non-deterministic rung (`CL-JUDGE`) also carries a one-line
+`whyNotDeterministic`. A rung is met only by a control of the same id: a test
+does not stand in for a type.
+
+- `exposure` = the sum of the joined findings' severity weights: critical 4,
+  high 3, medium 2, low 1, info 0.
+- `recurrence` = the number of joined retro entries.
+- `coverage` = met requirements ÷ requirements (1 with none).
+- `priority = blast × (1 + exposure) × (1 + recurrence) × (1 − coverage)`.
+
+When a findings source is `invalid` or `not-run`, or the retro ledger is
+`partial`, that input is counted as 0. If it could raise the priority, the
+priority is a **lower bound**, printed `≥ n (unknown: exposure:<source>, …)`,
+never as a bare number; a priority with blast 0 or coverage 1 cannot rise, so it
+is exact. Gaps are ranked by priority, then touchpoint id, then the rung's
+ladder order (LR7 checks last). The weights and tables are a proposal, changed
+only by a reviewed code change.
+
+## The report and the caps
+
+`report.md` is rendered from `graph.json` by a fixed template. It opens with
+**Stack**: a table of each discovered language with its files, manifests and
+whether it is scanned, then "Not scanned: <languages> (<n> files). Touchpoints
+there are not listed; their gaps are unknown, not absent." when any are. Then
+(1) a coverage matrix, one row per touchpoint with its rungs grouped by ladder
+kind (✓ present, ✗ missing), its LR7 checks, unvetted rungs and priority; (2)
+the ranked gaps; (3) the judge checks (P15, P21); (4) what the script could not
+see: detector gaps, each language not scanned again (from `couldNotSee`), known
+CI files other than GitHub Actions (named, not read), sources with their status
+and command or file, the ai-impact line and the detector-limits table. P16–P18
+are listed there as not computed in v1.
+
+`summary` and `show` are byte-capped for a model's context: N bytes is at most N
+tokens on any tokenizer. When the JSON is too big, whole lists are cut from the
+end in a fixed order and each cut is recorded in `truncated`. `summary` cuts
+`couldNotSee`, then `checks`, then the lowest-priority gaps; `sources` and
+`gapCount` always stay. `show` cuts `retroEntries`, `findings`, `controls`,
+`checks`, then `gaps`.
+
+## Model passes (full mode)
+
+In full mode the skill rewords the failure mode of the first five distinct
+touchpoints in gap order (each with its top gap); everything else stays the
+template text. Per touchpoint:
+
+1. `pass-prompt <id>` writes the exact prompt to `passes/<slug>.prompt.txt`:
+   fixed instructions plus that touchpoint's `show` data; the data is capped at
+   8000 bytes.
+2. A model answers it as a **plain completion with no tools** and the answer is
+   saved as `<slug>.answer.txt`. `ollama run <model> < <prompt> > <answer>` has
+   no tool interface, so it proves this (LR5); on any other host the report says
+   the script cannot see whether tools were used.
+3. `pass-wrap <id>` turns the answer into `<slug>.json`, adding `schemaVersion`,
+   `touchpointId` and the prompt's SHA-256. The script adds those, overriding
+   any the model wrote; an answer that is not one JSON object is kept as is, so
+   `merge` rejects it.
+
+`merge` checks each pass: `failureMode` (and `whyNotDeterministic`, required
+exactly when the gap's requirement is a non-deterministic rung) is one line of
+1–200 characters with no URL scheme (`x://`) or `www.` and no HTML comment
+marker; the file name and the SHA-256 match the script's prompt; the touchpoint
+is one of the five. The first invalid result for a file fails the merge (exit 1,
+nothing merged, counted in `passes/attempts.json`); a second invalid result
+drops that file. Valid passes appear in `report.md` under "Model wording (full
+mode)", each inside a `<!-- model:<touchpointId> -->` block; the gap rows keep
+the template text.
+
+## Local models
+
+| Rule | How eval-harness meets it                                                                                                                                                                                                                                                                                               |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| LR1  | The skill targets `local`, `api` and `subscription` with `minModelClass: small`, so `plan_pipeline` offers it to a small local model.                                                                                                                                                                                   |
+| LR2  | The CLI and every module it imports load no model SDK, network module or `child_process`; a test checks it with an import walk, a tripwire run and, where Node supports `--permission` with `--allow-net`, a permission-model run.                                                                                      |
+| LR3  | The mode comes from `--model-class`, else `LOCAL_MODEL_CLASS` from the environment, the stack's `.env`, then `~/.tech-lead-stack/.env`: `small` is `script-only`; `mid`, `large`, blank or unset is `full`; any other value exits 2. Script-only runs no model pass and refuses `pass-prompt`, `pass-wrap` and `merge`. |
+| LR4  | `summary` and `show` are byte-capped JSON; a pass prompt is fixed text plus one touchpoint's data, capped at 8000 bytes; at most five passes run.                                                                                                                                                                       |
+| LR5  | The script writes each prompt, binds the answer to it by SHA-256, validates it with a strict schema and allows one retry.                                                                                                                                                                                               |
+| LR6  | A judge counts only with a calibration record for its literal model id that guards the touchpoint's file, and labels with both human classes from which TPR and TNR are computed; a same-model judge is reported.                                                                                                       |
+| LR7  | Touchpoints on local, possibly local or small models need `CL-TYPE` and the LR7 checks above.                                                                                                                                                                                                                           |
+| LR8  | On a local model, no repository content leaves the machine: the scripts make no network call, and the passes go to the model you run.                                                                                                                                                                                   |

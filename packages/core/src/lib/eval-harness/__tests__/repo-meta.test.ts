@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { readRepoMeta } from '../repo-meta';
+import { OTHER_CI, readRepoMeta } from '../repo-meta';
 
 let root: string;
 const put = async (file: string, text: string) => {
@@ -127,6 +127,23 @@ describe('readRepoMeta', () => {
       ],
       ['evals/missing.jsonl', null],
     ]);
+  });
+
+  it('names CI configs other than GitHub Actions, unread', async () => {
+    const other = await mkdtemp(path.join(os.tmpdir(), 'eh-ci-'));
+    for (const f of [...OTHER_CI].reverse()) {
+      await mkdir(path.dirname(path.join(other, f)), { recursive: true });
+      await writeFile(path.join(other, f), '');
+    }
+    const meta = await readRepoMeta({ root: other, manifestFiles: [] });
+    await rm(other, { recursive: true, force: true });
+    expect(OTHER_CI).toHaveLength(7);
+    expect(meta.problems).toEqual(
+      OTHER_CI.map(
+        (f) =>
+          `${f}: CI config not read (only .github/workflows is), so its gates are not detected`
+      )
+    );
   });
 
   it('is empty for a repo without any of these files', async () => {

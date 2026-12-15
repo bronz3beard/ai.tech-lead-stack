@@ -1,9 +1,10 @@
 // E1i: the eval-harness CLI through its wrapper, with only PATH and HOME set
-// (LR3: the mode line on stderr; usage and ladder errors exit 2, a ladder with
-// no active rung exits 3).
+// (LR3: the mode and stack lines on stderr; usage and ladder errors exit 2, a
+// ladder with no active rung exits 3, no scanned language exits 4).
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -37,6 +38,7 @@ test('inventory --model-class small prints script-only and a valid inventory', (
   const r = run('inventory', '--root', target, '--model-class', 'small');
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stderr, /^mode: script-only$/m);
+  assert.match(r.stderr, /^stack: TypeScript\/JavaScript 1 file \(scanned\)$/m);
   const inventory = JSON.parse(r.stdout);
   assert.equal(inventory.mode, 'script-only');
   assert.deepEqual(
@@ -44,6 +46,55 @@ test('inventory --model-class small prints script-only and a valid inventory', (
     ['chat.ts#generateText:1']
   );
 });
+
+/** A fresh repo, outside the target, holding `files` (name → text). */
+function repo(files) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'eh-stack-'));
+  after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  for (const [file, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), text);
+  }
+  return dir;
+}
+
+test('run names the stack on stderr and opens the report with it', () => {
+  const dir = repo({
+    'chat.ts': fs.readFileSync(path.join(target, 'chat.ts'), 'utf8'),
+    'svc/a.py': '',
+    'svc/b.py': '',
+    'svc/pyproject.toml': '',
+  });
+  const r = run('run', '--root', dir, '--now', '2026-12-15T00:00:00Z');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(
+    r.stderr,
+    /^stack: Python 2 files \(not scanned\), TypeScript\/JavaScript 1 file \(scanned\)$/m
+  );
+  const report = fs.readFileSync(
+    path.join(dir, '.ai/output/eval-harness/2026-12-15/report.md'),
+    'utf8'
+  );
+  assert.match(report, /^## Stack$/m);
+  assert.match(report, /^Not scanned: Python \(2 files\)\./m);
+});
+
+for (const command of ['inventory', 'run']) {
+  test(`${command} exits 4 when no language here is scanned`, () => {
+    const dir = repo({
+      'app.py': 'import openai\n',
+      'pyproject.toml': '',
+    });
+    const r = run(command, '--root', dir);
+    assert.equal(r.status, 4, r.stderr);
+    assert.match(
+      r.stderr,
+      /no supported language here: Python 1 file \(not scanned\)\. It parses TypeScript\/JavaScript only so far; a report would look clean while covering nothing\./
+    );
+    assert.equal(r.stdout, '');
+    assert.equal(fs.existsSync(path.join(dir, '.ai')), false);
+  });
+}
 
 test('inventory --model-class large prints full', () => {
   const r = run('inventory', '--root', target, '--model-class', 'large');
@@ -214,3 +265,136 @@ for (const [name, args, message] of [
     assert.equal(r.stdout, '');
   });
 }
+
+// E3b2: full-mode model passes. `pass-prompt` writes the exact prompt.
+const passesDir = path.join(path.dirname(graphFile), 'passes');
+const ID = 'chat.ts#generateText:1';
+
+test('pass-prompt writes the same prompt file twice for the same graph', () => {
+  assert.equal(run('run', '--root', target, '--now', NOW).status, 0);
+  const first = run(
+    'pass-prompt',
+    ID,
+    '--root',
+    target,
+    '--model-class',
+    'large'
+  );
+  assert.equal(first.status, 0, first.stderr);
+  assert.match(first.stderr, /^mode: full$/m);
+  const file = first.stdout.trim().replace(/^prompt: /, '');
+  assert.equal(path.dirname(file), passesDir);
+  assert.match(path.basename(file), /\.prompt\.txt$/);
+  const text = fs.readFileSync(file, 'utf8');
+  assert.ok(text.includes(ID));
+  run('pass-prompt', ID, '--root', target, '--model-class', 'large');
+  assert.equal(fs.readFileSync(file, 'utf8'), text);
+});
+
+for (const [name, args, message] of [
+  [
+    'pass-prompt in script-only mode',
+    ['pass-prompt', ID, '--model-class', 'small'],
+    /full mode only/,
+  ],
+  [
+    'pass-prompt for a touchpoint outside the top 5',
+    ['pass-prompt', 'nope.ts#x:1', '--model-class', 'large'],
+    /not one of the top 5/,
+  ],
+]) {
+  test(`${name} exits 2`, () => {
+    assert.equal(run('run', '--root', target, '--now', NOW).status, 0);
+    const r = run(...args, '--root', target);
+    assert.equal(r.status, 2, r.stderr);
+    assert.match(r.stderr, message);
+  });
+}
+
+// E3b2: `merge` validates pass files once, then drops (the one-retry rule).
+const reportFile = path.join(path.dirname(graphFile), 'report.md');
+/** A fresh run and prompt; returns the pass file path and its valid body. */
+function freshPass() {
+  fs.rmSync(passesDir, { recursive: true, force: true });
+  assert.equal(run('run', '--root', target, '--now', NOW).status, 0);
+  const r = run('pass-prompt', ID, '--root', target, '--model-class', 'large');
+  const prompt = r.stdout.trim().replace(/^prompt: /, '');
+  const promptSha256 = createHash('sha256')
+    .update(fs.readFileSync(prompt))
+    .digest('hex');
+  const file = prompt.replace(/\.prompt\.txt$/, '.json');
+  const body = { schemaVersion: 1, touchpointId: ID, promptSha256 };
+  return { file, body: { ...body, failureMode: 'Model wording.' } };
+}
+const merge = (cls = 'large') =>
+  run('merge', '--root', target, '--model-class', cls);
+
+test('merge puts a valid pass in a model block and leaves no attempts file', () => {
+  const { file, body } = freshPass();
+  fs.writeFileSync(file, JSON.stringify(body));
+  const r = merge();
+  assert.equal(r.status, 0, r.stderr);
+  const report = fs.readFileSync(reportFile, 'utf8');
+  assert.match(report, new RegExp(`<!-- model:${ID} -->\\n.*Model wording\\.`));
+  assert.ok(!fs.existsSync(path.join(passesDir, 'attempts.json')));
+});
+
+test('merge fails an invalid pass once (exit 1), then drops it (exit 0)', () => {
+  const { file, body } = freshPass();
+  fs.writeFileSync(file, JSON.stringify({ ...body, failureMode: 'a\nb' }));
+  const first = merge();
+  assert.equal(first.status, 1, first.stderr);
+  assert.match(first.stderr, /failureMode/);
+  const attempts = path.join(passesDir, 'attempts.json');
+  assert.deepEqual(JSON.parse(fs.readFileSync(attempts, 'utf8')), {
+    [path.basename(file)]: 1,
+  });
+  const second = merge();
+  assert.equal(second.status, 0, second.stderr);
+  assert.ok(!fs.existsSync(file) && !fs.existsSync(attempts));
+  const report = fs.readFileSync(reportFile, 'utf8');
+  assert.ok(!report.includes('<!-- model:'));
+  assert.match(report, /dropped after one retry.*\.json/);
+});
+
+for (const [name, cls, message] of [
+  ['merge in script-only mode', 'small', /full mode only/],
+  ['merge with no pass files', 'large', /no pass files/],
+]) {
+  test(`${name} exits 2`, () => {
+    fs.rmSync(passesDir, { recursive: true, force: true });
+    assert.equal(run('run', '--root', target, '--now', NOW).status, 0);
+    const r = merge(cls);
+    assert.equal(r.status, 2, r.stderr);
+    assert.match(r.stderr, message);
+  });
+}
+
+test('merge with an unreadable attempts.json exits 2', () => {
+  const { file, body } = freshPass();
+  fs.writeFileSync(file, JSON.stringify(body));
+  fs.mkdirSync(path.join(passesDir, 'attempts.json'));
+  const r = merge();
+  fs.rmSync(path.join(passesDir, 'attempts.json'), { recursive: true });
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /merge: invalid .*attempts\.json/);
+});
+
+// E3b2.3: `pass-wrap` turns a model's raw answer into a pass file.
+test('pass-wrap wraps <slug>.answer.txt so merge accepts it', () => {
+  const { file } = freshPass();
+  const answer = file.replace(/\.json$/, '.answer.txt');
+  fs.writeFileSync(answer, '{"failureMode": "Wrapped wording."}\n');
+  const r = run('pass-wrap', ID, '--root', target, '--model-class', 'large');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), `pass: ${file}`);
+  assert.equal(merge().status, 0);
+  assert.match(fs.readFileSync(reportFile, 'utf8'), /Wrapped wording\./);
+});
+
+test('pass-wrap without an answer file exits 2', () => {
+  freshPass();
+  const r = run('pass-wrap', ID, '--root', target, '--model-class', 'large');
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /no answer file .*\.answer\.txt/);
+});

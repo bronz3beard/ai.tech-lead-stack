@@ -544,6 +544,25 @@ const REPO_MAP_TOOL: Tool = {
 };
 
 /**
+ * The repository's stack, deterministic and from file names only: skills call
+ * it in Phase 0 instead of guessing the stack from manifests.
+ */
+const DISCOVER_STACK_TOOL: Tool = {
+  name: 'discover_stack',
+  description:
+    "The repository's languages, file counts and manifests, from file names only. Use it instead of guessing the stack.",
+  inputSchema: {
+    type: 'object',
+    properties: {
+      root: {
+        type: 'string',
+        description: 'Folder to scan (default: the client project).',
+      },
+    },
+  },
+};
+
+/**
  * Allows the system to search through the entire codebase using natural language.
  * Instead of looking for exact words, it understands the meaning of the search query
  * and finds the most relevant pieces of code.
@@ -623,6 +642,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       REFLEXION_RESUME_TOOL,
       REFLEXION_STATUS_TOOL,
       REPO_MAP_TOOL,
+      DISCOVER_STACK_TOOL,
       CODE_SEARCH_TOOL,
       READ_REGION_TOOL,
       APPLY_PATCH_TOOL,
@@ -711,6 +731,10 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     return await handlers.handleRepoMap(args || {});
   }
 
+  if (name === 'discover_stack') {
+    return await handlers.handleDiscoverStack(args || {});
+  }
+
   if (name === 'code_search') {
     return await handlers.handleCodeSearch(args || {});
   }
@@ -756,4 +780,3 @@ runServer().catch((error: unknown) => {
   console.error('Fatal error running MCP server:', errorMessage);
   process.exit(1);
 });
-

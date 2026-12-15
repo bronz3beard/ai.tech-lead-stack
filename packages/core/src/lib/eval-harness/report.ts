@@ -1,11 +1,13 @@
 /**
- * `report.md` from `graph.json` by a fixed template (plan E2i, §6.5): coverage
- * matrix by ladder kind, ranked gaps, judge checks, and what the script could
- * not see with the detector limits. Pure and deterministic. Script-only
+ * `report.md` from `graph.json` by a fixed template (plan E2i, §6.5): the
+ * stack, a coverage matrix by ladder kind, ranked gaps, judge checks, and what
+ * the script could not see with the detector limits. Pure and deterministic. Script-only
  * output holds no model text: model passes (E3) are merged later inside
  * `<!-- model:<touchpointId> -->` blocks only.
  */
 import type { GraphFile } from './graph-schema';
+import { type ModelPass, passTargets } from './model-pass';
+import { manifestText } from '../stack/stack';
 
 export const KINDS = [
   'computational-guide',
@@ -53,8 +55,13 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
     'a large model whose id contains a listed word',
   ],
   [
+    'Stack discovery',
+    'languages outside the fixed table (for example C, C++, Lua, R): neither scanned nor named',
+    'a file sharing a listed extension with another language (for example a `.fs` shader)',
+  ],
+  [
     'CI gate',
-    'runners outside the fixed list',
+    'runners outside the fixed list; CI other than GitHub Actions (named, not read)',
     'the runner in a pull_request step need not be the one that runs the touchpoint’s test',
   ],
 ];
@@ -79,13 +86,50 @@ export function priorityText(p: {
     : num(p.priority);
 }
 
+/** Full mode: merged model passes, each in its own model block, and the
+ * files dropped after one retry. The gap rows keep the template text. */
+function modelSection(
+  graph: GraphFile,
+  passes: { merged: readonly ModelPass[]; dropped: readonly string[] }
+): string[] {
+  const targets = passTargets(graph);
+  const blocks = passes.merged.flatMap((p) => {
+    const gap = targets.find((t) => t.touchpointId === p.touchpointId)?.gap;
+    const why = p.whyNotDeterministic
+      ? ` Why not deterministic: ${p.whyNotDeterministic}`
+      : '';
+    return [
+      `<!-- model:${p.touchpointId} -->`,
+      `- \`${p.touchpointId}\` (${gap?.requirement ?? '?'}): ${p.failureMode}${why}`,
+      '<!-- /model -->',
+    ];
+  });
+  const dropped = passes.dropped.map((f) => `\`${f}\``).join(', ');
+  return [
+    '### Model wording (full mode)',
+    '',
+    'Each block answers the script’s own prompt (its SHA-256 is checked) as a plain completion; the script cannot see whether the agent host used tools.',
+    '',
+    ...blocks,
+    ...(dropped
+      ? [
+          '',
+          `Model passes dropped after one retry (template text kept): ${dropped}`,
+        ]
+      : []),
+    '',
+  ];
+}
+
 export function renderReport({
   graph,
   kinds,
+  passes,
 }: {
   graph: GraphFile;
   /** Rung id → ladder kind. */
   kinds: ReadonlyMap<string, Kind>;
+  passes?: { merged: readonly ModelPass[]; dropped: readonly string[] };
 }): string {
   const matrix = graph.touchpoints.map((t) => {
     const ids = [...new Set([...t.requirements.required, ...t.present])];
@@ -132,10 +176,32 @@ export function renderReport({
     s.command ?? s.file ?? '',
   ]);
   const ai = graph.aiImpact;
+  const unscanned = graph.stack.filter((l) => !l.scanned && l.files > 0);
+  const unscannedFiles = unscanned.reduce((n, l) => n + l.files, 0);
   return [
     '# eval-harness report',
     '',
     `Generated ${graph.generatedAt} · mode ${graph.mode} · ladder reviewed ${graph.ladder.reviewedAt}. Severity weights and the required-controls table are a proposal (E-D4).`,
+    '',
+    '## Stack',
+    '',
+    ...(graph.stack.length
+      ? table(
+          ['Language', 'Files', 'Manifests', 'Scanned'],
+          graph.stack.map((l) => [
+            l.label,
+            String(l.files),
+            manifestText(l.manifests),
+            l.scanned ? 'yes' : 'no',
+          ])
+        )
+      : ['No code files or manifests found.']),
+    ...(unscanned.length
+      ? [
+          '',
+          `Not scanned: ${unscanned.map((l) => l.label).join(', ')} (${unscannedFiles} files). Touchpoints there are not listed; their gaps are unknown, not absent.`,
+        ]
+      : []),
     '',
     '## 1. Coverage matrix',
     '',
@@ -170,6 +236,7 @@ export function renderReport({
         )
       : ['No gaps.']),
     '',
+    ...(passes ? modelSection(graph, passes) : []),
     '## 3. Checks',
     '',
     ...(checks.length

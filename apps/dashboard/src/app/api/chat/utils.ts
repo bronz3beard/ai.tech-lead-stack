@@ -1,6 +1,8 @@
 import { skillsService } from '@zenithfoundry/tech-lead-stack/skills';
 import { parseFrontmatter } from '@zenithfoundry/tech-lead-stack/skills/safe-matter';
 import { CodeProvider } from '@zenithfoundry/tech-lead-stack/skills/providers/base-provider';
+import { inSkippedDir } from '@zenithfoundry/tech-lead-stack/stack/scan';
+import { discoverStack, stackLine } from '@zenithfoundry/tech-lead-stack/stack/stack';
 import { User } from '@prisma/client';
 import { jsonSchema, tool } from 'ai';
 import { createModel } from '@zenithfoundry/tech-lead-stack/ai/model-registry';
@@ -407,6 +409,28 @@ export function getChatTools(provider: CodeProvider = skillsService, integration
           };
         } catch (e: unknown) {
           return { error: `Lookup failed for ${name}: ${getErrorMessage(e)}` };
+        }
+      },
+    }),
+    discover_stack: tool({
+      description:
+        "The project repository's languages, file counts and manifests, from file names only. Use it instead of guessing the stack.",
+      inputSchema: jsonSchema<Record<string, never>>({ type: 'object', properties: {} }),
+      execute: async () => {
+        // Only a project repository (GitHub) can be listed; the default
+        // provider is the toolbox itself, which is not the user's project.
+        if (!provider.listFiles) {
+          return {
+            error:
+              'discover_stack: this chat has no project repository to scan; connect the project to a GitHub repository.',
+          };
+        }
+        try {
+          const files = (await provider.listFiles()).filter((f) => !inSkippedDir(f));
+          const stack = discoverStack(files);
+          return { summary: stackLine(stack), stack };
+        } catch (e: unknown) {
+          return { error: `discover_stack: ${getErrorMessage(e)}` };
         }
       },
     }),

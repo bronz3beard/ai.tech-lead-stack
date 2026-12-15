@@ -33,12 +33,15 @@ The `install.sh` script will automatically symlink the skills into your global
 ls -la ~/.cursor/skills/
 ```
 
-You should see symlinks to the `.ai/skills/` directory of the `tech-lead-stack`
-repo.
+You should see one folder per skill and workflow, each with a `SKILL.md` symlink
+to a file in the `tech-lead-stack` repo's `.ai/skills/` or `.agents/workflows/`
+(the list is `.ai/cursor-skills.manifest`).
 
 ## Step 4: Configure the MCP Server in Cursor
 
 Cursor requires the MCP server to execute tools (like `rtk`).
+`install.sh --ide cursor` already registers it in `~/.cursor/mcp.json`. Check
+that it is listed under **MCP**; add it by hand as below only if it is missing.
 
 1. Open **Cursor Settings** (Gear icon) -> **Cursor Settings**.
 2. Select **MCP** from the sidebar.

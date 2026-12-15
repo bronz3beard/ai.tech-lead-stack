@@ -137,7 +137,7 @@ test('the MCP server answers over stdio and writes nothing but JSON-RPC to stdou
 
   const { tools } = await request('tools/list', {});
   const names = tools.map((tool) => tool.name);
-  for (const expected of ['list_skills', 'get_skills', 'get_skill']) {
+  for (const expected of ['list_skills', 'get_skills', 'get_skill', 'discover_stack']) {
     assert.ok(names.includes(expected), `tools/list is missing ${expected}`);
   }
 
@@ -147,6 +147,19 @@ test('the MCP server answers over stdio and writes nothing but JSON-RPC to stdou
     listed.content.map((part) => part.text).join('\n'),
     /^- ask /m,
     'list_skills does not include the "ask" skill'
+  );
+
+  const pyRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-stdio-stack-'));
+  t.after(() => fs.rmSync(pyRepo, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(pyRepo, 'app.py'), '');
+  const stack = await request('tools/call', {
+    name: 'discover_stack',
+    arguments: { root: pyRepo },
+  });
+  assert.notEqual(stack.isError, true, 'discover_stack returned an error');
+  assert.equal(
+    JSON.parse(stack.content[0].text).summary,
+    'Python 1 file (not scanned)'
   );
 
   // Keep reading briefly after the last response, so a dependency that logs

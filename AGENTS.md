@@ -1,10 +1,9 @@
 # AGENTS.md
 
 > Read automatically by Jules — and by Cursor, Copilot, and most other
-> AGENTS.md-aware tools — at the start of every task. This is the persistent
-> version of the "Standing Rules" block in
-> `docs/designs/2026-07-08-jules- prompts.md`. Once this file is committed to
-> the repo root, you no longer need to paste that block before each prompt.
+> AGENTS.md-aware tools — at the start of every task. These are the persistent
+> standing rules for cloud agents, so you do not need to paste them before each
+> prompt.
 >
 > This file is the cross-tool entry point. `.ai/agents.md` remains the internal,
 > MCP/skill-oriented convention for IDE agents working in a local checkout
@@ -23,7 +22,7 @@ npm run format:check && npm run lint                          # must also pass
 
 This project pins a Next.js version with breaking changes from what most
 training data expects — APIs, conventions, and file structure may differ. Read
-the relevant guide in `node_modules/next/dist/docs/` before writing any Next.js
+the relevant guide in `apps/dashboard/node_modules/next/dist/docs/` before writing any Next.js
 code. Heed deprecation notices. This is Pillar 1 in practice: ground decisions
 in what's actually installed, not what's familiar.
 
@@ -54,8 +53,8 @@ mission telemetry.
 ## Four Pillars — non-negotiable, and how your output is graded
 
 1. **G-Stack / Diagnosis-First** — Phase 0 before any code: read `package.json`,
-   `tsconfig.json`, `prisma/schema.prisma`, and the files named in your task.
-   Ground every decision in what actually exists here.
+   `tsconfig.json`, `packages/core/prisma/schema.prisma`, and the files named in
+   your task. Ground every decision in what actually exists here.
 2. **MinimumCD / Atomic Batches** — vertical slices under 100 LOC per commit,
    each independently verifiable. Never one big-bang commit.
 3. **Production-Grade Ethos** — no "tests later," no "seems right." Every slice
@@ -69,7 +68,7 @@ mission telemetry.
 Agent policies and constraints are centrally enforced across the entire AI lifecycle. Note these critical architecture changes:
 - **Nine Phases**: All work is categorized into exactly nine phases (intent, specify, plan, build, maintain, review, scale, deploy, polish). Every skill frontmatter and telemetry metadata payload MUST declare a valid phase.
 - **Typed Artifact Handoffs**: Skills no longer pass arbitrary context. Deliverables (spec, plan, diff, etc.) are explicitly typed and handed off via Knowledge Items (KIs).
-- **New MCP Tools**: We've introduced `plan_pipeline` to sequence orchestrators and `approve_knowledge_item` to formalize KI handoffs. Note that `get_skill` now appends a dependency graph footer outlining upstream/downstream connections.
+- **New MCP Tools**: We've introduced `plan_pipeline` to sequence orchestrators, `approve_knowledge_item` to formalize KI handoffs, and `discover_stack` to give skills the stack instead of guessing it. Note that `get_skill` now appends a dependency graph footer outlining upstream/downstream connections.
 - **Dynamic Policies (`.ai/policies`)**: Policy documents are loaded dynamically into agent contexts to guide operational decisions without hardcoding logic.
 - **Hooks Layer (`.ai/hooks`)**: Ownership gates and capability boundaries are strictly enforced at MCP call-time and validated in CI via a dedicated hooks enforcer.
 - **Execution Targets**: You operate under one of four execution tiers (`local`, `sub-pro`, `sub-max`, `byo`). Each has specific latency, context, and capability budgets (e.g., `local` enforces single-lane pipeline).
