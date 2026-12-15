@@ -4,43 +4,43 @@ import * as path from 'path';
 
 const SKILLS = path.resolve(__dirname, '../../../../.ai/skills');
 
-/** Skills whose Phase 0 takes the stack from the `discover_stack` MCP tool. */
-const CONVERTED = [
-  'accessibility-auditor',
-  'agent-optimizer',
-  'ask',
-  'changelog-generator',
-  'clean-code',
-  'code-review-checklist',
-  'codebase-onboarding-intelligence',
-  'daily-standup',
-  'design-system-review',
-  'feature-design-assistant',
-  'mission-architect',
-  'mission-control',
-  'pr-automator',
-  'product-strategist',
-  'regression-bug-fix',
-  'security-audit',
-  'show-it-deep',
-  'show-it',
-];
+const read = (f: string) => fs.readFileSync(path.join(SKILLS, f), 'utf8');
+
+/** Skills with a stack step; ai-impact-baseline's Phase 0 reads git only. */
+const CONVERTED = fs
+  .readdirSync(SKILLS)
+  .filter((f) => f.endsWith('.md') && read(f).includes('Tech-Stack Discovery'))
+  .map((f) => f.replace(/\.md$/, ''))
+  .filter((name) => name !== 'ai-impact-baseline');
+
+it('finds the 24 skills that discover the stack', () => {
+  expect(CONVERTED).toHaveLength(24);
+});
 
 describe('Phase 0 stack discovery', () => {
   it.each(CONVERTED)(
     '%s calls discover_stack, keeps get_skills, guesses no stack',
     (name) => {
       const text = fs.readFileSync(path.join(SKILLS, `${name}.md`), 'utf8');
+      // A listed manifest may still be read for a non-stack fact (dev scripts).
+      const section =
+        text.match(
+          /^#+ [^\n]*Tech-Stack Discovery[^\n]*\n[\s\S]*?(?=\n#|(?![\s\S]))/m
+        )?.[0] ?? '';
       for (const words of [
         'call the MCP `discover_stack` tool once',
         'reuse a result already in this conversation',
         'never infer the stack by reading files',
         'If the tool is missing, say so and stop.',
       ])
-        expect(text.replace(/\s+/g, ' ')).toContain(words);
+        expect(section.replace(/\s+/g, ' ')).toContain(words);
       // mission-control discovers in a gate, not a Phase 0 with get_skills.
-      if (name !== 'mission-control') expect(text).toMatch(/`get_skills` tool/);
+      if (name !== 'mission-control')
+        expect(section).toMatch(/`get_skills` tool/);
       expect(text).not.toMatch(/`package\.json`, `tsconfig\.json`/);
+      expect(section).not.toMatch(
+        /root configuration|tsconfig|pyproject|go\.mod|Cargo\.toml|pom\.xml|build\.gradle|csproj/
+      );
     }
   );
 });

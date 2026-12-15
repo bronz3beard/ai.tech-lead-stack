@@ -61,14 +61,11 @@ policies:
     `{ skillName, projectName, model, agent }`.
   - **Chat UI (/chat):** You MUST call the internal `get_skill` tool with the
     same four fields.
-- **Action:** the stack comes from the script, never from your own reading.
-  `run` and `inventory` print
-  `stack: <language> <n> files (scanned|not scanned), …` on stderr, discovered
-  from file extensions and manifests.
-- **Target Files:** the manifests it recognises: `package.json`,
-  `tsconfig.json`, `pyproject.toml`, `requirements.txt`, `go.mod`, `Cargo.toml`,
-  `pom.xml`, `build.gradle`, `*.csproj`, `Gemfile`, `composer.json`,
-  `Package.swift`, `pubspec.yaml`, `mix.exs`.
+- **Stack:** call the MCP `discover_stack` tool once and use its result as the
+  stack (reuse a result already in this conversation); never infer the stack by
+  reading files yourself. If the tool is missing, say so and stop. `run` and
+  `inventory` print the same summary on stderr as
+  `stack: <language> <n> files (scanned|not scanned), …`.
 - **MANDATORY Guardrail:** repeat the `stack:` line before the report and name
   every `not scanned` language as uncovered: its touchpoints are not listed and
   its gaps are unknown, not absent. Never fill that in by reading its code.
