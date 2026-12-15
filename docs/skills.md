@@ -129,7 +129,7 @@ Technical debt auditing, onboarding, and repo intelligence.
 | **`agent-optimizer`**        | Precision tool for Token-Efficiency, Context Density Management, and Noise Reduction. Enforces the RTK (Rust Token Killer) methodology.          | read-only, write, mcp | ~950 tokens            |
 | **`Dummy Skill`**            | A dummy skill for testing purposes.                                                                                                              | read-only, mcp        | ~200 tokens            |
 | **`knowledge-manager`**      | Manage project-specific knowledge items to maintain persistent context and architectural memory.                                                 | read-only, write, mcp | ~850 tokens            |
-| **`mission-control`**        | High-integrity pre-flight diagnostic to verify environment, tools, and skill dependencies.                                                       | read-only, write, mcp | ~650 tokens            |
+| **`mission-control`**        | High-integrity pre-flight diagnostic to verify environment, tools, and skill dependencies.                                                       | read-only, write, mcp | ~867 tokens            |
 | **`operational-boundaries`** | Global behavioral guardrails to prevent agent deviation and context hijacking.                                                                   | read-only, mcp        | ~1100 tokens           |
 | **`verification-auditor`**   | Internal support logic for verifying local environments and evidence capture. Security, Performance, and Accessibility with "Extreme Prejudice." | read-only, mcp        | ~1000 tokens           |
 

@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-15T11:43:24.023Z",
+  "generatedAt": "2026-12-15T11:46:38.962Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -412,7 +412,7 @@
       "consumes": [],
       "emits": [],
       "surface": "internal",
-      "cost": "~650 tokens"
+      "cost": "~867 tokens"
     },
     {
       "name": "operational-boundaries",
