@@ -1,5 +1,6 @@
 import { buildGraph } from '../graph';
 import {
+  mergePasses,
   modelPassSchema,
   passErrors,
   passPrompt,
@@ -151,5 +152,38 @@ describe('passErrors', () => {
     const r = passErrors(graph, bad);
     expect(r.pass).toBeUndefined();
     expect(r.errors.length).toBeGreaterThan(0);
+  });
+});
+
+describe('mergePasses', () => {
+  const merge = (files: { name: string; text: string }[], attempts = {}) =>
+    mergePasses({ graph, files, attempts });
+  const bad = pass(a, { promptSha256: sha256('x') });
+
+  it('merges valid passes and clears the attempts', () => {
+    const r = merge([pass(a), pass(b)]);
+    expect(r.merged.map((p) => p.touchpointId)).toEqual([a, b]);
+    expect(r).toMatchObject({ failed: [], dropped: [], attempts: {} });
+  });
+
+  it('a first invalid file fails, counts one attempt and merges nothing', () => {
+    const r = merge([bad, pass(b)]);
+    expect(r.failed.map((x) => x.file)).toEqual([bad.name]);
+    expect(r.merged).toEqual([]);
+    expect(r.attempts).toEqual({ [bad.name]: 1 });
+  });
+
+  it('drops a file that fails again after its one retry', () => {
+    const r = merge([bad, pass(b)], { [bad.name]: 1 });
+    expect(r.dropped).toEqual([bad.name]);
+    expect(r.failed).toEqual([]);
+    expect(r.merged.map((p) => p.touchpointId)).toEqual([b]);
+    expect(r.attempts).toEqual({});
+  });
+
+  it('merges a file that is valid on its retry', () => {
+    const r = merge([pass(a)], { [pass(a).name]: 1 });
+    expect(r.merged.map((p) => p.touchpointId)).toEqual([a]);
+    expect(r.attempts).toEqual({});
   });
 });

@@ -129,3 +129,33 @@ export function passErrors(
     );
   return errors.length ? { errors } : { pass, errors };
 }
+
+/** The one-retry rule (LR5). A file's first invalid result fails (attempts 1)
+ * and nothing merges; its second is dropped. `attempts` is empty once every
+ * pass is merged or dropped. Pure: the caller reads and deletes files. */
+export function mergePasses({
+  graph,
+  files,
+  attempts,
+}: {
+  graph: GraphFile;
+  files: readonly { name: string; text: string }[];
+  attempts: Readonly<Record<string, number>>;
+}) {
+  const valid: ModelPass[] = [];
+  const failed: { file: string; errors: string[] }[] = [];
+  const dropped: string[] = [];
+  for (const file of [...files].sort((x, y) => (x.name < y.name ? -1 : 1))) {
+    const { pass, errors } = passErrors(graph, file);
+    if (pass) valid.push(pass);
+    else if ((attempts[file.name] ?? 0) >= 1) dropped.push(file.name);
+    else failed.push({ file: file.name, errors });
+  }
+  const next = Object.fromEntries(failed.map((f) => [f.file, 1]));
+  return {
+    merged: failed.length ? [] : valid,
+    failed,
+    dropped,
+    attempts: next,
+  };
+}
