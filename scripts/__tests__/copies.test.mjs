@@ -13,6 +13,7 @@ import {
   removeOwned,
   saveManifest,
   writeManifest,
+  writeOwned,
 } from '../../packages/core/src/install/copies.mjs';
 
 let dir;
@@ -60,6 +61,34 @@ describe('copyOwned', () => {
     assert.equal(copyOwned({ from: source(), to: dest(), manifest }), 'kept');
     assert.ok(fs.lstatSync(dest()).isSymbolicLink());
     assert.equal(ownership(dest(), manifest), 'theirs');
+  });
+});
+
+describe('writeOwned', () => {
+  test('writes generated content with its mode, then reports it current', () => {
+    const to = path.join(dir, '.ai', 'run');
+    const write = () =>
+      writeOwned({ to, content: '#!/bin/bash\n', manifest, mode: 0o755 });
+    assert.equal(write(), 'written');
+    assert.equal(fs.statSync(to).mode & 0o777, 0o755);
+    assert.equal(manifest.files[to], hashOf('#!/bin/bash\n'));
+    fs.chmodSync(to, 0o644);
+    assert.equal(write(), 'same');
+    assert.equal(fs.statSync(to).mode & 0o777, 0o755, 'mode not restored');
+  });
+
+  test('adopts an identical file and sets its mode', () => {
+    const to = path.join(dir, 'run');
+    fs.writeFileSync(to, 'same', { mode: 0o644 });
+    assert.equal(writeOwned({ to, content: 'same', manifest, mode: 0o755 }), 'same');
+    assert.equal(fs.statSync(to).mode & 0o777, 0o755);
+  });
+
+  test('keeps a file someone edited', () => {
+    const to = path.join(dir, 'run');
+    fs.writeFileSync(to, 'mine');
+    assert.equal(writeOwned({ to, content: 'ours', manifest }), 'kept');
+    assert.equal(fs.readFileSync(to, 'utf8'), 'mine');
   });
 });
 
