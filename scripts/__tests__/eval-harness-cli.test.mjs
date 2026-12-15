@@ -320,6 +320,16 @@ for (const [name, cls, message] of [
   });
 }
 
+test('merge with an unreadable attempts.json exits 2', () => {
+  const { file, body } = freshPass();
+  fs.writeFileSync(file, JSON.stringify(body));
+  fs.mkdirSync(path.join(passesDir, 'attempts.json'));
+  const r = merge();
+  fs.rmSync(path.join(passesDir, 'attempts.json'), { recursive: true });
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /merge: invalid .*attempts\.json/);
+});
+
 // E3b2.3: `pass-wrap` turns a model's raw answer into a pass file.
 test('pass-wrap wraps <slug>.answer.txt so merge accepts it', () => {
   const { file } = freshPass();
