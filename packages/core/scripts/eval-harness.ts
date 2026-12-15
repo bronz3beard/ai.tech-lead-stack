@@ -6,7 +6,7 @@
  * `graph.json` and `report.md` under the target's
  * `.ai/output/eval-harness/<date>/`; `summary` prints the latest ranked gaps and
  * `show <touchpointId>` one touchpoint's subgraph, both byte-capped (LR4). No model, network or child process (LR2). */
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,8 +20,10 @@ import { CapExceeded, capJson } from '../src/lib/eval-harness/cap';
 import { buildInventory } from '../src/lib/eval-harness/inventory';
 import { resolveModelClass } from '../src/lib/eval-harness/model-class';
 import { assertTableIdsInLadder } from '../src/lib/eval-harness/required-controls';
+import { passPrompt, slugFor } from '../src/lib/eval-harness/model-pass';
 import { renderReport } from '../src/lib/eval-harness/report';
 import {
+  OUTPUT_DIR,
   readLatestGraph,
   runHarness,
   writeOutput,
@@ -33,8 +35,14 @@ import {
 
 const stackRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const USAGE =
-  'usage: eval-harness inventory|run|summary|show <touchpointId> [--root <dir>] [--model-class small|mid|large] [--ladder <path>] [--now <iso datetime>] [--max-bytes <n>]';
-const COMMANDS = ['inventory', 'run', 'summary', 'show'] as const;
+  'usage: eval-harness inventory|run|summary|show <touchpointId>|pass-prompt <touchpointId> [--root <dir>] [--model-class small|mid|large] [--ladder <path>] [--now <iso datetime>] [--max-bytes <n>]';
+const COMMANDS = [
+  'inventory',
+  'run',
+  'summary',
+  'show',
+  'pass-prompt',
+] as const;
 
 /** An expected failure: the message on stderr, then exit `code`. */
 function fail(code: 2 | 3 | 41, message: string): never {
@@ -58,7 +66,7 @@ function parseOptions(args: string[]) {
     });
     const [name, ...rest] = positionals;
     const command = COMMANDS.find((c) => c === name);
-    const arity = command === 'show' ? 1 : 0;
+    const arity = command === 'show' || command === 'pass-prompt' ? 1 : 0;
     if (command && rest.length === arity)
       return { command, values, touchpointId: rest[0] };
   } catch (error) {
@@ -160,6 +168,31 @@ async function show({
   printCapped({ value, maxBytes, dropOrder: TOUCHPOINT_DROP_ORDER });
 }
 
+/** The latest graph's `passes/` folder (full mode only). */
+async function passesOf(root: string, command: string, mode: string) {
+  if (mode !== 'full') fail(2, `${command}: full mode only (mode: ${mode})`);
+  const graph = await readLatestGraph(root).catch((error: Error) =>
+    fail(2, error.message)
+  );
+  const date = graph.generatedAt.slice(0, 10);
+  return { graph, dir: path.join(root, OUTPUT_DIR, date, 'passes') };
+}
+
+/** Writes the exact prompt for one top-5 touchpoint and prints its path. */
+async function writePassPrompt(root: string, id: string, mode: string) {
+  const { graph, dir } = await passesOf(root, 'pass-prompt', mode);
+  let text = '';
+  try {
+    text = passPrompt({ graph, touchpointId: id });
+  } catch (error) {
+    fail(2, `pass-prompt: ${(error as Error).message}`);
+  }
+  await mkdir(dir, { recursive: true });
+  const file = path.join(dir, `${slugFor(id)}.prompt.txt`);
+  await writeFile(file, text);
+  process.stdout.write(`prompt: ${file}\n`);
+}
+
 /** Prints capped JSON; exits 41 when the fixed fields alone exceed the cap. */
 function printCapped(input: Parameters<typeof capJson>[0]) {
   try {
@@ -180,6 +213,9 @@ if (command === 'inventory') {
   process.stdout.write(`${JSON.stringify(inventory, null, 2)}\n`);
 } else if (command === 'summary') {
   await summary(root, maxBytesOf(values['max-bytes']));
+} else if (command === 'pass-prompt') {
+  if (touchpointId === undefined) fail(2, USAGE);
+  await writePassPrompt(root, touchpointId, mode);
 } else if (command === 'show') {
   if (touchpointId === undefined) fail(2, USAGE);
   const maxBytes = maxBytesOf(values['max-bytes']);

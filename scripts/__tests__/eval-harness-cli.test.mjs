@@ -214,3 +214,48 @@ for (const [name, args, message] of [
     assert.equal(r.stdout, '');
   });
 }
+
+// E3b2: full-mode model passes. `pass-prompt` writes the exact prompt.
+const passesDir = path.join(path.dirname(graphFile), 'passes');
+const ID = 'chat.ts#generateText:1';
+
+test('pass-prompt writes the same prompt file twice for the same graph', () => {
+  assert.equal(run('run', '--root', target, '--now', NOW).status, 0);
+  const first = run(
+    'pass-prompt',
+    ID,
+    '--root',
+    target,
+    '--model-class',
+    'large'
+  );
+  assert.equal(first.status, 0, first.stderr);
+  assert.match(first.stderr, /^mode: full$/m);
+  const file = first.stdout.trim().replace(/^prompt: /, '');
+  assert.equal(path.dirname(file), passesDir);
+  assert.match(path.basename(file), /\.prompt\.txt$/);
+  const text = fs.readFileSync(file, 'utf8');
+  assert.ok(text.includes(ID));
+  run('pass-prompt', ID, '--root', target, '--model-class', 'large');
+  assert.equal(fs.readFileSync(file, 'utf8'), text);
+});
+
+for (const [name, args, message] of [
+  [
+    'pass-prompt in script-only mode',
+    ['pass-prompt', ID, '--model-class', 'small'],
+    /full mode only/,
+  ],
+  [
+    'pass-prompt for a touchpoint outside the top 5',
+    ['pass-prompt', 'nope.ts#x:1', '--model-class', 'large'],
+    /not one of the top 5/,
+  ],
+]) {
+  test(`${name} exits 2`, () => {
+    assert.equal(run('run', '--root', target, '--now', NOW).status, 0);
+    const r = run(...args, '--root', target);
+    assert.equal(r.status, 2, r.stderr);
+    assert.match(r.stderr, message);
+  });
+}
