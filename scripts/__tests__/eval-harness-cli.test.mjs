@@ -319,3 +319,22 @@ for (const [name, cls, message] of [
     assert.match(r.stderr, message);
   });
 }
+
+// E3b2.3: `pass-wrap` turns a model's raw answer into a pass file.
+test('pass-wrap wraps <slug>.answer.txt so merge accepts it', () => {
+  const { file } = freshPass();
+  const answer = file.replace(/\.json$/, '.answer.txt');
+  fs.writeFileSync(answer, '{"failureMode": "Wrapped wording."}\n');
+  const r = run('pass-wrap', ID, '--root', target, '--model-class', 'large');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), `pass: ${file}`);
+  assert.equal(merge().status, 0);
+  assert.match(fs.readFileSync(reportFile, 'utf8'), /Wrapped wording\./);
+});
+
+test('pass-wrap without an answer file exits 2', () => {
+  freshPass();
+  const r = run('pass-wrap', ID, '--root', target, '--model-class', 'large');
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /no answer file .*\.answer\.txt/);
+});

@@ -7,8 +7,8 @@
  * `graph.json` and `report.md` under the target's
  * `.ai/output/eval-harness/<date>/`; `summary` prints the latest ranked gaps and
  * `show <touchpointId>` one touchpoint's subgraph, both byte-capped (LR4);
- * full mode only: `pass-prompt <touchpointId>` writes one model-pass prompt and
- * `merge` validates the answers and rewrites `report.md` (LR5). No model,
+ * full mode only: `pass-prompt <touchpointId>` writes one model-pass prompt,
+ * `pass-wrap <touchpointId>` wraps the model's raw answer, and `merge` validates the answers and rewrites `report.md` (LR5). No model,
  * network or child process (LR2). */
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -28,6 +28,7 @@ import {
   mergePasses,
   passPrompt,
   slugFor,
+  wrapAnswer,
 } from '../src/lib/eval-harness/model-pass';
 import { renderReport } from '../src/lib/eval-harness/report';
 import {
@@ -43,13 +44,14 @@ import {
 
 const stackRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const USAGE =
-  'usage: eval-harness inventory|run|summary|show <touchpointId>|pass-prompt <touchpointId>|merge [--root <dir>] [--model-class small|mid|large] [--ladder <path>] [--now <iso datetime>] [--max-bytes <n>]';
+  'usage: eval-harness inventory|run|summary|show <touchpointId>|pass-prompt <touchpointId>|pass-wrap <touchpointId>|merge [--root <dir>] [--model-class small|mid|large] [--ladder <path>] [--now <iso datetime>] [--max-bytes <n>]';
 const COMMANDS = [
   'inventory',
   'run',
   'summary',
   'show',
   'pass-prompt',
+  'pass-wrap',
   'merge',
 ] as const;
 
@@ -77,7 +79,7 @@ function parseOptions(args: string[]) {
     });
     const [name, ...rest] = positionals;
     const command = COMMANDS.find((c) => c === name);
-    const arity = command === 'show' || command === 'pass-prompt' ? 1 : 0;
+    const arity = ['show', 'pass-prompt', 'pass-wrap'].includes(name) ? 1 : 0;
     if (command && rest.length === arity)
       return { command, values, touchpointId: rest[0] };
   } catch (error) {
@@ -204,6 +206,23 @@ async function writePassPrompt(root: string, id: string, mode: string) {
   process.stdout.write(`prompt: ${file}\n`);
 }
 
+/** `<slug>.answer.txt` (the model's raw answer) → `<slug>.json`. */
+async function writePassWrap(root: string, id: string, mode: string) {
+  const { graph, dir } = await passesOf(root, 'pass-wrap', mode);
+  const answerFile = path.join(dir, `${slugFor(id)}.answer.txt`);
+  const answer = await readIfThere(answerFile);
+  if (answer === undefined) fail(2, `pass-wrap: no answer file ${answerFile}`);
+  let text = '';
+  try {
+    text = wrapAnswer({ graph, touchpointId: id, answer });
+  } catch (error) {
+    fail(2, `pass-wrap: ${(error as Error).message}`);
+  }
+  const file = path.join(dir, `${slugFor(id)}.json`);
+  await writeFile(file, text);
+  process.stdout.write(`pass: ${file}\n`);
+}
+
 /** A file's text, or `undefined` when it does not exist. */
 const readIfThere = (file: string) =>
   readFile(file, 'utf8').catch((error: NodeJS.ErrnoException) => {
@@ -278,6 +297,9 @@ if (command === 'inventory') {
   process.stdout.write(`${JSON.stringify(inventory, null, 2)}\n`);
 } else if (command === 'summary') {
   await summary(root, maxBytesOf(values['max-bytes']));
+} else if (command === 'pass-wrap') {
+  if (touchpointId === undefined) fail(2, USAGE);
+  await writePassWrap(root, touchpointId, mode);
 } else if (command === 'merge') {
   await mergeCommand(root, mode, kinds);
 } else if (command === 'pass-prompt') {
