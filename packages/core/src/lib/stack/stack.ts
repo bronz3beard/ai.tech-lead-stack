@@ -5,6 +5,7 @@
  * other one is named in the output as not scanned, never skipped silently.
  * Pure and deterministic.
  */
+import path from 'node:path';
 
 /** id | label | extensions | manifests (`*.x`: any name ending in `.x`) |
  * `scanned` when parsed for touchpoints. */
@@ -38,3 +39,49 @@ export const LANGUAGES = TABLE.trim()
 export const SCANNED_EXTENSIONS: ReadonlySet<string> = new Set(
   LANGUAGES.filter((l) => l.scanned).flatMap((l) => l.extensions)
 );
+
+export interface StackLanguage {
+  id: string;
+  label: string;
+  files: number;
+  manifests: string[];
+  scanned: boolean;
+}
+
+const byCodeUnit = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+const isManifest = (pattern: string, name: string) =>
+  pattern.startsWith('*') ? name.endsWith(pattern.slice(1)) : name === pattern;
+
+/** Languages with files or manifests among `files` (repo-relative), most
+ * files first, then by id. */
+export function discoverStack(files: readonly string[]): StackLanguage[] {
+  const found = LANGUAGES.map(({ id, label, scanned }) => ({
+    id,
+    label,
+    files: 0,
+    manifests: [] as string[],
+    scanned,
+  }));
+  for (const file of [...files].sort(byCodeUnit)) {
+    const name = path.posix.basename(file);
+    LANGUAGES.forEach((l, i) => {
+      if (l.extensions.includes(path.posix.extname(name))) found[i].files += 1;
+      if (l.manifests.some((m) => isManifest(m, name)))
+        found[i].manifests.push(file);
+    });
+  }
+  return found
+    .filter((l) => l.files > 0 || l.manifests.length > 0)
+    .sort((a, b) => b.files - a.files || byCodeUnit(a.id, b.id));
+}
+
+/** `Python 3 files (not scanned), TypeScript/JavaScript 1 file (scanned)`. */
+export function stackLine(stack: readonly StackLanguage[]): string {
+  if (!stack.length) return 'no code files or manifests found';
+  return stack
+    .map(
+      (l) =>
+        `${l.label} ${l.files} file${l.files === 1 ? '' : 's'} (${l.scanned ? 'scanned' : 'not scanned'})`
+    )
+    .join(', ');
+}

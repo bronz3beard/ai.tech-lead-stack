@@ -1,4 +1,12 @@
-import { LANGUAGES, SCANNED_EXTENSIONS } from '../stack';
+import {
+  discoverStack,
+  LANGUAGES,
+  SCANNED_EXTENSIONS,
+  stackLine,
+} from '../stack';
+
+const rows = (files: string[]) =>
+  discoverStack(files).map((l) => [l.label, l.files, l.manifests, l.scanned]);
 
 describe('the language table', () => {
   it('scans TypeScript and JavaScript extensions only', () => {
@@ -46,5 +54,40 @@ describe('the language table', () => {
     const extensions = LANGUAGES.flatMap((l) => l.extensions);
     expect(new Set(extensions).size).toBe(extensions.length);
     expect(LANGUAGES.every((l) => l.label)).toBe(true);
+  });
+});
+
+describe('discoverStack', () => {
+  it('counts files and lists manifests per language, most files first', () => {
+    expect(
+      rows([
+        'svc/tests/test_app.py',
+        'svc/app.py',
+        'svc/pyproject.toml',
+        'web/src/a.ts',
+        'web/package.json',
+        'api/Api.csproj',
+        'api/build.gradle.kts',
+        'README.md',
+      ])
+    ).toEqual([
+      ['Python', 2, ['svc/pyproject.toml'], false],
+      ['JVM (Java, Kotlin, Scala)', 1, ['api/build.gradle.kts'], false],
+      ['TypeScript/JavaScript', 1, ['web/package.json'], true],
+      ['.NET (C#, F#)', 0, ['api/Api.csproj'], false],
+    ]);
+  });
+
+  it('is empty without code or manifests, and order-independent', () => {
+    expect(discoverStack(['docs/x.md'])).toEqual([]);
+    const files = ['b/go.mod', 'a/go.mod', 'b/main.go', 'a/x.rs'];
+    expect(discoverStack(files)).toEqual(discoverStack([...files].reverse()));
+  });
+
+  it('names every language with its file count and scan status', () => {
+    expect(stackLine(discoverStack(['a.ts', 'b.go', 'c.go']))).toBe(
+      'Go 2 files (not scanned), TypeScript/JavaScript 1 file (scanned)'
+    );
+    expect(stackLine([])).toBe('no code files or manifests found');
   });
 });
