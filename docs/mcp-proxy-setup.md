@@ -79,7 +79,7 @@ agent is told to call a tool that exists in no session.
 
 **The failure is silent.** Nothing errors at install time, nothing errors at
 startup. The command simply appears not to work, or the agent improvises
-something else. With 53 generated commands, that is 53 quiet failures.
+something else. With 63 generated commands, that is 63 quiet failures.
 
 The name chosen at install is recorded in `~/.tech-lead-stack/installed.json`,
 and the automatic refresh keeps using it: the gateway starts the toolbox server
@@ -201,7 +201,7 @@ Expected output:
    - 'slm-gate' is already registered with Claude Code and reaches this checkout.
      Slash commands will call mcp__slm-gate__<tool>, which is where this
      stack's tools actually appear. Pass --mcp-name to override.
-   ✅ Generated 53 slash command(s) calling mcp__slm-gate__<tool>.
+   ✅ Generated 63 slash command(s) calling mcp__slm-gate__<tool>.
    - Claude Code already reaches this checkout via: slm-gate.
      Leaving it alone. Pass --mcp-name to add a separate one deliberately.
 ```
@@ -219,7 +219,7 @@ use `/mcp` to reconnect.
 ```bash
 # Every generated command names the gateway, and nothing else:
 grep -rho "mcp__[a-z0-9-]*__" ~/.claude/commands/tls/ | sort | uniq -c
-#   194 mcp__slm-gate__
+#   267 mcp__slm-gate__
 
 # The client lists that server:
 #   /mcp   →  slm-gate   connected
@@ -332,8 +332,8 @@ Unrelated to proxying — that is a skill-resolution problem. See
 
 ## 8. Related
 
-- `README.md` → "Three Ways to Run the Tech-Lead-Stack MCP" — Path B is this
-  topology.
+- `docs/running-the-mcp-server.md` → "Three Ways to Run the Tech-Lead-Stack MCP"
+  — Path B is this topology.
 - `.env.example` → the `MCP SERVER & UPSTREAM PROXY` section.
 - `install.sh` → `resolve_command_server_name()` carries the rationale inline.
 - `scripts/generate-ide-commands.mjs` → the `--server` flag this all feeds.
