@@ -712,9 +712,9 @@ Full detail lives in
 [Install, Link & Uninstall](docs/install-and-uninstall.md#install-link--uninstall).
 This is the short version.
 
-**Unlink one project.** The default. Removes the `.ai`, `.agents` and
-`AGENTS.md` symlinks and the two copied GitHub files. Your editor setup keeps
-working for every other project you have linked.
+**Unlink one project.** The default. Removes the `.ai`, `.agents`, `AGENTS.md`
+and `.rtk` symlinks, `rtk.json`, and the copied pull request template. Your
+editor setup keeps working for every other project you have linked.
 
 ```bash
 lead-clean                    # the current directory

@@ -13,7 +13,7 @@ front_ of it.
 **Prerequisite for every path:** build the artifact once.
 
 ```bash
-pnpm run mcp:build   # bundles src/mcp-server + src/lib/ai into dist/mcp-server.mjs
+pnpm run mcp:build   # bundles packages/core/src/cli/main.ts into packages/core/dist/mcp-server.mjs; dist/mcp-server.mjs loads it
 ```
 
 (`install.sh` runs this for you — see Path C.)
@@ -80,14 +80,15 @@ Run `install.sh` if you want any of the following. It builds the artifact for
 you and then wires the direct MCP config, so it is the automated form of Path A
 plus extras:
 
-1. **Skills on other repos** — symlinks `AGENTS.md` and `.agents/` into the
-   target repo. Crucial for non-MCP agents (Copilot, Jules, simple
-   rules-readers) and per-project skill overrides; also drops in the PR template
-   and GitHub Actions.
+1. **Skills on other repos** — symlinks `.ai/`, `.agents/` and `AGENTS.md`
+   (which points at `.ai/agents.md`) into the target repo. Crucial for non-MCP
+   agents (Copilot, Jules, simple rules-readers) and per-project skill
+   overrides; also copies in the PR template.
 2. **Terminal CLI or CI** — installs the `rtk` CLI, wires your shell alias,
    checks `gh` auth.
-3. **Multi-IDE setup** — zero-touch MCP merges and workflow symlinking across
-   Cursor, Continue, and Claude Desktop.
+3. **Multi-IDE setup** — zero-touch MCP registration for Claude Code, Cursor,
+   Continue, Cline, Gemini and Claude Desktop, plus `/tls:` slash commands for
+   Claude Code, skill symlinks for Cursor and prompt symlinks for Continue.
 4. **First-time build** — runs `mcp:build` automatically.
 
 ---
@@ -115,5 +116,7 @@ the voice-relay via `STACK_REPO`). To build it, run:
 pnpm run mcp:build
 ```
 
-This will bundle the core logic (`src/mcp-server` and `src/lib/ai`) into
-`dist/mcp-server.mjs`.
+This bundles `packages/core/src/cli/main.ts` (the MCP server plus CLI commands
+such as `init`, `doctor`, `uninstall` and `continuity`) into
+`packages/core/dist/mcp-server.mjs`; the root `dist/mcp-server.mjs` is a
+one-line loader for it.
