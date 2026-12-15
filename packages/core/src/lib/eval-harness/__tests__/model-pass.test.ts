@@ -7,6 +7,7 @@ import {
   passTargets,
   sha256,
   slugFor,
+  wrapAnswer,
 } from '../model-pass';
 import { ladderV1, touchpoint } from './fixtures/inputs';
 
@@ -209,5 +210,35 @@ describe('mergePasses', () => {
     const r = merge([pass(a)], { [pass(a).name]: 1 });
     expect(r.merged.map((p) => p.touchpointId)).toEqual([a]);
     expect(r.attempts).toEqual({});
+  });
+});
+
+describe('wrapAnswer', () => {
+  const wrap = (answer: string) =>
+    wrapAnswer({ graph, touchpointId: a, answer });
+  const asFile = (text: string) => ({ name: `${slugFor(a)}.json`, text });
+
+  it('adds the metadata the model cannot know, so the pass merges', () => {
+    const text = wrap('  {"failureMode": "Model wording."}\n');
+    expect(passErrors(graph, asFile(text))).toMatchObject({ errors: [] });
+  });
+
+  it('overrides metadata the model wrote itself', () => {
+    const text = wrap(
+      '{"failureMode": "x", "promptSha256": "0", "touchpointId": "b"}'
+    );
+    expect(JSON.parse(text)).toMatchObject({
+      touchpointId: a,
+      promptSha256: sha256(passPrompt({ graph, touchpointId: a })),
+    });
+  });
+
+  it('keeps an answer that is not one JSON object as is, for merge to reject', () => {
+    const answer = 'Sure! ```json\n{"failureMode": "x"}\n```';
+    expect(wrap(answer)).toBe(answer);
+    expect(wrap('[1]')).toBe('[1]');
+    expect(passErrors(graph, asFile(wrap(answer))).errors[0]).toMatch(
+      /^not JSON/
+    );
   });
 });

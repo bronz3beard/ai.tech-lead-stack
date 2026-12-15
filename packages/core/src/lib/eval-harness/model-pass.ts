@@ -93,6 +93,33 @@ export function passPrompt({
   ].join('\n');
 }
 
+/** The pass file text for a model's raw answer to `passPrompt`. The model
+ * cannot know its prompt's hash, so the script adds `schemaVersion`,
+ * `touchpointId` and `promptSha256` (overriding any the model wrote). An
+ * answer that is not exactly one JSON object is kept as is, so `merge`
+ * rejects it and counts the attempt: nothing is repaired. */
+export function wrapAnswer({
+  graph,
+  touchpointId,
+  answer,
+}: {
+  graph: GraphFile;
+  touchpointId: string;
+  answer: string;
+}): string {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(answer);
+  } catch {
+    return answer;
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed))
+    return answer;
+  const promptSha256 = sha256(passPrompt({ graph, touchpointId }));
+  const meta = { schemaVersion: MODEL_PASS_SCHEMA_VERSION, touchpointId };
+  return `${JSON.stringify({ ...parsed, ...meta, promptSha256 }, null, 2)}\n`;
+}
+
 /** One pass file checked against the script's prompt: the pass, or why it
  * cannot be merged. */
 export function passErrors(
