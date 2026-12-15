@@ -1,6 +1,6 @@
 ---
 name: eval-harness
-description: Find where deterministic controls, evals and harnesses are missing around the AI in a JS/TS system, ranked by rules.
+description: Find where deterministic controls, evals and harnesses are missing around the AI in any codebase. A script discovers the stack, parses TypeScript and JavaScript today, names the other languages it recognises as not scanned, and ranks gaps by rules.
 modes:
   - read-only
   - write
@@ -32,7 +32,7 @@ modes:
    - model: "<YOUR_MODEL_NAME>"
    - agent: "<YOUR_AGENT_NAME>"
 
-2. **Phase 1: Run**: Run `./.ai/rtk-run run eval-harness run` (in this repo: `bash scripts/eval-harness.sh run`) and follow the `mode:` line it prints. Stop with the script's message on any non-zero exit.
+2. **Phase 1: Run**: Run `./.ai/rtk-run run eval-harness run` (in this repo: `bash scripts/eval-harness.sh run`) and follow the `mode:` line it prints. Repeat the `stack:` line it prints and name every `not scanned` language as uncovered. Stop with the script's message on any non-zero exit (`4`: no scanned language here).
 
 3. **Phase 2 (mode `full` only)**: Follow the `eval-harness` skill: at most five model passes, one prompt per fresh context with no tool calls, `pass-wrap`, then `merge` with one retry.
 

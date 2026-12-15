@@ -2,12 +2,14 @@
 name: eval-harness
 description: >
   Finds where deterministic controls, evals and harnesses are missing around the
-  AI in a JS/TS system. A script inventories every AI touchpoint (provider,
-  local or cloud), detects the controls already there, joins the five audits'
-  findings by file, scores each gap with fixed weights and recommends the lowest
-  active control-ladder rung that closes it. Rules rank, not a model. Writes
-  only under .ai/output/eval-harness/.
-cost: ~1165 tokens
+  AI in any codebase. A script first discovers the stack from file extensions
+  and manifests, inventories every AI touchpoint (provider, local or cloud) in
+  the languages it parses (TypeScript and JavaScript today; the other languages
+  it recognises are named as not scanned, never skipped), detects the controls
+  already there, joins the five audits' findings by file, scores each gap with
+  fixed weights and recommends the lowest active control-ladder rung that closes
+  it. Rules rank, not a model. Writes only under .ai/output/eval-harness/.
+cost: ~1557 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Review & Verify
@@ -48,11 +50,28 @@ policies:
 > priorities and recommended rungs come from rules in the script. Never add,
 > drop or re-rank a gap, and never invent a touchpoint the script did not list.
 
-## Phase 0: Skill acquisition and inputs (MANDATORY)
+## Phase 0: Skill acquisition and Tech-Stack Discovery (MANDATORY)
 
-- Call the MCP `get_skills` tool with `{ skillName, projectName, model, agent }`
-  (it may be prefixed `mcp_tech-lead-stack_get_skills`); in `/chat` call
-  `get_skill` with the same four fields.
+- **Skill Usage Enforcement (NON-NEGOTIABLE):**
+  - **FORBIDDEN:** Direct file access via `view_file` or `run_command` is
+    strictly prohibited for skill reading.
+  - **IDE / MCP-enabled Agent:** You MUST call the MCP `get_skills` tool (which
+    may be prefixed as `mcp_tech-lead-stack_get_skills` or
+    `tech-lead-stack_get_skills` depending on client prefixing) with
+    `{ skillName, projectName, model, agent }`.
+  - **Chat UI (/chat):** You MUST call the internal `get_skill` tool with the
+    same four fields.
+- **Action:** the stack comes from the script, never from your own reading.
+  `run` and `inventory` print
+  `stack: <language> <n> files (scanned|not scanned), …` on stderr, discovered
+  from file extensions and manifests.
+- **Target Files:** the manifests it recognises: `package.json`,
+  `tsconfig.json`, `pyproject.toml`, `requirements.txt`, `go.mod`, `Cargo.toml`,
+  `pom.xml`, `build.gradle`, `*.csproj`, `Gemfile`, `composer.json`,
+  `Package.swift`, `pubspec.yaml`, `mix.exs`.
+- **MANDATORY Guardrail:** repeat the `stack:` line before the report and name
+  every `not scanned` language as uncovered: its touchpoints are not listed and
+  its gaps are unknown, not absent. Never fill that in by reading its code.
 - If `scripts/eval-harness.sh` is absent from the stack (an npm install ships no
   `scripts/` folder), say "eval-harness needs a cloned stack (scripts are not in
   the npm package)" and stop before running anything. Never build an inventory
@@ -66,8 +85,10 @@ prints their paths. **Follow the `mode:` it prints** (stderr): `script-only`
 stops after Phase 1 and shows `report.md` as written; `full` also runs Phase 2.
 
 Exit codes: `2` usage or environment (the message names it), `3` the control
-ladder has no active rung (the owner activates rungs; you never do), `41` a cap
-too small. On any non-zero exit, show the message and stop.
+ladder has no active rung (the owner activates rungs; you never do), `4` no
+scanned language and no touchpoint here (a report would cover nothing; the
+message names the stack), `41` a cap too small. On any non-zero exit, show the
+message and stop.
 
 Before showing the report, name every source the report lists as `not-run` with
 its command, so the human can run that audit and re-run this skill.

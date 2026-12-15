@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-14T18:04:57.841Z",
+  "generatedAt": "2026-12-15T11:23:11.110Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -301,7 +301,7 @@
       "consumes": [],
       "emits": [],
       "surface": "public",
-      "cost": "~1165 tokens"
+      "cost": "~1557 tokens"
     },
     {
       "name": "feature-design-assistant",

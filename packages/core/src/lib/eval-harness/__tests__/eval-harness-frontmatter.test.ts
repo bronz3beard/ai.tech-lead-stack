@@ -25,3 +25,23 @@ describe('eval-harness skill frontmatter', () => {
     expect([...node.targets].sort()).toEqual(['api', 'local', 'subscription']);
   });
 });
+
+/** Stack-agnostic like the sibling skills: discovery first, no stack claim. */
+describe('eval-harness skill and launcher text', () => {
+  const skill = read('.ai/skills/eval-harness.md');
+  const launcher = read('.agents/workflows/eval-harness.md');
+
+  it('claims no single stack and starts with stack discovery', () => {
+    for (const text of [skill, launcher]) {
+      const { description } = parseFrontmatter(text).data;
+      expect(description).not.toMatch(/JS\/TS/);
+      expect(description).toMatch(/any codebase[\s\S]*discovers the stack/);
+      expect(description).toMatch(
+        /TypeScript and JavaScript today[\s\S]*not scanned/
+      );
+      expect(text).toMatch(/`stack:` line/);
+    }
+    expect(skill).toContain('Tech-Stack Discovery (MANDATORY)');
+    expect(skill).toMatch(/`4` no\s+scanned language/);
+  });
+});
