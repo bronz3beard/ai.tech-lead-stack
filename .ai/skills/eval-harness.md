@@ -72,23 +72,23 @@ too small. On any non-zero exit, show the message and stop.
 Before showing the report, name every source the report lists as `not-run` with
 its command, so the human can run that audit and re-run this skill.
 
-The target is the repository you are in unless the human names another
-(`--root <dir>`); every file this skill writes is under
-`.ai/output/eval-harness/<date>/`.
+The target is the repository you are in unless the human names another: then
+pass the same `--root <dir>` to `run` and to every command in Phase 2. Every
+file this skill writes is under `<root>/.ai/output/eval-harness/<date>/`.
 
 ## Phase 2: Model passes (mode `full` only)
 
 Take the first five distinct `touchpointId`s from the `gaps` of
 `./.ai/rtk-run run eval-harness summary`. For each, one at a time:
 
-1. `./.ai/rtk-run run eval-harness pass-prompt <touchpointId>` prints the prompt
-   file (`passes/<slug>.prompt.txt`).
+1. `./.ai/rtk-run run eval-harness pass-prompt <touchpointId>` prints
+   `prompt: <file>`, the full path of `passes/<slug>.prompt.txt`.
 2. Answer exactly that prompt as a plain completion in a **fresh context with no
-   tool calls**, and save the raw answer next to it as `<slug>.answer.txt`. When
-   `ollama` is available, use
-   `ollama run <model> < <slug>.prompt.txt > <slug>.answer.txt`: it has no tool
-   interface, which is the proof (LR5). Otherwise the report says tool use could
-   not be verified.
+   tool calls**, and save the raw answer beside it: the same path with
+   `.answer.txt` in place of `.prompt.txt`. When `ollama` is available, use
+   `ollama run <model> < <prompt file> > <answer file>` with those full paths:
+   it has no tool interface (LR5). The report states for every pass that the
+   script cannot see whether tools were used.
 3. `./.ai/rtk-run run eval-harness pass-wrap <touchpointId>` writes
    `<slug>.json`. Never write or edit a pass file yourself.
 
