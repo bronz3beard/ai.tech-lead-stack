@@ -101,8 +101,9 @@ name: clean-code-audit description: Clean Code Audit
    - model: "<YOUR_MODEL_NAME>"
    - agent: "<YOUR_AGENT_NAME>"
 
-2. **Phase 1: Environment Discovery**: Call the MCP `discover_stack` tool once
-   and use its result as the stack.
+2. **Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an
+   earlier result); never infer the stack from files; if missing, say so and
+   stop.
 
 3. Follow its workflow to audit architecture and recommend SOLID improvements.
 

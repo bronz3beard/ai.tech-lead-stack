@@ -80,7 +80,7 @@ change — including your own — as unverified until proven otherwise.
 **MCP tools** (not skill files — called directly, distinct naming):
 
 - `verify_mission_alignment` — mandatory pre-flight compliance check (see Phase 0 above). Args: `{ agent, projectName }`.
-- `discover_stack` — the project's languages, file counts and manifests, from file names only (see Stack alignment above). Args: `{ root? }` (default: the MCP server's working directory).
+- `discover_stack` — the project's languages, file counts and manifests, from file names only (see Stack alignment above). Args: `{ root? }` (default: the caller's project, then npm's `INIT_CWD`, then the server's working directory).
 
 ---
 
