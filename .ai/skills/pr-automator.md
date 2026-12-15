@@ -190,10 +190,11 @@ Do **not** convert the error into a "here's the command, you run it" handoff.
     `mcp_tech-lead-stack_get_skills` or `tech-lead-stack_get_skills` depending
     on client prefixing).
   - **Chat UI (/chat):** call the internal `get_skill` tool.
-- **Action:** identify root configuration and VCS settings (`.github`,
-  `.gitlab`, `package.json`, etc.).
-- **Target files:** inspect `package.json`, `tsconfig.json`, `.github/`, or root
-  for PR templates and label schemas.
+- **Stack:** call the MCP `discover_stack` tool once and use its result as the
+  stack (reuse a result already in this conversation); never infer the stack by
+  reading files yourself. If the tool is missing, say so and stop.
+- **Action:** find the PR templates and label schemas in `.github/`, `.gitlab/`
+  or the root.
 - **Guardrail:** focus only on technical configuration. Ignore images, binary
   assets, and unrelated docs. Avoid goal drift — bind your automation strictly
   to the current diff and PR requirements.
