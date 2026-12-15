@@ -1,14 +1,17 @@
 # eval-harness
 
-`eval-harness` tells you where a JS/TS system that uses AI has **no
-deterministic control, eval or harness** around it. A script lists the AI
-touchpoints its detectors find (every report lists their known misses), finds
-the controls already there, joins the audits' findings by file, and ranks each
-missing control by fixed rules, not by a model's opinion. A gap is an unmet
-**active** rung of the [control ladder](control-ladder.md) or an unmet LR7 check
-(for touchpoints on a local model, a model that may be local, or a small model
-named in code), each with a fixed failure mode and the cheapest control that
-closes it.
+`eval-harness` tells you where a system that uses AI has **no deterministic
+control, eval or harness** around it. A script first discovers the repository's
+stack, then lists the AI touchpoints its detectors find (every report lists
+their known misses), finds the controls already there, joins the audits'
+findings by file, and ranks each missing control by fixed rules, not by a
+model's opinion. A gap is an unmet **active** rung of the
+[control ladder](control-ladder.md) or an unmet LR7 check (for touchpoints on a
+local model, a model that may be local, or a small model named in code), each
+with a fixed failure mode and the cheapest control that closes it. It parses
+TypeScript and JavaScript today; every other language in the stack table is
+named as not scanned, never skipped
+([#217](https://github.com/bronz3beard/ai.tech-lead-stack/issues/217)).
 
 The scripts never call a model, the network or a child process. They read the
 target repository and write only under
@@ -30,7 +33,7 @@ of building an inventory by hand.
 
 | Command                      | Does                                                                                                           |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `inventory`                  | Prints the inventory (touchpoints, mode, files not scanned) as JSON.                                           |
+| `inventory`                  | Prints the inventory (stack, touchpoints, mode) as JSON.                                                       |
 | `run`                        | Inventory, controls, sources, graph and scores; writes `graph.json` and `report.md`.                           |
 | `summary`                    | Prints the ranked gaps of the latest `graph.json`, at most `--max-bytes` (default 8000).                       |
 | `show <touchpointId>`        | Prints one touchpoint with its gaps, controls, checks, linked findings and retro entries, capped the same way. |
@@ -42,7 +45,9 @@ Every command prints `mode: script-only` or `mode: full` on stderr (the model
 class picks it, below), then checks the ladder before it runs the command.
 `--ladder` defaults to the stack's `.ai/control-ladder.json`; `--now` fixes the
 run's clock, so the same input and `--now` give byte-identical `graph.json` and
-`report.md`.
+`report.md`. `inventory` and `run` also print the discovered stack on stderr,
+`stack: <language> <n> files (scanned|not scanned), …`, before they write
+anything.
 
 | Exit | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -50,14 +55,16 @@ run's clock, so the same input and `--now` give byte-identical `graph.json` and
 | `1`  | `merge`: a model pass failed validation. Fix that file once and run `merge` again.                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `2`  | Usage or environment. Any command: a bad command, flag or model class; a ladder that is unreadable or invalid. `run`: a bad `--now`, or a ladder without a rung the required-controls table names. `summary`, `show`: a bad `--max-bytes`. `summary`, `show` and the full-mode commands: no `graph.json` yet. `show`: an unknown touchpoint; `pass-prompt`, `pass-wrap`: one outside the top five. A missing answer file (`pass-wrap`) or no pass files (`merge`). `pass-prompt`, `pass-wrap` or `merge` in script-only mode. |
 | `3`  | The ladder has no active rung. The owner activates rungs ([control ladder](control-ladder.md)).                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `4`  | `inventory`, `run`: no scanned language has files here and there are no touchpoints, so a report would look clean while covering nothing. Nothing is written.                                                                                                                                                                                                                                                                                                                                                                 |
 | `41` | `summary`, `show`: the output cannot fit `--max-bytes` even with every droppable list empty.                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    W["walk.ts<br/>code, prompt, test and manifest files"] --> D["detectors<br/>detect-sdk-calls, detect-other, detect-prompts,<br/>classify-provider, detect-safeguards, blast"]
-    D --> I["inventory.ts<br/>touchpoints"]
+    K["lib/stack (shared)<br/>listFiles, discoverStack"] --> W
+    W["walk.ts<br/>stack, code, prompt, test and manifest files"] --> D["detectors<br/>detect-sdk-calls, detect-other, detect-prompts,<br/>classify-provider, detect-safeguards, blast"]
+    D --> I["inventory.ts<br/>stack and touchpoints"]
     I --> C["controls<br/>repo-meta, package-scripts, import-graph,<br/>detect-controls, detect-gates, judge-calibration,<br/>collect-controls"]
     I --> G
     C --> G["graph.ts + graph-joins.ts<br/>scored with scoring.ts, required-controls.ts, gap-text.ts"]
@@ -71,17 +78,25 @@ flowchart LR
 
 `run-harness.ts` runs the left side for `run`;
 `packages/core/scripts/eval-harness.ts` is the CLI. The library is
-`packages/core/src/lib/eval-harness/`.
+`packages/core/src/lib/eval-harness/`. The stack table and walk live in the
+shared `packages/core/src/lib/stack/`, which the MCP `discover_stack` tool and
+`reflexion-loop` also use. The inventory and `graph.json` carry the stack and
+are at schema version 2.
 
 ## Touchpoints
 
-`walk.ts` reads code (`.ts .tsx .mts .cts .js .mjs .cjs`) and prompt files under
-`--root`, sorted, without following symlinks, and skips `node_modules`, `.git`,
-`dist`, `build`, `.next`, `coverage`, `out` and `.turbo`. Test files
-(`__tests__/`, `*.test.*`, `*.spec.*`) and `package.json` files are kept apart
-for the control joins. Files in `.py .go .rb .java .kt .rs .cs .php .swift` are
-only counted, under "what I could not see"; other types are ignored. Code is
-read from its syntax tree; there is no type checker.
+`walk.ts` lists every file under `--root` with the shared stack walk (sorted, no
+symlinks, skipping the build and dependency folders of every ecosystem in the
+table: `node_modules`, `.git`, `dist`, `build`, `.next`, `coverage`, `out`,
+`.turbo`, `.venv`, `venv`, `__pycache__`, `target`, `vendor`, `.gradle`,
+`.dart_tool`, `_build`, `Pods`, `obj`). It discovers the stack from extensions
+and manifest names, then reads code (`.ts .tsx .mts .cts .js .mjs .cjs`) and
+prompt files. Test files (`__tests__/`, `*.test.*`, `*.spec.*`) and
+`package.json` files are kept apart for the control joins. The other languages
+of the table (Python, Go, Rust, JVM, .NET, Ruby, PHP, Swift, Dart, Elixir) are
+only counted: the report names them as not scanned. Languages outside the table
+(C, C++, Lua, R, …) are neither scanned nor named. Code is read from its syntax
+tree; there is no type checker.
 
 | Class               | Found when                                                                                                                                                                                               | Id                                        |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
@@ -240,12 +255,17 @@ only by a reviewed code change.
 
 ## The report and the caps
 
-`report.md` is rendered from `graph.json` by a fixed template: (1) a coverage
-matrix, one row per touchpoint with its rungs grouped by ladder kind (✓ present,
-✗ missing), its LR7 checks, unvetted rungs and priority; (2) the ranked gaps;
-(3) the judge checks (P15, P21); (4) what the script could not see: detector
-gaps, sources with their status and command or file, the ai-impact line and the
-detector-limits table. P16–P18 are listed there as not computed in v1.
+`report.md` is rendered from `graph.json` by a fixed template. It opens with
+**Stack**: a table of each discovered language with its files, manifests and
+whether it is scanned, then "Not scanned: <languages> (<n> files). Touchpoints
+there are not listed; their gaps are unknown, not absent." when any are. Then
+(1) a coverage matrix, one row per touchpoint with its rungs grouped by ladder
+kind (✓ present, ✗ missing), its LR7 checks, unvetted rungs and priority; (2)
+the ranked gaps; (3) the judge checks (P15, P21); (4) what the script could not
+see: detector gaps, each language not scanned again (from `couldNotSee`), known
+CI files other than GitHub Actions (named, not read), sources with their status
+and command or file, the ai-impact line and the detector-limits table. P16–P18
+are listed there as not computed in v1.
 
 `summary` and `show` are byte-capped for a model's context: N bytes is at most N
 tokens on any tokenizer. When the JSON is too big, whole lists are cut from the
