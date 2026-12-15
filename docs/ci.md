@@ -2,7 +2,8 @@
 
 [← Back to the README](../README.md)
 
-This repository uses **GitHub Actions** to validate:
+This repository uses **GitHub Actions** to validate (items 1-4 run in
+`.github/workflows/ci.yml` on pushes and pull requests to `main`):
 
 1. **Skill Integrity**: Ensures all `.md` files in `.ai/skills/` have valid YAML
    frontmatter that matches the skill contract
@@ -11,8 +12,12 @@ This repository uses **GitHub Actions** to validate:
    such as `model`, `tools` or `effort` cannot tie a skill to one client.
 2. **Markdown Linting**: Prevents malformed instructions that could confuse
    agents.
-3. **Script Permissions**: Ensures all tools in `scripts/` remain executable.
-4. **Pull Request Description**: Fails a pull request whose `## Merging` section
+3. **Formatting and generated files**: Prettier (`format:check`), the skill
+   graph and registry (`generate:registry --check`) and the AI setup prompt
+   (`check:agent-setup`).
+4. **Code**: the hooks (`validate:hooks`), Next.js lint, types (`check-types`),
+   tests (`pnpm test`, `test:scripts`) and the build.
+5. **Pull Request Description**: Fails a pull request whose `## Merging` section
    does not state the merge order and the conflicts, or that names no issue: a
    closing keyword such as `Closes #12`, or a `## Related issues` item with an
    issue or `none` (`.github/workflows/pr-description.yml`,
@@ -20,6 +25,15 @@ This repository uses **GitHub Actions** to validate:
    pull request are let through, known by their author. The check runs the
    script from `main`, not from the pull request, so a pull request cannot
    change the check it must pass.
+
+Script permissions are checked by the pre-commit hook, not CI: lint-staged runs
+`scripts/validate-scripts.sh` on staged `scripts/*` files.
+
+Other workflows: `control-ladder.yml` (see
+[the control ladder](control-ladder.md)), `codeql.yml` and `scorecard.yml`
+(security scans), `release-please.yml` and `release.yml` (see
+[releasing](releasing.md)), `aristotle-eval.yml`, `evaluator-calibration.yml`
+and `reflexion-issue-runner.yml`.
 
 ## Pro-Tip: The "Profile Locked" Error
 
@@ -42,12 +56,12 @@ tech-lead-stack/
 │       └── visual-verifier.md
 ├── .github/
 │   └── workflows/
-│       └── agent-ci.yml
+│       └── ci.yml (and the other workflows above)
 ├── scripts/
-│   ├── autoeval-check.js
+│   ├── autoeval-check.mjs
 │   ├── cleanup.sh
 │   ├── gh-pr-create.sh
-│   └── upload-evidence.py
+│   └── upload-evidence.mjs
 ├── templates/
 │   └── PULL_REQUEST_TEMPLATE.md
 ├── .env
