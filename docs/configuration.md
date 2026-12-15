@@ -12,9 +12,13 @@ routing).
 - **UI & DB Authoritative**: `MODEL_*` environment variables (`MODEL_PLANNER`,
   `MODEL_IMPLEMENTER`, `MODEL_AUDITOR`, `MODEL_ADJUDICATOR`) should be left
   **UNSET** so the UI and database remain the source of truth.
-- **Precedence Chain**: `Project.settings.modelRouting` →
-  `User.settings.modelRouting` → `System Default`. Environment variables remain
-  available as an optional headless override only.
+- **Precedence Chain**: `MODEL_*` environment variables (and their legacy names
+  `REFLEXION_CREATOR_MODEL`, `REQUIREMENTS_DEVELOPMENT_MODEL`,
+  `REFLEXION_CRITIC_MODEL`, `CODE_AUDIT_MODEL`, `REFLEXION_ADJUDICATOR_MODEL`) →
+  `Project.settings.modelRouting` → `User.settings.modelRouting` → the legacy
+  `requirementsModel`/`auditModel` preferences → `System Default`. A set
+  environment variable wins everywhere, the web app included, which is why it
+  should stay unset.
 
 ## Local Execution Tier
 
