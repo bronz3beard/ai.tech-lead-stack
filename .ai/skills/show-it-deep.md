@@ -123,11 +123,9 @@ any other work, so a missing tool costs almost nothing.
     > - Want an answer now? `/show-it` draws a static diagram for about a
     >   quarter of the tokens.
 
-- **Stack (only after the guard passes):** call the MCP `discover_stack` tool
-  once and use its result as the stack (reuse a result already in this
-  conversation); never infer the stack by reading files yourself. If the tool is
-  missing, say so and stop. Read a manifest it lists only to learn the
-  framework.
+- **Stack (only after the guard passes):** call `discover_stack` once (reuse an
+  earlier result); never infer it from files; if missing, say so and stop. Read
+  a manifest it lists only to learn the framework.
 
 ### Phase 1: Cost Check (user sovereignty)
 

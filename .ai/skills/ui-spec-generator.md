@@ -39,9 +39,8 @@ verifies the generation phase in an IDE/MCP agent.
   - **IDE / MCP-enabled Agent:** You MUST call the MCP `get_skills` tool (which
     may be prefixed as `mcp_tech-lead-stack_get_skills` or
     `tech-lead-stack_get_skills` depending on client prefixing).
-- **Stack:** call the MCP `discover_stack` tool once and use its result as the
-  stack (reuse a result already in this conversation); never infer the stack by
-  reading files yourself. If the tool is missing, say so and stop.
+- **Stack:** call `discover_stack` once (reuse an earlier result); never infer
+  it from files; if missing, say so and stop.
 - **Action:** Read `components.json` and `tailwind.config.*` for the design
   system.
 - **Design System Discovery (3-Tier Protocol):**

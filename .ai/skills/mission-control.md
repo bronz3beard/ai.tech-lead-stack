@@ -51,9 +51,8 @@ verifies the governance phase in an IDE/MCP agent.
 
 ### Gate 2: Tech-Stack Discovery (Ecosystem Detection)
 
-- **Stack:** call the MCP `discover_stack` tool once and use its result as the
-  stack (reuse a result already in this conversation); never infer the stack by
-  reading files yourself. If the tool is missing, say so and stop.
+- **Stack:** call `discover_stack` once (reuse an earlier result); never infer
+  it from files; if missing, say so and stop.
 - **Action:** The primary project language is the one with the most files in the
   `discover_stack` result (it lists languages by file count); its manifests name
   the build system.

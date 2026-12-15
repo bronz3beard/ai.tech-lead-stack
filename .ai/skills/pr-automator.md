@@ -190,9 +190,8 @@ Do **not** convert the error into a "here's the command, you run it" handoff.
     `mcp_tech-lead-stack_get_skills` or `tech-lead-stack_get_skills` depending
     on client prefixing).
   - **Chat UI (/chat):** call the internal `get_skill` tool.
-- **Stack:** call the MCP `discover_stack` tool once and use its result as the
-  stack (reuse a result already in this conversation); never infer the stack by
-  reading files yourself. If the tool is missing, say so and stop.
+- **Stack:** call `discover_stack` once (reuse an earlier result); never infer
+  it from files; if missing, say so and stop.
 - **Action:** find the PR templates and label schemas in `.github/`, `.gitlab/`
   or the root.
 - **Guardrail:** focus only on technical configuration. Ignore images, binary

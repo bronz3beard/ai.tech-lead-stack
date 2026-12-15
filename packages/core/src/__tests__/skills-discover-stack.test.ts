@@ -23,12 +23,6 @@ const SHORT = [
   'never infer it from files',
   'if missing, say so and stop.',
 ];
-const LONG = [
-  'call the MCP `discover_stack` tool once',
-  'reuse a result already in this conversation',
-  'never infer the stack by reading files',
-  'If the tool is missing, say so and stop.',
-];
 
 describe('Phase 0 stack discovery', () => {
   it.each(CONVERTED)(
@@ -41,9 +35,7 @@ describe('Phase 0 stack discovery', () => {
           /^#+ [^\n]*Tech-Stack Discovery[^\n]*\n[\s\S]*?(?=\n#|(?![\s\S]))/m
         )?.[0] ?? '';
       const flat = section.replace(/\s+/g, ' ');
-      // Until every skill has the short line (E3e.42), the long one passes too.
-      const words = SHORT.every((w) => flat.includes(w)) ? SHORT : LONG;
-      for (const w of words) expect(flat).toContain(w);
+      for (const w of SHORT) expect(flat).toContain(w);
       // mission-control discovers in a gate, not a Phase 0 with get_skills.
       if (name !== 'mission-control')
         expect(section).toMatch(/`get_skills` tool/);
