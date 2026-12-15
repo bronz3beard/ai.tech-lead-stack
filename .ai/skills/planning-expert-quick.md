@@ -91,8 +91,9 @@ verifies the planning phase in an IDE/MCP agent.
 
 ### Phase 0: Rapid Discovery (MANDATORY)
 
-- **Stack ID:** Call `get_skill`. Inspect manifest files (`package.json`,
-  `go.mod`, etc.) to anchor the tech stack.
+- **Skills:** Call `get_skill`.
+- **Stack:** call `discover_stack` once (reuse an earlier result); never infer
+  it from files; if missing, say so and stop.
 - **Pattern Match:** Quickly identify core naming and folder conventions.
 - **Flag infra:** Note the dark-release gate (`beta_*` / `x-beta-flags`) in case
   an incomplete change must ship hidden behind a flag.

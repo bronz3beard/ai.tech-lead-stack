@@ -81,9 +81,11 @@ verifies the implement phase in an IDE/MCP agent.
 
 - **Skill enforcement (NON-NEGOTIABLE):** IDE/MCP agent MUST call `get_skills`;
   Chat MUST call `get_skill`. Never read `.ai/skills/` via raw file access.
-- **Stack ID:** Inspect `package.json`, `tsconfig.json`, framework + CI config
-  to anchor conventions before any advice. Ignore unrelated workspace noise
-  (Goal Drift Guard, per `operational-boundaries`).
+- **Stack:** call `discover_stack` once (reuse an earlier result); never infer
+  it from files; if missing, say so and stop. Read a manifest it lists, and the
+  CI config, only to learn the framework and conventions before any advice.
+  Ignore unrelated workspace noise (Goal Drift Guard, per
+  `operational-boundaries`).
 - **Mission frame:** Restate the feature in one sentence + its success metric.
   Hold this as the spine the three phases must serve.
 

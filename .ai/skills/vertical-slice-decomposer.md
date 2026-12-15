@@ -89,13 +89,14 @@ The skill's output is a verbatim template; any intermediary that distills it
 must treat fenced Output Contract, tables, GWT lines, and sentinel regions as
 protected regions, not narrative.
 
-## Phase 0: Tech-Stack & Domain Discovery (MANDATORY)
+## Phase 0: Tech-Stack Discovery & Domain (MANDATORY)
 
 - **Skill acquisition (NON-NEGOTIABLE):** IDE/MCP agent MUST call `get_skills`;
   Chat UI MUST call `get_skill`. Never read `.ai/skills/` via raw file access.
-- **Stack ID:** Inspect manifest/config (`package.json`, `tsconfig.json`,
-  `schema.prisma`/`*.graphql`, CI yaml) for framework + conventions (case style,
-  validation lib, query layer, existing types to model contracts from).
+- **Stack:** call `discover_stack` once (reuse an earlier result); never infer
+  it from files; if missing, say so and stop. Read a manifest it lists, the
+  schema (`schema.prisma`/`*.graphql`) and CI yaml only for conventions (case
+  style, validation lib, query layer, existing types to model contracts from).
 - **Domain boundary (CRITICAL — defines "end-to-end"):** A **full-stack product
   team** slices to a **UI** the user observes; a **subdomain/service team**
   slices to an **API contract** its consumers observe. State which applies.

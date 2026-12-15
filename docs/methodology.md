@@ -9,9 +9,8 @@ engineering excellence:
     [garrytan/gstack](https://github.com/garrytan/gstack) philosophy, this
     pillar mandates **Diagnosis before Advice**. Agents must understand the
     project's language, framework, and constraints before proposing a single
-    line of code. The 24 skills with a **Tech-Stack Discovery** step take the
-    stack from the MCP `discover_stack` tool instead of reading manifests; six
-    others still identify the stack in their own step (see below).
+    line of code. The 30 skills that identify the stack take it from the MCP
+    `discover_stack` tool instead of reading manifests (see below).
 2.  **MinimumCD (Atomic Batches & Continuous Verification)**: This pillar
     prioritizes **small, atomic batches of work** (<100 lines per task) and
     continuous automated verification. It is designed to prevent "Big Bang"
@@ -29,17 +28,15 @@ engineering excellence:
 
 ## Stack discovery
 
-The 24 skills with a Tech-Stack Discovery step call the MCP `discover_stack`
-tool once and use its result. It lists the languages, file counts and manifests
-of a folder from file names alone, against one fixed table in
-`packages/core/src/lib/stack/`; `reflexion-loop` and `eval-harness` use the same
+The 30 skills that identify the stack (25 with a Tech-Stack Discovery step, and
+`dev-team-orchestrator`, `dev-team-sub-max`, `feature-orchestrator`,
+`planning-expert` and `planning-expert-quick` in their own Phase 0) call the MCP
+`discover_stack` tool once and use its result. It lists the languages, file
+counts and manifests of a folder from file names alone, against one fixed table
+in `packages/core/src/lib/stack/`; `reflexion-loop`, `eval-harness`, the
+dashboard Reflexion route and the /chat `discover_stack` tool use the same
 table. These skills never infer the stack by reading files, and stop if the tool
 is missing.
-
-Six skills still identify the stack in their own "Stack ID" step and do not call
-the tool yet: `dev-team-orchestrator`, `dev-team-sub-max`,
-`feature-orchestrator`, `planning-expert`, `planning-expert-quick` and
-`vertical-slice-decomposer`.
 
 It is an MCP tool, not a script or a skill-local rule, because:
 

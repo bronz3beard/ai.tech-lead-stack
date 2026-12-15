@@ -154,8 +154,9 @@ On invocation, before performing any codebase search or stack discovery:
 - **Discovery Budget:** Scoped searches only (exclude `node_modules`, `.next`,
   `.nx`, `dist`, `build`). Print Phase 1 sizing scores immediately after
   discovery.
-- **Stack ID & Mission Frame:** Formulate stack summary, one-sentence mission,
-  and success metric.
+- **Stack:** call `discover_stack` once (reuse an earlier result); never infer
+  it from files; if missing, say so and stop.
+- **Mission Frame:** Formulate a one-sentence mission and success metric.
 - **Findings Ledger Creation:** Immediately write stack facts, file paths, and
   domain boundaries to `.dev-team/analysis/<lane-id>.md`.
 
