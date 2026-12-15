@@ -16,6 +16,13 @@ export const SKIP_DIRS: ReadonlySet<string> = new Set(
     .split(' ')
 );
 
+/** True when a repo-relative path sits under a skipped folder. */
+export const inSkippedDir = (file: string): boolean =>
+  file
+    .split('/')
+    .slice(0, -1)
+    .some((dir) => SKIP_DIRS.has(dir));
+
 const byCodeUnit = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 export async function listFiles(root: string): Promise<string[]> {

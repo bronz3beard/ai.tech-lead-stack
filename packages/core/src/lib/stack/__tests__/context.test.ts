@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { stackContext } from '../context';
+import { stackContext, stackContextFrom } from '../context';
 
 describe('stackContext', () => {
   let root: string;
@@ -33,5 +33,14 @@ describe('stackContext', () => {
     for (const n of 'abcdefghi') await put(`${n}.csproj`, n);
     const chunks = (await stackContext(root)).split('\n\n');
     expect(chunks.filter((c) => c.startsWith('### '))).toHaveLength(8);
+  });
+
+  it('builds the same context from any file list and reader (GitHub)', async () => {
+    const files = ['node_modules/x/a.py', 'go.mod', 'main.go', 'package.json'];
+    const read = async (f: string) => (f === 'go.mod' ? 'module m' : null);
+    expect(await stackContextFrom(files, read)).toBe(
+      'stack: Go 1 file (not scanned), TypeScript/JavaScript 0 files (scanned)' +
+        '\n\n### go.mod\n```\nmodule m\n```'
+    );
   });
 });
