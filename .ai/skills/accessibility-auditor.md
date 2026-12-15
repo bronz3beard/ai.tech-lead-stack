@@ -48,9 +48,8 @@ verifies the audit phase in an IDE/MCP agent.
     `tech-lead-stack_get_skills` depending on client prefixing).
   - **Chat UI (/chat):** You MUST call the internal `get_skill` tool.
 
-- **Stack:** call the MCP `discover_stack` tool once and use its result as the
-  stack (reuse a result already in this conversation); never infer the stack by
-  reading files yourself. If the tool is missing, say so and stop.
+- **Stack:** call `discover_stack` once (reuse an earlier result); never infer
+  it from files; if missing, say so and stop.
 - **Action:** Identify the primary UI framework and styling library (e.g.,
   React/Tailwind, Vue/Sass, HTML/Bootstrap) from the UI dependencies (`shadcn`,
   `radix-ui`, `mui`) in the manifests `discover_stack` lists.

@@ -61,10 +61,9 @@ policies:
     `{ skillName, projectName, model, agent }`.
   - **Chat UI (/chat):** You MUST call the internal `get_skill` tool with the
     same four fields.
-- **Stack:** call the MCP `discover_stack` tool once and use its result as the
-  stack (reuse a result already in this conversation); never infer the stack by
-  reading files yourself. If the tool is missing, say so and stop. `run` and
-  `inventory` print the same summary on stderr as
+- **Stack:** call `discover_stack` once (reuse an earlier result); never infer
+  it from files; if missing, say so and stop. `run` and `inventory` print the
+  same summary on stderr as
   `stack: <language> <n> files (scanned|not scanned), …`.
 - **MANDATORY Guardrail:** repeat the `stack:` line before the report and name
   every `not scanned` language as uncovered: its touchpoints are not listed and

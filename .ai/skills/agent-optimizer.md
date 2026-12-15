@@ -47,9 +47,8 @@ verifies the implement phase in an IDE/MCP agent.
     `tech-lead-stack_get_skills` depending on client prefixing).
   - **Chat UI (/chat):** You MUST call the internal `get_skill` tool.
 
-- **Stack:** call the MCP `discover_stack` tool once and use its result as the
-  stack (reuse a result already in this conversation); never infer the stack by
-  reading files yourself. If the tool is missing, say so and stop.
+- **Stack:** call `discover_stack` once (reuse an earlier result); never infer
+  it from files; if missing, say so and stop.
 - **Action:** The manifests `discover_stack` lists define the "Context
   Boundary."
 - **MANDATORY Guardrail:** Focus ONLY on technical configuration. Ignore all

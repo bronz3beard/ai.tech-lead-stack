@@ -17,6 +17,19 @@ it('finds the 24 skills that discover the stack', () => {
   expect(CONVERTED).toHaveLength(24);
 });
 
+const SHORT = [
+  'call `discover_stack` once',
+  'reuse an earlier result',
+  'never infer it from files',
+  'if missing, say so and stop.',
+];
+const LONG = [
+  'call the MCP `discover_stack` tool once',
+  'reuse a result already in this conversation',
+  'never infer the stack by reading files',
+  'If the tool is missing, say so and stop.',
+];
+
 describe('Phase 0 stack discovery', () => {
   it.each(CONVERTED)(
     '%s calls discover_stack, keeps get_skills, guesses no stack',
@@ -27,13 +40,10 @@ describe('Phase 0 stack discovery', () => {
         text.match(
           /^#+ [^\n]*Tech-Stack Discovery[^\n]*\n[\s\S]*?(?=\n#|(?![\s\S]))/m
         )?.[0] ?? '';
-      for (const words of [
-        'call the MCP `discover_stack` tool once',
-        'reuse a result already in this conversation',
-        'never infer the stack by reading files',
-        'If the tool is missing, say so and stop.',
-      ])
-        expect(section.replace(/\s+/g, ' ')).toContain(words);
+      const flat = section.replace(/\s+/g, ' ');
+      // Until every skill has the short line (E3e.42), the long one passes too.
+      const words = SHORT.every((w) => flat.includes(w)) ? SHORT : LONG;
+      for (const w of words) expect(flat).toContain(w);
       // mission-control discovers in a gate, not a Phase 0 with get_skills.
       if (name !== 'mission-control')
         expect(section).toMatch(/`get_skills` tool/);
