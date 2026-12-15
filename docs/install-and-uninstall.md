@@ -48,6 +48,11 @@ depends on how the project was set up:
 Neither holds a path from your machine, so there is nothing to add to your
 `.gitignore`. `--ide-only` and `init --no-project` create neither.
 
+`./.ai/rtk-run list` and `./.ai/rtk-run run --help` work in any linked project.
+`./.ai/rtk-run run <tool>` first needs mission alignment: the
+`.ai/.mission-alignment.json` an agent writes when it calls
+`verify_mission_alignment`. Until then it says so and exits 1.
+
 ## Command reference
 
 **Installing**

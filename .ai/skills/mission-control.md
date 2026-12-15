@@ -45,7 +45,8 @@ verifies the governance phase in an IDE/MCP agent.
   timestamp and agent signature.
 - **Negative (ABORT):** Missing or expired alignment token.
 - **Action:** MANDATORY call to MCP tool `verify_mission_alignment`. Block all
-  `rtk` CLI tools until resolved.
+  `rtk` CLI tools until resolved (`rtk-run.sh` refuses `run <tool>`; `list` and
+  help still work).
 
 ### Gate 2: Environment Readiness
 

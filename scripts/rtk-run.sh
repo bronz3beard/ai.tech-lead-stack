@@ -25,7 +25,12 @@ STACK_PKG="$SCRIPT_DIR/../package.json"
 # --- Compliance Check (Phase 0 Verification) ---
 # Enforce mission alignment before allowing tool execution to ensure telemetry integrity.
 CHECK_FILE=".ai/.mission-alignment.json"
-if [[ ! -f "$CHECK_FILE" ]]; then
+# Listing tools and reading help run no tool, so they work before alignment.
+NEEDS_ALIGNMENT=true
+case "$1 ${2:-}" in
+    "list "*|"run --help"|"run -h"|"--help "*|"-h "*|"help "*) NEEDS_ALIGNMENT=false ;;
+esac
+if [[ "$NEEDS_ALIGNMENT" == true && ! -f "$CHECK_FILE" ]]; then
     echo "ℹ️  Mission alignment not recorded yet — skipping this tool run."
     echo "----------------------------------------------------------------------"
     echo "This is the expected state in a project where no agent has run a"
