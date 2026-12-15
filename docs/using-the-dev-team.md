@@ -92,14 +92,15 @@ needs.
 
 ## 3. Which tier to choose
 
-The stack provides three tier-aligned dev team orchestrators to fit your
+The stack provides four tier-aligned dev team orchestrators to fit your
 available model budget and subscription level:
 
-| Tier / Skill                | Target Account / Budget                 | Parallel Lanes       | Worktree Isolation      | Hardening Engine                    | Tier Ceiling / Refusal                            |
-| --------------------------- | --------------------------------------- | -------------------- | ----------------------- | ----------------------------------- | ------------------------------------------------- |
-| **`dev-team-orchestrator`** | Full / Enterprise (API Keys configured) | 3+ parallel lanes    | Yes (Git Worktrees)     | `reflexion-loop` (Dual-model)       | Uncapped (XS to XL)                               |
-| **`dev-team-sub-max`**      | ~$100/mo Subscriptions (No API Keys)    | Max 2 parallel lanes | Yes (Git Worktrees)     | `reflexion-loop-sub-max`            | Uncapped (XL requires confirmation gate)          |
-| **`dev-team-sub-pro`**      | ~$20/mo Subscriptions (No API Keys)     | 1 lane (Single pair) | No (Branch on checkout) | `reflexion-loop-sub-pro` (Optional) | Capped at M size / Risk 1 (Refuses L/XL & Risk 2) |
+| Tier / Skill                | Target Account / Budget                       | Parallel Lanes       | Worktree Isolation      | Hardening Engine                    | Tier Ceiling / Refusal                            |
+| --------------------------- | --------------------------------------------- | -------------------- | ----------------------- | ----------------------------------- | ------------------------------------------------- |
+| **`dev-team-orchestrator`** | Full / Enterprise (API Keys configured)       | 3+ parallel lanes    | Yes (Git Worktrees)     | `reflexion-loop` (Dual-model)       | Uncapped (XS to XL)                               |
+| **`dev-team-sub-max`**      | ~$100/mo Subscriptions (No API Keys)          | Max 2 parallel lanes | Yes (Git Worktrees)     | `reflexion-loop-sub-max`            | Uncapped (XL requires confirmation gate)          |
+| **`dev-team-sub-pro`**      | ~$20/mo Subscriptions (No API Keys)           | 1 lane (Single pair) | No (Branch on checkout) | `reflexion-loop-sub-pro` (Optional) | Capped at M size / Risk 1 (Refuses L/XL & Risk 2) |
+| **`dev-team-local`**        | Model at `LOCAL_MODEL_ENDPOINT` (No API Keys) | 1 lane               | No                      | `reflexion-loop-local` (same-model) | Capped at M size / Risk 1                         |
 
 **Rule of thumb:**
 
@@ -111,10 +112,11 @@ available model budget and subscription level:
 - Use **`dev-team-sub-pro`** for standard subscription runs ($20/mo). It
   enforces a disciplined Builder+Checker pair directly on your branch without
   burning turn budget on worktree setup.
+- Use **`dev-team-local`** with the model served at `LOCAL_MODEL_ENDPOINT`,
+  without API keys.
 
 > [!NOTE] For platform limits, pricing changes, and CLI quota behaviors as of
-> August 2026, see the Platform Facts in the
-> [README](../README.md#which-tier-am-i-on).
+> August 2026, see the Platform facts in [Choosing a tier](tiers.md).
 
 ### What happens when you hit a model limit
 
@@ -238,13 +240,17 @@ The five signals:
 
 The total maps to a crew size:
 
-| Size | Score | Crew                                          | Lanes | Loop hardening                                                               |
-| ---- | ----- | --------------------------------------------- | ----- | ---------------------------------------------------------------------------- |
-| XS   | 0–1   | Developer only                                | 1     | self-check + autoeval                                                        |
-| S    | 2–3   | Developer + Reviewer                          | 1     | reviewer gate                                                                |
-| M    | 4–5   | Planner + Developer + Reviewer                | 1–2   | plan gate + review gate                                                      |
-| L    | 6–8   | PM-analyst + Planner + Dev ×N + Reviewer + QA | 2     | reflexion-hardened plan recommended                                          |
-| XL   | 9–10  | mission-architect + full L crew               | 2     | reflexion-loop plan gate mandatory + Tech-Lead confirmation gate (~60 turns) |
+| Size | Score | Crew                                          | Lanes | Loop hardening                      |
+| ---- | ----- | --------------------------------------------- | ----- | ----------------------------------- |
+| XS   | 0–1   | Developer only                                | 1     | self-check + autoeval               |
+| S    | 2–3   | Developer + Reviewer                          | 1     | reviewer gate                       |
+| M    | 4–5   | Planner + Developer + Reviewer                | 1–2   | plan gate + review gate             |
+| L    | 6–8   | PM-analyst + Planner + Dev ×N + Reviewer + QA | 2–3   | reflexion-hardened plan recommended |
+| XL   | 9–10  | mission-architect + full L crew               | 3+    | reflexion-loop plan gate mandatory  |
+
+These are `dev-team-orchestrator`'s lanes. `dev-team-sub-max` caps L and XL at 2
+lanes, uses `reflexion-loop-sub-max`, and adds a Tech-Lead confirmation gate
+(~60 turns) for XL; `dev-team-sub-pro` and `dev-team-local` stop at M.
 
 Three hard rules the orchestrator follows here: idle personas are never spun up
 (an XS task gets exactly one developer, not a full crew standing around); the
@@ -368,8 +374,11 @@ healthy run _will_ park on it.
 
 ## 10. Parallel lanes: running several tasks at once
 
-For M-sized tasks and above, the team can run 2 lanes concurrently. Each lane is
-a separate git worktree with a single writer, so they never collide.
+For M-sized tasks and above, the team can run lanes concurrently: 1–2 for M, 2–3
+for L and 3+ for XL with `dev-team-orchestrator`, at most 2 with
+`dev-team-sub-max`. There each lane is a separate git worktree with a single
+writer, so they never collide. `dev-team-sub-pro` and `dev-team-local` run one
+lane on your checkout, without worktrees.
 
 The Lane Ledger (Phase 2) is the source of truth. After any detour, the team
 reprints it so you can always see the state of every lane at a glance:
