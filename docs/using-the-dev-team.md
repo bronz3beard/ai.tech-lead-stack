@@ -301,10 +301,10 @@ provide the destination and the constraints; the team plots the route.
 
 ## 6. The five phases, from your seat
 
-**Phase 0 — Discovery.** The team inspects the actual stack (reads
-`package.json`, config, conventions), acquires the skills it needs via the MCP
-tools, forms a one-sentence mission statement, and confirms its runtime mode.
-You do nothing here except watch it correctly identify your project.
+**Phase 0 — Discovery.** The team takes the actual stack from the MCP
+`discover_stack` tool, reads the conventions, acquires the skills it needs via
+the MCP tools, forms a one-sentence mission statement, and confirms its runtime
+mode. You do nothing here except watch it correctly identify your project.
 
 **Phase 1 — Crew Sizing Gate.** The five-signal scores print, and the crew size
 is declared. This is your first checkpoint — glance at the sizing, and if it

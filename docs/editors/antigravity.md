@@ -95,8 +95,8 @@ name: workflow-clean-code-audit description: Clean Code Audit
 
 // turbo
 
-1. **Phase 0: Tech-Stack Discovery (MANDATORY)**: Inspect the project root to
-   identify the primary language and framework.
+1. **Phase 0: Tech-Stack Discovery (MANDATORY)**: Call the MCP `discover_stack`
+   tool and use its result as the stack.
 
 2. Call the tech-lead-stack.get_skills tool:
    - skillName: "clean-code"

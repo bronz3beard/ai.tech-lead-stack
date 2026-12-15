@@ -378,8 +378,11 @@ flowchart LR
 create with `npm run index:build` in `packages/core`. `code_search` also calls a
 local Ollama (`OLLAMA_URL`, default `localhost:11434`) to embed your query.
 `read_region` reads a line range from a file. `apply_patch` writes a file after
-checking `.ai/hooks` for protected paths. None of these tools restrict paths to
-the working directory.
+checking `.ai/hooks` for protected paths. `discover_stack` walks a folder
+(default: the working directory) and returns its languages, file counts and
+manifests from file names alone; skills take the stack from it instead of
+guessing (see [Methodology](docs/methodology.md)). None of these tools restrict
+paths to the working directory.
 
 ```mermaid
 flowchart LR
@@ -390,11 +393,12 @@ flowchart LR
   hooks[(".ai/hooks<br/>protected paths")]
   files[("Files in the MCP<br/>working directory")]
 
-  agent -->|"repo_map · code_search<br/>read_region · apply_patch"| mcp
+  agent -->|"repo_map · code_search<br/>read_region · apply_patch<br/>discover_stack"| mcp
   mcp -->|"repo_map, code_search read"| index
   mcp -->|"code_search embeds query"| ollama
   mcp -->|"apply_patch checks first"| hooks
   mcp -->|"read_region reads"| files
+  mcp -->|"discover_stack lists file names"| files
   mcp ==>|"apply_patch writes"| files
   agent ==>|"edits"| files
 
