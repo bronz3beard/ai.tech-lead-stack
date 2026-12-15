@@ -8,7 +8,10 @@ import { createHash } from 'node:crypto';
 
 import { z } from 'zod';
 
+import type { GraphFile } from './graph-schema';
+
 export const MODEL_PASS_SCHEMA_VERSION = 1;
+export const MAX_PASSES = 5;
 
 const text = z
   .string()
@@ -26,3 +29,21 @@ export type ModelPass = z.infer<typeof modelPassSchema>;
 
 export const sha256 = (s: string) =>
   createHash('sha256').update(s, 'utf8').digest('hex');
+
+/** The first five distinct touchpoints in gap order, with their top gap. */
+export function passTargets(graph: GraphFile) {
+  const targets: { touchpointId: string; gap: GraphFile['gaps'][number] }[] =
+    [];
+  for (const gap of graph.gaps) {
+    if (targets.length === MAX_PASSES) break;
+    if (targets.some((t) => t.touchpointId === gap.touchpointId)) continue;
+    targets.push({ touchpointId: gap.touchpointId, gap });
+  }
+  return targets;
+}
+
+/** A file-name-safe, stable name for a touchpoint's prompt and pass files. */
+export function slugFor(touchpointId: string): string {
+  const safe = touchpointId.replace(/[^A-Za-z0-9._-]+/g, '-').slice(0, 80);
+  return `${safe}-${sha256(touchpointId).slice(0, 8)}`;
+}
