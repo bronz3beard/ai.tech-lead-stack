@@ -50,7 +50,9 @@ export class Handlers {
       this.fsService,
       this.telemetry
     );
-    this.codebaseHandlers = new CodebaseHandlers();
+    this.codebaseHandlers = new CodebaseHandlers(() =>
+      this.fsService.findProjectRoot(process.cwd())
+    );
     this.inquiryHandlers = new InquiryHandlers(this.telemetry);
   }
 

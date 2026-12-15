@@ -556,7 +556,7 @@ const DISCOVER_STACK_TOOL: Tool = {
     properties: {
       root: {
         type: 'string',
-        description: 'Folder to scan (default: the working directory).',
+        description: 'Folder to scan (default: the client project).',
       },
     },
   },

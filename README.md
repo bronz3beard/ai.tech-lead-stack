@@ -379,7 +379,8 @@ create with `npm run index:build` in `packages/core`. `code_search` also calls a
 local Ollama (`OLLAMA_URL`, default `localhost:11434`) to embed your query.
 `read_region` reads a line range from a file. `apply_patch` writes a file after
 checking `.ai/hooks` for protected paths. `discover_stack` walks a folder
-(default: the working directory) and returns its languages, file counts and
+(default: the client project the server resolved, else npm's `INIT_CWD`, the
+folder the editor started it from) and returns its languages, file counts and
 manifests from file names alone; skills take the stack from it instead of
 guessing (see [Methodology](docs/methodology.md)). None of these tools restrict
 paths to the working directory.

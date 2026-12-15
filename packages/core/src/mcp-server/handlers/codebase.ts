@@ -8,6 +8,11 @@ import { stackLine } from '../../lib/stack/stack';
 const discoverStackArgs = z.object({ root: z.string().min(1).optional() });
 
 export class CodebaseHandlers {
+  /** `projectRoot`: the caller's project, resolved per call like skills.ts. */
+  constructor(
+    private projectRoot: () => Promise<string | null> = async () => null
+  ) {}
+
   /**
    * The repository's stack from the shared table (`lib/stack`): languages
    * with file counts, manifests and whether eval-harness scans them, plus the
@@ -23,7 +28,14 @@ export class CodebaseHandlers {
     if (!parsed.success) return fail(z.prettifyError(parsed.error));
     try {
       const stack = await scanStack(
-        path.resolve(parsed.data.root ?? process.cwd())
+        // npm --prefix starts the server in the toolbox; npm's INIT_CWD keeps
+        // the folder the client launched it from.
+        path.resolve(
+          parsed.data.root ??
+            (await this.projectRoot()) ??
+            process.env.INIT_CWD ??
+            process.cwd()
+        )
       );
       const text = JSON.stringify({ summary: stackLine(stack), stack });
       return { isError: false, content: [{ type: 'text', text }] };

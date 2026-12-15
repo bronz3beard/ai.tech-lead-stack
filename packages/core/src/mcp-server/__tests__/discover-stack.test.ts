@@ -35,6 +35,26 @@ describe('discover_stack', () => {
     expect(text(r)).not.toContain('openai');
   });
 
+  it('defaults to the resolved client project, then INIT_CWD, not the server cwd', async () => {
+    const summary = async (h: CodebaseHandlers) =>
+      JSON.parse(text(await h.handleDiscoverStack({}))).summary;
+    const saved = process.env.INIT_CWD;
+    try {
+      // npm --prefix runs the server in the toolbox; INIT_CWD is the caller.
+      process.env.INIT_CWD = root;
+      expect(await summary(new CodebaseHandlers(async () => null))).toBe(
+        'Python 1 file (not scanned)'
+      );
+      process.env.INIT_CWD = os.tmpdir();
+      expect(await summary(new CodebaseHandlers(async () => root))).toBe(
+        'Python 1 file (not scanned)'
+      );
+    } finally {
+      if (saved === undefined) delete process.env.INIT_CWD;
+      else process.env.INIT_CWD = saved;
+    }
+  });
+
   it('rejects a root that is not a string, and a folder that is missing', async () => {
     const handlers = new CodebaseHandlers();
     const bad = await handlers.handleDiscoverStack({ root: 3 });
