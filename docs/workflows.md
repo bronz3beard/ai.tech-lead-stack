@@ -25,7 +25,7 @@ the `pm-` and `hr-` suites must be copy-pasted or registered manually.
 | **dev-team**                            | The flagship orchestration workflow for an agentic dev team                                 |
 | **dev-team-sub-max**                    | Subscription-tier ($100/mo) dev team, up to 2 lanes, cross-model verify. No API keys.       |
 | **dev-team-sub-pro**                    | Subscription-tier ($20/mo) dev pair, 1 lane, no worktrees, cross-model verify. No API keys. |
-| **eval-harness**                        | Find missing controls, evals and harnesses around the AI in a codebase.                     |
+| **eval-harness**                        | Find missing controls, evals and harnesses around the AI ([guide](eval-harness.md))         |
 | **feature-orchestrator**                | Three-Phase Feature Engine (Research -> Plan -> Implement)                                  |
 | **handover-prepare**                    | Prepare a handover to another local or cloud agent; sends nothing ([guide](handovers.md))   |
 | **handover-resume**                     | Receive a handover, verify it against the repository, then resume                           |

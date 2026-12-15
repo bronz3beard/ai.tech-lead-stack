@@ -155,7 +155,8 @@ visual explanations guide, and let me run it. Both skills only create files in .
 Audit findings files: in an IDE or MCP agent, /tls:audit-tech-debt, /tls:clean-code-audit and
 /tls:strategy-target-evaluation also leave .ai/output/<skill>/<date>/findings.json, a checked list of what they found,
 for other skills to read. .ai/output is gitignored, so it stays on my machine. ./.ai/rtk-run run validate-findings
-<path> checks one. A missing file means that audit has not run. Bring this up only if I ask about audit output.
+<path> checks one. A missing file means that audit has not run. /tls:eval-harness reads these files to rank the gaps
+it finds around AI calls. Bring this up only if I ask about audit output.
 Handovers (optional, NOT needed for setup): /tls:project-status, /tls:project-resume, /tls:handover-prepare and
 /tls:handover-resume let me switch between local and cloud agents or models halfway through a task, and pick work up in
 a fresh session from records instead of chat memory. They keep one record per work item in a private GitHub repository I
