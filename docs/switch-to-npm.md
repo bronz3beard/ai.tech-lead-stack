@@ -206,11 +206,17 @@ To run the tools, set that project up from a downloaded copy (a clone) instead:
 
 1. Download it once:
    `git clone https://github.com/bronz3beard/ai.tech-lead-stack.git ~/tech-lead-stack`.
-2. In the project, delete the npm stand-in so the installer can link `.ai`:
-   `rm .ai/rtk-run && rmdir .ai`. If `rmdir` says the folder is not empty, the
-   project keeps its own files in `.ai`: leave them, skip step 3, and run
-   `bash ~/tech-lead-stack/scripts/rtk-run.sh` wherever a skill says
-   `./.ai/rtk-run`.
+2. Remove what `init` put in the project, so the installer can link `.ai` and
+   `.agents`: `npx -y tech-lead-stack@latest uninstall --apply`. It removes the
+   `.ai/rtk-run` stand-in and the workflow copies in `.agents` (in every project
+   `init` set up, with `init`'s setup in your apps, which step 3 replaces), and
+   keeps any file you changed or added.
 3. In the project, run `bash ~/tech-lead-stack/install.sh --link .` (the
    [clone install](../README.md#1-installation); it also points your coding apps
-   at the clone). `./.ai/rtk-run list` then lists the tools.
+   at the clone). `./.ai/rtk-run list` then lists the tools. If `.ai` or
+   `.agents` is still a real folder or file, the installer stops before changing
+   anything and says so (`<project>/.ai is a real folder …`): move out what you
+   want to keep, delete that folder or file, and run it again. To keep your own
+   `.ai` instead, skip this step and run
+   `bash ~/tech-lead-stack/scripts/rtk-run.sh` wherever a skill says
+   `./.ai/rtk-run`.

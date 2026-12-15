@@ -33,6 +33,13 @@ into the target repo. Nothing is created inside the project.
 If a real `AGENTS.md` already exists in your project, the installer leaves it
 alone rather than replacing it with a symlink.
 
+When it links a project (every mode but `--ide-only`), `.ai` and `.agents` must
+be free for the links. If either is already a real folder or file in the project
+(npm `init`'s files, or your own), the installer stops before changing anything,
+names it, and asks you to move out what you want to keep and remove it. Linking
+over a real folder would nest the link inside it (`.ai/.ai`, `.agents/.agents`);
+over a file, it would delete the file.
+
 ## Running stack tools: `./.ai/rtk-run`
 
 Skills and workflows run stack tools with `./.ai/rtk-run list` and
