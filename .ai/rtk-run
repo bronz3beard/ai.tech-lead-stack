@@ -1,0 +1,20 @@
+#!/bin/bash
+# .ai/rtk-run: run a Tech-Lead Stack tool from the stack or a linked project.
+#
+#   ./.ai/rtk-run list
+#   ./.ai/rtk-run run <tool> [args...]
+#
+# Skills call this file because an agent's shell does not load the `rtk` alias
+# install.sh adds to ~/.zshrc. install.sh links a project's .ai to the stack's
+# .ai, so this one file serves the stack and every linked project. It finds its
+# real location through any symlinks, then hands every argument to the stack's
+# scripts/rtk-run.sh.
+
+src="${BASH_SOURCE[0]}"
+while [[ -L "$src" ]]; do
+    dir=$(cd -P "$(dirname "$src")" && pwd)
+    src=$(readlink "$src")
+    [[ "$src" == /* ]] || src="$dir/$src"
+done
+dir=$(cd -P "$(dirname "$src")" && pwd)
+exec bash "$dir/../scripts/rtk-run.sh" "$@"

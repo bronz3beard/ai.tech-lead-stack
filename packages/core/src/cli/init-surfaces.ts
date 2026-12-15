@@ -1,8 +1,8 @@
 /**
  * The parts of `tech-lead-stack init` beyond the MCP connection: Claude Code's
  * /tls:* commands, Cursor skills, Continue prompts, the project's workflow
- * files, and RTK. Each is a step with a one-line description for the plan and
- * an `apply` that reports what it did.
+ * files and .ai/rtk-run, and RTK. Each is a step with a one-line description
+ * for the plan and an `apply` that reports what it did.
  *
  * Files are copied, not linked: npx runs the package from a cache folder npm
  * may clear. copies.mjs records each copy, so re-running init refreshes them
@@ -23,6 +23,7 @@ import {
   RTK_DEFAULT_DIR,
 } from '../install/rtk-install.mjs';
 import { RTK_VERSION } from '../install/rtk-pin.mjs';
+import { rtkRunPath, writeRtkRunStub } from '../install/rtk-run.mjs';
 import { selectSurfaces } from '../install/surfaces.mjs';
 import {
   type EditorChange,
@@ -114,6 +115,14 @@ function projectWorkflowPairs(root: string, projectDir: string) {
       to: path.join(projectDir, '.agents', dir, file),
     }))
   );
+}
+
+function isSymlink(file: string): boolean {
+  try {
+    return fs.lstatSync(file).isSymbolicLink();
+  } catch {
+    return false;
+  }
 }
 
 /** The current folder, when it is a project (a git repository, not home). */
@@ -265,6 +274,22 @@ export function planSurfaces({
         describe: `This project: copy the workflows into ${agentsDir} (Antigravity and Gemini read them there)`,
         apply: async () =>
           copyAll(projectWorkflowPairs(root, projectDir), manifest),
+      });
+    }
+    // lstat, not existsSync: a dangling link from a moved clone is still a link.
+    // Nothing is ever written through the link: it points into a clone.
+    if (isSymlink(path.join(projectDir, '.ai'))) {
+      notes.push(
+        fs.existsSync(rtkRunPath(projectDir))
+          ? 'This project: .ai is linked from a clone, so ./.ai/rtk-run already runs stack tools; left as is.'
+          : 'This project: .ai is linked, but ./.ai/rtk-run is missing there (the clone moved or is older); in the clone run git pull and install.sh --link . for this project, or delete the .ai link and run init again.'
+      );
+    } else {
+      steps.push({
+        label: 'Stack tool runner',
+        describe: `This project: add ${rtkRunPath(projectDir)}, which says stack tools need a clone (the npm package has no scripts)`,
+        apply: async () =>
+          summarize([writeRtkRunStub({ projectDir, manifest })]),
       });
     }
   }

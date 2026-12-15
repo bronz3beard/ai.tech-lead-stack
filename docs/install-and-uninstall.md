@@ -9,10 +9,10 @@ is the part that applies to all of them.
 
 `install.sh` writes to two places, and they have different lifetimes:
 
-| Half             | Where                                                                                                                                | Lifetime                                    | Removed by                    |
-| :--------------- | :----------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------ | :---------------------------- |
-| **Project link** | Inside the repo you point at: `.ai`, `.agents`, `AGENTS.md` symlinks, the copied PR template, and `rtk init`'s `.rtk` and `rtk.json` | Per project                                 | `lead-clean` (default)        |
-| **Editor setup** | Your home directory: MCP registrations, generated slash commands, symlinked skills and prompts, shell alias                          | Per machine, shared by every linked project | `lead-clean --global --apply` |
+| Half             | Where                                                                                                                                                       | Lifetime                                    | Removed by                    |
+| :--------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------ | :---------------------------- |
+| **Project link** | Inside the repo you point at: `.ai` (with `./.ai/rtk-run`), `.agents`, `AGENTS.md` symlinks, the copied PR template, and `rtk init`'s `.rtk` and `rtk.json` | Per project                                 | `lead-clean` (default)        |
+| **Editor setup** | Your home directory: MCP registrations, generated slash commands, symlinked skills and prompts, shell alias                                                 | Per machine, shared by every linked project | `lead-clean --global --apply` |
 
 This split is why cleanup is project-only by default. One editor setup serves
 every project you link, so unlinking one project must never unregister the rest.
@@ -32,6 +32,33 @@ into the target repo. Nothing is created inside the project.
 
 If a real `AGENTS.md` already exists in your project, the installer leaves it
 alone rather than replacing it with a symlink.
+
+When it links a project (every mode but `--ide-only`), `.ai` and `.agents` must
+be free for the links. If either is already a real folder or file in the project
+(npm `init`'s files, or your own), the installer stops before changing anything,
+names it, and asks you to move out what you want to keep and remove it. Linking
+over a real folder would nest the link inside it (`.ai/.ai`, `.agents/.agents`);
+over a file, it would delete the file.
+
+## Running stack tools: `./.ai/rtk-run`
+
+Skills and workflows run stack tools with `./.ai/rtk-run list` and
+`./.ai/rtk-run run <tool>`, because an agent's shell does not load the `rtk`
+alias the installer adds to `~/.zshrc` and `~/.bashrc`. What that file is
+depends on how the project was set up:
+
+| Install                                                           | `./.ai/rtk-run` in the project                                                                                                                                                                | Removed by                                        |
+| :---------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------ |
+| `install.sh --link`                                               | The stack's own tracked `.ai/rtk-run`, reached through the `.ai` link. It runs `scripts/rtk-run.sh` in your checkout, with every argument you pass.                                           | `lead-clean`, with the `.ai` link                 |
+| `tech-lead-stack init` (npm), in a project without a linked `.ai` | A short script that prints a link and exits 2: the npm package has no `scripts/` ([how to switch](switch-to-npm.md#run-stack-tools-from-a-clone)). A `.ai` linked from a clone is left alone. | `npx -y tech-lead-stack@latest uninstall --apply` |
+
+Neither holds a path from your machine, so there is nothing to add to your
+`.gitignore`. `--ide-only` and `init --no-project` create neither.
+
+`./.ai/rtk-run list` and `./.ai/rtk-run run --help` work in any linked project.
+`./.ai/rtk-run run <tool>` first needs mission alignment: the
+`.ai/.mission-alignment.json` an agent writes when it calls
+`verify_mission_alignment`. Until then it says so and exits 1.
 
 ## Command reference
 

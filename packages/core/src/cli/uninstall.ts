@@ -57,7 +57,7 @@ export async function runUninstall({
   for (const change of changes) console.log(`  • ${describeUninstall(change)}`);
   if (files.removed.length > 0) {
     console.log(
-      `  • ${files.removed.length} copied commands, skills and workflows`
+      `  • ${files.removed.length} files init wrote (commands, skills, workflows, .ai/rtk-run)`
     );
   }
   for (const file of files.kept)

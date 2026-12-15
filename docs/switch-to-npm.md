@@ -138,7 +138,7 @@ fresh install for you:
 
 - it connects each of your apps, behind slm-gate if you use it;
 - it installs the `/tls:` commands, Cursor skills, Continue prompts, the
-  project's workflow files and RTK;
+  project's workflow files and its `.ai/rtk-run`, and RTK;
 - it tells you where to add your API keys and database address, so they never
   pass through the chat.
 
@@ -154,7 +154,7 @@ offers to take your keys.
 ## 8. Add the workflow files to your other projects
 
 Your apps are done, so in each other project from step 4 this only adds the
-workflow files:
+workflow files and `.ai/rtk-run`:
 
 ```bash
 cd ~/code/another-app
@@ -193,3 +193,30 @@ If anything stops working, drag it back out and
 
 To remove it all later: `npx -y tech-lead-stack@latest uninstall` shows what it
 would remove, and `--apply` removes it. Your settings file and RTK are kept.
+
+## Run stack tools from a clone
+
+Some skills run a stack tool with `./.ai/rtk-run`, for example
+`./.ai/rtk-run run validate-findings <file>`. Those tools are scripts, and the
+npm package does not include them. So in a project set up with `init`,
+`./.ai/rtk-run` only prints a link to this section and stops with exit code 2.
+The skills, commands and everything else keep working.
+
+To run the tools, set that project up from a downloaded copy (a clone) instead:
+
+1. Download it once:
+   `git clone https://github.com/bronz3beard/ai.tech-lead-stack.git ~/tech-lead-stack`.
+2. Remove what `init` put in the project, so the installer can link `.ai` and
+   `.agents`: `npx -y tech-lead-stack@latest uninstall --apply`. It removes the
+   `.ai/rtk-run` stand-in and the workflow copies in `.agents` (in every project
+   `init` set up, with `init`'s setup in your apps, which step 3 replaces), and
+   keeps any file you changed or added.
+3. In the project, run `bash ~/tech-lead-stack/install.sh --link .` (the
+   [clone install](../README.md#1-installation); it also points your coding apps
+   at the clone). `./.ai/rtk-run list` then lists the tools. If `.ai` or
+   `.agents` is still a real folder or file, the installer stops before changing
+   anything and says so (`<project>/.ai is a real folder …`): move out what you
+   want to keep, delete that folder or file, and run it again. To keep your own
+   `.ai` instead, skip this step and run
+   `bash ~/tech-lead-stack/scripts/rtk-run.sh` wherever a skill says
+   `./.ai/rtk-run`.

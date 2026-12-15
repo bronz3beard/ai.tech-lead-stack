@@ -121,19 +121,32 @@ export function ownership(file, manifest) {
  * 'written', 'same' or 'kept'.
  */
 export function copyOwned({ from, to, manifest }) {
-  const content = fs.readFileSync(from);
+  return writeOwned({ to, content: fs.readFileSync(from), manifest });
+}
+
+/**
+ * copyOwned for generated content. `mode` (e.g. 0o755) is set whenever the
+ * file ends up ours, including when it was already current.
+ */
+export function writeOwned({ to, content, manifest, mode }) {
   const owner = ownership(to, manifest);
+  const setMode = () => mode !== undefined && fs.chmodSync(to, mode);
   if (owner === 'theirs') {
     const identical =
       fs.lstatSync(to).isFile() &&
       hashOf(fs.readFileSync(to)) === hashOf(content);
     if (!identical) return 'kept';
+    setMode();
     manifest.files[to] = hashOf(content);
     return 'same';
   }
-  if (owner === 'ours' && manifest.files[to] === hashOf(content)) return 'same';
+  if (owner === 'ours' && manifest.files[to] === hashOf(content)) {
+    setMode();
+    return 'same';
+  }
   fs.mkdirSync(path.dirname(to), { recursive: true });
   fs.writeFileSync(to, content);
+  setMode();
   manifest.files[to] = hashOf(content);
   return 'written';
 }

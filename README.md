@@ -678,6 +678,13 @@ lead-init
 
 ```
 
+It links `.ai` and `.agents` into the project, and `AGENTS.md` unless the
+project already has one. Agents run stack tools there with
+`./.ai/rtk-run run <tool>`; `./.ai/rtk-run list` shows them. In a project set up
+only with `npx tech-lead-stack init`, `./.ai/rtk-run` instead explains that the
+tools need a clone; init leaves a `.ai` linked from a clone alone
+([details](docs/install-and-uninstall.md#running-stack-tools-airtk-run)).
+
 ### Next steps
 
 - Set up your editor: see
@@ -713,9 +720,10 @@ Full detail lives in
 [Install, Link & Uninstall](docs/install-and-uninstall.md#install-link--uninstall).
 This is the short version.
 
-**Unlink one project.** The default. Removes the `.ai`, `.agents`, `AGENTS.md`
-and `.rtk` symlinks, `rtk.json`, and the copied pull request template. Your
-editor setup keeps working for every other project you have linked.
+**Unlink one project.** The default. Removes the `.ai` (and with it
+`./.ai/rtk-run`), `.agents`, `AGENTS.md` and `.rtk` symlinks, `rtk.json`, and
+the copied pull request template. Your editor setup keeps working for every
+other project you have linked.
 
 ```bash
 lead-clean                    # the current directory
