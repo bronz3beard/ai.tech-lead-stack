@@ -1,10 +1,9 @@
 # AGENTS.md
 
 > Read automatically by Jules — and by Cursor, Copilot, and most other
-> AGENTS.md-aware tools — at the start of every task. This is the persistent
-> version of the "Standing Rules" block in
-> `docs/designs/2026-07-08-jules- prompts.md`. Once this file is committed to
-> the repo root, you no longer need to paste that block before each prompt.
+> AGENTS.md-aware tools — at the start of every task. These are the persistent
+> standing rules for cloud agents, so you do not need to paste them before each
+> prompt.
 >
 > This file is the cross-tool entry point. `.ai/agents.md` remains the internal,
 > MCP/skill-oriented convention for IDE agents working in a local checkout
@@ -23,7 +22,7 @@ npm run format:check && npm run lint                          # must also pass
 
 This project pins a Next.js version with breaking changes from what most
 training data expects — APIs, conventions, and file structure may differ. Read
-the relevant guide in `node_modules/next/dist/docs/` before writing any Next.js
+the relevant guide in `apps/dashboard/node_modules/next/dist/docs/` before writing any Next.js
 code. Heed deprecation notices. This is Pillar 1 in practice: ground decisions
 in what's actually installed, not what's familiar.
 
