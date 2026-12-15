@@ -118,5 +118,6 @@ export function buildGraph(input: {
       sources,
       problems: input.problems,
     }),
+    stack: input.inventory.stack,
   });
 }

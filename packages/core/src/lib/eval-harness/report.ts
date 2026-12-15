@@ -1,12 +1,13 @@
 /**
- * `report.md` from `graph.json` by a fixed template (plan E2i, §6.5): coverage
- * matrix by ladder kind, ranked gaps, judge checks, and what the script could
- * not see with the detector limits. Pure and deterministic. Script-only
+ * `report.md` from `graph.json` by a fixed template (plan E2i, §6.5): the
+ * stack, a coverage matrix by ladder kind, ranked gaps, judge checks, and what
+ * the script could not see with the detector limits. Pure and deterministic. Script-only
  * output holds no model text: model passes (E3) are merged later inside
  * `<!-- model:<touchpointId> -->` blocks only.
  */
 import type { GraphFile } from './graph-schema';
 import { type ModelPass, passTargets } from './model-pass';
+import { manifestText } from '../stack/stack';
 
 export const KINDS = [
   'computational-guide',
@@ -170,10 +171,32 @@ export function renderReport({
     s.command ?? s.file ?? '',
   ]);
   const ai = graph.aiImpact;
+  const unscanned = graph.stack.filter((l) => !l.scanned && l.files > 0);
+  const unscannedFiles = unscanned.reduce((n, l) => n + l.files, 0);
   return [
     '# eval-harness report',
     '',
     `Generated ${graph.generatedAt} · mode ${graph.mode} · ladder reviewed ${graph.ladder.reviewedAt}. Severity weights and the required-controls table are a proposal (E-D4).`,
+    '',
+    '## Stack',
+    '',
+    ...(graph.stack.length
+      ? table(
+          ['Language', 'Files', 'Manifests', 'Scanned'],
+          graph.stack.map((l) => [
+            l.label,
+            String(l.files),
+            manifestText(l.manifests),
+            l.scanned ? 'yes' : 'no',
+          ])
+        )
+      : ['No code files or manifests found.']),
+    ...(unscanned.length
+      ? [
+          '',
+          `Not scanned: ${unscanned.map((l) => l.label).join(', ')} (${unscannedFiles} files). Touchpoints there are not listed; their gaps are unknown, not absent.`,
+        ]
+      : []),
     '',
     '## 1. Coverage matrix',
     '',
