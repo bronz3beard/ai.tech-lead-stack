@@ -58,27 +58,15 @@ export async function POST(req: Request) {
           (project.description ? `DESCRIPTION: ${project.description}\n` : '') +
           (project.repoUrl ? `REPO: ${project.repoUrl}\n` : '');
 
-        // Option C: Deeper grounding: read package.json & tsconfig.json if possible
+        // Deeper grounding: the shared stack discovery over the repo's file
+        // list (lib/stack), with the root-level manifests it finds.
         if (project.githubFullName) {
           try {
             const client = await createGitHubClient(session.user.id, projectId);
-
-            // Read package.json
-            const packageJson = await client.getFileContent('package.json');
-            if (packageJson) {
-              const packageJsonSnippet = packageJson.substring(0, 1800);
-              stack += `\n### package.json\n${packageJsonSnippet}\n`;
-            }
-
-            // Read tsconfig.json
-            const tsconfigJson = await client.getFileContent('tsconfig.json');
-            if (tsconfigJson) {
-              const tsconfigSnippet = tsconfigJson.substring(0, 1800);
-              stack += `\n### tsconfig.json\n${tsconfigSnippet}\n`;
-            }
+            stack += `\n${await client.stackContext()}\n`;
           } catch (err) {
             console.error('Failed to load repo files for grounding:', err);
-            // Fall back silently to the metadata-only stack already built in `stack`
+            // Fall back to the metadata-only stack already built in `stack`
           }
         }
       }
