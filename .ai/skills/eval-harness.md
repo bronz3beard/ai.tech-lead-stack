@@ -7,7 +7,7 @@ description: >
   findings by file, scores each gap with fixed weights and recommends the lowest
   active control-ladder rung that closes it. Rules rank, not a model. Writes
   only under .ai/output/eval-harness/.
-cost: ~709 tokens
+cost: ~1165 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Review & Verify
@@ -71,3 +71,44 @@ too small. On any non-zero exit, show the message and stop.
 
 Before showing the report, name every source the report lists as `not-run` with
 its command, so the human can run that audit and re-run this skill.
+
+The target is the repository you are in unless the human names another
+(`--root <dir>`); every file this skill writes is under
+`.ai/output/eval-harness/<date>/`.
+
+## Phase 2: Model passes (mode `full` only)
+
+Take the first five distinct `touchpointId`s from the `gaps` of
+`./.ai/rtk-run run eval-harness summary`. For each, one at a time:
+
+1. `./.ai/rtk-run run eval-harness pass-prompt <touchpointId>` prints the prompt
+   file (`passes/<slug>.prompt.txt`).
+2. Answer exactly that prompt as a plain completion in a **fresh context with no
+   tool calls**, and save the raw answer next to it as `<slug>.answer.txt`. When
+   `ollama` is available, use
+   `ollama run <model> < <slug>.prompt.txt > <slug>.answer.txt`: it has no tool
+   interface, which is the proof (LR5). Otherwise the report says tool use could
+   not be verified.
+3. `./.ai/rtk-run run eval-harness pass-wrap <touchpointId>` writes
+   `<slug>.json`. Never write or edit a pass file yourself.
+
+Then run `./.ai/rtk-run run eval-harness merge`. On exit 1, answer each named
+prompt once more, `pass-wrap` it and `merge` again. A file that fails twice is
+dropped by the script: report it as dropped and never retry it.
+
+## Judges
+
+A judge counts as `CL-JUDGE` only when `.ai/judge-calibration.json` has a record
+for its literal model id with a labels file, from which the script computes TPR
+and TNR. "Uncalibrated" means no control, not a weak one. When the report says
+"same-model judge", repeat that.
+
+## After the report
+
+The skill proposes; it never writes tests, evals, hooks or ladder rungs. For
+each of the top gaps, offer a one-line brief the human may start, for example
+`/tls:reflexion-loop-sub-max add <cheapest control> for <touchpointId> (<rung>)`,
+or `/tls:dev-team` for several. The human decides.
+
+On a local model, no repository content leaves the machine (LR8); on a small one
+the script runs `script-only` and Phase 2 never runs.

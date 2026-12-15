@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-14T18:04:50.667Z",
+  "generatedAt": "2026-12-14T18:04:52.540Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -301,7 +301,7 @@
       "consumes": [],
       "emits": [],
       "surface": "public",
-      "cost": "~709 tokens"
+      "cost": "~1165 tokens"
     },
     {
       "name": "feature-design-assistant",
@@ -1481,6 +1481,11 @@
     {
       "from": "retro",
       "to": "reflexion-loop",
+      "type": "suggests"
+    },
+    {
+      "from": "retro",
+      "to": "eval-harness",
       "type": "suggests"
     },
     {
