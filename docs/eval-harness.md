@@ -193,3 +193,62 @@ A findings file is parsed with the shared `findingsFileSchema`. A missing one is
 `./.ai/rtk-run run ai-impact-baseline` where that script is absent); a file that
 does not parse is `invalid` and is not used (for ai-impact: no `aiImpact` node).
 No retro folder is `not-enabled`; invalid entries make it `partial`.
+
+## Requirements and scoring
+
+A touchpoint's **requirements** are its required rungs plus, when LR7 applies,
+three checks. Only `active` rungs are required; a `proposed` or `retired` one is
+listed next to the touchpoint as unvetted and never counts against it (so
+`CL-CAPABILITY` counts only once the owner activates it).
+
+| Touchpoint                                  | Required rungs                             |
+| ------------------------------------------- | ------------------------------------------ |
+| `structured-output`, `embedding`            | `CL-TYPE`                                  |
+| `tool-use`, `agent-cli`, `mcp-tool-surface` | `CL-TYPE`, `CL-GATE`, `CL-CAPABILITY`      |
+| `text-generation`                           | `CL-EVAL`, `CL-JUDGE`                      |
+| `prompt`                                    | `CL-TYPE`, `CL-EVAL`                       |
+| any class with blast 1 or more              | adds `CL-TYPE`, `CL-GATE`, `CL-CAPABILITY` |
+| LR7 applies                                 | adds `CL-TYPE`                             |
+
+**LR7** applies to a touchpoint on a `local` model, a `dynamic` one with a local
+candidate, or a literal `modelId` that looks small: it contains `haiku`, `nano`
+or `flash-lite`, has `mini` as a whole dash-separated part, or has a size tag of
+14b or less (`llama3.1:8b`, `gemma3:4b`). Its checks are `LR7-context-budget`
+(met by `hasContextBudget`), `LR7-retry` (structured or tool output only; met by
+`hasRetry`) and `LR7-schema-tools` (met unless one call has both a schema and
+tools).
+
+Each unmet requirement is a **gap** with a fixed `failureMode`,
+`cheapestControl` and effort (`S`, `M`, `L`) from `gap-text.ts`; a gap on a
+non-deterministic rung (`CL-JUDGE`) also carries a one-line
+`whyNotDeterministic`. A rung is met only by a control of the same id: a test
+does not stand in for a type.
+
+- `exposure` = the sum of the joined findings' severity weights: critical 4,
+  high 3, medium 2, low 1, info 0.
+- `recurrence` = the number of joined retro entries.
+- `coverage` = met requirements ÷ requirements (1 with none).
+- `priority = blast × (1 + exposure) × (1 + recurrence) × (1 − coverage)`.
+
+When a findings source is `invalid` or `not-run`, or the retro ledger is
+`partial`, that input is counted as 0 and the priority is a **lower bound**,
+printed `≥ n (unknown: exposure:<source>, …)`, never as a bare number. A
+priority with blast 0 or coverage 1 is exact. Gaps are ranked by priority, then
+touchpoint id, then the rung's ladder order (LR7 checks last). The weights and
+tables are a proposal, changed only by a reviewed code change.
+
+## The report and the caps
+
+`report.md` is rendered from `graph.json` by a fixed template: (1) a coverage
+matrix, one row per touchpoint with its rungs grouped by ladder kind (✓ present,
+✗ missing), its LR7 checks, unvetted rungs and priority; (2) the ranked gaps;
+(3) the judge checks (P15, P21); (4) what the script could not see: detector
+gaps, sources with their status and command, the ai-impact line and the
+detector-limits table. P16–P18 are listed there as not computed in v1.
+
+`summary` and `show` are byte-capped for a model's context: N bytes is at most N
+tokens on any tokenizer. When the JSON is too big, whole lists are cut from the
+end in a fixed order and each cut is recorded in `truncated`. `summary` cuts
+`couldNotSee`, then `checks`, then the lowest-priority gaps; `sources` and
+`gapCount` always stay. `show` cuts `retroEntries`, `findings`, `controls`,
+`checks`, then `gaps`.
