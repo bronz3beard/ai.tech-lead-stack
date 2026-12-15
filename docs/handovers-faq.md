@@ -202,13 +202,12 @@ them.
 
 ## 10. Will the published npm package contain everything the commands and MCP clients need?
 
-Yes, once it is released. This was checked by building the package, installing
-it into an empty folder and running it:
+Yes. The handover and resume skills shipped in 2.4.0 (2026-12-02). This was
+checked by building the package, installing it into an empty folder and running
+it:
 
 - the bundled `continuity` command runs from the installed package;
 - the four skills and four launchers are inside it, where MCP clients read them.
 
 Checking it found one release blocker, now fixed: the packaging step misread the
 word "from" in the new code as a package name and would have failed the release.
-Until the next release, `npx` and MCP clients behind slm-gate (which always use
-the latest published version) will not have the new skills.
