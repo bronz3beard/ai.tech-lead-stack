@@ -138,7 +138,7 @@ fresh install for you:
 
 - it connects each of your apps, behind slm-gate if you use it;
 - it installs the `/tls:` commands, Cursor skills, Continue prompts, the
-  project's workflow files and RTK;
+  project's workflow files and its `.ai/rtk-run`, and RTK;
 - it tells you where to add your API keys and database address, so they never
   pass through the chat.
 
@@ -154,7 +154,7 @@ offers to take your keys.
 ## 8. Add the workflow files to your other projects
 
 Your apps are done, so in each other project from step 4 this only adds the
-workflow files:
+workflow files and `.ai/rtk-run`:
 
 ```bash
 cd ~/code/another-app

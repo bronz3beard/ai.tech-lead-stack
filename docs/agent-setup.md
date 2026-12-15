@@ -87,7 +87,7 @@ STEP 5 - SET IT UP
 4. If I want the web app and don't have it running, walk me through "Run it on your own machine" in the web app guide
    (in FACTS). It runs from a copy of the repository; that's separate from the app setup above, which always uses npm.
 5. For each other project I work in, run npx -y tech-lead-stack@latest init --yes from that project. It adds the workflow
-   files there; everything else is already done.
+   files and .ai/rtk-run there; everything else is already done.
 
 STEP 6 - CHECK IT WORKS
 Run npx -y tech-lead-stack@latest doctor --json again. For every check with status "fail" or "warn", follow its "fix" and run
@@ -157,6 +157,9 @@ Audit findings files: in an IDE or MCP agent, /tls:audit-tech-debt, /tls:clean-c
 for other skills to read. .ai/output is gitignored, so it stays on my machine. ./.ai/rtk-run run validate-findings
 <path> checks one. A missing file means that audit has not run. /tls:eval-harness reads these files to rank the gaps
 it finds around AI calls. Bring this up only if I ask about audit output.
+Stack tools: ./.ai/rtk-run runs the stack's script tools in the downloaded folder itself and in projects linked to it
+(install.sh). In a project set up with npm init it prints a link to the switch guide and exits 2. That is expected, not
+a broken setup: tell me the tool needs the downloaded folder and give me the link it printed.
 Handovers (optional, NOT needed for setup): /tls:project-status, /tls:project-resume, /tls:handover-prepare and
 /tls:handover-resume let me switch between local and cloud agents or models halfway through a task, and pick work up in
 a fresh session from records instead of chat memory. They keep one record per work item in a private GitHub repository I
