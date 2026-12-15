@@ -20,7 +20,7 @@ export const PROMPT_DATA_BYTES = 8000;
 const text = z
   .string()
   .regex(/^[^\r\n]{1,200}$/, 'one line of 1 to 200 characters')
-  .refine((s) => !/https?:\/\/|www\./i.test(s), 'no URL');
+  .refine((s) => !/[a-z][a-z0-9+.-]*:\/\/|www\./i.test(s), 'no URL');
 
 export const modelPassSchema = z.strictObject({
   schemaVersion: z.literal(MODEL_PASS_SCHEMA_VERSION),

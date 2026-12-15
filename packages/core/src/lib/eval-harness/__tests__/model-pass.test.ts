@@ -94,6 +94,7 @@ describe('modelPassSchema', () => {
   it.each([
     ['two lines', { failureMode: 'a\nb' }],
     ['a URL', { failureMode: 'see https://example.com' }],
+    ['a URL of another scheme', { failureMode: 'see ftp://example.com' }],
     ['over 200 characters', { failureMode: 'x'.repeat(201) }],
     ['an unknown key', { note: 'x' }],
     ['a short hash', { promptSha256: 'abc' }],
