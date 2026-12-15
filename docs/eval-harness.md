@@ -273,23 +273,24 @@ template text. Per touchpoint:
    `merge` rejects it.
 
 `merge` checks each pass: `failureMode` (and `whyNotDeterministic`, required
-exactly when the gap's rung is non-deterministic) is one line of 1–200
-characters with no URL and no HTML comment marker; the file name and the SHA-256
-match the script's prompt; the touchpoint is one of the five. The first invalid
-result for a file fails the merge (exit 1, nothing merged, counted in
-`passes/attempts.json`); a second invalid result drops that file. Valid passes
-appear in `report.md` under "Model wording (full mode)", each inside a
-`<!-- model:<touchpointId> -->` block; the gap rows keep the template text.
+exactly when the gap's requirement is a non-deterministic rung) is one line of
+1–200 characters with no URL scheme (`x://`) or `www.` and no HTML comment
+marker; the file name and the SHA-256 match the script's prompt; the touchpoint
+is one of the five. The first invalid result for a file fails the merge (exit 1,
+nothing merged, counted in `passes/attempts.json`); a second invalid result
+drops that file. Valid passes appear in `report.md` under "Model wording (full
+mode)", each inside a `<!-- model:<touchpointId> -->` block; the gap rows keep
+the template text.
 
 ## Local models
 
-| Rule | How eval-harness meets it                                                                                                                                                                                                                                                  |
-| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| LR1  | The skill targets `local`, `api` and `subscription` with `minModelClass: small`, so `plan_pipeline` offers it to a small local model.                                                                                                                                      |
-| LR2  | The CLI and every module it imports load no model SDK, network module or `child_process`; a test checks it with an import walk, a tripwire run and, where Node supports `--permission` with `--allow-net`, a permission-model run.                                         |
-| LR3  | The mode comes from `--model-class`, else `LOCAL_MODEL_CLASS` from the environment, the stack's `.env`, then `~/.tech-lead-stack/.env`: `small` is `script-only`, anything else `full`. Script-only runs no model pass and refuses `pass-prompt`, `pass-wrap` and `merge`. |
-| LR4  | `summary` and `show` are byte-capped JSON; a pass prompt is fixed text plus one touchpoint's data, capped at 8000 bytes; at most five passes run.                                                                                                                          |
-| LR5  | The script writes each prompt, binds the answer to it by SHA-256, validates it with a strict schema and allows one retry.                                                                                                                                                  |
-| LR6  | A judge counts only with a calibration record for its literal model id that guards the touchpoint's file, and labels with both human classes from which TPR and TNR are computed; a same-model judge is reported.                                                          |
-| LR7  | Touchpoints on local, possibly local or small models need `CL-TYPE` and the LR7 checks above.                                                                                                                                                                              |
-| LR8  | On a local model, no repository content leaves the machine: the scripts make no network call, and the passes go to the model you run.                                                                                                                                      |
+| Rule | How eval-harness meets it                                                                                                                                                                                                                                                                                               |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| LR1  | The skill targets `local`, `api` and `subscription` with `minModelClass: small`, so `plan_pipeline` offers it to a small local model.                                                                                                                                                                                   |
+| LR2  | The CLI and every module it imports load no model SDK, network module or `child_process`; a test checks it with an import walk, a tripwire run and, where Node supports `--permission` with `--allow-net`, a permission-model run.                                                                                      |
+| LR3  | The mode comes from `--model-class`, else `LOCAL_MODEL_CLASS` from the environment, the stack's `.env`, then `~/.tech-lead-stack/.env`: `small` is `script-only`; `mid`, `large`, blank or unset is `full`; any other value exits 2. Script-only runs no model pass and refuses `pass-prompt`, `pass-wrap` and `merge`. |
+| LR4  | `summary` and `show` are byte-capped JSON; a pass prompt is fixed text plus one touchpoint's data, capped at 8000 bytes; at most five passes run.                                                                                                                                                                       |
+| LR5  | The script writes each prompt, binds the answer to it by SHA-256, validates it with a strict schema and allows one retry.                                                                                                                                                                                               |
+| LR6  | A judge counts only with a calibration record for its literal model id that guards the touchpoint's file, and labels with both human classes from which TPR and TNR are computed; a same-model judge is reported.                                                                                                       |
+| LR7  | Touchpoints on local, possibly local or small models need `CL-TYPE` and the LR7 checks above.                                                                                                                                                                                                                           |
+| LR8  | On a local model, no repository content leaves the machine: the scripts make no network call, and the passes go to the model you run.                                                                                                                                                                                   |
