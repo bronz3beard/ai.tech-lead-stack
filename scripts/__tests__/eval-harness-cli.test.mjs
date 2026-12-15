@@ -4,6 +4,7 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -259,3 +260,40 @@ for (const [name, args, message] of [
     assert.match(r.stderr, message);
   });
 }
+
+// E3b2: `merge` validates pass files once, then drops (the one-retry rule).
+const reportFile = path.join(path.dirname(graphFile), 'report.md');
+/** A fresh run and prompt; returns the pass file path and its valid body. */
+function freshPass() {
+  fs.rmSync(passesDir, { recursive: true, force: true });
+  assert.equal(run('run', '--root', target, '--now', NOW).status, 0);
+  const r = run('pass-prompt', ID, '--root', target, '--model-class', 'large');
+  const prompt = r.stdout.trim().replace(/^prompt: /, '');
+  const promptSha256 = createHash('sha256')
+    .update(fs.readFileSync(prompt))
+    .digest('hex');
+  const file = prompt.replace(/\.prompt\.txt$/, '.json');
+  const body = { schemaVersion: 1, touchpointId: ID, promptSha256 };
+  return { file, body: { ...body, failureMode: 'Model wording.' } };
+}
+const merge = (cls = 'large') =>
+  run('merge', '--root', target, '--model-class', cls);
+
+test('merge puts a valid pass in a model block and leaves no attempts file', () => {
+  const { file, body } = freshPass();
+  fs.writeFileSync(file, JSON.stringify(body));
+  const r = merge();
+  assert.equal(r.status, 0, r.stderr);
+  const report = fs.readFileSync(reportFile, 'utf8');
+  assert.match(report, new RegExp(`<!-- model:${ID} -->\\n.*Model wording\\.`));
+  assert.ok(!fs.existsSync(path.join(passesDir, 'attempts.json')));
+});
+
+test('merge rejects an invalid pass (exit 1) and adds no model block', () => {
+  const { file, body } = freshPass();
+  fs.writeFileSync(file, JSON.stringify({ ...body, failureMode: 'a\nb' }));
+  const r = merge();
+  assert.equal(r.status, 1, r.stderr);
+  assert.match(r.stderr, /failureMode/);
+  assert.ok(!fs.readFileSync(reportFile, 'utf8').includes('<!-- model:'));
+});

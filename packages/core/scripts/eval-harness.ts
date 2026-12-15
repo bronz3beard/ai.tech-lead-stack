@@ -1,12 +1,16 @@
 /** The eval-harness CLI, run by `scripts/eval-harness.sh`. Exit codes: 0 ok,
+ * 1 a model pass failed validation (`merge`),
  * 2 usage or environment (bad command, flag, model class, `--now` or
  * `--max-bytes`; the ladder is unreadable, invalid or lacks a required-controls
  * rung; no `graph.json` to read; an unknown touchpoint), 3 the ladder has no active rungs, 41 the
  * output cannot fit `--max-bytes`. `inventory` prints; `run` writes
  * `graph.json` and `report.md` under the target's
  * `.ai/output/eval-harness/<date>/`; `summary` prints the latest ranked gaps and
- * `show <touchpointId>` one touchpoint's subgraph, both byte-capped (LR4). No model, network or child process (LR2). */
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+ * `show <touchpointId>` one touchpoint's subgraph, both byte-capped (LR4);
+ * full mode only: `pass-prompt <touchpointId>` writes one model-pass prompt and
+ * `merge` validates the answers and rewrites `report.md` (LR5). No model,
+ * network or child process (LR2). */
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,7 +24,11 @@ import { CapExceeded, capJson } from '../src/lib/eval-harness/cap';
 import { buildInventory } from '../src/lib/eval-harness/inventory';
 import { resolveModelClass } from '../src/lib/eval-harness/model-class';
 import { assertTableIdsInLadder } from '../src/lib/eval-harness/required-controls';
-import { passPrompt, slugFor } from '../src/lib/eval-harness/model-pass';
+import {
+  mergePasses,
+  passPrompt,
+  slugFor,
+} from '../src/lib/eval-harness/model-pass';
 import { renderReport } from '../src/lib/eval-harness/report';
 import {
   OUTPUT_DIR,
@@ -35,17 +43,20 @@ import {
 
 const stackRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const USAGE =
-  'usage: eval-harness inventory|run|summary|show <touchpointId>|pass-prompt <touchpointId> [--root <dir>] [--model-class small|mid|large] [--ladder <path>] [--now <iso datetime>] [--max-bytes <n>]';
+  'usage: eval-harness inventory|run|summary|show <touchpointId>|pass-prompt <touchpointId>|merge [--root <dir>] [--model-class small|mid|large] [--ladder <path>] [--now <iso datetime>] [--max-bytes <n>]';
 const COMMANDS = [
   'inventory',
   'run',
   'summary',
   'show',
   'pass-prompt',
+  'merge',
 ] as const;
 
+type Kinds = Parameters<typeof renderReport>[0]['kinds'];
+
 /** An expected failure: the message on stderr, then exit `code`. */
-function fail(code: 2 | 3 | 41, message: string): never {
+function fail(code: 1 | 2 | 3 | 41, message: string): never {
   process.stderr.write(`${message}\n`);
   process.exit(code);
 }
@@ -193,6 +204,36 @@ async function writePassPrompt(root: string, id: string, mode: string) {
   process.stdout.write(`prompt: ${file}\n`);
 }
 
+/** Validates the pass files; when all are valid, rewrites `report.md` with
+ * them. Exit 1 while a pass is failing. */
+async function mergeCommand(root: string, mode: string, kinds: Kinds) {
+  const { graph, dir } = await passesOf(root, 'merge', mode);
+  const all = await readdir(dir).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return [] as string[];
+    throw error;
+  });
+  const names = all
+    .filter((n) => n.endsWith('.json') && n !== 'attempts.json')
+    .sort();
+  const files = await Promise.all(
+    names.map(async (name) => ({
+      name,
+      text: await readFile(path.join(dir, name), 'utf8'),
+    }))
+  );
+  const r = mergePasses({ graph, files, attempts: {} });
+  const counts = `merged ${r.merged.length}, failed ${r.failed.length}, dropped ${r.dropped.length}`;
+  process.stdout.write(`passes: ${counts}\n`);
+  for (const f of r.failed)
+    process.stderr.write(`${f.file}: ${f.errors.join('; ')}\n`);
+  if (r.failed.length)
+    fail(1, 'merge: fix each failing file once, then run merge again');
+  const text = renderReport({ graph, kinds, passes: r });
+  const now = new Date(graph.generatedAt);
+  const file = await writeOutput({ root, now, name: 'report.md', text });
+  process.stdout.write(`report: ${file}\n`);
+}
+
 /** Prints capped JSON; exits 41 when the fixed fields alone exceed the cap. */
 function printCapped(input: Parameters<typeof capJson>[0]) {
   try {
@@ -208,11 +249,14 @@ const root = path.resolve(values.root);
 const mode = await resolveMode(values['model-class']);
 process.stderr.write(`mode: ${mode}\n`);
 const ladder = await checkLadder(values.ladder);
+const kinds: Kinds = new Map(ladder.rungs.map((r) => [r.id, r.kind]));
 if (command === 'inventory') {
   const inventory = await buildInventory({ root, mode });
   process.stdout.write(`${JSON.stringify(inventory, null, 2)}\n`);
 } else if (command === 'summary') {
   await summary(root, maxBytesOf(values['max-bytes']));
+} else if (command === 'merge') {
+  await mergeCommand(root, mode, kinds);
 } else if (command === 'pass-prompt') {
   if (touchpointId === undefined) fail(2, USAGE);
   await writePassPrompt(root, touchpointId, mode);
@@ -228,7 +272,6 @@ if (command === 'inventory') {
     fail(2, `ladder: ${(error as Error).message}`);
   }
   const graph = await runHarness({ root, mode, ladder, now });
-  const kinds = new Map(ladder.rungs.map((r) => [r.id, r.kind]));
   const outputs = [
     ['graph', 'graph.json', `${JSON.stringify(graph, null, 2)}\n`],
     ['report', 'report.md', renderReport({ graph, kinds })],
