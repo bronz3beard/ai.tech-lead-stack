@@ -9,10 +9,10 @@ is the part that applies to all of them.
 
 `install.sh` writes to two places, and they have different lifetimes:
 
-| Half             | Where                                                                                                                                | Lifetime                                    | Removed by                    |
-| :--------------- | :----------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------ | :---------------------------- |
-| **Project link** | Inside the repo you point at: `.ai`, `.agents`, `AGENTS.md` symlinks, the copied PR template, and `rtk init`'s `.rtk` and `rtk.json` | Per project                                 | `lead-clean` (default)        |
-| **Editor setup** | Your home directory: MCP registrations, generated slash commands, symlinked skills and prompts, shell alias                          | Per machine, shared by every linked project | `lead-clean --global --apply` |
+| Half             | Where                                                                                                                                                       | Lifetime                                    | Removed by                    |
+| :--------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------ | :---------------------------- |
+| **Project link** | Inside the repo you point at: `.ai` (with `./.ai/rtk-run`), `.agents`, `AGENTS.md` symlinks, the copied PR template, and `rtk init`'s `.rtk` and `rtk.json` | Per project                                 | `lead-clean` (default)        |
+| **Editor setup** | Your home directory: MCP registrations, generated slash commands, symlinked skills and prompts, shell alias                                                 | Per machine, shared by every linked project | `lead-clean --global --apply` |
 
 This split is why cleanup is project-only by default. One editor setup serves
 every project you link, so unlinking one project must never unregister the rest.
@@ -32,6 +32,21 @@ into the target repo. Nothing is created inside the project.
 
 If a real `AGENTS.md` already exists in your project, the installer leaves it
 alone rather than replacing it with a symlink.
+
+## Running stack tools: `./.ai/rtk-run`
+
+Skills and workflows run stack tools with `./.ai/rtk-run list` and
+`./.ai/rtk-run run <tool>`, because an agent's shell does not load the `rtk`
+alias the installer adds to `~/.zshrc` and `~/.bashrc`. What that file is
+depends on how the project was set up:
+
+| Install                                                           | `./.ai/rtk-run` in the project                                                                                                                                                                | Removed by                                        |
+| :---------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------ |
+| `install.sh --link`                                               | The stack's own tracked `.ai/rtk-run`, reached through the `.ai` link. It runs `scripts/rtk-run.sh` in your checkout, with every argument you pass.                                           | `lead-clean`, with the `.ai` link                 |
+| `tech-lead-stack init` (npm), in a project without a linked `.ai` | A short script that prints a link and exits 2: the npm package has no `scripts/` ([how to switch](switch-to-npm.md#run-stack-tools-from-a-clone)). A `.ai` linked from a clone is left alone. | `npx -y tech-lead-stack@latest uninstall --apply` |
+
+Neither holds a path from your machine, so there is nothing to add to your
+`.gitignore`. `--ide-only` and `init --no-project` create neither.
 
 ## Command reference
 
