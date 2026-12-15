@@ -53,8 +53,8 @@ mission telemetry.
 ## Four Pillars — non-negotiable, and how your output is graded
 
 1. **G-Stack / Diagnosis-First** — Phase 0 before any code: read `package.json`,
-   `tsconfig.json`, `prisma/schema.prisma`, and the files named in your task.
-   Ground every decision in what actually exists here.
+   `tsconfig.json`, `packages/core/prisma/schema.prisma`, and the files named in
+   your task. Ground every decision in what actually exists here.
 2. **MinimumCD / Atomic Batches** — vertical slices under 100 LOC per commit,
    each independently verifiable. Never one big-bang commit.
 3. **Production-Grade Ethos** — no "tests later," no "seems right." Every slice

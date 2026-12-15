@@ -9,6 +9,8 @@ copy-paste IDE prompt; only the IDE/MCP surface edits code.
 
 | Route                              | Purpose                                  |
 | :--------------------------------- | :--------------------------------------- |
+| `/signin`                          | Sign in (GitHub, or email and password)  |
+| `/register`                        | Email sign-up for PM, designer or QA     |
 | `/chat`                            | Read-only advisory interface             |
 | `/dashboard`                       | Agentic Health telemetry                 |
 | `/reflexion`                       | Web frontend for the Reflexion loop      |
