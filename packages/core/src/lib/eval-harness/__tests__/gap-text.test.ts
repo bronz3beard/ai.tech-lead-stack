@@ -61,6 +61,19 @@ describe('gapText', () => {
     }
   });
 
+  it('names no library, helper or CI vendor, so it fits any stack', () => {
+    const names =
+      /zod|safeParse|truncateToTokens|capJson|experimental_|providerOptions|num_ctx|pull_request/;
+    for (const pair of producedPairs()) {
+      const [cls, requirement] = pair.split(' ');
+      const { cheapestControl } = gapText({
+        cls: touchpointClassSchema.parse(cls),
+        requirement,
+      });
+      expect(cheapestControl).not.toMatch(names);
+    }
+  });
+
   it('gives the plan example', () => {
     expect(
       gapText({ cls: 'structured-output', requirement: 'CL-TYPE' }).failureMode

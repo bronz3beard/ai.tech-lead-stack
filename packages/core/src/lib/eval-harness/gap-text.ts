@@ -1,8 +1,8 @@
 /**
  * The fixed gap text (plan §6.4, E2fb): what an unmet requirement lets go
  * wrong for a touchpoint class, the cheapest control that closes it, and its
- * effort. A full-mode pass may reword `failureMode` for the top 5 gaps, never
- * remove it. Every (class, requirement) pair `requiredFor` can produce has
+ * effort, worded for any stack (no library or CI vendor names). A full-mode
+ * pass may reword `failureMode` for the top 5 gaps, never remove it. Every (class, requirement) pair `requiredFor` can produce has
  * text; a missing pair throws, so a script-only report is never incomplete.
  */
 import type { TouchpointClass } from './inventory-schema';
@@ -20,9 +20,12 @@ const fix = (cheapestControl: string, effort: Fix['effort']): Fix => ({
 });
 
 const CODE_FIX: Record<string, Fix> = {
-  'CL-TYPE': fix('Parse the result with a zod schema before it is used.', 'S'),
+  'CL-TYPE': fix(
+    'Validate the result against a runtime schema before it is used.',
+    'S'
+  ),
   'CL-GATE': fix(
-    'Run the test that reaches this file in a pull_request workflow, or add a .ai/hooks rule for its path.',
+    'Run the test that reaches this file in CI on every pull request, or add a .ai/hooks rule for its path.',
     'S'
   ),
   'CL-CAPABILITY': fix(
@@ -38,13 +41,10 @@ const CODE_FIX: Record<string, Fix> = {
     'L'
   ),
   'LR7-context-budget': fix(
-    'Bound the input with a token budget (truncateToTokens, capJson) or set providerOptions.ollama.num_ctx.',
+    "Bound the input with a token or byte budget, or set the local model's context size.",
     'S'
   ),
-  'LR7-retry': fix(
-    'Validate the output and retry once on failure (safeParse in a loop, or experimental_repairText).',
-    'S'
-  ),
+  'LR7-retry': fix('Validate the output and retry once when it fails.', 'S'),
   'LR7-schema-tools': fix(
     'Split the call: tools in one call, the structured output in a second.',
     'M'
@@ -57,7 +57,7 @@ const PROMPT_FIX: Record<string, Fix> = {
     'S'
   ),
   'CL-GATE': fix(
-    "Run the folder's validate, lint or check script in a pull_request workflow.",
+    "Run the folder's validate, lint or check script in CI on every pull request.",
     'S'
   ),
   'CL-EVAL': fix(
