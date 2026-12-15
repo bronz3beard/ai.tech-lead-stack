@@ -141,6 +141,10 @@ describe('renderReport', () => {
     expect(report).toContain(
       'need not be the one that runs the touchpoint’s test'
     );
+    expect(report).toContain(
+      '| Stack discovery | languages outside the fixed table'
+    );
+    expect(report).toContain('CI other than GitHub Actions');
   });
 });
 

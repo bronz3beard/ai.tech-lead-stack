@@ -55,8 +55,13 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
     'a large model whose id contains a listed word',
   ],
   [
+    'Stack discovery',
+    'languages outside the fixed table (for example C, C++, Lua, R): neither scanned nor named',
+    'a file sharing a listed extension with another language (for example a `.fs` shader)',
+  ],
+  [
     'CI gate',
-    'runners outside the fixed list',
+    'runners outside the fixed list; CI other than GitHub Actions (named, not read)',
     'the runner in a pull_request step need not be the one that runs the touchpoint’s test',
   ],
 ];

@@ -1,11 +1,12 @@
 /**
  * The target repo's non-code files the control joins read (plan E2h):
  * manifests (name and scripts), `.ai/hooks/*.json`, `.github/workflows/*.y(a)ml`,
- * the `.sh` files scripts call, and the judge calibration with its labels.
+ * the `.sh` files scripts call, and the judge calibration with its labels;
+ * other CI configs are only named.
  * Async reads only; no model, network or child process (LR2). A file that does
  * not parse is skipped and named in `problems` ("what I could not see").
  */
-import { readdir } from 'node:fs/promises';
+import { access, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 import { z } from 'zod';
@@ -26,6 +27,17 @@ import { expandAlias, type Manifest, shellFiles } from './package-scripts';
 import { readIfPresent } from './sources';
 
 export const CALIBRATION_FILE = '.ai/judge-calibration.json';
+
+/** CI configs other than GitHub Actions: named in `problems`, never read. */
+export const OTHER_CI = [
+  '.gitlab-ci.yml',
+  '.circleci/config.yml',
+  'Jenkinsfile',
+  'azure-pipelines.yml',
+  'bitbucket-pipelines.yml',
+  '.travis.yml',
+  '.buildkite/pipeline.yml',
+];
 
 const manifestSchema = z.looseObject({
   name: z.string().optional(),
@@ -60,6 +72,12 @@ async function filesIn(root: string, dir: string, name: RegExp) {
     .sort()
     .map((e) => `${dir}/${e}`);
 }
+
+const exists = (file: string) =>
+  access(file).then(
+    () => true,
+    () => false
+  );
 
 /** Each file's text (files that vanished are skipped). */
 async function texts(root: string, files: readonly string[]) {
@@ -102,6 +120,11 @@ export async function readRepoMeta({
     if ('error' in parsed)
       problems.push(
         `${parsed.file}: not parsed (${parsed.error.split('\n')[0]})`
+      );
+  for (const file of OTHER_CI)
+    if (await exists(path.join(root, file)))
+      problems.push(
+        `${file}: CI config not read (only .github/workflows is), so its gates are not detected`
       );
   const shells = [
     ...new Set(
