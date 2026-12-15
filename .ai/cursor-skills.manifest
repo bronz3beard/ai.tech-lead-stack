@@ -63,6 +63,7 @@ workflow-design-system-review|.agents/workflows/design-system-review.md
 workflow-dev-team-sub-max|.agents/workflows/dev-team-sub-max.md
 workflow-dev-team-sub-pro|.agents/workflows/dev-team-sub-pro.md
 workflow-dev-team|.agents/workflows/dev-team.md
+workflow-eval-harness|.agents/workflows/eval-harness.md
 workflow-feature-orchestrator|.agents/workflows/feature-orchestrator.md
 workflow-handover-prepare|.agents/workflows/handover-prepare.md
 workflow-handover-resume|.agents/workflows/handover-resume.md

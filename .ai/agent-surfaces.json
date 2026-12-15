@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-14T18:04:52.547Z",
+  "generatedAt": "2026-12-14T18:04:53.834Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -316,9 +316,9 @@
       "costTokens": 1165,
       "domain": "eng",
       "domainKey": "eng",
-      "description": "Finds where deterministic controls, evals and harnesses are missing around the AI in a JS/TS system. A script inventories every AI touchpoint (provider, local or cloud), detects the controls already there, joins the five audits' findings by file, scores each gap with fixed weights and recommends the lowest active control-ladder rung that closes it. Rules rank, not a model. Writes only under .ai/output/eval-harness/.",
+      "description": "Find where deterministic controls, evals and harnesses are missing around the AI in a JS/TS system, ranked by rules.",
       "skillPath": ".ai/skills/eval-harness.md",
-      "workflowPath": null,
+      "workflowPath": ".agents/workflows/eval-harness.md",
       "surface": "public",
       "modes": ["read-only", "write", "mcp"],
       "kind": "report",
