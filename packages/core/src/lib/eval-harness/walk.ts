@@ -8,6 +8,7 @@
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
+import { SKIP_DIRS } from '../stack/scan';
 import {
   discoverStack,
   SCANNED_EXTENSIONS,
@@ -15,14 +16,6 @@ import {
 } from '../stack/stack';
 import { isPromptPath } from './detect-prompts';
 
-const SKIP_DIRS = new Set(
-  [
-    'node_modules .git dist build .next coverage out .turbo',
-    '.venv venv __pycache__ target vendor .gradle .dart_tool _build Pods',
-  ]
-    .join(' ')
-    .split(' ')
-);
 const isTest = (rel: string) =>
   rel.split('/').includes('__tests__') || /\.(test|spec)\.[^/]+$/.test(rel);
 
