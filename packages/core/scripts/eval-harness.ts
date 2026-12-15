@@ -26,6 +26,10 @@ import {
   runHarness,
   writeOutput,
 } from '../src/lib/eval-harness/run-harness';
+import {
+  TOUCHPOINT_DROP_ORDER,
+  touchpointView,
+} from '../src/lib/eval-harness/views';
 
 const stackRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const USAGE =
@@ -151,23 +155,9 @@ async function show({
   const graph = await readLatestGraph(root).catch((error: Error) =>
     fail(2, error.message)
   );
-  const touchpoint = graph.touchpoints.find((t) => t.id === id);
-  if (!touchpoint) fail(2, `show: no touchpoint ${id} in the latest graph`);
-  const linked = new Set(
-    graph.edges.filter((e) => e.to === id).map((e) => e.from)
-  );
-  const value = {
-    generatedAt: graph.generatedAt,
-    mode: graph.mode,
-    touchpoint,
-    gaps: graph.gaps.filter((g) => g.touchpointId === id),
-    controls: graph.controls.filter((c) => c.attachedTo.includes(id)),
-    checks: graph.checks.filter((c) => c.subject === id),
-    findings: graph.findings.filter((f) => linked.has(f.id)),
-    retroEntries: graph.retroEntries.filter((r) => linked.has(r.id)),
-  };
-  const dropOrder = ['retroEntries', 'findings', 'controls', 'checks', 'gaps'];
-  printCapped({ value, maxBytes, dropOrder });
+  const value = touchpointView(graph, id);
+  if (!value) return fail(2, `show: no touchpoint ${id} in the latest graph`);
+  printCapped({ value, maxBytes, dropOrder: TOUCHPOINT_DROP_ORDER });
 }
 
 /** Prints capped JSON; exits 41 when the fixed fields alone exceed the cap. */
