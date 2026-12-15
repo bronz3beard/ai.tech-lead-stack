@@ -46,10 +46,11 @@ const assertInventory = (r) => {
   assert.deepEqual(ids, ['chat.ts#generateText:1']);
 };
 
-// node:util is the CLI's parseArgs.
+// node:util is the CLI's parseArgs; node:crypto hashes model-pass prompts.
 const ALLOWED = new Set([
   ...['zod', 'typescript', 'yaml', 'dotenv'],
   ...['node:fs/promises', 'node:path', 'node:url', 'node:os', 'node:util'],
+  'node:crypto',
 ]);
 const CALLS = new Set([
   ...['fetch', 'WebSocket', 'XMLHttpRequest', 'EventSource'],

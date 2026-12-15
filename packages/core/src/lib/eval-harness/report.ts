@@ -6,6 +6,7 @@
  * `<!-- model:<touchpointId> -->` blocks only.
  */
 import type { GraphFile } from './graph-schema';
+import { type ModelPass, passTargets } from './model-pass';
 
 export const KINDS = [
   'computational-guide',
@@ -79,13 +80,50 @@ export function priorityText(p: {
     : num(p.priority);
 }
 
+/** Full mode: merged model passes, each in its own model block, and the
+ * files dropped after one retry. The gap rows keep the template text. */
+function modelSection(
+  graph: GraphFile,
+  passes: { merged: readonly ModelPass[]; dropped: readonly string[] }
+): string[] {
+  const targets = passTargets(graph);
+  const blocks = passes.merged.flatMap((p) => {
+    const gap = targets.find((t) => t.touchpointId === p.touchpointId)?.gap;
+    const why = p.whyNotDeterministic
+      ? ` Why not deterministic: ${p.whyNotDeterministic}`
+      : '';
+    return [
+      `<!-- model:${p.touchpointId} -->`,
+      `- \`${p.touchpointId}\` (${gap?.requirement ?? '?'}): ${p.failureMode}${why}`,
+      '<!-- /model -->',
+    ];
+  });
+  const dropped = passes.dropped.map((f) => `\`${f}\``).join(', ');
+  return [
+    '### Model wording (full mode)',
+    '',
+    'Each block answers the script’s own prompt (its SHA-256 is checked) as a plain completion; the script cannot see whether the agent host used tools.',
+    '',
+    ...blocks,
+    ...(dropped
+      ? [
+          '',
+          `Model passes dropped after one retry (template text kept): ${dropped}`,
+        ]
+      : []),
+    '',
+  ];
+}
+
 export function renderReport({
   graph,
   kinds,
+  passes,
 }: {
   graph: GraphFile;
   /** Rung id → ladder kind. */
   kinds: ReadonlyMap<string, Kind>;
+  passes?: { merged: readonly ModelPass[]; dropped: readonly string[] };
 }): string {
   const matrix = graph.touchpoints.map((t) => {
     const ids = [...new Set([...t.requirements.required, ...t.present])];
@@ -170,6 +208,7 @@ export function renderReport({
         )
       : ['No gaps.']),
     '',
+    ...(passes ? modelSection(graph, passes) : []),
     '## 3. Checks',
     '',
     ...(checks.length

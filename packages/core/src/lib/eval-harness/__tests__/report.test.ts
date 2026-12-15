@@ -114,3 +114,40 @@ describe('renderReport', () => {
     );
   });
 });
+
+describe('renderReport with model passes (full mode)', () => {
+  const pass = {
+    schemaVersion: 1 as const,
+    touchpointId: chat.id,
+    promptSha256: 'a'.repeat(64),
+    failureMode: 'Model wording.',
+  };
+
+  it('puts a merged pass only inside its model markers, after the template rows', () => {
+    const text = renderReport({
+      graph,
+      kinds,
+      passes: { merged: [pass], dropped: [] },
+    });
+    const block = text.slice(
+      text.indexOf(`<!-- model:${chat.id} -->`),
+      text.indexOf('<!-- /model -->')
+    );
+    expect(block).toContain('Model wording.');
+    expect(text.split('Model wording.')).toHaveLength(2);
+    expect(text).toContain('cannot see whether the agent host used tools');
+    expect(gapRows.every((row) => text.includes(row))).toBe(true);
+  });
+
+  it('lists passes dropped after one retry and keeps their template text', () => {
+    const text = renderReport({
+      graph,
+      kinds,
+      passes: { merged: [], dropped: ['x-1234abcd.json'] },
+    });
+    expect(text).not.toContain('<!-- model:');
+    expect(text).toContain(
+      'Model passes dropped after one retry (template text kept): `x-1234abcd.json`'
+    );
+  });
+});
