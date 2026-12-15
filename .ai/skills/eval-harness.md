@@ -52,10 +52,11 @@ policies:
 
 - Call the MCP `get_skills` tool with `{ skillName, projectName, model, agent }`
   (it may be prefixed `mcp_tech-lead-stack_get_skills`); in `/chat` call
-  `get_skill`.
-- If the stack was installed from npm without its `scripts/` folder, say
-  "eval-harness needs a cloned stack (scripts are not in the npm package)" and
-  stop. Never build an inventory by hand instead.
+  `get_skill` with the same four fields.
+- If `scripts/eval-harness.sh` is absent from the stack (an npm install ships no
+  `scripts/` folder), say "eval-harness needs a cloned stack (scripts are not in
+  the npm package)" and stop before running anything. Never build an inventory
+  by hand instead.
 
 ## Phase 1: Run
 
