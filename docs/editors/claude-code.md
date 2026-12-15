@@ -9,8 +9,9 @@ Cursor.
 
 ## What gets installed, and where
 
-This is the only integration that writes to **two locations outside your
-project**. Both are in your home directory, not in your app repository:
+Outside your project, this integration writes only to your home directory, not
+to your app repository: the two locations below, plus its install record
+`~/.tech-lead-stack/installed.json` (see below).
 
 | Path                      | What it holds                                                                                    | Safe to delete?                                              |
 | :------------------------ | :----------------------------------------------------------------------------------------------- | :----------------------------------------------------------- |

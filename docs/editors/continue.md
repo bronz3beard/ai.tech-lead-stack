@@ -31,13 +31,14 @@ across all projects.
 ## Step 3: Verify the Global Config
 
 The installer safely merges `tech-lead-stack` into the `mcpServers` list in your
-global `~/.continue/config.yaml` and embeds all `.agents/workflows` as `prompts`
-entries.
+global `~/.continue/config.yaml` and symlinks each `.agents/workflows/*.md` into
+`~/.continue/prompts/` as a `.prompt` file.
 
-You can verify this by checking your config:
+You can verify this by checking your config and the prompts folder:
 
 ```bash
 cat ~/.continue/config.yaml
+ls -la ~/.continue/prompts/
 ```
 
 ## Step 4: Invoke Workflows
