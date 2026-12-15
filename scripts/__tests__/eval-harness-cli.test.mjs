@@ -1,6 +1,6 @@
 // E1i: the eval-harness CLI through its wrapper, with only PATH and HOME set
-// (LR3: the mode line on stderr; usage and ladder errors exit 2, a ladder with
-// no active rung exits 3).
+// (LR3: the mode and stack lines on stderr; usage and ladder errors exit 2, a
+// ladder with no active rung exits 3, no scanned language exits 4).
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -38,6 +38,7 @@ test('inventory --model-class small prints script-only and a valid inventory', (
   const r = run('inventory', '--root', target, '--model-class', 'small');
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stderr, /^mode: script-only$/m);
+  assert.match(r.stderr, /^stack: TypeScript\/JavaScript 1 file \(scanned\)$/m);
   const inventory = JSON.parse(r.stdout);
   assert.equal(inventory.mode, 'script-only');
   assert.deepEqual(
@@ -45,6 +46,55 @@ test('inventory --model-class small prints script-only and a valid inventory', (
     ['chat.ts#generateText:1']
   );
 });
+
+/** A fresh repo, outside the target, holding `files` (name → text). */
+function repo(files) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'eh-stack-'));
+  after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  for (const [file, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.writeFileSync(path.join(dir, file), text);
+  }
+  return dir;
+}
+
+test('run names the stack on stderr and opens the report with it', () => {
+  const dir = repo({
+    'chat.ts': fs.readFileSync(path.join(target, 'chat.ts'), 'utf8'),
+    'svc/a.py': '',
+    'svc/b.py': '',
+    'svc/pyproject.toml': '',
+  });
+  const r = run('run', '--root', dir, '--now', '2026-12-15T00:00:00Z');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(
+    r.stderr,
+    /^stack: Python 2 files \(not scanned\), TypeScript\/JavaScript 1 file \(scanned\)$/m
+  );
+  const report = fs.readFileSync(
+    path.join(dir, '.ai/output/eval-harness/2026-12-15/report.md'),
+    'utf8'
+  );
+  assert.match(report, /^## Stack$/m);
+  assert.match(report, /^Not scanned: Python \(2 files\)\./m);
+});
+
+for (const command of ['inventory', 'run']) {
+  test(`${command} exits 4 when no language here is scanned`, () => {
+    const dir = repo({
+      'app.py': 'import openai\n',
+      'pyproject.toml': '',
+    });
+    const r = run(command, '--root', dir);
+    assert.equal(r.status, 4, r.stderr);
+    assert.match(
+      r.stderr,
+      /no supported language here: Python 1 file \(not scanned\)\. It parses TypeScript\/JavaScript only so far; a report would look clean while covering nothing\./
+    );
+    assert.equal(r.stdout, '');
+    assert.equal(fs.existsSync(path.join(dir, '.ai')), false);
+  });
+}
 
 test('inventory --model-class large prints full', () => {
   const r = run('inventory', '--root', target, '--model-class', 'large');

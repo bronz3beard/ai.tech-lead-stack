@@ -2,8 +2,10 @@
  * 1 a model pass failed validation (`merge`; fix it once, then it is dropped),
  * 2 usage or environment (bad command, flag, model class, `--now` or
  * `--max-bytes`; the ladder is unreadable, invalid or lacks a required-controls
- * rung; no `graph.json` to read; an unknown touchpoint), 3 the ladder has no active rungs, 41 the
- * output cannot fit `--max-bytes`. `inventory` prints; `run` writes
+ * rung; no `graph.json` to read; an unknown touchpoint), 3 the ladder has no active rungs, 4 no
+ * scanned language and no touchpoint under `--root` (a report would cover nothing), 41 the
+ * output cannot fit `--max-bytes`. `inventory` and `run` print the discovered stack on stderr;
+ * `inventory` prints; `run` writes
  * `graph.json` and `report.md` under the target's
  * `.ai/output/eval-harness/<date>/`; `summary` prints the latest ranked gaps and
  * `show <touchpointId>` one touchpoint's subgraph, both byte-capped (LR4);
@@ -30,6 +32,7 @@ import {
   slugFor,
   wrapAnswer,
 } from '../src/lib/eval-harness/model-pass';
+import type { StackLanguage } from '../src/lib/eval-harness/inventory-schema';
 import { renderReport } from '../src/lib/eval-harness/report';
 import {
   OUTPUT_DIR,
@@ -37,6 +40,7 @@ import {
   runHarness,
   writeOutput,
 } from '../src/lib/eval-harness/run-harness';
+import { LANGUAGES, stackLine } from '../src/lib/stack/stack';
 import {
   TOUCHPOINT_DROP_ORDER,
   touchpointView,
@@ -58,7 +62,7 @@ const COMMANDS = [
 type Kinds = Parameters<typeof renderReport>[0]['kinds'];
 
 /** An expected failure: the message on stderr, then exit `code`. */
-function fail(code: 1 | 2 | 3 | 41, message: string): never {
+function fail(code: 1 | 2 | 3 | 4 | 41, message: string): never {
   process.stderr.write(`${message}\n`);
   process.exit(code);
 }
@@ -130,6 +134,19 @@ async function checkLadder(file: string) {
     fail(3, `${file}: no active rungs; run H1`);
   }
   return ladder;
+}
+
+/** The stack on stderr; exit 4 when no scanned language has a file and
+ * nothing was found, so an empty report never passes for a clean one. */
+function checkStack(stack: StackLanguage[], touchpoints: number) {
+  const line = stackLine(stack);
+  process.stderr.write(`stack: ${line}\n`);
+  if (touchpoints || stack.some((l) => l.scanned && l.files > 0)) return;
+  const parsed = LANGUAGES.filter((l) => l.scanned).map((l) => l.label);
+  fail(
+    4,
+    `eval-harness: no supported language here: ${line}. It parses ${parsed.join(', ')} only so far; a report would look clean while covering nothing.`
+  );
 }
 
 /** `--max-bytes`: a positive integer. */
@@ -294,6 +311,7 @@ const ladder = await checkLadder(values.ladder);
 const kinds: Kinds = new Map(ladder.rungs.map((r) => [r.id, r.kind]));
 if (command === 'inventory') {
   const inventory = await buildInventory({ root, mode });
+  checkStack(inventory.stack, inventory.touchpoints.length);
   process.stdout.write(`${JSON.stringify(inventory, null, 2)}\n`);
 } else if (command === 'summary') {
   await summary(root, maxBytesOf(values['max-bytes']));
@@ -317,6 +335,7 @@ if (command === 'inventory') {
     fail(2, `ladder: ${(error as Error).message}`);
   }
   const graph = await runHarness({ root, mode, ladder, now });
+  checkStack(graph.stack, graph.touchpoints.length);
   const outputs = [
     ['graph', 'graph.json', `${JSON.stringify(graph, null, 2)}\n`],
     ['report', 'report.md', renderReport({ graph, kinds })],
