@@ -11,7 +11,12 @@ import path from 'node:path';
 import { isPromptPath } from './detect-prompts';
 
 const SKIP_DIRS = new Set(
-  'node_modules .git dist build .next coverage out .turbo'.split(' ')
+  [
+    'node_modules .git dist build .next coverage out .turbo',
+    '.venv venv __pycache__ target vendor .gradle .dart_tool _build Pods',
+  ]
+    .join(' ')
+    .split(' ')
 );
 const CODE = new Set('.ts .tsx .mts .cts .js .mjs .cjs'.split(' '));
 const OTHER = new Set('.py .go .rb .java .kt .rs .cs .php .swift'.split(' '));

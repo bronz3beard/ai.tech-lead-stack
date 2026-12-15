@@ -20,6 +20,8 @@ const FILES = [
   'tools/x.py',
   'tools/y.py',
   'svc/main.go',
+  '.venv/lib/site.py',
+  'svc/vendor/dep.go',
   'package.json',
   'packages/x/package.json',
   'node_modules/y/package.json',
@@ -36,7 +38,7 @@ describe('walk', () => {
   });
   afterAll(() => rm(root, { recursive: true, force: true }));
 
-  it('lists code, test, manifest and prompt files sorted, skipping build dirs', async () => {
+  it('lists code, test, manifest and prompt files sorted, skipping build and dependency dirs', async () => {
     expect(await walk(root)).toEqual({
       code: ['src/a.ts', 'src/b.mjs'],
       tests: ['src/__tests__/a.test.ts', 'src/c.spec.ts', 'src/d.test.ts'],
