@@ -21,14 +21,15 @@ prompt the agent in your workspace:
 "Read the instructions in .ai/agents.md and follow the planning-expert workflow
 for this ticket."
 
-**Cursor:** use `install.sh --link . --ide cursor` (or `lead-init-cursor` above)
-so the same skills appear under your user **`~/.cursor/skills/`** as symlinks
-into this repo. Your app repository does not get a `.cursor/` folder from this
-step. Invoke skills from Cursor’s skills UI (or the slash menu) like Antigravity
-workflows.
+**Cursor:** use `install.sh --link . --ide cursor` (or the `lead-init-cursor`
+alias from the [README](../README.md)) so the same skills appear under your user
+**`~/.cursor/skills/`** as symlinks into this repo. Your app repository does not
+get a `.cursor/` folder from this step. Invoke skills from Cursor’s skills UI
+(or the slash menu) like Antigravity workflows.
 
-**Continue:** use `install.sh --link . --ide continue` (or `lead-init-continue`
-above). This globally configures `~/.continue/config.yaml` to include the
-`tech-lead-stack` MCP server and exposes the stack's workflows as Continue slash
-commands. Note: OSS Continue is frozen at v2.0.0 (Cursor acquisition). For a
-maintained local-first alternative, consider Cline.
+**Continue:** use `install.sh --link . --ide continue` (or the
+`lead-init-continue` alias from the [README](../README.md)). This globally
+configures `~/.continue/config.yaml` to include the `tech-lead-stack` MCP server
+and exposes the stack's workflows as Continue slash commands. Note: OSS Continue
+is frozen at v2.0.0 (Cursor acquisition). For a maintained local-first
+alternative, consider Cline.
