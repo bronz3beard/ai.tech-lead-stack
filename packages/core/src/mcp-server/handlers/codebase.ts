@@ -1,7 +1,37 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
+import { z } from 'zod';
+
+import { scanStack } from '../../lib/stack/scan';
+import { stackLine } from '../../lib/stack/stack';
+
+const discoverStackArgs = z.object({ root: z.string().min(1).optional() });
 
 export class CodebaseHandlers {
+  /**
+   * The repository's stack from the shared table (`lib/stack`): languages
+   * with file counts, manifests and whether eval-harness scans them, plus the
+   * one-line summary. File names only; no file content is read. Skills call
+   * this instead of guessing the stack from manifests.
+   */
+  async handleDiscoverStack(args: Record<string, unknown>) {
+    const fail = (message: string) => ({
+      isError: true,
+      content: [{ type: 'text', text: `discover_stack: ${message}` }],
+    });
+    const parsed = discoverStackArgs.safeParse(args);
+    if (!parsed.success) return fail(z.prettifyError(parsed.error));
+    try {
+      const stack = await scanStack(
+        path.resolve(parsed.data.root ?? process.cwd())
+      );
+      const text = JSON.stringify({ summary: stackLine(stack), stack });
+      return { isError: false, content: [{ type: 'text', text }] };
+    } catch (error) {
+      return fail((error as Error).message);
+    }
+  }
+
   /**
    * Serves a high-level structural map of the repository (exported symbols per file).
    * Intended as the first step in codebase discovery, allowing agents to navigate
