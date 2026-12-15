@@ -1,5 +1,10 @@
 import { buildGraph } from '../graph';
-import { modelPassSchema, passTargets, slugFor } from '../model-pass';
+import {
+  modelPassSchema,
+  passPrompt,
+  passTargets,
+  slugFor,
+} from '../model-pass';
 import { ladderV1, touchpoint } from './fixtures/inputs';
 
 /** Six cloud text-generation touchpoints; `src/f.ts` has every rung but the
@@ -44,6 +49,34 @@ describe('slugFor', () => {
     expect(slugFor('src/a.ts#generateText:1')).toMatch(/^[A-Za-z0-9._-]+$/);
     expect(slugFor('a/b')).toBe(slugFor('a/b'));
     expect(slugFor('a/b')).not.toBe(slugFor('a-b'));
+  });
+});
+
+describe('passPrompt', () => {
+  const id = 'src/a.ts#generateText:1';
+
+  it('is byte-identical for the same graph and names the gap and its template', () => {
+    const prompt = passPrompt({ graph, touchpointId: id });
+    expect(passPrompt({ graph, touchpointId: id })).toBe(prompt);
+    expect(prompt).toContain(id);
+    expect(prompt).toContain(graph.gaps[0].failureMode);
+    expect(prompt).toContain('{"failureMode": "..."}');
+    expect(prompt).not.toContain('"whyNotDeterministic": "..."');
+  });
+
+  it('asks for whyNotDeterministic only when the gap is non-deterministic', () => {
+    const g = { ...graph, gaps: graph.gaps.filter((x) => !x.deterministic) };
+    const prompt = passPrompt({
+      graph: g,
+      touchpointId: g.gaps[0].touchpointId,
+    });
+    expect(prompt).toContain('"whyNotDeterministic": "..."');
+  });
+
+  it('refuses a touchpoint outside the top five', () => {
+    expect(() =>
+      passPrompt({ graph, touchpointId: 'src/f.ts#generateText:1' })
+    ).toThrow('not one of the top 5');
   });
 });
 

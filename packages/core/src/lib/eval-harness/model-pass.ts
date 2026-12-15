@@ -8,10 +8,14 @@ import { createHash } from 'node:crypto';
 
 import { z } from 'zod';
 
+import { capJson } from './cap';
 import type { GraphFile } from './graph-schema';
+import { TOUCHPOINT_DROP_ORDER, touchpointView } from './views';
 
 export const MODEL_PASS_SCHEMA_VERSION = 1;
 export const MAX_PASSES = 5;
+/** Bytes of touchpoint JSON in one prompt: the `show` default (LR4). */
+export const PROMPT_DATA_BYTES = 8000;
 
 const text = z
   .string()
@@ -46,4 +50,45 @@ export function passTargets(graph: GraphFile) {
 export function slugFor(touchpointId: string): string {
   const safe = touchpointId.replace(/[^A-Za-z0-9._-]+/g, '-').slice(0, 80);
   return `${safe}-${sha256(touchpointId).slice(0, 8)}`;
+}
+
+/** The complete prompt for one target touchpoint: fixed instructions plus its
+ * capped `show` JSON. Byte-identical for the same graph. */
+export function passPrompt({
+  graph,
+  touchpointId,
+}: {
+  graph: GraphFile;
+  touchpointId: string;
+}): string {
+  const target = passTargets(graph).find(
+    (t) => t.touchpointId === touchpointId
+  );
+  const view = touchpointView(graph, touchpointId);
+  if (!target || !view)
+    throw new Error(`${touchpointId} is not one of the top 5 gap touchpoints`);
+  const { gap } = target;
+  const keys = gap.deterministic
+    ? '{"failureMode": "..."}'
+    : '{"failureMode": "...", "whyNotDeterministic": "..."}';
+  return [
+    'You are rewording one gap found by eval-harness, a rule-based report.',
+    `Answer with exactly one JSON object of this shape and nothing else (no prose, no code fence, no tool calls): ${keys}`,
+    'Each value is one line, 1 to 200 characters, with no URL.',
+    `failureMode: what concretely goes wrong at touchpoint ${touchpointId} while ${gap.requirement} is missing, using only the data below. Template wording: "${gap.failureMode}"`,
+    ...(gap.deterministic
+      ? []
+      : [
+          `whyNotDeterministic: why ${gap.requirement} cannot be a deterministic check here. Template wording: "${gap.whyNotDeterministic}"`,
+        ]),
+    'Do not add, drop or re-rank gaps; do not invent facts that are not in the data.',
+    '',
+    'Data:',
+    capJson({
+      value: view,
+      maxBytes: PROMPT_DATA_BYTES,
+      dropOrder: TOUCHPOINT_DROP_ORDER,
+    }),
+    '',
+  ].join('\n');
 }
