@@ -594,8 +594,8 @@ mean: [Choosing a tier](docs/tiers.md).
 - **Python Deps**: `pip install python-dotenv playwright`
 - **System**: Access to your local Chrome User Data Directory.
 
-* **Firecrawl API**: (Optional) For the `planning-expert` to read external
-  links.
+* **Firecrawl API**: (Optional) For `competitive-analysis`, `ui-spec-generator`
+  and `pr-design-review-init` to read external links (`firecrawl_scrape`).
 
 ## Set this up with an AI assistant
 
@@ -782,6 +782,7 @@ bash /path/to/tech-lead-stack/scripts/cleanup.sh .
 | [Architecture](docs/architecture.md)                           | How RTK and the MCP server fit together, and how skills are discovered.                                     |
 | [CI/CD](docs/ci.md)                                            | What CI validates, and a fix for the "profile locked" browser error.                                        |
 | [The control ladder](docs/control-ladder.md)                   | The rungs file: how a rung is proposed, activated and retired, and what CI enforces.                        |
+| [Retro](docs/retro.md)                                         | The propose-only retrospective: what it reads, the modes, and the approval gate in your terminal.           |
 | [Resources](docs/resources.md)                                 | Methodology sources, tooling and editor documentation.                                                      |
 
 **Guides, designs and decisions**
@@ -793,7 +794,6 @@ bash /path/to/tech-lead-stack/scripts/cleanup.sh .
 | [`docs/mcp-proxy-setup.md`](./docs/mcp-proxy-setup.md)                                                                         | Running the stack behind an upstream MCP proxy (slm-gate or any other). |
 | [`docs/reflexion-issue-runner.md`](./docs/reflexion-issue-runner.md)                                                           | Running reflexion as a GitHub issue loop.                               |
 | [`docs/releasing.md`](./docs/releasing.md)                                                                                     | How to cut a release and approve the npm version.                       |
-| [`docs/openssf-best-practices.md`](./docs/openssf-best-practices.md)                                                           | Answers and evidence for the OpenSSF Best Practices badge forms.        |
 | [`docs/designs/2026-07-08-agentic-dev-team-design.md`](./docs/designs/2026-07-08-agentic-dev-team-design.md)                   | Design doc for the dev team orchestrator.                               |
 | [`docs/designs/2026-07-08-reflexion-loop-v2-interview-gate.md`](./docs/designs/2026-07-08-reflexion-loop-v2-interview-gate.md) | Design doc for the reflexion loop.                                      |
 | [`docs/decisions/0001-packaging.md`](./docs/decisions/0001-packaging.md)                                                       | ADR 0001: Packaging and Dependencies.                                   |
