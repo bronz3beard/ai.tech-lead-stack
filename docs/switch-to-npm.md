@@ -193,3 +193,24 @@ If anything stops working, drag it back out and
 
 To remove it all later: `npx -y tech-lead-stack@latest uninstall` shows what it
 would remove, and `--apply` removes it. Your settings file and RTK are kept.
+
+## Run stack tools from a clone
+
+Some skills run a stack tool with `./.ai/rtk-run`, for example
+`./.ai/rtk-run run validate-findings <file>`. Those tools are scripts, and the
+npm package does not include them. So in a project set up with `init`,
+`./.ai/rtk-run` only prints a link to this section and stops with exit code 2.
+The skills, commands and everything else keep working.
+
+To run the tools, set that project up from a downloaded copy (a clone) instead:
+
+1. Download it once:
+   `git clone https://github.com/bronz3beard/ai.tech-lead-stack.git ~/tech-lead-stack`.
+2. In the project, delete the npm stand-in so the installer can link `.ai`:
+   `rm .ai/rtk-run && rmdir .ai`. If `rmdir` says the folder is not empty, the
+   project keeps its own files in `.ai`: leave them, skip step 3, and run
+   `bash ~/tech-lead-stack/scripts/rtk-run.sh` wherever a skill says
+   `./.ai/rtk-run`.
+3. In the project, run `bash ~/tech-lead-stack/install.sh --link .` (the
+   [clone install](../README.md#1-installation); it also points your coding apps
+   at the clone). `./.ai/rtk-run list` then lists the tools.
