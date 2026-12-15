@@ -106,6 +106,7 @@ describe('install.sh --ide claude-code', () => {
     // The stack comes from the tool, never from reading manifests.
     assert.ok(body.includes('mcp__tech-lead-stack__discover_stack'));
     assert.ok(!body.includes('reading root configuration files'));
+    assert.ok(body.includes('(reuse an earlier result)'));
   });
 
   test('is idempotent across repeated runs', () => {

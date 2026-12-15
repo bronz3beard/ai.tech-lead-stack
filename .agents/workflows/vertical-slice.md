@@ -29,16 +29,14 @@ modes:
    - model: "<YOUR_MODEL_NAME>"
    - agent: "<YOUR_AGENT_NAME>"
 
-2. **Phase 0 (cont): Domain & Infra Discovery**: Call the MCP `discover_stack`
-   tool once and use its result as the tech stack (reuse a result already in
-   this conversation); never infer the stack by reading files. If the tool is
-   missing, say so and stop. Then identify the team's domain boundary (UI
-   contract vs API contract), the dark-release gate (`beta_*` cookies /
-   `x-beta-flags`), and the mocking layer (backend-first vs MSW fallback). If
-   the user attaches **design screenshots or Figma URLs**, treat them as
-   in-scope spec: read Figma via the Figma MCP/connector when available (else
-   request an exported frame), and extract the states/variants shown — each is a
-   candidate slice boundary.
+2. **Phase 0 (cont): Domain & Infra Discovery**: Call `discover_stack` once
+   (reuse an earlier result); never infer the stack from files; if missing, say
+   so and stop. Then identify the team's domain boundary (UI contract vs API
+   contract), the dark-release gate (`beta_*` cookies / `x-beta-flags`), and the
+   mocking layer (backend-first vs MSW fallback). If the user attaches **design
+   screenshots or Figma URLs**, treat them as in-scope spec: read Figma via the
+   Figma MCP/connector when available (else request an exported frame), and
+   extract the states/variants shown — each is a candidate slice boundary.
    **Sizing baseline (optional):** where you can run commands, run
    `rtk run slice-baseline` (in the tech-lead-stack repo:
    `node scripts/slice-baseline.mjs`). If it prints "No history baseline", is

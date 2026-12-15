@@ -35,6 +35,6 @@ modes:
 
 2. **archify guard (BEFORE anything else)**: Run the skill's archify guard check straight after loading it. If archify is not found, or you cannot run commands, STOP: reply with the skill's stop message (why it stopped, the archify GitHub link, and `/show-it` as the cheaper option) and do nothing more.
 
-3. **Phase 1: Environment Discovery** (only if the guard passed): Call the MCP `discover_stack` tool once and use its result as the tech stack (reuse a result already in this conversation); never infer the stack by reading files. If the tool is missing, say so and stop.
+3. **Phase 1: Environment Discovery** (only if the guard passed): Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop.
 
 4. Follow its workflow: cost check against `show-it`, health check, build one verified interactive diagram, and deliver Title / File / Caption / Alt / Source / Checks.

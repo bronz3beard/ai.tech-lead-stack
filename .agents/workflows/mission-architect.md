@@ -26,6 +26,6 @@ modes:
    - model: "<YOUR_MODEL_NAME>"
    - agent: "<YOUR_AGENT_NAME>"
 
-2. **Phase 1: Environment Discovery**: Call the MCP `discover_stack` tool once and use its result as the tech stack (reuse a result already in this conversation); never infer the stack by reading files. If the tool is missing, say so and stop.
+2. **Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop.
 
 3. Follow its 4-phase master pipeline to bridge Product Strategy with a high-fidelity implementation aligned to the G-Stack Methodology.
