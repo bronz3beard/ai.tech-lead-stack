@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-14T18:04:55.280Z",
+  "generatedAt": "2026-12-14T18:04:56.569Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -313,7 +313,7 @@
       "fetchName": "eval-harness",
       "skill": "eval-harness",
       "cost": "~1165 tokens",
-      "costTokens": 1200,
+      "costTokens": 1203,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Find where deterministic controls, evals and harnesses are missing around the AI in a JS/TS system, ranked by rules.",

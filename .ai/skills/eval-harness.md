@@ -87,8 +87,8 @@ Take the first five distinct `touchpointId`s from the `gaps` of
    tool calls**, and save the raw answer beside it: the same path with
    `.answer.txt` in place of `.prompt.txt`. When `ollama` is available, use
    `ollama run <model> < <prompt file> > <answer file>` with those full paths:
-   it has no tool interface (LR5). The report states for every pass that the
-   script cannot see whether tools were used.
+   it has no tool interface (LR5). The report states for every pass that "the
+   script cannot see whether the agent host used tools".
 3. `./.ai/rtk-run run eval-harness pass-wrap <touchpointId>` writes
    `<slug>.json`. Never write or edit a pass file yourself.
 
