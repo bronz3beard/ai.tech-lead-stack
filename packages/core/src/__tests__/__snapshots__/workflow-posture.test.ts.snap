@@ -22,6 +22,7 @@ exports[`Workflow Posture write-capable workflows snapshots the write-capable se
   "dev-team",
   "dev-team-sub-max",
   "dev-team-sub-pro",
+  "eval-harness",
   "feature-orchestrator",
   "handover-prepare",
   "handover-resume",
