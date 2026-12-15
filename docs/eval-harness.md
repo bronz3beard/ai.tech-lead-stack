@@ -197,8 +197,8 @@ No retro folder is `not-enabled`; invalid entries make it `partial`.
 ## Requirements and scoring
 
 A touchpoint's **requirements** are its required rungs plus, when LR7 applies,
-three checks. Only `active` rungs are required; a `proposed` or `retired` one is
-listed next to the touchpoint as unvetted and never counts against it (so
+its LR7 checks. Only `active` rungs are required; a `proposed` or `retired` one
+is listed next to the touchpoint as unvetted and never counts against it (so
 `CL-CAPABILITY` counts only once the owner activates it).
 
 | Touchpoint                                  | Required rungs                             |
@@ -231,11 +231,12 @@ does not stand in for a type.
 - `priority = blast × (1 + exposure) × (1 + recurrence) × (1 − coverage)`.
 
 When a findings source is `invalid` or `not-run`, or the retro ledger is
-`partial`, that input is counted as 0 and the priority is a **lower bound**,
-printed `≥ n (unknown: exposure:<source>, …)`, never as a bare number. A
-priority with blast 0 or coverage 1 is exact. Gaps are ranked by priority, then
-touchpoint id, then the rung's ladder order (LR7 checks last). The weights and
-tables are a proposal, changed only by a reviewed code change.
+`partial`, that input is counted as 0. If it could raise the priority, the
+priority is a **lower bound**, printed `≥ n (unknown: exposure:<source>, …)`,
+never as a bare number; a priority with blast 0 or coverage 1 cannot rise, so it
+is exact. Gaps are ranked by priority, then touchpoint id, then the rung's
+ladder order (LR7 checks last). The weights and tables are a proposal, changed
+only by a reviewed code change.
 
 ## The report and the caps
 
@@ -243,7 +244,7 @@ tables are a proposal, changed only by a reviewed code change.
 matrix, one row per touchpoint with its rungs grouped by ladder kind (✓ present,
 ✗ missing), its LR7 checks, unvetted rungs and priority; (2) the ranked gaps;
 (3) the judge checks (P15, P21); (4) what the script could not see: detector
-gaps, sources with their status and command, the ai-impact line and the
+gaps, sources with their status and command or file, the ai-impact line and the
 detector-limits table. P16–P18 are listed there as not computed in v1.
 
 `summary` and `show` are byte-capped for a model's context: N bytes is at most N
@@ -252,3 +253,43 @@ end in a fixed order and each cut is recorded in `truncated`. `summary` cuts
 `couldNotSee`, then `checks`, then the lowest-priority gaps; `sources` and
 `gapCount` always stay. `show` cuts `retroEntries`, `findings`, `controls`,
 `checks`, then `gaps`.
+
+## Model passes (full mode)
+
+In full mode the skill rewords the failure mode of the first five distinct
+touchpoints in gap order (each with its top gap); everything else stays the
+template text. Per touchpoint:
+
+1. `pass-prompt <id>` writes the exact prompt to `passes/<slug>.prompt.txt`:
+   fixed instructions plus that touchpoint's `show` data; the data is capped at
+   8000 bytes.
+2. A model answers it as a **plain completion with no tools** and the answer is
+   saved as `<slug>.answer.txt`. `ollama run <model> < <prompt> > <answer>` has
+   no tool interface, so it proves this (LR5); on any other host the report says
+   the script cannot see whether tools were used.
+3. `pass-wrap <id>` turns the answer into `<slug>.json`, adding `schemaVersion`,
+   `touchpointId` and the prompt's SHA-256. The script adds those, overriding
+   any the model wrote; an answer that is not one JSON object is kept as is, so
+   `merge` rejects it.
+
+`merge` checks each pass: `failureMode` (and `whyNotDeterministic`, required
+exactly when the gap's rung is non-deterministic) is one line of 1–200
+characters with no URL and no HTML comment marker; the file name and the SHA-256
+match the script's prompt; the touchpoint is one of the five. The first invalid
+result for a file fails the merge (exit 1, nothing merged, counted in
+`passes/attempts.json`); a second invalid result drops that file. Valid passes
+appear in `report.md` under "Model wording (full mode)", each inside a
+`<!-- model:<touchpointId> -->` block; the gap rows keep the template text.
+
+## Local models
+
+| Rule | How eval-harness meets it                                                                                                                                                                                                                                                  |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| LR1  | The skill targets `local`, `api` and `subscription` with `minModelClass: small`, so `plan_pipeline` offers it to a small local model.                                                                                                                                      |
+| LR2  | The CLI and every module it imports load no model SDK, network module or `child_process`; a test checks it with an import walk, a tripwire run and, where Node supports `--permission` with `--allow-net`, a permission-model run.                                         |
+| LR3  | The mode comes from `--model-class`, else `LOCAL_MODEL_CLASS` from the environment, the stack's `.env`, then `~/.tech-lead-stack/.env`: `small` is `script-only`, anything else `full`. Script-only runs no model pass and refuses `pass-prompt`, `pass-wrap` and `merge`. |
+| LR4  | `summary` and `show` are byte-capped JSON; a pass prompt is fixed text plus one touchpoint's data, capped at 8000 bytes; at most five passes run.                                                                                                                          |
+| LR5  | The script writes each prompt, binds the answer to it by SHA-256, validates it with a strict schema and allows one retry.                                                                                                                                                  |
+| LR6  | A judge counts only with a calibration record for its literal model id that guards the touchpoint's file, and labels with both human classes from which TPR and TNR are computed; a same-model judge is reported.                                                          |
+| LR7  | Touchpoints on local, possibly local or small models need `CL-TYPE` and the LR7 checks above.                                                                                                                                                                              |
+| LR8  | On a local model, no repository content leaves the machine: the scripts make no network call, and the passes go to the model you run.                                                                                                                                      |
