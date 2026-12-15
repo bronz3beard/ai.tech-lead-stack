@@ -9,6 +9,9 @@ jest.mock('octokit', () => {
           repos: {
             getContent: jest.fn(),
           },
+          git: {
+            getTree: jest.fn(),
+          },
         },
       };
     }),
@@ -32,6 +35,34 @@ describe('GitHubCodeProvider', () => {
 
   afterEach(() => {
     jest.clearAllMocks();
+  });
+
+  describe('listFiles', () => {
+    it('lists the blob paths of the default branch tree', async () => {
+      mockOctokitInstance.rest.git.getTree.mockResolvedValue({
+        data: {
+          truncated: false,
+          tree: [
+            { path: 'go.mod', type: 'blob' },
+            { path: 'svc', type: 'tree' },
+          ],
+        },
+      });
+      await expect(provider.listFiles()).resolves.toEqual(['go.mod']);
+      expect(mockOctokitInstance.rest.git.getTree).toHaveBeenCalledWith({
+        owner: 'owner',
+        repo: 'repo',
+        tree_sha: 'HEAD',
+        recursive: 'true',
+      });
+    });
+
+    it('refuses a truncated tree', async () => {
+      mockOctokitInstance.rest.git.getTree.mockResolvedValue({
+        data: { truncated: true, tree: [] },
+      });
+      await expect(provider.listFiles()).rejects.toThrow(/truncated/);
+    });
   });
 
   describe('readFile', () => {

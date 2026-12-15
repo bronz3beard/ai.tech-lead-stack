@@ -5,6 +5,12 @@ export interface CodeProvider {
   readFile(relativePath: string): Promise<string>;
 
   /**
+   * Every file path in the project, when the provider can list a project
+   * repository (GitHub). Absent on the toolbox's own file system.
+   */
+  listFiles?(): Promise<string[]>;
+
+  /**
    * Reads a specific skill or workflow file content.
    */
   readSkill(safeName: string, type?: 'skill' | 'workflow'): Promise<{ content: string; path: string } | null>;
