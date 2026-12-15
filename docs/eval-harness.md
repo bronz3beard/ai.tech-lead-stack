@@ -134,3 +134,62 @@ test.
 | Safeguards        | retries or budgets implemented under other names                                                   | a listed name that does not actually bound the input                                  |
 | Small-model class | small models outside the fixed patterns, and any model chosen at run time                          | a large model whose id contains a listed word                                         |
 | CI gate           | runners outside the fixed list                                                                     | the runner in a pull_request step need not be the one that runs the touchpoint's test |
+
+## Controls
+
+A control counts for a touchpoint only through a path or symbol join, never by
+being somewhere in the repository. A control that joins nothing (for example a
+CodeQL workflow) is listed with no touchpoint and never counts as coverage.
+
+| Rung       | Present for a code touchpoint when                                                                                                                                                                                                                                                                                                            | For a prompt                                                                                                                    |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `CL-TYPE`  | structured output or an embedding with a schema key, or a `.parse`/`.safeParse` of the call's own result in the same function (the whole file for a top-level call)                                                                                                                                                                           | a `validate*`, `lint*` or `check*` script whose text (one alias level, plus the `.sh` files it calls) names the prompt's folder |
+| `CL-TEST`  | a test file reaches the touchpoint's file through relative imports                                                                                                                                                                                                                                                                            | —                                                                                                                               |
+| `CL-GATE`  | a `.ai/hooks/*.json` hook whose `diffContains` glob matches the file and whose `action` is not `require-human-approve`; or the touchpoint has `CL-TEST` and a `pull_request` workflow step runs a test runner (`jest`, `vitest`, `node --test`, `playwright test`, `pnpm -r test`, `npm test`, `pnpm test`) after one level of script aliases | a `pull_request` workflow step runs that `CL-TYPE` script                                                                       |
+| `CL-EVAL`  | the entry file of a script whose key matches `eval` (for example `eval:local`) reaches the file by import; a touchpoint inside the entry file itself gets none                                                                                                                                                                                | an eval entry file names the prompt's folder in a string literal                                                                |
+| `CL-JUDGE` | the judge rule below                                                                                                                                                                                                                                                                                                                          | —                                                                                                                               |
+| `CL-HUMAN` | a hook with `require-human-approve` whose `diffContains` glob matches the file                                                                                                                                                                                                                                                                | —                                                                                                                               |
+
+`CL-CAPABILITY` has no detector in v1: permission rules live in user settings
+and tier ceilings are prose. The report lists it under "what I could not see".
+
+### The judge rule
+
+A code touchpoint in the entry file of a script whose key matches `eval` or
+`audit` is a **judge**. A judge counts as `CL-JUDGE` for a touchpoint only when
+all of these hold:
+
+1. `<root>/.ai/judge-calibration.json` parses and has a record whose `judgeFile`
+   is the judge's file and whose `guards` list the touchpoint's file:
+   `{ "version": 1, "records": [{ "judgeFile", "modelId", "labelsFile", "measuredAt", "guards": [...] }] }`.
+2. That record's `modelId` equals the model id written in the judge's code. A
+   judge whose model is chosen at run time (a flag, an env value, a resolver) is
+   "model id not pinned in code" and earns no control; there is no override.
+3. The script computes TPR and TNR from `labelsFile`, a JSONL file of
+   `{ "id": string, "human": boolean, "judge": boolean }` rows with at least one
+   human-positive and one human-negative row. The record holds no rates, so they
+   cannot be typed in.
+
+Otherwise the judge gives no control. The checks section has one P15 row per
+judge: its computed TPR and TNR, or why there are none
+(`model id not pinned in code`,
+`uncalibrated for <model id> (records exist for: …)`, or a labels file that is
+unreadable or lacks one of the two human classes). A touchpoint missing from the
+record's `guards` simply gets no control. P21 flags a judge that uses the same
+literal model id as a touchpoint it judges. A judge never counts as `CL-GATE`.
+
+### Sources
+
+| Source                                                                         | Read from (target root)                                | Adds                                                                                                                               |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `security-audit`, `technical-debt-auditor`, `clean-code`, `product-strategist` | latest `.ai/output/<skill>/<YYYY-MM-DD>/findings.json` | findings joined to the touchpoints of the same file                                                                                |
+| `ai-impact-baseline`                                                           | latest `.ai/output/ai-impact/<YYYY-MM-DD>/report.json` | one repo-level `aiImpact` node: no file join, no priority change ("correlation, not causation")                                    |
+| retro ledger                                                                   | `.dev-team/retro/entries/*.json`                       | `retroEntries` joined by `target` or `evidence[].path`; only `id`, `target`, `evidence[].path`, `status` are read, never free text |
+
+A findings file is parsed with the shared `findingsFileSchema`. A missing one is
+`not-run`, with the command to run (`/tls:security-audit`,
+`/tls:audit-tech-debt`, `/tls:clean-code-audit`,
+`/tls:strategy-target-evaluation`, `node scripts/ai-impact-baseline.mjs`, or
+`./.ai/rtk-run run ai-impact-baseline` where that script is absent); a file that
+does not parse is `invalid` and is not used (for ai-impact: no `aiImpact` node).
+No retro folder is `not-enabled`; invalid entries make it `partial`.
