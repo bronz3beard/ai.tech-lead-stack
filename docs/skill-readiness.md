@@ -1,10 +1,9 @@
 # Skills Readiness — What Changed and Why
 
-> **File location after manual install:**
-> `docs/designs/skills-readiness-README.md` This document explains the changes
-> introduced in PR #74 (Skills Readiness Pass). It is written for two audiences:
-> a developer who has never worked with this codebase before, and an AI agent
-> encountering these files for the first time.
+> A record of the changes introduced in PR #74 (Skills Readiness Pass), merged
+> on 2026-07-13 as `f735334`. It is written for two audiences: a developer who
+> has never worked with this codebase before, and an AI agent encountering these
+> files for the first time.
 
 ---
 
@@ -176,7 +175,7 @@ if the skill already had them.
 
 ## 4. The generate-skill-registry script
 
-**File:** `scripts/generate-skill-registry.ts` **Run with:**
+**File:** `packages/core/scripts/generate-skill-registry.ts` **Run with:**
 `npm run generate:registry`
 
 This is the most important piece of infrastructure for keeping documentation
@@ -286,7 +285,7 @@ in the PR and pasted the output.
 ### The `--check` flag
 
 ```bash
-npx tsx scripts/generate-skill-registry.ts --check
+pnpm run generate:registry --check
 ```
 
 In check mode, the script generates the manifest and skills table in memory and
