@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-14T17:21:55.687Z",
+  "generatedAt": "2026-12-14T18:04:49.105Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -286,6 +286,22 @@
       "emits": [],
       "surface": "internal",
       "cost": "~200 tokens"
+    },
+    {
+      "name": "eval-harness",
+      "phase": "review",
+      "kind": "report",
+      "domain": "eng",
+      "ownership": {
+        "drive": "human-ai",
+        "approve": "human"
+      },
+      "targets": ["local", "api", "subscription"],
+      "minModelClass": "small",
+      "consumes": [],
+      "emits": [],
+      "surface": "public",
+      "cost": "~709 tokens"
     },
     {
       "name": "feature-design-assistant",
@@ -1080,6 +1096,31 @@
     {
       "from": "dev-team-sub-pro",
       "to": "retro",
+      "type": "suggests"
+    },
+    {
+      "from": "eval-harness",
+      "to": "security-audit",
+      "type": "suggests"
+    },
+    {
+      "from": "eval-harness",
+      "to": "technical-debt-auditor",
+      "type": "suggests"
+    },
+    {
+      "from": "eval-harness",
+      "to": "clean-code",
+      "type": "suggests"
+    },
+    {
+      "from": "eval-harness",
+      "to": "product-strategist",
+      "type": "suggests"
+    },
+    {
+      "from": "eval-harness",
+      "to": "ai-impact-baseline",
       "type": "suggests"
     },
     {

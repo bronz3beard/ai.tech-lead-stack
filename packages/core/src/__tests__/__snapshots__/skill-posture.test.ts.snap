@@ -43,6 +43,7 @@ exports[`Skill Posture write-capable skills snapshots the write-capable set to a
   "dev-team-orchestrator",
   "dev-team-sub-max",
   "dev-team-sub-pro",
+  "eval-harness",
   "feature-design-assistant",
   "feature-orchestrator",
   "handover-prepare",

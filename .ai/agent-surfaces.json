@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-14T17:21:55.698Z",
+  "generatedAt": "2026-12-14T18:04:49.111Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -307,6 +307,23 @@
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": false
+    },
+    {
+      "name": "eval-harness",
+      "fetchName": "eval-harness",
+      "skill": "eval-harness",
+      "cost": "~709 tokens",
+      "costTokens": 665,
+      "domain": "eng",
+      "domainKey": "eng",
+      "description": "Finds where deterministic controls, evals and harnesses are missing around the AI in a JS/TS system. A script inventories every AI touchpoint (provider, local or cloud), detects the controls already there, joins the five audits' findings by file, scores each gap with fixed weights and recommends the lowest active control-ladder rung that closes it. Rules rank, not a model. Writes only under .ai/output/eval-harness/.",
+      "skillPath": ".ai/skills/eval-harness.md",
+      "workflowPath": null,
+      "surface": "public",
+      "modes": ["read-only", "write", "mcp"],
+      "kind": "report",
+      "mcpCallable": true,
+      "ideEligible": true
     },
     {
       "name": "feature-orchestrator",
