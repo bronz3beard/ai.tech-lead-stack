@@ -79,22 +79,24 @@ file this skill writes is under `<root>/.ai/output/eval-harness/<date>/`.
 ## Phase 2: Model passes (mode `full` only)
 
 Take the first five distinct `touchpointId`s from the `gaps` of
-`./.ai/rtk-run run eval-harness summary`. For each, one at a time:
+`./.ai/rtk-run run eval-harness summary [--root <dir>]`. For each, one at a
+time:
 
-1. `./.ai/rtk-run run eval-harness pass-prompt <touchpointId>` prints
-   `prompt: <file>`, the full path of `passes/<slug>.prompt.txt`.
+1. `./.ai/rtk-run run eval-harness pass-prompt <touchpointId> [--root <dir>]`
+   prints `prompt: <file>`, the full path of `passes/<slug>.prompt.txt`.
 2. Answer exactly that prompt as a plain completion in a **fresh context with no
    tool calls**, and save the raw answer beside it: the same path with
    `.answer.txt` in place of `.prompt.txt`. When `ollama` is available, use
    `ollama run <model> < <prompt file> > <answer file>` with those full paths:
    it has no tool interface (LR5). The report states for every pass that "the
    script cannot see whether the agent host used tools".
-3. `./.ai/rtk-run run eval-harness pass-wrap <touchpointId>` writes
-   `<slug>.json`. Never write or edit a pass file yourself.
+3. `./.ai/rtk-run run eval-harness pass-wrap <touchpointId> [--root <dir>]`
+   writes `<slug>.json`. Never write or edit a pass file yourself.
 
-Then run `./.ai/rtk-run run eval-harness merge`. On exit 1, answer each named
-prompt once more, `pass-wrap` it and `merge` again. A file that fails twice is
-dropped by the script: report it as dropped and never retry it.
+Then run `./.ai/rtk-run run eval-harness merge [--root <dir>]`. On exit 1,
+answer each named prompt once more, `pass-wrap` it and `merge` again. A file
+that fails twice is dropped by the script: report it as dropped and never retry
+it.
 
 ## Judges
 
