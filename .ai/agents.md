@@ -52,10 +52,12 @@ change — including your own — as unverified until proven otherwise.
 - **Small batches:** break implementation plans into the smallest
   independently-testable units. Never one big-bang commit.
 - **Verification over trust:** never assume AI-generated code is correct.
-  Run the `quality-gatekeeper` skill's checks for every change and paste
+  Run the `code-review-checklist` skill's checks for every change and paste
   the real output — not a description of it.
 - **Stack alignment (Diagnosis-First, not assumption-first):** don't assume
-  a stack. Inspect what's actually installed — `package.json`,
+  a stack. With MCP, call `discover_stack` once (languages, file counts
+  and manifests, from file names only). Without MCP, inspect what's
+  actually installed — `package.json`,
   `pyproject.toml`, `Cargo.toml`, `go.mod`, lockfiles, config files,
   whichever apply — and align every architectural decision to what you
   find in _this_ repo, not to training-data defaults or another project you
@@ -68,7 +70,7 @@ change — including your own — as unverified until proven otherwise.
 - [planning-expert](.ai/skills/planning-expert.md) — task analysis and implementation design.
 - [ask](.ai/skills/ask.md) — expert technical advisory and Q&A.
 - [feature-orchestrator](.ai/skills/feature-orchestrator.md) — three-phase engine, Research → Plan → Implement, for a single feature (chat-safe; IDE/autonomous-agent executes).
-- [quality-gatekeeper](.ai/skills/quality-gatekeeper.md) — CI-aligned code review.
+- [code-review-checklist](.ai/skills/code-review-checklist.md) — pre-PR code review (the `/tls:code-review` workflow).
 - [pr-automator](.ai/skills/pr-automator.md) — context-aware PR generation and creation via `gh` CLI.
 - [visual-verifier](.ai/skills/visual-verifier.md) — multi-platform smoke testing and media upload.
 - [vertical-slice-decomposer](.ai/skills/vertical-slice-decomposer.md) — story (+ design screenshots/Figma) → vertical slices → task-tracker-ready tasks (dark-release and mocking aware).
@@ -78,6 +80,7 @@ change — including your own — as unverified until proven otherwise.
 **MCP tools** (not skill files — called directly, distinct naming):
 
 - `verify_mission_alignment` — mandatory pre-flight compliance check (see Phase 0 above). Args: `{ agent, projectName }`.
+- `discover_stack` — the project's languages, file counts and manifests, from file names only (see Stack alignment above). Args: `{ root? }` (default: the MCP server's working directory).
 
 ---
 
