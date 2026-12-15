@@ -26,6 +26,6 @@ modes:
    - model: "<YOUR_MODEL_NAME>"
    - agent: "<YOUR_AGENT_NAME>"
 
-2. **Phase 1: Environment Discovery**: Identify the tech stack by reading root configuration files (e.g., package.json, pyproject.toml, go.mod, Cargo.toml, pom.xml, build.gradle) to understand architectural constraints.
+2. **Phase 1: Environment Discovery**: Call the MCP `discover_stack` tool once and use its result as the tech stack (reuse a result already in this conversation); never infer the stack by reading files. If the tool is missing, say so and stop.
 
 3. Follow its workflow to perform a structural health scan and identify ROI-prioritized cleanup tasks.
