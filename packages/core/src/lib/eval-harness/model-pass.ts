@@ -92,3 +92,40 @@ export function passPrompt({
     '',
   ].join('\n');
 }
+
+/** One pass file checked against the script's prompt: the pass, or why it
+ * cannot be merged. */
+export function passErrors(
+  graph: GraphFile,
+  file: { name: string; text: string }
+): { pass?: ModelPass; errors: string[] } {
+  let json: unknown;
+  try {
+    json = JSON.parse(file.text);
+  } catch (error) {
+    return { errors: [`not JSON: ${(error as Error).message}`] };
+  }
+  const parsed = modelPassSchema.safeParse(json);
+  if (!parsed.success)
+    return {
+      errors: parsed.error.issues.map(
+        (i) => `${i.path.join('.') || '(root)'}: ${i.message}`
+      ),
+    };
+  const pass = parsed.data;
+  const id = pass.touchpointId;
+  const target = passTargets(graph).find((t) => t.touchpointId === id);
+  if (!target) return { errors: [`${id} is not one of the top 5 touchpoints`] };
+  const errors = [];
+  if (file.name !== `${slugFor(id)}.json`)
+    errors.push(`the pass for ${id} must be named ${slugFor(id)}.json`);
+  if (pass.promptSha256 !== sha256(passPrompt({ graph, touchpointId: id })))
+    errors.push(
+      `promptSha256 is not the hash of the script's prompt for ${id}`
+    );
+  if (pass.whyNotDeterministic !== undefined && target.gap.deterministic)
+    errors.push(
+      `whyNotDeterministic: ${target.gap.requirement} is deterministic`
+    );
+  return errors.length ? { errors } : { pass, errors };
+}

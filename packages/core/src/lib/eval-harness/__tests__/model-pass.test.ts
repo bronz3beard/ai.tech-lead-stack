@@ -1,8 +1,10 @@
 import { buildGraph } from '../graph';
 import {
   modelPassSchema,
+  passErrors,
   passPrompt,
   passTargets,
+  sha256,
   slugFor,
 } from '../model-pass';
 import { ladderV1, touchpoint } from './fixtures/inputs';
@@ -102,5 +104,52 @@ describe('modelPassSchema', () => {
 
   it('accepts a valid pass', () => {
     expect(modelPassSchema.safeParse(pass).success).toBe(true);
+  });
+});
+
+const a = 'src/a.ts#generateText:1';
+const b = 'src/b.ts#generateText:1';
+const f = 'src/f.ts#generateText:1';
+/** A pass file for `id` answering the script's own prompt. */
+const pass = (id: string, over: object = {}) => ({
+  name: `${slugFor(id)}.json`,
+  text: JSON.stringify({
+    schemaVersion: 1,
+    touchpointId: id,
+    promptSha256: sha256(passPrompt({ graph, touchpointId: id })),
+    failureMode: `Model wording for ${id}.`,
+    ...over,
+  }),
+});
+
+describe('passErrors', () => {
+  it('accepts a pass that answers the script prompt', () => {
+    expect(passErrors(graph, pass(a))).toMatchObject({ errors: [] });
+    expect(passErrors(graph, pass(a)).pass?.touchpointId).toBe(a);
+  });
+
+  it.each([
+    ['a hash of another prompt', pass(a, { promptSha256: sha256('x') })],
+    [
+      'a touchpoint outside the top 5',
+      {
+        name: `${slugFor(f)}.json`,
+        text: JSON.stringify({ ...JSON.parse(pass(a).text), touchpointId: f }),
+      },
+    ],
+    [
+      'whyNotDeterministic on a deterministic gap',
+      pass(a, { whyNotDeterministic: 'x' }),
+    ],
+    [
+      'a file name of another touchpoint',
+      { ...pass(a), name: `${slugFor(b)}.json` },
+    ],
+    ['text that is not JSON', { ...pass(a), text: 'not json' }],
+    ['two lines', pass(a, { failureMode: 'two\nlines' })],
+  ])('rejects %s', (_label, bad) => {
+    const r = passErrors(graph, bad);
+    expect(r.pass).toBeUndefined();
+    expect(r.errors.length).toBeGreaterThan(0);
   });
 });
