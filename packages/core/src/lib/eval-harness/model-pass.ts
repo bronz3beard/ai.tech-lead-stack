@@ -127,6 +127,10 @@ export function passErrors(
     errors.push(
       `whyNotDeterministic: ${target.gap.requirement} is deterministic`
     );
+  if (pass.whyNotDeterministic === undefined && !target.gap.deterministic)
+    errors.push(
+      `whyNotDeterministic: required for ${target.gap.requirement}, which is not deterministic`
+    );
   return errors.length ? { errors } : { pass, errors };
 }
 

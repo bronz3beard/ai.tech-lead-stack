@@ -156,6 +156,29 @@ describe('passErrors', () => {
   });
 });
 
+describe('passErrors on a non-deterministic gap', () => {
+  const g = { ...graph, gaps: graph.gaps.filter((x) => !x.deterministic) };
+  const body = {
+    schemaVersion: 1,
+    touchpointId: a,
+    promptSha256: sha256(passPrompt({ graph: g, touchpointId: a })),
+    failureMode: 'Model wording.',
+  };
+  const file = (over: object) => ({
+    name: `${slugFor(a)}.json`,
+    text: JSON.stringify({ ...body, ...over }),
+  });
+
+  it('requires whyNotDeterministic, as the prompt asks', () => {
+    expect(passErrors(g, file({})).errors).toEqual([
+      'whyNotDeterministic: required for CL-JUDGE, which is not deterministic',
+    ]);
+    expect(passErrors(g, file({ whyNotDeterministic: 'x' })).errors).toEqual(
+      []
+    );
+  });
+});
+
 describe('mergePasses', () => {
   const merge = (files: { name: string; text: string }[], attempts = {}) =>
     mergePasses({ graph, files, attempts });
