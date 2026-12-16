@@ -80,6 +80,8 @@ describe('plan-contract validation', () => {
   describe('verification steps that wrap across lines', () => {
     // Prettier's proseWrap (and LLM output) can break a task paragraph right
     // after "Verification:", leaving the command on the next line.
+    // The task under test is task 2: task 1 is a compliant slice-first task, so
+    // the only productionEthos fatal a case can see is the Verification one.
     const planWithTask = (task: string) => `## Phase 0 - Stack Diagnosis
 
 Detected stack: Node.js (v22), Next.js (App Router), Prisma, Jest. I will follow
@@ -87,7 +89,10 @@ the existing \`src/lib/\` layout. \`npm run lint\` and \`npm test\` exist.
 
 ## Atomic Task List
 
-1. ${task}
+1. Write the test in \`src/lib/__tests__/currency.test.ts\` and run it. Expected
+   failure: Cannot find module '../currency'. Verification: \`npx jest currency\`
+   fails with that message.
+2. ${task}
 
 ## Risks & Verification
 
@@ -114,6 +119,140 @@ the existing \`src/lib/\` layout. \`npm run lint\` and \`npm test\` exist.
    correct in the browser.`;
 
       expect(verificationFatal(task)).toBeDefined();
+    });
+  });
+
+  describe('slice-first check', () => {
+    const RED = `Write the acceptance test in \`src/lib/__tests__/currency.test.ts\` and run it. Expected failure: Cannot find module '../currency', because the utility does not exist yet. Why <100 LOC: one test file. Verification: \`npx jest currency\` fails with that message.`;
+    const GREEN = `Add \`formatCurrency\` in \`src/lib/currency.ts\`. Why <100 LOC: one small function. Verification: \`npx jest currency\` passes.`;
+    const NO_LABEL = `Add the tests in \`src/lib/__tests__/currency.test.ts\`. Why <100 LOC: one test file. Verification: \`npx jest currency\` passes.`;
+    const DOCS = `Reword the install steps in \`docs/install.md\`. Why <100 LOC: prose only. Verification: \`npm run format:check\` passes.`;
+    const numbered = (tasks: string[]) =>
+      tasks.map((t, i) => `${i + 1}. ${t}`).join('\n');
+    const plan = (taskList: string, architecture = 'One utility.') =>
+      `## Phase 0 - Stack Diagnosis\n\nDetected stack: Node.js, TypeScript, Jest (package.json).\n\n## Architecture\n\n${architecture}\n\n## Atomic Task List\n\n${taskList}\n\n## Risks & Verification\n\n- Gate: \`npm test\` passes before the PR.\n`;
+    const sliceFirst = (markdown: string) =>
+      validatePlanContract(markdown).violations.filter(
+        (v) =>
+          v.pillar === 'productionEthos' && v.message.includes('slice-first')
+      );
+    const fatals = (markdown: string) =>
+      sliceFirst(markdown).filter((v) => v.severity === 'fatal');
+
+    it('(a) a first task without the label is fatal under productionEthos', () => {
+      const [first] = fatals(plan(numbered([NO_LABEL, GREEN])));
+      expect(first).toBeDefined();
+      expect(first.locus).toBe('Task 1');
+    });
+
+    it('(b) the second slice is checked too, and the violation names its task', () => {
+      const tasks = [`[S1] ${RED}`, GREEN, `[S2] ${NO_LABEL}`, GREEN];
+      expect(fatals(plan(numbered(tasks))).map((v) => v.locus)).toEqual([
+        'Task 3',
+      ]);
+    });
+
+    it('(c) a compliant plan has no fatal', () => {
+      const report = validatePlanContract(
+        plan(numbered([`[S1] ${RED}`, GREEN]))
+      );
+      expect(report.violations.filter((v) => v.severity === 'fatal')).toEqual(
+        []
+      );
+    });
+
+    it('(d) the exemption with documentation-only tasks gives one warn', () => {
+      const markdown = plan(
+        numbered([DOCS]),
+        'Behaviour change: none. Documentation only.'
+      );
+      const found = sliceFirst(markdown);
+      expect(found.map((v) => v.severity)).toEqual(['warn']);
+      expect(found[0].message).toContain('Documentation only');
+      expect(validatePlanContract(markdown).passesStructuralGate).toBe(true);
+    });
+
+    it('(e) the exemption with a task that names a code file is fatal', () => {
+      const markdown = plan(
+        numbered([GREEN]),
+        'Behaviour change: none. Just a rename.'
+      );
+      expect(fatals(markdown)).toHaveLength(1);
+    });
+
+    it('(f) DL-010 (test after code) fails the structural gate on this check', () => {
+      expect(fatals(getPlanBody('DL-010-test-after-code.md'))).toHaveLength(1);
+    });
+
+    it.each([
+      'DL-006-too-many-loc.md',
+      'DL-007-golden-pass.md',
+      'DL-009-tier-refusal.md',
+    ])('(g) %s still passes this check', (file) => {
+      expect(sliceFirst(getPlanBody(file))).toEqual([]);
+    });
+
+    it('(h) a task after a level-3 sub-heading is still validated', () => {
+      const taskList = `1. [S1] ${RED}\n\n### Follow-up\n\n2. Add \`formatCurrency\` in \`src/lib/currency.ts\`. Why <100 LOC: small.`;
+      const missing = validatePlanContract(plan(taskList)).violations.find(
+        (v) => v.locus === 'Task 2' && v.message.includes('Verification')
+      );
+      expect(missing).toBeDefined();
+    });
+
+    it('(i) a label that wraps across two lines is accepted', () => {
+      const wrapped = RED.replace('Expected failure:', 'Expected\n   failure:');
+      expect(sliceFirst(plan(numbered([`[S1] ${wrapped}`, GREEN])))).toEqual(
+        []
+      );
+    });
+
+    it('(j) an untagged task after a tagged one belongs to that slice', () => {
+      const tasks = [`[S1] ${RED}`, NO_LABEL, GREEN];
+      expect(sliceFirst(plan(numbered(tasks)))).toEqual([]);
+    });
+
+    it('(k) a slice-first task whose Verification runs no test is fatal', () => {
+      const noTestRun = RED.replace(
+        '`npx jest currency` fails',
+        '`npx tsc` fails'
+      );
+      const [first] = fatals(plan(numbered([`[S1] ${noTestRun}`, GREEN])));
+      expect(first?.message).toContain('runs a test');
+    });
+
+    it('(l) a generic expected failure is fatal', () => {
+      const generic = RED.replace(
+        /Expected failure: .*? yet\./,
+        'Expected failure: the test fails.'
+      );
+      const [first] = fatals(plan(numbered([`[S1] ${generic}`, GREEN])));
+      expect(first?.message).toContain('specific');
+    });
+  });
+
+  describe('defect-library README', () => {
+    const libraryDir = path.join(
+      __dirname,
+      ...Array<string>(6).fill('..'),
+      'defect-library'
+    );
+    const readme = fs.readFileSync(path.join(libraryDir, 'README.md'), 'utf-8');
+
+    it('README has a section for every case file', () => {
+      const ids = fs
+        .readdirSync(path.join(libraryDir, 'plans'))
+        .map((file) => /^(DL-\d+)-.*\.md$/.exec(file)?.[1])
+        .filter((id): id is string => Boolean(id));
+      const missing = ids.filter((id) => !readme.includes(`### ${id} `));
+      expect(ids.length).toBeGreaterThanOrEqual(10);
+      expect(missing).toEqual([]);
+    });
+
+    it('README names the slice-first check and its exemption line', () => {
+      expect(readme).toContain('slice-first');
+      expect(readme).toContain('Expected failure:');
+      expect(readme).toContain('Behaviour change: none');
     });
   });
 });
