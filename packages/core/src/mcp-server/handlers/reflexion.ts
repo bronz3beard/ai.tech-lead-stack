@@ -6,7 +6,7 @@ import { assessTask, enforceTier, type Tier } from '../../lib/ai/tier-policy.js'
 import { decrypt } from '../../lib/crypto.js';
 import { prisma } from '../../lib/prisma.js';
 import { reflexionStepTelemetry } from '../../lib/ai/reflexion/step-telemetry.js';
-import { telemetryService } from '../../lib/telemetry-service.js';
+import { mcpEventClient } from '../event-client.js';
 import { UserResolver } from '../user-resolver.js';
 
 export class ReflexionHandlers {
@@ -46,17 +46,17 @@ export class ReflexionHandlers {
       let revisionCounter = state.revision;
       const result = await resumeReflexion(runner, state, answers, cfg, (e) => {
         if ('revision' in e) revisionCounter = e.revision;
-        telemetryService
-          .recordEvent(
-            reflexionStepTelemetry({
-              event: e,
-              loopRunId: runId,
-              revision: revisionCounter,
-              intentPhase: state.intentPhase,
-              criticDegraded: runner.wasDegraded(),
-            })
-          )
-          .catch(() => {});
+        // The run was started by a tool call (reflexion_resume), never a prompt.
+        void mcpEventClient.send({
+          mcpMethod: 'tools/call',
+          params: reflexionStepTelemetry({
+            event: e,
+            loopRunId: runId,
+            revision: revisionCounter,
+            intentPhase: state.intentPhase,
+            criticDegraded: runner.wasDegraded(),
+          }),
+        });
       });
 
       const finalPass =
@@ -258,18 +258,18 @@ export class ReflexionHandlers {
         },
         (e) => {
           if ('revision' in e) revisionCounter = e.revision;
-          telemetryService
-            .recordEvent(
-              reflexionStepTelemetry({
-                event: e,
-                loopRunId: runId,
-                revision: revisionCounter,
-                intentPhase: initialState.intentPhase,
-                criticDegraded: runner.wasDegraded(),
-                projectName: project?.name,
-              })
-            )
-            .catch(() => {});
+          // The run was started by a tool call (reflexion_loop*), never a prompt.
+          void mcpEventClient.send({
+            mcpMethod: 'tools/call',
+            params: reflexionStepTelemetry({
+              event: e,
+              loopRunId: runId,
+              revision: revisionCounter,
+              intentPhase: initialState.intentPhase,
+              criticDegraded: runner.wasDegraded(),
+              projectName: project?.name,
+            }),
+          });
         },
         initialState
       ).catch((e) => {

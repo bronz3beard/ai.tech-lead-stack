@@ -25,6 +25,7 @@ const me = { id: 'me', role: 'DEVELOPER', email: 'me@example.com' };
 const TOKEN = 'tls_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG';
 const event = {
   eventId: '0b8e6f9e-6a4b-4c1e-9a43-3f0c1d2e4b5a',
+  mcpMethod: 'tools/call',
   skillName: 'plan-quick',
   kind: 'skill_invocation',
   duration: 1.2,
@@ -72,6 +73,8 @@ describe('POST /api/events', () => {
       userId: 'me',
       apiTokenId: 't1',
       clientEventId: event.eventId,
+      mcpMethod: 'tools/call',
+      invokedBy: 'agent',
       projectName: 'alpha',
       claimedProjectName: null,
     });

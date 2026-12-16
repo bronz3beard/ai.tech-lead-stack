@@ -1,10 +1,17 @@
 /**
  * @jest-environment node
  */
-import { IngestEventSchema, resolveIngestProject, stampIngestEvent } from '../event-ingest';
+import { IngestEventSchema, invokedByFor, resolveIngestProject, stampIngestEvent } from '../event-ingest';
 
 const EVENT_ID = '0b8e6f9e-6a4b-4c1e-9a43-3f0c1d2e4b5a';
-const base = { eventId: EVENT_ID, skillName: 'plan-quick', kind: 'skill_invocation', duration: 1.5, status: 'SUCCESS' };
+const base = {
+  eventId: EVENT_ID,
+  mcpMethod: 'tools/call',
+  skillName: 'plan-quick',
+  kind: 'skill_invocation',
+  duration: 1.5,
+  status: 'SUCCESS',
+};
 const caller = { userId: 'u1', userEmail: 'me@example.com', tokenId: 't1' };
 const mine = new Set(['alpha', 'my-repo']);
 
@@ -19,6 +26,10 @@ describe('IngestEventSchema', () => {
       expect(IngestEventSchema.safeParse({ ...base, [key]: 'HUMAN' }).success).toBe(false);
     },
   );
+
+  it.each([undefined, 'resources/read'])('refuses mcpMethod %p', (mcpMethod) => {
+    expect(IngestEventSchema.safeParse({ ...base, mcpMethod }).success).toBe(false);
+  });
 
   it('refuses an event id that is not a UUID', () => {
     expect(IngestEventSchema.safeParse({ ...base, eventId: 'retry-1' }).success).toBe(false);
@@ -47,14 +58,30 @@ describe('resolveIngestProject', () => {
   });
 });
 
+describe('invokedByFor', () => {
+  it.each([
+    [{ mcpMethod: 'prompts/get' }, 'user'],
+    // A prompt is user-controlled whatever else the sender says.
+    [{ mcpMethod: 'prompts/get', claimedUser: false }, 'user'],
+    [{ mcpMethod: 'tools/call' }, 'agent'],
+    [{ mcpMethod: 'tools/call', claimedUser: false }, 'agent'],
+    // A launcher's claim is kept apart from verified user starts.
+    [{ mcpMethod: 'tools/call', claimedUser: true }, 'unverified'],
+  ] as const)('%o is %s', (input, expected) => {
+    expect(invokedByFor(input)).toBe(expected);
+  });
+});
+
 describe('stampIngestEvent', () => {
   const stamp = (event: Record<string, unknown>) =>
     stampIngestEvent({ event: IngestEventSchema.parse({ ...base, ...event }), caller, accessibleProjects: mine });
 
   it('stamps the actor, user, origin and token from the credential', () => {
-    expect(stamp({ projectName: 'alpha' })).toMatchObject({
+    expect(stamp({ projectName: 'alpha', mcpMethod: 'prompts/get' })).toMatchObject({
       actorType: 'AGENT',
       origin: 'mcp',
+      mcpMethod: 'prompts/get',
+      invokedBy: 'user',
       userId: 'u1',
       apiTokenId: 't1',
       clientEventId: EVENT_ID,

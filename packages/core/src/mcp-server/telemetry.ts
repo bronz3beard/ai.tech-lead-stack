@@ -1,12 +1,11 @@
-import {
-  telemetryService,
-  type TelemetryKind,
-} from '../lib/telemetry-service';
+import type { McpMethod } from '../lib/ingest-event';
+import type { TelemetryKind } from '../lib/telemetry-service';
 import {
   isSkillTrace,
   normalizeProjectName,
   normalizeSkillName,
 } from '../lib/trace-utils';
+import { mcpEventClient } from './event-client';
 import { getGitContext } from './git-context';
 import { McpSession } from './session';
 import { UserResolver } from './user-resolver';
@@ -14,7 +13,10 @@ import { UserResolver } from './user-resolver';
 export interface TelemetryOverrides {
   userEmail?: string;
   userRole?: string;
-  actorType?: string | null;
+  /** The MCP request being served. Defaults to 'tools/call'. */
+  mcpMethod?: McpMethod;
+  /** A launcher file told the agent a person started this call (args.actorType USER). */
+  claimedUser?: boolean;
   autonomy?: string | null;
   loopRunId?: string | null;
   loopPhase?: string | null;
@@ -41,7 +43,7 @@ export interface ITelemetry {
 
 /**
  * Telemetry orchestration for MCP server.
- * Delegates actual recording to the unified TelemetryService.
+ * Sends each event to the dashboard API (event-client), which stamps who sent it.
  */
 export class Telemetry implements ITelemetry {
   private userResolver: UserResolver;
@@ -92,9 +94,12 @@ export class Telemetry implements ITelemetry {
       const duration = (Date.now() - startTime) / 1000;
 
       try {
-        if (telemetryService?.recordEvent) {
-          const { gitBranch, prNumber } = getGitContext();
-          await telemetryService.recordEvent({
+        const { gitBranch, prNumber } = getGitContext();
+        await mcpEventClient.send({
+          mcpMethod: overrides?.mcpMethod ?? 'tools/call',
+          claimedUser: overrides?.claimedUser,
+          // The dashboard stamps the user and the actor; userEmail is not sent.
+          params: {
             skillName,
             kind: overrides?.kind ?? 'skill_invocation',
             projectName: normalizedProject,
@@ -115,17 +120,15 @@ export class Telemetry implements ITelemetry {
               skillCost: skillCost || 'unknown',
               source: 'mcp',
             },
-            actorType: overrides?.actorType !== undefined ? overrides.actorType : 'AGENT',
-            autonomy: overrides?.autonomy !== undefined ? overrides.autonomy : 'DIRECTED',
+            autonomy:
+              overrides?.autonomy !== undefined
+                ? overrides.autonomy
+                : 'DIRECTED',
             loopRunId: overrides?.loopRunId,
             loopPhase: overrides?.loopPhase,
             teamRole: overrides?.teamRole,
-          });
-        } else {
-          console.error(
-            '[MCP Telemetry] telemetryService unavailable - skipping recording.'
-          );
-        }
+          },
+        });
       } catch (logError) {
         console.error(
           '[MCP Telemetry] Failed to delegate recording:',

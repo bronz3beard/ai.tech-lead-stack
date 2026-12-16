@@ -163,9 +163,14 @@ describe('MCP Server', () => {
       );
     });
 
-    it.each(['USER', 'HUMAN'])(
-      'never takes actorType (%s) or loopPhase from tool arguments',
-      async (actorType) => {
+    it.each([
+      // A launcher's USER is kept only as a claim (the dashboard marks it unverified).
+      ['USER', { claimedUser: true }],
+      ['HUMAN', {}],
+      ['AGENT', {}],
+    ])(
+      'never takes the actor (%s) or loopPhase from tool arguments',
+      async (actorType, expected) => {
         await handlers.handleGetSkill('get_skill', {
           skillName: 'test-skill',
           projectName: 'test-project',
@@ -175,8 +180,8 @@ describe('MCP Server', () => {
           loopPhase: 'scored',
         });
 
-        // withAnalytics records every MCP skill load as AGENT, and only the
-        // reflexion engine sets loopPhase (Evaluator Health reads it).
+        // The dashboard stamps the actor, and only the reflexion engine sets
+        // loopPhase (Evaluator Health reads it).
         expect(mockTelemetry.withAnalytics).toHaveBeenLastCalledWith(
           'test-skill',
           'test-project',
@@ -184,12 +189,12 @@ describe('MCP Server', () => {
           'test-agent',
           'unknown',
           expect.any(Function),
-          {}
+          expected
         );
       }
     );
 
-    it('should default teamRole to qa and actorType to AGENT for qa-handover-generator', async () => {
+    it('should default teamRole to qa for qa-handover-generator', async () => {
       mockFsService.readSkill.mockImplementation(async (skillName) => {
         if (skillName === 'qa-handover-generator') {
           return {
@@ -217,7 +222,6 @@ describe('MCP Server', () => {
         expect.any(Function),
         {
           teamRole: 'qa',
-          actorType: 'AGENT',
         }
       );
     });

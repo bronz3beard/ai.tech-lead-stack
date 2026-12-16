@@ -304,18 +304,19 @@ export class SkillHandlers {
       if (metaMatch) skillCost = metaMatch[1].trim();
 
       const overrides: {
-        actorType?: string | null;
+        claimedUser?: boolean;
         autonomy?: string | null;
         loopRunId?: string | null;
-        loopPhase?: string | null;
         teamRole?: string | null;
         sessionId?: string;
       } = {};
 
-      // Never from arguments: actorType (every MCP skill load is an agent's,
-      // withAnalytics records AGENT; the guards read args.actorType on their
-      // own) and loopPhase (only the reflexion engine sets it, and Evaluator
-      // Health counts it).
+      // Never from arguments: the actor (the dashboard stamps it; the guards
+      // read args.actorType on their own) and loopPhase (only the reflexion
+      // engine sets it, and Evaluator Health counts it). A launcher's
+      // `actorType: USER` is kept only as a claim the dashboard marks
+      // `unverified`: a tool call cannot prove a person started it.
+      if (args.actorType === 'USER') overrides.claimedUser = true;
       if (typeof args.autonomy === 'string') overrides.autonomy = args.autonomy;
       if (typeof args.loopRunId === 'string')
         overrides.loopRunId = args.loopRunId;
@@ -327,9 +328,6 @@ export class SkillHandlers {
       if (resolvedName === 'qa-handover-generator') {
         if (overrides.teamRole === undefined) {
           overrides.teamRole = 'qa';
-        }
-        if (overrides.actorType === undefined) {
-          overrides.actorType = 'AGENT';
         }
       }
 
