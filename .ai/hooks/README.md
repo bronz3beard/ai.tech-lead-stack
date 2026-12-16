@@ -64,6 +64,12 @@ them is not checked.
   `packages/core/src/mcp-server/handlers/codebase.ts`) checks only the target
   path of an `apply_patch` call. Edits made any other way (editor writes, shell
   commands, other tools) never reach it.
+- **`actorTypeNot` (`no-ai-approve-deploy`)** is checked only by the MCP skill
+  middleware (`packages/core/src/mcp-server/handlers/hooks.ts`), against the
+  call's `actorType` argument; a call without one counts as `USER`, so the guard
+  fires only when the caller declares another actor type.
+  `scripts/enforce-hooks.mjs` ignores this condition, so the guard never fires
+  at commit or in CI.
 - **`.ai/control-ladder.json` has no guard here.** Its entries in
   `.github/CODEOWNERS` require a code-owner review, and
   `.github/workflows/control-ladder.yml` checks every pull request into `main`.
