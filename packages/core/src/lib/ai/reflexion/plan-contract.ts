@@ -184,10 +184,12 @@ export function validatePlanContract(planMarkdown: string): PlanContractReport {
 
   if (tasksMatch) {
     const taskListContent = tasksMatch[1];
-    
+
     // Split by numbered list e.g., "1. ", "2. "
-    const taskChunks = taskListContent.split(/(?:^|\n)\d+\.\s+/).filter(c => c.trim().length > 0);
-    
+    const taskChunks = taskListContent
+      .split(/(?:^|\n)\d+\.\s+/)
+      .filter((c) => c.trim().length > 0);
+
     // Slice-first: a tag opens a slice and covers the untagged tasks after it;
     // a plan with no tags is one slice.
     let currentSlice: string | null = null;
@@ -220,21 +222,30 @@ export function validatePlanContract(planMarkdown: string): PlanContractReport {
       }
 
       // Extract file paths
-      const filePathsRegex = /(?:`([a-zA-Z0-9_\-\/\.]+\.(?:ts|tsx|js|py|jsx|css|scss|md|prisma))`)|\b([a-zA-Z0-9_\-\/\.]+\.(?:ts|tsx|js|py|jsx|css|scss|prisma))\b/gi;
-      const paths = [...chunk.matchAll(filePathsRegex)].map(m => m[1] || m[2]);
+      const filePathsRegex =
+        /(?:`([a-zA-Z0-9_\-/.]+\.(?:ts|tsx|js|py|jsx|css|scss|md|prisma))`)|\b([a-zA-Z0-9_\-/.]+\.(?:ts|tsx|js|py|jsx|css|scss|prisma))\b/gi;
+      const paths = [...chunk.matchAll(filePathsRegex)].map(
+        (m) => m[1] || m[2]
+      );
       // Remove duplicates and normalise
-      const uniquePaths = Array.from(new Set(paths.map(p => p.toLowerCase())));
+      const uniquePaths = Array.from(
+        new Set(paths.map((p) => p.toLowerCase()))
+      );
 
       if (uniquePaths.length >= 3) {
-        bigBangSignals.push(`Mentions >= 3 files: ${uniquePaths.slice(0,3).join(', ')}`);
+        bigBangSignals.push(
+          `Mentions >= 3 files: ${uniquePaths.slice(0, 3).join(', ')}`
+        );
       }
-      
+
       const andChaining = /(create|edit|modify|add)[^.]*? and /i.test(chunk);
       if (andChaining && uniquePaths.length >= 2) {
-         const hasTestFile = uniquePaths.some(p => p.includes('.test.') || p.includes('.spec.'));
-         if (!(uniquePaths.length === 2 && hasTestFile)) {
-             bigBangSignals.push(`Mentions "and" chaining file edits.`);
-         }
+        const hasTestFile = uniquePaths.some(
+          (p) => p.includes('.test.') || p.includes('.spec.')
+        );
+        if (!(uniquePaths.length === 2 && hasTestFile)) {
+          bigBangSignals.push(`Mentions "and" chaining file edits.`);
+        }
       }
 
       if (bigBangSignals.length > 0) {
@@ -251,24 +262,26 @@ export function validatePlanContract(planMarkdown: string): PlanContractReport {
         declaredLocClaim = true;
         // warn if it lacks concrete files
         if (uniquePaths.length === 0) {
-           violations.push({
-             pillar: 'atomicBatches',
-             severity: 'warn',
-             message: `Task ${taskIndex} claims <100 LOC but doesn't mention any concrete file scope.`,
-             locus: `Task ${taskIndex}`,
-           });
+          violations.push({
+            pillar: 'atomicBatches',
+            severity: 'warn',
+            message: `Task ${taskIndex} claims <100 LOC but doesn't mention any concrete file scope.`,
+            locus: `Task ${taskIndex}`,
+          });
         }
       }
 
       // Check components count
-      const componentsCount = (chunk.match(/components?\/[a-zA-Z0-9_]+/gi) || []).length;
+      const componentsCount = (
+        chunk.match(/components?\/[a-zA-Z0-9_]+/gi) || []
+      ).length;
       if (componentsCount >= 4 || /around \d{3,}\s+lines/i.test(chunk)) {
-         violations.push({
-           pillar: 'atomicBatches',
-           severity: 'warn',
-           message: `Task ${taskIndex} might exceed 100 LOC (creates 4+ components or explicitly mentions many lines).`,
-           locus: `Task ${taskIndex}`,
-         });
+        violations.push({
+          pillar: 'atomicBatches',
+          severity: 'warn',
+          message: `Task ${taskIndex} might exceed 100 LOC (creates 4+ components or explicitly mentions many lines).`,
+          locus: `Task ${taskIndex}`,
+        });
       }
 
       // Check Verification
