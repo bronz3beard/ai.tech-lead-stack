@@ -71,6 +71,38 @@ describe('POST /api/projects', () => {
     expect(project.update).not.toHaveBeenCalled();
   });
 
+  const uniqueClash = () => Object.assign(new Error('unique'), { code: 'P2002' });
+
+  it("returns the project when the create loses the race to the caller's own connect", async () => {
+    project.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'p1', ownerId: 'me' });
+    project.create.mockRejectedValue(uniqueClash());
+    project.update.mockResolvedValue({ id: 'p1', name: 'repo' });
+
+    expect((await connect()).status).toBe(200);
+  });
+
+  it("answers 409 when the create loses the race to another user's connect", async () => {
+    project.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'p1', ownerId: 'someone-else' });
+    project.create.mockRejectedValue(uniqueClash());
+    project.findFirst.mockResolvedValue(null);
+
+    expect((await connect()).status).toBe(409);
+  });
+
+  it("answers 409 when the owner's new name is taken by another project", async () => {
+    project.findUnique.mockResolvedValue({ id: 'p1', ownerId: 'me' });
+    project.update.mockRejectedValue(uniqueClash());
+
+    expect((await connect()).status).toBe(409);
+  });
+
+  it('answers 409 when the project name is taken by another repository', async () => {
+    project.findUnique.mockResolvedValue(null);
+    project.create.mockRejectedValue(uniqueClash());
+
+    expect((await connect()).status).toBe(409);
+  });
+
   it('never returns settings, which hold integration keys', async () => {
     project.findUnique.mockResolvedValue({ id: 'p1', ownerId: 'me' });
     project.update.mockResolvedValue({ id: 'p1' });
