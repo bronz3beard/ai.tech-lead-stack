@@ -79,7 +79,6 @@
     "test:gherkin": "node --test scripts/__tests__/validate-gherkin.test.mjs",
     "test:install": "node --test scripts/__tests__/install-*.test.mjs",
     "setup-browsers": "npx playwright install chromium",
-    "postinstall": "pnpm --filter @zenithfoundry/tech-lead-stack run db:generate",
     "format": "npx prettier --write \".ai/skills/*.md\" \"scripts/*.{js,mjs}\" \"README.md\" \"docs/**/*.md\"",
     "format:check": "npx prettier --check \".ai/skills/*.md\" \"scripts/*.{js,mjs}\" \"README.md\" \"docs/**/*.md\"",
     "lint": "npx markdownlint-cli \".ai/skills/*.md\"",
