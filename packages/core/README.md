@@ -106,10 +106,18 @@ matching API keys (for example `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`). See
 
 ## Usage metrics
 
-Add `DATABASE_URL` to `~/.tech-lead-stack/.env` and every skill and tool call is
-recorded. To see the results, run the web app against the same database:
-[Run it on your own machine](https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/web-app.md#run-it-on-your-own-machine).
-Without `DATABASE_URL`, nothing is recorded and everything else works.
+Run the web app
+([on your own machine](https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/web-app.md#run-it-on-your-own-machine)
+or hosted), create an agent token with **Send usage events** under Settings →
+Agent Tokens, and add both to `~/.tech-lead-stack/.env`:
+
+```bash
+TECH_LEAD_STACK_URL="https://<your dashboard>"   # http only for localhost
+TECH_LEAD_API_KEY="tls_..."
+```
+
+Every skill and tool call is then sent to the web app, which records who sent
+it. Without both, nothing is recorded and everything else works.
 
 ## Verify the package
 

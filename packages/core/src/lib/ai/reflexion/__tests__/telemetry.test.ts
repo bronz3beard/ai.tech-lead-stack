@@ -1,7 +1,8 @@
-jest.mock('../../../telemetry-service', () => {
+// Step events go to the dashboard API through the MCP event client.
+jest.mock('../../../../mcp-server/event-client', () => {
   return {
-    telemetryService: {
-      recordEvent: (...args: any[]) => (global as any).mockTelemetryFn(...args),
+    mcpEventClient: {
+      send: (...args: any[]) => (global as any).mockTelemetryFn(...args),
     },
   };
 });
@@ -32,11 +33,11 @@ jest.mock('../engine', () => ({
 
 describe('Telemetry Events', () => {
   it('emits proper actor telemetry per phase in MCP handlers', async () => {
-    // recordEvent is async in production, so the mock resolves like it does.
+    // send is async in production, so the mock resolves like it does.
     const withAnalytics = jest.fn().mockResolvedValue(null);
     (global as any).mockTelemetryFn = withAnalytics;
     const mockFs: any = {};
-    const mockTelemetry: any = { recordEvent: withAnalytics }; // We inject it to handlers to catch it directly.
+    const mockTelemetry: any = { send: withAnalytics }; // We inject it to handlers to catch it directly.
 
     const mockAlignment: any = {
       ensureAligned: jest.fn().mockResolvedValue(true),
@@ -60,28 +61,33 @@ describe('Telemetry Events', () => {
     expect(withAnalytics).toHaveBeenCalledTimes(3);
 
     // Check step 1: critique
-    expect(withAnalytics).toHaveBeenCalledWith(
-      expect.objectContaining({
+    // A reflexion run is started by a tool call, so every step is the model's.
+    expect(withAnalytics).toHaveBeenCalledWith({
+      mcpMethod: 'tools/call',
+      params: expect.objectContaining({
         loopPhase: 'critique',
         teamRole: 'critic',
-        actorType: 'AGENT',
         autonomy: 'AUTONOMOUS',
-      })
-    );
+      }),
+    });
 
     // Check step 2: adjudicate
     expect(withAnalytics).toHaveBeenCalledWith(
       expect.objectContaining({
-        loopPhase: 'adjudicate',
-        teamRole: 'adjudicator',
+        params: expect.objectContaining({
+          loopPhase: 'adjudicate',
+          teamRole: 'adjudicator',
+        }),
       })
     );
 
     // Check step 3: interview
     expect(withAnalytics).toHaveBeenCalledWith(
       expect.objectContaining({
-        loopPhase: 'interview',
-        teamRole: 'interviewer',
+        params: expect.objectContaining({
+          loopPhase: 'interview',
+          teamRole: 'interviewer',
+        }),
       })
     );
   });

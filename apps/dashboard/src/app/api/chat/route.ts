@@ -16,8 +16,8 @@ import {
 } from 'ai';
 import { getServerSession } from 'next-auth';
 import { NextResponse } from 'next/server';
-import { Telemetry } from '@zenithfoundry/tech-lead-stack/mcp-server/telemetry';
 import { telemetryService } from '@zenithfoundry/tech-lead-stack/telemetry-service';
+import { isSkillTrace, normalizeSkillName } from '@zenithfoundry/tech-lead-stack/trace-utils';
 import {
   CHAT_GUARD_INSTRUCTION,
   MAX_ANALYTICAL_STEPS,
@@ -323,8 +323,6 @@ export async function POST(req: Request) {
       existingMessageCount = existingChat?._count.messages ?? 0;
     }
 
-    const telemetry = new Telemetry();
-
     // Provider Initialization: Resolve GitHub token if needed
     let provider = skillsService as unknown as CodeProvider;
     if (project.githubFullName) {
@@ -461,25 +459,30 @@ export async function POST(req: Request) {
               return;
             }
 
-            const workflowContent = await telemetry.withAnalytics(
-              workflowName,
-              project.name,
-              // The model that will read the workflow; rotation may later switch it.
-              configs[0]?.modelId,
-              preferredProvider,
-              '~1000 tokens',
-              async () => {
-                 const content = await readWorkflow(workflowName);
-                 return content;
-              },
-              {
+            const loadStart = Date.now();
+            const workflowContent = await readWorkflow(workflowName);
+            // Recorded here, on the server, like this route's other events. The MCP
+            // Telemetry wrapper sends to the agent ingest API, which a web chat must not use.
+            if (!isSkillTrace(undefined, normalizeSkillName(workflowName))) {
+              await telemetryService.recordEvent({
+                skillName: workflowName,
+                kind: 'skill_invocation',
+                projectName: project.name,
+                // The model that will read the workflow; rotation may later switch it.
+                model: configs[0]?.modelId,
+                agent: preferredProvider,
+                duration: (Date.now() - loadStart) / 1000,
+                status: 'SUCCESS',
+                // Rough size (chars/4) of the workflow the model will read; no LLM call here.
+                promptTokens: Math.ceil((workflowContent?.length ?? 0) / 4),
+                completionTokens: 0,
                 userEmail: user.email ?? undefined,
-                userRole: user.role,
+                sessionId: currentChatId,
                 actorType: 'HUMAN',
                 autonomy: 'DIRECTED',
-                sessionId: currentChatId,
-              }
-            );
+                metadata: { skillCost: '~1000 tokens', source: 'web' },
+              });
+            }
 
             if (workflowContent) {
               finalSystemInstruction = `${SYSTEM_INSTRUCTION_WORKFLOW_PREFIX}\n\n${workflowContent}\n\nIMPORTANT: Execute the workflow via tool calls. ONCE ALL TOOLS FINISH, YOU MUST PROVIDE AN EXHAUSTIVE FINAL REPORT summarizing all findings and recommendations. DO NOT exit without a text-based finale report.\n\n${finalSystemInstruction}`;

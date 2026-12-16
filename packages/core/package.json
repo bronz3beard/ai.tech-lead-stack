@@ -31,6 +31,7 @@
     "./db": "./src/lib/prisma.ts",
     "./crypto": "./src/lib/crypto.ts",
     "./telemetry-service": "./src/lib/telemetry-service.ts",
+    "./ingest-event": "./src/lib/ingest-event.ts",
     "./trace-utils": "./src/lib/trace-utils.ts",
     "./mcp-server/*": "./src/mcp-server/*.ts"
   },

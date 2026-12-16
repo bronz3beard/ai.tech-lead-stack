@@ -124,6 +124,12 @@ model AnalyticsEvent {
   // A project name the sender gave that is not one of the user's projects. Kept out
   // of projectName, so the row never shows on that project's dashboards.
   claimedProjectName String?
+  // The MCP request behind an 'mcp' row, as OpenTelemetry's mcp.method.name names it:
+  // 'prompts/get' (the user picked the slash command) or 'tools/call' (the model).
+  mcpMethod          String?
+  // Who started the work: 'user', 'agent', or 'unverified' (a launcher file says a
+  // person did, which the server cannot check). Derived on the server.
+  invokedBy          String?
 
   user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
 
