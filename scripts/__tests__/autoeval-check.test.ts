@@ -73,4 +73,12 @@ describe('autoeval-check', () => {
     expect(exitCode).toBe(1);
   });
 
+  test('counts console.log only on lines the branch adds', () => {
+    const context = ' console.log(report);\n-console.log(old);\n';
+    fakeShell({ testsFail: false, diff: context });
+    expect(runAndReport().report.violations).toEqual([]);
+
+    fakeShell({ testsFail: false, diff: `${context}+console.log(debug);\n` });
+    expect(runAndReport().report.violations).toEqual(['Contains console.log']);
+  });
 });

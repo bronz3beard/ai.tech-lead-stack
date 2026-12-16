@@ -40,7 +40,16 @@ export function run() {
       results.violations.push('npm test failed');
     }
 
-    if (diff.includes('console.log')) {
+    // Only added lines: context and removed lines are not the branch's code.
+    const addsConsoleLog = diff
+      .split('\n')
+      .some(
+        (line) =>
+          line.startsWith('+') &&
+          !line.startsWith('+++') &&
+          line.includes('console.log')
+      );
+    if (addsConsoleLog) {
       results.score -= 25;
       results.violations.push('Contains console.log');
     }
