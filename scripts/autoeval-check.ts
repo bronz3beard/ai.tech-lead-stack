@@ -9,14 +9,20 @@ export function run() {
   );
 
   try {
+    let testsPassed = true;
     try {
       execSync('npm test', { stdio: 'ignore' });
     } catch {
-      // Non-blocking failure: allows the script to continue even if tests are missing
+      testsPassed = false;
     }
 
-    const diff = execSync('git diff main..HEAD').toString();
-    const diffFilesStr = execSync('git diff main..HEAD --name-only').toString();
+    // Three dots: only what the branch changed since it left main, so a branch
+    // behind main is not charged with main's newer files. --diff-filter=d drops
+    // files the branch deleted, which cannot be read.
+    const diff = execSync('git diff main...HEAD').toString();
+    const diffFilesStr = execSync(
+      'git diff --diff-filter=d --name-only main...HEAD'
+    ).toString();
     const modifiedFiles = diffFilesStr
       .split('\n')
       .map((f) => f.trim())
@@ -26,7 +32,13 @@ export function run() {
       score: 100,
       violations: [] as string[],
       passed: true,
+      testsPassed,
     };
+
+    if (!testsPassed) {
+      results.passed = false;
+      results.violations.push('npm test failed');
+    }
 
     if (diff.includes('console.log')) {
       results.score -= 25;
@@ -38,7 +50,10 @@ export function run() {
         continue;
       }
 
-      const content = fs.readFileSync(path.resolve(process.cwd(), file), 'utf-8');
+      const content = fs.readFileSync(
+        path.resolve(process.cwd(), file),
+        'utf-8'
+      );
       if (content.includes('Phase 0') || content.includes('Atomic Task List')) {
         const report = validatePlanContract(content);
         if (!report.passesStructuralGate) {
@@ -59,8 +74,9 @@ export function run() {
     console.log(JSON.stringify(results));
 
     process.exit(results.passed ? 0 : 1);
-  } catch (err: any) {
-    console.log(JSON.stringify({ error: err.message, passed: false }));
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.log(JSON.stringify({ error: message, passed: false }));
     process.exit(1);
   }
 }
