@@ -59,6 +59,33 @@ export function resolveIngestProject(
     : { projectName: null, claimedProjectName: normalized };
 }
 
+/**
+ * A slash command (prompt) already hands the agent its skill. When the agent then loads
+ * the same skill with `get_skills` anyway, that is not a second run, so it is not stored
+ * (owner's rule, 2026-12-16). The match uses only what the server stamped: the same
+ * user, the same skill, and a stored prompt at most this long before, by the server's clock.
+ */
+export const PROMPT_ECHO_WINDOW_MS = 30_000;
+
+/** Where to look for the prompt this row echoes, or null when the row can't be an echo. */
+export function promptEchoFilter({
+  row,
+  now,
+}: {
+  row: Prisma.AnalyticsEventUncheckedCreateInput;
+  now: Date;
+}): Prisma.AnalyticsEventWhereInput | null {
+  if (row.mcpMethod !== 'tools/call' || row.kind !== 'skill_invocation') return null;
+  if (!row.userId || !row.skillName) return null;
+  return {
+    userId: row.userId,
+    skillName: row.skillName,
+    kind: 'skill_invocation',
+    mcpMethod: 'prompts/get',
+    createdAt: { gte: new Date(now.getTime() - PROMPT_ECHO_WINDOW_MS) },
+  };
+}
+
 /** The row for one event sent with an agent token. Pure, so every stamped field is unit-tested. */
 export function stampIngestEvent({
   event,

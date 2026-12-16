@@ -120,15 +120,18 @@ the dashboard. An agent token lets it act for you instead. Create one under
 
 - **One project.** A token works on the one project you pick and nowhere else.
   The one exception is **Send usage events**, which covers every project you can
-  access (see [Usage events](#usage-events-sent-by-agents)).
+  access (see [Usage events](#usage-events-sent-by-agents)). The form says so
+  under **Project**, shows a note when you tick that scope, and the token list
+  marks such a token "Usage events: every project you can access".
 - **Scopes.** You pick what it may do: read the project's design system path,
   notify developers on Discord, create design-review sessions, or send usage
   events.
 - **Expiry.** 30, 90 or 365 days. No token lasts forever.
 
-The token starts with `tls_` and is shown once, when you create it. Copy it into
-the agent's environment and never into a prompt, a log or a commit. The agent
-sends it as `Authorization: Bearer <token>`.
+The token starts with `tls_` and is shown once, when you create it. **Copy**
+says "Copied" when it worked, and tells you to copy by hand when the browser
+refuses. Copy it into the agent's environment and never into a prompt, a log or
+a commit. The agent sends it as `Authorization: Bearer <token>`.
 
 A token acts as you, so it can never do more than you can. It stops working
 when:
@@ -214,10 +217,16 @@ agent to call `get_skills`.
 
 The MCP server serves every editor-eligible skill as a prompt. A prompt returns
 the launcher's steps and the skill together, and tells the agent the skill is
-already loaded, so it does not call `get_skills` for it again. The project comes
-from the folder the editor names (MCP roots), else the folder the server runs
-in. Every event also carries the editor's name and version from the MCP
-handshake, in `metadata.mcpClient`. Which editors give you `user` rows:
+already loaded, so it does not call `get_skills` for it again. If the agent
+loads it anyway, the dashboard does not store that load: a `get_skills` call for
+the same skill by the same user, up to 30 seconds after the prompt was stored,
+is the same run (`POST /api/events` answers
+`200 { ignored: "follows-prompt" }`). The match uses only what the server
+stamped, so it works when the prompt and the tool call come from two MCP server
+processes, as they do behind a gateway. The project comes from the folder the
+editor names (MCP roots), else the folder the server runs in. Every event also
+carries the editor's name and version from the MCP handshake, in
+`metadata.mcpClient`. Which editors give you `user` rows:
 
 | Editor                | Your slash commands                                                                                   | Recorded as             |
 | --------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------- |

@@ -7,7 +7,7 @@ jest.mock('@zenithfoundry/tech-lead-stack/db', () => ({
   prisma: {
     project: { findMany: jest.fn() },
     apiToken: { findUnique: jest.fn() },
-    analyticsEvent: { create: jest.fn() },
+    analyticsEvent: { create: jest.fn(), findFirst: jest.fn() },
     $queryRaw: jest.fn(),
   },
 }));
@@ -20,6 +20,7 @@ const session = getServerSession as jest.Mock;
 const findProjects = prisma.project.findMany as jest.Mock;
 const findToken = prisma.apiToken.findUnique as jest.Mock;
 const create = prisma.analyticsEvent.create as jest.Mock;
+const findPrompt = prisma.analyticsEvent.findFirst as jest.Mock;
 const countCall = prisma.$queryRaw as jest.Mock;
 const me = { id: 'me', role: 'DEVELOPER', email: 'me@example.com' };
 const TOKEN = 'tls_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG';
@@ -56,6 +57,7 @@ beforeEach(() => {
   findToken.mockResolvedValue(tokenRow(['EVENTS_WRITE']));
   findProjects.mockResolvedValue([{ name: 'Alpha' }]);
   create.mockResolvedValue({ id: 'e1' });
+  findPrompt.mockResolvedValue(null);
 });
 
 describe('POST /api/events', () => {
@@ -125,6 +127,35 @@ describe('POST /api/events', () => {
     create.mockRejectedValue(new Error('connection reset'));
 
     expect((await post(event)).status).toBe(503);
+  });
+});
+
+describe('POST /api/events: a get_skills load right after the slash command', () => {
+  it('stores nothing when the user picked the same skill as a prompt within 30 seconds', async () => {
+    findPrompt.mockResolvedValue({ id: 'prompt-row' });
+
+    const res = await post(event);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ignored: 'follows-prompt' });
+    expect(findPrompt.mock.calls[0][0].where).toMatchObject({
+      userId: 'me',
+      skillName: 'plan-quick',
+      mcpMethod: 'prompts/get',
+    });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('stores the load when there was no such prompt', async () => {
+    expect((await post(event)).status).toBe(201);
+    expect(create).toHaveBeenCalled();
+  });
+
+  it('always stores the prompt itself, without looking', async () => {
+    findPrompt.mockResolvedValue({ id: 'prompt-row' });
+
+    expect((await post({ ...event, mcpMethod: 'prompts/get' })).status).toBe(201);
+    expect(findPrompt).not.toHaveBeenCalled();
   });
 });
 
