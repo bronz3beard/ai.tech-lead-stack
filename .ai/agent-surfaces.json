@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-16T02:25:56.006Z",
+  "generatedAt": "2026-12-16T03:06:49.827Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -1174,6 +1174,23 @@
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
+    },
+    {
+      "name": "vertical-slice-template",
+      "fetchName": "vertical-slice-template",
+      "skill": "vertical-slice-template",
+      "cost": "~1850 tokens",
+      "costTokens": 1847,
+      "domain": "eng",
+      "domainKey": "eng",
+      "description": "The fixed template of one vertical slice and the layout of a slice-set file. The slicer renders every slice from it and the check-slice script compares every slice against it.",
+      "skillPath": ".ai/skills/vertical-slice-template.md",
+      "workflowPath": null,
+      "surface": "internal",
+      "modes": ["read-only"],
+      "kind": "policy",
+      "mcpCallable": false,
+      "ideEligible": false
     },
     {
       "name": "weekly-leadership-report",
