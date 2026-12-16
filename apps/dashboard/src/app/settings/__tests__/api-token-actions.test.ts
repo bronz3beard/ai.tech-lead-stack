@@ -14,7 +14,7 @@ jest.mock('@zenithfoundry/tech-lead-stack/db', () => ({
 import { getServerSession } from 'next-auth';
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 import { hashApiToken } from '@/lib/api-tokens';
-import { createApiToken } from '../api-token-actions';
+import { createApiToken, listApiTokens, revokeApiToken } from '../api-token-actions';
 
 const db = prisma as unknown as {
   project: { findFirst: jest.Mock };
@@ -65,5 +65,39 @@ describe('createApiToken', () => {
     expect(data).toMatchObject({ userId: 'me', projectId: 'p1', scopes: ['NOTIFY_DEVS'] });
     expect(data.expiresAt.getTime() - Date.now()).toBeGreaterThan(89 * 24 * 3600 * 1000);
     expect(select).not.toHaveProperty('tokenHash');
+  });
+});
+
+describe('listApiTokens', () => {
+  it("lists only the caller's active tokens, never their hashes", async () => {
+    db.apiToken.findMany.mockResolvedValue([]);
+
+    await listApiTokens();
+    const query = db.apiToken.findMany.mock.calls[0][0];
+
+    expect(query.where).toEqual({ userId: 'me', revokedAt: null });
+    expect(query.select).not.toHaveProperty('tokenHash');
+  });
+});
+
+describe('revokeApiToken', () => {
+  it("revokes only the caller's own token", async () => {
+    db.apiToken.updateMany.mockResolvedValue({ count: 1 });
+
+    expect(await revokeApiToken('t1')).toBe(true);
+    expect(db.apiToken.updateMany.mock.calls[0][0].where).toEqual({ id: 't1', userId: 'me', revokedAt: null });
+  });
+
+  it("answers false for another user's token, which the filter never matches", async () => {
+    db.apiToken.updateMany.mockResolvedValue({ count: 0 });
+
+    expect(await revokeApiToken('someone-elses')).toBe(false);
+  });
+
+  it('refuses a caller who is not signed in', async () => {
+    (getServerSession as jest.Mock).mockResolvedValue(null);
+
+    await expect(revokeApiToken('t1')).rejects.toThrow('Unauthorized');
+    expect(db.apiToken.updateMany).not.toHaveBeenCalled();
   });
 });

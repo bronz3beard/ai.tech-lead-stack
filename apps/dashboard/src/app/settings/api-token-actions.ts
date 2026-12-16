@@ -78,3 +78,32 @@ export async function createApiToken(input: unknown): Promise<CreateApiTokenResu
   revalidatePath('/settings');
   return { token, item };
 }
+
+/** The caller's own tokens that are not revoked, newest first. Expired ones stay listed so they can be revoked. */
+export async function listApiTokens(): Promise<ApiTokenListItem[]> {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) throw new Error('Unauthorized');
+
+  return prisma.apiToken.findMany({
+    where: { userId: session.user.id, revokedAt: null },
+    orderBy: { createdAt: 'desc' },
+    select: LIST_FIELDS,
+  });
+}
+
+/** Revokes one of the caller's own tokens. False when there was no such active token. */
+export async function revokeApiToken(id: unknown): Promise<boolean> {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) throw new Error('Unauthorized');
+
+  const parsed = z.string().min(1).safeParse(id);
+  if (!parsed.success) return false;
+
+  const { count } = await prisma.apiToken.updateMany({
+    where: { id: parsed.data, userId: session.user.id, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
+
+  revalidatePath('/settings');
+  return count === 1;
+}
