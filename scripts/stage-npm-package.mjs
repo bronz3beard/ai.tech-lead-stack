@@ -15,7 +15,8 @@
 import fs from 'fs';
 import { builtinModules } from 'module';
 import path from 'path';
-import { fileURLToPath, pathToFileURL } from 'url';
+import { fileURLToPath } from 'url';
+import { isMain } from './lib/is-main.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CORE = path.join(ROOT, 'packages/core');
@@ -118,7 +119,7 @@ function stage(outDir) {
   console.log(`Staged ${PUBLISHED_NAME}@${manifest.version} in ${outDir}`);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   try {
     stage(path.resolve(process.argv[2] ?? path.join(ROOT, '.tmp/npm-package')));
   } catch (err) {
