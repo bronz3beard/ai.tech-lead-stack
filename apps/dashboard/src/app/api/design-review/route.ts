@@ -9,6 +9,18 @@ import { sendDiscordNotification } from '@/lib/notifications/discord-webhook';
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 import { getServerSession } from 'next-auth';
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
+
+const OptionalLink = z.string().trim().max(2048).optional();
+
+const CreateReviewSchema = z.object({
+  projectId: z.string().min(1).max(64),
+  component: z.string().trim().min(1).max(200),
+  figmaUrl: OptionalLink,
+  chromaticBuildUrl: OptionalLink,
+  prUrl: OptionalLink,
+  initiatedBy: z.enum(['PM', 'DESIGNER', 'DEVELOPER']).optional(),
+});
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -125,7 +137,7 @@ export async function GET(req: Request) {
  * @desc Creates a new design review session. Internally this creates a Chat
  * record tagged with design-review metadata. Returns the new ReviewSession.
  *
- * @body `{ projectId, component, figmaUrl?, chromaticBuildUrl? }`
+ * @body `{ projectId, component, figmaUrl?, chromaticBuildUrl?, prUrl?, initiatedBy? }`
  */
 export async function POST(req: Request) {
   const session = await getServerSession(authOptions);
@@ -134,28 +146,21 @@ export async function POST(req: Request) {
   }
 
   try {
-    const { projectId, component, figmaUrl, chromaticBuildUrl, prUrl, initiatedBy } = (await req.json()) as {
-      projectId: string;
-      component: string;
-      figmaUrl?: string;
-      chromaticBuildUrl?: string;
-      prUrl?: string;
-      initiatedBy?: 'PM' | 'DESIGNER' | 'DEVELOPER';
-    };
-
-    if (!projectId || !component?.trim()) {
+    const parsed = CreateReviewSchema.safeParse(await req.json());
+    if (!parsed.success) {
       return NextResponse.json(
-        { message: 'projectId and component are required.' },
+        { message: 'projectId and component are required.', errors: parsed.error.flatten() },
         { status: 400 }
       );
     }
+    const { projectId, component, figmaUrl, chromaticBuildUrl, prUrl, initiatedBy } = parsed.data;
 
     const metadata: ReviewSessionMetadata = {
       reviewType: 'design-system-review',
-      component: component.trim(),
-      figmaUrl: figmaUrl?.trim() || undefined,
-      chromaticBuildUrl: chromaticBuildUrl?.trim() || undefined,
-      prUrl: prUrl?.trim() || undefined,
+      component,
+      figmaUrl: figmaUrl || undefined,
+      chromaticBuildUrl: chromaticBuildUrl || undefined,
+      prUrl: prUrl || undefined,
       initiatedBy: initiatedBy || 'PM',
       iteration: 1,
       status: 'IN_PROGRESS',
@@ -166,7 +171,7 @@ export async function POST(req: Request) {
       data: {
         userId: session.user.id,
         projectId,
-        title: `[DR] ${component.trim()}`,
+        title: `[DR] ${component}`,
         isCustomTitle: true,
         metadata: metadata as any,
       },
