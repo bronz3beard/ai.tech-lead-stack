@@ -288,8 +288,9 @@ flowchart LR
 ##### 5. Settings, design review and the skill editor
 
 Projects and Settings store app data in Postgres: projects, who can access them,
-your API keys (encrypted), and per-project model routing. Design review keeps
-review sessions in Postgres, reads Figma files through a proxy with the
+your API keys (encrypted), per-project model routing, and agent tokens (only a
+hash of each; see [Agent tokens](docs/web-app.md#agent-tokens)). Design review
+keeps review sessions in Postgres, reads Figma files through a proxy with the
 project's Figma key, and posts to the project's Discord webhook when a review is
 ready for the designer. Notify devs posts to a separate Discord webhook. The
 skill editor drafts new skills with your model. When you submit one, it opens a
@@ -297,7 +298,7 @@ draft pull request on this toolbox's own repo, not on your project.
 
 ```mermaid
 flowchart LR
-  settings["Projects · Settings<br/>api/projects · api/settings/*"]
+  settings["Projects · Settings<br/>api/projects · api/settings/*<br/>settings/api-token-actions.ts"]
   design["Design review<br/>api/design-review"]
   notify["Notify devs<br/>api/notify/devs"]
   skilled["Skill editor<br/>api/skills/chat · skills/actions.ts"]
@@ -307,7 +308,7 @@ flowchart LR
   ai["AI model providers"]
   tbrepo["Toolbox repo<br/>on GitHub"]
 
-  settings -->|"projects, access, encrypted<br/>API keys, model routing"| db
+  settings -->|"projects, access, encrypted<br/>API keys, model routing,<br/>agent token hashes"| db
   design -->|"review sessions"| db
   design -.->|"figma-proxy reads files"| figma
   design -->|"ready for designer"| discord

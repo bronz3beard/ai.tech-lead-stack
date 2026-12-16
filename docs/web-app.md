@@ -7,22 +7,22 @@ The repo provides a hosted web surface at
 **Note:** The website/chat surface is READ-ONLY and returns a plan plus a
 copy-paste IDE prompt; only the IDE/MCP surface edits code.
 
-| Route                              | Purpose                                  |
-| :--------------------------------- | :--------------------------------------- |
-| `/signin`                          | Sign in (GitHub, or email and password)  |
-| `/register`                        | Email sign-up for PM, designer or QA     |
-| `/chat`                            | Read-only advisory interface             |
-| `/dashboard`                       | Agentic Health telemetry                 |
-| `/reflexion`                       | Web frontend for the Reflexion loop      |
-| `/skills/roles`                    | Role definitions                         |
-| `/skills/solutioning`              | Collaborative solutioning interface      |
-| `/skills/aristotle`                | Socratic thinking partner                |
-| `/skills/new`                      | New skill scaffolding                    |
-| `/feature-development/discovery`   | Phase 0 Discovery interface              |
-| `/feature-development/in-progress` | Implementation tracker                   |
-| `/design-review`                   | Design system and PR review interface    |
-| `/onboarding`                      | Onboarding interface for new devs        |
-| `/settings`                        | API keys and Agent routing configuration |
+| Route                              | Purpose                                                |
+| :--------------------------------- | :----------------------------------------------------- |
+| `/signin`                          | Sign in (GitHub, or email and password)                |
+| `/register`                        | Email sign-up for PM, designer or QA                   |
+| `/chat`                            | Read-only advisory interface                           |
+| `/dashboard`                       | Agentic Health telemetry                               |
+| `/reflexion`                       | Web frontend for the Reflexion loop                    |
+| `/skills/roles`                    | Role definitions                                       |
+| `/skills/solutioning`              | Collaborative solutioning interface                    |
+| `/skills/aristotle`                | Socratic thinking partner                              |
+| `/skills/new`                      | New skill scaffolding                                  |
+| `/feature-development/discovery`   | Phase 0 Discovery interface                            |
+| `/feature-development/in-progress` | Implementation tracker                                 |
+| `/design-review`                   | Design system and PR review interface                  |
+| `/onboarding`                      | Onboarding interface for new devs                      |
+| `/settings`                        | API keys, agent tokens and Agent routing configuration |
 
 ## Run it on your own machine
 
@@ -101,6 +101,38 @@ serverless host such as Vercel. Whichever you pick:
    ```
 
 Point every MCP server whose usage you want to see at the same `DATABASE_URL`.
+
+## Agent tokens
+
+An agent that runs a workflow has no browser session, so it cannot sign in to
+the dashboard. An agent token lets it act for you instead. Create one under
+**Settings → Agent Tokens**:
+
+- **One project.** A token works on the one project you pick and nowhere else.
+- **Scopes.** You pick what it may do: read the project's design system path,
+  notify developers on Discord, or create design-review sessions.
+- **Expiry.** 30, 90 or 365 days. No token lasts forever.
+
+The token starts with `tls_` and is shown once, when you create it. Copy it into
+the agent's environment and never into a prompt, a log or a commit. The agent
+sends it as `Authorization: Bearer <token>`.
+
+A token acts as you, so it can never do more than you can. It stops working
+when:
+
+- it expires;
+- you revoke it in the same tab, effective from the agent's next request;
+- you lose access to its project.
+
+**Why the dashboard cannot show it again:** only a SHA-256 hash of the token is
+stored, plus its first 12 characters so you can tell your tokens apart. Someone
+who reads the database cannot use what they find. If you lose a token, revoke it
+and create a new one.
+
+Which calls accept a token: none yet. The three agent calls, reading project
+settings, notifying developers and creating a design review, follow in the
+second part of
+[#223](https://github.com/bronz3beard/ai.tech-lead-stack/issues/223).
 
 ## Aristotle: the page for one skill
 
