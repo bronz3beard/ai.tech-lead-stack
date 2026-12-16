@@ -3,6 +3,7 @@ import { authOptions } from '@/lib/auth';
 import { getServerSession } from 'next-auth';
 import { redirect } from 'next/navigation';
 import { getSettingsProjects } from './actions';
+import { listApiTokens } from './api-token-actions';
 
 export default async function SettingsPage() {
   const session = await getServerSession(authOptions);
@@ -11,7 +12,7 @@ export default async function SettingsPage() {
     redirect('/signin');
   }
 
-  const transformedProjects = await getSettingsProjects();
+  const [transformedProjects, apiTokens] = await Promise.all([getSettingsProjects(), listApiTokens()]);
 
   return (
     <div className="max-w-4xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
@@ -19,6 +20,7 @@ export default async function SettingsPage() {
       <SettingsPageClient
         role={session.user.role}
         projects={transformedProjects}
+        apiTokens={apiTokens}
       />
     </div>
   );
