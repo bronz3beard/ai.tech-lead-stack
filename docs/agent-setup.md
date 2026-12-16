@@ -79,7 +79,8 @@ STEP 5 - SET IT UP
    options that fit my answers: --gateway none if I don't want my gateway used, --no-rtk if I don't want RTK,
    --ide <names> to limit it to some apps. After my yes, run the same command with --yes instead of --dry-run.
 3. Keys and database: if my tier needs keys, or I want metrics, tell me which lines to fill in my settings file
-   (see RULES) and wait for "done". Metrics need DATABASE_URL set to the same database my web app uses.
+   (see RULES) and wait for "done". Metrics need TECH_LEAD_STACK_URL (my web app's address) and TECH_LEAD_API_KEY
+   (an agent token with "Send usage events" from the web app's Settings → Agent Tokens).
    If I chose a model on my own computer, the same file needs LOCAL_MODEL_ENDPOINT, LOCAL_MODEL_NAME and
    LOCAL_MODEL_CLASS. Work out the three values with me from LOCAL MODEL in FACTS: run ollama list if I use Ollama,
    otherwise ask me for the server's address and the model's exact name. These three are not secrets, so I may tell
@@ -168,9 +169,9 @@ path of my local clone of it. The command behind them is npx -y tech-lead-stack@
 its subcommands); it only reads my project and never pushes. Bring this up only if I ask about handovers, switching
 agents or resuming work. Never create, clone or push that repository for me: show me the commands in the handovers guide
 and let me run them.
-Usage metrics: every skill and tool use is recorded in the database named by DATABASE_URL. The web app's /dashboard
-reads the same database, so both must use the same one. Without DATABASE_URL nothing is recorded and everything else
-still works.
+Usage metrics: every skill and tool use is sent to the web app named by TECH_LEAD_STACK_URL, with the agent token in
+TECH_LEAD_API_KEY; the web app records who sent it and shows it on /dashboard. Without both nothing is recorded, the
+server says so once, and everything else still works. Never print the token or paste it into the chat.
 Gateways: a gateway such as slm-gate sits between your apps and the toolbox (slm-gate uses a small local model to shrink
 what's sent to your paid model). init puts the toolbox behind a gateway it finds, so its tools are listed once, under the
 gateway's name.
@@ -197,7 +198,7 @@ Commands: `npx -y tech-lead-stack@latest init`, `npx -y tech-lead-stack@latest d
 init options: `--yes`, `--dry-run`, `--ide`, `--gateway`, `--no-rtk`, `--no-project`. doctor options: `--json`.
 uninstall options: `--apply`. cleanup.sh options: `--global`, `--apply`.
 App names for --ide: `claude-code`, `claude-desktop`, `cursor`, `continue`, `gemini`, `cline`.
-Settings: `DATABASE_URL`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`, `OPENAI_API_KEY`,
+Settings: `DATABASE_URL`, `TECH_LEAD_STACK_URL`, `TECH_LEAD_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`, `OPENAI_API_KEY`,
 `LOCAL_MODEL_ENDPOINT`, `LOCAL_MODEL_NAME`, `LOCAL_MODEL_CLASS`, `DOWNSTREAM_MCP`, `TLS_ADAPTER`,
 `NEXT_PUBLIC_CHAT_HTML_PREVIEW`, `TLS_HANDOVER_STORE`.
 Toolbox tools: `list_skills`, `get_skills`, `get_skill`, `verify_mission_alignment`, `list_knowledge_items`,

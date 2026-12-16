@@ -100,7 +100,16 @@ serverless host such as Vercel. Whichever you pick:
    pnpm --filter @bronz3beard/tls-dashboard start
    ```
 
-Point every MCP server whose usage you want to see at the same `DATABASE_URL`.
+To see an MCP server's usage, give it this dashboard's address and an agent
+token with **Send usage events** (see [Agent tokens](#agent-tokens)) in
+`~/.tech-lead-stack/.env`:
+
+```bash
+TECH_LEAD_STACK_URL="https://<your dashboard>"   # http only for localhost
+TECH_LEAD_API_KEY="tls_..."
+```
+
+Without both, the MCP server records nothing and says so once on stderr.
 
 ## Agent tokens
 
@@ -179,6 +188,24 @@ answers `200 { "duplicate": true }`; a new event answers `201 { "id" }`. On
 What the server cannot check: the token counts, model name and skill name come
 from the sender. A token holder can only add rows as its own user, marked
 `AGENT`, to projects that user can access, and `apiTokenId` finds them all.
+
+**Who started the work.** Each event names the MCP request behind it
+(`mcpMethod`, the name OpenTelemetry uses for `mcp.method.name`), and the server
+turns that into `invokedBy`:
+
+| `mcpMethod`   | What it means                                                                                           | `invokedBy`  |
+| ------------- | ------------------------------------------------------------------------------------------------------- | ------------ |
+| `prompts/get` | You picked the slash command. MCP prompts are user-controlled: the editor sends this, the model cannot. | `user`       |
+| `tools/call`  | The model called a tool, and a launcher file said a person started it. Nothing can check that claim.    | `unverified` |
+| `tools/call`  | The model called a tool on its own.                                                                     | `agent`      |
+
+`unverified` is never counted as `user`. It comes from editors that do not show
+MCP prompts as slash commands, so their `/tls:` command is a file that asks the
+agent to call `get_skills`.
+
+The method is read by the MCP server on your machine, not by the dashboard. An
+agent that can run shell commands and read your token could post its own events;
+they still arrive as its own user and token, and `apiTokenId` finds them.
 
 ## Aristotle: the page for one skill
 
