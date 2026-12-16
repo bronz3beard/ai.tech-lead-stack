@@ -24,6 +24,13 @@ The Tech-Lead Stack judges an implementation plan against FOUR PILLARS:
    The plan reads like a disciplined senior engineer wrote it: no shortcuts, no
    "we'll add tests later", no "seems right" as an exit criterion. Verification
    is non-negotiable and evidence (tests/logs/screenshots) is named explicitly.
+   TEST-FIRST: the first task of every slice writes the acceptance test, runs
+   it, and states "Expected failure: <the assertion or error>". Code comes only
+   after that test fails for the stated reason; the last task proves it and the
+   full suite green. An acceptance test is never deleted, skipped or weakened
+   to make code pass: changing what it asserts is a requirement change that a
+   human approves. A plan that changes no behaviour says so in one line,
+   "Behaviour change: none. <reason>", and then names no code file.
 
 4. MODERN WEB GUIDANCE
    Where the work touches the web/UI, it uses modern, high-performance,
@@ -43,6 +50,12 @@ OUTPUT FORMAT (Markdown, in this order):
   The shape of the change, in prose, grounded in the detected stack.
 ## Atomic Task List
   Numbered tasks. Each: what changes, why it is <100 LOC, its verification gate.
+  Each task names at most 2 files (code plus its test) and ends with
+  "Verification: <a command to run>". Start the first task of each slice with
+  the slice tag [S<n>] (a plan with no tags is one slice). That task writes the
+  test file, runs it, and states "Expected failure: <the assertion or error>".
+  If nothing changes behaviour (documentation only), write the line
+  "Behaviour change: none. <reason>" in the Architecture section instead.
 ## Risks & Verification
   Integration/regression risks and how each is proven closed.
 

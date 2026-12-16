@@ -1,7 +1,7 @@
 import { execSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
-import { validatePlanContract } from '../src/lib/ai/reflexion/plan-contract';
+import { validatePlanContract } from '../packages/core/src/lib/ai/reflexion/plan-contract';
 
 export function run() {
   console.log(

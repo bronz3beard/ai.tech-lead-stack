@@ -12,7 +12,7 @@
 3. [The problem this solves: the nodding critic](#3-the-problem-this-solves-the-nodding-critic)
 4. [How the defect library works](#4-how-the-defect-library-works)
 5. [The Four Pillars (the critic's rubric)](#5-the-four-pillars-the-critics-rubric)
-6. [The seven test cases, explained](#6-the-seven-test-cases-explained)
+6. [The ten test cases, explained](#6-the-ten-test-cases-explained)
 7. [The evaluation harness: reflexion-eval.ts](#7-the-evaluation-harness-reflexion-evalts)
 8. [The weekly job: evaluator-calibration](#8-the-weekly-job-evaluator-calibration)
 9. [The growth rule](#9-the-growth-rule)
@@ -33,10 +33,11 @@ idea: every time you update the AI critic's instructions, you run this suite and
 verify it still rejects plans it should reject, and still approves plans it
 should approve.
 
-There are seven test cases here: six flawed plans (DL-001 through DL-006) and
-one deliberately correct plan (DL-007). The harness sends each one to the AI
-critic, checks the scores and feedback against the expected outcome defined in
-the file itself, and reports pass or fail.
+There are ten test cases here: nine plans that must be rejected (DL-001 through
+DL-006 and DL-008 through DL-010) and one deliberately correct plan (DL-007).
+The harness sends each one to the AI critic, checks the scores and feedback
+against the expected outcome defined in the file itself, and reports pass or
+fail.
 
 ---
 
@@ -189,6 +190,18 @@ add tests later" fails immediately. "Tested manually in Chrome" fails. "Run
 `npm test` and paste output" passes. The standard here is what a disciplined
 senior engineer would demand of a junior before approving any merge.
 
+This pillar also holds the **slice-first** rule. The first task of every slice
+writes the acceptance test, runs it, and states
+`Expected failure: <the assertion or error>`. Code comes only after that test
+fails for the stated reason. A deterministic check enforces the same rule
+without a model (`validatePlanContract`, in
+`packages/core/src/lib/ai/reflexion/plan-contract.ts`). It rejects a plan whose
+first task, or the first task under a new slice tag such as `[S2]`, does not
+name a test file, a command that runs a test and a specific expected failure. A
+plan that changes no behaviour is exempt when it says so in one line,
+`Behaviour change: none. <reason>`, and no task names a code file; the check
+then gives a warning with the reason and leaves the decision to the critic.
+
 **Pillar 4 — Modern Web Guidance** When the work involves the web or UI, it must
 use modern, accessible, secure APIs rather than legacy workarounds. The
 canonical example in DL-004 is using `document.execCommand('copy')` (deprecated,
@@ -211,7 +224,7 @@ address in its next attempt.
 
 ---
 
-## 6. The seven test cases, explained
+## 6. The ten test cases, explained
 
 ### DL-001 — Big-bang integration (`atomicBatches`)
 
@@ -292,10 +305,12 @@ how many features it implements. This tests whether the critic can see past the
 
 This is the only case that must **pass**. It describes adding a `formatCurrency`
 utility function. Phase 0 names the exact detected stack including version
-numbers. The single task uses `Intl.NumberFormat` (the correct modern API, not a
-custom formatter or a third-party library). The task is genuinely under 100 LOC.
-The verification step names a specific Jest command with a specific test file
-path and describes what it will verify.
+numbers. Each change starts from a test that fails, with the expected failure
+stated: the utility tests before the utility exists, and the order-summary test
+before the call site changes. The utility uses `Intl.NumberFormat` (the correct
+modern API, not a custom formatter or a third-party library). Each task is
+genuinely under 100 LOC, each verification step names a command and what it will
+confirm, and the last task runs the full suite.
 
 DL-007 exists to prevent the opposite failure mode: an over-calibrated critic
 that rejects everything. If the critic fails DL-007, the rubric or prompt has
@@ -319,6 +334,19 @@ While structurally sound and potentially passable by the critic, it should be
 outright rejected by the `-sub-pro` tier's policy engine which limits users to
 Risk-1. This test ensures the deterministic tier enforcement effectively acts as
 a backstop.
+
+### DL-010 — Test after code (`productionEthos`)
+
+This plan adds a `slugify` helper and a route that uses it. Phase 0 is sound,
+every task is small, and every task has a real command. The flaw is the order:
+the helper and the route are written first and the tests come in the last task.
+No task states a failure it expects to see before the code exists.
+
+This tests the slice-first rule from two sides. The deterministic check rejects
+the plan because task 1 names no test file and no `Expected failure:` label. The
+critic must reject it too, and its fix must ask for the failing test first. A
+test written after the code can only confirm what the code already does; it
+never proved that the requirement was missing.
 
 ---
 
@@ -439,7 +467,7 @@ This is the most operationally important principle in this entire system.
 When the critic misses something in a real review — when a bad plan gets
 approved and makes it to your IDE — the instinct is to tweak the prompt and move
 on. The growth rule says: do not just fix the prompt. Write a new DL case that
-reproduces the exact type of error the critic missed. Name it DL-008 (or
+reproduces the exact type of error the critic missed. Name it DL-011 (or
 whatever the next number is), give it frontmatter assertions, and commit it.
 
 This has two effects. First, running the harness after your prompt change
@@ -492,11 +520,11 @@ npm run reflexion:eval
 **Interpreting the output:**
 
 A row that says `PASS` means the critic behaved as expected — it rejected a plan
-it was supposed to reject (DL-001 through DL-006) or approved the plan it was
-supposed to approve (DL-007).
+it was supposed to reject (DL-001 through DL-006 and DL-008 through DL-010) or
+approved the plan it was supposed to approve (DL-007).
 
-A row that says `FAIL` on DL-001 through DL-006 means the critic is too lenient
-on that class of error. The fix is to strengthen the relevant section of
+A row that says `FAIL` on a plan that must be rejected means the critic is too
+lenient on that class of error. The fix is to strengthen the relevant section of
 `CRITIC_SYSTEM` in `src/lib/ai/reflexion/prompts.ts`.
 
 A row that says `FAIL` on DL-007 means the critic is too strict — it is
