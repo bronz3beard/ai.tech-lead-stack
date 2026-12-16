@@ -34,3 +34,25 @@ Guards map strongly to the ownership axis:
 - They prevent AI actors (`actorType != USER`) from self-approving high-risk actions like deployments or scaling.
 - They enforce strict phase transitions (e.g. `build` cannot proceed if the upstream specification KI is not `human-approved`).
 - They enforce protective boundaries around critical paths (auth, payments).
+
+## What each guard covers
+
+Each enforcement point sees only its own input. A change that reaches none of
+them is not checked.
+
+- **`scripts/enforce-hooks.mjs`** (`npm run validate:hooks`) sees only the
+  staged files (`git diff --cached --name-only`). It runs automatically in
+  `.husky/pre-commit` and in the CI "Check Hooks" step, but CI checks out a
+  clean tree with nothing staged, so in CI `diffContains` guards see no paths
+  and never fire. Automatic `diffContains` enforcement is therefore pre-commit
+  only (or a manual `npm run validate:hooks` with files staged), and
+  `git commit --no-verify` skips it. A guard with `diffContains` fires in every
+  phase, not only the phases in `appliesToPhase`.
+  `scripts/__tests__/enforce-hooks.test.mjs` proves which paths it blocks.
+- **The MCP `apply_patch` guard** (`handleApplyPatch` in
+  `packages/core/src/mcp-server/handlers/codebase.ts`) checks only the target
+  path of an `apply_patch` call. Edits made any other way (editor writes, shell
+  commands, other tools) never reach it.
+- **`.ai/control-ladder.json` has no guard here.** Its entries in
+  `.github/CODEOWNERS` require a code-owner review, and
+  `.github/workflows/control-ladder.yml` checks every pull request into `main`.
