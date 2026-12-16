@@ -1,4 +1,9 @@
-import { buildAnalyticsWhere, toTraceData } from '../analytics-service';
+import {
+  buildAnalyticsWhere,
+  NOT_TEST_ROWS,
+  parseLimitParam,
+  toTraceData,
+} from '../analytics-service';
 
 jest.mock('@zenithfoundry/tech-lead-stack/db', () => ({ prisma: {} }));
 
@@ -42,7 +47,17 @@ const row = (overrides: Partial<Row>): Row => ({
 
 describe('buildAnalyticsWhere', () => {
   it('applies no access restriction for an unrestricted (admin) scope', () => {
-    expect(buildAnalyticsWhere({ scope: null })).toEqual({});
+    expect(buildAnalyticsWhere({ scope: null })).toEqual({ AND: [NOT_TEST_ROWS] });
+  });
+
+  it('always excludes rows written by test runs, for every reader', () => {
+    expect(NOT_TEST_ROWS).toEqual({ environment: { not: 'test' } });
+    const where = buildAnalyticsWhere({
+      scope: { userId: 'u1', projectNames: [] },
+      projectName: 'alpha',
+      timeframe: 'week',
+    });
+    expect(where.AND).toContainEqual(NOT_TEST_ROWS);
   });
 
   it('limits a non-admin to their own events plus their accessible projects', () => {
@@ -52,6 +67,7 @@ describe('buildAnalyticsWhere', () => {
 
     expect(where).toEqual({
       AND: [
+        NOT_TEST_ROWS,
         {
           OR: [
             { userId: 'u1' },
@@ -67,7 +83,7 @@ describe('buildAnalyticsWhere', () => {
       scope: { userId: 'u1', projectNames: [] },
     });
 
-    expect(where).toEqual({ AND: [{ OR: [{ userId: 'u1' }] }] });
+    expect(where).toEqual({ AND: [NOT_TEST_ROWS, { OR: [{ userId: 'u1' }] }] });
   });
 
   it('keeps the access clause when a project outside the scope is requested', () => {
@@ -93,11 +109,13 @@ describe('buildAnalyticsWhere', () => {
       dateRange: { from },
     });
 
-    expect(where).toEqual({ AND: [{ createdAt: { gte: from } }] });
+    expect(where).toEqual({ AND: [NOT_TEST_ROWS, { createdAt: { gte: from } }] });
   });
 
   it('ignores an unknown timeframe', () => {
-    expect(buildAnalyticsWhere({ scope: null, timeframe: 'forever' })).toEqual({});
+    expect(buildAnalyticsWhere({ scope: null, timeframe: 'forever' })).toEqual({
+      AND: [NOT_TEST_ROWS],
+    });
   });
 });
 
@@ -131,5 +149,19 @@ describe('toTraceData', () => {
 
   it('reports a null cost as zero', () => {
     expect(toTraceData(row({ totalCost: null })).totalCost).toBe(0);
+  });
+});
+
+describe('parseLimitParam', () => {
+  it.each([
+    [undefined, { limit: undefined, timeframe: undefined }],
+    ['20', { limit: 20, timeframe: undefined }],
+    ['all', { limit: -1, timeframe: undefined }],
+    // Timeframe presets are not row counts: parseInt('1yr') once capped the load at 1 row.
+    ['1yr', { limit: undefined, timeframe: '1yr' }],
+    ['6mo', { limit: undefined, timeframe: '6mo' }],
+    ['week', { limit: undefined, timeframe: 'week' }],
+  ])('reads %p', (param, expected) => {
+    expect(parseLimitParam(param)).toEqual(expected);
   });
 });

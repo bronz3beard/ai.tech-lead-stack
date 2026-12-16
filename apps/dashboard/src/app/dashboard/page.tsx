@@ -5,6 +5,7 @@ import { loadAristotleMetrics } from '@/lib/aristotle/metrics-loader';
 import {
   DEFAULT_ANALYTICS_LIMIT,
   getAnalytics,
+  parseLimitParam,
   resolveAnalyticsScope,
   TIMEFRAME_PRESETS,
 } from '@/lib/analytics-service';
@@ -95,11 +96,7 @@ export default async function DashboardPage({
     : {};
   const dateRange = parseDateRange({ from, to });
   const filterByUser = view === 'me';
-  const parsedLimit =
-    limit === 'all' ? -1 : limit ? parseInt(limit, 10) : undefined;
-
-  const timeframe: string | undefined =
-    limit && !['10', '20', '50', '100'].includes(limit) ? limit : undefined;
+  const { limit: parsedLimit, timeframe } = parseLimitParam(limit);
 
   const accessUser = {
     id: resolvedUserId,

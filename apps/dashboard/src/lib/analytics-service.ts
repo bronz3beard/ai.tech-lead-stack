@@ -46,6 +46,20 @@ export const DEFAULT_ANALYTICS_LIMIT = 1000;
 /** Timeframe values getAnalytics applies; anything else is ignored. */
 export const TIMEFRAME_PRESETS = ['1yr', '6mo', '3mo', '1mo', 'week', 'day', 'today'];
 
+/**
+ * The dashboard's `limit` URL parameter is a row count (`20`, `all`) or a
+ * timeframe preset (`week`, `1yr`). Only digits are a count.
+ */
+export function parseLimitParam(param: string | undefined): {
+  limit: number | undefined;
+  timeframe: string | undefined;
+} {
+  if (!param) return { limit: undefined, timeframe: undefined };
+  if (param === 'all') return { limit: -1, timeframe: undefined };
+  if (/^\d+$/.test(param)) return { limit: Number(param), timeframe: undefined };
+  return { limit: undefined, timeframe: param };
+}
+
 /** Resolves what a signed-in user may read: unrestricted for admins, else own + accessible projects. */
 export async function resolveAnalyticsScope(user: {
   id: string;
@@ -97,9 +111,15 @@ function timeframeStart(timeframe: string | undefined, now = new Date()): Date |
   return fromDate;
 }
 
+/** Rows written by test runs (`environment: 'test'`) never count. */
+export const NOT_TEST_ROWS: Prisma.AnalyticsEventWhereInput = {
+  environment: { not: 'test' },
+};
+
 /**
  * Builds the AnalyticsEvent where-clause. Pure, so the access rules are unit-tested.
- * Every condition is AND-ed: access scope, "my activity", project, and time window.
+ * Every condition is AND-ed: no test rows, access scope, "my activity", project,
+ * and time window. The test-row filter is here so every reader applies it.
  */
 export function buildAnalyticsWhere(input: {
   scope: AnalyticsAccessScope;
@@ -110,7 +130,7 @@ export function buildAnalyticsWhere(input: {
   dateRange?: DateRange;
   now?: Date;
 }): Prisma.AnalyticsEventWhereInput {
-  const and: Prisma.AnalyticsEventWhereInput[] = [];
+  const and: Prisma.AnalyticsEventWhereInput[] = [NOT_TEST_ROWS];
 
   if (input.scope) {
     and.push({
@@ -147,7 +167,7 @@ export function buildAnalyticsWhere(input: {
     if (start) and.push({ createdAt: { gte: start } });
   }
 
-  return and.length > 0 ? { AND: and } : {};
+  return { AND: and };
 }
 
 type AnalyticsEventRow = Prisma.AnalyticsEventGetPayload<object>;
