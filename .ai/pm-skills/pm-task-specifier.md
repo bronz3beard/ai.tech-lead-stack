@@ -3,7 +3,7 @@ name: pm-task-specifier
 description:
   Draft high-fidelity technical specifications for new features. Focuses on data
   models, API contracts, and schema integrity.
-cost: ~550 tokens
+cost: ~600 tokens
 modes: [read-only, mcp]
 surface: public
 phase: specify
@@ -16,7 +16,7 @@ targets: [local, api, subscription]
 minModelClass: small
 consumes: [intent-brief]
 emits: [spec]
-suggests: [planning-expert, vertical-slice-decomposer]
+suggests: [planning-expert, vertical-slice-decomposer, solutioning-facilitator]
 policies:
   - user-sovereignty
   - diagnosis-first
@@ -66,5 +66,8 @@ policies:
 
 - **Deliver**: A "High-Fidelity Technical Spec" document for developer
   ingestion.
+- **For slicing**: a story meant for `vertical-slice-decomposer` goes through
+  `solutioning-facilitator` first. It writes the story in the story template
+  (`user-story-template`) and checks that it is complete.
 - **Ethos**: Precision over Narrative. A spec should be so clear that it
   requires zero "back-and-forth" with the developer.

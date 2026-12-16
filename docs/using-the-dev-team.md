@@ -324,7 +324,8 @@ same worktree. When the task reuses an approved plan, the lane file records its
 path and revision.
 
 **Phase 3 — Persona Execution.** Each role runs as a chain of existing skills:
-the planner uses `planning-expert` or `vertical-slice-decomposer`, the developer
+the planner uses `planning-expert` (fed by a slice-set from
+`vertical-slice-decomposer` when the story is not yet sliced), the developer
 implements, the reviewer runs `code-review-checklist` and `verification-auditor`
 with fresh eyes and pastes hard evidence, QA runs `visual-verifier` or
 `accessibility-auditor` for UI work. The Reviewer never sees the developer's

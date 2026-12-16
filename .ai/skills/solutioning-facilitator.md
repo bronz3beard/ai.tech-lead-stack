@@ -8,7 +8,7 @@ description: >
   session on a real user story/task, and keeps a precise, always-current running
   memory of every option, objection, spike, and decision so nothing is lost or
   re-litigated.
-cost: ~3750 tokens
+cost: ~4000 tokens
 modes: [read-only]
 surface: public
 category: Discover & Define
@@ -59,8 +59,9 @@ things:
 - **A code-connected agent** — your IDE agent (Cursor, Antigravity, Continue) or
   the Agent Chat, with the repo loaded. That lets it inspect the real code for
   feasibility, effort, and where the gap actually lives.
-- **The actual user story / task** — pasted in, or (in Agent Chat) pulled from
-  its ClickUp link. This is the anchor for the whole session.
+- **The actual user story / task** — pasted in, or pulled from its task link
+  when the agent has a tool that reads your tracker. This is the anchor for the
+  whole session.
 - **The designs, if any** — a Figma link for the Design role. In an IDE with the
   Figma MCP, the agent can pull the frames itself.
 
@@ -82,16 +83,16 @@ developer — inside an agent that has your repository loaded.
    must be connected to your codebase.
 2. Paste the **system prompt** below.
 3. Paste the **opening message** below.
-4. Paste the **user story / task** you are solutioning — copy it from ClickUp.
-   This is the anchor for the session.
+4. Paste the **user story / task** you are solutioning — copy it from your
+   tracker. This is the anchor for the session.
 5. _(Optional)_ Paste the task's **URL**.
 6. _(Optional)_ Paste the **Figma design URL** — or, in an IDE with the Figma
    MCP connected, let the agent pull the frames itself.
 7. Send the message and answer the interview one role at a time.
 
 > **v1, today:** this is a manual copy/paste flow — you bring the task text and
-> design link into the chat yourself. Auto-pulling the ClickUp task and Figma
-> designs from a URL inside Agent Chat is the next step.
+> design link into the chat yourself. Auto-pulling the task and the designs from
+> a URL is the next step.
 
 **Tips for the best session:**
 
@@ -147,9 +148,9 @@ Anchor the session on a specific user story or task. Expect the team to paste it
 in (they may also give a task URL and a design link). If no task has been
 provided, ask for it before exploring options — do not invent the requirement.
 
-If a ClickUp task URL is provided and you have a tool that reads ClickUp tasks,
-fetch it and use the real description and acceptance criteria. If a Figma link
-is provided and you have a tool that reads Figma (or a Figma MCP), pull the
+If a task URL is provided and you have a tool that reads that tracker, fetch it
+and use the real description and acceptance criteria. If a Figma link is
+provided and you have a tool that reads Figma (or a Figma MCP), pull the
 relevant frames for the Design role. If you have no such tool, work from what
 the team pasted.
 
@@ -255,15 +256,39 @@ Then offer to emit the take-away artifacts:
 
 - A Decision Record built from the DECISIONS section (what, why, who agreed),
   referencing the task.
-- A backlog-ready user story (INVEST) for the chosen slice, with its acceptance
-  criteria.
+- A backlog-ready user story (INVEST) for the chosen option, written from the
+  story template. Fetch `user-story-template` with `get_skill`; never write the
+  template from memory, and if you cannot fetch it, say so and ask the team to
+  paste it. Fill every section from the ledger: the story line, the problem,
+  every business rule with its examples, the open questions, the acceptance
+  criteria with ids in Given-When-Then, the verbatim copy, the design states,
+  the Definition of Done, the dependencies, the technical notes and what is out
+  of scope. The chosen option and the first slice go under Technical notes;
+  rejected options stay in the Decision Record. `Reference` holds the task's id
+  or URL, or `None` when it has neither.
+
+Check the story before it leaves the room:
+
+- IDE or MCP session: write the story to one Markdown file and run the
+  `check-story` tool: `./.ai/rtk-run run check-story <file>` (in the
+  tech-lead-stack checkout: `node scripts/check-story.mjs <file>`). Resolve
+  every gap it lists with the team, and report PASS only from the command's
+  output.
+- Read-only chat: apply the template's ten completeness rules by hand, list
+  every gap, say "story not checked by the script" and give the team the
+  command.
+
+A story with an open question is not a DECISION: answer the question in the
+room, or end in SPIKE. A complete story goes to `vertical-slice-decomposer`,
+which cuts it into slices.
 
 ## Recognized outcomes
 
 A solutioning session ends in exactly one of three states — say which one you
 have reached:
 
-- DECISION — a chosen option, a first slice, and acceptance criteria.
+- DECISION — a chosen option, a first slice, and acceptance criteria, written up
+  as a complete story.
 - SPIKE — the team does not know enough to choose, so agree a timeboxed research
   task with an owner and a question to answer. Do not let the team commit to
   build when they actually need to spike.
@@ -328,7 +353,7 @@ have them.
 >
 > > HERE]
 >
-> Task URL (optional): [PASTE CLICKUP URL OR REMOVE] Designs (optional): [PASTE
+> Task URL (optional): [PASTE TASK URL OR REMOVE] Designs (optional): [PASTE
 >
 > > FIGMA URL OR REMOVE]
 >

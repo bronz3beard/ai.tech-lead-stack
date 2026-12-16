@@ -30,6 +30,11 @@ const BUILDERS = [
 ];
 
 const SLICER = 'vertical-slice-decomposer';
+const FACILITATOR = 'solutioning-facilitator';
+/** The story template skill and the tool that checks a story against it. */
+const STORY_TEMPLATE = 'user-story-template';
+const STORY_CHECK = 'check-story';
+const PM_STORY_SKILLS = ['pm-story-augmenter', 'pm-task-specifier'];
 const TRACKER = /clickup/i;
 /** The slicer's old description; other workflows may still name a tracker. */
 const TRACKER_READY = /clickup-ready/i;
@@ -100,8 +105,39 @@ describe('chain contract', () => {
     });
   });
 
+  describe('facilitator:', () => {
+    const skill = () => readFlat('.ai', 'skills', `${FACILITATOR}.md`);
+
+    it('names no tracker', () => {
+      expect(skill()).not.toMatch(TRACKER);
+    });
+
+    it('emits the story from the template, checked, for the slicer', () => {
+      for (const term of [STORY_TEMPLATE, STORY_CHECK, SLICER]) {
+        expect(readSkill(FACILITATOR).body).toContain(`\`${term}\``);
+      }
+      expect(skill()).toContain('story not checked');
+    });
+  });
+
+  describe.each(PM_STORY_SKILLS)('%s:', (name) => {
+    it('sends a story meant for slicing through the facilitator', () => {
+      const file = path.join(REPO_ROOT, '.ai', 'pm-skills', `${name}.md`);
+      const parsed = matter(fs.readFileSync(file, 'utf-8'));
+      expect(parsed.data.suggests).toContain(FACILITATOR);
+      expect(flat(parsed.content)).toContain(`\`${STORY_TEMPLATE}\``);
+    });
+  });
+
   describe('slicer:', () => {
     const skill = () => readFlat('.ai', 'skills', `${SLICER}.md`);
+
+    it('checks the story against the template before it slices', () => {
+      for (const term of [STORY_TEMPLATE, STORY_CHECK, FACILITATOR]) {
+        expect(readSkill(SLICER).body).toContain(`\`${term}\``);
+      }
+      expect(skill()).toMatch(/accuracy warning/i);
+    });
 
     it('names no tracker in its skill or its workflow', () => {
       expect(skill()).not.toMatch(TRACKER);
@@ -195,6 +231,18 @@ describe('chain contract', () => {
         expect(diagram).toContain(term);
       }
       expect(page).not.toMatch(TRACKER_READY);
+    });
+
+    it('skills page explains the story contract', () => {
+      const page = readFlat('docs', 'skills.md');
+      for (const term of [
+        '## Story contract',
+        STORY_TEMPLATE,
+        STORY_CHECK,
+        'incomplete story',
+      ]) {
+        expect(page).toContain(term);
+      }
     });
 
     it('methodology names the contract, the cycle and the guard', () => {

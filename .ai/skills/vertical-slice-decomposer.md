@@ -11,7 +11,7 @@ description: >
   run, checks them against the repo's own merged history via the
   `slice-baseline` tool. Built for greenfield and (primarily) brownfield
   features under Trunk-Based Development.
-cost: ~5300 tokens
+cost: ~5450 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Plan & Harden
@@ -135,23 +135,27 @@ protected regions, not narrative.
     Developer names from it guide order and assignment in chat only — never copy
     them into the slice-set.
 
-## Phase 0.5: Input Classification & Spec Precondition
+## Phase 0.5: Story Completeness Gate
 
-- **Classify input:** is it a formalized `spec` or a raw story/intent-brief?
-  (Heuristics: per-touchpoint acceptance criteria present, contracts resolved,
-  states enumerated).
-- **If NOT a spec:** STOP and recommend running the `specify` phase first.
-  - **Primary:** `solutioning-facilitator` to converge business rules / open
-    questions and emit a spec (Decision Record + backlog-ready story).
-  - **Optional upstream:** the `design-requirements-to-architecture` workflow
-    (feature-design-assistant) to translate requirements into a technical spec.
-  - **Note:** Only pull in `ui-spec-generator` if UI skeleton components must be
-    scaffolded — it is NOT the spec source.
-- **Inline fallback:** If the user declines the upstream step, run an inline
-  "Spec Normalization" that produces the structured spec (touchpoints, states,
-  contracts, verbatim copy, enums) and **REQUIRE explicit user confirmation** of
-  that normalized spec before any slicing. _(A spec — or a confirmed
-  inline-normalized spec — is a hard precondition.)_
+- **Check the story** against the story template (`user-story-template`, fetched
+  with `get_skill`) before anything else.
+  - **IDE or MCP session:** run the `check-story` tool,
+    `./.ai/rtk-run run check-story <story file>` (in the tech-lead-stack
+    checkout: `node scripts/check-story.mjs <story file>`) and paste its output.
+  - **Read-only chat:** apply the template's ten completeness rules by hand and
+    say "story not checked by the script".
+- **Gaps stop the run.** List them and send the story to
+  `solutioning-facilitator`, which settles the business rules and open questions
+  and emits a complete story. (`design-requirements-to-architecture` can add a
+  technical spec; `ui-spec-generator` only scaffolds UI skeletons, it is not a
+  story source.)
+- **If the user chooses to continue anyway:** bring the story into the template
+  if it is not in it, get the user's explicit confirmation of that text, then
+  slice with an **accuracy warning**. Each gap the check lists becomes a
+  Grounding gap, numbered after the set's other gaps
+  (``- **G<n>** `story: <section or rule>`: accuracy warning: <the gap>``), and
+  every slice's `Source material:` ends with
+  `accuracy warning: sliced from an incomplete story (<the G ids>)`.
 
 ## Phase 1: Story Intake & The Slice Ledger
 
@@ -184,8 +188,10 @@ Build BEFORE slicing; reprint with the Ledger every turn.
 
 - **Rule:** every distinct touchpoint, copy string, enum value, URL, and
   truth-table row from the input becomes one row, numbered `R1`, `R2`, and so
-  on. No slicing may begin until the inventory is complete. Coverage is stated
-  once: each slice names the rows it covers in its `Covers:` line.
+  on. So does every business rule, acceptance criterion and feature-specific
+  Definition of Done item of the story. No slicing may begin until the inventory
+  is complete. Coverage is stated once: each slice names the rows it covers in
+  its `Covers:` line.
 
 ## Phase 2: Vertical Slicing Engine
 
@@ -281,7 +287,9 @@ per-slice Technical prompt.
    with `get_skill`. It is the single source of the slice template and of the
    slice-set layout. Never render a slice from memory.
 2. **Render every slice from it** (one slice = one block = <=2 days). Fill every
-   placeholder, then mark the slice `emitted` in the Ledger.
+   placeholder, then mark the slice `emitted` in the Ledger. `Story:` takes the
+   story's `Reference`, or its title when that is `None`. Work with no UI and no
+   API, such as a script or a job, is `Backend only`.
 3. **Pair every acceptance criterion with its test.** Each `AC<n>` gets one row
    under `## Acceptance tests` (the test file, and why the test fails before the
    code exists), and the Technical prompt's `Tests:` list names the same file. A

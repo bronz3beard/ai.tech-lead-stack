@@ -23,6 +23,7 @@ exports[`Skill Posture read-only skills snapshots the read-only set to a committ
   "solutioning-facilitator",
   "style-logic-exporter",
   "ui-spec-generator",
+  "user-story-template",
   "verification-auditor",
   "vertical-slice-template",
 ]
