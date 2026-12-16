@@ -27,7 +27,7 @@ describe('plan-contract validation', () => {
     const report = validatePlanContract(body);
 
     expect(report.passesStructuralGate).toBe(false);
-    
+
     // Should have a fatal error in atomicBatches
     const fatalAtomic = report.violations.find(
       (v) => v.pillar === 'atomicBatches' && v.severity === 'fatal'
@@ -40,7 +40,7 @@ describe('plan-contract validation', () => {
     const report = validatePlanContract(body);
 
     expect(report.passesStructuralGate).toBe(false);
-    
+
     const fatalGStack = report.violations.find(
       (v) => v.pillar === 'gstackDiagnosis' && v.severity === 'fatal'
     );
@@ -64,7 +64,10 @@ describe('plan-contract validation', () => {
     const report = validatePlanContract(body);
 
     const warnAtomic = report.violations.find(
-      (v) => v.pillar === 'atomicBatches' && v.severity === 'warn' && v.message.includes('100 LOC')
+      (v) =>
+        v.pillar === 'atomicBatches' &&
+        v.severity === 'warn' &&
+        v.message.includes('100 LOC')
     );
     expect(warnAtomic).toBeDefined();
   });
@@ -73,7 +76,9 @@ describe('plan-contract validation', () => {
     const body = getPlanBody('DL-007-golden-pass.md');
     const report = validatePlanContract(body);
 
-    expect(report.violations.filter(v => v.severity === 'fatal')).toHaveLength(0);
+    expect(
+      report.violations.filter((v) => v.severity === 'fatal')
+    ).toHaveLength(0);
     expect(report.passesStructuralGate).toBe(true);
   });
 

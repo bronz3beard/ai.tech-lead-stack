@@ -35,9 +35,17 @@ Call the `get_skills` tool before anything else:
 3. **Report Findings**: Summarize the detected component and branch to the developer.
 
 ### Step 2: Session Creation
-1. Call the Tech-Lead Stack API to create the session:
+1. Call the Tech-Lead Stack API to create the session. The call needs an agent
+   token for this project with the **Create design-review sessions** scope
+   (dashboard **Settings → Agent Tokens**) in the `TECH_LEAD_API_KEY` environment
+   variable. Read it only from the environment: never print it, write it to a
+   file, or ask the user to paste it into the chat. Pass the header on stdin
+   (`-H @-`, with the shell's built-in `printf`) so the token never appears in a
+   command line that other processes can list:
    ```bash
-   curl -X POST <TECH_LEAD_STACK_URL>/api/design-review \
+   printf 'Authorization: Bearer %s\n' "$TECH_LEAD_API_KEY" |
+     curl -s -w '\n%{http_code}\n' -X POST <TECH_LEAD_STACK_URL>/api/design-review \
+     -H @- \
      -H "Content-Type: application/json" \
      -d '{
        "projectId": "<PROJECT_ID>",
@@ -46,7 +54,13 @@ Call the `get_skills` tool before anything else:
        "initiatedBy": "DEVELOPER"
      }'
    ```
-2. Capture the `sessionId` from the response.
+2. On `201`, capture the `sessionId` from the response's `session.id`. On `429`,
+   wait the `Retry-After` seconds and retry once. When `TECH_LEAD_API_KEY` is unset
+   or the call answers `401` or `404`, stop and tell the developer the session was
+   **not** created. Give the status and its possible causes; the response does not
+   say which one applies. `401`: the token is missing, unknown, expired or revoked. `404`:
+   the project does not exist, the token is for another project or lacks the
+   scope, or its owner lost access to the project.
 
 ### Step 3: Trigger AI Audit
 1. Automatically transition to the `design-system-review` workflow using the new `sessionId`.

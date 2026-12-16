@@ -540,7 +540,7 @@ approve DL-007.
    someone who does not see the problem.
 4. Run `rtk run reflexion-eval --case DL-00N` to verify the harness can detect
    the flaw.
-5. Commit both the case file and the updated `report.json`.
+5. Commit the case file. `report.json` stays uncommitted: it is in `.gitignore`.
 
 ---
 

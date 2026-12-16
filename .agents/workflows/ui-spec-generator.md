@@ -61,12 +61,24 @@ Review the following files to understand the target project's architecture:
 Determine where new UI atom components should be created. Execute the following tiers **in order**, stopping at the first match:
 
 **Tier 1 — Project Settings (Highest Priority)**
-Query the Tech-Lead Stack API for the project's configured `designSystemPath`:
+Query the Tech-Lead Stack API for the project's configured `designSystemPath`. The
+call needs an agent token for this project with the **Read project settings**
+scope (dashboard **Settings → Agent Tokens**) in the `TECH_LEAD_API_KEY`
+environment variable. Read it only from the environment: never print it, write it
+to a file, or ask the user to paste it into the chat. Pass the header on stdin
+(`-H @-`, with the shell's built-in `printf`) so the token never appears in a
+command line that other processes can list:
 ```bash
-curl -s <TECH_LEAD_STACK_URL>/api/projects/<PROJECT_ID>/settings \
-  -H "Authorization: Bearer $TECH_LEAD_API_KEY"
+printf 'Authorization: Bearer %s\n' "$TECH_LEAD_API_KEY" |
+  curl -s -w '\n%{http_code}\n' -H @- <TECH_LEAD_STACK_URL>/api/projects/<PROJECT_ID>/settings
 ```
-If `settings.designSystemPath` is set (e.g. `libs/gilly-ui/src/components`), **use it directly**. Skip Tier 2 and Tier 3.
+If the response's `designSystemPath` is set (e.g. `libs/gilly-ui/src/components`), **use it directly**. Skip Tier 2 and Tier 3.
+On `429`, wait the `Retry-After` seconds and retry once. If `TECH_LEAD_API_KEY` is
+unset, or the call still fails, go on to Tier 2 and tell the PM Tier 1 was skipped,
+with the status and its possible causes; the response does not say which one
+applies. `401`: the token is missing, unknown, expired or revoked. `404`: the project does
+not exist, the token is for another project or lacks the scope, or its owner lost
+access to the project.
 
 **Tier 2 — Monorepo Auto-Detection**
 If no configured path, inspect the project root for monorepo signals:
@@ -143,20 +155,20 @@ git push -u origin feature/ui-spec-<feature-name>
    - **Note:** All Shadcn/Radix components have already been added and installed. The developer only needs to run `pnpm install` (or the project's package manager) to sync their local `node_modules`.
    - The data wiring required to make the skeleton fully functional (API calls, Prisma queries, React Query hooks, form actions, etc.).
 2. Hit the Tech-Lead Stack API to notify the developers that the branch is ready.
-   The endpoint accepts only a signed-in dashboard user with access to the project.
-   Call it only if the user has already given you the path of a curl cookie file for
-   the dashboard; read the session from that file and never put a session token on
-   the command line or ask the user to paste one:
+   The call needs an agent token for this project with the **Notify developers**
+   scope in `TECH_LEAD_API_KEY`, read only from the environment and passed on stdin
+   as in step 1c:
    ```bash
-   curl -X POST <TECH_LEAD_STACK_URL>/api/notify/devs \
+   printf 'Authorization: Bearer %s\n' "$TECH_LEAD_API_KEY" |
+     curl -s -w '\n%{http_code}\n' -X POST <TECH_LEAD_STACK_URL>/api/notify/devs \
+     -H @- \
      -H "Content-Type: application/json" \
-     -b <PATH_TO_DASHBOARD_COOKIE_FILE> \
      -d '{"projectId": "<YOUR_PROJECT_ID>", "branchName": "feature/ui-spec-<feature-name>", "message": "UI Spec generated for <feature-name>. Components at: <resolved-component-path>/<feature>/"}'
    ```
-   With no cookie file, when the call answers `401`, `404` or `502`, or when it
-   answers `"success": false` (no dev webhook configured), do not retry:
-   tell the PM the developers were **not** notified, and give them the branch name
-   to pass on.
+   On `429`, wait the `Retry-After` seconds and retry once. When `TECH_LEAD_API_KEY`
+   is unset, when the call answers `401`, `404` or `502`, or when it answers
+   `"success": false` (no dev webhook configured), do not retry: tell the PM the
+   developers were **not** notified, and give them the branch name to pass on.
 
 ---
 **Completion:** Summarize the operation for the PM in the chat, including:

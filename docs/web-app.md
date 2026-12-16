@@ -129,10 +129,25 @@ stored, plus its first 12 characters so you can tell your tokens apart. Someone
 who reads the database cannot use what they find. If you lose a token, revoke it
 and create a new one.
 
-Which calls accept a token: none yet. The three agent calls, reading project
-settings, notifying developers and creating a design review, follow in the
-second part of
-[#223](https://github.com/bronz3beard/ai.tech-lead-stack/issues/223).
+Three calls accept a token, each only with its scope and only for the token's
+project. A token for another project, or without the scope, gets `404`, the same
+answer as a project that does not exist:
+
+| Call                              | Scope                         | Used by                                                      |
+| --------------------------------- | ----------------------------- | ------------------------------------------------------------ |
+| `GET /api/projects/<id>/settings` | Read project settings         | `ui-spec-generator` step 1c; returns only `designSystemPath` |
+| `POST /api/notify/devs`           | Notify developers on Discord  | `ui-spec-generator` step 5                                   |
+| `POST /api/design-review`         | Create design-review sessions | `pr-design-review-init` step 2; the review belongs to you    |
+
+Every other call needs a browser session, including changing project settings
+and reading, updating or deleting a design review. The workflows read the token
+from the `TECH_LEAD_API_KEY` environment variable.
+
+**Rate limit:** 60 calls a minute per token. The 61st call in a minute gets
+`429` with a `Retry-After` header giving the seconds until the minute ends.
+Calls from a browser session are not counted. The count is kept in the database
+in one atomic update, so calls that arrive together cannot slip past it and
+several dashboard servers share it.
 
 ## Aristotle: the page for one skill
 

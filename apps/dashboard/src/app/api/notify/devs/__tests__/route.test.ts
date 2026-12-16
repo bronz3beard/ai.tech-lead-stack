@@ -6,7 +6,7 @@ jest.mock('next/server', () => ({
 jest.mock('next-auth', () => ({ __esModule: true, default: jest.fn(), getServerSession: jest.fn() }));
 jest.mock('@/lib/auth', () => ({ authOptions: {} }));
 jest.mock('@zenithfoundry/tech-lead-stack/db', () => ({
-  prisma: { project: { findFirst: jest.fn() } },
+  prisma: { project: { findFirst: jest.fn() }, apiToken: { findUnique: jest.fn() }, $queryRaw: jest.fn() },
 }));
 
 import { POST } from '../route';
@@ -15,7 +15,20 @@ import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 
 const findFirst = prisma.project.findFirst as jest.Mock;
 const fetchMock = jest.fn();
-const notify = (body: unknown) => POST({ json: async () => body } as unknown as Request);
+const notify = (body: unknown, authorization?: string) =>
+  POST({
+    headers: { get: (name: string) => (name === 'authorization' ? (authorization ?? null) : null) },
+    json: async () => body,
+  } as unknown as Request);
+const TOKEN = 'tls_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG';
+const tokenRow = (scopes: string[]) => ({
+  id: 't1',
+  projectId: 'p1',
+  scopes,
+  expiresAt: new Date(Date.now() + 60_000),
+  revokedAt: null,
+  user: { id: 'me', role: 'DEVELOPER', email: 'me@example.com' },
+});
 const valid = { projectId: 'p1', branchName: 'feature/x' };
 const HOOK = 'https://discord.com/api/webhooks/1/token';
 
@@ -26,6 +39,7 @@ describe('POST /api/notify/devs', () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
     global.fetch = fetchMock as unknown as typeof fetch;
     (getServerSession as jest.Mock).mockResolvedValue({ user: { id: 'me', role: 'DEVELOPER', email: 'me@example.com' } });
+    (prisma.$queryRaw as jest.Mock).mockResolvedValue([{ windowCount: 1, retryAfter: 60 }]);
   });
 
   it('refuses a caller who is not signed in, before reading the project', async () => {
@@ -81,5 +95,26 @@ describe('POST /api/notify/devs', () => {
 
   it('rejects a message longer than Discord accepts', async () => {
     expect((await notify({ ...valid, message: 'x'.repeat(2001) })).status).toBe(400);
+  });
+
+  it('posts for an agent token with NOTIFY_DEVS, checking its user still has access', async () => {
+    (prisma.apiToken.findUnique as jest.Mock).mockResolvedValue(tokenRow(['NOTIFY_DEVS']));
+    findFirst.mockResolvedValue({ name: 'repo', settings: { discordDevWebhookUrl: HOOK } });
+    fetchMock.mockResolvedValue({ ok: true });
+
+    expect((await notify(valid, `Bearer ${TOKEN}`)).status).toBe(200);
+    expect(findFirst.mock.calls[0][0].where).toEqual({
+      id: 'p1',
+      OR: [{ ownerId: 'me' }, { accessGrants: { some: { userId: 'me' } } }],
+    });
+    expect(getServerSession).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 to a token with another scope, and posts nothing', async () => {
+    (prisma.apiToken.findUnique as jest.Mock).mockResolvedValue(tokenRow(['PROJECT_SETTINGS_READ']));
+
+    expect((await notify(valid, `Bearer ${TOKEN}`)).status).toBe(404);
+    expect(findFirst).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
