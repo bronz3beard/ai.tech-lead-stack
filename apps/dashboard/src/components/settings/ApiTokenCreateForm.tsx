@@ -6,7 +6,14 @@ import { createApiToken, type ApiTokenListItem } from '@/app/settings/api-token-
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { API_TOKEN_EXPIRY_DAYS, API_TOKEN_SCOPE_LABELS, DEFAULT_API_TOKEN_EXPIRY_DAYS } from '@/lib/api-token-options';
+import {
+  ALL_PROJECTS_NOTE,
+  ALL_PROJECT_SCOPES,
+  API_TOKEN_EXPIRY_DAYS,
+  API_TOKEN_SCOPE_LABELS,
+  DEFAULT_API_TOKEN_EXPIRY_DAYS,
+  PROJECT_HINT,
+} from '@/lib/api-token-options';
 
 const SELECT_CLASS =
   'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring';
@@ -54,10 +61,18 @@ export default function ApiTokenCreateForm({ projects, onCreated }: ApiTokenCrea
       </div>
       <div className="space-y-1">
         <Label htmlFor="token-project">Project</Label>
-        <select id="token-project" name="projectId" required className={SELECT_CLASS} defaultValue="">
+        <select
+          id="token-project"
+          name="projectId"
+          required
+          className={SELECT_CLASS}
+          defaultValue=""
+          aria-describedby="token-project-hint"
+        >
           <option value="" disabled>Choose a project</option>
           {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
+        <p id="token-project-hint" className="text-xs text-muted-foreground">{PROJECT_HINT}</p>
       </div>
       <fieldset className="space-y-1">
         <legend className="text-sm font-medium">Scopes</legend>
@@ -67,6 +82,11 @@ export default function ApiTokenCreateForm({ projects, onCreated }: ApiTokenCrea
             {API_TOKEN_SCOPE_LABELS[scope]}
           </label>
         ))}
+        {scopes.some((scope) => ALL_PROJECT_SCOPES.includes(scope)) && (
+          <p role="note" className="rounded-md border border-amber-500/50 p-2 text-sm">
+            {ALL_PROJECTS_NOTE}
+          </p>
+        )}
       </fieldset>
       <div className="space-y-1">
         <Label htmlFor="token-expiry">Expires after</Label>
