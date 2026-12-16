@@ -8,7 +8,7 @@ description: >
   hands off to `pr-automator` and escalates multi-batch sequencing to
   `planning-expert`. Use for common, lightweight tasks (1-2 files) where
   velocity is the priority.
-cost: ~2150 tokens
+cost: ~2300 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Plan & Harden
@@ -146,7 +146,11 @@ verifies the planning phase in an IDE/MCP agent.
   `## Architecture` (the condensed W/W/H and the covered rows),
   `## Atomic Task List` (one flat numbered list for one slice; task 1 starts
   with `[S1]` and is the slice-first test; every task ends with `Verification:`
-  and a real command), `## Risks & Verification`.
+  and a real command), `## Risks & Verification` (the risks, and the path of the
+  discoveries file, `discoveries.md` beside the plan; a task amended for an
+  accepted discovery record cites its id). Task 1 locks its acceptance tests
+  after the red run (`check-discoveries … --record`, chain contract rule 10),
+  and the last task runs the same command with `--guard`.
 - **Constraint:** NO conversational preamble or filler. (The PR-boundary
   announcement and branch request are protocol control messages, not filler —
   those are required.)
@@ -162,8 +166,9 @@ verifies the planning phase in an IDE/MCP agent.
 
 ## 🚩 Red Flags (STOP & Pivot)
 
-- **Bloat**: Plan exceeds 2 files or 50 lines (quick-plan threshold) — reassess
-  scope.
+- **Bloat**: the change exceeds 2 code files or about 50 lines of code
+  (quick-plan threshold) — reassess scope. Test files and the length of the plan
+  itself do not count.
 - **Ambiguity**: Unclear file paths or missing line ranges.
 - **Ceiling approach**: Heading toward 20+ files — escalate to `planning-expert`
   rather than forcing it through here.

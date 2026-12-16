@@ -35,6 +35,7 @@
       "retro-validate": "bash scripts/retro-validate.sh",
       "retro-gate": "bash scripts/retro-gate.sh",
       "security-audit": "cat .ai/skills/security-audit.md",
+      "check-discoveries": "node scripts/check-discoveries.mjs",
       "check-slice": "node scripts/check-slice.mjs",
       "check-story": "node scripts/check-story.mjs",
       "slice-baseline": "node scripts/slice-baseline.mjs",

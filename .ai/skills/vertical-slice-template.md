@@ -5,7 +5,7 @@ description: >
   The slicer renders every slice from it and the check-slice script compares
   every slice against it.
 internal: true
-cost: ~1850 tokens
+cost: ~1900 tokens
 modes: [read-only]
 surface: internal
 phase: plan
@@ -46,7 +46,9 @@ One Markdown file, in this order:
 Fill every `{placeholder}`. Where a placeholder lists choices separated by `|`,
 use one of them word for word. Keep every heading, label and fixed line, in this
 order. A frontend-only slice leaves out the `### Backend` block and the
-`Backend:` prompt lines; a backend-only slice leaves out the frontend ones.
+`Backend:` prompt lines; a backend-only slice leaves out the frontend ones. A
+slice with no unconfirmed contract point writes the one word `None` under
+`## Unconfirmed contract points`, with no `Confirmer:` line.
 
 <!-- slm-gate:verbatim-start -->
 
