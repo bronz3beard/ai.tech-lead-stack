@@ -22,12 +22,14 @@ export default function ApiTokensList({ tokens, onRevoked }: ApiTokensListProps)
 
   const revoke = (token: ApiTokenListItem) => {
     if (!window.confirm(`Revoke "${token.name}"? Agents using it will be refused from their next request.`)) return;
+    const failed = `"${token.name}" could not be revoked. Reload the page and try again.`;
     startTransition(async () => {
-      if (await revokeApiToken(token.id)) {
+      try {
+        if (!(await revokeApiToken(token.id))) return setError(failed);
         setError('');
         onRevoked(token.id);
-      } else {
-        setError(`"${token.name}" could not be revoked. Reload the page and try again.`);
+      } catch {
+        setError(failed);
       }
     });
   };

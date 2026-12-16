@@ -27,15 +27,19 @@ export default function ApiTokenCreateForm({ projects, onCreated }: ApiTokenCrea
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     startTransition(async () => {
-      const result = await createApiToken({
-        name: form.get('name'),
-        projectId: form.get('projectId'),
-        expiresInDays: Number(form.get('expiresInDays')),
-        scopes,
-      });
-      if ('error' in result) return setError(result.error);
-      setError('');
-      onCreated(result.token, result.item);
+      try {
+        const result = await createApiToken({
+          name: form.get('name'),
+          projectId: form.get('projectId'),
+          expiresInDays: Number(form.get('expiresInDays')),
+          scopes,
+        });
+        if ('error' in result) return setError(result.error);
+        setError('');
+        onCreated(result.token, result.item);
+      } catch {
+        setError('The token could not be created. Try again, or reload the page if you were signed out.');
+      }
     });
   };
 
