@@ -1,5 +1,6 @@
 import type { ApiTokenScope, Prisma } from '@prisma/client';
 import { getServerSession } from 'next-auth';
+import { NextResponse } from 'next/server';
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 import { getProjectAccessFilter } from '@/lib/access';
 import { API_TOKEN_PREFIX, hashApiToken } from '@/lib/api-tokens';
@@ -11,26 +12,44 @@ export type Caller = {
   token: { id: string; projectId: string; scopes: ApiTokenScope[] } | null;
 };
 
+export type CallerResult =
+  | { ok: true; caller: Caller }
+  | { ok: false; status: 401 }
+  | { ok: false; status: 429; retryAfterSeconds: number };
+
+const UNAUTHORIZED = { ok: false, status: 401 } as const;
+
 /**
  * Who is calling: a browser session, or an agent token sent as
  * `Authorization: Bearer tls_…`. When that header is present it decides alone, so a
- * bad token is refused even alongside a session cookie. Returns null for no valid
- * caller, without saying which check failed.
+ * bad token is refused even alongside a session cookie. A refusal never says which
+ * check failed.
  */
-export async function resolveCaller(req: Request): Promise<Caller | null> {
+export async function resolveCaller(req: Request): Promise<CallerResult> {
   const header = req.headers.get('authorization');
   if (header !== null) {
     // The scheme is case-insensitive (RFC 7235); RFC 6750 separates it from the token with spaces.
     const match = /^Bearer +(\S+)$/i.exec(header.trim());
-    return match ? resolveToken(match[1]) : null;
+    return match ? resolveToken(match[1]) : UNAUTHORIZED;
   }
 
   const session = await getServerSession(authOptions);
-  return session?.user?.id ? { user: session.user, token: null } : null;
+  return session?.user?.id ? { ok: true, caller: { user: session.user, token: null } } : UNAUTHORIZED;
 }
 
-async function resolveToken(token: string): Promise<Caller | null> {
-  if (!token.startsWith(API_TOKEN_PREFIX)) return null;
+/** The response for a refused caller: 401, or 429 with `Retry-After` in seconds. */
+export function callerErrorResponse(result: Exclude<CallerResult, { ok: true }>): NextResponse {
+  if (result.status === 429) {
+    return NextResponse.json(
+      { message: 'Too many requests' },
+      { status: 429, headers: { 'Retry-After': String(result.retryAfterSeconds) } },
+    );
+  }
+  return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
+}
+
+async function resolveToken(token: string): Promise<CallerResult> {
+  if (!token.startsWith(API_TOKEN_PREFIX)) return UNAUTHORIZED;
 
   const row = await prisma.apiToken.findUnique({
     where: { tokenHash: hashApiToken(token) },
@@ -43,9 +62,9 @@ async function resolveToken(token: string): Promise<Caller | null> {
       user: { select: { id: true, role: true, email: true } },
     },
   });
-  if (!row || row.revokedAt !== null || row.expiresAt <= new Date()) return null;
+  if (!row || row.revokedAt !== null || row.expiresAt <= new Date()) return UNAUTHORIZED;
 
-  return { user: row.user, token: { id: row.id, projectId: row.projectId, scopes: row.scopes } };
+  return { ok: true, caller: { user: row.user, token: { id: row.id, projectId: row.projectId, scopes: row.scopes } } };
 }
 
 /**
