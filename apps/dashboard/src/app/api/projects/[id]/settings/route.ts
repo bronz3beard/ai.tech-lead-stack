@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { encrypt } from '@zenithfoundry/tech-lead-stack/crypto';
 import { isSuperUser } from '@/lib/access';
 import { isDiscordWebhookUrl } from '@/lib/notifications/discord-webhook';
+import { callerErrorResponse, projectWhereForCaller, resolveCaller } from '@/lib/request-caller';
 
 const DiscordWebhookUrlSchema = z.union([
   z.string().refine(isDiscordWebhookUrl, { message: 'Must be a Discord webhook URL (https://discord.com/api/webhooks/...).' }),
@@ -28,6 +29,28 @@ const UpdateProjectSettingsSchema = z.object({
     encryptedEnvVars: z.union([z.string(), z.literal('')]).optional(),
   }),
 });
+
+/**
+ * @desc Reads the one setting agents need, `designSystemPath`; never a webhook URL or
+ *       a key. Accepts a session with project access, or an agent token for this
+ *       project with the PROJECT_SETTINGS_READ scope. A project the caller cannot
+ *       read answers 404, so IDs cannot be probed.
+ * @returns 200 { designSystemPath: string | null }
+ */
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const result = await resolveCaller(req);
+  if (!result.ok) return callerErrorResponse(result);
+
+  const { id: projectId } = await params;
+  const where = projectWhereForCaller({ caller: result.caller, projectId, scope: 'PROJECT_SETTINGS_READ' });
+  const project = where && (await prisma.project.findFirst({ where, select: { settings: true } }));
+  if (!project) {
+    return NextResponse.json({ message: 'Project not found' }, { status: 404 });
+  }
+
+  const { designSystemPath } = (project.settings ?? {}) as { designSystemPath?: unknown };
+  return NextResponse.json({ designSystemPath: typeof designSystemPath === 'string' ? designSystemPath : null });
+}
 
 /**
  * @desc Updates the integration settings for a project.
