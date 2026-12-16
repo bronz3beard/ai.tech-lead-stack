@@ -57,18 +57,12 @@ export interface SpendSummary {
   weekly: CountPoint[];
 }
 
-/** Every dashboard aggregate excludes rows tagged as test data. */
+/** buildAnalyticsWhere already excludes test rows, for every reader. */
 function aggregateWhere(
   filter: AggregateFilter,
   extra: Prisma.AnalyticsEventWhereInput
 ): Prisma.AnalyticsEventWhereInput {
-  return {
-    AND: [
-      buildAnalyticsWhere(filter),
-      { environment: { not: 'test' } },
-      extra,
-    ],
-  };
+  return { AND: [buildAnalyticsWhere(filter), extra] };
 }
 
 /** Bounds a time series to the picked range, or to the last DEFAULT_SERIES_DAYS. */

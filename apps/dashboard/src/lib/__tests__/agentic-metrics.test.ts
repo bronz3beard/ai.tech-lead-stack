@@ -2,6 +2,7 @@ import {
   autonomousWorkRatio,
   autonomyDepth,
   evaluatorRejectionRate,
+  verdictEvents,
   classifyEvaluatorHealth,
   convergence,
   humanTouchpointsPerRun,
@@ -110,22 +111,34 @@ describe('Agentic Metrics', () => {
       expect(evaluatorRejectionRate(events)).toBe(0);
     });
 
+    const engine = { skillName: 'reflexion-loop' };
+
     it('calculates the rate correctly', () => {
       const events = [
-        mockEvent({ loopPhase: 'scored', metadata: { passed: true } }),
-        mockEvent({ loopPhase: 'scored', metadata: { passed: false } }),
-        mockEvent({ loopPhase: 'scored', metadata: { passed: false } }),
-        mockEvent({ loopPhase: 'generate' }),
+        mockEvent({ ...engine, loopPhase: 'scored', metadata: { passed: true } }),
+        mockEvent({ ...engine, loopPhase: 'scored', metadata: { passed: false } }),
+        mockEvent({ ...engine, loopPhase: 'scored', metadata: { passed: false } }),
+        mockEvent({ ...engine, loopPhase: 'generate' }),
       ];
       expect(evaluatorRejectionRate(events)).toBe(2 / 3);
     });
 
     it('ignores critique start markers, which carry no verdict', () => {
       const events = [
-        mockEvent({ loopPhase: 'critique' }),
-        mockEvent({ loopPhase: 'scored', metadata: { passed: false } }),
+        mockEvent({ ...engine, loopPhase: 'critique' }),
+        mockEvent({ ...engine, loopPhase: 'scored', metadata: { passed: false } }),
       ];
       expect(evaluatorRejectionRate(events)).toBe(1);
+    });
+
+    it('counts only verdicts the reflexion engine wrote', () => {
+      // A skill load labelled `scored` by its caller is not a verdict.
+      const events = [
+        mockEvent({ ...engine, loopPhase: 'scored', metadata: { passed: false } }),
+        mockEvent({ skillName: 'plan-quick', loopPhase: 'scored', metadata: { passed: true } }),
+      ];
+      expect(evaluatorRejectionRate(events)).toBe(1);
+      expect(verdictEvents(events)).toHaveLength(1);
     });
   });
 

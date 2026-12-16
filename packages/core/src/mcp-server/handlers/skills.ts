@@ -312,16 +312,13 @@ export class SkillHandlers {
         sessionId?: string;
       } = {};
 
-      // USER declares to the hook guards that a person started the call; the
-      // work is still an agent's, so telemetry keeps its AGENT default (the
-      // dashboard counts only HUMAN and AGENT).
-      if (typeof args.actorType === 'string' && args.actorType !== 'USER')
-        overrides.actorType = args.actorType;
+      // Never from arguments: actorType (every MCP skill load is an agent's,
+      // withAnalytics records AGENT; the guards read args.actorType on their
+      // own) and loopPhase (only the reflexion engine sets it, and Evaluator
+      // Health counts it).
       if (typeof args.autonomy === 'string') overrides.autonomy = args.autonomy;
       if (typeof args.loopRunId === 'string')
         overrides.loopRunId = args.loopRunId;
-      if (typeof args.loopPhase === 'string')
-        overrides.loopPhase = args.loopPhase;
       if (typeof args.teamRole === 'string') overrides.teamRole = args.teamRole;
       if (typeof args.sessionId === 'string' && args.sessionId.trim()) {
         overrides.sessionId = args.sessionId.trim().slice(0, 200);

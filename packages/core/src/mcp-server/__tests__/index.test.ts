@@ -144,9 +144,7 @@ describe('MCP Server', () => {
         agent: 'test-agent',
         loopRunId: 'mission-123',
         teamRole: 'architect',
-        actorType: 'AGENT',
         autonomy: 'AUTONOMOUS',
-        loopPhase: 'planning',
       });
 
       expect(result.isError).toBe(false);
@@ -160,34 +158,36 @@ describe('MCP Server', () => {
         {
           loopRunId: 'mission-123',
           teamRole: 'architect',
-          actorType: 'AGENT',
           autonomy: 'AUTONOMOUS',
-          loopPhase: 'planning',
         }
       );
     });
 
-    it('records a USER declaration (for the hook guards) as agent work', async () => {
-      await handlers.handleGetSkill('get_skill', {
-        skillName: 'test-skill',
-        projectName: 'test-project',
-        model: 'gpt-4',
-        agent: 'test-agent',
-        actorType: 'USER',
-      });
+    it.each(['USER', 'HUMAN'])(
+      'never takes actorType (%s) or loopPhase from tool arguments',
+      async (actorType) => {
+        await handlers.handleGetSkill('get_skill', {
+          skillName: 'test-skill',
+          projectName: 'test-project',
+          model: 'gpt-4',
+          agent: 'test-agent',
+          actorType,
+          loopPhase: 'scored',
+        });
 
-      // No actorType override: withAnalytics records MCP work as AGENT, and
-      // the dashboard counts only HUMAN and AGENT.
-      expect(mockTelemetry.withAnalytics).toHaveBeenLastCalledWith(
-        'test-skill',
-        'test-project',
-        'gpt-4',
-        'test-agent',
-        'unknown',
-        expect.any(Function),
-        {}
-      );
-    });
+        // withAnalytics records every MCP skill load as AGENT, and only the
+        // reflexion engine sets loopPhase (Evaluator Health reads it).
+        expect(mockTelemetry.withAnalytics).toHaveBeenLastCalledWith(
+          'test-skill',
+          'test-project',
+          'gpt-4',
+          'test-agent',
+          'unknown',
+          expect.any(Function),
+          {}
+        );
+      }
+    );
 
     it('should default teamRole to qa and actorType to AGENT for qa-handover-generator', async () => {
       mockFsService.readSkill.mockImplementation(async (skillName) => {
