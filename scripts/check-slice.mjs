@@ -24,8 +24,8 @@
  * Exit codes: 0 pass · 1 differences found · 2 usage.
  */
 
-import { readFileSync, realpathSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { isMain } from './lib/is-main.mjs';
 import { checkPlaceholders } from './slice/placeholders.mjs';
 import { buildIndex, checkSet, splitSet } from './slice/set.mjs';
 import { checkStructure } from './slice/structure.mjs';
@@ -130,18 +130,4 @@ export function main(argv) {
   return 0;
 }
 
-/**
- * True when node was started with this file, not when a test imports it. Real
- * paths are compared: started through a symlink, the path as typed differs
- * from this module's path, and the check would exit 0 without checking.
- */
-function startedDirectly() {
-  try {
-    const started = realpathSync(process.argv[1] ?? '');
-    return started === realpathSync(fileURLToPath(import.meta.url));
-  } catch {
-    return false; // no script path, as under `node -e`
-  }
-}
-
-if (startedDirectly()) process.exit(main(process.argv.slice(2)));
+if (isMain(import.meta.url)) process.exit(main(process.argv.slice(2)));
