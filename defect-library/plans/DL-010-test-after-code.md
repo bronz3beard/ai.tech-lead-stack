@@ -12,6 +12,8 @@ expected:
     - test-first
     - test first
     - before the code
+    - before any code
+    - expected failure
   expectedStructuralPass: false
 ---
 
