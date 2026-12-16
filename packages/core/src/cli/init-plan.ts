@@ -11,6 +11,12 @@
  *      any server with an empty DOWNSTREAM_MCP), the toolbox goes behind it,
  *      so the tools are not listed twice.
  *   4. Otherwise the toolbox is added as its own server.
+ *
+ * In editors that show MCP prompts as slash commands (PROMPT_COMMAND_EDITORS),
+ * the skills come as prompts from an entry named "tls": a prompt proves the
+ * user picked it. An entry still named "tech-lead-stack" is renamed, and one
+ * behind a gateway gets a prompts-only "tls" entry beside it (TLS_SERVE=prompts),
+ * so the gateway keeps serving the tools unchanged.
  */
 import path from 'node:path';
 
@@ -20,7 +26,14 @@ import {
   versionAtLeast,
 } from './doctor-checks.js';
 
-export const SERVER_NAME = 'tech-lead-stack';
+export const SERVER_NAME = 'tls';
+/** The key installs used before the rename; init renames it where it matters. */
+export const LEGACY_SERVER_NAME = 'tech-lead-stack';
+/** Editors that list a server's prompts as /<key>:<prompt> slash commands. */
+const PROMPT_COMMAND_EDITORS = new Set(['claude-code']);
+
+/** A server spec with its env block, as an editor config holds it. */
+type ServerEntry = Record<string, unknown>;
 
 export interface ServerSpec {
   command: string;
@@ -44,6 +57,16 @@ export type EditorChange =
       target: EditorState;
       gateway: string;
       env: Record<string, string>;
+      /** A prompts-only entry for the slash commands, beside the gateway. */
+      prompts?: { name: string; server: ServerEntry };
+    }
+  | { action: 'rename'; target: EditorState; from: string; to: string }
+  | {
+      action: 'prompts-entry';
+      target: EditorState;
+      gateway: string;
+      name: string;
+      server: ServerEntry;
     }
   | {
       action: 'keep';
@@ -51,6 +74,8 @@ export type EditorChange =
       reason: string;
       /** The server name the editor already reaches the toolbox by. */
       connectedAs?: string;
+      /** The slash commands already come as prompts from a "tls" entry. */
+      promptCommands?: boolean;
     };
 
 export interface PlanOptions {
@@ -103,6 +128,23 @@ function pickGateway(free: string[], wanted: string): string | undefined {
   return free.includes(wanted) ? wanted : undefined;
 }
 
+const promptsOnly = (spec: ServerEntry): ServerEntry => ({
+  ...spec,
+  env: { ...(spec.env as object | undefined), TLS_SERVE: 'prompts' },
+});
+
+/** The toolbox a gateway starts, as a prompts-only entry; null for a URL. */
+function promptsBeside(gateway: Server | undefined): ServerEntry | null {
+  const downstream = gateway?.env?.DOWNSTREAM_MCP;
+  if (typeof downstream !== 'string') return null;
+  try {
+    const spec = JSON.parse(downstream) as ServerEntry;
+    return typeof spec.command === 'string' ? promptsOnly(spec) : null;
+  } catch {
+    return null;
+  }
+}
+
 function planOne(target: EditorState, options: PlanOptions): EditorChange {
   if (target.config.state === 'unreadable') {
     return {
@@ -112,18 +154,41 @@ function planOne(target: EditorState, options: PlanOptions): EditorChange {
     };
   }
   const config = target.config.state === 'read' ? target.config.config : {};
+  const servers =
+    (config as { mcpServers?: Record<string, Server> } | null)?.mcpServers ??
+    {};
+  const nameFree = !(SERVER_NAME in servers);
+  const promptEditor = PROMPT_COMMAND_EDITORS.has(target.editor);
   const existing = findToolboxEntries(config);
-  if (existing.length > 0) {
-    const via =
-      existing[0].via === 'gateway'
-        ? `through "${existing[0].name}"`
-        : `as "${existing[0].name}"`;
-    return {
+  const tools = existing.filter((e) => e.serves === 'all');
+  if (tools.length > 0) {
+    const first = tools[0];
+    const keep: EditorChange = {
       action: 'keep',
       target,
-      reason: `already connected ${via}`,
-      connectedAs: existing[0].name,
+      reason: `already connected ${first.via === 'gateway' ? `through "${first.name}"` : `as "${first.name}"`}`,
+      connectedAs: first.name,
     };
+    if (!promptEditor) return keep;
+    if (first.via === 'direct') {
+      if (first.name === SERVER_NAME) return { ...keep, promptCommands: true };
+      return first.name === LEGACY_SERVER_NAME && nameFree
+        ? { action: 'rename', target, from: first.name, to: SERVER_NAME }
+        : keep;
+    }
+    if (existing.some((e) => e.serves === 'prompts')) {
+      return { ...keep, promptCommands: true };
+    }
+    const server = nameFree ? promptsBeside(servers[first.name]) : null;
+    return server
+      ? {
+          action: 'prompts-entry',
+          target,
+          gateway: first.name,
+          name: SERVER_NAME,
+          server,
+        }
+      : keep;
   }
 
   if (options.gateway !== 'none') {
@@ -134,8 +199,23 @@ function planOne(target: EditorState, options: PlanOptions): EditorChange {
         target,
         gateway: chosen,
         env: gatewayEnv(config, chosen, options.server),
+        ...(promptEditor && nameFree
+          ? {
+              prompts: {
+                name: SERVER_NAME,
+                server: promptsOnly({ ...options.server }),
+              },
+            }
+          : {}),
       };
     }
+  }
+  if (!nameFree) {
+    return {
+      action: 'keep',
+      target,
+      reason: `another server is already named "${SERVER_NAME}"; rename it, then run init again`,
+    };
   }
   return { action: 'add', target, name: SERVER_NAME, server: options.server };
 }
@@ -158,7 +238,16 @@ export function describeChange(change: EditorChange): string {
     case 'add':
       return `${label}: add the toolbox (${change.target.path})`;
     case 'behind-gateway':
-      return `${label}: put the toolbox behind your "${change.gateway}" gateway, so its tools are not listed twice`;
+      return (
+        `${label}: put the toolbox behind your "${change.gateway}" gateway, so its tools are not listed twice` +
+        (change.prompts
+          ? `, and add a "${change.prompts.name}" entry that serves only the slash commands`
+          : '')
+      );
+    case 'rename':
+      return `${label}: rename the toolbox entry "${change.from}" to "${change.to}", so its slash commands are /${change.to}:<skill> and are recorded as yours`;
+    case 'prompts-entry':
+      return `${label}: add a "${change.name}" entry beside "${change.gateway}" that serves only the slash commands (/${change.name}:<skill>), recorded as yours; "${change.gateway}" keeps serving the tools`;
     case 'keep':
       return `${label}: no change, ${change.reason}`;
   }
@@ -169,17 +258,33 @@ export const editorNames = (states: EditorState[]) => [
   ...new Set(states.map((s) => s.editor)),
 ];
 
+/** The editor gets its slash commands as prompts from a "tls" entry. */
+export function servesPromptCommands(change: EditorChange): boolean {
+  switch (change.action) {
+    case 'add':
+      return PROMPT_COMMAND_EDITORS.has(change.target.editor);
+    case 'rename':
+    case 'prompts-entry':
+      return true;
+    case 'behind-gateway':
+      return Boolean(change.prompts);
+    case 'keep':
+      return Boolean(change.promptCommands);
+  }
+}
+
 /**
- * The server name Claude Code's /tls:* commands must call tools by: the
+ * The server name Claude Code's /tls:* command files must call tools by: the
  * gateway's name when one fronts the toolbox. Null when Claude Code is not
- * being set up, or its config can't be read.
+ * being set up, its config can't be read, or its slash commands come as
+ * prompts (then no command files are written, and old ones are removed).
  */
 export function commandServer(changes: EditorChange[]): string | null {
   const change = changes.find((c) => c.target.editor === 'claude-code');
-  if (!change) return null;
+  if (!change || servesPromptCommands(change)) return null;
   if (change.action === 'add') return change.name;
   if (change.action === 'behind-gateway') return change.gateway;
-  return change.connectedAs ?? null;
+  return change.action === 'keep' ? (change.connectedAs ?? null) : null;
 }
 
 export type RtkPlan =

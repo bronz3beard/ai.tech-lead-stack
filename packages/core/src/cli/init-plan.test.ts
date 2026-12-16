@@ -1,6 +1,7 @@
 import {
   type EditorState,
   type PlanOptions,
+  commandServer,
   describeChange,
   freeGateways,
   planEditors,
@@ -38,7 +39,7 @@ describe('planEditors', () => {
     const [change] = planEditors([editor({})], auto);
     expect(change).toMatchObject({
       action: 'add',
-      name: 'tech-lead-stack',
+      name: 'tls',
       server: npx,
     });
   });
@@ -58,7 +59,10 @@ describe('planEditors', () => {
         args: ['--prefix', '/code/tls', 'run', 'mcp:start'],
       },
     });
-    const [change] = planEditors([editor({ config: clone })], auto);
+    const [change] = planEditors(
+      [editor({ editor: 'cursor', config: clone })],
+      auto
+    );
     expect(change).toMatchObject({
       action: 'keep',
       reason: expect.stringContaining('already connected'),
@@ -86,6 +90,112 @@ describe('planEditors', () => {
     expect(
       planEditors([editor({ config })], { ...auto, gateway: 'none' })[0].action
     ).toBe('add');
+  });
+
+  describe('slash commands as MCP prompts (Claude Code)', () => {
+    const gatewayWith = (downstream: object | string) => ({
+      command: 'slm-gate',
+      env: {
+        DOWNSTREAM_MCP:
+          typeof downstream === 'string' ? downstream : JSON.stringify(downstream),
+      },
+    });
+
+    it('renames an entry still called tech-lead-stack, keeping its settings', () => {
+      const clone = withServers({
+        'tech-lead-stack': { command: 'npm', args: ['run', 'mcp:start'] },
+      });
+      const changes = planEditors([editor({ config: clone })], auto);
+      expect(changes[0]).toMatchObject({
+        action: 'rename',
+        from: 'tech-lead-stack',
+        to: 'tls',
+      });
+      expect(describeChange(changes[0])).toContain('/tls:<skill>');
+      expect(commandServer(changes)).toBeNull();
+    });
+
+    it('writes no command files for a new direct install: its prompts are the commands', () => {
+      expect(commandServer(planEditors([editor({})], auto))).toBeNull();
+    });
+
+    it('adds a prompts-only entry when it puts the toolbox behind a gateway', () => {
+      const config = withServers({ 'slm-gate': { command: 'slm-gate', env: {} } });
+      const changes = planEditors([editor({ config })], auto);
+      expect(changes[0]).toMatchObject({
+        action: 'behind-gateway',
+        gateway: 'slm-gate',
+        prompts: { name: 'tls', server: { ...npx, env: { TLS_SERVE: 'prompts' } } },
+      });
+      expect(commandServer(changes)).toBeNull();
+    });
+
+    it('adds no prompts entry for an editor without prompt commands', () => {
+      const config = withServers({ 'slm-gate': { command: 'slm-gate', env: {} } });
+      const [change] = planEditors([editor({ editor: 'cursor', config })], auto);
+      expect(change).toMatchObject({ action: 'behind-gateway' });
+      expect(change).not.toHaveProperty('prompts');
+    });
+
+    it("adds a prompts-only entry beside an existing gateway, starting the gateway's toolbox", () => {
+      const downstream = {
+        command: 'node',
+        args: ['/code/tls/dist/mcp-server.mjs'],
+        env: { TECH_LEAD_STACK_URL: 'https://dash.example' },
+      };
+      const config = withServers({ 'slm-gate': gatewayWith(downstream) });
+      const changes = planEditors([editor({ config })], auto);
+      expect(changes[0]).toEqual(
+        expect.objectContaining({
+          action: 'prompts-entry',
+          gateway: 'slm-gate',
+          name: 'tls',
+          server: {
+            ...downstream,
+            env: { ...downstream.env, TLS_SERVE: 'prompts' },
+          },
+        })
+      );
+      expect(describeChange(changes[0])).toContain('"slm-gate" keeps serving the tools');
+      expect(commandServer(changes)).toBeNull();
+    });
+
+    it('keeps an existing prompts-only entry and writes no command files', () => {
+      const config = withServers({
+        'slm-gate': gatewayWith({ command: 'npx', args: ['-y', 'tech-lead-stack'] }),
+        tls: {
+          command: 'npx',
+          args: ['-y', 'tech-lead-stack'],
+          env: { TLS_SERVE: 'prompts' },
+        },
+      });
+      const changes = planEditors([editor({ config })], auto);
+      expect(changes[0]).toMatchObject({ action: 'keep', promptCommands: true });
+      expect(commandServer(changes)).toBeNull();
+    });
+
+    it('keeps the command files when the gateway reaches the toolbox by URL', () => {
+      const config = withServers({
+        'slm-gate': gatewayWith('{"url":"https://tech-lead-stack.example/mcp"}'),
+      });
+      const changes = planEditors([editor({ config })], auto);
+      expect(changes[0]).toMatchObject({ action: 'keep', connectedAs: 'slm-gate' });
+      expect(commandServer(changes)).toBe('slm-gate');
+    });
+
+    it('never takes over a different server already named tls', () => {
+      const other = { tls: { command: 'some-other-mcp' } };
+      const [fresh] = planEditors([editor({ config: withServers(other) })], auto);
+      expect(fresh).toMatchObject({ action: 'keep' });
+      expect(describeChange(fresh)).toContain('already named "tls"');
+
+      const legacy = withServers({
+        ...other,
+        'tech-lead-stack': { command: 'npx', args: ['-y', 'tech-lead-stack'] },
+      });
+      const [kept] = planEditors([editor({ config: legacy })], auto);
+      expect(kept).toMatchObject({ action: 'keep', connectedAs: 'tech-lead-stack' });
+    });
   });
 
   it('leaves an unreadable config alone', () => {
@@ -126,12 +236,12 @@ describe('freeGateways', () => {
 describe('settings file', () => {
   it('fills the template placeholders and keeps the comments', () => {
     const text = withSettings(SETTINGS_TEMPLATE, {
-      DATABASE_URL: 'postgresql://u:p@h/db',
+      TECH_LEAD_STACK_URL: 'https://dash.example',
     });
-    expect(text).toContain('DATABASE_URL="postgresql://u:p@h/db"');
-    expect(text).not.toContain('# DATABASE_URL');
-    expect(text).toContain('# ANTHROPIC_API_KEY=""');
-    expect(assignedNames(text)).toEqual(new Set(['DATABASE_URL']));
+    expect(text).toContain('TECH_LEAD_STACK_URL="https://dash.example"');
+    expect(text).not.toContain('# TECH_LEAD_STACK_URL');
+    expect(text).toContain('# TECH_LEAD_API_KEY=""');
+    expect(assignedNames(text)).toEqual(new Set(['TECH_LEAD_STACK_URL']));
   });
 
   it('never overwrites a value that is already set', () => {
@@ -150,11 +260,14 @@ describe('settings file', () => {
   });
 
   it('validates answers before they are written', () => {
-    const [db, anthropic] = SETTING_QUESTIONS;
-    expect(db.schema.safeParse('mysql://h/db').success).toBe(false);
-    expect(db.schema.safeParse('postgresql://u:p@h:5432/db').success).toBe(
-      true
-    );
+    const [url, token, anthropic] = SETTING_QUESTIONS;
+    expect(url.name).toBe('TECH_LEAD_STACK_URL');
+    expect(url.schema.safeParse('http://dash.example').success).toBe(false);
+    expect(url.schema.safeParse('https://dash.example').success).toBe(true);
+    expect(url.schema.safeParse('http://localhost:3000').success).toBe(true);
+    expect(token.name).toBe('TECH_LEAD_API_KEY');
+    expect(token.schema.safeParse('sk-not-an-agent-token').success).toBe(false);
+    expect(token.schema.safeParse('tls_abc123').success).toBe(true);
     expect(
       anthropic.schema.safeParse('has "quote" in it and is long').success
     ).toBe(false);

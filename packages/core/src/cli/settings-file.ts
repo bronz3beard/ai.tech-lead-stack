@@ -5,12 +5,16 @@
  */
 import { z } from 'zod';
 
+import { resolveEventsUrl } from '../mcp-server/event-client.js';
+
 export const SETTINGS_TEMPLATE = `# Tech-Lead Stack settings. Every editor on this computer uses this file.
 # A value in an editor's MCP "env" block wins over this file, for that editor.
 # Keep it private: it may hold API keys. Lines starting with # are ignored.
 
-# Usage metrics: the same database your web app uses.
-# DATABASE_URL=""
+# Usage metrics: your dashboard's address, and an agent token with
+# "Send usage events" (dashboard: Settings → Agent Tokens).
+# TECH_LEAD_STACK_URL=""
+# TECH_LEAD_API_KEY=""
 
 # Two-model reflexion loop: needs both keys.
 # ANTHROPIC_API_KEY=""
@@ -20,16 +24,23 @@ export const SETTINGS_TEMPLATE = `# Tech-Lead Stack settings. Every editor on th
 /** The questions init asks, in order. Every one is optional. */
 export const SETTING_QUESTIONS = [
   {
-    name: 'DATABASE_URL',
+    name: 'TECH_LEAD_STACK_URL',
     question:
-      "Usage metrics: paste your web app's database address (starts with postgresql://), or press Enter to skip",
+      "Usage metrics: your dashboard's address (https://…), or press Enter to skip",
+    secret: false,
+    // The event client's own rule: https, or http only for this machine.
+    schema: z.string().refine((url) => 'url' in resolveEventsUrl(url), {
+      message: 'It must start with https:// (http:// only for localhost).',
+    }),
+  },
+  {
+    name: 'TECH_LEAD_API_KEY',
+    question:
+      'Usage metrics: paste an agent token with "Send usage events" (dashboard: Settings → Agent Tokens), or press Enter to skip',
     secret: true,
     schema: z
       .string()
-      .regex(
-        /^postgres(ql)?:\/\/\S+$/,
-        'It must start with postgresql:// and contain no spaces.'
-      ),
+      .regex(/^tls_\S+$/, 'An agent token starts with tls_ and has no spaces.'),
   },
   {
     name: 'ANTHROPIC_API_KEY',

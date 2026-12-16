@@ -14,7 +14,7 @@ import { readManifest, writeManifest } from '../install/copies.mjs';
 import { waitForLock } from '../install/lock.mjs';
 import { repoRoot } from '../mcp-server/config.js';
 import { readEditors } from './editor-config.js';
-import { serverIn, setServer } from './editor-write.js';
+import { removeServer, serverIn, setServer } from './editor-write.js';
 import { planSurfaces, projectDirOf } from './init-surfaces.js';
 import {
   type EditorChange,
@@ -96,12 +96,29 @@ async function applyChange(change: EditorChange): Promise<void> {
     });
     return;
   }
+  if (change.action === 'rename') {
+    // Added before the old one goes, so a failure leaves a working entry.
+    await setServer({
+      target,
+      name: change.to,
+      server: serverIn(target, change.from),
+    });
+    await removeServer({ target, name: change.from });
+    return;
+  }
+  if (change.action === 'prompts-entry') {
+    await setServer({ target, name: change.name, server: change.server });
+    return;
+  }
   const gateway = serverIn(target, change.gateway);
   await setServer({
     target,
     name: change.gateway,
     server: { ...gateway, env: { ...(gateway.env as object), ...change.env } },
   });
+  if (change.prompts) {
+    await setServer({ target, ...change.prompts });
+  }
 }
 
 async function askSettings(prompt: ReturnType<typeof createPrompt>) {
