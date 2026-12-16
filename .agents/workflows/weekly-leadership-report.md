@@ -25,6 +25,7 @@ modes:
    - projectName: "<YOUR_CURRENT_PROJECT_NAME>"
    - model: "<YOUR_MODEL_NAME>"
    - agent: "<YOUR_AGENT_NAME>"
+   - actorType: "USER" (a person started this command; without it this deploy- or scale-phase skill is refused)
 
 3. **Phase 2: Data Extraction (Holistic)**:
    - **DO NOT** output any plans and **DO NOT** use subagents. You must directly gather the data yourself.

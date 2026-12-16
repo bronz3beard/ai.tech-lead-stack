@@ -144,7 +144,7 @@ describe('MCP Server', () => {
         agent: 'test-agent',
         loopRunId: 'mission-123',
         teamRole: 'architect',
-        actorType: 'USER',
+        actorType: 'AGENT',
         autonomy: 'AUTONOMOUS',
         loopPhase: 'planning',
       });
@@ -160,10 +160,32 @@ describe('MCP Server', () => {
         {
           loopRunId: 'mission-123',
           teamRole: 'architect',
-          actorType: 'USER',
+          actorType: 'AGENT',
           autonomy: 'AUTONOMOUS',
           loopPhase: 'planning',
         }
+      );
+    });
+
+    it('records a USER declaration (for the hook guards) as agent work', async () => {
+      await handlers.handleGetSkill('get_skill', {
+        skillName: 'test-skill',
+        projectName: 'test-project',
+        model: 'gpt-4',
+        agent: 'test-agent',
+        actorType: 'USER',
+      });
+
+      // No actorType override: withAnalytics records MCP work as AGENT, and
+      // the dashboard counts only HUMAN and AGENT.
+      expect(mockTelemetry.withAnalytics).toHaveBeenLastCalledWith(
+        'test-skill',
+        'test-project',
+        'gpt-4',
+        'test-agent',
+        'unknown',
+        expect.any(Function),
+        {}
       );
     });
 

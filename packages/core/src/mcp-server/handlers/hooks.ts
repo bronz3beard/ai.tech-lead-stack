@@ -56,7 +56,10 @@ export class HookHandlers {
       return { allowed: true };
     }
 
-    const actorType = (args.actorType as string) || 'USER';
+    // Every caller here is an MCP client, so an undeclared actor is an agent
+    // (owner's decision, 2026-12-16): only an explicit USER passes
+    // `actorTypeNot: USER` guards such as no-ai-approve-deploy.
+    const actorType = (args.actorType as string) || 'AGENT';
 
     for (const guard of guards) {
       let applies = false;

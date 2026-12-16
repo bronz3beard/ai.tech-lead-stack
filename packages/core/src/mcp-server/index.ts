@@ -167,7 +167,8 @@ const GET_SKILLS_TOOL: Tool = {
       },
       actorType: {
         type: 'string',
-        description: 'Optional: Type of actor (AGENT or USER).',
+        description:
+          'Optional: Type of actor (AGENT or USER). Omitted means AGENT, and deploy- and scale-phase skills are refused unless it is USER: pass USER only when a person started this call.',
       },
       autonomy: {
         type: 'string',
