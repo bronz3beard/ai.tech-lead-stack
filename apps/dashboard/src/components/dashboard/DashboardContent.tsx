@@ -16,10 +16,7 @@ import type { TraceData } from '@/lib/analytics-service';
 import { computeStepMetrics } from '@/lib/step-metrics';
 import { bucketSum, utcDay } from '@/lib/time-buckets';
 import type { SpendSummary } from '@/lib/usage-aggregates';
-import {
-  isSkillTrace,
-  normalizeProjectName,
-} from '@zenithfoundry/tech-lead-stack/trace-utils';
+import { isSkillTrace } from '@zenithfoundry/tech-lead-stack/trace-utils';
 import { Globe, SlidersHorizontal, User } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useMemo, useState } from 'react';
@@ -97,19 +94,12 @@ export function DashboardContent({
     return projects.map((p) => p.name).sort();
   }, [projects]);
 
-  const filteredTraces = useMemo(() => {
-    if (!selectedProject) return traces;
-    const target = selectedProject.toLowerCase();
-
-    // If "All Projects" is explicitly selected, return all traces.
-    if (target === 'all' || target === 'all projects') return traces;
-
-    return traces.filter((t) => normalizeProjectName(t.projectName) === target);
-  }, [traces, selectedProject]);
-
+  // `traces` is already scoped to the selected project by the server
+  // (buildAnalyticsWhere normalises the name); a second client filter on the
+  // raw name dropped every row of projects named with spaces, `_` or `.`.
   const metrics = useMemo(() => {
     // Work = skill loads + LLM calls; tool calls and loop markers are parts of that work.
-    const work = filteredTraces.filter(
+    const work = traces.filter(
       (t) =>
         (t.kind === 'skill_invocation' || t.kind === 'llm_generation') &&
         !isSkillTrace(t.name, t.name)
@@ -138,9 +128,9 @@ export function DashboardContent({
         work.map((t) => ({ at: new Date(t.timestamp), value: 1 })),
         utcDay
       ),
-      stepMetrics: computeStepMetrics(filteredTraces),
+      stepMetrics: computeStepMetrics(traces),
     };
-  }, [filteredTraces]);
+  }, [traces]);
 
   const displayTitle =
     !selectedProject || selectedProject === 'all'
@@ -308,7 +298,7 @@ export function DashboardContent({
               </p>
             </CardHeader>
             <CardContent className="p-0">
-              <InsightsTable traces={filteredTraces} />
+              <InsightsTable traces={traces} />
             </CardContent>
           </Card>
         </div>
@@ -328,7 +318,7 @@ export function DashboardContent({
           </CardContent>
         </Card>
 
-        <PhaseCostPanel traces={filteredTraces} />
+        <PhaseCostPanel traces={traces} />
 
         <SpendPanel spend={spend} scopeLabel={spendScopeLabel} />
 

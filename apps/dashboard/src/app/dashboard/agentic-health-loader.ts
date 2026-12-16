@@ -6,6 +6,7 @@ import {
   autonomousWorkRatio,
   autonomyDepth,
   evaluatorRejectionRate,
+  verdictEvents,
   classifyEvaluatorHealth,
   convergence,
   humanTouchpointsPerRun,
@@ -88,7 +89,7 @@ export async function loadAgenticHealth(
   const awr = autonomousWorkRatio(workEvents);
   const ad = autonomyDepth(workEvents);
   const err = evaluatorRejectionRate(events);
-  const critiqueCount = events.filter((e) => e.loopPhase === 'scored').length;
+  const critiqueCount = verdictEvents(events).length;
   const health = classifyEvaluatorHealth(err, critiqueCount);
   const conv = convergence(runs);
   const htr = humanTouchpointsPerRun(events);
