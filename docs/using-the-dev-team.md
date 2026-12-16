@@ -546,9 +546,12 @@ yourself.
 review. If you are waiting for something to land on main automatically, it never
 will — merging is exclusively yours.
 
-**Telemetry only records if skills run through the MCP tools.** If you see a
-lane do work but nothing appears on the Agentic Health dashboard, the persona
-likely bypassed the MCP skill tools. That is itself worth a friction note.
+**Telemetry only records if skills run through the MCP server, and only when
+`TECH_LEAD_STACK_URL` and `TECH_LEAD_API_KEY` are set.** If you see a lane do
+work but nothing appears on the Agentic Health dashboard, run
+`npx tech-lead-stack doctor`: its "Usage metrics" line says whether events are
+sent. If they are, the persona likely bypassed the MCP skill tools. That is
+itself worth a friction note.
 
 ---
 

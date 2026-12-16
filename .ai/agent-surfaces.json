@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-16T13:16:16.267Z",
+  "generatedAt": "2026-12-16T14:21:30.607Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -891,7 +891,7 @@
       "fetchName": "reflexion-loop",
       "skill": "reflexion-loop",
       "cost": "~1500 tokens",
-      "costTokens": 1531,
+      "costTokens": 1549,
       "domain": "eng",
       "domainKey": "eng",
       "description": "[LOOP · DUAL-MODEL · API KEYS] ✨ Special feature — run the two-model self-correcting plan loop (Gemini drafts, Claude grades). Requires GEMINI_API_KEY + ANTHROPIC_API_KEY.",

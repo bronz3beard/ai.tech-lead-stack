@@ -114,15 +114,22 @@ and capability constraints:
 
 ## Analytics
 
-Every telemetry event is written to Postgres (`AnalyticsEvent`), the single
-source of truth. There is no external tracing backend. Each row has a `kind`:
+Every telemetry event ends up in Postgres (`AnalyticsEvent`), the single source
+of truth. There is no external tracing backend. The dashboard writes its own
+rows directly. The MCP server sends its rows to the dashboard's
+`POST /api/events` with an agent token, and the dashboard stamps the user, the
+actor (`AGENT`), the origin (`mcp`), the project (only one the user can access),
+the MCP method and who started the work (`invokedBy`: `user` for a skill picked
+as an MCP prompt, `agent` for a tool call, `unverified` for a launcher's claim).
+See [Usage events sent by agents](web-app.md#usage-events-sent-by-agents). Each
+row has a `kind`:
 
-| kind               | Recorded by                                   | Carries cost? |
-| ------------------ | --------------------------------------------- | ------------- |
-| `skill_invocation` | MCP `get_skill(s)`, chat workflow/skill loads | No            |
-| `llm_generation`   | Web chat answers, reflexion phases with usage | Yes           |
-| `tool_call`        | Skill-editor chat tools                       | No            |
-| `loop_step`        | Reflexion phase markers without usage         | No            |
+| kind               | Recorded by                                                               | Carries cost? |
+| ------------------ | ------------------------------------------------------------------------- | ------------- |
+| `skill_invocation` | MCP prompts and `get_skill(s)`, chat workflow/skill loads                 | No            |
+| `llm_generation`   | Web chat answers, reflexion phases with usage                             | Yes           |
+| `tool_call`        | Skill-editor chat tools, MCP `plan_pipeline` and `record_inquiry_outcome` | No            |
+| `loop_step`        | Reflexion phase markers without usage                                     | No            |
 
 The MCP server never sees the LLM call (it runs on the agent's own
 subscription), so MCP rows measure adoption and workflow, not spend. Their
@@ -182,4 +189,6 @@ This feature is exposed via two distinct surfaces:
   codebase directly.
 - **MCP Tool & `/reflexion-loop` Workflow (Developer Path)**: Executed in the
   IDE using `rtk run reflexion-loop` or the MCP server tool `reflexion_loop`. It
-  allows the calling agent to change code and logs usage telemetry to Prisma.
+  allows the calling agent to change code and sends usage events to the
+  dashboard's events API (when `TECH_LEAD_STACK_URL` and `TECH_LEAD_API_KEY` are
+  set).

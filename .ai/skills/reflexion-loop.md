@@ -61,10 +61,10 @@ the loop phase in an IDE/MCP agent.
 
 ## Two surfaces, two behaviours (read this)
 
-| Surface                                           | Behaviour                                                                                                   | Code changes?                                      | Telemetry                           |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------- |
-| **Website page + chat**                           | **Read-only / advisory.** Runs the full loop, then returns a reviewed plan **and a copy-paste IDE prompt**. | **Never.** Output is a prompt you carry to an IDE. | n/a                                 |
-| **MCP tool + Antigravity workflow** (in your IDE) | **Developer path.** Same loop; the IDE agent then **implements** the reviewed plan.                         | **Yes** — the agent edits code from the plan.      | Logged to Prisma (`source: 'mcp'`). |
+| Surface                                           | Behaviour                                                                                                   | Code changes?                                      | Telemetry                                             |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------- |
+| **Website page + chat**                           | **Read-only / advisory.** Runs the full loop, then returns a reviewed plan **and a copy-paste IDE prompt**. | **Never.** Output is a prompt you carry to an IDE. | n/a                                                   |
+| **MCP tool + Antigravity workflow** (in your IDE) | **Developer path.** Same loop; the IDE agent then **implements** the reviewed plan.                         | **Yes** — the agent edits code from the plan.      | Sent to the dashboard's events API (`origin: 'mcp'`). |
 
 Same engine, same loop. The only difference is what happens _after_ the loop:
 the web/chat surface hands you a prompt; the IDE surface proceeds to build.

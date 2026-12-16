@@ -30,17 +30,25 @@ The **MCP Server** serves as the **Intelligence Layer** for your IDE.
   traces. `get_skill`/`get_skills` return a skill's content, plus a dependency
   graph footer when the skill is in the graph and the text of the policies it
   declares.
-- **Telemetry & Metrics**: Executions via the MCP are recorded in Postgres
+- **Slash commands**: The same editor-eligible entries are MCP prompts. An
+  editor that lists prompts shows them as slash commands (`/tls:<skill>` in
+  Claude Code). A prompt returns the workflow's steps and the skill in one
+  message, so the agent does not load the skill again.
+- **Telemetry & Metrics**: Executions via the MCP are sent to the dashboard
+  (`POST /api/events`, with an agent token), which stores them in Postgres
   (`AnalyticsEvent`) as `skill_invocation` events: which skill, project, agent
-  and session. The LLM call runs on the agent's own subscription, so MCP events
-  carry no cost.
+  and session. The dashboard stamps the user, the actor (`AGENT`) and who
+  started the work: a skill picked as an MCP prompt (a slash command) is `user`,
+  one loaded with `get_skills` is `agent`. Nothing is recorded unless
+  `TECH_LEAD_STACK_URL` and `TECH_LEAD_API_KEY` are set. The LLM call runs on
+  the agent's own subscription, so MCP events carry no cost.
 
 ### 3. Agent Skills vs. Dev Workflows
 
-| Category          | Storage              | Purpose                                                                                   |
-| :---------------- | :------------------- | :---------------------------------------------------------------------------------------- |
-| **Agent Skills**  | `.ai/skills/`        | **Core Brains**: High-density instructions for the AI. Some are "Internal" support logic. |
-| **Dev Workflows** | `.agents/workflows/` | **User Orchestrations**: Antigravity `/slash` commands or manual starting prompts.        |
+| Category          | Storage              | Purpose                                                                                                                       |
+| :---------------- | :------------------- | :---------------------------------------------------------------------------------------------------------------------------- |
+| **Agent Skills**  | `.ai/skills/`        | **Core Brains**: High-density instructions for the AI. Some are "Internal" support logic.                                     |
+| **Dev Workflows** | `.agents/workflows/` | **User Orchestrations**: the steps behind each slash command (MCP prompts, Antigravity workflows) or manual starting prompts. |
 
 ## 🛠 Technical Overview: Skill Discovery & Priority
 
@@ -63,8 +71,9 @@ and the skill graph (`.ai/skills.graph.json`) do prefer the project's copy.
 
 - **Customization**: Teams can add project-only skills without modifying the
   global repository.
-- **Auditability**: Every skill retrieval is recorded as an `AnalyticsEvent` to
-  track which model, agent, and project are executing specific logic.
+- **Auditability**: Every skill retrieval is recorded as an `AnalyticsEvent`
+  (when usage metrics are on) to track which model, agent, and project are
+  executing specific logic, and whether a person or an agent started it.
 - **Cost Control**: The server captures and reports the "Budgeted Cost" of each
   skill to prevent uncontrolled LLM spend.
 
