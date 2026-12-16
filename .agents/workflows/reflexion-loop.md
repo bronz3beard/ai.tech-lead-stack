@@ -57,8 +57,9 @@ modes:
    - **3 (Budget-exceeded/user-stop):** The budget cap was tripped or manually stopped. Summarise the gap.
    - **4 (Refine-contract-violation/internal error):** The loop failed strict verification.
 
-5. **On approval**, hand `.reflexion-out/plan.md` to `planning-expert` or
-   `vertical-slice-decomposer` to execute the atomic task list.
+5. **On approval**, hand `.reflexion-out/plan.md` forward to the build step: a
+   dev-team tier, or the implementing agent with `ide-prompt.md`. The plan only
+   goes forward.
 
 > [!NOTE] **This is the developer path.** Running here (IDE + MCP) means the
 > agent may go on to **change code** from the reviewed plan, and the run is

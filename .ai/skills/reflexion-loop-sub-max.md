@@ -6,7 +6,7 @@ description: >
   (L0-L3) and exhaustion limits without losing work, delivering cross-model
   verified plans without requiring API keys. (Note: The stated token cost is per
   loop/run).
-cost: ~2750 tokens
+cost: ~2900 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Plan & Harden
@@ -23,7 +23,7 @@ ownership:
   approve: human
 targets: [api, subscription]
 minModelClass: small
-consumes: [spec]
+consumes: [spec, slice-set]
 emits: [plan]
 suggests:
   [
@@ -82,6 +82,11 @@ rationale.
 **Test-first gate (critic rubric):** The critic fails Production Ethos when the
 first task of a slice has no failing test with a stated `Expected failure:`, or
 when a task deletes, skips or weakens an acceptance test.
+
+**Carry-forward gate (critic rubric):** When the brief is a slice-set, the plan
+must carry forward every slice's acceptance tests, technical prompt, covered
+rows, evidence, grounding gaps and contract points. The critic fails Production
+Ethos when one is dropped or changed.
 
 ### Critic Resolution Ladder (MANDATORY, BEFORE PHASE 1)
 
@@ -225,3 +230,10 @@ beneath disclosure line.
 ## Exit States
 
 Concludes in one of: `PASSED`, `PROVISIONAL`, `PARKED`, `CAPPED`, `ABORTED`.
+
+## Hand-off
+
+On approval, hand `.loop-out/<runId>/plan.md`, the `plan.md` in the run folder
+(the file has the same name on every tier), forward to the build step: a
+dev-team tier, or the implementing agent. The plan only goes forward. A story
+that still needs slicing was not ready for this loop.

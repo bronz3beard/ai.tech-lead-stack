@@ -29,6 +29,28 @@ const BUILDERS = [
   'regression-bug-fix',
 ];
 
+const SLICER = 'vertical-slice-decomposer';
+const TRACKER = /clickup/i;
+/** The slicer's old description; other workflows may still name a tracker. */
+const TRACKER_READY = /clickup-ready/i;
+const LOOP_WORKFLOWS = LOOPS.filter((name) => name !== 'reflexion-loop-local');
+/** The headings `validatePlanContract` requires, in order. */
+const PLAN_HEADINGS = [
+  '## Phase 0 - Stack Diagnosis',
+  '## Architecture',
+  '## Atomic Task List',
+  '## Risks & Verification',
+];
+/** What a slice-set gives a planner beyond the behaviour and the criteria. */
+const CARRIED = [
+  'technical prompt',
+  'covers',
+  'evidence',
+  'grounding gaps',
+  'contract points',
+  'acceptance tests',
+];
+
 /** Prettier wraps prose (also inside blockquotes), so match on one line. */
 function flat(text: string): string {
   return text.replace(/\s*\n\s*(>\s*)?/g, ' ');
@@ -38,6 +60,15 @@ function readSkill(name: string): { policies: unknown; body: string } {
   const file = path.join(REPO_ROOT, '.ai', 'skills', `${name}.md`);
   const parsed = matter(fs.readFileSync(file, 'utf-8'));
   return { policies: parsed.data.policies, body: flat(parsed.content) };
+}
+
+/** A whole file on one line: a skill with its frontmatter, or a workflow. */
+function readFlat(...segments: string[]): string {
+  return flat(fs.readFileSync(path.join(REPO_ROOT, ...segments), 'utf-8'));
+}
+
+function readWorkflow(name: string): string {
+  return readFlat('.agents', 'workflows', `${name}.md`);
 }
 
 describe('chain contract', () => {
@@ -69,6 +100,74 @@ describe('chain contract', () => {
     });
   });
 
+  describe('slicer:', () => {
+    const skill = () => readFlat('.ai', 'skills', `${SLICER}.md`);
+
+    it('names no tracker in its skill or its workflow', () => {
+      expect(skill()).not.toMatch(TRACKER);
+      expect(readWorkflow('vertical-slice')).not.toMatch(TRACKER);
+    });
+
+    it('delivers one slice-set, rendered from the template and checked', () => {
+      for (const term of ['vertical-slice-template', 'check-slice']) {
+        expect(skill()).toContain(term);
+        expect(readWorkflow('vertical-slice')).toContain(term);
+      }
+      expect(skill()).toContain('slice-set not checked');
+    });
+
+    it('hands off to the planners', () => {
+      for (const planner of PLANNERS) {
+        expect(readSkill(SLICER).body).toContain(`\`${planner}\``);
+      }
+      expect(readSkill(SLICER).body).not.toContain('`clean-code` or');
+    });
+  });
+
+  describe.each(PLANNERS)('%s:', (name) => {
+    it('delivers the four plan-contract headings', () => {
+      for (const heading of PLAN_HEADINGS) {
+        expect(readSkill(name).body).toContain(heading);
+      }
+    });
+
+    it('carries the slice-set fields forward', () => {
+      const body = readSkill(name).body.toLowerCase();
+      for (const field of CARRIED) expect(body).toContain(field);
+    });
+  });
+
+  describe.each(LOOPS)('%s:', (name) => {
+    it('hands plan.md forward to the build step, never to the slicer', () => {
+      const { body } = readSkill(name);
+      expect(body).toContain('plan.md');
+      expect(body).toMatch(/build step/i);
+      expect(body).not.toContain(SLICER);
+    });
+  });
+
+  describe.each(LOOP_WORKFLOWS)('%s:', (name) => {
+    it('skill tells the critic to check what the plan carries forward', () => {
+      expect(readSkill(name).body).toMatch(/carr(y|ies|ied) forward/i);
+    });
+
+    it('workflow hands plan.md forward to the build step', () => {
+      const text = readWorkflow(name);
+      expect(text).toMatch(/hand `[^`]*plan\.md` forward to the build step/);
+      expect(text).not.toContain(SLICER);
+    });
+  });
+
+  describe('adapter:', () => {
+    it('the tracker note names the command and the confirmation rule', () => {
+      const text = readFlat('docs', 'adapters', 'clickup.md');
+      expect(text).toContain('check-slice.mjs --json');
+      expect(text).toContain('scripts/slice-to-clickup.ts');
+      expect(text).toMatch(/connector/i);
+      expect(text).toMatch(/explicit(ly)? confirm/i);
+    });
+  });
+
   describe('policy:', () => {
     const raw = () => fs.readFileSync(POLICY_FILE, 'utf-8');
 
@@ -88,6 +187,16 @@ describe('chain contract', () => {
   });
 
   describe('docs:', () => {
+    it('workflows page draws the chain: story, slice-set, plan, build', () => {
+      const file = path.join(REPO_ROOT, 'docs', 'workflows.md');
+      const page = fs.readFileSync(file, 'utf-8');
+      const diagram = /```mermaid\n([\s\S]*?)```/.exec(page)?.[1] ?? '';
+      for (const term of ['story', 'slice-set', 'plan', 'build']) {
+        expect(diagram).toContain(term);
+      }
+      expect(page).not.toMatch(TRACKER_READY);
+    });
+
     it('methodology names the contract, the cycle and the guard', () => {
       const file = path.join(REPO_ROOT, 'docs', 'methodology.md');
       const text = flat(fs.readFileSync(file, 'utf-8'));

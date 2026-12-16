@@ -35,7 +35,7 @@ modes:
 5. **Mandatory Disclosure Output**: Emit disclosure status (`Model separation held` vs `MODEL SEPARATION LOST`) as the VERY FIRST line of `.loop-out/<runId>/loop.md` and chat output, followed by Provenance Table.
 6. **Adjudicate (Human-in-the-Loop)**: Report final status to human.
    > "The Reflexion loop concluded with score **S/10** (Status: **<PASSED|PROVISIONAL>**). Approve to proceed, or override and run another pass?"
-7. **On approval**, hand `.loop-out/<runId>/loop.md` to `planning-expert` or `vertical-slice-decomposer` to execute atomic task list.
+7. **On approval**, write the final plan to `.loop-out/<runId>/plan.md` (`loop.md` stays the ledger and the disclosure) and hand `.loop-out/<runId>/plan.md` forward to the build step: a dev-team tier, or the implementing agent. The plan only goes forward.
 
 ---
 

@@ -125,9 +125,11 @@ function buildGraph(skills: Skill[]) {
     artifactFlowMap.set(t, { emittedBy: new Set(), consumedBy: new Set() });
   }
 
+  // The flow is per phase. An orchestrator spans several phases, so its types
+  // stay on its node: here they would mark every phase it spans as an emitter
+  // and a consumer.
   for (const s of skills) {
-    const phases =
-      s.kind === 'orchestrator' ? s.spans || [] : s.phase ? [s.phase] : [];
+    const phases = s.kind !== 'orchestrator' && s.phase ? [s.phase] : [];
     for (const p of phases) {
       if (s.emits) {
         for (const e of s.emits) {

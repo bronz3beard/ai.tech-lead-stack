@@ -11,7 +11,7 @@ description: >
   heavy tasks, architectural refactors, multi-file features, or whenever a plan
   will touch more than ~24 files and must be split into stacked PRs under
   Trunk-Based Development.
-cost: ~6100 tokens
+cost: ~6650 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Plan & Harden
@@ -29,7 +29,7 @@ ownership:
   approve: human
 targets: [local, api, subscription]
 minModelClass: large
-consumes: [spec]
+consumes: [spec, slice-set]
 emits: [plan]
 requires: [pr-automator]
 suggests:
@@ -117,23 +117,40 @@ Continue
 
 ## 📥 Input Contract (Vertical-Slice Aware)
 
-You are the **`/plan`** hand-off target named in `vertical-slice-decomposer`'s
-Output Contract — but a slice may also be **hand-written by a developer** and
-never have passed through that skill. Detect which of three shapes you got, then
-**normalize to the same internal model** before planning.
+You are the hand-off target of `vertical-slice-decomposer`'s slice-set — but a
+slice may also be **hand-written by a developer** and never have passed through
+that skill. Detect which of three shapes you got, then **normalize to the same
+internal model** before planning.
 
-- **Shape 1 — Structured slice block (from `vertical-slice-decomposer`).** Has
-  the explicit field labels below. Parse and **carry forward, do not
-  re-litigate**:
+- **Shape 1 — Slice-set (from `vertical-slice-decomposer`).** One Markdown file:
+  Requirement Inventory, Grounding gaps, Slice Ledger, then one `# [SLICE n/N]`
+  block per slice. Where you can run commands, check it first
+  (`./.ai/rtk-run run check-slice <file>`); otherwise say "slice-set not
+  checked". Parse and **carry forward, do not re-litigate**:
   - `Vertical slice` + `Acceptance criteria (GWT)` → behavioural spec + per-task
     verification target.
+  - **`Acceptance tests`** → the test file paired with each `AC<n>` and why it
+    fails first. They become the slice-first task and its `Expected failure:`;
+    never swap or drop one.
+  - **`Technical prompt`** → target files, components to reuse, validation
+    commands and "Done when". Spread its steps over the slice's tasks, each in
+    the prompt's own words; add none and drop none.
+  - **`Covers`** → the inventory rows (`R1…`) with their verbatim strings. Every
+    row appears in the plan's coverage table.
   - `Technical details` (layers / contract + payload / schema delta) → the files
     and contracts your tasks will touch.
+  - **Evidence** (`path :: symbol (line)`) → re-check each one in Phase 0. A
+    mismatch stops the plan for that slice: report it, do not plan around it.
+  - **`Grounding gaps`** → list each as an open risk under
+    `## Risks & Verification`. Never plan a task on an unknown.
+  - **Contract points** (`Unconfirmed contract points`,
+    `Contract confirmations`) → keep each `ASSUMPTION(A<n>)` in one constant;
+    the slice is QA-ready only when the other side confirms.
   - `Design reference` (Figma / screenshot + state) → UI acceptance.
-  - **`Dark release`** (beta flag yes/`betaName`) → the flag an incomplete batch
-    ships behind; the flag owner removes it at go-live.
-  - **`Data source`** (Mock backend-first / MSW fallback / Real) → honour the
-    mock-vs-real choice; do not flip it.
+  - **`Dark release`** (`Flag required:` yes with the flag name, or no) → the
+    flag an incomplete batch ships behind; the flag owner removes it at go-live.
+  - **`Data source`** (`Source:` stubbed then real, real, or N/A) → honour the
+    choice; do not flip it.
   - `Definition of Ready/Done` → fold into each task's acceptance criteria.
 
 - **Shape 2 — Freeform slice (developer-authored, loose).** Detect on **any** of
@@ -143,6 +160,8 @@ never have passed through that skill. Detect which of three shapes you got, then
   the Shape-1 fields, then **fill gaps explicitly — never silently default**:
   - Missing `Acceptance criteria` → derive `Given–When–Then` from the prose and
     show them back for confirmation.
+  - Missing `Acceptance tests` → name the test file for each criterion and why
+    it fails first.
   - Missing `Dark release` → decide from Phase-0 flag-infra discovery (hide
     incomplete user-facing behaviour behind a `beta_*` flag) and **state the
     assumption**.
@@ -164,16 +183,17 @@ back, then still ship as forward-independent batches via the protocol below.
 
 **Pattern reference — these describe the _same_ slice; detect either form:**
 
-```md
-<!-- Shape 1: structured (emitted by vertical-slice-decomposer) -->
-
-### Task: Show an audit-log row when an export finishes
-
-**Vertical slice:** As an admin, I can see a row in the audit log when an export
-completes [happy path]. **Acceptance criteria (GWT):** Given an export
-completes, When I open the audit log, Then the newest row shows the export name
-and finish time. **Dark release:** yes: `auditBeta`. **Data source:** Mock
-(backend-first). **Design reference:** Figma "Audit/row-populated".
+```text
+<!-- Shape 1: one slice of a slice-set (emitted by vertical-slice-decomposer) -->
+# [SLICE 1/1] Show an audit-log row when an export finishes
+- **Covers:** R1
+- **Flag required:** yes: `auditBeta`
+- **Source:** Stubbed contract, then real
+## Acceptance criteria (GWT)
+- **AC1** **Given** an export completes **When** I open the audit log **Then**
+  the newest row shows the export name and finish time
+## Acceptance tests
+- **AC1** `audit-log.test.tsx`: fails first because no row is rendered
 ```
 
 ```text
@@ -263,11 +283,40 @@ backend-first, and state those assumptions back.)
 
 ### Phase 3: Checkpoints & Handoff
 
-- **Action:** Insert checkpoints for human review every 2-3 tasks.
+- **Action:** Insert checkpoints for human review every 2-3 tasks, as a sentence
+  inside a task. A checkpoint is never a heading or a list item of its own.
 - **Guardrail:** Halt if the plan document exceeds 500 lines. Note but do not
   touch adjacent refactors.
 - **PR boundary:** When a batch reaches the file ceiling, execute the **PR
   Batching & Delivery Protocol** and STOP.
+
+## 📄 Plan Format (one contract for every plan)
+
+Deliver the plan as one Markdown document with these four headings, in this
+order. The reflexion loops and `validatePlanContract` check the same format, so
+a plan from this skill is hardened or built without being rewritten.
+
+<!-- slm-gate:verbatim-start -->
+
+```text
+## Phase 0 - Stack Diagnosis
+## Architecture
+## Atomic Task List
+## Risks & Verification
+```
+
+<!-- slm-gate:verbatim-end -->
+
+- **Phase 0 - Stack Diagnosis:** what Phase 0 found: the stack, the conventions,
+  the flag infra and the evidence you re-checked.
+- **Architecture:** the W/W/H, the PR Batch Ledger and the coverage table
+  (inventory row, verbatim string, slice, tasks).
+- **Atomic Task List:** one flat numbered list. Nothing before task 1 and no
+  headings inside it. The task that opens slice n starts with `[S<n>]` and is
+  that slice's slice-first test. Every task names at most two files (code plus
+  its test) and ends with `Verification:` and a real command.
+- **Risks & Verification:** the risks, every grounding gap, every unconfirmed
+  contract point and the closing checks.
 
 ## 📦 PR Batching & Delivery Protocol (CORE)
 
@@ -323,8 +372,8 @@ When a batch hits the ceiling on a deployable seam:
 
 1. **Freeze the batch.** Stop planning tasks into it. Verify it passes the
    Forward-Independence Rule.
-2. **Emit the batch** as the current `task.md` increment with its verification
-   gate, and mark it `ready-for-PR` in the Ledger.
+2. **Emit the batch**: its tasks in the plan's `## Atomic Task List`, with its
+   verification gate, and mark it `ready-for-PR` in the Ledger.
 3. **Announce + recommend.** Tell the user the file tally and that this is a PR
    boundary, and recommend running the **`pr-automator`** workflow now
    (`/pr-automator`, or `rtk run create-pr` in this stack — the user's
@@ -367,9 +416,9 @@ When a batch hits the ceiling on a deployable seam:
 
 ## 🛠 Outcome Actions
 
-- **Deliver:** `task.md` handoff per batch. NO commentary _inside the artifact_.
-  (Boundary announcements and branch requests are protocol control messages, not
-  commentary — those are required.)
+- **Deliver:** the plan in the Plan Format above, one batch at a time. NO
+  commentary _inside the artifact_. (Boundary announcements and branch requests
+  are protocol control messages, not commentary — those are required.)
 
 ## ⚖️ Anti-Rationalization (MANDATORY)
 

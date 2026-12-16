@@ -8,7 +8,7 @@ description: >
   hands off to `pr-automator` and escalates multi-batch sequencing to
   `planning-expert`. Use for common, lightweight tasks (1-2 files) where
   velocity is the priority.
-cost: ~2000 tokens
+cost: ~2150 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Plan & Harden
@@ -25,7 +25,7 @@ ownership:
   approve: human
 targets: [local, api, subscription]
 minModelClass: mid
-consumes: [spec]
+consumes: [spec, slice-set]
 emits: [plan]
 requires: [pr-automator]
 suggests:
@@ -69,15 +69,17 @@ verifies the planning phase in an IDE/MCP agent.
 
 <!-- -->
 
-> [!IMPORTANT] **Input may be a vertical slice** — either a
-> `vertical-slice-decomposer` block (carry forward, do not re-decide, its
-> **GWT** acceptance criteria, **Dark release** `beta_*` flag, **Data source**
-> mock/real, and **Design reference**) **or a freeform slice a developer typed
-> by hand** (e.g. "as an admin I can see an audit-log row when an export
-> finishes"). Detect freeform on an "As a … I can …" / acceptance-criteria
-> signal, normalize it to those same fields, and **fill any missing Dark release
-> / Data source from Phase-0 discovery, stating the assumption** (ask only if
-> high-stakes). Otherwise slice the raw task yourself.
+> [!IMPORTANT] **Input may be a vertical slice** — either one slice of a
+> `vertical-slice-decomposer` slice-set (carry forward, do not re-decide, its
+> **GWT** acceptance criteria, **Acceptance tests**, **Technical prompt**,
+> **Covers** rows, **Evidence** (re-check it; a mismatch stops the plan),
+> **Grounding gaps** (list them as risks), **Contract points**, **Dark release**
+> `beta_*` flag, **Data source** mock/real, and **Design reference**) **or a
+> freeform slice a developer typed by hand** (e.g. "as an admin I can see an
+> audit-log row when an export finishes"). Detect freeform on an "As a … I can
+> …" / acceptance-criteria signal, normalize it to those same fields, and **fill
+> any missing Dark release / Data source from Phase-0 discovery, stating the
+> assumption** (ask only if high-stakes). Otherwise slice the raw task yourself.
 
 <!-- -->
 
@@ -139,7 +141,12 @@ verifies the planning phase in an IDE/MCP agent.
 
 ## 🛠 Outcome Actions
 
-- **Deliver:** `task.md` handoff.
+- **Deliver:** one plan with the four plan-contract headings, in this order, the
+  same contract as `planning-expert`: `## Phase 0 - Stack Diagnosis`,
+  `## Architecture` (the condensed W/W/H and the covered rows),
+  `## Atomic Task List` (one flat numbered list for one slice; task 1 starts
+  with `[S1]` and is the slice-first test; every task ends with `Verification:`
+  and a real command), `## Risks & Verification`.
 - **Constraint:** NO conversational preamble or filler. (The PR-boundary
   announcement and branch request are protocol control messages, not filler —
   those are required.)

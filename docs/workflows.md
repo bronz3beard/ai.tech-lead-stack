@@ -52,8 +52,43 @@ the `pm-` and `hr-` suites must be copy-pasted or registered manually.
 | **style-logic-exporter**                | Export Tailwind v3.4 design tokens to Figma                                                 |
 | **ui-spec-generator**                   | AI-Powered UI Spec Generator                                                                |
 | **verify-changes**                      | Visual Smoke Test                                                                           |
-| **vertical-slice**                      | Decompose user stories into ClickUp-ready vertical slices                                   |
+| **vertical-slice**                      | Decompose user stories into one checked slice-set of vertical slices                        |
 | **weekly-leadership-report**            | Weekly Leadership Status Report (Team-Wide)                                                 |
+
+### The chain from story to build
+
+Story, slicing, planning and build form one chain. Each step hands the next one
+a typed artefact, and the generated skill graph (`.ai/skills.graph.json`)
+records who emits and who consumes each type. The story step is the skill
+`solutioning-facilitator`, which has no workflow of its own; the diagram names
+the workflow for every other step.
+
+```mermaid
+flowchart LR
+  story["story (spec)<br/>solutioning-facilitator"]
+  slices["slice-set<br/>vertical-slice"]
+  plan["plan<br/>plan, plan-quick"]
+  build["build (diff)<br/>dev-team tiers, regression-bug-fix"]
+  loops["reflexion-loop tiers<br/>harden a plan"]
+  story --> slices --> plan --> build
+  story -. "small or already sliced" .-> plan
+  slices -.-> loops
+  loops -. "plan.md, forward only" .-> build
+```
+
+| Artefact      | Emitted by                                | Consumed by                              | Checked by                                    |
+| :------------ | :---------------------------------------- | :--------------------------------------- | :-------------------------------------------- |
+| story, `spec` | `solutioning-facilitator`                 | the slicer, both planners, the loops     | the slicer's spec precondition                |
+| `slice-set`   | `vertical-slice-decomposer`               | both planners, the loops                 | `check-slice` ([format](skills.md))           |
+| `plan`        | both planners, the `reflexion-loop` tiers | the dev-team tiers, `regression-bug-fix` | the plan contract (four headings, test first) |
+| `diff`        | the dev-team tiers, `regression-bug-fix`  | the review skills                        | the project's own tests                       |
+
+- A slice-set is tracker-neutral. Putting slices into a tracker is an optional
+  step after the check: see [the ClickUp adapter](adapters/clickup.md).
+- A plan has the same four headings whichever skill wrote it, so a loop can
+  harden a planner's plan and a dev-team tier can build a loop's plan.
+- A loop hands `plan.md` forward to the build step. It never hands a plan back
+  to the slicer.
 
 ## Product Management (`.agents/pm-workflows/`)
 

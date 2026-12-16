@@ -9,7 +9,7 @@ description: >
   real two-model loop via `rtk run reflexion-loop` or the `reflexion_loop` MCP
   tool. Use when you want a plan hardened by an independent critic before
   committing engineering time. (Note: The stated token cost is per loop/run).
-cost: ~1450 tokens
+cost: ~1500 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Plan & Harden
@@ -21,7 +21,7 @@ ownership:
   approve: human
 targets: [api, subscription]
 minModelClass: small
-consumes: [spec]
+consumes: [spec, slice-set]
 emits: [plan]
 suggests:
   [
@@ -30,7 +30,6 @@ suggests:
     planning-expert,
     reflexion-loop-sub-max,
     reflexion-loop-sub-pro,
-    vertical-slice-decomposer,
     retro,
   ]
 policies:
@@ -94,6 +93,11 @@ slice has no failing test with a stated `Expected failure:`, or when a task
 deletes, skips or weakens an acceptance test. Check this before you approve or
 build from the plan, whatever the score.
 
+**Carry-forward gate.** When the brief is a slice-set, the plan must carry
+forward every slice's acceptance tests, technical prompt, covered rows,
+evidence, grounding gaps and contract points. A plan that drops or changes one
+fails Production Ethos.
+
 Artifacts: `.reflexion-out/plan.md`, `ide-prompt.md`, `critique.json`,
 `interview.md`, `diminishing-returns.svg`.
 
@@ -122,5 +126,7 @@ The CLI returns explicit exit codes indicating the state:
 
 ## Hand-off
 
-On approval, pass `.reflexion-out/plan.md` to `planning-expert` (or
-`vertical-slice-decomposer`) to execute the atomic task list.
+On approval, hand `plan.md` in the run folder (`.reflexion-out/plan.md`; the
+file has the same name on every tier) forward to the build step: a dev-team
+tier, or the implementing agent with `ide-prompt.md`. The plan only goes
+forward. A story that still needs slicing was not ready for this loop.

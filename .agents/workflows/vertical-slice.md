@@ -1,6 +1,6 @@
 ---
 name: vertical-slice
-description: Decompose user stories into ClickUp-ready vertical slices
+description: Decompose user stories into one checked slice-set of vertical slices
 modes:
   - write
 ---
@@ -47,13 +47,17 @@ modes:
    stories and any design frames, slice vertically (deployability test + BDD
    boundaries + design states), run the slice-count check and merge pass so
    each story gets the fewest slices that each deploy, decide beta-flag and
-   mock-vs-real per slice, and emit ClickUp-ready task blocks per the Output
-   Contract (including the Design reference field).
+   mock-vs-real per slice, and render every slice from the template skill
+   `vertical-slice-template`, with every acceptance criterion paired with the
+   test that proves it.
 
 4. **Anti-drift**: This is iterative. After any detour into a single slice's
    detail or error resolution, fold the result back into that slice, reprint the
    Ledger, and resume the decomposition queue. Never abandon a pending slice.
 
-5. **Deliver**: A `vertical-slices.md` handoff (paste-ready for ClickUp) plus the
-   final Ledger. Do NOT auto-create ClickUp items unless a ClickUp connector is
-   present AND the user explicitly confirms.
+5. **Deliver**: One slice-set file plus the final Ledger. Check it with
+   `./.ai/rtk-run run check-slice <slice-set file>` (in the tech-lead-stack repo:
+   `node scripts/check-slice.mjs <slice-set file>`) and report `PASS` only from
+   its output; where you cannot run it, say "slice-set not checked" and give the
+   command. Hand the slice-set to `planning-expert`. Tracker output is an
+   optional adapter step: see `docs/adapters/`.
