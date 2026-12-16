@@ -357,11 +357,11 @@ It is important that you understand exactly how it works, because the
 correctness of the test depends on two things that are easy to get wrong.
 
 **It uses the same prompt as the real loop.** The harness imports
-`CRITIC_SYSTEM` directly from `src/lib/ai/reflexion/prompts.ts` — the same
-constant the production reflexion loop uses. It does not have its own copy of
-the critic instructions. This means when you run the harness, you are testing
-the actual critic your loop will use, not a simulation of it. If you ever change
-`CRITIC_SYSTEM`, the harness immediately tests the updated version.
+`CRITIC_SYSTEM` directly from `packages/core/src/lib/ai/reflexion/prompts.ts` —
+the same constant the production reflexion loop uses. It does not have its own
+copy of the critic instructions. This means when you run the harness, you are
+testing the actual critic your loop will use, not a simulation of it. If you
+ever change `CRITIC_SYSTEM`, the harness immediately tests the updated version.
 
 **It uses the same Zod schema as the real loop.** The critic's response is
 validated with `CritiqueSchema` from `src/lib/ai/reflexion/schema.ts` — the same
@@ -525,7 +525,7 @@ approved the plan it was supposed to approve (DL-007).
 
 A row that says `FAIL` on a plan that must be rejected means the critic is too
 lenient on that class of error. The fix is to strengthen the relevant section of
-`CRITIC_SYSTEM` in `src/lib/ai/reflexion/prompts.ts`.
+`CRITIC_SYSTEM` in `packages/core/src/lib/ai/reflexion/prompts.ts`.
 
 A row that says `FAIL` on DL-007 means the critic is too strict — it is
 rejecting a plan that has no real flaws. This usually means a recent prompt
