@@ -1,0 +1,84 @@
+/**
+ * @jest-environment node
+ */
+import { IngestEventSchema, resolveIngestProject, stampIngestEvent } from '../event-ingest';
+
+const EVENT_ID = '0b8e6f9e-6a4b-4c1e-9a43-3f0c1d2e4b5a';
+const base = { eventId: EVENT_ID, skillName: 'plan-quick', kind: 'skill_invocation', duration: 1.5, status: 'SUCCESS' };
+const caller = { userId: 'u1', userEmail: 'me@example.com', tokenId: 't1' };
+const mine = new Set(['alpha', 'my-repo']);
+
+describe('IngestEventSchema', () => {
+  it('accepts an event with only the required fields', () => {
+    expect(IngestEventSchema.safeParse(base).success).toBe(true);
+  });
+
+  it.each(['actorType', 'userId', 'userEmail', 'environment', 'origin', 'createdAt', 'apiTokenId'])(
+    'refuses %s: the server stamps it',
+    (key) => {
+      expect(IngestEventSchema.safeParse({ ...base, [key]: 'HUMAN' }).success).toBe(false);
+    },
+  );
+
+  it('refuses an event id that is not a UUID', () => {
+    expect(IngestEventSchema.safeParse({ ...base, eventId: 'retry-1' }).success).toBe(false);
+  });
+
+  it('refuses metadata over 8 KB', () => {
+    expect(IngestEventSchema.safeParse({ ...base, metadata: { note: 'x'.repeat(8_200) } }).success).toBe(false);
+  });
+});
+
+describe('resolveIngestProject', () => {
+  it('keeps a project the user can access, normalised', () => {
+    expect(resolveIngestProject('My_Repo', mine)).toEqual({ projectName: 'my-repo', claimedProjectName: null });
+  });
+
+  it('moves any other project name out of projectName', () => {
+    expect(resolveIngestProject('someone-elses', mine)).toEqual({
+      projectName: null,
+      claimedProjectName: 'someone-elses',
+    });
+  });
+
+  it.each([undefined, 'unknown', 'global', 'all', ' '])('records no project for %p, never the default project', (name) => {
+    const withDefault = new Set([...mine, 'tech-lead-stack']);
+    expect(resolveIngestProject(name, withDefault)).toEqual({ projectName: null, claimedProjectName: null });
+  });
+});
+
+describe('stampIngestEvent', () => {
+  const stamp = (event: Record<string, unknown>) =>
+    stampIngestEvent({ event: IngestEventSchema.parse({ ...base, ...event }), caller, accessibleProjects: mine });
+
+  it('stamps the actor, user, origin and token from the credential', () => {
+    expect(stamp({ projectName: 'alpha' })).toMatchObject({
+      actorType: 'AGENT',
+      origin: 'mcp',
+      userId: 'u1',
+      apiTokenId: 't1',
+      clientEventId: EVENT_ID,
+      projectName: 'alpha',
+      claimedProjectName: null,
+      metadata: expect.objectContaining({ userEmail: 'me@example.com', projectName: 'alpha' }),
+    });
+  });
+
+  it('drops metadata keys the server owns', () => {
+    const { metadata } = stamp({
+      metadata: { actorType: 'HUMAN', userEmail: 'boss@example.com', origin: 'web', pricingFallback: true, step: 3 },
+    });
+
+    expect(metadata).toMatchObject({ userEmail: 'me@example.com', step: 3 });
+    expect(metadata).not.toHaveProperty('actorType');
+    expect(metadata).not.toHaveProperty('origin');
+    expect(metadata).not.toHaveProperty('pricingFallback');
+  });
+
+  it('prices an llm_generation row on the server', () => {
+    const row = stamp({ kind: 'llm_generation', model: 'claude-sonnet-4-6', promptTokens: 1000, completionTokens: 1000 });
+
+    expect(row.totalCost).toBeGreaterThan(0);
+    expect(row.totalTokens).toBe(2000);
+  });
+});
