@@ -39,6 +39,7 @@ policies:
   - user-sovereignty
   - diagnosis-first
   - four-pillars
+  - chain-contract
 ---
 
 # Dev Team Orchestrator — Sub-Max Tier ($100/mo)
@@ -94,6 +95,9 @@ Formulate and print the Pre-Flight Model Contract before Phase 0:
 | reviewer / qa    | a different vendor's frontier | L0 (cross-vendor)   | Rung 1 -> Rung 2 -> Park   |
 | developer        | mid-tier                      | N/A (implementer)   | Rung 1 -> Rung 2 -> Rung 3 |
 | discovery / grep | small/fast                    | N/A (read-only)     | Rung 3                     |
+
+**Developer rule:** the slice's acceptance test first, then Red → Green →
+Refactor per plan task (policy `chain-contract`).
 
 ### Environment Check (`CLAUDE_CODE_SUBAGENT_MODEL`)
 

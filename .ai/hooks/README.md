@@ -40,15 +40,16 @@ Guards map strongly to the ownership axis:
 Each enforcement point sees only its own input. A change that reaches none of
 them is not checked.
 
-- **`scripts/enforce-hooks.mjs`** (`npm run validate:hooks`) sees only the
-  staged files (`git diff --cached --name-only`). It runs automatically in
-  `.husky/pre-commit` and in the CI "Check Hooks" step, but CI checks out a
-  clean tree with nothing staged, so in CI `diffContains` guards see no paths
-  and never fire. Automatic `diffContains` enforcement is therefore pre-commit
-  only (or a manual `npm run validate:hooks` with files staged), and
-  `git commit --no-verify` skips it. A guard with `diffContains` fires in every
-  phase, not only the phases in `appliesToPhase`.
-  `scripts/__tests__/enforce-hooks.test.mjs` proves which paths it blocks.
+- **`scripts/enforce-hooks.mjs`** (`npm run validate:hooks`) sees only a list
+  of changed files. In `.husky/pre-commit` (and a manual run) that is the
+  staged files (`git diff --cached --name-only`), and a `diffContains` match
+  blocks the commit; `git commit --no-verify` skips it. In the CI "Check Hooks"
+  step on a pull request, `HOOK_DIFF_BASE=HEAD^1` makes it list the pull
+  request's changes (`git diff --name-only HEAD^1...HEAD`) and a match is
+  flagged, not blocked: a warning on each file and a list in the job summary.
+  The main ruleset's code-owner review is the approval. A guard with
+  `diffContains` applies in every phase, not only those in `appliesToPhase`.
+  `scripts/__tests__/enforce-hooks.test.mjs` proves both modes.
 - **The MCP `apply_patch` guard** (`handleApplyPatch` in
   `packages/core/src/mcp-server/handlers/codebase.ts`) checks only the target
   path of an `apply_patch` call. Edits made any other way (editor writes, shell

@@ -6,7 +6,7 @@ description: >
   (L0-L3) and exhaustion limits without losing work, delivering cross-model
   verified plans without requiring API keys. (Note: The stated token cost is per
   loop/run).
-cost: ~2400 tokens
+cost: ~2750 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Plan & Harden
@@ -37,6 +37,7 @@ policies:
   - user-sovereignty
   - diagnosis-first
   - four-pillars
+  - chain-contract
 ---
 
 # Reflexion Loop ($100/mo Tier - No API Keys)
@@ -77,6 +78,10 @@ sub-agent). Never claim L0 or L1 when overridden by environment variables.
 
 **Rule:** Critic is FORBIDDEN from seeing writer's drafting conversation or
 rationale.
+
+**Test-first gate (critic rubric):** The critic fails Production Ethos when the
+first task of a slice has no failing test with a stated `Expected failure:`, or
+when a task deletes, skips or weakens an acceptance test.
 
 ### Critic Resolution Ladder (MANDATORY, BEFORE PHASE 1)
 

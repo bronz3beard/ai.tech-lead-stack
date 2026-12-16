@@ -37,6 +37,7 @@ policies:
   - user-sovereignty
   - diagnosis-first
   - four-pillars
+  - chain-contract
 ---
 
 # Dev Team Orchestrator (The Agentic Crew)
@@ -182,7 +183,8 @@ lane may only invoke skills whose modes include read-only delivery.
 
 - **pm-analyst:** `feature-design-assistant`
 - **planner:** `planning-expert` or `vertical-slice-decomposer`
-- **developer:** Implement per plan
+- **developer:** the slice's acceptance test first, then Red → Green → Refactor
+  per plan task (policy `chain-contract`)
 - **reviewer:** `code-review-checklist` + `verification-auditor`
 - **qa:** `design-system-review` (authoritative layout/design gate) driving
   `visual-verifier` (capture) + `accessibility-auditor` — MANDATORY for any

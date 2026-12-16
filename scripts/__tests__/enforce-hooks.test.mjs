@@ -67,19 +67,26 @@ describe(
         path.join(dir, '.ai/hooks/protected-paths.json')
       );
       fs.mkdirSync(path.join(dir, 'bin'));
-      fs.writeFileSync(
-        path.join(dir, 'bin', 'git'),
-        '#!/bin/sh\ncat "$FAKE_STAGED"\n',
-        { mode: 0o755 }
-      );
+      // Records its arguments, fails on FAKE_GIT_FAIL, else prints the list.
+      const fakeGit = [
+        '#!/bin/sh',
+        'printf "%s\\n" "$*" > "$FAKE_STAGED.args"',
+        '[ -z "$FAKE_GIT_FAIL" ] || { echo "fatal: bad revision" >&2; exit 128; }',
+        'cat "$FAKE_STAGED"',
+      ];
+      const gitPath = path.join(dir, 'bin', 'git');
+      fs.writeFileSync(gitPath, `${fakeGit.join('\n')}\n`, { mode: 0o755 });
     });
     after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-    const run = (staged, id) => {
+    const run = ({ staged, id, extraEnv = {} }) => {
       const list = path.join(dir, `staged-${id}.txt`);
       fs.writeFileSync(list, staged.map((f) => `${f}\n`).join(''));
       const env = { ...process.env, FAKE_STAGED: list };
-      delete env.HOOK_PHASE;
+      for (const k of ['HOOK_PHASE', 'HOOK_DIFF_BASE', 'GITHUB_STEP_SUMMARY']) {
+        delete env[k];
+      }
+      Object.assign(env, extraEnv);
       env.PATH = `${path.join(dir, 'bin')}${path.delimiter}${process.env.PATH}`;
       return spawnSync('node', [script], { cwd: dir, env, encoding: 'utf8' });
     };
@@ -92,15 +99,75 @@ describe(
       [['README.md', 'src/auth/token.ts'], 1], // one protected file is enough
       [['src/authz/policy.ts'], 0], // near-miss name
       [['docs/infra/notes.md'], 0], // `infra/**` is root-anchored
-      [[], 0], // nothing staged, as in CI
+      [[], 0], // nothing staged
     ];
     for (const [id, [staged, code]] of cases.entries()) {
       test(`${code ? 'blocks' : 'passes'} staged [${staged.join(', ')}]`, () => {
-        const res = run(staged, id);
+        const res = run({ staged, id });
         assert.strictEqual(res.status, code, res.stderr);
         if (code) assert.match(res.stderr, /\(Guard: protected-paths\)/);
         else assert.match(res.stdout, /All ownership gates passed/);
       });
     }
+
+    // Pull request mode (ci.yml): HOOK_DIFF_BASE lists the PR's changes and
+    // protected paths are flagged for the reviewer instead of blocking.
+    const PR = { HOOK_DIFF_BASE: 'HEAD^1' };
+
+    test('PR mode flags a protected path without blocking', () => {
+      const summary = path.join(dir, 'summary-flag.md');
+      const res = run({
+        staged: ['README.md', 'src/auth/login.ts'],
+        id: 'pr-flag',
+        extraEnv: { ...PR, GITHUB_STEP_SUMMARY: summary },
+      });
+      assert.strictEqual(res.status, 0, res.stderr);
+      const args = fs.readFileSync(path.join(dir, 'staged-pr-flag.txt.args'));
+      assert.strictEqual(
+        args.toString().trim(),
+        'diff --name-only HEAD^1...HEAD'
+      );
+      assert.match(
+        res.stdout,
+        /^::warning file=src\/auth\/login\.ts,title=Protected path::.*\(Guard: protected-paths\)$/m
+      );
+      assert.doesNotMatch(res.stdout, /file=README\.md/);
+      assert.match(
+        fs.readFileSync(summary, 'utf8'),
+        /^- `src\/auth\/login\.ts`$/m
+      );
+    });
+
+    test('PR mode flags nothing for unprotected paths', () => {
+      const summary = path.join(dir, 'summary-none.md');
+      const res = run({
+        staged: ['src/authz/policy.ts'],
+        id: 'pr-none',
+        extraEnv: { ...PR, GITHUB_STEP_SUMMARY: summary },
+      });
+      assert.strictEqual(res.status, 0, res.stderr);
+      assert.doesNotMatch(res.stdout, /::warning/);
+      assert.strictEqual(fs.existsSync(summary), false);
+    });
+
+    test('PR mode fails when the diff cannot be read', () => {
+      const res = run({
+        staged: ['src/auth/login.ts'],
+        id: 'pr-fail',
+        extraEnv: { ...PR, FAKE_GIT_FAIL: '1' },
+      });
+      assert.strictEqual(res.status, 1);
+      assert.match(res.stderr, /HEAD\^1\.\.\.HEAD/);
+    });
+
+    test('PR mode rejects a base that looks like an option', () => {
+      const res = run({
+        staged: [],
+        id: 'pr-opt',
+        extraEnv: { HOOK_DIFF_BASE: '--output=x' },
+      });
+      assert.strictEqual(res.status, 1);
+      assert.match(res.stderr, /HOOK_DIFF_BASE/);
+    });
   }
 );
