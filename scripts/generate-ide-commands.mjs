@@ -11,9 +11,8 @@
  *        [--domains eng,pm,hr] [--source <repo root>] [--agent claude-code]
  *
  * --server is the name the CLIENT knows the MCP server by (a gateway's name
- * when one fronts the stack). install.sh resolves this automatically via
- * resolve_command_server_name(); when calling this script by hand, pass the
- * name your client actually lists under /mcp.
+ * when one fronts the stack). install.sh passes its --mcp-name; when calling
+ * this script by hand, pass the name your client actually lists under /mcp.
  *
  * --record (what install.sh passes): write through the install engine instead,
  * and record this clone in ~/.tech-lead-stack/installed.json, so the MCP

@@ -152,14 +152,17 @@ describe('cleanup.sh project scope', () => {
         [installer, '--link', target, '--ide', 'claude-code', '--ide-only'],
         { env: { ...process.env, HOME: home }, encoding: 'utf8' }
       );
-      const commandsDir = path.join(home, '.claude/commands/tls');
-      const before = fs.readdirSync(commandsDir).length;
+      const servers = () =>
+        JSON.parse(fs.readFileSync(path.join(home, '.claude.json'), 'utf8'))
+          .mcpServers;
+      const before = servers();
+      assert.ok(before.tls, 'the install registered "tls"');
 
       seedProject(target);
       runClean(target, home);
 
-      assert.equal(
-        fs.readdirSync(commandsDir).length,
+      assert.deepEqual(
+        servers(),
         before,
         'a project-only clean must leave the global install serving other projects'
       );
@@ -180,16 +183,16 @@ describe('cleanup.sh --global', () => {
         [installer, '--link', target, '--ide', 'claude-code', '--ide-only'],
         { env: { ...process.env, HOME: home }, encoding: 'utf8' }
       );
-      const commandsDir = path.join(home, '.claude/commands/tls');
-      const before = fs.readdirSync(commandsDir).length;
+      const configPath = path.join(home, '.claude.json');
+      const before = fs.readFileSync(configPath, 'utf8');
 
       const out = runClean(target, home, ['--global']);
 
       assert.match(out, /Would remove/);
       assert.equal(
-        fs.readdirSync(commandsDir).length,
+        fs.readFileSync(configPath, 'utf8'),
         before,
-        'dry run deleted files'
+        'dry run changed the editor config'
       );
     } finally {
       fs.rmSync(target, { recursive: true, force: true });
@@ -224,7 +227,7 @@ describe('cleanup.sh --global', () => {
         !fs.existsSync(path.join(home, '.claude/commands/tls')),
         'commands remain'
       );
-      assert.ok(!after.mcpServers['tech-lead-stack'], 'our MCP entry remains');
+      assert.ok(!after.mcpServers.tls, 'our MCP entry remains');
       assert.ok(
         after.mcpServers['someone-elses'],
         'an unrelated MCP server was destroyed'
@@ -291,19 +294,12 @@ describe('cleanup.sh --global', () => {
         [installer, '--link', target, '--ide', 'continue', '--ide-only'],
         { env: { ...process.env, HOME: home }, encoding: 'utf8' }
       );
-      assert.match(
-        fs.readFileSync(configPath, 'utf8'),
-        /- name: tech-lead-stack/
-      );
+      assert.match(fs.readFileSync(configPath, 'utf8'), /- name: tls/);
 
       runClean(target, home, ['--global', '--apply']);
 
       const after = fs.readFileSync(configPath, 'utf8');
-      assert.doesNotMatch(
-        after,
-        /tech-lead-stack/,
-        'our Continue entry remains'
-      );
+      assert.doesNotMatch(after, /- name: tls/, 'our Continue entry remains');
       assert.match(
         after,
         /- name: sqlite/,
