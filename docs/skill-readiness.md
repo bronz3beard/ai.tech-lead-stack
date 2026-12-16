@@ -251,9 +251,14 @@ validation caught four real defects on its first run: two workflows with an
 empty or missing `skillName`, one pointing at a skill that was never written,
 and one skill exposed to IDEs without declaring `mcp`.
 
-**Consumers.** `install.sh` reads it for `--ide claude-code`. It is the intended
-source for the Cursor and Continue adapters too, which still parse their own
-inputs today.
+**Consumers.** The Claude Code command generator
+(`packages/core/src/install/ide-commands.mjs`, used by
+`install.sh --ide claude-code` and `init`) reads it. The MCP server reads it
+too: `list_skills` lists its entries, `get_skills` resolves a command name to
+its skill, and every `ideEligible` entry is served as an MCP prompt (the slash
+commands editors such as Claude Code list as `/tls:<name> (MCP)`). It is the
+intended source for the Cursor and Continue adapters too, which still parse
+their own inputs today.
 
 ### Why this approach
 

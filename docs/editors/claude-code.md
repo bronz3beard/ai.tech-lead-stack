@@ -3,9 +3,12 @@
 [← Back to the README](../../README.md)
 
 Claude Code (the VS Code extension, desktop app, and CLI) is supported natively.
-The installer generates one slash command per skill and registers the MCP server
-at user scope, so the stack behaves the same way it does in Antigravity or
-Cursor.
+The MCP server serves every skill as an MCP prompt, so Claude Code lists each
+one as a slash command: `/tls:<skill> (MCP)`. That needs the server registered
+under the name `tls`, which `npx -y tech-lead-stack@latest init` does (see
+[Slash commands from the server](#slash-commands-from-the-server-mcp-prompts)).
+The clone installer (`install.sh`) still registers the server as
+`tech-lead-stack` and generates one command file per skill instead.
 
 ## What gets installed, and where
 
@@ -13,10 +16,10 @@ Outside your project, this integration writes only to your home directory, not
 to your app repository: the two locations below, plus its install record
 `~/.tech-lead-stack/installed.json` (see below).
 
-| Path                      | What it holds                                                                                    | Safe to delete?                                              |
-| :------------------------ | :----------------------------------------------------------------------------------------------- | :----------------------------------------------------------- |
-| `~/.claude/commands/tls/` | One generated `.md` file per skill, kept current automatically (see below).                      | Yes. Re-run the installer to restore.                        |
-| `~/.claude.json`          | Your Claude Code config. The installer adds one key under `mcpServers` and touches nothing else. | **No.** This file also holds your account and session state. |
+| Path                      | What it holds                                                                                                                                                 | Safe to delete?                                              |
+| :------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------ | :----------------------------------------------------------- |
+| `~/.claude/commands/tls/` | One generated `.md` file per skill, kept current automatically (see below). Not written when Claude Code reaches the server as `tls`; `init` then removes it. | Yes. Re-run the installer to restore.                        |
+| `~/.claude.json`          | Your Claude Code config. The installer adds one key under `mcpServers` and touches nothing else.                                                              | **No.** This file also holds your account and session state. |
 
 ### Keeping `/tls:` current
 
@@ -32,6 +35,37 @@ fetches a new release. New commands show up from the **next** session.
 - Turn the refresh off with `TLS_AUTO_REFRESH=0` in the server's environment.
 - `npx tech-lead-stack doctor` shows the last refresh and anything it left
   alone.
+
+### Slash commands from the server (MCP prompts)
+
+The MCP server serves every editor-ready skill (`ideEligible` in
+`.ai/agent-surfaces.json`) as an MCP prompt with one optional `context`
+argument. Claude Code lists a server's prompts as `/<server name>:<prompt>`, so
+with the server registered as `tls` you get `/tls:plan (MCP)`, `/tls:ask (MCP)`
+and so on. Typing `/mcp__tls__plan` also runs it.
+
+A prompt is controlled by the user: Claude Code fetches it only when you pick
+it, and the model cannot. So a skill started this way is recorded as started by
+you (`invokedBy: user`). A skill the agent loads with `get_skills` is recorded
+as started by an agent, and a command file's claim that you started it is
+recorded as `unverified` (see "Who started the work" in
+[docs/web-app.md](../web-app.md)). The prompt hands the agent the launcher's
+steps and the skill itself, and tells it skill acquisition (Phase 0) is already
+done.
+
+`init` sets this up:
+
+- A direct entry still named `tech-lead-stack` is renamed `tls`, with its
+  settings kept.
+- Behind a gateway such as slm-gate, which serves only tools and under its own
+  name, `init` adds a second entry named `tls` that serves only the prompts
+  (`TLS_SERVE=prompts`). It starts the same toolbox the gateway starts and lists
+  no tools, so the gateway keeps serving every tool exactly as before. See
+  [docs/mcp-proxy-setup.md](../mcp-proxy-setup.md#slash-commands-beside-a-gateway).
+- Once Claude Code reaches the server as `tls`, `init` writes no
+  `~/.claude/commands/tls/` files and removes the ones an earlier install wrote,
+  so no command is listed twice. If `tls` cannot be used (a gateway reached by
+  URL, or another server already named `tls`), the command files stay.
 
 > [!IMPORTANT] `~/.claude.json` is a live file that Claude Code rewrites while
 > it runs. The installer prefers the `claude` CLI
@@ -83,14 +117,19 @@ the first check above finds nothing under `tech-lead-stack` — that is correct,
 not a failure. See
 [Running the stack behind an upstream MCP proxy](../mcp-proxy-setup.md).
 
+To get verified slash commands after `install.sh`, run
+`npx -y tech-lead-stack@latest init`: it renames the `tech-lead-stack` entry to
+`tls` (or adds a prompts-only `tls` entry beside your gateway) and removes the
+command files. Then `jq '.mcpServers.tls' ~/.claude.json` shows the entry.
+
 ## Step 4: Use It
 
-Reload Claude Code, then type `/tls:` in the chat. The picker lists every
-generated command, for example `/tls:ask`, `/tls:plan`, or
-`/tls:vertical-slice`. Each command carries its workflow's full instructions, so
-Phase 0 skill acquisition and every downstream gate behave exactly as they do in
-other clients. Anything you type after the command name is passed through as
-extra context.
+Reload Claude Code, then type `/tls:` in the chat. The picker lists every skill,
+for example `/tls:ask`, `/tls:plan`, or `/tls:vertical-slice` (marked `(MCP)`
+when they come from the server as prompts). Each command carries its workflow's
+full instructions, so every downstream gate behaves exactly as it does in other
+clients; a prompt also carries the skill, so Phase 0 is already done. Anything
+you type after the command name is passed through as extra context.
 
 ```text
 /tls:vertical-slice decompose the checkout refactor into slices
@@ -123,5 +162,9 @@ work.
 
 ```bash
 rm -rf ~/.claude/commands/tls
-claude mcp remove tech-lead-stack --scope user
+claude mcp remove tls --scope user              # after init
+claude mcp remove tech-lead-stack --scope user  # an install.sh entry
 ```
+
+`npx -y tech-lead-stack@latest uninstall --apply` removes every entry that
+starts the toolbox, whatever its name, including a prompts-only `tls` entry.

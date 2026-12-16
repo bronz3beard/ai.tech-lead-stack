@@ -37,6 +37,12 @@ You should see one folder per skill and workflow, each with a `SKILL.md` symlink
 to a file in the `tech-lead-stack` repo's `.ai/skills/` or `.agents/workflows/`
 (the list is `.ai/cursor-skills.manifest`).
 
+**How your usage is recorded.** Cursor reads these files itself, and the agent
+then loads the skill with `get_skills`, so the dashboard records it as started
+by an agent (`unverified` when the workflow declares that you started it).
+Cursor does not list MCP prompts in its slash menu, so a skill you pick here
+cannot be told apart from one the agent picks.
+
 ## Step 4: Configure the MCP Server in Cursor
 
 Cursor requires the MCP server to execute tools (like `rtk`).

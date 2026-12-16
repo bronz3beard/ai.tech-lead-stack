@@ -96,18 +96,29 @@ config. Every `./install.sh --link .` above can then be written `lead-init`.
 
 ## What each platform gets, and how to remove it
 
-| Platform             | Install flag        | What it writes                                              | Slash commands?        |
-| :------------------- | :------------------ | :---------------------------------------------------------- | :--------------------- |
-| Claude Code          | `--ide claude-code` | `~/.claude/commands/tls/`, `~/.claude.json`                 | Yes, `/tls:<name>`     |
-| Cursor               | `--ide cursor`      | `~/.cursor/skills/`, `~/.cursor/mcp.json`                   | Skills UI              |
-| Continue             | `--ide continue`    | `~/.continue/config.yaml`, `~/.continue/prompts/`           | Prompt menu            |
-| Cline                | `--ide cline`       | Cline's `cline_mcp_settings.json` in VS Code global storage | No, MCP only           |
-| Gemini CLI / Desktop | `--ide gemini`      | `~/.gemini/settings.json`                                   | No, MCP only           |
-| Claude Desktop       | auto-detected       | `claude_desktop_config.json`                                | No, MCP only           |
-| Antigravity          | manual              | Workflows pasted into Agent Manager                         | Yes, via Agent Manager |
+| Platform             | Install flag        | What it writes                                              | Slash commands?          |
+| :------------------- | :------------------ | :---------------------------------------------------------- | :----------------------- |
+| Claude Code          | `--ide claude-code` | `~/.claude/commands/tls/`, `~/.claude.json`                 | Yes, `/tls:<name>`       |
+| Claude Code (`init`) | `--ide claude-code` | `~/.claude.json` (a `tls` entry; no command files)          | Yes, `/tls:<name> (MCP)` |
+| Cursor               | `--ide cursor`      | `~/.cursor/skills/`, `~/.cursor/mcp.json`                   | Skills UI                |
+| Continue             | `--ide continue`    | `~/.continue/config.yaml`, `~/.continue/prompts/`           | Prompt menu              |
+| Cline                | `--ide cline`       | Cline's `cline_mcp_settings.json` in VS Code global storage | No, MCP only             |
+| Gemini CLI / Desktop | `--ide gemini`      | `~/.gemini/settings.json`                                   | No, MCP only             |
+| Claude Desktop       | auto-detected       | `claude_desktop_config.json`                                | No, MCP only             |
+| Antigravity          | manual              | Workflows pasted into Agent Manager                         | Yes, via Agent Manager   |
 
-Cline and Gemini are MCP-only. Skills reach them through `get_skill`, not a
-picker, which is why they have no generated command files to remove.
+Cline and Gemini get no generated command files to remove. The MCP server also
+serves every skill as an MCP prompt, so editors that list prompts should show
+them from the server entry (Gemini CLI as `/<skill>`); this is not tested here.
+
+With `npx -y tech-lead-stack@latest init`, Claude Code gets its slash commands
+the same way: the server is registered as `tls` and Claude Code lists its
+prompts as `/tls:<skill> (MCP)`, so `init` writes no command files and removes
+the ones `install.sh` wrote. Behind a gateway, `init` adds a prompts-only `tls`
+entry beside it (see
+[docs/mcp-proxy-setup.md](mcp-proxy-setup.md#slash-commands-beside-a-gateway)).
+`install.sh` still registers `tech-lead-stack` and writes command files; run
+`init` afterwards to switch.
 
 Antigravity stores its state as protobuf rather than JSON, so it cannot be
 configured or cleaned automatically. Remove its workflows through Agent Manager.
@@ -141,10 +152,11 @@ new terminal so the removed alias disappears.
 
 ## Keeping editor files current
 
-Claude Code commands (and, for `tech-lead-stack init`, the Cursor skills and
-Continue prompts it copies) are recorded in `~/.tech-lead-stack/installed.json`.
-Each time the MCP server starts, it brings them up to its own release, so you do
-not need to re-run the installer after an update:
+Claude Code command files (when an install writes them) and, for
+`tech-lead-stack init`, the Cursor skills and Continue prompts it copies are
+recorded in `~/.tech-lead-stack/installed.json`. Each time the MCP server
+starts, it brings them up to its own release, so you do not need to re-run the
+installer after an update:
 
 | Install                      | Refreshes from  | When                            |
 | :--------------------------- | :-------------- | :------------------------------ |

@@ -5,8 +5,8 @@
 You set up Tech-Lead Stack by downloading its code into a folder and running
 `install.sh`. It now installs from npm, and your coding apps always start the
 newest version. These steps remove the old setup, then an AI assistant walks you
-through a fresh one. If you like, step 6 brings your API keys and usage-metrics
-database over from the old folder first.
+through a fresh one. If you like, step 6 brings your API keys and other settings
+over from the old folder first.
 
 ## Before you start
 
@@ -18,9 +18,11 @@ database over from the old folder first.
   shows it (use `slm-gate` instead of `tech-lead-stack` if you use slm-gate). It
   is the part in front of `/dist/mcp-server.mjs`, or the part after `--prefix`.
 - Decide whether to start clean or keep your old settings (your Anthropic and
-  Gemini API keys, and the web app's database address for usage metrics).
-  Starting clean? Have them ready to enter again. Keeping them? Step 6 copies
-  them over.
+  Gemini API keys, for example). Starting clean? Have them ready to enter again.
+  Keeping them? Step 6 copies them over.
+- Usage metrics no longer use the web app's database address. They need the web
+  app's address and an agent token with **Send usage events** (web app:
+  **Settings → Agent Tokens**). Create the token before step 7.
 - Moving slm-gate to npm as well? Do that first, with
   [its guide](https://github.com/zenithfoundry/slm-gate/blob/main/docs/install-from-npm.md#switching-from-a-git-checkout),
   then come back here.
@@ -95,8 +97,8 @@ itself as `.bak` first.
 
 ## 6. Optional: bring your old settings over
 
-Skip this step for a clean start. To keep your API keys and your usage-metrics
-database, copy your old settings file to where the new version reads it:
+Skip this step for a clean start. To keep your API keys and other settings, copy
+your old settings file to where the new version reads it:
 
 ```bash
 mkdir -p ~/.tech-lead-stack
@@ -105,9 +107,12 @@ chmod 600 ~/.tech-lead-stack/.env
 ```
 
 This copies only. It never replaces a file that is already there, and nothing in
-the old folder changes. Your usage history stays where it always was, in that
-database, so the web app's dashboard shows old and new together. Settings only
-the web app uses come along too; your coding apps ignore them.
+the old folder changes. Your usage history stays where it always was, in the web
+app's database, so its dashboard shows old and new together. New usage is sent
+to the web app with `TECH_LEAD_STACK_URL` and `TECH_LEAD_API_KEY`; an old
+`DATABASE_URL` line no longer records it (the reflexion loop still reads your
+saved settings with it). Settings only the web app uses come along too; your
+coding apps ignore them.
 
 Then fix settings that still point to the old folder:
 
@@ -137,10 +142,11 @@ The assistant checks your computer, asks what you want help with, and runs the
 fresh install for you:
 
 - it connects each of your apps, behind slm-gate if you use it;
-- it installs the `/tls:` commands, Cursor skills, Continue prompts, the
+- it sets up the `/tls:` commands (in Claude Code the toolbox serves them
+  itself, as an entry named `tls`), Cursor skills, Continue prompts, the
   project's workflow files and its `.ai/rtk-run`, and RTK;
-- it tells you where to add your API keys and database address, so they never
-  pass through the chat.
+- it tells you where to add your API keys, and for usage metrics the web app's
+  address and agent token, so they never pass through the chat.
 
 If something is missing, such as Node.js, it stops and tells you how to get it.
 Tell it when you're ready and it carries on. It finishes by checking the whole
