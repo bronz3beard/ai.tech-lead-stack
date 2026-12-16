@@ -2,20 +2,19 @@
 // server: <stack root>/.env and ~/.tech-lead-stack/.env, never the cwd .env.
 // model-class-parity.test.mjs pins the server to those paths; this pins the CLI.
 // The stack root is where the script sits, so each case runs an exact copy of
-// retro-digest.mjs and scripts/retro/ in a temp stack: the real .env is never
-// read or written.
+// retro-digest.mjs, scripts/retro/ and scripts/lib/ in a temp stack: the real
+// .env is never read or written.
 import { after, describe, it } from 'node:test';
 import assert from 'node:assert';
 import { spawnSync } from 'node:child_process';
-import { cp, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SCRIPTS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LOOP_A = path.join(SCRIPTS, '__tests__', 'fixtures', 'retro', 'loop-run-a');
-// realpath: the CLI only runs when argv[1] is its real path (macOS tmp is a symlink).
-const TMP = await realpath(await mkdtemp(path.join(os.tmpdir(), 'retro-env-files-')));
+const TMP = await mkdtemp(path.join(os.tmpdir(), 'retro-env-files-'));
 after(() => rm(TMP, { recursive: true, force: true }));
 
 /** Runs the copied CLI with only PATH and a temp HOME; returns the class it chose. */
@@ -23,7 +22,9 @@ async function digest({ stackEnv, homeEnv, cwdEnv }) {
   const dir = await mkdtemp(path.join(TMP, 'case-'));
   const [stack, home, cwd] = ['stack', 'home', 'cwd'].map((name) => path.join(dir, name));
   await cp(path.join(SCRIPTS, 'retro-digest.mjs'), path.join(stack, 'scripts', 'retro-digest.mjs'));
-  await cp(path.join(SCRIPTS, 'retro'), path.join(stack, 'scripts', 'retro'), { recursive: true });
+  for (const sub of ['retro', 'lib']) {
+    await cp(path.join(SCRIPTS, sub), path.join(stack, 'scripts', sub), { recursive: true });
+  }
   await symlink(path.join(SCRIPTS, '..', 'node_modules'), path.join(stack, 'node_modules'), 'dir');
   await mkdir(path.join(home, '.tech-lead-stack'), { recursive: true });
   await mkdir(cwd);

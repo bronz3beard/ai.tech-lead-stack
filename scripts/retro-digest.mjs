@@ -19,6 +19,7 @@ import {
   categoriesWithSignal,
   categoryView,
 } from './retro/view.mjs';
+import { isMain } from './lib/is-main.mjs';
 
 const STACK_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -122,9 +123,6 @@ async function main() {
   return 0;
 }
 
-if (
-  process.argv[1] &&
-  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-) {
+if (isMain(import.meta.url)) {
   process.exitCode = await main();
 }

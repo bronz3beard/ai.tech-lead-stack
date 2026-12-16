@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import url from 'node:url';
+import { isMain } from './lib/is-main.mjs';
 
 const IMPERATIVE_KEYWORDS = [
   'click',
@@ -84,7 +84,7 @@ function findFeatureFiles(dir, fileList = []) {
   return fileList;
 }
 
-if (import.meta.url === url.pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   const args = process.argv.slice(2);
   let filesToScan = [];
 
