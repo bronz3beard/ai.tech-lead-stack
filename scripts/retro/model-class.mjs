@@ -7,6 +7,7 @@ const KEY = 'LOCAL_MODEL_CLASS';
  * Same order as the MCP server (packages/core/src/mcp-server/config.ts): the
  * first source that defines the key wins, even when blank. The cwd .env is
  * never read: it belongs to the user's app. The --model-class flag goes first.
+ * scripts/__tests__/model-class-parity.test.mjs checks all copies agree.
  */
 export function resolveModelClass({ flag, env, stackEnvText, homeEnvText }) {
   const sources = [
