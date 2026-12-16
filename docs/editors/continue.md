@@ -47,3 +47,6 @@ Open Continue in VS Code. You can now use the `/` command prefix in the chat to
 see the newly imported workflows (e.g. `/plan-quick`). By putting the IDE agent
 in "Agent" mode, it will have access to the Stack's MCP tools to execute
 commands like `get_skills` natively!
+
+Running Continue on a local model? Read
+[Local harnesses](../local-model-fit.md#local-harnesses) first.

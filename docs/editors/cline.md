@@ -23,4 +23,7 @@ to call `get_skill` with the skill you want. Cline also reads the root
 `AGENTS.md` that the project link creates, so it picks up the conventions
 automatically.
 
+Running Cline on a local model? Read
+[Local harnesses](../local-model-fit.md#local-harnesses) first.
+
 Remove it with `lead-clean --global --apply`.
