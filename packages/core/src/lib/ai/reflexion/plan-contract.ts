@@ -48,6 +48,13 @@ const TEST_ARTEFACT =
   /\.test\.|\.spec\.|__tests__\/|_test\.|\.feature\b|(?:^|[/\s`])tests?\/|(?:^|[/\s`])test_[\w-]+\.|[A-Za-z]Tests?\.[a-z]+/;
 const TEST_COMMAND =
   /\b(tests?|specs?|jest|vitest|mocha|pytest|playwright|cypress|rspec|phpunit|junit)\b/i;
+/**
+ * Commands a Verification may start with, beyond the npm-centred tokens the
+ * check has always accepted: other runtimes, package managers and test
+ * runners, so a plan for any stack can pass.
+ */
+const OTHER_RUNNERS =
+  /\b(node|deno|bun|yarn|python3?|pytest|vitest|playwright|cargo|dotnet|gradlew?|mvn|rspec|phpunit|go (test|run|build|vet))\b/i;
 /** Words that say a test fails without saying how. */
 const GENERIC_WORDS = new Set(
   'a an and be error errors fail failed failing fails failure is it must red should test tests that the this to will with'.split(
@@ -305,9 +312,10 @@ export function validatePlanContract(planMarkdown: string): PlanContractReport {
           'run',
           'npx',
         ];
-        const hasRunnableToken = runnableTokens.some((t) =>
-          verificationText.toLowerCase().includes(t)
-        );
+        const hasRunnableToken =
+          runnableTokens.some((t) =>
+            verificationText.toLowerCase().includes(t)
+          ) || OTHER_RUNNERS.test(verificationText);
         const isFake =
           /(looks correct|seems right|assumed to pass|tested manually)/i.test(
             verificationText
