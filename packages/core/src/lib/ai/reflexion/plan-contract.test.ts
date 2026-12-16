@@ -125,6 +125,27 @@ the existing \`src/lib/\` layout. \`npm run lint\` and \`npm test\` exist.
 
       expect(verificationFatal(task)).toBeDefined();
     });
+
+    // A plan for any stack: the command need not come from npm, and the word
+    // "run" need not stand before it.
+    it.each([
+      '`node --test scripts/__tests__/check-slice.test.mjs`',
+      '`yarn test currency`',
+      '`pytest tests/test_currency.py`',
+      '`go test ./...`',
+      '`cargo test currency`',
+    ])('accepts a bare command from another runner: %s', (command) => {
+      const task = `Add \`formatCurrency\` in \`src/lib/currency.ts\`. Verification: ${command}`;
+
+      expect(verificationFatal(task)).toBeUndefined();
+    });
+
+    it('still rejects a verification that names no command', () => {
+      const task = `Add \`formatCurrency\` in \`src/lib/currency.ts\`. Verification: the
+   output is checked by eye, and the Go team signs it off.`;
+
+      expect(verificationFatal(task)).toBeDefined();
+    });
   });
 
   describe('slice-first check', () => {
