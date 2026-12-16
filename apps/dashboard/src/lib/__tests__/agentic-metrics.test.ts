@@ -48,6 +48,8 @@ const mockEvent = (overrides: Partial<AnalyticsEvent>): AnalyticsEvent => ({
   apiTokenId: null,
   clientEventId: null,
   claimedProjectName: null,
+  mcpMethod: null,
+  invokedBy: null,
   ...overrides,
 });
 

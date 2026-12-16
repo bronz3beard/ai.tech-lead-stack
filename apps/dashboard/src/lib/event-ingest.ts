@@ -1,50 +1,27 @@
 import type { Prisma } from '@prisma/client';
-import { z } from 'zod';
+import type { IngestEvent, McpMethod } from '@zenithfoundry/tech-lead-stack/ingest-event';
 import { buildEventData } from '@zenithfoundry/tech-lead-stack/telemetry-service';
 import { normalizeProjectName } from '@zenithfoundry/tech-lead-stack/trace-utils';
 
-// POST /api/events: what an agent may send, and the row the server writes for it.
-// Who sent it (user, actor, origin, token), which of the user's projects it counts
-// for, when, and the environment come from the server, never from the body.
+// POST /api/events: the row the server writes for one event an agent sent. The
+// body's schema is shared with the sender (IngestEventSchema in core). Who sent it
+// (user, actor, origin, token), which of the user's projects it counts for, when,
+// and the environment come from the server, never from the body.
 
-const text = (max: number) => z.string().trim().min(1).max(max);
-const tokenCount = z.number().int().min(0).max(100_000_000);
-const MAX_METADATA_CHARS = 8_000;
+export { IngestEventSchema } from '@zenithfoundry/tech-lead-stack/ingest-event';
 
-/** Strict: a key the server stamps (actorType, userEmail, …) is refused, so a sender that tries is told. */
-export const IngestEventSchema = z
-  .object({
-    /** The sender's id for this event. A retry sends the same id and is stored once. */
-    eventId: z.uuid(),
-    skillName: text(120),
-    kind: z.enum(['skill_invocation', 'llm_generation', 'tool_call', 'loop_step']),
-    projectName: z.string().max(200).optional(),
-    model: text(120).optional(),
-    agent: text(120).optional(),
-    duration: z.number().min(0).max(86_400),
-    status: z.enum(['SUCCESS', 'ERROR']),
-    error: z.string().max(2_000).optional(),
-    promptTokens: tokenCount.optional(),
-    completionTokens: tokenCount.optional(),
-    cacheReadTokens: tokenCount.optional(),
-    cacheWriteTokens: tokenCount.optional(),
-    reasoningTokens: tokenCount.optional(),
-    usageFromProvider: z.boolean().optional(),
-    sessionId: text(200).optional(),
-    gitBranch: text(200).optional(),
-    prNumber: z.number().int().positive().optional(),
-    autonomy: z.enum(['DIRECTED', 'AUTONOMOUS']).optional(),
-    loopRunId: text(200).optional(),
-    loopPhase: text(40).optional(),
-    teamRole: text(60).optional(),
-    metadata: z
-      .record(z.string(), z.unknown())
-      .refine((m) => JSON.stringify(m).length <= MAX_METADATA_CHARS, 'metadata is over 8 KB')
-      .optional(),
-  })
-  .strict();
+/**
+ * Who started the work. `user`: the person picked the slash command, so the editor
+ * sent `prompts/get` (MCP prompts are user-controlled; the model cannot send it).
+ * `unverified`: a tool call that a launcher file says a person started, which no
+ * one can check. `agent`: any other tool call.
+ */
+export type InvokedBy = 'user' | 'agent' | 'unverified';
 
-export type IngestEvent = z.infer<typeof IngestEventSchema>;
+export function invokedByFor({ mcpMethod, claimedUser }: { mcpMethod: McpMethod; claimedUser?: boolean }): InvokedBy {
+  if (mcpMethod === 'prompts/get') return 'user';
+  return claimedUser ? 'unverified' : 'agent';
+}
 
 // Metadata keys the server sets or derives. A sender's copy is dropped.
 const SERVER_METADATA_KEYS = [
@@ -93,7 +70,7 @@ export function stampIngestEvent({
   /** Normalised names of the projects the token's user can access. */
   accessibleProjects: ReadonlySet<string>;
 }): Prisma.AnalyticsEventUncheckedCreateInput {
-  const { eventId, projectName: claimed, metadata = {}, ...fields } = event;
+  const { eventId, mcpMethod, claimedUser, projectName: claimed, metadata = {}, ...fields } = event;
   const project = resolveIngestProject(claimed, accessibleProjects);
   const senderMetadata = Object.fromEntries(
     Object.entries(metadata).filter(([key]) => !SERVER_METADATA_KEYS.includes(key)),
@@ -106,8 +83,11 @@ export function stampIngestEvent({
     projectName: project.projectName,
     claimedProjectName: project.claimedProjectName,
     userId: caller.userId,
+    // The agent runs the work either way; invokedBy says who started it.
     actorType: 'AGENT',
     origin: 'mcp',
+    mcpMethod,
+    invokedBy: invokedByFor({ mcpMethod, claimedUser }),
     apiTokenId: caller.tokenId,
     clientEventId: eventId,
   };
