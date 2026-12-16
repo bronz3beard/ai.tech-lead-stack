@@ -14,7 +14,7 @@ jest.mock('@zenithfoundry/tech-lead-stack/db', () => ({
 
 import { getServerSession } from 'next-auth';
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
-import { POST } from '../route';
+import { GET, POST } from '../route';
 
 const session = getServerSession as jest.Mock;
 const findProjects = prisma.project.findMany as jest.Mock;
@@ -125,5 +125,32 @@ describe('POST /api/events', () => {
     create.mockRejectedValue(new Error('connection reset'));
 
     expect((await post(event)).status).toBe(503);
+  });
+});
+
+describe('GET /api/events (the token check tech-lead-stack doctor runs)', () => {
+  const check = (authorization: string | null = `Bearer ${TOKEN}`) =>
+    GET(new Request('https://dashboard.example/api/events', { headers: authorization ? { authorization } : {} }));
+
+  it('answers 204 for a token that may send events, and stores nothing', async () => {
+    const res = await check();
+
+    expect(res.status).toBe(204);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('refuses a token without the "Send usage events" scope', async () => {
+    findToken.mockResolvedValue(tokenRow(['NOTIFY_DEVS']));
+    expect((await check()).status).toBe(403);
+  });
+
+  it('refuses an unknown token', async () => {
+    findToken.mockResolvedValue(null);
+    expect((await check()).status).toBe(401);
+  });
+
+  it('refuses a browser session', async () => {
+    session.mockResolvedValue({ user: me });
+    expect((await check(null)).status).toBe(403);
   });
 });

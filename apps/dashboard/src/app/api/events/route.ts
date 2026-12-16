@@ -6,6 +6,19 @@ import { IngestEventSchema, stampIngestEvent } from '@/lib/event-ingest';
 import { callerErrorResponse, resolveCaller } from '@/lib/request-caller';
 
 /**
+ * @desc Checks an agent token for `tech-lead-stack doctor` and stores nothing.
+ * @returns 204 the token may send events · 401 · 403 (a session, or no EVENTS_WRITE) · 429
+ */
+export async function GET(req: Request) {
+  const result = await resolveCaller(req);
+  if (!result.ok) return callerErrorResponse(result);
+  if (!result.caller.token?.scopes.includes('EVENTS_WRITE')) {
+    return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
+  }
+  return new NextResponse(null, { status: 204 });
+}
+
+/**
  * @desc Stores one usage event sent by an agent (the MCP server) with an agent token
  *       that has the EVENTS_WRITE scope. The server stamps who sent it: actor AGENT,
  *       origin `mcp`, the token's user and the token itself. The event counts for a
