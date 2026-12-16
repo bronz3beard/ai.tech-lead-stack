@@ -1,4 +1,4 @@
-import { telemetryService } from '@/lib/telemetry-service';
+import { mcpEventClient } from '../event-client';
 import { Telemetry } from '../telemetry';
 
 // Mock child_process to prevent actual shell commands
@@ -17,12 +17,13 @@ jest.mock('../../lib/trace-utils', () => ({
   isSkillTrace: jest.fn().mockReturnValue(false),
 }));
 
-// Mock telemetryService from the library
-jest.mock('@/lib/telemetry-service', () => ({
-  telemetryService: {
-    recordEvent: jest.fn().mockResolvedValue({ id: 'mock-event-id' }),
-  },
+// Events go to the dashboard API through the event client.
+jest.mock('../event-client', () => ({
+  mcpEventClient: { send: jest.fn().mockResolvedValue(true) },
 }));
+
+const sent = () => (mcpEventClient.send as jest.Mock).mock.calls.map((c) => c[0]);
+const lastParams = () => sent().at(-1).params;
 
 describe('Telemetry', () => {
   const originalEnv = process.env;
@@ -52,7 +53,7 @@ describe('Telemetry', () => {
       expect(result).toBe('SuccessResult');
       expect(mockCallback).toHaveBeenCalled();
 
-      expect(telemetryService.recordEvent).toHaveBeenCalledWith(
+      expect(lastParams()).toEqual(
         expect.objectContaining({
           skillName: 'test-skill',
           projectName: 'test-project',
@@ -63,10 +64,13 @@ describe('Telemetry', () => {
             skillCost: 'high',
             source: 'mcp',
           }),
-          actorType: 'AGENT',
           autonomy: 'DIRECTED',
         })
       );
+      // A plain call is the model's: tools/call, no claim, and no actor in the event.
+      expect(sent().at(-1)).toMatchObject({ mcpMethod: 'tools/call' });
+      expect(sent().at(-1).claimedUser).toBeUndefined();
+      expect(lastParams()).not.toHaveProperty('actorType');
     });
 
     it('should propagate agentic telemetry overrides', async () => {
@@ -81,7 +85,8 @@ describe('Telemetry', () => {
         'high',
         mockCallback,
         {
-          actorType: 'HUMAN',
+          mcpMethod: 'prompts/get',
+          claimedUser: true,
           autonomy: 'AUTONOMOUS',
           loopRunId: 'test-run-123',
           loopPhase: 'critique',
@@ -89,9 +94,9 @@ describe('Telemetry', () => {
         }
       );
 
-      expect(telemetryService.recordEvent).toHaveBeenCalledWith(
+      expect(sent().at(-1)).toMatchObject({ mcpMethod: 'prompts/get', claimedUser: true });
+      expect(lastParams()).toEqual(
         expect.objectContaining({
-          actorType: 'HUMAN',
           autonomy: 'AUTONOMOUS',
           loopRunId: 'test-run-123',
           loopPhase: 'critique',
@@ -113,7 +118,7 @@ describe('Telemetry', () => {
         async () => skillText
       );
 
-      expect(telemetryService.recordEvent).toHaveBeenCalledWith(
+      expect(lastParams()).toEqual(
         expect.objectContaining({
           kind: 'skill_invocation',
           promptTokens: 1000,
@@ -129,7 +134,7 @@ describe('Telemetry', () => {
         sessionId: 'agent-run-1',
       });
 
-      expect(telemetryService.recordEvent).toHaveBeenCalledWith(
+      expect(lastParams()).toEqual(
         expect.objectContaining({ sessionId: 'agent-run-1' })
       );
     });
@@ -140,8 +145,7 @@ describe('Telemetry', () => {
       await telemetry.withAnalytics('a', 'p', 'm', 'g', undefined, async () => 'ok');
       await telemetry.withAnalytics('b', 'p', 'm', 'g', undefined, async () => 'ok');
 
-      const calls = (telemetryService.recordEvent as jest.Mock).mock.calls;
-      const [first, second] = calls.map((c) => c[0].sessionId);
+      const [first, second] = sent().map((e) => e.params.sessionId);
       expect(first).toMatch(/^mcp-/);
       expect(second).toBe(first);
     });
@@ -153,7 +157,7 @@ describe('Telemetry', () => {
         kind: 'tool_call',
       });
 
-      expect(telemetryService.recordEvent).toHaveBeenCalledWith(
+      expect(lastParams()).toEqual(
         expect.objectContaining({ kind: 'tool_call' })
       );
     });
@@ -176,7 +180,7 @@ describe('Telemetry', () => {
 
       expect(mockCallback).toHaveBeenCalled();
 
-      expect(telemetryService.recordEvent).toHaveBeenCalledWith(
+      expect(lastParams()).toEqual(
         expect.objectContaining({
           skillName: 'test-skill-error',
           status: 'ERROR',
@@ -200,7 +204,7 @@ describe('Telemetry', () => {
         )
       ).rejects.toEqual('String error');
 
-      expect(telemetryService.recordEvent).toHaveBeenCalledWith(
+      expect(lastParams()).toEqual(
         expect.objectContaining({
           skillName: 'test-skill-string-error',
           status: 'ERROR',
