@@ -174,10 +174,6 @@ const GET_SKILLS_TOOL: Tool = {
         type: 'string',
         description: 'Optional: Autonomy level (AUTONOMOUS or DIRECTED).',
       },
-      loopPhase: {
-        type: 'string',
-        description: 'Optional: Phase of the loop.',
-      },
       sessionId: {
         type: 'string',
         description:
