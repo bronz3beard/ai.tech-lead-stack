@@ -3,6 +3,7 @@
  * `mid`, `large` or unset ⇒ full. Same order as `mcp-server/config.ts:18-31` and
  * `scripts/retro/model-class.mjs` (not imported, plan R-3): the first source
  * that defines the key wins, even blank. The cwd `.env` is never read.
+ * `scripts/__tests__/model-class-parity.test.mjs` checks all copies agree.
  */
 import dotenv from 'dotenv';
 
