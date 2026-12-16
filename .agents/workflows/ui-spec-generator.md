@@ -142,12 +142,21 @@ git push -u origin feature/ui-spec-<feature-name>
    - **Component Location:** `<resolved-component-path>/<feature>/`
    - **Note:** All Shadcn/Radix components have already been added and installed. The developer only needs to run `pnpm install` (or the project's package manager) to sync their local `node_modules`.
    - The data wiring required to make the skeleton fully functional (API calls, Prisma queries, React Query hooks, form actions, etc.).
-2. Hit the Tech-Lead Stack API to notify the developers that the branch is ready:
+2. Hit the Tech-Lead Stack API to notify the developers that the branch is ready.
+   The endpoint accepts only a signed-in dashboard user with access to the project.
+   Call it only if the user has already given you the path of a curl cookie file for
+   the dashboard; read the session from that file and never put a session token on
+   the command line or ask the user to paste one:
    ```bash
    curl -X POST <TECH_LEAD_STACK_URL>/api/notify/devs \
      -H "Content-Type: application/json" \
+     -b <PATH_TO_DASHBOARD_COOKIE_FILE> \
      -d '{"projectId": "<YOUR_PROJECT_ID>", "branchName": "feature/ui-spec-<feature-name>", "message": "UI Spec generated for <feature-name>. Components at: <resolved-component-path>/<feature>/"}'
    ```
+   With no cookie file, when the call answers `401`, `404` or `502`, or when it
+   answers `"success": false` (no dev webhook configured), do not retry:
+   tell the PM the developers were **not** notified, and give them the branch name
+   to pass on.
 
 ---
 **Completion:** Summarize the operation for the PM in the chat, including:
