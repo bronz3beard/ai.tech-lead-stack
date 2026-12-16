@@ -30,7 +30,15 @@ multiple database tables.
 
 ## Atomic Task List
 
-1. Implement the Reporting Engine.
+1. Write the reporting test first.
+   - Create `src/reporting/__tests__/engine.test.ts` with one case: the report
+     for a seeded month has 15 pages.
+   - Expected failure: Cannot find module '../engine', because the engine does
+     not exist yet.
+   - Why <100 LOC: One test file, about 30 lines.
+   - Verification: Run `npm run test` and confirm the new case fails with that
+     message.
+2. Implement the Reporting Engine.
    - Create `src/reporting/engine.ts`. This file will contain the logic to query
      the `users`, `orders`, `invoices`, and `payments` tables, perform complex
      aggregations in memory, format the data, and use `pdfkit` to draw a 15-page

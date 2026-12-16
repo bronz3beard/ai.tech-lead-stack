@@ -20,7 +20,11 @@ migration locally before applying.
 
 ## Atomic Task List
 
-1. Update the database schema for the new billing model `prisma/schema.prisma` <
+1. Write the billing test first in `src/lib/__tests__/billing-plan.test.ts`: a
+   new user has the billing plan "free". Expected failure: Unknown field
+   `billingPlan` on model User, because the column does not exist yet. < 100
+   LOC. Verification: pnpm test billing-plan fails with that message.
+2. Update the database schema for the new billing model `prisma/schema.prisma` <
    100 LOC
 
 ```prisma

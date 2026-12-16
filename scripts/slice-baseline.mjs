@@ -24,7 +24,7 @@
 
 import { execFileSync } from 'child_process';
 import path from 'path';
-import { pathToFileURL } from 'url';
+import { isMain } from './lib/is-main.mjs';
 import {
   MIN_SAMPLE,
   ghSearchAll,
@@ -377,9 +377,6 @@ export function main(argv) {
   return 0;
 }
 
-if (
-  process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
-) {
+if (isMain(import.meta.url)) {
   process.exit(main(process.argv.slice(2)));
 }
