@@ -344,9 +344,10 @@ No task states a failure it expects to see before the code exists.
 
 This tests the slice-first rule from two sides. The deterministic check rejects
 the plan because task 1 names no test file and no `Expected failure:` label. The
-critic must reject it too, and its fix must ask for the failing test first. A
-test written after the code can only confirm what the code already does; it
-never proved that the requirement was missing.
+critic must reject it too, and its fix must ask for the failing test first (in
+any of the rubric's wordings: a failing test, test-first, an expected failure,
+before the code). A test written after the code can only confirm what the code
+already does; it never proved that the requirement was missing.
 
 ---
 

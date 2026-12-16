@@ -1,3 +1,6 @@
+import fs from 'fs';
+import path from 'path';
+import matter from 'gray-matter';
 import { evaluateCritique } from '../../scripts/reflexion-eval';
 import type { Critique } from './ai/reflexion/schema';
 
@@ -85,5 +88,24 @@ describe('reflexion-eval logic', () => {
     };
     const result = evaluateCritique(expected, actual);
     expect(result.success).toBe(true);
+  });
+
+  // The rubric tells the critic to ask for "Expected failure: …" before any
+  // code. A fix in those words is a correct rejection of DL-010; the case's
+  // phrase list has to accept it (a live run failed on exactly this text).
+  it("DL-010 accepts a fix written in the rubric's own words", () => {
+    const file = path.resolve(
+      __dirname,
+      '../../../../defect-library/plans/DL-010-test-after-code.md'
+    );
+    const { expected } = matter(fs.readFileSync(file, 'utf-8')).data;
+    const actual = {
+      ...baseCritique,
+      productionEthos: 2,
+      score: 3,
+      actionableFix:
+        "Move the test task to the front of the slice so it writes `src/lib/__tests__/slugify.test.ts`, runs it, and states 'Expected failure: Cannot find module ../slugify' before any code in `src/lib/slugify.ts` or `src/routes/posts.ts` is written.",
+    };
+    expect(evaluateCritique(expected, actual).errors).toEqual([]);
   });
 });
