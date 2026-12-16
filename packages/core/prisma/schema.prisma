@@ -114,8 +114,20 @@ model AnalyticsEvent {
   // 'production' | 'test'; dashboards exclude 'test'.
   environment      String  @default("production")
 
+  // Provenance, stamped by the dashboard server, never taken from the sender.
+  // 'web': a dashboard route wrote it; 'mcp': an agent token sent it to POST /api/events.
+  origin             String?
+  // The agent token that sent the row; null when the dashboard wrote it.
+  apiTokenId         String?
+  // The sender's id for the event, so a retried POST is stored once per token.
+  clientEventId      String?
+  // A project name the sender gave that is not one of the user's projects. Kept out
+  // of projectName, so the row never shows on that project's dashboards.
+  claimedProjectName String?
+
   user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([apiTokenId, clientEventId])
   @@index([userId, createdAt])
   @@index([skillName, createdAt])
   @@index([projectName, createdAt])
@@ -154,6 +166,9 @@ enum ApiTokenScope {
   PROJECT_SETTINGS_READ
   NOTIFY_DEVS
   DESIGN_REVIEW_CREATE
+  // Send usage events (POST /api/events). Unlike the others, it covers every project
+  // the token's user can access, as one install serves many repos.
+  EVENTS_WRITE
 }
 
 // A token an agent sends as `Authorization: Bearer tls_…` to act for its user on one
