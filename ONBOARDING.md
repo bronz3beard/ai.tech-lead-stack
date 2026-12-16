@@ -111,6 +111,12 @@ session start, so new skills appear after a `git pull` without re-running it.
 
 Reload Claude Code and type `/tls:` to see them.
 
+To have the MCP server serve them instead (so a command you pick is recorded as
+started by you), run `npx -y tech-lead-stack@latest init` afterwards. It renames
+the entry to `tls`, or adds a `tls` entry beside a gateway, and removes the
+command files; the same commands then show as `/tls:<name> (MCP)`. See
+[docs/editors/claude-code.md](docs/editors/claude-code.md#slash-commands-from-the-server-mcp-prompts).
+
 **Already linked this project?** You do not need to re-link it. The Claude Code
 surface is entirely global, so a single run from any directory enables it
 everywhere. Add `--ide-only` to skip project linking, dependency installs, and

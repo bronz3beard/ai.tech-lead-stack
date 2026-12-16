@@ -1,5 +1,5 @@
 import { mcpEventClient } from '../event-client';
-import { Telemetry } from '../telemetry';
+import { setMcpClient, Telemetry } from '../telemetry';
 
 // Mock child_process to prevent actual shell commands
 jest.mock('child_process', () => ({
@@ -210,6 +210,17 @@ describe('Telemetry', () => {
           status: 'ERROR',
           error: 'String error',
         })
+      );
+    });
+
+    it('records the editor from the MCP handshake once it is known', async () => {
+      const telemetry = new Telemetry();
+      setMcpClient({ name: 'claude-code', version: '2.1.400' });
+
+      await telemetry.withAnalytics('test-skill', 'p', 'm', 'a', undefined, async () => 'ok');
+
+      expect(lastParams().metadata).toEqual(
+        expect.objectContaining({ mcpClient: 'claude-code@2.1.400' })
       );
     });
   });

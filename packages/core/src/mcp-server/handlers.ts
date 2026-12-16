@@ -10,6 +10,7 @@ import { HookHandlers } from './handlers/hooks.js';
 import { InquiryHandlers } from './handlers/inquiry.js';
 import { KnowledgeHandlers } from './handlers/knowledge-items.js';
 import { PipelineHandlers } from './handlers/pipeline.js';
+import { PromptHandlers, type PromptRequest } from './handlers/prompts.js';
 import { ReflexionHandlers } from './handlers/reflexion.js';
 import { SkillHandlers } from './handlers/skills.js';
 
@@ -27,6 +28,7 @@ export class Handlers {
   private pipelineHandlers: PipelineHandlers;
   private codebaseHandlers: CodebaseHandlers;
   private inquiryHandlers: InquiryHandlers;
+  private promptHandlers: PromptHandlers;
 
   constructor(
     private fsService: FileSystemService,
@@ -54,6 +56,19 @@ export class Handlers {
       this.fsService.findProjectRoot(process.cwd())
     );
     this.inquiryHandlers = new InquiryHandlers(this.telemetry);
+    this.promptHandlers = new PromptHandlers(
+      this.fsService,
+      this.skillHandlers,
+      (toolName, args) => this.hookHandlers.evaluateHooks(toolName, args)
+    );
+  }
+
+  async handleListPrompts() {
+    return this.promptHandlers.listPrompts();
+  }
+
+  async handleGetPrompt(request: PromptRequest) {
+    return this.promptHandlers.getPrompt(request);
   }
 
   async handleRecordInquiryOutcome(

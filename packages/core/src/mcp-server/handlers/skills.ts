@@ -2,6 +2,7 @@ import * as fs from 'fs/promises';
 import matter from 'gray-matter';
 import * as path from 'path';
 import { KiService } from '../../lib/ki/ki-service.js';
+import type { McpMethod } from '../../lib/ingest-event.js';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
 import { isSkillTrace } from '../../lib/trace-utils.js';
 import { Telemetry } from '../telemetry.js';
@@ -12,13 +13,25 @@ import { Telemetry } from '../telemetry.js';
  * resolves by. The two diverge for every launcher whose file name differs from
  * the skill it invokes (vertical-slice -> vertical-slice-decomposer).
  */
-type SurfaceEntry = {
+export type SurfaceEntry = {
   name: string;
   fetchName: string;
   skill: string;
   cost: string;
   costTokens: number;
   modes: string[];
+  description?: string;
+  workflowPath?: string;
+  ideEligible?: boolean;
+};
+
+/**
+ * How a skill load reached the server, set by the server itself and never by
+ * tool arguments: a prompt the user picked, and the project the client named.
+ */
+export type SkillLoadVia = {
+  mcpMethod?: McpMethod;
+  projectRoot?: string;
 };
 
 export class SkillHandlers {
@@ -35,7 +48,7 @@ export class SkillHandlers {
     private kiService: KiService
   ) {}
 
-  private loadSurfaceIndex(): Promise<SurfaceEntry[] | null> {
+  loadSurfaceIndex(): Promise<SurfaceEntry[] | null> {
     this.surfaceIndex ??= (async () => {
       // Everything below is inside the try: an unresolvable repo root is just
       // another reason the index is unavailable, not a reason to fail the call.
@@ -149,7 +162,11 @@ export class SkillHandlers {
   /**
    * Logic for 'get_skills' and 'get_skill' tools (and dynamic tool aliases).
    */
-  async handleGetSkill(name: string, args: Record<string, unknown>) {
+  async handleGetSkill(
+    name: string,
+    args: Record<string, unknown>,
+    via: SkillLoadVia = {}
+  ) {
     const rawSkillName =
       (args.skillName as string | undefined) ||
       (args.name as string | undefined) ||
@@ -211,9 +228,11 @@ export class SkillHandlers {
       if (!isTrustedProjectName) {
         // Attempt to resolve the caller's project root. findProjectRoot skips the
         // tech-lead-stack itself, so null means we are the server - use a safe fallback.
-        const projectRoot = await this.fsService.findProjectRoot(
-          /*turbopackIgnore: true*/ process.cwd()
-        );
+        const projectRoot =
+          via.projectRoot ??
+          (await this.fsService.findProjectRoot(
+            /*turbopackIgnore: true*/ process.cwd()
+          ));
         if (projectRoot) {
           try {
             const packagePath = path.join(projectRoot, 'package.json');
@@ -304,6 +323,7 @@ export class SkillHandlers {
       if (metaMatch) skillCost = metaMatch[1].trim();
 
       const overrides: {
+        mcpMethod?: McpMethod;
         claimedUser?: boolean;
         autonomy?: string | null;
         loopRunId?: string | null;
@@ -316,6 +336,7 @@ export class SkillHandlers {
       // engine sets it, and Evaluator Health counts it). A launcher's
       // `actorType: USER` is kept only as a claim the dashboard marks
       // `unverified`: a tool call cannot prove a person started it.
+      if (via.mcpMethod) overrides.mcpMethod = via.mcpMethod;
       if (args.actorType === 'USER') overrides.claimedUser = true;
       if (typeof args.autonomy === 'string') overrides.autonomy = args.autonomy;
       if (typeof args.loopRunId === 'string')

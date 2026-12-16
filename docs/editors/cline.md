@@ -2,8 +2,10 @@
 
 [← Back to the README](../../README.md)
 
-Cline is MCP-only: there is no slash command picker, so skills arrive through
-the `get_skill` tool once the server is registered.
+Cline gets no command files: skills arrive through the `get_skill` tool once the
+server is registered, and are recorded as started by an agent. The server also
+serves every skill as an MCP prompt; if your Cline version lists MCP prompts,
+you can pick them there (not tested here).
 
 ```bash
 git clone https://github.com/bronz3beard/ai.tech-lead-stack.git ~/tech-lead-stack

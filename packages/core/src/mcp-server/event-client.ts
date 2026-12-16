@@ -123,6 +123,40 @@ export function createEventClient({
 }
 
 /**
+ * Whether the dashboard accepts this token for usage events, without storing
+ * anything (GET /api/events), for `tech-lead-stack doctor`.
+ */
+export async function checkEventsToken({
+  url,
+  token,
+  fetchImpl = fetch,
+}: {
+  url: string;
+  token: string;
+  fetchImpl?: typeof fetch;
+}): Promise<{ ok: true } | { ok: false; reason: string }> {
+  try {
+    const res = await fetchImpl(url, {
+      headers: { authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (res.status === 204) return { ok: true };
+    if (res.status === 405) {
+      return { ok: false, reason: 'the dashboard is older than this MCP server' };
+    }
+    return {
+      ok: false,
+      reason: REFUSED[res.status] ?? `the dashboard answered ${res.status}`,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      reason: `the dashboard is unreachable (${(error as Error).message})`,
+    };
+  }
+}
+
+/**
  * The client for this process's environment, or one that sends nothing (with one
  * stderr line saying why) when the URL or token is missing. Never sends under Jest.
  */

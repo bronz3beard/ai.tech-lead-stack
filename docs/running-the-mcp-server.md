@@ -26,7 +26,7 @@ pnpm run mcp:build   # bundles packages/core/src/cli/main.ts into packages/core/
 ```json
 {
   "mcpServers": {
-    "tech-lead-stack": {
+    "tls": {
       "command": "npm",
       "args": [
         "--prefix",
@@ -42,7 +42,15 @@ pnpm run mcp:build   # bundles packages/core/src/cli/main.ts into packages/core/
 
 Best when: you use one IDE you configure by hand, working against the stack's
 own repo. The server automatically falls back to the stack's own skills, so
-nothing else is required.
+nothing else is required. Name the entry `tls`: the server also serves every
+skill as an MCP prompt, and Claude Code lists them after the entry's name, as
+`/tls:<skill> (MCP)`.
+
+**What the server serves.** `TLS_SERVE` in the entry's `env` picks it: unset or
+`all` serves the tools and the prompts; `prompts` serves only the prompts (for
+an entry beside a gateway that serves the tools, see
+[docs/mcp-proxy-setup.md](mcp-proxy-setup.md#slash-commands-beside-a-gateway)).
+Any other value stops the server.
 
 ---
 
@@ -64,13 +72,14 @@ forwards to `dist/mcp-server.mjs` produces this same topology; only the
 registered name differs.
 
 > **One consequence worth knowing before you set this up.** Behind a proxy, your
-> client never sees a server called `tech-lead-stack`. The gateway is what is
+> client never sees the toolbox's own server for tools. The gateway is what is
 > registered, and this stack's tools are re-exported under _its_ name — so the
-> agent calls `mcp__slm-gate__get_skills`, not
-> `mcp__tech-lead-stack__get_skills`. Generated slash commands name that tool
-> explicitly, so they have to agree with it. `install.sh` detects a registered
-> proxy that reaches this checkout and names it automatically; you do not need a
-> flag. Full detail, including the detection rule and how to override it:
+> agent calls `mcp__slm-gate__get_skills`, not `mcp__tls__get_skills`. Generated
+> slash command files name that tool explicitly, so they have to agree with it;
+> `install.sh` detects a registered proxy that reaches this checkout and names
+> it automatically. A gateway that forwards only tools does not pass on the
+> skills as MCP prompts, so `npx -y tech-lead-stack@latest init` adds a
+> prompts-only `tls` entry beside it for the slash commands. Full detail:
 > **[docs/mcp-proxy-setup.md](mcp-proxy-setup.md)**.
 
 ---
@@ -87,8 +96,11 @@ plus extras:
 2. **Terminal CLI or CI** — installs the `rtk` CLI, wires your shell alias,
    checks `gh` auth.
 3. **Multi-IDE setup** — zero-touch MCP registration for Claude Code, Cursor,
-   Continue, Cline, Gemini and Claude Desktop, plus `/tls:` slash commands for
-   Claude Code, skill symlinks for Cursor and prompt symlinks for Continue.
+   Continue, Cline, Gemini and Claude Desktop (as `tech-lead-stack`), plus
+   `/tls:` slash command files for Claude Code, skill symlinks for Cursor and
+   prompt symlinks for Continue. Run `npx -y tech-lead-stack@latest init`
+   afterwards to rename the Claude Code entry `tls` and get the slash commands
+   as MCP prompts instead of files.
 4. **First-time build** — runs `mcp:build` automatically.
 
 ---

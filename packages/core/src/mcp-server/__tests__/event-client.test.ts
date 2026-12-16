@@ -2,6 +2,7 @@
  * @jest-environment node
  */
 import {
+  checkEventsToken,
   createEventClient,
   eventClientFromEnv,
   resolveEventsUrl,
@@ -143,5 +144,47 @@ describe('eventClientFromEnv', () => {
     expect(await client.send(event)).toBe(false);
     expect(fetchSpy).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
+  });
+});
+
+describe('checkEventsToken (tech-lead-stack doctor)', () => {
+  const check = (outcome: number | Error) => {
+    const fetchImpl = jest.fn(() =>
+      outcome instanceof Error ? Promise.reject(outcome) : reply(outcome)
+    );
+    return {
+      fetchImpl,
+      result: checkEventsToken({ url: URL, token: TOKEN, fetchImpl }),
+    };
+  };
+
+  it('accepts on 204, asking with GET and the token, sending no event', async () => {
+    const { fetchImpl, result } = check(204);
+
+    expect(await result).toEqual({ ok: true });
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe(URL);
+    expect(init.method).toBeUndefined();
+    expect(init.body).toBeUndefined();
+    expect(init.headers).toEqual({ authorization: `Bearer ${TOKEN}` });
+  });
+
+  it.each([
+    [401, 'unknown, expired or revoked'],
+    [403, 'lacks the "Send usage events" scope'],
+    [405, 'older than this MCP server'],
+    [502, 'answered 502'],
+  ])('explains a %i without the token', async (status, reason) => {
+    const outcome = await check(status).result;
+
+    expect(outcome).toEqual({ ok: false, reason: expect.stringContaining(reason) });
+    expect(JSON.stringify(outcome)).not.toContain(TOKEN);
+  });
+
+  it('says when the dashboard is unreachable', async () => {
+    expect(await check(new Error('ECONNREFUSED')).result).toEqual({
+      ok: false,
+      reason: 'the dashboard is unreachable (ECONNREFUSED)',
+    });
   });
 });

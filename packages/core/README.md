@@ -18,17 +18,23 @@ It finds the editors on this computer (Claude Code, Claude Desktop, Cursor,
 Continue, Cline, Gemini), shows what it will change, and asks once. It adds the
 toolbox to each editor, or puts it behind a gateway such as slm-gate if you
 already use one, so no tool is listed twice. It never replaces a connection you
-already have. It also installs:
+already have; an entry still named `tech-lead-stack` in Claude Code is renamed
+`tls`. It also installs:
 
-- Claude Code's `/tls:*` slash commands;
+- Claude Code's `/tls:*` slash commands. The server serves every skill as an MCP
+  prompt, and Claude Code lists them after the entry's name, `tls`. Behind a
+  gateway, `init` adds a second `tls` entry that serves only these commands
+  (`TLS_SERVE=prompts`), so the gateway keeps serving every tool. A command you
+  pick this way is recorded as started by you;
 - Cursor skills and Continue prompts;
 - the workflow files, into the project you run it from (Antigravity and Gemini
   read them there);
 - RTK, which cuts the tokens your assistant spends reading command output. It is
   a checked download of a tested version, turned on for Claude Code.
 
-Then it creates your settings file and, if you like, asks for a database address
-and API keys, which are not shown as you type.
+Then it creates your settings file and, if you like, asks for your dashboard's
+address and an agent token (for usage metrics) and API keys. Tokens and keys are
+not shown as you type.
 
 `--dry-run` only shows the plan. `--yes` accepts the recommended choices without
 questions, for AI assistants and scripts. `--no-rtk` and `--no-project` skip
@@ -45,8 +51,10 @@ remove, and `--apply` removes it. Your settings file and RTK are kept.
 ### Claude Code
 
 ```bash
-claude mcp add tech-lead-stack -- npx -y tech-lead-stack
+claude mcp add tls -- npx -y tech-lead-stack
 ```
+
+The name `tls` makes the slash commands `/tls:<skill>`.
 
 ### Cursor, Continue, Cline, Antigravity and other MCP clients
 
@@ -55,7 +63,7 @@ Add this to the client's MCP server configuration:
 ```json
 {
   "mcpServers": {
-    "tech-lead-stack": {
+    "tls": {
       "command": "npx",
       "args": ["-y", "tech-lead-stack"]
     }
@@ -79,7 +87,9 @@ the `env` block of your existing `slm-gate` entry, then restart your editor:
 `@2` pins the current major version; `init` writes the right one for you.
 
 The tools then appear under the gateway's name, such as
-`mcp__slm-gate__list_skills`. See
+`mcp__slm-gate__list_skills`. For the slash commands, also add a `tls` entry
+that runs the same command with `"env": { "TLS_SERVE": "prompts" }`; it serves
+only the commands. See
 [Running the stack behind an upstream MCP proxy](https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/mcp-proxy-setup.md#without-a-clone-start-the-stack-with-npx).
 
 ## Check your setup
@@ -88,10 +98,11 @@ The tools then appear under the gateway's name, such as
 npx -y tech-lead-stack@latest doctor
 ```
 
-It checks Node.js, your settings file, which features your keys turn on, the
-usage-metrics database, and how each editor on this computer reaches the
-toolbox, then says what to do about anything missing. It only reads; nothing is
-changed. Add `--json` to get the same report for an AI assistant.
+It checks Node.js, your settings file, which features your keys turn on, whether
+the dashboard accepts your agent token for usage metrics (a check that records
+nothing), and how each editor on this computer reaches the toolbox, then says
+what to do about anything missing. It only reads; nothing is changed. Add
+`--json` to get the same report for an AI assistant.
 
 ## Settings and API keys
 

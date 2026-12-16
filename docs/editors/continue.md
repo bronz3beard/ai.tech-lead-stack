@@ -48,5 +48,10 @@ see the newly imported workflows (e.g. `/plan-quick`). By putting the IDE agent
 in "Agent" mode, it will have access to the Stack's MCP tools to execute
 commands like `get_skills` natively!
 
+The MCP server also serves every skill as an MCP prompt, and Continue may list
+those as slash commands too, next to the copied workflows (not tested here). A
+copied workflow loads its skill with `get_skills`, recorded as started by an
+agent; an MCP prompt you pick is recorded as started by you.
+
 Running Continue on a local model? Read
 [Local harnesses](../local-model-fit.md#local-harnesses) first.

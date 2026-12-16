@@ -21,17 +21,19 @@ reach it in one of two shapes.
 The client launches this stack itself.
 
 ```
-Claude Code  ──spawns──▶  tech-lead-stack MCP
+Claude Code  ──spawns──▶  tls  (tools and prompts)
 ```
 
-The client registers it as `tech-lead-stack`, and the agent sees its tools as:
+`npx -y tech-lead-stack@latest init` registers it as `tls` (`install.sh` still
+uses `tech-lead-stack`), and the agent sees its tools as:
 
 ```
-mcp__tech-lead-stack__get_skills
-mcp__tech-lead-stack__list_skills
+mcp__tls__get_skills
+mcp__tls__list_skills
 ```
 
-This is the default and needs nothing from this document.
+The same entry serves the skills as MCP prompts, which Claude Code lists as
+`/tls:<skill> (MCP)`. This is the default and needs nothing from this document.
 
 ### Behind a proxy
 
@@ -39,19 +41,22 @@ A gateway process is registered with the client instead. The gateway spawns or
 forwards to this stack downstream.
 
 ```
-Claude Code  ──spawns──▶  slm-gate  ──forwards──▶  tech-lead-stack MCP
+Claude Code  ──spawns──▶  slm-gate  ──forwards tools──▶  toolbox MCP (all)
+     │
+     └──────spawns──▶  tls  (TLS_SERVE=prompts: slash commands only, no tools)
 ```
 
-**The client never sees a server called `tech-lead-stack` at all.** It only
-knows about the gateway. This stack's tools are re-exported under the
-_gateway's_ name:
+**For tools, the client never sees the toolbox's own name.** It only knows about
+the gateway. This stack's tools are re-exported under the _gateway's_ name:
 
 ```
 mcp__slm-gate__get_skills
 mcp__slm-gate__list_skills
 ```
 
-Substitute any other proxy's registered name and the shape is identical.
+Substitute any other proxy's registered name and the shape is identical. The
+second, prompts-only `tls` entry is optional; `init` adds it (see
+[Slash commands beside a gateway](#slash-commands-beside-a-gateway)).
 
 **The gateway's environment reaches this stack.** A gateway that spawns the
 stack usually passes its own environment down, and dotenv never overrides a
@@ -89,12 +94,42 @@ the same tool names. If you later rename the gateway, re-run the installer. A
 toolbox reached over HTTP (`DOWNSTREAM_MCP` with a `url`) runs on another
 machine and cannot refresh local files.
 
+### Slash commands beside a gateway
+
+A gateway that forwards only tools cannot pass on MCP prompts, and Claude Code
+names a prompt after the server key it came from (`/<key>:<prompt>`). So behind
+slm-gate there would be no verified slash commands, and renaming the gateway to
+`tls` would break it: slm-gate names its own tools `mcp__slm-gate__<tool>` and
+rewrites tool references to that name.
+
+`npx -y tech-lead-stack@latest init` solves this without touching the gateway.
+It adds a second entry named `tls` that starts the same toolbox the gateway
+starts (the gateway's `DOWNSTREAM_MCP` command, arguments and environment) with
+`TLS_SERVE=prompts`:
+
+- That process serves only prompts and lists no tools, so no tool is listed
+  twice. The gateway keeps serving every tool exactly as before, so its own
+  metrics, elision and ledger are unchanged, and it never learns about the
+  toolbox.
+- Your skills appear as `/tls:<skill> (MCP)`. Picking one records the run as
+  started by you (`invokedBy: user`); a `get_skills` call through the gateway
+  records it as started by an agent.
+- `init` then writes no `~/.claude/commands/tls/` files and removes earlier
+  ones, so no command is listed twice.
+- `npx tech-lead-stack doctor` reports the entry as "slash commands from tls",
+  not as a second connection, and warns if it is the only toolbox entry.
+
+`TLS_SERVE` accepts `all` (or unset: tools and prompts) and `prompts`. Any other
+value stops the server rather than serving the wrong set. A gateway that reaches
+the toolbox by URL gets no prompts-only entry; its command files stay.
+
 ---
 
 ## 3. How the installer resolves it
 
-`install.sh` detects the proxy automatically. There is no flag to remember and
-no per-project configuration.
+This section covers `install.sh`, which still writes command files. (`init` uses
+prompts instead; see above.) `install.sh` detects the proxy automatically. There
+is no flag to remember and no per-project configuration.
 
 ### The detection rule
 
@@ -232,7 +267,9 @@ published `tech-lead-stack` package starts the server straight from npm, so
 nothing needs cloning or building. You need Node.js 22.5 or later (`node -v`).
 
 The quickest way: `npx -y tech-lead-stack@latest init`. It finds the free
-slm-gate entry in each editor and sets the two values below for you (`--dry-run`
+slm-gate entry in each editor and sets the two values below for you, and in
+Claude Code adds the prompts-only `tls` entry for the slash commands (see
+[Slash commands beside a gateway](#slash-commands-beside-a-gateway); `--dry-run`
 shows the plan first). To do it by hand instead, set these two values in the
 `env` of your existing `slm-gate` entry:
 
@@ -251,10 +288,10 @@ gateway passes its environment down (§1). For example, `ANTHROPIC_API_KEY` and
 Restart the client (Step 4), then ask it to list the tech-lead-stack skills. The
 tools appear as `mcp__slm-gate__<tool>`.
 
-Setting the two values by hand gives you the tools only. `init` also installs
-the `/tls:*` slash commands (named after your gateway), Cursor skills, Continue
-prompts, the project's workflows and RTK. Use slm-gate 1.3.0 or later: older
-versions of `slm-gate doctor` report the `DOWNSTREAM_MCP` target file as
+Setting the two values by hand gives you the tools only. `init` also adds the
+`/tls:*` slash commands (as MCP prompts from the `tls` entry), Cursor skills,
+Continue prompts, the project's workflows and RTK. Use slm-gate 1.3.0 or later:
+older versions of `slm-gate doctor` report the `DOWNSTREAM_MCP` target file as
 missing, because they read `-y` as a file path. The stack still starts either
 way; check it with the skills request above.
 

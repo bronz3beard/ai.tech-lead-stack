@@ -1,7 +1,14 @@
 /**
  * @jest-environment node
  */
-import { IngestEventSchema, invokedByFor, resolveIngestProject, stampIngestEvent } from '../event-ingest';
+import {
+  IngestEventSchema,
+  PROMPT_ECHO_WINDOW_MS,
+  invokedByFor,
+  promptEchoFilter,
+  resolveIngestProject,
+  stampIngestEvent,
+} from '../event-ingest';
 
 const EVENT_ID = '0b8e6f9e-6a4b-4c1e-9a43-3f0c1d2e4b5a';
 const base = {
@@ -107,5 +114,30 @@ describe('stampIngestEvent', () => {
 
     expect(row.totalCost).toBeGreaterThan(0);
     expect(row.totalTokens).toBe(2000);
+  });
+});
+
+describe('promptEchoFilter (a get_skills load right after the user picked the slash command)', () => {
+  const now = new Date('2026-12-16T12:00:30.000Z');
+  const agentLoad = { mcpMethod: 'tools/call', kind: 'skill_invocation', userId: 'me', skillName: 'planning-expert' };
+
+  it('looks for the same user picking the same skill as a prompt in the last 30 seconds', () => {
+    expect(PROMPT_ECHO_WINDOW_MS).toBe(30_000);
+    expect(promptEchoFilter({ row: agentLoad, now })).toEqual({
+      userId: 'me',
+      skillName: 'planning-expert',
+      kind: 'skill_invocation',
+      mcpMethod: 'prompts/get',
+      createdAt: { gte: new Date('2026-12-16T12:00:00.000Z') },
+    });
+  });
+
+  it.each([
+    ['the prompt itself', { ...agentLoad, mcpMethod: 'prompts/get' }],
+    ['a reflexion step', { ...agentLoad, kind: 'reflexion_step' }],
+    ['a row without a user', { ...agentLoad, userId: undefined }],
+    ['a row without a skill', { ...agentLoad, skillName: null }],
+  ])('never drops %s', (_name, row) => {
+    expect(promptEchoFilter({ row, now })).toBeNull();
   });
 });

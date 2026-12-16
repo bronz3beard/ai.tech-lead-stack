@@ -85,7 +85,10 @@ Antigravity requires the MCP server to execute tools (like `rtk`).
 ## Step 7: Usage
 
 You can now invoke these workflows in the Agent chat by typing `/` followed by
-the workflow name.
+the workflow name. Each one loads its skill with `get_skills`, so the dashboard
+records it as started by an agent (`unverified` when the workflow declares that
+you started it): Antigravity does not document MCP prompts, so a command you
+pick cannot be told apart from one the agent picks.
 
 ---
 
