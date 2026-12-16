@@ -6,6 +6,7 @@ import {
   ReviewStatus,
 } from '@/lib/design-review-types';
 import { sendDiscordNotification } from '@/lib/notifications/discord-webhook';
+import { callerErrorResponse, projectWhereForCaller, resolveCaller } from '@/lib/request-caller';
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 import { getServerSession } from 'next-auth';
 import { NextResponse } from 'next/server';
@@ -137,13 +138,17 @@ export async function GET(req: Request) {
  * @desc Creates a new design review session. Internally this creates a Chat
  * record tagged with design-review metadata. Returns the new ReviewSession.
  *
+ * Accepts a session or an agent token for the project with the
+ * DESIGN_REVIEW_CREATE scope; either way the caller's user must have access to
+ * the project, and the review belongs to that user. A project the caller cannot
+ * use answers 404.
+ *
  * @body `{ projectId, component, figmaUrl?, chromaticBuildUrl?, prUrl?, initiatedBy? }`
  */
 export async function POST(req: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user) {
-    return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
-  }
+  const result = await resolveCaller(req);
+  if (!result.ok) return callerErrorResponse(result);
+  const { caller } = result;
 
   try {
     const parsed = CreateReviewSchema.safeParse(await req.json());
@@ -154,6 +159,12 @@ export async function POST(req: Request) {
       );
     }
     const { projectId, component, figmaUrl, chromaticBuildUrl, prUrl, initiatedBy } = parsed.data;
+
+    const where = projectWhereForCaller({ caller, projectId, scope: 'DESIGN_REVIEW_CREATE' });
+    const project = where && (await prisma.project.findFirst({ where, select: { id: true } }));
+    if (!project) {
+      return NextResponse.json({ message: 'Project not found' }, { status: 404 });
+    }
 
     const metadata: ReviewSessionMetadata = {
       reviewType: 'design-system-review',
@@ -169,7 +180,7 @@ export async function POST(req: Request) {
 
     const chat = await prisma.chat.create({
       data: {
-        userId: session.user.id,
+        userId: caller.user.id,
         projectId,
         title: `[DR] ${component}`,
         isCustomTitle: true,
