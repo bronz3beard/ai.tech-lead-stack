@@ -88,13 +88,18 @@ the rule has a single source.
 
 Skills are classified along **kind**, **domain**, and **ownership** axes.
 Orchestrator skills use `spans` to run sub-agents. Handoffs between skills are
-strictly typed and backed by Knowledge Items. A skill's `consumes` and `emits`
-properties map directly to KI slugs, ensuring that a skill only runs when its
-prerequisite artifacts exist. The MCP server uses `plan_pipeline` and a
-graph-aware `get_skill` tool (which injects requires/suggests footers) to
-enforce this graph. The compiled `skills.graph.json` acts as the source of truth
-for these relationships; any undocumented drift is blocked in CI by the drift
-gate (`npm run generate:registry -- --check`).
+strictly typed: a skill's `consumes` and `emits` properties name the artefact
+types it reads and writes (story, slice-set, plan, diff), so a skill runs only
+when its prerequisite artefacts exist. **The files are the record**: the story,
+the slice-set, the plan, and `discoveries.md` beside the plan, where the build
+writes down what the plan did not know. A discovery flows back to the plan, to
+the slice-set and, for a business rule, to the story. A Knowledge Item is an
+optional, machine-local mirror of such a file when the MCP server is connected;
+no step depends on one. The MCP server uses `plan_pipeline` and a graph-aware
+`get_skill` tool (which injects requires/suggests footers) to enforce this
+graph. The compiled `skills.graph.json` acts as the source of truth for these
+relationships; any undocumented drift is blocked in CI by the drift gate
+(`npm run generate:registry -- --check`).
 
 ## Policies & CI Hooks Enforcer
 

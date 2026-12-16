@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-16T13:16:16.260Z",
+  "generatedAt": "2026-12-16T14:10:36.879Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -444,7 +444,7 @@
       "consumes": ["spec", "slice-set"],
       "emits": ["plan"],
       "surface": "public",
-      "cost": "~6650 tokens"
+      "cost": "~6950 tokens"
     },
     {
       "name": "planning-expert-quick",
@@ -460,7 +460,7 @@
       "consumes": ["spec", "slice-set"],
       "emits": ["plan"],
       "surface": "public",
-      "cost": "~2150 tokens"
+      "cost": "~2300 tokens"
     },
     {
       "name": "pr-automator",
@@ -702,7 +702,7 @@
       "consumes": ["intent-brief"],
       "emits": ["spec"],
       "surface": "public",
-      "cost": "~4000 tokens"
+      "cost": "~4200 tokens"
     },
     {
       "name": "style-logic-exporter",
@@ -798,7 +798,7 @@
       "consumes": ["spec"],
       "emits": ["slice-set"],
       "surface": "public",
-      "cost": "~5450 tokens"
+      "cost": "~5650 tokens"
     },
     {
       "name": "vertical-slice-template",
@@ -814,7 +814,7 @@
       "consumes": [],
       "emits": [],
       "surface": "internal",
-      "cost": "~1850 tokens"
+      "cost": "~1900 tokens"
     },
     {
       "name": "visual-verifier",

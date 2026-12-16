@@ -11,7 +11,7 @@ description: >
   heavy tasks, architectural refactors, multi-file features, or whenever a plan
   will touch more than ~24 files and must be split into stacked PRs under
   Trunk-Based Development.
-cost: ~6650 tokens
+cost: ~6950 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Plan & Harden
@@ -279,7 +279,9 @@ backend-first, and state those assumptions back.)
 - **ATDD Generation:** When planning acceptance criteria, you MUST generate a
   living Gherkin scenario file in `.ai/output/features/<feature-name>.feature`.
   Use declarative business language (avoid imperative commands like "Click" or
-  "Type"). Commit these files as part of the PR batch.
+  "Type"). Name the scenario file in the slice-first task, beside the acceptance
+  test, and in no other task, so no task names a third file. Commit these files
+  as part of the PR batch.
 
 ### Phase 3: Checkpoints & Handoff
 
@@ -316,7 +318,16 @@ a plan from this skill is hardened or built without being rewritten.
   that slice's slice-first test. Every task names at most two files (code plus
   its test) and ends with `Verification:` and a real command.
 - **Risks & Verification:** the risks, every grounding gap, every unconfirmed
-  contract point and the closing checks.
+  contract point and the closing checks. It also holds a `Discoveries` list (the
+  accepted records this plan was amended for) and the path of the discoveries
+  file, `discoveries.md` beside the plan. A task that was amended for a record
+  cites its id, as in "(amended for D1: …)". The slice-first task locks its
+  acceptance tests straight after the red run (`check-discoveries … --record`,
+  chain contract rule 10), and the slice's last task runs the same command with
+  `--guard`. Run both from the project root: the slice-set's test paths are
+  relative to it, and the lock file `acceptance-tests.lock.json` is written
+  beside the plan. In the tech-lead-stack checkout the command is
+  `node scripts/check-discoveries.mjs`.
 
 ## 📦 PR Batching & Delivery Protocol (CORE)
 

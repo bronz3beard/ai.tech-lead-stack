@@ -1,6 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 import matter from 'gray-matter';
+import os from 'os';
+import { execFileSync } from 'child_process';
 
 /**
  * Text contract of the story-to-test chain. Every chain skill injects the
@@ -35,6 +37,28 @@ const FACILITATOR = 'solutioning-facilitator';
 const STORY_TEMPLATE = 'user-story-template';
 const STORY_CHECK = 'check-story';
 const PM_STORY_SKILLS = ['pm-story-augmenter', 'pm-task-specifier'];
+/** The file that holds the discovery records, beside the plan. */
+const DISCOVERIES = 'discoveries.md';
+const RECORD_FIELDS = [
+  '## D1',
+  'Slice and task',
+  'Observation',
+  'Evidence',
+  'Impact',
+  'Decision',
+  'Status',
+  'Approver',
+  'Follow-ups',
+];
+const IMPACTS = [
+  'technical-only',
+  'acceptance criteria',
+  'scope',
+  'tests',
+  'slice boundary',
+  'business rule',
+];
+const STATUSES = ['proposed', 'accepted', 'superseded'];
 const TRACKER = /clickup/i;
 /** The slicer's old description; other workflows may still name a tracker. */
 const TRACKER_READY = /clickup-ready/i;
@@ -105,8 +129,21 @@ describe('chain contract', () => {
     });
   });
 
+  describe.each(PLANNERS)('%s:', (name) => {
+    it('names the discoveries file and cites a record for an amendment', () => {
+      const { body } = readSkill(name);
+      expect(body).toContain(`\`${DISCOVERIES}\``);
+      expect(body).toMatch(/cites? (its|the record's) id/i);
+    });
+  });
+
   describe('facilitator:', () => {
     const skill = () => readFlat('.ai', 'skills', `${FACILITATOR}.md`);
+
+    it('amends the story for a business-rule discovery the PM decided', () => {
+      expect(skill()).toMatch(/business-rule discovery/i);
+      expect(skill()).toMatch(/decided by the PM/i);
+    });
 
     it('names no tracker', () => {
       expect(skill()).not.toMatch(TRACKER);
@@ -131,6 +168,11 @@ describe('chain contract', () => {
 
   describe('slicer:', () => {
     const skill = () => readFlat('.ai', 'skills', `${SLICER}.md`);
+
+    it('amends a slice for an accepted discovery record', () => {
+      expect(skill()).toMatch(/accepted discovery record/i);
+      expect(skill()).toMatch(/cites? (its|the record's) id/i);
+    });
 
     it('checks the story against the template before it slices', () => {
       for (const term of [STORY_TEMPLATE, STORY_CHECK, FACILITATOR]) {
@@ -212,6 +254,44 @@ describe('chain contract', () => {
       expect(raw().length).toBeLessThanOrEqual(POLICY_MAX_CHARS);
     });
 
+    it('defines the discovery record, its triage, flow back, lock and guard', () => {
+      const text = flat(raw());
+      for (const term of [
+        ...RECORD_FIELDS,
+        ...IMPACTS,
+        ...STATUSES,
+        DISCOVERIES,
+        'check-discoveries',
+        '--record',
+        '--guard',
+        'Knowledge Item',
+      ]) {
+        expect(text).toContain(term);
+      }
+      expect(text).toMatch(
+        /technical-only: record, amend the plan,? continue/i
+      );
+      expect(text).toMatch(/PM/);
+    });
+
+    it('its example record passes the discoveries check', () => {
+      const lines = raw()
+        .split('\n')
+        .map((line) => line.replace(/^>\s{0,4}/, ''));
+      const example = /```text\n([\s\S]*?)```/.exec(lines.join('\n'))?.[1];
+      expect(example).toBeDefined();
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'policy-record-'));
+      try {
+        const file = path.join(dir, DISCOVERIES);
+        fs.writeFileSync(file, example ?? '');
+        const script = path.join(REPO_ROOT, 'scripts', 'check-discoveries.mjs');
+        const out = execFileSync('node', [script, file], { encoding: 'utf-8' });
+        expect(out).toMatch(/^PASS: 1 records/);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
     it('carries the test-first rule and the guard', () => {
       const text = flat(raw());
       expect(text).toContain('Expected failure:');
@@ -231,6 +311,18 @@ describe('chain contract', () => {
         expect(diagram).toContain(term);
       }
       expect(page).not.toMatch(TRACKER_READY);
+    });
+
+    it('workflows page draws the discovery loop back to the plan', () => {
+      const page = readFlat('docs', 'workflows.md');
+      const diagram = /```mermaid(.*?)```/.exec(page)?.[1] ?? '';
+      expect(diagram).toContain(DISCOVERIES);
+    });
+
+    it('methodology calls the file the record and a Knowledge Item optional', () => {
+      const text = readFlat('docs', 'methodology.md');
+      expect(text).toContain(DISCOVERIES);
+      expect(text).toMatch(/Knowledge Item[^.]*optional/i);
     });
 
     it('skills page explains the story contract', () => {
