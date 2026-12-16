@@ -71,6 +71,7 @@ model User {
   accessGrants      ProjectAccess[]
   reflexionRuns     ReflexionRun[]
   maieuticSessions  MaieuticSession[]
+  apiTokens         ApiToken[]
 }
 
 model AnalyticsEvent {
@@ -146,6 +147,34 @@ model Project {
   chats          Chat[]
   owner          User?           @relation(fields: [ownerId], references: [id])
   accessGrants   ProjectAccess[]
+  apiTokens      ApiToken[]
+}
+
+enum ApiTokenScope {
+  PROJECT_SETTINGS_READ
+  NOTIFY_DEVS
+  DESIGN_REVIEW_CREATE
+}
+
+// A token an agent sends as `Authorization: Bearer tls_…` to act for its user on one
+// project, within its scopes (#223). Only the SHA-256 hash of the token is stored; the
+// user sees the token once, when it is created. `prefix` identifies it in the list.
+model ApiToken {
+  id         String          @id @default(cuid())
+  userId     String
+  projectId  String
+  name       String
+  tokenHash  String          @unique
+  prefix     String
+  scopes     ApiTokenScope[]
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  lastUsedAt DateTime?
+  createdAt  DateTime        @default(now())
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project    Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model ProjectAccess {
