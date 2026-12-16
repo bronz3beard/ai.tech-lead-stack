@@ -1,17 +1,38 @@
 import { NextResponse } from 'next/server';
+import { getServerSession } from 'next-auth';
+import { z } from 'zod';
+import { authOptions } from '@/lib/auth';
+import { getProjectAccessFilter } from '@/lib/access';
+import { sendDiscordNotification } from '@/lib/notifications/discord-webhook';
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 
+// Inside Discord's embed limits (description 4096, field value 1024).
+const NotifyDevsSchema = z.object({
+  projectId: z.string().min(1).max(64),
+  branchName: z.string().min(1).max(200),
+  message: z.string().max(2000).optional(),
+});
+
+/**
+ * @desc Posts a "branch ready" message to the project's Discord dev webhook.
+ *       Only a signed-in user with access to the project may post; a project the
+ *       caller cannot see answers 404, so IDs cannot be probed.
+ */
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const { projectId, branchName, message } = body;
-
-    if (!projectId || !branchName) {
-      return NextResponse.json({ error: 'Missing projectId or branchName' }, { status: 400 });
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const project = await prisma.project.findUnique({
-      where: { id: projectId },
+    const parsed = NotifyDevsSchema.safeParse(await req.json());
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid request body', errors: parsed.error.flatten() }, { status: 400 });
+    }
+    const { projectId, branchName, message } = parsed.data;
+
+    const project = await prisma.project.findFirst({
+      where: { id: projectId, ...getProjectAccessFilter(session.user) },
     });
 
     if (!project) {
@@ -28,14 +49,9 @@ export async function POST(req: Request) {
       }, { status: 200 });
     }
 
-    // Fire webhook
-    await fetch(webhookUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        content: null,
+    // Refuses a webhook URL that is not Discord's, and reports Discord rejecting the post.
+    const delivered = await sendDiscordNotification(
+      {
         embeds: [
           {
             title: "🚀 New UI Spec Branch Ready",
@@ -56,8 +72,13 @@ export async function POST(req: Request) {
             timestamp: new Date().toISOString()
           }
         ]
-      }),
-    });
+      },
+      webhookUrl,
+    );
+
+    if (!delivered) {
+      return NextResponse.json({ success: false, error: 'The Discord webhook did not accept the notification' }, { status: 502 });
+    }
 
     return NextResponse.json({ success: true });
   } catch (error) {
