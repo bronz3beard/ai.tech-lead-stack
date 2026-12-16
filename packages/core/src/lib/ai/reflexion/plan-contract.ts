@@ -42,13 +42,90 @@ export const PlanContractReportSchema = z.object({
 
 export type PlanContractReport = z.infer<typeof PlanContractReportSchema>;
 
+/** `[S1]` at the start of a task opens a slice; untagged tasks stay in it. */
+const SLICE_TAG = /^\s*\[(S\d+)\]/i;
+const TEST_ARTEFACT =
+  /\.test\.|\.spec\.|__tests__\/|_test\.|\.feature\b|(?:^|[/\s`])tests?\/|(?:^|[/\s`])test_[\w-]+\.|[A-Za-z]Tests?\.[a-z]+/;
+const TEST_COMMAND =
+  /\b(tests?|specs?|jest|vitest|mocha|pytest|playwright|cypress|rspec|phpunit|junit)\b/i;
+/** Words that say a test fails without saying how. */
+const GENERIC_WORDS = new Set(
+  'a an and be error errors fail failed failing fails failure is it must red should test tests that the this to will with'.split(
+    ' '
+  )
+);
+
+/**
+ * What the first task of a slice lacks (chain contract: it writes the
+ * acceptance test, runs it and states the expected failure). Empty when the
+ * task is compliant.
+ */
+function sliceFirstGaps(chunk: string): string[] {
+  // One line, as the Verification check does: Prettier and LLM output wrap.
+  const text = chunk.replace(/\s+/g, ' ');
+  const gaps: string[] = [];
+
+  const label = /Expected failure:\s*(.*?)(?:\.\s|\.?$)/i.exec(text);
+  if (!label) {
+    gaps.push('the "Expected failure:" label');
+  } else {
+    const words = label[1].split(' ').filter(Boolean);
+    const specific = words.filter(
+      (w) => !GENERIC_WORDS.has(w.toLowerCase().replace(/[^a-z0-9_]/g, ''))
+    );
+    if (words.length < 3 || specific.length === 0) {
+      gaps.push(
+        'a specific expected failure (the assertion or error, in at least three words)'
+      );
+    }
+  }
+  if (!TEST_ARTEFACT.test(text)) gaps.push('a named test file');
+  const verification = /Verification:(.*)/i.exec(text)?.[1] ?? '';
+  if (!TEST_COMMAND.test(verification)) {
+    gaps.push('a Verification command that runs a test');
+  }
+  return gaps;
+}
+
+const CODE_EXT =
+  '(?:tsx?|jsx?|mjs|cjs|py|go|rs|java|kt|cs|rb|php|swift|c|h|cpp|s?css|sql|prisma|sh|json|ya?ml|toml)';
+/** A path in backticks, or a bare one with a folder (so "Node.js" is not one). */
+const CODE_FILE = new RegExp(
+  '`([\\w\\-./]+\\.' +
+    CODE_EXT +
+    ')`|\\b([\\w\\-.]*/[\\w\\-./]*\\.' +
+    CODE_EXT +
+    ')\\b',
+  'gi'
+);
+
+/** True when the task names a code file that is not a test. */
+function namesNonTestCode(chunk: string): boolean {
+  return [...chunk.matchAll(CODE_FILE)].some(
+    (m) => !TEST_ARTEFACT.test(m[1] ?? m[2])
+  );
+}
+
+/** The reason given after "Behaviour change: none", or null. */
+function exemptionReason(planMarkdown: string): string | null {
+  const text = planMarkdown.replace(/\s+/g, ' ');
+  const found = /Behaviou?r change:\s*none\b[\s.,;:-]*(.*?)(?:\.\s|\.?$)/i.exec(
+    text
+  );
+  return found?.[1].trim() || null;
+}
+
 export function validatePlanContract(planMarkdown: string): PlanContractReport {
   const violations: PlanContractViolation[] = [];
   const tasks: PlanContractTask[] = [];
   let hasPhase0 = false;
 
+  // A section ends at the next level-2 heading that starts a line, or at the
+  // end of the plan. A "###" sub-heading, or "##" inside a line, does not end
+  // it (it used to, which left every task after a sub-heading unchecked).
+
   // 1. gstackDiagnosis (fatal)
-  const phase0Regex = /## Phase 0[\s\S]*?((?:##|$))/i;
+  const phase0Regex = /## Phase 0[\s\S]*?(?=\n##(?!#)|$)/i;
   const phase0Match = phase0Regex.exec(planMarkdown);
 
   if (phase0Match) {
@@ -90,7 +167,7 @@ export function validatePlanContract(planMarkdown: string): PlanContractReport {
   }
 
   // 2. productionEthos (fatal) - Plan level Risks & Verification
-  const risksRegex = /## Risks & Verification[\s\S]*?((?:##|$))/i;
+  const risksRegex = /## Risks & Verification[\s\S]*?(?=\n##(?!#)|$)/i;
   const risksMatch = risksRegex.exec(planMarkdown);
   if (!risksMatch) {
     violations.push({
@@ -102,7 +179,7 @@ export function validatePlanContract(planMarkdown: string): PlanContractReport {
   }
 
   // Extract tasks from Atomic Task List
-  const tasksRegex = /## Atomic Task List\s*([\s\S]*?)\s*(?=##|$)/i;
+  const tasksRegex = /## Atomic Task List\s*([\s\S]*?)\s*(?=\n##(?!#)|$)/i;
   const tasksMatch = tasksRegex.exec(planMarkdown);
 
   if (tasksMatch) {
@@ -111,11 +188,36 @@ export function validatePlanContract(planMarkdown: string): PlanContractReport {
     // Split by numbered list e.g., "1. ", "2. "
     const taskChunks = taskListContent.split(/(?:^|\n)\d+\.\s+/).filter(c => c.trim().length > 0);
     
+    // Slice-first: a tag opens a slice and covers the untagged tasks after it;
+    // a plan with no tags is one slice.
+    let currentSlice: string | null = null;
+    const sliceFirstFindings: {
+      taskIndex: number;
+      slice: string;
+      gaps: string[];
+    }[] = [];
+    const changesCode = taskChunks.some(namesNonTestCode);
+
     taskChunks.forEach((chunk, idx) => {
       const taskIndex = idx + 1;
       const bigBangSignals: string[] = [];
       let hasVerificationGate = false;
       let declaredLocClaim = false;
+
+      const sliceTag = SLICE_TAG.exec(chunk)?.[1].toUpperCase() ?? null;
+      const opensSlice =
+        idx === 0 || (sliceTag !== null && sliceTag !== currentSlice);
+      if (sliceTag) currentSlice = sliceTag;
+      if (opensSlice) {
+        const gaps = sliceFirstGaps(chunk);
+        if (gaps.length > 0) {
+          sliceFirstFindings.push({
+            taskIndex,
+            slice: sliceTag ? `slice ${sliceTag}` : 'the plan',
+            gaps,
+          });
+        }
+      }
 
       // Extract file paths
       const filePathsRegex = /(?:`([a-zA-Z0-9_\-\/\.]+\.(?:ts|tsx|js|py|jsx|css|scss|md|prisma))`)|\b([a-zA-Z0-9_\-\/\.]+\.(?:ts|tsx|js|py|jsx|css|scss|prisma))\b/gi;
@@ -208,6 +310,32 @@ export function validatePlanContract(planMarkdown: string): PlanContractReport {
         bigBangSignals,
       });
     });
+
+    // A plan may declare that it changes no behaviour. That is honoured only
+    // when no task names a non-test code file, and it still reaches the critic
+    // as a warn.
+    const reason =
+      sliceFirstFindings.length > 0 ? exemptionReason(planMarkdown) : null;
+    if (reason && !changesCode) {
+      violations.push({
+        pillar: 'productionEthos',
+        severity: 'warn',
+        message: `No slice-first test: the plan declares "Behaviour change: none" (${reason}). Judge whether that holds.`,
+        locus: 'Global',
+      });
+    } else {
+      const refused = reason
+        ? ' The "Behaviour change: none" exemption does not apply: a task names a code file.'
+        : '';
+      for (const { taskIndex, slice, gaps } of sliceFirstFindings) {
+        violations.push({
+          pillar: 'productionEthos',
+          severity: 'fatal',
+          message: `Task ${taskIndex} opens ${slice} but is not a slice-first test task. It is missing: ${gaps.join('; ')}. The first task of a slice writes the acceptance test, runs it, and states "Expected failure: <assertion or error>".${refused}`,
+          locus: `Task ${taskIndex}`,
+        });
+      }
+    }
   } else {
     violations.push({
       pillar: 'atomicBatches',
