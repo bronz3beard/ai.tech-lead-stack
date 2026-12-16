@@ -4,7 +4,7 @@ description: >
   [LOOP · SUB-PRO · NO API KEYS · CROSS-MODEL VERIFY] $20/mo tier
   context-isolated loop. Single-pass cross-model plan check enforcing Mode B
   quota handling and mandatory disclosure without requiring API keys.
-cost: ~1850 tokens
+cost: ~2050 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Plan & Harden
@@ -36,6 +36,7 @@ policies:
   - user-sovereignty
   - diagnosis-first
   - four-pillars
+  - chain-contract
 ---
 
 # Reflexion Loop ($20/mo Tier - No API Keys)
@@ -110,6 +111,10 @@ _(Note: The limits below are generated/derived — see `TIER_POLICY['sub-pro']` 
 - **Risk-2 Refusal:** Risk signal = 2 (auth/payments/data/infra) -> MUST refuse
   single-pass hardening and escalate to `reflexion-loop-sub-max` (Enforced by
   `tier-policy.ts`).
+- **Test-first gate (critic rubric):** The critic fails Production Ethos when
+  the first task of a slice has no failing test with a stated
+  `Expected failure:`, or when a task deletes, skips or weakens an acceptance
+  test.
 
 ## Mode B Consolidate-and-Park Protocol (FULL)
 

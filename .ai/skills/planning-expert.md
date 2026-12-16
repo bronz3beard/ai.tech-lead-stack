@@ -11,7 +11,7 @@ description: >
   heavy tasks, architectural refactors, multi-file features, or whenever a plan
   will touch more than ~24 files and must be split into stacked PRs under
   Trunk-Based Development.
-cost: ~6000 tokens
+cost: ~6100 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Plan & Harden
@@ -45,6 +45,7 @@ policies:
   - user-sovereignty
   - diagnosis-first
   - four-pillars
+  - chain-contract
 ---
 
 # Planning Expert (The Sovereign Zenith)
@@ -248,9 +249,13 @@ backend-first, and state those assumptions back.)
   cannot run this — enforce against the estimate and the file list the user
   reports, and hand this command off for the implementing agent to run.
 
-- **The Cycle:** **Implement → Test → Verify → Commit**.
+- **The Cycle:** **Red → Green → Refactor → Verify → Commit**.
+- **Slice-first test:** Task 1 of every slice writes the acceptance test from
+  the slice's Given-When-Then and runs it. It must fail. The last task of the
+  slice proves that test and the full suite green.
 - **Task Structure:** Description + Acceptance Criteria + Specific Verification
-  CLI commands (Build, Test, Lint).
+  CLI commands (Build, Test, Lint). A slice-first task also carries
+  `Expected failure: <assertion or error>`.
 - **ATDD Generation:** When planning acceptance criteria, you MUST generate a
   living Gherkin scenario file in `.ai/output/features/<feature-name>.feature`.
   Use declarative business language (avoid imperative commands like "Click" or
