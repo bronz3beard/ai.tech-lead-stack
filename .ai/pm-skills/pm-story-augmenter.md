@@ -3,7 +3,7 @@ name: pm-story-augmenter
 description:
   Enhance user stories with technical depth and edge-case detection. Bridges the
   gap between product vision and technical feasibility.
-cost: ~650 tokens
+cost: ~700 tokens
 modes: [read-only, mcp]
 surface: public
 phase: specify
@@ -16,7 +16,7 @@ targets: [local, api, subscription]
 minModelClass: small
 consumes: [intent-brief]
 emits: [spec]
-suggests: [planning-expert, vertical-slice-decomposer]
+suggests: [planning-expert, vertical-slice-decomposer, solutioning-facilitator]
 policies:
   - user-sovereignty
   - diagnosis-first
@@ -66,5 +66,8 @@ policies:
 ## 📋 Outcome Actions
 
 - **Deliver**: An augmented User Story with a "Technical Polish" section.
+- **For slicing**: a story meant for `vertical-slice-decomposer` goes through
+  `solutioning-facilitator` first. It writes the story in the story template
+  (`user-story-template`) and checks that it is complete.
 - **Ethos**: Diagnosis before Advice. If the repo uses a specific pattern (e.g.,
   Zod for validation), the TAC must explicitly mention using that pattern.

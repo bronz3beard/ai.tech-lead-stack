@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-16T12:20:58.170Z",
+  "generatedAt": "2026-12-16T13:16:16.260Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -702,7 +702,7 @@
       "consumes": ["intent-brief"],
       "emits": ["spec"],
       "surface": "public",
-      "cost": "~3750 tokens"
+      "cost": "~4000 tokens"
     },
     {
       "name": "style-logic-exporter",
@@ -753,6 +753,22 @@
       "cost": "~650 tokens"
     },
     {
+      "name": "user-story-template",
+      "phase": "specify",
+      "kind": "policy",
+      "domain": "eng",
+      "ownership": {
+        "drive": "human-ai",
+        "approve": "human"
+      },
+      "targets": ["local", "api", "subscription"],
+      "minModelClass": "small",
+      "consumes": [],
+      "emits": [],
+      "surface": "internal",
+      "cost": "~900 tokens"
+    },
+    {
       "name": "verification-auditor",
       "phase": "review",
       "kind": "skill",
@@ -782,7 +798,7 @@
       "consumes": ["spec"],
       "emits": ["slice-set"],
       "surface": "public",
-      "cost": "~5300 tokens"
+      "cost": "~5450 tokens"
     },
     {
       "name": "vertical-slice-template",
