@@ -2,7 +2,7 @@ import {
   type EditorFilesState,
   checkAnyEditor,
   checkCopies,
-  checkDatabase,
+  checkMetrics,
   checkEditor,
   checkFeatures,
   checkNode,
@@ -43,7 +43,13 @@ describe('findToolboxEntries', () => {
       },
     };
     expect(findToolboxEntries(config)).toEqual([
-      { name: 'tech-lead-stack', via: 'direct', settings: [], from: 'npm' },
+      {
+        name: 'tech-lead-stack',
+        via: 'direct',
+        settings: [],
+        from: 'npm',
+        serves: 'all',
+      },
     ]);
   });
 
@@ -89,6 +95,7 @@ describe('findToolboxEntries', () => {
       via: 'gateway',
       settings: ['ANTHROPIC_API_KEY', 'DATABASE_URL'],
       from: 'npm',
+      serves: 'all',
     });
     expect(JSON.stringify(entry)).not.toContain('sk-secret');
   });
@@ -113,6 +120,34 @@ describe('checkEditor', () => {
       config: { mcpServers: {} },
     });
     expect(check).toMatchObject({ status: 'info' });
+    expect(check?.fix).toContain('init');
+  });
+
+  const gateway = {
+    command: 'slm-gate',
+    env: { DOWNSTREAM_MCP: '{"command":"npx","args":["-y","tech-lead-stack"]}' },
+  };
+  const promptsEntry = {
+    command: 'npx',
+    args: ['-y', 'tech-lead-stack'],
+    env: { TLS_SERVE: 'prompts' },
+  };
+
+  it('does not count a prompts-only entry beside a gateway as a second connection', () => {
+    const check = checkEditor(claude, {
+      state: 'read',
+      config: { mcpServers: { 'slm-gate': gateway, tls: promptsEntry } },
+    });
+    expect(check).toMatchObject({ status: 'ok' });
+    expect(check?.title).toContain('slash commands from "tls"');
+  });
+
+  it('warns when only the prompts-only entry is set up', () => {
+    const check = checkEditor(claude, {
+      state: 'read',
+      config: { mcpServers: { tls: promptsEntry } },
+    });
+    expect(check).toMatchObject({ status: 'warn' });
     expect(check?.fix).toContain('init');
   });
 
@@ -180,14 +215,21 @@ describe('checkFeatures', () => {
   });
 });
 
-describe('checkDatabase', () => {
+describe('checkMetrics', () => {
   it.each([
-    [{ state: 'no-url' } as const, 'info'],
-    [{ state: 'unreachable', message: 'ECONNREFUSED' } as const, 'fail'],
-    [{ state: 'no-tables' } as const, 'warn'],
-    [{ state: 'ready' } as const, 'ok'],
-  ])('maps %o to %s', (db, status) => {
-    expect(checkDatabase(db).status).toBe(status);
+    [{ state: 'off', reason: 'TECH_LEAD_STACK_URL is not set' } as const, 'info'],
+    [{ state: 'refused', reason: 'the token lacks the scope' } as const, 'fail'],
+    [{ state: 'ready', host: 'dash.example' } as const, 'ok'],
+  ])('maps %o to %s', (metrics, status) => {
+    expect(checkMetrics(metrics).status).toBe(status);
+  });
+
+  it('points at the URL and an agent token, not a database', () => {
+    const { title, fix } = checkMetrics({ state: 'off', reason: 'TECH_LEAD_API_KEY is not set' });
+    expect(title).toContain('TECH_LEAD_API_KEY is not set');
+    expect(fix).toContain('TECH_LEAD_STACK_URL');
+    expect(fix).toContain('Agent Tokens');
+    expect(fix).not.toContain('DATABASE_URL');
   });
 });
 

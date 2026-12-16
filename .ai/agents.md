@@ -8,7 +8,9 @@
 > schema — so Jules, Cursor, Copilot, Gemini CLI, and most other coding
 > agents read it automatically. Claude Code reads it via a `@AGENTS.md`
 > import in each project's own `CLAUDE.md`, and gains the stack's skills as
-> `/tls:<name>` slash commands via `install.sh --ide claude-code`.
+> `/tls:<name>` slash commands: served by the MCP server itself after
+> `npx -y tech-lead-stack@latest init`, or as command files via
+> `install.sh --ide claude-code`.
 >
 > **Because this file is shared (symlinked), every project reads the
 > identical content** — nothing below may assume a specific stack, name, or

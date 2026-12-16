@@ -29,6 +29,13 @@ export interface TelemetryOverrides {
   metadata?: Record<string, unknown>;
 }
 
+/** The editor (or gateway) on the other end, from the MCP handshake. */
+let mcpClient: string | undefined;
+
+export function setMcpClient(client: { name: string; version: string }) {
+  mcpClient = `${client.name}@${client.version}`.slice(0, 120);
+}
+
 export interface ITelemetry {
   withAnalytics<T>(
     skillName: string,
@@ -116,6 +123,7 @@ export class Telemetry implements ITelemetry {
             prNumber,
             metadata: {
               ...overrides?.metadata,
+              ...(mcpClient ? { mcpClient } : {}),
               userName,
               skillCost: skillCost || 'unknown',
               source: 'mcp',

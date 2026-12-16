@@ -28,6 +28,7 @@ import { selectSurfaces } from '../install/surfaces.mjs';
 import {
   type EditorChange,
   commandServer,
+  servesPromptCommands,
   describeRtk,
   planRtk,
 } from './init-plan.js';
@@ -227,6 +228,14 @@ export function planSurfaces({
     });
     wanted.push(
       `Claude Code: the /tls:* commands, calling the toolbox through "${server}"`
+    );
+  } else if (
+    changes.some(
+      (c) => c.target.editor === 'claude-code' && servesPromptCommands(c)
+    )
+  ) {
+    wanted.push(
+      'Claude Code: slash commands come from the "tls" server as /tls:<skill> (MCP), so no command files (earlier ones are removed)'
     );
   }
   if (setUp(changes, 'cursor')) {

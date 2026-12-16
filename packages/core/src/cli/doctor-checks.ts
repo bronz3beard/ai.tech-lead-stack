@@ -22,6 +22,8 @@ export const KNOWN_SETTINGS = [
   'LOCAL_MODEL_ENDPOINT',
   'LOCAL_MODEL_NAME',
   'DATABASE_URL',
+  'TECH_LEAD_STACK_URL',
+  'TECH_LEAD_API_KEY',
 ] as const;
 
 const MIN_NODE = [22, 5] as const;
@@ -101,6 +103,8 @@ export interface ToolboxEntry {
   settings: string[];
   /** Started from the npm package, or from a downloaded folder (a clone). */
   from: 'npm' | 'folder';
+  /** "prompts": a slash-commands-only entry beside a gateway (TLS_SERVE=prompts). */
+  serves: 'all' | 'prompts';
 }
 
 /** A server spec that starts the published package through npx. */
@@ -159,6 +163,7 @@ export function findToolboxEntries(config: unknown): ToolboxEntry[] {
         via: 'gateway',
         settings: [...knownIn(server.env), ...downstreamSettings(downstream)],
         from: startsNpxPackage(parsedOrNull(downstream)) ? 'npm' : 'folder',
+        serves: 'all',
       });
     } else if (
       name === 'tech-lead-stack' ||
@@ -169,6 +174,7 @@ export function findToolboxEntries(config: unknown): ToolboxEntry[] {
         via: 'direct',
         settings: knownIn(server.env),
         from: startsNpxPackage(server) ? 'npm' : 'folder',
+        serves: server.env?.TLS_SERVE === 'prompts' ? 'prompts' : 'all',
       });
     }
   }
@@ -194,7 +200,19 @@ export function checkEditor(
     };
   }
 
-  const entries = findToolboxEntries(file.config);
+  const found = findToolboxEntries(file.config);
+  // A prompts-only entry serves the slash commands beside a gateway that serves
+  // the tools; it lists no tool, so it is not a second connection.
+  const entries = found.filter((e) => e.serves === 'all');
+  const prompts = found.find((e) => e.serves === 'prompts');
+  if (entries.length === 0 && prompts) {
+    return {
+      id,
+      status: 'warn',
+      title: `${label}: only the slash commands entry "${prompts.name}" is set up; the toolbox's tools are not`,
+      fix: `Run: ${INIT}`,
+    };
+  }
   if (entries.length === 0) {
     return {
       id,
@@ -222,7 +240,9 @@ export function checkEditor(
   return {
     id,
     status: 'ok',
-    title: `${label}: connected ${describe(entries[0])}${suffix}`,
+    title:
+      `${label}: connected ${describe(entries[0])}${suffix}` +
+      (prompts ? `; slash commands from "${prompts.name}"` : ''),
   };
 }
 
@@ -315,38 +335,34 @@ export function checkCopies(s: EditorFilesState): Check | null {
   };
 }
 
-export type DatabaseState =
-  | { state: 'no-url' }
-  | { state: 'unreachable'; message: string }
-  | { state: 'no-tables' }
-  | { state: 'ready' };
+export type MetricsState =
+  | { state: 'off'; reason: string }
+  | { state: 'refused'; reason: string }
+  | { state: 'ready'; host: string };
 
-export function checkDatabase(db: DatabaseState): Check {
-  switch (db.state) {
-    case 'no-url':
+/** Usage metrics: the MCP server sends events to the dashboard with an agent token. */
+export function checkMetrics(metrics: MetricsState): Check {
+  switch (metrics.state) {
+    case 'off':
       return {
         id: 'metrics',
         status: 'info',
-        title: 'Usage metrics: off (no DATABASE_URL)',
-        fix: 'Add DATABASE_URL to ~/.tech-lead-stack/.env, using the same database as your web app.',
+        title: `Usage metrics: off (${metrics.reason})`,
+        fix: 'Add TECH_LEAD_STACK_URL (your dashboard\'s address) and TECH_LEAD_API_KEY (an agent token with "Send usage events", from the dashboard\'s Settings → Agent Tokens) to ~/.tech-lead-stack/.env.',
       };
-    case 'unreachable':
+    case 'refused':
       return {
         id: 'metrics',
         status: 'fail',
-        title: `Usage metrics: can't reach the database (${db.message})`,
-        fix: 'Check DATABASE_URL and that the database is running (for a local one: docker compose up -d db).',
-      };
-    case 'no-tables':
-      return {
-        id: 'metrics',
-        status: 'warn',
-        title:
-          "Usage metrics: database reached, but its tables don't exist yet",
-        fix: 'In your web app folder, run: pnpm db:migrate (see docs/web-app.md).',
+        title: `Usage metrics: not recorded (${metrics.reason})`,
+        fix: 'Check TECH_LEAD_STACK_URL. If the token expired or lacks "Send usage events", create a new one under Settings → Agent Tokens and put it in TECH_LEAD_API_KEY.',
       };
     case 'ready':
-      return { id: 'metrics', status: 'ok', title: 'Usage metrics: on' };
+      return {
+        id: 'metrics',
+        status: 'ok',
+        title: `Usage metrics: on (sent to ${metrics.host})`,
+      };
   }
 }
 

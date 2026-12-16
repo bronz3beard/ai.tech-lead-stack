@@ -5,7 +5,7 @@ import { revokeApiToken, type ApiTokenListItem } from '@/app/settings/api-token-
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { API_TOKEN_SCOPE_LABELS } from '@/lib/api-token-options';
+import { ALL_PROJECT_SCOPES, API_TOKEN_SCOPE_LABELS } from '@/lib/api-token-options';
 
 // One format on the server and in the browser, so hydration never differs by locale.
 const day = (date: Date | null) => (date ? new Date(date).toISOString().slice(0, 10) : 'never');
@@ -61,7 +61,12 @@ export default function ApiTokensList({ tokens, onRevoked }: ApiTokensListProps)
             return (
               <TableRow key={token.id}>
                 <TableCell className="font-medium">{token.name}</TableCell>
-                <TableCell>{token.project.name}</TableCell>
+                <TableCell>
+                  {token.project.name}
+                  {token.scopes.some((scope) => ALL_PROJECT_SCOPES.includes(scope)) && (
+                    <span className="block text-xs text-muted-foreground">Usage events: every project you can access</span>
+                  )}
+                </TableCell>
                 <TableCell>
                   <ul className="flex flex-wrap gap-1">
                     {token.scopes.map((scope) => (

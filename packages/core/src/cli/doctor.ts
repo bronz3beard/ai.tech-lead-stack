@@ -1,7 +1,7 @@
 /**
  * `tech-lead-stack doctor`: a read-only health check. It reads settings files
- * and editor configs, asks the database whether its tables exist, and changes
- * nothing. `--json` prints the same checks for an AI assistant to read.
+ * and editor configs, asks the dashboard whether the agent token may send usage
+ * events (a check that stores nothing), and changes nothing. `--json` prints the same checks for an AI assistant to read.
  */
 import '../mcp-server/config.js';
 
@@ -17,14 +17,17 @@ import { lockHolder } from '../install/lock.mjs';
 import { adoptLegacy } from '../install/refresh.mjs';
 import { RTK_VERSION } from '../install/rtk-pin.mjs';
 import { globalTargets } from '../install/targets.mjs';
-import { getPool } from '../lib/prisma.js';
+import {
+  checkEventsToken,
+  resolveEventsUrl,
+} from '../mcp-server/event-client.js';
 import {
   type Check,
-  type DatabaseState,
+  type MetricsState,
   type EditorFilesState,
   checkAnyEditor,
   checkCopies,
-  checkDatabase,
+  checkMetrics,
   checkEditor,
   checkFeatures,
   checkNode,
@@ -38,26 +41,16 @@ import { readEditorConfig } from './editor-config.js';
 
 const run = promisify(execFile);
 
-// A refused connection arrives as an AggregateError with an empty message and
-// the useful code (ECONNREFUSED) on its inner errors.
-function describeError(err: unknown): string {
-  const e = err as Error & { code?: string; errors?: { code?: string }[] };
-  return e.message || e.code || e.errors?.[0]?.code || 'no response';
-}
-
-async function probeDatabase(): Promise<DatabaseState> {
-  if (!process.env.DATABASE_URL?.trim()) return { state: 'no-url' };
-  const pool = getPool();
-  try {
-    const { rows } = await pool.query<{ t: string | null }>(
-      `select to_regclass('public."AnalyticsEvent"')::text as t`
-    );
-    return rows[0]?.t ? { state: 'ready' } : { state: 'no-tables' };
-  } catch (err) {
-    return { state: 'unreachable', message: describeError(err) };
-  } finally {
-    await pool.end().catch(() => undefined);
-  }
+/** The same settings and URL rules the MCP server's event client uses. */
+async function probeMetrics(): Promise<MetricsState> {
+  const resolved = resolveEventsUrl(process.env.TECH_LEAD_STACK_URL?.trim());
+  if ('off' in resolved) return { state: 'off', reason: resolved.off };
+  const token = process.env.TECH_LEAD_API_KEY?.trim();
+  if (!token) return { state: 'off', reason: 'TECH_LEAD_API_KEY is not set' };
+  const checked = await checkEventsToken({ url: resolved.url, token });
+  return checked.ok
+    ? { state: 'ready', host: new URL(resolved.url).host }
+    : { state: 'refused', reason: checked.reason };
 }
 
 async function rtkVersion(): Promise<string | null> {
@@ -94,7 +87,7 @@ export async function collectChecks(version: string): Promise<Check[]> {
     checkPlatform(process.platform),
     checkSettingsFile(settingsFile()),
     ...checkFeatures(process.env),
-    checkDatabase(await probeDatabase()),
+    checkMetrics(await probeMetrics()),
     ...editors,
     checkAnyEditor(editors),
     checkRtk({ installed: await rtkVersion(), pinned: RTK_VERSION }),

@@ -2,8 +2,21 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 import { normalizeProjectName } from '@zenithfoundry/tech-lead-stack/trace-utils';
 import { getProjectAccessFilter } from '@/lib/access';
-import { IngestEventSchema, stampIngestEvent } from '@/lib/event-ingest';
+import { IngestEventSchema, promptEchoFilter, stampIngestEvent } from '@/lib/event-ingest';
 import { callerErrorResponse, resolveCaller } from '@/lib/request-caller';
+
+/**
+ * @desc Checks an agent token for `tech-lead-stack doctor` and stores nothing.
+ * @returns 204 the token may send events · 401 · 403 (a session, or no EVENTS_WRITE) · 429
+ */
+export async function GET(req: Request) {
+  const result = await resolveCaller(req);
+  if (!result.ok) return callerErrorResponse(result);
+  if (!result.caller.token?.scopes.includes('EVENTS_WRITE')) {
+    return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
+  }
+  return new NextResponse(null, { status: 204 });
+}
 
 /**
  * @desc Stores one usage event sent by an agent (the MCP server) with an agent token
@@ -12,8 +25,10 @@ import { callerErrorResponse, resolveCaller } from '@/lib/request-caller';
  *       project only if the user can access it (see resolveIngestProject). Browser
  *       sessions get 403: the dashboard writes its own rows server-side.
  * @returns 201 { id } stored · 200 { duplicate: true } this token already sent this
- *          eventId · 400 invalid body · 401 · 403 · 429 (Retry-After) · 503 not
- *          stored, retry with the same eventId
+ *          eventId · 200 { ignored: 'follows-prompt' } a get_skills load of the skill
+ *          the user picked as a slash command up to 30 s before (promptEchoFilter) ·
+ *          400 invalid body · 401 · 403 · 429 (Retry-After) · 503 not stored, retry
+ *          with the same eventId
  */
 export async function POST(req: Request) {
   const result = await resolveCaller(req);
@@ -44,6 +59,10 @@ export async function POST(req: Request) {
       caller: { userId: user.id, userEmail: user.email, tokenId: token.id },
       accessibleProjects: new Set(projects.map((p) => normalizeProjectName(p.name))),
     });
+    const echo = promptEchoFilter({ row: data, now: new Date() });
+    if (echo && (await prisma.analyticsEvent.findFirst({ where: echo, select: { id: true } }))) {
+      return NextResponse.json({ ignored: 'follows-prompt' }, { status: 200 });
+    }
     const row = await prisma.analyticsEvent.create({ data, select: { id: true } });
     return NextResponse.json({ id: row.id }, { status: 201 });
   } catch (error) {

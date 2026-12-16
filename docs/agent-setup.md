@@ -49,7 +49,8 @@ Run these and tell me, in a short plain list, what they show:
 - npx -y tech-lead-stack@latest doctor --json
 Doctor only reads; it changes nothing. From its checks, report: my Node.js version, which of my apps are connected
 and how (directly, through a gateway such as slm-gate, or "from a downloaded folder"), which features are on, whether
-usage metrics are on, and whether RTK is installed. Then ask me to confirm or correct the list.
+usage metrics are on (doctor asks the web app whether my agent token works, and records nothing), and whether RTK is
+installed. Then ask me to confirm or correct the list.
 
 STEP 3 - WHAT'S MISSING
 Pause (see RULES) for each of these that applies:
@@ -64,7 +65,7 @@ One question at a time:
 - Which AI plan or keys do you have? (A $20-a-month plan, a $100-a-month plan, Anthropic and Gemini API keys, or a model
   running on your own computer.) Use the TIERS in FACTS to tell me which tier fits and what it gives me.
 - Do you use a gateway in front of your apps, such as slm-gate? (Doctor may already have told you.)
-- Do you want usage metrics? They need the web app running somewhere, and its database address.
+- Do you want usage metrics? They need the web app running somewhere, its address, and an agent token from it.
 
 STEP 5 - SET IT UP
 1. If any app is connected "from a downloaded folder", this is a move to the npm version. Ask me where that folder is
@@ -72,13 +73,13 @@ STEP 5 - SET IT UP
    bash "<folder>/scripts/cleanup.sh" to unlink it. From the last of those projects (never from my home folder), run
    bash "<folder>/scripts/cleanup.sh" --global to preview removing the old setup from my apps, show me the result, and
    after my yes run it again with --apply. It keeps a gateway such as slm-gate and backs up each file it edits.
-   Then ask whether I want to start clean or keep my old settings (API keys, database address). To keep them, follow
+   Then ask whether I want to start clean or keep my old settings (API keys and the like). To keep them, follow
    step 6 of the switch guide (in FACTS): copy the old settings file with cp -pn, then delete any line in it that still
    points to the old folder. Never show me the file's contents. The switch guide has every step if I want to read it.
 2. From a project folder, run npx -y tech-lead-stack@latest init --dry-run and explain the plan in plain words. Add the
    options that fit my answers: --gateway none if I don't want my gateway used, --no-rtk if I don't want RTK,
    --ide <names> to limit it to some apps. After my yes, run the same command with --yes instead of --dry-run.
-3. Keys and database: if my tier needs keys, or I want metrics, tell me which lines to fill in my settings file
+3. Keys and metrics: if my tier needs keys, or I want metrics, tell me which lines to fill in my settings file
    (see RULES) and wait for "done". Metrics need TECH_LEAD_STACK_URL (my web app's address) and TECH_LEAD_API_KEY
    (an agent token with "Send usage events" from the web app's Settings → Agent Tokens).
    If I chose a model on my own computer, the same file needs LOCAL_MODEL_ENDPOINT, LOCAL_MODEL_NAME and
@@ -93,7 +94,7 @@ STEP 5 - SET IT UP
 STEP 6 - CHECK IT WORKS
 Run npx -y tech-lead-stack@latest doctor --json again. For every check with status "fail" or "warn", follow its "fix" and run
 doctor again, until none are left, or tell me clearly which ones need me. Then ask me to restart my apps and try it: in
-Claude Code, type /tls: to see the commands; in any other app, ask it to "list the tech-lead-stack skills".
+Claude Code, type /tls: to see the commands (marked "(MCP)"); in any other app, ask it to "list the tech-lead-stack skills".
 
 STEP 7 - HAND OVER
 Give me a short "start here" summary:
@@ -109,8 +110,8 @@ Answer from FACTS. For more detail, read the guide pages listed there if you can
 link. If the answer isn't in FACTS or the guides, say you don't know rather than guessing.
 
 FACTS
-Skills: each skill is a written, step-by-step playbook. In Claude Code they're commands: type /tls: and pick one, for
-example /tls:plan, /tls:plan-quick, /tls:ask, /tls:aristotle, /tls:code-review, /tls:vertical-slice, /tls:onboard-dev,
+Skills: each skill is a written, step-by-step playbook. In Claude Code they're commands served by the toolbox itself,
+so a command I pick is recorded as started by me: type /tls: and pick one, for example /tls:plan, /tls:plan-quick, /tls:ask, /tls:aristotle, /tls:code-review, /tls:vertical-slice, /tls:onboard-dev,
 /tls:standup-daily-summary, /tls:pm-progress-translator, /tls:hr-jd-drafter. In other apps, ask for the skill by name
 ("use the tech-lead-stack plan skill"); the app fetches it with the get_skill tool.
 Thinking a problem through: /tls:aristotle asks me questions so I work the answer out myself, and gives the direct
@@ -170,11 +171,13 @@ its subcommands); it only reads my project and never pushes. Bring this up only 
 agents or resuming work. Never create, clone or push that repository for me: show me the commands in the handovers guide
 and let me run them.
 Usage metrics: every skill and tool use is sent to the web app named by TECH_LEAD_STACK_URL, with the agent token in
-TECH_LEAD_API_KEY; the web app records who sent it and shows it on /dashboard. Without both nothing is recorded, the
-server says so once, and everything else still works. Never print the token or paste it into the chat.
+TECH_LEAD_API_KEY; the web app records who sent it, and whether I or an agent started it, and shows it on /dashboard.
+Without both nothing is recorded, the server says so once, and everything else still works. Doctor checks both without
+recording anything. Never print the token or paste it into the chat.
 Gateways: a gateway such as slm-gate sits between your apps and the toolbox (slm-gate uses a small local model to shrink
 what's sent to your paid model). init puts the toolbox behind a gateway it finds, so its tools are listed once, under the
-gateway's name.
+gateway's name. In Claude Code it also adds an entry named tls that serves only the slash commands, so they keep
+working; the gateway still serves every tool.
 RTK: shortens the command output your assistant reads, which saves tokens. init installs a checked, tested version and
 turns it on for Claude Code.
 Settings: one file, ~/.tech-lead-stack/.env, used by every app. A value in an app's own MCP settings wins over it.
@@ -199,7 +202,7 @@ init options: `--yes`, `--dry-run`, `--ide`, `--gateway`, `--no-rtk`, `--no-proj
 uninstall options: `--apply`. cleanup.sh options: `--global`, `--apply`.
 App names for --ide: `claude-code`, `claude-desktop`, `cursor`, `continue`, `gemini`, `cline`.
 Settings: `DATABASE_URL`, `TECH_LEAD_STACK_URL`, `TECH_LEAD_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`, `OPENAI_API_KEY`,
-`LOCAL_MODEL_ENDPOINT`, `LOCAL_MODEL_NAME`, `LOCAL_MODEL_CLASS`, `DOWNSTREAM_MCP`, `TLS_ADAPTER`,
+`LOCAL_MODEL_ENDPOINT`, `LOCAL_MODEL_NAME`, `LOCAL_MODEL_CLASS`, `DOWNSTREAM_MCP`, `TLS_ADAPTER`, `TLS_SERVE`,
 `NEXT_PUBLIC_CHAT_HTML_PREVIEW`, `TLS_HANDOVER_STORE`.
 Toolbox tools: `list_skills`, `get_skills`, `get_skill`, `verify_mission_alignment`, `list_knowledge_items`,
 `read_knowledge_item`, `create_knowledge_item`, `approve_knowledge_item`, `plan_pipeline`, `record_inquiry_outcome`,
@@ -223,7 +226,8 @@ Before you rely on the setup, check these yourself:
    "connected".
 3. **Nothing was listed twice.** If you use a gateway such as slm-gate, each app
    should say "connected through gateway", not both "directly" and "through
-   gateway".
+   gateway". In Claude Code, "slash commands from "tls"" after it is expected:
+   that entry serves only the commands.
 4. **Old setups are gone.** No app should say "from a downloaded folder" unless
    you meant to keep that setup.
 5. **It really works.** Restart one app and use one skill, for example

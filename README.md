@@ -94,8 +94,9 @@ flowchart LR
   mcp -->|"uses"| libs
   dash ==>|"reads · commits to feat/* and discovery/*<br/>branches · triggers Actions"| repo
   dash -->|"app data · models · sandboxes · webhooks"| ext
-  libs -->|"app data · models · telemetry"| ext
+  libs -->|"app data · models · web app telemetry"| ext
   mcp -->|"code_search embeddings"| ext
+  mcp -.->|"usage events: POST /api/events<br/>(agent token, close-up 9)"| dash
 
   classDef actor fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
   classDef app fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
@@ -295,8 +296,9 @@ project's Figma key, and posts to the project's Discord webhook when a review is
 ready for the designer. Notify devs posts to a separate Discord webhook. The
 skill editor drafts new skills with your model. When you submit one, it opens a
 draft pull request on this toolbox's own repo, not on your project. A workflow
-agent with no browser session calls three of these with an agent token: it reads
-the design system path, creates a design review and notifies devs.
+agent with no browser session calls these with an agent token: it reads the
+design system path, creates a design review and notifies devs. The MCP server
+uses an agent token too, to send usage events (close-up 9).
 
 ```mermaid
 flowchart LR
@@ -304,6 +306,7 @@ flowchart LR
   settings["Projects · Settings<br/>api/projects · api/settings/*<br/>settings/api-token-actions.ts"]
   design["Design review<br/>api/design-review"]
   notify["Notify devs<br/>api/notify/devs"]
+  events["Usage events<br/>api/events"]
   skilled["Skill editor<br/>api/skills/chat · skills/actions.ts"]
   db[("Postgres")]
   figma["Figma"]
@@ -314,6 +317,8 @@ flowchart LR
   agent -.->|"design system path"| settings
   agent -.->|"create review"| design
   agent -.->|"branch ready"| notify
+  agent -.->|"usage events (MCP server)"| events
+  events -->|"AnalyticsEvent rows,<br/>stamped by the server"| db
   settings -->|"projects, access, encrypted<br/>API keys, model routing,<br/>agent token hashes"| db
   design -->|"review sessions"| db
   design -.->|"figma-proxy reads files"| figma
@@ -328,7 +333,7 @@ flowchart LR
 
   classDef app fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
   classDef extNode fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
-  class settings,design,notify,skilled app
+  class settings,design,notify,events,skilled app
   class agent,db,figma,discord,ai,tbrepo extNode
 ```
 
@@ -352,9 +357,16 @@ checkout. `get_*` and `plan_pipeline` calls are recorded as telemetry.
 `record_inquiry_outcome` writes nothing but telemetry: how an Aristotle session
 in your editor ended, as counts, never the conversation.
 
+The same skills are also MCP prompts. When you pick one from your editor's slash
+menu (`/tls:<skill>` in Claude Code), the editor sends `prompts/get`, which the
+model cannot send. The server returns the launcher steps and the skill together,
+and records the run as started by you. A skill the agent loads with `get_skills`
+is recorded as started by the agent.
+
 ```mermaid
 flowchart LR
   agent(("IDE coding agent"))
+  you(("You, in the editor"))
   mcp["MCP server<br/>mcp-server/index.ts"]
   hooks[(".ai/hooks<br/>(working directory)")]
   toolbox[("Toolbox files<br/>.ai/skills · workflows · policies")]
@@ -363,18 +375,19 @@ flowchart LR
   telemetry["Telemetry<br/>(see close-up 9)"]
 
   agent -->|"skill, pipeline,<br/>KI and alignment tools"| mcp
+  you -->|"pick a slash command<br/>(prompts/get)"| mcp
   mcp -->|"get_* calls checked first,<br/>can refuse"| hooks
   mcp -->|"reads skills, graph, policies<br/>· writes .mission-alignment.json"| toolbox
   mcp -.->|"reads, if a client project is found"| project
   mcp -->|"reads and writes KIs"| kis
-  mcp -->|"get_*, plan_pipeline and<br/>record_inquiry_outcome<br/>record events"| telemetry
+  mcp -->|"prompts, get_*, plan_pipeline<br/>and record_inquiry_outcome<br/>record events"| telemetry
 
   click mcp "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/packages/core/src/mcp-server/index.ts"
 
   classDef actor fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
   classDef coreNode fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d
   classDef extNode fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
-  class agent actor
+  class agent,you actor
   class mcp,telemetry coreNode
   class hooks,toolbox,project,kis extNode
 ```
@@ -473,36 +486,49 @@ flowchart LR
 
 ##### 9. Where telemetry goes
 
-Web chat, the Aristotle page, the skill editor, web reflexion and several MCP
-tools record events through one telemetry service. It writes each event to the
-`AnalyticsEvent` table, the single source of truth. Each event has a `kind`;
-only `llm_generation` events carry a cost. The Metrics dashboard reads those
-events and reflexion runs with grouped queries. See
+Every event ends up in the `AnalyticsEvent` table, the single source of truth,
+by one of two paths. Web chat, the Aristotle page, the skill editor and web
+reflexion run on the dashboard server, so they record through the telemetry
+service directly. The MCP server runs on your machine and has no database
+password for events: its event client sends each event to the dashboard's
+`POST /api/events` with an agent token. It sends nothing unless
+`TECH_LEAD_STACK_URL` and `TECH_LEAD_API_KEY` are both set. The dashboard stamps
+who sent it (actor `AGENT`, origin `mcp`, the token's user, the token) and
+whether a user or an agent started the work (`invokedBy`, from the MCP method;
+see [Who started the work](docs/web-app.md#who-started-the-work)). Each event
+has a `kind`; only `llm_generation` events carry a cost. The Metrics dashboard
+reads those events and reflexion runs with grouped queries. See
 [docs/methodology.md](docs/methodology.md#analytics) for what each kind means.
 
 ```mermaid
 flowchart LR
   webchat["Web chat · Aristotle page · skill editor<br/>api/chat · api/skills/aristotle/chat<br/>api/skills/chat"]
   webreflex["Web reflexion<br/>and resume routes"]
-  mcpcalls["MCP get_* · plan_pipeline<br/>reflexion_loop · reflexion_resume"]
+  mcpcalls["MCP prompts · get_* · plan_pipeline<br/>record_inquiry_outcome<br/>reflexion_loop · reflexion_resume"]
+  client["Event client<br/>event-client.ts"]
+  ingest["Events API<br/>api/events"]
   telemetry["Telemetry service<br/>telemetry-service.ts"]
   db[("Postgres")]
   metrics["Metrics dashboard<br/>dashboard/page.tsx"]
 
   webchat -->|"records events"| telemetry
   webreflex -->|"records events"| telemetry
-  mcpcalls -->|"records events"| telemetry
   telemetry -->|"writes AnalyticsEvent"| db
+  mcpcalls -->|"records events"| client
+  client -.->|"POST with the agent token<br/>only with URL + token"| ingest
+  ingest -->|"stamps actor, user, project,<br/>invokedBy · writes AnalyticsEvent"| db
   metrics -->|"reads AnalyticsEvent<br/>and ReflexionRun"| db
 
   click telemetry "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/packages/core/src/lib/telemetry-service.ts"
+  click client "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/packages/core/src/mcp-server/event-client.ts"
+  click ingest "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/apps/dashboard/src/app/api/events/route.ts"
   click metrics "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/apps/dashboard/src/app/dashboard/page.tsx"
 
   classDef app fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
   classDef coreNode fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d
   classDef extNode fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
-  class webchat,webreflex,metrics app
-  class mcpcalls,telemetry coreNode
+  class webchat,webreflex,ingest,metrics app
+  class mcpcalls,client,telemetry coreNode
   class db extNode
 ```
 
@@ -634,11 +660,16 @@ skills bundled. Point your MCP client at `npx -y tech-lead-stack`, for example
 in Claude Code:
 
 ```bash
-claude mcp add tech-lead-stack -- npx -y tech-lead-stack
+claude mcp add tls -- npx -y tech-lead-stack
 ```
 
+Under the name `tls`, Claude Code lists the skills as slash commands,
+`/tls:<skill> (MCP)`, and each one you pick is recorded as started by you.
+
 Or let it set up every editor on this computer for you, including putting it
-behind a gateway such as slm-gate if you use one:
+behind a gateway such as slm-gate if you use one. Behind a gateway it also adds
+a prompts-only `tls` entry, so your slash commands still come from the toolbox
+while the gateway serves the tools:
 
 ```bash
 npx -y tech-lead-stack@latest init
@@ -667,7 +698,8 @@ alias lead-init-cursor='bash /path/to/tech-lead-stack/install.sh --link . --ide 
 # Continue: register skills and MCP globally (~/.continue/config.yaml) without touching your app repo
 alias lead-init-continue='bash /path/to/tech-lead-stack/install.sh --link . --ide continue'
 
-# Claude Code: generate /tls:<name> slash commands + user-scope MCP, globally
+# Claude Code: generate /tls:<name> command files + user-scope MCP, globally.
+# `npx -y tech-lead-stack@latest init` afterwards swaps the files for MCP prompts.
 alias lead-init-claude='bash /path/to/tech-lead-stack/install.sh --link . --ide claude-code'
 
 # Add an IDE to a project you already linked, without re-running the full install
@@ -705,15 +737,15 @@ tools need a clone; init leaves a `.ai` linked from a clone alone
 
 ## Supported Editors & Agents
 
-| Client               | Installer flag      | Verified                  | Notes                                                                                                                               |
-| :------------------- | :------------------ | :------------------------ | :---------------------------------------------------------------------------------------------------------------------------------- |
-| Antigravity          | manual registration | ✅ Tested                 | Workflows registered through Agent Manager. Protobuf state, so not automatable.                                                     |
-| Claude Code          | `--ide claude-code` | ✅ Tested                 | Generates `/tls:<name>` slash commands plus user-scope MCP. See [Claude Code Setup](docs/editors/claude-code.md#claude-code-setup). |
-| Cline                | `--ide cline`       | ✅ Tested                 | MCP-only. Also reads `AGENTS.md`. See [Cline Setup](docs/editors/cline.md#cline-setup).                                             |
-| Claude Desktop       | auto-detected       | ⚠️ Configured, unverified | MCP-only. Configured when its config file is found.                                                                                 |
-| Continue             | `--ide continue`    | ⚠️ Configured, unverified | Writes `~/.continue/config.yaml` and prompts; not yet smoke-tested end to end.                                                      |
-| Cursor               | `--ide cursor`      | ⚠️ Configured, unverified | Writes `~/.cursor/skills/` and `~/.cursor/mcp.json`; not yet smoke-tested end to end.                                               |
-| Gemini CLI / Desktop | `--ide gemini`      | ⚠️ Configured, unverified | MCP-only. Merges into `~/.gemini/settings.json`. See [Gemini Setup](docs/editors/gemini.md#gemini-cli--gemini-desktop-setup).       |
+| Client               | Installer flag      | Verified                  | Notes                                                                                                                                                                             |
+| :------------------- | :------------------ | :------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Antigravity          | manual registration | ✅ Tested                 | Workflows registered through Agent Manager. Protobuf state, so not automatable.                                                                                                   |
+| Claude Code          | `--ide claude-code` | ✅ Tested                 | `/tls:<skill>` slash commands served as MCP prompts (with `init`) plus user-scope MCP. See [Claude Code Setup](docs/editors/claude-code.md#claude-code-setup).                    |
+| Cline                | `--ide cline`       | ✅ Tested                 | MCP-only. Also reads `AGENTS.md`. See [Cline Setup](docs/editors/cline.md#cline-setup).                                                                                           |
+| Claude Desktop       | auto-detected       | ⚠️ Configured, unverified | MCP-only. Configured when its config file is found.                                                                                                                               |
+| Continue             | `--ide continue`    | ⚠️ Configured, unverified | Writes `~/.continue/config.yaml` and prompts; not yet smoke-tested end to end.                                                                                                    |
+| Cursor               | `--ide cursor`      | ⚠️ Configured, unverified | Writes `~/.cursor/skills/` and `~/.cursor/mcp.json`; not yet smoke-tested end to end.                                                                                             |
+| Gemini CLI / Desktop | `--ide gemini`      | ⚠️ Configured, unverified | MCP-only. Merges into `~/.gemini/settings.json`. Gemini CLI also lists MCP prompts; not tested here. See [Gemini Setup](docs/editors/gemini.md#gemini-cli--gemini-desktop-setup). |
 
 Every row above is removed by the same command: `lead-clean --global --apply`.
 

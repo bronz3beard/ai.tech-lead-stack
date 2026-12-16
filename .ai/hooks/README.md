@@ -69,10 +69,15 @@ them is not checked.
   call's `actorType` argument; a call without one counts as `AGENT`, so deploy-
   and scale-phase skills are refused unless the call declares `USER`. The
   launchers in `.agents/workflows/` for those skills declare `USER`, because a
-  person typed the command; telemetry still records the work as `AGENT`. The
-  declaration is not authenticated: an agent can pass `USER` too.
-  `scripts/enforce-hooks.mjs` ignores this condition, so the guard never fires
-  at commit or in CI.
+  person typed the command; telemetry still records the work as `AGENT`, and the
+  claim as `invokedBy: unverified`. The declaration is not authenticated: an
+  agent can pass `USER` too. A skill picked as an MCP prompt (a
+  `/tls:<name> (MCP)` slash command) goes through the same guards with the actor
+  `USER`, set by the server because the prompt itself shows a person picked it
+  (`handlers/prompts.ts`): this guard passes, the spec and review gates still
+  apply, and it is recorded as `invokedBy: user`. A refused prompt returns the
+  guard's reason and records nothing. `scripts/enforce-hooks.mjs` ignores this
+  condition, so the guard never fires at commit or in CI.
 - **`.ai/control-ladder.json` has no guard here.** Its entries in
   `.github/CODEOWNERS` require a code-owner review, and
   `.github/workflows/control-ladder.yml` checks every pull request into `main`.

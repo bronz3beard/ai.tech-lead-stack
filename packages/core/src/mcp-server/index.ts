@@ -53,9 +53,13 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import {
   CallToolRequestSchema,
+  GetPromptRequestSchema,
+  ListPromptsRequestSchema,
   ListToolsRequestSchema,
   Tool,
 } from '@modelcontextprotocol/sdk/types.js';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import './config.js';
 import { repoRoot } from './config.js';
 
@@ -65,7 +69,8 @@ import { KiService } from '../lib/ki/ki-service.js';
 import { AlignmentService } from '../lib/skills/alignment-service.js';
 import { FileSystemService } from '../lib/skills/fs-service.js';
 import { Handlers } from './handlers.js';
-import { Telemetry } from './telemetry.js';
+import { serveMode } from './serve-mode.js';
+import { setMcpClient, Telemetry } from './telemetry.js';
 
 // Initialize Services
 const telemetry = new Telemetry();
@@ -106,6 +111,8 @@ fsService
 
 // The real package version (a hard-coded one here drifted behind releases).
 const serverVersion = await packageVersion();
+// TLS_SERVE=prompts: a prompts-only entry beside a gateway that serves the tools.
+const serveTools = serveMode(process.env.TLS_SERVE) === 'all';
 
 const server = new Server(
   {
@@ -113,13 +120,50 @@ const server = new Server(
     version: serverVersion,
   },
   {
-    capabilities: {
-      tools: {
-        listChanged: true,
-      },
-    },
+    capabilities: serveTools
+      ? { tools: { listChanged: true }, prompts: {} }
+      : { prompts: {} },
   }
 );
+
+// The editor (or gateway) on the other end, recorded with each usage event.
+server.oninitialized = () => {
+  const client = server.getClientVersion();
+  if (client) setMcpClient(client);
+};
+
+/**
+ * The project folder the editor named (MCP roots), for a prompt, which carries
+ * no project argument. Undefined when the editor has no roots or doesn't answer
+ * in time; the skill handler then falls back to the folder the server runs in.
+ */
+async function clientProjectRoot(): Promise<string | undefined> {
+  if (!server.getClientCapabilities()?.roots) return undefined;
+  try {
+    const { roots } = await server.listRoots(undefined, { timeout: 2000 });
+    const root = roots.find((r) => r.uri.startsWith('file://'));
+    return root ? path.resolve(fileURLToPath(root.uri)) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Handlers: Prompts (skills the user picks from the slash menu)
+ */
+server.setRequestHandler(ListPromptsRequestSchema, async () =>
+  handlers.handleListPrompts()
+);
+
+server.setRequestHandler(GetPromptRequestSchema, async (request) => {
+  const client = server.getClientVersion();
+  return handlers.handleGetPrompt({
+    name: request.params.name,
+    context: request.params.arguments?.context,
+    client: client?.name,
+    projectRoot: await clientProjectRoot(),
+  });
+});
 
 /**
  * Allows the system to see a complete list of all the specialized workflows and skills available in the Tech-Lead Stack.
@@ -620,7 +664,7 @@ const APPLY_PATCH_TOOL: Tool = {
 /**
  * Handlers: Tool Listing
  */
-server.setRequestHandler(ListToolsRequestSchema, async () => {
+if (serveTools) server.setRequestHandler(ListToolsRequestSchema, async () => {
   return {
     tools: [
       LIST_SKILLS_TOOL,
@@ -650,7 +694,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
 /**
  * Handlers: Tool Execution
  */
-server.setRequestHandler(CallToolRequestSchema, async (request) => {
+if (serveTools) server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const { name, arguments: args } = request.params;
 
   const hookCheck = await handlers.evaluateHooks(name, args || {});
@@ -755,7 +799,12 @@ async function runServer() {
   await server.connect(transport);
   // Release stdout back to MCP SDK — intercept no longer needed
   mcpTransportConnected = true;
-  console.error('Tech-Lead Stack Analytics MCP Server running on stdio');
+  console.error(
+    `Tech-Lead Stack MCP Server running on stdio (${serveTools ? 'tools and prompts' : 'prompts only'})`
+  );
+  // A prompts-only process sits beside one that serves the tools; that one
+  // refreshes the editor files.
+  if (!serveTools) return;
   // Bring the editor files the user installed (/tls:* commands, Cursor and
   // Continue copies) up to this release. After connect, so requests are
   // answered meanwhile; it never throws and logs to stderr only.

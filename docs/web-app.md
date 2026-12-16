@@ -71,9 +71,10 @@ works if you change `DATABASE_URL`.
    [GitHub OAuth app](https://github.com/settings/developers) whose callback URL
    is `http://localhost:3000/api/auth/callback/github`.
 
-**Usage metrics.** The dashboard shows what the MCP server records. Both must
-use the same database: an MCP server started from this clone reads the same
-`.env`, so it already does.
+**Usage metrics.** The dashboard shows what the MCP server records. A shared
+database is not enough: the MCP server sends its events to this dashboard with
+an agent token. See [Usage events sent by agents](#usage-events-sent-by-agents)
+for the two settings it needs.
 
 ## Hosting it yourself
 
@@ -119,15 +120,18 @@ the dashboard. An agent token lets it act for you instead. Create one under
 
 - **One project.** A token works on the one project you pick and nowhere else.
   The one exception is **Send usage events**, which covers every project you can
-  access (see [Usage events](#usage-events-sent-by-agents)).
+  access (see [Usage events](#usage-events-sent-by-agents)). The form says so
+  under **Project**, shows a note when you tick that scope, and the token list
+  marks such a token "Usage events: every project you can access".
 - **Scopes.** You pick what it may do: read the project's design system path,
   notify developers on Discord, create design-review sessions, or send usage
   events.
 - **Expiry.** 30, 90 or 365 days. No token lasts forever.
 
-The token starts with `tls_` and is shown once, when you create it. Copy it into
-the agent's environment and never into a prompt, a log or a commit. The agent
-sends it as `Authorization: Bearer <token>`.
+The token starts with `tls_` and is shown once, when you create it. **Copy**
+says "Copied" when it worked, and tells you to copy by hand when the browser
+refuses. Copy it into the agent's environment and never into a prompt, a log or
+a commit. The agent sends it as `Authorization: Bearer <token>`.
 
 A token acts as you, so it can never do more than you can. It stops working
 when:
@@ -141,15 +145,19 @@ stored, plus its first 12 characters so you can tell your tokens apart. Someone
 who reads the database cannot use what they find. If you lose a token, revoke it
 and create a new one.
 
-Three calls accept a token, each only with its scope and only for the token's
-project. A token for another project, or without the scope, gets `404`, the same
-answer as a project that does not exist:
+These calls accept a token, each only with its scope. The first three work only
+for the token's project: a token for another project, or without the scope, gets
+`404`, the same answer as a project that does not exist. The two usage-events
+calls cover every project you can access, and a token without the scope gets
+`403` (see [Usage events sent by agents](#usage-events-sent-by-agents)).
 
 | Call                              | Scope                         | Used by                                                      |
 | --------------------------------- | ----------------------------- | ------------------------------------------------------------ |
 | `GET /api/projects/<id>/settings` | Read project settings         | `ui-spec-generator` step 1c; returns only `designSystemPath` |
 | `POST /api/notify/devs`           | Notify developers on Discord  | `ui-spec-generator` step 5                                   |
 | `POST /api/design-review`         | Create design-review sessions | `pr-design-review-init` step 2; the review belongs to you    |
+| `POST /api/events`                | Send usage events             | The MCP server, for every skill load and loop step           |
+| `GET /api/events`                 | Send usage events             | `doctor`: checks the token and stores nothing                |
 
 Every other call needs a browser session, including changing project settings
 and reading, updating or deleting a design review. The workflows read the token
@@ -185,6 +193,10 @@ an `eventId` (a UUID). A retry with the same `eventId` is stored once and
 answers `200 { "duplicate": true }`; a new event answers `201 { "id" }`. On
 `503` nothing was stored, so retry with the same `eventId`.
 
+`GET /api/events` checks a token without storing anything: `204` means the token
+may send events; `401`, `403` and `429` mean the same as for `POST`.
+`npx tech-lead-stack doctor` uses it to report whether usage metrics are on.
+
 What the server cannot check: the token counts, model name and skill name come
 from the sender. A token holder can only add rows as its own user, marked
 `AGENT`, to projects that user can access, and `apiTokenId` finds them all.
@@ -202,6 +214,52 @@ turns that into `invokedBy`:
 `unverified` is never counted as `user`. It comes from editors that do not show
 MCP prompts as slash commands, so their `/tls:` command is a file that asks the
 agent to call `get_skills`.
+
+The MCP server serves every editor-eligible skill as a prompt. A prompt returns
+the launcher's steps and the skill together, and tells the agent the skill is
+already loaded, so it does not call `get_skills` for it again. If the agent
+loads it anyway, the dashboard does not store that load: a `get_skills` call for
+the same skill by the same user, up to 30 seconds after the prompt was stored,
+is the same run (`POST /api/events` answers
+`200 { ignored: "follows-prompt" }`). The match uses only what the server
+stamped, so it works when the prompt and the tool call come from two MCP server
+processes, as they do behind a gateway. The project comes from the folder the
+editor names (MCP roots), else the folder the server runs in. Every event also
+carries the editor's name and version from the MCP handshake, in
+`metadata.mcpClient`. Which editors give you `user` rows:
+
+| Editor                | Your slash commands                                                                                   | Recorded as             |
+| --------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------- |
+| Claude Code           | MCP prompts, `/tls:<skill> (MCP)`, once it reaches the server by the name `tls` (`init` sets this up) | `user`                  |
+| Gemini CLI, VS Code   | They list MCP prompts too, but this is not tested here                                                | `user` if they do       |
+| Cursor                | Prompts are not in its slash menu; the skills are files in `~/.cursor/skills`                         | `unverified` or `agent` |
+| Continue, Antigravity | Launcher files that ask the agent to call `get_skills`                                                | `unverified` or `agent` |
+| Codex CLI             | No MCP prompt support yet ([openai/codex#8342](https://github.com/openai/codex/issues/8342))          | `unverified` or `agent` |
+
+Behind a gateway such as slm-gate, which forwards only tools, `init` adds a
+second entry named `tls` started with `TLS_SERVE=prompts`. It serves only the
+prompts, so the gateway keeps serving every tool unchanged and nothing is listed
+twice. When Claude Code has the `tls` entry, `init` removes the old command
+files in `~/.claude/commands/tls`, so the names do not clash.
+
+```mermaid
+sequenceDiagram
+  actor You
+  participant Editor as Editor (Claude Code)
+  participant Gate as Gateway (optional)
+  participant TLS as tls MCP server
+  participant Dash as Dashboard /api/events
+
+  You->>Editor: pick /tls:plan
+  Editor->>TLS: prompts/get "plan" (to the prompts-only tls entry when a gateway is used)
+  TLS->>Dash: event, mcpMethod prompts/get
+  Note over Dash: invokedBy user
+  TLS-->>Editor: launcher steps + skill
+  Editor->>Gate: tools/call get_skills (another skill the agent chose)
+  Gate->>TLS: tools/call get_skills
+  TLS->>Dash: event, mcpMethod tools/call
+  Note over Dash: invokedBy agent
+```
 
 The method is read by the MCP server on your machine, not by the dashboard. An
 agent that can run shell commands and read your token could post its own events;
@@ -235,12 +293,14 @@ The page adds a short note to the skill (`WEB_SURFACE_NOTE` in
 page keeps the conversation itself.
 
 In an editor, loading the skill records a skill call in `AnalyticsEvent`, like
-every other skill. At the end of the session the skill asks the agent to call
-the `record_inquiry_outcome` tool once, with the user's verdict and the replies
-it sent. The server runs the same rule check on those replies and stores the
-counts (verdict, replies checked, rules broken), never the text. An agent that
-does not call the tool leaves only the skill call. This works once the release
-that contains the tool is the one your editor runs.
+every other skill, when usage metrics are on (see
+[Usage events sent by agents](#usage-events-sent-by-agents)). At the end of the
+session the skill asks the agent to call the `record_inquiry_outcome` tool once,
+with the user's verdict and the replies it sent. The server runs the same rule
+check on those replies and stores the counts (verdict, replies checked, rules
+broken), never the text. An agent that does not call the tool leaves only the
+skill call. This works once the release that contains the tool is the one your
+editor runs.
 
 Every record says whether the model ran on your machine or at a provider:
 `local` for a model server name such as `gpt-oss:120b` or the configured
