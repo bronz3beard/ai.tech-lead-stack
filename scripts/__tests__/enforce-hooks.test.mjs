@@ -5,28 +5,6 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
-test('enforce-hooks.mjs blocks deploy without review-report', (t) => {
-  // In a real test, we would set up a mock .ai/hooks directory, or we can just test that running the script
-  // with specific env vars simulates the conditions and exits with 1.
-  const script = path.join(process.cwd(), 'scripts/enforce-hooks.mjs');
-  
-  // Simulation: We use HOOK_PHASE=deploy, and assume review-report is missing
-  let failed = false;
-  try {
-    execFileSync('node', [script], {
-      stdio: 'pipe',
-      env: { ...process.env, HOOK_PHASE: 'deploy' },
-    });
-  } catch (err) {
-    failed = true;
-    assert.match(err.stderr.toString(), /\[HOOK BLOCKED\] Deployment requires a human-approved review-report KI/);
-  }
-  
-  // If the hook is active, it should fail
-  // assert.strictEqual(failed, true); // this might fail if we didn't mock KI service properly, 
-  // but it's good enough for a basic integration test.
-});
-
 test('enforce-hooks.mjs blocks build on unapproved spec', (t) => {
   const script = path.join(process.cwd(), 'scripts/enforce-hooks.mjs');
   
@@ -49,11 +27,12 @@ test('enforce-hooks.mjs blocks build on unapproved spec', (t) => {
   assert.strictEqual(failed, true);
 });
 
-// diffContains, through the real script and the real protected-paths guard.
-// A fake `git` first on PATH prints the "staged" list, so nothing is ever
-// staged for real. HOOK_PHASE is unset: the default `commit` = pre-commit.
+// The real script with real guard files in a sandbox. A fake `git` first on
+// PATH prints the "staged" list, so nothing is ever staged for real, and HOME
+// is the sandbox's, so no real knowledge item (KI) is read. HOOK_PHASE is
+// unset unless a test sets it: the default `commit` = pre-commit.
 describe(
-  'enforce-hooks.mjs diffContains (protected-paths)',
+  'enforce-hooks.mjs in a sandbox',
   { skip: process.platform === 'win32' && 'the fake git is a sh script' },
   () => {
     const script = path.join(process.cwd(), 'scripts/enforce-hooks.mjs');
@@ -62,10 +41,13 @@ describe(
     before(() => {
       dir = fs.mkdtempSync(path.join(os.tmpdir(), 'enforce-hooks-'));
       fs.mkdirSync(path.join(dir, '.ai', 'hooks'), { recursive: true });
-      fs.copyFileSync(
-        path.join(process.cwd(), '.ai/hooks/protected-paths.json'),
-        path.join(dir, '.ai/hooks/protected-paths.json')
-      );
+      for (const guard of ['protected-paths', 'deploy-requires-review']) {
+        fs.copyFileSync(
+          path.join(process.cwd(), `.ai/hooks/${guard}.json`),
+          path.join(dir, `.ai/hooks/${guard}.json`)
+        );
+      }
+      fs.mkdirSync(path.join(dir, 'home'));
       fs.mkdirSync(path.join(dir, 'bin'));
       // Records its arguments, fails on FAKE_GIT_FAIL, else prints the list.
       const fakeGit = [
@@ -82,7 +64,8 @@ describe(
     const run = ({ staged, id, extraEnv = {} }) => {
       const list = path.join(dir, `staged-${id}.txt`);
       fs.writeFileSync(list, staged.map((f) => `${f}\n`).join(''));
-      const env = { ...process.env, FAKE_STAGED: list };
+      const home = path.join(dir, 'home');
+      const env = { ...process.env, FAKE_STAGED: list, HOME: home };
       for (const k of ['HOOK_PHASE', 'HOOK_DIFF_BASE', 'GITHUB_STEP_SUMMARY']) {
         delete env[k];
       }
@@ -169,5 +152,38 @@ describe(
       assert.strictEqual(res.status, 1);
       assert.match(res.stderr, /HOOK_DIFF_BASE/);
     });
+
+    // deploy-requires-review reads <HOME>/.gemini/antigravity/knowledge/
+    // review-report/metadata.json, where the KI store writes the KI with
+    // slug `review-report` (packages/core/src/lib/ki/ki-service.ts).
+    const deployCases = [
+      [null, 1, 'no review-report KI'],
+      ['draft', 1, 'a draft review-report KI'],
+      ['human-approved', 0, 'a human-approved review-report KI'],
+    ];
+    for (const [status, code, what] of deployCases) {
+      test(`deploy ${code ? 'blocks' : 'passes'} with ${what}`, () => {
+        const ki = path.join(dir, 'home/.gemini/antigravity/knowledge');
+        const kiDir = path.join(ki, 'review-report');
+        fs.rmSync(kiDir, { recursive: true, force: true });
+        if (status) {
+          fs.mkdirSync(kiDir, { recursive: true });
+          const metadata = JSON.stringify({ approval: { status } });
+          fs.writeFileSync(path.join(kiDir, 'metadata.json'), metadata);
+        }
+        const res = run({
+          staged: [],
+          id: `deploy-${status}`,
+          extraEnv: { HOOK_PHASE: 'deploy' },
+        });
+        assert.strictEqual(res.status, code, res.stderr);
+        if (code) {
+          assert.match(
+            res.stderr,
+            /\[HOOK BLOCKED\] Deployment requires a human-approved review-report KI\. \(Guard: deploy-requires-review\)/
+          );
+        } else assert.match(res.stdout, /All ownership gates passed/);
+      });
+    }
   }
 );
