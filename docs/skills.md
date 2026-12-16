@@ -124,14 +124,15 @@ Technical debt auditing, onboarding, and repo intelligence.
 
 ### Internal Skills
 
-| Skill                        | Description                                                                                                                                      | Modes                 | Est. Context Footprint |
-| :--------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------- | :--------------------- |
-| **`agent-optimizer`**        | Precision tool for Token-Efficiency, Context Density Management, and Noise Reduction. Enforces the RTK (Rust Token Killer) methodology.          | read-only, write, mcp | ~950 tokens            |
-| **`Dummy Skill`**            | A dummy skill for testing purposes.                                                                                                              | read-only, mcp        | ~200 tokens            |
-| **`knowledge-manager`**      | Manage project-specific knowledge items to maintain persistent context and architectural memory.                                                 | read-only, write, mcp | ~850 tokens            |
-| **`mission-control`**        | High-integrity pre-flight diagnostic to verify environment, tools, and skill dependencies.                                                       | read-only, write, mcp | ~867 tokens            |
-| **`operational-boundaries`** | Global behavioral guardrails to prevent agent deviation and context hijacking.                                                                   | read-only, mcp        | ~1100 tokens           |
-| **`verification-auditor`**   | Internal support logic for verifying local environments and evidence capture. Security, Performance, and Accessibility with "Extreme Prejudice." | read-only, mcp        | ~1000 tokens           |
+| Skill                         | Description                                                                                                                                                                     | Modes                 | Est. Context Footprint |
+| :---------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :-------------------- | :--------------------- |
+| **`agent-optimizer`**         | Precision tool for Token-Efficiency, Context Density Management, and Noise Reduction. Enforces the RTK (Rust Token Killer) methodology.                                         | read-only, write, mcp | ~950 tokens            |
+| **`Dummy Skill`**             | A dummy skill for testing purposes.                                                                                                                                             | read-only, mcp        | ~200 tokens            |
+| **`knowledge-manager`**       | Manage project-specific knowledge items to maintain persistent context and architectural memory.                                                                                | read-only, write, mcp | ~850 tokens            |
+| **`mission-control`**         | High-integrity pre-flight diagnostic to verify environment, tools, and skill dependencies.                                                                                      | read-only, write, mcp | ~867 tokens            |
+| **`operational-boundaries`**  | Global behavioral guardrails to prevent agent deviation and context hijacking.                                                                                                  | read-only, mcp        | ~1100 tokens           |
+| **`verification-auditor`**    | Internal support logic for verifying local environments and evidence capture. Security, Performance, and Accessibility with "Extreme Prejudice."                                | read-only, mcp        | ~1000 tokens           |
+| **`vertical-slice-template`** | The fixed template of one vertical slice and the layout of a slice-set file. The slicer renders every slice from it and the check-slice script compares every slice against it. | read-only             | ~1850 tokens           |
 
 <!-- SKILLS_TABLE:END -->
 
@@ -140,3 +141,48 @@ Technical debt auditing, onboarding, and repo intelligence.
 > The token estimations represent the **base prompt size** of the skill itself.
 > When the MCP server injects the skill into your LLM’s context window, it
 > consumes this base amount.
+
+## Slice-set format and check
+
+`vertical-slice-decomposer` hands a story to the planners as a **slice-set**:
+one Markdown file, tracker-neutral, that a script can check without a model. The
+file holds, in this order:
+
+1. `# Slice set: <story title>`.
+2. `## Requirement Inventory`: a table with the row ids `R1`, `R2`, and so on,
+   and the exact strings copied verbatim from the story.
+3. `## Grounding gaps`: `None`, or one line per unknown
+   (``- **G1** `<symbol or field>`: <what is missing>``). An unknown stays here
+   and never goes into a slice.
+4. `## Slice Ledger`: a table with one row per slice.
+5. One `# [SLICE n/N] <title>` block per slice, rendered from the template in
+   the internal skill `vertical-slice-template`. That skill is the single source
+   of the template: the slicer renders from it and the check reads it.
+
+**Pairing rule.** Every acceptance criterion has an id (`AC1`, `AC2`, in order)
+and is paired with a test: one row under `## Acceptance tests` names the test
+file and why the test fails before the code exists, and the slice's technical
+prompt lists the same file with the id. A `Covers:` line names the inventory
+rows the slice covers, and every row must be covered by a slice.
+
+**Check.** The check writes nothing. It prints `PASS` or the list of
+differences, and exits 0, 1 (differences) or 2 (usage).
+
+| Where            | Command                                          |
+| :--------------- | :----------------------------------------------- |
+| A linked project | `./.ai/rtk-run run check-slice <slice-set file>` |
+| This repository  | `node scripts/check-slice.mjs <slice-set file>`  |
+
+`--json` prints the derived index instead (slices, acceptance criteria, paired
+tests, covered rows). No JSON file is stored, so there is no second copy to
+drift. The optional tracker adapter reads that index and renders one task
+description per slice; it creates nothing in a tracker:
+
+```bash
+node scripts/check-slice.mjs --json <slice-set file> \
+  | npx tsx scripts/slice-to-clickup.ts <slice-set file>
+```
+
+**When no validator is available** (read-only chat, or an npm install, which
+ships no scripts) the skill says "slice-set not checked" and gives the human the
+command. It never reports a pass it did not see.

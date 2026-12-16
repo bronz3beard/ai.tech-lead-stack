@@ -1,12 +1,18 @@
 # Hooks (Ownership Gates)
 
-Hooks are declarative guards that enforce ownership and phase-transition safety at two critical points:
-1. **MCP Call-time**: When an AI agent attempts to call a tool (skill), the middleware evaluates the target skill against these guards. Unsafe actions are blocked *before* execution.
-2. **Commit/CI-time**: Enforced via `.husky/pre-commit` and CI jobs to ensure human-in-the-loop workflows aren't bypassed.
+Hooks are declarative guards that enforce ownership and phase-transition safety
+at two critical points:
+
+1. **MCP Call-time**: When an AI agent attempts to call a tool (skill), the
+   middleware evaluates the target skill against these guards. Unsafe actions
+   are blocked _before_ execution.
+2. **Commit/CI-time**: Enforced via `.husky/pre-commit` and CI jobs to ensure
+   human-in-the-loop workflows aren't bypassed.
 
 ## Schema
 
-Each JSON file in this directory represents a guard with the following structure:
+Each JSON file in this directory represents a guard with the following
+structure:
 
 ```json
 {
@@ -30,9 +36,13 @@ Each JSON file in this directory represents a guard with the following structure
 time.
 
 ## Ownership Axis
+
 Guards map strongly to the ownership axis:
-- They prevent AI actors (`actorType != USER`) from self-approving high-risk actions like deployments or scaling.
-- They enforce strict phase transitions (e.g. `build` cannot proceed if the upstream specification KI is not `human-approved`).
+
+- They prevent AI actors (`actorType != USER`) from self-approving high-risk
+  actions like deployments or scaling.
+- They enforce strict phase transitions (e.g. `build` cannot proceed if the
+  upstream specification KI is not `human-approved`).
 - They enforce protective boundaries around critical paths (auth, payments).
 
 ## What each guard covers
@@ -40,20 +50,26 @@ Guards map strongly to the ownership axis:
 Each enforcement point sees only its own input. A change that reaches none of
 them is not checked.
 
-- **`scripts/enforce-hooks.mjs`** (`npm run validate:hooks`) sees only a list
-  of changed files. In `.husky/pre-commit` (and a manual run) that is the
-  staged files (`git diff --cached --name-only`), and a `diffContains` match
-  blocks the commit; `git commit --no-verify` skips it. In the CI "Check Hooks"
-  step on a pull request, `HOOK_DIFF_BASE=HEAD^1` makes it list the pull
-  request's changes (`git diff --name-only HEAD^1...HEAD`) and a match is
-  flagged, not blocked: a warning on each file and a list in the job summary.
-  The main ruleset's code-owner review is the approval. A guard with
-  `diffContains` applies in every phase, not only those in `appliesToPhase`.
+- **`scripts/enforce-hooks.mjs`** (`npm run validate:hooks`) sees only a list of
+  changed files. In `.husky/pre-commit` (and a manual run) that is the staged
+  files (`git diff --cached --name-only`), and a `diffContains` match blocks the
+  commit; `git commit --no-verify` skips it. In the CI "Check Hooks" step on a
+  pull request, `HOOK_DIFF_BASE=HEAD^1` makes it list the pull request's changes
+  (`git diff --name-only HEAD^1...HEAD`) and a match is flagged, not blocked: a
+  warning on each file and a list in the job summary. The main ruleset's
+  code-owner review is the approval. A guard with `diffContains` applies in
+  every phase, not only those in `appliesToPhase`.
   `scripts/__tests__/enforce-hooks.test.mjs` proves both modes.
 - **The MCP `apply_patch` guard** (`handleApplyPatch` in
   `packages/core/src/mcp-server/handlers/codebase.ts`) checks only the target
   path of an `apply_patch` call. Edits made any other way (editor writes, shell
   commands, other tools) never reach it.
+- **`actorTypeNot` (`no-ai-approve-deploy`)** is checked only by the MCP skill
+  middleware (`packages/core/src/mcp-server/handlers/hooks.ts`), against the
+  call's `actorType` argument; a call without one counts as `USER`, so the guard
+  fires only when the caller declares another actor type.
+  `scripts/enforce-hooks.mjs` ignores this condition, so the guard never fires
+  at commit or in CI.
 - **`.ai/control-ladder.json` has no guard here.** Its entries in
   `.github/CODEOWNERS` require a code-owner review, and
   `.github/workflows/control-ladder.yml` checks every pull request into `main`.

@@ -5,6 +5,7 @@
  */
 
 import { execSync } from 'child_process';
+import { isMain } from './lib/is-main.mjs';
 
 const originalLog = console.log;
 console.log = (...args) => process.stderr.write(args.join(' ') + '\n');
@@ -241,6 +242,6 @@ function main() {
 }
 
 // Ignore execution if imported for testing
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   main();
 }
