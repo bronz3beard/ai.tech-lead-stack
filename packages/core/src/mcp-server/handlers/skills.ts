@@ -312,7 +312,10 @@ export class SkillHandlers {
         sessionId?: string;
       } = {};
 
-      if (typeof args.actorType === 'string')
+      // USER declares to the hook guards that a person started the call; the
+      // work is still an agent's, so telemetry keeps its AGENT default (the
+      // dashboard counts only HUMAN and AGENT).
+      if (typeof args.actorType === 'string' && args.actorType !== 'USER')
         overrides.actorType = args.actorType;
       if (typeof args.autonomy === 'string') overrides.autonomy = args.autonomy;
       if (typeof args.loopRunId === 'string')

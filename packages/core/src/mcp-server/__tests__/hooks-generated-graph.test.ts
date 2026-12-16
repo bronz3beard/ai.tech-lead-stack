@@ -82,6 +82,26 @@ describe('hook guards on the generated skill graph', () => {
     expect(result.allowed).toBe(true);
   });
 
+  // A call without actorType counts as an agent (owner's decision, 2026-12-16),
+  // so a person's launcher must declare USER for deploy and scale skills.
+  it('refuses a scale-phase skill to a caller that declares no actorType', async () => {
+    const result = await hooksWithoutKnowledgeItems().evaluateHooks('get_skill', {
+      skillName: 'capacity-planner',
+    });
+
+    expect(result.allowed).toBe(false);
+    expect(refusal(result)).toMatchObject({ guardId: 'no-ai-approve-deploy' });
+  });
+
+  it('allows a scale-phase skill to a caller that declares USER', async () => {
+    const result = await hooksWithoutKnowledgeItems().evaluateHooks('get_skill', {
+      skillName: 'capacity-planner',
+      actorType: 'USER',
+    });
+
+    expect(result.allowed).toBe(true);
+  });
+
   it('every requireKiStatus in .ai/hooks is a status a KI can have', () => {
     const statuses = ['draft', 'human-approved', 'rejected'];
     const hooksDir = path.join(REPO_ROOT, '.ai', 'hooks');
