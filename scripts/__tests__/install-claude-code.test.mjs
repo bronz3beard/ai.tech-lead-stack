@@ -9,6 +9,10 @@ import { fileURLToPath } from 'node:url';
 /**
  * Exercises install.sh --ide claude-code against a scratch HOME.
  *
+ * With --mcp-name, install.sh writes slash command files that call tools
+ * through that name (a proxy set up by hand); the first suite covers that.
+ * Without it, `tech-lead-stack init` sets Claude Code up; the second suite.
+ *
  * Everything the Claude Code adapter writes is global (~/.claude/...), so the
  * only way to test it safely is to move HOME. --ide-only keeps the run cheap:
  * no dependency installs, no gh auth wait, no writes inside the target project.
@@ -23,7 +27,7 @@ let targetDir;
 function runInstaller(extraArgs = [], env = {}) {
   return execFileSync(
     'bash',
-    [installer, '--link', targetDir, '--ide', 'claude-code', '--ide-only', ...extraArgs],
+    [installer, '--link', targetDir, '--ide', 'claude-code', '--ide-only', '--mcp-name', 'my-gate', ...extraArgs],
     { env: { ...process.env, HOME: scratchHome, ...env }, encoding: 'utf8' },
   );
 }
@@ -32,7 +36,7 @@ const commandsDir = () => path.join(scratchHome, '.claude/commands/tls');
 const listCommands = () =>
   fs.readdirSync(commandsDir()).filter((f) => f.endsWith('.md'));
 
-describe('install.sh --ide claude-code', () => {
+describe('install.sh --ide claude-code --mcp-name (command files)', () => {
   before(() => {
     scratchHome = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-home-'));
     targetDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-target-'));
@@ -59,8 +63,8 @@ describe('install.sh --ide claude-code', () => {
     const config = JSON.parse(
       fs.readFileSync(path.join(scratchHome, '.claude.json'), 'utf8'),
     );
-    const server = config.mcpServers['tech-lead-stack'];
-    assert.ok(server, 'expected a tech-lead-stack MCP server entry');
+    const server = config.mcpServers['my-gate'];
+    assert.ok(server, 'expected a my-gate MCP server entry');
     assert.ok(
       server.args.includes(repoRoot),
       `expected the real repo path in args, got: ${JSON.stringify(server.args)}`,
@@ -102,9 +106,9 @@ describe('install.sh --ide claude-code', () => {
       body.includes('READ-ONLY ADVISORY ORACLE'),
       'expected the workflow body to be carried through verbatim',
     );
-    assert.ok(body.includes('mcp__tech-lead-stack__get_skill'));
+    assert.ok(body.includes('mcp__my-gate__get_skill'));
     // The stack comes from the tool, never from reading manifests.
-    assert.ok(body.includes('mcp__tech-lead-stack__discover_stack'));
+    assert.ok(body.includes('mcp__my-gate__discover_stack'));
     assert.ok(!body.includes('reading root configuration files'));
     assert.ok(body.includes('(reuse an earlier result)'));
   });
@@ -118,8 +122,8 @@ describe('install.sh --ide claude-code', () => {
     assert.deepEqual(listCommands(), before, 'command set changed on re-run');
     assert.equal(
       JSON.parse(fs.readFileSync(path.join(scratchHome, '.claude.json'), 'utf8'))
-        .mcpServers['tech-lead-stack'].args.join(' '),
-      JSON.parse(config).mcpServers['tech-lead-stack'].args.join(' '),
+        .mcpServers['my-gate'].args.join(' '),
+      JSON.parse(config).mcpServers['my-gate'].args.join(' '),
       'MCP registration changed on re-run',
     );
   });
@@ -133,7 +137,7 @@ describe('install.sh --ide claude-code', () => {
     assert.equal(record.surfaces.length, 1);
     const [surface] = record.surfaces;
     assert.equal(surface.id, 'claude-code-commands');
-    assert.equal(surface.server, 'tech-lead-stack');
+    assert.equal(surface.server, 'my-gate');
     assert.deepEqual(
       surface.files.map((f) => path.basename(f)).sort(),
       listCommands().sort(),
@@ -163,7 +167,7 @@ describe('install.sh --ide claude-code', () => {
     try {
       execFileSync(
         'bash',
-        [installer, '--link', targetDir, '--ide', 'claude-code', '--ide-only', '--domains', 'eng'],
+        [installer, '--link', targetDir, '--ide', 'claude-code', '--ide-only', '--mcp-name', 'my-gate', '--domains', 'eng'],
         { env: { ...process.env, HOME: engHome }, encoding: 'utf8' },
       );
       const engOnly = fs
@@ -196,7 +200,7 @@ describe('install.sh --ide claude-code', () => {
 
       const body = fs.readFileSync(path.join(altHome, '.claude/commands/tls/ask.md'), 'utf8');
       assert.ok(body.includes('mcp__slm-gate__get_skill'));
-      assert.ok(!body.includes('mcp__tech-lead-stack__get_skill'));
+      assert.ok(!body.includes('mcp__my-gate__get_skill'));
     } finally {
       fs.rmSync(altHome, { recursive: true, force: true });
     }
@@ -237,75 +241,6 @@ describe('install.sh --ide claude-code', () => {
     }
   });
 
-  test('does not duplicate a gate that already reaches this repo via env', () => {
-    // A gate such as slm-gate points at the stack through DOWNSTREAM_MCP in its
-    // env rather than in args. Registering a second server would duplicate
-    // every tool, so detection scans the whole server object, not just .args.
-    const gateHome = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-home-gate-'));
-    try {
-      fs.writeFileSync(
-        path.join(gateHome, '.claude.json'),
-        JSON.stringify({
-          mcpServers: {
-            'slm-gate': {
-              command: 'node',
-              args: ['/elsewhere/index.js'],
-              env: {
-                DOWNSTREAM_MCP: JSON.stringify({
-                  command: 'node',
-                  args: [`${repoRoot}/dist/mcp-server.mjs`],
-                }),
-              },
-            },
-          },
-        }),
-      );
-
-      execFileSync(
-        'bash',
-        [installer, '--link', targetDir, '--ide', 'claude-code', '--ide-only'],
-        { env: { ...process.env, HOME: gateHome }, encoding: 'utf8' },
-      );
-
-      const config = JSON.parse(
-        fs.readFileSync(path.join(gateHome, '.claude.json'), 'utf8'),
-      );
-      assert.deepEqual(
-        Object.keys(config.mcpServers),
-        ['slm-gate'],
-        'must not register a second server alongside an existing gate',
-      );
-    } finally {
-      fs.rmSync(gateHome, { recursive: true, force: true });
-    }
-  });
-
-  test('still registers when an unrelated MCP server is present', () => {
-    const otherHome = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-home-other-'));
-    try {
-      fs.writeFileSync(
-        path.join(otherHome, '.claude.json'),
-        JSON.stringify({
-          mcpServers: { 'something-else': { command: 'node', args: ['/opt/other.js'] } },
-        }),
-      );
-
-      execFileSync(
-        'bash',
-        [installer, '--link', targetDir, '--ide', 'claude-code', '--ide-only'],
-        { env: { ...process.env, HOME: otherHome }, encoding: 'utf8' },
-      );
-
-      const config = JSON.parse(
-        fs.readFileSync(path.join(otherHome, '.claude.json'), 'utf8'),
-      );
-      assert.ok(config.mcpServers['something-else'], 'existing server was dropped');
-      assert.ok(config.mcpServers['tech-lead-stack'], 'new server was not added');
-    } finally {
-      fs.rmSync(otherHome, { recursive: true, force: true });
-    }
-  });
-
   test('rejects an unknown domain', () => {
     assert.throws(
       () =>
@@ -317,5 +252,94 @@ describe('install.sh --ide claude-code', () => {
       /./,
       'expected a non-zero exit for an unknown domain',
     );
+  });
+});
+
+describe('install.sh --ide claude-code (set up by init)', () => {
+  const cloneServer = {
+    command: 'node',
+    args: [path.join(repoRoot, 'packages/core/dist/mcp-server.mjs')],
+  };
+  const promptsOnly = (spec) => ({ ...spec, env: { ...spec.env, TLS_SERVE: 'prompts' } });
+
+  function installInto(config) {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-home-init-'));
+    if (config) fs.writeFileSync(path.join(home, '.claude.json'), JSON.stringify(config));
+    execFileSync(
+      'bash',
+      [installer, '--link', targetDir, '--ide', 'claude-code', '--ide-only'],
+      { env: { ...process.env, HOME: home }, encoding: 'utf8' },
+    );
+    const servers = JSON.parse(fs.readFileSync(path.join(home, '.claude.json'), 'utf8')).mcpServers;
+    return { home, servers };
+  }
+
+  before(() => {
+    targetDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-target-'));
+  });
+  after(() => fs.rmSync(targetDir, { recursive: true, force: true }));
+
+  test('registers "tls" from this clone and writes no command files: its prompts are the commands', () => {
+    const { home, servers } = installInto(null);
+    try {
+      assert.deepEqual(servers, { tls: cloneServer });
+      assert.ok(!fs.existsSync(path.join(home, '.claude/commands/tls')));
+      assert.deepEqual(fs.readdirSync(targetDir), [], 'target dir was modified');
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  test("moves a gateway's npm toolbox onto this clone and adds the prompts entry beside it", () => {
+    const gateway = {
+      command: 'node',
+      args: ['/elsewhere/index.js'],
+      env: {
+        TLS_ADAPTER: 'on',
+        DOWNSTREAM_MCP: JSON.stringify({ command: 'npx', args: ['-y', 'tech-lead-stack@latest'], env: {} }),
+      },
+    };
+    const { home, servers } = installInto({ mcpServers: { 'slm-gate': gateway } });
+    try {
+      assert.deepEqual(servers['slm-gate'], {
+        ...gateway,
+        env: { ...gateway.env, DOWNSTREAM_MCP: JSON.stringify({ ...cloneServer, env: {} }) },
+      });
+      assert.deepEqual(servers.tls, promptsOnly(cloneServer));
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  test('does not duplicate a gate that already reaches this repo via env', () => {
+    // A gate such as slm-gate points at the stack through DOWNSTREAM_MCP in its
+    // env rather than in args. A second tools server would duplicate every
+    // tool; the only addition is a prompts-only "tls" entry, which lists none.
+    const downstream = { command: 'node', args: [`${repoRoot}/dist/mcp-server.mjs`] };
+    const { home, servers } = installInto({
+      mcpServers: {
+        'slm-gate': {
+          command: 'node',
+          args: ['/elsewhere/index.js'],
+          env: { DOWNSTREAM_MCP: JSON.stringify(downstream) },
+        },
+      },
+    });
+    try {
+      assert.deepEqual(Object.keys(servers).sort(), ['slm-gate', 'tls']);
+      assert.deepEqual(servers.tls, promptsOnly(downstream));
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  test('still registers when an unrelated MCP server is present', () => {
+    const other = { command: 'node', args: ['/opt/other.js'] };
+    const { home, servers } = installInto({ mcpServers: { 'something-else': other } });
+    try {
+      assert.deepEqual(servers, { 'something-else': other, tls: cloneServer });
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
   });
 });

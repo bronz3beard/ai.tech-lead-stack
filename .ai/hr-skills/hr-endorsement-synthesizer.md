@@ -4,7 +4,7 @@ description:
   Synthesize resumes and raw interviewer notes into an evidence-traceable client
   shortlist of the top 3-5 applicants. Focuses on source fidelity, ranking
   integrity, and a Gemini-driven synthesis pass.
-cost: ~950 tokens
+cost: ~760 tokens
 modes: [read-only, mcp]
 surface: public
 phase: build
@@ -35,7 +35,7 @@ policies:
 
 - **Skill Usage Enforcement (NON-NEGOTIABLE):**
   - **FORBIDDEN:** Drafting an endorsement without interview evidence is prohibited.
-  - **IDE / MCP-enabled Agent:** You MUST call the MCP `get_skills` tool (which may be prefixed as `mcp_tech-lead-stack_get_skills` or `tech-lead-stack_get_skills` depending on client prefixing).
+  - **IDE / MCP-enabled Agent:** You MUST call the MCP `get_skills` tool (which may be prefixed as `mcp_tls_get_skills` or `tls_get_skills` depending on client prefixing).
   - **Chat UI (/chat):** You MUST call the internal `get_skill` tool.
 
 - **Action:** Identify the interviewed candidates, their resumes, and their raw

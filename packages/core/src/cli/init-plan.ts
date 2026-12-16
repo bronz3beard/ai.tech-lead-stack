@@ -7,6 +7,8 @@
  *   1. An editor whose config can't be read is left alone.
  *   2. An editor that already reaches the toolbox (directly or through a
  *      gateway) is left alone; a clone setup is never replaced with npx.
+ *      Run from a clone, init moves entries that start the toolbox from npm
+ *      onto that clone (their env is kept), so one copy serves everything.
  *   3. If the editor has a gateway with nothing behind it yet (slm-gate, or
  *      any server with an empty DOWNSTREAM_MCP), the toolbox goes behind it,
  *      so the tools are not listed twice.
@@ -62,6 +64,18 @@ export type EditorChange =
     }
   | { action: 'rename'; target: EditorState; from: string; to: string }
   | {
+      action: 'use-clone';
+      target: EditorState;
+      /** The clone's server file, for the plan. */
+      clone: string;
+      /** The entries that started the toolbox from npm, now started from the clone. */
+      servers: { name: string; server: ServerEntry }[];
+      /** A prompts-only entry for the slash commands, beside the gateway. */
+      prompts?: { name: string; server: ServerEntry };
+      connectedAs: string;
+      promptCommands: boolean;
+    }
+  | {
       action: 'prompts-entry';
       target: EditorState;
       gateway: string;
@@ -84,6 +98,23 @@ export interface PlanOptions {
   /** A gateway server name from --gateway, 'auto', or 'none'. */
   gateway: string;
   server: ServerSpec;
+  /** init runs from a clone, and `server` starts that clone. */
+  fromClone: boolean;
+}
+
+/** What an editor should start: the clone init runs from, else the npm package. */
+export function toolboxServer({
+  version,
+  cloneEntry,
+}: {
+  version: string;
+  cloneEntry: string | null;
+}): ServerSpec {
+  if (cloneEntry) return { command: 'node', args: [cloneEntry] };
+  return {
+    command: 'npx',
+    args: ['-y', `tech-lead-stack@${version.split('.')[0]}`],
+  };
 }
 
 type Server = {
@@ -145,6 +176,24 @@ function promptsBeside(gateway: Server | undefined): ServerEntry | null {
   }
 }
 
+/** An entry that starts the toolbox from npm, started from the clone; env kept. */
+function onClone(
+  entry: Server,
+  via: 'direct' | 'gateway',
+  clone: ServerSpec
+): ServerEntry {
+  if (via === 'direct') return { ...entry, ...clone };
+  // findToolboxEntries marks a gateway 'npm' only when DOWNSTREAM_MCP parses.
+  const downstream = JSON.parse(String(entry.env?.DOWNSTREAM_MCP)) as object;
+  return {
+    ...entry,
+    env: {
+      ...entry.env,
+      DOWNSTREAM_MCP: JSON.stringify({ ...downstream, ...clone }),
+    },
+  };
+}
+
 function planOne(target: EditorState, options: PlanOptions): EditorChange {
   if (target.config.state === 'unreadable') {
     return {
@@ -169,6 +218,35 @@ function planOne(target: EditorState, options: PlanOptions): EditorChange {
       reason: `already connected ${first.via === 'gateway' ? `through "${first.name}"` : `as "${first.name}"`}`,
       connectedAs: first.name,
     };
+    const fromNpm = options.fromClone
+      ? existing.filter((e) => e.from === 'npm')
+      : [];
+    if (fromNpm.length > 0) {
+      const served =
+        existing.some((e) => e.serves === 'prompts') ||
+        (first.via === 'direct' && first.name === SERVER_NAME);
+      const addPrompts =
+        promptEditor && first.via === 'gateway' && !served && nameFree;
+      return {
+        action: 'use-clone',
+        target,
+        clone: options.server.args.join(' '),
+        servers: fromNpm.map((e) => ({
+          name: e.name,
+          server: onClone(servers[e.name], e.via, options.server),
+        })),
+        ...(addPrompts
+          ? {
+              prompts: {
+                name: SERVER_NAME,
+                server: promptsOnly({ ...options.server }),
+              },
+            }
+          : {}),
+        connectedAs: first.name,
+        promptCommands: promptEditor && (served || addPrompts),
+      };
+    }
     if (!promptEditor) return keep;
     if (first.via === 'direct') {
       if (first.name === SERVER_NAME) return { ...keep, promptCommands: true };
@@ -248,6 +326,13 @@ export function describeChange(change: EditorChange): string {
       return `${label}: rename the toolbox entry "${change.from}" to "${change.to}", so its slash commands are /${change.to}:<skill> and are recorded as yours`;
     case 'prompts-entry':
       return `${label}: add a "${change.name}" entry beside "${change.gateway}" that serves only the slash commands (/${change.name}:<skill>), recorded as yours; "${change.gateway}" keeps serving the tools`;
+    case 'use-clone':
+      return (
+        `${label}: start the toolbox from this clone (${change.clone}) instead of npm, in "${change.servers.map((s) => s.name).join('", "')}"` +
+        (change.prompts
+          ? `, and add a "${change.prompts.name}" entry that serves only the slash commands`
+          : '')
+      );
     case 'keep':
       return `${label}: no change, ${change.reason}`;
   }
@@ -268,6 +353,8 @@ export function servesPromptCommands(change: EditorChange): boolean {
       return true;
     case 'behind-gateway':
       return Boolean(change.prompts);
+    case 'use-clone':
+      return change.promptCommands;
     case 'keep':
       return Boolean(change.promptCommands);
   }
@@ -284,7 +371,9 @@ export function commandServer(changes: EditorChange[]): string | null {
   if (!change || servesPromptCommands(change)) return null;
   if (change.action === 'add') return change.name;
   if (change.action === 'behind-gateway') return change.gateway;
-  return change.action === 'keep' ? (change.connectedAs ?? null) : null;
+  return change.action === 'keep' || change.action === 'use-clone'
+    ? (change.connectedAs ?? null)
+    : null;
 }
 
 export type RtkPlan =

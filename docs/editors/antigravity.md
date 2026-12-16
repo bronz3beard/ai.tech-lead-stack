@@ -61,14 +61,14 @@ To make workflows available across all projects:
 Antigravity requires the MCP server to execute tools (like `rtk`).
 
 1. Go to **Settings** (Gear icon) -> **MCP**.
-2. Add a new MCP server named `tech-lead-stack`.
+2. Add a new MCP server named `tls`.
 3. Use the following configuration (replacing `/path/to/tech-lead-stack` with
    your actual absolute path):
 
 ```json
 {
   "mcpServers": {
-    "tech-lead-stack": {
+    "tls": {
       "command": "npm",
       "args": [
         "--prefix",

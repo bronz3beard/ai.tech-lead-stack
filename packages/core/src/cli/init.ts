@@ -18,10 +18,10 @@ import { removeServer, serverIn, setServer } from './editor-write.js';
 import { planSurfaces, projectDirOf } from './init-surfaces.js';
 import {
   type EditorChange,
-  type ServerSpec,
   describeChange,
   editorNames,
   planEditors,
+  toolboxServer,
 } from './init-plan.js';
 import {
   SETTINGS_TEMPLATE,
@@ -110,6 +110,11 @@ async function applyChange(change: EditorChange): Promise<void> {
     await setServer({ target, name: change.name, server: change.server });
     return;
   }
+  if (change.action === 'use-clone') {
+    for (const entry of change.servers) await setServer({ target, ...entry });
+    if (change.prompts) await setServer({ target, ...change.prompts });
+    return;
+  }
   const gateway = serverIn(target, change.gateway);
   await setServer({
     target,
@@ -150,6 +155,23 @@ async function askSettings(prompt: ReturnType<typeof createPrompt>) {
   }
 }
 
+/**
+ * The built server of the clone init runs from, or null under npm/npx: a git
+ * checkout holds .git, a published package does not.
+ */
+function cloneEntry(): string | null {
+  const entry = path.join(
+    repoRoot,
+    'packages',
+    'core',
+    'dist',
+    'mcp-server.mjs'
+  );
+  return fs.existsSync(path.join(repoRoot, '.git')) && fs.existsSync(entry)
+    ? entry
+    : null;
+}
+
 function createSettingsFile() {
   fs.mkdirSync(path.dirname(SETTINGS_FILE), { recursive: true, mode: 0o700 });
   fs.writeFileSync(SETTINGS_FILE, SETTINGS_TEMPLATE, { mode: 0o600 });
@@ -183,12 +205,13 @@ export async function runInit({
     }
   }
 
-  const major = version.split('.')[0];
-  const server: ServerSpec = {
-    command: 'npx',
-    args: ['-y', `tech-lead-stack@${major}`],
-  };
-  const changes = planEditors(editors, { ...options, server });
+  const clone = cloneEntry();
+  const server = toolboxServer({ version, cloneEntry: clone });
+  const changes = planEditors(editors, {
+    ...options,
+    server,
+    fromClone: clone !== null,
+  });
   const needsSettingsFile = !fs.existsSync(SETTINGS_FILE);
   const toApply = changes.filter((c) => c.action !== 'keep');
   const manifest = readManifest();

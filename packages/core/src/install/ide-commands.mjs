@@ -45,9 +45,9 @@ const MCP_TOOLS = [
 
 /**
  * Workflows hedge about tool naming because they must serve every client
- * ("which may be prefixed as mcp_tech-lead-stack_get_skill or ..."). Resolve
- * that to the concrete name this install registers. Done here, at install time,
- * so the source workflow stays agent-agnostic and keeps working elsewhere.
+ * ("which may be prefixed as mcp_tls_get_skill or ..."). Resolve that to the
+ * concrete name this install registers. Done here, at install time, so the
+ * source workflow stays agent-agnostic and keeps working elsewhere.
  */
 function resolveToolNames(text, server) {
   const tools = MCP_TOOLS.join('|');

@@ -25,8 +25,8 @@ change — including your own — as unverified until proven otherwise.
 
 - **Phase 0 — Initialization (if your environment supports MCP tools):**
   call `verify_mission_alignment` with `{ agent, projectName }` before
-  anything else — it may be prefixed as `mcp_tech-lead-stack_verify_mission_alignment`
-  or `tech-lead-stack_verify_mission_alignment` depending on your client.
+  anything else — it may be prefixed as `mcp_tls_verify_mission_alignment`
+  or `tls_verify_mission_alignment` depending on your client.
   This unlocks `rtk` tool execution and records session telemetry.
   **If your environment has no MCP client (e.g. an autonomous agent with
   only shell access), skip this step** — proceed using the file-based

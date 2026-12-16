@@ -5,6 +5,7 @@ import {
   describeChange,
   freeGateways,
   planEditors,
+  toolboxServer,
 } from './init-plan';
 import {
   SETTINGS_TEMPLATE,
@@ -14,7 +15,12 @@ import {
 } from './settings-file';
 
 const npx = { command: 'npx', args: ['-y', 'tech-lead-stack@1'] };
-const auto: PlanOptions = { editors: 'auto', gateway: 'auto', server: npx };
+const auto: PlanOptions = {
+  editors: 'auto',
+  gateway: 'auto',
+  server: npx,
+  fromClone: false,
+};
 
 function editor(overrides: Partial<EditorState>): EditorState {
   return {
@@ -195,6 +201,115 @@ describe('planEditors', () => {
       });
       const [kept] = planEditors([editor({ config: legacy })], auto);
       expect(kept).toMatchObject({ action: 'keep', connectedAs: 'tech-lead-stack' });
+    });
+  });
+
+  describe('run from a clone', () => {
+    const cloneFile = '/code/tls/packages/core/dist/mcp-server.mjs';
+    const clone = toolboxServer({ version: '2.7.0', cloneEntry: cloneFile });
+    const fromClone: PlanOptions = { ...auto, server: clone, fromClone: true };
+    const npmLatest = {
+      command: 'npx',
+      args: ['-y', 'tech-lead-stack@latest'],
+    };
+    const gatewayWith = (downstream: object) => ({
+      command: 'slm-gate',
+      env: { DOWNSTREAM_MCP: JSON.stringify(downstream) },
+    });
+
+    it('starts the clone, not npx, and npx only without one', () => {
+      expect(clone).toEqual({ command: 'node', args: [cloneFile] });
+      expect(toolboxServer({ version: '2.7.0', cloneEntry: null })).toEqual({
+        command: 'npx',
+        args: ['-y', 'tech-lead-stack@2'],
+      });
+      const [change] = planEditors([editor({})], fromClone);
+      expect(change).toMatchObject({
+        action: 'add',
+        name: 'tls',
+        server: clone,
+      });
+    });
+
+    it("moves a gateway's npm toolbox onto the clone, keeping every other setting", () => {
+      const gateway = {
+        command: 'node',
+        args: ['/code/slm-gate/index.js'],
+        env: {
+          TLS_ADAPTER: 'on',
+          CLOUD_API_KEY: 'kept',
+          DOWNSTREAM_MCP: JSON.stringify({ ...npmLatest, env: { A: '1' } }),
+        },
+      };
+      const changes = planEditors(
+        [editor({ config: withServers({ 'slm-gate': gateway }) })],
+        fromClone
+      );
+      const [change] = changes;
+      expect(change).toMatchObject({
+        action: 'use-clone',
+        servers: [
+          {
+            name: 'slm-gate',
+            server: {
+              ...gateway,
+              env: {
+                ...gateway.env,
+                DOWNSTREAM_MCP: JSON.stringify({ ...clone, env: { A: '1' } }),
+              },
+            },
+          },
+        ],
+        prompts: {
+          name: 'tls',
+          server: { ...clone, env: { TLS_SERVE: 'prompts' } },
+        },
+      });
+      expect(describeChange(change)).toContain(
+        `from this clone (${cloneFile}) instead of npm, in "slm-gate"`
+      );
+      expect(commandServer(changes)).toBeNull();
+    });
+
+    it('moves an npm prompts entry too, and adds no second one', () => {
+      const config = withServers({
+        'slm-gate': gatewayWith(npmLatest),
+        tls: { ...npmLatest, env: { TLS_SERVE: 'prompts' } },
+      });
+      const [change] = planEditors([editor({ config })], fromClone);
+      expect(change).toMatchObject({
+        action: 'use-clone',
+        promptCommands: true,
+      });
+      if (change.action !== 'use-clone') throw new Error(change.action);
+      expect(change.servers.map((s) => s.name)).toEqual(['slm-gate', 'tls']);
+      expect(change.servers[1].server).toEqual({
+        ...clone,
+        env: { TLS_SERVE: 'prompts' },
+      });
+      expect(change.prompts).toBeUndefined();
+    });
+
+    it('leaves a toolbox that already starts from a folder alone', () => {
+      const config = withServers({
+        'slm-gate': gatewayWith({
+          command: 'node',
+          args: ['/elsewhere/mcp-server.mjs'],
+        }),
+        tls: {
+          command: 'node',
+          args: ['/elsewhere/mcp-server.mjs'],
+          env: { TLS_SERVE: 'prompts' },
+        },
+      });
+      const [change] = planEditors([editor({ config })], fromClone);
+      expect(change).toMatchObject({ action: 'keep', promptCommands: true });
+    });
+
+    it('never moves npm entries when init itself runs from npm', () => {
+      const config = withServers({ tls: npmLatest });
+      const [change] = planEditors([editor({ config })], auto);
+      expect(change).toMatchObject({ action: 'keep', promptCommands: true });
     });
   });
 

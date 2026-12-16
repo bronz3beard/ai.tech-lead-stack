@@ -33,12 +33,13 @@ TS files that core Jest loads must not import them (Jest cannot require `.mjs`).
 
 ## MCP tool naming & skill acquisition contract
 
-If your client connects to the `tech-lead-stack` MCP server (e.g. Cursor,
+If your client connects to the `tls` MCP server (e.g. Cursor,
 Antigravity, or a web chat UI) and a tool call like `get_skills` or
 `verify_mission_alignment` fails as "not found," the client may have prefixed
 the tool name with the server's key — check for `mcp__tls__<tool>` (the key
-`init` registers), `mcp_tech-lead-stack_<tool>` or `tech-lead-stack_<tool>`
-(older installs), or a gateway's name such as `mcp__slm-gate__<tool>` in your
+`init` registers), `mcp_tls_<tool>` or `tls_<tool>`,
+`mcp__tech-lead-stack__<tool>` (older installs), or a gateway's name such as
+`mcp__slm-gate__<tool>` in your
 available tools list and call the resolved name. Not applicable if your
 environment doesn't connect to this MCP server.
 

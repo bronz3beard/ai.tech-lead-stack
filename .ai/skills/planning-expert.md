@@ -209,9 +209,8 @@ backend-first, and state those assumptions back.)
 
 ### Phase 0: Read-Only Forensic Discovery (MANDATORY)
 
-- **Skills:** Call `get_skills` (which may be prefixed as
-  `mcp_tech-lead-stack_get_skills` or `tech-lead-stack_get_skills` depending on
-  client prefixing).
+- **Skills:** Call `get_skills` (which may be prefixed as `mcp_tls_get_skills`
+  or `tls_get_skills` depending on client prefixing).
 - **Stack:** call `discover_stack` once (reuse an earlier result); never infer
   it from files; if missing, say so and stop. Use `repo_map` for directory
   conventions (e.g., `/controllers`, `/hooks`); read a manifest it lists only

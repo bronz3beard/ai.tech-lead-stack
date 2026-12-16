@@ -48,7 +48,7 @@ function readJson(file) {
 }
 
 /** Assert an mcpServers map holds exactly one entry pointing at this checkout. */
-function assertRegistered(file, serverName = 'tech-lead-stack') {
+function assertRegistered(file, serverName = 'tls') {
   assert.ok(fs.existsSync(file), `expected ${file} to exist`);
   const config = readJson(file);
   const server = config.mcpServers?.[serverName];
@@ -123,7 +123,7 @@ describe('IDE adapters: MCP registration', () => {
         const config = readJson(path.join(home, platform.configFile));
         assert.ok(config.mcpServers['slm-gate'], 'custom server name was ignored');
         assert.ok(
-          !config.mcpServers['tech-lead-stack'],
+          !config.mcpServers['tls'],
           'the default name must not be registered as well'
         );
       } finally {
@@ -225,7 +225,7 @@ describe('Continue adapter', () => {
       const config = fs.readFileSync(path.join(home, '.continue/config.yaml'), 'utf8');
       assert.match(config, /mcpServers:/);
       // Continue reads a list of servers, not a map keyed by name.
-      assert.match(config, /- name: tech-lead-stack/);
+      assert.match(config, /- name: tls/);
       assert.ok(config.includes(repoRoot), 'config must carry the real repo path');
 
       const prompts = fs.readdirSync(path.join(home, '.continue/prompts'));

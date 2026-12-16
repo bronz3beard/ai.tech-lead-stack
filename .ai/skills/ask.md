@@ -94,7 +94,7 @@ write-capable skill (the Developer Path). `ask` never crosses over.
 - **Skill acquisition (NON-NEGOTIABLE):** Load skill logic through the correct
   broker, never by reading skill files directly.
   - **IDE / MCP-enabled agent:** call the MCP `get_skills` tool (may be prefixed
-    `mcp_tech-lead-stack_get_skills` or `tech-lead-stack_get_skills`).
+    `mcp_tls_get_skills` or `tls_get_skills`).
   - **Chat UI (/chat):** call the internal `get_skill` tool.
   - Reading `.ai/skills/` or `.agents/workflows/` via `view_file`/`grep_search`
     (including with `IsSkillFile: true`) is a boundary violation — it bypasses

@@ -37,8 +37,8 @@ verifies the generation phase in an IDE/MCP agent.
 
 - **Skill Usage Enforcement (NON-NEGOTIABLE):**
   - **IDE / MCP-enabled Agent:** You MUST call the MCP `get_skills` tool (which
-    may be prefixed as `mcp_tech-lead-stack_get_skills` or
-    `tech-lead-stack_get_skills` depending on client prefixing).
+    may be prefixed as `mcp_tls_get_skills` or `tls_get_skills` depending on
+    client prefixing).
 - **Stack:** call `discover_stack` once (reuse an earlier result); never infer
   it from files; if missing, say so and stop.
 - **Action:** Read `components.json` and `tailwind.config.*` for the design
