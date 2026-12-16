@@ -314,3 +314,76 @@ the template text.
 | LR6  | A judge counts only with a calibration record for its literal model id that guards the touchpoint's file, and labels with both human classes from which TPR and TNR are computed; a same-model judge is reported.                                                                                                       |
 | LR7  | Touchpoints on local, possibly local or small models need `CL-TYPE` and the LR7 checks above.                                                                                                                                                                                                                           |
 | LR8  | On a local model, no repository content leaves the machine: the scripts make no network call, and the passes go to the model you run.                                                                                                                                                                                   |
+
+## First run on this repo (2026-12-15)
+
+`main` at `523e411`, `--now 2026-12-15T21:00:00Z`. The full `report.md` is in
+the E5 pull request (the file is gitignored).
+
+**Sources.** All five are `ok`. The four audits' `findings.json` files pass
+`npm run validate:findings`: security-audit 35 findings, technical-debt-auditor
+23, clean-code 31, product-strategist 19. ai-impact-baseline is `ok` but says
+"sample insufficient": the first AI-assisted commit is so early that each window
+is 4 days. The retro ledger is `not-enabled`. 24 distinct findings of the 108
+join 18 touchpoints through 49 links; the other 84 are on files with no AI
+touchpoint, such as the critical findings on two dashboard API routes, and stay
+out of the graph by design.
+
+**Touchpoints.** 95: 68 prompts (skill files), 9 text-generation, 8
+structured-output, 4 agent CLIs, 3 tool-use, 2 embeddings, 1 MCP tool surface.
+By locality: 89 dynamic, 4 cloud, 2 local. 20 have provider `unknown`.
+
+**Top 10 of 234 gaps** (none is a lower bound: every findings source was `ok`):
+
+| #    | Touchpoint                                                  | Rung                                                              | Priority |
+| ---- | ----------------------------------------------------------- | ----------------------------------------------------------------- | -------- |
+| 1–5  | `apps/dashboard/src/app/api/chat/route.ts#streamText:2`     | `CL-TYPE`, `CL-GATE`, `CL-EVAL`, `CL-JUDGE`, `LR7-context-budget` | 32.5     |
+| 6–8  | `apps/dashboard/src/app/api/chat/route.ts#streamText:1`     | `CL-TYPE`, `CL-GATE`, `LR7-context-budget`                        | 23.4     |
+| 9–10 | `packages/core/src/mcp-server/handlers/codebase.ts#fetch:1` | `CL-TYPE`, `LR7-context-budget`                                   | 10       |
+
+All gaps by rung: `LR7-context-budget` 84, `CL-EVAL` 72, `CL-TYPE` 36, `CL-GATE`
+24, `CL-JUDGE` 9, `LR7-retry` 9. The two local touchpoints (the embedding
+`fetch` in `codebase.ts` and in `scripts/build-index.ts`) meet
+`LR7-schema-tools` and miss `CL-TYPE` and `LR7-context-budget`; `build-index.ts`
+also misses `CL-GATE`.
+
+**Checks.** All five P15 checks are `not computed`: the judge's model id is not
+pinned in code (`aristotle-audit.ts`, `aristotle-eval.ts` twice,
+`reflexion-eval.ts` twice). There is no `.ai/judge-calibration.json`, so no
+judge counts as `CL-JUDGE`.
+
+**Model passes** on the top five touchpoints, with `ollama run` as documented:
+
+| Model          | First try (5 passes) | `merge`          | Retry with `--hidethinking` | `merge`          |
+| -------------- | -------------------- | ---------------- | --------------------------- | ---------------- |
+| `gpt-oss:120b` | 34 s                 | exit 1, 5 failed | 36 s                        | exit 0, 5 merged |
+| `gemma4:31b`   | 123 s                | exit 1, 5 failed | 139 s                       | exit 0, 5 merged |
+
+Both are thinking models: `ollama run` wrote `Thinking...` before the JSON, so
+every first answer was not one JSON object and `merge` rejected it. The one
+retry (LR5) passed. For these two models, add `--hidethinking` to the documented
+command.
+
+**Determinism and script-only mode.** Two `--model-class small` runs with the
+same `--now` gave byte-identical `graph.json` and `report.md` (`cmp`), and that
+mode refused `pass-prompt` and `merge` with exit 2. The full-mode report differs
+only in its mode line and the model-wording block.
+
+**What it could not see:** the retro ledger, `CL-CAPABILITY`, retries under
+names outside the fixed forms, per-file AI authorship, and P16–P18.
+
+**The three hypotheses** from the design's section 6.6:
+
+- _Plan sizing has no checker_: **confirmed for plans, not for results**. The
+  rule has moved (`planning-expert.md` now says at most 24 changed files per PR
+  batch, 45 for wide-but-shallow work). No check runs on a plan before work
+  starts; the retro adapter `scripts/retro/adapters/plan.mjs` flags an overrun
+  only afterwards. A plan file is not an AI touchpoint, so this stays outside
+  eval-harness.
+- _Phase 0 is observable from `AnalyticsEvent` ordering_: **discarded**. Skill
+  loads and some MCP tool calls are recorded, but not the agent host's file
+  writes, so "`get_skills` before any write" cannot be ordered from it.
+- _Does calibration record TPR and TNR separately?_ (P15): **no**. The evaluator
+  calibration runs `reflexion:eval` on eight planted-defect plans and one clean
+  plan (`DL-007`), and reports pass or fail per case, not rates;
+  `aristotle:audit` reports one agreement count.
