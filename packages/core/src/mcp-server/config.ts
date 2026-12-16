@@ -20,6 +20,8 @@ const repoRoot = findRepoRoot(__dirname);
 //   1. the client's MCP `env` block (or a gateway passing its env down);
 //   2. this stack's own .env (a clone; with npx this folder has none);
 //   3. ~/.tech-lead-stack/.env, the one settings file for npx installs.
+// LOCAL_MODEL_CLASS has two more copies of this order; see
+// scripts/__tests__/model-class-parity.test.mjs.
 dotenv.config({ path: path.join(repoRoot, '.env'), quiet: true });
 dotenv.config({
   path: path.join(os.homedir(), '.tech-lead-stack', '.env'),

@@ -236,6 +236,84 @@ other user that a model of that class can run the skill. An override in your own
 settings file carries no such promise, so it is the safer first step: try it
 there, and change the shipped floor only once it has held up.
 
+## Local harnesses
+
+A local model reaches the toolbox through the app that runs it: Cline, Continue
+or another MCP client pointed at Ollama. The floors above apply only once that
+app lets the model call the MCP server. Each line below names its source: **from
+official docs** (the vendor's page, linked) or **community report, untested
+here** (seen in forums or issues, not reproduced on this repository). None of it
+is a test of a model.
+
+```mermaid
+flowchart LR
+  you(("You"))
+  harness["Harness<br/>Cline · Continue · other"]
+  ollama["Ollama<br/>localhost:11434"]
+  mcp["MCP server<br/>get_skills · plan_pipeline"]
+  cli["Script CLI<br/>retro-digest · eval-harness"]
+
+  you --> harness
+  harness -->|"prompts"| ollama
+  harness -.->|"only if the harness gives<br/>the model MCP tools"| mcp
+  you -.->|"no MCP: run it yourself<br/>LOCAL_MODEL_CLASS=small"| cli
+
+  classDef actor fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
+  classDef coreNode fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d
+  classDef extNode fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
+  class you,harness actor
+  class mcp,cli coreNode
+  class ollama extNode
+```
+
+### Cline
+
+| What                                                                                | Source                                                                                            |
+| :---------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------ |
+| The local-model guide says to turn on **Use Compact Prompt** (Settings → Features). | from official docs: [Cline, Local models](https://docs.cline.bot/running-models-locally/overview) |
+| Use Compact Prompt turns MCP off, so `get_skill` and `get_skills` cannot be called. | community report, untested here                                                                   |
+| Cline's Ollama support is experimental.                                             | community report, untested here                                                                   |
+
+The first two pull against each other. If the agent cannot see the toolbox's
+tools after you follow the guide, turning Use Compact Prompt off is worth a try
+(untested here); the [fallback](#when-the-harness-cannot-reach-mcp) works either
+way.
+
+### Continue
+
+| What                                                                                                                                                                                 | Source                                                                                                                                                                      |
+| :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Agent mode needs tool use. If Continue does not detect it, add `capabilities: [tool_use]` to the model in `config.yaml`; the model must really support tools.                        | from official docs: [model capabilities](https://docs.continue.dev/customize/deep-dives/model-capabilities)                                                                 |
+| System message tools are an experimental option for models without native tools. That page says you must turn them on yourself; the FAQ says Continue falls back to them on its own. | from official docs (the two pages disagree): [model capabilities](https://docs.continue.dev/customize/deep-dives/model-capabilities), [FAQ](https://docs.continue.dev/faqs) |
+
+The installer targets Continue's frozen v2.0.0 schema
+([Continue setup](editors/continue.md)); the pages above describe the current
+release, so check the behaviour in yours.
+
+### Ollama context length
+
+| What                                                                                                                       | Source                                                                       |
+| :------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------- |
+| The default context depends on VRAM: 4k under 24 GiB, 32k at 24 to 48 GiB, 256k at 48 GiB or more.                         | from official docs: [Context length](https://docs.ollama.com/context-length) |
+| Agents and coding tools should get at least 64000 tokens: `OLLAMA_CONTEXT_LENGTH=64000 ollama serve`, or the app's slider. | from official docs: [Context length](https://docs.ollama.com/context-length) |
+| `ollama ps` shows the context a loaded model got (`CONTEXT`) and whether it spilled to the CPU (`PROCESSOR`).              | from official docs: [Context length](https://docs.ollama.com/context-length) |
+| A prompt longer than the context is cut without an error.                                                                  | community report, untested here                                              |
+
+### When the harness cannot reach MCP
+
+Without MCP, `get_skills` and `plan_pipeline` never run, so no skill and no
+floor applies. Two scripts still work from a cloned stack (the npm package ships
+no `scripts/` folder). With `LOCAL_MODEL_CLASS=small` they run no model at all
+and print `mode: script-only` on stderr:
+
+```bash
+LOCAL_MODEL_CLASS=small bash scripts/eval-harness.sh run
+LOCAL_MODEL_CLASS=small npm run retro-digest -- --kind loop-out --run .loop-out/your-run-id
+```
+
+Details: [eval-harness](eval-harness.md),
+[retro](retro.md#the-digest-and-the-two-modes).
+
 ## Related
 
 - [Configuration: local execution tier](configuration.md#local-execution-tier):
@@ -246,3 +324,5 @@ there, and change the shipped floor only once it has held up.
 - [ADR 0003](decisions/0003-execution-targets.md): why `targets` and
   `minModelClass` exist.
 - [Skill frontmatter contract](skill-readiness.md): the full field list.
+- [Cline setup](editors/cline.md), [Continue setup](editors/continue.md):
+  connecting each harness to the MCP server.
