@@ -8,7 +8,7 @@ jest.mock('@zenithfoundry/tech-lead-stack/db', () => ({ prisma: { apiToken: { fi
 import { getServerSession } from 'next-auth';
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 import { hashApiToken } from '../api-tokens';
-import { resolveCaller } from '../request-caller';
+import { projectWhereForCaller, resolveCaller, type Caller } from '../request-caller';
 
 const findToken = prisma.apiToken.findUnique as jest.Mock;
 const session = getServerSession as jest.Mock;
@@ -79,5 +79,31 @@ describe('resolveCaller', () => {
 
     expect(await resolveCaller(request(`Bearer ${TOKEN}`))).toBeNull();
     expect(session).not.toHaveBeenCalled();
+  });
+});
+
+describe('projectWhereForCaller', () => {
+  const access = { OR: [{ ownerId: 'u1' }, { accessGrants: { some: { userId: 'u1' } } }] };
+  const tokenCaller: Caller = { user: owner, token: { id: 't1', projectId: 'p1', scopes: ['NOTIFY_DEVS'] } };
+
+  it('requires project access for a session, whatever the scope', () => {
+    const where = projectWhereForCaller({ caller: { user: owner, token: null }, projectId: 'p1', scope: 'NOTIFY_DEVS' });
+
+    expect(where).toEqual({ id: 'p1', ...access });
+  });
+
+  it("requires the token's project, its scope and the user's access", () => {
+    expect(projectWhereForCaller({ caller: tokenCaller, projectId: 'p1', scope: 'NOTIFY_DEVS' })).toEqual({
+      id: 'p1',
+      ...access,
+    });
+  });
+
+  it('refuses a token for another project', () => {
+    expect(projectWhereForCaller({ caller: tokenCaller, projectId: 'p2', scope: 'NOTIFY_DEVS' })).toBeNull();
+  });
+
+  it('refuses a token without the scope', () => {
+    expect(projectWhereForCaller({ caller: tokenCaller, projectId: 'p1', scope: 'DESIGN_REVIEW_CREATE' })).toBeNull();
   });
 });

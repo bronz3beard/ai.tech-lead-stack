@@ -1,6 +1,7 @@
-import type { ApiTokenScope } from '@prisma/client';
+import type { ApiTokenScope, Prisma } from '@prisma/client';
 import { getServerSession } from 'next-auth';
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
+import { getProjectAccessFilter } from '@/lib/access';
 import { API_TOKEN_PREFIX, hashApiToken } from '@/lib/api-tokens';
 import { authOptions } from '@/lib/auth';
 
@@ -45,4 +46,25 @@ async function resolveToken(token: string): Promise<Caller | null> {
   if (!row || row.revokedAt !== null || row.expiresAt <= new Date()) return null;
 
   return { user: row.user, token: { id: row.id, projectId: row.projectId, scopes: row.scopes } };
+}
+
+/**
+ * The `where` that finds `projectId` only if this caller may use it for `scope`, or
+ * null when a token is for another project or lacks the scope. A session needs no
+ * scope. Both always need project access, so a token stops working the moment its
+ * user loses access. Routes answer 404 for null and for no row alike.
+ */
+export function projectWhereForCaller({
+  caller,
+  projectId,
+  scope,
+}: {
+  caller: Caller;
+  projectId: string;
+  scope: ApiTokenScope;
+}): Prisma.ProjectWhereInput | null {
+  if (caller.token && (caller.token.projectId !== projectId || !caller.token.scopes.includes(scope))) {
+    return null;
+  }
+  return { id: projectId, ...getProjectAccessFilter(caller.user) };
 }
