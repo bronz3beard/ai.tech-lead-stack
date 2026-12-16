@@ -44,6 +44,10 @@ const mockEvent = (overrides: Partial<AnalyticsEvent>): AnalyticsEvent => ({
   reasoningTokens: null,
   costIsEstimate: true,
   environment: 'production',
+  origin: null,
+  apiTokenId: null,
+  clientEventId: null,
+  claimedProjectName: null,
   ...overrides,
 });
 
