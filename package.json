@@ -79,10 +79,10 @@
     "test:gherkin": "node --test scripts/__tests__/validate-gherkin.test.mjs",
     "test:install": "node --test scripts/__tests__/install-*.test.mjs",
     "setup-browsers": "npx playwright install chromium",
-    "format": "npx prettier --write \".ai/skills/*.md\" \"scripts/*.{js,mjs}\" \"README.md\" \"docs/**/*.md\"",
-    "format:check": "npx prettier --check \".ai/skills/*.md\" \"scripts/*.{js,mjs}\" \"README.md\" \"docs/**/*.md\"",
-    "lint": "npx markdownlint-cli \".ai/skills/*.md\"",
-    "lint:fix": "npx markdownlint-cli --fix \".ai/skills/*.md\" && npm run format",
+    "format": "npx prettier --write \".ai/skills/*.md\" \".ai/hooks/*.md\" \"scripts/*.{js,mjs}\" \"README.md\" \"docs/**/*.md\"",
+    "format:check": "npx prettier --check \".ai/skills/*.md\" \".ai/hooks/*.md\" \"scripts/*.{js,mjs}\" \"README.md\" \"docs/**/*.md\"",
+    "lint": "npx markdownlint-cli \".ai/skills/*.md\" \".ai/hooks/*.md\"",
+    "lint:fix": "npx markdownlint-cli --fix \".ai/skills/*.md\" \".ai/hooks/*.md\" && npm run format",
     "lint:next": "pnpm --filter @bronz3beard/tls-dashboard run lint:next",
     "validate:skills": "bash scripts/validate-skills.sh",
     "validate:hooks": "node scripts/enforce-hooks.mjs",
@@ -185,6 +185,10 @@
       "bash scripts/validate-scripts.sh"
     ],
     "scripts/*.{js,mjs}": [
+      "npx prettier --write"
+    ],
+    ".ai/hooks/*.md": [
+      "npx markdownlint-cli --fix",
       "npx prettier --write"
     ],
     "defect-library/**/*.md": [
