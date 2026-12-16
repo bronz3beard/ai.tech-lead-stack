@@ -13,7 +13,8 @@
 
 import fs from 'fs';
 import path from 'path';
-import { fileURLToPath, pathToFileURL } from 'url';
+import { fileURLToPath } from 'url';
+import { isMain } from './lib/is-main.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGE_JSON = path.join(ROOT, 'packages/core/package.json');
@@ -97,7 +98,7 @@ function notes(tagName) {
 
 const COMMANDS = { verify, notes };
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   const [command, arg] = process.argv.slice(2);
   const run = COMMANDS[command];
   if (!run) {

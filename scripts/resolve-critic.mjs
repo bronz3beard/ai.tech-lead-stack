@@ -25,7 +25,7 @@
  */
 
 import { spawnSync } from 'child_process';
-import { pathToFileURL } from 'url';
+import { isMain } from './lib/is-main.mjs';
 
 const WRITER_VENDORS = ['anthropic', 'google', 'openai'];
 const SMOKE_PROMPT = 'Reply with exactly: OK';
@@ -194,10 +194,7 @@ const argValue = (flag) => {
   return i > -1 ? process.argv[i + 1] : undefined;
 };
 
-if (
-  process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
-) {
+if (isMain(import.meta.url)) {
   const writerVendor = argValue('--writer');
   const writerModel = argValue('--writer-model');
   if (

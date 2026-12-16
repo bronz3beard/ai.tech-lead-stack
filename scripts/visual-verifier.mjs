@@ -11,6 +11,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { chromium, devices } from 'playwright';
+import { isMain } from './lib/is-main.mjs';
 
 // Redirect console.log and console.warn to stderr
 const originalLog = console.log;
@@ -420,7 +421,7 @@ async function main() {
 }
 
 // Ensure this file runs when executed directly
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   main().catch((e) => {
     console.error(e);
     process.exit(1);

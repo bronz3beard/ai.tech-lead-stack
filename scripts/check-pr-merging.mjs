@@ -25,7 +25,7 @@
  *
  * Usage (CI): PR_BODY=... PR_AUTHOR=... node scripts/check-pr-merging.mjs
  */
-import { fileURLToPath } from 'node:url';
+import { isMain } from './lib/is-main.mjs';
 
 const ITEM = /^\s*[-*] (?:\*\*(.+?)\*\*|([^:]+):)\s*(.*)$/;
 
@@ -148,7 +148,7 @@ export function findIssueProblems(body) {
       ];
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   const author = process.env.PR_AUTHOR ?? '';
   if (isExempt(author)) {
     console.log(`Merging section: not required for ${author}.`);
