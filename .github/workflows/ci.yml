@@ -19,6 +19,10 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # On a pull request HEAD is the merge commit; depth 2 brings its base
+          # parent (HEAD^1), so Check Hooks can list the pull request's changes.
+          fetch-depth: 2
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -67,8 +71,13 @@ jobs:
       - name: Lint (Next.js)
         run: pnpm run lint:next
 
+      # On a pull request, protected paths it changes (diffContains guards) are
+      # flagged as warnings for the reviewer, not a failure: the main ruleset's
+      # code-owner review is the human approval. Other events: staged files.
       - name: Check Hooks
         run: pnpm run validate:hooks
+        env:
+          HOOK_DIFF_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
 
       - name: Check Types
         run: pnpm run check-types
