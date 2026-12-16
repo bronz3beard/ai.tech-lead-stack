@@ -294,10 +294,13 @@ keeps review sessions in Postgres, reads Figma files through a proxy with the
 project's Figma key, and posts to the project's Discord webhook when a review is
 ready for the designer. Notify devs posts to a separate Discord webhook. The
 skill editor drafts new skills with your model. When you submit one, it opens a
-draft pull request on this toolbox's own repo, not on your project.
+draft pull request on this toolbox's own repo, not on your project. A workflow
+agent with no browser session calls three of these with an agent token: it reads
+the design system path, creates a design review and notifies devs.
 
 ```mermaid
 flowchart LR
+  agent["Workflow agent<br/>Bearer agent token"]
   settings["Projects · Settings<br/>api/projects · api/settings/*<br/>settings/api-token-actions.ts"]
   design["Design review<br/>api/design-review"]
   notify["Notify devs<br/>api/notify/devs"]
@@ -308,6 +311,9 @@ flowchart LR
   ai["AI model providers"]
   tbrepo["Toolbox repo<br/>on GitHub"]
 
+  agent -.->|"design system path"| settings
+  agent -.->|"create review"| design
+  agent -.->|"branch ready"| notify
   settings -->|"projects, access, encrypted<br/>API keys, model routing,<br/>agent token hashes"| db
   design -->|"review sessions"| db
   design -.->|"figma-proxy reads files"| figma
@@ -323,7 +329,7 @@ flowchart LR
   classDef app fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
   classDef extNode fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
   class settings,design,notify,skilled app
-  class db,figma,discord,ai,tbrepo extNode
+  class agent,db,figma,discord,ai,tbrepo extNode
 ```
 
 #### IDE flow

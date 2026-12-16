@@ -6,9 +6,22 @@ import {
   ReviewStatus,
 } from '@/lib/design-review-types';
 import { sendDiscordNotification } from '@/lib/notifications/discord-webhook';
+import { callerErrorResponse, projectWhereForCaller, resolveCaller } from '@/lib/request-caller';
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 import { getServerSession } from 'next-auth';
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
+
+const OptionalLink = z.string().trim().max(2048).optional();
+
+const CreateReviewSchema = z.object({
+  projectId: z.string().min(1).max(64),
+  component: z.string().trim().min(1).max(200),
+  figmaUrl: OptionalLink,
+  chromaticBuildUrl: OptionalLink,
+  prUrl: OptionalLink,
+  initiatedBy: z.enum(['PM', 'DESIGNER', 'DEVELOPER']).optional(),
+});
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -125,37 +138,40 @@ export async function GET(req: Request) {
  * @desc Creates a new design review session. Internally this creates a Chat
  * record tagged with design-review metadata. Returns the new ReviewSession.
  *
- * @body `{ projectId, component, figmaUrl?, chromaticBuildUrl? }`
+ * Accepts a session or an agent token for the project with the
+ * DESIGN_REVIEW_CREATE scope; either way the caller's user must have access to
+ * the project, and the review belongs to that user. A project the caller cannot
+ * use answers 404.
+ *
+ * @body `{ projectId, component, figmaUrl?, chromaticBuildUrl?, prUrl?, initiatedBy? }`
  */
 export async function POST(req: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user) {
-    return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
-  }
+  const result = await resolveCaller(req);
+  if (!result.ok) return callerErrorResponse(result);
+  const { caller } = result;
 
   try {
-    const { projectId, component, figmaUrl, chromaticBuildUrl, prUrl, initiatedBy } = (await req.json()) as {
-      projectId: string;
-      component: string;
-      figmaUrl?: string;
-      chromaticBuildUrl?: string;
-      prUrl?: string;
-      initiatedBy?: 'PM' | 'DESIGNER' | 'DEVELOPER';
-    };
-
-    if (!projectId || !component?.trim()) {
+    const parsed = CreateReviewSchema.safeParse(await req.json());
+    if (!parsed.success) {
       return NextResponse.json(
-        { message: 'projectId and component are required.' },
+        { message: 'projectId and component are required.', errors: parsed.error.flatten() },
         { status: 400 }
       );
+    }
+    const { projectId, component, figmaUrl, chromaticBuildUrl, prUrl, initiatedBy } = parsed.data;
+
+    const where = projectWhereForCaller({ caller, projectId, scope: 'DESIGN_REVIEW_CREATE' });
+    const project = where && (await prisma.project.findFirst({ where, select: { id: true } }));
+    if (!project) {
+      return NextResponse.json({ message: 'Project not found' }, { status: 404 });
     }
 
     const metadata: ReviewSessionMetadata = {
       reviewType: 'design-system-review',
-      component: component.trim(),
-      figmaUrl: figmaUrl?.trim() || undefined,
-      chromaticBuildUrl: chromaticBuildUrl?.trim() || undefined,
-      prUrl: prUrl?.trim() || undefined,
+      component,
+      figmaUrl: figmaUrl || undefined,
+      chromaticBuildUrl: chromaticBuildUrl || undefined,
+      prUrl: prUrl || undefined,
       initiatedBy: initiatedBy || 'PM',
       iteration: 1,
       status: 'IN_PROGRESS',
@@ -164,9 +180,9 @@ export async function POST(req: Request) {
 
     const chat = await prisma.chat.create({
       data: {
-        userId: session.user.id,
+        userId: caller.user.id,
         projectId,
-        title: `[DR] ${component.trim()}`,
+        title: `[DR] ${component}`,
         isCustomTitle: true,
         metadata: metadata as any,
       },

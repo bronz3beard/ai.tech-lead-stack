@@ -3,14 +3,22 @@
  */
 jest.mock('next-auth', () => ({ __esModule: true, default: jest.fn(), getServerSession: jest.fn() }));
 jest.mock('@/lib/auth', () => ({ authOptions: {} }));
-jest.mock('@zenithfoundry/tech-lead-stack/db', () => ({ prisma: { apiToken: { findUnique: jest.fn() } } }));
+jest.mock('@zenithfoundry/tech-lead-stack/db', () => ({ prisma: { apiToken: { findUnique: jest.fn() }, $queryRaw: jest.fn() } }));
 
 import { getServerSession } from 'next-auth';
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 import { hashApiToken } from '../api-tokens';
-import { projectWhereForCaller, resolveCaller, type Caller } from '../request-caller';
+import {
+  API_TOKEN_RATE_LIMIT,
+  callerErrorResponse,
+  projectWhereForCaller,
+  resolveCaller,
+  type Caller,
+} from '../request-caller';
 
 const findToken = prisma.apiToken.findUnique as jest.Mock;
+const countCall = prisma.$queryRaw as jest.Mock;
+const UNAUTHORIZED = { ok: false, status: 401 };
 const session = getServerSession as jest.Mock;
 const owner = { id: 'u1', role: 'DEVELOPER', email: 'u1@example.com' };
 const TOKEN = 'tls_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG';
@@ -27,27 +35,34 @@ const row = (over: Record<string, unknown> = {}) => ({
 });
 
 describe('resolveCaller', () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    countCall.mockResolvedValue([{ windowCount: 1, retryAfter: 60 }]);
+  });
 
   it('returns the session user when no Authorization header is sent', async () => {
     session.mockResolvedValue({ user: owner });
 
-    expect(await resolveCaller(request())).toEqual({ user: owner, token: null });
+    expect(await resolveCaller(request())).toEqual({ ok: true, caller: { user: owner, token: null } });
+    expect(countCall).not.toHaveBeenCalled();
   });
 
   it("resolves a valid token to its user, looked up by the token's hash", async () => {
     findToken.mockResolvedValue(row());
 
-    const caller = await resolveCaller(request(`Bearer ${TOKEN}`));
+    const result = await resolveCaller(request(`Bearer ${TOKEN}`));
 
     expect(findToken.mock.calls[0][0].where).toEqual({ tokenHash: hashApiToken(TOKEN) });
-    expect(caller).toEqual({ user: owner, token: { id: 't1', projectId: 'p1', scopes: ['NOTIFY_DEVS'] } });
+    expect(result).toEqual({
+      ok: true,
+      caller: { user: owner, token: { id: 't1', projectId: 'p1', scopes: ['NOTIFY_DEVS'] } },
+    });
   });
 
   it.each([`bearer ${TOKEN}`, `BEARER  ${TOKEN}`])('accepts the scheme in any case: %p', async (header) => {
     findToken.mockResolvedValue(row());
 
-    expect(await resolveCaller(request(header))).not.toBeNull();
+    expect(await resolveCaller(request(header))).toMatchObject({ ok: true });
   });
 
   it.each([
@@ -56,19 +71,20 @@ describe('resolveCaller', () => {
   ])('refuses a %s token', async (_label, over) => {
     findToken.mockResolvedValue(row(over));
 
-    expect(await resolveCaller(request(`Bearer ${TOKEN}`))).toBeNull();
+    expect(await resolveCaller(request(`Bearer ${TOKEN}`))).toEqual(UNAUTHORIZED);
+    expect(countCall).not.toHaveBeenCalled();
   });
 
   it('refuses an unknown token', async () => {
     findToken.mockResolvedValue(null);
 
-    expect(await resolveCaller(request(`Bearer ${TOKEN}`))).toBeNull();
+    expect(await resolveCaller(request(`Bearer ${TOKEN}`))).toEqual(UNAUTHORIZED);
   });
 
   it.each(['Basic abc', 'Bearer', 'Bearer not-a-tls-token', `Bearer ${TOKEN} extra`])(
     'refuses the header %p without looking anything up',
     async (header) => {
-      expect(await resolveCaller(request(header))).toBeNull();
+      expect(await resolveCaller(request(header))).toEqual(UNAUTHORIZED);
       expect(findToken).not.toHaveBeenCalled();
     },
   );
@@ -77,8 +93,47 @@ describe('resolveCaller', () => {
     session.mockResolvedValue({ user: owner });
     findToken.mockResolvedValue(null);
 
-    expect(await resolveCaller(request(`Bearer ${TOKEN}`))).toBeNull();
+    expect(await resolveCaller(request(`Bearer ${TOKEN}`))).toEqual(UNAUTHORIZED);
     expect(session).not.toHaveBeenCalled();
+  });
+
+  it('accepts the call that reaches the limit', async () => {
+    findToken.mockResolvedValue(row());
+    countCall.mockResolvedValue([{ windowCount: API_TOKEN_RATE_LIMIT, retryAfter: 5 }]);
+
+    expect(await resolveCaller(request(`Bearer ${TOKEN}`))).toMatchObject({ ok: true });
+  });
+
+  it('refuses the call past the limit with the seconds until the window resets', async () => {
+    findToken.mockResolvedValue(row());
+    countCall.mockResolvedValue([{ windowCount: API_TOKEN_RATE_LIMIT + 1, retryAfter: 17 }]);
+
+    expect(await resolveCaller(request(`Bearer ${TOKEN}`))).toEqual({ ok: false, status: 429, retryAfterSeconds: 17 });
+  });
+
+  it("counts the call against the token's own row", async () => {
+    findToken.mockResolvedValue(row());
+
+    await resolveCaller(request(`Bearer ${TOKEN}`));
+
+    expect(countCall).toHaveBeenCalledTimes(1);
+    expect(countCall.mock.calls[0].slice(1)).toContain('t1');
+  });
+});
+
+describe('callerErrorResponse', () => {
+  it('answers 401 without saying why', async () => {
+    const res = callerErrorResponse({ ok: false, status: 401 });
+
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ message: 'Unauthorized' });
+  });
+
+  it('answers 429 with Retry-After in seconds', () => {
+    const res = callerErrorResponse({ ok: false, status: 429, retryAfterSeconds: 17 });
+
+    expect(res.status).toBe(429);
+    expect(res.headers.get('Retry-After')).toBe('17');
   });
 });
 

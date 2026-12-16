@@ -160,19 +160,22 @@ enum ApiTokenScope {
 // project, within its scopes (#223). Only the SHA-256 hash of the token is stored; the
 // user sees the token once, when it is created. `prefix` identifies it in the list.
 model ApiToken {
-  id         String          @id @default(cuid())
-  userId     String
-  projectId  String
-  name       String
-  tokenHash  String          @unique
-  prefix     String
-  scopes     ApiTokenScope[]
-  expiresAt  DateTime
-  revokedAt  DateTime?
-  lastUsedAt DateTime?
-  createdAt  DateTime        @default(now())
-  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  project    Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  id          String          @id @default(cuid())
+  userId      String
+  projectId   String
+  name        String
+  tokenHash   String          @unique
+  prefix      String
+  scopes      ApiTokenScope[]
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  lastUsedAt  DateTime?
+  // Rate limit: a fixed window per token, updated in one SQL statement (request-caller.ts).
+  windowStart DateTime?
+  windowCount Int             @default(0)
+  createdAt   DateTime        @default(now())
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project     Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@index([userId])
 }
