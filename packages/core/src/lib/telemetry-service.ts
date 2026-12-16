@@ -166,6 +166,59 @@ async function resolveUserId(userEmail?: string): Promise<string | null> {
   }
 }
 
+/**
+ * The row for one event, without `userId` (that needs a lookup): names normalised,
+ * model and provider resolved, cost priced. Pure, so the ingest API stamps its own
+ * user, project and actor on the same row the dashboard writes.
+ */
+export function buildEventData(params: RecordEventParams) {
+  const normalizedProject = normalizeProjectName(params.projectName);
+  const { validatedModel, validatedAgent, invalidModelValue } = resolveModel(params);
+
+  const promptTokens = params.promptTokens ?? 0;
+  const completionTokens = params.completionTokens ?? 0;
+  const { totalCost, costIsEstimate, pricingFallback } = resolveCost(params, validatedModel);
+
+  return {
+    skillName: normalizeSkillName(params.skillName),
+    kind: params.kind,
+    projectName: normalizedProject,
+    model: displayLabel(validatedModel),
+    agent: displayLabel(validatedAgent),
+    provider: resolveProvider(validatedModel),
+    duration: params.duration,
+    status: params.status,
+    error: params.error ?? null,
+    promptTokens,
+    completionTokens,
+    totalTokens: promptTokens + completionTokens,
+    cacheReadTokens: params.cacheReadTokens ?? null,
+    cacheWriteTokens: params.cacheWriteTokens ?? null,
+    reasoningTokens: params.reasoningTokens ?? null,
+    totalCost,
+    costIsEstimate,
+    sessionId: params.sessionId ?? null,
+    gitBranch: params.gitBranch ?? null,
+    prNumber: params.prNumber ?? null,
+    environment: resolveEnvironment(params.environment),
+    metadata: {
+      ...params.metadata,
+      ...(invalidModelValue && { invalidModel: invalidModelValue }),
+      ...(pricingFallback && { pricingFallback: true }),
+      // 'local' | 'cloud' | 'unknown': where the model ran.
+      modelLocation: modelLocation(validatedModel),
+      llmCall: params.kind === 'llm_generation',
+      userEmail: params.userEmail,
+      projectName: normalizedProject,
+    },
+    actorType: params.actorType,
+    autonomy: params.autonomy,
+    loopRunId: params.loopRunId,
+    loopPhase: params.loopPhase,
+    teamRole: params.teamRole,
+  };
+}
+
 export class TelemetryService {
   private static instance: TelemetryService;
 
@@ -182,54 +235,12 @@ export class TelemetryService {
    * Records one telemetry event to Postgres, the single source of truth for the dashboards.
    */
   async recordEvent(params: RecordEventParams): Promise<AnalyticsEvent | null> {
-    const normalizedSkill = normalizeSkillName(params.skillName);
-    const normalizedProject = normalizeProjectName(params.projectName);
-    const { validatedModel, validatedAgent, invalidModelValue } = resolveModel(params);
-
-    const promptTokens = params.promptTokens ?? 0;
-    const completionTokens = params.completionTokens ?? 0;
-    const { totalCost, costIsEstimate, pricingFallback } = resolveCost(params, validatedModel);
-
     try {
       const eventData = {
-        skillName: normalizedSkill,
-        kind: params.kind,
+        ...buildEventData(params),
         userId: await resolveUserId(params.userEmail),
-        projectName: normalizedProject,
-        model: displayLabel(validatedModel),
-        agent: displayLabel(validatedAgent),
-        provider: resolveProvider(validatedModel),
-        duration: params.duration,
-        status: params.status,
-        error: params.error ?? null,
-        promptTokens,
-        completionTokens,
-        totalTokens: promptTokens + completionTokens,
-        cacheReadTokens: params.cacheReadTokens ?? null,
-        cacheWriteTokens: params.cacheWriteTokens ?? null,
-        reasoningTokens: params.reasoningTokens ?? null,
-        totalCost,
-        costIsEstimate,
-        sessionId: params.sessionId ?? null,
-        gitBranch: params.gitBranch ?? null,
-        prNumber: params.prNumber ?? null,
-        environment: resolveEnvironment(params.environment),
-        metadata: {
-          ...params.metadata,
-          ...(invalidModelValue && { invalidModel: invalidModelValue }),
-          ...(pricingFallback && { pricingFallback: true }),
-          // 'local' | 'cloud' | 'unknown': where the model ran.
-          modelLocation: modelLocation(validatedModel),
-          llmCall: params.kind === 'llm_generation',
-          userEmail: params.userEmail,
-          projectName: normalizedProject,
-        },
-        actorType: params.actorType,
-        autonomy: params.autonomy,
-        loopRunId: params.loopRunId,
-        loopPhase: params.loopPhase,
-        teamRole: params.teamRole,
       };
+      const normalizedSkill = eventData.skillName;
 
       // Make the Postgres write resilient with a retry
       let lastError: unknown;

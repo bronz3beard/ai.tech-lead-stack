@@ -109,8 +109,11 @@ the dashboard. An agent token lets it act for you instead. Create one under
 **Settings → Agent Tokens**:
 
 - **One project.** A token works on the one project you pick and nowhere else.
+  The one exception is **Send usage events**, which covers every project you can
+  access (see [Usage events](#usage-events-sent-by-agents)).
 - **Scopes.** You pick what it may do: read the project's design system path,
-  notify developers on Discord, or create design-review sessions.
+  notify developers on Discord, create design-review sessions, or send usage
+  events.
 - **Expiry.** 30, 90 or 365 days. No token lasts forever.
 
 The token starts with `tls_` and is shown once, when you create it. Copy it into
@@ -148,6 +151,34 @@ from the `TECH_LEAD_API_KEY` environment variable.
 Calls from a browser session are not counted. The count is kept in the database
 in one atomic update, so calls that arrive together cannot slip past it and
 several dashboard servers share it.
+
+### Usage events sent by agents
+
+`POST /api/events` stores one usage event (a skill load, an LLM call, a loop
+step). It needs a token with **Send usage events**; a browser session gets
+`403`, because the dashboard writes its own rows on the server. The server, not
+the sender, decides who and where:
+
+| Field                 | Set by the server to                                                                                                                                                   |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `actorType`           | `AGENT`, always                                                                                                                                                        |
+| `origin`              | `mcp` (rows the dashboard writes itself will carry `web`)                                                                                                              |
+| `userId`, `userEmail` | the token's user                                                                                                                                                       |
+| `apiTokenId`          | the token, so every row it sent can be found                                                                                                                           |
+| `projectName`         | the sender's project name if you can access that project; any other name is kept in `claimedProjectName`, which no project's dashboards read; no name gives no project |
+| `createdAt`           | the time the server received it                                                                                                                                        |
+| `environment`         | the dashboard's own                                                                                                                                                    |
+| `totalCost`           | priced on the server from the model and token counts                                                                                                                   |
+
+A body that sends any of these fields gets `400`, as does a body that fails
+validation; the answer names the fields, never their values. Each event carries
+an `eventId` (a UUID). A retry with the same `eventId` is stored once and
+answers `200 { "duplicate": true }`; a new event answers `201 { "id" }`. On
+`503` nothing was stored, so retry with the same `eventId`.
+
+What the server cannot check: the token counts, model name and skill name come
+from the sender. A token holder can only add rows as its own user, marked
+`AGENT`, to projects that user can access, and `apiTokenId` finds them all.
 
 ## Aristotle: the page for one skill
 

@@ -42,6 +42,10 @@ const row = (overrides: Partial<Row>): Row => ({
   reasoningTokens: null,
   costIsEstimate: true,
   environment: 'production',
+  origin: null,
+  apiTokenId: null,
+  clientEventId: null,
+  claimedProjectName: null,
   ...overrides,
 });
 
