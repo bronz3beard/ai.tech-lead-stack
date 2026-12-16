@@ -24,6 +24,7 @@ exports[`Skill Posture read-only skills snapshots the read-only set to a committ
   "style-logic-exporter",
   "ui-spec-generator",
   "verification-auditor",
+  "vertical-slice-template",
 ]
 `;
 
