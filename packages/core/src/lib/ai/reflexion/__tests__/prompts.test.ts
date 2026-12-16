@@ -4,6 +4,7 @@ import {
   RUBRIC,
   sectionRefinePrompt,
 } from '../prompts';
+import { buildIdeHandoffPrompt } from '../prompts';
 
 describe('prompts.ts additions', () => {
   it('sectionRefinePrompt includes necessary constraints', () => {
@@ -43,5 +44,34 @@ describe('test-first in the shared rubric', () => {
     expect(format).toContain('[S<n>]');
     expect(format).toContain('Expected failure:');
     expect(format).toContain('Behaviour change: none');
+  });
+});
+
+describe('carry-forward and discoveries', () => {
+  it('the rubric names the slice fields a plan carries forward', () => {
+    for (const field of [
+      'technical prompt',
+      'covers',
+      'evidence',
+      'grounding gaps',
+      'contract points',
+      'acceptance tests',
+    ]) {
+      expect(RUBRIC.toLowerCase()).toContain(field);
+    }
+  });
+
+  it('the rubric names the discoveries file', () => {
+    expect(RUBRIC).toContain('discoveries.md');
+  });
+
+  it('the IDE hand-off names the guard and the triage', () => {
+    const prompt = buildIdeHandoffPrompt('a brief', 'a plan', 9);
+    const rules = prompt.slice(prompt.indexOf('## Execution rules'));
+    expect(rules).toContain('discoveries.md');
+    expect(rules).toContain('--guard');
+    expect(rules).toMatch(/technical-only/);
+    expect(rules).toMatch(/stop and ask the human/i);
+    expect(rules).not.toContain('If reality diverges from the plan');
   });
 });

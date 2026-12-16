@@ -74,14 +74,18 @@ flowchart LR
   story -. "small or already sliced" .-> plan
   slices -.-> loops
   loops -. "plan.md, forward only" .-> build
+  build -. "discoveries.md" .-> plan
+  plan -. "accepted record" .-> slices
+  slices -. "business rule" .-> story
 ```
 
-| Artefact      | Emitted by                                | Consumed by                              | Checked by                                                    |
-| :------------ | :---------------------------------------- | :--------------------------------------- | :------------------------------------------------------------ |
-| story, `spec` | `solutioning-facilitator`                 | the slicer, both planners, the loops     | `check-story`, run by the facilitator and again by the slicer |
-| `slice-set`   | `vertical-slice-decomposer`               | both planners, the loops                 | `check-slice` ([format](skills.md))                           |
-| `plan`        | both planners, the `reflexion-loop` tiers | the dev-team tiers, `regression-bug-fix` | the plan contract (four headings, test first)                 |
-| `diff`        | the dev-team tiers, `regression-bug-fix`  | the review skills                        | the project's own tests                                       |
+| Artefact         | Emitted by                                          | Consumed by                              | Checked by                                                    |
+| :--------------- | :-------------------------------------------------- | :--------------------------------------- | :------------------------------------------------------------ |
+| story, `spec`    | `solutioning-facilitator`                           | the slicer, both planners, the loops     | `check-story`, run by the facilitator and again by the slicer |
+| `slice-set`      | `vertical-slice-decomposer`                         | both planners, the loops                 | `check-slice` ([format](skills.md))                           |
+| `plan`           | both planners, the `reflexion-loop` tiers           | the dev-team tiers, `regression-bug-fix` | the plan contract (four headings, test first)                 |
+| `diff`           | the dev-team tiers, `regression-bug-fix`            | the review skills                        | the project's own tests                                       |
+| discovery record | the build step, in `discoveries.md` beside the plan | the plan, the slice-set, the story       | `check-discoveries` ([format](skills.md))                     |
 
 - A slice-set is tracker-neutral. Putting slices into a tracker is an optional
   step after the check: see [the ClickUp adapter](adapters/clickup.md).

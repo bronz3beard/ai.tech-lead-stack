@@ -31,6 +31,13 @@ The Tech-Lead Stack judges an implementation plan against FOUR PILLARS:
    to make code pass: changing what it asserts is a requirement change that a
    human approves. A plan that changes no behaviour says so in one line,
    "Behaviour change: none. <reason>", and then names no code file.
+   CARRY-FORWARD: a plan made from a slice-set keeps, per slice, the
+   technical prompt, the inventory rows it covers, its evidence, its
+   grounding gaps (as risks), its contract points and its acceptance tests.
+   Dropping one is a gap.
+   DISCOVERIES: a plan amended for a discovery cites the record's id and names
+   the discoveries file (discoveries.md beside the plan). A plan with no
+   discovery is not marked down for having none.
 
 4. MODERN WEB GUIDANCE
    Where the work touches the web/UI, it uses modern, high-performance,
@@ -215,5 +222,13 @@ ${finalPlan}
 ## Execution rules
 - One vertical slice per commit; never batch unrelated changes.
 - After each slice, run its verification gate and paste the evidence.
-- If reality diverges from the plan, stop and surface the conflict before coding.`;
+- When the work shows what the plan did not know, append a record to
+  discoveries.md beside the plan; never delete one. If it is technical-only:
+  record it, amend the plan, continue. If it changes acceptance criteria,
+  scope, tests, a slice boundary or a business rule: stop and ask the human
+  before coding.
+- After each slice's red run, lock its acceptance tests
+  (check-discoveries --record). The slice's closing task runs
+  check-discoveries --guard: a deleted, skipped or changed acceptance test
+  fails it until an approved discovery covers the change.`;
 }

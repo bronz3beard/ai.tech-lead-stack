@@ -8,7 +8,7 @@ description: >
   session on a real user story/task, and keeps a precise, always-current running
   memory of every option, objection, spike, and decision so nothing is lost or
   re-litigated.
-cost: ~4000 tokens
+cost: ~4200 tokens
 modes: [read-only]
 surface: public
 category: Discover & Define
@@ -281,6 +281,14 @@ Check the story before it leaves the room:
 A story with an open question is not a DECISION: answer the question in the
 room, or end in SPIKE. A complete story goes to `vertical-slice-decomposer`,
 which cuts it into slices.
+
+## When a discovery comes back
+
+The build may find that a business rule is wrong or missing and record it in
+`discoveries.md` beside the plan. A business-rule discovery is decided by the
+PM, with the team. Log the decision in DECISIONS, amend the rule and its
+examples in the story, write the record's id beside the change, and check the
+story again.
 
 ## Recognized outcomes
 

@@ -11,7 +11,7 @@ description: >
   run, checks them against the repo's own merged history via the
   `slice-baseline` tool. Built for greenfield and (primarily) brownfield
   features under Trunk-Based Development.
-cost: ~5450 tokens
+cost: ~5650 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Plan & Harden
@@ -76,7 +76,12 @@ verifies the decomposition phase in an IDE/MCP agent.
 >    decomposition queue.**
 > 3. **Every response that follows a detour MUST end by reprinting BOTH the
 >    Ledger and Requirement Inventory**, re-running the coverage check, and
->    naming the next pending slice. Never silently abandon a pending slice.
+>    naming the next pending slice. Never silently abandon a pending slice. A
+>    discovery from the build is such a detour: for an accepted discovery record
+>    (`discoveries.md` beside the plan) that changes acceptance criteria, tests,
+>    scope or a slice boundary, amend the slice (criteria, paired tests,
+>    inventory rows), write beside the change that it cites the record's id,
+>    reprint the Ledger and run `check-slice` again.
 > 4. **Goal Drift Guard (from `operational-boundaries`):** ignore unrelated
 >    workspace files/tasks/goals. **Exception:** design screenshots and Figma
 >    URLs the user provides WITH a story are in-scope feature spec — not noise.
@@ -288,8 +293,11 @@ per-slice Technical prompt.
    slice-set layout. Never render a slice from memory.
 2. **Render every slice from it** (one slice = one block = <=2 days). Fill every
    placeholder, then mark the slice `emitted` in the Ledger. `Story:` takes the
-   story's `Reference`, or its title when that is `None`. Work with no UI and no
-   API, such as a script or a job, is `Backend only`.
+   story's `Reference`; when that is `None`, write `no reference` in its place.
+   A criterion's clause text is verbatim from the story; its Given, When, Then
+   keywords follow the slice template. For a file that does not exist yet, write
+   its path with line 1 and cite the story section as evidence. Work with no UI
+   and no API, such as a script or a job, is `Backend only`.
 3. **Pair every acceptance criterion with its test.** Each `AC<n>` gets one row
    under `## Acceptance tests` (the test file, and why the test fails before the
    code exists), and the Technical prompt's `Tests:` list names the same file. A
