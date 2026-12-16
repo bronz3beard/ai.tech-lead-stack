@@ -24,8 +24,8 @@ The client launches this stack itself.
 Claude Code  ──spawns──▶  tls  (tools and prompts)
 ```
 
-`npx -y tech-lead-stack@latest init` registers it as `tls` (`install.sh` still
-uses `tech-lead-stack`), and the agent sees its tools as:
+`init` registers it as `tls` (so does `install.sh`, which runs `init` for Claude
+Code), and the agent sees its tools as:
 
 ```
 mcp__tls__get_skills
@@ -79,8 +79,8 @@ You MUST call the MCP `mcp__slm-gate__get_skills` tool.
 ```
 
 That name has to match what the client actually exposes. If the commands say
-`mcp__tech-lead-stack__get_skills` while the client only knows `slm-gate`, the
-agent is told to call a tool that exists in no session.
+`mcp__tls__get_skills` while the client only knows `slm-gate`, the agent is told
+to call a tool that exists in no session.
 
 **The failure is silent.** Nothing errors at install time, nothing errors at
 startup. The command simply appears not to work, or the agent improvises
@@ -125,65 +125,35 @@ the toolbox by URL gets no prompts-only entry; its command files stay.
 
 ---
 
-## 3. How the installer resolves it
+## 3. How the installers set it up
 
-This section covers `install.sh`, which still writes command files. (`init` uses
-prompts instead; see above.) `install.sh` detects the proxy automatically. There
-is no flag to remember and no per-project configuration.
+`init` sets up Claude Code beside a gateway, and so does `install.sh` without
+`--mcp-name` (it runs `init` from its own checkout for Claude Code). There is no
+flag to remember and no per-project configuration.
 
-### The detection rule
-
-> A registered MCP server whose **definition mentions this checkout's path** is
-> serving this stack.
-
-`resolve_command_server_name()` in `install.sh` reads the client's registered
-servers, JSON-stringifies each server object whole, and looks for `$SOURCE_DIR`
-anywhere inside it.
-
-This is why it is proxy-agnostic — it never looks for the string `slm-gate`.
-slm-gate names the downstream target in a `DOWNSTREAM_MCP` env var; another
-proxy might name it in `args`, or in a `--downstream` flag, or in a config path.
-All of them are matched by the same rule, because all of them must name this
-checkout somewhere to reach it.
-
-The same detection already existed in `setup_claude_code_mcp()`, where it
-prevents registering a duplicate server. It computed the gateway's name and
-discarded it; the fix reuses that fact for command generation.
-
-### What it decides
-
-| Registered servers matching this checkout  | Result                                               |
-| ------------------------------------------ | ---------------------------------------------------- |
-| None                                       | Default `tech-lead-stack`. A plain direct install.   |
-| Exactly one, at user scope                 | That server's name is baked into the commands.       |
-| More than one, at user scope               | Default kept, warning printed — it will not guess.   |
-| Only at project scope                      | Default kept, warning printed — see below.           |
-| `--mcp-name` or exported `MCP_SERVER_NAME` | Detection skipped entirely. An explicit choice wins. |
-
-### Why user scope only
-
-Slash commands live in `~/.claude/commands/tls/` and apply to **every** project
-on the machine. A gateway registered for one project cannot be baked in globally
-without breaking every other project, so that case warns and keeps the default
-rather than producing a global setting from local information.
-
-If you hit that warning and want the gateway used everywhere, register it at
-user scope:
+- **Finding the gateway.** A registered server whose `DOWNSTREAM_MCP` starts the
+  toolbox (`tech-lead-stack` or `mcp-server.mjs` in it) is the gateway. It never
+  looks for the string `slm-gate`, so any gateway that names its downstream that
+  way is found. A gateway with an empty `DOWNSTREAM_MCP` is free: `init` puts
+  the toolbox behind it.
+- **The slash commands.** It adds the prompts-only `tls` entry described above
+  and writes no command files, so no tool name is baked into anything.
+- **Which copy runs.** Run from a clone, `init` registers that clone
+  (`node <clone>/packages/core/dist/mcp-server.mjs`) and moves entries that
+  start the toolbox from npm onto it, including the gateway's `DOWNSTREAM_MCP`
+  (its other settings are kept). Run with `npx`, it registers
+  `npx -y tech-lead-stack@<major>` and never replaces a clone.
+- **One scope.** It reads the user-scope servers in `~/.claude.json`. A gateway
+  registered for one project only is not changed; register it at user scope if
+  you want it everywhere:
 
 ```bash
 claude mcp add-json slm-gate '<server json>' --scope user
-./install.sh --link --ide-only --ide claude-code
 ```
 
-### Direct installs are unaffected
-
-The default stays `tech-lead-stack`, and detection finds nothing on a machine
-with no gateway. The stack remains fully usable standalone; the proxy is
-optional and always has been.
-
-One useful side effect: if you registered this stack directly but under a custom
-name (say `tls`), detection finds that too and bakes `mcp__tls__`, because that
-is genuinely where the tools appear.
+`install.sh --mcp-name <name>` is the exception: it writes
+`~/.claude/commands/tls/` files whose commands call `mcp__<name>__<tool>`, for a
+proxy you set up by hand (see §5).
 
 ---
 
@@ -224,25 +194,21 @@ Register it at **user scope** so it applies to every project.
 Note that `/abs/path/to/tech-lead-stack` appears inside the value. That is what
 the installer matches on.
 
-### Step 3 — generate the slash commands
+### Step 3 — add the slash commands
 
 ```bash
-./install.sh --link --ide-only --ide claude-code
+node /abs/path/to/tech-lead-stack/packages/core/dist/mcp-server.mjs init --ide claude-code
 ```
 
-Expected output:
+It shows the plan and asks once. Expected plan line:
 
 ```
-   - 'slm-gate' is already registered with Claude Code and reaches this checkout.
-     Slash commands will call mcp__slm-gate__<tool>, which is where this
-     stack's tools actually appear. Pass --mcp-name to override.
-   ✅ Generated 63 slash command(s) calling mcp__slm-gate__<tool>.
-   - Claude Code already reaches this checkout via: slm-gate.
-     Leaving it alone. Pass --mcp-name to add a separate one deliberately.
+  • Claude Code: add a "tls" entry beside "slm-gate" that serves only the slash commands (/tls:<skill>), recorded as yours; "slm-gate" keeps serving the tools
 ```
 
-Two things to read in that output: the commands name the gateway, and the
-installer did **not** register a second server.
+If the gateway still starts the toolbox from npm, the line says instead that it
+will start the toolbox from this clone, in "slm-gate", and add the "tls" entry.
+`./install.sh --link --ide-only --ide claude-code` does the same.
 
 ### Step 4 — restart every MCP client
 
@@ -252,12 +218,12 @@ use `/mcp` to reconnect.
 ### Step 5 — verify
 
 ```bash
-# Every generated command names the gateway, and nothing else:
-grep -rho "mcp__[a-z0-9-]*__" ~/.claude/commands/tls/ | sort | uniq -c
-#   267 mcp__slm-gate__
+node /abs/path/to/tech-lead-stack/packages/core/dist/mcp-server.mjs doctor
+#   ✓ Claude Code: connected through gateway "slm-gate" from a downloaded folder; slash commands from "tls"
 
-# The client lists that server:
+# The client lists both servers:
 #   /mcp   →  slm-gate   connected
+#             tls        connected
 ```
 
 ### Without a clone: start the stack with npx
@@ -297,43 +263,43 @@ way; check it with the skills request above.
 
 ---
 
-## 5. Overriding the detection
+## 5. Command files for a hand-set proxy (`--mcp-name`)
 
-Two equivalent forms, both of which disable detection:
+Two equivalent forms:
 
 ```bash
 ./install.sh --link --ide-only --mcp-name slm-gate
 MCP_SERVER_NAME=slm-gate ./install.sh --link --ide-only
 ```
 
+These register the toolbox under that name (if nothing reaches this checkout
+yet) and write `~/.claude/commands/tls/` files that call `mcp__<name>__<tool>`.
+The commands are then agent calls, not MCP prompts, so runs started from them
+are recorded as `unverified`, not `user`.
+
 `install.sh` is a shell script and does **not** read `.env`. Documenting the
 value in `.env.example` records your topology; exporting it or passing the flag
 is what makes it take effect.
 
-Reach for an override when:
-
-- the warning about multiple matching servers appeared and you know which one
-  the client lists;
-- your proxy reaches this stack in a way that does not name the checkout path (a
-  fixed alias in the proxy's own config file, for instance), so detection cannot
-  see it;
-- you are deliberately registering a second, separately-named server.
+Reach for it only when your proxy reaches this stack in a way `init` cannot see
+(a fixed alias in the proxy's own config file, for instance), or you are
+deliberately registering a second, separately-named server.
 
 ---
 
 ## 6. When you change proxies
 
-Any change to how the client reaches this stack — adding a gateway, removing
-one, renaming it, moving from project to user scope — invalidates the generated
-commands, because the tool name they contain changed.
+Any change to how the client reaches this stack (adding a gateway, removing one,
+renaming it, moving from project to user scope) needs the setup run again:
 
 ```bash
-./install.sh --link --ide-only --ide claude-code   # regenerate
+node /abs/path/to/tech-lead-stack/packages/core/dist/mcp-server.mjs init --ide claude-code
 # then restart every MCP client
 ```
 
-The generator stages into a temporary directory and swaps atomically, so a
-failure part-way through leaves the previous command set intact.
+With `--mcp-name`, re-run `install.sh` with the new name instead: its command
+files name the old one. The generator stages into a temporary directory and
+swaps atomically, so a failure part-way through leaves the previous set intact.
 
 ---
 
@@ -341,7 +307,8 @@ failure part-way through leaves the previous command set intact.
 
 **Symptom: a `/tls:<name>` command runs but the agent cannot find the tool.**
 
-The baked name and the registered name disagree. Compare them:
+Only command files (`--mcp-name`) bake a tool name. The baked name and the
+registered name disagree. Compare them:
 
 ```bash
 # What the commands ask for:
@@ -354,11 +321,13 @@ node -e "const c=require(require('os').homedir()+'/.claude.json'); console.log(O
 If they differ, regenerate (§6). If they match and it still fails, the client
 has not been restarted since the change.
 
-**Symptom: the installer registered a second server.**
+**Symptom: the installer registered a second tools server.**
 
-The gateway's definition does not mention this checkout's path, so neither the
-duplicate-registration guard nor the command-name detection can see it. Point
-the gateway at this checkout by absolute path, or use `--mcp-name`.
+The gateway's `DOWNSTREAM_MCP` names neither `tech-lead-stack` nor
+`mcp-server.mjs`, so `init` cannot tell it reaches the toolbox. Point it at
+`<clone>/packages/core/dist/mcp-server.mjs` (or `npx -y tech-lead-stack@2`), or
+use `--mcp-name`. A `tls` entry with `TLS_SERVE=prompts` is not a second tools
+server: it lists no tools.
 
 **Symptom: `list_skills` works but `get_skills` fails on a name it listed.**
 
@@ -372,5 +341,6 @@ Unrelated to proxying — that is a skill-resolution problem. See
 - `docs/running-the-mcp-server.md` → "Three Ways to Run the Tech-Lead-Stack MCP"
   — Path B is this topology.
 - `.env.example` → the `MCP SERVER & UPSTREAM PROXY` section.
-- `install.sh` → `resolve_command_server_name()` carries the rationale inline.
+- `packages/core/src/cli/init-plan.ts` → the rules `init` (and `install.sh`)
+  follow, at the top of the file.
 - `scripts/generate-ide-commands.mjs` → the `--server` flag this all feeds.

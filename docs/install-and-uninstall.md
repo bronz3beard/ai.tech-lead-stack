@@ -69,8 +69,8 @@ Neither holds a path from your machine, so there is nothing to add to your
 | `./install.sh --link .`                   | Link the current project, auto-detect editors     |
 | `./install.sh --link . --ide <mode>`      | Target one editor explicitly                      |
 | `./install.sh --link . --ide-only`        | Editor setup only, write nothing into the project |
-| `./install.sh --link . --mcp-name <name>` | Register the MCP server under a different name    |
-| `./install.sh --link . --domains eng`     | Limit generated commands to certain skill domains |
+| `./install.sh --link . --mcp-name <name>` | Register under another name, with command files   |
+| `./install.sh --link . --domains eng`     | With `--mcp-name`: limit commands to some domains |
 | `./install.sh --link /path/to/project`    | Link a project other than the current directory   |
 | `./install.sh --help`                     | Show all flags                                    |
 
@@ -111,14 +111,15 @@ Cline and Gemini get no generated command files to remove. The MCP server also
 serves every skill as an MCP prompt, so editors that list prompts should show
 them from the server entry (Gemini CLI as `/<skill>`); this is not tested here.
 
-With `npx -y tech-lead-stack@latest init`, Claude Code gets its slash commands
-the same way: the server is registered as `tls` and Claude Code lists its
-prompts as `/tls:<skill> (MCP)`, so `init` writes no command files and removes
-the ones `install.sh` wrote. Behind a gateway, `init` adds a prompts-only `tls`
-entry beside it (see
+With `init` (and `install.sh`, which runs `init` for Claude Code), Claude Code
+gets its slash commands the same way: the server is registered as `tls` and
+Claude Code lists its prompts as `/tls:<skill> (MCP)`, so `init` writes no
+command files and removes the ones an earlier install wrote. Behind a gateway,
+`init` adds a prompts-only `tls` entry beside it (see
 [docs/mcp-proxy-setup.md](mcp-proxy-setup.md#slash-commands-beside-a-gateway)).
-`install.sh` still registers `tech-lead-stack` and writes command files; run
-`init` afterwards to switch.
+Run from a clone, `init` registers that clone and moves entries that start the
+toolbox from npm onto it. Only `install.sh --mcp-name <name>` still writes
+command files.
 
 Antigravity stores its state as protobuf rather than JSON, so it cannot be
 configured or cleaned automatically. Remove its workflows through Agent Manager.

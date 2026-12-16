@@ -698,8 +698,8 @@ alias lead-init-cursor='bash /path/to/tech-lead-stack/install.sh --link . --ide 
 # Continue: register skills and MCP globally (~/.continue/config.yaml) without touching your app repo
 alias lead-init-continue='bash /path/to/tech-lead-stack/install.sh --link . --ide continue'
 
-# Claude Code: generate /tls:<name> command files + user-scope MCP, globally.
-# `npx -y tech-lead-stack@latest init` afterwards swaps the files for MCP prompts.
+# Claude Code: runs init from this clone, so /tls:<skill> are the "tls" server's
+# MCP prompts (beside slm-gate when you have it), globally.
 alias lead-init-claude='bash /path/to/tech-lead-stack/install.sh --link . --ide claude-code'
 
 # Add an IDE to a project you already linked, without re-running the full install

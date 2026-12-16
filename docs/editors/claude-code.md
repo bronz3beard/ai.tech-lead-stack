@@ -5,10 +5,11 @@
 Claude Code (the VS Code extension, desktop app, and CLI) is supported natively.
 The MCP server serves every skill as an MCP prompt, so Claude Code lists each
 one as a slash command: `/tls:<skill> (MCP)`. That needs the server registered
-under the name `tls`, which `npx -y tech-lead-stack@latest init` does (see
+under the name `tls`, which `init` does (see
 [Slash commands from the server](#slash-commands-from-the-server-mcp-prompts)).
-The clone installer (`install.sh`) still registers the server as
-`tech-lead-stack` and generates one command file per skill instead.
+The clone installer (`install.sh`) runs `init` from its checkout for Claude
+Code, so both give the same setup. Only `install.sh --mcp-name <name>` generates
+one command file per skill instead.
 
 ## What gets installed, and where
 
@@ -16,10 +17,10 @@ Outside your project, this integration writes only to your home directory, not
 to your app repository: the two locations below, plus its install record
 `~/.tech-lead-stack/installed.json` (see below).
 
-| Path                      | What it holds                                                                                                                                                 | Safe to delete?                                              |
-| :------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------ | :----------------------------------------------------------- |
-| `~/.claude/commands/tls/` | One generated `.md` file per skill, kept current automatically (see below). Not written when Claude Code reaches the server as `tls`; `init` then removes it. | Yes. Re-run the installer to restore.                        |
-| `~/.claude.json`          | Your Claude Code config. The installer adds one key under `mcpServers` and touches nothing else.                                                              | **No.** This file also holds your account and session state. |
+| Path                      | What it holds                                                                                                                                                                       | Safe to delete?                                              |
+| :------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------- |
+| `~/.claude/commands/tls/` | One generated `.md` file per skill, kept current automatically (see below). Not written when Claude Code reaches the server as `tls`; `init` then removes it.                       | Yes. Re-run the installer to restore.                        |
+| `~/.claude.json`          | Your Claude Code config. The installer adds the `tls` key under `mcpServers`; run from a clone, it also points a gateway's `DOWNSTREAM_MCP` at that clone. Nothing else is touched. | **No.** This file also holds your account and session state. |
 
 ### Keeping `/tls:` current
 
@@ -57,6 +58,11 @@ done.
 
 - A direct entry still named `tech-lead-stack` is renamed `tls`, with its
   settings kept.
+- Run from a clone (`node <clone>/packages/core/dist/mcp-server.mjs init`, or
+  `install.sh`), it registers that clone and moves entries that start the
+  toolbox from npm onto it, including a gateway's `DOWNSTREAM_MCP`, keeping
+  their other settings. Run with `npx`, it registers the npm package and never
+  replaces a clone.
 - Behind a gateway such as slm-gate, which serves only tools and under its own
   name, `init` adds a second entry named `tls` that serves only the prompts
   (`TLS_SERVE=prompts`). It starts the same toolbox the gateway starts and lists
@@ -100,27 +106,25 @@ GitHub CLI auth check:
 ## Step 3: Verify
 
 ```bash
-# The MCP server is registered at user scope
-jq '.mcpServers["tech-lead-stack"]' ~/.claude.json
+# The server is registered at user scope as "tls", started from this clone
+jq '.mcpServers.tls' ~/.claude.json
 
-# The slash commands were generated
-ls ~/.claude/commands/tls/ | head
+# Behind a gateway, "tls" serves only the slash commands
+#   "env": { "TLS_SERVE": "prompts" }
 
-# The generated commands name the tool your client actually exposes
+# One line per editor, with what serves the slash commands
+node packages/core/dist/mcp-server.mjs doctor
+```
+
+No `~/.claude/commands/tls/` folder is expected: the slash commands are the
+server's prompts. With `--mcp-name <name>`, the command files are there instead,
+and every one should name the server your client lists:
+
+```bash
 grep -rho "mcp__[a-z0-9-]*__" ~/.claude/commands/tls/ | sort | uniq -c
 ```
 
-The last check should print exactly one name. On a direct install it is
-`mcp__tech-lead-stack__`. If you run the stack behind a proxy it is the
-**proxy's** name (`mcp__slm-gate__`, or whatever yours is registered as), and
-the first check above finds nothing under `tech-lead-stack` — that is correct,
-not a failure. See
-[Running the stack behind an upstream MCP proxy](../mcp-proxy-setup.md).
-
-To get verified slash commands after `install.sh`, run
-`npx -y tech-lead-stack@latest init`: it renames the `tech-lead-stack` entry to
-`tls` (or adds a prompts-only `tls` entry beside your gateway) and removes the
-command files. Then `jq '.mcpServers.tls' ~/.claude.json` shows the entry.
+See [Running the stack behind an upstream MCP proxy](../mcp-proxy-setup.md).
 
 ## Step 4: Use It
 
@@ -137,11 +141,11 @@ you type after the command name is passed through as extra context.
 
 ## Options
 
-| Flag                | Default           | Why you would change it                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| :------------------ | :---------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--ide-only`        | off               | Configure the IDE surface and stop. No project files are written, no dependencies installed, no `gh auth` wait.                                                                                                                                                                                                                                                                                                                                                                  |
-| `--mcp-name <name>` | `tech-lead-stack` | Register the MCP server under a different name, **and** force that name into the generated commands as `mcp__<name>__<tool>`. You rarely need this: when a proxy is already registered and reaches this checkout, the installer detects it and names it automatically. Pass this to override the detection, or to add a second deliberately-named server. `MCP_SERVER_NAME=<name>` in the environment does the same thing. See [docs/mcp-proxy-setup.md](../mcp-proxy-setup.md). |
-| `--domains <list>`  | `eng,pm,hr`       | Restrict generated commands to certain skill domains. `--domains eng` gives you engineering skills only.                                                                                                                                                                                                                                                                                                                                                                         |
+| Flag                | Default     | Why you would change it                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| :------------------ | :---------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--ide-only`        | off         | Configure the IDE surface and stop. No project files are written, no dependencies installed, no `gh auth` wait.                                                                                                                                                                                                                                                                                                                                                  |
+| `--mcp-name <name>` | `tls`       | Instead of running `init`, register the MCP server under this name and generate command files that call `mcp__<name>__<tool>`. You rarely need this: `init` finds a gateway itself. Use it for a proxy `init` cannot see, or a second deliberately-named server. Runs started from command files are recorded as `unverified`, not yours. `MCP_SERVER_NAME=<name>` in the environment does the same thing. See [docs/mcp-proxy-setup.md](../mcp-proxy-setup.md). |
+| `--domains <list>`  | `eng,pm,hr` | With `--mcp-name`, restrict the generated commands to certain skill domains. `--domains eng` gives you engineering skills only.                                                                                                                                                                                                                                                                                                                                  |
 
 ## Which skills become commands
 
@@ -162,8 +166,8 @@ work.
 
 ```bash
 rm -rf ~/.claude/commands/tls
-claude mcp remove tls --scope user              # after init
-claude mcp remove tech-lead-stack --scope user  # an install.sh entry
+claude mcp remove tls --scope user              # init or install.sh
+claude mcp remove tech-lead-stack --scope user  # an older install
 ```
 
 `npx -y tech-lead-stack@latest uninstall --apply` removes every entry that

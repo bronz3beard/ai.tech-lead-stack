@@ -75,12 +75,11 @@ registered name differs.
 > client never sees the toolbox's own server for tools. The gateway is what is
 > registered, and this stack's tools are re-exported under _its_ name — so the
 > agent calls `mcp__slm-gate__get_skills`, not `mcp__tls__get_skills`. Generated
-> slash command files name that tool explicitly, so they have to agree with it;
-> `install.sh` detects a registered proxy that reaches this checkout and names
-> it automatically. A gateway that forwards only tools does not pass on the
-> skills as MCP prompts, so `npx -y tech-lead-stack@latest init` adds a
-> prompts-only `tls` entry beside it for the slash commands. Full detail:
-> **[docs/mcp-proxy-setup.md](mcp-proxy-setup.md)**.
+> slash command files (`install.sh --mcp-name`) name that tool explicitly, so
+> they have to agree with it. A gateway that forwards only tools does not pass
+> on the skills as MCP prompts, so `init` (and `install.sh`, which runs it) adds
+> a prompts-only `tls` entry beside it for the slash commands instead. Full
+> detail: **[docs/mcp-proxy-setup.md](mcp-proxy-setup.md)**.
 
 ---
 
