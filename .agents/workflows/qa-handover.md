@@ -26,6 +26,7 @@ modes:
    - projectName: "<YOUR_CURRENT_PROJECT_NAME>"
    - model: "<YOUR_MODEL_NAME>"
    - agent: "<YOUR_AGENT_NAME>"
+   - actorType: "USER" (a person started this command; without it this deploy- or scale-phase skill is refused)
 
 2. **Phase 0 (cont): Scope & Architecture Discovery**: Identify the exact modules/screens the change touches. From the REAL code, determine how the feature manages state — distinguish server-driven (URL/query is source of truth, round-trips to server) from client-side/in-memory/offline-first (static fetch, in-memory filtering), or whatever pattern the code actually uses. For each pattern extract the single source of truth and the owning hook/query/function by real name. Scoped searches only (exclude node_modules/.next/.nx/dist/build).
 

@@ -31,6 +31,7 @@ modes:
    - projectName: "<YOUR_CURRENT_PROJECT_NAME>"
    - model: "<YOUR_MODEL_NAME>"
    - agent: "<YOUR_AGENT_NAME>"
+   - actorType: "USER" (a person started this command; without it this deploy- or scale-phase skill is refused)
 
 2. **Phase 1: Capability and Host Check**: Confirm a git checkout and read the origin URL. GitHub origins with a signed-in `gh` CLI get PR, issue, CI and release metrics; every other host (Bitbucket, GitLab, self-hosted) gets git metrics only. Say which applies.
 

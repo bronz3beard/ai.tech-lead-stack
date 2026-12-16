@@ -25,6 +25,7 @@ modes:
    - projectName: "<YOUR_CURRENT_PROJECT_NAME>"
    - model: "<YOUR_MODEL_NAME>"
    - agent: "<YOUR_AGENT_NAME>"
+   - actorType: "USER" (a person started this command; without it this deploy- or scale-phase skill is refused)
 
 2. **Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop.
 

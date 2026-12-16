@@ -26,6 +26,7 @@ modes:
    - projectName: "<YOUR_CURRENT_PROJECT_NAME>"
    - model: "<YOUR_MODEL_NAME>"
    - agent: "<YOUR_AGENT_NAME>"
+   - actorType: "USER" (a person started this command; without it this deploy- or scale-phase skill is refused)
    - runCodeReview: "<boolean>" Set to `true` if the user provided flags like `--code-review` or explicitly asked for a code review in their command. Defaults to `false`.
 
 2. **Phase 1: Environment & Template Discovery**:
