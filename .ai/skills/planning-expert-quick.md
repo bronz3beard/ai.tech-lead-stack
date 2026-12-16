@@ -41,6 +41,7 @@ policies:
   - user-sovereignty
   - diagnosis-first
   - four-pillars
+  - chain-contract
 ---
 
 # Planning Expert (The G-Stack Runner)
@@ -108,7 +109,8 @@ verifies the planning phase in an IDE/MCP agent.
 ### Phase 2: Atomic Execution Cycle
 
 - **Sizing:** XS/S tasks only (1-2 files).
-- **The Cycle:** **Implement → Test → Verify → Commit**.
+- **The Cycle:** **Red → Green → Refactor → Verify → Commit**. Task 1 writes the
+  acceptance test, runs it and states `Expected failure: <assertion or error>`.
 
 ## 📦 PR Boundary Rule (condensed)
 

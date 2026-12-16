@@ -60,6 +60,17 @@ agents default to high-discipline engineering rather than the shortest path:
 - **Verification is Non-Negotiable**: Every task must end with hard evidence
   (tests, logs, or screenshots). "Seems right" is never an acceptable exit
   criterion.
+- **Test First**: The first task of every slice writes the acceptance test from
+  the slice's Given-When-Then and runs it. It must fail, and the task states the
+  expected failure. Every task after it goes Red → Green → Refactor, and the
+  last task of the slice proves the acceptance test and the full suite green.
+- **The Test Guards the Requirement**: An acceptance test is never deleted,
+  skipped or weakened to make code pass. If what it asserts has to change, the
+  requirement has changed, and a human decides.
+
+The two planners, the four plan loops, the four dev-team skills and
+`regression-bug-fix` all inject one policy, `.ai/policies/chain-contract.md`, so
+the rule has a single source.
 
 > [!NOTE] **G-Stack is a Methodology, not a Stack**: While the name implies a
 > specific technology set, the Tech-Lead Stack treats "G-Stack" as an
