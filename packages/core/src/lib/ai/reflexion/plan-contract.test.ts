@@ -236,6 +236,24 @@ the existing \`src/lib/\` layout. \`npm run lint\` and \`npm test\` exist.
     });
   });
 
+  // A plan in the format each planning skill documents must pass the contract
+  // with no fatal and no warn. Set PLAN_FILE to validate any plan a planner
+  // produced: PLAN_FILE=<plan.md> jest plan-contract -t planner
+  describe("a plan in a skill's format", () => {
+    it.each([
+      ['planner plan passes the contract', 'planner-shape-plan.md'],
+      ['quick plan passes the contract', 'quick-planner-shape-plan.md'],
+    ])('%s', (_title, fixture) => {
+      const file = process.env.PLAN_FILE
+        ? path.resolve(process.env.PLAN_FILE)
+        : path.join(__dirname, '__fixtures__', fixture);
+      const report = validatePlanContract(fs.readFileSync(file, 'utf-8'));
+
+      expect(report.violations).toEqual([]);
+      expect(report.tasks.length).toBeGreaterThan(0);
+    });
+  });
+
   describe('defect-library README', () => {
     const libraryDir = path.join(
       __dirname,

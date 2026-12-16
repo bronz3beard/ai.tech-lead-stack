@@ -12,8 +12,10 @@ ownership:
 targets:
   - local
 minModelClass: small
+consumes: [spec, slice-set]
+emits: [plan]
 suggests: [retro]
-cost: ~350 tokens
+cost: ~400 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Plan & Harden
@@ -37,6 +39,9 @@ the generator and the critic steps, governed by an absolute wall-clock limit
   slice has no failing test with a stated `Expected failure:`, or when a task
   deletes, skips or weakens an acceptance test. Check this before you approve or
   build from the plan, whatever the score.
+- **Hand-off**: On approval, hand `plan.md` in the run folder (the file has the
+  same name on every tier) forward to the build step: a dev-team tier, or the
+  implementing agent. The plan only goes forward.
 
 Usage:
 

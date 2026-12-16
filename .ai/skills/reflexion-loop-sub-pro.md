@@ -4,7 +4,7 @@ description: >
   [LOOP · SUB-PRO · NO API KEYS · CROSS-MODEL VERIFY] $20/mo tier
   context-isolated loop. Single-pass cross-model plan check enforcing Mode B
   quota handling and mandatory disclosure without requiring API keys.
-cost: ~2050 tokens
+cost: ~2200 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Plan & Harden
@@ -22,7 +22,7 @@ ownership:
   approve: human
 targets: [api, subscription]
 minModelClass: small
-consumes: [spec]
+consumes: [spec, slice-set]
 emits: [plan]
 suggests:
   [
@@ -115,6 +115,10 @@ _(Note: The limits below are generated/derived — see `TIER_POLICY['sub-pro']` 
   the first task of a slice has no failing test with a stated
   `Expected failure:`, or when a task deletes, skips or weakens an acceptance
   test.
+- **Carry-forward gate (critic rubric):** When the brief is a slice-set, the
+  plan must carry forward every slice's acceptance tests, technical prompt,
+  covered rows, evidence, grounding gaps and contract points. The critic fails
+  Production Ethos when one is dropped or changed.
 
 ## Mode B Consolidate-and-Park Protocol (FULL)
 
@@ -174,3 +178,11 @@ beneath disclosure line.
 
 Concludes in one of: `PASSED`, `PROVISIONAL`, `UNREVIEWED`, `PARKED`, `CAPPED`,
 `ABORTED`.
+
+## Hand-off
+
+Write the final plan to `.loop-out/<runId>/plan.md`, beside `loop.md`, which
+stays the ledger and carries the disclosure. On approval, hand `plan.md` in the
+run folder (the file has the same name on every tier) forward to the build step:
+a dev-team tier, or the implementing agent. The plan only goes forward. A story
+that still needs slicing was not ready for this loop.

@@ -3,21 +3,23 @@ name: vertical-slice-decomposer
 description: >
   Decomposes one or more user stories — optionally with design screenshots or
   Figma URLs — into thin, independently deployable vertical slices (<=2 days)
-  and emits ClickUp-ready tasks. Each task carries a technical-details section,
-  a developer technical prompt, a dark-release (beta-flag) decision, and a
+  and emits one checked slice-set file. Each slice carries a technical-details
+  section, a developer technical prompt, acceptance criteria paired with the
+  tests that prove them, a dark-release (beta-flag) decision, and a
   mock-vs-real-backend decision. Sizes slices (<=2 working days, <=24 files,
   fewest slices that each deploy, at most 3 open per developer) and, when it can
   run, checks them against the repo's own merged history via the
   `slice-baseline` tool. Built for greenfield and (primarily) brownfield
   features under Trunk-Based Development.
-cost: ~5500 tokens
+cost: ~5300 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Plan & Harden
 how:
   'Phase 0 stack + domain-boundary + design-input discovery, then a
   deployability-test + BDD + design-state slicing engine, a persistent Slice
-  Ledger for multi-turn anti-drift, and a fixed Output Contract per task.'
+  Ledger for multi-turn anti-drift, and one slice-set rendered from a fixed
+  template and checked by a script.'
 useCase:
   'Turning brownfield/greenfield stories and designs into 2-day, dark-releasable
   slices under Trunk-Based Development.'
@@ -30,9 +32,11 @@ ownership:
 targets: [local, api, subscription]
 minModelClass: large
 consumes: [spec]
-emits: [plan]
+emits: [slice-set]
 suggests:
   [
+    planning-expert,
+    planning-expert-quick,
     clean-code,
     regression-bug-fix,
     operational-boundaries,
@@ -60,7 +64,8 @@ verifies the decomposition phase in an IDE/MCP agent.
 >
 > [!CAUTION] **PRIME DIRECTIVE — ANTI-DRIFT (NON-NEGOTIABLE)** This is an
 > **iterative, multi-turn** task. The single goal is: **convert the input user
-> story/stories into vertical slices and emit ClickUp tasks.**
+> story/stories into vertical slices and deliver them as one checked
+> slice-set.**
 >
 > 1. **The Slice Ledger is the source of truth.** Maintain it for the ENTIRE
 >    conversation (see Phase 1). It survives every detour.
@@ -81,12 +86,12 @@ verifies the decomposition phase in an IDE/MCP agent.
 ## 🔒 VERBATIM ZONES (DO NOT SUMMARIZE)
 
 **VERBATIM ZONES:** user-facing copy strings, enum/identifier values, URLs, GWT
-acceptance lines, and the Output Contract template MUST be reproduced
+acceptance lines, and the slice template MUST be reproduced
 character-for-character wherever they appear in output. Paraphrasing/truncating
 any of them is a hard verification failure.
 
 The skill's output is a verbatim template; any intermediary that distills it
-must treat fenced Output Contract, tables, GWT lines, and sentinel regions as
+must treat the fenced template, tables, GWT lines, and sentinel regions as
 protected regions, not narrative.
 
 ## Phase 0: Tech-Stack Discovery & Domain (MANDATORY)
@@ -128,7 +133,7 @@ protected regions, not narrative.
     team whose typical PR is 40 files still slices to <=24.
   - A table the user pastes counts as the baseline; state where it came from.
     Developer names from it guide order and assignment in chat only — never copy
-    them into ClickUp tasks.
+    them into the slice-set.
 
 ## Phase 0.5: Input Classification & Spec Precondition
 
@@ -172,14 +177,15 @@ Build BEFORE slicing; reprint with the Ledger every turn.
 
 <!-- slm-gate:verbatim-start -->
 
-| #   | Requirement/touchpoint | Exact string(s) verbatim | Source (story line / Figma node) | Covered by slice(s) |
-| --- | ---------------------- | ------------------------ | -------------------------------- | ------------------- |
+| #   | Requirement/touchpoint | Exact string(s) verbatim | Source (story line / Figma node) |
+| --- | ---------------------- | ------------------------ | -------------------------------- |
 
 <!-- slm-gate:verbatim-end -->
 
 - **Rule:** every distinct touchpoint, copy string, enum value, URL, and
-  truth-table row from the input becomes one row. No slicing may begin until the
-  inventory is complete.
+  truth-table row from the input becomes one row, numbered `R1`, `R2`, and so
+  on. No slicing may begin until the inventory is complete. Coverage is stated
+  once: each slice names the rows it covers in its `Covers:` line.
 
 ## Phase 2: Vertical Slicing Engine
 
@@ -234,8 +240,8 @@ Build BEFORE slicing; reprint with the Ledger every turn.
 - **For EVERY touchpoint**, resolve and cite: `repo` -> `exact file path` ->
   `exact symbol` (GraphQL operation NAME and type, resolver/plugin, React
   component, email template) -> `short snippet or line ref`.
-- **No slice may be emitted with an unresolved identifier.** Unknowns go into an
-  explicit "Grounding Gaps" list, not a guessed slice.
+- **No slice may be emitted with an unresolved identifier.** Unknowns go into
+  the slice-set's `## Grounding gaps` list, not a guessed slice.
 - **Truncation Guard:** if a codebase read looks truncated/elided (e.g. an
   "expand_elision" marker or an obviously partial file), you MUST expand/re-read
   before naming a symbol from it — never infer an identifier from a partial
@@ -254,80 +260,47 @@ Build BEFORE slicing; reprint with the Ledger every turn.
     `x-beta-flags` header, return the mock payload. Stateful mock store if a
     write must be observable by a later read. Frontend MSW only as fallback.
   - **Real:** the contract already exists and is stable → wire to it directly.
+  - **One side only:** a frontend-only or backend-only slice writes
+    `Source: N/A`. What it assumes about the other side goes under
+    `Unconfirmed contract points`.
   - **Transition note:** mock→real is non-destructive — run the migration /
     point at the live resolver; only the data values change, the schema is
     identical.
 
-## Phase 4: ClickUp Task Emission (OUTPUT CONTRACT — fill verbatim)
+## Phase 4: Slice-Set Emission (OUTPUT CONTRACT)
 
 ## OUTPUT DISCIPLINE (NON-NEGOTIABLE)
 
-The ONLY deliverable is `vertical-slices.md` (+ Ledger + Requirement Inventory).
-The skill MUST NOT write source code, MUST NOT create any other file, MUST NOT
-begin implementation. Implementation is delegated only via the per-slice
-Technical Prompt.
+The ONLY deliverable is one slice-set file (`vertical-slices.md`): the
+Requirement Inventory, the Grounding gaps, the Slice Ledger and one block per
+slice. The skill MUST NOT write source code, MUST NOT create any other file,
+MUST NOT begin implementation. Implementation is delegated only via the
+per-slice Technical prompt.
 
-Emit **one block per slice** (one slice = one task = <=2 days). Use this exact
-structure every time, then add the slice to the Ledger as `emitted`:
-
-<!-- slm-gate:verbatim-start -->
-
-```md
-### Task: <imperative title, names the corridor>
-
-**Dark release:** Flag required? <yes: `betaName` | no>. Flag owner removes at
-go-live. **Data source:** <Mock (backend-first / MSW fallback) | Real backend>.
-**Definition of Ready:**
-
-- GWT defined
-- <=2 days
-- <=24 files (est.)
-- testable
-- deps resolved. **Definition of Done:**
-- integrated to trunk
-- unit tests pass
-- code reviewed
-- deployable (flag hides incomplete UI)
-- docs updated
-- no known defects. **Vertical slice:** As a <actor>, I can
-  <observable behaviour> [happy path]. **Acceptance criteria (GWT):**
-- Given …
-- When …
-- Then … **Technical details:**
-- Layers touched (UI / API / data) within the team's domain
-- Contract: operation TYPE (query | mutation | subscription) + exact operation
-  name (from the codebase) + the type/field being extended + payload shape as a
-  typed schema. If a field is exposed on BOTH a query return type and a mutation
-  return type, list BOTH consumption sites separately.
-- Evidence: Grounding: <repo>/<path> :: <symbol> (<line/snippet>)
-- Schema/migration delta (backward-compatible) **Design reference:** <Figma
-  frame link / screenshot name> — state covered: <e.g. populated row, empty
-  state>. <"none" if no design provided>. **Technical prompt (for the
-  developer/agent):**
-- A highly specific, copy-pasteable prompt to execute the slice. Because you
-  have codebase access, you MUST ground this prompt in reality by including:
-  - **Target Files:** The exact file paths in the workspace to edit or create
-    (e.g., `src/app/profile/page.tsx`, `prisma/schema.prisma`).
-  - **Backend Context:** The exact DB models, RLS policies, or GraphQL/REST
-    endpoints to modify, based on existing repository patterns.
-  - **Frontend Context:** The exact shared UI components to reuse and the exact
-    API mutations to wire up.
-  - **Handoff:** For implementation, hand off to a build-phase skill (e.g.,
-    `clean-code` or `dev-team`).
-```
-
-<!-- slm-gate:verbatim-end -->
-
-- **Deliver** the full set as a `vertical-slices.md` handoff (paste-ready for
-  ClickUp). Only auto-create ClickUp items if a ClickUp connector is present
-  **and** the user explicitly confirms; otherwise hand off the blocks.
-- **ClickUp Formatting Standard:** If using automated scripts or tools to create
-  or format these slices in ClickUp:
-  - You MUST format the description and tasks using `scripts/clickup-format.ts`
-    to ensure consistent headings, checklists, and bolding.
-  - Keep tables under 4 columns for task comments/descriptions to prevent table
-    wrapping/truncation in ClickUp.
-- Close with the **Ledger** showing all slices and the next action.
+1. **Fetch the template.** Acquire the internal skill `vertical-slice-template`
+   with `get_skill`. It is the single source of the slice template and of the
+   slice-set layout. Never render a slice from memory.
+2. **Render every slice from it** (one slice = one block = <=2 days). Fill every
+   placeholder, then mark the slice `emitted` in the Ledger.
+3. **Pair every acceptance criterion with its test.** Each `AC<n>` gets one row
+   under `## Acceptance tests` (the test file, and why the test fails before the
+   code exists), and the Technical prompt's `Tests:` list names the same file. A
+   criterion without a test is not ready to emit.
+4. **Check the slice-set.**
+   - **IDE or MCP session:** write the file and run
+     `./.ai/rtk-run run check-slice <slice-set file>` (in the tech-lead-stack
+     checkout: `node scripts/check-slice.mjs <slice-set file>`). Fix every
+     difference it lists and rerun until it prints `PASS`.
+   - **Read-only chat:** print the slice-set and the command. The user runs it
+     and pastes the output. Never claim a `PASS` you did not see.
+   - **No validator** (the command is missing or does not start): say "slice-set
+     not checked" and hand the command over.
+5. **Hand off** the slice-set to `planning-expert`, or to
+   `planning-expert-quick` for one small slice. The planner turns each slice
+   into a test-first task list and carries the slice's fields forward.
+6. **Tracker output is not part of this skill.** A team that keeps slices in a
+   tracker runs an adapter on the slice-set afterwards, as its own step.
+7. Close with the **Ledger** showing all slices and the next action.
 
 ## ⚖️ Anti-Rationalization (MANDATORY)
 
@@ -359,8 +332,10 @@ go-live. **Data source:** <Mock (backend-first / MSW fallback) | Real backend>.
 - **Cross-team deploy dependency** baked into a single slice.
 - **Design state dropped** — a slice ships the populated view but silently omits
   empty/loading/error states shown in the provided design.
-- **Emitting source code or creating any non-`vertical-slices.md` file** = STOP;
+- **Emitting source code or creating any file other than the slice-set** = STOP;
   you have left the skill's contract.
+- **Unpaired criterion** — an acceptance criterion with no test row, or a `PASS`
+  reported without the check's output.
 
 ## 🏁 Final Self-Verification (print before emitting)
 
@@ -369,16 +344,18 @@ go-live. **Data source:** <Mock (backend-first / MSW fallback) | Real backend>.
 - (c) every inventory row covered;
 - (d) every identifier grounded with evidence across ALL repos;
 - (e) verbatim zones intact and byte-matched;
-- (f) only `vertical-slices.md` produced;
+- (f) only the slice-set file produced;
 - (g) baseline source stated (tool output, pasted table, or "defaults"); slice
-  count within the check; every merge and extra slice has a Ledger reason.
+  count within the check; every merge and extra slice has a Ledger reason;
+- (h) every acceptance criterion paired with a test, and the check's result
+  stated: `PASS` from its output, or "slice-set not checked".
 
 ## ✅ Verification Gate (Hard Evidence)
 
 - Every slice **passes the deployability test** and is independently shippable
   within the team's domain.
-- Every emitted block is **complete against the Output Contract** (no missing
-  flag/data-source/GWT field).
+- Every emitted block is **complete against the template** (no missing
+  flag/data-source/GWT field); where it can run, `check-slice` prints `PASS`.
 - **COVERAGE CHECK:** every inventory row maps to >=1 slice/AC; zero uncovered
   rows; every verbatim string in the ACs byte-matches its inventory row.
 - Target metrics the decomposition must satisfy: story cycle time **<2 days**,

@@ -25,6 +25,8 @@ ownership:
   approve: human
 targets: [api, subscription]
 minModelClass: large
+consumes: [plan]
+emits: [diff]
 suggests:
   [
     dev-team-orchestrator,

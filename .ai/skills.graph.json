@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-16T03:06:49.818Z",
+  "generatedAt": "2026-12-16T12:20:58.170Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -221,8 +221,8 @@
       },
       "targets": ["local"],
       "minModelClass": "small",
-      "consumes": [],
-      "emits": [],
+      "consumes": ["plan"],
+      "emits": ["diff"],
       "surface": "public",
       "cost": "~530 tokens"
     },
@@ -236,8 +236,8 @@
       },
       "targets": ["api", "subscription"],
       "minModelClass": "large",
-      "consumes": [],
-      "emits": [],
+      "consumes": ["plan"],
+      "emits": ["diff"],
       "surface": "public",
       "cost": "~3500 tokens"
     },
@@ -251,8 +251,8 @@
       },
       "targets": ["api", "subscription"],
       "minModelClass": "large",
-      "consumes": [],
-      "emits": [],
+      "consumes": ["plan"],
+      "emits": ["diff"],
       "surface": "public",
       "cost": "~4600 tokens"
     },
@@ -266,8 +266,8 @@
       },
       "targets": ["api", "subscription"],
       "minModelClass": "large",
-      "consumes": [],
-      "emits": [],
+      "consumes": ["plan"],
+      "emits": ["diff"],
       "surface": "public",
       "cost": "~3700 tokens"
     },
@@ -441,10 +441,10 @@
       },
       "targets": ["local", "api", "subscription"],
       "minModelClass": "large",
-      "consumes": ["spec"],
+      "consumes": ["spec", "slice-set"],
       "emits": ["plan"],
       "surface": "public",
-      "cost": "~6100 tokens"
+      "cost": "~6650 tokens"
     },
     {
       "name": "planning-expert-quick",
@@ -457,10 +457,10 @@
       },
       "targets": ["local", "api", "subscription"],
       "minModelClass": "mid",
-      "consumes": ["spec"],
+      "consumes": ["spec", "slice-set"],
       "emits": ["plan"],
       "surface": "public",
-      "cost": "~2000 tokens"
+      "cost": "~2150 tokens"
     },
     {
       "name": "pr-automator",
@@ -555,10 +555,10 @@
       },
       "targets": ["api", "subscription"],
       "minModelClass": "small",
-      "consumes": ["spec"],
+      "consumes": ["spec", "slice-set"],
       "emits": ["plan"],
       "surface": "public",
-      "cost": "~1450 tokens"
+      "cost": "~1500 tokens"
     },
     {
       "name": "reflexion-loop-local",
@@ -571,10 +571,10 @@
       },
       "targets": ["local"],
       "minModelClass": "small",
-      "consumes": [],
-      "emits": [],
+      "consumes": ["spec", "slice-set"],
+      "emits": ["plan"],
       "surface": "public",
-      "cost": "~350 tokens"
+      "cost": "~400 tokens"
     },
     {
       "name": "reflexion-loop-sub-max",
@@ -587,10 +587,10 @@
       },
       "targets": ["api", "subscription"],
       "minModelClass": "small",
-      "consumes": ["spec"],
+      "consumes": ["spec", "slice-set"],
       "emits": ["plan"],
       "surface": "public",
-      "cost": "~2750 tokens"
+      "cost": "~2900 tokens"
     },
     {
       "name": "reflexion-loop-sub-pro",
@@ -603,10 +603,10 @@
       },
       "targets": ["api", "subscription"],
       "minModelClass": "small",
-      "consumes": ["spec"],
+      "consumes": ["spec", "slice-set"],
       "emits": ["plan"],
       "surface": "public",
-      "cost": "~2050 tokens"
+      "cost": "~2200 tokens"
     },
     {
       "name": "regression-bug-fix",
@@ -780,9 +780,9 @@
       "targets": ["local", "api", "subscription"],
       "minModelClass": "large",
       "consumes": ["spec"],
-      "emits": ["plan"],
+      "emits": ["slice-set"],
       "surface": "public",
-      "cost": "~5500 tokens"
+      "cost": "~5300 tokens"
     },
     {
       "name": "vertical-slice-template",
@@ -1401,11 +1401,6 @@
     },
     {
       "from": "reflexion-loop",
-      "to": "vertical-slice-decomposer",
-      "type": "suggests"
-    },
-    {
-      "from": "reflexion-loop",
       "to": "retro",
       "type": "suggests"
     },
@@ -1591,6 +1586,16 @@
     },
     {
       "from": "vertical-slice-decomposer",
+      "to": "planning-expert",
+      "type": "suggests"
+    },
+    {
+      "from": "vertical-slice-decomposer",
+      "to": "planning-expert-quick",
+      "type": "suggests"
+    },
+    {
+      "from": "vertical-slice-decomposer",
       "to": "clean-code",
       "type": "suggests"
     },
@@ -1640,6 +1645,11 @@
       "type": "plan",
       "emittedBy": ["plan"],
       "consumedBy": ["build", "maintain"]
+    },
+    {
+      "type": "slice-set",
+      "emittedBy": ["plan"],
+      "consumedBy": ["plan"]
     },
     {
       "type": "diff",

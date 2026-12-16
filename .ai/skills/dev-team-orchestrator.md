@@ -17,6 +17,8 @@ ownership:
   approve: human
 targets: [api, subscription]
 minModelClass: large
+consumes: [plan]
+emits: [diff]
 requires: [design-system-review, reflexion-loop]
 suggests:
   [
@@ -182,7 +184,8 @@ routes lanes by reading skill frontmatter (`modes:`, `surface:`) — a read-only
 lane may only invoke skills whose modes include read-only delivery.
 
 - **pm-analyst:** `feature-design-assistant`
-- **planner:** `planning-expert` or `vertical-slice-decomposer`
+- **planner:** `planning-expert`, fed by a slice-set from
+  `vertical-slice-decomposer` when the story is not yet sliced
 - **developer:** the slice's acceptance test first, then Red → Green → Refactor
   per plan task (policy `chain-contract`)
 - **reviewer:** `code-review-checklist` + `verification-auditor`

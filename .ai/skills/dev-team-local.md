@@ -14,6 +14,8 @@ spans:
 targets:
   - local
 minModelClass: small
+consumes: [plan]
+emits: [diff]
 ownership:
   drive: ai
   approve: human
