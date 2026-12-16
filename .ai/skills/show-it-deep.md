@@ -94,7 +94,7 @@ any other work, so a missing tool costs almost nothing.
 
 - **Skill acquisition (NON-NEGOTIABLE):** load skills through the broker only.
   - **IDE / MCP-enabled agent:** call the MCP `get_skills` tool (may be prefixed
-    `mcp_tech-lead-stack_get_skills` or `tech-lead-stack_get_skills`).
+    `mcp_tls_get_skills` or `tls_get_skills`).
   - **Chat UI (/chat):** call the internal `get_skill` tool.
   - Reading `.ai/skills/` or `.agents/workflows/` directly bypasses telemetry
     and is forbidden. archify's own `SKILL.md` is a third-party tool's

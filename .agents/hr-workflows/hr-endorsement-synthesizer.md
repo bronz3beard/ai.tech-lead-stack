@@ -7,7 +7,7 @@ modes:
 
 // turbo
 
-**MANDATORY: You MUST call the get_skill tool (which may be prefixed as mcp_tech-lead-stack_get_skill or tech-lead-stack_get_skill) with skillName: "hr-$1" before proceeding.**
+**MANDATORY: You MUST call the get_skill tool (which may be prefixed as mcp_tls_get_skill or tls_get_skill) with skillName: "hr-$1" before proceeding.**
 
 1. **Phase 1: Skill Acquisition**: Call the `get_skill` tool:
    - skillName: "hr-endorsement-synthesizer"

@@ -77,8 +77,8 @@ files it creates are the collector's outputs under `.ai/output/ai-impact/`.
   - **FORBIDDEN:** Direct file access via `view_file` or `run_command` is
     strictly prohibited for skill reading.
   - **IDE / MCP-enabled Agent:** You MUST call the MCP `get_skills` tool (which
-    may be prefixed as `mcp_tech-lead-stack_get_skills` or
-    `tech-lead-stack_get_skills` depending on client prefixing).
+    may be prefixed as `mcp_tls_get_skills` or `tls_get_skills` depending on
+    client prefixing).
   - **Chat UI (/chat):** You MUST call the internal `get_skill` tool.
 - Load `show-it` the same way before Phase 5; it owns the visual contract.
 - **Action:** confirm the target is a git checkout (`git rev-parse --git-dir`),

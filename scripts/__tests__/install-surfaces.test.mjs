@@ -43,6 +43,17 @@ describe('renderSurface', () => {
     assert.ok(files.every((f) => path.dirname(f.to) === commandsDir));
     const ask = files.find((f) => f.to.endsWith('/ask.md'));
     assert.match(ask.content, /mcp__slm-gate__get_skills/);
+    // The sources name the server "tls"; under a gateway every such name
+    // must become the gateway's, or the command calls a tool that isn't there.
+    const unresolved = files.filter((f) =>
+      /\b(?:mcp_)?tls_(?:get_skills?|list_skills|verify_mission_alignment)\b/.test(
+        f.content
+      )
+    );
+    assert.deepEqual(
+      unresolved.map((f) => path.basename(f.to)),
+      []
+    );
   });
 
   test('respects the recorded domains', async () => {

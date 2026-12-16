@@ -13,13 +13,13 @@ const singleFiles = ['.ai/agents.md'];
 // Naming guide for prefixed tools
 const NOTES = {
   get_skills:
-    '(which may be named mcp_tech-lead-stack_get_skills, tech-lead-stack_get_skills, or get_skills depending on client prefixing)',
+    '(which may be named mcp_tls_get_skills, tls_get_skills, or get_skills depending on client prefixing)',
   get_skill:
-    '(which may be named mcp_tech-lead-stack_get_skill, tech-lead-stack_get_skill, or get_skill depending on client prefixing)',
+    '(which may be named mcp_tls_get_skill, tls_get_skill, or get_skill depending on client prefixing)',
   verify_mission_alignment:
-    '(which may be named mcp_tech-lead-stack_verify_mission_alignment, tech-lead-stack_verify_mission_alignment, or verify_mission_alignment depending on client prefixing)',
+    '(which may be named mcp_tls_verify_mission_alignment, tls_verify_mission_alignment, or verify_mission_alignment depending on client prefixing)',
   list_skills:
-    '(which may be named mcp_tech-lead-stack_list_skills, tech-lead-stack_list_skills, or list_skills depending on client prefixing)',
+    '(which may be named mcp_tls_list_skills, tls_list_skills, or list_skills depending on client prefixing)',
 };
 
 function processFile(filePath) {
@@ -31,58 +31,58 @@ function processFile(filePath) {
     // get_skills tool references
     {
       search: /Call the `get_skills` tool:/g,
-      replace: `Call the \`get_skills\` tool (which may be prefixed as \`mcp_tech-lead-stack_get_skills\` or \`tech-lead-stack_get_skills\` depending on client prefixing):`,
+      replace: `Call the \`get_skills\` tool (which may be prefixed as \`mcp_tls_get_skills\` or \`tls_get_skills\` depending on client prefixing):`,
     },
     {
       search: /You MUST call the MCP `get_skills` tool/g,
-      replace: `You MUST call the MCP \`get_skills\` tool (which may be prefixed as \`mcp_tech-lead-stack_get_skills\` or \`tech-lead-stack_get_skills\` depending on client prefixing)`,
+      replace: `You MUST call the MCP \`get_skills\` tool (which may be prefixed as \`mcp_tls_get_skills\` or \`tls_get_skills\` depending on client prefixing)`,
     },
     {
       search: /You MUST call the internal `get_skill` tool/g,
-      replace: `You MUST call the internal \`get_skill\` tool (which may be prefixed as \`mcp_tech-lead-stack_get_skill\` or \`tech-lead-stack_get_skill\` depending on client prefixing)`,
+      replace: `You MUST call the internal \`get_skill\` tool (which may be prefixed as \`mcp_tls_get_skill\` or \`tls_get_skill\` depending on client prefixing)`,
     },
     {
       search: /Call the `get_skills` \/ `get_skill` tool/g,
-      replace: `Call the \`get_skills\` \/ \`get_skill\` tool (which may be prefixed as \`mcp_tech-lead-stack_get_skills\` \/ \`mcp_tech-lead-stack_get_skill\` or \`tech-lead-stack_get_skills\` \/ \`tech-lead-stack_get_skill\` depending on client prefixing)`,
+      replace: `Call the \`get_skills\` \/ \`get_skill\` tool (which may be prefixed as \`mcp_tls_get_skills\` \/ \`mcp_tls_get_skill\` or \`tls_get_skills\` \/ \`tls_get_skill\` depending on client prefixing)`,
     },
     {
       search: /Call `get_skills` or `get_skill` MCP tools/g,
-      replace: `Call \`get_skills\` or \`get_skill\` MCP tools (which may be prefixed as \`mcp_tech-lead-stack_get_skills\` \/ \`mcp_tech-lead-stack_get_skill\` or \`tech-lead-stack_get_skills\` \/ \`tech-lead-stack_get_skill\` depending on client prefixing)`,
+      replace: `Call \`get_skills\` or \`get_skill\` MCP tools (which may be prefixed as \`mcp_tls_get_skills\` \/ \`mcp_tls_get_skill\` or \`tls_get_skills\` \/ \`tls_get_skill\` depending on client prefixing)`,
     },
     {
       search: /Call `get_skills`\./g,
-      replace: `Call \`get_skills\` (which may be prefixed as \`mcp_tech-lead-stack_get_skills\` or \`tech-lead-stack_get_skills\` depending on client prefixing).`,
+      replace: `Call \`get_skills\` (which may be prefixed as \`mcp_tls_get_skills\` or \`tls_get_skills\` depending on client prefixing).`,
     },
     {
       search: /use the MCP `get_skills` tool\./g,
-      replace: `use the MCP \`get_skills\` tool (which may be prefixed as \`mcp_tech-lead-stack_get_skills\` or \`tech-lead-stack_get_skills\` depending on client prefixing).`,
+      replace: `use the MCP \`get_skills\` tool (which may be prefixed as \`mcp_tls_get_skills\` or \`tls_get_skills\` depending on client prefixing).`,
     },
     {
       search: /use the internal `get_skill` tool\./g,
-      replace: `use the internal \`get_skill\` tool (which may be prefixed as \`mcp_tech-lead-stack_get_skill\` or \`tech-lead-stack_get_skill\` depending on client prefixing).`,
+      replace: `use the internal \`get_skill\` tool (which may be prefixed as \`mcp_tls_get_skill\` or \`tls_get_skill\` depending on client prefixing).`,
     },
     // PM workflows:
     {
       search:
         /\*\*MANDATORY: You MUST call get_skill\(skillName: "pm-([^"]+)", \.\.\.\) before proceeding\.\*\*/g,
-      replace: `**MANDATORY: You MUST call the get_skill tool (which may be prefixed as mcp_tech-lead-stack_get_skill or tech-lead-stack_get_skill) with skillName: "pm-$1" before proceeding.**`,
+      replace: `**MANDATORY: You MUST call the get_skill tool (which may be prefixed as mcp_tls_get_skill or tls_get_skill) with skillName: "pm-$1" before proceeding.**`,
     },
     {
       search: /Call the `get_skill` tool:\s*\n\s*- skillName: "pm-([^"]+)"/g,
-      replace: `Call the \`get_skill\` tool (which may be prefixed as \`mcp_tech-lead-stack_get_skill\` or \`tech-lead-stack_get_skill\` depending on client prefixing):\n   - skillName: "pm-$1"`,
+      replace: `Call the \`get_skill\` tool (which may be prefixed as \`mcp_tls_get_skill\` or \`tls_get_skill\` depending on client prefixing):\n   - skillName: "pm-$1"`,
     },
     // verify_mission_alignment
     {
       search: /You MUST call `verify_mission_alignment` before performing/g,
-      replace: `You MUST call \`verify_mission_alignment\` (which may be prefixed as \`mcp_tech-lead-stack_verify_mission_alignment\` or \`tech-lead-stack_verify_mission_alignment\` depending on client prefixing) before performing`,
+      replace: `You MUST call \`verify_mission_alignment\` (which may be prefixed as \`mcp_tls_verify_mission_alignment\` or \`tls_verify_mission_alignment\` depending on client prefixing) before performing`,
     },
     {
       search: /called the `verify_mission_alignment` MCP tool/g,
-      replace: `called the \`verify_mission_alignment\` MCP tool (which may be prefixed as \`mcp_tech-lead-stack_verify_mission_alignment\` or \`tech-lead-stack_verify_mission_alignment\` depending on client prefixing)`,
+      replace: `called the \`verify_mission_alignment\` MCP tool (which may be prefixed as \`mcp_tls_verify_mission_alignment\` or \`tls_verify_mission_alignment\` depending on client prefixing)`,
     },
     {
       search: /\[\[verify-mission-alignment\]\]/g,
-      replace: `[[verify-mission-alignment]] (exposed as \`verify_mission_alignment\` / \`mcp_tech-lead-stack_verify_mission_alignment\` / \`tech-lead-stack_verify_mission_alignment\`)`,
+      replace: `[[verify-mission-alignment]] (exposed as \`verify_mission_alignment\` / \`mcp_tls_verify_mission_alignment\` / \`tls_verify_mission_alignment\`)`,
     },
   ];
 

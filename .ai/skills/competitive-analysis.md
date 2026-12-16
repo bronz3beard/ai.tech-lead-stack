@@ -57,8 +57,7 @@ agent.
 - **Action:** Identify our current capability.
 - **Skill Usage Enforcement (NON-NEGOTIABLE):**
   - **IDE / MCP-enabled Agent:** Call the `get_skills` tool (which may be
-    prefixed as `mcp_tech-lead-stack_get_skills` or
-    `tech-lead-stack_get_skills`).
+    prefixed as `mcp_tls_get_skills` or `tls_get_skills`).
   - **Chat UI (/chat):** Call the internal `get_skills` tool.
 - **Target Files:** Read the `README.md` section on "Four Pillars" and the skill
   table.
