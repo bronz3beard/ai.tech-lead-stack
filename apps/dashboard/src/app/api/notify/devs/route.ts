@@ -1,9 +1,7 @@
 import { NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
 import { z } from 'zod';
-import { authOptions } from '@/lib/auth';
-import { getProjectAccessFilter } from '@/lib/access';
 import { sendDiscordNotification } from '@/lib/notifications/discord-webhook';
+import { callerErrorResponse, projectWhereForCaller, resolveCaller } from '@/lib/request-caller';
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 
 // Inside Discord's embed limits (description 4096, field value 1024).
@@ -15,15 +13,14 @@ const NotifyDevsSchema = z.object({
 
 /**
  * @desc Posts a "branch ready" message to the project's Discord dev webhook.
- *       Only a signed-in user with access to the project may post; a project the
- *       caller cannot see answers 404, so IDs cannot be probed.
+ *       Only a signed-in user with access to the project, or an agent token for it
+ *       with the NOTIFY_DEVS scope, may post; a project the caller cannot use
+ *       answers 404, so IDs cannot be probed.
  */
 export async function POST(req: Request) {
   try {
-    const session = await getServerSession(authOptions);
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const result = await resolveCaller(req);
+    if (!result.ok) return callerErrorResponse(result);
 
     const parsed = NotifyDevsSchema.safeParse(await req.json());
     if (!parsed.success) {
@@ -31,9 +28,8 @@ export async function POST(req: Request) {
     }
     const { projectId, branchName, message } = parsed.data;
 
-    const project = await prisma.project.findFirst({
-      where: { id: projectId, ...getProjectAccessFilter(session.user) },
-    });
+    const where = projectWhereForCaller({ caller: result.caller, projectId, scope: 'NOTIFY_DEVS' });
+    const project = where && (await prisma.project.findFirst({ where }));
 
     if (!project) {
       return NextResponse.json({ error: 'Project not found' }, { status: 404 });
