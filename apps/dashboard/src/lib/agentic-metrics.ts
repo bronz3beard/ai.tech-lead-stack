@@ -43,14 +43,24 @@ export function autonomyDepth(events: AnalyticsEvent[]): number {
 }
 
 /**
+ * The critic verdicts the reflexion engine wrote (`skillName: reflexion-loop`,
+ * `loopPhase: scored`): the only rows Evaluator Health counts.
+ */
+export function verdictEvents(events: AnalyticsEvent[]): AnalyticsEvent[] {
+  return events.filter(
+    (e) => e.skillName === 'reflexion-loop' && e.loopPhase === 'scored'
+  );
+}
+
+/**
  * Calculates the Evaluator Rejection Rate (ERR).
- * Formula: scored events with metadata.passed=false ÷ all loopPhase='scored' events.
+ * Formula: verdicts with metadata.passed=false ÷ all verdicts (verdictEvents).
  * The engine emits 'critique' when the critic starts and 'scored' with the verdict,
  * so only 'scored' carries passed/score.
  * Source: docs/designs/2026-07-08-agentic-dev-team-design.md section WS-6
  */
 export function evaluatorRejectionRate(events: AnalyticsEvent[]): number {
-  const critiqueEvents = events.filter((e) => e.loopPhase === 'scored');
+  const critiqueEvents = verdictEvents(events);
   if (critiqueEvents.length === 0) return 0;
 
   const rejectedCount = critiqueEvents.filter((e) => {
