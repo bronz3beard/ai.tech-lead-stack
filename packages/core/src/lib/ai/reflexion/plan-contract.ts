@@ -286,34 +286,48 @@ export function validatePlanContract(planMarkdown: string): PlanContractReport {
 
       // Check Verification
       if (/Verification:/i.test(chunk)) {
-         hasVerificationGate = true;
-         // Read the whole step, not just its first line: Markdown reflow (the
-         // repo's Prettier uses proseWrap: always) and LLM output can put the
-         // command on the next line. Collapsing whitespace also keeps the
-         // fake-phrase check working when a phrase wraps.
-         const verificationMatch = /Verification:([\s\S]*)/i.exec(chunk);
-         const verificationText = (verificationMatch ? verificationMatch[1] : chunk)
-           .replace(/\s+/g, ' ');
-         
-         const runnableTokens = ['npm', 'pnpm', 'tsc', 'jest', 'curl', 'run', 'npx'];
-         const hasRunnableToken = runnableTokens.some(t => verificationText.toLowerCase().includes(t));
-         const isFake = /(looks correct|seems right|assumed to pass|tested manually)/i.test(verificationText);
+        hasVerificationGate = true;
+        // Read the whole step, not just its first line: Markdown reflow (the
+        // repo's Prettier uses proseWrap: always) and LLM output can put the
+        // command on the next line. Collapsing whitespace also keeps the
+        // fake-phrase check working when a phrase wraps.
+        const verificationMatch = /Verification:([\s\S]*)/i.exec(chunk);
+        const verificationText = (
+          verificationMatch ? verificationMatch[1] : chunk
+        ).replace(/\s+/g, ' ');
 
-         if (!hasRunnableToken || isFake) {
-           violations.push({
-             pillar: 'productionEthos',
-             severity: 'fatal',
-             message: `Task ${taskIndex} has a fake or missing verification command. Must include a runnable token (npm, tsc, jest, curl, etc.) and evidence.`,
-             locus: `Task ${taskIndex}`,
-           });
-         }
+        const runnableTokens = [
+          'npm',
+          'pnpm',
+          'tsc',
+          'jest',
+          'curl',
+          'run',
+          'npx',
+        ];
+        const hasRunnableToken = runnableTokens.some((t) =>
+          verificationText.toLowerCase().includes(t)
+        );
+        const isFake =
+          /(looks correct|seems right|assumed to pass|tested manually)/i.test(
+            verificationText
+          );
+
+        if (!hasRunnableToken || isFake) {
+          violations.push({
+            pillar: 'productionEthos',
+            severity: 'fatal',
+            message: `Task ${taskIndex} has a fake or missing verification command. Must include a runnable token (npm, tsc, jest, curl, etc.) and evidence.`,
+            locus: `Task ${taskIndex}`,
+          });
+        }
       } else {
-         violations.push({
-             pillar: 'productionEthos',
-             severity: 'fatal',
-             message: `Task ${taskIndex} is missing a "Verification:" step.`,
-             locus: `Task ${taskIndex}`,
-         });
+        violations.push({
+          pillar: 'productionEthos',
+          severity: 'fatal',
+          message: `Task ${taskIndex} is missing a "Verification:" step.`,
+          locus: `Task ${taskIndex}`,
+        });
       }
 
       tasks.push({
@@ -363,12 +377,13 @@ export function validatePlanContract(planMarkdown: string): PlanContractReport {
     violations.push({
       pillar: 'modernWeb',
       severity: 'warn',
-      message: 'Plan uses deprecated legacy web API: document.execCommand. Suggest modern equivalent (e.g., Clipboard API).',
+      message:
+        'Plan uses deprecated legacy web API: document.execCommand. Suggest modern equivalent (e.g., Clipboard API).',
       locus: 'Global',
     });
   }
 
-  const passesStructuralGate = !violations.some(v => v.severity === 'fatal');
+  const passesStructuralGate = !violations.some((v) => v.severity === 'fatal');
 
   return {
     hasPhase0,
