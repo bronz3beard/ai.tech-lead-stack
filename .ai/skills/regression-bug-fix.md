@@ -3,8 +3,8 @@ name: regression-bug-fix
 description: >
   Unified Remediation Engine for resolving Design Review (DR), QA, and
   Regression feedback.
-cost: ~800 tokens
-modes: [read-only, mcp]
+cost: ~950 tokens
+modes: [read-only, write, mcp]
 surface: public
 category: Build & Fix
 how:
@@ -28,6 +28,7 @@ policies:
   - user-sovereignty
   - diagnosis-first
   - four-pillars
+  - chain-contract
 ---
 
 # Regression & Feedback Fix (The Remedy Engine)
@@ -78,7 +79,8 @@ verifies the fix phase in an IDE/MCP agent.
 
 ### Step 2: Implementation (Methodology Alignment)
 
-- **Action:** Apply fixes using standard **RTK tokens**.
+- **Action:** Red → Green: apply the smallest fix that makes the Step 1.5 test
+  pass, using standard **RTK tokens**.
 - **Constraint:** Adhere to detected ecosystem patterns (e.g., proper error
   handling for the framework).
 

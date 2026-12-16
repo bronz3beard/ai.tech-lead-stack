@@ -9,7 +9,7 @@ description: >
   real two-model loop via `rtk run reflexion-loop` or the `reflexion_loop` MCP
   tool. Use when you want a plan hardened by an independent critic before
   committing engineering time. (Note: The stated token cost is per loop/run).
-cost: ~1350 tokens
+cost: ~1450 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Plan & Harden
@@ -37,6 +37,7 @@ policies:
   - user-sovereignty
   - diagnosis-first
   - four-pillars
+  - chain-contract
 ---
 
 # Reflexion Loop (Special Feature)
@@ -87,6 +88,11 @@ the web/chat surface hands you a prompt; the IDE surface proceeds to build.
 4. **Route.** Pass (score ≥ threshold) or revision cap → stop; else rewrite
    carrying only that one fix. This is the diminishing-returns stop.
 5. **Adjudicate (Claude).** A plain-English go/no-go for the Tech Lead.
+
+**Test-first gate.** A plan fails Production Ethos when the first task of a
+slice has no failing test with a stated `Expected failure:`, or when a task
+deletes, skips or weakens an acceptance test. Check this before you approve or
+build from the plan, whatever the score.
 
 Artifacts: `.reflexion-out/plan.md`, `ide-prompt.md`, `critique.json`,
 `interview.md`, `diminishing-returns.svg`.

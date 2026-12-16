@@ -18,12 +18,13 @@ ownership:
   drive: ai
   approve: human
 suggests: [retro]
-cost: ~480 tokens
+cost: ~530 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Orchestrators
 policies:
   - four-pillars
+  - chain-contract
 ---
 
 # Dev Team Local Orchestrator
@@ -44,6 +45,8 @@ environments:
   `reflexion-loop-local`, hand the plan to the Builder, and record the plan path
   and `revision` in the lane file. Still print the scores. Any other state, or a
   task wider than the plan: harden as normal. The M size ceiling still applies.
+- **Test First**: The Builder writes the slice's acceptance test first, then
+  goes Red → Green → Refactor per plan task (policy `chain-contract`).
 
 Usage: The execution flows exactly like `dev-team-sub-pro`, utilizing local
 endpoints specified in `LOCAL_MODEL_ENDPOINT` and `LOCAL_MODEL_NAME`.
