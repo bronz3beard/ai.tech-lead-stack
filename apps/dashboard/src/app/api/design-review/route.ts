@@ -5,6 +5,7 @@ import {
   ReviewSessionMetadata,
   ReviewStatus,
 } from '@/lib/design-review-types';
+import { sendDiscordNotification } from '@/lib/notifications/discord-webhook';
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 import { getServerSession } from 'next-auth';
 import { NextResponse } from 'next/server';
@@ -313,13 +314,8 @@ export async function PATCH(req: Request) {
           ]
         };
 
-        fetch(webhookUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(discordPayload)
-        }).catch(err => {
-          console.error('[design-review] Failed to send Discord webhook:', err);
-        });
+        // Fire-and-forget; the sender refuses a URL that is not a Discord webhook and logs failures.
+        void sendDiscordNotification(discordPayload, webhookUrl);
       }
     }
 

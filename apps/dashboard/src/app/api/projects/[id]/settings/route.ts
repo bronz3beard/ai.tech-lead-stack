@@ -5,11 +5,17 @@ import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 import { z } from 'zod';
 import { encrypt } from '@zenithfoundry/tech-lead-stack/crypto';
 import { isSuperUser } from '@/lib/access';
+import { isDiscordWebhookUrl } from '@/lib/notifications/discord-webhook';
+
+const DiscordWebhookUrlSchema = z.union([
+  z.string().refine(isDiscordWebhookUrl, { message: 'Must be a Discord webhook URL (https://discord.com/api/webhooks/...).' }),
+  z.literal(''),
+]);
 
 const UpdateProjectSettingsSchema = z.object({
   settings: z.object({
-    discordWebhookUrl: z.union([z.string().url(), z.literal('')]).optional(),
-    discordDevWebhookUrl: z.union([z.string().url(), z.literal('')]).optional(),
+    discordWebhookUrl: DiscordWebhookUrlSchema.optional(),
+    discordDevWebhookUrl: DiscordWebhookUrlSchema.optional(),
     designSystemPath: z.union([
       z.string().refine((val) => val === '' || (!val.startsWith('/') && !val.startsWith('~') && !val.match(/^[A-Z]:\\/i)), {
         message: 'designSystemPath must be a relative path from the project root (e.g. "libs/gilly-ui/src/components").',
@@ -54,8 +60,11 @@ export async function PATCH(
   const body: unknown = await req.json();
   const parsed = UpdateProjectSettingsSchema.safeParse(body);
   if (!parsed.success) {
+    // The form shows only `message`, so name each field: a webhook URL saved before
+    // the Discord-only rule now fails here until it is replaced or cleared.
+    const fields = parsed.error.issues.map((issue) => `${String(issue.path.at(-1) ?? 'body')}: ${issue.message}`);
     return NextResponse.json(
-      { message: 'Invalid request', errors: parsed.error.flatten() },
+      { message: `Invalid request. ${fields.join(' ')}`, errors: parsed.error.flatten() },
       { status: 400 }
     );
   }
