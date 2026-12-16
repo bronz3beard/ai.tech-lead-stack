@@ -13,12 +13,13 @@ targets:
   - local
 minModelClass: small
 suggests: [retro]
-cost: ~250 tokens
+cost: ~350 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Plan & Harden
 policies:
   - four-pillars
+  - chain-contract
 ---
 
 # Reflexion Loop (Local Tier)
@@ -32,6 +33,10 @@ the generator and the critic steps, governed by an absolute wall-clock limit
 - **Constraints**: No USD budget is applied (since it runs locally for free).
 - **Enforcement**: Model isolation is downgraded to `same-model` via the
   `TIER_POLICY`.
+- **Test-first gate**: A plan fails Production Ethos when the first task of a
+  slice has no failing test with a stated `Expected failure:`, or when a task
+  deletes, skips or weakens an acceptance test. Check this before you approve or
+  build from the plan, whatever the score.
 
 Usage:
 

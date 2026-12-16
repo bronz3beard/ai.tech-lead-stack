@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-15T13:38:01.551Z",
+  "generatedAt": "2026-12-16T02:25:55.998Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -224,7 +224,7 @@
       "consumes": [],
       "emits": [],
       "surface": "public",
-      "cost": "~480 tokens"
+      "cost": "~530 tokens"
     },
     {
       "name": "dev-team-orchestrator",
@@ -444,7 +444,7 @@
       "consumes": ["spec"],
       "emits": ["plan"],
       "surface": "public",
-      "cost": "~6000 tokens"
+      "cost": "~6100 tokens"
     },
     {
       "name": "planning-expert-quick",
@@ -558,7 +558,7 @@
       "consumes": ["spec"],
       "emits": ["plan"],
       "surface": "public",
-      "cost": "~1350 tokens"
+      "cost": "~1450 tokens"
     },
     {
       "name": "reflexion-loop-local",
@@ -574,7 +574,7 @@
       "consumes": [],
       "emits": [],
       "surface": "public",
-      "cost": "~250 tokens"
+      "cost": "~350 tokens"
     },
     {
       "name": "reflexion-loop-sub-max",
@@ -590,7 +590,7 @@
       "consumes": ["spec"],
       "emits": ["plan"],
       "surface": "public",
-      "cost": "~2400 tokens"
+      "cost": "~2750 tokens"
     },
     {
       "name": "reflexion-loop-sub-pro",
@@ -606,7 +606,7 @@
       "consumes": ["spec"],
       "emits": ["plan"],
       "surface": "public",
-      "cost": "~1850 tokens"
+      "cost": "~2050 tokens"
     },
     {
       "name": "regression-bug-fix",
@@ -622,7 +622,7 @@
       "consumes": ["plan"],
       "emits": ["diff"],
       "surface": "public",
-      "cost": "~800 tokens"
+      "cost": "~950 tokens"
     },
     {
       "name": "retro",

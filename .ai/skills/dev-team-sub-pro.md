@@ -37,6 +37,7 @@ policies:
   - user-sovereignty
   - diagnosis-first
   - four-pillars
+  - chain-contract
 ---
 
 # Dev Team Orchestrator — Sub-Pro Tier ($20/mo)
@@ -177,6 +178,9 @@ plan path and `revision` in the lane file.
   `- Plan: <plan path> (revision <N>, <status or stopReason>) — reused, not re-hardened`.
 
 ## Phase 3 — Two-Hat Execution, Mode B Protocol & Slices (UNREVIEWED vs PROVISIONAL)
+
+**Builder rule:** the slice's acceptance test first, then Red → Green → Refactor
+per plan task (policy `chain-contract`).
 
 ### Mode B Consolidate-and-Park Protocol (FULL)
 
