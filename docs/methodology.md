@@ -121,13 +121,16 @@ and capability constraints:
 
 Every telemetry event ends up in Postgres (`AnalyticsEvent`), the single source
 of truth. There is no external tracing backend. The dashboard writes its own
-rows directly. The MCP server sends its rows to the dashboard's
-`POST /api/events` with an agent token, and the dashboard stamps the user, the
-actor (`AGENT`), the origin (`mcp`), the project (only one the user can access),
-the MCP method and who started the work (`invokedBy`: `user` for a skill picked
-as an MCP prompt, `agent` for a tool call, `unverified` for a launcher's claim).
-See [Usage events sent by agents](web-app.md#usage-events-sent-by-agents). Each
-row has a `kind`:
+rows directly, with origin `web`, the signed-in user, and a project only when
+the user can access it; work with no project is charged to none. Every row's
+`domain` comes from the skill's frontmatter on the server. The MCP server sends
+its rows to the dashboard's `POST /api/events` with an agent token, and the
+dashboard stamps the user, the actor (`AGENT`), the origin (`mcp`), the project
+(only one the user can access), the MCP method and who started the work
+(`invokedBy`: `user` for a skill picked as an MCP prompt, `agent` for a tool
+call, `unverified` for a launcher's claim). See
+[Usage events sent by agents](web-app.md#usage-events-sent-by-agents). Each row
+has a `kind`:
 
 | kind               | Recorded by                                                               | Carries cost? |
 | ------------------ | ------------------------------------------------------------------------- | ------------- |

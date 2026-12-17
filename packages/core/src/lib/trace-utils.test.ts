@@ -4,6 +4,7 @@ import {
   isActiveSkill,
   normalizeProjectName,
   normalizeSkillName,
+  projectNameOrNull,
 } from './trace-utils';
 
 describe('name normalization (property-based)', () => {
@@ -100,4 +101,17 @@ describe('isActiveSkill', () => {
     expect(isActiveSkill(undefined)).toBe(false);
     expect(isActiveSkill('')).toBe(false);
   });
+});
+
+describe('projectNameOrNull', () => {
+  it('normalises a real project name', () => {
+    expect(projectNameOrNull('My_Repo')).toBe('my-repo');
+  });
+
+  it.each([undefined, null, '', '  ', 'unknown', 'Global', 'all'])(
+    'returns null for %p, never the default project',
+    (name) => {
+      expect(projectNameOrNull(name)).toBeNull();
+    }
+  );
 });
