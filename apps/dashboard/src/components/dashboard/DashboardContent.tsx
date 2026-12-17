@@ -9,11 +9,12 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { BarChart, LineChart } from '@/components/ui/chart';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { agentShare, unknownActorNote } from '@/lib/actor';
 import type { AiImpactResult } from '@/lib/ai-impact-loader';
 import type { AristotleMetricsReport } from '@/lib/aristotle/metrics-loader';
+import type { Loaded } from '@/lib/loaded';
 import type { PhaseCost } from '@/lib/loop-aggregates';
 import type { SkillRow } from '@/lib/skill-table';
+import { personShare, starterNote } from '@/lib/started-by';
 import type { AdoptionSummary, OutsideGroup, SpendSummary } from '@/lib/usage-aggregates';
 import type { UsageFilter } from '@/lib/usage-filter';
 import { Globe, SlidersHorizontal, User } from 'lucide-react';
@@ -22,10 +23,12 @@ import { useCallback, useMemo, useState } from 'react';
 import { AgenticHealthSection } from './AgenticHealthSection';
 import { AiImpactPanel } from './AiImpactPanel';
 import { AristotlePanel } from './AristotlePanel';
+import { LoadError } from './LoadError';
 import { OutsideProjectsPanel } from './OutsideProjectsPanel';
 import { PhaseCostPanel } from './PhaseCostPanel';
 import { SpendPanel } from './SpendPanel';
 import { StepAnalyticsTable, type StepMetric } from './StepAnalyticsTable';
+import { UnstampedRowsNote } from './UnstampedRowsNote';
 import { UnverifiedEditorsBanner } from './UnverifiedEditorsBanner';
 import { UsageFilterBar, type UsageFilterOptions } from './UsageFilterBar';
 
@@ -47,36 +50,39 @@ export function DashboardContent({
   outside,
   outsideGroups,
   unverifiedRuns,
+  unstampedRows,
 }: {
   projects: { id: string; name: string; ownerId: string | null }[];
   titlePrefix: string;
-  agenticHealth?: AgenticHealthSummary;
+  agenticHealth: Loaded<AgenticHealthSummary>;
   /** Tiles, top skills and timeline, counted in the database over every row in view. */
-  adoption: AdoptionSummary;
+  adoption: Loaded<AdoptionSummary>;
   /** Per-skill totals, summed in the database over every row in view. */
-  skillRows: SkillRow[];
+  skillRows: Loaded<SkillRow[]>;
   /** Reflexion cost per engine phase, summed in the database over every row in view. */
-  phaseCosts: PhaseCost[];
+  phaseCosts: Loaded<PhaseCost[]>;
   /** Analysis steps per run, over every event in view that carries a step count. */
-  stepMetrics: StepMetric[];
+  stepMetrics: Loaded<StepMetric[]>;
   /** Aggregated in the database over the whole date range. */
-  spend: SpendSummary;
+  spend: Loaded<SpendSummary>;
   /** The period every total covers, e.g. "All time" or a date range. */
   period: string;
   /** The period the daily series covers; with no dates picked, the last 90 days. */
   seriesPeriod: string;
   /** BETA AI-vs-not comparison; only loaded when a single project is selected. */
-  aiImpact?: AiImpactResult;
+  aiImpact?: Loaded<AiImpactResult>;
   /** Aristotle skill numbers for every user; only loaded for an admin. */
-  aristotle?: AristotleMetricsReport;
+  aristotle?: Loaded<AristotleMetricsReport>;
   /** Drill-down already applied on the server to every card but agentic health. */
   usageFilter: UsageFilter;
   usageFilterOptions: UsageFilterOptions;
   /** True: every card shows only events with no project. */
   outside: boolean;
-  outsideGroups: OutsideGroup[];
+  outsideGroups: Loaded<OutsideGroup[]>;
   /** Runs in view whose start a command file claimed for a person (invokedBy unverified). */
-  unverifiedRuns: number;
+  unverifiedRuns: Loaded<number>;
+  /** Rows in view the server did not stamp; no card counts them. */
+  unstampedRows: Loaded<number>;
 }) {
   // Every card reads the TLS Postgres store, the single source of truth for telemetry,
   // and counts every row in view there; none is computed from a loaded sample.
@@ -118,8 +124,6 @@ export function DashboardContent({
     return projects.map((p) => p.name).sort();
   }, [projects]);
 
-  const actors = adoption.actorSplit;
-  const share = agentShare(actors);
 
   const displayTitle = outside
     ? 'Events outside your projects'
@@ -220,36 +224,29 @@ export function DashboardContent({
           </p>
         </div>
 
-        <UnverifiedEditorsBanner count={unverifiedRuns} />
+        {unstampedRows.ok ? (
+          <UnstampedRowsNote count={unstampedRows.data} />
+        ) : (
+          <LoadError error={unstampedRows.error} />
+        )}
 
-        <OutsideProjectsPanel groups={outsideGroups} outside={outside} />
+        {unverifiedRuns.ok ? (
+          <UnverifiedEditorsBanner count={unverifiedRuns.data} />
+        ) : (
+          <LoadError error={unverifiedRuns.error} />
+        )}
 
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          <StatTile
-            title="Skills Loaded"
-            value={adoption.skillsLoaded.toLocaleString()}
-            detail="Skill files served to agents and chat"
-            scopeLabel={totalsLabel}
-          />
-          <StatTile
-            title="Sessions"
-            value={adoption.sessions.toLocaleString()}
-            detail="Distinct chat, loop and agent sessions"
-            scopeLabel={totalsLabel}
-          />
-          <StatTile
-            title="LLM Calls"
-            value={adoption.llmCalls.toLocaleString()}
-            detail="Chat answers and reflexion phases this stack paid for"
-            scopeLabel={totalsLabel}
-          />
-          <StatTile
-            title="Run by an Agent"
-            value={share === null ? '–' : `${(share * 100).toFixed(1)}%`}
-            detail={`${actors.agent.toLocaleString()} agent of ${(actors.agent + actors.human).toLocaleString()} skill loads and LLM calls${unknownActorNote(actors.unknown)}`}
-            scopeLabel={totalsLabel}
-          />
-        </div>
+        {outsideGroups.ok ? (
+          <OutsideProjectsPanel groups={outsideGroups.data} outside={outside} />
+        ) : (
+          <LoadError error={outsideGroups.error} />
+        )}
+
+        {adoption.ok ? (
+          <AdoptionTiles summary={adoption.data} scopeLabel={totalsLabel} />
+        ) : (
+          <LoadError error={adoption.error} />
+        )}
 
         <div className="grid gap-6 md:grid-cols-1 lg:grid-cols-7">
           <Card className="lg:col-span-12">
@@ -260,7 +257,11 @@ export function DashboardContent({
               <p className="text-sm text-muted">{totalsLabel}</p>
             </CardHeader>
             <CardContent className="pl-2 pb-6">
-              <BarChart data={adoption.topSkills.slice(0, 5)} />
+              {adoption.ok ? (
+                <BarChart data={adoption.data.topSkills.slice(0, 5)} />
+              ) : (
+                <LoadError error={adoption.error} />
+              )}
             </CardContent>
           </Card>
 
@@ -274,7 +275,11 @@ export function DashboardContent({
               </p>
             </CardHeader>
             <CardContent className="pl-2 pb-6">
-              <LineChart data={adoption.dailyActivity} />
+              {adoption.ok ? (
+                <LineChart data={adoption.data.dailyActivity} />
+              ) : (
+                <LoadError error={adoption.error} />
+              )}
             </CardContent>
           </Card>
 
@@ -289,7 +294,11 @@ export function DashboardContent({
               </p>
             </CardHeader>
             <CardContent className="p-0">
-              <InsightsTable rows={skillRows} />
+              {skillRows.ok ? (
+                <InsightsTable rows={skillRows.data} />
+              ) : (
+                <LoadError error={skillRows.error} />
+              )}
             </CardContent>
           </Card>
         </div>
@@ -305,22 +314,74 @@ export function DashboardContent({
             </p>
           </CardHeader>
           <CardContent>
-            <StepAnalyticsTable metrics={stepMetrics} />
+            {stepMetrics.ok ? (
+              <StepAnalyticsTable metrics={stepMetrics.data} />
+            ) : (
+              <LoadError error={stepMetrics.error} />
+            )}
           </CardContent>
         </Card>
 
-        <PhaseCostPanel phases={phaseCosts} />
+        {phaseCosts.ok ? (
+          <PhaseCostPanel phases={phaseCosts.data} />
+        ) : (
+          <LoadError error={phaseCosts.error} />
+        )}
 
-        <SpendPanel spend={spend} scopeLabel={period} />
+        {spend.ok ? (
+          <SpendPanel spend={spend.data} scopeLabel={period} />
+        ) : (
+          <LoadError error={spend.error} />
+        )}
 
-        {aiImpact && <AiImpactPanel result={aiImpact} />}
+        {aiImpact &&
+          (aiImpact.ok ? <AiImpactPanel result={aiImpact.data} /> : <LoadError error={aiImpact.error} />)}
 
-        {aristotle && <AristotlePanel report={aristotle} />}
+        {aristotle &&
+          (aristotle.ok ? <AristotlePanel report={aristotle.data} /> : <LoadError error={aristotle.error} />)}
 
-        {agenticHealth && <AgenticHealthSection summary={agenticHealth} />}
+        {agenticHealth.ok ? (
+          <AgenticHealthSection summary={agenticHealth.data} />
+        ) : (
+          <LoadError error={agenticHealth.error} />
+        )}
 
         <DashboardDisclaimer />
       </div>
+    </div>
+  );
+}
+
+/** The four headline tiles, all counted over the same rows. */
+function AdoptionTiles({ summary, scopeLabel }: { summary: AdoptionSummary; scopeLabel: string }) {
+  const starters = summary.starterSplit;
+  const share = personShare(starters);
+  return (
+    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <StatTile
+        title="Skills Loaded"
+        value={summary.skillsLoaded.toLocaleString()}
+        detail="Skill files served to agents and chat"
+        scopeLabel={scopeLabel}
+      />
+      <StatTile
+        title="Sessions"
+        value={summary.sessions.toLocaleString()}
+        detail="Distinct chat, loop and agent sessions"
+        scopeLabel={scopeLabel}
+      />
+      <StatTile
+        title="LLM Calls"
+        value={summary.llmCalls.toLocaleString()}
+        detail="Chat answers and reflexion phases this stack paid for"
+        scopeLabel={scopeLabel}
+      />
+      <StatTile
+        title="Started by a Person"
+        value={share === null ? '–' : `${(share * 100).toFixed(1)}%`}
+        detail={`${starters.user.toLocaleString()} by a person (slash command or web) of ${(starters.user + starters.agent).toLocaleString()} skill loads; ${starters.agent.toLocaleString()} by the agent${starterNote(starters)}`}
+        scopeLabel={scopeLabel}
+      />
     </div>
   );
 }
