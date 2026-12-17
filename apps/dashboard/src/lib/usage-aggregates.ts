@@ -1,11 +1,13 @@
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 import type { Prisma } from '@prisma/client';
+import { splitActors, type ActorSplit } from './actor';
 import {
   buildAnalyticsWhere,
   TIMEFRAME_PRESETS,
   type AnalyticsAccessScope,
 } from './analytics-service';
 import type { DateRange } from './date-range';
+import type { UsageFilter } from './usage-filter';
 import { bucketSum, utcDay, utcWeekStart, type CountPoint } from './time-buckets';
 
 export type { CountPoint };
@@ -22,6 +24,19 @@ export interface AggregateFilter {
   /** A TIMEFRAME_PRESETS value; ignored when dateRange is set. */
   timeframe?: string;
   dateRange?: DateRange;
+  /** Drill-down; buildAnalyticsWhere applies it. */
+  filter?: UsageFilter;
+  /** Only events with no project; see OUTSIDE_PROJECTS. */
+  outside?: boolean;
+}
+
+/** Events with no project, for one claimed project name, origin and domain. */
+export interface OutsideGroup {
+  claimedProjectName: string | null;
+  origin: string | null;
+  domain: string | null;
+  events: number;
+  costUsd: number;
 }
 
 
@@ -32,7 +47,7 @@ export interface AdoptionSummary {
   sessions: number;
   projects: number;
   people: number;
-  actorSplit: { human: number; agent: number; unknown: number };
+  actorSplit: ActorSplit;
   topSkills: CountPoint[];
   dailySkillLoads: CountPoint[];
 }
@@ -107,8 +122,6 @@ export async function getAdoptionSummary(filter: AggregateFilter): Promise<Adopt
   ]);
 
   const kindCount = (k: string) => byKind.find((g) => g.kind === k)?._count._all ?? 0;
-  const actorCount = (a: string | null) =>
-    byActor.find((g) => g.actorType === a)?._count._all ?? 0;
 
   return {
     skillsLoaded: kindCount('skill_invocation'),
@@ -116,17 +129,37 @@ export async function getAdoptionSummary(filter: AggregateFilter): Promise<Adopt
     sessions,
     projects,
     people,
-    actorSplit: {
-      human: actorCount('HUMAN'),
-      agent: actorCount('AGENT'),
-      unknown: actorCount(null),
-    },
+    actorSplit: splitActors(byActor.map((g) => ({ actorType: g.actorType, count: g._count._all }))),
     topSkills: topSkills.map((g) => ({ name: g.skillName ?? 'unknown', total: g._count.skillName })),
     dailySkillLoads: bucketSum(
       loadTimes.map((r) => ({ at: r.createdAt, value: 1 })),
       utcDay
     ),
   };
+}
+
+/** Runs in view that a command file says a person started, which nothing can check. */
+export async function countUnverified(filter: AggregateFilter): Promise<number> {
+  return prisma.analyticsEvent.count({ where: aggregateWhere(filter, { invokedBy: 'unverified' }) });
+}
+
+/** The outside view: every event with no project in the window, grouped, most events first. */
+export async function getOutsideGroups(filter: AggregateFilter): Promise<OutsideGroup[]> {
+  const groups = await prisma.analyticsEvent.groupBy({
+    by: ['claimedProjectName', 'origin', 'domain'],
+    where: buildAnalyticsWhere({ ...filter, outside: true }),
+    _count: { _all: true },
+    _sum: { totalCost: true },
+  });
+  return groups
+    .map((g) => ({
+      claimedProjectName: g.claimedProjectName,
+      origin: g.origin,
+      domain: g.domain,
+      events: g._count._all,
+      costUsd: g._sum.totalCost ?? 0,
+    }))
+    .sort((a, b) => b.events - a.events);
 }
 
 export async function getSpendSummary(filter: AggregateFilter): Promise<SpendSummary> {
@@ -211,7 +244,7 @@ export async function getSpendSummary(filter: AggregateFilter): Promise<SpendSum
     ),
     byProject: byCost(
       byProject.map((g) => ({
-        projectName: g.projectName ?? 'unknown',
+        projectName: g.projectName ?? 'No project',
         costUsd: g._sum.totalCost ?? 0,
         calls: g._count._all,
       }))
