@@ -491,7 +491,7 @@ export async function POST(req: Request) {
 
           // A failed model call is a real llm_generation outcome; without it the
           // success rate can only ever read 100%.
-          const recordFailedAttempt = (modelId: string, startedAt: number, err: unknown) => {
+          const recordFailedAttempt = (modelId: string, startedAt: number, err: unknown) =>
             telemetryService.recordEvent({
               skillName: `analysis:${workflowNameStr}`,
               kind: 'llm_generation',
@@ -507,7 +507,6 @@ export async function POST(req: Request) {
               actorType: 'HUMAN',
               autonomy: 'DIRECTED',
             }).catch((logErr) => console.error('[Telemetry] Failed-attempt log failed:', logErr));
-          };
 
           for (let i = 0; i < configs.length; i++) {
             const config = configs[i];
@@ -570,8 +569,8 @@ export async function POST(req: Request) {
                             ? (args.name || args.skillName || args.skill_id || 'unknown-skill')
                             : call.toolName;
 
-                          // Record skill execution event asynchronously
-                          telemetryService.recordEvent({
+                          // Awaited: an unawaited write can be cut off when the response ends.
+                          await telemetryService.recordEvent({
                             skillName,
                             kind: 'skill_invocation',
                             sessionId: currentChatId,
@@ -817,7 +816,7 @@ export async function POST(req: Request) {
                 const usages: (LanguageModelUsage | undefined)[] = [mainUsage, summaryUsage];
                 const sumUsage = (pick: (u: LanguageModelUsage) => number | undefined) =>
                   usages.reduce((sum, u) => sum + ((u && pick(u)) ?? 0), 0);
-                telemetryService.recordEvent({
+                await telemetryService.recordEvent({
                   skillName: `analysis:${workflowNameStr}`,
                   kind: 'llm_generation',
                   sessionId: currentChatId,
@@ -860,7 +859,7 @@ export async function POST(req: Request) {
                 return; // SUCCESS - Both model and stream finished
               } catch (streamErr: unknown) {
                 if (isQuotaError(streamErr)) {
-                  recordFailedAttempt(config.modelId, attemptStart, streamErr);
+                  await recordFailedAttempt(config.modelId, attemptStart, streamErr);
                   console.warn(
                     `[chat] Mid-stream quota hit for ${config.modelId}. Rotating...`
                   );
@@ -870,7 +869,7 @@ export async function POST(req: Request) {
                 throw streamErr;
               }
             } catch (err: unknown) {
-              recordFailedAttempt(config.modelId, attemptStart, err);
+              await recordFailedAttempt(config.modelId, attemptStart, err);
               const quotaError = isQuotaError(err);
               const errorText = getErrorMessage(err);
 

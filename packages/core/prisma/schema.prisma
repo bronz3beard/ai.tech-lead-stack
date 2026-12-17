@@ -130,6 +130,9 @@ model AnalyticsEvent {
   // Who started the work: 'user', 'agent', or 'unverified' (a launcher file says a
   // person did, which the server cannot check). Derived on the server.
   invokedBy          String?
+  // The skill's domain ('eng', 'shared', 'product', 'hiring') from its validated
+  // frontmatter, looked up on the server; null when the row is not a skill.
+  domain             String?
 
   user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
 

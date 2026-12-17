@@ -88,6 +88,8 @@ export async function POST(req: Request) {
     const stateStore = new DbStateStore();
 
     let revisionCounter = 0;
+    // Waited for before the response, so the host does not cut the writes off.
+    const telemetryWrites: Promise<unknown>[] = [];
     const result = await runReflexion(
       runner,
       {
@@ -100,20 +102,22 @@ export async function POST(req: Request) {
       },
       (e) => {
         if ('revision' in e) revisionCounter = e.revision;
-        telemetryService
-          .recordEvent(
-            reflexionStepTelemetry({
-              event: e,
-              loopRunId: initialRun.id,
-              revision: revisionCounter,
-              criticDegraded: runner.wasDegraded(),
-              projectName: project?.name,
-              userEmail: user.email ?? undefined,
-            })
-          )
-          .catch(() => {});
+        telemetryWrites.push(
+          telemetryService
+            .recordEvent(
+              reflexionStepTelemetry({
+                event: e,
+                loopRunId: initialRun.id,
+                revision: revisionCounter,
+                criticDegraded: runner.wasDegraded(),
+                projectName: project?.name,
+                userEmail: user.email ?? undefined,
+              })
+            )
+            .catch(() => {})
+        );
       }
-    );
+    ).finally(() => Promise.all(telemetryWrites));
 
     if (result.interview && result.interview.questions.length > 0) {
       // It parked awaiting answers. Update row status and return AWAITING_INTERVIEW payload.

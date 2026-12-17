@@ -27,7 +27,7 @@ describe('IngestEventSchema', () => {
     expect(IngestEventSchema.safeParse(base).success).toBe(true);
   });
 
-  it.each(['actorType', 'userId', 'userEmail', 'environment', 'origin', 'createdAt', 'apiTokenId'])(
+  it.each(['actorType', 'userId', 'userEmail', 'environment', 'origin', 'domain', 'createdAt', 'apiTokenId'])(
     'refuses %s: the server stamps it',
     (key) => {
       expect(IngestEventSchema.safeParse({ ...base, [key]: 'HUMAN' }).success).toBe(false);
@@ -100,13 +100,18 @@ describe('stampIngestEvent', () => {
 
   it('drops metadata keys the server owns', () => {
     const { metadata } = stamp({
-      metadata: { actorType: 'HUMAN', userEmail: 'boss@example.com', origin: 'web', pricingFallback: true, step: 3 },
+      metadata: { actorType: 'HUMAN', userEmail: 'boss@example.com', origin: 'web', domain: 'eng', pricingFallback: true, step: 3 },
     });
 
     expect(metadata).toMatchObject({ userEmail: 'me@example.com', step: 3 });
     expect(metadata).not.toHaveProperty('actorType');
     expect(metadata).not.toHaveProperty('origin');
+    expect(metadata).not.toHaveProperty('domain');
     expect(metadata).not.toHaveProperty('pricingFallback');
+  });
+
+  it("stamps the skill's domain from the skill files", () => {
+    expect(stamp({ skillName: 'hr-ad-distributor' }).domain).toBe('hiring');
   });
 
   it('prices an llm_generation row on the server', () => {

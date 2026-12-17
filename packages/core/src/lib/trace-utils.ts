@@ -9,11 +9,7 @@
  * @returns The normalized project name (e.g., "tech-lead-stack")
  */
 export function normalizeProjectName(name: string | undefined | null): string {
-  if (
-    !name ||
-    typeof name !== 'string' ||
-    ['unknown', 'global', 'all', ''].includes(name.toLowerCase().trim())
-  ) {
+  if (!hasProjectName(name)) {
     return 'tech-lead-stack';
   }
 
@@ -37,6 +33,21 @@ export function normalizeProjectName(name: string | undefined | null): string {
     .replace(/-(mcp|analytics|llms|bridge|code-review)$/, '')
     .replace(/[^a-z0-9]+/g, '-') // Convert spaces and special chars to dashes
     .replace(/^-|-$/g, ''); // Trim the single leading/trailing dash (runs were collapsed above; `-+$` is quadratic)
+}
+
+// Values that name no project. normalizeProjectName maps them to the default project.
+const NO_PROJECT_NAMES = ['unknown', 'global', 'all', ''];
+
+function hasProjectName(name: string | undefined | null): name is string {
+  return typeof name === 'string' && !NO_PROJECT_NAMES.includes(name.toLowerCase().trim());
+}
+
+/**
+ * The normalised project name for a stored event, or null when the caller named none.
+ * Never the default project, so an event without a project is not charged to it.
+ */
+export function projectNameOrNull(name: string | undefined | null): string | null {
+  return hasProjectName(name) ? normalizeProjectName(name) : null;
 }
 
 /**

@@ -179,7 +179,8 @@ the sender, decides who and where:
 | Field                 | Set by the server to                                                                                                                                                   |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `actorType`           | `AGENT`, always                                                                                                                                                        |
-| `origin`              | `mcp` (rows the dashboard writes itself will carry `web`)                                                                                                              |
+| `origin`              | `mcp` (rows the dashboard writes itself carry `web`)                                                                                                                   |
+| `domain`              | the skill's domain (`eng`, `shared`, `product`, `hiring`) from its frontmatter; none when the row is not a skill                                                       |
 | `userId`, `userEmail` | the token's user                                                                                                                                                       |
 | `apiTokenId`          | the token, so every row it sent can be found                                                                                                                           |
 | `projectName`         | the sender's project name if you can access that project; any other name is kept in `claimedProjectName`, which no project's dashboards read; no name gives no project |

@@ -48,6 +48,7 @@ const row = (overrides: Partial<Row>): Row => ({
   claimedProjectName: null,
   mcpMethod: null,
   invokedBy: null,
+  domain: null,
   ...overrides,
 });
 

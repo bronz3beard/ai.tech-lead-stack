@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import type { IngestEvent, McpMethod } from '@zenithfoundry/tech-lead-stack/ingest-event';
 import { buildEventData } from '@zenithfoundry/tech-lead-stack/telemetry-service';
-import { normalizeProjectName } from '@zenithfoundry/tech-lead-stack/trace-utils';
+import { projectNameOrNull } from '@zenithfoundry/tech-lead-stack/trace-utils';
 
 // POST /api/events: the row the server writes for one event an agent sent. The
 // body's schema is shared with the sender (IngestEventSchema in core). Who sent it
@@ -27,6 +27,7 @@ export function invokedByFor({ mcpMethod, claimedUser }: { mcpMethod: McpMethod;
 const SERVER_METADATA_KEYS = [
   'actorType',
   'origin',
+  'domain',
   'environment',
   'userId',
   'userEmail',
@@ -37,10 +38,6 @@ const SERVER_METADATA_KEYS = [
   'llmCall',
 ];
 
-// normalizeProjectName maps these to the default project; an event without a real
-// project name must not be charged to it.
-const NO_PROJECT = ['', 'unknown', 'global', 'all'];
-
 /**
  * The project an event counts for: the sender's project name only when it is one of
  * the user's projects. Any other name goes to `claimedProjectName`, which no project
@@ -50,10 +47,9 @@ export function resolveIngestProject(
   claimed: string | undefined,
   accessibleProjects: ReadonlySet<string>,
 ): { projectName: string | null; claimedProjectName: string | null } {
-  if (claimed === undefined || NO_PROJECT.includes(claimed.trim().toLowerCase())) {
-    return { projectName: null, claimedProjectName: null };
-  }
-  const normalized = normalizeProjectName(claimed);
+  // An event without a real project name is not charged to the default project.
+  const normalized = projectNameOrNull(claimed);
+  if (normalized === null) return { projectName: null, claimedProjectName: null };
   return accessibleProjects.has(normalized)
     ? { projectName: normalized, claimedProjectName: null }
     : { projectName: null, claimedProjectName: normalized };

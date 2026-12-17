@@ -1,4 +1,5 @@
 import { createAgentTools } from '@zenithfoundry/tech-lead-stack/ai/agent-tools';
+import { getProjectAccessFilter } from '@/lib/access';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 import { telemetryService } from '@zenithfoundry/tech-lead-stack/telemetry-service';
@@ -128,6 +129,15 @@ export async function POST(req: Request) {
       });
     }
 
+    // The body names the project; its events count for it only if the user can access it.
+    const project =
+      typeof projectName === 'string' && projectName.trim()
+        ? await prisma.project.findFirst({
+            where: { AND: [{ name: projectName }, getProjectAccessFilter(session.user)] },
+            select: { name: true },
+          })
+        : null;
+
     // Resolve model and provider via canonical initializeModel utility
     // This handles DB keys -> .env fallbacks.
     const aiProvider = await initializeModel(user);
@@ -198,7 +208,7 @@ export async function POST(req: Request) {
                       .recordEvent({
                         skillName: call.toolName,
                         kind: 'tool_call',
-                        projectName: projectName ?? 'Skill Assistant',
+                        projectName: project?.name,
                         model: (aiProvider as any).modelId,
                         agent: 'Skill Assistant',
                         duration,
