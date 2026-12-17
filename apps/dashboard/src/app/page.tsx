@@ -37,6 +37,7 @@ const EMPTY_SUMMARY: AdoptionSummary = {
   actorSplit: { human: 0, agent: 0, unknown: 0 },
   topSkills: [],
   dailySkillLoads: [],
+  dailyActivity: [],
 };
 
 async function loadSelectableProjects(

@@ -50,6 +50,8 @@ export interface AdoptionSummary {
   actorSplit: ActorSplit;
   topSkills: CountPoint[];
   dailySkillLoads: CountPoint[];
+  /** Skill loads and LLM calls per day. */
+  dailyActivity: CountPoint[];
 }
 
 export interface SpendSummary {
@@ -98,11 +100,16 @@ async function countDistinct(
   return groups.length;
 }
 
+/** Activity is skill loads and LLM calls; tool calls and loop markers are parts of that work. */
+const ACTIVITY: Prisma.AnalyticsEventWhereInput = {
+  kind: { in: ['skill_invocation', 'llm_generation'] },
+};
+
 export async function getAdoptionSummary(filter: AggregateFilter): Promise<AdoptionSummary> {
-  const activity = aggregateWhere(filter, { kind: { in: ['skill_invocation', 'llm_generation'] } });
+  const activity = aggregateWhere(filter, ACTIVITY);
   const skillLoads = aggregateWhere(filter, { kind: 'skill_invocation' });
 
-  const [byKind, byActor, topSkills, sessions, projects, people, loadTimes] = await Promise.all([
+  const [byKind, byActor, topSkills, sessions, projects, people, activityTimes] = await Promise.all([
     prisma.analyticsEvent.groupBy({ by: ['kind'], where: activity, _count: { _all: true } }),
     prisma.analyticsEvent.groupBy({ by: ['actorType'], where: activity, _count: { _all: true } }),
     prisma.analyticsEvent.groupBy({
@@ -116,8 +123,8 @@ export async function getAdoptionSummary(filter: AggregateFilter): Promise<Adopt
     countDistinct(activity, 'projectName'),
     countDistinct(activity, 'userId'),
     prisma.analyticsEvent.findMany({
-      where: aggregateWhere(seriesWhere(filter), { kind: 'skill_invocation' }),
-      select: { createdAt: true },
+      where: aggregateWhere(seriesWhere(filter), ACTIVITY),
+      select: { createdAt: true, kind: true },
     }),
   ]);
 
@@ -132,7 +139,13 @@ export async function getAdoptionSummary(filter: AggregateFilter): Promise<Adopt
     actorSplit: splitActors(byActor.map((g) => ({ actorType: g.actorType, count: g._count._all }))),
     topSkills: topSkills.map((g) => ({ name: g.skillName ?? 'unknown', total: g._count.skillName })),
     dailySkillLoads: bucketSum(
-      loadTimes.map((r) => ({ at: r.createdAt, value: 1 })),
+      activityTimes
+        .filter((r) => r.kind === 'skill_invocation')
+        .map((r) => ({ at: r.createdAt, value: 1 })),
+      utcDay
+    ),
+    dailyActivity: bucketSum(
+      activityTimes.map((r) => ({ at: r.createdAt, value: 1 })),
       utcDay
     ),
   };
