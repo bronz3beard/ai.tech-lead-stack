@@ -270,8 +270,15 @@ they still arrive as its own user and token, and `apiTokenId` finds them.
 
 ### Reading the usage dashboard
 
-`/dashboard` (signed in) and the public home page read only the columns the
-server stamped, never a sender's metadata.
+`/dashboard` (signed in) and the public home page count every event in view, in
+the database; no card is computed from a sample of loaded rows. Each card states
+its period, "All time" or the dates you picked; the activity timeline covers the
+last 90 days unless you pick dates.
+
+The filters and the actor rule read only columns the server stamped. Two cards
+also read fields the sender wrote in `metadata`: Analysis Steps per Run
+(`totalSteps`, `intentPhase`) and the rework count in Cost & Time by Phase
+(`passed`).
 
 **Filters.** A bar above the cards narrows the tiles, charts, tables and spend
 on `/dashboard`, and the totals on the home page. Each filter is a URL

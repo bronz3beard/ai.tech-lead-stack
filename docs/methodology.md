@@ -153,7 +153,8 @@ excluded from the dashboards.
 
 The public home page shows adoption only (no spend). Spend, per-provider and
 per-project breakdowns are on `/dashboard`, behind sign-in, scoped to the
-projects you can access. Each card states its source and window.
+projects you can access. Each card states its source and period, and counts
+every event in that period in the database, not a sample of loaded rows.
 
 Every view counts only events in a project. An event with no project (it named
 none, or named one its user cannot access) never adds to a project's numbers:
