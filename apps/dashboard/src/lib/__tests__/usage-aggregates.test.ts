@@ -1,13 +1,36 @@
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 import { OUTSIDE_PROJECTS } from '../analytics-service';
-import { countUnverified, getOutsideGroups } from '../usage-aggregates';
+import { countUnverified, getAdoptionSummary, getOutsideGroups } from '../usage-aggregates';
 
 jest.mock('@zenithfoundry/tech-lead-stack/db', () => ({
-  prisma: { analyticsEvent: { groupBy: jest.fn(), count: jest.fn() } },
+  prisma: { analyticsEvent: { groupBy: jest.fn(), count: jest.fn(), findMany: jest.fn() } },
 }));
 
 const groupBy = prisma.analyticsEvent.groupBy as unknown as jest.Mock;
 const count = prisma.analyticsEvent.count as unknown as jest.Mock;
+const findMany = prisma.analyticsEvent.findMany as unknown as jest.Mock;
+
+describe('getAdoptionSummary series', () => {
+  it('counts skill loads and LLM calls per day from every row in the window, not a loaded sample', async () => {
+    groupBy.mockResolvedValue([]);
+    findMany.mockResolvedValue([
+      { createdAt: new Date('2026-12-01T09:00:00Z'), kind: 'skill_invocation' },
+      { createdAt: new Date('2026-12-01T10:00:00Z'), kind: 'llm_generation' },
+      { createdAt: new Date('2026-12-02T10:00:00Z'), kind: 'llm_generation' },
+    ]);
+
+    const summary = await getAdoptionSummary({ scope: null });
+
+    const query = findMany.mock.calls[0][0];
+    expect(query.take).toBeUndefined();
+    expect(query.where.AND[1]).toEqual({ kind: { in: ['skill_invocation', 'llm_generation'] } });
+    expect(summary.dailySkillLoads).toEqual([{ name: '2026-12-01', total: 1 }]);
+    expect(summary.dailyActivity).toEqual([
+      { name: '2026-12-01', total: 2 },
+      { name: '2026-12-02', total: 1 },
+    ]);
+  });
+});
 
 describe('countUnverified', () => {
   it('counts unverified runs within the view and its filters, so a filter to your own runs gives none', async () => {

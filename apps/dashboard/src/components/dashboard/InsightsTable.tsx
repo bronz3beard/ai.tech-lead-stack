@@ -9,14 +9,15 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Tooltip } from '@/components/ui/tooltip';
-import { useMemo } from 'react';
-import type { TraceData } from '@/lib/analytics-service';
-import { isSkillTrace, normalizeSkillName } from '@zenithfoundry/tech-lead-stack/trace-utils';
+import type { SkillRow } from '@/lib/skill-table';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 
-/** `traces` arrive already narrowed by the dashboard's filter bar (actor, origin, domain...). */
-export function InsightsTable({ traces }: { traces: TraceData[] }) {
+/**
+ * `rows` are summed in the database over every event in view, already narrowed by
+ * the dashboard's filter bar (actor, origin, domain...). This only formats them.
+ */
+export function InsightsTable({ rows }: { rows: SkillRow[] }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const skillHref = (skill: string) => {
@@ -25,103 +26,10 @@ export function InsightsTable({ traces }: { traces: TraceData[] }) {
     return `${pathname}?${params.toString()}`;
   };
 
-  const tableData = useMemo(() => {
-
-    const skillStats: Record<
-      string,
-      {
-        executions: number;
-        totalDuration: number;
-        errors: number;
-        tokenCost: number;
-        tokenUsage: number;
-        isLlmSkill: boolean;
-        hasPricingFallback: boolean;
-        models: Set<string>;
-        agents: Set<string>;
-      }
-    > = {};
-
-    for (const trace of traces) {
-      let rawSkillName = 'unknown';
-      if (trace.name && trace.name.startsWith('skill:')) {
-        rawSkillName = trace.name.replace('skill:', '');
-      } else if (
-        trace.name === 'skill_execution' &&
-        typeof trace.metadata?.skillName === 'string'
-      ) {
-        rawSkillName = trace.metadata.skillName;
-      } else if (trace.name) {
-        rawSkillName = trace.name;
-      }
-
-      const skillName = normalizeSkillName(rawSkillName);
-
-      // Secondary filter to ignore skeletal skill traces
-      if (isSkillTrace(trace.name, skillName)) continue;
-
-      if (!skillStats[skillName]) {
-        skillStats[skillName] = {
-          executions: 0,
-          totalDuration: 0,
-          errors: 0,
-          tokenCost: 0,
-          tokenUsage: 0,
-          isLlmSkill: false,
-          hasPricingFallback: false,
-          models: new Set<string>(),
-          agents: new Set<string>(),
-        };
-      }
-
-      skillStats[skillName].executions += 1;
-
-      // Accumulate duration if available
-      if (typeof trace.duration === 'number') {
-        skillStats[skillName].totalDuration += trace.duration;
-      } else if (typeof trace.metadata?.duration === 'number') {
-        skillStats[skillName].totalDuration += trace.metadata.duration;
-      }
-
-      // Check for errors
-      if (trace.metadata?.error || trace.status === 'ERROR') {
-        skillStats[skillName].errors += 1;
-      }
-
-      // Check for totalCost from the trace
-      if (typeof trace.totalCost === 'number') {
-        skillStats[skillName].tokenCost += trace.totalCost;
-      }
-
-      // Accumulate tokens
-      if (typeof trace.totalTokens === 'number') {
-        skillStats[skillName].tokenUsage += trace.totalTokens;
-      }
-
-      // Rows written before `kind` existed fall back to the old metadata flag.
-      const isLlmCall = trace.kind
-        ? trace.kind === 'llm_generation'
-        : trace.metadata?.llmCall !== false;
-      if (isLlmCall) {
-        skillStats[skillName].isLlmSkill = true;
-      }
-
-      if (trace.metadata?.pricingFallback) {
-        skillStats[skillName].hasPricingFallback = true;
-      }
-
-      if (isLlmCall && trace.model && trace.model !== 'unknown') {
-        skillStats[skillName].models.add(trace.model);
-      }
-      if (trace.agent && trace.agent !== 'unknown') {
-        skillStats[skillName].agents.add(trace.agent);
-      }
-    }
-
-    return Object.entries(skillStats)
-      .map(([name, stats]) => {
+  const tableData = rows.map((stats) => {
+        const { name } = stats;
         const avgDurationValue =
-          stats.executions > 0 ? stats.totalDuration / stats.executions : 0;
+          stats.executions > 0 ? stats.totalDurationSec / stats.executions : 0;
 
         const formattedDuration =
           avgDurationValue > 0
@@ -135,15 +43,13 @@ export function InsightsTable({ traces }: { traces: TraceData[] }) {
             ? ((1 - stats.errors / stats.executions) * 100).toFixed(1)
             : '100.0';
 
-        const normalizedName = name.toLowerCase();
-
         // Cost logic
-        const perRunCost = stats.executions > 0 ? stats.tokenCost / stats.executions : 0;
-        const totalCost = stats.tokenCost;
+        const perRunCost = stats.executions > 0 ? stats.totalCostUsd / stats.executions : 0;
+        const totalCost = stats.totalCostUsd;
 
         // Token logic
-        const perRunTokens = stats.executions > 0 ? stats.tokenUsage / stats.executions : 0;
-        const totalTokens = stats.tokenUsage;
+        const perRunTokens = stats.executions > 0 ? stats.totalTokens / stats.executions : 0;
+        const totalTokens = stats.totalTokens;
 
         const displayPerRunCost = `$${perRunCost.toFixed(4)}`;
         const displayTotalCost = `$${totalCost.toFixed(4)}`;
@@ -151,7 +57,7 @@ export function InsightsTable({ traces }: { traces: TraceData[] }) {
         const displayPerRunTokens = `${Math.round(perRunTokens).toLocaleString()}`;
         const displayTotalTokens = `${Math.round(totalTokens).toLocaleString()}`;
 
-        const modelList = Array.from(stats.models).sort().join(', ') || 'unknown';
+        const modelList = stats.models.join(', ') || 'unknown';
         const isModelTruncated = modelList.length > 55;
         const displayModel = isModelTruncated 
           ? `${modelList.substring(0, 52)}...` 
@@ -172,9 +78,7 @@ export function InsightsTable({ traces }: { traces: TraceData[] }) {
           avgDuration: formattedDuration,
           accuracy: `${accuracy}%`,
         };
-      })
-      .sort((a, b) => b.executions - a.executions); // sort by executions descending
-  }, [traces]);
+  });
 
   return (
     <div>

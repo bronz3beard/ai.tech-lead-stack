@@ -497,9 +497,10 @@ who sent it (actor `AGENT`, origin `mcp`, the token's user, the token) and
 whether a user or an agent started the work (`invokedBy`, from the MCP method;
 see [Who started the work](docs/web-app.md#who-started-the-work)). Each event
 has a `kind`; only `llm_generation` events carry a cost. The Metrics dashboard
-reads those events and reflexion runs with grouped queries. It counts only
-events in a project, lists events with no project in their own view, and filters
-by actor, origin, who started the work, domain and skill (see
+reads those events and reflexion runs with grouped queries, so every card counts
+every event in view, with no row limit. It counts only events in a project,
+lists events with no project in their own view, and filters by actor, origin,
+who started the work, domain and skill (see
 [Reading the usage dashboard](docs/web-app.md#reading-the-usage-dashboard)). See
 [docs/methodology.md](docs/methodology.md#analytics) for what each kind means.
 
@@ -520,7 +521,7 @@ flowchart LR
   mcpcalls -->|"records events"| client
   client -.->|"POST with the agent token<br/>only with URL + token"| ingest
   ingest -->|"stamps actor, user, project,<br/>invokedBy · writes AnalyticsEvent"| db
-  metrics -->|"reads AnalyticsEvent and ReflexionRun<br/>in a project, or the outside view<br/>filters: actor · origin · started by · domain · skill"| db
+  metrics -->|"counts every AnalyticsEvent in view, in the database<br/>(and reads ReflexionRun)<br/>in a project, or the outside view<br/>filters: actor · origin · started by · domain · skill"| db
 
   click telemetry "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/packages/core/src/lib/telemetry-service.ts"
   click client "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/packages/core/src/mcp-server/event-client.ts"

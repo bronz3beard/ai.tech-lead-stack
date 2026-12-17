@@ -41,25 +41,8 @@ export type AnalyticsAccessScope = {
   projectNames: string[];
 } | null;
 
-/** Rows getAnalytics returns when no limit is given. The dashboard labels its window with this. */
-export const DEFAULT_ANALYTICS_LIMIT = 1000;
-
-/** Timeframe values getAnalytics applies; anything else is ignored. */
+/** Timeframe values buildAnalyticsWhere applies; anything else is ignored. */
 export const TIMEFRAME_PRESETS = ['1yr', '6mo', '3mo', '1mo', 'week', 'day', 'today'];
-
-/**
- * The dashboard's `limit` URL parameter is a row count (`20`, `all`) or a
- * timeframe preset (`week`, `1yr`). Only digits are a count.
- */
-export function parseLimitParam(param: string | undefined): {
-  limit: number | undefined;
-  timeframe: string | undefined;
-} {
-  if (!param) return { limit: undefined, timeframe: undefined };
-  if (param === 'all') return { limit: -1, timeframe: undefined };
-  if (/^\d+$/.test(param)) return { limit: Number(param), timeframe: undefined };
-  return { limit: undefined, timeframe: param };
-}
 
 /** Resolves what a signed-in user may read: unrestricted for admins, else own + accessible projects. */
 export async function resolveAnalyticsScope(user: {
@@ -187,92 +170,4 @@ export function buildAnalyticsWhere(input: {
   and.push(...usageFilterWhere(input.filter ?? {}));
 
   return { AND: and };
-}
-
-type AnalyticsEventRow = Prisma.AnalyticsEventGetPayload<object>;
-
-/** Maps a stored row to the shape the dashboard renders. */
-export function toTraceData(event: AnalyticsEventRow): TraceData {
-  const metadata = (event.metadata as Record<string, unknown> | null) ?? {};
-  const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
-
-  return {
-    id: event.id,
-    name: event.skillName || 'unnamed-trace',
-    timestamp: event.createdAt.toISOString(),
-    // A real grouping key, never the per-row trace id.
-    sessionId: event.sessionId ?? str(metadata.chatId) ?? event.loopRunId ?? undefined,
-    // The server-stamped column only: null means no project, never a guess.
-    projectName: event.projectName,
-    model: event.model || 'unknown',
-    agent: event.agent || 'unknown',
-    duration: event.duration ?? undefined,
-    status: event.status ?? undefined,
-    metadata,
-    totalCost: event.totalCost ?? 0,
-    totalTokens: event.totalTokens ?? 0,
-    inputTokens: event.promptTokens ?? 0,
-    outputTokens: event.completionTokens ?? 0,
-    actorType: event.actorType,
-    autonomy: event.autonomy,
-    loopRunId: event.loopRunId,
-    loopPhase: event.loopPhase,
-    teamRole: event.teamRole,
-    kind: event.kind,
-    provider: event.provider,
-    costIsEstimate: event.costIsEstimate,
-    cacheReadTokens: event.cacheReadTokens ?? 0,
-  };
-}
-
-export async function getAnalytics(filters: {
-  /** Required: pass `null` only for admins/superusers. */
-  scope: AnalyticsAccessScope;
-  userId?: string;
-  userEmail?: string;
-  timeframe?: string;
-  /** Explicit date-picker range; takes precedence over `timeframe`. */
-  dateRange?: DateRange;
-  projectName?: string;
-  filter?: UsageFilter;
-  outside?: boolean;
-  limit?: number;
-}): Promise<TraceData[]> {
-  let resolvedUserId = filters.userId;
-
-  // If we have an email but no CUID, try to find the user to get the CUID
-  // This ensures we can match standard userId fields in AnalyticsEvent
-  if (filters.userEmail && !resolvedUserId) {
-    const user = await prisma.user.findUnique({
-      where: { email: filters.userEmail },
-      select: { id: true },
-    });
-    if (user) resolvedUserId = user.id;
-  }
-
-  const where = buildAnalyticsWhere({
-    scope: filters.scope,
-    user: { userId: resolvedUserId, userEmail: filters.userEmail },
-    projectName: filters.projectName,
-    timeframe: filters.timeframe,
-    dateRange: filters.dateRange,
-    filter: filters.filter,
-    outside: filters.outside,
-  });
-
-  try {
-    const events = await prisma.analyticsEvent.findMany({
-      where,
-      orderBy: { createdAt: 'desc' },
-      take: filters.limit === -1 ? undefined : filters.limit || DEFAULT_ANALYTICS_LIMIT, // -1 for all
-    });
-
-    return events.map(toTraceData);
-  } catch (error) {
-    console.error(
-      '[AnalyticsService] Error fetching events from database:',
-      error
-    );
-    return [];
-  }
 }

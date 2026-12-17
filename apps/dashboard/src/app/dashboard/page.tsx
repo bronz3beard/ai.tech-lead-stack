@@ -2,16 +2,18 @@ import { DashboardContent } from '@/components/dashboard/DashboardContent';
 import { getProjectAccessFilter } from '@/lib/access';
 import { loadAiImpact } from '@/lib/ai-impact-loader';
 import { loadAristotleMetrics } from '@/lib/aristotle/metrics-loader';
-import {
-  DEFAULT_ANALYTICS_LIMIT,
-  getAnalytics,
-  parseLimitParam,
-  resolveAnalyticsScope,
-  TIMEFRAME_PRESETS,
-} from '@/lib/analytics-service';
+import { resolveAnalyticsScope, TIMEFRAME_PRESETS } from '@/lib/analytics-service';
 import { authOptions } from '@/lib/auth';
 import { DateRange, describeDateRange, parseDateRange } from '@/lib/date-range';
-import { countUnverified, getOutsideGroups, getSpendSummary } from '@/lib/usage-aggregates';
+import {
+  countUnverified,
+  DEFAULT_SERIES_DAYS,
+  getAdoptionSummary,
+  getOutsideGroups,
+  getSpendSummary,
+} from '@/lib/usage-aggregates';
+import { getPhaseCosts, getStepMetrics } from '@/lib/loop-aggregates';
+import { getSkillTable } from '@/lib/skill-table';
 import { parseUsageFilter, USAGE_FILTER_OPTIONS } from '@/lib/usage-filter';
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 import { getServerSession } from 'next-auth';
@@ -21,6 +23,10 @@ import { loadAgenticHealth } from './agentic-health-loader';
 
 /** URL params are untrusted input; anything that fails validation is ignored. */
 const DashboardSearchParamsSchema = z.object({
+  /**
+   * A timeframe preset (`week`, `1yr`); any other value is ignored. Row counts here
+   * (`20`, `all`) came from the old limit selector: every card now counts every row.
+   */
   limit: z.string().trim().max(10).optional(),
   from: z.string().trim().max(10).optional(),
   to: z.string().trim().max(10).optional(),
@@ -35,41 +41,19 @@ export type DashboardSearchParams = Record<
   string | string[] | undefined
 >;
 
-/** Describes the rows getAnalytics returns for these inputs, so each card can state its window. */
-function describeWindow({
-  limit,
-  timeframe,
-  dateRange,
-}: {
-  limit: number | undefined;
-  timeframe: string | undefined;
-  dateRange: DateRange;
-}): string {
-  const cap = limit && !Number.isNaN(limit) ? limit : DEFAULT_ANALYTICS_LIMIT;
-  const rows =
-    limit === -1 ? 'All runs' : `Latest ${cap.toLocaleString()} runs`;
-  // Mirrors getAnalytics: an explicit date range replaces the timeframe preset.
-  const preset =
-    timeframe && TIMEFRAME_PRESETS.includes(timeframe)
-      ? `timeframe '${timeframe}'`
-      : undefined;
-  const period = describeDateRange(dateRange) ?? preset;
-  return period ? `${rows}, ${period}` : rows;
-}
-
-/** The spend panel aggregates every row in the window, so only the period is described. */
-function describeSpendWindow({
+/** The picked period (a date range or timeframe preset), or undefined when none is picked. */
+function describePeriod({
   timeframe,
   dateRange,
 }: {
   timeframe: string | undefined;
   dateRange: DateRange;
-}): string {
+}): string | undefined {
   const preset =
     timeframe && TIMEFRAME_PRESETS.includes(timeframe)
       ? `timeframe '${timeframe}'`
       : undefined;
-  return describeDateRange(dateRange) ?? preset ?? 'All time';
+  return describeDateRange(dateRange) ?? preset;
 }
 
 export default async function DashboardPage({
@@ -102,7 +86,8 @@ export default async function DashboardPage({
   const project = outside ? undefined : projectParam;
   const dateRange = parseDateRange({ from, to });
   const filterByUser = view === 'me';
-  const { limit: parsedLimit, timeframe } = parseLimitParam(limit);
+  // Anything but a preset is ignored by buildAnalyticsWhere and describePeriod.
+  const timeframe = limit;
 
   const accessUser = {
     id: resolvedUserId,
@@ -110,18 +95,6 @@ export default async function DashboardPage({
     email: user?.email,
   };
   const scope = await resolveAnalyticsScope(accessUser);
-
-  const traces = await getAnalytics({
-    scope,
-    userId: filterByUser ? resolvedUserId : undefined,
-    userEmail: filterByUser ? userEmail : undefined,
-    timeframe: timeframe,
-    dateRange,
-    projectName: project,
-    filter: usageFilter,
-    outside,
-    limit: parsedLimit,
-  });
 
   // Fetch only projects the user is authorized to see
   const authorizedProjects = await prisma.project.findMany({
@@ -143,11 +116,18 @@ export default async function DashboardPage({
     dateRange,
     filter: usageFilter,
   };
-  const [agenticHealth, spend, outsideGroups, unverifiedRuns, aiImpact, aristotle] = await Promise.all([
+  // Every card below counts every row in the view, in the database; none reads a loaded sample.
+  const viewFilter = { ...aggregateFilter, projectName: project, outside };
+  const period = describePeriod({ timeframe, dateRange });
+  const [agenticHealth, adoption, skillRows, phaseCosts, stepMetrics, spend, outsideGroups, unverifiedRuns, aiImpact, aristotle] = await Promise.all([
     loadAgenticHealth({ projectId: project }, accessUser, scope),
-    getSpendSummary({ ...aggregateFilter, projectName: project, outside }),
+    getAdoptionSummary(viewFilter),
+    getSkillTable(viewFilter),
+    getPhaseCosts(viewFilter),
+    getStepMetrics(viewFilter),
+    getSpendSummary(viewFilter),
     getOutsideGroups(aggregateFilter),
-    countUnverified({ ...aggregateFilter, projectName: project, outside }),
+    countUnverified(viewFilter),
     singleProject
       ? loadAiImpact({
           user: accessUser,
@@ -163,14 +143,17 @@ export default async function DashboardPage({
 
   return (
     <DashboardContent
-      traces={traces}
       projects={projects}
       agenticHealth={agenticHealth}
-      dataWindow={describeWindow({ limit: parsedLimit, timeframe, dateRange })}
+      adoption={adoption}
+      skillRows={skillRows}
+      phaseCosts={phaseCosts}
+      stepMetrics={stepMetrics}
       spend={spend}
       aiImpact={aiImpact}
       aristotle={aristotle}
-      spendScopeLabel={describeSpendWindow({ timeframe, dateRange })}
+      period={period ?? 'All time'}
+      seriesPeriod={period ?? `Last ${DEFAULT_SERIES_DAYS} days`}
       usageFilter={usageFilter}
       usageFilterOptions={USAGE_FILTER_OPTIONS}
       outside={outside}
