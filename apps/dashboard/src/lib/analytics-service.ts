@@ -3,13 +3,14 @@ import type { Prisma } from '@prisma/client';
 import { getProjectAccessFilter } from './access';
 import type { DateRange } from './date-range';
 import { normalizeProjectName } from '@zenithfoundry/tech-lead-stack/trace-utils';
+import { usageFilterWhere, type UsageFilter } from './usage-filter';
 
 export interface TraceData {
   id: string;
   name: string;
   timestamp: string;
   sessionId?: string;
-  projectName: string;
+  projectName: string | null;
   model: string;
   agent: string;
   duration?: number;
@@ -117,9 +118,18 @@ export const NOT_TEST_ROWS: Prisma.AnalyticsEventWhereInput = {
 };
 
 /**
+ * Every view counts only events in a project by default. An event has no project
+ * when it named none, or named one its user cannot access (kept in
+ * claimedProjectName); those show only in the outside view, never in a project's numbers.
+ */
+export const IN_A_PROJECT: Prisma.AnalyticsEventWhereInput = { projectName: { not: null } };
+export const OUTSIDE_PROJECTS: Prisma.AnalyticsEventWhereInput = { projectName: null };
+
+/**
  * Builds the AnalyticsEvent where-clause. Pure, so the access rules are unit-tested.
- * Every condition is AND-ed: no test rows, access scope, "my activity", project,
- * and time window. The test-row filter is here so every reader applies it.
+ * Every condition is AND-ed: no test rows, in a project (or outside, on request),
+ * access scope, "my activity", project, time window and drill-down. The test-row
+ * and project filters are here so every reader applies them.
  */
 export function buildAnalyticsWhere(input: {
   scope: AnalyticsAccessScope;
@@ -128,9 +138,16 @@ export function buildAnalyticsWhere(input: {
   projectName?: string;
   timeframe?: string;
   dateRange?: DateRange;
+  /** Drill-down: actor, origin, who started it, domain, skill. */
+  filter?: UsageFilter;
+  /** Only the events with no project (the outside view). */
+  outside?: boolean;
   now?: Date;
 }): Prisma.AnalyticsEventWhereInput {
-  const and: Prisma.AnalyticsEventWhereInput[] = [NOT_TEST_ROWS];
+  const and: Prisma.AnalyticsEventWhereInput[] = [
+    NOT_TEST_ROWS,
+    input.outside ? OUTSIDE_PROJECTS : IN_A_PROJECT,
+  ];
 
   if (input.scope) {
     and.push({
@@ -167,6 +184,8 @@ export function buildAnalyticsWhere(input: {
     if (start) and.push({ createdAt: { gte: start } });
   }
 
+  and.push(...usageFilterWhere(input.filter ?? {}));
+
   return { AND: and };
 }
 
@@ -177,20 +196,14 @@ export function toTraceData(event: AnalyticsEventRow): TraceData {
   const metadata = (event.metadata as Record<string, unknown> | null) ?? {};
   const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
 
-  // Attribution Fallback Hierarchy: root projectName -> metadata.projectName -> metadata.projectId -> fallback
-  const projectName =
-    event.projectName ||
-    str(metadata.projectName) ||
-    str(metadata.projectId) ||
-    'tech-lead-stack';
-
   return {
     id: event.id,
     name: event.skillName || 'unnamed-trace',
     timestamp: event.createdAt.toISOString(),
     // A real grouping key, never the per-row trace id.
     sessionId: event.sessionId ?? str(metadata.chatId) ?? event.loopRunId ?? undefined,
-    projectName,
+    // The server-stamped column only: null means no project, never a guess.
+    projectName: event.projectName,
     model: event.model || 'unknown',
     agent: event.agent || 'unknown',
     duration: event.duration ?? undefined,
@@ -221,6 +234,8 @@ export async function getAnalytics(filters: {
   /** Explicit date-picker range; takes precedence over `timeframe`. */
   dateRange?: DateRange;
   projectName?: string;
+  filter?: UsageFilter;
+  outside?: boolean;
   limit?: number;
 }): Promise<TraceData[]> {
   let resolvedUserId = filters.userId;
@@ -241,6 +256,8 @@ export async function getAnalytics(filters: {
     projectName: filters.projectName,
     timeframe: filters.timeframe,
     dateRange: filters.dateRange,
+    filter: filters.filter,
+    outside: filters.outside,
   });
 
   try {
