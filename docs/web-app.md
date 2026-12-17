@@ -12,7 +12,7 @@ copy-paste IDE prompt; only the IDE/MCP surface edits code.
 | `/signin`                          | Sign in (GitHub, or email and password)                |
 | `/register`                        | Email sign-up for PM, designer or QA                   |
 | `/chat`                            | Read-only advisory interface                           |
-| `/dashboard`                       | Agentic Health telemetry                               |
+| `/dashboard`                       | Usage, spend and agentic health metrics                |
 | `/reflexion`                       | Web frontend for the Reflexion loop                    |
 | `/skills/roles`                    | Role definitions                                       |
 | `/skills/solutioning`              | Collaborative solutioning interface                    |
@@ -214,7 +214,9 @@ turns that into `invokedBy`:
 
 `unverified` is never counted as `user`. It comes from editors that do not show
 MCP prompts as slash commands, so their `/tls:` command is a file that asks the
-agent to call `get_skills`.
+agent to call `get_skills`. When runs in view are `unverified`, `/dashboard`
+shows a note naming these editors and why (see
+[Reading the usage dashboard](#reading-the-usage-dashboard)).
 
 The MCP server serves every editor-eligible skill as a prompt. A prompt returns
 the launcher's steps and the skill together, and tells the agent the skill is
@@ -265,6 +267,42 @@ sequenceDiagram
 The method is read by the MCP server on your machine, not by the dashboard. An
 agent that can run shell commands and read your token could post its own events;
 they still arrive as its own user and token, and `apiTokenId` finds them.
+
+### Reading the usage dashboard
+
+`/dashboard` (signed in) and the public home page read only the columns the
+server stamped, never a sender's metadata.
+
+**Filters.** A bar above the cards narrows the tiles, charts, tables and spend
+on `/dashboard`, and the totals on the home page. Each filter is a URL
+parameter, so a filtered view can be shared and reloaded; an invalid value is
+ignored and the other filters still apply. Agentic health is not filtered.
+
+| Filter     | Parameter   | Values                                                           | Column      |
+| ---------- | ----------- | ---------------------------------------------------------------- | ----------- |
+| Run by     | `actor`     | `human`, `agent`, `unknown` (no actor recorded)                  | `actorType` |
+| Came from  | `origin`    | `web` (this dashboard), `mcp` (an editor's agent token)          | `origin`    |
+| Started by | `startedBy` | `user`, `agent`, `unverified`                                    | `invokedBy` |
+| Domain     | `domain`    | the domains skills declare: `eng`, `hiring`, `product`, `shared` | `domain`    |
+| Skill      | `skill`     | a skill name; click one in the trace table to set it             | `skillName` |
+
+**Who ran it.** One rule, in `apps/dashboard/src/lib/actor.ts`, classifies every
+row for every card: `HUMAN` is a person, `AGENT` an agent, anything else "not
+recorded". The "Run by an Agent" tile is agent ÷ (person + agent); its caption
+counts the rows with no recorded actor, which it leaves out rather than guess.
+
+**Events outside your projects.** Every view counts only events in a project. An
+event with no project named none (the Aristotle page, a chat with no project
+picked) or named a project its user cannot access, which the server keeps in
+`claimedProjectName`. Below the filters, `/dashboard` says how many such events
+are in view and what they cost, with a link to `?outside=1`. That view shows
+only those events in every card, plus a table grouped by claimed project, origin
+and domain.
+
+**Unverified runs.** When runs in view are `unverified`, a note names the
+editors that cannot prove you picked the command (the `unverified or agent` rows
+in the table above) and why, with a link that filters to those runs. A test
+fails if the note and that table list different editors.
 
 ## Aristotle: the page for one skill
 
