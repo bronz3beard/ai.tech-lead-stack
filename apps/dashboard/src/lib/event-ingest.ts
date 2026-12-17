@@ -16,7 +16,8 @@ export { IngestEventSchema } from '@zenithfoundry/tech-lead-stack/ingest-event';
  * `unverified`: a tool call that a launcher file says a person started, which no
  * one can check. `agent`: any other tool call.
  */
-export type InvokedBy = 'user' | 'agent' | 'unverified';
+export const INVOKED_BY = ['user', 'agent', 'unverified'] as const;
+export type InvokedBy = (typeof INVOKED_BY)[number];
 
 export function invokedByFor({ mcpMethod, claimedUser }: { mcpMethod: McpMethod; claimedUser?: boolean }): InvokedBy {
   if (mcpMethod === 'prompts/get') return 'user';
