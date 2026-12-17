@@ -57,6 +57,8 @@ export async function POST(req: Request) {
 
 
     let revisionCounter = state.revision;
+    // Waited for before the response, so the host does not cut the writes off.
+    const telemetryWrites: Promise<unknown>[] = [];
     const result = await resumeReflexion(
       runner,
       state,
@@ -70,20 +72,22 @@ export async function POST(req: Request) {
       },
       (e) => {
         if ('revision' in e) revisionCounter = e.revision;
-        telemetryService
-          .recordEvent(
-            reflexionStepTelemetry({
-              event: e,
-              loopRunId: run.id,
-              revision: revisionCounter,
-              intentPhase: state.intentPhase,
-              criticDegraded: runner.wasDegraded(),
-              userEmail: user.email ?? undefined,
-            })
-          )
-          .catch(() => {});
+        telemetryWrites.push(
+          telemetryService
+            .recordEvent(
+              reflexionStepTelemetry({
+                event: e,
+                loopRunId: run.id,
+                revision: revisionCounter,
+                intentPhase: state.intentPhase,
+                criticDegraded: runner.wasDegraded(),
+                userEmail: user.email ?? undefined,
+              })
+            )
+            .catch(() => {})
+        );
       }
-    );
+    ).finally(() => Promise.all(telemetryWrites));
 
     if (result.interview && result.interview.questions.length > 0) {
       return NextResponse.json({

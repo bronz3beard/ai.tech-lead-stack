@@ -286,7 +286,8 @@ export async function POST(req: Request) {
             data: { updatedAt: new Date() },
           });
 
-          telemetryService
+          // Awaited: an unawaited write can be cut off when the response ends.
+          await telemetryService
             .recordEvent({
               skillName: ARISTOTLE_SKILL_NAME,
               kind: 'llm_generation',
@@ -340,7 +341,7 @@ export async function POST(req: Request) {
           const message = getErrorMessage(err);
           console.error('[aristotle] Reply failed:', message);
 
-          telemetryService
+          await telemetryService
             .recordEvent({
               skillName: ARISTOTLE_SKILL_NAME,
               kind: 'llm_generation',
