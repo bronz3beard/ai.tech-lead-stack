@@ -40,6 +40,10 @@ jest.mock('@/components/ui/chart', () => ({
   LineChart: () => <div data-testid="line-chart" />,
 }));
 
+jest.mock('@/components/dashboard/UsageFilterBar', () => ({
+  UsageFilterBar: ({ values }: any) => <div data-testid="usage-filter-bar" data-values={JSON.stringify(values)} />,
+}));
+
 jest.mock('@/components/dashboard/DashboardDisclaimer', () => ({
   DashboardDisclaimer: () => <div data-testid="disclaimer" />,
 }));
@@ -76,6 +80,21 @@ describe('PublicDashboard Page Component', () => {
     expect(getByText('75%')).toBeInTheDocument(); // 900 agent of 1,200
   });
 
+  it('leaves rows with no recorded actor out of the agent share and says how many', async () => {
+    (getServerSession as jest.Mock).mockResolvedValue(null);
+    (getAdoptionSummary as jest.Mock).mockResolvedValue({
+      skillsLoaded: 0, llmCalls: 0, sessions: 0, projects: 0, people: 0,
+      actorSplit: { human: 0, agent: 0, unknown: 40 },
+      topSkills: [], dailySkillLoads: [],
+    });
+
+    const ui = await PublicDashboard({ searchParams: Promise.resolve({}) });
+    const { getByText } = render(ui);
+
+    expect(getByText('–')).toBeInTheDocument();
+    expect(getByText(/40 with no recorded actor left out/)).toBeInTheDocument();
+  });
+
   it('never shows spend on the public page', async () => {
     (getServerSession as jest.Mock).mockResolvedValue(null);
 
@@ -93,7 +112,7 @@ describe('PublicDashboard Page Component', () => {
     });
     const { queryByTestId } = render(ui);
 
-    expect(getAdoptionSummary).toHaveBeenCalledWith({ scope: null, projectName: undefined });
+    expect(getAdoptionSummary).toHaveBeenCalledWith({ scope: null, projectName: undefined, filter: {} });
     expect(queryByTestId('project-select')).toBeNull();
     expect(prisma.project.findMany).not.toHaveBeenCalled();
   });
@@ -106,7 +125,20 @@ describe('PublicDashboard Page Component', () => {
 
     await PublicDashboard({ searchParams: Promise.resolve({ projectId: 'alpha-project' }) });
 
-    expect(getAdoptionSummary).toHaveBeenCalledWith({ scope: null, projectName: 'alpha-project' });
+    expect(getAdoptionSummary).toHaveBeenCalledWith({ scope: null, projectName: 'alpha-project', filter: {} });
+  });
+
+  it('applies the drill-down filters from the URL, dropping invalid ones', async () => {
+    (getServerSession as jest.Mock).mockResolvedValue(null);
+
+    const ui = await PublicDashboard({
+      searchParams: Promise.resolve({ origin: 'mcp', startedBy: 'user', domain: 'not-a-domain' }),
+    });
+    const { getByTestId } = render(ui);
+
+    const filter = { origin: 'mcp', startedBy: 'user' };
+    expect(getAdoptionSummary).toHaveBeenCalledWith({ scope: null, projectName: undefined, filter });
+    expect(getByTestId('usage-filter-bar')).toHaveAttribute('data-values', JSON.stringify(filter));
   });
 
   it('shows the aggregate when the summary query fails', async () => {
