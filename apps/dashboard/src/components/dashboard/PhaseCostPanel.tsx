@@ -14,48 +14,10 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import type { TraceData } from '@/lib/analytics-service';
+import type { PhaseCost } from '@/lib/loop-aggregates';
 
-interface PhaseCostPanelProps {
-  traces: TraceData[];
-}
-
-export function PhaseCostPanel({ traces }: PhaseCostPanelProps) {
-  // Aggregate by phase
-  const phaseMap: Record<
-    string,
-    { cost: number; tokens: number; runs: Set<string>; reworkLoops: number }
-  > = {};
-
-  traces.forEach((t) => {
-    const phase = t.loopPhase || 'unknown';
-    if (!phaseMap[phase]) {
-      phaseMap[phase] = { cost: 0, tokens: 0, runs: new Set(), reworkLoops: 0 };
-    }
-    
-    phaseMap[phase].cost += t.totalCost || 0;
-    phaseMap[phase].tokens += t.totalTokens || 0;
-    
-    if (t.loopRunId) {
-       phaseMap[phase].runs.add(t.loopRunId);
-       // Check if this was a critique that required rework
-       if (t.metadata?.score !== undefined && t.metadata?.passed === false) {
-           phaseMap[phase].reworkLoops += 1;
-       }
-    }
-  });
-
-  const phaseData = Object.entries(phaseMap)
-    .filter(([phase]) => phase !== 'unknown') // filter out non-loop events
-    .map(([phase, data]) => ({
-      phase,
-      cost: data.cost,
-      tokens: data.tokens,
-      reworkLoops: data.reworkLoops, // We can refine this if we want unique loops per run
-      totalRuns: data.runs.size,
-    }))
-    .sort((a, b) => b.cost - a.cost);
-
+/** `phases` are summed in the database over every loop event in view. */
+export function PhaseCostPanel({ phases: phaseData }: { phases: PhaseCost[] }) {
   if (phaseData.length === 0) {
     return (
       <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xl shadow-2xl overflow-hidden">

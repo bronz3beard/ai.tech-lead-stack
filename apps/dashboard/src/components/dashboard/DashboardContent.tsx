@@ -4,21 +4,18 @@ import type { AgenticHealthSummary } from '@/app/dashboard/agentic-health-loader
 import { DashboardDisclaimer } from '@/components/dashboard/DashboardDisclaimer';
 import { DateRangePicker } from '@/components/dashboard/DateRangePicker';
 import { InsightsTable } from '@/components/dashboard/InsightsTable';
-import { LimitSelector } from '@/components/dashboard/LimitSelector';
 import { ProjectSelector } from '@/components/dashboard/ProjectSelector';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { BarChart, LineChart } from '@/components/ui/chart';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { agentShare, splitActors, unknownActorNote } from '@/lib/actor';
+import { agentShare, unknownActorNote } from '@/lib/actor';
 import type { AiImpactResult } from '@/lib/ai-impact-loader';
 import type { AristotleMetricsReport } from '@/lib/aristotle/metrics-loader';
-import type { TraceData } from '@/lib/analytics-service';
-import { computeStepMetrics } from '@/lib/step-metrics';
-import { bucketSum, utcDay } from '@/lib/time-buckets';
-import type { OutsideGroup, SpendSummary } from '@/lib/usage-aggregates';
+import type { PhaseCost } from '@/lib/loop-aggregates';
+import type { SkillRow } from '@/lib/skill-table';
+import type { AdoptionSummary, OutsideGroup, SpendSummary } from '@/lib/usage-aggregates';
 import type { UsageFilter } from '@/lib/usage-filter';
-import { isSkillTrace } from '@zenithfoundry/tech-lead-stack/trace-utils';
 import { Globe, SlidersHorizontal, User } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useMemo, useState } from 'react';
@@ -28,18 +25,21 @@ import { AristotlePanel } from './AristotlePanel';
 import { OutsideProjectsPanel } from './OutsideProjectsPanel';
 import { PhaseCostPanel } from './PhaseCostPanel';
 import { SpendPanel } from './SpendPanel';
-import { StepAnalyticsTable } from './StepAnalyticsTable';
+import { StepAnalyticsTable, type StepMetric } from './StepAnalyticsTable';
 import { UnverifiedEditorsBanner } from './UnverifiedEditorsBanner';
 import { UsageFilterBar, type UsageFilterOptions } from './UsageFilterBar';
 
 export function DashboardContent({
-  traces,
   projects,
   titlePrefix,
   agenticHealth,
-  dataWindow,
+  adoption,
+  skillRows,
+  phaseCosts,
+  stepMetrics,
   spend,
-  spendScopeLabel,
+  period,
+  seriesPeriod,
   aiImpact,
   aristotle,
   usageFilter,
@@ -48,21 +48,28 @@ export function DashboardContent({
   outsideGroups,
   unverifiedRuns,
 }: {
-  traces: TraceData[];
   projects: { id: string; name: string; ownerId: string | null }[];
   titlePrefix: string;
   agenticHealth?: AgenticHealthSummary;
-  /** Which rows were loaded, e.g. "Latest 1,000 runs". */
-  dataWindow: string;
-  /** Aggregated in the database over the whole date range, not limited to the loaded rows. */
+  /** Tiles, top skills and timeline, counted in the database over every row in view. */
+  adoption: AdoptionSummary;
+  /** Per-skill totals, summed in the database over every row in view. */
+  skillRows: SkillRow[];
+  /** Reflexion cost per engine phase, summed in the database over every row in view. */
+  phaseCosts: PhaseCost[];
+  /** Analysis steps per run, over every event in view that carries a step count. */
+  stepMetrics: StepMetric[];
+  /** Aggregated in the database over the whole date range. */
   spend: SpendSummary;
-  /** Describes the spend window, e.g. "All time" or a date range. */
-  spendScopeLabel: string;
+  /** The period every total covers, e.g. "All time" or a date range. */
+  period: string;
+  /** The period the daily series covers; with no dates picked, the last 90 days. */
+  seriesPeriod: string;
   /** BETA AI-vs-not comparison; only loaded when a single project is selected. */
   aiImpact?: AiImpactResult;
   /** Aristotle skill numbers for every user; only loaded for an admin. */
   aristotle?: AristotleMetricsReport;
-  /** Drill-down already applied on the server to the traces and spend. */
+  /** Drill-down already applied on the server to every card but agentic health. */
   usageFilter: UsageFilter;
   usageFilterOptions: UsageFilterOptions;
   /** True: every card shows only events with no project. */
@@ -71,14 +78,14 @@ export function DashboardContent({
   /** Runs in view whose start a command file claimed for a person (invokedBy unverified). */
   unverifiedRuns: number;
 }) {
-  // Every card reads the TLS Postgres store, the single source of truth for telemetry.
-  const scopeLabel = `Source: TLS store · ${dataWindow}`;
+  // Every card reads the TLS Postgres store, the single source of truth for telemetry,
+  // and counts every row in view there; none is computed from a loaded sample.
+  const totalsLabel = `Source: TLS store · ${period}`;
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
   const selectedProject = searchParams.get('project') || 'all';
-  const currentLimit = searchParams.get('limit') || 'all';
   const fromDate = searchParams.get('from') || '';
   const toDate = searchParams.get('to') || '';
   const currentView = searchParams.get('view') || 'global';
@@ -86,11 +93,10 @@ export function DashboardContent({
   // Draft state — changes here do NOT trigger navigation until Apply is clicked
   const [draftFrom, setDraftFrom] = useState(fromDate);
   const [draftTo, setDraftTo] = useState(toDate);
-  const [draftLimit, setDraftLimit] = useState(currentLimit);
 
   const handleApplyFilters = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    updateFilters({ from: draftFrom, to: draftTo, limit: draftLimit });
+    updateFilters({ from: draftFrom, to: draftTo });
   };
 
   const updateFilters = useCallback(
@@ -112,43 +118,8 @@ export function DashboardContent({
     return projects.map((p) => p.name).sort();
   }, [projects]);
 
-  // `traces` is already scoped to the selected project by the server
-  // (buildAnalyticsWhere normalises the name); a second client filter on the
-  // raw name dropped every row of projects named with spaces, `_` or `.`.
-  const metrics = useMemo(() => {
-    // Work = skill loads + LLM calls; tool calls and loop markers are parts of that work.
-    const work = traces.filter(
-      (t) =>
-        (t.kind === 'skill_invocation' || t.kind === 'llm_generation') &&
-        !isSkillTrace(t.name, t.name)
-    );
-    const skillLoads = work.filter((t) => t.kind === 'skill_invocation');
-    const llmCalls = work.filter((t) => t.kind === 'llm_generation').length;
-    const sessions = new Set(work.map((t) => t.sessionId).filter(Boolean)).size;
-    const actors = splitActors(work.map((t) => ({ actorType: t.actorType, count: 1 })));
-
-    const skillCounts: Record<string, number> = {};
-    for (const t of skillLoads)
-      skillCounts[t.name] = (skillCounts[t.name] || 0) + 1;
-    const topSkills = Object.entries(skillCounts)
-      .map(([name, total]) => ({ name, total }))
-      .sort((a, b) => b.total - a.total)
-      .slice(0, 5);
-
-    return {
-      skillLoads: skillLoads.length,
-      llmCalls,
-      sessions,
-      actors,
-      agentShare: agentShare(actors),
-      topSkills,
-      tracesByTime: bucketSum(
-        work.map((t) => ({ at: new Date(t.timestamp), value: 1 })),
-        utcDay
-      ),
-      stepMetrics: computeStepMetrics(traces),
-    };
-  }, [traces]);
+  const actors = adoption.actorSplit;
+  const share = agentShare(actors);
 
   const displayTitle = outside
     ? 'Events outside your projects'
@@ -214,16 +185,6 @@ export function DashboardContent({
                 className="gap-3"
               />
 
-              <div className="flex flex-col w-full">
-                <label className="text-[10px] uppercase tracking-wider text-muted-foreground font-bold mb-1 ml-1">
-                  Limit
-                </label>
-                <LimitSelector
-                  limit={draftLimit}
-                  onSelectLimit={setDraftLimit}
-                />
-              </div>
-
               <div className="flex flex-col justify-end pb-0.5 w-full">
                 <Button type="submit" size="lg" className="h-10 gap-2 px-5">
                   <SlidersHorizontal className="h-4 w-4" />
@@ -266,27 +227,27 @@ export function DashboardContent({
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           <StatTile
             title="Skills Loaded"
-            value={metrics.skillLoads.toLocaleString()}
+            value={adoption.skillsLoaded.toLocaleString()}
             detail="Skill files served to agents and chat"
-            scopeLabel={scopeLabel}
+            scopeLabel={totalsLabel}
           />
           <StatTile
             title="Sessions"
-            value={metrics.sessions.toLocaleString()}
+            value={adoption.sessions.toLocaleString()}
             detail="Distinct chat, loop and agent sessions"
-            scopeLabel={scopeLabel}
+            scopeLabel={totalsLabel}
           />
           <StatTile
             title="LLM Calls"
-            value={metrics.llmCalls.toLocaleString()}
+            value={adoption.llmCalls.toLocaleString()}
             detail="Chat answers and reflexion phases this stack paid for"
-            scopeLabel={scopeLabel}
+            scopeLabel={totalsLabel}
           />
           <StatTile
             title="Run by an Agent"
-            value={metrics.agentShare === null ? '–' : `${(metrics.agentShare * 100).toFixed(1)}%`}
-            detail={`${metrics.actors.agent.toLocaleString()} agent of ${(metrics.actors.agent + metrics.actors.human).toLocaleString()} skill loads and LLM calls${unknownActorNote(metrics.actors.unknown)}`}
-            scopeLabel={scopeLabel}
+            value={share === null ? '–' : `${(share * 100).toFixed(1)}%`}
+            detail={`${actors.agent.toLocaleString()} agent of ${(actors.agent + actors.human).toLocaleString()} skill loads and LLM calls${unknownActorNote(actors.unknown)}`}
+            scopeLabel={totalsLabel}
           />
         </div>
 
@@ -296,10 +257,10 @@ export function DashboardContent({
               <CardTitle className="text-lg font-semibold">
                 Most Used Skills
               </CardTitle>
-              <p className="text-sm text-muted">{scopeLabel}</p>
+              <p className="text-sm text-muted">{totalsLabel}</p>
             </CardHeader>
             <CardContent className="pl-2 pb-6">
-              <BarChart data={metrics.topSkills} />
+              <BarChart data={adoption.topSkills.slice(0, 5)} />
             </CardContent>
           </Card>
 
@@ -309,11 +270,11 @@ export function DashboardContent({
                 Activity Timeline
               </CardTitle>
               <p className="text-base text-muted">
-                Skill loads and LLM calls per day (UTC). {scopeLabel}
+                Skill loads and LLM calls per day (UTC). Source: TLS store · {seriesPeriod}
               </p>
             </CardHeader>
             <CardContent className="pl-2 pb-6">
-              <LineChart data={metrics.tracesByTime} />
+              <LineChart data={adoption.dailyActivity} />
             </CardContent>
           </Card>
 
@@ -324,11 +285,11 @@ export function DashboardContent({
               </CardTitle>
               <p className="text-sm text-muted">
                 Granular performance and token cost metrics for each execution.{' '}
-                {scopeLabel}
+                {totalsLabel}
               </p>
             </CardHeader>
             <CardContent className="p-0">
-              <InsightsTable traces={traces} />
+              <InsightsTable rows={skillRows} />
             </CardContent>
           </Card>
         </div>
@@ -340,17 +301,17 @@ export function DashboardContent({
             </CardTitle>
             <p className="text-sm text-muted">
               Reflexion runs count once at their final revision; each web-chat
-              analysis turn is one run. {scopeLabel}
+              analysis turn is one run. {totalsLabel}
             </p>
           </CardHeader>
           <CardContent>
-            <StepAnalyticsTable metrics={metrics.stepMetrics} />
+            <StepAnalyticsTable metrics={stepMetrics} />
           </CardContent>
         </Card>
 
-        <PhaseCostPanel traces={traces} />
+        <PhaseCostPanel phases={phaseCosts} />
 
-        <SpendPanel spend={spend} scopeLabel={spendScopeLabel} />
+        <SpendPanel spend={spend} scopeLabel={period} />
 
         {aiImpact && <AiImpactPanel result={aiImpact} />}
 
