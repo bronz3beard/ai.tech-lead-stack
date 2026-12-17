@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 import { buildAnalyticsWhere, type AnalyticsAccessScope } from '@/lib/analytics-service';
 import { utcWeekStart } from '@/lib/time-buckets';
+import { classifyActor } from '@/lib/actor';
 import {
   autonomousWorkRatio,
   autonomyDepth,
@@ -106,7 +107,7 @@ export async function loadAgenticHealth(
       weeklyBuckets[key] = { total: 0, agent: 0 };
     }
     weeklyBuckets[key].total++;
-    if (event.actorType === 'AGENT') {
+    if (classifyActor(event.actorType) === 'agent') {
       weeklyBuckets[key].agent++;
     }
   }
