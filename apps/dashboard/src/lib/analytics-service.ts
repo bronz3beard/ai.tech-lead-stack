@@ -109,9 +109,18 @@ export const IN_A_PROJECT: Prisma.AnalyticsEventWhereInput = { projectName: { no
 export const OUTSIDE_PROJECTS: Prisma.AnalyticsEventWhereInput = { projectName: null };
 
 /**
+ * Only rows the server stamped count. The server sets `origin` (web or mcp) on
+ * every row it writes, so a row without one came from a client that wrote to the
+ * database itself and chose its own actor, user and project: nothing in it can be
+ * checked. Those rows are shown only as a separate count, never in a number.
+ */
+export const SERVER_STAMPED: Prisma.AnalyticsEventWhereInput = { origin: { not: null } };
+export const UNSTAMPED: Prisma.AnalyticsEventWhereInput = { origin: null };
+
+/**
  * Builds the AnalyticsEvent where-clause. Pure, so the access rules are unit-tested.
  * Every condition is AND-ed: no test rows, in a project (or outside, on request),
- * access scope, "my activity", project, time window and drill-down. The test-row
+ * server-stamped (or only the unstamped rows, on request), access scope, "my activity", project, time window and drill-down. The test-row
  * and project filters are here so every reader applies them.
  */
 export function buildAnalyticsWhere(input: {
@@ -125,11 +134,14 @@ export function buildAnalyticsWhere(input: {
   filter?: UsageFilter;
   /** Only the events with no project (the outside view). */
   outside?: boolean;
+  /** Only the rows the server did not stamp, for the "not counted" line. */
+  unstamped?: boolean;
   now?: Date;
 }): Prisma.AnalyticsEventWhereInput {
   const and: Prisma.AnalyticsEventWhereInput[] = [
     NOT_TEST_ROWS,
     input.outside ? OUTSIDE_PROJECTS : IN_A_PROJECT,
+    input.unstamped ? UNSTAMPED : SERVER_STAMPED,
   ];
 
   if (input.scope) {
