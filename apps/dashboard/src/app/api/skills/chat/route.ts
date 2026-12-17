@@ -208,6 +208,8 @@ export async function POST(req: Request) {
                       .recordEvent({
                         skillName: call.toolName,
                         kind: 'tool_call',
+                        // A signed-in person drives this chat, as in the other web chats.
+                        actorType: 'HUMAN',
                         projectName: project?.name,
                         model: (aiProvider as any).modelId,
                         agent: 'Skill Assistant',

@@ -10,12 +10,14 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { BarChart, LineChart } from '@/components/ui/chart';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { agentShare, splitActors, unknownActorNote } from '@/lib/actor';
 import type { AiImpactResult } from '@/lib/ai-impact-loader';
 import type { AristotleMetricsReport } from '@/lib/aristotle/metrics-loader';
 import type { TraceData } from '@/lib/analytics-service';
 import { computeStepMetrics } from '@/lib/step-metrics';
 import { bucketSum, utcDay } from '@/lib/time-buckets';
-import type { SpendSummary } from '@/lib/usage-aggregates';
+import type { OutsideGroup, SpendSummary } from '@/lib/usage-aggregates';
+import type { UsageFilter } from '@/lib/usage-filter';
 import { isSkillTrace } from '@zenithfoundry/tech-lead-stack/trace-utils';
 import { Globe, SlidersHorizontal, User } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -23,9 +25,12 @@ import { useCallback, useMemo, useState } from 'react';
 import { AgenticHealthSection } from './AgenticHealthSection';
 import { AiImpactPanel } from './AiImpactPanel';
 import { AristotlePanel } from './AristotlePanel';
+import { OutsideProjectsPanel } from './OutsideProjectsPanel';
 import { PhaseCostPanel } from './PhaseCostPanel';
 import { SpendPanel } from './SpendPanel';
 import { StepAnalyticsTable } from './StepAnalyticsTable';
+import { UnverifiedEditorsBanner } from './UnverifiedEditorsBanner';
+import { UsageFilterBar, type UsageFilterOptions } from './UsageFilterBar';
 
 export function DashboardContent({
   traces,
@@ -37,6 +42,11 @@ export function DashboardContent({
   spendScopeLabel,
   aiImpact,
   aristotle,
+  usageFilter,
+  usageFilterOptions,
+  outside,
+  outsideGroups,
+  unverifiedRuns,
 }: {
   traces: TraceData[];
   projects: { id: string; name: string; ownerId: string | null }[];
@@ -52,6 +62,14 @@ export function DashboardContent({
   aiImpact?: AiImpactResult;
   /** Aristotle skill numbers for every user; only loaded for an admin. */
   aristotle?: AristotleMetricsReport;
+  /** Drill-down already applied on the server to the traces and spend. */
+  usageFilter: UsageFilter;
+  usageFilterOptions: UsageFilterOptions;
+  /** True: every card shows only events with no project. */
+  outside: boolean;
+  outsideGroups: OutsideGroup[];
+  /** Runs in view whose start a command file claimed for a person (invokedBy unverified). */
+  unverifiedRuns: number;
 }) {
   // Every card reads the TLS Postgres store, the single source of truth for telemetry.
   const scopeLabel = `Source: TLS store · ${dataWindow}`;
@@ -107,7 +125,7 @@ export function DashboardContent({
     const skillLoads = work.filter((t) => t.kind === 'skill_invocation');
     const llmCalls = work.filter((t) => t.kind === 'llm_generation').length;
     const sessions = new Set(work.map((t) => t.sessionId).filter(Boolean)).size;
-    const agentWork = work.filter((t) => t.actorType === 'AGENT').length;
+    const actors = splitActors(work.map((t) => ({ actorType: t.actorType, count: 1 })));
 
     const skillCounts: Record<string, number> = {};
     for (const t of skillLoads)
@@ -121,8 +139,8 @@ export function DashboardContent({
       skillLoads: skillLoads.length,
       llmCalls,
       sessions,
-      workTotal: work.length,
-      agentShare: work.length > 0 ? agentWork / work.length : 0,
+      actors,
+      agentShare: agentShare(actors),
       topSkills,
       tracesByTime: bucketSum(
         work.map((t) => ({ at: new Date(t.timestamp), value: 1 })),
@@ -132,8 +150,9 @@ export function DashboardContent({
     };
   }, [traces]);
 
-  const displayTitle =
-    !selectedProject || selectedProject === 'all'
+  const displayTitle = outside
+    ? 'Events outside your projects'
+    : !selectedProject || selectedProject === 'all'
       ? 'All Projects'
       : selectedProject;
 
@@ -233,6 +252,17 @@ export function DashboardContent({
           </div>
         </div>
 
+        <div className="flex flex-col gap-2 bg-card/40 border border-border/60 rounded-xl px-4 py-3">
+          <UsageFilterBar options={usageFilterOptions} values={usageFilter} />
+          <p className="text-xs text-muted-foreground ml-1">
+            Narrows the tiles, charts, tables and spend below. Agentic health is not filtered.
+          </p>
+        </div>
+
+        <UnverifiedEditorsBanner count={unverifiedRuns} />
+
+        <OutsideProjectsPanel groups={outsideGroups} outside={outside} />
+
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           <StatTile
             title="Skills Loaded"
@@ -253,9 +283,9 @@ export function DashboardContent({
             scopeLabel={scopeLabel}
           />
           <StatTile
-            title="Agent-Initiated"
-            value={`${(metrics.agentShare * 100).toFixed(1)}%`}
-            detail={`Agent ÷ ${metrics.workTotal.toLocaleString()} skill loads and LLM calls`}
+            title="Run by an Agent"
+            value={metrics.agentShare === null ? '–' : `${(metrics.agentShare * 100).toFixed(1)}%`}
+            detail={`${metrics.actors.agent.toLocaleString()} agent of ${(metrics.actors.agent + metrics.actors.human).toLocaleString()} skill loads and LLM calls${unknownActorNote(metrics.actors.unknown)}`}
             scopeLabel={scopeLabel}
           />
         </div>

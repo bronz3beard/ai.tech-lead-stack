@@ -1,4 +1,5 @@
 import { AnalyticsEvent, ReflexionRun } from '@prisma/client';
+import { classifyActor } from './actor';
 
 export type EvaluatorHealthState =
   | 'NODDING_LOOP'
@@ -24,7 +25,7 @@ export interface ConvergenceMetrics {
  */
 export function autonomousWorkRatio(events: AnalyticsEvent[]): number {
   if (events.length === 0) return 0;
-  const agentCount = events.filter((e) => e.actorType === 'AGENT').length;
+  const agentCount = events.filter((e) => classifyActor(e.actorType) === 'agent').length;
   return agentCount / events.length;
 }
 
@@ -34,7 +35,7 @@ export function autonomousWorkRatio(events: AnalyticsEvent[]): number {
  * Source: docs/designs/2026-07-08-agentic-dev-team-design.md section WS-6
  */
 export function autonomyDepth(events: AnalyticsEvent[]): number {
-  const agentEvents = events.filter((e) => e.actorType === 'AGENT');
+  const agentEvents = events.filter((e) => classifyActor(e.actorType) === 'agent');
   if (agentEvents.length === 0) return 0;
   const autonomousCount = agentEvents.filter(
     (e) => e.autonomy === 'AUTONOMOUS'

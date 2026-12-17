@@ -1,6 +1,8 @@
 import {
   buildAnalyticsWhere,
+  IN_A_PROJECT,
   NOT_TEST_ROWS,
+  OUTSIDE_PROJECTS,
   parseLimitParam,
   toTraceData,
 } from '../analytics-service';
@@ -54,7 +56,7 @@ const row = (overrides: Partial<Row>): Row => ({
 
 describe('buildAnalyticsWhere', () => {
   it('applies no access restriction for an unrestricted (admin) scope', () => {
-    expect(buildAnalyticsWhere({ scope: null })).toEqual({ AND: [NOT_TEST_ROWS] });
+    expect(buildAnalyticsWhere({ scope: null })).toEqual({ AND: [NOT_TEST_ROWS, IN_A_PROJECT] });
   });
 
   it('always excludes rows written by test runs, for every reader', () => {
@@ -75,6 +77,7 @@ describe('buildAnalyticsWhere', () => {
     expect(where).toEqual({
       AND: [
         NOT_TEST_ROWS,
+        IN_A_PROJECT,
         {
           OR: [
             { userId: 'u1' },
@@ -90,7 +93,7 @@ describe('buildAnalyticsWhere', () => {
       scope: { userId: 'u1', projectNames: [] },
     });
 
-    expect(where).toEqual({ AND: [NOT_TEST_ROWS, { OR: [{ userId: 'u1' }] }] });
+    expect(where).toEqual({ AND: [NOT_TEST_ROWS, IN_A_PROJECT, { OR: [{ userId: 'u1' }] }] });
   });
 
   it('keeps the access clause when a project outside the scope is requested', () => {
@@ -116,13 +119,41 @@ describe('buildAnalyticsWhere', () => {
       dateRange: { from },
     });
 
-    expect(where).toEqual({ AND: [NOT_TEST_ROWS, { createdAt: { gte: from } }] });
+    expect(where).toEqual({ AND: [NOT_TEST_ROWS, IN_A_PROJECT, { createdAt: { gte: from } }] });
   });
 
   it('ignores an unknown timeframe', () => {
     expect(buildAnalyticsWhere({ scope: null, timeframe: 'forever' })).toEqual({
-      AND: [NOT_TEST_ROWS],
+      AND: [NOT_TEST_ROWS, IN_A_PROJECT],
     });
+  });
+
+  it('hides events with no project by default, so they never count toward project metrics', () => {
+    expect(IN_A_PROJECT).toEqual({ projectName: { not: null } });
+    expect(buildAnalyticsWhere({ scope: null, timeframe: 'week' }).AND).toContainEqual(IN_A_PROJECT);
+  });
+
+  it('shows only events with no project in the outside view, still within the access scope', () => {
+    const where = buildAnalyticsWhere({
+      scope: { userId: 'u1', projectNames: ['alpha'] },
+      outside: true,
+    });
+    expect(OUTSIDE_PROJECTS).toEqual({ projectName: null });
+    expect(where.AND).toContainEqual(OUTSIDE_PROJECTS);
+    expect(where.AND).not.toContainEqual(IN_A_PROJECT);
+    expect(where.AND).toContainEqual({ OR: [{ userId: 'u1' }, { projectName: { in: ['alpha'] } }] });
+  });
+});
+
+describe('buildAnalyticsWhere with a usage filter', () => {
+  it('AND-s the drill-down after the access scope, so it can only narrow', () => {
+    const where = buildAnalyticsWhere({
+      scope: { userId: 'u1', projectNames: [] },
+      filter: { origin: 'mcp' },
+    });
+    expect(where.AND).toEqual(
+      expect.arrayContaining([{ OR: [{ userId: 'u1' }] }, { origin: 'mcp' }])
+    );
   });
 });
 
@@ -152,6 +183,11 @@ describe('toTraceData', () => {
     expect(toTraceData(row({ metadata: { chatId: 'chat-1' }, loopRunId: 'run-1' })).sessionId).toBe('chat-1');
     expect(toTraceData(row({ loopRunId: 'run-1' })).sessionId).toBe('run-1');
     expect(toTraceData(row({})).sessionId).toBeUndefined();
+  });
+
+  it('leaves an event with no project without one; never a sender\'s metadata or a default project', () => {
+    const trace = toTraceData(row({ projectName: null, metadata: { projectName: 'spoofed', projectId: 'x' } }));
+    expect(trace.projectName).toBeNull();
   });
 
   it('reports a null cost as zero', () => {

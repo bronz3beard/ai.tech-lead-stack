@@ -11,7 +11,8 @@ import {
 } from '@/lib/analytics-service';
 import { authOptions } from '@/lib/auth';
 import { DateRange, describeDateRange, parseDateRange } from '@/lib/date-range';
-import { getSpendSummary } from '@/lib/usage-aggregates';
+import { countUnverified, getOutsideGroups, getSpendSummary } from '@/lib/usage-aggregates';
+import { parseUsageFilter, USAGE_FILTER_OPTIONS } from '@/lib/usage-filter';
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 import { getServerSession } from 'next-auth';
 import { redirect } from 'next/navigation';
@@ -25,6 +26,8 @@ const DashboardSearchParamsSchema = z.object({
   to: z.string().trim().max(10).optional(),
   view: z.enum(['global', 'me']).optional(),
   project: z.string().trim().max(200).optional(),
+  /** `1`: only events with no project (the outside view). */
+  outside: z.literal('1').optional(),
 });
 
 export type DashboardSearchParams = Record<
@@ -88,12 +91,15 @@ export default async function DashboardPage({
   const user = await prisma.user.findUnique({ where: { email: userEmail } });
   const resolvedUserId = user ? user.id : userEmail;
 
-  const parsedParams = DashboardSearchParamsSchema.safeParse(
-    await searchParams
-  );
-  const { limit, view, project, from, to } = parsedParams.success
+  const rawParams = await searchParams;
+  const parsedParams = DashboardSearchParamsSchema.safeParse(rawParams);
+  const usageFilter = parseUsageFilter(rawParams);
+  const { limit, view, project: projectParam, from, to, outside: outsideParam } = parsedParams.success
     ? parsedParams.data
     : {};
+  const outside = outsideParam === '1';
+  // Events outside your projects have no project, so a project choice does not apply there.
+  const project = outside ? undefined : projectParam;
   const dateRange = parseDateRange({ from, to });
   const filterByUser = view === 'me';
   const { limit: parsedLimit, timeframe } = parseLimitParam(limit);
@@ -112,6 +118,8 @@ export default async function DashboardPage({
     timeframe: timeframe,
     dateRange,
     projectName: project,
+    filter: usageFilter,
+    outside,
     limit: parsedLimit,
   });
 
@@ -128,15 +136,18 @@ export default async function DashboardPage({
   }));
 
   const singleProject = project && project !== 'all' ? project : undefined;
-  const [agenticHealth, spend, aiImpact, aristotle] = await Promise.all([
+  const aggregateFilter = {
+    scope,
+    user: filterByUser ? { userId: resolvedUserId, userEmail } : undefined,
+    timeframe,
+    dateRange,
+    filter: usageFilter,
+  };
+  const [agenticHealth, spend, outsideGroups, unverifiedRuns, aiImpact, aristotle] = await Promise.all([
     loadAgenticHealth({ projectId: project }, accessUser, scope),
-    getSpendSummary({
-      scope,
-      user: filterByUser ? { userId: resolvedUserId, userEmail } : undefined,
-      projectName: project,
-      timeframe,
-      dateRange,
-    }),
+    getSpendSummary({ ...aggregateFilter, projectName: project, outside }),
+    getOutsideGroups(aggregateFilter),
+    countUnverified({ ...aggregateFilter, projectName: project, outside }),
     singleProject
       ? loadAiImpact({
           user: accessUser,
@@ -160,6 +171,11 @@ export default async function DashboardPage({
       aiImpact={aiImpact}
       aristotle={aristotle}
       spendScopeLabel={describeSpendWindow({ timeframe, dateRange })}
+      usageFilter={usageFilter}
+      usageFilterOptions={USAGE_FILTER_OPTIONS}
+      outside={outside}
+      outsideGroups={outsideGroups}
+      unverifiedRuns={unverifiedRuns}
       titlePrefix={filterByUser ? 'My Authenticated' : 'Global Telemetry'}
     />
   );

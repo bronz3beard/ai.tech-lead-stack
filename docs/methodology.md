@@ -122,7 +122,7 @@ and capability constraints:
 Every telemetry event ends up in Postgres (`AnalyticsEvent`), the single source
 of truth. There is no external tracing backend. The dashboard writes its own
 rows directly, with origin `web`, the signed-in user, and a project only when
-the user can access it; work with no project is charged to none. Every row's
+the user can access it; work with no project counts toward none. Every row's
 `domain` comes from the skill's frontmatter on the server. The MCP server sends
 its rows to the dashboard's `POST /api/events` with an agent token, and the
 dashboard stamps the user, the actor (`AGENT`), the origin (`mcp`), the project
@@ -154,6 +154,18 @@ excluded from the dashboards.
 The public home page shows adoption only (no spend). Spend, per-provider and
 per-project breakdowns are on `/dashboard`, behind sign-in, scoped to the
 projects you can access. Each card states its source and window.
+
+Every view counts only events in a project. An event with no project (it named
+none, or named one its user cannot access) never adds to a project's numbers:
+`/dashboard` says how many there are and what they cost, and lists them in their
+own view, grouped by the claimed project name, origin and domain. Both pages
+filter by who ran the work (`actorType`), where it came from (`origin`), who
+started it (`invokedBy`), domain and skill; each filter selects on a column the
+server stamped. One rule classifies the actor everywhere: `HUMAN` is a person,
+`AGENT` an agent, and anything else is "not recorded". The agent share is agent
+÷ (person + agent); rows with no recorded actor are left out of it and counted
+beside it, never guessed from metadata. See
+[Reading the usage dashboard](web-app.md#reading-the-usage-dashboard).
 
 ### Beta: task outcomes with AI vs without
 

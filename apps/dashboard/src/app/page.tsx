@@ -1,7 +1,9 @@
 import { DashboardDisclaimer } from '@/components/dashboard/DashboardDisclaimer';
+import { UsageFilterBar } from '@/components/dashboard/UsageFilterBar';
 import { ProjectSelect, type Project } from '@/components/ProjectSelect';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { BarChart, LineChart } from '@/components/ui/chart';
+import { agentShare, unknownActorNote } from '@/lib/actor';
 import { authOptions } from '@/lib/auth';
 import { getProjectAccessFilter } from '@/lib/access';
 import {
@@ -9,6 +11,7 @@ import {
   getAdoptionSummary,
   type AdoptionSummary,
 } from '@/lib/usage-aggregates';
+import { parseUsageFilter, USAGE_FILTER_OPTIONS } from '@/lib/usage-filter';
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 import { normalizeProjectName } from '@zenithfoundry/tech-lead-stack/trace-utils';
 import { getServerSession } from 'next-auth';
@@ -56,8 +59,10 @@ interface PageProps {
 }
 
 export default async function PublicDashboard({ searchParams }: PageProps) {
-  const parsed = SearchParamsSchema.safeParse(await searchParams);
+  const rawParams = await searchParams;
+  const parsed = SearchParamsSchema.safeParse(rawParams);
   const requestedProject = parsed.success ? parsed.data.projectId : undefined;
+  const usageFilter = parseUsageFilter(rawParams);
 
   let session = null;
   try {
@@ -75,13 +80,13 @@ export default async function PublicDashboard({ searchParams }: PageProps) {
 
   let summary = EMPTY_SUMMARY;
   try {
-    summary = await getAdoptionSummary({ scope: null, projectName: selected?.id });
+    summary = await getAdoptionSummary({ scope: null, projectName: selected?.id, filter: usageFilter });
   } catch (error) {
     console.error('[PublicDashboard] Failed to load adoption summary:', error);
   }
 
   const actorTotal = summary.actorSplit.human + summary.actorSplit.agent;
-  const agentShare = actorTotal > 0 ? Math.round((summary.actorSplit.agent / actorTotal) * 100) : 0;
+  const share = agentShare(summary.actorSplit);
 
   return (
     <div className="flex flex-col min-h-full bg-[#0f172a] text-slate-200 p-8 font-sans">
@@ -109,6 +114,8 @@ export default async function PublicDashboard({ searchParams }: PageProps) {
           )}
         </div>
 
+        <UsageFilterBar options={USAGE_FILTER_OPTIONS} values={usageFilter} />
+
         <section aria-label="Adoption totals" className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
           <KPICard
             title="Skills Loaded"
@@ -126,9 +133,9 @@ export default async function PublicDashboard({ searchParams }: PageProps) {
             subtitle={`${summary.people.toLocaleString()} signed-in people`}
           />
           <KPICard
-            title="Agent-Initiated"
-            value={`${agentShare}%`}
-            subtitle={`${summary.actorSplit.agent.toLocaleString()} agent of ${actorTotal.toLocaleString()} skill loads and LLM calls`}
+            title="Run by an Agent"
+            value={share === null ? '–' : `${Math.round(share * 100)}%`}
+            subtitle={`${summary.actorSplit.agent.toLocaleString()} agent of ${actorTotal.toLocaleString()} skill loads and LLM calls${unknownActorNote(summary.actorSplit.unknown)}`}
           />
         </section>
 

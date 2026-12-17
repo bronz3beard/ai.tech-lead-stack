@@ -10,6 +10,9 @@ const DOMAIN_BY_NAME = new Map<string, string>(
   )
 );
 
+/** Every domain a skill declares, sorted; the dashboard's domain filter offers these. */
+export const SKILL_DOMAINS: readonly string[] = [...new Set(surfaces.entries.map((entry) => entry.domain))].sort();
+
 /**
  * The domain (eng, shared, product, hiring) a skill's frontmatter declares, never a
  * sender's claim. Null for anything that is not a skill, such as a tool or a chat turn.
