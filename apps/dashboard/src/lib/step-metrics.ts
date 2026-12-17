@@ -1,5 +1,12 @@
 import type { StepMetric } from '@/components/dashboard/StepAnalyticsTable';
-import type { TraceData } from './analytics-service';
+
+/** The columns step counting reads from one event. */
+export interface StepRow {
+  id: string;
+  name: string;
+  loopRunId?: string | null;
+  metadata?: Record<string, unknown>;
+}
 
 /**
  * Analysis steps per run, grouped by skill and lifecycle phase.
@@ -7,7 +14,7 @@ import type { TraceData } from './analytics-service';
  * loopRunId and the run counts once with its highest step total. A web-chat
  * analysis turn is one event and counts as one run.
  */
-export function computeStepMetrics(traces: TraceData[]): StepMetric[] {
+export function computeStepMetrics(traces: StepRow[]): StepMetric[] {
   const runs = new Map<string, { steps: number; phase: string; skill: string }>();
 
   for (const t of traces) {
