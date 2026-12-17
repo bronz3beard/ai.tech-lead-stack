@@ -59,6 +59,8 @@ describe('TelemetryService', () => {
     await telemetryService.recordEvent({ skillName: 'aristotle', kind: 'llm_generation', duration: 1, status: 'SUCCESS' });
 
     expect(lastData().origin).toBe('web');
+    // A person started every web row, so "Started by: user" includes web work.
+    expect(lastData().invokedBy).toBe('user');
   });
 
   it.each([
