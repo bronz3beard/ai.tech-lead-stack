@@ -54,6 +54,29 @@ describe('TelemetryService', () => {
     });
   });
 
+  // Only the dashboard's own routes call recordEvent; agents send events to POST /api/events.
+  it('stamps every row it writes as written by the dashboard', async () => {
+    await telemetryService.recordEvent({ skillName: 'aristotle', kind: 'llm_generation', duration: 1, status: 'SUCCESS' });
+
+    expect(lastData().origin).toBe('web');
+  });
+
+  it.each([
+    ['hr-ad-distributor', 'hiring'],
+    ['analysis:ask', null],
+  ])('stamps %p with its domain from the skill files: %p', async (skillName, domain) => {
+    await telemetryService.recordEvent({ skillName, kind: 'skill_invocation', duration: 1, status: 'SUCCESS' });
+
+    expect(lastData().domain).toBe(domain);
+  });
+
+  it.each([undefined, 'unknown'])('records no project for %p, never the default project', async (projectName) => {
+    await telemetryService.recordEvent({ skillName: 'aristotle', kind: 'llm_generation', projectName, duration: 1, status: 'SUCCESS' });
+
+    expect(lastData().projectName).toBeNull();
+    expect(lastData().metadata.projectName).toBeNull();
+  });
+
   describe('cost', () => {
     it('records no cost for a skill invocation, whatever its token count', async () => {
       await telemetryService.recordEvent({

@@ -1,7 +1,8 @@
 import type { AnalyticsEvent } from '@prisma/client';
 import { displayLabel } from './labels';
 import { prisma } from './prisma';
-import { normalizeProjectName, normalizeSkillName } from './trace-utils';
+import { skillDomain } from './skills/skill-domain';
+import { normalizeSkillName, projectNameOrNull } from './trace-utils';
 import {
   MODEL_CATALOG,
   modelLocation,
@@ -172,7 +173,7 @@ async function resolveUserId(userEmail?: string): Promise<string | null> {
  * user, project and actor on the same row the dashboard writes.
  */
 export function buildEventData(params: RecordEventParams) {
-  const normalizedProject = normalizeProjectName(params.projectName);
+  const normalizedProject = projectNameOrNull(params.projectName);
   const { validatedModel, validatedAgent, invalidModelValue } = resolveModel(params);
 
   const promptTokens = params.promptTokens ?? 0;
@@ -181,6 +182,7 @@ export function buildEventData(params: RecordEventParams) {
 
   return {
     skillName: normalizeSkillName(params.skillName),
+    domain: skillDomain(params.skillName),
     kind: params.kind,
     projectName: normalizedProject,
     model: displayLabel(validatedModel),
@@ -233,12 +235,15 @@ export class TelemetryService {
 
   /**
    * Records one telemetry event to Postgres, the single source of truth for the dashboards.
+   * Only the dashboard's own routes call this (agents send events to POST /api/events),
+   * so every row it writes has origin 'web'.
    */
   async recordEvent(params: RecordEventParams): Promise<AnalyticsEvent | null> {
     try {
       const eventData = {
         ...buildEventData(params),
         userId: await resolveUserId(params.userEmail),
+        origin: 'web',
       };
       const normalizedSkill = eventData.skillName;
 
