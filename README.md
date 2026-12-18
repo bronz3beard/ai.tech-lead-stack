@@ -172,10 +172,12 @@ flowchart LR
 
 The Reflexion route reads `package.json` and `tsconfig.json` from your linked
 repo for context, then runs the reflexion engine. The engine drafts a plan,
-critiques it and revises it, saving progress to the `ReflexionRun` table after
-each step. Every step is also recorded as telemetry. You get back a plan and an
-IDE prompt to apply yourself. The resume route continues a paused run the same
-way, without reading GitHub.
+critiques it and revises it, saving progress to one `ReflexionRun` row after
+each step, with your user and the project you picked. Every step is also
+recorded as telemetry for that project. You get back a plan and an IDE prompt to
+apply yourself. The resume route reads the project back from the run, so the
+project's model settings still apply and the resumed steps count in the same
+project; it does not read GitHub.
 
 ```mermaid
 flowchart LR
@@ -195,8 +197,8 @@ flowchart LR
   engine -->|"drafts and critiques"| runner
   runner -->|"your saved keys and<br/>models only"| ai
   engine -->|"saves progress"| dbstore
-  dbstore --> db
-  reflexapi -->|"records each step"| telemetry
+  dbstore -->|"one row per run:<br/>user · project · state"| db
+  reflexapi -->|"records each step<br/>with the project"| telemetry
   reflexapi -->|"plan + IDE prompt"| dev
 
   click reflexapi "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/apps/dashboard/src/app/api/orchestrator/reflexion/route.ts"
@@ -443,10 +445,11 @@ never reads the database: the API keys and models come from your local settings
 the other `MODEL_*` variables choosing the models. The keys and models you save
 in the web app are for the web app only. Progress is saved to
 `.reflexion-out/state.json`, or to your OS temp directory when the server runs
-inside another project. Poll `reflexion_status` for the result, and use
-`reflexion_resume` to continue a paused run with the same local settings. Each
-step is sent to the dashboard as telemetry, and your coding agent applies the
-final plan.
+inside another project. The state file keeps the `projectName` the run started
+with. Poll `reflexion_status` for the result, and use `reflexion_resume` to
+continue a paused run with the same local settings and project. Each step is
+sent to the dashboard as telemetry, and your coding agent applies the final
+plan.
 
 ```mermaid
 flowchart LR
@@ -466,8 +469,8 @@ flowchart LR
   env -->|"API keys and MODEL_* models"| runner
   runner -->|"your local keys"| ai
   engine -->|"saves progress"| filestore
-  filestore --> files
-  mcp -->|"records each step"| telemetry
+  filestore -->|"state + projectName"| files
+  mcp -->|"records each step<br/>with the project"| telemetry
   mcp -->|"run id, then status and plan"| agent
 
   click mcp "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/packages/core/src/mcp-server/handlers/reflexion.ts"

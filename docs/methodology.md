@@ -174,6 +174,13 @@ server stamped. One rule classifies the actor everywhere: `HUMAN` is a person,
 are left out of it and counted beside it, never guessed from metadata. See
 [Reading the usage dashboard](web-app.md#reading-the-usage-dashboard).
 
+Agentic Health on `/dashboard` follows the same dates and project. Its rates
+read only the rows the reflexion engine wrote (`skillName: reflexion-loop`): the
+Evaluator Rejection Rate counts its `scored` verdicts, and Human Touchpoints per
+Run divides its `interview` steps by the distinct run ids on those rows, so a
+run id an agent passes to `get_skills` is never counted as a run. Its runs table
+reads `ReflexionRun`, scoped by the project the web run started in.
+
 ### Beta: task outcomes with AI vs without
 
 When one project is selected, `/dashboard` compares merged pull requests that
@@ -218,4 +225,5 @@ This feature is exposed via two distinct surfaces:
   IDE using `rtk run reflexion-loop` or the MCP server tool `reflexion_loop`. It
   allows the calling agent to change code and sends usage events to the
   dashboard's events API (when `TECH_LEAD_STACK_URL` and `TECH_LEAD_API_KEY` are
-  set).
+  set). A resumed run's events carry the project the run started with, kept in
+  `ReflexionRun.projectId` on the web and in the run's state file in the IDE.
