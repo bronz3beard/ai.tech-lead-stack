@@ -159,6 +159,7 @@ model Project {
   owner          User?           @relation(fields: [ownerId], references: [id])
   accessGrants   ProjectAccess[]
   apiTokens      ApiToken[]
+  reflexionRuns  ReflexionRun[]
 }
 
 enum ApiTokenScope {
@@ -252,12 +253,18 @@ model ReflexionRun {
   version     Int      @default(0)
   costUsd     Float    @default(0)
   intentPhase String?
+  // The project the web run started in, checked against the user's access by the
+  // route; resume reads it back. Null for runs with no project and runs from before it.
+  projectId   String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   user        User?    @relation(fields: [userId], references: [id])
+  // A deleted project keeps its runs, as project-less runs.
+  project     Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
 
   @@index([userId, updatedAt])
   @@index([intentPhase, createdAt])
+  @@index([projectId, createdAt])
 }
 
 // One conversation on the web-only Aristotle page (/skills/aristotle). Token
