@@ -20,6 +20,9 @@ jest.mock('@zenithfoundry/tech-lead-stack/crypto', () => ({
 }));
 
 describe('initializeModel', () => {
+  // The web app uses only the signed-in user's saved key and model.
+  const USER_ONLY = { userConfigOnly: true };
+
   let mockUser: User;
 
   beforeEach(() => {
@@ -39,40 +42,40 @@ describe('initializeModel', () => {
   it('initializes Gemini by default', async () => {
     mockUser.preferredModel = 'gemini';
     const model = await initializeModel(mockUser);
-    expect(keyFor).toHaveBeenCalledWith('gemini', expect.anything());
-    expect(createModel).toHaveBeenCalledWith(MODELS.GEMINI, 'key-for-gemini');
+    expect(keyFor).toHaveBeenCalledWith('gemini', expect.objectContaining(USER_ONLY));
+    expect(createModel).toHaveBeenCalledWith(MODELS.GEMINI, 'key-for-gemini', USER_ONLY);
     expect(model).toBe('mock-model');
   });
 
   it('initializes Claude based on preference', async () => {
     mockUser.preferredModel = 'claude';
     const model = await initializeModel(mockUser);
-    expect(keyFor).toHaveBeenCalledWith('anthropic', expect.anything());
-    expect(createModel).toHaveBeenCalledWith(MODELS.CLAUDE, 'key-for-anthropic');
+    expect(keyFor).toHaveBeenCalledWith('anthropic', expect.objectContaining(USER_ONLY));
+    expect(createModel).toHaveBeenCalledWith(MODELS.CLAUDE, 'key-for-anthropic', USER_ONLY);
     expect(model).toBe('mock-model');
   });
 
   it('initializes OpenAI based on preference', async () => {
     mockUser.preferredModel = 'openai';
     const model = await initializeModel(mockUser);
-    expect(keyFor).toHaveBeenCalledWith('openai', expect.anything());
-    expect(createModel).toHaveBeenCalledWith(MODELS.OPENAI, 'key-for-openai');
+    expect(keyFor).toHaveBeenCalledWith('openai', expect.objectContaining(USER_ONLY));
+    expect(createModel).toHaveBeenCalledWith(MODELS.OPENAI, 'key-for-openai', USER_ONLY);
     expect(model).toBe('mock-model');
   });
 
   it('initializes Jules based on preference', async () => {
     mockUser.preferredModel = 'jules';
     const model = await initializeModel(mockUser);
-    expect(keyFor).toHaveBeenCalledWith('jules', expect.anything());
-    expect(createModel).toHaveBeenCalledWith(MODELS.JULES, 'key-for-jules');
+    expect(keyFor).toHaveBeenCalledWith('jules', expect.objectContaining(USER_ONLY));
+    expect(createModel).toHaveBeenCalledWith(MODELS.JULES, 'key-for-jules', USER_ONLY);
     expect(model).toBe('mock-model');
   });
 
   it('respects explicit modelId override', async () => {
     mockUser.preferredModel = 'gemini'; // fallback
     const model = await initializeModel(mockUser, 'claude-opus-4-6');
-    expect(keyFor).toHaveBeenCalledWith('anthropic', expect.anything());
-    expect(createModel).toHaveBeenCalledWith('claude-opus-4-6', 'key-for-anthropic');
+    expect(keyFor).toHaveBeenCalledWith('anthropic', expect.objectContaining(USER_ONLY));
+    expect(createModel).toHaveBeenCalledWith('claude-opus-4-6', 'key-for-anthropic', USER_ONLY);
     expect(model).toBe('mock-model');
   });
 });

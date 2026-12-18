@@ -410,27 +410,27 @@ export async function POST(req: Request) {
 
           let stepCount = 0;
           
-          let configs: { modelId: string, keyIndex: number, label: string }[] = [];
-          
+          // Every attempt uses the user's own saved key; a quota error moves to
+          // the same vendor's stable model, never to another key.
+          let configs: { modelId: string, label: string }[] = [];
+
           if (preferredProvider === 'gemini') {
             configs = [
-              { modelId: MODELS.GEMINI, keyIndex: 0, label: 'Primary Model' },
-              { modelId: MODELS.FALLBACK_GEMINI, keyIndex: 0, label: 'Stable Model (Primary Key)' },
-              { modelId: MODELS.FALLBACK_GEMINI, keyIndex: 1, label: 'Stable Model (Alternative Key)' },
+              { modelId: MODELS.GEMINI, label: 'Primary Model' },
+              { modelId: MODELS.FALLBACK_GEMINI, label: 'Stable Model' },
             ];
           } else if (preferredProvider === 'jules') {
             configs = [
-              { modelId: MODELS.JULES, keyIndex: 0, label: 'Primary Model' },
-              { modelId: MODELS.FALLBACK_JULES, keyIndex: 0, label: 'Stable Model (Primary Key)' },
-              { modelId: MODELS.FALLBACK_JULES, keyIndex: 1, label: 'Stable Model (Alternative Key)' },
+              { modelId: MODELS.JULES, label: 'Primary Model' },
+              { modelId: MODELS.FALLBACK_JULES, label: 'Stable Model' },
             ];
           } else if (preferredProvider === 'claude') {
             configs = [
-              { modelId: MODELS.CLAUDE, keyIndex: 0, label: 'Primary Model' }
+              { modelId: MODELS.CLAUDE, label: 'Primary Model' }
             ];
           } else if (preferredProvider === 'openai') {
             configs = [
-              { modelId: MODELS.OPENAI, keyIndex: 0, label: 'Primary Model' }
+              { modelId: MODELS.OPENAI, label: 'Primary Model' }
             ];
           }
 
@@ -518,11 +518,7 @@ export async function POST(req: Request) {
             );
 
             try {
-              const model = await initializeModel(
-                user,
-                config.modelId,
-                config.keyIndex
-              );
+              const model = await initializeModel(user, config.modelId);
 
               if (i > 0) {
                 writer.write({
