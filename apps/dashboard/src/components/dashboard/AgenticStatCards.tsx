@@ -65,7 +65,7 @@ export function AgenticStatCards({
         <CardContent>
           <div className="text-2xl font-bold">{htr.toFixed(2)}</div>
           <p className="text-xs text-muted-foreground mt-1">
-            Interviews / Loop run
+            Interviews ÷ reflexion runs, from the engine&apos;s own steps
           </p>
         </CardContent>
       </Card>

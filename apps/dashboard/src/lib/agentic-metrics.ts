@@ -137,16 +137,19 @@ export function convergence(runs: ReflexionRun[]): ConvergenceMetrics {
 
 /**
  * Calculates Human Touchpoints per Run (HTR).
- * Formula: interview events / distinct loopRunId.
+ * Formula: interview steps ÷ distinct runs, both from the rows the reflexion engine
+ * wrote (`skillName: reflexion-loop`), as for verdictEvents. A run id any other row
+ * carries (an agent can pass one to get_skills) is not a run.
  * Source: docs/designs/2026-07-08-agentic-dev-team-design.md section WS-6
  */
 export function humanTouchpointsPerRun(events: AnalyticsEvent[]): number {
+  const engineEvents = events.filter((e) => e.skillName === 'reflexion-loop');
   const loopRunIds = new Set(
-    events.filter((e) => e.loopRunId).map((e) => e.loopRunId)
+    engineEvents.filter((e) => e.loopRunId).map((e) => e.loopRunId)
   );
   if (loopRunIds.size === 0) return 0;
 
-  const interviewEventsCount = events.filter(
+  const interviewEventsCount = engineEvents.filter(
     (e) => e.loopPhase === 'interview'
   ).length;
 
