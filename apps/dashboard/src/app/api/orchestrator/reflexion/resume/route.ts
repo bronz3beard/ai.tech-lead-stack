@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
+import { getProjectAccessFilter } from '@/lib/access';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 import { resumeReflexion } from '@zenithfoundry/tech-lead-stack/ai/reflexion/engine';
@@ -52,9 +53,17 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Failed to load run state' }, { status: 500 });
     }
 
-    const runner = runnerFromUser(user);
+    // The project the run started in, while the user can still access it: its model
+    // routing applies, and the step events count in that project.
+    const project = run.projectId
+      ? await prisma.project.findFirst({
+          where: {
+            AND: [{ id: run.projectId }, getProjectAccessFilter(session.user)],
+          },
+        })
+      : null;
 
-
+    const runner = runnerFromUser(user, project);
 
     let revisionCounter = state.revision;
     // Waited for before the response, so the host does not cut the writes off.
@@ -81,6 +90,7 @@ export async function POST(req: Request) {
                 revision: revisionCounter,
                 intentPhase: state.intentPhase,
                 criticDegraded: runner.wasDegraded(),
+                projectName: project?.name,
                 userEmail: user.email ?? undefined,
               })
             )
