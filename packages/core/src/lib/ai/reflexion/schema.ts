@@ -134,6 +134,12 @@ export const ReflexionStateV2Schema = z.object({
   criticDegraded: z.boolean().default(false).optional(),
   intentPhase: z.string().optional(),
   historySummary: z.string().optional(),
+  /**
+   * The project the editor toolbox's run started in (reflexion_loop's projectName),
+   * so reflexion_resume sends its events for the same project. Web runs keep theirs
+   * in ReflexionRun.projectId instead.
+   */
+  projectName: z.string().optional(),
 });
 export type ReflexionStateV2 = z.infer<typeof ReflexionStateV2Schema>;
 
