@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "pnpm exec prisma generate --schema=../../packages/core/prisma/schema.prisma && NEXT_IGNORE_INCORRECT_LOCKFILE=1 next build",
+    "build": "node ../../scripts/migrate-on-deploy.mjs && pnpm exec prisma generate --schema=../../packages/core/prisma/schema.prisma && NEXT_IGNORE_INCORRECT_LOCKFILE=1 next build",
     "start": "next start",
     "lint:next": "eslint src",
     "check-types": "tsc --noEmit --pretty --skipLibCheck",
