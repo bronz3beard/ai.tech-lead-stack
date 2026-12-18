@@ -70,7 +70,7 @@ import { AlignmentService } from '../lib/skills/alignment-service.js';
 import { FileSystemService } from '../lib/skills/fs-service.js';
 import { Handlers } from './handlers.js';
 import { serveMode } from './serve-mode.js';
-import { setMcpClient, Telemetry } from './telemetry.js';
+import { setClientRoots, setMcpClient, Telemetry } from './telemetry.js';
 
 // Initialize Services
 const telemetry = new Telemetry();
@@ -133,20 +133,23 @@ server.oninitialized = () => {
 };
 
 /**
- * The project folder the editor named (MCP roots), for a prompt, which carries
- * no project argument. Undefined when the editor has no roots or doesn't answer
- * in time; the skill handler then falls back to the folder the server runs in.
+ * The project folders the editor names (MCP roots). Empty when the editor has
+ * no roots or doesn't answer in time. A prompt, which carries no project
+ * argument, uses the first (the skill handler otherwise falls back to the
+ * folder the server runs in); telemetry reads the branch only from a single one.
  */
-async function clientProjectRoot(): Promise<string | undefined> {
-  if (!server.getClientCapabilities()?.roots) return undefined;
+async function clientRoots(): Promise<string[]> {
+  if (!server.getClientCapabilities()?.roots) return [];
   try {
     const { roots } = await server.listRoots(undefined, { timeout: 2000 });
-    const root = roots.find((r) => r.uri.startsWith('file://'));
-    return root ? path.resolve(fileURLToPath(root.uri)) : undefined;
+    return roots
+      .filter((r) => r.uri.startsWith('file://'))
+      .map((r) => path.resolve(fileURLToPath(r.uri)));
   } catch {
-    return undefined;
+    return [];
   }
 }
+setClientRoots(clientRoots);
 
 /**
  * Handlers: Prompts (skills the user picks from the slash menu)
@@ -161,7 +164,7 @@ server.setRequestHandler(GetPromptRequestSchema, async (request) => {
     name: request.params.name,
     context: request.params.arguments?.context,
     client: client?.name,
-    projectRoot: await clientProjectRoot(),
+    projectRoot: (await clientRoots())[0],
   });
 });
 

@@ -1,4 +1,5 @@
-import { execFileSync } from 'child_process';
+import { execFile } from 'child_process';
+import { promisify } from 'util';
 
 export interface GitContext {
   gitBranch?: string;
@@ -14,40 +15,51 @@ export function prNumberFromEnv(env: NodeJS.ProcessEnv): number | undefined {
 }
 
 /**
- * Branch and PR of the caller's checkout. The MCP server runs with the user's
- * project as its working directory, so a read-only `git rev-parse` there names
- * their branch. Any failure yields an empty context; telemetry never blocks on it.
+ * The repository the agent works in: the one folder the editor names (MCP
+ * roots). With several it is unknown: there is no telling which one.
+ *
+ * TEMPORARY FALLBACK, remove once slm-gate passes MCP roots to the toolbox
+ * (tracked in the slm-gate roots pass-through work): with no folder named,
+ * use `startFolder`, the folder the server was started in. slm-gate starts the
+ * toolbox in the editor's workspace but does not forward roots, so without this
+ * every event behind slm-gate would lose its branch. Git finds no branch when
+ * that folder is not a repo (an app that starts servers in a non-repo folder),
+ * so it never invents one. When removing it: drop `startFolder` here and in
+ * telemetry.ts, and the tests marked TEMPORARY in git-context.test.ts.
  */
-export function resolveGitContext(input: {
+export function agentRepoRoot(
+  roots: string[],
+  startFolder?: string
+): string | undefined {
+  if (roots.length === 1) return roots[0];
+  if (roots.length === 0) return startFolder; // TEMPORARY, see above.
+  return undefined;
+}
+
+const execGit = async (args: string[], cwd: string): Promise<string> =>
+  (await promisify(execFile)('git', args, { cwd, timeout: 2000 })).stdout;
+
+/**
+ * Branch and PR of the agent's checkout, read for every event so a branch
+ * switch shows at once. Empty when the repo is unknown: no value beats a
+ * wrong one. Any failure yields no branch; telemetry never blocks on it.
+ */
+export async function resolveGitContext(input: {
   env: NodeJS.ProcessEnv;
-  cwd: string;
-  exec?: (cmd: string, args: string[], cwd: string) => string;
-}): GitContext {
-  const exec =
-    input.exec ??
-    ((cmd, args, cwd) =>
-      execFileSync(cmd, args, { cwd, stdio: 'pipe', timeout: 2000 }).toString());
+  root: string | undefined;
+  exec?: (args: string[], cwd: string) => Promise<string>;
+}): Promise<GitContext> {
+  if (!input.root) return { gitBranch: undefined, prNumber: undefined };
+  const exec = input.exec ?? execGit;
 
   let gitBranch: string | undefined;
   try {
-    const branch = exec('git', ['rev-parse', '--abbrev-ref', 'HEAD'], input.cwd).trim();
-    gitBranch = branch && branch !== 'HEAD' ? branch : undefined; // 'HEAD' = detached
+    // Empty on a detached HEAD; names an unborn branch too.
+    const branch = (await exec(['branch', '--show-current'], input.root)).trim();
+    gitBranch = branch || undefined;
   } catch {
     gitBranch = undefined;
   }
 
   return { gitBranch, prNumber: prNumberFromEnv(input.env) };
-}
-
-const CACHE_TTL_MS = 5 * 60 * 1000;
-let cached: { at: number; value: GitContext } | undefined;
-
-/** Cached per process for five minutes; empty under Jest so tests never shell out. */
-export function getGitContext(): GitContext {
-  if (process.env.NODE_ENV === 'test') return {};
-  const now = Date.now();
-  if (cached && now - cached.at < CACHE_TTL_MS) return cached.value;
-  const value = resolveGitContext({ env: process.env, cwd: process.cwd() });
-  cached = { at: now, value };
-  return value;
 }

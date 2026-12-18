@@ -13,6 +13,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isMap, isSeq, parseDocument } from 'yaml';
 
+import { replaceKeepingMode } from './mcp-json.mjs';
+
 function parse(text) {
   const doc = parseDocument(text ?? '');
   if (doc.errors.length > 0) {
@@ -81,14 +83,15 @@ export function removeContinueServers(text, matches) {
   return { text: doc.toString(), removed };
 }
 
-/** Keeps a .bak of the previous file and swaps the new text in atomically. */
+/**
+ * Keeps a .bak of the previous file and swaps the new text in atomically, with
+ * the file's own permissions.
+ */
 function replaceFile(file, before, after) {
   if (after === before) return false;
   fs.mkdirSync(path.dirname(file), { recursive: true });
   if (before) fs.copyFileSync(file, `${file}.bak`);
-  const tmp = `${file}.tmp.${process.pid}`;
-  fs.writeFileSync(tmp, after);
-  fs.renameSync(tmp, file);
+  replaceKeepingMode(file, after);
   return true;
 }
 

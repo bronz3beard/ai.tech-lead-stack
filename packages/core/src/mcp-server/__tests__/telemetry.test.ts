@@ -1,8 +1,16 @@
-import { mcpEventClient } from '../event-client';
-import { setMcpClient, Telemetry } from '../telemetry';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 
-// Mock child_process to prevent actual shell commands
+import { mcpEventClient } from '../event-client';
+import { setClientRoots, setMcpClient, Telemetry } from '../telemetry';
+
+const { execFileSync } = jest.requireActual('child_process');
+
+// Mock execSync (the user lookup) to prevent actual shell commands; git reads
+// run for real, in a scratch repo, only where a test names one.
 jest.mock('child_process', () => ({
+  ...jest.requireActual('child_process'),
   execSync: jest.fn().mockImplementation((command: string) => {
     if (command.includes('gh api user')) {
       return Buffer.from('testuser@example.com\n');
@@ -230,6 +238,26 @@ describe('Telemetry', () => {
       expect(lastParams().metadata).toEqual(
         expect.objectContaining({ mcpClient: 'claude-code@2.1.400' })
       );
+    });
+
+    it("records the branch of the editor's one folder (MCP roots), else none", async () => {
+      const telemetry = new Telemetry();
+      const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-telemetry-git-'));
+      try {
+        execFileSync('git', ['init', '-q', '-b', 'feat/from-roots', repo]);
+
+        setClientRoots(async () => [repo]);
+        await telemetry.withAnalytics('test-skill', 'p', 'm', 'a', undefined, async () => 'ok');
+        expect(lastParams().gitBranch).toBe('feat/from-roots');
+
+        // Two folders: which one the agent works in is unknown.
+        setClientRoots(async () => [repo, os.tmpdir()]);
+        await telemetry.withAnalytics('test-skill', 'p', 'm', 'a', undefined, async () => 'ok');
+        expect(lastParams().gitBranch).toBeUndefined();
+      } finally {
+        setClientRoots(async () => []);
+        fs.rmSync(repo, { recursive: true, force: true });
+      }
     });
   });
 });
