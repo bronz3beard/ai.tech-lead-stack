@@ -145,8 +145,9 @@ checkout. Specifically:
   points into your checkout. Anything else in those directories stays.
 - **The `rtk` shell alias** is stripped from `~/.zshrc` and `~/.bashrc`.
 
-Every JSON file it edits is backed up to `<file>.bak` first, and the preview is
-the default so you always see the list before anything is deleted.
+Every JSON file it edits is backed up to `<file>.bak` first and keeps its
+permissions (a private file stays private), and the preview is the default so
+you always see the list before anything is deleted.
 
 Afterwards, restart your editor so it drops the removed MCP servers, and open a
 new terminal so the removed alias disappears.

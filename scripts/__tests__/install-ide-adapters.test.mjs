@@ -192,6 +192,33 @@ describe('Gemini adapter', () => {
 });
 
 describe('Cursor adapter', () => {
+  // The config can hold keys in env blocks (#269).
+  test('keeps a private mcp.json private, and creates one private', {
+    skip: process.platform === 'win32' && 'no Unix permission bits',
+  }, () => {
+    const home = scratch('tls-cursor-mode-');
+    const fresh = scratch('tls-cursor-mode-new-');
+    const target = scratch('tls-target-');
+    try {
+      const file = path.join(home, '.cursor/mcp.json');
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, '{}\n');
+      fs.chmodSync(file, 0o600);
+
+      install(home, target, ['--ide', 'cursor']);
+      install(fresh, target, ['--ide', 'cursor']);
+
+      assertRegistered(file);
+      const modeOf = (f) => (fs.statSync(f).mode & 0o777).toString(8);
+      assert.equal(modeOf(file), '600');
+      assert.equal(modeOf(path.join(fresh, '.cursor/mcp.json')), '600');
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+      fs.rmSync(fresh, { recursive: true, force: true });
+      fs.rmSync(target, { recursive: true, force: true });
+    }
+  });
+
   test('symlinks skills into the user skills directory', () => {
     const home = scratch('tls-cursor-skills-');
     const target = scratch('tls-target-');

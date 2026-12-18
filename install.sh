@@ -509,7 +509,11 @@ merge_mcp_json() {
         try { c=JSON.parse(fs.readFileSync(file,'utf8')||'{}'); } catch {}
         c.mcpServers=c.mcpServers||{};
         c.mcpServers[name]={command:'npm',args:['--prefix',prefix,'--silent','run','mcp:start']};
-        fs.writeFileSync(tmp, JSON.stringify(c,null,2)+'\n');
+        // The file keeps its permissions (0600 when new): it can hold keys.
+        let mode=0o600;
+        try { mode=fs.statSync(file).mode&0o777; } catch {}
+        fs.writeFileSync(tmp, JSON.stringify(c,null,2)+'\n', {mode});
+        fs.chmodSync(tmp, mode);
     " "$file" "$MCP_SERVER_NAME" "$SOURCE_DIR" "$tmp" 2>/dev/null && [[ -s "$tmp" ]]; then
         [[ -f "$file" ]] && cp "$file" "${file}.bak"
         mv "$tmp" "$file"

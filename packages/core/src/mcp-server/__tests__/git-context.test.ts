@@ -1,4 +1,10 @@
-import { prNumberFromEnv, resolveGitContext } from '../git-context';
+/** @jest-environment node */
+import { execFileSync } from 'child_process';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+
+import { agentRepoRoot, prNumberFromEnv, resolveGitContext } from '../git-context';
 
 describe('prNumberFromEnv', () => {
   it('reads the PR number from a GitHub Actions pull-request ref', () => {
@@ -16,29 +22,111 @@ describe('prNumberFromEnv', () => {
   });
 });
 
-describe('resolveGitContext', () => {
-  it('reads the branch with a read-only rev-parse in the given directory', () => {
-    const exec = jest.fn().mockReturnValue('feat/update-metrics\n');
-
-    const ctx = resolveGitContext({ env: {}, cwd: '/repo', exec });
-
-    expect(exec).toHaveBeenCalledWith('git', ['rev-parse', '--abbrev-ref', 'HEAD'], '/repo');
-    expect(ctx).toEqual({ gitBranch: 'feat/update-metrics', prNumber: undefined });
+describe('agentRepoRoot', () => {
+  it('is the one folder the editor names', () => {
+    expect(agentRepoRoot(['/work/app'])).toBe('/work/app');
   });
 
-  it('reports no branch for a detached HEAD', () => {
-    const ctx = resolveGitContext({ env: {}, cwd: '/repo', exec: () => 'HEAD\n' });
+  it('is unknown with several folders, even with a start folder (no guessing which one)', () => {
+    expect(agentRepoRoot(['/work/api', '/work/web'])).toBeUndefined();
+    expect(agentRepoRoot(['/work/api', '/work/web'], '/work/api')).toBeUndefined();
+  });
+
+  it('prefers the editor folder over the start folder', () => {
+    expect(agentRepoRoot(['/work/app'], '/elsewhere')).toBe('/work/app');
+  });
+
+  // TEMPORARY: remove with the slm-gate fallback in agentRepoRoot.
+  it('TEMPORARY: with no folder named, uses the folder the server started in', () => {
+    expect(agentRepoRoot([], '/work/app')).toBe('/work/app');
+    expect(agentRepoRoot([])).toBeUndefined();
+  });
+});
+
+describe('resolveGitContext', () => {
+  it('reads the branch with a read-only git call in the given root', async () => {
+    const exec = jest.fn().mockResolvedValue('feat/update-metrics\n');
+
+    const ctx = await resolveGitContext({
+      env: { PR_NUMBER: '7' },
+      root: '/repo',
+      exec,
+    });
+
+    expect(exec).toHaveBeenCalledWith(['branch', '--show-current'], '/repo');
+    expect(ctx).toEqual({ gitBranch: 'feat/update-metrics', prNumber: 7 });
+  });
+
+  it('leaves branch and PR empty when the root is unknown, without running git', async () => {
+    const exec = jest.fn();
+
+    const ctx = await resolveGitContext({
+      env: { PR_NUMBER: '7' },
+      root: undefined,
+      exec,
+    });
+
+    expect(exec).not.toHaveBeenCalled();
+    expect(ctx).toEqual({ gitBranch: undefined, prNumber: undefined });
+  });
+
+  it('reports no branch for a detached HEAD', async () => {
+    const ctx = await resolveGitContext({
+      env: {},
+      root: '/repo',
+      exec: async () => '\n',
+    });
     expect(ctx.gitBranch).toBeUndefined();
   });
 
-  it('returns an empty context when git fails', () => {
-    const ctx = resolveGitContext({
+  it('reports no branch when git fails', async () => {
+    const ctx = await resolveGitContext({
       env: {},
-      cwd: '/not-a-repo',
-      exec: () => {
+      root: '/not-a-repo',
+      exec: async () => {
         throw new Error('not a git repository');
       },
     });
     expect(ctx).toEqual({ gitBranch: undefined, prNumber: undefined });
+  });
+
+  describe('with real git', () => {
+    let repo: string;
+
+    beforeEach(() => {
+      repo = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-git-context-'));
+      execFileSync('git', ['init', '-q', '-b', 'feat/first', repo]);
+    });
+
+    afterEach(() => fs.rmSync(repo, { recursive: true, force: true }));
+
+    it("reads the root's branch, not the server's own folder", async () => {
+      const ctx = await resolveGitContext({ env: {}, root: repo });
+      expect(ctx.gitBranch).toBe('feat/first');
+    });
+
+    it('sees a branch switch on the very next event (no cache)', async () => {
+      await resolveGitContext({ env: {}, root: repo });
+      // What a branch switch does to HEAD, without a git write.
+      fs.writeFileSync(path.join(repo, '.git', 'HEAD'), 'ref: refs/heads/feat/second\n');
+
+      const ctx = await resolveGitContext({ env: {}, root: repo });
+
+      expect(ctx.gitBranch).toBe('feat/second');
+    });
+
+    // TEMPORARY: remove with the slm-gate fallback in agentRepoRoot.
+    it('TEMPORARY: a start folder that is not a repo gives no branch', async () => {
+      const plain = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-not-a-repo-'));
+      try {
+        const ctx = await resolveGitContext({
+          env: {},
+          root: agentRepoRoot([], plain),
+        });
+        expect(ctx.gitBranch).toBeUndefined();
+      } finally {
+        fs.rmSync(plain, { recursive: true, force: true });
+      }
+    });
   });
 });

@@ -77,8 +77,9 @@ done.
 > it runs. The installer prefers the `claude` CLI
 > (`claude mcp add-json ... --scope user`) and only edits the file directly when
 > that CLI is unavailable. In the fallback path it writes a backup to
-> `~/.claude.json.bak` first and replaces the file atomically. Nothing inside
-> your project is modified either way.
+> `~/.claude.json.bak` first and replaces the file atomically, keeping its
+> permissions (it can hold keys, so a private file stays private). Nothing
+> inside your project is modified either way.
 
 ## Step 1: Clone the Repository
 

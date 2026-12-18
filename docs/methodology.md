@@ -182,10 +182,12 @@ project must be linked to a GitHub repository and you must be signed in with
 GitHub; the data is read-only and cached for 15 minutes.
 
 A PR is **AI-assisted** if any of these hold: TLS recorded a skill load or LLM
-call on its branch or PR number; a commit has a `Co-Authored-By:` trailer naming
-an AI tool; its description has an AI "Generated with" marker; or an AI coding
-agent (for example Jules) opened it. Dependency and release bots, and revert
-PRs, are excluded from both groups.
+call on its branch or PR number (an MCP event's branch comes from the folder the
+editor names or, for now, the folder the server started in; see
+[Usage events sent by agents](web-app.md#usage-events-sent-by-agents)); a commit
+has a `Co-Authored-By:` trailer naming an AI tool; its description has an AI
+"Generated with" marker; or an AI coding agent (for example Jules) opened it.
+Dependency and release bots, and revert PRs, are excluded from both groups.
 
 | Metric                 | Definition                                                     |
 | ---------------------- | -------------------------------------------------------------- |
