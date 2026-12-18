@@ -16,11 +16,13 @@ routing).
   preferences → `System Default`. Server environment variables never change the
   model, never supply a key and never redirect the call. A missing key shows "No
   <vendor> API key saved. Add yours in Settings."
-- **Local runs** (the MCP server, the CLI and the scripts) read your local
-  `.env` first: `MODEL_*` variables (and their legacy names
+- **Local runs** (the MCP server, the CLI and the scripts) use only your local
+  `.env` and never read the database, so the settings saved in the web app do
+  not apply to them. `MODEL_*` variables (and their legacy names
   `REFLEXION_CREATOR_MODEL`, `REQUIREMENTS_DEVELOPMENT_MODEL`,
   `REFLEXION_CRITIC_MODEL`, `CODE_AUDIT_MODEL`, `REFLEXION_ADJUDICATOR_MODEL`)
-  win over the chain above, and the `*_API_KEY` variables supply the keys.
+  choose the models, else `System Default`, and the `*_API_KEY` variables supply
+  the keys.
 
 ## Local Execution Tier
 

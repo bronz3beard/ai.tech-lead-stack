@@ -109,10 +109,11 @@ chmod 600 ~/.tech-lead-stack/.env
 This copies only. It never replaces a file that is already there, and nothing in
 the old folder changes. Your usage history stays where it always was, in the web
 app's database, so its dashboard shows old and new together. New usage is sent
-to the web app with `TECH_LEAD_STACK_URL` and `TECH_LEAD_API_KEY`; an old
-`DATABASE_URL` line no longer records it (the reflexion loop still reads your
-saved settings with it). Settings only the web app uses come along too; your
-coding apps ignore them.
+to the web app with `TECH_LEAD_STACK_URL` and `TECH_LEAD_API_KEY`. The toolbox
+never reads the database, so delete any `DATABASE_URL` line from
+`~/.tech-lead-stack/.env`: it only leaves a database password on your computer.
+Other settings only the web app uses come along too; your coding apps ignore
+them.
 
 Then fix settings that still point to the old folder:
 
