@@ -26,15 +26,6 @@ import { FileStateStore } from '../lib/ai/reflexion/state-store';
  * responsibility and are expected.
  */
 
-// Mock prisma to prevent DB calls
-
-jest.mock('../lib/prisma', () => ({
-  prisma: {
-    user: { findFirst: jest.fn().mockResolvedValue(null) },
-    project: { findFirst: jest.fn().mockResolvedValue(null) },
-  },
-}));
-
 function createStubRunner(): ReflexionRunner {
   return {
     generate: jest.fn().mockResolvedValue('# Stub Boundary Plan\n- Step 1'),

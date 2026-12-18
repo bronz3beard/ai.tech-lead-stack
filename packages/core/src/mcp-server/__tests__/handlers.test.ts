@@ -3,25 +3,23 @@ import { FileSystemService } from '../../lib/skills/fs-service';
 import { Telemetry } from '../telemetry';
 import { KiService } from '../../lib/ki/ki-service';
 import { AlignmentService } from '../../lib/skills/alignment-service';
-import { prisma } from '../../lib/prisma';
 import { runnerFromEnv } from '../../lib/ai/reflexion/providers-env';
+import { runReflexion, type StepEvent } from '../../lib/ai/reflexion/engine';
+import { mcpEventClient } from '../event-client';
 
 
 jest.mock('../telemetry');
 jest.mock('../../lib/skills/fs-service');
 jest.mock('../../lib/ki/ki-service');
 jest.mock('../../lib/skills/alignment-service');
-
-jest.mock('../../lib/prisma', () => ({
-  prisma: {
-    user: {
-      findFirst: jest.fn(),
-    },
-    project: {
-      findFirst: jest.fn(),
-    },
-  },
+jest.mock('../event-client', () => ({
+  mcpEventClient: { send: jest.fn().mockResolvedValue(true) },
 }));
+
+// The toolbox runs on developers' machines and must never read the database.
+jest.mock('../../lib/prisma', () => {
+  throw new Error('The toolbox must not read the database.');
+});
 
 jest.mock('../../lib/ai/reflexion/engine', () => ({
   runReflexion: jest.fn().mockResolvedValue({
@@ -41,7 +39,7 @@ jest.mock('../../lib/ai/reflexion/providers-env', () => {
   };
 });
 
-describe('Handlers.handleReflexionLoop project model routing', () => {
+describe('Handlers.handleReflexionLoop uses the local environment only', () => {
   const originalEnv = process.env;
 
   beforeEach(() => {
@@ -58,54 +56,47 @@ describe('Handlers.handleReflexionLoop project model routing', () => {
     process.env = originalEnv;
   });
 
-  it('uses Project.settings.modelRouting.planner when projectName resolves', async () => {
-    const mockFsService = new FileSystemService(
-      'root'
-    ) as jest.Mocked<FileSystemService>;
-    const mockTelemetry = new Telemetry() as jest.Mocked<Telemetry>;
-    const mockKiService = new KiService() as jest.Mocked<KiService>;
-    const mockAlignmentService = new AlignmentService(
-      'root'
-    ) as jest.Mocked<AlignmentService>;
-
-    const handlers = new Handlers(
-      mockFsService,
-      mockTelemetry,
-      mockAlignmentService,
-      mockKiService
+  const newHandlers = () =>
+    new Handlers(
+      new FileSystemService('root') as jest.Mocked<FileSystemService>,
+      new Telemetry() as jest.Mocked<Telemetry>,
+      new AlignmentService('root') as jest.Mocked<AlignmentService>,
+      new KiService() as jest.Mocked<KiService>
     );
 
-    (prisma.project.findFirst as jest.Mock).mockResolvedValue({
-      id: 'proj-123',
-      name: 'my-project',
-      settings: {
-        modelRouting: {
-          planner: 'claude-opus-4-6',
-        },
-      },
-    });
+  it('takes models and keys from the environment, with no user or project', async () => {
+    process.env.MODEL_PLANNER = 'claude-opus-4-6';
 
-    const res = await handlers.handleReflexionLoop({
+    const res = await newHandlers().handleReflexionLoop({
       brief: 'Implement a new feature in the codebase',
       projectName: 'my-project',
     });
 
     expect(res.isError).toBeFalsy();
-    expect(runnerFromEnv).toHaveBeenCalledWith(
-      expect.objectContaining({
-        project: expect.objectContaining({
-          id: 'proj-123',
-          settings: {
-            modelRouting: {
-              planner: 'claude-opus-4-6',
-            },
-          },
-        }),
-      })
-    );
-
+    expect(runnerFromEnv).toHaveBeenCalledWith();
     const callResult = (runnerFromEnv as jest.Mock).mock.results[0].value;
     expect(callResult.models.creator).toBe('claude-opus-4-6');
+  });
+
+  it('labels each step with the project name it was given', async () => {
+    const step: StepEvent = { phase: 'generate', revision: 1 };
+    (runReflexion as jest.Mock).mockImplementationOnce(
+      async (_runner, _cfg, onStep: (e: StepEvent) => void) => {
+        onStep(step);
+        return { runId: 'run-1', verdict: 'APPROVED' };
+      }
+    );
+
+    await newHandlers().handleReflexionLoop({
+      brief: 'Implement a new feature in the codebase',
+      projectName: 'my-project',
+    });
+
+    expect(mcpEventClient.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        params: expect.objectContaining({ projectName: 'my-project' }),
+      })
+    );
   });
 
   describe('tier enforcement', () => {

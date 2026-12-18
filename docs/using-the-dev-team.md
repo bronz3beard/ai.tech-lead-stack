@@ -214,10 +214,11 @@ Model choices for AI responsibilities (`planner`, `implementer`, `auditor`,
 - **Precedence Chain (web app)**: `Project Routing` → `User Routing` →
   `System Default`, always with the signed-in user's own saved API keys. No
   server environment variable changes the model or supplies a key.
-- **Local runs only**: `MODEL_*` environment variables (`MODEL_PLANNER`,
-  `MODEL_IMPLEMENTER`, `MODEL_AUDITOR`, `MODEL_ADJUDICATOR`) in your local
-  `.env` override the chain for the MCP server, the CLI and scripts. The web app
-  ignores them.
+- **Local runs**: the MCP server, the CLI and scripts never read the database,
+  so the chain above does not apply to them. `MODEL_*` environment variables
+  (`MODEL_PLANNER`, `MODEL_IMPLEMENTER`, `MODEL_AUDITOR`, `MODEL_ADJUDICATOR`)
+  in your local `.env` choose the models, else `System Default`, with your local
+  `*_API_KEY` keys. The web app ignores them.
 
 ---
 

@@ -289,9 +289,10 @@ flowchart LR
 ##### 5. Settings, design review and the skill editor
 
 Projects and Settings store app data in Postgres: projects, who can access them,
-your API keys (encrypted), per-project model routing, and agent tokens (only a
-hash of each; see [Agent tokens](docs/web-app.md#agent-tokens)). Design review
-keeps review sessions in Postgres, reads Figma files through a proxy with the
+your API keys (encrypted) and per-project model routing for the web app's own
+model calls (IDE runs use your local `.env`), and agent tokens (only a hash of
+each; see [Agent tokens](docs/web-app.md#agent-tokens)). Design review keeps
+review sessions in Postgres, reads Figma files through a proxy with the
 project's Figma key, and posts to the project's Discord webhook when a review is
 ready for the designer. Notify devs posts to a separate Discord webhook. The
 skill editor drafts new skills with your model. When you submit one, it opens a
@@ -436,22 +437,22 @@ flowchart LR
 ##### 8. Reflexion from the IDE
 
 `reflexion_loop` starts a run in the background and returns a run id straight
-away. Its `_sub_max` and `_sub_pro` variants only change the tier check. Before
-starting, it looks you up in Postgres by your GitHub CLI or git email, along
-with the project, so it can use the API keys and model routing you saved in the
-web app. Env keys are the fallback, and env model variables such as
-`MODEL_PLANNER` override saved routing. Progress is saved to
+away. Its `_sub_max` and `_sub_pro` variants only change the tier check. It
+never reads the database: the API keys and models come from your local settings
+(`~/.tech-lead-stack/.env` or the editor's MCP config), with `MODEL_PLANNER` and
+the other `MODEL_*` variables choosing the models. The keys and models you save
+in the web app are for the web app only. Progress is saved to
 `.reflexion-out/state.json`, or to your OS temp directory when the server runs
 inside another project. Poll `reflexion_status` for the result, and use
-`reflexion_resume` to continue a paused run; resume skips the Postgres lookup
-and uses env keys only. Each step is recorded as telemetry, and your coding
-agent applies the final plan.
+`reflexion_resume` to continue a paused run with the same local settings. Each
+step is sent to the dashboard as telemetry, and your coding agent applies the
+final plan.
 
 ```mermaid
 flowchart LR
   agent(("IDE coding agent"))
   mcp["MCP server<br/>handlers/reflexion.ts"]
-  db[("Postgres<br/>saved keys · model routing")]
+  env[("Your local settings<br/>~/.tech-lead-stack/.env")]
   engine["Reflexion engine<br/>engine.ts"]
   runner["Model runner<br/>providers-env"]
   ai["AI model providers"]
@@ -460,10 +461,10 @@ flowchart LR
   telemetry["Telemetry<br/>(see close-up 9)"]
 
   agent -->|"reflexion_loop · status · resume"| mcp
-  mcp -.->|"reflexion_loop only: looks up<br/>you (gh/git email) and project"| db
   mcp -->|"runs loop in background"| engine
   engine -->|"drafts and critiques"| runner
-  runner -->|"saved keys, else env keys<br/>(resume: env keys only)"| ai
+  env -->|"API keys and MODEL_* models"| runner
+  runner -->|"your local keys"| ai
   engine -->|"saves progress"| filestore
   filestore --> files
   mcp -->|"records each step"| telemetry
@@ -479,7 +480,7 @@ flowchart LR
   classDef extNode fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
   class agent actor
   class mcp,engine,runner,filestore,telemetry coreNode
-  class db,ai,files extNode
+  class env,ai,files extNode
 ```
 
 #### Shared by both flows

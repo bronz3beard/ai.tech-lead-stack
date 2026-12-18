@@ -23,15 +23,6 @@ import { FileStateStore } from '../lib/ai/reflexion/state-store';
  * cover write-capable skills executed autonomously by the developer's IDE agent.
  */
 
-// Mock prisma to prevent DB calls
-
-jest.mock('../lib/prisma', () => ({
-  prisma: {
-    user: { findFirst: jest.fn().mockResolvedValue(null) },
-    project: { findFirst: jest.fn().mockResolvedValue(null) },
-  },
-}));
-
 function createStubRunner(): ReflexionRunner {
   return {
     generate: jest.fn().mockResolvedValue('# Stub Plan\n- Step 1'),

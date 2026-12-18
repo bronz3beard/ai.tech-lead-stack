@@ -3,11 +3,8 @@ import { resumeReflexion, runReflexion } from '../../lib/ai/reflexion/engine.js'
 import { runnerFromEnv } from '../../lib/ai/reflexion/providers-env.js';
 import { FileStateStore } from '../../lib/ai/reflexion/state-store.js';
 import { assessTask, enforceTier, type Tier } from '../../lib/ai/tier-policy.js';
-import { decrypt } from '../../lib/crypto.js';
-import { prisma } from '../../lib/prisma.js';
 import { reflexionStepTelemetry } from '../../lib/ai/reflexion/step-telemetry.js';
 import { mcpEventClient } from '../event-client.js';
-import { UserResolver } from '../user-resolver.js';
 
 export class ReflexionHandlers {
   /**
@@ -15,8 +12,9 @@ export class ReflexionHandlers {
    *
    * DEVELOPER PATH. Unlike the read-only web/chat surface, this runs inside an
    * IDE agent that CAN change code: the agent takes the returned plan/prompt and
-   * implements it. Usage is logged to Prisma via telemetry, like every other
-   * skill, so it shows up in the dashboard.
+   * implements it. Keys and models come from the local environment only: the
+   * toolbox never reads the database. Each step is sent to the dashboard over
+   * HTTP with the agent token, like every other skill.
    */
 
   async handleReflexionResume(args: Record<string, any>) {
@@ -34,7 +32,7 @@ export class ReflexionHandlers {
         throw new Error('Run state not found in ' + outDir);
       }
 
-      const runner = runnerFromEnv({ decrypt });
+      const runner = runnerFromEnv();
       const cfg = {
         brief: state.brief,
         maxRevisions: state.params.maxRevisions,
@@ -181,41 +179,9 @@ export class ReflexionHandlers {
     }
 
     try {
-      let user = null;
-      let project = null;
-
-      try {
-        const userResolver = new UserResolver();
-        const userEmail = userResolver.getUserEmail();
-        if (userEmail && userEmail !== 'unknown') {
-          user = await prisma.user.findFirst({
-            where: { email: userEmail },
-          });
-        }
-      } catch {
-        // Fallback gracefully
-      }
-
-      if (args.projectName && typeof args.projectName === 'string') {
-        try {
-          project = await prisma.project.findFirst({
-            where: {
-              OR: [
-                { name: args.projectName },
-                { githubFullName: args.projectName },
-              ],
-            },
-          });
-        } catch {
-          // Fallback gracefully
-        }
-      }
-
-      const runner = runnerFromEnv({
-        user: user ?? undefined,
-        project: project ?? undefined,
-        decrypt,
-      });
+      const runner = runnerFromEnv();
+      const projectName =
+        typeof args.projectName === 'string' ? args.projectName : undefined;
       const stateStore = new FileStateStore('.reflexion-out');
       // The run id keys stored state and resume/status lookups, so it must be unguessable.
       const runId = `run-${Date.now()}-${randomUUID()}`;
@@ -267,7 +233,7 @@ export class ReflexionHandlers {
               revision: revisionCounter,
               intentPhase: initialState.intentPhase,
               criticDegraded: runner.wasDegraded(),
-              projectName: project?.name,
+              projectName,
             }),
           });
         },

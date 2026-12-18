@@ -83,7 +83,7 @@ describe('findToolboxEntries', () => {
             DOWNSTREAM_MCP: JSON.stringify({
               command: 'npx',
               args: ['-y', 'tech-lead-stack@1'],
-              env: { DATABASE_URL: 'postgresql://u:p@h/db' },
+              env: { TECH_LEAD_STACK_URL: 'https://dash.example' },
             }),
           },
         },
@@ -93,7 +93,7 @@ describe('findToolboxEntries', () => {
     expect(entry).toEqual({
       name: 'slm-gate',
       via: 'gateway',
-      settings: ['ANTHROPIC_API_KEY', 'DATABASE_URL'],
+      settings: ['ANTHROPIC_API_KEY', 'TECH_LEAD_STACK_URL'],
       from: 'npm',
       serves: 'all',
     });
