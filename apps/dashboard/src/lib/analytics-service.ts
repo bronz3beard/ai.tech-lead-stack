@@ -64,7 +64,7 @@ export async function resolveAnalyticsScope(user: {
 }
 
 /** Lower-bound date for a timeframe preset, or undefined for unknown/'all'. */
-function timeframeStart(timeframe: string | undefined, now = new Date()): Date | undefined {
+export function timeframeStart(timeframe: string | undefined, now = new Date()): Date | undefined {
   if (!timeframe || !TIMEFRAME_PRESETS.includes(timeframe)) return undefined;
   const fromDate = new Date(now);
   switch (timeframe) {

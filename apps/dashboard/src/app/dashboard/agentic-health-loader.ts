@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
-import { buildAnalyticsWhere, type AnalyticsAccessScope } from '@/lib/analytics-service';
+import {
+  buildAnalyticsWhere,
+  timeframeStart,
+  type AnalyticsAccessScope,
+} from '@/lib/analytics-service';
 import { utcWeekStart } from '@/lib/time-buckets';
 import { classifyActor } from '@/lib/actor';
 import {
@@ -16,12 +20,15 @@ import {
   EvaluatorHealthClassification,
   ConvergenceMetrics,
 } from '@/lib/agentic-metrics';
-import { ReflexionRun, Role } from '@prisma/client';
+import { Prisma, ReflexionRun, Role } from '@prisma/client';
 
 export const AgenticHealthParamsSchema = z.object({
   projectId: z.string().optional().nullable(),
+  /** ISO timestamps; the page passes its parsed date range, so both ends match the other cards. */
   from: z.string().optional().nullable(),
   to: z.string().optional().nullable(),
+  /** A TIMEFRAME_PRESETS value; ignored when from or to is set, as on the other cards. */
+  timeframe: z.string().optional().nullable(),
 });
 
 export type AgenticHealthParams = z.infer<typeof AgenticHealthParamsSchema>;
@@ -47,11 +54,16 @@ export async function loadAgenticHealth(
   scope: AnalyticsAccessScope
 ): Promise<AgenticHealthSummary> {
   // `projectId` carries the project *name* from the dashboard URL (?project=).
-  const { projectId, from, to } = AgenticHealthParamsSchema.parse(params);
+  const { projectId, from, to, timeframe } = AgenticHealthParamsSchema.parse(params);
 
   const dateFilter: { gte?: Date; lte?: Date } = {};
   if (from) dateFilter.gte = new Date(from);
   if (to) dateFilter.lte = new Date(to);
+  // Runs follow the same window as events: the dates, else the timeframe preset.
+  if (!from && !to) {
+    const start = timeframeStart(timeframe ?? undefined);
+    if (start) dateFilter.gte = start;
+  }
 
   const eventWhere = {
     AND: [
@@ -70,12 +82,14 @@ export async function loadAgenticHealth(
     orderBy: { createdAt: 'asc' },
   });
 
-  // ReflexionRun has no projectId column; runs are scoped by userId (non-admins see only their own runs).
-  const runWhere: { createdAt?: typeof dateFilter; userId?: string } = {};
+  // Non-admins see only their own runs. A picked project shows only the runs started
+  // in it (ReflexionRun.projectId); runs with no project show only under all projects.
+  const runWhere: Prisma.ReflexionRunWhereInput = {};
   if (Object.keys(dateFilter).length > 0) runWhere.createdAt = dateFilter;
   if (user.role !== Role.ADMIN) {
       runWhere.userId = user.id;
   }
+  if (projectId && projectId !== 'all') runWhere.project = { name: projectId };
 
   const runs = await prisma.reflexionRun.findMany({
     where: runWhere,

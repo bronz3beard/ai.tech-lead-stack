@@ -341,7 +341,7 @@ export function DashboardContent({
           (aristotle.ok ? <AristotlePanel report={aristotle.data} /> : <LoadError error={aristotle.error} />)}
 
         {agenticHealth.ok ? (
-          <AgenticHealthSection summary={agenticHealth.data} />
+          <AgenticHealthSection summary={agenticHealth.data} period={period} />
         ) : (
           <LoadError error={agenticHealth.error} />
         )}

@@ -136,7 +136,19 @@ export default async function DashboardPage({
     aiImpact,
     aristotle,
   ] = await Promise.all([
-    load('Agentic health', loadAgenticHealth({ projectId: project }, accessUser, scope)),
+    load(
+      'Agentic health',
+      loadAgenticHealth(
+        {
+          projectId: project,
+          from: dateRange.from?.toISOString(),
+          to: dateRange.to?.toISOString(),
+          timeframe,
+        },
+        accessUser,
+        scope
+      )
+    ),
     load('The totals and charts', getAdoptionSummary(viewFilter)),
     load('The skill table', getSkillTable(viewFilter)),
     load('Phase cost', getPhaseCosts(viewFilter)),
