@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import type { IngestEvent, McpMethod } from '@zenithfoundry/tech-lead-stack/ingest-event';
+import { checkCountedMetadata, type IngestEvent, type McpMethod } from '@zenithfoundry/tech-lead-stack/ingest-event';
 import { buildEventData } from '@zenithfoundry/tech-lead-stack/telemetry-service';
 import { projectNameOrNull } from '@zenithfoundry/tech-lead-stack/trace-utils';
 
@@ -37,6 +37,7 @@ const SERVER_METADATA_KEYS = [
   'pricingFallback',
   'modelLocation',
   'llmCall',
+  'droppedMetadata',
 ];
 
 /**
@@ -96,9 +97,14 @@ export function stampIngestEvent({
 }): Prisma.AnalyticsEventUncheckedCreateInput {
   const { eventId, mcpMethod, claimedUser, projectName: claimed, metadata = {}, ...fields } = event;
   const project = resolveIngestProject(claimed, accessibleProjects);
-  const senderMetadata = Object.fromEntries(
-    Object.entries(metadata).filter(([key]) => !SERVER_METADATA_KEYS.includes(key)),
+  // A counted key with a value no real step could have is dropped, and named in
+  // droppedMetadata; the event is still stored.
+  const checked = checkCountedMetadata(
+    Object.fromEntries(Object.entries(metadata).filter(([key]) => !SERVER_METADATA_KEYS.includes(key))),
   );
+  const senderMetadata = checked.dropped.length
+    ? { ...checked.metadata, droppedMetadata: checked.dropped }
+    : checked.metadata;
   const row = buildEventData({ ...fields, metadata: senderMetadata, userEmail: caller.userEmail ?? undefined });
 
   return {
