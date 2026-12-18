@@ -46,6 +46,8 @@ export async function loadAristotleMetrics({
   const editorRows = {
     skillName: ARISTOTLE_SKILL_NAME,
     environment: { not: 'test' },
+    // Only rows the server stamped; see SERVER_STAMPED.
+    origin: { not: null },
     ...owner,
   };
 

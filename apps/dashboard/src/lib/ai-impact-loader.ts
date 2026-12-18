@@ -24,6 +24,8 @@ async function telemetryLinks(projectName: string): Promise<TelemetryLinks> {
       projectName: normalizeProjectName(projectName),
       kind: { in: ['skill_invocation', 'llm_generation'] },
       environment: { not: 'test' },
+      // Only rows the server stamped; see SERVER_STAMPED.
+      origin: { not: null },
       OR: [{ gitBranch: { not: null } }, { prNumber: { not: null } }],
     },
     select: { gitBranch: true, prNumber: true },

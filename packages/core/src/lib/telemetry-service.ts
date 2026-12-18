@@ -236,7 +236,8 @@ export class TelemetryService {
   /**
    * Records one telemetry event to Postgres, the single source of truth for the dashboards.
    * Only the dashboard's own routes call this (agents send events to POST /api/events),
-   * so every row it writes has origin 'web'.
+   * so every row it writes has origin 'web'. A signed-in person started each one
+   * (a chat message, a run button), so it is invokedBy 'user'.
    */
   async recordEvent(params: RecordEventParams): Promise<AnalyticsEvent | null> {
     try {
@@ -244,6 +245,7 @@ export class TelemetryService {
         ...buildEventData(params),
         userId: await resolveUserId(params.userEmail),
         origin: 'web',
+        invokedBy: 'user',
       };
       const normalizedSkill = eventData.skillName;
 

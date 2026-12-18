@@ -3,13 +3,15 @@ import {
   IN_A_PROJECT,
   NOT_TEST_ROWS,
   OUTSIDE_PROJECTS,
+  SERVER_STAMPED,
+  UNSTAMPED,
 } from '../analytics-service';
 
 jest.mock('@zenithfoundry/tech-lead-stack/db', () => ({ prisma: {} }));
 
 describe('buildAnalyticsWhere', () => {
   it('applies no access restriction for an unrestricted (admin) scope', () => {
-    expect(buildAnalyticsWhere({ scope: null })).toEqual({ AND: [NOT_TEST_ROWS, IN_A_PROJECT] });
+    expect(buildAnalyticsWhere({ scope: null })).toEqual({ AND: [NOT_TEST_ROWS, IN_A_PROJECT, SERVER_STAMPED] });
   });
 
   it('always excludes rows written by test runs, for every reader', () => {
@@ -31,6 +33,7 @@ describe('buildAnalyticsWhere', () => {
       AND: [
         NOT_TEST_ROWS,
         IN_A_PROJECT,
+        SERVER_STAMPED,
         {
           OR: [
             { userId: 'u1' },
@@ -46,7 +49,7 @@ describe('buildAnalyticsWhere', () => {
       scope: { userId: 'u1', projectNames: [] },
     });
 
-    expect(where).toEqual({ AND: [NOT_TEST_ROWS, IN_A_PROJECT, { OR: [{ userId: 'u1' }] }] });
+    expect(where).toEqual({ AND: [NOT_TEST_ROWS, IN_A_PROJECT, SERVER_STAMPED, { OR: [{ userId: 'u1' }] }] });
   });
 
   it('keeps the access clause when a project outside the scope is requested', () => {
@@ -72,12 +75,12 @@ describe('buildAnalyticsWhere', () => {
       dateRange: { from },
     });
 
-    expect(where).toEqual({ AND: [NOT_TEST_ROWS, IN_A_PROJECT, { createdAt: { gte: from } }] });
+    expect(where).toEqual({ AND: [NOT_TEST_ROWS, IN_A_PROJECT, SERVER_STAMPED, { createdAt: { gte: from } }] });
   });
 
   it('ignores an unknown timeframe', () => {
     expect(buildAnalyticsWhere({ scope: null, timeframe: 'forever' })).toEqual({
-      AND: [NOT_TEST_ROWS, IN_A_PROJECT],
+      AND: [NOT_TEST_ROWS, IN_A_PROJECT, SERVER_STAMPED],
     });
   });
 
@@ -95,6 +98,22 @@ describe('buildAnalyticsWhere', () => {
     expect(where.AND).toContainEqual(OUTSIDE_PROJECTS);
     expect(where.AND).not.toContainEqual(IN_A_PROJECT);
     expect(where.AND).toContainEqual({ OR: [{ userId: 'u1' }, { projectName: { in: ['alpha'] } }] });
+  });
+});
+
+describe('buildAnalyticsWhere counts only server-stamped rows', () => {
+  it('leaves out every row with no origin, the ones a client wrote to the database itself', () => {
+    expect(SERVER_STAMPED).toEqual({ origin: { not: null } });
+    const where = buildAnalyticsWhere({ scope: { userId: 'u1', projectNames: ['alpha'] }, outside: true });
+    expect(where.AND).toContainEqual(SERVER_STAMPED);
+    expect(where.AND).not.toContainEqual(UNSTAMPED);
+  });
+
+  it('selects only the unstamped rows when asked, for the "not counted" line', () => {
+    expect(UNSTAMPED).toEqual({ origin: null });
+    const where = buildAnalyticsWhere({ scope: null, unstamped: true });
+    expect(where.AND).toContainEqual(UNSTAMPED);
+    expect(where.AND).not.toContainEqual(SERVER_STAMPED);
   });
 });
 

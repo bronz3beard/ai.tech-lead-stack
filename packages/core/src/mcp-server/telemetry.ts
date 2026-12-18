@@ -2,8 +2,8 @@ import type { McpMethod } from '../lib/ingest-event';
 import type { TelemetryKind } from '../lib/telemetry-service';
 import {
   isSkillTrace,
-  normalizeProjectName,
   normalizeSkillName,
+  projectNameOrNull,
 } from '../lib/trace-utils';
 import { mcpEventClient } from './event-client';
 import { getGitContext } from './git-context';
@@ -79,7 +79,8 @@ export class Telemetry implements ITelemetry {
 
     const userEmail = overrides?.userEmail || this.userResolver.getUserEmail();
     const userName = this.userResolver.getUserName();
-    const normalizedProject = normalizeProjectName(projectName);
+    // No project means none: the default name would charge the event to tech-lead-stack.
+    const normalizedProject = projectNameOrNull(projectName) ?? undefined;
 
     let status: 'SUCCESS' | 'ERROR' = 'SUCCESS';
     let errorMessage: string | undefined;

@@ -30,14 +30,3 @@ export function splitActors(groups: { actorType: string | null | undefined; coun
   for (const group of groups) split[classifyActor(group.actorType)] += group.count;
   return split;
 }
-
-/** Agent ÷ (human + agent); rows with an unknown actor are left out. Null when none is known. */
-export function agentShare(split: ActorSplit): number | null {
-  const known = split.human + split.agent;
-  return known > 0 ? split.agent / known : null;
-}
-
-/** Appended to a share's caption, so rows left out of it are never hidden. */
-export function unknownActorNote(unknown: number): string {
-  return unknown > 0 ? `; ${unknown.toLocaleString()} with no recorded actor left out` : '';
-}

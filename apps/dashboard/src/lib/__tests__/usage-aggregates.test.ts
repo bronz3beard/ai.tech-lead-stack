@@ -1,6 +1,11 @@
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
-import { OUTSIDE_PROJECTS } from '../analytics-service';
-import { countUnverified, getAdoptionSummary, getOutsideGroups } from '../usage-aggregates';
+import { OUTSIDE_PROJECTS, SERVER_STAMPED, UNSTAMPED } from '../analytics-service';
+import {
+  countUnstamped,
+  countUnverified,
+  getAdoptionSummary,
+  getOutsideGroups,
+} from '../usage-aggregates';
 
 jest.mock('@zenithfoundry/tech-lead-stack/db', () => ({
   prisma: { analyticsEvent: { groupBy: jest.fn(), count: jest.fn(), findMany: jest.fn() } },
@@ -25,10 +30,32 @@ describe('getAdoptionSummary series', () => {
     expect(query.take).toBeUndefined();
     expect(query.where.AND[1]).toEqual({ kind: { in: ['skill_invocation', 'llm_generation'] } });
     expect(summary.dailySkillLoads).toEqual([{ name: '2026-12-01', total: 1 }]);
+    expect(summary.starterSplit).toEqual({ user: 0, agent: 0, unverified: 0, unknown: 0 });
     expect(summary.dailyActivity).toEqual([
       { name: '2026-12-01', total: 2 },
       { name: '2026-12-02', total: 1 },
     ]);
+  });
+});
+
+describe('getAdoptionSummary starterSplit', () => {
+  it('splits skill loads by who started them, from the server-stamped invokedBy', async () => {
+    groupBy.mockReset().mockResolvedValue([]);
+    findMany.mockResolvedValue([]);
+    groupBy.mockImplementation(async (q: { by: string[] }) =>
+      q.by[0] === 'invokedBy'
+        ? [
+            { invokedBy: 'user', _count: { _all: 2 } },
+            { invokedBy: null, _count: { _all: 5 } },
+          ]
+        : []
+    );
+
+    const summary = await getAdoptionSummary({ scope: null });
+
+    const query = groupBy.mock.calls.find(([q]) => q.by[0] === 'invokedBy')[0];
+    expect(query.where.AND[1]).toEqual({ kind: 'skill_invocation' });
+    expect(summary.starterSplit).toEqual({ user: 2, agent: 0, unverified: 0, unknown: 5 });
   });
 });
 
@@ -39,6 +66,17 @@ describe('countUnverified', () => {
     const [viewWhere, unverified] = count.mock.calls[0][0].where.AND;
     expect(unverified).toEqual({ invokedBy: 'unverified' });
     expect(viewWhere.AND).toContainEqual({ invokedBy: 'user' });
+  });
+});
+
+describe('countUnstamped', () => {
+  it('counts only the rows the server did not stamp, within the same view', async () => {
+    count.mockResolvedValue(2164);
+    await expect(countUnstamped({ scope: { userId: 'u1', projectNames: [] } })).resolves.toBe(2164);
+    const { AND } = count.mock.calls.at(-1)[0].where;
+    expect(AND).toContainEqual(UNSTAMPED);
+    expect(AND).not.toContainEqual(SERVER_STAMPED);
+    expect(AND).toContainEqual({ OR: [{ userId: 'u1' }] });
   });
 });
 

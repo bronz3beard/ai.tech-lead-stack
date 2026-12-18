@@ -150,6 +150,14 @@ describe('Telemetry', () => {
       expect(second).toBe(first);
     });
 
+    it('sends no project when the caller names none, so the event is not charged to tech-lead-stack', async () => {
+      const telemetry = new Telemetry();
+      await telemetry.withAnalytics('plan', undefined, 'm', 'a', 'low', jest.fn().mockResolvedValue('ok'));
+      expect(lastParams().projectName).toBeUndefined();
+      await telemetry.withAnalytics('plan', '  ', 'm', 'a', 'low', jest.fn().mockResolvedValue('ok'));
+      expect(lastParams().projectName).toBeUndefined();
+    });
+
     it('lets a caller label a non-skill tool call', async () => {
       const telemetry = new Telemetry();
 

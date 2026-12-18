@@ -1,6 +1,7 @@
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 import type { Prisma } from '@prisma/client';
 import { splitActors, type ActorSplit } from './actor';
+import { splitStarters, type StarterSplit } from './started-by';
 import {
   buildAnalyticsWhere,
   TIMEFRAME_PRESETS,
@@ -48,6 +49,8 @@ export interface AdoptionSummary {
   projects: number;
   people: number;
   actorSplit: ActorSplit;
+  /** Who started each skill load: the person, the agent, unverified, or no record. */
+  starterSplit: StarterSplit;
   topSkills: CountPoint[];
   dailySkillLoads: CountPoint[];
   /** Skill loads and LLM calls per day. */
@@ -109,9 +112,10 @@ export async function getAdoptionSummary(filter: AggregateFilter): Promise<Adopt
   const activity = aggregateWhere(filter, ACTIVITY);
   const skillLoads = aggregateWhere(filter, { kind: 'skill_invocation' });
 
-  const [byKind, byActor, topSkills, sessions, projects, people, activityTimes] = await Promise.all([
+  const [byKind, byActor, byStarter, topSkills, sessions, projects, people, activityTimes] = await Promise.all([
     prisma.analyticsEvent.groupBy({ by: ['kind'], where: activity, _count: { _all: true } }),
     prisma.analyticsEvent.groupBy({ by: ['actorType'], where: activity, _count: { _all: true } }),
+    prisma.analyticsEvent.groupBy({ by: ['invokedBy'], where: skillLoads, _count: { _all: true } }),
     prisma.analyticsEvent.groupBy({
       by: ['skillName'],
       where: skillLoads,
@@ -137,6 +141,7 @@ export async function getAdoptionSummary(filter: AggregateFilter): Promise<Adopt
     projects,
     people,
     actorSplit: splitActors(byActor.map((g) => ({ actorType: g.actorType, count: g._count._all }))),
+    starterSplit: splitStarters(byStarter.map((g) => ({ invokedBy: g.invokedBy, count: g._count._all }))),
     topSkills: topSkills.map((g) => ({ name: g.skillName ?? 'unknown', total: g._count.skillName })),
     dailySkillLoads: bucketSum(
       activityTimes
@@ -154,6 +159,14 @@ export async function getAdoptionSummary(filter: AggregateFilter): Promise<Adopt
 /** Runs in view that a command file says a person started, which nothing can check. */
 export async function countUnverified(filter: AggregateFilter): Promise<number> {
   return prisma.analyticsEvent.count({ where: aggregateWhere(filter, { invokedBy: 'unverified' }) });
+}
+
+/**
+ * Rows in view the server did not stamp: written by a client straight to the
+ * database, so their actor, user and project are the sender's word. No card counts them.
+ */
+export async function countUnstamped(filter: AggregateFilter): Promise<number> {
+  return prisma.analyticsEvent.count({ where: buildAnalyticsWhere({ ...filter, unstamped: true }) });
 }
 
 /** The outside view: every event with no project in the window, grouped, most events first. */

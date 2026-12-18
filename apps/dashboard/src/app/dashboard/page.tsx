@@ -5,7 +5,9 @@ import { loadAristotleMetrics } from '@/lib/aristotle/metrics-loader';
 import { resolveAnalyticsScope, TIMEFRAME_PRESETS } from '@/lib/analytics-service';
 import { authOptions } from '@/lib/auth';
 import { DateRange, describeDateRange, parseDateRange } from '@/lib/date-range';
+import { load } from '@/lib/loaded';
 import {
+  countUnstamped,
   countUnverified,
   DEFAULT_SERIES_DAYS,
   getAdoptionSummary,
@@ -119,26 +121,37 @@ export default async function DashboardPage({
   // Every card below counts every row in the view, in the database; none reads a loaded sample.
   const viewFilter = { ...aggregateFilter, projectName: project, outside };
   const period = describePeriod({ timeframe, dateRange });
-  const [agenticHealth, adoption, skillRows, phaseCosts, stepMetrics, spend, outsideGroups, unverifiedRuns, aiImpact, aristotle] = await Promise.all([
-    loadAgenticHealth({ projectId: project }, accessUser, scope),
-    getAdoptionSummary(viewFilter),
-    getSkillTable(viewFilter),
-    getPhaseCosts(viewFilter),
-    getStepMetrics(viewFilter),
-    getSpendSummary(viewFilter),
-    getOutsideGroups(aggregateFilter),
-    countUnverified(viewFilter),
+  // Each card loads on its own: a failed query shows as that card's error, never as
+  // zeros, and never takes the rest of the page down (#255).
+  const [
+    agenticHealth,
+    adoption,
+    skillRows,
+    phaseCosts,
+    stepMetrics,
+    spend,
+    outsideGroups,
+    unverifiedRuns,
+    unstampedRows,
+    aiImpact,
+    aristotle,
+  ] = await Promise.all([
+    load('Agentic health', loadAgenticHealth({ projectId: project }, accessUser, scope)),
+    load('The totals and charts', getAdoptionSummary(viewFilter)),
+    load('The skill table', getSkillTable(viewFilter)),
+    load('Phase cost', getPhaseCosts(viewFilter)),
+    load('Analysis steps', getStepMetrics(viewFilter)),
+    load('Spend', getSpendSummary(viewFilter)),
+    load('Events outside your projects', getOutsideGroups(aggregateFilter)),
+    load('The unverified-runs count', countUnverified(viewFilter)),
+    load('The not-counted rows', countUnstamped(viewFilter)),
     singleProject
-      ? loadAiImpact({
-          user: accessUser,
-          projectName: singleProject,
-          dateRange,
-        })
-      : Promise.resolve(undefined),
+      ? load('AI impact', loadAiImpact({ user: accessUser, projectName: singleProject, dateRange }))
+      : undefined,
     // Every user's Aristotle sessions: an admin-only view.
     user?.role === 'ADMIN'
-      ? loadAristotleMetrics({ userId: user.id, allUsers: true })
-      : Promise.resolve(undefined),
+      ? load('Aristotle', loadAristotleMetrics({ userId: user.id, allUsers: true }))
+      : undefined,
   ]);
 
   return (
@@ -159,6 +172,7 @@ export default async function DashboardPage({
       outside={outside}
       outsideGroups={outsideGroups}
       unverifiedRuns={unverifiedRuns}
+      unstampedRows={unstampedRows}
       titlePrefix={filterByUser ? 'My Authenticated' : 'Global Telemetry'}
     />
   );

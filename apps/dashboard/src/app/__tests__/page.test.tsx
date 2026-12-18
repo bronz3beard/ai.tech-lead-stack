@@ -3,7 +3,7 @@ import '@testing-library/jest-dom';
 import { render } from '@testing-library/react';
 import PublicDashboard from '../page';
 import { getServerSession } from 'next-auth';
-import { getAdoptionSummary } from '@/lib/usage-aggregates';
+import { countUnstamped, getAdoptionSummary } from '@/lib/usage-aggregates';
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 
 jest.mock('next-auth', () => ({
@@ -17,6 +17,7 @@ jest.mock('@/lib/auth', () => ({
 jest.mock('@/lib/usage-aggregates', () => ({
   DEFAULT_SERIES_DAYS: 90,
   getAdoptionSummary: jest.fn(),
+  countUnstamped: jest.fn(),
 }));
 
 jest.mock('@zenithfoundry/tech-lead-stack/db', () => ({
@@ -58,9 +59,11 @@ describe('PublicDashboard Page Component', () => {
       projects: 3,
       people: 2,
       actorSplit: { human: 300, agent: 900, unknown: 0 },
+      starterSplit: { user: 300, agent: 900, unverified: 0, unknown: 0 },
       topSkills: [],
       dailySkillLoads: [],
     });
+    (countUnstamped as jest.Mock).mockResolvedValue(0);
     (prisma.project.findMany as jest.Mock).mockResolvedValue([]);
   });
 
@@ -77,14 +80,16 @@ describe('PublicDashboard Page Component', () => {
     expect(getAllByText('All Projects').length).toBeGreaterThanOrEqual(1);
     expect(getByText('Skills Loaded')).toBeInTheDocument();
     expect(getByText('1,142')).toBeInTheDocument();
-    expect(getByText('75%')).toBeInTheDocument(); // 900 agent of 1,200
+    expect(getByText('Started by a Person')).toBeInTheDocument();
+    expect(getByText('25%')).toBeInTheDocument(); // 300 by a person of 1,200
   });
 
-  it('leaves rows with no recorded actor out of the agent share and says how many', async () => {
+  it('never counts unverified starts as a person’s, and says how many it left out', async () => {
     (getServerSession as jest.Mock).mockResolvedValue(null);
     (getAdoptionSummary as jest.Mock).mockResolvedValue({
       skillsLoaded: 0, llmCalls: 0, sessions: 0, projects: 0, people: 0,
-      actorSplit: { human: 0, agent: 0, unknown: 40 },
+      actorSplit: { human: 0, agent: 0, unknown: 0 },
+      starterSplit: { user: 0, agent: 0, unverified: 7, unknown: 40 },
       topSkills: [], dailySkillLoads: [],
     });
 
@@ -92,7 +97,18 @@ describe('PublicDashboard Page Component', () => {
     const { getByText } = render(ui);
 
     expect(getByText('–')).toBeInTheDocument();
-    expect(getByText(/40 with no recorded actor left out/)).toBeInTheDocument();
+    expect(getByText(/7 unverified and 40 with no record of who started them left out/)).toBeInTheDocument();
+  });
+
+  it('says how many rows the server did not stamp, and counts none of them', async () => {
+    (getServerSession as jest.Mock).mockResolvedValue(null);
+    (countUnstamped as jest.Mock).mockResolvedValue(2164);
+
+    const ui = await PublicDashboard({ searchParams: Promise.resolve({}) });
+    const { getByText } = render(ui);
+
+    expect(countUnstamped).toHaveBeenCalledWith({ scope: null, projectName: undefined, filter: {} });
+    expect(getByText(/Not counted: 2,164 older events/)).toBeInTheDocument();
   });
 
   it('never shows spend on the public page', async () => {
@@ -141,15 +157,29 @@ describe('PublicDashboard Page Component', () => {
     expect(getByTestId('usage-filter-bar')).toHaveAttribute('data-values', JSON.stringify(filter));
   });
 
-  it('shows the aggregate when the summary query fails', async () => {
+  it('shows an error, never zeros, when the summary query fails (#255)', async () => {
     (getServerSession as jest.Mock).mockResolvedValue(null);
-    (getAdoptionSummary as jest.Mock).mockRejectedValue(new Error('db down'));
+    (getAdoptionSummary as jest.Mock).mockRejectedValue(Object.assign(new Error('db down'), { code: 'P2022' }));
     jest.spyOn(console, 'error').mockImplementation(() => {});
 
     const ui = await PublicDashboard({ searchParams: Promise.resolve({}) });
-    const { getByText } = render(ui);
+    const { getByRole, queryByText } = render(ui);
 
-    expect(getByText('Skills Loaded')).toBeInTheDocument();
+    expect(getByRole('alert')).toHaveTextContent('The totals and charts could not be loaded (database error P2022).');
+    expect(queryByText('Skills Loaded')).toBeNull();
+    expect(queryByText('0')).toBeNull();
+  });
+
+  it('shows an error when the viewer’s projects cannot be loaded, and still shows the totals', async () => {
+    (getServerSession as jest.Mock).mockResolvedValue({ user: { id: 'user-1', role: 'DEVELOPER' } });
+    (prisma.project.findMany as jest.Mock).mockRejectedValue(new Error('db down'));
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    const ui = await PublicDashboard({ searchParams: Promise.resolve({}) });
+    const { getByRole, getByText } = render(ui);
+
+    expect(getByRole('alert')).toHaveTextContent('Your projects could not be loaded.');
+    expect(getByText('1,142')).toBeInTheDocument();
   });
 
   it('renders public dashboard when user is authenticated with a session', async () => {
