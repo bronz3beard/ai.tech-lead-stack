@@ -4,9 +4,7 @@ import {
   loadAristotleSkill,
 } from '@/lib/aristotle/skill';
 import {
-  createModel,
   modelLocation,
-  providerOf,
   webSearchTools,
 } from '@zenithfoundry/tech-lead-stack/ai/model-registry';
 import { enforceReply } from '@zenithfoundry/tech-lead-stack/aristotle/enforce';
@@ -88,19 +86,13 @@ function isTurnMode(value: string | null): value is TurnMode {
 }
 
 /**
- * The model for this page. ARISTOTLE_MODEL pins one model for every user (the
- * floor the eval was passed with); unset, the user's own preferred model is
- * used, as in Agent Chat. A pinned local model (LOCAL_MODEL_NAME, served at
- * LOCAL_MODEL_ENDPOINT) needs no key, so it bypasses the per-user key lookup.
+ * The model for this page: the signed-in user's own preferred model and saved
+ * key, as in Agent Chat. No server setting picks the model for them.
  */
 async function resolveModel(
   user: User
 ): Promise<{ model: LanguageModel; modelId: string }> {
-  const pinned = process.env.ARISTOTLE_MODEL?.trim() || undefined;
-  const model =
-    pinned && providerOf(pinned) === 'local'
-      ? createModel(pinned, '')
-      : await initializeModel(user, pinned);
+  const model = await initializeModel(user);
   return { model, modelId: typeof model === 'string' ? model : model.modelId };
 }
 

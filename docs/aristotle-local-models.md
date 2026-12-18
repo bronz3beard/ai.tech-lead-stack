@@ -322,11 +322,8 @@ Run one model at a time: two at once share the GPU and the timings mean nothing.
 ## Using Gemma for Aristotle today
 
 - **In the eval:** the commands above.
-- **On the Aristotle page:** the page runs a local model only when
-  `ARISTOTLE_MODEL` equals `LOCAL_MODEL_NAME`, so both must name Gemma, with
-  `LOCAL_MODEL_CLASS="mid"`. That also makes Gemma the local model for the rest
-  of the stack. The page has no thinking setting yet, so it runs with the
-  model's default thinking: about the same score in this test, at roughly twice
-  the wait.
+- **On the Aristotle page:** not yet. The web app runs every page on the
+  signed-in user's own preferred model and saved key, and the models a user can
+  pick in Settings are cloud models.
 - **In an editor or terminal agent:** the agent's own model answers; the stack
   only supplies the skill text.
