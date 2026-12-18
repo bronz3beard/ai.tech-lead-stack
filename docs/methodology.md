@@ -156,6 +156,11 @@ per-project breakdowns are on `/dashboard`, behind sign-in, scoped to the
 projects you can access. Each card states its source and period, and counts
 every event in that period in the database, not a sample of loaded rows.
 
+Every card counts only rows the server stamped (`origin` is `web` or `mcp`).
+Rows an older client wrote straight to the database chose their own actor, user
+and project, so they are counted in a note beside the cards and in no number. A
+card whose query fails shows the failure, never zero.
+
 Every view counts only events in a project. An event with no project (it named
 none, or named one its user cannot access) never adds to a project's numbers:
 `/dashboard` says how many there are and what they cost, and lists them in their
@@ -163,9 +168,10 @@ own view, grouped by the claimed project name, origin and domain. Both pages
 filter by who ran the work (`actorType`), where it came from (`origin`), who
 started it (`invokedBy`), domain and skill; each filter selects on a column the
 server stamped. One rule classifies the actor everywhere: `HUMAN` is a person,
-`AGENT` an agent, and anything else is "not recorded". The agent share is agent
-÷ (person + agent); rows with no recorded actor are left out of it and counted
-beside it, never guessed from metadata. See
+`AGENT` an agent, and anything else is "not recorded". The headline share is
+"Started by a Person": skill loads a person started (slash command or web) ÷
+(person + agent), from `invokedBy`; unverified starts and rows with no record
+are left out of it and counted beside it, never guessed from metadata. See
 [Reading the usage dashboard](web-app.md#reading-the-usage-dashboard).
 
 ### Beta: task outcomes with AI vs without
