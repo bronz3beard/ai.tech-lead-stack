@@ -56,7 +56,7 @@ describe('/api/settings/keys-status API Route', () => {
     expect(body.message).toBe('Unauthorized');
   });
 
-  it('returns key slot status evaluating DB keys and environment variables without leaking keys', async () => {
+  it('counts only keys the user saved, never a server key, without leaking keys', async () => {
     (getServerSession as jest.Mock).mockResolvedValue({
       user: { id: 'user-1' },
     });
@@ -76,9 +76,9 @@ describe('/api/settings/keys-status API Route', () => {
     expect(res.status).toBe(200);
     expect(body).toEqual({
       anthropic: true, // from DB
-      gemini: false, // neither DB nor env
-      openai: true, // from env
-      jules: false, // neither DB nor env
+      gemini: false, // not saved
+      openai: false, // a server key does not count as the user's
+      jules: false, // not saved
     });
   });
 });

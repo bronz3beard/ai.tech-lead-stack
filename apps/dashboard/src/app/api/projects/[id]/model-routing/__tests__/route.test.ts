@@ -145,4 +145,28 @@ describe('/api/projects/[id]/model-routing API Route', () => {
       source: 'project',
     });
   });
+
+  it('never reports a server model setting: the project and user choices stand', async () => {
+    process.env.MODEL_PLANNER = 'claude-opus-4-6';
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue({
+      id: 'user-owner',
+      role: Role.DEVELOPER,
+      settings: {},
+    });
+    (prisma.project.findUnique as jest.Mock).mockResolvedValue({
+      id: 'proj-1',
+      ownerId: 'user-owner',
+      settings: { modelRouting: { planner: 'gemini-3.8-flash' } },
+    });
+
+    const res = await GET({} as Request, {
+      params: Promise.resolve({ id: 'proj-1' }),
+    });
+    const body = await res.json();
+
+    expect(body.effective.planner).toEqual({
+      model: 'gemini-3.8-flash',
+      source: 'project',
+    });
+  });
 });
