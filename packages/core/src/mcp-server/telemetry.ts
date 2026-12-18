@@ -6,7 +6,7 @@ import {
   projectNameOrNull,
 } from '../lib/trace-utils';
 import { mcpEventClient } from './event-client';
-import { getGitContext } from './git-context';
+import { agentRepoRoot, resolveGitContext } from './git-context';
 import { McpSession } from './session';
 import { UserResolver } from './user-resolver';
 
@@ -34,6 +34,14 @@ let mcpClient: string | undefined;
 
 export function setMcpClient(client: { name: string; version: string }) {
   mcpClient = `${client.name}@${client.version}`.slice(0, 120);
+}
+
+/** The folders the editor names (MCP roots); none until the server sets it. */
+let clientRoots: () => Promise<string[]> = async () => [];
+
+/** `roots` must resolve, never reject: [] when the editor names no folder. */
+export function setClientRoots(roots: () => Promise<string[]>) {
+  clientRoots = roots;
 }
 
 export interface ITelemetry {
@@ -82,6 +90,9 @@ export class Telemetry implements ITelemetry {
     // No project means none: the default name would charge the event to tech-lead-stack.
     const normalizedProject = projectNameOrNull(projectName) ?? undefined;
 
+    // Asked now, so the editor answers while the tool runs.
+    const roots = clientRoots();
+
     let status: 'SUCCESS' | 'ERROR' = 'SUCCESS';
     let errorMessage: string | undefined;
     let promptTokens = 0;
@@ -102,7 +113,11 @@ export class Telemetry implements ITelemetry {
       const duration = (Date.now() - startTime) / 1000;
 
       try {
-        const { gitBranch, prNumber } = getGitContext();
+        const { gitBranch, prNumber } = await resolveGitContext({
+          env: process.env,
+          // TEMPORARY: process.cwd() is the slm-gate fallback; see agentRepoRoot.
+          root: agentRepoRoot(await roots, process.cwd()),
+        });
         await mcpEventClient.send({
           mcpMethod: overrides?.mcpMethod ?? 'tools/call',
           claimedUser: overrides?.claimedUser,
