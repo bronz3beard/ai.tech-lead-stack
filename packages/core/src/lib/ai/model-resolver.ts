@@ -17,7 +17,9 @@
  *   5. System default (MODELS.*)
  *
  * The web app passes `userConfigOnly`: layer 1 and the env API keys are skipped,
- * so a signed-in user's calls use only their own saved models and keys.
+ * so a signed-in user's calls use only their own saved models and keys. Local
+ * runs (MCP server, CLI, scripts) pass no user or project, since the toolbox
+ * never reads the database, so only layers 1 and 5 and the env keys apply.
  *
  * tsx-SAFE: this module is imported by runnerFromEnv(), which runs under tsx in
  * scripts/reflexion-loop.ts. Therefore NO '@/' path alias, and NO import of

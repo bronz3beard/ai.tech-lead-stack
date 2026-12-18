@@ -73,7 +73,8 @@ the web/chat surface hands you a prompt; the IDE surface proceeds to build.
 
 - **Terminal / any repo:** `rtk run reflexion-loop -- "<your brief>"`
 - **MCP (Antigravity / Cursor / Claude Desktop):** call the `reflexion_loop`
-  tool (exposed by `npm run mcp:start`, already wired by `lead-init`).
+  tool (exposed by `npm run mcp:start`, already wired by `lead-init`). It uses
+  the API keys and `MODEL_*` models in your local `.env`, never the web app's.
 - **Website:** the **Reflexion Loop** page (uses your saved keys from Settings).
 
 ## What it does

@@ -188,7 +188,8 @@ export default function ReflexionClient({ projects }: ReflexionClientProps) {
         <strong>Read-only.</strong> This page never modifies code. It produces a
         reviewed plan and a copy-paste <em>IDE prompt</em> you take to Cursor /
         Continue / Antigravity / Claude Code to implement. To run code-changing workflows,
-        use the MCP <code>reflexion_loop</code> tool from your IDE.
+        use the MCP <code>reflexion_loop</code> tool from your IDE. It uses the
+        API keys on your computer, not the ones saved here.
       </div>
 
       <Card>
