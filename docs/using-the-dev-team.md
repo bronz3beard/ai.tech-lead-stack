@@ -211,13 +211,13 @@ Model choices for AI responsibilities (`planner`, `implementer`, `auditor`,
   (`/settings` in the web application).
 - **Per-Project Overrides**: Configured per project on the project settings
   surface under the **Project Models** tab (`/api/projects/[id]/model-routing`).
-- **Precedence Chain**: `Environment Variables (MODEL_*)` → `Project Routing` →
-  `User Routing` → `System Default`.
-- **Environment Variables are Optional**: `MODEL_*` environment variables
-  (`MODEL_PLANNER`, `MODEL_IMPLEMENTER`, `MODEL_AUDITOR`, `MODEL_ADJUDICATOR`)
-  should be left **UNSET** so the UI and database remain the authoritative
-  source of truth. Environment variables remain available as an optional
-  headless override only.
+- **Precedence Chain (web app)**: `Project Routing` → `User Routing` →
+  `System Default`, always with the signed-in user's own saved API keys. No
+  server environment variable changes the model or supplies a key.
+- **Local runs only**: `MODEL_*` environment variables (`MODEL_PLANNER`,
+  `MODEL_IMPLEMENTER`, `MODEL_AUDITOR`, `MODEL_ADJUDICATOR`) in your local
+  `.env` override the chain for the MCP server, the CLI and scripts. The web app
+  ignores them.
 
 ---
 

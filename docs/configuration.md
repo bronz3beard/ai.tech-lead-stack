@@ -9,16 +9,18 @@ Model choices for AI responsibilities (`planner`, `implementer`, `auditor`,
 default routing) and on the Project settings surface (Per-project model
 routing).
 
-- **UI & DB Authoritative**: `MODEL_*` environment variables (`MODEL_PLANNER`,
-  `MODEL_IMPLEMENTER`, `MODEL_AUDITOR`, `MODEL_ADJUDICATOR`) should be left
-  **UNSET** so the UI and database remain the source of truth.
-- **Precedence Chain**: `MODEL_*` environment variables (and their legacy names
+- **The web app uses only the signed-in user's own settings.** Every model call
+  in the web app uses the API keys that user saved in `/settings` and the models
+  they or their project chose: `Project.settings.modelRouting` →
+  `User.settings.modelRouting` → the legacy `requirementsModel`/`auditModel`
+  preferences → `System Default`. Server environment variables never change the
+  model, never supply a key and never redirect the call. A missing key shows "No
+  <vendor> API key saved. Add yours in Settings."
+- **Local runs** (the MCP server, the CLI and the scripts) read your local
+  `.env` first: `MODEL_*` variables (and their legacy names
   `REFLEXION_CREATOR_MODEL`, `REQUIREMENTS_DEVELOPMENT_MODEL`,
-  `REFLEXION_CRITIC_MODEL`, `CODE_AUDIT_MODEL`, `REFLEXION_ADJUDICATOR_MODEL`) →
-  `Project.settings.modelRouting` → `User.settings.modelRouting` → the legacy
-  `requirementsModel`/`auditModel` preferences → `System Default`. A set
-  environment variable wins everywhere, the web app included, which is why it
-  should stay unset.
+  `REFLEXION_CRITIC_MODEL`, `CODE_AUDIT_MODEL`, `REFLEXION_ADJUDICATOR_MODEL`)
+  win over the chain above, and the `*_API_KEY` variables supply the keys.
 
 ## Local Execution Tier
 
@@ -82,9 +84,6 @@ machine, and no API key or subscription is needed.
   editor or a local model receives it. See [the web app guide](web-app.md), and
   [Aristotle on a local model](aristotle-local-models.md) for which local model
   to pick and why.
-- **The Aristotle page**, only when `ARISTOTLE_MODEL` is set to the same name as
-  `LOCAL_MODEL_NAME`: every reply on `/skills/aristotle` then runs on your
-  machine.
 
 Usage records say where a model ran. A name the local server would list
 (`name:tag`, such as `gpt-oss:120b`) and the configured `LOCAL_MODEL_NAME` are
