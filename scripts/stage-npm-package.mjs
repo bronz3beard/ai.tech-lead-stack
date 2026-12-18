@@ -47,6 +47,11 @@ const packageName = (specifier) =>
     .slice(0, specifier.startsWith('@') ? 2 : 1)
     .join('/');
 
+// npm's rule for a package name, optionally scoped. Text in the bundle that
+// only looks like an import, such as the message `slash commands from
+// "${prompts.name}"`, is not one.
+const NPM_NAME = /^(?:@[a-z0-9][\w.~-]*\/)?[a-z0-9][\w.~-]*$/;
+
 /** Package names the bundle imports, excluding Node built-ins and relative paths. */
 export function bareImports(bundleSource) {
   const names = new Set();
@@ -56,7 +61,11 @@ export function bareImports(bundleSource) {
     /(?<!["'\w$.])(?:from|import)\s*\(?\s*["']([^"'./][^"']*)["']/g
   )) {
     const name = packageName(specifier);
-    if (!specifier.startsWith('node:') && !builtinModules.includes(name)) {
+    if (
+      NPM_NAME.test(name) &&
+      !specifier.startsWith('node:') &&
+      !builtinModules.includes(name)
+    ) {
       names.add(name);
     }
   }
