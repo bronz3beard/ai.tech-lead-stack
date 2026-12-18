@@ -16,13 +16,19 @@ export interface OrchestratorModels {
  * `auditor` to `auditor`.
  *
  * BEHAVIOUR NOTE: the auditor system default is now Claude (unified with the
- * reflexion critic). The old hardcoded 'jules' default is gone — set
- * CODE_AUDIT_MODEL=jules, or an auditor entry in project/user routing, to keep it.
+ * reflexion critic). The old hardcoded 'jules' default is gone — add an auditor
+ * entry in project/user routing to keep it.
+ *
+ * Only the web app calls this, so only the signed-in user's saved models count;
+ * env model settings (MODEL_PLANNER, CODE_AUDIT_MODEL, ...) are ignored.
  */
 export function getOrchestratorModels(
   user?: Pick<User, 'requirementsModel' | 'auditModel'> | null
 ): OrchestratorModels {
-  const ctx = { user: (user ?? undefined) as User | undefined };
+  const ctx = {
+    user: (user ?? undefined) as User | undefined,
+    userConfigOnly: true,
+  };
   return {
     creatorModel: resolveModelId('planner', ctx),
     auditorModel: resolveModelId('auditor', ctx),

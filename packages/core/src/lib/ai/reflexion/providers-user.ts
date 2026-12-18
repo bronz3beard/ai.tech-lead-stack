@@ -29,7 +29,8 @@ export function runnerFromUser(
   user: User,
   project?: Project | null
 ): ReflexionRunner {
-  const ctx = { user, project, decrypt };
+  const ctx = { user, project, decrypt, userConfigOnly: true };
+  const opts = { userConfigOnly: true };
 
   const planner = buildRoleModel('planner', ctx);
   const auditor = buildRoleModel('auditor', ctx);
@@ -43,7 +44,8 @@ export function runnerFromUser(
   try {
     fallbackCritic = createModel(
       MODELS.GEMINI_FALLBACK_CRITIC,
-      keyFor('gemini', ctx)
+      keyFor('gemini', ctx),
+      opts
     );
   } catch {
     fallbackCritic = undefined;
@@ -62,7 +64,7 @@ export function runnerFromUser(
     if (slot === plannerSlot) continue;
     try {
       validateDistinctModels(id, auditor.id, tier);
-      fallbackPlanner = createModel(id, keyFor(slot, ctx));
+      fallbackPlanner = createModel(id, keyFor(slot, ctx), opts);
       fallbackPlannerId = id;
       break;
     } catch {
@@ -76,7 +78,7 @@ export function runnerFromUser(
     adjudicator.model,
     { creator: planner.id, critic: auditor.id, adjudicator: adjudicator.id },
     fallbackCritic,
-    (id: string) => createModel(id, keyFor(slotForModel(id), ctx)),
+    (id: string) => createModel(id, keyFor(slotForModel(id), ctx), opts),
     fallbackPlanner,
     fallbackPlannerId
   );
