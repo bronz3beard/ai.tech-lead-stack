@@ -53,6 +53,7 @@ export class ReflexionHandlers {
             revision: revisionCounter,
             intentPhase: state.intentPhase,
             criticDegraded: runner.wasDegraded(),
+            projectName: state.projectName,
           }),
         });
       });
@@ -205,6 +206,8 @@ export class ReflexionHandlers {
         updatedAt: new Date().toISOString(),
         criticDegraded: false,
         intentPhase: args.intentPhase as string | undefined,
+        // Kept in the state file, so reflexion_resume sends its events for this project too.
+        projectName,
       };
 
       await stateStore.save(initialState);
@@ -233,7 +236,7 @@ export class ReflexionHandlers {
               revision: revisionCounter,
               intentPhase: initialState.intentPhase,
               criticDegraded: runner.wasDegraded(),
-              projectName,
+              projectName: initialState.projectName,
             }),
           });
         },
