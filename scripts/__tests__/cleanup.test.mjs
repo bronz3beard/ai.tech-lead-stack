@@ -264,6 +264,7 @@ describe('cleanup.sh --global', () => {
           },
         })
       );
+      fs.chmodSync(configPath, 0o600);
 
       runClean(target, home, ['--global', '--apply']);
 
@@ -271,6 +272,10 @@ describe('cleanup.sh --global', () => {
         'slm-gate'
       ];
       assert.ok(gate, 'the gateway itself was deleted');
+      // It holds keys in env blocks (#269): it stays private to its owner.
+      if (process.platform !== 'win32') {
+        assert.equal((fs.statSync(configPath).mode & 0o777).toString(8), '600');
+      }
       assert.deepEqual(gate.env, { OLLAMA_MODEL: 'qwen' });
       assert.deepEqual(gate.args, ['mcp']);
     } finally {

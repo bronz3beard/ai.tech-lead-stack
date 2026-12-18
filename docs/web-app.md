@@ -233,9 +233,17 @@ is the same run (`POST /api/events` answers
 `200 { ignored: "follows-prompt" }`). The match uses only what the server
 stamped, so it works when the prompt and the tool call come from two MCP server
 processes, as they do behind a gateway. The project comes from the folder the
-editor names (MCP roots), else the folder the server runs in. Every event also
-carries the editor's name and version from the MCP handshake, in
-`metadata.mcpClient`. Which editors give you `user` rows:
+editor names (MCP roots), else the folder the server runs in. The branch
+(`gitBranch`) is read fresh for every event from the one folder the editor
+names; with several it stays empty. For now, when the editor names none (an
+editor without MCP roots, or a gateway such as slm-gate that does not pass them
+on yet), it is read from the folder the server was started in, and stays empty
+when that folder is not a git repository. This fallback is temporary and goes
+once slm-gate passes roots on. The PR number comes only from CI (`GITHUB_REF` or
+`PR_NUMBER`), and only with a known folder. Claude Code, Cursor, VS Code and
+Gemini CLI name folders. Every event also carries the editor's name and version
+from the MCP handshake, in `metadata.mcpClient`. Which editors give you `user`
+rows:
 
 | Editor                | Your slash commands                                                                                   | Recorded as             |
 | --------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------- |

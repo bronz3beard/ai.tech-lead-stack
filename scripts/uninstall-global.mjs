@@ -19,6 +19,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { removeContinueServers } from '../packages/core/src/install/continue-config.mjs';
+import { replaceKeepingMode } from '../packages/core/src/install/mcp-json.mjs';
 import {
   globalTargets,
   aliasLine,
@@ -110,9 +111,7 @@ function cleanMcpEntry(target) {
     }
   }
   // Only our keys are touched; account and session state in the same file survive.
-  const tmp = `${target.path}.tmp.${process.pid}`;
-  fs.writeFileSync(tmp, `${JSON.stringify(config, null, 2)}\n`);
-  fs.renameSync(tmp, target.path);
+  replaceKeepingMode(target.path, `${JSON.stringify(config, null, 2)}\n`);
 }
 
 /** Remove Continue's list items (or legacy map keys) that point at this checkout. */
@@ -135,9 +134,7 @@ function cleanYamlEntry(target) {
   if (!apply) return;
 
   backup(target.path);
-  const tmp = `${target.path}.tmp.${process.pid}`;
-  fs.writeFileSync(tmp, result.text);
-  fs.renameSync(tmp, target.path);
+  replaceKeepingMode(target.path, result.text);
 }
 
 /** Remove a directory of generated output we own outright. */
