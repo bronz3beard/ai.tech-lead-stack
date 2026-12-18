@@ -120,4 +120,11 @@ describe('AristotlePanel', () => {
       screen.queryByText('Web page · model not recorded')
     ).not.toBeInTheDocument();
   });
+
+  it('says the Aristotle page has no project, so its spend is outside your projects', () => {
+    render(<AristotlePanel report={reportOf([])} />);
+    expect(
+      screen.getByText(/The\s+Aristotle page has no project/)
+    ).toHaveTextContent('counted only under Events outside your projects');
+  });
 });

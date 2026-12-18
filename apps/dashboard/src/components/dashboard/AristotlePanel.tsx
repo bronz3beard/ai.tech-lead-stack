@@ -94,7 +94,9 @@ export function AristotlePanel({ report }: { report: AristotleMetricsReport }) {
           Every user, all time
           {report.capped ? ' (newest 1,000 web sessions)' : ''}. Not affected
           by the filters above. Verdicts are what users said about their own
-          session: a measure of satisfaction, not of what they learned.{' '}
+          session: a measure of satisfaction, not of what they learned. The
+          Aristotle page has no project, so its model calls and spend are
+          counted only under Events outside your projects.{' '}
           <Link href="/skills/aristotle" className="text-indigo-400 underline">
             Open Aristotle
           </Link>

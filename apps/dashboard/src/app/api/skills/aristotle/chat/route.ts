@@ -279,6 +279,8 @@ export async function POST(req: Request) {
           });
 
           // Awaited: an unawaited write can be cut off when the response ends.
+          // No projectName, on purpose: the page has no project (any subject, not a
+          // repo), so these rows count under "Events outside your projects" (#277).
           await telemetryService
             .recordEvent({
               skillName: ARISTOTLE_SKILL_NAME,
