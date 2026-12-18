@@ -522,7 +522,7 @@ flowchart LR
   webchat -->|"records events"| telemetry
   webreflex -->|"records events"| telemetry
   telemetry -->|"stamps origin web, invokedBy user<br/>writes AnalyticsEvent"| db
-  mcpcalls -->|"records events"| client
+  mcpcalls -->|"records events<br/>branch: the editor's one folder<br/>(MCP roots), for now else<br/>the start folder if a repo"| client
   client -.->|"POST with the agent token<br/>only with URL + token"| ingest
   ingest -->|"stamps actor, user, project,<br/>invokedBy · writes AnalyticsEvent"| db
   metrics -->|"counts every stamped AnalyticsEvent in view, in the database<br/>(and reads ReflexionRun); unstamped rows only as a count<br/>in a project, or the outside view<br/>filters: actor · origin · started by · domain · skill"| db
