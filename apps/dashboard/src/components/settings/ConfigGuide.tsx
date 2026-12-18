@@ -29,18 +29,8 @@ export default function ConfigGuide() {
       required: true,
     },
     {
-      name: 'GEMINI_API_KEY',
-      desc: 'Primary model for discovery and requirements.',
-      required: true,
-    },
-    {
-      name: 'JULES_API_KEY',
-      desc: 'Agentic model for code audits.',
-      required: true,
-    },
-    {
       name: 'ENCRYPTION_KEY',
-      desc: '32-byte hex string for securing API keys in DB.',
+      desc: '32-byte hex string for securing the API keys each user saves in Settings. Model API keys are not server settings: every user saves their own.',
       required: true,
     },
     {
