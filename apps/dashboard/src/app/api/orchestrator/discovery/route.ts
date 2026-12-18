@@ -128,7 +128,7 @@ export async function POST(req: Request) {
     // Resolve model using orchestrator logic
     const { creatorModel } = getOrchestratorModels(user);
 
-    const model = await initializeModel(user, creatorModel, 0);
+    const model = await initializeModel(user, creatorModel);
 
     return createUIMessageStreamResponse({
       stream: createUIMessageStream({

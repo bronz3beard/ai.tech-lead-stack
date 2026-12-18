@@ -1,8 +1,10 @@
 import { MODELS } from '../constants';
 import {
   MODEL_CATALOG,
+  VENDOR_URL,
   anthropicBaseUrl,
   catalogEntry,
+  createModel,
   modelLocation,
   providerOf,
   webSearchTools,
@@ -86,6 +88,40 @@ describe('webSearchTools', () => {
     process.env.LOCAL_MODEL_NAME = 'gpt-oss:120b';
 
     expect(webSearchTools('gpt-oss:120b')).toBeNull();
+  });
+});
+
+describe('createModel with userConfigOnly (the web app)', () => {
+  const originalEnv = process.env;
+  beforeEach(() => {
+    process.env = {
+      ...originalEnv,
+      ANTHROPIC_BASE_URL: 'http://proxy.example',
+      OPENAI_BASE_URL: 'http://proxy.example/v1',
+      LOCAL_MODEL_ENDPOINT: 'http://models.example/v1',
+      LOCAL_MODEL_NAME: 'gemma4:31b',
+    };
+  });
+  afterAll(() => {
+    process.env = originalEnv;
+  });
+
+  const baseUrl = (m: unknown) => (m as { config: { baseURL: string } }).config.baseURL;
+
+  it('sends Claude and OpenAI calls to the vendor, never a server-set address', () => {
+    expect(baseUrl(createModel('claude-haiku-4-5', 'k', { userConfigOnly: true }))).toBe(VENDOR_URL.anthropic);
+    expect(
+      (createModel('gpt-5.4', 'k', { userConfigOnly: true }) as any).config.url({ path: '/x', modelId: 'gpt-5.4' })
+    ).toBe(`${VENDOR_URL.openai}/x`);
+    // Local runs still honour the redirect.
+    expect(baseUrl(createModel('claude-haiku-4-5', 'k'))).toBe('http://proxy.example/v1');
+  });
+
+  it('does not send a model to the server-side model host', () => {
+    expect(providerOf('gemma4:31b')).toBe('local');
+    expect(() => providerOf('gemma4:31b', { userConfigOnly: true })).toThrow(
+      'cannot infer a provider'
+    );
   });
 });
 

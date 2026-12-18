@@ -39,9 +39,37 @@ const PREFIX_RULES: Array<[RegExp, ProviderFamily]> = [
   [/^(gpt|o[1-9]|chatgpt|text-|omni)/i, 'openai'],
 ];
 
-export function providerOf(modelId: string): ProviderFamily {
+/**
+ * `userConfigOnly` is set by the web app: the model id alone decides the vendor,
+ * and the call goes to that vendor's own address. Server settings that redirect
+ * calls (LOCAL_MODEL_ENDPOINT, ANTHROPIC_BASE_URL, OPENAI_BASE_URL) apply to
+ * local runs only.
+ */
+
+/**
+ * Each vendor's own API address. Passed explicitly on the web path because the
+ * Anthropic and OpenAI SDKs read ANTHROPIC_BASE_URL / OPENAI_BASE_URL from the
+ * environment whenever no baseURL is given.
+ */
+export const VENDOR_URL = {
+  anthropic: 'https://api.anthropic.com/v1',
+  openai: 'https://api.openai.com/v1',
+} as const;
+
+export interface ModelOptions {
+  userConfigOnly?: boolean;
+}
+
+export function providerOf(
+  modelId: string,
+  opts: ModelOptions = {}
+): ProviderFamily {
   const id = (modelId ?? '').trim();
-  if (process.env.LOCAL_MODEL_ENDPOINT && id === process.env.LOCAL_MODEL_NAME) {
+  if (
+    !opts.userConfigOnly &&
+    process.env.LOCAL_MODEL_ENDPOINT &&
+    id === process.env.LOCAL_MODEL_NAME
+  ) {
     return 'local';
   }
   for (const [re, family] of PREFIX_RULES) {
@@ -114,8 +142,13 @@ export function anthropicBaseUrl(
  * Build a LanguageModel for `modelId` using the supplied key. The SDK is chosen
  * purely from the model id, so any responsibility can be pointed at any model.
  */
-export function createModel(modelId: string, apiKey: string): LanguageModel {
-  if (providerOf(modelId) === 'local') {
+export function createModel(
+  modelId: string,
+  apiKey: string,
+  opts: ModelOptions = {}
+): LanguageModel {
+  const provider = providerOf(modelId, opts);
+  if (provider === 'local') {
     return createOpenAI({ baseURL: process.env.LOCAL_MODEL_ENDPOINT, apiKey: apiKey || 'local' })(modelId);
   }
   if (!apiKey?.trim()) {
@@ -124,17 +157,20 @@ export function createModel(modelId: string, apiKey: string): LanguageModel {
     );
   }
   const key = apiKey.trim();
-  switch (providerOf(modelId)) {
+  switch (provider) {
     case 'anthropic':
-      return createAnthropic({ apiKey: key, baseURL: anthropicBaseUrl() })(
-        modelId
-      );
+      return createAnthropic({
+        apiKey: key,
+        baseURL: opts.userConfigOnly ? VENDOR_URL.anthropic : anthropicBaseUrl(),
+      })(modelId);
     case 'google':
+      // The Google SDK reads no base-URL setting, so it always calls Google.
       return createGoogleGenerativeAI({ apiKey: key })(modelId);
     case 'openai':
-      return createOpenAI({ apiKey: key })(modelId);
-    case 'local':
-      return createOpenAI({ baseURL: process.env.LOCAL_MODEL_ENDPOINT, apiKey: key || 'local' })(modelId);
+      return createOpenAI({
+        apiKey: key,
+        baseURL: opts.userConfigOnly ? VENDOR_URL.openai : undefined,
+      })(modelId);
   }
 }
 

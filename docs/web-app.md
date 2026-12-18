@@ -355,18 +355,17 @@ Every record says whether the model ran on your machine or at a provider:
 To use it with a local model, see
 [Local Execution Tier](configuration.md#local-execution-tier). The skill is
 written for a model of class `mid` or larger: with `LOCAL_MODEL_CLASS` set to
-`small`, `plan_pipeline` leaves it out. This page uses the API keys saved in
-`/settings` unless `ARISTOTLE_MODEL` points it at one model for everyone.
+`small`, `plan_pipeline` leaves it out. Like every page in the web app, this
+page uses each user's own preferred model and the API key they saved in
+`/settings`; no server setting picks the model for them.
 
-### Page settings
+### Page setting
 
-Both are optional and are read by the web app's server. `.env.example` explains
-each in full.
+Optional, and read by the web app's server. `.env.example` explains it in full.
 
-| Setting                | What it does                                                                                                                                              |
-| :--------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ARISTOTLE_MODEL`      | One model for every user of the page, instead of each user's preferred model. Set it to `LOCAL_MODEL_NAME` to run the page on a local model, with no key. |
-| `ARISTOTLE_WEB_SEARCH` | `"true"` gives the model its vendor's web search so it can list real links. The vendor bills each search to the same key. Off by default.                 |
+| Setting                | What it does                                                                                                                              |
+| :--------------------- | :---------------------------------------------------------------------------------------------------------------------------------------- |
+| `ARISTOTLE_WEB_SEARCH` | `"true"` gives the model its vendor's web search so it can list real links. The vendor bills each search to the same key. Off by default. |
 
 With web search on, a link in a reply is accepted only when the search returned
 it or the user wrote it. Claude and OpenAI return page addresses, so the check
@@ -548,7 +547,8 @@ you can choose the model, the surface and the number of runs. It is not part of
 the checks on every push, because every run costs model calls. It needs the
 `ANTHROPIC_API_KEY` and `GEMINI_API_KEY` repository secrets.
 
-To hold the page to a model that passes, set `ARISTOTLE_MODEL` to its id.
+The page runs on each user's own preferred model, so the eval tells you which
+models to recommend to your users.
 
 ## Optional: preview web pages in the chat
 

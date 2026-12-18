@@ -144,123 +144,11 @@ export async function readWorkflow(workflowName: string) {
 }
 
 /**
- * Reads Gemini-compatible API keys from the environment.
- * Matches @ai-sdk/google, which falls back to GOOGLE_GENERATIVE_AI_API_KEY when apiKey is omitted.
- *
- * @returns First non-empty value from GEMINI_API_KEY then GOOGLE_GENERATIVE_AI_API_KEY
+ * Builds the model for a signed-in user: their preferred model (or `modelId`)
+ * with the API key they saved in Settings. Server keys, server model settings
+ * and server redirects are never used here (`userConfigOnly`).
  */
-export function readGeminiKeysFromEnv(): string | undefined {
-  const gemini = process.env.GEMINI_API_KEY?.trim();
-  if (gemini) return gemini;
-  const google = process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim();
-  if (google) return google;
-  return undefined;
-}
-
-/**
- * Reads Jules API keys from the environment.
- */
-export function readJulesKeysFromEnv(): string | undefined {
-  const jules = process.env.JULES_API_KEY?.trim();
-  if (jules) return jules;
-  return undefined;
-}
-
-/**
- * Whether to prefer server env keys over the user row (self-hosted: paid key in .env, stale free key in DB).
- * Set GEMINI_API_KEY_PRECEDENCE=env to use GEMINI_API_KEY / GOOGLE_GENERATIVE_AI_API_KEY first.
- */
-function getGeminiKeyPrecedence(): 'user' | 'env' {
-  const raw = process.env.GEMINI_API_KEY_PRECEDENCE?.trim().toLowerCase();
-  return raw === 'env' ? 'env' : 'user';
-}
-
-/**
- * Resolves the Gemini API keys available: user DB and environment.
- * @returns Array of available keys [preferred, fallback]
- */
-export function resolveGeminiApiKeys(
-  user: Pick<User, 'geminiApiKey'>,
-  decrypt: (ciphertext: string) => string
-): string[] {
-  const envKey = readGeminiKeysFromEnv();
-  const stored = user.geminiApiKey?.trim();
-  let dbKey: string | null = null;
-
-  if (stored) {
-    const key = decrypt(stored).trim();
-    if (key) dbKey = key;
-  }
-
-  const precedence = getGeminiKeyPrecedence();
-  const keys: string[] = [];
-
-  const mask = (k: string) =>
-    `${k.substring(0, 4)}...${k.substring(k.length - 2)}`;
-
-  if (precedence === 'env') {
-    if (envKey) keys.push(envKey);
-    if (dbKey) keys.push(dbKey);
-  } else {
-    if (dbKey) keys.push(dbKey);
-    if (envKey) keys.push(envKey);
-  }
-
-  if (process.env.NODE_ENV === 'development' && keys.length > 0) {
-    console.info(
-      `[chat] Gemini: Found ${keys.length} key(s). Preferred: ${mask(keys[0])}`
-    );
-  }
-
-  if (keys.length === 0) {
-    throw new Error(
-      'No Gemini API key configured. Add one in Settings, or set GEMINI_API_KEY in your .env file.'
-    );
-  }
-
-  return keys;
-}
-
-/**
- * Resolves the Jules API keys available: user DB and environment.
- * @returns Array of available keys [preferred, fallback]
- */
-export function resolveJulesApiKeys(
-  user: Pick<User, 'julesApiKey'>,
-  decrypt: (ciphertext: string) => string
-): string[] {
-  const envKey = readJulesKeysFromEnv();
-  const stored = user.julesApiKey?.trim();
-  let dbKey: string | null = null;
-
-  if (stored) {
-    const key = decrypt(stored).trim();
-    if (key) dbKey = key;
-  }
-
-  // Jules doesn't use the GEMINI precedence env var, we just prefer DB then Env
-  const keys: string[] = [];
-  if (dbKey) keys.push(dbKey);
-  if (envKey && !keys.includes(envKey)) keys.push(envKey);
-
-  if (keys.length === 0) {
-    throw new Error(
-      'No Jules API key configured. Add one in Settings, or set JULES_API_KEY in your .env file.'
-    );
-  }
-
-  return keys;
-}
-
-/**
- * Factory for initializing the AI model based on user preference and API keys.
- * Supports fallback rotation via modelId and keyIndex.
- */
-export async function initializeModel(
-  user: User,
-  modelId?: string,
-  keyIndex = 0
-) {
+export async function initializeModel(user: User, modelId?: string) {
   const preferredModel = user.preferredModel ?? 'gemini';
   const { decrypt } = await import('@zenithfoundry/tech-lead-stack/crypto');
 
@@ -284,38 +172,13 @@ export async function initializeModel(
     else resolvedModelId = MODELS.GEMINI;
   }
 
-  // Use the model-resolver to determine the correct key slot and fetch the key.
-  // We mock a ctx object providing the user row and a decrypt implementation
-  // that wraps our friendly decryptKey error handler.
   const slot = slotForModel(resolvedModelId);
-  
-  let key: string;
-  try {
-    // We pass our specific decryptKey that provides friendly auth errors
-    key = keyFor(slot, { user, decrypt: (c) => decryptKey(c, slot) });
-  } catch (err: any) {
-    // If it's a specific key rotation request for Gemini/Jules (keyIndex > 0),
-    // we need to handle that via resolveGeminiApiKeys/resolveJulesApiKeys
-    // because keyFor only returns the *preferred* single key for a slot.
-    // We preserve that fallback logic here for keyIndex > 0 only.
-    if (keyIndex > 0) {
-      if (preferredModel === 'jules' || slot === 'jules') {
-        const julesKeys = resolveJulesApiKeys(user, decrypt);
-        key = julesKeys[keyIndex] || julesKeys[0];
-        if (!key) throw new Error('Resolved Jules API key was empty.');
-      } else if (preferredModel === 'gemini' || slot === 'gemini') {
-        const geminiKeys = resolveGeminiApiKeys(user, decrypt);
-        key = geminiKeys[keyIndex] || geminiKeys[0];
-        if (!key) throw new Error('Resolved Gemini API key was empty.');
-      } else {
-        throw err;
-      }
-    } else {
-      throw err;
-    }
-  }
-
-  return createModel(resolvedModelId, key);
+  const key = keyFor(slot, {
+    user,
+    decrypt: (c) => decryptKey(c, slot),
+    userConfigOnly: true,
+  });
+  return createModel(resolvedModelId, key, { userConfigOnly: true });
 }
 
 /**

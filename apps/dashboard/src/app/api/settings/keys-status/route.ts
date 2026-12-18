@@ -24,28 +24,11 @@ export async function GET() {
     return NextResponse.json({ message: 'User not found' }, { status: 404 });
   }
 
-  const anthropic = Boolean(
-    user.claudeApiKey?.trim() || process.env.ANTHROPIC_API_KEY?.trim()
-  );
-
-  const gemini = Boolean(
-    user.geminiApiKey?.trim() ||
-      process.env.GEMINI_API_KEY?.trim() ||
-      process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim()
-  );
-
-  const openai = Boolean(
-    user.openaiApiKey?.trim() || process.env.OPENAI_API_KEY?.trim()
-  );
-
-  const jules = Boolean(
-    user.julesApiKey?.trim() || process.env.JULES_API_KEY?.trim()
-  );
-
+  // Only the keys this user saved count: the web app never uses server keys.
   return NextResponse.json({
-    anthropic,
-    gemini,
-    openai,
-    jules,
+    anthropic: Boolean(user.claudeApiKey?.trim()),
+    gemini: Boolean(user.geminiApiKey?.trim()),
+    openai: Boolean(user.openaiApiKey?.trim()),
+    jules: Boolean(user.julesApiKey?.trim()),
   });
 }

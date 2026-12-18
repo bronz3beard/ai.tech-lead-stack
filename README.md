@@ -112,8 +112,8 @@ flowchart LR
 
 Everything the dashboard (`apps/dashboard`) does. You sign in with GitHub, and
 routes that touch GitHub use your GitHub token on the project's linked repo.
-Model calls use the API keys you saved in Settings, and fall back to the
-server's env keys.
+Model calls use only the API keys you saved in Settings and the model you
+picked. No server setting replaces your key or model or redirects the call.
 
 ##### 1. Chat and feature discovery
 
@@ -193,7 +193,7 @@ flowchart LR
   reflexapi -.->|"reads package.json<br/>and tsconfig.json"| github
   reflexapi -->|"runs loop"| engine
   engine -->|"drafts and critiques"| runner
-  runner -->|"your saved keys,<br/>else env keys"| ai
+  runner -->|"your saved keys and<br/>models only"| ai
   engine -->|"saves progress"| dbstore
   dbstore --> db
   reflexapi -->|"records each step"| telemetry

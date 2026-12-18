@@ -63,7 +63,11 @@ export async function GET(
   >;
 
   for (const role of RESPONSIBILITIES) {
-    const res = resolveModelWithSource(role, { user, project });
+    const res = resolveModelWithSource(role, {
+      user,
+      project,
+      userConfigOnly: true,
+    });
     effective[role] = { model: res.id, source: res.source };
   }
 

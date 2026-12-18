@@ -16,6 +16,9 @@
  *   4. Legacy single-column prefs (requirementsModel / auditModel) — back-compat
  *   5. System default (MODELS.*)
  *
+ * The web app passes `userConfigOnly`: layer 1 and the env API keys are skipped,
+ * so a signed-in user's calls use only their own saved models and keys.
+ *
  * tsx-SAFE: this module is imported by runnerFromEnv(), which runs under tsx in
  * scripts/reflexion-loop.ts. Therefore NO '@/' path alias, and NO import of
  * '@/lib/crypto'. `decrypt` is INJECTED via ctx (same DI pattern the existing
@@ -47,6 +50,11 @@ export interface ResolveCtx {
   project?: Project | null;
   /** Injected on the server path; omitted headless (env keys aren't encrypted). */
   decrypt?: (ciphertext: string) => string;
+  /**
+   * Set by the web app: only the signed-in user's saved keys and models count.
+   * Env model settings, env API keys and env redirects are for local runs only.
+   */
+  userConfigOnly?: boolean;
 }
 
 /** Env vars checked per role, in order. Legacy names kept for back-compat. */
@@ -104,8 +112,8 @@ export function resolveModelWithSource(
   role: Responsibility,
   ctx: ResolveCtx = {}
 ): ResolvedModel {
-  // 1. Project-scoped env vars (deployment source of truth).
-  for (const key of ENV_BY_ROLE[role]) {
+  // 1. Project-scoped env vars (deployment source of truth). Local runs only.
+  for (const key of ctx.userConfigOnly ? [] : ENV_BY_ROLE[role]) {
     const v = process.env[key]?.trim();
     if (v) return { id: normalizeLegacy(v), source: 'env' };
   }
@@ -180,9 +188,35 @@ function decryptStored(
   }
 }
 
-/** Resolve the API key for a given key slot, preferring the user's stored key. */
+/** The User column holding each slot's encrypted key, and its name in messages. */
+const STORED_KEY = {
+  anthropic: 'claudeApiKey',
+  gemini: 'geminiApiKey',
+  openai: 'openaiApiKey',
+  jules: 'julesApiKey',
+} as const satisfies Record<KeySlot, keyof User>;
+
+const KEY_LABEL: Record<KeySlot, string> = {
+  anthropic: 'Claude',
+  gemini: 'Gemini',
+  openai: 'OpenAI',
+  jules: 'Jules',
+};
+
+/**
+ * Resolve the API key for a given key slot, preferring the user's stored key.
+ * With `userConfigOnly` (the web app) only the stored key counts.
+ */
 export function keyFor(slot: KeySlot, ctx: ResolveCtx = {}): string {
   const { user, decrypt } = ctx;
+
+  if (ctx.userConfigOnly) {
+    const key = decryptStored(user?.[STORED_KEY[slot]], decrypt);
+    if (key) return key;
+    throw new Error(
+      `No ${KEY_LABEL[slot]} API key saved. Add yours in Settings.`
+    );
+  }
 
   switch (slot) {
     case 'anthropic': {
@@ -251,7 +285,9 @@ export function buildRoleModel(
   ctx: ResolveCtx = {}
 ): { id: string; model: LanguageModel } {
   const id = resolveModelId(role, ctx);
-  const model = createModel(id, keyFor(slotForModel(id), ctx));
+  const model = createModel(id, keyFor(slotForModel(id), ctx), {
+    userConfigOnly: ctx.userConfigOnly,
+  });
   return { id, model };
 }
 

@@ -53,13 +53,12 @@ export default function SettingsPageClient({
 
         <TabsContent value="api-keys" className="mt-10 space-y-6">
           <p className="text-sm text-muted-foreground mb-4">
-            Manage your API keys for different AI models. For Gemini, a key
-            saved here takes priority over GEMINI_API_KEY /
-            GOOGLE_GENERATIVE_AI_API_KEY in the server environment unless you
-            set GEMINI_API_KEY_PRECEDENCE=env. Google&apos;s
-            &quot;free_tier_requests&quot; quota errors still mean your key is
-            being used; enable billing on that Google AI project for higher
-            limits.
+            Manage your API keys for different AI models. The web app uses only
+            the keys you save here, with the model you pick in your profile;
+            it never falls back to a key on the server. Google&apos;s
+            &quot;free_tier_requests&quot; quota errors mean your Gemini key is
+            on the free tier; enable billing on that Google AI project for
+            higher limits.
           </p>
           <ApiKeyCard
             provider="gemini"
