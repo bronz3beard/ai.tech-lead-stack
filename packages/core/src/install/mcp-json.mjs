@@ -29,10 +29,21 @@ export function updateJsonFile(file, update) {
   }
   fs.mkdirSync(path.dirname(file), { recursive: true });
   if (before) fs.copyFileSync(file, `${file}.bak`);
-  const tmp = `${file}.tmp.${process.pid}`;
-  fs.writeFileSync(tmp, after);
-  fs.renameSync(tmp, file);
+  replaceKeepingMode(file, after);
   return true;
+}
+
+/**
+ * Swaps `text` in for `file` atomically (temp file, then rename) with the
+ * file's own permissions, or 0600 for a new file. These configs can hold keys
+ * in server `env` blocks, so a private file must stay private.
+ */
+export function replaceKeepingMode(file, text) {
+  const mode = fs.existsSync(file) ? fs.statSync(file).mode & 0o777 : 0o600;
+  const tmp = `${file}.tmp.${process.pid}`;
+  fs.writeFileSync(tmp, text, { mode });
+  fs.chmodSync(tmp, mode); // exact, whatever the umask or a leftover temp file
+  fs.renameSync(tmp, file);
 }
 
 /** Adds or replaces one server in a config's mcpServers map. */
