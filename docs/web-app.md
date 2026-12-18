@@ -206,7 +206,10 @@ may send events; `401`, `403` and `429` mean the same as for `POST`.
 
 What the server cannot check: the token counts, model name and skill name come
 from the sender. A token holder can only add rows as its own user, marked
-`AGENT`, to projects that user can access, and `apiTokenId` finds them all.
+`AGENT`, to projects that user can access, and `apiTokenId` finds them all. Its
+LLM calls are shown as reported and never added to spend (see
+[Reading the usage dashboard](#reading-the-usage-dashboard)), and a token count
+over 10 million in one call gets `400`.
 
 **Who started the work.** Each event names the MCP request behind it
 (`mcpMethod`, the name OpenTelemetry uses for `mcp.method.name`), and the server
@@ -295,7 +298,30 @@ failure never reads as zero.
 The filters and the actor rule read only columns the server stamped. Two cards
 also read fields the sender wrote in `metadata`: Analysis Steps per Run
 (`totalSteps`, `intentPhase`) and the rework count in Cost & Time by Phase
-(`passed`).
+(`passed`). `POST /api/events` keeps such a value only when a real step could
+have it: `totalSteps` a whole number from 0 to 100, `passed` true or false,
+`intentPhase` one of the nine phases. Any other value is dropped, the event is
+still stored, and the dropped keys are named in `metadata.droppedMetadata`.
+Analysis Steps per Run counts only step rows: a reflexion run's LLM calls and
+markers, and the web chat's analysis turns.
+
+**Spend counts only calls the dashboard priced.** Total Spend, Cost per Session,
+the breakdowns, the weekly chart, the skill table's cost and tokens, Cost & Time
+by Phase and the cost of events outside your projects count only LLM calls with
+origin `web`: the dashboard made them and priced them from the provider's own
+token counts. An agent's MCP server also reports LLM calls (an editor's
+reflexion loop), but nobody can check its token counts, so the Spend card shows
+those on their own line, "Reported by agents, not verified", and adds them to no
+figure. Cost per Session divides the spend of calls with a session id by those
+sessions; calls with no session are left out of both and counted in its caption.
+
+**The skill table.** Each skill row folds a legacy `skill:` prefix into the bare
+name, with the same rule as Most Used Skills (`skillDisplayName`), so a skill is
+one bar and one row. "Events" counts every event of the skill, of any kind; the
+average duration and success rate divide by it. "LLM tokens" and "Total LLM
+cost" sum only the skill's priced LLM calls, and "Avg tokens per LLM call"
+divides by those calls: a skill load stores the skill file's size, which is not
+a token count.
 
 **Filters.** A bar above the cards narrows the tiles, charts, tables and spend
 on `/dashboard`, and the totals on the home page. Each filter is a URL

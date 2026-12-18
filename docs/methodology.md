@@ -135,7 +135,7 @@ has a `kind`:
 | kind               | Recorded by                                                               | Carries cost? |
 | ------------------ | ------------------------------------------------------------------------- | ------------- |
 | `skill_invocation` | MCP prompts and `get_skill(s)`, chat workflow/skill loads                 | No            |
-| `llm_generation`   | Web chat answers, reflexion phases with usage                             | Yes           |
+| `llm_generation`   | Web chat answers, reflexion phases with usage                             | Yes (`web`)   |
 | `tool_call`        | Skill-editor chat tools, MCP `plan_pipeline` and `record_inquiry_outcome` | No            |
 | `loop_step`        | Reflexion phase markers without usage                                     | No            |
 
@@ -144,7 +144,11 @@ subscription), so MCP rows measure adoption and workflow, not spend. Their
 `promptTokens` is the size of the skill text the agent will read. Only
 `llm_generation` rows carry a `totalCost`, priced from
 `packages/core/src/lib/ai/reflexion/pricing.ts`; `costIsEstimate` is `false`
-when the usage came from a provider response.
+when the usage came from a provider response. Spend counts only the rows with
+origin `web`, which the dashboard priced from the provider's own token counts.
+An editor's reflexion loop reports its LLM calls through the MCP server (origin
+`mcp`); nobody can check those token counts, so they are shown apart as
+"reported by agents, not verified" and never added to spend.
 
 Rows are grouped into sessions by `sessionId` (chat id, reflexion run id, or an
 MCP session that the agent may supply and that otherwise rotates after 30
