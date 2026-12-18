@@ -1,4 +1,5 @@
 import {
+  keyFor,
   resolveModelWithSource,
   resolveModelId,
   ResolveCtx,
@@ -23,6 +24,38 @@ describe('model-resolver', () => {
 
   afterAll(() => {
     process.env = originalEnv;
+  });
+
+  it('ignores env model settings when userConfigOnly is set (the web app)', () => {
+    process.env.MODEL_PLANNER = 'claude-sonnet-4-6';
+    const ctx: ResolveCtx = {
+      userConfigOnly: true,
+      user: { settings: { modelRouting: { planner: 'gpt-5.4' } } } as any,
+    };
+
+    expect(resolveModelWithSource('planner', ctx)).toEqual({
+      id: 'gpt-5.4',
+      source: 'user',
+    });
+    expect(resolveModelWithSource('auditor', ctx).source).toBe('default');
+  });
+
+  it('keyFor with userConfigOnly uses only the saved key, never an env key', () => {
+    process.env.OPENAI_API_KEY = 'server-key';
+    const decrypt = (c: string) => c.replace('enc:', '');
+
+    expect(
+      keyFor('openai', {
+        userConfigOnly: true,
+        decrypt,
+        user: { openaiApiKey: 'enc:user-key' } as any,
+      })
+    ).toBe('user-key');
+    expect(() =>
+      keyFor('openai', { userConfigOnly: true, decrypt, user: {} as any })
+    ).toThrow('No OpenAI API key saved. Add yours in Settings.');
+    // Local runs keep the env key.
+    expect(keyFor('openai', {})).toBe('server-key');
   });
 
   it("returns source='env' when MODEL_PLANNER is set in process.env", () => {
