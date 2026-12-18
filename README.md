@@ -499,9 +499,12 @@ whether a user or an agent started the work (`invokedBy`, from the MCP method;
 see [Who started the work](docs/web-app.md#who-started-the-work)). Each event
 has a `kind`; only `llm_generation` events carry a cost. The Metrics dashboard
 reads those events and reflexion runs with grouped queries, so every card counts
-every event in view, with no row limit. It counts only events in a project,
-lists events with no project in their own view, and filters by actor, origin,
-who started the work, domain and skill (see
+every event in view, with no row limit. It counts only rows the server stamped
+(origin `web` or `mcp`); rows an older client wrote straight to the database are
+only counted in a note. Web rows are stamped as started by the user. A card
+whose query fails shows the error, never zero. It counts only events in a
+project, lists events with no project in their own view, and filters by actor,
+origin, who started the work, domain and skill (see
 [Reading the usage dashboard](docs/web-app.md#reading-the-usage-dashboard)). See
 [docs/methodology.md](docs/methodology.md#analytics) for what each kind means.
 
@@ -518,11 +521,11 @@ flowchart LR
 
   webchat -->|"records events"| telemetry
   webreflex -->|"records events"| telemetry
-  telemetry -->|"writes AnalyticsEvent"| db
+  telemetry -->|"stamps origin web, invokedBy user<br/>writes AnalyticsEvent"| db
   mcpcalls -->|"records events"| client
   client -.->|"POST with the agent token<br/>only with URL + token"| ingest
   ingest -->|"stamps actor, user, project,<br/>invokedBy · writes AnalyticsEvent"| db
-  metrics -->|"counts every AnalyticsEvent in view, in the database<br/>(and reads ReflexionRun)<br/>in a project, or the outside view<br/>filters: actor · origin · started by · domain · skill"| db
+  metrics -->|"counts every stamped AnalyticsEvent in view, in the database<br/>(and reads ReflexionRun); unstamped rows only as a count<br/>in a project, or the outside view<br/>filters: actor · origin · started by · domain · skill"| db
 
   click telemetry "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/packages/core/src/lib/telemetry-service.ts"
   click client "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/packages/core/src/mcp-server/event-client.ts"

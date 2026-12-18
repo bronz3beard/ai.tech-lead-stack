@@ -94,6 +94,12 @@ serverless host such as Vercel. Whichever you pick:
    DATABASE_URL="<hosted connection string>" pnpm db:migrate
    ```
 
+   On Vercel, a production build does this itself: the dashboard's `build`
+   script first runs `scripts/migrate-on-deploy.mjs`, which applies pending
+   migrations when `VERCEL_ENV` is `production` and fails the build if they
+   fail, so Vercel keeps serving the last good deploy. Preview builds never
+   migrate, so an unmerged branch cannot change the production database.
+
 4. **Build and start:**
 
    ```bash
@@ -275,6 +281,17 @@ the database; no card is computed from a sample of loaded rows. Each card states
 its period, "All time" or the dates you picked; the activity timeline covers the
 last 90 days unless you pick dates.
 
+**Only rows the server stamped count.** The server sets `origin` (`web` or
+`mcp`) on every row it writes. A row without one was written straight to the
+database by an older client (tech-lead-stack 2.6.0 and earlier wrote that way),
+which chose its own actor, user and project, so nothing in it can be checked. No
+card counts those rows; a note above the cards says how many are in view.
+
+**A failed query shows as an error.** Each card loads on its own. If one query
+fails, that card says so (with the database error code, such as `P2022` for a
+missing column) and shows no number, and the rest of the page still loads. A
+failure never reads as zero.
+
 The filters and the actor rule read only columns the server stamped. Two cards
 also read fields the sender wrote in `metadata`: Analysis Steps per Run
 (`totalSteps`, `intentPhase`) and the rework count in Cost & Time by Phase
@@ -293,10 +310,18 @@ ignored and the other filters still apply. Agentic health is not filtered.
 | Domain     | `domain`    | the domains skills declare: `eng`, `hiring`, `product`, `shared` | `domain`    |
 | Skill      | `skill`     | a skill name; click one in the trace table to set it             | `skillName` |
 
+**Who started it.** The "Started by a Person" tile is the share of skill loads a
+person started (picked the slash command, or used this web app) ÷ (person +
+agent), from `invokedBy`, in `apps/dashboard/src/lib/started-by.ts`. Unverified
+starts never count as a person's, and rows with no record of who started them
+(web rows from before 2026-12-17) are left out; the caption counts both.
+
 **Who ran it.** One rule, in `apps/dashboard/src/lib/actor.ts`, classifies every
-row for every card: `HUMAN` is a person, `AGENT` an agent, anything else "not
-recorded". The "Run by an Agent" tile is agent ÷ (person + agent); its caption
-counts the rows with no recorded actor, which it leaves out rather than guess.
+row for the "Run by" filter: `HUMAN` is a person, `AGENT` an agent, anything
+else "not recorded". Every web row is `HUMAN`, every agent-token row `AGENT`
+(the agent does the work even when you started it), so "Run by" is the same
+split as "Came from"; "Started by" is the one that says whether you or the agent
+started it.
 
 **Events outside your projects.** Every view counts only events in a project. An
 event with no project named none (the Aristotle page, a chat with no project
