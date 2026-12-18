@@ -1,3 +1,4 @@
+import { MAX_ANALYTICAL_STEPS } from '@/app/api/chat/constants';
 import { computeStepMetrics } from '../step-metrics';
 import type { TraceData } from '../analytics-service';
 
@@ -37,5 +38,19 @@ describe('computeStepMetrics', () => {
 
   it('ignores events that carry no step count', () => {
     expect(computeStepMetrics([trace({ metadata: {} })])).toEqual([]);
+  });
+
+  it("counts a web chat turn at the chat's step limit", () => {
+    const metrics = computeStepMetrics([trace({ metadata: { totalSteps: MAX_ANALYTICAL_STEPS } })]);
+    expect(metrics[0].totalSteps).toBe(MAX_ANALYTICAL_STEPS);
+  });
+
+  it.each([9999, -1, 2.5, '3', null, true])('ignores a step count no real run has: %p', (totalSteps) => {
+    expect(computeStepMetrics([trace({ metadata: { totalSteps } })])).toEqual([]);
+  });
+
+  it('files a run under no phase when its phase is not one of the nine', () => {
+    const metrics = computeStepMetrics([trace({ metadata: { totalSteps: 2, intentPhase: 'world-domination' } })]);
+    expect(metrics[0].intentPhase).toBe('unspecified');
   });
 });
