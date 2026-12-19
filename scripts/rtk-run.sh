@@ -87,7 +87,11 @@ if [[ "$1" == "run" ]]; then
             } catch (e) {}
         }
         
-        if (toolCmd) {
+        // A { skill, description } entry names a skill, which an agent loads
+        // through MCP; there is no command to run.
+        if (toolCmd && typeof toolCmd === 'object') {
+            console.log('SKILL:' + toolCmd.skill);
+        } else if (toolCmd) {
             // Path Resolution Strategy:
             // If the tool is from the Stack, we must resolve its relative paths 
             // (like .scripts/ or templates/) to absolute paths relative to the Stack root.
@@ -106,6 +110,12 @@ if [[ "$1" == "run" ]]; then
     if [[ $? -ne 0 || -z "$CMD" ]]; then
         echo "❌ Diagnosis: Tool '$TOOL_NAME' not found in package.json 'rtk.tools' section."
         echo "👉 Action: Check 'rtk list' for available commands or add it to your project root package.json."
+        exit 1
+    fi
+
+    if [[ "$CMD" == SKILL:* ]]; then
+        echo "ℹ️  '$TOOL_NAME' is a skill, not a command, so there is nothing to run."
+        echo "👉 Action: load it with the MCP get_skill tool (skillName: ${CMD#SKILL:})."
         exit 1
     fi
 
@@ -150,7 +160,10 @@ elif [[ "$1" == "list" ]]; then
         // Pretty print results
         if (Object.keys(tools).length > 0) {
             Object.entries(tools).forEach(([name, cmd]) => {
-                console.log('  - ' + name.padEnd(15) + ' -> ' + cmd);
+                // A { skill, description } entry is a skill, not a command.
+                const shown = typeof cmd === 'string' ? cmd
+                    : 'skill ' + cmd.skill + (cmd.description ? ': ' + cmd.description : '');
+                console.log('  - ' + name.padEnd(15) + ' -> ' + shown);
             });
         } else {
             console.log('  (No tools defined in package.json)');

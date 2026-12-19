@@ -89,6 +89,9 @@ while [[ $# -gt 0 ]]; do
             exit 0
             ;;
         *)
+            # Stop before any change: a missing folder (a typo) would otherwise
+            # leave TARGET_DIR empty and install into the current folder.
+            [[ -d "$1" ]] || { echo "❌ Target folder does not exist: $1" >&2; exit 1; }
             TARGET_DIR=$(realpath "$1")
             shift
             ;;
