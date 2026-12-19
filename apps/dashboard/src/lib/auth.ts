@@ -12,8 +12,6 @@ declare module 'next-auth' {
       role: string;
       /** GitHub avatar URL (stored on User.image). */
       image?: string | null;
-      /** When this person last actually signed in (ms since epoch); absent on older sessions. */
-      signedInAt?: number;
     } & DefaultSession['user'];
   }
 }
@@ -109,9 +107,6 @@ export const authOptions: AuthOptions = {
         if (user) {
           token.id = user.id;
           token.role = (user as { role?: string }).role || 'DEVELOPER';
-          // `user` is only present on a real sign-in, never on a session refresh,
-          // so this is the time the person last proved who they are.
-          token.signedInAt = Date.now();
         }
         
         // When account is present, this is a fresh sign-in/OAuth redirect.
@@ -144,7 +139,6 @@ export const authOptions: AuthOptions = {
           session.user.name = token.name as string | null | undefined;
           session.user.email = token.email as string | null | undefined;
           session.user.image = token.image as string | null | undefined;
-          if (typeof token.signedInAt === 'number') session.user.signedInAt = token.signedInAt;
         }
         return session;
       } catch (error) {
