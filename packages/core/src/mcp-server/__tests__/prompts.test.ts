@@ -95,7 +95,9 @@ describe('PromptHandlers (skills as MCP prompts)', () => {
     expect(listed[0]).toEqual({
       name: 'plan',
       description: 'Implementation & Bug Planning',
-      arguments: [{ name: 'context', description: expect.any(String), required: false }],
+      arguments: [
+        { name: 'context', description: expect.any(String), required: false },
+      ],
     });
     expect(listed[1].description).toBe('Run the dev-team-local skill');
   });
@@ -115,26 +117,39 @@ describe('PromptHandlers (skills as MCP prompts)', () => {
   });
 
   it("names the project from the editor's root, not the server's folder", async () => {
-    await prompts.getPrompt({ name: 'plan', projectRoot: path.join(root, 'app') });
+    await prompts.getPrompt({
+      name: 'plan',
+      projectRoot: path.join(root, 'app'),
+    });
 
     expect(withAnalytics.mock.calls[0][1]).toBe('my-app');
     expect(findProjectRoot).not.toHaveBeenCalled();
   });
 
   it('returns the launcher steps, the skill and the context, and says Phase 0 is done', async () => {
-    const result = await prompts.getPrompt({ name: 'plan', context: 'ticket ABC-1' });
+    const result = await prompts.getPrompt({
+      name: 'plan',
+      context: 'ticket ABC-1',
+    });
 
     const text = result.messages[0].content.text;
     expect(result.messages[0].role).toBe('user');
-    expect(text).toContain('Do\nnot call get_skills or get_skill for "planning-expert"');
-    expect(text).toContain('## Launcher: plan\n\n2. **Phase 1**: call discover_stack once.');
+    expect(text).toContain(
+      'Do\nnot call get_skills or get_skill for "planning-expert"'
+    );
+    expect(text).toContain(
+      '## Launcher: plan\n\n2. **Phase 1**: call discover_stack once.'
+    );
     expect(text).not.toContain('name: plan');
-    expect(text).toContain('## Skill: planning-expert\n\n# planning-expert skill body');
+    expect(text).toContain(
+      '## Skill: planning-expert\n\n# planning-expert skill body'
+    );
     expect(text.endsWith('ticket ABC-1')).toBe(true);
   });
 
   it('serves a skill with no launcher file', async () => {
-    const text = (await prompts.getPrompt({ name: 'dev-team-local' })).messages[0].content.text;
+    const text = (await prompts.getPrompt({ name: 'dev-team-local' }))
+      .messages[0].content.text;
 
     expect(text).not.toContain('## Launcher');
     expect(text).toContain('# dev-team-local skill body');
@@ -149,13 +164,16 @@ describe('PromptHandlers (skills as MCP prompts)', () => {
     });
   });
 
-  it('returns the guard\'s reason, and records nothing, when a guard refuses', async () => {
+  it("returns the guard's reason, and records nothing, when a guard refuses", async () => {
     evaluateHooks.mockResolvedValue({
       allowed: false,
-      refusalPayload: { content: [{ text: '{"reason":"Build requires an approved spec"}' }] },
+      refusalPayload: {
+        content: [{ text: '{"reason":"Build requires an approved spec"}' }],
+      },
     });
 
-    const text = (await prompts.getPrompt({ name: 'plan' })).messages[0].content.text;
+    const text = (await prompts.getPrompt({ name: 'plan' })).messages[0].content
+      .text;
 
     expect(text).toContain('refused by a guard');
     expect(text).toContain('Build requires an approved spec');
@@ -163,10 +181,13 @@ describe('PromptHandlers (skills as MCP prompts)', () => {
     expect(withAnalytics).not.toHaveBeenCalled();
   });
 
-  it.each(['internal-only', 'nope'])('refuses %p: not an editor prompt', async (name) => {
-    await expect(prompts.getPrompt({ name })).rejects.toMatchObject({
-      code: ErrorCode.InvalidParams,
-    });
-    expect(withAnalytics).not.toHaveBeenCalled();
-  });
+  it.each(['internal-only', 'nope'])(
+    'refuses %p: not an editor prompt',
+    async (name) => {
+      await expect(prompts.getPrompt({ name })).rejects.toMatchObject({
+        code: ErrorCode.InvalidParams,
+      });
+      expect(withAnalytics).not.toHaveBeenCalled();
+    }
+  );
 });

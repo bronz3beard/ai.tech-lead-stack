@@ -30,6 +30,8 @@ describe('retro on a small local model', () => {
       {} as KiService
     );
     const { content } = await handlers.handleListSkills();
-    expect(content[0].text).toMatch(/^- retro \[modes: read-only, write, mcp\]/m);
+    expect(content[0].text).toMatch(
+      /^- retro \[modes: read-only, write, mcp\]/m
+    );
   });
 });

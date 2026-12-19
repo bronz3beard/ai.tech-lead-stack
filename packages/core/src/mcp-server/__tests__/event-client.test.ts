@@ -162,7 +162,10 @@ describe('checkEventsToken (tech-lead-stack doctor)', () => {
     const { fetchImpl, result } = check(204);
 
     expect(await result).toEqual({ ok: true });
-    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
     expect(url).toBe(URL);
     expect(init.method).toBeUndefined();
     expect(init.body).toBeUndefined();
@@ -177,7 +180,10 @@ describe('checkEventsToken (tech-lead-stack doctor)', () => {
   ])('explains a %i without the token', async (status, reason) => {
     const outcome = await check(status).result;
 
-    expect(outcome).toEqual({ ok: false, reason: expect.stringContaining(reason) });
+    expect(outcome).toEqual({
+      ok: false,
+      reason: expect.stringContaining(reason),
+    });
     expect(JSON.stringify(outcome)).not.toContain(TOKEN);
   });
 

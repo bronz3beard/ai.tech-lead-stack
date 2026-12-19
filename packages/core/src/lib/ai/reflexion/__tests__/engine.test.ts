@@ -271,9 +271,7 @@ describe('engine v2', () => {
       undefined,
       state
     );
-    const saved = mockStore.save.mock.calls.map(
-      ([s]: [ReflexionStateV2]) => s
-    );
+    const saved = mockStore.save.mock.calls.map(([s]: [ReflexionStateV2]) => s);
     expect(saved.length).toBeGreaterThan(0);
     for (const s of saved) {
       expect(s.projectName).toBe('gilly');

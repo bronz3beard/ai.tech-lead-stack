@@ -39,14 +39,19 @@ export function normalizeProjectName(name: string | undefined | null): string {
 const NO_PROJECT_NAMES = ['unknown', 'global', 'all', ''];
 
 function hasProjectName(name: string | undefined | null): name is string {
-  return typeof name === 'string' && !NO_PROJECT_NAMES.includes(name.toLowerCase().trim());
+  return (
+    typeof name === 'string' &&
+    !NO_PROJECT_NAMES.includes(name.toLowerCase().trim())
+  );
 }
 
 /**
  * The normalised project name for a stored event, or null when the caller named none.
  * Never the default project, so an event without a project is not charged to it.
  */
-export function projectNameOrNull(name: string | undefined | null): string | null {
+export function projectNameOrNull(
+  name: string | undefined | null
+): string | null {
   return hasProjectName(name) ? normalizeProjectName(name) : null;
 }
 

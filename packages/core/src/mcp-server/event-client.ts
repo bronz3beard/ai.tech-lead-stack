@@ -142,7 +142,10 @@ export async function checkEventsToken({
     });
     if (res.status === 204) return { ok: true };
     if (res.status === 405) {
-      return { ok: false, reason: 'the dashboard is older than this MCP server' };
+      return {
+        ok: false,
+        reason: 'the dashboard is older than this MCP server',
+      };
     }
     return {
       ok: false,

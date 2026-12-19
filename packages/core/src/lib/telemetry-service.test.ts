@@ -13,7 +13,8 @@ jest.mock('./prisma', () => ({
 }));
 
 const createMock = prisma.analyticsEvent.create as jest.Mock;
-const lastData = () => createMock.mock.calls[createMock.mock.calls.length - 1][0].data;
+const lastData = () =>
+  createMock.mock.calls[createMock.mock.calls.length - 1][0].data;
 
 describe('TelemetryService', () => {
   let consoleErrorSpy: jest.SpyInstance;
@@ -56,7 +57,12 @@ describe('TelemetryService', () => {
 
   // Only the dashboard's own routes call recordEvent; agents send events to POST /api/events.
   it('stamps every row it writes as written by the dashboard', async () => {
-    await telemetryService.recordEvent({ skillName: 'aristotle', kind: 'llm_generation', duration: 1, status: 'SUCCESS' });
+    await telemetryService.recordEvent({
+      skillName: 'aristotle',
+      kind: 'llm_generation',
+      duration: 1,
+      status: 'SUCCESS',
+    });
 
     expect(lastData().origin).toBe('web');
     // A person started every web row, so "Started by: user" includes web work.
@@ -66,18 +72,35 @@ describe('TelemetryService', () => {
   it.each([
     ['hr-ad-distributor', 'hiring'],
     ['analysis:ask', null],
-  ])('stamps %p with its domain from the skill files: %p', async (skillName, domain) => {
-    await telemetryService.recordEvent({ skillName, kind: 'skill_invocation', duration: 1, status: 'SUCCESS' });
+  ])(
+    'stamps %p with its domain from the skill files: %p',
+    async (skillName, domain) => {
+      await telemetryService.recordEvent({
+        skillName,
+        kind: 'skill_invocation',
+        duration: 1,
+        status: 'SUCCESS',
+      });
 
-    expect(lastData().domain).toBe(domain);
-  });
+      expect(lastData().domain).toBe(domain);
+    }
+  );
 
-  it.each([undefined, 'unknown'])('records no project for %p, never the default project', async (projectName) => {
-    await telemetryService.recordEvent({ skillName: 'aristotle', kind: 'llm_generation', projectName, duration: 1, status: 'SUCCESS' });
+  it.each([undefined, 'unknown'])(
+    'records no project for %p, never the default project',
+    async (projectName) => {
+      await telemetryService.recordEvent({
+        skillName: 'aristotle',
+        kind: 'llm_generation',
+        projectName,
+        duration: 1,
+        status: 'SUCCESS',
+      });
 
-    expect(lastData().projectName).toBeNull();
-    expect(lastData().metadata.projectName).toBeNull();
-  });
+      expect(lastData().projectName).toBeNull();
+      expect(lastData().metadata.projectName).toBeNull();
+    }
+  );
 
   describe('cost', () => {
     it('records no cost for a skill invocation, whatever its token count', async () => {
@@ -113,7 +136,11 @@ describe('TelemetryService', () => {
       });
 
       // $2 input + $10 output per 1M tokens
-      expect(lastData()).toMatchObject({ totalCost: 12, costIsEstimate: false, provider: 'anthropic' });
+      expect(lastData()).toMatchObject({
+        totalCost: 12,
+        costIsEstimate: false,
+        provider: 'anthropic',
+      });
       expect(lastData().metadata.llmCall).toBe(true);
     });
 
@@ -133,7 +160,10 @@ describe('TelemetryService', () => {
 
       // fresh 400k × $2 + read 500k × $0.20 + write 100k × $2.50 = 0.8 + 0.1 + 0.25
       expect(lastData().totalCost).toBeCloseTo(1.15, 6);
-      expect(lastData()).toMatchObject({ cacheReadTokens: 500_000, cacheWriteTokens: 100_000 });
+      expect(lastData()).toMatchObject({
+        cacheReadTokens: 500_000,
+        cacheWriteTokens: 100_000,
+      });
     });
 
     it('keeps an estimate flag when the model is priced by family fallback', async () => {
@@ -148,7 +178,11 @@ describe('TelemetryService', () => {
         usageFromProvider: true,
       });
 
-      expect(lastData()).toMatchObject({ totalCost: 4.5, costIsEstimate: true, provider: 'google' });
+      expect(lastData()).toMatchObject({
+        totalCost: 4.5,
+        costIsEstimate: true,
+        provider: 'google',
+      });
       expect(lastData().metadata.pricingFallback).toBe(true);
     });
 
@@ -163,7 +197,11 @@ describe('TelemetryService', () => {
         completionTokens: 10,
       });
 
-      expect(lastData()).toMatchObject({ totalCost: null, provider: null, model: 'unknown-model' });
+      expect(lastData()).toMatchObject({
+        totalCost: null,
+        provider: null,
+        model: 'unknown-model',
+      });
     });
   });
 
@@ -174,13 +212,27 @@ describe('TelemetryService', () => {
     });
 
     it('tags rows written under Jest as test data', async () => {
-      await telemetryService.recordEvent({ skillName: 'x', kind: 'tool_call', duration: 0, status: 'SUCCESS' });
+      await telemetryService.recordEvent({
+        skillName: 'x',
+        kind: 'tool_call',
+        duration: 0,
+        status: 'SUCCESS',
+      });
       expect(lastData().environment).toBe('test');
     });
 
     it('uses TLS_TELEMETRY_ENV outside tests, defaulting to production', async () => {
-      process.env = { ...originalEnv, NODE_ENV: 'production', TLS_TELEMETRY_ENV: undefined };
-      await telemetryService.recordEvent({ skillName: 'x', kind: 'tool_call', duration: 0, status: 'SUCCESS' });
+      process.env = {
+        ...originalEnv,
+        NODE_ENV: 'production',
+        TLS_TELEMETRY_ENV: undefined,
+      };
+      await telemetryService.recordEvent({
+        skillName: 'x',
+        kind: 'tool_call',
+        duration: 0,
+        status: 'SUCCESS',
+      });
       expect(lastData().environment).toBe('production');
     });
   });
@@ -196,7 +248,11 @@ describe('TelemetryService', () => {
       prNumber: 42,
     });
 
-    expect(lastData()).toMatchObject({ sessionId: 'mcp-abc', gitBranch: 'feat/x', prNumber: 42 });
+    expect(lastData()).toMatchObject({
+      sessionId: 'mcp-abc',
+      gitBranch: 'feat/x',
+      prNumber: 42,
+    });
   });
 
   describe('model validation', () => {
@@ -212,7 +268,10 @@ describe('TelemetryService', () => {
         completionTokens: 1_000_000,
       });
 
-      expect(lastData()).toMatchObject({ model: 'claude-sonnet-4-6', totalCost: 18 }); // 3 + 15
+      expect(lastData()).toMatchObject({
+        model: 'claude-sonnet-4-6',
+        totalCost: 18,
+      }); // 3 + 15
       expect(lastData().metadata.invalidModel).toBeUndefined();
       expect(lastData().metadata.pricingFallback).toBeUndefined();
     });
@@ -229,7 +288,10 @@ describe('TelemetryService', () => {
         completionTokens: 1_000_000,
       });
 
-      expect(lastData()).toMatchObject({ model: 'gemini-3.7-flash', totalCost: 4.5 }); // 0.75 + 3.75
+      expect(lastData()).toMatchObject({
+        model: 'gemini-3.7-flash',
+        totalCost: 4.5,
+      }); // 0.75 + 3.75
     });
 
     it('routes a junk model value to the agent field', async () => {
@@ -241,7 +303,10 @@ describe('TelemetryService', () => {
         status: 'SUCCESS',
       });
 
-      expect(lastData()).toMatchObject({ model: 'unknown-model', agent: 'test' });
+      expect(lastData()).toMatchObject({
+        model: 'unknown-model',
+        agent: 'test',
+      });
       expect(lastData().metadata.invalidModel).toBe('test');
     });
 
@@ -254,7 +319,10 @@ describe('TelemetryService', () => {
         status: 'SUCCESS',
       });
 
-      expect(lastData()).toMatchObject({ model: 'unknown-model', agent: 'Antigravity' });
+      expect(lastData()).toMatchObject({
+        model: 'unknown-model',
+        agent: 'Antigravity',
+      });
     });
   });
 
@@ -282,7 +350,10 @@ describe('TelemetryService', () => {
         status: 'SUCCESS',
       });
 
-      expect(lastData()).toMatchObject({ provider: 'local', agent: 'claude-code' });
+      expect(lastData()).toMatchObject({
+        provider: 'local',
+        agent: 'claude-code',
+      });
       expect(lastData().model).not.toBe('unknown-model');
       expect(lastData().metadata.modelLocation).toBe('local');
     });

@@ -34,14 +34,13 @@ import { MODELS } from './constants';
 import { catalogEntry, createModel, providerOf } from './model-registry';
 
 export type Responsibility =
-  | 'planner'
-  | 'implementer'
-  | 'auditor'
-  | 'adjudicator';
+  'planner' | 'implementer' | 'auditor' | 'adjudicator';
 export type KeySlot = 'anthropic' | 'gemini' | 'openai' | 'jules';
 
 /** Adapter mapping legacy Reflexion vocabulary to the unified Responsibility taxonomy */
-export function toResponsibility(role: 'creator' | 'critic' | 'adjudicator'): Responsibility {
+export function toResponsibility(
+  role: 'creator' | 'critic' | 'adjudicator'
+): Responsibility {
   if (role === 'creator') return 'planner';
   if (role === 'critic') return 'auditor';
   return role;
@@ -123,9 +122,7 @@ export function resolveModelWithSource(
   // 2. Per-project routing stored in Project.settings.modelRouting.
   const projectRouting = (
     ctx.project?.settings as unknown as
-      | { modelRouting?: RoutingMap }
-      | null
-      | undefined
+      { modelRouting?: RoutingMap } | null | undefined
   )?.modelRouting;
   if (projectRouting?.[role]) {
     return { id: normalizeLegacy(projectRouting[role]!), source: 'project' };
@@ -134,9 +131,7 @@ export function resolveModelWithSource(
   // 3. Per-user routing (User.settings.modelRouting).
   const userRouting = (
     ctx.user?.settings as unknown as
-      | { modelRouting?: RoutingMap }
-      | null
-      | undefined
+      { modelRouting?: RoutingMap } | null | undefined
   )?.modelRouting;
   if (userRouting?.[role]) {
     return { id: normalizeLegacy(userRouting[role]!), source: 'user' };

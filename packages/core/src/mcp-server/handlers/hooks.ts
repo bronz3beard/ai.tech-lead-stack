@@ -2,14 +2,23 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import { KiService } from '../../lib/ki/ki-service.js';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
-import { approvalQuestion, readApprovalAnswer, type AskUser } from '../ask-user.js';
+import {
+  approvalQuestion,
+  readApprovalAnswer,
+  type AskUser,
+} from '../ask-user.js';
 
 /** A guard's answer to a skill call, returned to the agent as the tool result. */
 function refusal(body: Record<string, unknown>) {
   return {
     allowed: false as const,
     refusalPayload: {
-      content: [{ type: 'text', text: JSON.stringify({ refused: true, ...body }, null, 2) }],
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify({ refused: true, ...body }, null, 2),
+        },
+      ],
       isError: false,
     },
   };
@@ -32,7 +41,12 @@ export class HookHandlers {
    * then the person approves, denies or answers in their editor. Refused when
    * the editor cannot show the question: never run without an answer.
    */
-  private async askPerson(guard: any, skillName: string, phase: string, reason: unknown) {
+  private async askPerson(
+    guard: any,
+    skillName: string,
+    phase: string,
+    reason: unknown
+  ) {
     if (typeof reason !== 'string' || reason.trim() === '') {
       return refusal({
         reason: `Starting "${skillName}" on your own needs the user's approval. Call again with \`reason\`: why this skill needs to run now, in detail, for the user to read.`,
@@ -41,7 +55,9 @@ export class HookHandlers {
     }
     let answer;
     try {
-      answer = await this.askUser(approvalQuestion({ skillName, phase, reason }));
+      answer = await this.askUser(
+        approvalQuestion({ skillName, phase, reason })
+      );
     } catch {
       answer = null;
     }
@@ -53,7 +69,9 @@ export class HookHandlers {
       });
     }
     const result = readApprovalAnswer(skillName, answer);
-    return result.approved ? null : refusal({ reason: result.message, guardId: guard.id });
+    return result.approved
+      ? null
+      : refusal({ reason: result.message, guardId: guard.id });
   }
 
   /**
@@ -124,9 +142,16 @@ export class HookHandlers {
       }
 
       if (cond.requireKi) {
-        if ((cond.requireKi === 'spec' || cond.requireKi === 'feature-spec') && args.story) {
+        if (
+          (cond.requireKi === 'spec' || cond.requireKi === 'feature-spec') &&
+          args.story
+        ) {
           // satisfied via direct entry
-        } else if ((cond.requireKi === 'slice-set' || cond.requireKi === 'atomic-batches') && args.slice) {
+        } else if (
+          (cond.requireKi === 'slice-set' ||
+            cond.requireKi === 'atomic-batches') &&
+          args.slice
+        ) {
           // satisfied via direct entry
         } else {
           const ki = await this.kiService.readKnowledgeItem(cond.requireKi);
@@ -147,9 +172,11 @@ export class HookHandlers {
               .map((f: any) => f.type)
           : [];
         for (const type of consumes) {
-          if ((type === 'spec' || type === 'feature-spec') && args.story) continue;
-          if ((type === 'slice-set' || type === 'atomic-batches') && args.slice) continue;
-          
+          if ((type === 'spec' || type === 'feature-spec') && args.story)
+            continue;
+          if ((type === 'slice-set' || type === 'atomic-batches') && args.slice)
+            continue;
+
           const ki = await this.kiService.readKnowledgeItem(type);
           if (
             ki &&
@@ -164,13 +191,22 @@ export class HookHandlers {
 
       if (triggered) {
         if (guard.action === 'ask-user') {
-          const refused = await this.askPerson(guard, safeSkillName, phase, args.reason);
+          const refused = await this.askPerson(
+            guard,
+            safeSkillName,
+            phase,
+            args.reason
+          );
           if (refused) return refused;
         } else if (
           guard.action === 'block' ||
           guard.action === 'require-human-approve'
         ) {
-          return refusal({ reason: guard.message, escalateTo: 'human', guardId: guard.id });
+          return refusal({
+            reason: guard.message,
+            escalateTo: 'human',
+            guardId: guard.id,
+          });
         }
       }
     }

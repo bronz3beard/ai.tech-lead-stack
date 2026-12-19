@@ -30,7 +30,8 @@ jest.mock('../event-client', () => ({
   mcpEventClient: { send: jest.fn().mockResolvedValue(true) },
 }));
 
-const sent = () => (mcpEventClient.send as jest.Mock).mock.calls.map((c) => c[0]);
+const sent = () =>
+  (mcpEventClient.send as jest.Mock).mock.calls.map((c) => c[0]);
 const lastParams = () => sent().at(-1).params;
 
 describe('Telemetry', () => {
@@ -102,7 +103,10 @@ describe('Telemetry', () => {
         }
       );
 
-      expect(sent().at(-1)).toMatchObject({ mcpMethod: 'prompts/get', claimedUser: true });
+      expect(sent().at(-1)).toMatchObject({
+        mcpMethod: 'prompts/get',
+        claimedUser: true,
+      });
       expect(lastParams()).toEqual(
         expect.objectContaining({
           autonomy: 'AUTONOMOUS',
@@ -138,9 +142,17 @@ describe('Telemetry', () => {
     it('groups calls under the agent-supplied session id when given', async () => {
       const telemetry = new Telemetry();
 
-      await telemetry.withAnalytics('a', 'p', 'm', 'g', undefined, async () => 'ok', {
-        sessionId: 'agent-run-1',
-      });
+      await telemetry.withAnalytics(
+        'a',
+        'p',
+        'm',
+        'g',
+        undefined,
+        async () => 'ok',
+        {
+          sessionId: 'agent-run-1',
+        }
+      );
 
       expect(lastParams()).toEqual(
         expect.objectContaining({ sessionId: 'agent-run-1' })
@@ -150,8 +162,22 @@ describe('Telemetry', () => {
     it('falls back to one server session id across consecutive calls', async () => {
       const telemetry = new Telemetry();
 
-      await telemetry.withAnalytics('a', 'p', 'm', 'g', undefined, async () => 'ok');
-      await telemetry.withAnalytics('b', 'p', 'm', 'g', undefined, async () => 'ok');
+      await telemetry.withAnalytics(
+        'a',
+        'p',
+        'm',
+        'g',
+        undefined,
+        async () => 'ok'
+      );
+      await telemetry.withAnalytics(
+        'b',
+        'p',
+        'm',
+        'g',
+        undefined,
+        async () => 'ok'
+      );
 
       const [first, second] = sent().map((e) => e.params.sessionId);
       expect(first).toMatch(/^mcp-/);
@@ -160,18 +186,40 @@ describe('Telemetry', () => {
 
     it('sends no project when the caller names none, so the event is not charged to tech-lead-stack', async () => {
       const telemetry = new Telemetry();
-      await telemetry.withAnalytics('plan', undefined, 'm', 'a', 'low', jest.fn().mockResolvedValue('ok'));
+      await telemetry.withAnalytics(
+        'plan',
+        undefined,
+        'm',
+        'a',
+        'low',
+        jest.fn().mockResolvedValue('ok')
+      );
       expect(lastParams().projectName).toBeUndefined();
-      await telemetry.withAnalytics('plan', '  ', 'm', 'a', 'low', jest.fn().mockResolvedValue('ok'));
+      await telemetry.withAnalytics(
+        'plan',
+        '  ',
+        'm',
+        'a',
+        'low',
+        jest.fn().mockResolvedValue('ok')
+      );
       expect(lastParams().projectName).toBeUndefined();
     });
 
     it('lets a caller label a non-skill tool call', async () => {
       const telemetry = new Telemetry();
 
-      await telemetry.withAnalytics('plan_pipeline', undefined, undefined, undefined, 'unknown', async () => 'chain', {
-        kind: 'tool_call',
-      });
+      await telemetry.withAnalytics(
+        'plan_pipeline',
+        undefined,
+        undefined,
+        undefined,
+        'unknown',
+        async () => 'chain',
+        {
+          kind: 'tool_call',
+        }
+      );
 
       expect(lastParams()).toEqual(
         expect.objectContaining({ kind: 'tool_call' })
@@ -233,7 +281,14 @@ describe('Telemetry', () => {
       const telemetry = new Telemetry();
       setMcpClient({ name: 'claude-code', version: '2.1.400' });
 
-      await telemetry.withAnalytics('test-skill', 'p', 'm', 'a', undefined, async () => 'ok');
+      await telemetry.withAnalytics(
+        'test-skill',
+        'p',
+        'm',
+        'a',
+        undefined,
+        async () => 'ok'
+      );
 
       expect(lastParams().metadata).toEqual(
         expect.objectContaining({ mcpClient: 'claude-code@2.1.400' })
@@ -247,12 +302,26 @@ describe('Telemetry', () => {
         execFileSync('git', ['init', '-q', '-b', 'feat/from-roots', repo]);
 
         setClientRoots(async () => [repo]);
-        await telemetry.withAnalytics('test-skill', 'p', 'm', 'a', undefined, async () => 'ok');
+        await telemetry.withAnalytics(
+          'test-skill',
+          'p',
+          'm',
+          'a',
+          undefined,
+          async () => 'ok'
+        );
         expect(lastParams().gitBranch).toBe('feat/from-roots');
 
         // Two folders: which one the agent works in is unknown.
         setClientRoots(async () => [repo, os.tmpdir()]);
-        await telemetry.withAnalytics('test-skill', 'p', 'm', 'a', undefined, async () => 'ok');
+        await telemetry.withAnalytics(
+          'test-skill',
+          'p',
+          'm',
+          'a',
+          undefined,
+          async () => 'ok'
+        );
         expect(lastParams().gitBranch).toBeUndefined();
       } finally {
         setClientRoots(async () => []);

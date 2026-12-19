@@ -50,7 +50,8 @@ describe('FileStateStore', () => {
     revision: 1,
     params: {
       passThreshold: 8,
-      maxRevisions: 3, maxStructuralRepairs: 1,
+      maxRevisions: 3,
+      maxStructuralRepairs: 1,
     },
     usage: {
       totalTokens: 100,
@@ -158,6 +159,8 @@ describe('FileStateStore', () => {
 
     expect(interleaved).toBe(true);
     expect((await storeA.load('run-A'))?.runId).toBe('run-A');
-    expect(fs.readdirSync(testDir).filter((f) => f.endsWith('.tmp'))).toEqual([]);
+    expect(fs.readdirSync(testDir).filter((f) => f.endsWith('.tmp'))).toEqual(
+      []
+    );
   });
 });

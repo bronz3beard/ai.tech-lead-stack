@@ -118,7 +118,7 @@ describe('CodebaseHandlers.handleApplyPatch', () => {
           appliesToPhase: ['build'],
           condition: { diffContains: ['**/auth/**', 'infra/**'] },
           action: 'require-human-approve',
-          message: 'Modifications to protected paths require human approval.'
+          message: 'Modifications to protected paths require human approval.',
         });
       }
       throw new Error('Not found');
@@ -128,7 +128,7 @@ describe('CodebaseHandlers.handleApplyPatch', () => {
 
     const result = await handler.handleApplyPatch({ path: filePath, patch });
     console.log('Test 2:', result);
-    // It should NOT be an error (to return the payload gracefully as MCP data), 
+    // It should NOT be an error (to return the payload gracefully as MCP data),
     // but the content should be a structured refusal.
     expect(result.isError).toBe(false);
     const payload = JSON.parse(result.content[0].text);

@@ -12,14 +12,22 @@ export class GitHubCodeProvider implements CodeProvider {
   private octokit: Octokit;
   private owner: string;
   private repo: string;
-  
+
   // Basic in-memory cache to mitigate rate limits
   private fileCache = new Map<string, { content: string; timestamp: number }>();
-  private skillMapCache: { 
-    data: Map<string, { description: string; cost: string; internal: boolean; type: 'skill' | 'workflow' }>;
+  private skillMapCache: {
+    data: Map<
+      string,
+      {
+        description: string;
+        cost: string;
+        internal: boolean;
+        type: 'skill' | 'workflow';
+      }
+    >;
     timestamp: number;
   } | null = null;
-  
+
   private readonly CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
   constructor(token: string, githubFullName: string) {
@@ -39,7 +47,9 @@ export class GitHubCodeProvider implements CodeProvider {
     });
     const tree = gitTreeSchema.parse(data);
     if (tree.truncated) {
-      throw new Error('GitHub truncated the file tree; the stack would be undercounted.');
+      throw new Error(
+        'GitHub truncated the file tree; the stack would be undercounted.'
+      );
     }
     return tree.tree.filter((e) => e.type === 'blob').map((e) => e.path);
   }
@@ -61,7 +71,9 @@ export class GitHubCodeProvider implements CodeProvider {
         'content' in response.data &&
         typeof response.data.content === 'string'
       ) {
-        const content = Buffer.from(response.data.content, 'base64').toString('utf-8');
+        const content = Buffer.from(response.data.content, 'base64').toString(
+          'utf-8'
+        );
         this.fileCache.set(relativePath, { content, timestamp: Date.now() });
         return content;
       }
@@ -102,7 +114,10 @@ export class GitHubCodeProvider implements CodeProvider {
       }
     >
   > {
-    if (this.skillMapCache && Date.now() - this.skillMapCache.timestamp < this.CACHE_TTL) {
+    if (
+      this.skillMapCache &&
+      Date.now() - this.skillMapCache.timestamp < this.CACHE_TTL
+    ) {
       return this.skillMapCache.data;
     }
 

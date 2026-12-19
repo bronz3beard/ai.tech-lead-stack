@@ -120,7 +120,9 @@ export class PromptHandlers {
       `not call get_skills or get_skill for "${entry.fetchName}". Other skills`,
       'a step names are loaded as usual.',
       '',
-      ...(launcher ? [`## Launcher: ${entry.name}`, '', launcher.trim(), ''] : []),
+      ...(launcher
+        ? [`## Launcher: ${entry.name}`, '', launcher.trim(), '']
+        : []),
       `## Skill: ${entry.fetchName}`,
       '',
       skillText.trim(),
@@ -134,7 +136,9 @@ export class PromptHandlers {
 
     return {
       description: entry.description,
-      messages: [{ role: 'user' as const, content: { type: 'text' as const, text } }],
+      messages: [
+        { role: 'user' as const, content: { type: 'text' as const, text } },
+      ],
     };
   }
 }

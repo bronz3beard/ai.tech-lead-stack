@@ -394,8 +394,7 @@ export function spyOnChildProcess(): {
         });
 
         const cb = args.find((a) => typeof a === 'function') as
-          | Function
-          | undefined;
+          Function | undefined;
         if (cb) {
           process.nextTick(() => cb(null, 'Mock Output', ''));
           return {} as any;

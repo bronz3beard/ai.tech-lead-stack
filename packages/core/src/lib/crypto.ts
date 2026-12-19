@@ -10,7 +10,9 @@ function getEncryptionKey(): Buffer {
     throw new Error('ENCRYPTION_KEY environment variable is not set');
   }
   if (hexKey.length !== 64) {
-    throw new Error('ENCRYPTION_KEY must be exactly 64 hex characters (32 bytes)');
+    throw new Error(
+      'ENCRYPTION_KEY must be exactly 64 hex characters (32 bytes)'
+    );
   }
   return Buffer.from(hexKey, 'hex');
 }
@@ -41,14 +43,18 @@ export function encrypt(plaintext: string): string {
  */
 export function decrypt(ciphertext: string): string {
   if (!ciphertext || !ciphertext.includes(':')) {
-    throw new Error('Invalid ciphertext format. Expected <iv>:<ciphertext>:<authtag>. It seems the value is not encrypted.');
+    throw new Error(
+      'Invalid ciphertext format. Expected <iv>:<ciphertext>:<authtag>. It seems the value is not encrypted.'
+    );
   }
 
   const key = getEncryptionKey();
   const parts = ciphertext.split(':');
 
   if (parts.length !== 3) {
-    throw new Error('Invalid ciphertext format. Expected <iv>:<ciphertext>:<authtag>');
+    throw new Error(
+      'Invalid ciphertext format. Expected <iv>:<ciphertext>:<authtag>'
+    );
   }
 
   const [ivHex, encryptedHex, authTagHex] = parts;
@@ -66,6 +72,8 @@ export function decrypt(ciphertext: string): string {
     return decrypted;
   } catch (err) {
     console.error('Decryption failed:', err);
-    throw new Error('Decryption failed. This usually means the ENCRYPTION_KEY has changed or the data is corrupted.');
+    throw new Error(
+      'Decryption failed. This usually means the ENCRYPTION_KEY has changed or the data is corrupted.'
+    );
   }
 }

@@ -37,7 +37,9 @@ export class InquiryHandlers {
     const parsed = RecordInquiryOutcomeSchema.safeParse(args);
     if (!parsed.success) {
       const problems = parsed.error.issues
-        .map((issue) => `${issue.path.join('.') || 'arguments'}: ${issue.message}`)
+        .map(
+          (issue) => `${issue.path.join('.') || 'arguments'}: ${issue.message}`
+        )
         .join('; ');
       return {
         content: [{ type: 'text', text: `Error: ${problems}` }],

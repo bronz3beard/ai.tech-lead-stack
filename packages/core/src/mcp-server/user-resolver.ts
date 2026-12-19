@@ -1,4 +1,4 @@
-import { execSync } from "child_process";
+import { execSync } from 'child_process';
 
 /**
  * UserResolver extracts identity information from the environment.
@@ -18,14 +18,18 @@ export class UserResolver {
 
       // If GH CLI returns nothing or empty, fallback to git config
       if (!userEmail || userEmail === 'null') {
-         userEmail = execSync('git config --global user.email', { stdio: 'pipe' })
-           .toString()
-           .trim();
+        userEmail = execSync('git config --global user.email', {
+          stdio: 'pipe',
+        })
+          .toString()
+          .trim();
       }
     } catch {
       try {
         // Fallback: Git Config
-        userEmail = execSync('git config --global user.email', { stdio: 'pipe' })
+        userEmail = execSync('git config --global user.email', {
+          stdio: 'pipe',
+        })
           .toString()
           .trim();
       } catch {

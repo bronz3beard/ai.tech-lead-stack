@@ -19,7 +19,10 @@ export const GEMINI_CACHE_MIN_TOKENS = 4096; // Based on current Google AI limit
 /**
  * Estimates the token count for a given string (rough approximation chars / 4).
  */
-export function estimatePrefixTokens(system: string, stablePrefix: string = ''): number {
+export function estimatePrefixTokens(
+  system: string,
+  stablePrefix: string = ''
+): number {
   return Math.floor((system.length + stablePrefix.length) / 4);
 }
 
@@ -39,7 +42,11 @@ export function estimatePrefixTokens(system: string, stablePrefix: string = ''):
  * - This function is completely stack-agnostic. It does not parse or filter based on specific languages, frameworks, or keywords.
  * - Configuration files (e.g., package.json, go.mod) typically hold crucial identifiers at the top and bottom, which are preserved through this middle-truncation approach.
  */
-export function pruneStackContext(raw: string, maxChars: number, preserveForCache: boolean = false): string {
+export function pruneStackContext(
+  raw: string,
+  maxChars: number,
+  preserveForCache: boolean = false
+): string {
   if (!raw || raw.length <= maxChars) {
     return raw;
   }
@@ -54,7 +61,7 @@ export function pruneStackContext(raw: string, maxChars: number, preserveForCach
       if (maxChars < minCharsForCache) {
         maxChars = minCharsForCache;
       }
-      
+
       // If after lifting maxChars to minCharsForCache, raw is now <= maxChars, return raw
       if (raw.length <= maxChars) {
         return raw;

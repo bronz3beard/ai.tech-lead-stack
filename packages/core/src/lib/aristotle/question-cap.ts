@@ -80,7 +80,9 @@ function collapseBlankRuns(lines: string[]): string[] {
   return lines.filter((line, i) => {
     if (scanned[i].kind !== 'prose' || line.trim() !== '') return true;
     const previous = lines[i - 1];
-    return i > 0 && !(scanned[i - 1].kind === 'prose' && previous.trim() === '');
+    return (
+      i > 0 && !(scanned[i - 1].kind === 'prose' && previous.trim() === '')
+    );
   });
 }
 

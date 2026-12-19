@@ -141,10 +141,12 @@ describe('agent surface index', () => {
     const mismatched: string[] = [];
     for (const entry of entries) {
       const { data } = matter(
-        fs.readFileSync(path.join(repoRoot, entry.skillPath), 'utf8'),
+        fs.readFileSync(path.join(repoRoot, entry.skillPath), 'utf8')
       );
       if (data.name !== entry.skill) {
-        mismatched.push(`${entry.name}: index says ${entry.skill}, file says ${data.name}`);
+        mismatched.push(
+          `${entry.name}: index says ${entry.skill}, file says ${data.name}`
+        );
       }
     }
     expect(mismatched).toEqual([]);
@@ -161,7 +163,9 @@ describe('agent surface index', () => {
   it('never offers a skill to an IDE unless it declares mode "mcp"', () => {
     const offending = entries
       .filter((e) => e.ideEligible && !e.modes.includes('mcp'))
-      .map((e) => `${e.name} (skill: ${e.skill}, modes: ${e.modes.join(', ')})`);
+      .map(
+        (e) => `${e.name} (skill: ${e.skill}, modes: ${e.modes.join(', ')})`
+      );
     expect(offending).toEqual([]);
   });
 
@@ -174,13 +178,17 @@ describe('agent surface index', () => {
 
   it('never offers an internal skill that no workflow launches', () => {
     const leaked = entries
-      .filter((e) => e.surface === 'internal' && !e.workflowPath && e.ideEligible)
+      .filter(
+        (e) => e.surface === 'internal' && !e.workflowPath && e.ideEligible
+      )
       .map((e) => e.name);
     expect(leaked).toEqual([]);
   });
 
   it('gives every entry a non-empty description for the command picker', () => {
-    const blank = entries.filter((e) => !e.description?.trim()).map((e) => e.name);
+    const blank = entries
+      .filter((e) => !e.description?.trim())
+      .map((e) => e.name);
     expect(blank).toEqual([]);
   });
 
@@ -198,7 +206,7 @@ describe('agent surface index', () => {
       '.agents/hr-workflows',
     ];
     const indexed = new Set(
-      entries.filter((e) => e.workflowPath).map((e) => e.workflowPath),
+      entries.filter((e) => e.workflowPath).map((e) => e.workflowPath)
     );
 
     const uncovered: string[] = [];
