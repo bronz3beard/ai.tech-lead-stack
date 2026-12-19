@@ -55,32 +55,19 @@ describe('hook guards on the generated skill graph', () => {
     expect(refusal(result)).toMatchObject({ refused: true, escalateTo: 'human' });
   });
 
-  it('refuses a deploy-phase skill to a person until a review is approved', async () => {
-    const result = await hooksWithoutKnowledgeItems().evaluateHooks('get_skill', {
-      skillName: 'pr-automator',
-      actorType: 'USER',
-    });
+  // In an editor, a person starting the skill is the approval (owner's decision,
+  // 2026-12-19): no review knowledge item is needed.
+  it.each(['pr-automator', 'changelog-generator', 'qa-handover-generator', 'daily-standup'])(
+    'allows the deploy-phase skill %s to a person with no review on record',
+    async (skillName) => {
+      const result = await hooksWithoutKnowledgeItems().evaluateHooks('get_skill', {
+        skillName,
+        actorType: 'USER',
+      });
 
-    expect(result.allowed).toBe(false);
-    expect(refusal(result)).toMatchObject({ guardId: 'deploy-requires-review' });
-  });
-
-  it('allows a deploy-phase skill to a person once a human approved the review', async () => {
-    const fsService = { loadGraph: async () => graph } as unknown as FileSystemService;
-    const kiService = {
-      readKnowledgeItem: async (slug: string) =>
-        slug === 'review-report'
-          ? { slug, metadata: { approval: { status: 'human-approved' } }, artifacts: [] }
-          : null,
-    } as unknown as KiService;
-
-    const result = await new HookHandlers(fsService, kiService).evaluateHooks(
-      'get_skill',
-      { skillName: 'pr-automator', actorType: 'USER' }
-    );
-
-    expect(result.allowed).toBe(true);
-  });
+      expect(result.allowed).toBe(true);
+    }
+  );
 
   // A call without actorType counts as an agent (owner's decision, 2026-12-16),
   // so a person's launcher must declare USER for deploy and scale skills.
@@ -112,7 +99,8 @@ describe('hook guards on the generated skill graph', () => {
       .map((guard) => guard.condition?.requireKiStatus)
       .filter(Boolean);
 
-    expect(required.length).toBeGreaterThan(0);
+    // No guard requires a status today; this keeps a future one from using a
+    // status a KI never has (ascent-international's old copy used 'passed').
     for (const status of required) expect(statuses).toContain(status);
   });
 
