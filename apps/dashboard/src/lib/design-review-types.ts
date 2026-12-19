@@ -3,13 +3,18 @@
  * Used by the API route, ReviewSessionPanel, ReviewQueue, and the session page.
  */
 
-/** @desc The 5 review gates defined in the design-system-review skill. */
-export type GateId =
-  | 'token-alignment'
-  | 'shadcn-primitive'
-  | 'logic-consistency'
-  | 'storybook-figma'
-  | 'chromatic';
+/**
+ * @desc The 5 review gates defined in the design-system-review skill. The lists
+ * below are the single source for these types and for the API's body checks.
+ */
+export const GATE_IDS = [
+  'token-alignment',
+  'shadcn-primitive',
+  'logic-consistency',
+  'storybook-figma',
+  'chromatic',
+] as const;
+export type GateId = (typeof GATE_IDS)[number];
 
 export const GATE_LABELS: Record<GateId, string> = {
   'token-alignment': 'Token & Colour Alignment',
@@ -19,7 +24,8 @@ export const GATE_LABELS: Record<GateId, string> = {
   chromatic: 'Chromatic Visual Regression',
 };
 
-export type GateStatus = 'pass' | 'fail' | 'pending' | 'skipped';
+export const GATE_STATUSES = ['pass', 'fail', 'pending', 'skipped'] as const;
+export type GateStatus = (typeof GATE_STATUSES)[number];
 
 export interface GateResult {
   /** @desc Matches one of the 5 review gate IDs from the skill. */
@@ -29,10 +35,12 @@ export interface GateResult {
   notes?: string;
 }
 
-export type ReviewStatus =
-  | 'IN_PROGRESS'
-  | 'READY_FOR_DESIGNER_GATE'
-  | 'ESCALATED';
+export const REVIEW_STATUSES = [
+  'IN_PROGRESS',
+  'READY_FOR_DESIGNER_GATE',
+  'ESCALATED',
+] as const;
+export type ReviewStatus = (typeof REVIEW_STATUSES)[number];
 
 /**
  * @desc The metadata shape stored in `Chat.metadata` for design review sessions.

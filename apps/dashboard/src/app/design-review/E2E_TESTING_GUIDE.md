@@ -51,8 +51,8 @@ Before testing, ensure your project is configured in the **Settings > Project In
 2.  **Logic Wiring**: In your IDE, use your local AI Agent to add a simple `onClick` handler or wire it to a mock data prop.
 3.  **PR Creation**: Commit your changes and open a Pull Request on GitHub.
 4.  **Developer Start (Alternative)**: If the feature wasn't started by a PM, you can trigger the review yourself:
-    - **Command**: `Run the pr-design-review-init workflow for this PR: [GitHub URL].`
-    - **Dashboard Action**: Or click **"New Review"** in the dashboard and paste the PR URL.
+    - **Command**: `Run the pr-design-review-init workflow for this PR: [GitHub URL].` The audit runs in your editor and its results come back in the chat (or a markdown file for a long review). It does not create a dashboard session.
+    - **Dashboard Action**: To track the review in the dashboard, click **"New Review"** and paste the PR URL.
 
 ---
 
@@ -64,12 +64,11 @@ Before testing, ensure your project is configured in the **Settings > Project In
 
 1.  **Session Creation**: Once the PR is opened, a new session should appear in the **Design Review Queue**.
 2.  **AI Audit**:
-    - The AI Tech-Lead scans the PR.
-    - It updates the **Gate Results** (Shadcn usage, Token alignment, etc.).
-    - You will see the **Alignment Score** update on the dashboard.
+    - Run `design-system-review` in your editor. It reports the **Gate Results** (Shadcn usage, Token alignment, etc.) and the **Alignment Score** in the chat or a markdown file. No skill writes to the dashboard.
+    - Record the outcome on the session from the Design Review page.
 3.  **Feedback Loop**:
     - If the score is `< 90%`, the AI will block the PR.
-    - **Test this**: Intentionally use a non-brand color (like `bg-[#ff0000]`) in your IDE and push. Watch the dashboard update with a "Fail" gate.
+    - **Test this**: Intentionally use a non-brand color (like `bg-[#ff0000]`) in your IDE and run the review again. The Token Alignment gate should come back as "Fail".
 
 ---
 

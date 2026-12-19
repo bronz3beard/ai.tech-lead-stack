@@ -159,6 +159,6 @@ describe('projectWhereForCaller', () => {
   });
 
   it('refuses a token without the scope', () => {
-    expect(projectWhereForCaller({ caller: tokenCaller, projectId: 'p1', scope: 'DESIGN_REVIEW_CREATE' })).toBeNull();
+    expect(projectWhereForCaller({ caller: tokenCaller, projectId: 'p1', scope: 'PROJECT_SETTINGS_READ' })).toBeNull();
   });
 });

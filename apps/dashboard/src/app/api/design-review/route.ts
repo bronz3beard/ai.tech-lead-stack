@@ -1,12 +1,13 @@
 import { authOptions } from '@/lib/auth';
 import {
-  GateResult,
+  GATE_IDS,
+  GATE_STATUSES,
+  REVIEW_STATUSES,
   ReviewSession,
   ReviewSessionMetadata,
-  ReviewStatus,
 } from '@/lib/design-review-types';
 import { sendDiscordNotification } from '@/lib/notifications/discord-webhook';
-import { callerErrorResponse, projectWhereForCaller, resolveCaller } from '@/lib/request-caller';
+import { getProjectAccessFilter } from '@/lib/access';
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 import { getServerSession } from 'next-auth';
 import { NextResponse } from 'next/server';
@@ -21,6 +22,26 @@ const CreateReviewSchema = z.object({
   chromaticBuildUrl: OptionalLink,
   prUrl: OptionalLink,
   initiatedBy: z.enum(['PM', 'DESIGNER', 'DEVELOPER']).optional(),
+});
+
+// Fields left out stay as they are. `deletedAt: null` restores a deleted review.
+const UpdateReviewSchema = z.object({
+  sessionId: z.string().min(1).max(64),
+  gateResults: z
+    .array(
+      z.object({
+        id: z.enum(GATE_IDS),
+        status: z.enum(GATE_STATUSES),
+        notes: z.string().max(4000).optional(),
+      })
+    )
+    .max(GATE_IDS.length)
+    .optional(),
+  alignmentScore: z.number().min(0).max(100).optional(),
+  iteration: z.union([z.literal(1), z.literal(2)]).optional(),
+  status: z.enum(REVIEW_STATUSES).optional(),
+  chromaticBuildUrl: OptionalLink,
+  deletedAt: z.iso.datetime().nullable().optional(),
 });
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -138,17 +159,17 @@ export async function GET(req: Request) {
  * @desc Creates a new design review session. Internally this creates a Chat
  * record tagged with design-review metadata. Returns the new ReviewSession.
  *
- * Accepts a session or an agent token for the project with the
- * DESIGN_REVIEW_CREATE scope; either way the caller's user must have access to
- * the project, and the review belongs to that user. A project the caller cannot
+ * Browser sessions only: no skill calls the web app (#243). The user must have
+ * access to the project, and the review belongs to them. A project they cannot
  * use answers 404.
  *
  * @body `{ projectId, component, figmaUrl?, chromaticBuildUrl?, prUrl?, initiatedBy? }`
  */
 export async function POST(req: Request) {
-  const result = await resolveCaller(req);
-  if (!result.ok) return callerErrorResponse(result);
-  const { caller } = result;
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
+  }
 
   try {
     const parsed = CreateReviewSchema.safeParse(await req.json());
@@ -160,8 +181,10 @@ export async function POST(req: Request) {
     }
     const { projectId, component, figmaUrl, chromaticBuildUrl, prUrl, initiatedBy } = parsed.data;
 
-    const where = projectWhereForCaller({ caller, projectId, scope: 'DESIGN_REVIEW_CREATE' });
-    const project = where && (await prisma.project.findFirst({ where, select: { id: true } }));
+    const project = await prisma.project.findFirst({
+      where: { id: projectId, ...getProjectAccessFilter(session.user) },
+      select: { id: true },
+    });
     if (!project) {
       return NextResponse.json({ message: 'Project not found' }, { status: 404 });
     }
@@ -180,7 +203,7 @@ export async function POST(req: Request) {
 
     const chat = await prisma.chat.create({
       data: {
-        userId: caller.user.id,
+        userId: session.user.id,
         projectId,
         title: `[DR] ${component}`,
         isCustomTitle: true,
@@ -210,10 +233,10 @@ export async function POST(req: Request) {
 
 /**
  * @desc Updates the session metadata for a design review (iteration, status,
- * gate results, alignment score). Called by the AI skill after each gate via
- * a `sync_design_review_session` tool, and by the user via UI controls.
+ * gate results, alignment score) from the Design Review page's controls.
+ * Browser sessions only: no skill calls the web app (#243).
  *
- * @body `{ sessionId, gateResults?, alignmentScore?, iteration?, status?, chromaticBuildUrl? }`
+ * @body `{ sessionId, gateResults?, alignmentScore?, iteration?, status?, chromaticBuildUrl?, deletedAt? }`
  */
 export async function PATCH(req: Request) {
   const session = await getServerSession(authOptions);
@@ -222,6 +245,13 @@ export async function PATCH(req: Request) {
   }
 
   try {
+    const parsed = UpdateReviewSchema.safeParse(await req.json());
+    if (!parsed.success) {
+      return NextResponse.json(
+        { message: 'sessionId is required, and every other field must be valid.', errors: parsed.error.flatten() },
+        { status: 400 }
+      );
+    }
     const {
       sessionId,
       gateResults,
@@ -230,22 +260,7 @@ export async function PATCH(req: Request) {
       status: reviewStatus,
       chromaticBuildUrl,
       deletedAt,
-    } = (await req.json()) as {
-      sessionId: string;
-      gateResults?: GateResult[];
-      alignmentScore?: number;
-      iteration?: 1 | 2;
-      status?: ReviewStatus;
-      chromaticBuildUrl?: string;
-      deletedAt?: string | null;
-    };
-
-    if (!sessionId) {
-      return NextResponse.json(
-        { message: 'sessionId is required.' },
-        { status: 400 }
-      );
-    }
+    } = parsed.data;
 
     const chat = await prisma.chat.findUnique({
       where: { id: sessionId },

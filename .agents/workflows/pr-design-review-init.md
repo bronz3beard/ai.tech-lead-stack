@@ -31,41 +31,16 @@ Call the `get_skills` tool before anything else:
 2. **Extract Key Info**:
    - **Component Name**: Extract from the PR title or by inspecting the file diff (e.g., if `ProjectCard.tsx` was modified).
    - **Branch Name**: Identify the source branch of the PR.
-   - **Project ID**: Map the GitHub repository to the internal Tech-Lead Stack `projectId`.
 3. **Report Findings**: Summarize the detected component and branch to the developer.
 
-### Step 2: Session Creation
-1. Call the Tech-Lead Stack API to create the session. The call needs an agent
-   token for this project with the **Create design-review sessions** scope
-   (dashboard **Settings → Agent Tokens**) in the `TECH_LEAD_API_KEY` environment
-   variable. Read it only from the environment: never print it, write it to a
-   file, or ask the user to paste it into the chat. Pass the header on stdin
-   (`-H @-`, with the shell's built-in `printf`) so the token never appears in a
-   command line that other processes can list:
-   ```bash
-   printf 'Authorization: Bearer %s\n' "$TECH_LEAD_API_KEY" |
-     curl -s -w '\n%{http_code}\n' -X POST <TECH_LEAD_STACK_URL>/api/design-review \
-     -H @- \
-     -H "Content-Type: application/json" \
-     -d '{
-       "projectId": "<PROJECT_ID>",
-       "component": "<COMPONENT_NAME>",
-       "prUrl": "<PR_URL>",
-       "initiatedBy": "DEVELOPER"
-     }'
-   ```
-2. On `201`, capture the `sessionId` from the response's `session.id`. On `429`,
-   wait the `Retry-After` seconds and retry once. When `TECH_LEAD_API_KEY` is unset
-   or the call answers `401` or `404`, stop and tell the developer the session was
-   **not** created. Give the status and its possible causes; the response does not
-   say which one applies. `401`: the token is missing, unknown, expired or revoked. `404`:
-   the project does not exist, the token is for another project or lacks the
-   scope, or its owner lost access to the project.
-
-### Step 3: Trigger AI Audit
-1. Automatically transition to the `design-system-review` workflow using the new `sessionId`.
-2. **Instruction**: "Session created. Starting the automated Design System Audit now..."
+### Step 2: Trigger AI Audit
+1. Transition to the `design-system-review` workflow with the component, the PR
+   link and any Figma or Chromatic link the PR names. This workflow never calls
+   the web app.
+2. **Instruction**: "Starting the Design System Audit for `<component>` now..."
 
 ---
 
-**Completion:** Confirm to the developer that the session is live and provide a link to the Design Review Dashboard for that project.
+**Completion:** Confirm to the developer that the audit started. Its results
+come back in the chat, or in a markdown file for a long review, as the
+`design-system-review` workflow describes.
