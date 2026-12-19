@@ -409,11 +409,15 @@ preview deploy or on `localhost`, and the web app refuses passkeys outright when
 
 ## Approvals
 
-The toolbox's deploy and scale skills (pull requests, changelogs, QA handover,
-release notes, capacity plans) start only after a person approved the review of
-the exact commit they work on (#253). Only a signed-in person approves, on the
-**/approvals** page, with one of their [passkeys](#passkeys). An agent cannot:
-agent tokens have no browser session, and the approve buttons need one.
+A person can approve the review of one exact commit on the **/approvals** page,
+with one of their [passkeys](#passkeys) (#253). Only a signed-in person
+approves. An agent cannot: agent tokens have no browser session, and the approve
+buttons need one.
+
+**Nothing requires an approval today.** In an editor, you starting a deploy or
+scale skill (pull requests, changelogs, QA handover, reports) is your approval,
+so the toolbox does not ask the web app (decided 2026-12-19). The page and the
+check below are ready for a later gate outside the editor.
 
 - **One commit.** An approval covers one full commit id in one project. Any new
   commit needs a new approval.

@@ -304,7 +304,8 @@ no browser session calls these with an agent token: it reads the design system
 path, creates a design review and notifies devs. The MCP server uses an agent
 token too, to send usage events (close-up 9). Approvals let a person approve the
 review of one commit with a passkey; an agent token can only ask whether a
-commit is approved (see [Approvals](docs/web-app.md#approvals)).
+commit is approved. Nothing requires an approval yet: in an editor, starting a
+skill yourself is the approval (see [Approvals](docs/web-app.md#approvals)).
 
 ```mermaid
 flowchart LR

@@ -40,7 +40,9 @@ time.
 Guards map strongly to the ownership axis:
 
 - They prevent AI actors (`actorType != USER`) from self-approving high-risk
-  actions like deployments or scaling.
+  actions like deployments or scaling. In an editor, a person starting a deploy
+  or scale skill is the approval: no review knowledge item is required
+  (`deploy-requires-review` was removed on 2026-12-19, #253).
 - They enforce strict phase transitions (e.g. `build` cannot proceed if the
   upstream specification KI is not `human-approved`).
 - They enforce protective boundaries around critical paths (auth, payments).
@@ -74,8 +76,8 @@ them is not checked.
   agent can pass `USER` too. A skill picked as an MCP prompt (a
   `/tls:<name> (MCP)` slash command) goes through the same guards with the actor
   `USER`, set by the server because the prompt itself shows a person picked it
-  (`handlers/prompts.ts`): this guard passes, the spec and review gates still
-  apply, and it is recorded as `invokedBy: user`. A refused prompt returns the
+  (`handlers/prompts.ts`): this guard passes, the build-phase spec gate still
+  applies, and it is recorded as `invokedBy: user`. A refused prompt returns the
   guard's reason and records nothing. `scripts/enforce-hooks.mjs` ignores this
   condition, so the guard never fires at commit or in CI.
 - **`.ai/control-ladder.json` has no guard here.** Its entries in
