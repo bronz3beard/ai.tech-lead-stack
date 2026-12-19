@@ -292,30 +292,24 @@ flowchart LR
 
 Projects and Settings store app data in Postgres: projects, who can access them,
 your API keys (encrypted) and per-project model routing for the web app's own
-model calls (IDE runs use your local `.env`), agent tokens (only a hash of each;
-see [Agent tokens](docs/web-app.md#agent-tokens)), and passkeys (only the public
-half; see [Passkeys](docs/web-app.md#passkeys)). Design review keeps review
-sessions in Postgres, reads Figma files through a proxy with the project's Figma
-key, and posts to the project's Discord webhook when a review is ready for the
-designer. Notify devs posts to a separate Discord webhook. The skill editor
-drafts new skills with your model. When you submit one, it opens a draft pull
-request on this toolbox's own repo, not on your project. A workflow agent with
-no browser session calls these with an agent token: it reads the design system
-path, creates a design review and notifies devs. The MCP server uses an agent
-token too, to send usage events (close-up 9). Approvals let a person approve the
-review of one commit with a passkey; an agent token can only ask whether a
-commit is approved. Nothing requires an approval yet: in an editor, starting a
-skill yourself is the approval (see [Approvals](docs/web-app.md#approvals)).
+model calls (IDE runs use your local `.env`), and agent tokens (only a hash of
+each; see [Agent tokens](docs/web-app.md#agent-tokens)). Design review keeps
+review sessions in Postgres, reads Figma files through a proxy with the
+project's Figma key, and posts to the project's Discord webhook when a review is
+ready for the designer. Notify devs posts to a separate Discord webhook. The
+skill editor drafts new skills with your model. When you submit one, it opens a
+draft pull request on this toolbox's own repo, not on your project. A workflow
+agent with no browser session calls these with an agent token: it reads the
+design system path, creates a design review and notifies devs. The MCP server
+uses an agent token too, to send usage events (close-up 9).
 
 ```mermaid
 flowchart LR
   agent["Workflow agent<br/>Bearer agent token"]
-  settings["Projects · Settings<br/>api/projects · api/settings/*<br/>settings/api-token-actions.ts<br/>settings/passkey-actions.ts"]
+  settings["Projects · Settings<br/>api/projects · api/settings/*<br/>settings/api-token-actions.ts"]
   design["Design review<br/>api/design-review"]
   notify["Notify devs<br/>api/notify/devs"]
   events["Usage events<br/>api/events"]
-  approvals["Approvals<br/>approvals page · api/approvals"]
-  person["Signed-in person<br/>with a passkey"]
   skilled["Skill editor<br/>api/skills/chat · skills/actions.ts"]
   db[("Postgres")]
   figma["Figma"]
@@ -327,11 +321,8 @@ flowchart LR
   agent -.->|"create review"| design
   agent -.->|"branch ready"| notify
   agent -.->|"usage events (MCP server)"| events
-  agent -.->|"is this commit approved?<br/>(read only)"| approvals
-  person ==>|"approve one commit"| approvals
-  approvals -->|"who approved which<br/>commit, with which passkey"| db
   events -->|"AnalyticsEvent rows,<br/>stamped by the server"| db
-  settings -->|"projects, access, encrypted<br/>API keys, model routing,<br/>agent token hashes,<br/>passkey public keys"| db
+  settings -->|"projects, access, encrypted<br/>API keys, model routing,<br/>agent token hashes"| db
   design -->|"review sessions"| db
   design -.->|"figma-proxy reads files"| figma
   design -->|"ready for designer"| discord
@@ -362,8 +353,10 @@ it somewhere else.
 Skills, workflows, policies and the skill graph are read from the toolbox
 checkout. If the server finds a client project above its working directory, it
 also reads that project's `.ai` overrides. Before any `get_*` call, the server
-checks the hook rules in `.ai/hooks` and can refuse the call. Knowledge Items
-(KIs) are stored in your home directory, in `~/.gemini/antigravity/knowledge`.
+checks the hook rules in `.ai/hooks` and can refuse the call. When an agent
+starts a deploy or scale skill on its own, the server asks you in your editor
+first (with the agent's reason: Approve, Deny or Other). Knowledge Items (KIs)
+are stored in your home directory, in `~/.gemini/antigravity/knowledge`.
 `verify_mission_alignment` writes `.ai/.mission-alignment.json` into the toolbox
 checkout. `get_*` and `plan_pipeline` calls are recorded as telemetry.
 `record_inquiry_outcome` writes nothing but telemetry: how an Aristotle session
@@ -389,6 +382,7 @@ flowchart LR
   agent -->|"skill, pipeline,<br/>KI and alignment tools"| mcp
   you -->|"pick a slash command<br/>(prompts/get)"| mcp
   mcp -->|"get_* calls checked first,<br/>can refuse"| hooks
+  mcp -.->|"agent starts a deploy or scale skill:<br/>asks you (Approve · Deny · Other)"| you
   mcp -->|"reads skills, graph, policies<br/>· writes .mission-alignment.json"| toolbox
   mcp -.->|"reads, if a client project is found"| project
   mcp -->|"reads and writes KIs"| kis

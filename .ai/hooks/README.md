@@ -26,7 +26,7 @@ structure:
     "consumesApprovedKi": true,
     "diffContains": ["**/auth/**", "**/payments/**", "infra/**"]
   },
-  "action": "block" | "warn" | "require-human-approve",
+  "action": "block" | "warn" | "require-human-approve" | "ask-user",
   "message": "The message returned when the guard is triggered."
 }
 ```
@@ -35,13 +35,22 @@ structure:
 `rejected`. Any other value can never match, so the guard would refuse every
 time.
 
+`ask-user` (MCP skill calls only) asks the person in their editor instead of
+refusing: the agent must pass `reason`, the editor shows the skill and that
+reason, and the person picks **Approve**, **Deny** or **Other** with a note.
+Only Approve lets the skill run; anything else is returned to the agent as the
+person's answer. The question uses MCP elicitation, so the agent can neither see
+nor answer it. When the editor cannot show it (no elicitation support, or a
+gateway that does not pass it on), the call is refused and the agent is told to
+ask the person to start the skill themselves.
+
 ## Ownership Axis
 
 Guards map strongly to the ownership axis:
 
-- They prevent AI actors (`actorType != USER`) from self-approving high-risk
-  actions like deployments or scaling. In an editor, a person starting a deploy
-  or scale skill is the approval: no review knowledge item is required
+- An agent that starts a deploy or scale skill on its own must ask the person
+  first (`no-ai-approve-deploy`, action `ask-user`). In an editor, a person
+  starting the skill is the approval: no review knowledge item is required
   (`deploy-requires-review` was removed on 2026-12-19, #253).
 - They enforce strict phase transitions (e.g. `build` cannot proceed if the
   upstream specification KI is not `human-approved`).
@@ -68,18 +77,19 @@ them is not checked.
   commands, other tools) never reach it.
 - **`actorTypeNot` (`no-ai-approve-deploy`)** is checked only by the MCP skill
   middleware (`packages/core/src/mcp-server/handlers/hooks.ts`), against the
-  call's `actorType` argument; a call without one counts as `AGENT`, so deploy-
-  and scale-phase skills are refused unless the call declares `USER`. The
-  launchers in `.agents/workflows/` for those skills declare `USER`, because a
-  person typed the command; telemetry still records the work as `AGENT`, and the
-  claim as `invokedBy: unverified`. The declaration is not authenticated: an
-  agent can pass `USER` too. A skill picked as an MCP prompt (a
-  `/tls:<name> (MCP)` slash command) goes through the same guards with the actor
-  `USER`, set by the server because the prompt itself shows a person picked it
-  (`handlers/prompts.ts`): this guard passes, the build-phase spec gate still
-  applies, and it is recorded as `invokedBy: user`. A refused prompt returns the
-  guard's reason and records nothing. `scripts/enforce-hooks.mjs` ignores this
-  condition, so the guard never fires at commit or in CI.
+  call's `actorType` argument; a call without one counts as `AGENT`, so a
+  deploy- or scale-phase skill runs only if the call declares `USER` or the
+  person approves it in their editor (`ask-user`, above). The launchers in
+  `.agents/workflows/` for those skills declare `USER`, because a person typed
+  the command; telemetry still records the work as `AGENT`, and the claim as
+  `invokedBy: unverified`. The declaration is not authenticated: an agent can
+  pass `USER` too. A skill picked as an MCP prompt (a `/tls:<name> (MCP)` slash
+  command) goes through the same guards with the actor `USER`, set by the server
+  because the prompt itself shows a person picked it (`handlers/prompts.ts`):
+  this guard passes, the build-phase spec gate still applies, and it is recorded
+  as `invokedBy: user`. A refused prompt returns the guard's reason and records
+  nothing. `scripts/enforce-hooks.mjs` ignores this condition, so the guard
+  never fires at commit or in CI.
 - **`.ai/control-ladder.json` has no guard here.** Its entries in
   `.github/CODEOWNERS` require a code-owner review, and
   `.github/workflows/control-ladder.yml` checks every pull request into `main`.
