@@ -1,7 +1,13 @@
 process.env.GEMINI_API_KEY = 'test';
 process.env.ANTHROPIC_API_KEY = 'test';
 import { runReflexion, resumeReflexion } from '../engine';
+import { FileStateStore } from '../state-store';
 import { Handlers } from '../../../../mcp-server/handlers';
+import { mcpEventClient } from '../../../../mcp-server/event-client';
+
+jest.mock('../../../../mcp-server/event-client', () => ({
+  mcpEventClient: { send: jest.fn().mockResolvedValue(true) },
+}));
 
 jest.mock('../engine', () => ({
   runReflexion: jest.fn().mockResolvedValue({
@@ -25,6 +31,8 @@ jest.mock('../state-store', () => {
         brief: 'test brief',
         params: { maxRevisions: 3, maxStructuralRepairs: 1, passThreshold: 8 },
         runId: 'mcp-run',
+        // Saved by reflexion_loop when the run started.
+        projectName: 'gilly',
       }),
       save: jest.fn().mockResolvedValue(undefined),
     })),
@@ -88,5 +96,37 @@ describe('MCP Handlers Extension', () => {
       expect.any(Function)
     );
     expect((res as any).content[0].text).toContain('Verdict: Success');
+  });
+
+  it('handleReflexionLoop keeps the project in the state file', async () => {
+    (FileStateStore as unknown as jest.Mock).mockClear();
+
+    await handlers.handleReflexionLoop({ brief: 'test brief', projectName: 'gilly' });
+
+    const store = (FileStateStore as unknown as jest.Mock).mock.results[0].value;
+    expect(store.save).toHaveBeenCalledWith(
+      expect.objectContaining({ projectName: 'gilly' })
+    );
+  });
+
+  it('handleReflexionResume sends its step events for the project the run started in', async () => {
+    (mcpEventClient.send as jest.Mock).mockClear();
+    (resumeReflexion as jest.Mock).mockImplementationOnce(
+      async (_runner, _state, _answers, _cfg, onStep) => {
+        onStep({ phase: 'resume', recommendation: 'refine' });
+        return { runId: 'mcp-run', verdict: 'Success', stopReason: 'user-approve' };
+      }
+    );
+
+    await handlers.handleReflexionResume({
+      runId: 'mcp-run',
+      answers: { runId: 'mcp-run', decisions: [] },
+    });
+
+    expect(mcpEventClient.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        params: expect.objectContaining({ loopRunId: 'mcp-run', projectName: 'gilly' }),
+      })
+    );
   });
 });

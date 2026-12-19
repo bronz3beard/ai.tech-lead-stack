@@ -70,6 +70,8 @@ export interface ReflexionConfig {
   budget?: { maxCostUsd?: number; maxTotalTokens?: number; maxWallClockMs?: number };
   focusPillars?: string[];
   stateStore?: StateStore;
+  /** The id for a new run, when the caller needs it before the run starts (from newRunId). */
+  runId?: string;
   tier?: Tier;
   autoEscalate?: boolean;
   maxStackChars?: number;
@@ -140,6 +142,11 @@ function budgetStop(runner: ReflexionRunner, cfg: ReflexionConfig, startTime: nu
   return null;
 }
 
+/** The run id keys stored state and resume/status lookups, so it must be unguessable. */
+export function newRunId(): string {
+  return `run-${Date.now()}-${randomUUID()}`;
+}
+
 export async function runReflexion(
   runner: ReflexionRunner,
   cfg: ReflexionConfig,
@@ -147,10 +154,7 @@ export async function runReflexion(
   existingState?: ReflexionStateV2
 ): Promise<ReflexionResult> {
   const startTime = Date.now();
-  const runId =
-    existingState?.runId ||
-    // The run id keys stored state and resume/status lookups, so it must be unguessable.
-    `run-${Date.now()}-${randomUUID()}`;
+  const runId = existingState?.runId || cfg.runId || newRunId();
   const mode = cfg.mode ?? 'interview';
   let maxRevisions = cfg.maxRevisions ?? 3;
   if (cfg.tier && cfg.tier !== 'byo') {
@@ -223,6 +227,9 @@ export async function runReflexion(
         updatedAt: new Date().toISOString(),
         criticDegraded: runner.wasDegraded() || !!existingState?.criticDegraded,
         historySummary: existingState?.historySummary,
+        // Set when the run started; kept so resume records the same phase and project.
+        intentPhase: existingState?.intentPhase,
+        projectName: existingState?.projectName,
       });
     }
   };
@@ -401,10 +408,11 @@ export async function runReflexion(
           `LOOP PARAMS:\n${JSON.stringify({ passThreshold, maxRevisions })}`;
 
         const usageBeforeInt = runner.getUsage();
-        interviewResult = await runner.interview(
-          interviewPrompt,
-          INTERVIEWER_SYSTEM
-        );
+        // The model never sees the run id, so the id it returns is replaced with the real one.
+        interviewResult = {
+          ...(await runner.interview(interviewPrompt, INTERVIEWER_SYSTEM)),
+          runId,
+        };
         const usageAfterInt = runner.getUsage();
 
         // Zero-question rule

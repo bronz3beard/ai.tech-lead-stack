@@ -1,6 +1,6 @@
 import { getProjectAccessFilter } from '@/lib/access';
 import { DbStateStore } from '@zenithfoundry/tech-lead-stack/ai/reflexion/db-state-store';
-import { runReflexion } from '@zenithfoundry/tech-lead-stack/ai/reflexion/engine';
+import { newRunId, runReflexion } from '@zenithfoundry/tech-lead-stack/ai/reflexion/engine';
 import { reflexionStepTelemetry } from '@zenithfoundry/tech-lead-stack/ai/reflexion/step-telemetry';
 import { telemetryService } from '@zenithfoundry/tech-lead-stack/telemetry-service';
 import { runnerFromUser } from '@zenithfoundry/tech-lead-stack/ai/reflexion/providers-user';
@@ -75,17 +75,13 @@ export async function POST(req: Request) {
     // Throws a clear, user-facing error if a key is missing.
     const runner = runnerFromUser(user, project);
 
-    // Create a ReflexionRun row before starting the engine
-    const initialRun = await prisma.reflexionRun.create({
-      data: {
-        userId: session.user.id,
-        brief: brief.trim(),
-        status: 'RUNNING',
-        stateJson: {},
-      },
+    // One ReflexionRun row per run, written by the engine's first save with this id,
+    // the signed-in user and the project checked above. Resume reads the project back.
+    const runId = newRunId();
+    const stateStore = new DbStateStore({
+      userId: session.user.id,
+      projectId: project?.id ?? null,
     });
-
-    const stateStore = new DbStateStore();
 
     let revisionCounter = 0;
     // Waited for before the response, so the host does not cut the writes off.
@@ -99,6 +95,7 @@ export async function POST(req: Request) {
         passThreshold: Number.isInteger(passThreshold) ? passThreshold : 8,
         mode: 'interview',
         stateStore,
+        runId,
       },
       (e) => {
         if ('revision' in e) revisionCounter = e.revision;
@@ -107,7 +104,7 @@ export async function POST(req: Request) {
             .recordEvent(
               reflexionStepTelemetry({
                 event: e,
-                loopRunId: initialRun.id,
+                loopRunId: runId,
                 revision: revisionCounter,
                 criticDegraded: runner.wasDegraded(),
                 projectName: project?.name,
@@ -120,13 +117,9 @@ export async function POST(req: Request) {
     ).finally(() => Promise.all(telemetryWrites));
 
     if (result.interview && result.interview.questions.length > 0) {
-      // It parked awaiting answers. Update row status and return AWAITING_INTERVIEW payload.
-      await prisma.reflexionRun.update({
-        where: { id: initialRun.id },
-        data: { status: 'AWAITING_INTERVIEW' },
-      });
+      // It parked awaiting answers; the engine's last save set status AWAITING_INTERVIEW.
       return NextResponse.json({
-        runId: initialRun.id,
+        runId,
         status: 'AWAITING_INTERVIEW',
         interview: result.interview,
         scores: result.scores,

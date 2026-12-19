@@ -226,14 +226,32 @@ describe('Agentic Metrics', () => {
       expect(humanTouchpointsPerRun([])).toBe(0);
     });
 
+    const engine = { skillName: 'reflexion-loop' };
+
     it('calculates touchpoints correctly', () => {
       const events = [
-        mockEvent({ loopRunId: 'r1', loopPhase: 'interview' }),
-        mockEvent({ loopRunId: 'r1', loopPhase: 'generate' }),
-        mockEvent({ loopRunId: 'r2', loopPhase: 'interview' }),
-        mockEvent({ loopRunId: 'r2', loopPhase: 'interview' }),
+        mockEvent({ ...engine, loopRunId: 'r1', loopPhase: 'interview' }),
+        mockEvent({ ...engine, loopRunId: 'r1', loopPhase: 'generate' }),
+        mockEvent({ ...engine, loopRunId: 'r2', loopPhase: 'interview' }),
+        mockEvent({ ...engine, loopRunId: 'r2', loopPhase: 'interview' }),
       ];
       expect(humanTouchpointsPerRun(events)).toBe(1.5); // 3 interview events / 2 run IDs
+    });
+
+    it('counts only runs and interviews the reflexion engine wrote', () => {
+      // Run ids an agent passed to get_skills are not runs, and cannot dilute the ratio.
+      const events = [
+        mockEvent({ ...engine, loopRunId: 'r1', loopPhase: 'interview' }),
+        mockEvent({ skillName: 'plan-quick', loopRunId: 'fake-1' }),
+        mockEvent({ skillName: 'plan-quick', loopRunId: 'fake-2' }),
+        mockEvent({ skillName: 'plan-quick', loopRunId: 'fake-3', loopPhase: 'interview' }),
+      ];
+      expect(humanTouchpointsPerRun(events)).toBe(1);
+    });
+
+    it('is 0 when only other skills carry run ids', () => {
+      const events = [mockEvent({ skillName: 'plan-quick', loopRunId: 'fake-1', loopPhase: 'interview' })];
+      expect(humanTouchpointsPerRun(events)).toBe(0);
     });
   });
 

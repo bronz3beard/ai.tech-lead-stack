@@ -7,9 +7,11 @@ import { ReflexionRunsTable } from './ReflexionRunsTable';
 
 interface AgenticHealthSectionProps {
   summary: AgenticHealthSummary;
+  /** The period the page covers, e.g. "All time" or a date range. */
+  period: string;
 }
 
-export function AgenticHealthSection({ summary }: AgenticHealthSectionProps) {
+export function AgenticHealthSection({ summary, period }: AgenticHealthSectionProps) {
   return (
     <div className="space-y-6 pt-4 border-t mt-8">
       <div className="space-y-2">
@@ -18,6 +20,7 @@ export function AgenticHealthSection({ summary }: AgenticHealthSectionProps) {
         </h2>
         <p className="text-muted-foreground text-sm">
           Metrics and telemetry specifically scoped to autonomous agent activity and reflexion loops.
+          {' '}{period}, for the project picked above.
         </p>
       </div>
 

@@ -334,7 +334,11 @@ a token count.
 **Filters.** A bar above the cards narrows the tiles, charts, tables and spend
 on `/dashboard`, and the totals on the home page. Each filter is a URL
 parameter, so a filtered view can be shared and reloaded; an invalid value is
-ignored and the other filters still apply. Agentic health is not filtered.
+ignored and the other filters still apply. Agentic Health is not filtered, but
+it follows the picked dates (or timeframe) and project like every other card.
+Its rates read only the rows the reflexion engine wrote, and its runs table
+shows only the runs started in the picked project (runs from before the project
+was recorded show only under All Projects).
 
 | Filter     | Parameter   | Values                                                           | Column      |
 | ---------- | ----------- | ---------------------------------------------------------------- | ----------- |
@@ -358,12 +362,12 @@ split as "Came from"; "Started by" is the one that says whether you or the agent
 started it.
 
 **Events outside your projects.** Every view counts only events in a project. An
-event with no project named none (the Aristotle page, a chat with no project
-picked) or named a project its user cannot access, which the server keeps in
-`claimedProjectName`. Below the filters, `/dashboard` says how many such events
-are in view and what they cost, with a link to `?outside=1`. That view shows
-only those events in every card, plus a table grouped by claimed project, origin
-and domain.
+event with no project named none (the Aristotle page, which has no project by
+design as it serves any subject; a chat with no project picked) or named a
+project its user cannot access, which the server keeps in `claimedProjectName`.
+Below the filters, `/dashboard` says how many such events are in view and what
+they cost, with a link to `?outside=1`. That view shows only those events in
+every card, plus a table grouped by claimed project, origin and domain.
 
 **Unverified runs.** When runs in view are `unverified`, a note names the
 editors that cannot prove you picked the command (the `unverified or agent` rows

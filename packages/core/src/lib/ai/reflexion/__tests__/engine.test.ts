@@ -211,6 +211,76 @@ describe('engine v2', () => {
     expect(res.stopReason).toBe('refine-contract-violation');
   });
 
+  it('gives a parked interview the real run id, not the one the model returned', async () => {
+    const runner = createMockRunner(
+      'plan',
+      {
+        passed: false,
+        score: 5,
+        actionableFix: 'fix',
+        gstackDiagnosis: 5,
+        atomicBatches: 5,
+        productionEthos: 5,
+        modernWeb: 5,
+      },
+      'verdict',
+      {
+        runId: 'made-up-by-the-model',
+        revision: 0,
+        recommendation: 'refine-plan',
+        questions: [
+          { id: 'q1', target: 'plan', ref: '## P0', question: 'q', why: 'w' },
+        ],
+      }
+    );
+    const cfg: ReflexionConfig = {
+      brief: 'test',
+      mode: 'interview',
+      maxRevisions: 0,
+      runId: 'run-from-caller',
+    };
+    const res = await runReflexion(runner, cfg);
+    expect(res.runId).toBe('run-from-caller');
+    expect(res.interview?.runId).toBe('run-from-caller');
+  });
+
+  it('keeps the project and intent phase of a resumed run in every save', async () => {
+    const runner = createMockRunner();
+    const mockStore = {
+      load: jest.fn(),
+      save: jest.fn().mockResolvedValue(undefined),
+    };
+    const state: ReflexionStateV2 = {
+      version: 2,
+      runId: 'run-1',
+      brief: 'b',
+      phase: 'AWAITING_ANSWERS',
+      plan: '## P0\nplan',
+      critiques: [],
+      revision: 0,
+      params: { passThreshold: 8, maxRevisions: 0, maxStructuralRepairs: 1 },
+      usage: { totalTokens: 0, costUsd: 0, perPhase: [] },
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      intentPhase: 'plan',
+      projectName: 'gilly',
+    };
+    await runReflexion(
+      runner,
+      { brief: 'b', mode: 'auto', stateStore: mockStore },
+      undefined,
+      state
+    );
+    const saved = mockStore.save.mock.calls.map(
+      ([s]: [ReflexionStateV2]) => s
+    );
+    expect(saved.length).toBeGreaterThan(0);
+    for (const s of saved) {
+      expect(s.projectName).toBe('gilly');
+      expect(s.intentPhase).toBe('plan');
+    }
+  });
+
   it('state persistence', async () => {
     const runner = createMockRunner();
     const mockStore = {

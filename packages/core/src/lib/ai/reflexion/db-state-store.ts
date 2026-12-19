@@ -1,7 +1,22 @@
 import { prisma } from '../../../lib/prisma';
 import { StateStore, ReflexionStateV2, ReflexionStateV2Schema } from './schema';
 
+/** Who a new run belongs to, set by the web route from the session; never from the state. */
+export interface RunOwner {
+  userId: string;
+  projectId: string | null;
+}
+
 export class DbStateStore implements StateStore {
+  /**
+   * The row version each run was last read or written at, by run id. Kept here, not on
+   * the state: the engine saves a new state object at every step.
+   */
+  private readonly versions = new Map<string, number>();
+
+  /** `owner` is written when this store creates a run; a store that only resumes needs none. */
+  constructor(private readonly owner?: RunOwner) {}
+
   async load(runId: string): Promise<ReflexionStateV2 | null> {
     const run = await prisma.reflexionRun.findUnique({
       where: { id: runId }
@@ -10,7 +25,7 @@ export class DbStateStore implements StateStore {
 
     try {
       const parsed = ReflexionStateV2Schema.parse(run.stateJson);
-      (parsed as any)._dbVersion = run.version;
+      this.versions.set(runId, run.version);
       if (run.intentPhase && !parsed.intentPhase) {
         parsed.intentPhase = run.intentPhase;
       }
@@ -33,13 +48,15 @@ export class DbStateStore implements StateStore {
     else if (state.stopReason === 'max-revisions') status = 'REVISION_CAP';
     else if (state.stopReason) status = 'STOPPED';
 
-    const currentVersion = (state as any)._dbVersion;
+    const currentVersion = this.versions.get(state.runId);
 
     if (currentVersion === undefined) {
       // First save: create the record
       await prisma.reflexionRun.create({
         data: {
           id: state.runId,
+          userId: this.owner?.userId,
+          projectId: this.owner?.projectId,
           brief: state.brief,
           status: status,
           stateJson: state as any,
@@ -50,7 +67,7 @@ export class DbStateStore implements StateStore {
           intentPhase: state.intentPhase,
         }
       });
-      (state as any)._dbVersion = 0;
+      this.versions.set(state.runId, 0);
     } else {
       // Subsequent saves: optimistic update
       const { count } = await prisma.reflexionRun.updateMany({
@@ -70,7 +87,7 @@ export class DbStateStore implements StateStore {
       if (count === 0) {
         throw new Error(`ReflexionRun ${state.runId} modified concurrently`);
       }
-      (state as any)._dbVersion = currentVersion + 1;
+      this.versions.set(state.runId, currentVersion + 1);
     }
   }
 }

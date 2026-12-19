@@ -10,6 +10,10 @@ jest.mock('next/server', () => ({
 import { POST } from '../route';
 import { getServerSession } from 'next-auth';
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
+import { resumeReflexion } from '@zenithfoundry/tech-lead-stack/ai/reflexion/engine';
+import { runnerFromUser } from '@zenithfoundry/tech-lead-stack/ai/reflexion/providers-user';
+import { DbStateStore } from '@zenithfoundry/tech-lead-stack/ai/reflexion/db-state-store';
+import { telemetryService } from '@zenithfoundry/tech-lead-stack/telemetry-service';
 
 jest.mock('next-auth', () => ({
   __esModule: true,
@@ -25,7 +29,12 @@ jest.mock('@zenithfoundry/tech-lead-stack/db', () => ({
   prisma: {
     reflexionRun: { findUnique: jest.fn() },
     user: { findUnique: jest.fn() },
+    project: { findFirst: jest.fn() },
   },
+}));
+
+jest.mock('@zenithfoundry/tech-lead-stack/telemetry-service', () => ({
+  telemetryService: { recordEvent: jest.fn().mockResolvedValue(undefined) },
 }));
 
 // Only reached after the auth and payload checks under test.
@@ -85,5 +94,43 @@ describe('/api/orchestrator/reflexion/resume API Route', () => {
     const res = await POST(createMockRequest({ ...answers, runId: 'missing' }));
 
     expect(res.status).toBe(404);
+  });
+
+  it('resumes in the project the run started in: its model routing and its events', async () => {
+    signedInAs('user-1');
+    const project = { id: 'proj-1', name: 'gilly' };
+    (prisma.reflexionRun.findUnique as jest.Mock).mockResolvedValue({
+      id: 'run-123',
+      userId: 'user-1',
+      projectId: 'proj-1',
+    });
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue({ id: 'user-1', email: 'a@b.c' });
+    (prisma.project.findFirst as jest.Mock).mockResolvedValue(project);
+    (DbStateStore as jest.Mock).mockImplementation(() => ({
+      load: jest.fn().mockResolvedValue({
+        runId: 'run-123',
+        brief: 'brief',
+        revision: 1,
+        params: { maxRevisions: 3, passThreshold: 8 },
+      }),
+    }));
+    (runnerFromUser as jest.Mock).mockReturnValue({ wasDegraded: () => false });
+    (resumeReflexion as jest.Mock).mockImplementation(
+      async (_runner, _state, _answers, _cfg, onStep) => {
+        onStep({ phase: 'resume', recommendation: 'refine' });
+        return { runId: 'run-123', verdict: 'ok' };
+      }
+    );
+
+    const res = await POST(createMockRequest(answers));
+
+    expect(res.status).toBe(200);
+    expect(prisma.project.findFirst).toHaveBeenCalledWith({
+      where: { AND: [{ id: 'proj-1' }, expect.anything()] },
+    });
+    expect(runnerFromUser).toHaveBeenCalledWith(expect.anything(), project);
+    expect(telemetryService.recordEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ loopRunId: 'run-123', projectName: 'gilly' })
+    );
   });
 });
