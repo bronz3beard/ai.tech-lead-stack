@@ -1,11 +1,13 @@
 'use client';
 
 import type { ApiTokenListItem } from '@/app/settings/api-token-actions';
+import type { PasskeyListItem } from '@/app/settings/passkey-actions';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useState } from 'react';
 import ApiKeyCard from './ApiKeyCard';
 import ApiTokensPanel from './ApiTokensPanel';
 import ConfigGuide from './ConfigGuide';
+import PasskeysPanel from './PasskeysPanel';
 import ProfileForm from './ProfileForm';
 import ProjectIntegrationsPanel from './ProjectIntegrationsPanel';
 import ProjectModelRouting from './ProjectModelRouting';
@@ -16,19 +18,21 @@ interface SettingsPageClientProps {
   role: string;
   projects: Array<UIProjectAccess>;
   apiTokens: ApiTokenListItem[];
+  passkeys: PasskeyListItem[];
 }
 
 export default function SettingsPageClient({
   role,
   projects,
   apiTokens,
+  passkeys,
 }: SettingsPageClientProps) {
   const [activeTab, setActiveTab] = useState('profile');
 
   return (
     <div className="space-y-6">
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-6 max-w-[820px]">
+        <TabsList className="grid w-full grid-cols-7 max-w-[940px]">
           <TabsTrigger value="profile">Profile</TabsTrigger>
           <TabsTrigger value="api-keys">API Keys</TabsTrigger>
           <TabsTrigger value="projects">Project Access</TabsTrigger>
@@ -39,6 +43,7 @@ export default function SettingsPageClient({
             </>
           )}
           <TabsTrigger value="agent-tokens">Agent Tokens</TabsTrigger>
+          <TabsTrigger value="passkeys">Passkeys</TabsTrigger>
           <TabsTrigger
             value="setup"
             className="mt-2.5 border-gray-50 cursor-pointer"
@@ -110,6 +115,9 @@ export default function SettingsPageClient({
         )}
         <TabsContent value="agent-tokens" className="mt-10">
           <ApiTokensPanel projects={projects} initialTokens={apiTokens} />
+        </TabsContent>
+        <TabsContent value="passkeys" className="mt-10">
+          <PasskeysPanel initialPasskeys={passkeys} />
         </TabsContent>
         <TabsContent value="setup" className="mt-8">
           <ConfigGuide />
