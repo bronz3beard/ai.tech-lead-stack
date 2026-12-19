@@ -6,7 +6,7 @@ jest.mock('@/lib/auth', () => ({ authOptions: {} }));
 jest.mock('@zenithfoundry/tech-lead-stack/db', () => ({
   prisma: {
     project: { findFirst: jest.fn() },
-    chat: { create: jest.fn(), findMany: jest.fn(), findFirst: jest.fn(), update: jest.fn() },
+    chat: { create: jest.fn(), findMany: jest.fn(), findFirst: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
     apiToken: { findUnique: jest.fn() },
     $queryRaw: jest.fn(),
   },
@@ -42,7 +42,6 @@ describe('POST /api/design-review', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.spyOn(console, 'error').mockImplementation(() => {});
-    (prisma.$queryRaw as jest.Mock).mockResolvedValue([{ windowCount: 1, retryAfter: 60 }]);
     findProject.mockResolvedValue({ id: 'p1' });
     createChat.mockImplementation(async ({ data }) => ({
       id: 'c1',
@@ -53,18 +52,17 @@ describe('POST /api/design-review', () => {
     }));
   });
 
-  it("creates a token's review as the token's user, after checking that user's access", async () => {
-    findToken.mockResolvedValue(tokenRow(['DESIGN_REVIEW_CREATE']));
+  it("creates a signed-in user's review, after checking their access", async () => {
+    session.mockResolvedValue({ user: { id: 'me', role: 'DEVELOPER', email: 'me@example.com' } });
 
-    const res = await POST(req({ body: valid, authorization: `Bearer ${TOKEN}` }));
+    const res = await POST(req({ body: valid }));
 
     expect(res.status).toBe(201);
     expect(findProject.mock.calls[0][0].where).toEqual({
       id: 'p1',
-      OR: [{ ownerId: 'token-user' }, { accessGrants: { some: { userId: 'token-user' } } }],
+      OR: [{ ownerId: 'me' }, { accessGrants: { some: { userId: 'me' } } }],
     });
-    expect(createChat.mock.calls[0][0].data).toMatchObject({ userId: 'token-user', title: '[DR] Button' });
-    expect(session).not.toHaveBeenCalled();
+    expect(createChat.mock.calls[0][0].data).toMatchObject({ userId: 'me', title: '[DR] Button' });
   });
 
   it('answers 404 to a signed-in user without access to the project, and creates nothing', async () => {
@@ -72,13 +70,6 @@ describe('POST /api/design-review', () => {
     findProject.mockResolvedValue(null);
 
     expect((await POST(req({ body: valid }))).status).toBe(404);
-    expect(createChat).not.toHaveBeenCalled();
-  });
-
-  it('answers 404 to a token with another scope', async () => {
-    findToken.mockResolvedValue(tokenRow(['NOTIFY_DEVS']));
-
-    expect((await POST(req({ body: valid, authorization: `Bearer ${TOKEN}` }))).status).toBe(404);
     expect(createChat).not.toHaveBeenCalled();
   });
 
@@ -92,14 +83,65 @@ describe('POST /api/design-review', () => {
   });
 });
 
+describe('PATCH /api/design-review', () => {
+  const findChat = prisma.chat.findUnique as jest.Mock;
+  const updateChat = prisma.chat.update as jest.Mock;
+  const meta = { reviewType: 'design-system-review', component: 'Button', initiatedBy: 'PM', iteration: 1, status: 'IN_PROGRESS', gateResults: [] };
+  const review = (over: Record<string, unknown> = {}) => ({
+    id: 'c1', userId: 'me', projectId: 'p1', metadata: meta, createdAt: new Date(), updatedAt: new Date(), ...over,
+  });
+  const update = { sessionId: 'c1', status: 'ESCALATED', alignmentScore: 55, gateResults: [{ id: 'chromatic', status: 'fail' }] };
+  const patch = (body: unknown) => PATCH(req({ method: 'PATCH', body }));
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    session.mockResolvedValue({ user: { id: 'me', role: 'DEVELOPER', email: 'me@example.com' } });
+    findChat.mockResolvedValue(review());
+    updateChat.mockImplementation(async ({ data }) => ({ ...review(), metadata: data.metadata, project: { settings: null } }));
+  });
+
+  it("updates a signed-in user's own review", async () => {
+    expect((await patch(update)).status).toBe(200);
+    expect(updateChat.mock.calls[0][0].data.metadata).toMatchObject({ status: 'ESCALATED', alignmentScore: 55, component: 'Button' });
+  });
+
+  it("answers 403 to another user's review, and updates nothing", async () => {
+    findChat.mockResolvedValue(review({ userId: 'someone-else' }));
+
+    expect((await patch(update)).status).toBe(403);
+    expect(updateChat).not.toHaveBeenCalled();
+  });
+
+  it('restores a deleted review', async () => {
+    findChat.mockResolvedValue(review({ metadata: { ...meta, deletedAt: '2026-12-01T00:00:00.000Z' } }));
+
+    expect((await patch({ sessionId: 'c1', deletedAt: null })).status).toBe(200);
+    expect(updateChat.mock.calls[0][0].data.metadata.deletedAt).toBeUndefined();
+  });
+
+  it.each([
+    ['no sessionId', { status: 'ESCALATED' }],
+    ['an unknown status', { sessionId: 'c1', status: 'DONE' }],
+    ['a score over 100', { sessionId: 'c1', alignmentScore: 150 }],
+    ['an unknown gate', { sessionId: 'c1', gateResults: [{ id: 'vibes', status: 'pass' }] }],
+    ['iteration 3', { sessionId: 'c1', iteration: 3 }],
+    ['a deletedAt that is not a date', { sessionId: 'c1', deletedAt: 'yesterday' }],
+  ])('rejects a body with %s before reading the review', async (_label, body) => {
+    expect((await patch(body)).status).toBe(400);
+    expect(findChat).not.toHaveBeenCalled();
+  });
+});
+
 describe.each([
   ['GET', GET],
+  ['POST', POST],
   ['PATCH', PATCH],
   ['DELETE', DELETE],
 ])('%s /api/design-review', (method, handler) => {
-  it('refuses an agent token: only creating a review accepts one', async () => {
+  it('refuses an agent token: no skill calls the web app', async () => {
     session.mockResolvedValue(null);
-    findToken.mockResolvedValue(tokenRow(['DESIGN_REVIEW_CREATE']));
+    findToken.mockResolvedValue(tokenRow(['PROJECT_SETTINGS_READ', 'NOTIFY_DEVS', 'EVENTS_WRITE']));
 
     const res = await handler(req({ method, authorization: `Bearer ${TOKEN}`, body: method === 'GET' ? undefined : {} }));
 

@@ -30,15 +30,21 @@ modes:
 
 ---
 
-## Phase 1: Sequential Memory Init
+## Phase 1: Session Init
 
-Before any analysis, use the `sequential-thinking` tool to initialize your
-session context:
+This workflow never calls the web app. Its only network calls are the MCP tools
+named here (which record usage on their own) and the Figma and Chromatic steps
+of the skill. Everything else stays in the project.
 
-1. **Thought 1** — Identify the `sessionId` from the user message.
-2. **Thought 2** — Fetch the current session state via the local API:
-   `curl http://localhost:3000/api/design-review/session/<sessionId>`
-   - Restore iteration count, current status, and check if a `figmaUrl` was provided.
+Use the `sequential-thinking` tool to initialize your session context:
+
+1. **Thought 1** — From the user's message, take the component to review and,
+   if given, the Figma frame URL, the pull request link and the Chromatic build.
+   Ask once for the component if it is missing.
+2. **Thought 2** — Open the session file the skill defines
+   (`scratch/design-review/<project-name>/session-<YYYY-MM-DD>.md`, gitignored):
+   restore the iteration, status and Figma URL from it, or create it from the
+   skill's template.
 3. **Thought 3** — Confirm: "Session initialized. Iteration N. Status: X."
 
 ---
@@ -56,13 +62,15 @@ Before auditing, search for past design decisions on this component:
 
 ## Phase 3: Run the Audit (Follow Skill Gates)
 
-Execute the full skill workflow (Phase 0 → Gate 5):
+Execute the skill's Gates 1–6 in order:
 
 - Use `sequential-thinking` to track each gate result as a separate thought.
-- After each gate: record PASS / FAIL and the specific evidence.
-- After Gate 4 (Storybook/Figma): If a `figmaUrl` exists in the session, verify against it. If NO Figma URL exists, evaluate the component purely based on base Shadcn/Radix foundations and the project's brand tokens.
-- After Gate 5 (Chromatic): pause if credentials are needed, wait for user.
-- Update the session state via the API (using `PATCH /api/design-review/session/<sessionId>`) after all gates are complete.
+- After each gate: record PASS / FAIL and the specific evidence in the session
+  file.
+- Gate 4 (Layout Fidelity) and Gate 5 (Storybook/Figma): if the session has a
+  Figma URL, verify against it. If not, follow the skill: Gate 4 is
+  `BLOCKED — no design source`.
+- Gate 6 (Chromatic): pause if credentials are needed, wait for the user.
 
 ---
 
@@ -74,25 +82,30 @@ Execute the full skill workflow (Phase 0 → Gate 5):
 - Instruct the user: "Apply these fixes, then reply `/design-system-review iterate` to trigger the next iteration."
 - **STOP here.** Do not proceed until the user responds.
 
-**On subsequent iterations (`/design-system-review iterate`):**
+**On the next iteration (`/design-system-review iterate`):**
 
-- Re-fetch the session state to confirm the current iteration count.
+- Re-read the session file to confirm the current iteration.
 - Re-run only failed gates.
 - Calculate the new alignment score.
-- *Note:* There is a minimum of 2 iterations required, but you may scale upwards as needed to reach UI parity.
-- Branch:
-  - **≥ 90%** → Call `create_knowledge_item` → `PATCH` status to `READY_FOR_DESIGNER_GATE`
-  - **Still failing after multiple attempts & stuck** → `PATCH` status to `ESCALATED` and write to `docs/design-debt.md`
+- Follow the skill's 2-iteration limit and decision branch:
+  - **≥ 90%** → `READY_FOR_DESIGNER_GATE`: call `create_knowledge_item`.
+  - **Below 90% at the limit** → `ESCALATED`: write to `docs/design-debt.md`.
 
 ---
 
-## Phase 5: Persistence
+## Phase 5: Results
 
 On **any** session completion (pass or escalation):
 
 - Final `sequential-thinking` thought: summarize the full session outcome.
-- Update the session state using:
-  `curl -X PATCH http://localhost:3000/api/design-review/session/<sessionId> -H "Content-Type: application/json" -d '{"status": "<STATUS>", "alignmentScore": <SCORE>, "gateResults": [...]}'`
+- Update the session file: status, alignment score and each gate's result.
+- Give the user the results where they fit the request:
+  - **In the chat** for one component or a short review: status, score, the
+    Must Fix list and each gate's result.
+  - **In a markdown file** when the user asks for a file or the review is long
+    (several components, a full Layout Deviation Report):
+    `.ai/output/design-review/<YYYY-MM-DD>-<component>.md` (gitignored). Tell
+    the user its path, with a short summary in the chat.
 - If `READY_FOR_DESIGNER_GATE`: call `create_knowledge_item` with the KI
   schema from the skill.
 - If `ESCALATED`: append a new entry to `docs/design-debt.md`:
@@ -103,7 +116,7 @@ On **any** session completion (pass or escalation):
 - **Status**: ESCALATED
 - **Alignment Score**: N%
 - **Unresolved Gates**: <list>
-- **Session ID**: `<sessionId>`
+- **Session file**: `scratch/design-review/<project-name>/session-<YYYY-MM-DD>.md`
 - **Action Required**: Manual designer review
 ```
 

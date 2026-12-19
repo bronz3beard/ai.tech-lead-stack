@@ -7,7 +7,6 @@ import type { ApiTokenScope } from '@prisma/client';
 export const API_TOKEN_SCOPE_LABELS: Record<ApiTokenScope, string> = {
   PROJECT_SETTINGS_READ: 'Read project settings (design system path)',
   NOTIFY_DEVS: 'Notify developers on Discord',
-  DESIGN_REVIEW_CREATE: 'Create design-review sessions',
   EVENTS_WRITE: 'Send usage events (every project you can access, not only this one)',
 };
 
