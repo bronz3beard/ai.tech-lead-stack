@@ -292,21 +292,22 @@ flowchart LR
 
 Projects and Settings store app data in Postgres: projects, who can access them,
 your API keys (encrypted) and per-project model routing for the web app's own
-model calls (IDE runs use your local `.env`), and agent tokens (only a hash of
-each; see [Agent tokens](docs/web-app.md#agent-tokens)). Design review keeps
-review sessions in Postgres, reads Figma files through a proxy with the
-project's Figma key, and posts to the project's Discord webhook when a review is
-ready for the designer. Notify devs posts to a separate Discord webhook. The
-skill editor drafts new skills with your model. When you submit one, it opens a
-draft pull request on this toolbox's own repo, not on your project. A workflow
-agent with no browser session calls these with an agent token: it reads the
-design system path, creates a design review and notifies devs. The MCP server
-uses an agent token too, to send usage events (close-up 9).
+model calls (IDE runs use your local `.env`), agent tokens (only a hash of each;
+see [Agent tokens](docs/web-app.md#agent-tokens)), and passkeys (only the public
+half; see [Passkeys](docs/web-app.md#passkeys)). Design review keeps review
+sessions in Postgres, reads Figma files through a proxy with the project's Figma
+key, and posts to the project's Discord webhook when a review is ready for the
+designer. Notify devs posts to a separate Discord webhook. The skill editor
+drafts new skills with your model. When you submit one, it opens a draft pull
+request on this toolbox's own repo, not on your project. A workflow agent with
+no browser session calls these with an agent token: it reads the design system
+path, creates a design review and notifies devs. The MCP server uses an agent
+token too, to send usage events (close-up 9).
 
 ```mermaid
 flowchart LR
   agent["Workflow agent<br/>Bearer agent token"]
-  settings["Projects · Settings<br/>api/projects · api/settings/*<br/>settings/api-token-actions.ts"]
+  settings["Projects · Settings<br/>api/projects · api/settings/*<br/>settings/api-token-actions.ts<br/>settings/passkey-actions.ts"]
   design["Design review<br/>api/design-review"]
   notify["Notify devs<br/>api/notify/devs"]
   events["Usage events<br/>api/events"]
@@ -322,7 +323,7 @@ flowchart LR
   agent -.->|"branch ready"| notify
   agent -.->|"usage events (MCP server)"| events
   events -->|"AnalyticsEvent rows,<br/>stamped by the server"| db
-  settings -->|"projects, access, encrypted<br/>API keys, model routing,<br/>agent token hashes"| db
+  settings -->|"projects, access, encrypted<br/>API keys, model routing,<br/>agent token hashes,<br/>passkey public keys"| db
   design -->|"review sessions"| db
   design -.->|"figma-proxy reads files"| figma
   design -->|"ready for designer"| discord

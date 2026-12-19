@@ -7,22 +7,22 @@ The repo provides a hosted web surface at
 **Note:** The website/chat surface is READ-ONLY and returns a plan plus a
 copy-paste IDE prompt; only the IDE/MCP surface edits code.
 
-| Route                              | Purpose                                                |
-| :--------------------------------- | :----------------------------------------------------- |
-| `/signin`                          | Sign in (GitHub, or email and password)                |
-| `/register`                        | Email sign-up for PM, designer or QA                   |
-| `/chat`                            | Read-only advisory interface                           |
-| `/dashboard`                       | Usage, spend and agentic health metrics                |
-| `/reflexion`                       | Web frontend for the Reflexion loop                    |
-| `/skills/roles`                    | Role definitions                                       |
-| `/skills/solutioning`              | Collaborative solutioning interface                    |
-| `/skills/aristotle`                | Socratic thinking partner                              |
-| `/skills/new`                      | New skill scaffolding                                  |
-| `/feature-development/discovery`   | Phase 0 Discovery interface                            |
-| `/feature-development/in-progress` | Implementation tracker                                 |
-| `/design-review`                   | Design system and PR review interface                  |
-| `/onboarding`                      | Onboarding interface for new devs                      |
-| `/settings`                        | API keys, agent tokens and Agent routing configuration |
+| Route                              | Purpose                                            |
+| :--------------------------------- | :------------------------------------------------- |
+| `/signin`                          | Sign in (GitHub, or email and password)            |
+| `/register`                        | Email sign-up for PM, designer or QA               |
+| `/chat`                            | Read-only advisory interface                       |
+| `/dashboard`                       | Usage, spend and agentic health metrics            |
+| `/reflexion`                       | Web frontend for the Reflexion loop                |
+| `/skills/roles`                    | Role definitions                                   |
+| `/skills/solutioning`              | Collaborative solutioning interface                |
+| `/skills/aristotle`                | Socratic thinking partner                          |
+| `/skills/new`                      | New skill scaffolding                              |
+| `/feature-development/discovery`   | Phase 0 Discovery interface                        |
+| `/feature-development/in-progress` | Implementation tracker                             |
+| `/design-review`                   | Design system and PR review interface              |
+| `/onboarding`                      | Onboarding interface for new devs                  |
+| `/settings`                        | API keys, agent tokens, passkeys and Agent routing |
 
 ## Run it on your own machine
 
@@ -86,7 +86,8 @@ serverless host such as Vercel. Whichever you pick:
    `DATABASE_SSL_MODE` in [`.env.example`](../.env.example).
 2. **Set the same variables as your `.env`** in the host's settings, with
    `NEXTAUTH_URL` changed to your public address. If you use GitHub sign-in,
-   change the OAuth app's callback URL to match.
+   change the OAuth app's callback URL to match. [Passkeys](#passkeys) belong to
+   this address too: change it and everyone's passkeys stop working there.
 3. **Create or update the tables** from your computer, pointed at the hosted
    database. Run it again after each upgrade:
 
@@ -373,6 +374,32 @@ every card, plus a table grouped by claimed project, origin and domain.
 editors that cannot prove you picked the command (the `unverified or agent` rows
 in the table above) and why, with a link that filters to those runs. A test
 fails if the note and that table list different editors.
+
+## Passkeys
+
+A passkey is your fingerprint, face or device PIN, held by your phone, laptop or
+security key. The web app uses it to confirm it is really you, not an agent and
+not someone holding your browser session, before you approve a review (#253).
+Agents and agent tokens can never use one. Add one under **Settings →
+Passkeys**:
+
+- **Sign in first.** You can add a passkey only within 15 minutes of signing in,
+  so a stolen session alone cannot add one. Older sessions are told to sign out
+  and in again.
+- **Your device must check it is you.** The web app refuses a passkey added
+  without a fingerprint, face or PIN check.
+- **Several are fine.** Add one per device. **Remove** takes one away at once.
+- **Lost a device?** Sign in again, add a passkey on another device, then remove
+  the lost one. No admin is needed.
+
+**What is stored:** the passkey's public half, its name and dates. The private
+half never leaves your device, so someone who reads the database cannot use it.
+Each passkey challenge is used once and expires after five minutes.
+
+**One address only.** Browsers tie a passkey to the site's domain, taken from
+`NEXTAUTH_URL`. A passkey made on your production address does not work on a
+preview deploy or on `localhost`, and the web app refuses passkeys outright when
+`NEXTAUTH_URL` is missing.
 
 ## Aristotle: the page for one skill
 
