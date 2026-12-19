@@ -165,9 +165,6 @@ model Project {
 enum ApiTokenScope {
   PROJECT_SETTINGS_READ
   NOTIFY_DEVS
-  DESIGN_REVIEW_CREATE
-  // Read and update the design-review sessions of the token's project (#243).
-  DESIGN_REVIEW_UPDATE
   // Send usage events (POST /api/events). Unlike the others, it covers every project
   // the token's user can access, as one install serves many repos.
   EVENTS_WRITE

@@ -1,28 +1,42 @@
-import { findReviewForCaller } from '@/lib/design-review-access';
+import { authOptions } from '@/lib/auth';
 import { ReviewSession, ReviewSessionMetadata } from '@/lib/design-review-types';
-import { callerErrorResponse, resolveCaller } from '@/lib/request-caller';
+import { prisma } from '@zenithfoundry/tech-lead-stack/db';
+import { getServerSession } from 'next-auth';
 import { NextResponse } from 'next/server';
 
 /**
  * @desc GET /api/design-review/session/[sessionId]
  * Returns the ReviewSession for a single session by Chat ID.
- *
- * Accepts a session or an agent token with the DESIGN_REVIEW_UPDATE scope for the
- * review's project (#243); see findReviewForCaller for who may read which review.
  */
 export async function GET(
-  req: Request,
+  _req: Request,
   { params }: { params: Promise<{ sessionId: string }> }
 ) {
-  const result = await resolveCaller(req);
-  if (!result.ok) return callerErrorResponse(result);
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
+  }
 
   const { sessionId } = await params;
 
   try {
-    const found = await findReviewForCaller({ caller: result.caller, sessionId });
-    if ('response' in found) return found.response;
-    const { chat } = found;
+    // Fetch the full record — no select clause avoids the ChatSelect<DefaultArgs>
+    // stale-type issue in Prisma v7 where metadata is not yet reflected in the
+    // generated select type. All fields we need are on the full Chat record.
+    const chat = await prisma.chat.findUnique({
+      where: { id: sessionId },
+    });
+
+    if (!chat) {
+      return NextResponse.json(
+        { message: 'Session not found.' },
+        { status: 404 }
+      );
+    }
+
+    if (chat.userId !== session.user.id) {
+      return NextResponse.json({ message: 'Access denied.' }, { status: 403 });
+    }
 
     const meta = chat.metadata as unknown as ReviewSessionMetadata | null;
     if (!meta || meta.reviewType !== 'design-system-review') {

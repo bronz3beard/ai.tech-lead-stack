@@ -130,8 +130,7 @@ the dashboard. An agent token lets it act for you instead. Create one under
   under **Project**, shows a note when you tick that scope, and the token list
   marks such a token "Usage events: every project you can access".
 - **Scopes.** You pick what it may do: read the project's design system path,
-  notify developers on Discord, create design-review sessions, or send usage
-  events.
+  notify developers on Discord, or send usage events.
 - **Expiry.** 30, 90 or 365 days. No token lasts forever.
 
 The token starts with `tls_` and is shown once, when you create it. **Copy**
@@ -151,27 +150,23 @@ stored, plus its first 12 characters so you can tell your tokens apart. Someone
 who reads the database cannot use what they find. If you lose a token, revoke it
 and create a new one.
 
-These calls accept a token, each only with its scope. The first five work only
+These calls accept a token, each only with its scope. The first two work only
 for the token's project: a token for another project, or without the scope, gets
-`404`, the same answer as a project that does not exist. Reading or updating a
-design review also needs the review to be yours; another user's review gets
-`404` too, so a token cannot learn which reviews exist. The two usage-events
+`404`, the same answer as a project that does not exist. The two usage-events
 calls cover every project you can access, and a token without the scope gets
 `403` (see [Usage events sent by agents](#usage-events-sent-by-agents)).
 
-| Call                                  | Scope                                  | Used by                                                      |
-| ------------------------------------- | -------------------------------------- | ------------------------------------------------------------ |
-| `GET /api/projects/<id>/settings`     | Read project settings                  | `ui-spec-generator` step 1c; returns only `designSystemPath` |
-| `POST /api/notify/devs`               | Notify developers on Discord           | `ui-spec-generator` step 5                                   |
-| `POST /api/design-review`             | Create design-review sessions          | `pr-design-review-init` step 2; the review belongs to you    |
-| `GET /api/design-review/session/<id>` | Read and update design-review sessions | `design-system-review` phase 1                               |
-| `PATCH /api/design-review`            | Read and update design-review sessions | `design-system-review` phases 3 and 5                        |
-| `POST /api/events`                    | Send usage events                      | The MCP server, for every skill load and loop step           |
-| `GET /api/events`                     | Send usage events                      | `doctor`: checks the token and stores nothing                |
+| Call                              | Scope                        | Used by                                                      |
+| --------------------------------- | ---------------------------- | ------------------------------------------------------------ |
+| `GET /api/projects/<id>/settings` | Read project settings        | `ui-spec-generator` step 1c; returns only `designSystemPath` |
+| `POST /api/notify/devs`           | Notify developers on Discord | `ui-spec-generator` step 5                                   |
+| `POST /api/events`                | Send usage events            | The MCP server, for every skill load and loop step           |
+| `GET /api/events`                 | Send usage events            | `doctor`: checks the token and stores nothing                |
 
-Every other call needs a browser session, including changing project settings,
-listing design reviews and deleting one. The workflows read the token from the
-`TECH_LEAD_API_KEY` environment variable.
+Every other call needs a browser session, including changing project settings
+and every design-review call: `design-system-review` and `pr-design-review-init`
+never call the web app and give their results in the chat or a markdown file.
+The workflows read the token from the `TECH_LEAD_API_KEY` environment variable.
 
 **Rate limit:** 60 calls a minute per token. The 61st call in a minute gets
 `429` with a `Retry-After` header giving the seconds until the minute ends.
