@@ -1,7 +1,10 @@
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 
-/** What a passkey challenge is for. A challenge made for one purpose is refused for the other. */
-export type PasskeyPurpose = 'register' | 'approve';
+/**
+ * What a passkey challenge is for. A challenge made for one purpose is refused for any
+ * other; an approval's purpose names its project and commit (see approvalPurpose).
+ */
+export type PasskeyPurpose = 'register' | `approve:${string}:${string}`;
 
 /** A challenge must be answered within this time. */
 export const PASSKEY_CHALLENGE_TTL_MS = 5 * 60 * 1000;

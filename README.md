@@ -302,7 +302,9 @@ drafts new skills with your model. When you submit one, it opens a draft pull
 request on this toolbox's own repo, not on your project. A workflow agent with
 no browser session calls these with an agent token: it reads the design system
 path, creates a design review and notifies devs. The MCP server uses an agent
-token too, to send usage events (close-up 9).
+token too, to send usage events (close-up 9). Approvals let a person approve the
+review of one commit with a passkey; an agent token can only ask whether a
+commit is approved (see [Approvals](docs/web-app.md#approvals)).
 
 ```mermaid
 flowchart LR
@@ -311,6 +313,8 @@ flowchart LR
   design["Design review<br/>api/design-review"]
   notify["Notify devs<br/>api/notify/devs"]
   events["Usage events<br/>api/events"]
+  approvals["Approvals<br/>approvals page · api/approvals"]
+  person["Signed-in person<br/>with a passkey"]
   skilled["Skill editor<br/>api/skills/chat · skills/actions.ts"]
   db[("Postgres")]
   figma["Figma"]
@@ -322,6 +326,9 @@ flowchart LR
   agent -.->|"create review"| design
   agent -.->|"branch ready"| notify
   agent -.->|"usage events (MCP server)"| events
+  agent -.->|"is this commit approved?<br/>(read only)"| approvals
+  person ==>|"approve one commit"| approvals
+  approvals -->|"who approved which<br/>commit, with which passkey"| db
   events -->|"AnalyticsEvent rows,<br/>stamped by the server"| db
   settings -->|"projects, access, encrypted<br/>API keys, model routing,<br/>agent token hashes,<br/>passkey public keys"| db
   design -->|"review sessions"| db
