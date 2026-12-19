@@ -63,10 +63,12 @@ describe('ApiTokensPanel', () => {
 });
 
 describe('a token with "Send usage events" covers every project', () => {
-  it('says under Project that the token is limited to it, except usage events', () => {
+  it('says under Project that the token is limited to it, except usage events and approvals', () => {
     render(<ApiTokensPanel projects={projects} initialTokens={[]} />);
 
-    expect(screen.getByLabelText('Project')).toHaveAccessibleDescription(/covers every project you can access/);
+    expect(screen.getByLabelText('Project')).toHaveAccessibleDescription(
+      /Send usage events and Check review approvals are the exceptions: they cover every project you can access/
+    );
   });
 
   it('shows a note as soon as the scope is ticked, and hides it when unticked', () => {
@@ -80,10 +82,17 @@ describe('a token with "Send usage events" covers every project', () => {
     expect(screen.queryByRole('note')).not.toBeInTheDocument();
   });
 
-  it('says so in the token list too', () => {
-    render(<ApiTokensPanel projects={projects} initialTokens={[{ ...token, scopes: ['EVENTS_WRITE'] }]} />);
+  it.each([['EVENTS_WRITE'], ['APPROVALS_READ']] as const)('says so in the token list too (%s)', (scope) => {
+    render(<ApiTokensPanel projects={projects} initialTokens={[{ ...token, scopes: [scope] }]} />);
 
-    expect(screen.getByText('Usage events: every project you can access')).toBeInTheDocument();
+    expect(screen.getByText('Usage events and approvals: every project you can access')).toBeInTheDocument();
+  });
+
+  it('shows the note for Check review approvals too', () => {
+    render(<ApiTokensPanel projects={projects} initialTokens={[]} />);
+
+    fireEvent.click(screen.getByLabelText(/Check review approvals/));
+    expect(screen.getByRole('note')).toHaveTextContent('not only the project picked above');
   });
 });
 
