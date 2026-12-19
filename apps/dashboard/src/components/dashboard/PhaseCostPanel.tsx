@@ -26,7 +26,7 @@ export function PhaseCostPanel({ phases: phaseData }: { phases: PhaseCost[] }) {
             Cost & Time by Phase
           </CardTitle>
           <p className="text-slate-400">
-            Reflexion LLM cost by engine phase (generated, scored, adjudicated). Cache discounts are not applied per phase.
+            Reflexion LLM cost by engine phase (generated, scored, adjudicated), from the calls this dashboard made and priced; a run in an editor reports its own tokens, so its cost is not counted here. Cache discounts are not applied per phase.
           </p>
         </CardHeader>
         <CardContent className="flex flex-col items-center justify-center p-8 text-slate-400">
@@ -43,7 +43,7 @@ export function PhaseCostPanel({ phases: phaseData }: { phases: PhaseCost[] }) {
           Cost & Time by Phase
         </CardTitle>
         <p className="text-slate-400">
-          Reflexion LLM cost by engine phase (generated, scored, adjudicated). Cache discounts are not applied per phase.
+          Reflexion LLM cost by engine phase (generated, scored, adjudicated), from the calls this dashboard made and priced; a run in an editor reports its own tokens, so its cost is not counted here. Cache discounts are not applied per phase.
         </p>
       </CardHeader>
       <CardContent>

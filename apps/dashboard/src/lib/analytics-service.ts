@@ -118,6 +118,16 @@ export const SERVER_STAMPED: Prisma.AnalyticsEventWhereInput = { origin: { not: 
 export const UNSTAMPED: Prisma.AnalyticsEventWhereInput = { origin: null };
 
 /**
+ * Spend counts only LLM calls the dashboard made itself (origin `web`): it priced
+ * them from the provider's own token counts. An agent's MCP server reports its calls
+ * (origin `mcp`) with token counts nobody can check, so those rows are kept and shown
+ * as reported, never added to spend.
+ */
+export const BILLED_ORIGIN = 'web';
+export const BILLED_LLM_CALLS: Prisma.AnalyticsEventWhereInput = { kind: 'llm_generation', origin: BILLED_ORIGIN };
+export const REPORTED_LLM_CALLS: Prisma.AnalyticsEventWhereInput = { kind: 'llm_generation', origin: 'mcp' };
+
+/**
  * Builds the AnalyticsEvent where-clause. Pure, so the access rules are unit-tested.
  * Every condition is AND-ed: no test rows, in a project (or outside, on request),
  * server-stamped (or only the unstamped rows, on request), access scope, "my activity", project, time window and drill-down. The test-row

@@ -42,6 +42,12 @@ describe('IngestEventSchema', () => {
     expect(IngestEventSchema.safeParse({ ...base, eventId: 'retry-1' }).success).toBe(false);
   });
 
+  it('refuses a token count no model call has', () => {
+    expect(IngestEventSchema.safeParse({ ...base, promptTokens: 10_000_000 }).success).toBe(true);
+    expect(IngestEventSchema.safeParse({ ...base, promptTokens: 10_000_001 }).success).toBe(false);
+    expect(IngestEventSchema.safeParse({ ...base, completionTokens: 50_000_000 }).success).toBe(false);
+  });
+
   it('refuses metadata over 8 KB', () => {
     expect(IngestEventSchema.safeParse({ ...base, metadata: { note: 'x'.repeat(8_200) } }).success).toBe(false);
   });
@@ -108,6 +114,27 @@ describe('stampIngestEvent', () => {
     expect(metadata).not.toHaveProperty('origin');
     expect(metadata).not.toHaveProperty('domain');
     expect(metadata).not.toHaveProperty('pricingFallback');
+  });
+
+  it('keeps the event but drops a counted metadata value no real step could have, and says which', () => {
+    const row = stamp({ metadata: { totalSteps: 9999, passed: 'yes', intentPhase: 'nope', step: 3 } });
+    const metadata = row.metadata as Record<string, unknown>;
+
+    expect(metadata).not.toHaveProperty('totalSteps');
+    expect(metadata).not.toHaveProperty('passed');
+    expect(metadata).not.toHaveProperty('intentPhase');
+    expect(metadata).toMatchObject({ step: 3, droppedMetadata: ['totalSteps', 'passed', 'intentPhase'] });
+  });
+
+  it('keeps counted metadata values a real step has', () => {
+    const metadata = stamp({ metadata: { totalSteps: 3, passed: false, intentPhase: 'plan' } }).metadata;
+
+    expect(metadata).toMatchObject({ totalSteps: 3, passed: false, intentPhase: 'plan' });
+    expect(metadata).not.toHaveProperty('droppedMetadata');
+  });
+
+  it('drops a droppedMetadata list the sender wrote itself', () => {
+    expect(stamp({ metadata: { droppedMetadata: ['x'] } }).metadata).not.toHaveProperty('droppedMetadata');
   });
 
   it("stamps the skill's domain from the skill files", () => {

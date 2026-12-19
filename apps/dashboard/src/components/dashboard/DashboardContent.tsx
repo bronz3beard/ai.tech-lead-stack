@@ -289,7 +289,8 @@ export function DashboardContent({
                 Detailed Trace Analytics
               </CardTitle>
               <p className="text-sm text-muted">
-                Granular performance and token cost metrics for each execution.{' '}
+                Per skill: every event of any kind, with tokens and cost from the LLM calls this
+                dashboard made and priced (agent-reported calls are not counted).{' '}
                 {totalsLabel}
               </p>
             </CardHeader>
@@ -373,7 +374,7 @@ function AdoptionTiles({ summary, scopeLabel }: { summary: AdoptionSummary; scop
       <StatTile
         title="LLM Calls"
         value={summary.llmCalls.toLocaleString()}
-        detail="Chat answers and reflexion phases this stack paid for"
+        detail="Chat answers and reflexion phases: made here, or reported by an agent"
         scopeLabel={scopeLabel}
       />
       <StatTile

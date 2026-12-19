@@ -1,9 +1,13 @@
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 import type { Prisma } from '@prisma/client';
 import { splitActors, type ActorSplit } from './actor';
+import { skillDisplayName } from './skill-table';
 import { splitStarters, type StarterSplit } from './started-by';
 import {
+  BILLED_LLM_CALLS,
+  BILLED_ORIGIN,
   buildAnalyticsWhere,
+  REPORTED_LLM_CALLS,
   TIMEFRAME_PRESETS,
   type AnalyticsAccessScope,
 } from './analytics-service';
@@ -37,6 +41,7 @@ export interface OutsideGroup {
   origin: string | null;
   domain: string | null;
   events: number;
+  /** Billed LLM cost only; an mcp group's is 0. */
   costUsd: number;
 }
 
@@ -70,7 +75,14 @@ export interface SpendSummary {
   cacheReportingCalls: number;
   /** Cache reads ÷ input tokens over calls that reported cache usage; null when none did. */
   cacheHitRate: number | null;
+  /** Distinct session ids over the billed calls. */
   sessions: number;
+  /** Spend of the billed calls that have a session id: the numerator of cost per session. */
+  sessionCostUsd: number;
+  /** Billed calls with no session id, left out of cost per session. */
+  sessionlessCalls: number;
+  /** LLM calls an agent's MCP server reported (origin mcp): kept and shown, never in spend. */
+  reportedByAgents: { calls: number; costUsd: number; promptTokens: number; completionTokens: number };
   byProvider: { provider: string; costUsd: number; calls: number }[];
   byProject: { projectName: string; costUsd: number; calls: number }[];
   byPerson: { person: string; costUsd: number; calls: number }[];
@@ -108,6 +120,19 @@ const ACTIVITY: Prisma.AnalyticsEventWhereInput = {
   kind: { in: ['skill_invocation', 'llm_generation'] },
 };
 
+/** Skill loads per skill under the skill table's names, most first, top 10. */
+export function topSkillLoads(groups: { skillName: string | null; count: number }[]): CountPoint[] {
+  const totals = new Map<string, number>();
+  for (const g of groups) {
+    const name = skillDisplayName(g.skillName);
+    if (name !== null) totals.set(name, (totals.get(name) ?? 0) + g.count);
+  }
+  return [...totals]
+    .map(([name, total]) => ({ name, total }))
+    .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name))
+    .slice(0, 10);
+}
+
 export async function getAdoptionSummary(filter: AggregateFilter): Promise<AdoptionSummary> {
   const activity = aggregateWhere(filter, ACTIVITY);
   const skillLoads = aggregateWhere(filter, { kind: 'skill_invocation' });
@@ -116,13 +141,8 @@ export async function getAdoptionSummary(filter: AggregateFilter): Promise<Adopt
     prisma.analyticsEvent.groupBy({ by: ['kind'], where: activity, _count: { _all: true } }),
     prisma.analyticsEvent.groupBy({ by: ['actorType'], where: activity, _count: { _all: true } }),
     prisma.analyticsEvent.groupBy({ by: ['invokedBy'], where: skillLoads, _count: { _all: true } }),
-    prisma.analyticsEvent.groupBy({
-      by: ['skillName'],
-      where: skillLoads,
-      _count: { skillName: true },
-      orderBy: { _count: { skillName: 'desc' } },
-      take: 10,
-    }),
+    // Every stored name: names fold together (skillDisplayName) before the top 10 is cut.
+    prisma.analyticsEvent.groupBy({ by: ['skillName'], where: skillLoads, _count: { _all: true } }),
     countDistinct(activity, 'sessionId'),
     countDistinct(activity, 'projectName'),
     countDistinct(activity, 'userId'),
@@ -142,7 +162,7 @@ export async function getAdoptionSummary(filter: AggregateFilter): Promise<Adopt
     people,
     actorSplit: splitActors(byActor.map((g) => ({ actorType: g.actorType, count: g._count._all }))),
     starterSplit: splitStarters(byStarter.map((g) => ({ invokedBy: g.invokedBy, count: g._count._all }))),
-    topSkills: topSkills.map((g) => ({ name: g.skillName ?? 'unknown', total: g._count.skillName })),
+    topSkills: topSkillLoads(topSkills.map((g) => ({ skillName: g.skillName, count: g._count._all }))),
     dailySkillLoads: bucketSum(
       activityTimes
         .filter((r) => r.kind === 'skill_invocation')
@@ -183,15 +203,17 @@ export async function getOutsideGroups(filter: AggregateFilter): Promise<Outside
       origin: g.origin,
       domain: g.domain,
       events: g._count._all,
-      costUsd: g._sum.totalCost ?? 0,
+      // Billed only: an agent's reported calls are not cost (see BILLED_LLM_CALLS).
+      costUsd: g.origin === BILLED_ORIGIN ? (g._sum.totalCost ?? 0) : 0,
     }))
     .sort((a, b) => b.events - a.events);
 }
 
 export async function getSpendSummary(filter: AggregateFilter): Promise<SpendSummary> {
-  const llm = aggregateWhere(filter, { kind: 'llm_generation' });
+  // Billed: the calls the dashboard made and priced itself (see BILLED_LLM_CALLS).
+  const llm = aggregateWhere(filter, BILLED_LLM_CALLS);
 
-  const [totals, failed, estimated, cache, sessions, byProvider, byProject, byUser, weekRows] =
+  const [totals, failed, estimated, cache, sessions, inSessions, reported, byProvider, byProject, byUser, weekRows] =
     await Promise.all([
       prisma.analyticsEvent.aggregate({
         where: llm,
@@ -209,6 +231,16 @@ export async function getSpendSummary(filter: AggregateFilter): Promise<SpendSum
         _sum: { cacheReadTokens: true, promptTokens: true },
       }),
       countDistinct(llm, 'sessionId'),
+      prisma.analyticsEvent.aggregate({
+        where: { AND: [llm, { sessionId: { not: null } }] },
+        _count: { _all: true },
+        _sum: { totalCost: true },
+      }),
+      prisma.analyticsEvent.aggregate({
+        where: aggregateWhere(filter, REPORTED_LLM_CALLS),
+        _count: { _all: true },
+        _sum: { totalCost: true, promptTokens: true, completionTokens: true },
+      }),
       prisma.analyticsEvent.groupBy({
         by: ['provider'],
         where: llm,
@@ -228,7 +260,7 @@ export async function getSpendSummary(filter: AggregateFilter): Promise<SpendSum
         _sum: { totalCost: true },
       }),
       prisma.analyticsEvent.findMany({
-        where: aggregateWhere(seriesWhere(filter), { kind: 'llm_generation' }),
+        where: aggregateWhere(seriesWhere(filter), BILLED_LLM_CALLS),
         select: { createdAt: true, totalCost: true },
       }),
     ]);
@@ -261,6 +293,14 @@ export async function getSpendSummary(filter: AggregateFilter): Promise<SpendSum
     cacheReportingCalls: cache._count._all,
     cacheHitRate: cacheInput > 0 ? (cache._sum.cacheReadTokens ?? 0) / cacheInput : null,
     sessions,
+    sessionCostUsd: inSessions._sum.totalCost ?? 0,
+    sessionlessCalls: totals._count._all - inSessions._count._all,
+    reportedByAgents: {
+      calls: reported._count._all,
+      costUsd: reported._sum.totalCost ?? 0,
+      promptTokens: reported._sum.promptTokens ?? 0,
+      completionTokens: reported._sum.completionTokens ?? 0,
+    },
     byProvider: byCost(
       byProvider.map((g) => ({
         provider: g.provider ?? 'unknown',

@@ -14,14 +14,16 @@ const usd = (n: number) => `$${n.toFixed(n > 0 && n < 1 ? 4 : 2)}`;
 const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
 
 /**
- * Spend from LLM calls this stack made (web chat, reflexion). MCP skill loads
- * run on the agent's own subscription, so they are counted on the adoption
- * tiles but carry no cost here.
+ * Spend from the LLM calls the dashboard made and priced itself (BILLED_LLM_CALLS).
+ * Calls an agent's MCP server reports are shown on their own line, never in spend:
+ * nobody can check their token counts.
  */
 export function SpendPanel({ spend, scopeLabel }: { spend: SpendSummary; scopeLabel: string }) {
   const succeeded = spend.llmCalls - spend.failedCalls;
   const estimatedShare = spend.totalCostUsd > 0 ? spend.estimatedCostUsd / spend.totalCostUsd : 0;
-  const perSession = spend.sessions > 0 ? spend.totalCostUsd / spend.sessions : 0;
+  // Spend and sessions over the same rows: calls with no session id are left out of both.
+  const perSession = spend.sessions > 0 ? spend.sessionCostUsd / spend.sessions : 0;
+  const reported = spend.reportedByAgents;
   const source = `Source: LLM calls in the TLS store · ${scopeLabel}`;
 
   return (
@@ -31,8 +33,15 @@ export function SpendPanel({ spend, scopeLabel }: { spend: SpendSummary; scopeLa
           LLM Spend
         </h2>
         <p className="text-sm text-muted">
-          Web chat and reflexion calls only. Agent sessions over MCP run on the agent&apos;s own
-          subscription and are not billed here. {source}
+          Counts only the LLM calls this dashboard made and priced from the provider&apos;s
+          token counts: web chat, skill chat, Aristotle and web reflexion. Agent sessions over MCP
+          run on the agent&apos;s own subscription and are not billed here. {source}
+        </p>
+        <p className="text-sm text-muted">
+          Reported by agents, not verified: {reported.calls.toLocaleString()} LLM calls (
+          {(reported.promptTokens + reported.completionTokens).toLocaleString()} tokens, priced{' '}
+          {usd(reported.costUsd)}), sent by an agent&apos;s MCP server. Nobody can check those
+          counts, so they are not in any figure below.
         </p>
       </div>
 
@@ -45,7 +54,7 @@ export function SpendPanel({ spend, scopeLabel }: { spend: SpendSummary; scopeLa
         <Tile
           title="Cost per Session"
           value={usd(perSession)}
-          detail={`Total spend ÷ ${spend.sessions.toLocaleString()} chat/loop sessions`}
+          detail={`Spend of calls with a session ÷ ${spend.sessions.toLocaleString()} chat/loop sessions${spend.sessionlessCalls > 0 ? `; ${spend.sessionlessCalls.toLocaleString()} calls with no session left out` : ''}`}
         />
         <Tile
           title="Cache Hit Rate"
