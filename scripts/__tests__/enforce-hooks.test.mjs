@@ -7,7 +7,7 @@ import path from 'path';
 
 test('enforce-hooks.mjs blocks build on unapproved spec', (t) => {
   const script = path.join(process.cwd(), 'scripts/enforce-hooks.mjs');
-  
+
   let failed = false;
   try {
     execFileSync('node', [script], {
@@ -21,9 +21,12 @@ test('enforce-hooks.mjs blocks build on unapproved spec', (t) => {
     });
   } catch (err) {
     failed = true;
-    assert.match(err.stderr.toString(), /\[HOOK BLOCKED\] Cannot build: upstream spec is not human-approved/);
+    assert.match(
+      err.stderr.toString(),
+      /\[HOOK BLOCKED\] Cannot build: upstream spec is not human-approved/
+    );
   }
-  
+
   assert.strictEqual(failed, true);
 });
 
@@ -41,7 +44,7 @@ describe(
     before(() => {
       dir = fs.mkdtempSync(path.join(os.tmpdir(), 'enforce-hooks-'));
       fs.mkdirSync(path.join(dir, '.ai', 'hooks'), { recursive: true });
-      for (const guard of ['protected-paths', 'deploy-requires-review']) {
+      for (const guard of ['protected-paths']) {
         fs.copyFileSync(
           path.join(process.cwd(), `.ai/hooks/${guard}.json`),
           path.join(dir, `.ai/hooks/${guard}.json`)
@@ -152,38 +155,5 @@ describe(
       assert.strictEqual(res.status, 1);
       assert.match(res.stderr, /HOOK_DIFF_BASE/);
     });
-
-    // deploy-requires-review reads <HOME>/.gemini/antigravity/knowledge/
-    // review-report/metadata.json, where the KI store writes the KI with
-    // slug `review-report` (packages/core/src/lib/ki/ki-service.ts).
-    const deployCases = [
-      [null, 1, 'no review-report KI'],
-      ['draft', 1, 'a draft review-report KI'],
-      ['human-approved', 0, 'a human-approved review-report KI'],
-    ];
-    for (const [status, code, what] of deployCases) {
-      test(`deploy ${code ? 'blocks' : 'passes'} with ${what}`, () => {
-        const ki = path.join(dir, 'home/.gemini/antigravity/knowledge');
-        const kiDir = path.join(ki, 'review-report');
-        fs.rmSync(kiDir, { recursive: true, force: true });
-        if (status) {
-          fs.mkdirSync(kiDir, { recursive: true });
-          const metadata = JSON.stringify({ approval: { status } });
-          fs.writeFileSync(path.join(kiDir, 'metadata.json'), metadata);
-        }
-        const res = run({
-          staged: [],
-          id: `deploy-${status}`,
-          extraEnv: { HOOK_PHASE: 'deploy' },
-        });
-        assert.strictEqual(res.status, code, res.stderr);
-        if (code) {
-          assert.match(
-            res.stderr,
-            /\[HOOK BLOCKED\] Deployment requires a human-approved review-report KI\. \(Guard: deploy-requires-review\)/
-          );
-        } else assert.match(res.stdout, /All ownership gates passed/);
-      });
-    }
   }
 );

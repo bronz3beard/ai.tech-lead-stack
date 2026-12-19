@@ -2,12 +2,59 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import { KiService } from '../../lib/ki/ki-service.js';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
+import { approvalQuestion, readApprovalAnswer, type AskUser } from '../ask-user.js';
+
+/** A guard's answer to a skill call, returned to the agent as the tool result. */
+function refusal(body: Record<string, unknown>) {
+  return {
+    allowed: false as const,
+    refusalPayload: {
+      content: [{ type: 'text', text: JSON.stringify({ refused: true, ...body }, null, 2) }],
+      isError: false,
+    },
+  };
+}
 
 export class HookHandlers {
   constructor(
     private fsService: FileSystemService,
-    private kiService: KiService
+    private kiService: KiService,
+    /** Asks the person in their editor; set by the server once it can (index.ts). */
+    private askUser: AskUser = async () => null
   ) {}
+
+  setAskUser(askUser: AskUser) {
+    this.askUser = askUser;
+  }
+
+  /**
+   * `ask-user` guards: an agent that starts the skill on its own must say why,
+   * then the person approves, denies or answers in their editor. Refused when
+   * the editor cannot show the question: never run without an answer.
+   */
+  private async askPerson(guard: any, skillName: string, phase: string, reason: unknown) {
+    if (typeof reason !== 'string' || reason.trim() === '') {
+      return refusal({
+        reason: `Starting "${skillName}" on your own needs the user's approval. Call again with \`reason\`: why this skill needs to run now, in detail, for the user to read.`,
+        guardId: guard.id,
+      });
+    }
+    let answer;
+    try {
+      answer = await this.askUser(approvalQuestion({ skillName, phase, reason }));
+    } catch {
+      answer = null;
+    }
+    if (!answer) {
+      return refusal({
+        reason: `"${skillName}" needs the user's approval, but their editor could not show the question (it does not support MCP elicitation, or a gateway does not pass it on). Ask the user to start the skill themselves.`,
+        escalateTo: 'human',
+        guardId: guard.id,
+      });
+    }
+    const result = readApprovalAnswer(skillName, answer);
+    return result.approved ? null : refusal({ reason: result.message, guardId: guard.id });
+  }
 
   /**
    * @desc Evaluates hooks/guards for a given skill execution request.
@@ -116,31 +163,14 @@ export class HookHandlers {
       }
 
       if (triggered) {
-        if (
+        if (guard.action === 'ask-user') {
+          const refused = await this.askPerson(guard, safeSkillName, phase, args.reason);
+          if (refused) return refused;
+        } else if (
           guard.action === 'block' ||
           guard.action === 'require-human-approve'
         ) {
-          return {
-            allowed: false,
-            refusalPayload: {
-              content: [
-                {
-                  type: 'text',
-                  text: JSON.stringify(
-                    {
-                      refused: true,
-                      reason: guard.message,
-                      escalateTo: 'human',
-                      guardId: guard.id,
-                    },
-                    null,
-                    2
-                  ),
-                },
-              ],
-              isError: false,
-            },
-          };
+          return refusal({ reason: guard.message, escalateTo: 'human', guardId: guard.id });
         }
       }
     }

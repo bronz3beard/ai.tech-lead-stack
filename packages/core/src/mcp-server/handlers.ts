@@ -3,6 +3,7 @@ import { KiService } from '../lib/ki/ki-service.js';
 import { AlignmentService } from '../lib/skills/alignment-service.js';
 import { FileSystemService } from '../lib/skills/fs-service.js';
 import { Telemetry } from './telemetry.js';
+import type { AskUser } from './ask-user.js';
 
 import { AlignmentHandlers } from './handlers/alignment.js';
 import { CodebaseHandlers } from './handlers/codebase.js';
@@ -82,6 +83,11 @@ export class Handlers {
     args: Record<string, unknown>
   ): Promise<{ allowed: boolean; refusalPayload?: any }> {
     return this.hookHandlers.evaluateHooks(toolName, args);
+  }
+
+  /** How `ask-user` guards ask the person in their editor (set by index.ts). */
+  setAskUser(askUser: AskUser) {
+    this.hookHandlers.setAskUser(askUser);
   }
 
   async handleListSkills() {

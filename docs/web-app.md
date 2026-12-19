@@ -7,23 +7,22 @@ The repo provides a hosted web surface at
 **Note:** The website/chat surface is READ-ONLY and returns a plan plus a
 copy-paste IDE prompt; only the IDE/MCP surface edits code.
 
-| Route                              | Purpose                                            |
-| :--------------------------------- | :------------------------------------------------- |
-| `/signin`                          | Sign in (GitHub, or email and password)            |
-| `/register`                        | Email sign-up for PM, designer or QA               |
-| `/chat`                            | Read-only advisory interface                       |
-| `/dashboard`                       | Usage, spend and agentic health metrics            |
-| `/reflexion`                       | Web frontend for the Reflexion loop                |
-| `/skills/roles`                    | Role definitions                                   |
-| `/skills/solutioning`              | Collaborative solutioning interface                |
-| `/skills/aristotle`                | Socratic thinking partner                          |
-| `/skills/new`                      | New skill scaffolding                              |
-| `/feature-development/discovery`   | Phase 0 Discovery interface                        |
-| `/feature-development/in-progress` | Implementation tracker                             |
-| `/design-review`                   | Design system and PR review interface              |
-| `/onboarding`                      | Onboarding interface for new devs                  |
-| `/settings`                        | API keys, agent tokens, passkeys and Agent routing |
-| `/approvals`                       | Approve a commit's review with your passkey        |
+| Route                              | Purpose                                                |
+| :--------------------------------- | :----------------------------------------------------- |
+| `/signin`                          | Sign in (GitHub, or email and password)                |
+| `/register`                        | Email sign-up for PM, designer or QA                   |
+| `/chat`                            | Read-only advisory interface                           |
+| `/dashboard`                       | Usage, spend and agentic health metrics                |
+| `/reflexion`                       | Web frontend for the Reflexion loop                    |
+| `/skills/roles`                    | Role definitions                                       |
+| `/skills/solutioning`              | Collaborative solutioning interface                    |
+| `/skills/aristotle`                | Socratic thinking partner                              |
+| `/skills/new`                      | New skill scaffolding                                  |
+| `/feature-development/discovery`   | Phase 0 Discovery interface                            |
+| `/feature-development/in-progress` | Implementation tracker                                 |
+| `/design-review`                   | Design system and PR review interface                  |
+| `/onboarding`                      | Onboarding interface for new devs                      |
+| `/settings`                        | API keys, agent tokens and Agent routing configuration |
 
 ## Run it on your own machine
 
@@ -87,8 +86,7 @@ serverless host such as Vercel. Whichever you pick:
    `DATABASE_SSL_MODE` in [`.env.example`](../.env.example).
 2. **Set the same variables as your `.env`** in the host's settings, with
    `NEXTAUTH_URL` changed to your public address. If you use GitHub sign-in,
-   change the OAuth app's callback URL to match. [Passkeys](#passkeys) belong to
-   this address too: change it and everyone's passkeys stop working there.
+   change the OAuth app's callback URL to match.
 3. **Create or update the tables** from your computer, pointed at the hosted
    database. Run it again after each upgrade:
 
@@ -127,15 +125,13 @@ the dashboard. An agent token lets it act for you instead. Create one under
 **Settings → Agent Tokens**:
 
 - **One project.** A token works on the one project you pick and nowhere else.
-  The two exceptions are **Send usage events** and **Check review approvals**,
-  which cover every project you can access (see
-  [Usage events](#usage-events-sent-by-agents) and [Approvals](#approvals)). The
-  form says so under **Project**, shows a note when you tick either scope, and
-  the token list marks such a token "Usage events and approvals: every project
-  you can access".
+  The one exception is **Send usage events**, which covers every project you can
+  access (see [Usage events](#usage-events-sent-by-agents)). The form says so
+  under **Project**, shows a note when you tick that scope, and the token list
+  marks such a token "Usage events: every project you can access".
 - **Scopes.** You pick what it may do: read the project's design system path,
-  notify developers on Discord, create design-review sessions, send usage
-  events, or check review approvals.
+  notify developers on Discord, create design-review sessions, or send usage
+  events.
 - **Expiry.** 30, 90 or 365 days. No token lasts forever.
 
 The token starts with `tls_` and is shown once, when you create it. **Copy**
@@ -157,11 +153,9 @@ and create a new one.
 
 These calls accept a token, each only with its scope. The first three work only
 for the token's project: a token for another project, or without the scope, gets
-`404`, the same answer as a project that does not exist. The usage-events and
-approvals calls cover every project you can access, and a token without the
-scope gets `403` (see
-[Usage events sent by agents](#usage-events-sent-by-agents) and
-[Approvals](#approvals)).
+`404`, the same answer as a project that does not exist. The two usage-events
+calls cover every project you can access, and a token without the scope gets
+`403` (see [Usage events sent by agents](#usage-events-sent-by-agents)).
 
 | Call                              | Scope                         | Used by                                                      |
 | --------------------------------- | ----------------------------- | ------------------------------------------------------------ |
@@ -170,7 +164,6 @@ scope gets `403` (see
 | `POST /api/design-review`         | Create design-review sessions | `pr-design-review-init` step 2; the review belongs to you    |
 | `POST /api/events`                | Send usage events             | The MCP server, for every skill load and loop step           |
 | `GET /api/events`                 | Send usage events             | `doctor`: checks the token and stores nothing                |
-| `GET /api/approvals`              | Check review approvals        | The toolbox, before a deploy or scale skill (never approves) |
 
 Every other call needs a browser session, including changing project settings
 and reading, updating or deleting a design review. The workflows read the token
@@ -380,63 +373,6 @@ every card, plus a table grouped by claimed project, origin and domain.
 editors that cannot prove you picked the command (the `unverified or agent` rows
 in the table above) and why, with a link that filters to those runs. A test
 fails if the note and that table list different editors.
-
-## Passkeys
-
-A passkey is your fingerprint, face or device PIN, held by your phone, laptop or
-security key. The web app uses it to confirm it is really you, not an agent and
-not someone holding your browser session, before you approve a review (#253).
-Agents and agent tokens can never use one. Add one under **Settings →
-Passkeys**:
-
-- **Sign in first.** You can add a passkey only within 15 minutes of signing in,
-  so a stolen session alone cannot add one. Older sessions are told to sign out
-  and in again.
-- **Your device must check it is you.** The web app refuses a passkey added
-  without a fingerprint, face or PIN check.
-- **Several are fine.** Add one per device. **Remove** takes one away at once.
-- **Lost a device?** Sign in again, add a passkey on another device, then remove
-  the lost one. No admin is needed.
-
-**What is stored:** the passkey's public half, its name and dates. The private
-half never leaves your device, so someone who reads the database cannot use it.
-Each passkey challenge is used once and expires after five minutes.
-
-**One address only.** Browsers tie a passkey to the site's domain, taken from
-`NEXTAUTH_URL`. A passkey made on your production address does not work on a
-preview deploy or on `localhost`, and the web app refuses passkeys outright when
-`NEXTAUTH_URL` is missing.
-
-## Approvals
-
-The toolbox's deploy and scale skills (pull requests, changelogs, QA handover,
-release notes, capacity plans) start only after a person approved the review of
-the exact commit they work on (#253). Only a signed-in person approves, on the
-**/approvals** page, with one of their [passkeys](#passkeys). An agent cannot:
-agent tokens have no browser session, and the approve buttons need one.
-
-- **One commit.** An approval covers one full commit id in one project. Any new
-  commit needs a new approval.
-- **Anyone on the project.** The project's owner, anyone it is shared with, and
-  admins can approve, if they have a passkey.
-- **The first approval stands.** A second approval of the same commit changes
-  nothing; the page shows who approved and when.
-- **What is kept:** the project, the commit, who approved, which passkey and
-  when. The record stays when the passkey is removed.
-
-The page takes the project name and the full commit id from its link,
-`/approvals?project=<name>&commit=<commit id>`. It shows the commit, linked on
-GitHub when the project has a repository, and an **Approve with passkey**
-button. Your device then asks for your fingerprint, face or PIN. Each answer is
-tied to that one project and commit and can be used once.
-
-`GET /api/approvals?project=<name>&commit=<commit id>` lets an agent token with
-**Check review approvals** ask whether a commit is approved. It answers
-`{ "approved": true, "approvedBy", "approvedAt" }`, or
-`{ "approved": false, "approveUrl" }` with the page to send a person to. Project
-names match as usage events match them; a name that matches none of your
-projects, or several, gets `404`. A commit id must be the full lowercase id, or
-the call gets `400`.
 
 ## Aristotle: the page for one skill
 
