@@ -62,6 +62,40 @@ model User {
   reflexionRuns     ReflexionRun[]
   maieuticSessions  MaieuticSession[]
   apiTokens         ApiToken[]
+  passkeys          Passkey[]
+  passkeyChallenges PasskeyChallenge[]
+}
+
+// A passkey (WebAuthn credential) a person added on the settings page. Used to
+// confirm it is really them before an approval (#253). Never an agent's.
+model Passkey {
+  // The credential id, base64url, as the browser reports it.
+  id          String    @id
+  userId      String
+  name        String
+  publicKey   Bytes
+  // The signature counter is an unsigned 32-bit number; Int is signed.
+  counter     BigInt
+  transports  String[]
+  deviceType  String
+  backedUp    Boolean
+  createdAt   DateTime  @default(now())
+  lastUsedAt  DateTime?
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// A one-time passkey challenge: deleted when it is used, refused after expiresAt.
+model PasskeyChallenge {
+  challenge String   @id
+  userId    String
+  // 'register' or 'approve'
+  purpose   String
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model AnalyticsEvent {
