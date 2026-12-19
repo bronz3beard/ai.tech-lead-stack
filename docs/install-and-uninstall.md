@@ -40,6 +40,10 @@ names it, and asks you to move out what you want to keep and remove it. Linking
 over a real folder would nest the link inside it (`.ai/.ai`, `.agents/.agents`);
 over a file, it would delete the file.
 
+The target folder must already exist. A path that does not (a typo, for example)
+stops the installer with `Target folder does not exist` before it changes
+anything.
+
 ## Running stack tools: `./.ai/rtk-run`
 
 Skills and workflows run stack tools with `./.ai/rtk-run list` and
@@ -59,6 +63,11 @@ Neither holds a path from your machine, so there is nothing to add to your
 `./.ai/rtk-run run <tool>` first needs mission alignment: the
 `.ai/.mission-alignment.json` an agent writes when it calls
 `verify_mission_alignment`. Until then it says so and exits 1.
+
+Some entries in `rtk.tools` name a skill instead of a command (for example
+`vertical-slice`). `list` shows them as `skill <name>: <description>`, and `run`
+does not run them: it names the skill to load with the MCP `get_skill` tool and
+exits 1.
 
 ## Command reference
 
