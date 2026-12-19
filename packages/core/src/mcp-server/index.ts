@@ -152,6 +152,16 @@ async function clientRoots(): Promise<string[]> {
 setClientRoots(clientRoots);
 
 /**
+ * Asks the person in their editor (MCP elicitation, form mode) for `ask-user`
+ * guards. Null when the editor does not show questions: the guard then refuses.
+ * The person may take a while to read the agent's reason, so the wait is long.
+ */
+handlers.setAskUser(async (params) => {
+  if (!server.getClientCapabilities()?.elicitation) return null;
+  return server.elicitInput(params, { timeout: 10 * 60 * 1000 });
+});
+
+/**
  * Handlers: Prompts (skills the user picks from the slash menu)
  */
 server.setRequestHandler(ListPromptsRequestSchema, async () =>
@@ -215,7 +225,12 @@ const GET_SKILLS_TOOL: Tool = {
       actorType: {
         type: 'string',
         description:
-          'Optional: Type of actor (AGENT or USER). Omitted means AGENT, and deploy- and scale-phase skills are refused unless it is USER: pass USER only when a person started this call.',
+          'Optional: Type of actor (AGENT or USER). Omitted means AGENT: deploy- and scale-phase skills then run only after the user approves them in their editor. Pass USER only when a person started this call.',
+      },
+      reason: {
+        type: 'string',
+        description:
+          'Required when you start a deploy- or scale-phase skill on your own (actorType not USER): why it needs to run now, in detail. The user reads it and approves, denies or answers.',
       },
       autonomy: {
         type: 'string',
