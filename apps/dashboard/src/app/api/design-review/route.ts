@@ -1,9 +1,11 @@
 import { authOptions } from '@/lib/auth';
+import { findReviewForCaller } from '@/lib/design-review-access';
 import {
-  GateResult,
+  GATE_IDS,
+  GATE_STATUSES,
+  REVIEW_STATUSES,
   ReviewSession,
   ReviewSessionMetadata,
-  ReviewStatus,
 } from '@/lib/design-review-types';
 import { sendDiscordNotification } from '@/lib/notifications/discord-webhook';
 import { callerErrorResponse, projectWhereForCaller, resolveCaller } from '@/lib/request-caller';
@@ -21,6 +23,26 @@ const CreateReviewSchema = z.object({
   chromaticBuildUrl: OptionalLink,
   prUrl: OptionalLink,
   initiatedBy: z.enum(['PM', 'DESIGNER', 'DEVELOPER']).optional(),
+});
+
+// Fields left out stay as they are. `deletedAt: null` restores a deleted review.
+const UpdateReviewSchema = z.object({
+  sessionId: z.string().min(1).max(64),
+  gateResults: z
+    .array(
+      z.object({
+        id: z.enum(GATE_IDS),
+        status: z.enum(GATE_STATUSES),
+        notes: z.string().max(4000).optional(),
+      })
+    )
+    .max(GATE_IDS.length)
+    .optional(),
+  alignmentScore: z.number().min(0).max(100).optional(),
+  iteration: z.union([z.literal(1), z.literal(2)]).optional(),
+  status: z.enum(REVIEW_STATUSES).optional(),
+  chromaticBuildUrl: OptionalLink,
+  deletedAt: z.iso.datetime().nullable().optional(),
 });
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -213,15 +235,23 @@ export async function POST(req: Request) {
  * gate results, alignment score). Called by the AI skill after each gate via
  * a `sync_design_review_session` tool, and by the user via UI controls.
  *
- * @body `{ sessionId, gateResults?, alignmentScore?, iteration?, status?, chromaticBuildUrl? }`
+ * Accepts a session or an agent token with the DESIGN_REVIEW_UPDATE scope for the
+ * review's project (#243); see findReviewForCaller for who may update which review.
+ *
+ * @body `{ sessionId, gateResults?, alignmentScore?, iteration?, status?, chromaticBuildUrl?, deletedAt? }`
  */
 export async function PATCH(req: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user) {
-    return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
-  }
+  const result = await resolveCaller(req);
+  if (!result.ok) return callerErrorResponse(result);
 
   try {
+    const parsed = UpdateReviewSchema.safeParse(await req.json());
+    if (!parsed.success) {
+      return NextResponse.json(
+        { message: 'sessionId is required, and every other field must be valid.', errors: parsed.error.flatten() },
+        { status: 400 }
+      );
+    }
     const {
       sessionId,
       gateResults,
@@ -230,45 +260,11 @@ export async function PATCH(req: Request) {
       status: reviewStatus,
       chromaticBuildUrl,
       deletedAt,
-    } = (await req.json()) as {
-      sessionId: string;
-      gateResults?: GateResult[];
-      alignmentScore?: number;
-      iteration?: 1 | 2;
-      status?: ReviewStatus;
-      chromaticBuildUrl?: string;
-      deletedAt?: string | null;
-    };
+    } = parsed.data;
 
-    if (!sessionId) {
-      return NextResponse.json(
-        { message: 'sessionId is required.' },
-        { status: 400 }
-      );
-    }
-
-    const chat = await prisma.chat.findUnique({
-      where: { id: sessionId },
-      select: {
-        id: true,
-        userId: true,
-        projectId: true,
-        metadata: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    });
-
-    if (!chat) {
-      return NextResponse.json(
-        { message: 'Session not found.' },
-        { status: 404 }
-      );
-    }
-
-    if (chat.userId !== session.user.id) {
-      return NextResponse.json({ message: 'Access denied.' }, { status: 403 });
-    }
+    const found = await findReviewForCaller({ caller: result.caller, sessionId });
+    if ('response' in found) return found.response;
+    const { chat } = found;
 
     const currentMeta = parseReviewMetadata(chat.metadata);
     if (!currentMeta) {

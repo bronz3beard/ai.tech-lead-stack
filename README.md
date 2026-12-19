@@ -300,8 +300,8 @@ ready for the designer. Notify devs posts to a separate Discord webhook. The
 skill editor drafts new skills with your model. When you submit one, it opens a
 draft pull request on this toolbox's own repo, not on your project. A workflow
 agent with no browser session calls these with an agent token: it reads the
-design system path, creates a design review and notifies devs. The MCP server
-uses an agent token too, to send usage events (close-up 9).
+design system path, creates, reads and updates a design review, and notifies
+devs. The MCP server uses an agent token too, to send usage events (close-up 9).
 
 ```mermaid
 flowchart LR
@@ -318,7 +318,7 @@ flowchart LR
   tbrepo["Toolbox repo<br/>on GitHub"]
 
   agent -.->|"design system path"| settings
-  agent -.->|"create review"| design
+  agent -.->|"create, read and<br/>update review"| design
   agent -.->|"branch ready"| notify
   agent -.->|"usage events (MCP server)"| events
   events -->|"AnalyticsEvent rows,<br/>stamped by the server"| db

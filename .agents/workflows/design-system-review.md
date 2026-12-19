@@ -36,9 +36,25 @@ Before any analysis, use the `sequential-thinking` tool to initialize your
 session context:
 
 1. **Thought 1** — Identify the `sessionId` from the user message.
-2. **Thought 2** — Fetch the current session state via the local API:
-   `curl http://localhost:3000/api/design-review/session/<sessionId>`
+2. **Thought 2** — Fetch the current session state from the Tech-Lead Stack API.
+   The call needs an agent token for this project with the **Read and update
+   design-review sessions** scope (dashboard **Settings → Agent Tokens**) in the
+   `TECH_LEAD_API_KEY` environment variable. Read it only from the environment:
+   never print it, write it to a file, or ask the user to paste it into the chat.
+   Pass the header on stdin (`-H @-`, with the shell's built-in `printf`) so the
+   token never appears in a command line that other processes can list:
+   ```bash
+   printf 'Authorization: Bearer %s\n' "$TECH_LEAD_API_KEY" |
+     curl -s -w '\n%{http_code}\n' -H @- <TECH_LEAD_STACK_URL>/api/design-review/session/<sessionId>
+   ```
    - Restore iteration count, current status, and check if a `figmaUrl` was provided.
+   - On `429`, wait the `Retry-After` seconds and retry once. If `TECH_LEAD_API_KEY`
+     is unset, or the call still fails, tell the user the session could not be
+     read, with the status and its possible causes (the response does not say
+     which one applies), and ask them for the iteration and Figma link. `401`: the
+     token is missing, unknown, expired or revoked. `404`: the session does not
+     exist, belongs to someone else, or the token is for another project, lacks
+     the scope, or its owner lost access to the project.
 3. **Thought 3** — Confirm: "Session initialized. Iteration N. Status: X."
 
 ---
@@ -62,7 +78,7 @@ Execute the full skill workflow (Phase 0 → Gate 5):
 - After each gate: record PASS / FAIL and the specific evidence.
 - After Gate 4 (Storybook/Figma): If a `figmaUrl` exists in the session, verify against it. If NO Figma URL exists, evaluate the component purely based on base Shadcn/Radix foundations and the project's brand tokens.
 - After Gate 5 (Chromatic): pause if credentials are needed, wait for user.
-- Update the session state via the API (using `PATCH /api/design-review/session/<sessionId>`) after all gates are complete.
+- Update the session state via the API (`PATCH /api/design-review`, as in Phase 5) after all gates are complete.
 
 ---
 
@@ -91,8 +107,21 @@ Execute the full skill workflow (Phase 0 → Gate 5):
 On **any** session completion (pass or escalation):
 
 - Final `sequential-thinking` thought: summarize the full session outcome.
-- Update the session state using:
-  `curl -X PATCH http://localhost:3000/api/design-review/session/<sessionId> -H "Content-Type: application/json" -d '{"status": "<STATUS>", "alignmentScore": <SCORE>, "gateResults": [...]}'`
+- Update the session state with the same token and the same stdin header as
+  Phase 1:
+  ```bash
+  printf 'Authorization: Bearer %s\n' "$TECH_LEAD_API_KEY" |
+    curl -s -w '\n%{http_code}\n' -X PATCH <TECH_LEAD_STACK_URL>/api/design-review \
+    -H @- \
+    -H "Content-Type: application/json" \
+    -d '{"sessionId": "<sessionId>", "status": "<STATUS>", "alignmentScore": <SCORE>, "gateResults": [{"id": "<gate id>", "status": "<pass|fail|pending|skipped>"}]}'
+  ```
+  `status` is `IN_PROGRESS`, `READY_FOR_DESIGNER_GATE` or `ESCALATED`;
+  `alignmentScore` is 0 to 100; a gate `id` is `token-alignment`,
+  `shadcn-primitive`, `logic-consistency`, `storybook-figma` or `chromatic`.
+  `400` names the field that is wrong. `401`, `404` and `429` mean what they mean
+  in Phase 1. If the update fails, tell the user the dashboard was not updated and
+  why, so they can set the status by hand.
 - If `READY_FOR_DESIGNER_GATE`: call `create_knowledge_item` with the KI
   schema from the skill.
 - If `ESCALATED`: append a new entry to `docs/design-debt.md`:
