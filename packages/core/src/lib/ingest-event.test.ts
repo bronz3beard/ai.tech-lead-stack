@@ -1,4 +1,4 @@
-import { IngestEventSchema, toIngestEvent } from './ingest-event';
+import { checkCountedMetadata, IngestEventSchema, toIngestEvent } from './ingest-event';
 import { reflexionStepTelemetry } from './ai/reflexion/step-telemetry';
 import type { RecordEventParams } from './telemetry-service';
 
@@ -105,5 +105,41 @@ describe('toIngestEvent', () => {
 
     expect(body.error).toHaveLength(2_000);
     expect(IngestEventSchema.safeParse(body).success).toBe(true);
+  });
+});
+
+describe('checkCountedMetadata', () => {
+  it('keeps the values a reflexion step really writes', () => {
+    const { metadata } = reflexionStepTelemetry({
+      event: { phase: 'scored', critique: { score: 7, passed: false } } as never,
+      // ReflexionConfigSchema caps maxRevisions at 10.
+      loopRunId: 'run-1',
+      revision: 10,
+      intentPhase: 'review',
+    });
+
+    expect(checkCountedMetadata(metadata ?? {})).toEqual({ metadata, dropped: [] });
+  });
+
+  it.each([
+    ['totalSteps', 101],
+    ['totalSteps', -1],
+    ['totalSteps', 1.5],
+    ['totalSteps', '3'],
+    ['passed', 'false'],
+    ['passed', 0],
+    ['intentPhase', 'Plan'],
+    ['intentPhase', 'world-domination'],
+  ])('drops %s %p and names it', (key, value) => {
+    expect(checkCountedMetadata({ [key]: value, note: 'kept' })).toEqual({
+      metadata: { note: 'kept' },
+      dropped: [key],
+    });
+  });
+
+  it('keeps each of the nine phases', () => {
+    for (const intentPhase of ['intent', 'specify', 'plan', 'build', 'maintain', 'review', 'scale', 'deploy', 'polish']) {
+      expect(checkCountedMetadata({ intentPhase }).dropped).toEqual([]);
+    }
   });
 });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { phaseEnum } from './skills/frontmatter-schema';
 import type { RecordEventParams } from './telemetry-service';
 
 // The body of POST /api/events: one usage event an agent's MCP server sends to the
@@ -8,7 +9,9 @@ import type { RecordEventParams } from './telemetry-service';
 // environment are never in the body: the dashboard stamps them.
 
 const text = (max: number) => z.string().trim().min(1).max(max);
-const tokenCount = z.number().int().min(0).max(100_000_000);
+// No single model call reads or writes 10 million tokens (the largest context
+// windows hold about 2 million), so a bigger count is not a real one.
+const tokenCount = z.number().int().min(0).max(10_000_000);
 const MAX_METADATA_CHARS = 8_000;
 const MAX_ERROR_CHARS = 2_000;
 
@@ -65,6 +68,35 @@ export const IngestEventSchema = z
   .strict();
 
 export type IngestEvent = z.infer<typeof IngestEventSchema>;
+
+/**
+ * The metadata keys dashboard cards count: Analysis Steps per Run reads `totalSteps`
+ * and `intentPhase`, the rework count reads `passed`. The reflexion engine writes
+ * the revision (at most 10) and a web chat turn its step count (at most 100).
+ */
+export const COUNTED_METADATA = {
+  totalSteps: z.number().int().min(0).max(100),
+  passed: z.boolean(),
+  intentPhase: phaseEnum,
+};
+
+/**
+ * The sender's metadata without a counted key whose value could not be real, and
+ * the keys taken out. The event is kept (every event is), only the value is not.
+ */
+export function checkCountedMetadata(metadata: Record<string, unknown>): {
+  metadata: Record<string, unknown>;
+  dropped: string[];
+} {
+  const kept = { ...metadata };
+  const dropped: string[] = [];
+  for (const [key, schema] of Object.entries(COUNTED_METADATA)) {
+    if (kept[key] === undefined || schema.safeParse(kept[key]).success) continue;
+    delete kept[key];
+    dropped.push(key);
+  }
+  return { metadata: kept, dropped };
+}
 
 // RecordEventParams fields the body carries. The rest (actorType, userEmail,
 // environment) are the server's to stamp and are left out.

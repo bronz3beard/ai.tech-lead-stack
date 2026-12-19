@@ -1,4 +1,5 @@
 import type { StepMetric } from '@/components/dashboard/StepAnalyticsTable';
+import { COUNTED_METADATA } from '@zenithfoundry/tech-lead-stack/ingest-event';
 
 /** The columns step counting reads from one event. */
 export interface StepRow {
@@ -18,13 +19,13 @@ export function computeStepMetrics(traces: StepRow[]): StepMetric[] {
   const runs = new Map<string, { steps: number; phase: string; skill: string }>();
 
   for (const t of traces) {
-    const raw = t.metadata?.totalSteps;
-    if (raw === undefined) continue;
-    const parsed = typeof raw === 'number' ? raw : Number.parseInt(String(raw), 10);
-    const steps = Number.isNaN(parsed) ? 0 : parsed;
+    // The same check as ingest, so rows stored before it count only when real.
+    const parsedSteps = COUNTED_METADATA.totalSteps.safeParse(t.metadata?.totalSteps);
+    if (!parsedSteps.success) continue;
+    const steps = parsedSteps.data;
     const runId = t.loopRunId || t.id;
-    const intentPhase = t.metadata?.intentPhase;
-    const phase = typeof intentPhase === 'string' && intentPhase ? intentPhase : 'unspecified';
+    const parsedPhase = COUNTED_METADATA.intentPhase.safeParse(t.metadata?.intentPhase);
+    const phase = parsedPhase.success ? parsedPhase.data : 'unspecified';
 
     const existing = runs.get(runId);
     if (!existing || steps > existing.steps) {

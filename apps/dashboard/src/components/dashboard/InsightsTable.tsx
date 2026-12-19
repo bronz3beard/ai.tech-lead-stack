@@ -29,7 +29,7 @@ export function InsightsTable({ rows }: { rows: SkillRow[] }) {
   const tableData = rows.map((stats) => {
         const { name } = stats;
         const avgDurationValue =
-          stats.executions > 0 ? stats.totalDurationSec / stats.executions : 0;
+          stats.events > 0 ? stats.totalDurationSec / stats.events : 0;
 
         const formattedDuration =
           avgDurationValue > 0
@@ -39,16 +39,15 @@ export function InsightsTable({ rows }: { rows: SkillRow[] }) {
             : 'N/A';
 
         const accuracy =
-          stats.executions > 0
-            ? ((1 - stats.errors / stats.executions) * 100).toFixed(1)
+          stats.events > 0
+            ? ((1 - stats.errors / stats.events) * 100).toFixed(1)
             : '100.0';
 
-        // Cost logic
-        const perRunCost = stats.executions > 0 ? stats.totalCostUsd / stats.executions : 0;
+        // Cost and tokens are over the billed LLM calls only, so they divide by those calls.
+        const perRunCost = stats.llmCalls > 0 ? stats.totalCostUsd / stats.llmCalls : 0;
         const totalCost = stats.totalCostUsd;
 
-        // Token logic
-        const perRunTokens = stats.executions > 0 ? stats.totalTokens / stats.executions : 0;
+        const perRunTokens = stats.llmCalls > 0 ? stats.totalTokens / stats.llmCalls : 0;
         const totalTokens = stats.totalTokens;
 
         const displayPerRunCost = `$${perRunCost.toFixed(4)}`;
@@ -65,7 +64,7 @@ export function InsightsTable({ rows }: { rows: SkillRow[] }) {
 
         return {
           name,
-          executions: stats.executions,
+          events: stats.events,
           model: displayModel,
           fullModel: modelList,
           isModelTruncated,
@@ -92,10 +91,10 @@ export function InsightsTable({ rows }: { rows: SkillRow[] }) {
         <TableRow>
           <TableHead className="w-[180px]">Skill Name</TableHead>
           <TableHead className="min-w-[200px]">Model</TableHead>
-          <TableHead className="text-right">Executions</TableHead>
-          <TableHead className="text-right">Avg tokens per run</TableHead>
+          <TableHead className="text-right">Events</TableHead>
+          <TableHead className="text-right">Avg tokens per LLM call</TableHead>
           <TableHead className="text-right">Total LLM cost</TableHead>
-          <TableHead className="text-right">Total Tokens</TableHead>
+          <TableHead className="text-right">LLM tokens</TableHead>
           <TableHead className="text-right">Avg Duration</TableHead>
           <TableHead className="text-right">Accuracy (Success Rate)</TableHead>
         </TableRow>
@@ -119,7 +118,7 @@ export function InsightsTable({ rows }: { rows: SkillRow[] }) {
                 row.model
               )}
             </TableCell>
-            <TableCell className="text-right">{row.executions}</TableCell>
+            <TableCell className="text-right">{row.events}</TableCell>
             <TableCell className="text-right">{row.perRunTokens}</TableCell>
             <TableCell className="text-right text-emerald-400 font-medium">
               {row.hasPricingFallback ? (
@@ -129,7 +128,7 @@ export function InsightsTable({ rows }: { rows: SkillRow[] }) {
                   </span>
                 </Tooltip>
               ) : !row.isLlmSkill ? (
-                <Tooltip text="Skill loads run on the agent's own subscription; no LLM cost is recorded">
+                <Tooltip text="No LLM call this dashboard made and priced. Skill loads run on the agent's own subscription, and calls an agent reports are not counted as cost.">
                   <span className="text-muted-foreground cursor-help">-</span>
                 </Tooltip>
               ) : (
