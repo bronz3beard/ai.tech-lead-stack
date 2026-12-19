@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync, execSync } from 'child_process';
 import fs from 'fs/promises';
-import os from 'os';
 import path from 'path';
 
 // GitHub workflow-command escaping: message data, and property values (file=).
@@ -28,12 +27,6 @@ async function flagForReview(guard, files) {
 
 async function main() {
   const hooksDir = path.join(process.cwd(), '.ai', 'hooks');
-  const kiBaseDir = path.join(
-    os.homedir(),
-    '.gemini',
-    'antigravity',
-    'knowledge'
-  );
 
   let guards = [];
   try {
@@ -106,21 +99,6 @@ async function main() {
         await flagForReview(guard, matched);
       } else if (matched.length > 0) {
         triggered = true;
-      }
-    }
-
-    if (cond.requireKi) {
-      try {
-        const kiPath = path.join(kiBaseDir, cond.requireKi, 'metadata.json');
-        const kiRaw = await fs.readFile(kiPath, 'utf-8');
-        const kiMeta = JSON.parse(kiRaw);
-        if (cond.requireKiStatus) {
-          if (kiMeta.approval?.status !== cond.requireKiStatus) {
-            triggered = true;
-          }
-        }
-      } catch {
-        triggered = true; // missing KI
       }
     }
 

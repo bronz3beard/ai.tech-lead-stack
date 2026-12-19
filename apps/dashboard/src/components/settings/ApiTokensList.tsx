@@ -64,7 +64,7 @@ export default function ApiTokensList({ tokens, onRevoked }: ApiTokensListProps)
                 <TableCell>
                   {token.project.name}
                   {token.scopes.some((scope) => ALL_PROJECT_SCOPES.includes(scope)) && (
-                    <span className="block text-xs text-muted-foreground">Usage events and approvals: every project you can access</span>
+                    <span className="block text-xs text-muted-foreground">Usage events: every project you can access</span>
                   )}
                 </TableCell>
                 <TableCell>

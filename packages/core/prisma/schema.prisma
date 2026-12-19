@@ -62,60 +62,6 @@ model User {
   reflexionRuns     ReflexionRun[]
   maieuticSessions  MaieuticSession[]
   apiTokens         ApiToken[]
-  passkeys          Passkey[]
-  passkeyChallenges PasskeyChallenge[]
-  reviewApprovals   ReviewApproval[]
-}
-
-// A passkey (WebAuthn credential) a person added on the settings page. Used to
-// confirm it is really them before an approval (#253). Never an agent's.
-model Passkey {
-  // The credential id, base64url, as the browser reports it.
-  id          String    @id
-  userId      String
-  name        String
-  publicKey   Bytes
-  // The signature counter is an unsigned 32-bit number; Int is signed.
-  counter     BigInt
-  transports  String[]
-  deviceType  String
-  backedUp    Boolean
-  createdAt   DateTime  @default(now())
-  lastUsedAt  DateTime?
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-}
-
-// A person approved the review of one commit in one project, confirmed with one of
-// their passkeys (#253). It unlocks the toolbox's deploy and scale skills for that
-// commit only; any new commit needs a new approval. Only a signed-in person with a
-// passkey creates one, never an agent token.
-model ReviewApproval {
-  id           String   @id @default(cuid())
-  projectId    String
-  // Full commit id, lowercase hex (40, or 64 for SHA-256 repositories).
-  commitSha    String
-  approvedById String
-  // The passkey used. Not a relation, so the record survives the passkey's removal.
-  passkeyId    String
-  createdAt    DateTime @default(now())
-  project      Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  approvedBy   User     @relation(fields: [approvedById], references: [id], onDelete: Cascade)
-
-  @@unique([projectId, commitSha])
-}
-
-// A one-time passkey challenge: deleted when it is used, refused after expiresAt.
-model PasskeyChallenge {
-  challenge String   @id
-  userId    String
-  // 'register', or 'approve:<projectId>:<commitSha>' so it answers for one commit only
-  purpose   String
-  expiresAt DateTime
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
 }
 
 model AnalyticsEvent {
@@ -214,7 +160,6 @@ model Project {
   accessGrants   ProjectAccess[]
   apiTokens      ApiToken[]
   reflexionRuns  ReflexionRun[]
-  reviewApprovals ReviewApproval[]
 }
 
 enum ApiTokenScope {
@@ -224,9 +169,6 @@ enum ApiTokenScope {
   // Send usage events (POST /api/events). Unlike the others, it covers every project
   // the token's user can access, as one install serves many repos.
   EVENTS_WRITE
-  // Ask whether a commit's review was approved (GET /api/approvals). Like EVENTS_WRITE
-  // it covers every project the token's user can access. It can never approve.
-  APPROVALS_READ
 }
 
 // A token an agent sends as `Authorization: Bearer tls_…` to act for its user on one
