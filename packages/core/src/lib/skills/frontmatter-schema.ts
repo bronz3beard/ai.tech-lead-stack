@@ -13,7 +13,7 @@ export const artifactTypeEnum = z.enum([
   'release',
   'design-tokens',
   'screenshot-set',
-  'kb-item'
+  'kb-item',
 ]);
 
 export const phaseEnum = z.enum([
@@ -25,7 +25,7 @@ export const phaseEnum = z.enum([
   'review',
   'scale',
   'deploy',
-  'polish'
+  'polish',
 ]);
 
 export const kindEnum = z.enum(['skill', 'orchestrator', 'policy', 'report']);

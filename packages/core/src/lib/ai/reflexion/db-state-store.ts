@@ -19,7 +19,7 @@ export class DbStateStore implements StateStore {
 
   async load(runId: string): Promise<ReflexionStateV2 | null> {
     const run = await prisma.reflexionRun.findUnique({
-      where: { id: runId }
+      where: { id: runId },
     });
     if (!run || !run.stateJson) return null;
 
@@ -31,13 +31,17 @@ export class DbStateStore implements StateStore {
       }
       return parsed;
     } catch (err) {
-      console.error(`[DbStateStore] Failed to parse stateJson for runId ${runId}:`, err);
+      console.error(
+        `[DbStateStore] Failed to parse stateJson for runId ${runId}:`,
+        err
+      );
       return null;
     }
   }
 
   async save(state: ReflexionStateV2): Promise<void> {
-    const latestScore = state.critiques[state.critiques.length - 1]?.score || null;
+    const latestScore =
+      state.critiques[state.critiques.length - 1]?.score || null;
 
     // Determine status from phase if stopReason is set etc, or map phase to DB status
     let status = 'RUNNING';
@@ -65,7 +69,7 @@ export class DbStateStore implements StateStore {
           version: 0,
           costUsd: state.usage.costUsd,
           intentPhase: state.intentPhase,
-        }
+        },
       });
       this.versions.set(state.runId, 0);
     } else {
@@ -81,9 +85,9 @@ export class DbStateStore implements StateStore {
           version: currentVersion + 1,
           costUsd: state.usage.costUsd,
           intentPhase: state.intentPhase,
-        }
+        },
       });
-      
+
       if (count === 0) {
         throw new Error(`ReflexionRun ${state.runId} modified concurrently`);
       }

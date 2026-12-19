@@ -59,7 +59,11 @@ switch (command) {
     // Loads ~/.tech-lead-stack/.env, where TLS_HANDOVER_STORE usually lives.
     await import('../mcp-server/config.js');
     const { runContinuity } = await import('./continuity.js');
-    process.exitCode = runContinuity({ args, env: process.env, cwd: process.cwd() });
+    process.exitCode = runContinuity({
+      args,
+      env: process.env,
+      cwd: process.cwd(),
+    });
     break;
   }
   case '--version':

@@ -11,7 +11,12 @@ export class KiService {
   private baseDir: string;
 
   constructor() {
-    this.baseDir = path.join(os.homedir(), '.gemini', 'antigravity', 'knowledge');
+    this.baseDir = path.join(
+      os.homedir(),
+      '.gemini',
+      'antigravity',
+      'knowledge'
+    );
   }
 
   /**
@@ -28,35 +33,38 @@ export class KiService {
   /**
    * @desc Lists all knowledge items, optionally filtered by project
    */
-  async listKnowledgeItems(projectName?: string): Promise<{ slug: string; summary: string; projectName?: string }[]> {
+  async listKnowledgeItems(
+    projectName?: string
+  ): Promise<{ slug: string; summary: string; projectName?: string }[]> {
     await this.ensureBaseDir();
     try {
       const entries = await fs.readdir(this.baseDir, { withFileTypes: true });
-      const slugs = entries.filter(e => e.isDirectory()).map(e => e.name);
-      
-      const results: { slug: string; summary: string; projectName?: string }[] = [];
-      
+      const slugs = entries.filter((e) => e.isDirectory()).map((e) => e.name);
+
+      const results: { slug: string; summary: string; projectName?: string }[] =
+        [];
+
       for (const slug of slugs) {
         try {
           const metadataPath = path.join(this.baseDir, slug, 'metadata.json');
           const metadataRaw = await fs.readFile(metadataPath, 'utf-8');
           const metadata: KiMetadata = JSON.parse(metadataRaw);
-          
+
           if (projectName && metadata.projectName !== projectName) {
             continue;
           }
-          
+
           results.push({
             slug,
             summary: metadata.summary,
-            projectName: metadata.projectName
+            projectName: metadata.projectName,
           });
         } catch {
           // Skip malformed KIs
           continue;
         }
       }
-      
+
       return results;
     } catch (error) {
       console.error('Failed to list knowledge items:', error);
@@ -71,23 +79,26 @@ export class KiService {
     const kiPath = path.join(this.baseDir, slug);
     const metadataPath = path.join(kiPath, 'metadata.json');
     const artifactsDir = path.join(kiPath, 'artifacts');
-    
+
     try {
       const metadataRaw = await fs.readFile(metadataPath, 'utf-8');
       const metadata: KiMetadata = JSON.parse(metadataRaw);
-      
+
       const artifactFiles = await fs.readdir(artifactsDir);
       const artifacts: { name: string; content: string }[] = [];
-      
+
       for (const file of artifactFiles) {
-        const content = await fs.readFile(path.join(artifactsDir, file), 'utf-8');
+        const content = await fs.readFile(
+          path.join(artifactsDir, file),
+          'utf-8'
+        );
         artifacts.push({ name: file, content });
       }
-      
+
       return {
         slug,
         metadata,
-        artifacts
+        artifacts,
       };
     } catch (error) {
       console.error(`Failed to read knowledge item ${slug}:`, error);
@@ -102,21 +113,24 @@ export class KiService {
     await this.ensureBaseDir();
     const kiPath = path.join(this.baseDir, input.slug);
     const artifactsDir = path.join(kiPath, 'artifacts');
-    
+
     await fs.mkdir(artifactsDir, { recursive: true });
-    
+
     // Check for existing metadata to preserve createdAt and approval
     let createdAt = new Date().toISOString();
     let existingApproval: KiMetadata['approval'] = undefined;
     try {
-      const existingRaw = await fs.readFile(path.join(kiPath, 'metadata.json'), 'utf-8');
+      const existingRaw = await fs.readFile(
+        path.join(kiPath, 'metadata.json'),
+        'utf-8'
+      );
       const existing: KiMetadata = JSON.parse(existingRaw);
       createdAt = existing.createdAt;
       existingApproval = existing.approval;
     } catch {
       // New item
     }
-    
+
     const metadata: KiMetadata = {
       summary: input.summary,
       createdAt,
@@ -124,41 +138,52 @@ export class KiService {
       projectName: input.projectName,
       references: input.references,
       tags: input.tags,
-      approval: input.approval !== undefined ? input.approval : existingApproval
+      approval:
+        input.approval !== undefined ? input.approval : existingApproval,
     };
-    
+
     // Write metadata
-    await fs.writeFile(path.join(kiPath, 'metadata.json'), JSON.stringify(metadata, null, 2));
-    
+    await fs.writeFile(
+      path.join(kiPath, 'metadata.json'),
+      JSON.stringify(metadata, null, 2)
+    );
+
     // Write artifacts
     for (const artifact of input.artifacts) {
-      await fs.writeFile(path.join(artifactsDir, artifact.name), artifact.content);
+      await fs.writeFile(
+        path.join(artifactsDir, artifact.name),
+        artifact.content
+      );
     }
-    
+
     return {
       slug: input.slug,
       metadata,
-      artifacts: input.artifacts
+      artifacts: input.artifacts,
     };
   }
 
   /**
    * @desc Sets the approval state of a knowledge item
    */
-  async setApproval(slug: string, status: 'draft' | 'human-approved' | 'rejected', by?: string): Promise<void> {
+  async setApproval(
+    slug: string,
+    status: 'draft' | 'human-approved' | 'rejected',
+    by?: string
+  ): Promise<void> {
     const kiPath = path.join(this.baseDir, slug);
     const metadataPath = path.join(kiPath, 'metadata.json');
-    
+
     const existingRaw = await fs.readFile(metadataPath, 'utf-8');
     const existing: KiMetadata = JSON.parse(existingRaw);
-    
+
     existing.approval = {
       status,
       by,
-      timestamp: new Date().toISOString()
+      timestamp: new Date().toISOString(),
     };
     existing.updatedAt = new Date().toISOString();
-    
+
     await fs.writeFile(metadataPath, JSON.stringify(existing, null, 2));
   }
 

@@ -4,7 +4,10 @@ import {
   type LanguageModel,
   type LanguageModelUsage,
 } from 'ai';
-import { estimatePrefixTokens, GEMINI_CACHE_MIN_TOKENS } from '../context-pruning';
+import {
+  estimatePrefixTokens,
+  GEMINI_CACHE_MIN_TOKENS,
+} from '../context-pruning';
 
 import { MODELS } from '../constants';
 import { createModel, providerOf } from '../model-registry';
@@ -108,42 +111,56 @@ export function buildRunner(
       promptTokens?: number;
       completionTokens?: number;
     } & typeof usage;
-    
+
     const rawInputTokens = usageFallback.promptTokens ?? usage.inputTokens ?? 0;
-    const outputTokens = usageFallback.completionTokens ?? usage.outputTokens ?? 0;
-    
+    const outputTokens =
+      usageFallback.completionTokens ?? usage.outputTokens ?? 0;
+
     accumulatedPromptTokens += rawInputTokens;
     accumulatedCompletionTokens += outputTokens;
-    
+
     const providerMetadata = (usage as any).providerMetadata;
-    const anthropicRead = Number(providerMetadata?.anthropic?.cacheReadInputTokens || 0);
+    const anthropicRead = Number(
+      providerMetadata?.anthropic?.cacheReadInputTokens || 0
+    );
     const googleRead = Number(
       providerMetadata?.google?.cachedContentTokenCount ??
-      providerMetadata?.google?.cachedInputTokens ??
-      (usage as any).cachedInputTokens ??
-      0
+        providerMetadata?.google?.cachedInputTokens ??
+        (usage as any).cachedInputTokens ??
+        0
     );
     const cacheReadTokens = anthropicRead > 0 ? anthropicRead : googleRead;
-    const cacheWriteTokens = Number(providerMetadata?.anthropic?.cacheCreationInputTokens || 0);
+    const cacheWriteTokens = Number(
+      providerMetadata?.anthropic?.cacheCreationInputTokens || 0
+    );
 
     let inputCost = 0;
 
     if (cacheReadTokens > 0 || cacheWriteTokens > 0) {
-      const freshInputTokens = Math.max(0, rawInputTokens - cacheReadTokens - cacheWriteTokens);
+      const freshInputTokens = Math.max(
+        0,
+        rawInputTokens - cacheReadTokens - cacheWriteTokens
+      );
       inputCost += (freshInputTokens / 1_000_000) * pricing.inputUsdPerMTok;
 
       if (cacheReadTokens > 0 && pricing.cachedInputUsdPerMTok !== undefined) {
-        inputCost += (cacheReadTokens / 1_000_000) * pricing.cachedInputUsdPerMTok;
+        inputCost +=
+          (cacheReadTokens / 1_000_000) * pricing.cachedInputUsdPerMTok;
         accumulatedCacheReadTokens += cacheReadTokens;
-        totalCacheSavingsUsd += (cacheReadTokens / 1_000_000) * (pricing.inputUsdPerMTok - pricing.cachedInputUsdPerMTok);
+        totalCacheSavingsUsd +=
+          (cacheReadTokens / 1_000_000) *
+          (pricing.inputUsdPerMTok - pricing.cachedInputUsdPerMTok);
       } else if (cacheReadTokens > 0) {
         inputCost += (cacheReadTokens / 1_000_000) * pricing.inputUsdPerMTok;
       }
 
       if (cacheWriteTokens > 0 && pricing.cacheWriteUsdPerMTok !== undefined) {
-        inputCost += (cacheWriteTokens / 1_000_000) * pricing.cacheWriteUsdPerMTok;
+        inputCost +=
+          (cacheWriteTokens / 1_000_000) * pricing.cacheWriteUsdPerMTok;
         accumulatedCacheWriteTokens += cacheWriteTokens;
-        totalCacheSavingsUsd += (cacheWriteTokens / 1_000_000) * (pricing.inputUsdPerMTok - pricing.cacheWriteUsdPerMTok);
+        totalCacheSavingsUsd +=
+          (cacheWriteTokens / 1_000_000) *
+          (pricing.inputUsdPerMTok - pricing.cacheWriteUsdPerMTok);
       } else if (cacheWriteTokens > 0) {
         inputCost += (cacheWriteTokens / 1_000_000) * pricing.inputUsdPerMTok;
       }
@@ -155,36 +172,48 @@ export function buildRunner(
     totalCostUsd += inputCost + outputCost;
   }
 
-  function formatCacheOptions(system: string, promptStr: string, modelId: string) {
+  function formatCacheOptions(
+    system: string,
+    promptStr: string,
+    modelId: string
+  ) {
     let family = 'unknown';
     try {
       family = providerOf(modelId);
     } catch {
       // Ignored for tests
     }
-    
-    const stackMatch = promptStr.match(/^(PROJECT STACK CONTEXT[\s\S]*?)(?=\n(?:ORIGINAL )?BRIEF:|\nPLAN TO GRADE:)/);
+
+    const stackMatch = promptStr.match(
+      /^(PROJECT STACK CONTEXT[\s\S]*?)(?=\n(?:ORIGINAL )?BRIEF:|\nPLAN TO GRADE:)/
+    );
     const stackBlock = stackMatch ? stackMatch[1] : '';
-    const volatilePrompt = stackMatch ? promptStr.slice(stackMatch[0].length).trimStart() : promptStr;
+    const volatilePrompt = stackMatch
+      ? promptStr.slice(stackMatch[0].length).trimStart()
+      : promptStr;
 
     if (family === 'anthropic') {
       return {
         system: system + (stackBlock ? '\n\n' + stackBlock : ''),
         prompt: volatilePrompt,
         experimental_providerMetadata: {
-          anthropic: { cacheControl: { type: 'ephemeral' } }
-        }
+          anthropic: { cacheControl: { type: 'ephemeral' } },
+        },
       };
     } else if (family === 'google') {
       const estimate = estimatePrefixTokens(system, stackBlock);
       if (estimate < GEMINI_CACHE_MIN_TOKENS) {
         if (!(globalThis as any).__warnedGoogleCacheNoEngage) {
-          console.debug(`reflexion: Gemini implicit caching will not engage — static prefix ~${estimate} tok is below the ${GEMINI_CACHE_MIN_TOKENS} min for ${modelId}.`);
+          console.debug(
+            `reflexion: Gemini implicit caching will not engage — static prefix ~${estimate} tok is below the ${GEMINI_CACHE_MIN_TOKENS} min for ${modelId}.`
+          );
           (globalThis as any).__warnedGoogleCacheNoEngage = true;
         }
       } else {
         if (!(globalThis as any).__warnedGoogleCacheEngage) {
-          console.debug(`reflexion: Gemini implicit caching is expected to apply and will be measured via usageMetadata. No cachedContent is created.`);
+          console.debug(
+            `reflexion: Gemini implicit caching is expected to apply and will be measured via usageMetadata. No cachedContent is created.`
+          );
           (globalThis as any).__warnedGoogleCacheEngage = true;
         }
       }
@@ -238,16 +267,23 @@ export function buildRunner(
           degraded = true;
           let safeCriticModel = fallbackCritic;
           let safeCriticId: string = MODELS.GEMINI_FALLBACK_CRITIC;
-          
+
           try {
-            assertDistinctModels(models.creator, safeCriticId, 'creator', 'critic');
+            assertDistinctModels(
+              models.creator,
+              safeCriticId,
+              'creator',
+              'critic'
+            );
           } catch {
             const nextId = nextModelUp(safeCriticId);
             if (nextId && createModelFn) {
               safeCriticId = nextId;
               safeCriticModel = createModelFn(nextId);
             } else {
-              throw new Error(`Cannot fallback critic: ${safeCriticId} collides with planner ${models.creator} and no distinct alternative found.`);
+              throw new Error(
+                `Cannot fallback critic: ${safeCriticId} collides with planner ${models.creator} and no distinct alternative found.`
+              );
             }
           }
 
@@ -277,16 +313,23 @@ export function buildRunner(
           degraded = true;
           let safeCriticModel = fallbackCritic;
           let safeCriticId: string = MODELS.GEMINI_FALLBACK_CRITIC;
-          
+
           try {
-            assertDistinctModels(models.creator, safeCriticId, 'creator', 'critic');
+            assertDistinctModels(
+              models.creator,
+              safeCriticId,
+              'creator',
+              'critic'
+            );
           } catch {
             const nextId = nextModelUp(safeCriticId);
             if (nextId && createModelFn) {
               safeCriticId = nextId;
               safeCriticModel = createModelFn(nextId);
             } else {
-              throw new Error(`Cannot fallback critic: ${safeCriticId} collides with planner ${models.creator} and no distinct alternative found.`);
+              throw new Error(
+                `Cannot fallback critic: ${safeCriticId} collides with planner ${models.creator} and no distinct alternative found.`
+              );
             }
           }
 
@@ -316,16 +359,23 @@ export function buildRunner(
           degraded = true;
           let safeCriticModel = fallbackCritic;
           let safeCriticId: string = MODELS.GEMINI_FALLBACK_CRITIC;
-          
+
           try {
-            assertDistinctModels(models.creator, safeCriticId, 'creator', 'critic');
+            assertDistinctModels(
+              models.creator,
+              safeCriticId,
+              'creator',
+              'critic'
+            );
           } catch {
             const nextId = nextModelUp(safeCriticId);
             if (nextId && createModelFn) {
               safeCriticId = nextId;
               safeCriticModel = createModelFn(nextId);
             } else {
-              throw new Error(`Cannot fallback critic: ${safeCriticId} collides with planner ${models.creator} and no distinct alternative found.`);
+              throw new Error(
+                `Cannot fallback critic: ${safeCriticId} collides with planner ${models.creator} and no distinct alternative found.`
+              );
             }
           }
 
@@ -343,7 +393,9 @@ export function buildRunner(
     },
     async summarizeHistory(prompt, system) {
       if (!summarizer || !summarizerId) {
-        throw new Error('summarizeHistory called but no summarizer model was provided.');
+        throw new Error(
+          'summarizeHistory called but no summarizer model was provided.'
+        );
       }
       try {
         const opts = formatCacheOptions(system, prompt, summarizerId);
@@ -370,7 +422,9 @@ export function buildRunner(
     },
     escalatePlanner(newModelId: string) {
       if (!createModelFn) {
-        throw new Error('escalatePlanner requires createModelFn to be provided to buildRunner');
+        throw new Error(
+          'escalatePlanner requires createModelFn to be provided to buildRunner'
+        );
       }
       assertDistinct(newModelId, models.critic);
       currentCreator = createModelFn(newModelId);
@@ -387,9 +441,7 @@ export function buildRunner(
  * The reflexion loop uses planner (creator), auditor (critic) and adjudicator;
  * the `implementer` responsibility is used by the sandbox/write path, not here.
  */
-export function runnerFromEnv(
-  ctx: ResolveCtx = {}
-): ReflexionRunner {
+export function runnerFromEnv(ctx: ResolveCtx = {}): ReflexionRunner {
   const planner = buildRoleModel(toResponsibility('creator'), ctx);
   let auditor = buildRoleModel(toResponsibility('critic'), ctx);
   const adjudicator = buildRoleModel(toResponsibility('adjudicator'), ctx);
@@ -415,7 +467,9 @@ export function runnerFromEnv(
     assertCanCritique(auditor.id);
   } catch (err) {
     if (fallbackCritic) {
-      console.warn(`reflexion: Auditor ${auditor.id} lacks structured output capability. Falling back to degraded critic.`);
+      console.warn(
+        `reflexion: Auditor ${auditor.id} lacks structured output capability. Falling back to degraded critic.`
+      );
       auditor = { id: MODELS.GEMINI_FALLBACK_CRITIC, model: fallbackCritic };
       degraded = true;
     } else {
@@ -429,7 +483,7 @@ export function runnerFromEnv(
   const candidatePlanners = [
     { id: 'claude-haiku-4-5', slot: 'anthropic' as const },
     { id: MODELS.GEMINI, slot: 'gemini' as const },
-    { id: MODELS.OPENAI, slot: 'openai' as const }
+    { id: MODELS.OPENAI, slot: 'openai' as const },
   ];
 
   for (const { id, slot } of candidatePlanners) {

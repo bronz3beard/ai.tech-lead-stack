@@ -101,9 +101,13 @@ describe('MCP Handlers Extension', () => {
   it('handleReflexionLoop keeps the project in the state file', async () => {
     (FileStateStore as unknown as jest.Mock).mockClear();
 
-    await handlers.handleReflexionLoop({ brief: 'test brief', projectName: 'gilly' });
+    await handlers.handleReflexionLoop({
+      brief: 'test brief',
+      projectName: 'gilly',
+    });
 
-    const store = (FileStateStore as unknown as jest.Mock).mock.results[0].value;
+    const store = (FileStateStore as unknown as jest.Mock).mock.results[0]
+      .value;
     expect(store.save).toHaveBeenCalledWith(
       expect.objectContaining({ projectName: 'gilly' })
     );
@@ -114,7 +118,11 @@ describe('MCP Handlers Extension', () => {
     (resumeReflexion as jest.Mock).mockImplementationOnce(
       async (_runner, _state, _answers, _cfg, onStep) => {
         onStep({ phase: 'resume', recommendation: 'refine' });
-        return { runId: 'mcp-run', verdict: 'Success', stopReason: 'user-approve' };
+        return {
+          runId: 'mcp-run',
+          verdict: 'Success',
+          stopReason: 'user-approve',
+        };
       }
     );
 
@@ -125,7 +133,10 @@ describe('MCP Handlers Extension', () => {
 
     expect(mcpEventClient.send).toHaveBeenCalledWith(
       expect.objectContaining({
-        params: expect.objectContaining({ loopRunId: 'mcp-run', projectName: 'gilly' }),
+        params: expect.objectContaining({
+          loopRunId: 'mcp-run',
+          projectName: 'gilly',
+        }),
       })
     );
   });

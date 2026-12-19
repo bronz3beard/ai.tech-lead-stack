@@ -18,16 +18,57 @@ export interface ModelPrice {
 
 export const PRICE_PER_MTOK: Record<string, ModelPrice> = {
   // Anthropic
-  'claude-opus-5-5': { inputUsdPerMTok: 4, outputUsdPerMTok: 20, cachedInputUsdPerMTok: 0.2, cacheWriteUsdPerMTok: 5 },
-  'claude-sonnet-5-5': { inputUsdPerMTok: 2, outputUsdPerMTok: 10, cachedInputUsdPerMTok: 0.2, cacheWriteUsdPerMTok: 2.5 },
-  'claude-opus-4-6': { inputUsdPerMTok: 5, outputUsdPerMTok: 25, cachedInputUsdPerMTok: 0.5, cacheWriteUsdPerMTok: 6.25 },
-  'claude-sonnet-4-6': { inputUsdPerMTok: 3, outputUsdPerMTok: 15, cachedInputUsdPerMTok: 0.3, cacheWriteUsdPerMTok: 3.75 },
-  'claude-haiku-4-5': { inputUsdPerMTok: 1, outputUsdPerMTok: 5, cachedInputUsdPerMTok: 0.1, cacheWriteUsdPerMTok: 1.25 },
+  'claude-opus-5-5': {
+    inputUsdPerMTok: 4,
+    outputUsdPerMTok: 20,
+    cachedInputUsdPerMTok: 0.2,
+    cacheWriteUsdPerMTok: 5,
+  },
+  'claude-sonnet-5-5': {
+    inputUsdPerMTok: 2,
+    outputUsdPerMTok: 10,
+    cachedInputUsdPerMTok: 0.2,
+    cacheWriteUsdPerMTok: 2.5,
+  },
+  'claude-opus-4-6': {
+    inputUsdPerMTok: 5,
+    outputUsdPerMTok: 25,
+    cachedInputUsdPerMTok: 0.5,
+    cacheWriteUsdPerMTok: 6.25,
+  },
+  'claude-sonnet-4-6': {
+    inputUsdPerMTok: 3,
+    outputUsdPerMTok: 15,
+    cachedInputUsdPerMTok: 0.3,
+    cacheWriteUsdPerMTok: 3.75,
+  },
+  'claude-haiku-4-5': {
+    inputUsdPerMTok: 1,
+    outputUsdPerMTok: 5,
+    cachedInputUsdPerMTok: 0.1,
+    cacheWriteUsdPerMTok: 1.25,
+  },
   // Google. Cache rates: TODO verify with provider (implicit caching, 25% of input).
-  'gemini-3.8-flash': { inputUsdPerMTok: 0.75, outputUsdPerMTok: 3.75, cachedInputUsdPerMTok: 0.1875 },
-  'gemini-3.7-flash': { inputUsdPerMTok: 0.75, outputUsdPerMTok: 3.75, cachedInputUsdPerMTok: 0.1875 },
-  'gemini-3.1-pro-preview': { inputUsdPerMTok: 2, outputUsdPerMTok: 12, cachedInputUsdPerMTok: 0.5 },
-  'gemini-3.1-pro-preview-customtools': { inputUsdPerMTok: 2, outputUsdPerMTok: 12, cachedInputUsdPerMTok: 0.5 },
+  'gemini-3.8-flash': {
+    inputUsdPerMTok: 0.75,
+    outputUsdPerMTok: 3.75,
+    cachedInputUsdPerMTok: 0.1875,
+  },
+  'gemini-3.7-flash': {
+    inputUsdPerMTok: 0.75,
+    outputUsdPerMTok: 3.75,
+    cachedInputUsdPerMTok: 0.1875,
+  },
+  'gemini-3.1-pro-preview': {
+    inputUsdPerMTok: 2,
+    outputUsdPerMTok: 12,
+    cachedInputUsdPerMTok: 0.5,
+  },
+  'gemini-3.1-pro-preview-customtools': {
+    inputUsdPerMTok: 2,
+    outputUsdPerMTok: 12,
+    cachedInputUsdPerMTok: 0.5,
+  },
   // OpenAI. Cache rate: TODO verify with provider.
   'gpt-6.1-sol': { inputUsdPerMTok: 2, outputUsdPerMTok: 10 },
 };
@@ -47,7 +88,9 @@ export function priceFor(
   const exact = PRICE_PER_MTOK[modelId];
   if (exact) return { price: exact, exact: true };
   const family = FAMILY_FALLBACK.find(([re]) => re.test(modelId));
-  return family ? { price: PRICE_PER_MTOK[family[1]], exact: false } : undefined;
+  return family
+    ? { price: PRICE_PER_MTOK[family[1]], exact: false }
+    : undefined;
 }
 
 /**
@@ -75,5 +118,8 @@ export function estimateCostUsd(usage: {
     cacheWrite * (price.cacheWriteUsdPerMTok ?? price.inputUsdPerMTok) +
     usage.outputTokens * price.outputUsdPerMTok;
 
-  return { costUsd: Number((usd / 1_000_000).toFixed(6)), exactPrice: priced.exact };
+  return {
+    costUsd: Number((usd / 1_000_000).toFixed(6)),
+    exactPrice: priced.exact,
+  };
 }

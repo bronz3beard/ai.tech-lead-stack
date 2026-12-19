@@ -6,7 +6,8 @@ const check = (reply: string) =>
 
 describe('capQuestions', () => {
   it('returns a reply inside the limit unchanged', () => {
-    const reply = 'You said it is slow.\n\n1. Where?\n2. How slow?\n3. Since when?';
+    const reply =
+      'You said it is slow.\n\n1. Where?\n2. How slow?\n3. Since when?';
 
     expect(capQuestions(reply)).toEqual({ text: reply, cut: 0 });
   });
@@ -123,10 +124,19 @@ describe('capQuestions', () => {
 
   it.each([
     ['a wall of questions', 'Why? How? When? Where? Who? What? Which?'],
-    ['questions split across lines', 'Why is\nthat? And how\ndoes it work? When?\nWhere? Who?'],
-    ['headings that ask', '# Why?\n\n## How?\n\n### When?\n\n#### Where?\n\ntext'],
+    [
+      'questions split across lines',
+      'Why is\nthat? And how\ndoes it work? When?\nWhere? Who?',
+    ],
+    [
+      'headings that ask',
+      '# Why?\n\n## How?\n\n### When?\n\n#### Where?\n\ntext',
+    ],
     ['nested bullets', '- a?\n  - b?\n  - c?\n  - d?\n- e?'],
-    ['quoted questions', '"Is it A?" or "is it B?" or (is it C?) or *is it D?*'],
+    [
+      'quoted questions',
+      '"Is it A?" or "is it B?" or (is it C?) or *is it D?*',
+    ],
     ['an unclosed code block', '1. a?\n2. b?\n3. c?\n4. d?\n```\nwhy?'],
   ])('holds the limit for %s', (_name, reply) => {
     const { text } = capQuestions(reply);

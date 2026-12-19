@@ -66,7 +66,10 @@ export interface TaskAssessment {
   risk: RiskLevel;
 }
 
-export function assessTask(input: { sizeScore: number; riskSignals: string[] }): TaskAssessment {
+export function assessTask(input: {
+  sizeScore: number;
+  riskSignals: string[];
+}): TaskAssessment {
   // Score -> Size Mapping: 0-1->XS, 2-3->S, 4-5->M, 6-8->L, 9+->XL
   let size: TaskSize = 'XL';
   if (input.sizeScore <= 1) size = 'XS';
@@ -76,8 +79,9 @@ export function assessTask(input: { sizeScore: number; riskSignals: string[] }):
 
   // Risk Mapping
   let risk: RiskLevel = 0;
-  const risk2Pattern = /auth|payment|billing|secret|token|migration|infra|database|schema|prod/i;
-  
+  const risk2Pattern =
+    /auth|payment|billing|secret|token|migration|infra|database|schema|prod/i;
+
   if (input.riskSignals.some((signal) => risk2Pattern.test(signal))) {
     risk = 2;
   } else if (input.riskSignals.length > 0) {
@@ -93,9 +97,12 @@ export interface TierEnforcementResult {
   escalateTo?: Tier;
 }
 
-export function enforceTier(tier: Tier, assessment: TaskAssessment): TierEnforcementResult {
+export function enforceTier(
+  tier: Tier,
+  assessment: TaskAssessment
+): TierEnforcementResult {
   const policy = TIER_POLICY[tier];
-  
+
   const assessmentSizeWeight = TASK_SIZE_WEIGHTS[assessment.size];
   const policySizeWeight = TASK_SIZE_WEIGHTS[policy.maxTaskSize];
 
@@ -118,7 +125,11 @@ export function enforceTier(tier: Tier, assessment: TaskAssessment): TierEnforce
   return { allowed: true };
 }
 
-export function deriveLoopParams(tier: Tier): { maxRevisions: number; maxLanes: number; autoEscalate: boolean } {
+export function deriveLoopParams(tier: Tier): {
+  maxRevisions: number;
+  maxLanes: number;
+  autoEscalate: boolean;
+} {
   const policy = TIER_POLICY[tier];
   return {
     maxRevisions: policy.maxCritiquePasses,

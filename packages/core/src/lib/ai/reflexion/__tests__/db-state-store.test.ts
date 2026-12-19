@@ -35,7 +35,8 @@ describe('DbStateStore', () => {
     revision: 1,
     params: {
       passThreshold: 8,
-      maxRevisions: 3, maxStructuralRepairs: 1,
+      maxRevisions: 3,
+      maxStructuralRepairs: 1,
     },
     usage: {
       totalTokens: 100,
@@ -98,7 +99,9 @@ describe('DbStateStore', () => {
       stateJson: dummyState,
       version: 1,
     });
-    (prisma.reflexionRun.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
+    (prisma.reflexionRun.updateMany as jest.Mock).mockResolvedValue({
+      count: 1,
+    });
 
     await resumeStore.load('run-db-123');
     await resumeStore.save(dummyState);
@@ -114,17 +117,27 @@ describe('DbStateStore', () => {
     );
 
     // Now test concurrent modification (count = 0)
-    (prisma.reflexionRun.updateMany as jest.Mock).mockResolvedValue({ count: 0 });
-    await expect(resumeStore.save(dummyState)).rejects.toThrow('ReflexionRun run-db-123 modified concurrently');
+    (prisma.reflexionRun.updateMany as jest.Mock).mockResolvedValue({
+      count: 0,
+    });
+    await expect(resumeStore.save(dummyState)).rejects.toThrow(
+      'ReflexionRun run-db-123 modified concurrently'
+    );
   });
 
   it('creates a run once, then updates it, when every save passes a new state object', async () => {
     // The engine builds a fresh state object at each step.
     const runStore = new DbStateStore();
-    (prisma.reflexionRun.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
+    (prisma.reflexionRun.updateMany as jest.Mock).mockResolvedValue({
+      count: 1,
+    });
 
     await runStore.save({ ...dummyState, runId: 'run-fresh' });
-    await runStore.save({ ...dummyState, runId: 'run-fresh', phase: 'CRITIQUING' });
+    await runStore.save({
+      ...dummyState,
+      runId: 'run-fresh',
+      phase: 'CRITIQUING',
+    });
 
     expect(prisma.reflexionRun.create).toHaveBeenCalledTimes(1);
     expect(prisma.reflexionRun.updateMany).toHaveBeenCalledWith(
@@ -133,12 +146,19 @@ describe('DbStateStore', () => {
   });
 
   it('writes the owner and project on the row it creates', async () => {
-    const ownedStore = new DbStateStore({ userId: 'user-1', projectId: 'proj-1' });
+    const ownedStore = new DbStateStore({
+      userId: 'user-1',
+      projectId: 'proj-1',
+    });
 
     await ownedStore.save({ ...dummyState, runId: 'run-owned' });
 
     expect(prisma.reflexionRun.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ id: 'run-owned', userId: 'user-1', projectId: 'proj-1' }),
+      data: expect.objectContaining({
+        id: 'run-owned',
+        userId: 'user-1',
+        projectId: 'proj-1',
+      }),
     });
   });
 });

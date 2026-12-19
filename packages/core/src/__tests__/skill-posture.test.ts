@@ -38,8 +38,10 @@ describe('Skill Posture', () => {
     return { name, filePath, modes };
   });
 
-  const writeCapableSkills = parsedSkills.filter(s => s.modes.includes('write'));
-  const readOnlySkills = parsedSkills.filter(s => !s.modes.includes('write'));
+  const writeCapableSkills = parsedSkills.filter((s) =>
+    s.modes.includes('write')
+  );
+  const readOnlySkills = parsedSkills.filter((s) => !s.modes.includes('write'));
 
   describe('Frontmatter modes declaration', () => {
     it('ensures every skill declares a non-empty modes array', () => {
@@ -53,21 +55,21 @@ describe('Skill Posture', () => {
 
   describe('write-capable skills', () => {
     it('snapshots the write-capable set to a committed list', () => {
-      const sortedWriteCapable = writeCapableSkills.map(s => s.name).sort();
+      const sortedWriteCapable = writeCapableSkills.map((s) => s.name).sort();
       expect(sortedWriteCapable).toMatchSnapshot();
     });
   });
 
   describe('read-only skills', () => {
     it('snapshots the read-only set to a committed list', () => {
-      const sortedReadOnly = readOnlySkills.map(s => s.name).sort();
+      const sortedReadOnly = readOnlySkills.map((s) => s.name).sort();
       expect(sortedReadOnly).toMatchSnapshot();
     });
 
     it('ensures strictly-advisory skills like "ask" are in read-only and NOT in write-capable', () => {
       const strictlyAdvisory = ['ask', 'daily-standup'];
-      const writeNames = writeCapableSkills.map(s => s.name);
-      const readNames = readOnlySkills.map(s => s.name);
+      const writeNames = writeCapableSkills.map((s) => s.name);
+      const readNames = readOnlySkills.map((s) => s.name);
 
       for (const skill of strictlyAdvisory) {
         expect(readNames).toContain(skill);

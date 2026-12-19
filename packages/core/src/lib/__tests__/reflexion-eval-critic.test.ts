@@ -3,10 +3,16 @@ jest.mock('ai', () => ({
   generateText: jest.fn(),
 }));
 jest.mock('@ai-sdk/anthropic', () => ({
-  createAnthropic: jest.fn(() => (id: string) => ({ provider: 'anthropic', id })),
+  createAnthropic: jest.fn(() => (id: string) => ({
+    provider: 'anthropic',
+    id,
+  })),
 }));
 jest.mock('@ai-sdk/google', () => ({
-  createGoogleGenerativeAI: jest.fn(() => (id: string) => ({ provider: 'google', id })),
+  createGoogleGenerativeAI: jest.fn(() => (id: string) => ({
+    provider: 'google',
+    id,
+  })),
 }));
 
 import { generateText } from 'ai';

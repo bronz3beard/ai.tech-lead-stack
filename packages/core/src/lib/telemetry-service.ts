@@ -3,11 +3,7 @@ import { displayLabel } from './labels';
 import { prisma } from './prisma';
 import { skillDomain } from './skills/skill-domain';
 import { normalizeSkillName, projectNameOrNull } from './trace-utils';
-import {
-  MODEL_CATALOG,
-  modelLocation,
-  providerOf,
-} from './ai/model-registry';
+import { MODEL_CATALOG, modelLocation, providerOf } from './ai/model-registry';
 import { estimateCostUsd } from './ai/reflexion/pricing';
 
 /**
@@ -19,10 +15,7 @@ import { estimateCostUsd } from './ai/reflexion/pricing';
  * - loop_step: a reflexion phase marker that made no LLM call.
  */
 export type TelemetryKind =
-  | 'skill_invocation'
-  | 'llm_generation'
-  | 'tool_call'
-  | 'loop_step';
+  'skill_invocation' | 'llm_generation' | 'tool_call' | 'loop_step';
 
 export interface RecordEventParams {
   skillName: string;
@@ -106,7 +99,9 @@ function resolveModel(params: { model?: string; agent?: string }) {
       isRecognizedModel = true;
     } else {
       // 3. Accept it as a REAL model id if it matches a known provider prefix
-      const isProviderPrefix = /^(claude-|gemini-|gpt-|o[1-9])/i.test(originalModel);
+      const isProviderPrefix = /^(claude-|gemini-|gpt-|o[1-9])/i.test(
+        originalModel
+      );
       const isLocalModel = modelLocation(originalModel) === 'local';
 
       if (isProviderPrefix || isLocalModel) {
@@ -118,7 +113,11 @@ function resolveModel(params: { model?: string; agent?: string }) {
 
   if (!isRecognizedModel && originalModel !== 'unknown-model') {
     // Re-route agents like "Antigravity", "Jules", "Cursor" to agent field if agent is missing
-    if (!params.agent || params.agent === 'unknown-agent' || params.agent === 'unknown') {
+    if (
+      !params.agent ||
+      params.agent === 'unknown-agent' ||
+      params.agent === 'unknown'
+    ) {
       validatedAgent = originalModel;
     }
     invalidModelValue = originalModel;
@@ -154,7 +153,8 @@ function resolveCost(params: RecordEventParams, modelId: string) {
 }
 
 async function resolveUserId(userEmail?: string): Promise<string | null> {
-  if (!userEmail || userEmail === 'anonymous' || userEmail === 'unknown') return null;
+  if (!userEmail || userEmail === 'anonymous' || userEmail === 'unknown')
+    return null;
   try {
     const user = await prisma.user.findUnique({
       where: { email: userEmail },
@@ -162,7 +162,10 @@ async function resolveUserId(userEmail?: string): Promise<string | null> {
     });
     return user?.id ?? null;
   } catch (authError) {
-    console.error('[Telemetry] User lookup failed, continuing anonymously:', authError);
+    console.error(
+      '[Telemetry] User lookup failed, continuing anonymously:',
+      authError
+    );
     return null;
   }
 }
@@ -174,11 +177,15 @@ async function resolveUserId(userEmail?: string): Promise<string | null> {
  */
 export function buildEventData(params: RecordEventParams) {
   const normalizedProject = projectNameOrNull(params.projectName);
-  const { validatedModel, validatedAgent, invalidModelValue } = resolveModel(params);
+  const { validatedModel, validatedAgent, invalidModelValue } =
+    resolveModel(params);
 
   const promptTokens = params.promptTokens ?? 0;
   const completionTokens = params.completionTokens ?? 0;
-  const { totalCost, costIsEstimate, pricingFallback } = resolveCost(params, validatedModel);
+  const { totalCost, costIsEstimate, pricingFallback } = resolveCost(
+    params,
+    validatedModel
+  );
 
   return {
     skillName: normalizeSkillName(params.skillName),
@@ -260,15 +267,22 @@ export class TelemetryService {
           return event;
         } catch (err) {
           lastError = err;
-          console.warn(`[Telemetry] Postgres create attempt ${attempt} failed: ${String(err)}`);
+          console.warn(
+            `[Telemetry] Postgres create attempt ${attempt} failed: ${String(err)}`
+          );
           if (attempt < 3) {
             await new Promise((r) => setTimeout(r, Math.pow(2, attempt) * 100)); // exponential backoff
           }
         }
       }
-      throw lastError ?? new Error('Failed to create AnalyticsEvent after retries');
+      throw (
+        lastError ?? new Error('Failed to create AnalyticsEvent after retries')
+      );
     } catch (dbError) {
-      console.error('[Telemetry] CRITICAL: Failed to log to Postgres:', dbError);
+      console.error(
+        '[Telemetry] CRITICAL: Failed to log to Postgres:',
+        dbError
+      );
       return null;
     }
   }

@@ -22,7 +22,12 @@ describe('reflexionStepTelemetry', () => {
     });
 
     expect(params.loopPhase).toBe('scored');
-    expect(params.metadata).toMatchObject({ intentPhase: 'plan', passed: false, score: 6, revision: 2 });
+    expect(params.metadata).toMatchObject({
+      intentPhase: 'plan',
+      passed: false,
+      score: 6,
+      revision: 2,
+    });
     expect(params.teamRole).toBe('critic');
   });
 
@@ -31,7 +36,11 @@ describe('reflexionStepTelemetry', () => {
       event: {
         phase: 'generated',
         revision: 1,
-        usage: { promptTokens: 1200, completionTokens: 300, modelId: 'gemini-3.8-flash' },
+        usage: {
+          promptTokens: 1200,
+          completionTokens: 300,
+          modelId: 'gemini-3.8-flash',
+        },
       },
       loopRunId: 'run-1',
       revision: 1,

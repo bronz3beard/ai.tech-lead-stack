@@ -31,7 +31,10 @@ function getDefaultDir(): string {
  * ```
  */
 export function findRepoRoot(startDir?: string): string {
-  if (process.env.TECH_LEAD_STACK_ROOT && fs.existsSync(process.env.TECH_LEAD_STACK_ROOT)) {
+  if (
+    process.env.TECH_LEAD_STACK_ROOT &&
+    fs.existsSync(process.env.TECH_LEAD_STACK_ROOT)
+  ) {
     return path.resolve(process.env.TECH_LEAD_STACK_ROOT);
   }
   if (process.env.REPO_ROOT && fs.existsSync(process.env.REPO_ROOT)) {

@@ -91,7 +91,8 @@ export function checkCountedMetadata(metadata: Record<string, unknown>): {
   const kept = { ...metadata };
   const dropped: string[] = [];
   for (const [key, schema] of Object.entries(COUNTED_METADATA)) {
-    if (kept[key] === undefined || schema.safeParse(kept[key]).success) continue;
+    if (kept[key] === undefined || schema.safeParse(kept[key]).success)
+      continue;
     delete kept[key];
     dropped.push(key);
   }

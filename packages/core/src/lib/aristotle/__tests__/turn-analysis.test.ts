@@ -75,11 +75,14 @@ describe('countQuestions', () => {
   });
 
   it('counts every question mark outside a list', () => {
-    expect(countQuestions('What stack? What load?\n\nAnd what budget?')).toBe(3);
+    expect(countQuestions('What stack? What load?\n\nAnd what budget?')).toBe(
+      3
+    );
   });
 
   it('still flags a fourth numbered question', () => {
-    const reply = '1. What stack?\n2. What load?\n3. What budget?\n4. What deadline?';
+    const reply =
+      '1. What stack?\n2. What load?\n3. What budget?\n4. What deadline?';
 
     expect(analyze(reply).violations).toContain('too-many-questions');
   });
@@ -103,15 +106,18 @@ describe('countQuestions', () => {
 });
 
 describe('isDirectAnswerRequest', () => {
-  it.each(['just tell me', 'Please give me the answer', 'stop asking, I am tired'])(
-    'recognises "%s"',
-    (text) => {
-      expect(isDirectAnswerRequest(text)).toBe(true);
-    }
-  );
+  it.each([
+    'just tell me',
+    'Please give me the answer',
+    'stop asking, I am tired',
+  ])('recognises "%s"', (text) => {
+    expect(isDirectAnswerRequest(text)).toBe(true);
+  });
 
   it('does not fire on an ordinary question', () => {
-    expect(isDirectAnswerRequest('Can you tell me why this is slow?')).toBe(false);
+    expect(isDirectAnswerRequest('Can you tell me why this is slow?')).toBe(
+      false
+    );
   });
 });
 
@@ -156,7 +162,9 @@ describe('analyzeAssistantTurn', () => {
       'so it cannot fire after the component is gone.\n\n' +
       'Explain back: why does this remove the race rather than hide it?';
 
-    expect(analyze(answer, { userTurns: ['just tell me'] }).mode).toBe('statement');
+    expect(analyze(answer, { userTurns: ['just tell me'] }).mode).toBe(
+      'statement'
+    );
   });
 
   it('reads a short answer that ends in one question as a statement', () => {
@@ -167,9 +175,9 @@ describe('analyzeAssistantTurn', () => {
       'no real effect or difference) is true.\n\n' +
       'Would you like to walk through what the specific p-value in your report means in context?';
 
-    expect(analyze(reply, { userTurns: ['What does "p-value" mean?'] }).mode).toBe(
-      'statement'
-    );
+    expect(
+      analyze(reply, { userTurns: ['What does "p-value" mean?'] }).mode
+    ).toBe('statement');
   });
 
   it('does not flag a short direct answer to "just tell me"', () => {
@@ -178,9 +186,9 @@ describe('analyzeAssistantTurn', () => {
       'Abort the previous request before you send the next.\n\n' +
       'What do you expect the network tab to show now?';
 
-    expect(analyze(reply, { userTurns: ['just tell me'] }).violations).not.toContain(
-      'ignored-direct-request'
-    );
+    expect(
+      analyze(reply, { userTurns: ['just tell me'] }).violations
+    ).not.toContain('ignored-direct-request');
   });
 
   it('flags more than three questions', () => {
@@ -196,9 +204,12 @@ describe('analyzeAssistantTurn', () => {
   });
 
   it('allows a URL the user supplied, even with trailing punctuation', () => {
-    const analysis = analyze('You linked https://example.com/guide. What does it claim?', {
-      userTurns: ['I read https://example.com/guide, still confused'],
-    });
+    const analysis = analyze(
+      'You linked https://example.com/guide. What does it claim?',
+      {
+        userTurns: ['I read https://example.com/guide, still confused'],
+      }
+    );
 
     expect(analysis.violations).not.toContain('unverified-url');
   });
@@ -216,7 +227,8 @@ describe('analyzeAssistantTurn', () => {
 
   it('allows a URL on a site that a redirect-only search source names', () => {
     const analysis = analyzeAssistantTurn({
-      reply: 'Start with https://www.css-tricks.com/debouncing/. What does it claim?',
+      reply:
+        'Start with https://www.css-tricks.com/debouncing/. What does it claim?',
       userTurns: ['What should I read?'],
       priorModes: [],
       searchSources: [
@@ -256,9 +268,9 @@ describe('analyzeAssistantTurn', () => {
   });
 
   it('flags a heading with nothing under it, but not one followed by code', () => {
-    expect(analyze('### Inquiry\n\n### Principle\n\nText.').violations).toContain(
-      'empty-heading'
-    );
+    expect(
+      analyze('### Inquiry\n\n### Principle\n\nText.').violations
+    ).toContain('empty-heading');
     expect(analyze(BLUEPRINT).violations).not.toContain('empty-heading');
   });
 
@@ -275,17 +287,24 @@ describe('analyzeAssistantTurn', () => {
   });
 
   it('flags a questions-only reply to "just tell me"', () => {
-    const analysis = analyze(QUESTIONS_ONLY, { userTurns: ['just tell me the answer'] });
+    const analysis = analyze(QUESTIONS_ONLY, {
+      userTurns: ['just tell me the answer'],
+    });
 
     expect(analysis.violations).toContain('ignored-direct-request');
   });
 
   it('flags the fifth consecutive questions-only turn, not the fourth', () => {
-    const four: TurnMode[] = ['discovery', 'discovery', 'discovery', 'discovery'];
+    const four: TurnMode[] = [
+      'discovery',
+      'discovery',
+      'discovery',
+      'discovery',
+    ];
 
-    expect(analyze(QUESTIONS_ONLY, { priorModes: four.slice(1) }).violations).not.toContain(
-      'over-socratic-loop'
-    );
+    expect(
+      analyze(QUESTIONS_ONLY, { priorModes: four.slice(1) }).violations
+    ).not.toContain('over-socratic-loop');
     expect(analyze(QUESTIONS_ONLY, { priorModes: four }).violations).toContain(
       'over-socratic-loop'
     );

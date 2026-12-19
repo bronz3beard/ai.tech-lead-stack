@@ -435,9 +435,7 @@ export function analyzeAssistantTurn({
   }
 
   if (
-    codeBlocks.some(
-      (block) => block.split('\n').length > MAX_PSEUDOCODE_LINES
-    )
+    codeBlocks.some((block) => block.split('\n').length > MAX_PSEUDOCODE_LINES)
   ) {
     violations.push('oversized-pseudocode');
   }

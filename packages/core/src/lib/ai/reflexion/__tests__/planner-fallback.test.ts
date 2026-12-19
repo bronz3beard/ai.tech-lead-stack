@@ -18,10 +18,18 @@ describe('planner-fallback', () => {
   });
 
   it('generate() retries on fallbackPlanner, ensuring ID is distinct, and reports degraded', async () => {
-    const mockCreator = { id: 'claude-sonnet-4-6' } as unknown as aiModule.LanguageModel;
-    const mockCritic = { id: 'gemini-3.1-pro' } as unknown as aiModule.LanguageModel;
-    const mockAdjudicator = { id: 'gemini-3.1-pro' } as unknown as aiModule.LanguageModel;
-    const mockFallbackPlanner = { id: 'gemini-3.6-flash' } as unknown as aiModule.LanguageModel;
+    const mockCreator = {
+      id: 'claude-sonnet-4-6',
+    } as unknown as aiModule.LanguageModel;
+    const mockCritic = {
+      id: 'gemini-3.1-pro',
+    } as unknown as aiModule.LanguageModel;
+    const mockAdjudicator = {
+      id: 'gemini-3.1-pro',
+    } as unknown as aiModule.LanguageModel;
+    const mockFallbackPlanner = {
+      id: 'gemini-3.6-flash',
+    } as unknown as aiModule.LanguageModel;
 
     const error429 = new Error('rate limit') as Error & { status?: number };
     error429.status = 429;
@@ -51,7 +59,7 @@ describe('planner-fallback', () => {
     expect(runner.wasDegraded()).toBe(false);
 
     const result = await runner.generate('prompt', 'system');
-    
+
     expect(result).toBe('fallback planner result');
     expect(runner.wasDegraded()).toBe(true);
 
@@ -68,9 +76,15 @@ describe('planner-fallback', () => {
   });
 
   it('generate() rethrows when fallbackPlanner is undefined (no second credentialed slot)', async () => {
-    const mockCreator = { id: 'claude-sonnet-4-6' } as unknown as aiModule.LanguageModel;
-    const mockCritic = { id: 'gemini-3.1-pro' } as unknown as aiModule.LanguageModel;
-    const mockAdjudicator = { id: 'gemini-3.1-pro' } as unknown as aiModule.LanguageModel;
+    const mockCreator = {
+      id: 'claude-sonnet-4-6',
+    } as unknown as aiModule.LanguageModel;
+    const mockCritic = {
+      id: 'gemini-3.1-pro',
+    } as unknown as aiModule.LanguageModel;
+    const mockAdjudicator = {
+      id: 'gemini-3.1-pro',
+    } as unknown as aiModule.LanguageModel;
 
     const error429 = new Error('rate limit') as Error & { status?: number };
     error429.status = 429;
@@ -92,8 +106,10 @@ describe('planner-fallback', () => {
       undefined // fallbackPlannerId
     );
 
-    await expect(runner.generate('prompt', 'system')).rejects.toThrow('rate limit');
-    
+    await expect(runner.generate('prompt', 'system')).rejects.toThrow(
+      'rate limit'
+    );
+
     expect(runner.wasDegraded()).toBe(false);
     expect(aiModule.generateText).toHaveBeenCalledTimes(1);
   });

@@ -35,13 +35,17 @@ export function getOrchestratorModels(
   };
 }
 
-export function validateDistinctModels(creator: string, auditor: string, tier: Tier): void {
+export function validateDistinctModels(
+  creator: string,
+  auditor: string,
+  tier: Tier
+): void {
   if (TIER_POLICY[tier].isolation !== 'same-model' && creator === auditor) {
     throw new Error(
       `Orchestration Validation Failed: The Creator model (${creator}) and the Auditor model (${auditor}) must be distinct to ensure objective code review.`
     );
   }
-  
+
   if (TIER_POLICY[tier].isolation === 'distinct-vendor') {
     const creatorVendor = providerOf(creator);
     const auditorVendor = providerOf(auditor);

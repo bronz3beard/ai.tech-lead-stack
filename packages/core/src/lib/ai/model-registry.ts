@@ -110,7 +110,9 @@ function isLocalTaggedId(id: string): boolean {
  * no local settings at all, so the shape of the id is used as well. Without
  * this, `gpt-oss:120b` is read as an OpenAI cloud model because of its prefix.
  */
-export function modelLocation(modelId: string | null | undefined): ModelLocation {
+export function modelLocation(
+  modelId: string | null | undefined
+): ModelLocation {
   const id = (modelId ?? '').trim();
   if (!id || id === 'unknown-model') return 'unknown';
   // Ollama serves some models from its own cloud under a `-cloud` tag.
@@ -149,7 +151,10 @@ export function createModel(
 ): LanguageModel {
   const provider = providerOf(modelId, opts);
   if (provider === 'local') {
-    return createOpenAI({ baseURL: process.env.LOCAL_MODEL_ENDPOINT, apiKey: apiKey || 'local' })(modelId);
+    return createOpenAI({
+      baseURL: process.env.LOCAL_MODEL_ENDPOINT,
+      apiKey: apiKey || 'local',
+    })(modelId);
   }
   if (!apiKey?.trim()) {
     throw new Error(
@@ -161,7 +166,9 @@ export function createModel(
     case 'anthropic':
       return createAnthropic({
         apiKey: key,
-        baseURL: opts.userConfigOnly ? VENDOR_URL.anthropic : anthropicBaseUrl(),
+        baseURL: opts.userConfigOnly
+          ? VENDOR_URL.anthropic
+          : anthropicBaseUrl(),
       })(modelId);
     case 'google':
       // The Google SDK reads no base-URL setting, so it always calls Google.
@@ -266,7 +273,12 @@ export const MODEL_CATALOG: ModelCatalogEntry[] = [
     keySlot: 'jules',
   },
   // OpenAI
-  { id: 'gpt-6.1-sol', label: 'GPT-6.1 Sol', family: 'openai', keySlot: 'openai' },
+  {
+    id: 'gpt-6.1-sol',
+    label: 'GPT-6.1 Sol',
+    family: 'openai',
+    keySlot: 'openai',
+  },
 ];
 
 export function catalogEntry(modelId: string): ModelCatalogEntry | undefined {
