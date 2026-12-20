@@ -5,8 +5,6 @@ import type { ApiTokenScope } from '@prisma/client';
 // every scope in the schema enum.
 
 export const API_TOKEN_SCOPE_LABELS: Record<ApiTokenScope, string> = {
-  PROJECT_SETTINGS_READ: 'Read project settings (design system path)',
-  NOTIFY_DEVS: 'Notify developers on Discord',
   EVENTS_WRITE: 'Send usage events (every project you can access, not only this one)',
 };
 
@@ -17,7 +15,7 @@ export const API_TOKEN_SCOPE_LABELS: Record<ApiTokenScope, string> = {
 export const ALL_PROJECT_SCOPES: readonly ApiTokenScope[] = ['EVENTS_WRITE'];
 
 export const PROJECT_HINT =
-  'The token works only on this project. Send usage events is the exception: it covers every project you can access.';
+  'Send usage events, the only scope, covers every project you can access, not only this one.';
 
 export const ALL_PROJECTS_NOTE =
   'Send usage events covers every project you can access, not only the project picked above. Usage from a repository outside your projects is kept apart, not added to any project.';

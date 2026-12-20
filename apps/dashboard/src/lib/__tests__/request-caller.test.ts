@@ -11,9 +11,7 @@ import { hashApiToken } from '../api-tokens';
 import {
   API_TOKEN_RATE_LIMIT,
   callerErrorResponse,
-  projectWhereForCaller,
   resolveCaller,
-  type Caller,
 } from '../request-caller';
 
 const findToken = prisma.apiToken.findUnique as jest.Mock;
@@ -27,7 +25,7 @@ const request = (authorization?: string) =>
 const row = (over: Record<string, unknown> = {}) => ({
   id: 't1',
   projectId: 'p1',
-  scopes: ['NOTIFY_DEVS'],
+  scopes: ['EVENTS_WRITE'],
   expiresAt: new Date(Date.now() + 60_000),
   revokedAt: null,
   user: owner,
@@ -55,7 +53,7 @@ describe('resolveCaller', () => {
     expect(findToken.mock.calls[0][0].where).toEqual({ tokenHash: hashApiToken(TOKEN) });
     expect(result).toEqual({
       ok: true,
-      caller: { user: owner, token: { id: 't1', projectId: 'p1', scopes: ['NOTIFY_DEVS'] } },
+      caller: { user: owner, token: { id: 't1', projectId: 'p1', scopes: ['EVENTS_WRITE'] } },
     });
   });
 
@@ -134,31 +132,5 @@ describe('callerErrorResponse', () => {
 
     expect(res.status).toBe(429);
     expect(res.headers.get('Retry-After')).toBe('17');
-  });
-});
-
-describe('projectWhereForCaller', () => {
-  const access = { OR: [{ ownerId: 'u1' }, { accessGrants: { some: { userId: 'u1' } } }] };
-  const tokenCaller: Caller = { user: owner, token: { id: 't1', projectId: 'p1', scopes: ['NOTIFY_DEVS'] } };
-
-  it('requires project access for a session, whatever the scope', () => {
-    const where = projectWhereForCaller({ caller: { user: owner, token: null }, projectId: 'p1', scope: 'NOTIFY_DEVS' });
-
-    expect(where).toEqual({ id: 'p1', ...access });
-  });
-
-  it("requires the token's project, its scope and the user's access", () => {
-    expect(projectWhereForCaller({ caller: tokenCaller, projectId: 'p1', scope: 'NOTIFY_DEVS' })).toEqual({
-      id: 'p1',
-      ...access,
-    });
-  });
-
-  it('refuses a token for another project', () => {
-    expect(projectWhereForCaller({ caller: tokenCaller, projectId: 'p2', scope: 'NOTIFY_DEVS' })).toBeNull();
-  });
-
-  it('refuses a token without the scope', () => {
-    expect(projectWhereForCaller({ caller: tokenCaller, projectId: 'p1', scope: 'PROJECT_SETTINGS_READ' })).toBeNull();
   });
 });

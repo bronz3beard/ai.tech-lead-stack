@@ -97,7 +97,7 @@ describe('POST /api/events', () => {
   });
 
   it('answers 403 to a token without EVENTS_WRITE', async () => {
-    findToken.mockResolvedValue(tokenRow(['NOTIFY_DEVS']));
+    findToken.mockResolvedValue(tokenRow([]));
 
     expect((await post(event)).status).toBe(403);
     expect(create).not.toHaveBeenCalled();
@@ -171,7 +171,7 @@ describe('GET /api/events (the token check tech-lead-stack doctor runs)', () => 
   });
 
   it('refuses a token without the "Send usage events" scope', async () => {
-    findToken.mockResolvedValue(tokenRow(['NOTIFY_DEVS']));
+    findToken.mockResolvedValue(tokenRow([]));
     expect((await check()).status).toBe(403);
   });
 

@@ -43,12 +43,11 @@ verifies the generation phase in an IDE/MCP agent.
   it from files; if missing, say so and stop.
 - **Action:** Read `components.json` and `tailwind.config.*` for the design
   system.
-- **Design System Discovery (3-Tier Protocol):**
-  1. **Tier 1 — Project Settings:** Check for `designSystemPath` in project
-     settings.
-  2. **Tier 2 — Monorepo Detection:** Inspect `pnpm-workspace.yaml`,
+- **Design System Discovery (2-Tier Protocol):** use the folder the PM named, if
+  any. Otherwise:
+  1. **Tier 1 — Monorepo Detection:** Inspect `pnpm-workspace.yaml`,
      `workspaces`, etc.
-  3. **Tier 3 — Fallback:** Use standard `src/components/` or `components/`
+  2. **Tier 2 — Fallback:** Use standard `src/components/` or `components/`
      patterns.
 
 ### Step 1: Pattern Alignment (G-Stack)
@@ -71,10 +70,10 @@ verifies the generation phase in an IDE/MCP agent.
 - **Action:** Generate `task.md` for the developer.
 - **Verification:** Ensure all code is strictly typed (TypeScript) and passes
   local linting checks.
-- **Notification:** Update the team via the notification API once the branch is
-  pushed.
+- **Handoff note:** Give the PM, in the chat, a note to forward to the
+  developers (branch name, component folder, `task.md` path). Message no one.
 
 ## 🛠 Outcome Actions
 
-- **Deliver:** Success notification with branch name and component output path.
+- **Deliver:** A chat summary with the branch name and component output path.
 - **Handoff:** Provide the synthesized `task.md` for developer implementation.

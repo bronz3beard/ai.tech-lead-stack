@@ -124,13 +124,11 @@ An agent that runs a workflow has no browser session, so it cannot sign in to
 the dashboard. An agent token lets it act for you instead. Create one under
 **Settings → Agent Tokens**:
 
-- **One project.** A token works on the one project you pick and nowhere else.
-  The one exception is **Send usage events**, which covers every project you can
-  access (see [Usage events](#usage-events-sent-by-agents)). The form says so
-  under **Project**, shows a note when you tick that scope, and the token list
-  marks such a token "Usage events: every project you can access".
-- **Scopes.** You pick what it may do: read the project's design system path,
-  notify developers on Discord, or send usage events.
+- **One scope.** A token can do one thing: **Send usage events**. It covers
+  every project you can access, not only the project you pick (see
+  [Usage events](#usage-events-sent-by-agents)). The form says so under
+  **Project**, and the token list marks the token "Usage events: every project
+  you can access".
 - **Expiry.** 30, 90 or 365 days. No token lasts forever.
 
 The token starts with `tls_` and is shown once, when you create it. **Copy**
@@ -150,23 +148,18 @@ stored, plus its first 12 characters so you can tell your tokens apart. Someone
 who reads the database cannot use what they find. If you lose a token, revoke it
 and create a new one.
 
-These calls accept a token, each only with its scope. The first two work only
-for the token's project: a token for another project, or without the scope, gets
-`404`, the same answer as a project that does not exist. The two usage-events
-calls cover every project you can access, and a token without the scope gets
-`403` (see [Usage events sent by agents](#usage-events-sent-by-agents)).
+Only these two calls accept a token. A token without the scope gets `403` (see
+[Usage events sent by agents](#usage-events-sent-by-agents)).
 
-| Call                              | Scope                        | Used by                                                      |
-| --------------------------------- | ---------------------------- | ------------------------------------------------------------ |
-| `GET /api/projects/<id>/settings` | Read project settings        | `ui-spec-generator` step 1c; returns only `designSystemPath` |
-| `POST /api/notify/devs`           | Notify developers on Discord | `ui-spec-generator` step 5                                   |
-| `POST /api/events`                | Send usage events            | The MCP server, for every skill load and loop step           |
-| `GET /api/events`                 | Send usage events            | `doctor`: checks the token and stores nothing                |
+| Call               | Scope             | Used by                                            |
+| ------------------ | ----------------- | -------------------------------------------------- |
+| `POST /api/events` | Send usage events | The MCP server, for every skill load and loop step |
+| `GET /api/events`  | Send usage events | `doctor`: checks the token and stores nothing      |
 
-Every other call needs a browser session, including changing project settings
-and every design-review call: `design-system-review` and `pr-design-review-init`
-never call the web app and give their results in the chat or a markdown file.
-The workflows read the token from the `TECH_LEAD_API_KEY` environment variable.
+Every other call needs a browser session. No skill or workflow calls the web
+app: each gives its results in the chat or a markdown file, and its use is
+recorded only by the MCP server's usage events. The MCP server reads the token
+from the `TECH_LEAD_API_KEY` environment variable.
 
 **Rate limit:** 60 calls a minute per token. The 61st call in a minute gets
 `429` with a `Retry-After` header giving the seconds until the minute ends.

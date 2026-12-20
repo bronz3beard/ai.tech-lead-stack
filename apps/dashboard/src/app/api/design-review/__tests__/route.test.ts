@@ -141,7 +141,7 @@ describe.each([
 ])('%s /api/design-review', (method, handler) => {
   it('refuses an agent token: no skill calls the web app', async () => {
     session.mockResolvedValue(null);
-    findToken.mockResolvedValue(tokenRow(['PROJECT_SETTINGS_READ', 'NOTIFY_DEVS', 'EVENTS_WRITE']));
+    findToken.mockResolvedValue(tokenRow(['EVENTS_WRITE']));
 
     const res = await handler(req({ method, authorization: `Bearer ${TOKEN}`, body: method === 'GET' ? undefined : {} }));
 

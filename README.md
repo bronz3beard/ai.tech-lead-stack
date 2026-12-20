@@ -296,19 +296,17 @@ model calls (IDE runs use your local `.env`), and agent tokens (only a hash of
 each; see [Agent tokens](docs/web-app.md#agent-tokens)). Design review keeps
 review sessions in Postgres, reads Figma files through a proxy with the
 project's Figma key, and posts to the project's Discord webhook when a review is
-ready for the designer. Notify devs posts to a separate Discord webhook. The
-skill editor drafts new skills with your model. When you submit one, it opens a
-draft pull request on this toolbox's own repo, not on your project. A workflow
-agent with no browser session calls these with an agent token: it reads the
-design system path and notifies devs. The MCP server uses an agent token too, to
-send usage events (close-up 9).
+ready for the designer. The skill editor drafts new skills with your model. When
+you submit one, it opens a draft pull request on this toolbox's own repo, not on
+your project. No skill or workflow calls these: they give their results in the
+chat or a markdown file. The only agent call is the MCP server sending usage
+events with an agent token (close-up 9).
 
 ```mermaid
 flowchart LR
-  agent["Workflow agent<br/>Bearer agent token"]
+  agent["MCP server<br/>Bearer agent token"]
   settings["Projects · Settings<br/>api/projects · api/settings/*<br/>settings/api-token-actions.ts"]
   design["Design review<br/>api/design-review"]
-  notify["Notify devs<br/>api/notify/devs"]
   events["Usage events<br/>api/events"]
   skilled["Skill editor<br/>api/skills/chat · skills/actions.ts"]
   db[("Postgres")]
@@ -317,25 +315,21 @@ flowchart LR
   ai["AI model providers"]
   tbrepo["Toolbox repo<br/>on GitHub"]
 
-  agent -.->|"design system path"| settings
-  agent -.->|"branch ready"| notify
-  agent -.->|"usage events (MCP server)"| events
+  agent -.->|"usage events"| events
   events -->|"AnalyticsEvent rows,<br/>stamped by the server"| db
   settings -->|"projects, access, encrypted<br/>API keys, model routing,<br/>agent token hashes"| db
   design -->|"review sessions"| db
   design -.->|"figma-proxy reads files"| figma
   design -->|"ready for designer"| discord
-  notify -->|"webhook"| discord
   skilled -->|"drafts skills"| ai
   skilled ==>|"opens a draft PR<br/>with the new skill"| tbrepo
 
   click design "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/apps/dashboard/src/app/api/design-review/route.ts"
-  click notify "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/apps/dashboard/src/app/api/notify/devs/route.ts"
   click skilled "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/apps/dashboard/src/app/api/skills/actions.ts"
 
   classDef app fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
   classDef extNode fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
-  class settings,design,notify,events,skilled app
+  class settings,design,events,skilled app
   class agent,db,figma,discord,ai,tbrepo extNode
 ```
 

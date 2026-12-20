@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-18T21:45:45.093Z",
+  "generatedAt": "2026-12-19T19:32:05.448Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -1112,7 +1112,7 @@
       "fetchName": "ui-spec-generator",
       "skill": "ui-spec-generator",
       "cost": "~650 tokens",
-      "costTokens": 657,
+      "costTokens": 661,
       "domain": "eng",
       "domainKey": "eng",
       "description": "AI-Powered UI Spec Generator",
