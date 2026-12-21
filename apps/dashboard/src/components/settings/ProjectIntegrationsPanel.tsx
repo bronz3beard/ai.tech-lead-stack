@@ -19,8 +19,6 @@ interface Project {
   hasConfig?: boolean;
   settings: {
     discordWebhookUrl?: string;
-    discordDevWebhookUrl?: string;
-    designSystemPath?: string;
     figmaApiKey?: string;
     chromaticApiKey?: string;
     clickupApiKey?: string;
@@ -30,8 +28,6 @@ interface Project {
 
 interface ProjectFormState {
   discordWebhookUrl: string;
-  discordDevWebhookUrl: string;
-  designSystemPath: string;
   figmaApiKey: string;
   chromaticApiKey: string;
   clickupApiKey: string;
@@ -72,8 +68,6 @@ export default function ProjectIntegrationsPanel() {
         for (const p of fetched) {
           initialState[p.id] = {
             discordWebhookUrl: p.settings?.discordWebhookUrl ?? '',
-            discordDevWebhookUrl: p.settings?.discordDevWebhookUrl ?? '',
-            designSystemPath: p.settings?.designSystemPath ?? '',
             figmaApiKey: p.settings?.figmaApiKey ?? '',
             chromaticApiKey: p.settings?.chromaticApiKey ?? '',
             clickupApiKey: p.settings?.clickupApiKey ?? '',
@@ -103,8 +97,6 @@ export default function ProjectIntegrationsPanel() {
     field: keyof Pick<
       ProjectFormState,
       | 'discordWebhookUrl'
-      | 'discordDevWebhookUrl'
-      | 'designSystemPath'
       | 'figmaApiKey'
       | 'chromaticApiKey'
       | 'clickupApiKey'
@@ -127,8 +119,6 @@ export default function ProjectIntegrationsPanel() {
     try {
       const {
         discordWebhookUrl,
-        discordDevWebhookUrl,
-        designSystemPath,
         figmaApiKey,
         chromaticApiKey,
         clickupApiKey,
@@ -140,8 +130,6 @@ export default function ProjectIntegrationsPanel() {
         body: JSON.stringify({
           settings: {
             discordWebhookUrl,
-            discordDevWebhookUrl,
-            designSystemPath,
             figmaApiKey,
             chromaticApiKey,
             clickupApiKey,
@@ -266,113 +254,6 @@ export default function ProjectIntegrationsPanel() {
                       className="bg-zinc-950 border-zinc-700 text-zinc-100"
                     />
                   </div>
-                  <div className="space-y-2">
-                    <Label
-                      htmlFor={`dev-webhook-${project.id}`}
-                      className="text-zinc-300"
-                    >
-                      Developer Webhook URL
-                    </Label>
-                    <p className="text-xs text-zinc-500">
-                      Pinged when a new UI Spec branch is pushed and ready for
-                      data wiring.
-                    </p>
-                    <Input
-                      id={`dev-webhook-${project.id}`}
-                      placeholder="https://discord.com/api/webhooks/..."
-                      value={state.discordDevWebhookUrl}
-                      onChange={(e) =>
-                        handleChange(
-                          project.id,
-                          'discordDevWebhookUrl',
-                          e.target.value
-                        )
-                      }
-                      className="bg-zinc-950 border-zinc-700 text-zinc-100"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label
-                      htmlFor={`design-system-path-${project.id}`}
-                      className="text-zinc-300"
-                    >
-                      Component Output Path
-                      <span className="ml-2 text-xs font-normal text-zinc-500">
-                        (optional — leave blank for auto-detection)
-                      </span>
-                    </Label>
-
-                    {/* Explanation block */}
-                    <div className="rounded-md border border-zinc-700 bg-zinc-950/60 p-3 text-xs text-zinc-400 space-y-2">
-                      <p>
-                        This tells the AI{' '}
-                        <strong className="text-zinc-200">
-                          where to place generated UI components
-                        </strong>{' '}
-                        inside the target repository. It must be a{' '}
-                        <strong className="text-zinc-200">
-                          relative path from the project root
-                        </strong>{' '}
-                        — i.e. the folder you see when you open the repo in your
-                        code editor.
-                      </p>
-                      <div className="space-y-1">
-                        <p className="text-zinc-500">
-                          ✅ Correct (relative paths):
-                        </p>
-                        <code className="block pl-2 text-emerald-400">
-                          libs/gilly-ui/src/components
-                        </code>
-                        <code className="block pl-2 text-emerald-400">
-                          packages/ui/src/components
-                        </code>
-                        <code className="block pl-2 text-emerald-400">
-                          src/components
-                        </code>
-                      </div>
-                      <div className="space-y-1">
-                        <p className="text-zinc-500">
-                          ❌ Wrong (absolute paths — will be rejected):
-                        </p>
-                        <code className="block pl-2 text-rose-400">
-                          /Users/dan/repos/gilly/libs/gilly-ui/src/components
-                        </code>
-                        <code className="block pl-2 text-rose-400">
-                          ~/repos/gilly/src/components
-                        </code>
-                        <code className="block pl-2 text-rose-400">
-                          C:\repos\gilly\src\components
-                        </code>
-                      </div>
-                    </div>
-
-                    <Input
-                      id={`design-system-path-${project.id}`}
-                      placeholder="e.g. libs/gilly-ui/src/components"
-                      value={state.designSystemPath}
-                      onChange={(e) =>
-                        handleChange(
-                          project.id,
-                          'designSystemPath',
-                          e.target.value
-                        )
-                      }
-                      className="bg-zinc-950 border-zinc-700 text-zinc-100 font-mono text-sm"
-                    />
-
-                    {/* Client-side absolute path warning */}
-                    {state.designSystemPath &&
-                      (state.designSystemPath.startsWith('/') ||
-                        state.designSystemPath.startsWith('~') ||
-                        /^[A-Za-z]:\\/.test(state.designSystemPath)) && (
-                        <p className="text-xs text-rose-400 flex items-center gap-1">
-                          ⚠️ This looks like an absolute path. Please enter a
-                          path relative to your project root (e.g.{' '}
-                          <code>libs/gilly-ui/src/components</code>).
-                        </p>
-                      )}
-                  </div>
-
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label

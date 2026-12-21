@@ -13,7 +13,7 @@ const token: ApiTokenListItem = {
   id: 't1',
   name: 'ui-spec agent',
   prefix: 'tls_abcdefgh',
-  scopes: ['NOTIFY_DEVS'],
+  scopes: ['EVENTS_WRITE'],
   createdAt: new Date('2026-12-16T00:00:00Z'),
   lastUsedAt: null,
   expiresAt: new Date('2099-01-01T00:00:00Z'),
@@ -23,7 +23,7 @@ const token: ApiTokenListItem = {
 function fillAndSubmit() {
   fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'ui-spec agent' } });
   fireEvent.change(screen.getByLabelText('Project'), { target: { value: 'p1' } });
-  fireEvent.click(screen.getByLabelText('Notify developers on Discord'));
+  fireEvent.click(screen.getByLabelText(/Send usage events/));
   fireEvent.click(screen.getByRole('button', { name: 'Create token' }));
 }
 

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-21T02:12:12.055Z",
+  "generatedAt": "2026-12-21T02:18:06.619Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -14,7 +14,11 @@
       "skillPath": ".ai/skills/accessibility-auditor.md",
       "workflowPath": ".agents/workflows/accessibility-audit.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -31,7 +35,11 @@
       "skillPath": ".ai/skills/agent-optimizer.md",
       "workflowPath": null,
       "surface": "internal",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "policy",
       "mcpCallable": true,
       "ideEligible": false
@@ -48,7 +56,11 @@
       "skillPath": ".ai/skills/ai-impact-baseline.md",
       "workflowPath": ".agents/workflows/ai-impact-baseline.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "report",
       "mcpCallable": true,
       "ideEligible": true
@@ -65,7 +77,10 @@
       "skillPath": ".ai/skills/aristotle-maieutic-engine.md",
       "workflowPath": ".agents/workflows/aristotle.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -82,7 +97,10 @@
       "skillPath": ".ai/skills/ask.md",
       "workflowPath": ".agents/workflows/ask.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -99,7 +117,11 @@
       "skillPath": ".ai/skills/technical-debt-auditor.md",
       "workflowPath": ".agents/workflows/audit-tech-debt.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -116,7 +138,9 @@
       "skillPath": ".ai/skills/capacity-planner.md",
       "workflowPath": null,
       "surface": "public",
-      "modes": ["read-only"],
+      "modes": [
+        "read-only"
+      ],
       "kind": "skill",
       "mcpCallable": false,
       "ideEligible": false
@@ -133,7 +157,11 @@
       "skillPath": ".ai/skills/changelog-generator.md",
       "workflowPath": ".agents/workflows/changelog.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -150,7 +178,11 @@
       "skillPath": ".ai/skills/clean-code.md",
       "workflowPath": ".agents/workflows/clean-code-audit.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -167,7 +199,11 @@
       "skillPath": ".ai/skills/code-review-checklist.md",
       "workflowPath": ".agents/workflows/code-review.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -184,7 +220,11 @@
       "skillPath": ".ai/skills/competitive-analysis.md",
       "workflowPath": ".agents/workflows/competitive-analysis.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -201,7 +241,11 @@
       "skillPath": ".ai/skills/feature-design-assistant.md",
       "workflowPath": ".agents/workflows/design-requirements-to-architecture.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -218,7 +262,11 @@
       "skillPath": ".ai/skills/design-system-review.md",
       "workflowPath": ".agents/workflows/design-system-review.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -235,7 +283,11 @@
       "skillPath": ".ai/skills/dev-team-orchestrator.md",
       "workflowPath": ".agents/workflows/dev-team.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "orchestrator",
       "mcpCallable": true,
       "ideEligible": true
@@ -252,7 +304,11 @@
       "skillPath": ".ai/skills/dev-team-local.md",
       "workflowPath": null,
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "orchestrator",
       "mcpCallable": true,
       "ideEligible": true
@@ -269,7 +325,11 @@
       "skillPath": ".ai/skills/dev-team-sub-max.md",
       "workflowPath": ".agents/workflows/dev-team-sub-max.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "orchestrator",
       "mcpCallable": true,
       "ideEligible": true
@@ -286,7 +346,11 @@
       "skillPath": ".ai/skills/dev-team-sub-pro.md",
       "workflowPath": ".agents/workflows/dev-team-sub-pro.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "orchestrator",
       "mcpCallable": true,
       "ideEligible": true
@@ -303,7 +367,10 @@
       "skillPath": ".ai/skills/dummy-skill.md",
       "workflowPath": null,
       "surface": "internal",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": false
@@ -320,7 +387,11 @@
       "skillPath": ".ai/skills/eval-harness.md",
       "workflowPath": ".agents/workflows/eval-harness.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "report",
       "mcpCallable": true,
       "ideEligible": true
@@ -337,7 +408,11 @@
       "skillPath": ".ai/skills/feature-orchestrator.md",
       "workflowPath": ".agents/workflows/feature-orchestrator.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "orchestrator",
       "mcpCallable": true,
       "ideEligible": true
@@ -354,7 +429,11 @@
       "skillPath": ".ai/skills/handover-prepare.md",
       "workflowPath": ".agents/workflows/handover-prepare.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -371,7 +450,11 @@
       "skillPath": ".ai/skills/handover-resume.md",
       "workflowPath": ".agents/workflows/handover-resume.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -388,7 +471,10 @@
       "skillPath": ".ai/hr-skills/hr-ad-distributor.md",
       "workflowPath": ".agents/hr-workflows/hr-ad-distributor.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -405,7 +491,10 @@
       "skillPath": ".ai/hr-skills/hr-candidate-sourcer.md",
       "workflowPath": ".agents/hr-workflows/hr-candidate-sourcer.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -422,7 +511,10 @@
       "skillPath": ".ai/hr-skills/hr-endorsement-synthesizer.md",
       "workflowPath": ".agents/hr-workflows/hr-endorsement-synthesizer.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -439,7 +531,10 @@
       "skillPath": ".ai/hr-skills/hr-intake-specifier.md",
       "workflowPath": ".agents/hr-workflows/hr-intake-specifier.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -456,7 +551,10 @@
       "skillPath": ".ai/hr-skills/hr-interview-auditor.md",
       "workflowPath": ".agents/hr-workflows/hr-interview-auditor.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -473,7 +571,10 @@
       "skillPath": ".ai/hr-skills/hr-jd-drafter.md",
       "workflowPath": ".agents/hr-workflows/hr-jd-drafter.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -490,7 +591,10 @@
       "skillPath": ".ai/hr-skills/hr-pipeline-translator.md",
       "workflowPath": ".agents/hr-workflows/hr-pipeline-translator.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -507,7 +611,11 @@
       "skillPath": ".ai/skills/mission-control.md",
       "workflowPath": ".agents/workflows/init.md",
       "surface": "internal",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "orchestrator",
       "mcpCallable": true,
       "ideEligible": true
@@ -524,7 +632,11 @@
       "skillPath": ".ai/skills/knowledge-manager.md",
       "workflowPath": null,
       "surface": "internal",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "policy",
       "mcpCallable": true,
       "ideEligible": false
@@ -541,7 +653,10 @@
       "skillPath": ".ai/skills/mission-architect.md",
       "workflowPath": ".agents/workflows/mission-architect.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "orchestrator",
       "mcpCallable": true,
       "ideEligible": true
@@ -558,7 +673,11 @@
       "skillPath": ".ai/skills/codebase-onboarding-intelligence.md",
       "workflowPath": ".agents/workflows/onboard-dev.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -575,7 +694,10 @@
       "skillPath": ".ai/skills/operational-boundaries.md",
       "workflowPath": null,
       "surface": "internal",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "policy",
       "mcpCallable": true,
       "ideEligible": false
@@ -592,7 +714,11 @@
       "skillPath": ".ai/skills/planning-expert.md",
       "workflowPath": ".agents/workflows/plan.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -609,7 +735,11 @@
       "skillPath": ".ai/skills/planning-expert-quick.md",
       "workflowPath": ".agents/workflows/plan-quick.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -626,7 +756,10 @@
       "skillPath": ".ai/pm-skills/pm-action-item-mapper.md",
       "workflowPath": ".agents/pm-workflows/pm-action-item-mapper.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -643,7 +776,10 @@
       "skillPath": ".ai/pm-skills/pm-backlog-auditor.md",
       "workflowPath": ".agents/pm-workflows/pm-backlog-auditor.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -660,7 +796,10 @@
       "skillPath": ".ai/pm-skills/pm-context-summarizer.md",
       "workflowPath": ".agents/pm-workflows/pm-context-summarizer.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -677,7 +816,11 @@
       "skillPath": ".ai/skills/design-system-review.md",
       "workflowPath": ".agents/pm-workflows/pm-design-system-auditor.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -694,7 +837,10 @@
       "skillPath": ".ai/pm-skills/pm-effort-estimator.md",
       "workflowPath": ".agents/pm-workflows/pm-effort-estimator.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -711,7 +857,10 @@
       "skillPath": ".ai/pm-skills/pm-newsletter-generator.md",
       "workflowPath": ".agents/pm-workflows/pm-newsletter-generator.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -728,7 +877,10 @@
       "skillPath": ".ai/pm-skills/pm-progress-translator.md",
       "workflowPath": ".agents/pm-workflows/pm-progress-translator.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -745,7 +897,10 @@
       "skillPath": ".ai/pm-skills/pm-release-note-drafter.md",
       "workflowPath": ".agents/pm-workflows/pm-release-note-drafter.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -762,7 +917,10 @@
       "skillPath": ".ai/pm-skills/pm-risk-detector.md",
       "workflowPath": ".agents/pm-workflows/pm-risk-detector.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -779,7 +937,10 @@
       "skillPath": ".ai/pm-skills/pm-story-augmenter.md",
       "workflowPath": ".agents/pm-workflows/pm-story-augmenter.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -796,7 +957,10 @@
       "skillPath": ".ai/pm-skills/pm-task-specifier.md",
       "workflowPath": ".agents/pm-workflows/pm-task-specifier.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -813,7 +977,11 @@
       "skillPath": ".ai/skills/pr-automator.md",
       "workflowPath": ".agents/workflows/pr-automator.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -830,7 +998,11 @@
       "skillPath": ".ai/skills/design-system-review.md",
       "workflowPath": ".agents/workflows/pr-design-review-init.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -847,7 +1019,11 @@
       "skillPath": ".ai/skills/project-resume.md",
       "workflowPath": ".agents/workflows/project-resume.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -864,7 +1040,10 @@
       "skillPath": ".ai/skills/project-status.md",
       "workflowPath": ".agents/workflows/project-status.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "report",
       "mcpCallable": true,
       "ideEligible": true
@@ -881,7 +1060,11 @@
       "skillPath": ".ai/skills/qa-handover-generator.md",
       "workflowPath": ".agents/workflows/qa-handover.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -898,7 +1081,11 @@
       "skillPath": ".ai/skills/reflexion-loop.md",
       "workflowPath": ".agents/workflows/reflexion-loop.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -915,7 +1102,11 @@
       "skillPath": ".ai/skills/reflexion-loop-local.md",
       "workflowPath": null,
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -932,7 +1123,11 @@
       "skillPath": ".ai/skills/reflexion-loop-sub-max.md",
       "workflowPath": ".agents/workflows/reflexion-loop-sub-max.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -949,7 +1144,11 @@
       "skillPath": ".ai/skills/reflexion-loop-sub-pro.md",
       "workflowPath": ".agents/workflows/reflexion-loop-sub-pro.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -966,7 +1165,11 @@
       "skillPath": ".ai/skills/regression-bug-fix.md",
       "workflowPath": ".agents/workflows/regression-bug-fix.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -983,7 +1186,11 @@
       "skillPath": ".ai/skills/retro.md",
       "workflowPath": ".agents/workflows/retro.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -1000,7 +1207,11 @@
       "skillPath": ".ai/skills/security-audit.md",
       "workflowPath": ".agents/workflows/security-audit.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -1017,7 +1228,11 @@
       "skillPath": ".ai/skills/show-it.md",
       "workflowPath": ".agents/workflows/show-it.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -1034,7 +1249,11 @@
       "skillPath": ".ai/skills/show-it-deep.md",
       "workflowPath": ".agents/workflows/show-it-deep.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -1051,7 +1270,9 @@
       "skillPath": ".ai/skills/solutioning-facilitator.md",
       "workflowPath": null,
       "surface": "public",
-      "modes": ["read-only"],
+      "modes": [
+        "read-only"
+      ],
       "kind": "skill",
       "mcpCallable": false,
       "ideEligible": false
@@ -1068,7 +1289,10 @@
       "skillPath": ".ai/skills/daily-standup.md",
       "workflowPath": ".agents/workflows/standup-daily-summary.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "report",
       "mcpCallable": true,
       "ideEligible": true
@@ -1085,7 +1309,11 @@
       "skillPath": ".ai/skills/product-strategist.md",
       "workflowPath": ".agents/workflows/strategy-target-evaluation.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -1102,7 +1330,10 @@
       "skillPath": ".ai/skills/style-logic-exporter.md",
       "workflowPath": ".agents/workflows/style-logic-exporter.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -1112,14 +1343,17 @@
       "fetchName": "ui-spec-generator",
       "skill": "ui-spec-generator",
       "cost": "~650 tokens",
-      "costTokens": 657,
+      "costTokens": 661,
       "domain": "eng",
       "domainKey": "eng",
       "description": "AI-Powered UI Spec Generator",
       "skillPath": ".ai/skills/ui-spec-generator.md",
       "workflowPath": ".agents/workflows/ui-spec-generator.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -1136,7 +1370,9 @@
       "skillPath": ".ai/skills/user-story-template.md",
       "workflowPath": null,
       "surface": "internal",
-      "modes": ["read-only"],
+      "modes": [
+        "read-only"
+      ],
       "kind": "policy",
       "mcpCallable": false,
       "ideEligible": false
@@ -1153,7 +1389,10 @@
       "skillPath": ".ai/skills/verification-auditor.md",
       "workflowPath": null,
       "surface": "internal",
-      "modes": ["read-only", "mcp"],
+      "modes": [
+        "read-only",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": false
@@ -1170,7 +1409,11 @@
       "skillPath": ".ai/skills/visual-verifier.md",
       "workflowPath": ".agents/workflows/verify-changes.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -1187,7 +1430,11 @@
       "skillPath": ".ai/skills/vertical-slice-decomposer.md",
       "workflowPath": ".agents/workflows/vertical-slice.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
@@ -1204,7 +1451,9 @@
       "skillPath": ".ai/skills/vertical-slice-template.md",
       "workflowPath": null,
       "surface": "internal",
-      "modes": ["read-only"],
+      "modes": [
+        "read-only"
+      ],
       "kind": "policy",
       "mcpCallable": false,
       "ideEligible": false
@@ -1221,7 +1470,11 @@
       "skillPath": ".ai/skills/weekly-leadership-report.md",
       "workflowPath": ".agents/workflows/weekly-leadership-report.md",
       "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
+      "modes": [
+        "read-only",
+        "write",
+        "mcp"
+      ],
       "kind": "report",
       "mcpCallable": true,
       "ideEligible": true

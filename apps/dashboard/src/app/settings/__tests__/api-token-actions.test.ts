@@ -20,7 +20,7 @@ const db = prisma as unknown as {
   project: { findFirst: jest.Mock };
   apiToken: { create: jest.Mock; findMany: jest.Mock; updateMany: jest.Mock };
 };
-const input = { projectId: 'p1', name: 'ui-spec agent', scopes: ['NOTIFY_DEVS', 'NOTIFY_DEVS'], expiresInDays: 90 };
+const input = { projectId: 'p1', name: 'ui-spec agent', scopes: ['EVENTS_WRITE', 'EVENTS_WRITE'], expiresInDays: 90 };
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -62,7 +62,7 @@ describe('createApiToken', () => {
     if (!('token' in result)) throw new Error('expected a token');
     expect(data.tokenHash).toBe(hashApiToken(result.token));
     expect(JSON.stringify(data)).not.toContain(result.token);
-    expect(data).toMatchObject({ userId: 'me', projectId: 'p1', scopes: ['NOTIFY_DEVS'] });
+    expect(data).toMatchObject({ userId: 'me', projectId: 'p1', scopes: ['EVENTS_WRITE'] });
     expect(data.expiresAt.getTime() - Date.now()).toBeGreaterThan(89 * 24 * 3600 * 1000);
     expect(select).not.toHaveProperty('tokenHash');
   });

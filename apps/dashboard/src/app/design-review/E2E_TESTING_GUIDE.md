@@ -21,9 +21,8 @@ To test this E2E, you will need to switch between three roles. Each role has a s
 
 Before testing, ensure your project is configured in the **Settings > Project Integrations** panel:
 
-1.  **Component Output Path**: Set to a relative path (e.g., `src/components`).
-2.  **Discord Webhooks**: (Optional) Add webhook URLs if you want to see the automated pings.
-3.  **API Keys**: Ensure a Figma PAT and Chromatic Token are configured (even if mock values for now).
+1.  **Discord Webhook**: (Optional) Add the Designer webhook URL if you want to see the ping when a review is marked ready.
+2.  **API Keys**: Ensure a Figma PAT and Chromatic Token are configured (even if mock values for now).
 
 ---
 
@@ -36,9 +35,9 @@ Before testing, ensure your project is configured in the **Settings > Project In
     - **Designer Variant**: `Run the ui-spec-generator workflow for this Figma design: [URL].`
 2.  **AI Verification**: The AI should:
     - [ ] Create a new branch `feature/ui-spec-project-card`.
-    - [ ] Implement the component in your specified `designSystemPath`.
+    - [ ] Confirm the component folder with you (the one you named, or the one it detected), then implement the component there.
     - [ ] Push the branch to GitHub.
-    - [ ] (If configured) Send a Discord ping to the Dev team.
+    - [ ] Give you a note to forward to the Dev team (branch, folder, `task.md`); it sends no message itself.
 
 ---
 
@@ -88,7 +87,7 @@ Before testing, ensure your project is configured in the **Settings > Project In
 ## ❓ FAQ & Troubleshooting
 
 ### Why am I not seeing the session in the dashboard?
-Ensure the `projectId` sent by the GitHub Action matches the `id` of the project in your database. Check the server logs for `[POST] /api/design-review/session` errors.
+The design-review workflows never call the web app, so they create no session. Create the session from the dashboard while signed in.
 
 ### Why is the Developer not using the Dashboard to code?
 Because coding is best done in the IDE. The Dashboard is a **Governance Tool**. It ensures that no matter how many AI Agents or Developers are writing code, the **Visual Quality** and **Brand Parity** remain consistent.

@@ -57,31 +57,14 @@ Review the following files to understand the target project's architecture:
 - **Source of Truth Check**: If a Figma Link was provided during initiation, scrape the link (using `firecrawl_scrape`) to extract layout, colors, and typography constraints before generating code.
 
 
-#### 1c. 🗂️ Design System Discovery (3-Tier Protocol)
-Determine where new UI atom components should be created. Execute the following tiers **in order**, stopping at the first match:
+#### 1c. 🗂️ Design System Discovery (2-Tier Protocol)
+Determine where new UI atom components should be created. If the PM named the
+folder in their request, use it and skip both tiers. Otherwise execute the
+following tiers **in order**, stopping at the first match. Step 1d confirms the
+result with the PM either way.
 
-**Tier 1 — Project Settings (Highest Priority)**
-Query the Tech-Lead Stack API for the project's configured `designSystemPath`. The
-call needs an agent token for this project with the **Read project settings**
-scope (dashboard **Settings → Agent Tokens**) in the `TECH_LEAD_API_KEY`
-environment variable. Read it only from the environment: never print it, write it
-to a file, or ask the user to paste it into the chat. Pass the header on stdin
-(`-H @-`, with the shell's built-in `printf`) so the token never appears in a
-command line that other processes can list:
-```bash
-printf 'Authorization: Bearer %s\n' "$TECH_LEAD_API_KEY" |
-  curl -s -w '\n%{http_code}\n' -H @- <TECH_LEAD_STACK_URL>/api/projects/<PROJECT_ID>/settings
-```
-If the response's `designSystemPath` is set (e.g. `libs/gilly-ui/src/components`), **use it directly**. Skip Tier 2 and Tier 3.
-On `429`, wait the `Retry-After` seconds and retry once. If `TECH_LEAD_API_KEY` is
-unset, or the call still fails, go on to Tier 2 and tell the PM Tier 1 was skipped,
-with the status and its possible causes; the response does not say which one
-applies. `401`: the token is missing, unknown, expired or revoked. `404`: the project does
-not exist, the token is for another project or lacks the scope, or its owner lost
-access to the project.
-
-**Tier 2 — Monorepo Auto-Detection**
-If no configured path, inspect the project root for monorepo signals:
+**Tier 1 — Monorepo Auto-Detection**
+Inspect the project root for monorepo signals:
 - `pnpm-workspace.yaml` or `package.json` `"workspaces"` field
 - `turbo.json` or `nx.json`
 - A `packages/` or `libs/` directory
@@ -92,7 +75,7 @@ If a monorepo is detected, find the UI library package by looking for:
 
 Use `<detected-ui-lib>/src/components/<feature>/` as the target path.
 
-**Tier 3 — Fallback (Single App)**
+**Tier 2 — Fallback (Single App)**
 If no monorepo is detected:
 - Check if `src/components/` exists → use `src/components/<feature>/`
 - Check if `components/` exists → use `components/<feature>/`
@@ -149,29 +132,16 @@ git push -u origin feature/ui-spec-<feature-name>
 
 ---
 
-### Step 5: Task Handoff & Dev Notification
+### Step 5: Task Handoff
 1. Generate a `task.md` document for the developer in the root of the target project outlining:
    - **Component Location:** `<resolved-component-path>/<feature>/`
    - **Note:** All Shadcn/Radix components have already been added and installed. The developer only needs to run `pnpm install` (or the project's package manager) to sync their local `node_modules`.
    - The data wiring required to make the skeleton fully functional (API calls, Prisma queries, React Query hooks, form actions, etc.).
-2. Hit the Tech-Lead Stack API to notify the developers that the branch is ready.
-   The call needs an agent token for this project with the **Notify developers**
-   scope in `TECH_LEAD_API_KEY`, read only from the environment and passed on stdin
-   as in step 1c:
-   ```bash
-   printf 'Authorization: Bearer %s\n' "$TECH_LEAD_API_KEY" |
-     curl -s -w '\n%{http_code}\n' -X POST <TECH_LEAD_STACK_URL>/api/notify/devs \
-     -H @- \
-     -H "Content-Type: application/json" \
-     -d '{"projectId": "<YOUR_PROJECT_ID>", "branchName": "feature/ui-spec-<feature-name>", "message": "UI Spec generated for <feature-name>. Components at: <resolved-component-path>/<feature>/"}'
-   ```
-   On `429`, wait the `Retry-After` seconds and retry once. When `TECH_LEAD_API_KEY`
-   is unset, when the call answers `401`, `404` or `502`, or when it answers
-   `"success": false` (no dev webhook configured), do not retry: tell the PM the
-   developers were **not** notified, and give them the branch name to pass on.
+2. Do not message anyone. Give the PM, in the chat, a short note to forward to the
+   developers: the branch name, the component folder and the path of `task.md`.
 
 ---
 **Completion:** Summarize the operation for the PM in the chat, including:
 - The branch name
-- The exact component output path used (and which discovery tier resolved it)
-- Confirmation that the developers have been notified
+- The exact component output path used (and whether the PM named it or which discovery tier resolved it)
+- The note to forward to the developers (from Step 5)

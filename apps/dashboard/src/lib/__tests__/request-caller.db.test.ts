@@ -38,7 +38,7 @@ describeDb('agent token rate limit (Postgres)', () => {
         name: 'rate limit test',
         tokenHash: made.tokenHash,
         prefix: made.prefix,
-        scopes: ['NOTIFY_DEVS'],
+        scopes: ['EVENTS_WRITE'],
         expiresAt: new Date(Date.now() + 3_600_000),
       },
     });
