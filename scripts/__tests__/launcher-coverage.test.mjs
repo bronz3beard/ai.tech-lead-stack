@@ -17,7 +17,7 @@ test('a line is compared without its marker and with single spaces', () => {
 test('a lost line is named, and so is a listed line that its skill has', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'launcher-coverage-'));
   const skill = path.join(dir, 'probe.md');
-  fs.writeFileSync(skill, '# Probe\n\n- Wrapped over\n  two lines.\n');
+  fs.writeFileSync(skill, '# Probe\n\n- Wrapped over\n  two lines.\n_So._\n');
   const boilerplate = { 'Load {skill} for {launcher}.': 'probe' };
   const problems = (lines, waiting = []) =>
     coverageProblems({
@@ -27,6 +27,10 @@ test('a lost line is named, and so is a listed line that its skill has', () => {
     });
   const held = 'Wrapped over two lines.';
   assert.deepEqual(problems([held, 'Load probe for zz.']), []);
+  // Prettier writes `*So.*` as `_So._` in a skill; it is the same line.
+  assert.deepEqual(problems(['*So.*', '**So.**']), [
+    'launcher zz line "**So.**" is in no skill',
+  ]);
   assert.deepEqual(problems(['Lost.'], ['Lost.']), []);
   assert.deepEqual(problems(['Lost.']), [
     'launcher zz line "Lost." is in no skill',

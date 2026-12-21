@@ -29,11 +29,14 @@ export const bodyLines = (file) =>
     .map(normalise)
     .filter(Boolean);
 
+// Prettier writes `*emphasis*` as `_emphasis_` in a skill: the same line.
+const plain = (text) => text.replace(/(?<!\*)\*(?!\*)/g, '_');
+
 /** One line per problem in a baseline `{ boilerplate, launchers, notYetMoved }`. */
 export function coverageProblems({ boilerplate, launchers, notYetMoved }) {
   const problems = [];
   for (const [name, { skill, lines }] of Object.entries(launchers)) {
-    const text = bodyLines(skill).join(' ');
+    const text = plain(bodyLines(skill).join(' '));
     const waiting = notYetMoved[name] ?? [];
     // A boilerplate entry names the launcher and its skill as placeholders.
     const generic = Object.keys(boilerplate).map((entry) =>
@@ -43,7 +46,7 @@ export function coverageProblems({ boilerplate, launchers, notYetMoved }) {
     );
     for (const line of lines) {
       const said = `launcher ${name} line "${line}"`;
-      if (!text.includes(line)) {
+      if (!text.includes(plain(line))) {
         if (!waiting.includes(line) && !generic.includes(line))
           problems.push(`${said} is in no skill`);
       } else if (waiting.includes(line))
