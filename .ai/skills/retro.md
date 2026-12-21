@@ -19,7 +19,8 @@ ownership:
 targets: [local, api, subscription]
 minModelClass: small
 consumes: [evidence]
-suggests: [agent-optimizer, competitive-analysis, reflexion-loop, eval-harness]
+suggests:
+  [operational-boundaries, competitive-analysis, reflexion-loop, eval-harness]
 policies:
   - user-sovereignty
   - diagnosis-first
@@ -99,7 +100,8 @@ and prints `proposals: <n> items (<dropped> dropped)`.
 1. `navigation`: the agent took long to find something.
 2. `automated-checks`: a check could have caught it, or exists but is unwired.
 3. `reviewer-rules`: reviewer rules and coding standards.
-4. `steering-diet`: steering files grew too large; point to `agent-optimizer`.
+4. `steering-diet`: steering files grew too large; point to
+   `operational-boundaries`.
 5. `tool-economy`: tool economy and information access.
 6. `plan-quality`: planned vs actual, rework against a plan, critic misses.
 7. `gate-friction`: review rounds, rework loops, a gate that could not run.

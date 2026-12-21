@@ -12,7 +12,13 @@ const SKILL_DIRS = ['.ai/skills', '.ai/pm-skills', '.ai/hr-skills'];
 const LAUNCHER_DIRS = ['.agents'];
 // Skills taken out of the toolbox. Prose cannot be resolved against the skill
 // folders, so the names are listed here.
-const REMOVED = ['capacity-planner', 'dummy-skill'];
+const REMOVED = [
+  'capacity-planner',
+  'dummy-skill',
+  'agent-optimizer',
+  'pm-release-note-drafter',
+  'pm-design-system-auditor',
+];
 
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const skillFiles = repoFiles(SKILL_DIRS).filter((f) => f.endsWith('.md'));

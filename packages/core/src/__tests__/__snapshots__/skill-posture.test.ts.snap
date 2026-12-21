@@ -13,7 +13,6 @@ exports[`Skill Posture read-only skills snapshots the read-only set to a committ
   "pm-effort-estimator",
   "pm-newsletter-generator",
   "pm-progress-translator",
-  "pm-release-note-drafter",
   "pm-risk-detector",
   "pm-story-augmenter",
   "pm-task-specifier",
@@ -30,7 +29,6 @@ exports[`Skill Posture read-only skills snapshots the read-only set to a committ
 exports[`Skill Posture write-capable skills snapshots the write-capable set to a committed list 1`] = `
 [
   "accessibility-auditor",
-  "agent-optimizer",
   "ai-impact-baseline",
   "changelog-generator",
   "clean-code",

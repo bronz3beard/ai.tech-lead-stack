@@ -2,7 +2,7 @@
 
 [← Back to the README](../README.md)
 
-There are 61 workflows available across three domains. `--ide claude-code`
+There are 59 workflows available across three domains. `--ide claude-code`
 installs all three by default (narrow it with `--domains`). The Cursor and
 Continue adapters still cover `.agents/workflows/` only, so for those clients
 the `pm-` and `hr-` suites must be copy-pasted or registered manually.
@@ -96,19 +96,17 @@ flowchart LR
 
 ## Product Management (`.agents/pm-workflows/`)
 
-| Workflow                     | Description                                                  |
-| :--------------------------- | :----------------------------------------------------------- |
-| **pm-action-item-mapper**    | Maps meeting notes into actionable items.                    |
-| **pm-backlog-auditor**       | Audits backlog for stale or blocked tickets.                 |
-| **pm-context-summarizer**    | Summarizes project context for stakeholders.                 |
-| **pm-design-system-auditor** | Reviews designs against the established system.              |
-| **pm-effort-estimator**      | Estimates developer effort for new features.                 |
-| **pm-newsletter-generator**  | Generates an internal product update newsletter.             |
-| **pm-progress-translator**   | Translates dev progress to business value.                   |
-| **pm-release-note-drafter**  | Drafts comprehensive release notes.                          |
-| **pm-risk-detector**         | Identifies potential risks in the roadmap.                   |
-| **pm-story-augmenter**       | Augments basic user stories with acceptance criteria.        |
-| **pm-task-specifier**        | Creates detailed technical specifications from requirements. |
+| Workflow                    | Description                                                  |
+| :-------------------------- | :----------------------------------------------------------- |
+| **pm-action-item-mapper**   | Maps meeting notes into actionable items.                    |
+| **pm-backlog-auditor**      | Audits backlog for stale or blocked tickets.                 |
+| **pm-context-summarizer**   | Summarizes project context for stakeholders.                 |
+| **pm-effort-estimator**     | Estimates developer effort for new features.                 |
+| **pm-newsletter-generator** | Generates an internal product update newsletter.             |
+| **pm-progress-translator**  | Translates dev progress to business value.                   |
+| **pm-risk-detector**        | Identifies potential risks in the roadmap.                   |
+| **pm-story-augmenter**      | Augments basic user stories with acceptance criteria.        |
+| **pm-task-specifier**       | Creates detailed technical specifications from requirements. |
 
 ## Human Resources (`.agents/hr-workflows/`)
 

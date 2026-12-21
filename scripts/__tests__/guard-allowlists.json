@@ -192,10 +192,6 @@
       "/chat": "until SC-5: web-app text leaves the skills",
       "Chat UI": "until SC-5: web-app text leaves the skills"
     },
-    ".ai/skills/agent-optimizer.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
-    },
     ".ai/skills/ai-impact-baseline.md": {
       "/chat": "until SC-5: web-app text leaves the skills",
       "Chat UI": "until SC-5: web-app text leaves the skills"
@@ -367,9 +363,6 @@
     ".agents/pm-workflows/pm-context-summarizer.md": {
       "model: \"Gemini\"": "until SC-8a: generated launchers take the model from the running agent"
     },
-    ".agents/pm-workflows/pm-design-system-auditor.md": {
-      "model: \"Gemini\"": "until SC-8a: generated launchers take the model from the running agent"
-    },
     ".agents/pm-workflows/pm-effort-estimator.md": {
       "model: \"Gemini\"": "until SC-8a: generated launchers take the model from the running agent"
     },
@@ -377,9 +370,6 @@
       "model: \"Gemini\"": "until SC-8a: generated launchers take the model from the running agent"
     },
     ".agents/pm-workflows/pm-progress-translator.md": {
-      "model: \"Gemini\"": "until SC-8a: generated launchers take the model from the running agent"
-    },
-    ".agents/pm-workflows/pm-release-note-drafter.md": {
       "model: \"Gemini\"": "until SC-8a: generated launchers take the model from the running agent"
     },
     ".agents/pm-workflows/pm-risk-detector.md": {
@@ -576,8 +566,7 @@
     },
     "docs/ci.md": {
       "mission-architect": "until SC-4b-1d: the skill is removed",
-      "verification-auditor": "until SC-4b-1d: the skill is removed",
-      "agent-optimizer": "until SC-4a-2: the skill is removed"
+      "verification-auditor": "until SC-4b-1d: the skill is removed"
     },
     "docs/editors/claude-code.md": {
       "--domains": "until SC-13d: the pack flags replace it",
@@ -616,13 +605,11 @@
     "docs/skill-readiness.md": {
       "get_skill": "until SC-9a and SC-9b: the tool is get_skills",
       "verification-auditor": "until SC-4b-1d: the skill is removed",
-      "agent-optimizer": "until SC-4a-2: the skill is removed",
       "antigravity/knowledge": "until SC-18a-1c: items live in the new store"
     },
     "docs/skills.md": {
       "mission-architect": "until SC-4b-1d: the skill is removed",
       "verification-auditor": "until SC-4b-1d: the skill is removed",
-      "agent-optimizer": "until SC-4a-2: the skill is removed",
       "competitive-analysis": "until SC-4b-2: the skill moves to the maintainer folder"
     },
     "docs/switch-to-npm.md": {
@@ -640,8 +627,6 @@
     "docs/workflows.md": {
       "--domains": "until SC-13d: the pack flags replace it",
       "mission-architect": "until SC-4b-1d: the skill is removed",
-      "pm-release-note-drafter": "until SC-4a-2: the skill is removed",
-      "pm-design-system-auditor": "until SC-4a-2: the launcher is removed",
       "pr-design-review-init": "until SC-4b-2: the launcher is removed",
       "competitive-analysis": "until SC-4b-2: the skill moves to the maintainer folder"
     },

@@ -63,7 +63,6 @@ tech-lead-stack/
 ├── .ai/
 │   ├── agents.md
 │   └── skills/
-│       ├── agent-optimizer.md
 │       ├── code-review-checklist.md
 │       ├── mission-architect.md
 │       ├── planning-expert.md
