@@ -531,7 +531,6 @@
     },
     "ONBOARDING.md": {
       "get_skill": "until SC-9a and SC-9b: the tool is get_skills",
-      "mission-architect": "until SC-4b-1d: the skill is removed",
       "slm-gate": "until SC-7c-3d: the toolbox names no gateway",
       "TLS_ADAPTER": "until SC-7c-3d: the toolbox names no gateway"
     },
@@ -552,10 +551,6 @@
     "docs/architecture.md": {
       "get_skill": "until SC-9a and SC-9b: the tool is get_skills"
     },
-    "docs/ci.md": {
-      "mission-architect": "until SC-4b-1d: the skill is removed",
-      "verification-auditor": "until SC-4b-1d: the skill is removed"
-    },
     "docs/editors/claude-code.md": {
       "--domains": "until SC-13d: the pack flags replace it",
       "slm-gate": "until SC-7c-3d: the toolbox names no gateway"
@@ -574,8 +569,7 @@
       "--domains": "until SC-13d: the pack flags replace it"
     },
     "docs/local-model-fit.md": {
-      "get_skill": "until SC-9a and SC-9b: the tool is get_skills",
-      "mission-architect": "until SC-4b-1d: the skill is removed"
+      "get_skill": "until SC-9a and SC-9b: the tool is get_skills"
     },
     "docs/mcp-proxy-setup.md": {
       "slm-gate": "until SC-7c-3d: the toolbox names no gateway",
@@ -592,7 +586,6 @@
     },
     "docs/skill-readiness.md": {
       "get_skill": "until SC-9a and SC-9b: the tool is get_skills",
-      "verification-auditor": "until SC-4b-1d: the skill is removed",
       "antigravity/knowledge": "until SC-18a-1c: items live in the new store"
     },
     "docs/skills.md": {
@@ -602,8 +595,6 @@
       "slm-gate": "until SC-7c-3d: the toolbox names no gateway"
     },
     "docs/using-the-dev-team.md": {
-      "mission-architect": "until SC-4b-1d: the skill is removed",
-      "verification-auditor": "until SC-4b-1d: the skill is removed",
       "competitive-analysis": "until SC-4b-2: the skill moves to the maintainer folder"
     },
     "docs/web-app.md": {
@@ -612,7 +603,6 @@
     },
     "docs/workflows.md": {
       "--domains": "until SC-13d: the pack flags replace it",
-      "mission-architect": "until SC-4b-1d: the skill is removed",
       "pr-design-review-init": "until SC-4b-2: the launcher is removed",
       "competitive-analysis": "until SC-4b-2: the skill moves to the maintainer folder"
     },

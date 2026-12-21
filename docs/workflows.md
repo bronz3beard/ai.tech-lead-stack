@@ -2,7 +2,7 @@
 
 [← Back to the README](../README.md)
 
-There are 59 workflows available across three domains. `--ide claude-code`
+There are 58 workflows available across three domains. `--ide claude-code`
 installs all three by default (narrow it with `--domains`). The Cursor and
 Continue adapters still cover `.agents/workflows/` only, so for those clients
 the `pm-` and `hr-` suites must be copy-pasted or registered manually.
@@ -30,7 +30,6 @@ the `pm-` and `hr-` suites must be copy-pasted or registered manually.
 | **handover-prepare**                    | Prepare a handover to another local or cloud agent; sends nothing ([guide](handovers.md))   |
 | **handover-resume**                     | Receive a handover, verify it against the repository, then resume                           |
 | **init**                                | Master Setup                                                                                |
-| **mission-architect**                   | Master Feature Orchestration                                                                |
 | **onboard-dev**                         | Codebase Onboarding Intelligence                                                            |
 | **plan**                                | Implementation & Bug Planning                                                               |
 | **plan-quick**                          | Ultra-lean strategic planning.                                                              |

@@ -64,10 +64,8 @@ tech-lead-stack/
 │   ├── agents.md
 │   └── skills/
 │       ├── code-review-checklist.md
-│       ├── mission-architect.md
 │       ├── planning-expert.md
 │       ├── regression-bug-fix.md
-│       ├── verification-auditor.md (Internal)
 │       └── visual-verifier.md
 ├── .github/
 │   └── workflows/

@@ -199,7 +199,6 @@ The current skills available in the toolbox are:
 - **`code-review-checklist`**
 - **`pr-automator`**
 - **`visual-verifier`**
-- **`mission-architect`**
 - **`clean-code`**
 - **`dev-team-orchestrator`**
 - **`security-audit`**

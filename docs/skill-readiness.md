@@ -112,8 +112,7 @@ README. This means Cursor's skill picker stays clean — it shows the skills a
 developer would invoke deliberately, not the plumbing.
 
 The internal skills are: `knowledge-manager`, `mission-control`,
-`operational-boundaries`, `user-story-template`, `verification-auditor`, and
-`vertical-slice-template`.
+`operational-boundaries`, `user-story-template`, and `vertical-slice-template`.
 
 > [!NOTE] `codebase-onboarding-intelligence` and `weekly-leadership-report` were
 > listed here as internal in an earlier revision. Both are `surface: public` now
