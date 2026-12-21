@@ -7,7 +7,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { coverageProblems, normalise } from '../launcher-lines.mjs';
+import {
+  coverageProblems,
+  driftProblems,
+  normalise,
+} from '../launcher-lines.mjs';
 
 test('a line is compared without its marker and with single spaces', () => {
   assert.equal(normalise('   3. **Run**   the  loop. '), '**Run** the loop.');
@@ -59,5 +63,30 @@ test('every boilerplate entry says why no skill needs the line', () => {
 
 test('every launcher line is in its skill, boilerplate or not yet moved', () => {
   const problems = coverageProblems(baseline);
+  assert.equal(problems.length, 0, `\n${problems.join('\n')}`);
+});
+
+const DECIDE = 'update the baseline AND decide where the line goes';
+
+test('a launcher that differs from its baseline is named, unless generated', () => {
+  const recorded = { launchers: { zz: { lines: ['Kept.', 'Cut.'] } } };
+  const onDisk = { zz: { lines: ['Kept.', 'Added.'] } };
+  assert.deepEqual(driftProblems({ ...recorded, generated: [] }, onDisk), [
+    `launcher zz has a new line "Added.": ${DECIDE}`,
+    `launcher zz lost the line "Cut.": ${DECIDE}`,
+  ]);
+  assert.deepEqual(
+    driftProblems({ ...recorded, generated: ['zz'] }, onDisk),
+    []
+  );
+  assert.deepEqual(driftProblems({ launchers: {}, generated: [] }, onDisk), [
+    `launcher zz has a new line "Kept.": ${DECIDE}`,
+    `launcher zz has a new line "Added.": ${DECIDE}`,
+  ]);
+});
+
+// SC-8a adds a launcher's name to "generated" when it turns it into a stub.
+test('every hand-written launcher has exactly its baseline lines', () => {
+  const problems = driftProblems(baseline);
   assert.equal(problems.length, 0, `\n${problems.join('\n')}`);
 });

@@ -43,6 +43,7 @@
     "This workflow relies on the `{skill}` skill. You MUST follow its explicit execution guardrails covering:": "Pointer from the launcher to its own skill; the guardrail lines it introduces are in the skill",
     "---": "Horizontal rule: layout of the launcher file, not an instruction"
   },
+  "generated": [],
   "launchers": {
     "accessibility-audit": {
       "skill": ".ai/skills/accessibility-auditor.md",

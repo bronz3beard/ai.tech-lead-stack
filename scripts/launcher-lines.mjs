@@ -78,6 +78,29 @@ export function launchersOnDisk() {
   return launchers;
 }
 
+/**
+ * One line per launcher line that is on disk and not in the baseline, or the
+ * other way round. A launcher named in `generated` is a stub and is skipped.
+ */
+export function driftProblems(baseline, onDisk = launchersOnDisk()) {
+  const { launchers, generated } = baseline;
+  const decide = 'update the baseline AND decide where the line goes';
+  const problems = [];
+  for (const name of new Set([
+    ...Object.keys(launchers),
+    ...Object.keys(onDisk),
+  ])) {
+    if (generated.includes(name)) continue;
+    const recorded = launchers[name]?.lines ?? [];
+    const now = onDisk[name]?.lines ?? [];
+    for (const line of now.filter((entry) => !recorded.includes(entry)))
+      problems.push(`launcher ${name} has a new line "${line}": ${decide}`);
+    for (const line of recorded.filter((entry) => !now.includes(entry)))
+      problems.push(`launcher ${name} lost the line "${line}": ${decide}`);
+  }
+  return problems;
+}
+
 if (isMain(import.meta.url)) {
   const { boilerplate } = JSON.parse(
     read('scripts/__tests__/fixtures/launcher-baseline.json')

@@ -54,7 +54,10 @@ listed file no longer has it: delete the entry when you clean the file.
 `launcher-coverage` checks that no launcher instruction is lost:
 `scripts/__tests__/fixtures/launcher-baseline.json` records every launcher line,
 and each must be in the launcher's skill, on the boilerplate list (with a
-reason) or on "not yet moved", a list that can only shrink.
+reason) or on "not yet moved", a list that can only shrink. A hand-written
+launcher must also have exactly the lines the baseline records: change a
+launcher and the test asks you to update the baseline and decide where the line
+goes. Launchers named under `generated` are stubs and are not compared.
 `node scripts/launcher-lines.mjs` prints the lines of today's launchers that no
 skill holds.
 
