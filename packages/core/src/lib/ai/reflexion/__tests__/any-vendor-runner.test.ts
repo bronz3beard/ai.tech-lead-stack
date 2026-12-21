@@ -1,0 +1,440 @@
+import type { User } from '@prisma/client';
+import { generateText } from 'ai';
+
+import { encrypt } from '../../../crypto';
+import { MODELS } from '../../constants';
+import {
+  assertCanCritique,
+  getModelCapabilities,
+} from '../../model-capabilities';
+import { createModel } from '../../model-registry';
+import { nextModelUp } from '../../routing-policy';
+import { resumeReflexion, runReflexion } from '../engine';
+import { runnerFromEnv } from '../providers-env';
+import { runnerFromUser } from '../providers-user';
+import type { ReflexionStateV2 } from '../schema';
+
+jest.mock('ai', () => ({
+  generateText: jest.fn(),
+  Output: { object: jest.fn() },
+}));
+/** The next call fails outright; the one after it answers. */
+const failThenAnswer = () =>
+  (generateText as jest.Mock)
+    .mockRejectedValueOnce(Object.assign(new Error('down'), { status: 503 }))
+    .mockResolvedValueOnce({ text: 'ok', output: { questions: [] } });
+/** The model id each call so far was sent to. */
+const calledIds = () =>
+  (generateText as jest.Mock).mock.calls.map(([c]) => c.model.modelId);
+
+jest.mock('../../model-registry', () => {
+  const actual = jest.requireActual('../../model-registry');
+  return { ...actual, createModel: jest.fn(actual.createModel) };
+});
+/** Every model id built since the test began. */
+const builtIds = () =>
+  (createModel as jest.Mock).mock.calls.map(([id]) => id as string);
+
+const UNKNOWN =
+  'model-registry: cannot infer a provider for model id "mistral/x"';
+
+describe('vendor/model roles', () => {
+  const originalEnv = process.env;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (generateText as jest.Mock).mockReset();
+    // A fresh environment: no real key or model setting can leak in.
+    process.env = {
+      NODE_ENV: 'test',
+      ENCRYPTION_KEY: 'a'.repeat(64),
+      MODEL_PLANNER: 'mistral/x',
+      MODEL_AUDITOR: 'claude-haiku-4-5',
+      ANTHROPIC_API_KEY: 'anthropic-test-key',
+      MISTRAL_BASE_URL: 'http://mistral.example/v1',
+      MISTRAL_API_KEY: 'mistral-test-key',
+    };
+  });
+
+  afterAll(() => {
+    process.env = originalEnv;
+  });
+
+  it('the local runner builds a vendor/model planner with an Anthropic auditor', () => {
+    const runner = runnerFromEnv();
+
+    expect(runner.models.creator).toBe('mistral/x');
+    expect(runner.models.critic).toBe('claude-haiku-4-5');
+    runner.escalatePlanner?.('mistral/y');
+    expect(runner.models.creator).toBe('mistral/y');
+  });
+
+  it('gives a vendor/model id the default capabilities, only when asked', () => {
+    expect(getModelCapabilities('mistral/x', { anyVendor: true })).toEqual({
+      supportsStructuredOutput: true,
+      supportsToolCalling: true,
+      supportsPromptCache: false,
+    });
+    expect(() => getModelCapabilities('mistral/x')).toThrow(UNKNOWN);
+  });
+
+  it('the web runner still refuses a vendor/model planner', () => {
+    const user = {
+      id: 'user-1',
+      claudeApiKey: encrypt('user-anthropic-key'),
+      settings: {
+        modelRouting: { planner: 'mistral/x', auditor: 'claude-haiku-4-5' },
+      },
+    } as unknown as User;
+
+    expect(() => runnerFromUser(user)).toThrow(UNKNOWN);
+  });
+
+  it('refuses a vendor/model critic until <PROVIDER>_CAN_CRITIQUE=1 is set', () => {
+    process.env.MODEL_PLANNER = 'claude-sonnet-5-5';
+    process.env.MODEL_AUDITOR = 'mistral/x';
+    // A spare key must not turn the refusal into a silent swap of the critic.
+    process.env.GEMINI_API_KEY = 'gemini-test-key';
+
+    expect(() => runnerFromEnv()).toThrow('set MISTRAL_CAN_CRITIQUE=1');
+    process.env.MISTRAL_CAN_CRITIQUE = '1';
+    expect(runnerFromEnv().models.critic).toBe('mistral/x');
+    // Without the option (no local run) the id is unknown, as today.
+    expect(() => assertCanCritique('mistral/x')).toThrow(UNKNOWN);
+  });
+
+  it('takes spare models from the configured ones: no Gemini id when the env names none', () => {
+    process.env.MODEL_AUDITOR = 'claude-sonnet-5-5';
+    // Keys alone name no model, so they must not bring a model in.
+    process.env.GEMINI_API_KEY = 'gemini-test-key';
+    process.env.OPENAI_API_KEY = 'openai-test-key';
+
+    runnerFromEnv();
+
+    expect(builtIds().filter((id) => /gemini|gpt/.test(id))).toEqual([]);
+    // The spare planner is on the auditor's key, and is not the auditor.
+    expect(builtIds()).toContain('claude-haiku-4-5');
+  });
+
+  it('keeps the spare models of the default setup', () => {
+    delete process.env.MODEL_PLANNER;
+    delete process.env.MODEL_AUDITOR;
+    process.env.GEMINI_API_KEY = 'gemini-test-key';
+
+    runnerFromEnv();
+
+    expect(builtIds()).toEqual([
+      MODELS.GEMINI,
+      MODELS.CLAUDE,
+      MODELS.CLAUDE,
+      MODELS.GEMINI_FALLBACK_CRITIC,
+      'claude-haiku-4-5',
+    ]);
+  });
+
+  describe('spares for three models on three keys', () => {
+    beforeEach(() => {
+      process.env.MODEL_PLANNER = MODELS.GEMINI;
+      process.env.MODEL_AUDITOR = MODELS.CLAUDE;
+      process.env.MODEL_ADJUDICATOR = MODELS.OPENAI;
+      process.env.GEMINI_API_KEY = 'gemini-test-key';
+      process.env.OPENAI_API_KEY = 'openai-test-key';
+    });
+
+    it('retries a failed adjudicator on another key, not on the same model', async () => {
+      failThenAnswer();
+
+      await runnerFromEnv().adjudicate('prompt', 'system');
+
+      expect(calledIds()[1]).not.toMatch(/^gpt/);
+    });
+
+    it('survives a planner failure followed by a critic failure', async () => {
+      const runner = runnerFromEnv();
+      failThenAnswer();
+      await runner.generate('prompt', 'system');
+      failThenAnswer();
+
+      await expect(runner.critique('prompt', 'system')).resolves.toBeDefined();
+      expect(calledIds()[3]).not.toBe(calledIds()[1]);
+    });
+
+    it('does not retry on the critic it swapped in for one that cannot review', async () => {
+      process.env.MODEL_AUDITOR = 'o1-preview';
+      jest.spyOn(console, 'warn').mockImplementation(() => {});
+      const runner = runnerFromEnv();
+      failThenAnswer();
+
+      await runner.critique('prompt', 'system');
+
+      expect(calledIds()[0]).toBe(runner.models.critic);
+      expect(calledIds()[1]).not.toBe(runner.models.critic);
+    });
+  });
+
+  it('gives a local model no ladder: a Gemini key alone brings no Gemini spare', () => {
+    process.env.LOCAL_MODEL_ENDPOINT = 'http://localhost:11434/v1';
+    process.env.LOCAL_MODEL_NAME = 'qwen3:8b';
+    process.env.MODEL_PLANNER = 'qwen3:8b';
+    process.env.MODEL_AUDITOR = MODELS.CLAUDE;
+    process.env.GEMINI_API_KEY = 'gemini-test-key';
+
+    runnerFromEnv();
+
+    expect(builtIds().filter((id) => /gemini/.test(id))).toEqual([]);
+    expect(builtIds()).toContain('claude-haiku-4-5');
+  });
+
+  describe('a cost limit', () => {
+    const critique = { passed: false, score: 3, actionableFix: 'x' };
+    const reply = (questions: unknown[] = []) =>
+      (generateText as jest.Mock).mockResolvedValue({
+        text: '## Plan',
+        usage: { inputTokens: 5, outputTokens: 5, totalTokens: 10 },
+        output: { ...critique, recommendation: 'tune-loop', questions },
+      });
+
+    it('leaves the web runner as it was: a resume that sets a limit goes on', async () => {
+      const user = {
+        id: 'user-1',
+        claudeApiKey: encrypt('user-anthropic-key'),
+        geminiApiKey: encrypt('user-gemini-key'),
+        requirementsModel: 'gemini-2.5-pro', // an older id with no price
+        settings: {},
+      } as unknown as User;
+      jest.spyOn(console, 'warn').mockImplementation(() => {});
+      const save = jest.fn();
+      const cfg = { brief: 't', stateStore: { save, load: jest.fn() } };
+      const ask = { id: 'q1', target: 'loop', ref: 'maxCostUsd' };
+      reply([{ ...ask, question: 'limit?', why: 'w' }]);
+      await runReflexion(runnerFromUser(user), { ...cfg, maxRevisions: 0 });
+      const state = JSON.parse(JSON.stringify(save.mock.lastCall[0]));
+      (generateText as jest.Mock).mockClear();
+      reply();
+
+      const answers = {
+        runId: state.runId,
+        decisions: [{ id: 'q1', answer: '0.01' }],
+      };
+      const res = await resumeReflexion(
+        runnerFromUser(user),
+        state,
+        answers,
+        cfg
+      );
+
+      expect(res.stopReason).toBe('passed');
+      expect(generateText).toHaveBeenCalledTimes(2);
+      expect(runnerFromUser(user).unpricedRoleModels).toBeUndefined();
+    });
+
+    /** Resumes a parked run of the vendor planner with [question id, answer] pairs. */
+    const resume = (pairs: string[][]) => {
+      process.env.MODEL_AUDITOR = 'claude-sonnet-5-5';
+      const ask = (id: string, target: string, ref: string) =>
+        ({ id, target, ref, question: 'q', why: 'w' }) as const;
+      const questions = [
+        ask('q1', 'loop', 'maxCostUsd'),
+        ask('q2', 'loop', 'maxCostUsd'),
+        ask('q3', 'plan', '## Section A'),
+        ask('q4', 'loop', 'notASetting'),
+      ];
+      const state = { runId: 'r', plan: '## Section A', critiques: [] };
+      const save = jest.fn();
+      reply();
+      const run = resumeReflexion(
+        runnerFromEnv(),
+        { ...state, interview: { questions } } as unknown as ReflexionStateV2,
+        {
+          runId: 'r',
+          decisions: pairs.map(([id, answer]) => ({ id, answer })),
+        },
+        { brief: 't', stateStore: { save, load: jest.fn() } }
+      );
+      return { run, save };
+    };
+
+    it.each([
+      ['one answer', 'q1=0.01 q3=new'],
+      ['the last of two answers', 'q1=0 q2=0.5 q3=new'],
+      ['a question answered twice', 'q1=abc q1=0.5'],
+      ['an answer after an empty one', 'q1=null q2=0.5'],
+    ])(
+      'set on resume by %s is refused before any call or save',
+      async (_, row) => {
+        const { run, save } = resume(
+          row.split(' ').map((pair) => pair.split('='))
+        );
+
+        await expect(run).rejects.toThrow('no price is known for mistral/x.');
+        expect(generateText).not.toHaveBeenCalled();
+        expect(save).not.toHaveBeenCalled();
+      }
+    );
+
+    it.each(['q1=-1', 'q1=Infinity', 'q1=0x10', 'q4=1 q1=0.5'])(
+      'leaves the answers that are not valid (%s) to the usual check',
+      async (row) => {
+        const { run } = resume(row.split(' ').map((pair) => pair.split('=')));
+
+        await expect(run).rejects.not.toThrow('The cost limit cannot be kept');
+        expect(generateText).not.toHaveBeenCalled();
+      }
+    );
+
+    it('is refused when a spare model has no price', async () => {
+      process.env.MODEL_PLANNER = 'claude-sonnet-5-5';
+      process.env.MODEL_AUDITOR = 'o1-preview'; // cannot review: kept as a spare
+      process.env.MODEL_ADJUDICATOR = 'claude-opus-5-5';
+      process.env.GEMINI_API_KEY = 'gemini-test-key';
+      process.env.OPENAI_API_KEY = 'openai-test-key';
+      jest.spyOn(console, 'warn').mockImplementation(() => {});
+      const runner = runnerFromEnv();
+
+      expect(runner.unpricedRoleModels?.()).toEqual(['o1-preview']);
+      await expect(
+        runReflexion(runner, { brief: 't', budget: { maxCostUsd: 100 } })
+      ).rejects.toThrow('no price is known for o1-preview.');
+    });
+
+    it("the web runner does not read the server's local-model settings", async () => {
+      const user = {
+        id: 'user-1',
+        claudeApiKey: encrypt('user-anthropic-key'),
+        geminiApiKey: encrypt('user-gemini-key'),
+        requirementsModel: 'gemini-2.5-pro',
+        settings: {},
+      } as unknown as User;
+      jest.spyOn(console, 'warn').mockImplementation(() => {});
+      reply();
+      const unpriced = async () => {
+        const runner = runnerFromUser(user);
+        await runner.generate('prompt', 'system');
+        return runner.getUsage().unpricedModels;
+      };
+
+      const before = await unpriced();
+      process.env.LOCAL_MODEL_ENDPOINT = 'http://localhost:11434/v1';
+      process.env.LOCAL_MODEL_NAME = 'gemini-2.5-pro';
+
+      expect(before).toEqual(['gemini-2.5-pro']);
+      expect(await unpriced()).toEqual(before);
+    });
+
+    it('counts a model on your own computer as free', async () => {
+      process.env.LOCAL_MODEL_ENDPOINT = 'http://localhost:11434/v1';
+      process.env.LOCAL_MODEL_NAME = 'qwen3:8b';
+      process.env.MODEL_PLANNER = 'qwen3:8b';
+      process.env.GEMINI_API_KEY = 'gemini-test-key';
+      jest.spyOn(console, 'warn').mockImplementation(() => {});
+      const runner = runnerFromEnv();
+      reply();
+
+      await runner.generate('prompt', 'system');
+
+      expect(runner.unpricedRoleModels?.()).toEqual([]);
+      expect(runner.getUsage().unpricedModels).toEqual([]);
+    });
+  });
+
+  describe('moving the planner up, and the spares', () => {
+    const keys = (names: string) =>
+      Object.fromEntries(
+        names.split(' ').map((name) => [`${name}_API_KEY`, 'test-key'])
+      );
+    // P, C, J and I fail the planner, critic, adjudicator and interviewer once;
+    // E moves the planner up. Returns the model the planner ends on.
+    async function play(roles: string, steps: string): Promise<string> {
+      const [planner, auditor, adjudicator] = roles.split(' ');
+      process.env.MODEL_PLANNER = planner;
+      process.env.MODEL_AUDITOR = auditor;
+      process.env.MODEL_ADJUDICATOR = adjudicator;
+      process.env.LOCAL_MODEL_ENDPOINT = 'http://localhost:11434/v1';
+      process.env.LOCAL_MODEL_NAME = 'qwen3:8b';
+      jest.spyOn(console, 'warn').mockImplementation(() => {});
+      const runner = runnerFromEnv();
+      for (const step of steps) {
+        const next = nextModelUp(runner.models.creator);
+        if (step === 'E' && next) runner.escalatePlanner?.(next);
+        if (step === 'E') continue;
+        const { critic } = runner.models;
+        const first = calledIds().length;
+        failThenAnswer();
+        if (step === 'P') await runner.generate('prompt', 'system');
+        if (step === 'C') await runner.critique('prompt', 'system');
+        if (step === 'J') await runner.adjudicate('prompt', 'system');
+        if (step === 'I') await runner.interview('prompt', 'system');
+        const retry = calledIds()[first + 1];
+        // A grader's retry is never the planner; the adjudicator's never the critic.
+        if (step !== 'P') expect(retry).not.toBe(runner.models.creator);
+        if (step === 'J') expect(retry).not.toBe(critic);
+        expect(runner.models.creator).not.toBe(runner.models.adjudicator);
+      }
+      return runner.models.creator;
+    }
+
+    it.each([
+      'S04: gemini-3.8-flash claude-sonnet-5-5 gpt-6.1-sol | GEMINI OPENAI | PEJ',
+      'S08: qwen3:8b claude-sonnet-5-5 gpt-6.1-sol | GEMINI OPENAI | PEJ',
+      'S11: gpt-6.1-sol claude-sonnet-5-5 gemini-3.1-pro-preview | GEMINI OPENAI | PEC',
+      'S11: gpt-6.1-sol claude-sonnet-5-5 gemini-3.1-pro-preview | GEMINI OPENAI | PEI',
+      'S17: claude-haiku-4-5 claude-sonnet-5-5 gpt-6.1-sol | OPENAI | EJ',
+      'S17: claude-haiku-4-5 claude-sonnet-5-5 gpt-6.1-sol | OPENAI | EEJ',
+      'S20: claude-haiku-4-5 claude-sonnet-5-5 gemini-3.8-flash | GEMINI | EJ',
+      'S09: mistral/x claude-haiku-4-5 claude-sonnet-5-5 | MISTRAL | P',
+      'S12: claude-sonnet-5-5 gemini-3.1-pro-preview claude-sonnet-5-5 | GEMINI | PE',
+    ])('%s keeps every role on its own model', async (row) => {
+      const [roles, names, steps] = row.slice(5).split(' | ');
+      Object.assign(process.env, keys(names));
+
+      await expect(play(roles, steps)).resolves.toBeDefined();
+    });
+
+    it.each([
+      'past the spare of the adjudicator: claude-haiku-4-5 gemini-3.8-flash gpt-6.1-sol | GEMINI OPENAI | claude-sonnet-5-5',
+      'past that spare and the critic (S17): claude-haiku-4-5 claude-sonnet-5-5 gpt-6.1-sol | OPENAI | claude-opus-4-6',
+      'nowhere when no allowed model is higher: gemini-3.8-flash claude-sonnet-5-5 claude-sonnet-5-5 | GEMINI | gemini-3.8-flash',
+    ])('moves the planner up %s', async (row) => {
+      const [roles, names, planner] = row.split(': ')[1].split(' | ');
+      Object.assign(process.env, keys(names));
+
+      expect(await play(roles, 'E')).toBe(planner);
+      const stayed = (console.warn as jest.Mock).mock.calls.some(([text]) =>
+        text.includes(`the planner stays on ${planner}`)
+      );
+      expect(stayed).toBe(roles.startsWith(planner));
+      const up = nextModelUp(roles.split(' ')[0]) ?? '';
+      const target = runnerFromEnv().escalationTarget?.(up);
+      expect(target).toBe(roles.startsWith(planner) ? undefined : planner);
+    });
+
+    it.each([
+      ['PEPE', 'claude-opus-5-5'],
+      ['PEPEPE', 'claude-haiku-4-5'],
+    ])(
+      'S04 %s: never moves the planner back onto a model that failed',
+      async (steps, planner) => {
+        Object.assign(process.env, keys('GEMINI OPENAI'));
+        const roles = 'gemini-3.8-flash claude-sonnet-5-5 gpt-6.1-sol';
+
+        expect(await play(roles, steps)).toBe(planner);
+        // When every higher model failed or is held, the planner stays and says so.
+        const stayed = (console.warn as jest.Mock).mock.calls.some(([text]) =>
+          text.includes(`the planner stays on ${planner}`)
+        );
+        expect(stayed).toBe(steps === 'PEPEPE');
+      }
+    );
+
+    it('gives the planner no spare when the only other model is the adjudicator (S16)', async () => {
+      Object.assign(process.env, keys('GROQ'), {
+        GROQ_BASE_URL: 'http://groq.example/v1',
+        GROQ_CAN_CRITIQUE: '1',
+      });
+
+      const run = play('mistral/x groq/y groq/z', 'P');
+
+      await expect(run).rejects.toThrow('down');
+    });
+  });
+});

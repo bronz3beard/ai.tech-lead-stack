@@ -4,7 +4,8 @@ import {
   resumeReflexion,
   runReflexion,
 } from '../engine';
-import { Answers, ReflexionStateV2, Interview } from '../schema';
+import { unknownCostNote } from '../pricing';
+import { Answers, Critique, ReflexionStateV2, Interview } from '../schema';
 
 function createMockRunner(
   generateResponse = 'plan',
@@ -38,6 +39,114 @@ function createMockRunner(
 }
 
 describe('engine v2', () => {
+  describe('a cost limit with a model that has no price', () => {
+    const unpriced = () => ({
+      ...createMockRunner(),
+      unpricedRoleModels: () => ['mistral/x', 'groq/y'],
+    });
+    const refusal =
+      'The cost limit cannot be kept: no price is known for mistral/x, groq/y. Remove the cost limit, or use models that have a price.';
+
+    it('refuses to start, before any model is called', async () => {
+      const runner = unpriced();
+      const cfg: ReflexionConfig = { brief: 't', budget: { maxCostUsd: 1 } };
+
+      await expect(runReflexion(runner, cfg)).rejects.toThrow(refusal);
+      await expect(
+        resumeReflexion(runner, {} as ReflexionStateV2, {} as Answers, cfg)
+      ).rejects.toThrow(refusal);
+      expect(runner.generate).not.toHaveBeenCalled();
+    });
+
+    it('names the unpriced models in the result and in the saved state', async () => {
+      const usage = { tokens: 10, costUsd: 0, unpricedModels: ['mistral/x'] };
+      const none = undefined;
+      const runner = createMockRunner('plan', none, none, none, usage);
+      const save = jest.fn();
+      const stateStore = { save, load: jest.fn() };
+
+      const res = await runReflexion(runner, { brief: 't', stateStore });
+
+      expect(res.usage?.unpricedModels).toEqual(['mistral/x']);
+      expect(save.mock.lastCall[0].usage.unpricedModels).toEqual(['mistral/x']);
+      expect(unknownCostNote(res.usage)).toBe(
+        'Cost unknown: no price is known for mistral/x. The recorded $0.0000 covers the other models only.'
+      );
+      expect(
+        unknownCostNote({ costUsd: 1, unpricedModels: [] })
+      ).toBeUndefined();
+    });
+
+    it('keeps the models an earlier session had no price for', async () => {
+      const usage = { tokens: 10, costUsd: 0, unpricedModels: ['groq/y'] };
+      const none = undefined;
+      const runner = createMockRunner('plan', none, none, none, usage);
+      const save = jest.fn();
+      const earlier = {
+        critiques: [],
+        usage: { unpricedModels: ['mistral/x'] },
+      } as unknown as ReflexionStateV2;
+
+      await runReflexion(
+        runner,
+        { brief: 't', stateStore: { save, load: jest.fn() } },
+        undefined,
+        earlier
+      );
+
+      const saved = save.mock.lastCall[0].usage.unpricedModels;
+      expect(saved).toEqual(['mistral/x', 'groq/y']);
+    });
+
+    it('runs when there is no cost limit', async () => {
+      const cfg: ReflexionConfig = { brief: 't', mode: 'auto' };
+
+      expect((await runReflexion(unpriced(), cfg)).stopReason).toBe('passed');
+    });
+  });
+
+  describe('moving the planner up after a stalled round', () => {
+    const run = async (extra: Partial<ReflexionRunner>) => {
+      const stalled = { passed: false, score: 3, actionableFix: 'x' };
+      const runner: ReflexionRunner = {
+        ...createMockRunner('plan', stalled as Critique),
+        models: { creator: 'claude-haiku-4-5', critic: 'c', adjudicator: 'c' },
+        escalatePlanner: jest.fn(),
+        ...extra,
+      };
+      const events: string[] = [];
+      const cfg = { brief: 't', autoEscalate: true, maxRevisions: 3 };
+      await runReflexion(runner, { ...cfg, mode: 'auto' }, (e) => {
+        if (e.phase === 'escalate') events.push(`${e.from} -> ${e.to}`);
+      });
+      return { events, moved: runner.escalatePlanner };
+    };
+
+    it('a runner that names no target sends the event as before', async () => {
+      const { events, moved } = await run({});
+
+      expect(events).toEqual(['claude-haiku-4-5 -> claude-sonnet-4-6']);
+      expect(moved).toHaveBeenCalledWith('claude-sonnet-4-6');
+    });
+
+    it('sends no event when the runner says the planner stays', async () => {
+      const { events, moved } = await run({
+        escalationTarget: () => undefined,
+      });
+
+      expect(events).toEqual([]);
+      expect(moved).not.toHaveBeenCalled();
+    });
+
+    it('names the model the planner really moves to', async () => {
+      const escalationTarget = () => 'claude-opus-4-6';
+      const { events, moved } = await run({ escalationTarget });
+
+      expect(events).toEqual(['claude-haiku-4-5 -> claude-opus-4-6']);
+      expect(moved).toHaveBeenCalledWith('claude-opus-4-6');
+    });
+  });
+
   it('legacy auto mode works like v1', async () => {
     const runner = createMockRunner();
     const cfg: ReflexionConfig = { brief: 'test', mode: 'auto' };

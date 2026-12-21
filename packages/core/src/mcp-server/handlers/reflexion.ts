@@ -3,6 +3,10 @@ import {
   resumeReflexion,
   runReflexion,
 } from '../../lib/ai/reflexion/engine.js';
+import {
+  assertCostLimitUsable,
+  unknownCostNote,
+} from '../../lib/ai/reflexion/pricing.js';
 import { runnerFromEnv } from '../../lib/ai/reflexion/providers-env.js';
 import { FileStateStore } from '../../lib/ai/reflexion/state-store.js';
 import {
@@ -119,6 +123,7 @@ export class ReflexionHandlers {
         extra = `\nRun is finished. Final verdict: ${state.stopReason}. \nTo get the final IDE Prompt, you can call reflexion_resume with { directive: "approve" } or read the state file directly.`;
       }
 
+      const costNote = unknownCostNote(state.usage);
       const score =
         state.critiques.length > 0
           ? state.critiques[state.critiques.length - 1].score
@@ -128,7 +133,7 @@ export class ReflexionHandlers {
         content: [
           {
             type: 'text',
-            text: `Run ID: ${state.runId}\nPhase: ${state.phase}\nRevision: ${state.revision}\nLast Score: ${score}${extra}`,
+            text: `Run ID: ${state.runId}\nPhase: ${state.phase}\nRevision: ${state.revision}\nLast Score: ${score}${costNote ? `\n${costNote}` : ''}${extra}`,
           },
         ],
       };
@@ -188,6 +193,8 @@ export class ReflexionHandlers {
 
     try {
       const runner = runnerFromEnv();
+      // Checked here too: the run below is not awaited, so its error is not returned.
+      assertCostLimitUsable(budget?.maxCostUsd, runner.unpricedRoleModels?.());
       const projectName =
         typeof args.projectName === 'string' ? args.projectName : undefined;
       const stateStore = new FileStateStore('.reflexion-out');

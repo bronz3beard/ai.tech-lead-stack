@@ -10,7 +10,12 @@ import {
 } from '../context-pruning';
 
 import { MODELS } from '../constants';
-import { createModel, providerOf } from '../model-registry';
+import {
+  createModel,
+  isLocalModel,
+  providerOf,
+  vendorModel,
+} from '../model-registry';
 import {
   assertDistinctModels,
   buildRoleModel,
@@ -21,7 +26,7 @@ import {
 } from '../model-resolver';
 import { assertCanCritique } from '../model-capabilities';
 import type { ReflexionRunner } from './engine';
-import { nextModelUp } from '../routing-policy';
+import { ladderForSlot, nextModelUp } from '../routing-policy';
 import { PRICE_PER_MTOK } from './pricing';
 import { CritiqueSchema, InterviewSchema } from './schema';
 
@@ -78,8 +83,23 @@ export function buildRunner(
   fallbackPlanner?: LanguageModel,
   fallbackPlannerId?: string,
   summarizer?: LanguageModel,
-  summarizerId?: string
+  summarizerId?: string,
+  /** The id of `fallbackCritic`. The web runner passes none and keeps its fixed one. */
+  {
+    fallbackCriticId,
+    fallbackAdjudicator,
+  }: {
+    fallbackCriticId?: string;
+    /** The adjudicator's own spare, or null for none. */
+    fallbackAdjudicator?: { id: string; model: LanguageModel } | null;
+  } = {}
 ): ReflexionRunner {
+  const spareCriticId = fallbackCriticId ?? MODELS.GEMINI_FALLBACK_CRITIC;
+  // The web runner passes none: its adjudicator reuses the spare critic.
+  const spareAdjudicator =
+    fallbackAdjudicator === undefined
+      ? fallbackCritic && { id: spareCriticId, model: fallbackCritic }
+      : fallbackAdjudicator;
   let currentCreator = creator;
   let accumulatedTokens = 0;
   let accumulatedPromptTokens = 0;
@@ -96,17 +116,6 @@ export function buildRunner(
     if (!usage) return;
     accumulatedTokens += usage.totalTokens || 0;
 
-    const pricing = PRICE_PER_MTOK[modelId];
-    if (!pricing) {
-      if (!warnedAboutCost.has(modelId)) {
-        console.warn(
-          `reflexion: cost tracking not available for provider ${modelId}; cost contribution will be 0.`
-        );
-        warnedAboutCost.add(modelId);
-      }
-      return;
-    }
-
     const usageFallback = usage as {
       promptTokens?: number;
       completionTokens?: number;
@@ -118,6 +127,18 @@ export function buildRunner(
 
     accumulatedPromptTokens += rawInputTokens;
     accumulatedCompletionTokens += outputTokens;
+
+    // Tokens are counted above for every model; only the cost can be unknown.
+    const pricing = PRICE_PER_MTOK[modelId];
+    if (!pricing) {
+      if (!warnedAboutCost.has(modelId)) {
+        console.warn(
+          `reflexion: cost tracking not available for provider ${modelId}; its cost is unknown and is left out of the total.`
+        );
+        warnedAboutCost.add(modelId);
+      }
+      return;
+    }
 
     const providerMetadata = (usage as any).providerMetadata;
     const anthropicRead = Number(
@@ -266,7 +287,7 @@ export function buildRunner(
         if (isHardApiFailure(error) && fallbackCritic) {
           degraded = true;
           let safeCriticModel = fallbackCritic;
-          let safeCriticId: string = MODELS.GEMINI_FALLBACK_CRITIC;
+          let safeCriticId: string = spareCriticId;
 
           try {
             assertDistinctModels(
@@ -309,10 +330,10 @@ export function buildRunner(
         addUsage(usage, models.adjudicator);
         return text.trim();
       } catch (error) {
-        if (isHardApiFailure(error) && fallbackCritic) {
+        if (isHardApiFailure(error) && spareAdjudicator) {
           degraded = true;
-          let safeCriticModel = fallbackCritic;
-          let safeCriticId: string = MODELS.GEMINI_FALLBACK_CRITIC;
+          let safeCriticModel = spareAdjudicator.model;
+          let safeCriticId: string = spareAdjudicator.id;
 
           try {
             assertDistinctModels(
@@ -358,7 +379,7 @@ export function buildRunner(
         if (isHardApiFailure(error) && fallbackCritic) {
           degraded = true;
           let safeCriticModel = fallbackCritic;
-          let safeCriticId: string = MODELS.GEMINI_FALLBACK_CRITIC;
+          let safeCriticId: string = spareCriticId;
 
           try {
             assertDistinctModels(
@@ -418,6 +439,7 @@ export function buildRunner(
         cachedReadTokens: accumulatedCacheReadTokens,
         cacheWriteTokens: accumulatedCacheWriteTokens,
         estimatedCacheSavingsUsd: Number(totalCacheSavingsUsd.toFixed(6)),
+        unpricedModels: [...warnedAboutCost],
       };
     },
     escalatePlanner(newModelId: string) {
@@ -441,75 +463,141 @@ export function buildRunner(
  * The reflexion loop uses planner (creator), auditor (critic) and adjudicator;
  * the `implementer` responsibility is used by the sandbox/write path, not here.
  */
-export function runnerFromEnv(ctx: ResolveCtx = {}): ReflexionRunner {
+export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
+  // Local runs accept `vendor/model` ids; the web app's runner never sets this.
+  const opts = { anyVendor: true };
+  const ctx: ResolveCtx = { ...base, ...opts };
   const planner = buildRoleModel(toResponsibility('creator'), ctx);
   let auditor = buildRoleModel(toResponsibility('critic'), ctx);
   const adjudicator = buildRoleModel(toResponsibility('adjudicator'), ctx);
 
   assertDistinct(planner.id, auditor.id);
 
-  // Fallback critic stays a fixed, cheap Gemini model, used only on hard critic
-  // failure. Build it best-effort so an all-Anthropic config without a Gemini key
-  // doesn't fail at setup.
-  let fallbackCritic: LanguageModel | undefined;
-  try {
-    fallbackCritic = createModel(
-      MODELS.GEMINI_FALLBACK_CRITIC,
-      keyFor('gemini', ctx)
-    );
-  } catch {
-    fallbackCritic = undefined;
-  }
+  // Spare models, used only when a model's API fails outright. They come from
+  // the user's own setup: the role models and the other known models on the
+  // same keys. A key with no model configured is never used.
+  const built = new Map<string, LanguageModel>();
+  const build = (id: string) => {
+    const model =
+      built.get(id) ??
+      createModel(id, keyFor(slotForModel(id, opts), ctx), opts);
+    built.set(id, model);
+    return model;
+  };
+  // The local model has no API key of its own and no ladder.
+  const keyOf = (id: string) =>
+    isLocalModel(id) ? 'local' : slotForModel(id, opts);
+  const spares = [adjudicator.id, auditor.id, planner.id].flatMap((id) => [
+    id,
+    ...(isLocalModel(id) ? [] : ladderForSlot(slotForModel(id, opts))),
+  ]);
+  /**
+   * The first spare on another key than the failing model, best-effort. Never
+   * the planner, the critic or a model in `taken` (another role's spare).
+   */
+  const spareFor = (
+    failing: string,
+    taken: (string | undefined)[] = [],
+    check?: (id: string) => void
+  ) => {
+    for (const id of spares) {
+      if ([planner.id, auditor.id, ...taken].includes(id)) continue;
+      if (keyOf(id) === keyOf(failing)) continue;
+      try {
+        check?.(id);
+        return { id, model: build(id) };
+      } catch {
+        continue;
+      }
+    }
+    return undefined;
+  };
+  const canCritique = (id: string) => assertCanCritique(id, opts);
+  let fallbackCritic = spareFor(auditor.id, [], canCritique);
 
   // Capability guard: Ensure the selected auditor supports structured output.
   let degraded = false;
   try {
-    assertCanCritique(auditor.id);
+    assertCanCritique(auditor.id, opts);
   } catch (err) {
-    if (fallbackCritic) {
+    // A vendor/model critic the user has not accepted is refused, never swapped.
+    if (fallbackCritic && !vendorModel(auditor.id, opts)) {
       console.warn(
         `reflexion: Auditor ${auditor.id} lacks structured output capability. Falling back to degraded critic.`
       );
-      auditor = { id: MODELS.GEMINI_FALLBACK_CRITIC, model: fallbackCritic };
+      auditor = fallbackCritic;
+      // The swapped-in critic needs a spare of its own, not itself.
+      fallbackCritic = spareFor(auditor.id, [], canCritique);
       degraded = true;
     } else {
       throw err;
     }
   }
 
-  const plannerSlot = slotForModel(planner.id);
-  let fallbackPlanner: LanguageModel | undefined;
-  let fallbackPlannerId: string | undefined;
-  const candidatePlanners = [
-    { id: 'claude-haiku-4-5', slot: 'anthropic' as const },
-    { id: MODELS.GEMINI, slot: 'gemini' as const },
-    { id: MODELS.OPENAI, slot: 'openai' as const },
-  ];
-
-  for (const { id, slot } of candidatePlanners) {
-    if (slot === plannerSlot) continue;
-    try {
-      assertDistinct(id, auditor.id);
-      fallbackPlanner = createModel(id, keyFor(slot, ctx));
-      fallbackPlannerId = id;
-      break;
-    } catch {
-      continue;
-    }
-  }
+  // The spare planner is never a spare grader, and never the adjudicator.
+  const taken = [fallbackCritic?.id, adjudicator.id];
+  const fallbackPlanner = spareFor(planner.id, taken);
+  const fallbackAdjudicator = spareFor(adjudicator.id, [fallbackPlanner?.id]);
 
   const runner = buildRunner(
     planner.model,
     auditor.model,
     adjudicator.model,
     { creator: planner.id, critic: auditor.id, adjudicator: adjudicator.id },
-    fallbackCritic,
-    (id: string) => createModel(id, keyFor(slotForModel(id), ctx)),
-    fallbackPlanner,
-    fallbackPlannerId,
-    fallbackCritic || planner.model, // Use fallbackCritic (Flash) as summarizer, fallback to planner if not available
-    fallbackCritic ? MODELS.GEMINI_FALLBACK_CRITIC : planner.id
+    fallbackCritic?.model,
+    build,
+    fallbackPlanner?.model,
+    fallbackPlanner?.id,
+    // The spare critic also summarises the history; else the planner does.
+    (fallbackCritic ?? planner).model,
+    (fallbackCritic ?? planner).id,
+    {
+      fallbackCriticId: fallbackCritic?.id,
+      fallbackAdjudicator: fallbackAdjudicator ?? null,
+    }
   );
+
+  // Only this runner refuses a cost limit it cannot keep; the web runner never
+  // does. Every model it built can be called: the roles and all their spares.
+  runner.unpricedRoleModels = () =>
+    [...new Set([...Object.values(runner.models), ...built.keys()])].filter(
+      (id) => !isLocalModel(id) && !PRICE_PER_MTOK[id]
+    );
+
+  // A model on your own computer costs nothing: its cost is not unknown. Done
+  // here, not in buildRunner: the web runner must not read LOCAL_MODEL_*.
+  const usageOf = runner.getUsage;
+  runner.getUsage = () => {
+    const usage = usageOf();
+    const unpriced = usage.unpricedModels?.filter((id) => !isLocalModel(id));
+    return { ...usage, unpricedModels: unpriced };
+  };
+
+  // Moving the planner up must not undo the rules above: it goes to the first
+  // model, from `id` upwards, that is not another role's model or a spare.
+  const moveUp = runner.escalatePlanner;
+  const held = [auditor.id, adjudicator.id, fallbackCritic?.id];
+  held.push(fallbackPlanner?.id, fallbackAdjudicator?.id);
+  // A planner model that failed in this run is not moved back up to.
+  const generate = runner.generate;
+  runner.generate = async (prompt, system) => {
+    const before = runner.models.creator;
+    const text = await generate(prompt, system);
+    if (runner.models.creator !== before) held.push(before);
+    return text;
+  };
+  runner.escalationTarget = (id) => {
+    let target: string | null = id;
+    while (target && held.includes(target)) target = nextModelUp(target);
+    if (target) return target;
+    console.warn(
+      `reflexion: the planner stays on ${runner.models.creator}: every model from ${id} upwards is another role's model or a spare of this run.`
+    );
+  };
+  runner.escalatePlanner = (id) => {
+    const target = runner.escalationTarget?.(id);
+    if (target) moveUp?.(target);
+  };
 
   // If we already fell back during setup due to capabilities, mark the runner as degraded.
   if (degraded) {

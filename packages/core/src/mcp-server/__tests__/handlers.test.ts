@@ -6,6 +6,8 @@ import { AlignmentService } from '../../lib/skills/alignment-service';
 import { runnerFromEnv } from '../../lib/ai/reflexion/providers-env';
 import { runReflexion, type StepEvent } from '../../lib/ai/reflexion/engine';
 import { mcpEventClient } from '../event-client';
+import { FileStateStore } from '../../lib/ai/reflexion/state-store';
+import type { ReflexionStateV2 } from '../../lib/ai/reflexion/schema';
 
 jest.mock('../telemetry');
 jest.mock('../../lib/skills/fs-service');
@@ -75,6 +77,36 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
     expect(runnerFromEnv).toHaveBeenCalledWith();
     const callResult = (runnerFromEnv as jest.Mock).mock.results[0].value;
     expect(callResult.models.creator).toBe('claude-opus-4-6');
+  });
+
+  it('refuses a cost limit when a model has no price, and starts nothing', async () => {
+    process.env.MODEL_PLANNER = 'mistral/x';
+    process.env.MISTRAL_BASE_URL = 'http://mistral.example/v1';
+    process.env.MISTRAL_API_KEY = 'test-key';
+
+    const res = await newHandlers().handleReflexionLoop({
+      brief: 'Implement a new feature in the codebase',
+      budget: { maxCostUsd: 1 },
+    });
+
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toContain('no price is known for mistral/x');
+    expect(runReflexion).not.toHaveBeenCalled();
+  });
+
+  it('reflexion_status says the cost is unknown for a run with unpriced models', async () => {
+    const usage = { totalTokens: 9, costUsd: 0, unpricedModels: ['mistral/x'] };
+    const state = { runId: 'r', phase: 'CRITIQUE', revision: 0, critiques: [] };
+    jest.spyOn(FileStateStore.prototype, 'load').mockResolvedValueOnce({
+      ...state,
+      usage,
+    } as unknown as ReflexionStateV2);
+
+    const res = await newHandlers().handleReflexionStatus({ runId: 'r' });
+
+    expect(res.content[0].text).toContain(
+      'Cost unknown: no price is known for mistral/x.'
+    );
   });
 
   it('labels each step with the project name it was given', async () => {

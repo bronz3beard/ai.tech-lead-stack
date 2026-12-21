@@ -67,6 +67,73 @@ describe('providers v2', () => {
     spy.mockRestore();
   });
 
+  it('does not name unpriced role models itself: only the local runner refuses a cost limit', () => {
+    const mockModel = {} as aiModule.LanguageModel;
+    const runner = buildRunner(mockModel, mockModel, mockModel, {
+      creator: 'mistral/x',
+      critic: 'claude-sonnet-4-6',
+      adjudicator: 'groq/z',
+    });
+
+    expect(runner.unpricedRoleModels).toBeUndefined();
+  });
+
+  it('reports an unpriced model as an unknown cost, never as a cost of 0', async () => {
+    const reply = {
+      text: 'text',
+      usage: { promptTokens: 5, completionTokens: 5, totalTokens: 10 },
+    };
+    (aiModule.generateText as jest.Mock)
+      .mockResolvedValueOnce(reply)
+      .mockResolvedValueOnce(reply);
+    const spy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const mockModel = {} as aiModule.LanguageModel;
+    const runner = buildRunner(mockModel, mockModel, mockModel, {
+      creator: 'mistral/x',
+      critic: 'claude-sonnet-4-6',
+      adjudicator: 'claude-sonnet-4-6',
+    });
+
+    expect(runner.getUsage().unpricedModels).toEqual([]);
+    await runner.generate('prompt', 'system');
+    await runner.adjudicate('prompt', 'system');
+
+    expect(runner.getUsage().unpricedModels).toEqual(['mistral/x']);
+    // Only the cost is unknown: the tokens of the unpriced call are counted.
+    expect(runner.getUsage().promptTokens).toBe(10);
+    expect(runner.getUsage().completionTokens).toBe(10);
+    expect(spy).toHaveBeenCalledWith(expect.stringContaining('is unknown'));
+    expect(spy).not.toHaveBeenCalledWith(expect.stringContaining('will be 0'));
+    spy.mockRestore();
+  });
+
+  it('on a hard critic failure uses the spare critic it was given, not a fixed one', async () => {
+    (aiModule.generateText as jest.Mock)
+      .mockRejectedValueOnce(Object.assign(new Error('down'), { status: 503 }))
+      .mockResolvedValueOnce({
+        output: { score: 9 },
+        usage: {
+          promptTokens: 1000,
+          completionTokens: 1000,
+          totalTokens: 2000,
+        },
+      });
+    const mockModel = {} as aiModule.LanguageModel;
+    const spare = { id: 'spare' } as unknown as aiModule.LanguageModel;
+    const models = { creator: 'a', critic: 'b', adjudicator: 'b' };
+    const none = undefined;
+    const runner = buildRunner(
+      ...([mockModel, mockModel, mockModel, models, spare] as const),
+      ...([none, none, none, none, none] as const),
+      { fallbackCriticId: 'claude-sonnet-4-6' }
+    );
+
+    await runner.critique('prompt', 'system');
+
+    // Priced as the spare it was given (3 + 4 per million), not as Gemini Pro.
+    expect(runner.getUsage().costUsd).toBeCloseTo(0.007, 6);
+  });
+
   it('buildRunner computes correct costUsd using deterministic fixture rates', async () => {
     // mock generate with gemini-3.6-flash (creator): 1,000 prompt (1.0/M), 2,000 completion (2.0/M) = $0.001 + $0.004 = $0.005
     (aiModule.generateText as jest.Mock)
