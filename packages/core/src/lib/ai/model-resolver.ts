@@ -31,11 +31,19 @@ import type { Project, User } from '@prisma/client';
 import type { LanguageModel } from 'ai';
 
 import { MODELS } from './constants';
-import { catalogEntry, createModel, providerOf } from './model-registry';
+import {
+  catalogEntry,
+  createModel,
+  providerOf,
+  vendorModel,
+  type ModelOptions,
+} from './model-registry';
 
 export type Responsibility =
   'planner' | 'implementer' | 'auditor' | 'adjudicator';
 export type KeySlot = 'anthropic' | 'gemini' | 'openai' | 'jules';
+/** Where a `vendor/model` id's key comes from: `<PROVIDER>_API_KEY` in `.env`. */
+export type VendorSlot = `vendor:${string}`;
 
 /** Adapter mapping legacy Reflexion vocabulary to the unified Responsibility taxonomy */
 export function toResponsibility(
@@ -56,6 +64,8 @@ export interface ResolveCtx {
    * Env model settings, env API keys and env redirects are for local runs only.
    */
   userConfigOnly?: boolean;
+  /** Set by the local runner only: accept `vendor/model` ids. Never the web app. */
+  anyVendor?: boolean;
 }
 
 /** Env vars checked per role, in order. Legacy names kept for back-compat. */
@@ -200,13 +210,34 @@ const KEY_LABEL: Record<KeySlot, string> = {
   jules: 'Jules',
 };
 
+function isVendorSlot(slot: KeySlot | VendorSlot): slot is VendorSlot {
+  return slot.startsWith('vendor:');
+}
+
+/** A vendor's key comes from the local `.env` only; the web app has no such slot. */
+function vendorKey(slot: VendorSlot, ctx: ResolveCtx): string {
+  const name = `${slot.slice('vendor:'.length)}_API_KEY`;
+  if (!ctx.anyVendor || ctx.userConfigOnly) {
+    throw new Error(`${name} is read on local runs only.`);
+  }
+  const key = process.env[name]?.trim();
+  if (key) return key;
+  throw new Error(
+    `No API key for this model's vendor. Set ${name} in your .env.`
+  );
+}
+
 /**
  * Resolve the API key for a given key slot, preferring the user's stored key.
  * With `userConfigOnly` (the web app) only the stored key counts.
  */
-export function keyFor(slot: KeySlot, ctx: ResolveCtx = {}): string {
+export function keyFor(
+  slot: KeySlot | VendorSlot,
+  ctx: ResolveCtx = {}
+): string {
   const { user, decrypt } = ctx;
 
+  if (isVendorSlot(slot)) return vendorKey(slot, ctx);
   if (ctx.userConfigOnly) {
     const key = decryptStored(user?.[STORED_KEY[slot]], decrypt);
     if (key) return key;
@@ -261,9 +292,19 @@ export function keyFor(slot: KeySlot, ctx: ResolveCtx = {}): string {
 }
 
 /** Pick the key slot for a model id: catalog first, else infer from provider family. */
-export function slotForModel(id: string): KeySlot {
+export function slotForModel(id: string): KeySlot;
+export function slotForModel(
+  id: string,
+  opts: ModelOptions
+): KeySlot | VendorSlot;
+export function slotForModel(
+  id: string,
+  opts: ModelOptions = {}
+): KeySlot | VendorSlot {
   const entry = catalogEntry(id);
   if (entry) return entry.keySlot;
+  const vendor = vendorModel(id, opts);
+  if (vendor) return `vendor:${vendor.env}`;
   const family = providerOf(id); // throws on unknown ids — surfaces bad config early
   return family === 'anthropic'
     ? 'anthropic'

@@ -23,6 +23,12 @@ routing).
   `REFLEXION_CRITIC_MODEL`, `CODE_AUDIT_MODEL`, `REFLEXION_ADJUDICATOR_MODEL`)
   choose the models, else `System Default`, and the `*_API_KEY` variables supply
   the keys.
+- **Any other vendor, local runs only.** For a vendor with an OpenAI-compatible
+  API, write the model as `vendor/model`, for example
+  `MODEL_PLANNER="mistral/mistral-large-latest"`. The vendor name in capitals
+  starts two settings in your `.env`: `MISTRAL_BASE_URL` (the vendor's API
+  address) and `MISTRAL_API_KEY`. A `-` in the name becomes `_`. The web app
+  does not accept these ids.
 
 ## Local Execution Tier
 

@@ -1,4 +1,7 @@
+import type { User } from '@prisma/client';
+
 import { createModel, providerOf } from '../model-registry';
+import { keyFor, slotForModel } from '../model-resolver';
 
 const UNKNOWN =
   'model-registry: cannot infer a provider for model id "mistral/x"';
@@ -58,6 +61,30 @@ describe('any vendor (local runs only)', () => {
       createModel('mistral/x', 'k', { ...web, anyVendor: true })
     ).toThrow(UNKNOWN);
     expect(() => providerOf('mistral/x')).toThrow(UNKNOWN);
+    expect(reads.filter((name) => name.startsWith('MISTRAL_'))).toEqual([]);
+  });
+
+  it('slotForModel and keyFor read <PROVIDER>_API_KEY for a vendor/model id', () => {
+    const slot = slotForModel('mistral/x', { anyVendor: true });
+
+    expect(slot).toBe('vendor:MISTRAL');
+    expect(keyFor(slot, { anyVendor: true })).toBe('mistral-test-key');
+    expect(() => keyFor(slot, {})).toThrow('local runs only');
+    delete process.env.MISTRAL_API_KEY;
+    expect(() => keyFor(slot, { anyVendor: true })).toThrow(
+      'Set MISTRAL_API_KEY'
+    );
+  });
+
+  it('the web path (slot, key, model) refuses a vendor/model id as today', () => {
+    // Replays initializeModel in the web app's api/chat/utils.ts.
+    const webCall = () => {
+      const slot = slotForModel('mistral/x');
+      const key = keyFor(slot, { user: {} as User, userConfigOnly: true });
+      return createModel('mistral/x', key, { userConfigOnly: true });
+    };
+
+    expect(webCall).toThrow(UNKNOWN);
     expect(reads.filter((name) => name.startsWith('MISTRAL_'))).toEqual([]);
   });
 });
