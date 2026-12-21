@@ -732,15 +732,24 @@ export async function resumeReflexion(
     return q?.target === 'plan';
   });
 
-  // A cost limit set by an answer is checked like one set at the start: before
-  // anything is saved or any model is called.
-  const limit = loopAnswers.find(
-    (d) =>
-      state.interview?.questions.find((q) => q.id === d.id)?.ref ===
-      'maxCostUsd'
-  );
+  // What the loop answers ask for; a later answer to the same setting wins.
+  const patch: any = {};
+  for (const ans of loopAnswers) {
+    const q = state.interview?.questions.find((q) => q.id === ans.id);
+    if (q && q.ref) {
+      try {
+        patch[q.ref] = JSON.parse(ans.answer);
+      } catch {
+        patch[q.ref] = ans.answer;
+      }
+    }
+  }
+  // A cost limit set by a valid answer is checked like one set at the start:
+  // before anything is saved or any model is called. Answers that are not
+  // valid are refused below, as before.
+  const asked = LoopParamsPatchSchema.safeParse(patch);
   assertCostLimitUsable(
-    Number(limit?.answer) || undefined,
+    asked.success ? asked.data.maxCostUsd : undefined,
     runner.unpricedRoleModels?.()
   );
 
@@ -748,18 +757,6 @@ export async function resumeReflexion(
     state.phase = 'TUNING_LOOP';
     state.criticDegraded = runner.wasDegraded() || !!state.criticDegraded;
     if (cfg.stateStore) await cfg.stateStore.save(state);
-
-    const patch: any = {};
-    for (const ans of loopAnswers) {
-      const q = state.interview?.questions.find((q) => q.id === ans.id);
-      if (q && q.ref) {
-        try {
-          patch[q.ref] = JSON.parse(ans.answer);
-        } catch {
-          patch[q.ref] = ans.answer;
-        }
-      }
-    }
 
     // Validates that it only contains known LoopParams keys
     const validPatch = LoopParamsPatchSchema.parse(patch);

@@ -228,38 +228,59 @@ describe('vendor/model roles', () => {
       expect(runnerFromUser(user).unpricedRoleModels).toBeUndefined();
     });
 
-    it('set by an answer on resume is refused before any call or save', async () => {
+    /** Resumes a parked run of the vendor planner with [question id, answer] pairs. */
+    const resume = (pairs: string[][]) => {
       process.env.MODEL_AUDITOR = 'claude-sonnet-5-5';
-      const save = jest.fn();
-      const question = { question: 'q', why: 'w' };
-      const state = {
-        runId: 'r',
-        plan: '## Section A',
-        critiques: [],
-        interview: {
-          questions: [
-            { ...question, id: 'q1', target: 'loop', ref: 'maxCostUsd' },
-            { ...question, id: 'q2', target: 'plan', ref: '## Section A' },
-          ],
-        },
-      } as unknown as ReflexionStateV2;
-      const decisions = [
-        { id: 'q1', answer: '0.01' },
-        { id: 'q2', answer: 'new text' },
+      const ask = (id: string, target: string, ref: string) =>
+        ({ id, target, ref, question: 'q', why: 'w' }) as const;
+      const questions = [
+        ask('q1', 'loop', 'maxCostUsd'),
+        ask('q2', 'loop', 'maxCostUsd'),
+        ask('q3', 'plan', '## Section A'),
+        ask('q4', 'loop', 'notASetting'),
       ];
+      const state = { runId: 'r', plan: '## Section A', critiques: [] };
+      const save = jest.fn();
       reply();
+      const run = resumeReflexion(
+        runnerFromEnv(),
+        { ...state, interview: { questions } } as unknown as ReflexionStateV2,
+        {
+          runId: 'r',
+          decisions: pairs.map(([id, answer]) => ({ id, answer })),
+        },
+        { brief: 't', stateStore: { save, load: jest.fn() } }
+      );
+      return { run, save };
+    };
 
-      await expect(
-        resumeReflexion(
-          runnerFromEnv(),
-          state,
-          { runId: 'r', decisions },
-          { brief: 't', stateStore: { save, load: jest.fn() } }
-        )
-      ).rejects.toThrow('no price is known for mistral/x.');
-      expect(generateText).not.toHaveBeenCalled();
-      expect(save).not.toHaveBeenCalled();
-    });
+    it.each([
+      ['one answer', 'q1=0.01 q3=new'],
+      ['the last of two answers', 'q1=0 q2=0.5 q3=new'],
+      ['a question answered twice', 'q1=abc q1=0.5'],
+      ['an answer after an empty one', 'q1=null q2=0.5'],
+    ])(
+      'set on resume by %s is refused before any call or save',
+      async (_, row) => {
+        const { run, save } = resume(
+          row.split(' ').map((pair) => pair.split('='))
+        );
+
+        await expect(run).rejects.toThrow('no price is known for mistral/x.');
+        expect(generateText).not.toHaveBeenCalled();
+        expect(save).not.toHaveBeenCalled();
+      }
+    );
+
+    it.each(['q1=-1', 'q1=Infinity', 'q1=0x10', 'q4=1 q1=0.5'])(
+      'leaves the answers that are not valid (%s) to the usual check',
+      async (row) => {
+        const { run } = resume(row.split(' ').map((pair) => pair.split('=')));
+
+        await expect(run).rejects.not.toThrow('The cost limit cannot be kept');
+        expect(generateText).not.toHaveBeenCalled();
+      }
+    );
 
     it('is refused when a spare model has no price', async () => {
       process.env.MODEL_PLANNER = 'claude-sonnet-5-5';
