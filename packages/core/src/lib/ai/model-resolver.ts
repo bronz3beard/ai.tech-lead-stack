@@ -323,9 +323,8 @@ export function buildRoleModel(
   ctx: ResolveCtx = {}
 ): { id: string; model: LanguageModel } {
   const id = resolveModelId(role, ctx);
-  const model = createModel(id, keyFor(slotForModel(id), ctx), {
-    userConfigOnly: ctx.userConfigOnly,
-  });
+  const opts = { userConfigOnly: ctx.userConfigOnly, anyVendor: ctx.anyVendor };
+  const model = createModel(id, keyFor(slotForModel(id, opts), ctx), opts);
   return { id, model };
 }
 

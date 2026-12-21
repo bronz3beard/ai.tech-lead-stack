@@ -1,4 +1,4 @@
-import { providerOf } from './model-registry';
+import { providerOf, vendorModel, type ModelOptions } from './model-registry';
 
 export interface ModelCapabilities {
   supportsStructuredOutput: boolean;
@@ -41,9 +41,13 @@ const CAPABILITIES_BY_FAMILY: Record<string, Partial<ModelCapabilities>> = {
 /**
  * Returns the capabilities of a given model ID.
  * Falls back to family-level capabilities if the specific ID is not listed.
+ * With `anyVendor` (local runs), a `vendor/model` id gets the defaults below.
  */
-export function getModelCapabilities(modelId: string): ModelCapabilities {
-  const family = providerOf(modelId);
+export function getModelCapabilities(
+  modelId: string,
+  opts: ModelOptions = {}
+): ModelCapabilities {
+  const family = vendorModel(modelId, opts) ? 'vendor' : providerOf(modelId);
   const familyCaps = CAPABILITIES_BY_FAMILY[family] || {};
   const idCaps = CAPABILITIES_BY_ID[modelId] || {};
 

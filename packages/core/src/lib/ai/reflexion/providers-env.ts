@@ -441,7 +441,10 @@ export function buildRunner(
  * The reflexion loop uses planner (creator), auditor (critic) and adjudicator;
  * the `implementer` responsibility is used by the sandbox/write path, not here.
  */
-export function runnerFromEnv(ctx: ResolveCtx = {}): ReflexionRunner {
+export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
+  // Local runs accept `vendor/model` ids; the web app's runner never sets this.
+  const opts = { anyVendor: true };
+  const ctx: ResolveCtx = { ...base, ...opts };
   const planner = buildRoleModel(toResponsibility('creator'), ctx);
   let auditor = buildRoleModel(toResponsibility('critic'), ctx);
   const adjudicator = buildRoleModel(toResponsibility('adjudicator'), ctx);
@@ -477,7 +480,7 @@ export function runnerFromEnv(ctx: ResolveCtx = {}): ReflexionRunner {
     }
   }
 
-  const plannerSlot = slotForModel(planner.id);
+  const plannerSlot = slotForModel(planner.id, opts);
   let fallbackPlanner: LanguageModel | undefined;
   let fallbackPlannerId: string | undefined;
   const candidatePlanners = [
@@ -504,7 +507,7 @@ export function runnerFromEnv(ctx: ResolveCtx = {}): ReflexionRunner {
     adjudicator.model,
     { creator: planner.id, critic: auditor.id, adjudicator: adjudicator.id },
     fallbackCritic,
-    (id: string) => createModel(id, keyFor(slotForModel(id), ctx)),
+    (id: string) => createModel(id, keyFor(slotForModel(id, opts), ctx), opts),
     fallbackPlanner,
     fallbackPlannerId,
     fallbackCritic || planner.model, // Use fallbackCritic (Flash) as summarizer, fallback to planner if not available
