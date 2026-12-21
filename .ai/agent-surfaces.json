@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-21T01:58:29.795Z",
+  "generatedAt": "2026-12-21T02:05:19.027Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -1146,7 +1146,7 @@
       "fetchName": "verification-auditor",
       "skill": "verification-auditor",
       "cost": "~1000 tokens",
-      "costTokens": 1116,
+      "costTokens": 1221,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Internal support logic for verifying local environments and evidence capture. Security, Performance, and Accessibility with \"Extreme Prejudice.\"",

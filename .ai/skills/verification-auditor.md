@@ -98,6 +98,14 @@ verifies the audit phase in an IDE/MCP agent.
 - **On Fail:** Report blocking issues using the "Critique Template" and block
   completion until all high-risk items are resolved.
 
+## 🔁 Independent Review for Critical Fixes
+
+When a fix addresses a high-risk finding (security, data loss, or broken
+accessibility) or a check has failed twice, spawn a fresh reviewer with no
+conversation history to re-examine the change in isolation. The reviewer must
+confirm the fix resolves the root cause without introducing new defects. Record
+reviewer independence and resolution status in the audit report.
+
 ## 📊 Preregistered Benchmarking
 
 - **Preregistration:** Lock evaluation criteria and baselines before execution.
