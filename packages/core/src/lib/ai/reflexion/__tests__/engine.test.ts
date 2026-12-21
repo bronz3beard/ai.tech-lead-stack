@@ -77,6 +77,27 @@ describe('engine v2', () => {
       ).toBeUndefined();
     });
 
+    it('keeps the models an earlier session had no price for', async () => {
+      const usage = { tokens: 10, costUsd: 0, unpricedModels: ['groq/y'] };
+      const none = undefined;
+      const runner = createMockRunner('plan', none, none, none, usage);
+      const save = jest.fn();
+      const earlier = {
+        critiques: [],
+        usage: { unpricedModels: ['mistral/x'] },
+      } as unknown as ReflexionStateV2;
+
+      await runReflexion(
+        runner,
+        { brief: 't', stateStore: { save, load: jest.fn() } },
+        undefined,
+        earlier
+      );
+
+      const saved = save.mock.lastCall[0].usage.unpricedModels;
+      expect(saved).toEqual(['mistral/x', 'groq/y']);
+    });
+
     it('runs when there is no cost limit', async () => {
       const cfg: ReflexionConfig = { brief: 't', mode: 'auto' };
 

@@ -265,6 +265,9 @@ export async function runReflexion(
     phase = newPhase;
     if (cfg.stateStore) {
       const usage = runner.getUsage();
+      // Models an earlier session of this run had no price for stay listed.
+      const earlier = existingState?.usage?.unpricedModels ?? [];
+      const unpriced = [...earlier, ...(usage.unpricedModels ?? [])];
       await cfg.stateStore.save({
         version: 2,
         runId,
@@ -285,7 +288,7 @@ export async function runReflexion(
           cachedReadTokens: usage.cachedReadTokens,
           cacheWriteTokens: usage.cacheWriteTokens,
           estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
-          unpricedModels: usage.unpricedModels,
+          unpricedModels: usage.unpricedModels && [...new Set(unpriced)],
           perPhase: [],
         },
         interview: interviewResult,
