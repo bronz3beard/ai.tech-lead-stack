@@ -103,8 +103,10 @@ const RESERVED_VENDORS = [
  * Local runs only (`anyVendor`): the parts of a `vendor/model` id such as
  * `mistral/mistral-large-latest`, for a vendor that speaks the OpenAI API. Its
  * address and key are `<PROVIDER>_BASE_URL` and `<PROVIDER>_API_KEY` in `.env`.
- * Undefined for the web app, for ids `providerOf` knows, for the local model and
- * for an id with no `/`. Throws for a malformed id or a reserved vendor name.
+ * Undefined for the web app, for the local model, for an id with no `/` and for
+ * Google's `models/...` form. A valid vendor name wins over the known prefixes:
+ * `omniroute/x` is the vendor `omniroute`, not an OpenAI id. Throws for a
+ * malformed id or a reserved vendor name.
  */
 export function vendorModel(
   modelId: string,
@@ -120,13 +122,14 @@ export function vendorModel(
       `model-registry: the toolbox already knows the vendor in "${modelId}". Write the id without the "${match[1]}/" prefix: "${match[2]}".`
     );
   }
-  if (PREFIX_RULES.some(([re]) => re.test(id))) return undefined;
-  if (!match) {
-    throw new Error(
-      `model-registry: "${modelId}" is not a model id this toolbox can use. Write it as vendor/model, for example mistral/mistral-large-latest. The vendor name starts with a letter and holds only letters, digits and "-".`
-    );
+  // `models` is not a vendor: `models/gemini-...` is how Google writes an id.
+  if (match && match[1].toLowerCase() !== 'models') {
+    return { env: match[1].toUpperCase().replace(/-/g, '_'), model: match[2] };
   }
-  return { env: match[1].toUpperCase().replace(/-/g, '_'), model: match[2] };
+  if (PREFIX_RULES.some(([re]) => re.test(id))) return undefined;
+  throw new Error(
+    `model-registry: "${modelId}" is not a model id this toolbox can use. Write it as vendor/model, for example mistral/mistral-large-latest. The vendor name starts with a letter and holds only letters, digits and "-".`
+  );
 }
 
 export type ModelLocation = 'local' | 'cloud' | 'unknown';

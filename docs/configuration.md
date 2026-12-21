@@ -31,7 +31,10 @@ routing).
   does not accept these ids. The vendor name starts with a letter and holds only
   letters, digits and `-`. The names `anthropic`, `openai`, `google`, `gemini`,
   `jules` and `local` are taken: write those models without a prefix
-  (`claude-sonnet-5-5`, not `anthropic/claude-sonnet-5-5`).
+  (`claude-sonnet-5-5`, not `anthropic/claude-sonnet-5-5`). `models` is not a
+  vendor name either: `models/gemini-...` stays a Google id. Any other name
+  before the `/` is the vendor, even one that starts like a known model family:
+  `omniroute/llama-3` goes to `OMNIROUTE_BASE_URL`, not to OpenAI.
 
 ## Local Execution Tier
 

@@ -116,4 +116,42 @@ describe('any vendor (local runs only)', () => {
       expect(() => slotForModel(id)).toThrow('cannot infer');
     }
   );
+
+  it.each([
+    ['omniroute/llama-3', 'OMNIROUTE'],
+    ['o3labs/x', 'O3LABS'],
+    ['gptunnel/x', 'GPTUNNEL'],
+    ['text-gen/x', 'TEXT_GEN'],
+    ['claudeproxy/x', 'CLAUDEPROXY'],
+    ['geminiproxy/x', 'GEMINIPROXY'],
+  ])(
+    'sends %s to its own vendor, though the name starts like a known family',
+    (id, env) => {
+      const local = { anyVendor: true };
+
+      expect(slotForModel(id, local)).toBe(`vendor:${env}`);
+      expect(() => createModel(id, 'k', local)).toThrow(`Set ${env}_BASE_URL`);
+      // The web app still reads the id as on main.
+      expect(slotForModel(id)).not.toMatch(/^vendor:/);
+      expect(slotForModel(id, { ...local, userConfigOnly: true })).toBe(
+        slotForModel(id)
+      );
+    }
+  );
+
+  it('keeps ids with no vendor name, and the Google models/ form, as they were', () => {
+    const local = { anyVendor: true };
+    process.env.LOCAL_MODEL_ENDPOINT = 'http://localhost:11434/v1';
+    process.env.LOCAL_MODEL_NAME = 'omni/local';
+
+    for (const id of ['omni-x', 'o3-mini', 'text-x', 'gpt-6.1-sol']) {
+      expect(slotForModel(id, local)).toBe('openai');
+    }
+    expect(slotForModel('models/gemini-3.8-flash', local)).toBe('gemini');
+    expect(providerOf('models/gemini-3.8-flash', local)).toBe('google');
+    expect(() => slotForModel('models/x', local)).toThrow('vendor/model');
+    // A local model name with a slash still goes to the local endpoint.
+    expect(providerOf('omni/local', local)).toBe('local');
+    expect(slotForModel('omni/local', local)).toBe(slotForModel('omni/local'));
+  });
 });
