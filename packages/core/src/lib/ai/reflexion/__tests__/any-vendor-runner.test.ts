@@ -1,4 +1,5 @@
 import type { User } from '@prisma/client';
+import { generateText } from 'ai';
 
 import { encrypt } from '../../../crypto';
 import { MODELS } from '../../constants';
@@ -9,6 +10,19 @@ import {
 import { createModel } from '../../model-registry';
 import { runnerFromEnv } from '../providers-env';
 import { runnerFromUser } from '../providers-user';
+
+jest.mock('ai', () => ({
+  generateText: jest.fn(),
+  Output: { object: jest.fn() },
+}));
+/** The next call fails outright; the one after it answers. */
+const failThenAnswer = () =>
+  (generateText as jest.Mock)
+    .mockRejectedValueOnce(Object.assign(new Error('down'), { status: 503 }))
+    .mockResolvedValueOnce({ text: 'ok', output: { questions: [] } });
+/** The model id each call so far was sent to. */
+const calledIds = () =>
+  (generateText as jest.Mock).mock.calls.map(([c]) => c.model.modelId);
 
 jest.mock('../../model-registry', () => {
   const actual = jest.requireActual('../../model-registry');
@@ -26,6 +40,7 @@ describe('vendor/model roles', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    (generateText as jest.Mock).mockReset();
     // A fresh environment: no real key or model setting can leak in.
     process.env = {
       NODE_ENV: 'test',
@@ -112,5 +127,33 @@ describe('vendor/model roles', () => {
       MODELS.GEMINI_FALLBACK_CRITIC,
       'claude-haiku-4-5',
     ]);
+  });
+
+  describe('spares for three models on three keys', () => {
+    beforeEach(() => {
+      process.env.MODEL_PLANNER = MODELS.GEMINI;
+      process.env.MODEL_AUDITOR = MODELS.CLAUDE;
+      process.env.MODEL_ADJUDICATOR = MODELS.OPENAI;
+      process.env.GEMINI_API_KEY = 'gemini-test-key';
+      process.env.OPENAI_API_KEY = 'openai-test-key';
+    });
+
+    it('retries a failed adjudicator on another key, not on the same model', async () => {
+      failThenAnswer();
+
+      await runnerFromEnv().adjudicate('prompt', 'system');
+
+      expect(calledIds()[1]).not.toMatch(/^gpt/);
+    });
+
+    it('survives a planner failure followed by a critic failure', async () => {
+      const runner = runnerFromEnv();
+      failThenAnswer();
+      await runner.generate('prompt', 'system');
+      failThenAnswer();
+
+      await expect(runner.critique('prompt', 'system')).resolves.toBeDefined();
+      expect(calledIds()[3]).not.toBe(calledIds()[1]);
+    });
   });
 });

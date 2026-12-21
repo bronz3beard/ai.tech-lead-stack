@@ -80,9 +80,21 @@ export function buildRunner(
   summarizer?: LanguageModel,
   summarizerId?: string,
   /** The id of `fallbackCritic`. The web runner passes none and keeps its fixed one. */
-  { fallbackCriticId }: { fallbackCriticId?: string } = {}
+  {
+    fallbackCriticId,
+    fallbackAdjudicator,
+  }: {
+    fallbackCriticId?: string;
+    /** The adjudicator's own spare, or null for none. */
+    fallbackAdjudicator?: { id: string; model: LanguageModel } | null;
+  } = {}
 ): ReflexionRunner {
   const spareCriticId = fallbackCriticId ?? MODELS.GEMINI_FALLBACK_CRITIC;
+  // The web runner passes none: its adjudicator reuses the spare critic.
+  const spareAdjudicator =
+    fallbackAdjudicator === undefined
+      ? fallbackCritic && { id: spareCriticId, model: fallbackCritic }
+      : fallbackAdjudicator;
   let currentCreator = creator;
   let accumulatedTokens = 0;
   let accumulatedPromptTokens = 0;
@@ -312,10 +324,10 @@ export function buildRunner(
         addUsage(usage, models.adjudicator);
         return text.trim();
       } catch (error) {
-        if (isHardApiFailure(error) && fallbackCritic) {
+        if (isHardApiFailure(error) && spareAdjudicator) {
           degraded = true;
-          let safeCriticModel = fallbackCritic;
-          let safeCriticId: string = spareCriticId;
+          let safeCriticModel = spareAdjudicator.model;
+          let safeCriticId: string = spareAdjudicator.id;
 
           try {
             assertDistinctModels(
@@ -458,16 +470,29 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
   // Spare models, used only when a model's API fails outright. They come from
   // the user's own setup: the role models and the other known models on the
   // same keys. A key with no model configured is never used.
-  const build = (id: string) =>
-    createModel(id, keyFor(slotForModel(id, opts), ctx), opts);
+  const built = new Map<string, LanguageModel>();
+  const build = (id: string) => {
+    const model =
+      built.get(id) ??
+      createModel(id, keyFor(slotForModel(id, opts), ctx), opts);
+    built.set(id, model);
+    return model;
+  };
   const spares = [adjudicator.id, auditor.id, planner.id].flatMap((id) => [
     id,
     ...ladderForSlot(slotForModel(id, opts)),
   ]);
-  /** The first spare on another key than the failing model, best-effort. */
-  const spareFor = (failing: string, check?: (id: string) => void) => {
+  /**
+   * The first spare on another key than the failing model, best-effort. Never
+   * the planner, the critic or a model in `taken` (another role's spare).
+   */
+  const spareFor = (
+    failing: string,
+    taken: (string | undefined)[] = [],
+    check?: (id: string) => void
+  ) => {
     for (const id of spares) {
-      if (id === planner.id || id === auditor.id) continue;
+      if ([planner.id, auditor.id, ...taken].includes(id)) continue;
       if (slotForModel(id, opts) === slotForModel(failing, opts)) continue;
       try {
         check?.(id);
@@ -478,9 +503,8 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
     }
     return undefined;
   };
-  const fallbackCritic = spareFor(auditor.id, (id) =>
-    assertCanCritique(id, opts)
-  );
+  const canCritique = (id: string) => assertCanCritique(id, opts);
+  const fallbackCritic = spareFor(auditor.id, [], canCritique);
 
   // Capability guard: Ensure the selected auditor supports structured output.
   let degraded = false;
@@ -499,7 +523,9 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
     }
   }
 
-  const fallbackPlanner = spareFor(planner.id);
+  // The spare planner and the spare graders are never the same model.
+  const fallbackPlanner = spareFor(planner.id, [fallbackCritic?.id]);
+  const fallbackAdjudicator = spareFor(adjudicator.id, [fallbackPlanner?.id]);
 
   const runner = buildRunner(
     planner.model,
@@ -513,7 +539,10 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
     // The spare critic also summarises the history; else the planner does.
     (fallbackCritic ?? planner).model,
     (fallbackCritic ?? planner).id,
-    { fallbackCriticId: fallbackCritic?.id }
+    {
+      fallbackCriticId: fallbackCritic?.id,
+      fallbackAdjudicator: fallbackAdjudicator ?? null,
+    }
   );
 
   // If we already fell back during setup due to capabilities, mark the runner as degraded.
