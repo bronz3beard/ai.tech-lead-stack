@@ -89,24 +89,22 @@ export function isLocalModel(modelId: string): boolean {
   return !!process.env.LOCAL_MODEL_ENDPOINT && modelId.trim() === name;
 }
 
-/** Vendor names the toolbox already routes by the model id alone. */
-const RESERVED_VENDORS = [
-  'anthropic',
-  'openai',
-  'google',
-  'gemini',
-  'jules',
-  'local',
-];
+/**
+ * Vendor names the toolbox already routes by the model id alone, and the
+ * model family names (`claude/x`, `gpt/x`, `o3/x`) that would be mistaken for one.
+ */
+const RESERVED_VENDOR =
+  /^(anthropic|openai|google|gemini|jules|local|claude|gpt|chatgpt|o[1-9])$/i;
 
 /**
  * Local runs only (`anyVendor`): the parts of a `vendor/model` id such as
  * `mistral/mistral-large-latest`, for a vendor that speaks the OpenAI API. Its
  * address and key are `<PROVIDER>_BASE_URL` and `<PROVIDER>_API_KEY` in `.env`.
  * Undefined for the web app, for the local model, for an id with no `/` and for
- * Google's `models/...` form. A valid vendor name wins over the known prefixes:
- * `omniroute/x` is the vendor `omniroute`, not an OpenAI id. Throws for a
- * malformed id or a reserved vendor name.
+ * Google's `models/gemini-...` form. A valid vendor name wins over the known
+ * prefixes: `omniroute/x` is the vendor `omniroute`, not an OpenAI id. Throws
+ * for a reserved vendor name and for any other id with a `/`: it is never sent
+ * to a known family because of its first letters.
  */
 export function vendorModel(
   modelId: string,
@@ -117,7 +115,7 @@ export function vendorModel(
   if (isLocalModel(id) || !id.includes('/')) return undefined;
   const match = /^([a-z][a-z0-9-]*)\/([^/].*)$/i.exec(id);
   // Checked before the known prefixes: `gemini/x` would pass as a Google id.
-  if (match && RESERVED_VENDORS.includes(match[1].toLowerCase())) {
+  if (match && RESERVED_VENDOR.test(match[1])) {
     throw new Error(
       `model-registry: the toolbox already knows the vendor in "${modelId}". Write the id without the "${match[1]}/" prefix: "${match[2]}".`
     );
@@ -126,7 +124,7 @@ export function vendorModel(
   if (match && match[1].toLowerCase() !== 'models') {
     return { env: match[1].toUpperCase().replace(/-/g, '_'), model: match[2] };
   }
-  if (PREFIX_RULES.some(([re]) => re.test(id))) return undefined;
+  if (/^models\/gemini/i.test(id)) return undefined;
   throw new Error(
     `model-registry: "${modelId}" is not a model id this toolbox can use. Write it as vendor/model, for example mistral/mistral-large-latest. The vendor name starts with a letter and holds only letters, digits and "-".`
   );

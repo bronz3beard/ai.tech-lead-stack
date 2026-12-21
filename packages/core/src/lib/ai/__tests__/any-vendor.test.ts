@@ -89,7 +89,9 @@ describe('any vendor (local runs only)', () => {
     expect(reads.filter((name) => name.startsWith('MISTRAL_'))).toEqual([]);
   });
 
-  it.each(['anthropic', 'openai', 'google', 'gemini', 'jules', 'local'])(
+  const known = ['anthropic', 'openai', 'google', 'gemini', 'jules', 'local'];
+  const family = ['claude', 'gpt', 'chatgpt', 'o1', 'o9', 'Claude', 'GPT'];
+  it.each([...known, ...family])(
     'refuses the vendor name %s, which the toolbox already knows',
     (vendor) => {
       const says = `Write the id without the "${vendor}/" prefix`;
@@ -139,10 +141,22 @@ describe('any vendor (local runs only)', () => {
     }
   );
 
+  it.each(['claude_proxy/x', 'gpt.vendor/x', 'o3_labs/x', 'gemini_proxy/x'])(
+    "refuses %s: the name is not a valid vendor name, so it is no one's id",
+    (id) => {
+      const local = { anyVendor: true };
+
+      expect(() => slotForModel(id, local)).toThrow('is not a model id');
+      expect(() => createModel(id, 'k', local)).toThrow('is not a model id');
+      // The web app still reads the id as on main.
+      expect(() => slotForModel(id)).not.toThrow();
+    }
+  );
+
   it('keeps ids with no vendor name, and the Google models/ form, as they were', () => {
     const local = { anyVendor: true };
     process.env.LOCAL_MODEL_ENDPOINT = 'http://localhost:11434/v1';
-    process.env.LOCAL_MODEL_NAME = 'omni/local';
+    process.env.LOCAL_MODEL_NAME = 'gpt/local';
 
     for (const id of ['omni-x', 'o3-mini', 'text-x', 'gpt-6.1-sol']) {
       expect(slotForModel(id, local)).toBe('openai');
@@ -151,7 +165,10 @@ describe('any vendor (local runs only)', () => {
     expect(providerOf('models/gemini-3.8-flash', local)).toBe('google');
     expect(() => slotForModel('models/x', local)).toThrow('vendor/model');
     // A local model name with a slash still goes to the local endpoint.
-    expect(providerOf('omni/local', local)).toBe('local');
-    expect(slotForModel('omni/local', local)).toBe(slotForModel('omni/local'));
+    expect(providerOf('gpt/local', local)).toBe('local');
+    expect(slotForModel('gpt/local', local)).toBe(slotForModel('gpt/local'));
+    expect(slotForModel('openrouter/meta/llama-3', local)).toBe(
+      'vendor:OPENROUTER'
+    );
   });
 });

@@ -30,11 +30,14 @@ routing).
   address) and `MISTRAL_API_KEY`. A `-` in the name becomes `_`. The web app
   does not accept these ids. The vendor name starts with a letter and holds only
   letters, digits and `-`. The names `anthropic`, `openai`, `google`, `gemini`,
-  `jules` and `local` are taken: write those models without a prefix
-  (`claude-sonnet-5-5`, not `anthropic/claude-sonnet-5-5`). `models` is not a
-  vendor name either: `models/gemini-...` stays a Google id. Any other name
-  before the `/` is the vendor, even one that starts like a known model family:
-  `omniroute/llama-3` goes to `OMNIROUTE_BASE_URL`, not to OpenAI.
+  `jules`, `local`, `claude`, `gpt`, `chatgpt` and `o1` to `o9` are taken, in
+  any letter case: the run stops and tells you to write the model without the
+  prefix (`claude-sonnet-5-5`, not `anthropic/claude-sonnet-5-5` or
+  `claude/claude-sonnet-5-5`). `models` is not a vendor name either:
+  `models/gemini-...` stays a Google id. Any other valid name before the `/` is
+  the vendor, even one that starts like a known model family:
+  `omniroute/llama-3` goes to `OMNIROUTE_BASE_URL`, not to OpenAI. An id with a
+  `/` and a name that is not valid (`claude_proxy/x`) is refused.
 
 ## Local Execution Tier
 
