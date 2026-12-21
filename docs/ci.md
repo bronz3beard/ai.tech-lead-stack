@@ -35,6 +35,19 @@ Other workflows: `control-ladder.yml` (see
 [releasing](releasing.md)), `aristotle-eval.yml`, `evaluator-calibration.yml`
 and `reflexion-issue-runner.yml`.
 
+## Text guards
+
+`test:scripts` also runs guards that scan the repository's text. Each guard has
+a list of terms and an allowlist in `scripts/__tests__/guard-allowlists.json`:
+guard, then file, then term, then the reason. A guard fails when a file that is
+not on its list has a term, and when a listed file no longer has it. So the
+lists only shrink: when you clean a file, delete its entry in the same pull
+request.
+
+- **`skill-text-guards`**: no hand-written file in `.ai/` or `.agents/` may
+  point an agent at the web app (its address, its API, its chat or its
+  dashboard). A skill's use is recorded only by the MCP server.
+
 ## Pro-Tip: The "Profile Locked" Error
 
 If you get an error that the browser profile is "already in use," close your
