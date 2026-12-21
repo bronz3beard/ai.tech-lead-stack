@@ -1,6 +1,5 @@
-// Shared by the text guards in scripts/__tests__ (skill-text-guards,
-// repo-owner-literals, docs-terms). A guard names the files to scan and the
-// terms to look for; scripts/__tests__/guard-allowlists.json lists the hits
+// Shared by the text guards in scripts/__tests__. A guard names the files to
+// scan and the terms to look for; guard-allowlists.json there lists the hits
 // that are still allowed, as guard -> file -> term -> reason.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,10 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 export const root = fileURLToPath(new URL('../..', import.meta.url));
 const allowlists = JSON.parse(
-  fs.readFileSync(
-    path.join(root, 'scripts/__tests__/guard-allowlists.json'),
-    'utf8'
-  )
+  fs.readFileSync(path.join(root, 'scripts/__tests__/guard-allowlists.json'))
 );
 
 /** Files under `paths` that git tracks or would track, and that exist. */
@@ -28,11 +24,9 @@ export function repoFiles(paths) {
     );
 }
 
-/**
- * One line per problem: a hit that is not allowlisted, or an allowlist entry
- * whose file no longer has the term. `terms` maps the name shown in messages
- * (and used in the allowlist) to the string or RegExp searched for.
- */
+// One line per problem: a hit that is not allowlisted, or an allowlist entry
+// whose file no longer has the term. `terms` maps the name used in messages
+// and in the allowlist to the string or RegExp searched for.
 export function guardProblems({ guard, files, terms }) {
   const allowed = allowlists[guard] ?? {};
   const problems = [];
@@ -40,11 +34,8 @@ export function guardProblems({ guard, files, terms }) {
   for (const file of files) {
     const text = fs.readFileSync(path.join(root, file), 'utf8');
     for (const [term, pattern] of Object.entries(terms)) {
-      const hit =
-        typeof pattern === 'string'
-          ? text.includes(pattern)
-          : pattern.test(text);
-      if (!hit) continue;
+      // split, unlike match, reads a string term literally.
+      if (text.split(pattern).length === 1) continue;
       hits.add(`${file}\n${term}`);
       if (!allowed[file]?.[term])
         problems.push(

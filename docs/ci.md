@@ -37,16 +37,13 @@ and `reflexion-issue-runner.yml`.
 
 ## Text guards
 
-`test:scripts` also runs guards that scan the repository's text. Each guard has
-a list of terms and an allowlist in `scripts/__tests__/guard-allowlists.json`:
-guard, then file, then term, then the reason. A guard fails when a file that is
-not on its list has a term, and when a listed file no longer has it. So the
-lists only shrink: when you clean a file, delete its entry in the same pull
-request.
+`test:scripts` also runs guards that scan the repository's text. Each has an
+allowlist in `scripts/__tests__/guard-allowlists.json`: guard, file, term, then
+the reason. A guard fails when a file not on its list has a term, and when a
+listed file no longer has it: delete the entry when you clean the file.
 
 - **`skill-text-guards`**: no hand-written file in `.ai/` or `.agents/` may
-  point an agent at the web app (its address, its API, its chat or its
-  dashboard). A skill's use is recorded only by the MCP server.
+  point an agent at the web app (its address, API, chat or dashboard).
 
 ## Pro-Tip: The "Profile Locked" Error
 

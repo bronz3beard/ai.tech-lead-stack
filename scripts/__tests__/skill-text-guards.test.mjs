@@ -1,9 +1,7 @@
-// No skill or launcher may send an agent to the web app: a skill's use is
-// recorded only by the MCP server, and results go to the chat or a markdown
-// file. This scans every hand-written file in .ai and .agents for web-app
-// terms. Hits that still exist are listed in guard-allowlists.json under
-// "skill-text-guards"; the test fails for a hit that is not listed and for a
-// listed entry that no longer hits, so the list can only shrink.
+// No skill or launcher may send an agent to the web app. This scans every
+// hand-written file in .ai and .agents for web-app terms. The test fails for
+// a hit that guard-allowlists.json does not list, and for a listed entry that
+// no longer hits, so the list can only shrink.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { guardProblems, repoFiles } from '../lib/text-guard.mjs';
