@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-18T21:45:45.093Z",
+  "generatedAt": "2026-12-21T01:46:17.453Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -551,7 +551,7 @@
       "fetchName": "codebase-onboarding-intelligence",
       "skill": "codebase-onboarding-intelligence",
       "cost": "~1100 tokens",
-      "costTokens": 1060,
+      "costTokens": 1109,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Codebase Onboarding Intelligence",
