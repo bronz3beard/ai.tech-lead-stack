@@ -58,6 +58,8 @@ export const VENDOR_URL = {
 
 export interface ModelOptions {
   userConfigOnly?: boolean;
+  /** Local runs only: also accept a `vendor/model` id (see `vendorModel`). */
+  anyVendor?: boolean;
 }
 
 export function providerOf(
@@ -79,6 +81,26 @@ export function providerOf(
     `model-registry: cannot infer a provider for model id "${modelId}". ` +
       `Add a rule to PREFIX_RULES or pass an explicit family.`
   );
+}
+
+/**
+ * Local runs only (`anyVendor`): the parts of a `vendor/model` id such as
+ * `mistral/mistral-large-latest`, for a vendor that speaks the OpenAI API. Its
+ * address and key are `<PROVIDER>_BASE_URL` and `<PROVIDER>_API_KEY` in `.env`.
+ * Undefined for the web app, for ids `providerOf` knows and for the local model.
+ */
+export function vendorModel(
+  modelId: string,
+  opts: ModelOptions
+): { env: string; model: string } | undefined {
+  if (!opts.anyVendor || opts.userConfigOnly) return undefined;
+  const id = modelId.trim();
+  const isLocal =
+    process.env.LOCAL_MODEL_ENDPOINT && id === process.env.LOCAL_MODEL_NAME;
+  if (isLocal || PREFIX_RULES.some(([re]) => re.test(id))) return undefined;
+  const match = /^([a-z][a-z0-9-]*)\/(.+)$/i.exec(id);
+  if (!match) return undefined;
+  return { env: match[1].toUpperCase().replace(/-/g, '_'), model: match[2] };
 }
 
 export type ModelLocation = 'local' | 'cloud' | 'unknown';
@@ -149,6 +171,19 @@ export function createModel(
   apiKey: string,
   opts: ModelOptions = {}
 ): LanguageModel {
+  const vendor = vendorModel(modelId, opts);
+  if (vendor) {
+    const baseURL = process.env[`${vendor.env}_BASE_URL`]?.trim();
+    if (!baseURL || !apiKey?.trim()) {
+      throw new Error(
+        baseURL
+          ? `model-registry: no API key supplied for model "${modelId}".`
+          : `model-registry: no address for model "${modelId}". Set ${vendor.env}_BASE_URL in your .env.`
+      );
+    }
+    // Other vendors offer the chat completions API, not OpenAI's newer one.
+    return createOpenAI({ baseURL, apiKey: apiKey.trim() }).chat(vendor.model);
+  }
   const provider = providerOf(modelId, opts);
   if (provider === 'local') {
     return createOpenAI({
