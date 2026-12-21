@@ -12,6 +12,7 @@ import { nextModelUp } from '../../routing-policy';
 import { resumeReflexion, runReflexion } from '../engine';
 import { runnerFromEnv } from '../providers-env';
 import { runnerFromUser } from '../providers-user';
+import type { ReflexionStateV2 } from '../schema';
 
 jest.mock('ai', () => ({
   generateText: jest.fn(),
@@ -225,6 +226,39 @@ describe('vendor/model roles', () => {
       expect(res.stopReason).toBe('passed');
       expect(generateText).toHaveBeenCalledTimes(2);
       expect(runnerFromUser(user).unpricedRoleModels).toBeUndefined();
+    });
+
+    it('set by an answer on resume is refused before any call or save', async () => {
+      process.env.MODEL_AUDITOR = 'claude-sonnet-5-5';
+      const save = jest.fn();
+      const question = { question: 'q', why: 'w' };
+      const state = {
+        runId: 'r',
+        plan: '## Section A',
+        critiques: [],
+        interview: {
+          questions: [
+            { ...question, id: 'q1', target: 'loop', ref: 'maxCostUsd' },
+            { ...question, id: 'q2', target: 'plan', ref: '## Section A' },
+          ],
+        },
+      } as unknown as ReflexionStateV2;
+      const decisions = [
+        { id: 'q1', answer: '0.01' },
+        { id: 'q2', answer: 'new text' },
+      ];
+      reply();
+
+      await expect(
+        resumeReflexion(
+          runnerFromEnv(),
+          state,
+          { runId: 'r', decisions },
+          { brief: 't', stateStore: { save, load: jest.fn() } }
+        )
+      ).rejects.toThrow('no price is known for mistral/x.');
+      expect(generateText).not.toHaveBeenCalled();
+      expect(save).not.toHaveBeenCalled();
     });
 
     it('is refused when a spare model has no price', async () => {

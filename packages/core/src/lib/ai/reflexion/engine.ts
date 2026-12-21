@@ -721,6 +721,18 @@ export async function resumeReflexion(
     return q?.target === 'plan';
   });
 
+  // A cost limit set by an answer is checked like one set at the start: before
+  // anything is saved or any model is called.
+  const limit = loopAnswers.find(
+    (d) =>
+      state.interview?.questions.find((q) => q.id === d.id)?.ref ===
+      'maxCostUsd'
+  );
+  assertCostLimitUsable(
+    Number(limit?.answer) || undefined,
+    runner.unpricedRoleModels?.()
+  );
+
   if (loopAnswers.length > 0) {
     state.phase = 'TUNING_LOOP';
     state.criticDegraded = runner.wasDegraded() || !!state.criticDegraded;
