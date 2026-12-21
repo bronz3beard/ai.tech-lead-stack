@@ -42,3 +42,5 @@
 
 - [sickn33/agentic-awesome-skills](https://github.com/sickn33/agentic-awesome-skills)
 - [NVIDIA/SkillEvaluator](https://github.com/NVIDIA/SkillEvaluator)
+- [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills)
+- [morluto/rea](https://github.com/morluto/rea)
