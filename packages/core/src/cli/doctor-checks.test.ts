@@ -125,7 +125,9 @@ describe('checkEditor', () => {
 
   const gateway = {
     command: 'slm-gate',
-    env: { DOWNSTREAM_MCP: '{"command":"npx","args":["-y","tech-lead-stack"]}' },
+    env: {
+      DOWNSTREAM_MCP: '{"command":"npx","args":["-y","tech-lead-stack"]}',
+    },
   };
   const promptsEntry = {
     command: 'npx',
@@ -217,15 +219,24 @@ describe('checkFeatures', () => {
 
 describe('checkMetrics', () => {
   it.each([
-    [{ state: 'off', reason: 'TECH_LEAD_STACK_URL is not set' } as const, 'info'],
-    [{ state: 'refused', reason: 'the token lacks the scope' } as const, 'fail'],
+    [
+      { state: 'off', reason: 'TECH_LEAD_STACK_URL is not set' } as const,
+      'info',
+    ],
+    [
+      { state: 'refused', reason: 'the token lacks the scope' } as const,
+      'fail',
+    ],
     [{ state: 'ready', host: 'dash.example' } as const, 'ok'],
   ])('maps %o to %s', (metrics, status) => {
     expect(checkMetrics(metrics).status).toBe(status);
   });
 
   it('points at the URL and an agent token, not a database', () => {
-    const { title, fix } = checkMetrics({ state: 'off', reason: 'TECH_LEAD_API_KEY is not set' });
+    const { title, fix } = checkMetrics({
+      state: 'off',
+      reason: 'TECH_LEAD_API_KEY is not set',
+    });
     expect(title).toContain('TECH_LEAD_API_KEY is not set');
     expect(fix).toContain('TECH_LEAD_STACK_URL');
     expect(fix).toContain('Agent Tokens');

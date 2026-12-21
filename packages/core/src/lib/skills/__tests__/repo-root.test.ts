@@ -8,7 +8,11 @@ describe('Repo Root & Skill Discovery Resolution', () => {
     const root = findRepoRoot(__dirname);
     expect(fs.existsSync(path.join(root, '.ai', 'skills'))).toBe(true);
     expect(fs.existsSync(path.join(root, '.agents', 'workflows'))).toBe(true);
-    expect(fs.existsSync(path.join(root, '.ai', 'skills', 'planning-expert-quick.md'))).toBe(true);
+    expect(
+      fs.existsSync(
+        path.join(root, '.ai', 'skills', 'planning-expert-quick.md')
+      )
+    ).toBe(true);
   });
 
   it('findRepoRoot resolves correctly from simulated dist directory', () => {
@@ -42,7 +46,9 @@ describe('Repo Root & Skill Discovery Resolution', () => {
 
   it('FileSystemService self-heals when passed an incorrect repoRoot (e.g. packages/core)', async () => {
     const incorrectRoot = path.resolve(__dirname, '../../..'); // points to packages/core
-    expect(fs.existsSync(path.join(incorrectRoot, '.ai', 'skills'))).toBe(false);
+    expect(fs.existsSync(path.join(incorrectRoot, '.ai', 'skills'))).toBe(
+      false
+    );
 
     const fsService = new FileSystemService(incorrectRoot);
     const skill = await fsService.readSkill('planning-expert-quick');
@@ -61,7 +67,11 @@ describe('Repo Root & Skill Discovery Resolution', () => {
     expect(skill?.content).toContain('planning-expert-quick');
 
     const searchDirs = fsService.getSearchDirs();
-    expect(searchDirs.some((dir) => dir.endsWith(path.join('.ai', 'skills')))).toBe(true);
-    expect(searchDirs.some((dir) => dir.endsWith(path.join('.agents', 'workflows')))).toBe(true);
+    expect(
+      searchDirs.some((dir) => dir.endsWith(path.join('.ai', 'skills')))
+    ).toBe(true);
+    expect(
+      searchDirs.some((dir) => dir.endsWith(path.join('.agents', 'workflows')))
+    ).toBe(true);
   });
 });

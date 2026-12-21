@@ -79,9 +79,12 @@ describe('webSearchTools', () => {
     ['claude-sonnet-5-5', 'web_search'],
     ['gemini-3.8-flash', 'google_search'],
     ['gpt-6.1-sol', 'web_search'],
-  ])('gives %s its vendor search under the name that vendor expects', (id, key) => {
-    expect(Object.keys(webSearchTools(id) ?? {})).toEqual([key]);
-  });
+  ])(
+    'gives %s its vendor search under the name that vendor expects',
+    (id, key) => {
+      expect(Object.keys(webSearchTools(id) ?? {})).toEqual([key]);
+    }
+  );
 
   it('gives a local model no search tool', () => {
     process.env.LOCAL_MODEL_ENDPOINT = 'http://localhost:11434/v1';
@@ -106,15 +109,22 @@ describe('createModel with userConfigOnly (the web app)', () => {
     process.env = originalEnv;
   });
 
-  const baseUrl = (m: unknown) => (m as { config: { baseURL: string } }).config.baseURL;
+  const baseUrl = (m: unknown) =>
+    (m as { config: { baseURL: string } }).config.baseURL;
 
   it('sends Claude and OpenAI calls to the vendor, never a server-set address', () => {
-    expect(baseUrl(createModel('claude-haiku-4-5', 'k', { userConfigOnly: true }))).toBe(VENDOR_URL.anthropic);
     expect(
-      (createModel('gpt-5.4', 'k', { userConfigOnly: true }) as any).config.url({ path: '/x', modelId: 'gpt-5.4' })
+      baseUrl(createModel('claude-haiku-4-5', 'k', { userConfigOnly: true }))
+    ).toBe(VENDOR_URL.anthropic);
+    expect(
+      (createModel('gpt-5.4', 'k', { userConfigOnly: true }) as any).config.url(
+        { path: '/x', modelId: 'gpt-5.4' }
+      )
     ).toBe(`${VENDOR_URL.openai}/x`);
     // Local runs still honour the redirect.
-    expect(baseUrl(createModel('claude-haiku-4-5', 'k'))).toBe('http://proxy.example/v1');
+    expect(baseUrl(createModel('claude-haiku-4-5', 'k'))).toBe(
+      'http://proxy.example/v1'
+    );
   });
 
   it('does not send a model to the server-side model host', () => {
@@ -195,7 +205,11 @@ describe('MODEL_CATALOG', () => {
 
 describe('reflexion budget pricing', () => {
   it('has a rate for every model the reflexion runner defaults to', () => {
-    for (const id of [MODELS.CLAUDE, MODELS.GEMINI, MODELS.GEMINI_FALLBACK_CRITIC]) {
+    for (const id of [
+      MODELS.CLAUDE,
+      MODELS.GEMINI,
+      MODELS.GEMINI_FALLBACK_CRITIC,
+    ]) {
       expect(PRICE_PER_MTOK[id]).toBeDefined();
     }
   });

@@ -7,7 +7,6 @@ import { runnerFromEnv } from '../../lib/ai/reflexion/providers-env';
 import { runReflexion, type StepEvent } from '../../lib/ai/reflexion/engine';
 import { mcpEventClient } from '../event-client';
 
-
 jest.mock('../telemetry');
 jest.mock('../../lib/skills/fs-service');
 jest.mock('../../lib/ki/ki-service');
@@ -101,10 +100,14 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
 
   describe('tier enforcement', () => {
     it('returns a structured refusal payload when tier ceiling is exceeded', async () => {
-      const mockFsService = new FileSystemService('root') as jest.Mocked<FileSystemService>;
+      const mockFsService = new FileSystemService(
+        'root'
+      ) as jest.Mocked<FileSystemService>;
       const mockTelemetry = new Telemetry() as jest.Mocked<Telemetry>;
       const mockKiService = new KiService() as jest.Mocked<KiService>;
-      const mockAlignmentService = new AlignmentService('root') as jest.Mocked<AlignmentService>;
+      const mockAlignmentService = new AlignmentService(
+        'root'
+      ) as jest.Mocked<AlignmentService>;
 
       const handlers = new Handlers(
         mockFsService,
@@ -118,11 +121,11 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
         brief: 'Implement a new feature',
         tier: 'sub-pro',
         sizeScore: 2,
-        riskSignals: ['auth migration']
+        riskSignals: ['auth migration'],
       });
 
       expect(res.isError).toBeFalsy(); // It's a structured response, not a throw
-      
+
       const parsedContent = JSON.parse(res.content[0].text);
       expect(parsedContent.refused).toBe(true);
       expect(parsedContent.escalateTo).toBe('sub-max');
@@ -132,32 +135,53 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
 
   describe('get_skill and plan_pipeline', () => {
     it('appends graph footer to get_skill', async () => {
-      const mockFsService = new FileSystemService('root') as jest.Mocked<FileSystemService>;
+      const mockFsService = new FileSystemService(
+        'root'
+      ) as jest.Mocked<FileSystemService>;
       const mockTelemetry = new Telemetry() as jest.Mocked<Telemetry>;
       const mockKiService = new KiService() as jest.Mocked<KiService>;
-      const mockAlignmentService = new AlignmentService('root') as jest.Mocked<AlignmentService>;
+      const mockAlignmentService = new AlignmentService(
+        'root'
+      ) as jest.Mocked<AlignmentService>;
 
       mockFsService.readSkill.mockResolvedValue({
         content: 'description: Test\ncost: 0\n---\nSkill content',
-        path: '/test.md'
+        path: '/test.md',
       });
       mockFsService.loadGraph.mockResolvedValue({
-        nodes: [{ name: 'test-skill', phase: 'plan', kind: 'skill', domain: 'eng', targets: ['api'] }],
+        nodes: [
+          {
+            name: 'test-skill',
+            phase: 'plan',
+            kind: 'skill',
+            domain: 'eng',
+            targets: ['api'],
+          },
+        ],
         edges: [
           { from: 'test-skill', to: 'next-skill', type: 'suggests' },
-          { from: 'test-skill', to: 'req-skill', type: 'requires' }
+          { from: 'test-skill', to: 'req-skill', type: 'requires' },
         ],
         artifactFlow: [
           { type: 'spec', consumedBy: ['plan'] },
-          { type: 'plan-doc', emittedBy: ['plan'] }
-        ]
+          { type: 'plan-doc', emittedBy: ['plan'] },
+        ],
       });
 
-      mockTelemetry.withAnalytics.mockImplementation(async (a, b, c, d, e, cb) => cb());
+      mockTelemetry.withAnalytics.mockImplementation(
+        async (a, b, c, d, e, cb) => cb()
+      );
 
-      const handlers = new Handlers(mockFsService, mockTelemetry, mockAlignmentService, mockKiService);
-      const res = await handlers.handleGetSkill('get_test_skill', { skillName: 'test-skill' });
-      
+      const handlers = new Handlers(
+        mockFsService,
+        mockTelemetry,
+        mockAlignmentService,
+        mockKiService
+      );
+      const res = await handlers.handleGetSkill('get_test_skill', {
+        skillName: 'test-skill',
+      });
+
       expect(res.isError).toBeFalsy();
       const text = res.content[0].text;
       expect(text).toContain('[GRAPH] phase=plan kind=skill domain=eng');
@@ -169,60 +193,88 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
     });
 
     it('appends injected policies when present in frontmatter', async () => {
-      const mockFsService = new FileSystemService('root') as jest.Mocked<FileSystemService>;
+      const mockFsService = new FileSystemService(
+        'root'
+      ) as jest.Mocked<FileSystemService>;
       const mockTelemetry = new Telemetry() as jest.Mocked<Telemetry>;
       const mockKiService = new KiService() as jest.Mocked<KiService>;
-      const mockAlignmentService = new AlignmentService('root') as jest.Mocked<AlignmentService>;
+      const mockAlignmentService = new AlignmentService(
+        'root'
+      ) as jest.Mocked<AlignmentService>;
 
       mockFsService.readSkill.mockResolvedValue({
         content: '---\npolicies: [four-pillars]\n---\nSkill content',
-        path: '/test.md'
+        path: '/test.md',
       });
       mockFsService.loadGraph.mockResolvedValue({ nodes: [] });
-      mockFsService.resolvePolicies.mockResolvedValue('> **Methodology Alignment**: test pillars');
+      mockFsService.resolvePolicies.mockResolvedValue(
+        '> **Methodology Alignment**: test pillars'
+      );
 
-      mockTelemetry.withAnalytics.mockImplementation(async (a, b, c, d, e, cb) => cb());
+      mockTelemetry.withAnalytics.mockImplementation(
+        async (a, b, c, d, e, cb) => cb()
+      );
 
-      const handlers = new Handlers(mockFsService, mockTelemetry, mockAlignmentService, mockKiService);
-      const res = await handlers.handleGetSkill('get_test_skill', { skillName: 'test-skill' });
-      
+      const handlers = new Handlers(
+        mockFsService,
+        mockTelemetry,
+        mockAlignmentService,
+        mockKiService
+      );
+      const res = await handlers.handleGetSkill('get_test_skill', {
+        skillName: 'test-skill',
+      });
+
       expect(res.isError).toBeFalsy();
       const text = res.content[0].text;
       expect(text).toContain('## Injected policies');
       expect(text).toContain('> **Methodology Alignment**: test pillars');
-      expect(mockFsService.resolvePolicies).toHaveBeenCalledWith(['four-pillars']);
+      expect(mockFsService.resolvePolicies).toHaveBeenCalledWith([
+        'four-pillars',
+      ]);
     });
 
     it('returns ordered phases from plan_pipeline', async () => {
-      const mockFsService = new FileSystemService('root') as jest.Mocked<FileSystemService>;
+      const mockFsService = new FileSystemService(
+        'root'
+      ) as jest.Mocked<FileSystemService>;
       const mockTelemetry = new Telemetry() as jest.Mocked<Telemetry>;
       const mockKiService = new KiService() as jest.Mocked<KiService>;
-      const mockAlignmentService = new AlignmentService('root') as jest.Mocked<AlignmentService>;
+      const mockAlignmentService = new AlignmentService(
+        'root'
+      ) as jest.Mocked<AlignmentService>;
 
       mockFsService.loadGraph.mockResolvedValue({
         nodes: [
           { name: 'spec-skill', phase: 'specify' },
           { name: 'plan-skill', phase: 'plan' },
-          { name: 'build-skill', phase: 'build' }
+          { name: 'build-skill', phase: 'build' },
         ],
         edges: [],
         artifactFlow: [
           { type: 'spec', emittedBy: ['specify'] },
-          { type: 'plan-doc', emittedBy: ['plan'] }
-        ]
+          { type: 'plan-doc', emittedBy: ['plan'] },
+        ],
       });
 
-      mockTelemetry.withAnalytics.mockImplementation(async (a, b, c, d, e, cb) => cb());
+      mockTelemetry.withAnalytics.mockImplementation(
+        async (a, b, c, d, e, cb) => cb()
+      );
 
-      const handlers = new Handlers(mockFsService, mockTelemetry, mockAlignmentService, mockKiService);
+      const handlers = new Handlers(
+        mockFsService,
+        mockTelemetry,
+        mockAlignmentService,
+        mockKiService
+      );
       const res = await handlers.handlePlanPipeline({ intent: 'test' });
-      
+
       expect(res.isError).toBeFalsy();
       const text = res.content[0].text;
       expect(text).toContain('Phase specify: [spec-skill] -> emits [spec]');
       expect(text).toContain('Phase plan: [plan-skill] -> emits [plan-doc]');
       expect(text).toContain('Phase build: [build-skill] -> emits [none]');
-      
+
       // Check order
       const idxSpecify = text.indexOf('Phase specify');
       const idxPlan = text.indexOf('Phase plan');
@@ -249,10 +301,14 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
 
       const planWith = async (env: Record<string, string>) => {
         Object.assign(process.env, env);
-        const mockFsService = new FileSystemService('root') as jest.Mocked<FileSystemService>;
+        const mockFsService = new FileSystemService(
+          'root'
+        ) as jest.Mocked<FileSystemService>;
         const mockTelemetry = new Telemetry() as jest.Mocked<Telemetry>;
         const mockKiService = new KiService() as jest.Mocked<KiService>;
-        const mockAlignmentService = new AlignmentService('root') as jest.Mocked<AlignmentService>;
+        const mockAlignmentService = new AlignmentService(
+          'root'
+        ) as jest.Mocked<AlignmentService>;
         mockFsService.loadGraph.mockResolvedValue({
           nodes: [
             { name: 'quick-plan', phase: 'plan', minModelClass: 'mid' },
@@ -261,8 +317,15 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
           edges: [],
           artifactFlow: [],
         });
-        mockTelemetry.withAnalytics.mockImplementation(async (a, b, c, d, e, cb) => cb());
-        const handlers = new Handlers(mockFsService, mockTelemetry, mockAlignmentService, mockKiService);
+        mockTelemetry.withAnalytics.mockImplementation(
+          async (a, b, c, d, e, cb) => cb()
+        );
+        const handlers = new Handlers(
+          mockFsService,
+          mockTelemetry,
+          mockAlignmentService,
+          mockKiService
+        );
         return handlers.handlePlanPipeline({ intent: 'test' });
       };
 
@@ -333,13 +396,16 @@ describe('Handlers.evaluateHooks', () => {
     const path = require('path');
     tmpDir = fsSync.mkdtempSync(path.join(os.tmpdir(), 'hooks-test-'));
     fsSync.mkdirSync(path.join(tmpDir, '.ai', 'hooks'), { recursive: true });
-    fsSync.writeFileSync(path.join(tmpDir, '.ai', 'hooks', 'no-ai-approve-deploy.json'), JSON.stringify({
-      id: 'no-ai-approve-deploy',
-      appliesToPhase: ['deploy'],
-      condition: { actorTypeNot: 'USER' },
-      action: 'block',
-      message: 'AI blocked'
-    }));
+    fsSync.writeFileSync(
+      path.join(tmpDir, '.ai', 'hooks', 'no-ai-approve-deploy.json'),
+      JSON.stringify({
+        id: 'no-ai-approve-deploy',
+        appliesToPhase: ['deploy'],
+        condition: { actorTypeNot: 'USER' },
+        action: 'block',
+        message: 'AI blocked',
+      })
+    );
   });
 
   beforeEach(() => {
@@ -352,38 +418,62 @@ describe('Handlers.evaluateHooks', () => {
   });
 
   it('blocks AI actor for deploy phase skills', async () => {
-    const mockFsService = new FileSystemService('root') as jest.Mocked<FileSystemService>;
+    const mockFsService = new FileSystemService(
+      'root'
+    ) as jest.Mocked<FileSystemService>;
     const mockTelemetry = new Telemetry() as jest.Mocked<Telemetry>;
     const mockKiService = new KiService() as jest.Mocked<KiService>;
-    const mockAlignmentService = new AlignmentService('root') as jest.Mocked<AlignmentService>;
+    const mockAlignmentService = new AlignmentService(
+      'root'
+    ) as jest.Mocked<AlignmentService>;
 
     mockFsService.loadGraph.mockResolvedValue({
-      nodes: [{ id: 'deploy-skill', phase: 'deploy', kind: 'skill' }]
+      nodes: [{ id: 'deploy-skill', phase: 'deploy', kind: 'skill' }],
     });
 
-    const handlers = new Handlers(mockFsService, mockTelemetry, mockAlignmentService, mockKiService);
-    
-    const result = await handlers.evaluateHooks('get_skill', { skillName: 'deploy-skill', actorType: 'AGENT' });
-    
+    const handlers = new Handlers(
+      mockFsService,
+      mockTelemetry,
+      mockAlignmentService,
+      mockKiService
+    );
+
+    const result = await handlers.evaluateHooks('get_skill', {
+      skillName: 'deploy-skill',
+      actorType: 'AGENT',
+    });
+
     expect(result.allowed).toBe(false);
     expect(result.refusalPayload).toBeDefined();
     expect(result.refusalPayload.content[0].text).toContain('AI blocked');
   });
 
   it('allows USER actor for deploy phase skills', async () => {
-    const mockFsService = new FileSystemService('root') as jest.Mocked<FileSystemService>;
+    const mockFsService = new FileSystemService(
+      'root'
+    ) as jest.Mocked<FileSystemService>;
     const mockTelemetry = new Telemetry() as jest.Mocked<Telemetry>;
     const mockKiService = new KiService() as jest.Mocked<KiService>;
-    const mockAlignmentService = new AlignmentService('root') as jest.Mocked<AlignmentService>;
+    const mockAlignmentService = new AlignmentService(
+      'root'
+    ) as jest.Mocked<AlignmentService>;
 
     mockFsService.loadGraph.mockResolvedValue({
-      nodes: [{ id: 'deploy-skill', phase: 'deploy', kind: 'skill' }]
+      nodes: [{ id: 'deploy-skill', phase: 'deploy', kind: 'skill' }],
     });
 
-    const handlers = new Handlers(mockFsService, mockTelemetry, mockAlignmentService, mockKiService);
-    
-    const result = await handlers.evaluateHooks('get_skill', { skillName: 'deploy-skill', actorType: 'USER' });
-    
+    const handlers = new Handlers(
+      mockFsService,
+      mockTelemetry,
+      mockAlignmentService,
+      mockKiService
+    );
+
+    const result = await handlers.evaluateHooks('get_skill', {
+      skillName: 'deploy-skill',
+      actorType: 'USER',
+    });
+
     expect(result.allowed).toBe(true);
     expect(result.refusalPayload).toBeUndefined();
   });

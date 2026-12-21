@@ -58,7 +58,12 @@ describe('runnerFromUser end-to-end model routing precedence', () => {
     const user = {
       id: 'user-1',
       ...savedKeys,
-      settings: { modelRouting: { planner: 'claude-opus-4-6', auditor: 'gemini-3.6-flash' } },
+      settings: {
+        modelRouting: {
+          planner: 'claude-opus-4-6',
+          auditor: 'gemini-3.6-flash',
+        },
+      },
     } as any as User;
 
     expect(runnerFromUser(user).models.creator).toBe('claude-opus-4-6');
@@ -69,7 +74,12 @@ describe('runnerFromUser end-to-end model routing precedence', () => {
     const user = {
       id: 'user-1',
       geminiApiKey: savedKeys.geminiApiKey,
-      settings: { modelRouting: { planner: 'gemini-3.6-flash', auditor: 'claude-haiku-4-5' } },
+      settings: {
+        modelRouting: {
+          planner: 'gemini-3.6-flash',
+          auditor: 'claude-haiku-4-5',
+        },
+      },
     } as any as User;
 
     expect(() => runnerFromUser(user)).toThrow(

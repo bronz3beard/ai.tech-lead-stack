@@ -17,25 +17,25 @@ const CAPABILITIES_BY_ID: Record<string, Partial<ModelCapabilities>> = {
     supportsStructuredOutput: false,
     supportsToolCalling: false,
     supportsPromptCache: false,
-  }
+  },
 };
 
 const CAPABILITIES_BY_FAMILY: Record<string, Partial<ModelCapabilities>> = {
-  'anthropic': {
+  anthropic: {
     supportsStructuredOutput: true,
     supportsToolCalling: true,
     supportsPromptCache: true,
   },
-  'google': {
+  google: {
     supportsStructuredOutput: true,
     supportsToolCalling: true,
     supportsPromptCache: true,
   },
-  'openai': {
+  openai: {
     supportsStructuredOutput: true,
     supportsToolCalling: true,
     supportsPromptCache: false,
-  }
+  },
 };
 
 /**
@@ -63,6 +63,8 @@ export function getModelCapabilities(modelId: string): ModelCapabilities {
 export function assertCanCritique(modelId: string): void {
   const caps = getModelCapabilities(modelId);
   if (!caps.supportsStructuredOutput) {
-    throw new Error(`Configuration Error: Model "${modelId}" cannot be used as a critic because it lacks reliable structured output support.`);
+    throw new Error(
+      `Configuration Error: Model "${modelId}" cannot be used as a critic because it lacks reliable structured output support.`
+    );
   }
 }

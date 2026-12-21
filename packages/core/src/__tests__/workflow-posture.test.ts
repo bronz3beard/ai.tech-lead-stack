@@ -38,8 +38,12 @@ describe('Workflow Posture', () => {
     return { name, filePath, modes };
   });
 
-  const writeCapableWorkflows = parsedWorkflows.filter(w => w.modes.includes('write'));
-  const readOnlyWorkflows = parsedWorkflows.filter(w => !w.modes.includes('write'));
+  const writeCapableWorkflows = parsedWorkflows.filter((w) =>
+    w.modes.includes('write')
+  );
+  const readOnlyWorkflows = parsedWorkflows.filter(
+    (w) => !w.modes.includes('write')
+  );
 
   describe('Frontmatter modes declaration', () => {
     it('ensures every workflow declares a non-empty modes array', () => {
@@ -53,21 +57,23 @@ describe('Workflow Posture', () => {
 
   describe('write-capable workflows', () => {
     it('snapshots the write-capable set to a committed list', () => {
-      const sortedWriteCapable = writeCapableWorkflows.map(w => w.name).sort();
+      const sortedWriteCapable = writeCapableWorkflows
+        .map((w) => w.name)
+        .sort();
       expect(sortedWriteCapable).toMatchSnapshot();
     });
   });
 
   describe('read-only workflows', () => {
     it('snapshots the read-only set to a committed list', () => {
-      const sortedReadOnly = readOnlyWorkflows.map(w => w.name).sort();
+      const sortedReadOnly = readOnlyWorkflows.map((w) => w.name).sort();
       expect(sortedReadOnly).toMatchSnapshot();
     });
 
     it('ensures strictly-advisory workflows like "ask" are in read-only and NOT in write-capable', () => {
       const strictlyAdvisory = ['ask'];
-      const writeNames = writeCapableWorkflows.map(w => w.name);
-      const readNames = readOnlyWorkflows.map(w => w.name);
+      const writeNames = writeCapableWorkflows.map((w) => w.name);
+      const readNames = readOnlyWorkflows.map((w) => w.name);
 
       for (const workflow of strictlyAdvisory) {
         expect(readNames).toContain(workflow);

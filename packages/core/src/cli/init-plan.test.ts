@@ -103,7 +103,9 @@ describe('planEditors', () => {
       command: 'slm-gate',
       env: {
         DOWNSTREAM_MCP:
-          typeof downstream === 'string' ? downstream : JSON.stringify(downstream),
+          typeof downstream === 'string'
+            ? downstream
+            : JSON.stringify(downstream),
       },
     });
 
@@ -126,19 +128,29 @@ describe('planEditors', () => {
     });
 
     it('adds a prompts-only entry when it puts the toolbox behind a gateway', () => {
-      const config = withServers({ 'slm-gate': { command: 'slm-gate', env: {} } });
+      const config = withServers({
+        'slm-gate': { command: 'slm-gate', env: {} },
+      });
       const changes = planEditors([editor({ config })], auto);
       expect(changes[0]).toMatchObject({
         action: 'behind-gateway',
         gateway: 'slm-gate',
-        prompts: { name: 'tls', server: { ...npx, env: { TLS_SERVE: 'prompts' } } },
+        prompts: {
+          name: 'tls',
+          server: { ...npx, env: { TLS_SERVE: 'prompts' } },
+        },
       });
       expect(commandServer(changes)).toBeNull();
     });
 
     it('adds no prompts entry for an editor without prompt commands', () => {
-      const config = withServers({ 'slm-gate': { command: 'slm-gate', env: {} } });
-      const [change] = planEditors([editor({ editor: 'cursor', config })], auto);
+      const config = withServers({
+        'slm-gate': { command: 'slm-gate', env: {} },
+      });
+      const [change] = planEditors(
+        [editor({ editor: 'cursor', config })],
+        auto
+      );
       expect(change).toMatchObject({ action: 'behind-gateway' });
       expect(change).not.toHaveProperty('prompts');
     });
@@ -162,13 +174,18 @@ describe('planEditors', () => {
           },
         })
       );
-      expect(describeChange(changes[0])).toContain('"slm-gate" keeps serving the tools');
+      expect(describeChange(changes[0])).toContain(
+        '"slm-gate" keeps serving the tools'
+      );
       expect(commandServer(changes)).toBeNull();
     });
 
     it('keeps an existing prompts-only entry and writes no command files', () => {
       const config = withServers({
-        'slm-gate': gatewayWith({ command: 'npx', args: ['-y', 'tech-lead-stack'] }),
+        'slm-gate': gatewayWith({
+          command: 'npx',
+          args: ['-y', 'tech-lead-stack'],
+        }),
         tls: {
           command: 'npx',
           args: ['-y', 'tech-lead-stack'],
@@ -176,22 +193,33 @@ describe('planEditors', () => {
         },
       });
       const changes = planEditors([editor({ config })], auto);
-      expect(changes[0]).toMatchObject({ action: 'keep', promptCommands: true });
+      expect(changes[0]).toMatchObject({
+        action: 'keep',
+        promptCommands: true,
+      });
       expect(commandServer(changes)).toBeNull();
     });
 
     it('keeps the command files when the gateway reaches the toolbox by URL', () => {
       const config = withServers({
-        'slm-gate': gatewayWith('{"url":"https://tech-lead-stack.example/mcp"}'),
+        'slm-gate': gatewayWith(
+          '{"url":"https://tech-lead-stack.example/mcp"}'
+        ),
       });
       const changes = planEditors([editor({ config })], auto);
-      expect(changes[0]).toMatchObject({ action: 'keep', connectedAs: 'slm-gate' });
+      expect(changes[0]).toMatchObject({
+        action: 'keep',
+        connectedAs: 'slm-gate',
+      });
       expect(commandServer(changes)).toBe('slm-gate');
     });
 
     it('never takes over a different server already named tls', () => {
       const other = { tls: { command: 'some-other-mcp' } };
-      const [fresh] = planEditors([editor({ config: withServers(other) })], auto);
+      const [fresh] = planEditors(
+        [editor({ config: withServers(other) })],
+        auto
+      );
       expect(fresh).toMatchObject({ action: 'keep' });
       expect(describeChange(fresh)).toContain('already named "tls"');
 
@@ -200,7 +228,10 @@ describe('planEditors', () => {
         'tech-lead-stack': { command: 'npx', args: ['-y', 'tech-lead-stack'] },
       });
       const [kept] = planEditors([editor({ config: legacy })], auto);
-      expect(kept).toMatchObject({ action: 'keep', connectedAs: 'tech-lead-stack' });
+      expect(kept).toMatchObject({
+        action: 'keep',
+        connectedAs: 'tech-lead-stack',
+      });
     });
   });
 

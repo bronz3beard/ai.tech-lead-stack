@@ -42,7 +42,8 @@ export const RecordInquiryOutcomeSchema = z
   })
   .refine(
     (args) =>
-      args.replies.length === 0 || args.replies.length === args.userTurns.length,
+      args.replies.length === 0 ||
+      args.replies.length === args.userTurns.length,
     {
       message:
         '"replies" and "userTurns" must have the same length: userTurns[i] is the message replies[i] answered. Omit both to record only the verdict.',

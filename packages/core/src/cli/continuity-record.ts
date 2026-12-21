@@ -31,7 +31,8 @@ export type SliceStatus = (typeof SLICE_STATUSES)[number];
 export const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 // owner/repo. Each half needs a letter or digit, so "." and ".." cannot move
 // the record into another project's folder in the store.
-export const PROJECT_KEY_PATTERN = /^(?=[^/]*[A-Za-z0-9])[A-Za-z0-9._-]+\/(?=[^/]*[A-Za-z0-9])[A-Za-z0-9._-]+$/;
+export const PROJECT_KEY_PATTERN =
+  /^(?=[^/]*[A-Za-z0-9])[A-Za-z0-9._-]+\/(?=[^/]*[A-Za-z0-9])[A-Za-z0-9._-]+$/;
 
 const isoTime = z.iso.datetime({ offset: true });
 const id = z.string().regex(ID_PATTERN);
@@ -143,9 +144,7 @@ const recordObject = z.strictObject({
       at: isoTime,
       by: actorSchema,
       basedOn: codeStateSchema,
-      excluded: z.array(
-        z.strictObject({ path: text(1000), rule: text(100) })
-      ),
+      excluded: z.array(z.strictObject({ path: text(1000), rule: text(100) })),
     })
     .nullable(),
   provenance: z
@@ -192,7 +191,8 @@ function integrityIssues(record: ContinuityRecord): string[] {
     if (slice.status === 'verified' && latest?.exitCode !== 0) {
       issues.push(`slice ${slice.id} is verified without passing evidence`);
     }
-    const held = slice.status === 'blocked' || slice.status === 'awaiting-human';
+    const held =
+      slice.status === 'blocked' || slice.status === 'awaiting-human';
     if (held !== (slice.heldFrom !== null)) {
       issues.push(`slice ${slice.id}: heldFrom is set only while held`);
     }
@@ -212,8 +212,7 @@ export const recordSchema = recordObject.superRefine((record, ctx) => {
 });
 
 export type ParseResult =
-  | { ok: true; record: ContinuityRecord }
-  | { ok: false; errors: string[] };
+  { ok: true; record: ContinuityRecord } | { ok: false; errors: string[] };
 
 export function validateRecord(value: unknown): ParseResult {
   const result = recordSchema.safeParse(value);
@@ -240,7 +239,10 @@ export function parseRecord(markdown: string): ParseResult {
   try {
     return validateRecord(JSON.parse(markdown.slice(bodyStart, end)));
   } catch {
-    return { ok: false, errors: ['the tls-continuity block is not valid JSON'] };
+    return {
+      ok: false,
+      errors: ['the tls-continuity block is not valid JSON'],
+    };
   }
 }
 
@@ -289,8 +291,7 @@ export function evidenceState(slice: Slice, code: CodeState): EvidenceState {
 }
 
 export type TransitionResult =
-  | { ok: true; record: ContinuityRecord }
-  | { ok: false; error: string };
+  { ok: true; record: ContinuityRecord } | { ok: false; error: string };
 
 export interface TransitionInput {
   record: ContinuityRecord;
@@ -310,7 +311,11 @@ function refusal(input: TransitionInput, slice: Slice): string | null {
   if (!allowed.includes(to)) {
     return `${slice.id} cannot move from ${slice.status} to ${to} (allowed: ${allowed.join(', ')})`;
   }
-  if (slice.status === 'planned' && to === 'approved' && actor.type !== 'human') {
+  if (
+    slice.status === 'planned' &&
+    to === 'approved' &&
+    actor.type !== 'human'
+  ) {
     return 'only a human can approve a slice';
   }
   if (HELD.includes(to) && !input.reason?.trim()) {
@@ -370,7 +375,13 @@ export function transitionSlice(input: TransitionInput): TransitionResult {
       ...next,
       blockers: [
         ...next.blockers,
-        { id: nextId('B', next.blockers), at, text: input.reason, sliceId: slice.id, resolvedAt: null },
+        {
+          id: nextId('B', next.blockers),
+          at,
+          text: input.reason,
+          sliceId: slice.id,
+          resolvedAt: null,
+        },
       ],
     };
   }
@@ -379,7 +390,14 @@ export function transitionSlice(input: TransitionInput): TransitionResult {
       ...next,
       questions: [
         ...next.questions,
-        { id: nextId('Q', next.questions), at, text: input.reason, blocking: true, sliceId: slice.id, answer: null },
+        {
+          id: nextId('Q', next.questions),
+          at,
+          text: input.reason,
+          blocking: true,
+          sliceId: slice.id,
+          answer: null,
+        },
       ],
     };
   }
@@ -387,13 +405,19 @@ export function transitionSlice(input: TransitionInput): TransitionResult {
     next = {
       ...next,
       blockers: next.blockers.map((b) =>
-        b.sliceId === slice.id && b.resolvedAt === null ? { ...b, resolvedAt: at } : b
+        b.sliceId === slice.id && b.resolvedAt === null
+          ? { ...b, resolvedAt: at }
+          : b
       ),
     };
   }
   return {
     ok: true,
-    record: withRevision(next, { actor, at, change: `${slice.id}: ${slice.status} -> ${to}` }),
+    record: withRevision(next, {
+      actor,
+      at,
+      change: `${slice.id}: ${slice.status} -> ${to}`,
+    }),
   };
 }
 
@@ -428,19 +452,29 @@ export function compareRecords(input: {
   if (incoming.revision === current.revision) {
     return JSON.stringify(incoming) === JSON.stringify(current)
       ? { kind: 'identical', detail: head }
-      : { kind: 'conflict', detail: `${head}: same revision, different content` };
+      : {
+          kind: 'conflict',
+          detail: `${head}: same revision, different content`,
+        };
   }
-  const last = JSON.stringify(current.provenance[current.provenance.length - 1]);
+  const last = JSON.stringify(
+    current.provenance[current.provenance.length - 1]
+  );
   const descends = incoming.provenance.some((p) => JSON.stringify(p) === last);
   return descends
     ? { kind: 'fresh', detail: head }
-    : { kind: 'conflict', detail: `${head}: the incoming record does not descend from the current one` };
+    : {
+        kind: 'conflict',
+        detail: `${head}: the incoming record does not descend from the current one`,
+      };
 }
 
 const isOpenBlocker = (record: ContinuityRecord, sliceId: string) =>
   record.blockers.some((b) => b.sliceId === sliceId && b.resolvedAt === null);
 const hasOpenQuestion = (record: ContinuityRecord, sliceId: string) =>
-  record.questions.some((q) => q.sliceId === sliceId && q.blocking && q.answer === null);
+  record.questions.some(
+    (q) => q.sliceId === sliceId && q.blocking && q.answer === null
+  );
 
 /**
  * The next slice to work on: continue in-progress or reopened work first, then
@@ -457,7 +491,9 @@ export function nextEligibleSlice(record: ContinuityRecord): Slice | null {
   const active = record.slices.filter(
     (s) => (s.status === 'in-progress' || s.status === 'reopened') && ready(s)
   );
-  const approved = record.slices.filter((s) => s.status === 'approved' && ready(s));
+  const approved = record.slices.filter(
+    (s) => s.status === 'approved' && ready(s)
+  );
   return active[0] ?? approved[0] ?? null;
 }
 
@@ -480,7 +516,12 @@ export interface StatusReport {
   openQuestions: ContinuityRecord['questions'];
   openBlockers: ContinuityRecord['blockers'];
   latestFeedback: ContinuityRecord['feedback'][number] | null;
-  nextSlice: { id: string; title: string; status: SliceStatus; position: string | null } | null;
+  nextSlice: {
+    id: string;
+    title: string;
+    status: SliceStatus;
+    position: string | null;
+  } | null;
   nextAction: string | null;
   warnings: string[];
   canResume: boolean;
@@ -503,7 +544,9 @@ export function deriveStatus(input: {
   const warnings: string[] = [];
   for (const s of slices) {
     if (s.status === 'verified' && s.evidence !== 'current') {
-      warnings.push(`${s.id} is verified, but its evidence is for other code: re-run it before relying on it`);
+      warnings.push(
+        `${s.id} is verified, but its evidence is for other code: re-run it before relying on it`
+      );
     }
     if (s.status === 'in-progress' && !s.position) {
       warnings.push(`${s.id} is in progress with no recorded position`);
@@ -524,13 +567,20 @@ export function deriveStatus(input: {
     openQuestions: record.questions.filter((q) => q.answer === null),
     openBlockers: record.blockers.filter((b) => b.resolvedAt === null),
     latestFeedback: record.feedback[record.feedback.length - 1] ?? null,
-    nextSlice: next && { id: next.id, title: next.title, status: next.status, position: next.position },
+    nextSlice: next && {
+      id: next.id,
+      title: next.title,
+      status: next.status,
+      position: next.position,
+    },
     nextAction: record.nextAction,
     warnings,
     canResume: next !== null,
     readyForHandover:
       record.nextAction !== null &&
-      record.slices.every((s) => s.status !== 'in-progress' || Boolean(s.position)),
+      record.slices.every(
+        (s) => s.status !== 'in-progress' || Boolean(s.position)
+      ),
   };
 }
 
@@ -539,7 +589,9 @@ const cell = (value: string | null | undefined) =>
 const short = (sha: string) => sha.slice(0, 12);
 
 function list<T>(items: T[], line: (item: T) => string): string {
-  return items.length === 0 ? '- none\n' : items.map((i) => `- ${line(i)}\n`).join('');
+  return items.length === 0
+    ? '- none\n'
+    : items.map((i) => `- ${line(i)}\n`).join('');
 }
 
 /**
@@ -551,7 +603,9 @@ export function renderRecord(record: ContinuityRecord): string {
   const code = r.basedOn;
   const evidence = (s: Slice) => {
     const e = s.evidence[s.evidence.length - 1];
-    return e ? `exit ${e.exitCode} @ ${short(e.code.commit)}${e.code.dirty ? '+changes' : ''}` : 'none';
+    return e
+      ? `exit ${e.exitCode} @ ${short(e.code.commit)}${e.code.dirty ? '+changes' : ''}`
+      : 'none';
   };
   return `# Continuity record: ${r.workItem.id} — ${cell(r.workItem.title)}
 

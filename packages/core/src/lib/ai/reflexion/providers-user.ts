@@ -57,7 +57,7 @@ export function runnerFromUser(
   const candidatePlanners = [
     { id: 'claude-haiku-4-5', slot: 'anthropic' as const },
     { id: MODELS.GEMINI, slot: 'gemini' as const },
-    { id: MODELS.OPENAI, slot: 'openai' as const }
+    { id: MODELS.OPENAI, slot: 'openai' as const },
   ];
 
   for (const { id, slot } of candidatePlanners) {

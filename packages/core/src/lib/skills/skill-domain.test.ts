@@ -4,7 +4,10 @@ import { SKILL_DOMAINS, skillDomain } from './skill-domain';
 describe('skillDomain', () => {
   it('gives every skill and launcher the domain its frontmatter declares', () => {
     for (const entry of surfaces.entries) {
-      expect([skillDomain(entry.name), skillDomain(entry.skill)]).toEqual([entry.domain, entry.domain]);
+      expect([skillDomain(entry.name), skillDomain(entry.skill)]).toEqual([
+        entry.domain,
+        entry.domain,
+      ]);
     }
   });
 
@@ -16,9 +19,12 @@ describe('skillDomain', () => {
     expect(skillDomain(name)).toBe(domain);
   });
 
-  it.each(['analysis:ask', 'code_search', 'unknown'])('has no domain for %p, which is not a skill', (name) => {
-    expect(skillDomain(name)).toBeNull();
-  });
+  it.each(['analysis:ask', 'code_search', 'unknown'])(
+    'has no domain for %p, which is not a skill',
+    (name) => {
+      expect(skillDomain(name)).toBeNull();
+    }
+  );
 });
 
 describe('SKILL_DOMAINS', () => {

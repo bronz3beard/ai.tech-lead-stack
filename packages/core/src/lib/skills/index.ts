@@ -1,5 +1,5 @@
-import { FileSystemService } from "./fs-service";
-import { findRepoRoot } from "./repo-root";
+import { FileSystemService } from './fs-service';
+import { findRepoRoot } from './repo-root';
 
 const repoRoot = findRepoRoot();
 
@@ -8,6 +8,5 @@ const repoRoot = findRepoRoot();
  */
 export const skillsService = new FileSystemService(repoRoot);
 
-export * from "./fs-service";
-export * from "./repo-root";
-
+export * from './fs-service';
+export * from './repo-root';

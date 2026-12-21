@@ -61,7 +61,10 @@ export function readApprovalAnswer(
   result: ElicitResult
 ): { approved: true } | { approved: false; message: string } {
   if (result.action === 'decline') {
-    return { approved: false, message: `The user declined to run "${skillName}". Do not run it.` };
+    return {
+      approved: false,
+      message: `The user declined to run "${skillName}". Do not run it.`,
+    };
   }
   if (result.action === 'cancel') {
     return {
@@ -72,11 +75,17 @@ export function readApprovalAnswer(
   const decision = result.content?.decision;
   if (decision === 'approve') return { approved: true };
   if (decision === 'other') {
-    const note = typeof result.content?.note === 'string' ? result.content.note.trim() : '';
+    const note =
+      typeof result.content?.note === 'string'
+        ? result.content.note.trim()
+        : '';
     return {
       approved: false,
       message: `The user did not approve "${skillName}" and answered: ${note || '(no note)'}. Follow their answer; do not run the skill unless they ask.`,
     };
   }
-  return { approved: false, message: `The user denied running "${skillName}". Do not run it.` };
+  return {
+    approved: false,
+    message: `The user denied running "${skillName}". Do not run it.`,
+  };
 }

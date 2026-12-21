@@ -324,19 +324,25 @@ export class FileSystemService implements CodeProvider {
    * Given an array of policy names (from skill frontmatter), resolves and concatenates their contents.
    */
   async resolvePolicies(policyNames: string[] | undefined): Promise<string> {
-    if (!policyNames || !Array.isArray(policyNames) || policyNames.length === 0) {
+    if (
+      !policyNames ||
+      !Array.isArray(policyNames) ||
+      policyNames.length === 0
+    ) {
       return '';
     }
 
     const uniquePolicies = [...new Set(policyNames)];
     const contents: string[] = [];
-    
+
     for (const name of uniquePolicies) {
       const text = await this.readPolicy(name);
       if (text) {
         contents.push(text.trim());
       } else {
-        console.error(`[FileSystemService] Warning: Policy '${name}' not found.`);
+        console.error(
+          `[FileSystemService] Warning: Policy '${name}' not found.`
+        );
       }
     }
 

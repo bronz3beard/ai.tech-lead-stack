@@ -55,7 +55,9 @@ export async function resolveGitContext(input: {
   let gitBranch: string | undefined;
   try {
     // Empty on a detached HEAD; names an unborn branch too.
-    const branch = (await exec(['branch', '--show-current'], input.root)).trim();
+    const branch = (
+      await exec(['branch', '--show-current'], input.root)
+    ).trim();
     gitBranch = branch || undefined;
   } catch {
     gitBranch = undefined;

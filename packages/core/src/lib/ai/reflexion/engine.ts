@@ -67,7 +67,11 @@ export interface ReflexionConfig {
   maxStructuralRepairs?: number;
   passThreshold?: number;
   mode?: 'auto' | 'interview';
-  budget?: { maxCostUsd?: number; maxTotalTokens?: number; maxWallClockMs?: number };
+  budget?: {
+    maxCostUsd?: number;
+    maxTotalTokens?: number;
+    maxWallClockMs?: number;
+  };
   focusPillars?: string[];
   stateStore?: StateStore;
   /** The id for a new run, when the caller needs it before the run starts (from newRunId). */
@@ -102,7 +106,7 @@ export interface ReflexionResult {
   stopReason?: StopReason;
   interview?: Interview;
   criticDegraded: boolean;
-  usage?: { 
+  usage?: {
     totalTokens: number;
     promptTokens?: number;
     completionTokens?: number;
@@ -115,13 +119,46 @@ export interface ReflexionResult {
 
 export type StepEvent =
   | { phase: 'generate'; revision: number }
-  | { phase: 'generated'; revision: number; usage: { promptTokens: number; completionTokens: number; modelId: string } }
+  | {
+      phase: 'generated';
+      revision: number;
+      usage: {
+        promptTokens: number;
+        completionTokens: number;
+        modelId: string;
+      };
+    }
   | { phase: 'structural-gate'; revision: number; report: PlanContractReport }
   | { phase: 'critique'; revision: number }
-  | { phase: 'scored'; revision: number; critique: Critique; usage?: { promptTokens: number; completionTokens: number; modelId: string } }
+  | {
+      phase: 'scored';
+      revision: number;
+      critique: Critique;
+      usage?: {
+        promptTokens: number;
+        completionTokens: number;
+        modelId: string;
+      };
+    }
   | { phase: 'adjudicate' }
-  | { phase: 'adjudicated'; verdict: string; usage: { promptTokens: number; completionTokens: number; modelId: string } }
-  | { phase: 'interview'; interview: Interview; usage?: { promptTokens: number; completionTokens: number; modelId: string } }
+  | {
+      phase: 'adjudicated';
+      verdict: string;
+      usage: {
+        promptTokens: number;
+        completionTokens: number;
+        modelId: string;
+      };
+    }
+  | {
+      phase: 'interview';
+      interview: Interview;
+      usage?: {
+        promptTokens: number;
+        completionTokens: number;
+        modelId: string;
+      };
+    }
   | { phase: 'resume'; recommendation: string }
   | { phase: 'escalate'; from: string; to: string };
 
@@ -135,8 +172,15 @@ function checkBudget(runner: ReflexionRunner, cfg: ReflexionConfig): boolean {
   return true;
 }
 
-function budgetStop(runner: ReflexionRunner, cfg: ReflexionConfig, startTime: number): StopReason | null {
-  if (cfg.budget?.maxWallClockMs && Date.now() - startTime > cfg.budget.maxWallClockMs)
+function budgetStop(
+  runner: ReflexionRunner,
+  cfg: ReflexionConfig,
+  startTime: number
+): StopReason | null {
+  if (
+    cfg.budget?.maxWallClockMs &&
+    Date.now() - startTime > cfg.budget.maxWallClockMs
+  )
     return 'wallclock-exceeded';
   if (!checkBudget(runner, cfg)) return 'budget-exceeded';
   return null;
@@ -166,15 +210,24 @@ export async function runReflexion(
   }
   const maxStructuralRepairs = cfg.maxStructuralRepairs ?? 1;
   const passThreshold = cfg.passThreshold ?? 8;
-  const isGooglePlanner = !!runner.models?.creator && (
-    (() => { try { return providerOf(runner.models.creator) === 'google'; } catch { return false; } })()
-  );
+  const isGooglePlanner =
+    !!runner.models?.creator &&
+    (() => {
+      try {
+        return providerOf(runner.models.creator) === 'google';
+      } catch {
+        return false;
+      }
+    })();
   const preserveForCache = isGooglePlanner && maxRevisions > 0;
-  const prunedStack = cfg.maxStackChars ? pruneStackContext(cfg.stack ?? '', cfg.maxStackChars, preserveForCache) : (cfg.stack ?? '');
+  const prunedStack = cfg.maxStackChars
+    ? pruneStackContext(cfg.stack ?? '', cfg.maxStackChars, preserveForCache)
+    : (cfg.stack ?? '');
   const stackBlock = stackContextBlock(prunedStack);
   const focusBlock = focusPillarsBlock(cfg.focusPillars ?? []);
 
-  const compactAtTokens = Number(process.env.REFLEXION_COMPACT_AT_TOKENS) || 8000;
+  const compactAtTokens =
+    Number(process.env.REFLEXION_COMPACT_AT_TOKENS) || 8000;
   const N_TURNS_TO_KEEP = 3;
 
   let structuralRepairsUsed = 0;
@@ -212,7 +265,12 @@ export async function runReflexion(
         plan: draft,
         critiques: rounds.map((r) => r.critique),
         revision: rounds.length - 1,
-        params: { passThreshold, maxRevisions, maxStructuralRepairs, focus: cfg.focusPillars },
+        params: {
+          passThreshold,
+          maxRevisions,
+          maxStructuralRepairs,
+          focus: cfg.focusPillars,
+        },
         usage: {
           totalTokens: usage.tokens,
           costUsd: usage.costUsd,
@@ -236,17 +294,26 @@ export async function runReflexion(
 
   const checkAndCompactHistory = async () => {
     if (!runner.summarizeHistory) return;
-    const currentSize = Math.floor(JSON.stringify(rounds.map(r => r.critique)).length / 4) + Math.floor((existingState?.historySummary?.length || 0) / 4);
+    const currentSize =
+      Math.floor(JSON.stringify(rounds.map((r) => r.critique)).length / 4) +
+      Math.floor((existingState?.historySummary?.length || 0) / 4);
     if (currentSize > compactAtTokens && rounds.length > N_TURNS_TO_KEEP) {
       const turnsToCompact = rounds.slice(0, rounds.length - N_TURNS_TO_KEEP);
-      
-      const summaryPrompt = `OLD SUMMARY (if any):\n${existingState?.historySummary || 'None'}\n\nCRITIQUES TO COMPACT:\n${JSON.stringify(turnsToCompact.map(r => r.critique), null, 2)}`;
-      const newSummary = await runner.summarizeHistory(summaryPrompt, SUMMARIZER_SYSTEM);
-      
+
+      const summaryPrompt = `OLD SUMMARY (if any):\n${existingState?.historySummary || 'None'}\n\nCRITIQUES TO COMPACT:\n${JSON.stringify(
+        turnsToCompact.map((r) => r.critique),
+        null,
+        2
+      )}`;
+      const newSummary = await runner.summarizeHistory(
+        summaryPrompt,
+        SUMMARIZER_SYSTEM
+      );
+
       if (existingState) {
         existingState.historySummary = newSummary;
       }
-      
+
       // We remove the old rounds from the active arrays so they aren't saved in the state or sent back unbounded.
       rounds.splice(0, rounds.length - N_TURNS_TO_KEEP);
       // We keep scores intact so the diminishing returns chart still plots the full history.
@@ -274,7 +341,7 @@ export async function runReflexion(
         revision === 0
           ? `${stackBlock}\nBRIEF:\n${cfg.brief}${focusBlock}`
           : `${stackBlock}\nBRIEF:\n${cfg.brief}\n\n${generatorRevisionPrompt(draft, score, fix)}${focusBlock}`;
-      
+
       const usageBeforeGen = runner.getUsage();
       draft = await runner.generate(prompt, GENERATOR_SYSTEM + focusBlock);
       const usageAfterGen = runner.getUsage();
@@ -282,10 +349,14 @@ export async function runReflexion(
         phase: 'generated',
         revision,
         usage: {
-          promptTokens: (usageAfterGen.promptTokens ?? 0) - (usageBeforeGen.promptTokens ?? 0),
-          completionTokens: (usageAfterGen.completionTokens ?? 0) - (usageBeforeGen.completionTokens ?? 0),
-          modelId: runner.models.creator
-        }
+          promptTokens:
+            (usageAfterGen.promptTokens ?? 0) -
+            (usageBeforeGen.promptTokens ?? 0),
+          completionTokens:
+            (usageAfterGen.completionTokens ?? 0) -
+            (usageBeforeGen.completionTokens ?? 0),
+          modelId: runner.models.creator,
+        },
       });
 
       const bStop2 = budgetStop(runner, cfg, startTime);
@@ -298,7 +369,10 @@ export async function runReflexion(
       const report = validatePlanContract(draft);
       onStep?.({ phase: 'structural-gate', revision, report });
 
-      if (!report.passesStructuralGate && structuralRepairsUsed < maxStructuralRepairs) {
+      if (
+        !report.passesStructuralGate &&
+        structuralRepairsUsed < maxStructuralRepairs
+      ) {
         structuralRepairsUsed++;
         const fatal = report.violations.find((v) => v.severity === 'fatal');
         const synthCrit: Critique = {
@@ -325,7 +399,11 @@ export async function runReflexion(
         `PLAN TO GRADE:\n---\n${draft}\n---${focusBlock}`;
 
       if (!report.passesStructuralGate) {
-        critiquePrompt += `\n\nSTRUCTURAL REPORT: The following fatal structural violations were found. Ensure your critique penalises the relevant pillar severely.\n${JSON.stringify(report.violations.filter(v => v.severity === 'fatal'), null, 2)}`;
+        critiquePrompt += `\n\nSTRUCTURAL REPORT: The following fatal structural violations were found. Ensure your critique penalises the relevant pillar severely.\n${JSON.stringify(
+          report.violations.filter((v) => v.severity === 'fatal'),
+          null,
+          2
+        )}`;
       }
 
       const usageBeforeCrit = runner.getUsage();
@@ -345,10 +423,14 @@ export async function runReflexion(
         revision,
         critique: crit,
         usage: {
-          promptTokens: (usageAfterCrit.promptTokens ?? 0) - (usageBeforeCrit.promptTokens ?? 0),
-          completionTokens: (usageAfterCrit.completionTokens ?? 0) - (usageBeforeCrit.completionTokens ?? 0),
-          modelId: runner.models.critic
-        }
+          promptTokens:
+            (usageAfterCrit.promptTokens ?? 0) -
+            (usageBeforeCrit.promptTokens ?? 0),
+          completionTokens:
+            (usageAfterCrit.completionTokens ?? 0) -
+            (usageBeforeCrit.completionTokens ?? 0),
+          modelId: runner.models.critic,
+        },
       });
 
       await checkAndCompactHistory();
@@ -382,7 +464,7 @@ export async function runReflexion(
         `PASS THRESHOLD: ${passThreshold}/10 | REVISIONS USED: ${rounds.length - 1}/${maxRevisions} | PASSED: ${last?.passed}\n\n` +
         `FINAL CRITIQUE: ${JSON.stringify(last)}\n\n` +
         `FINAL PLAN:\n---\n${draft}\n---`;
-      
+
       const usageBeforeAdj = runner.getUsage();
       const verdict = await runner.adjudicate(
         adjudicatorPrompt,
@@ -393,10 +475,14 @@ export async function runReflexion(
         phase: 'adjudicated',
         verdict,
         usage: {
-          promptTokens: (usageAfterAdj.promptTokens ?? 0) - (usageBeforeAdj.promptTokens ?? 0),
-          completionTokens: (usageAfterAdj.completionTokens ?? 0) - (usageBeforeAdj.completionTokens ?? 0),
-          modelId: runner.models.adjudicator
-        }
+          promptTokens:
+            (usageAfterAdj.promptTokens ?? 0) -
+            (usageBeforeAdj.promptTokens ?? 0),
+          completionTokens:
+            (usageAfterAdj.completionTokens ?? 0) -
+            (usageBeforeAdj.completionTokens ?? 0),
+          modelId: runner.models.adjudicator,
+        },
       });
 
       if (mode === 'interview') {
@@ -427,14 +513,18 @@ export async function runReflexion(
           interviewResult.questions = [];
         }
 
-        onStep?.({ 
-          phase: 'interview', 
+        onStep?.({
+          phase: 'interview',
           interview: interviewResult,
           usage: {
-            promptTokens: (usageAfterInt.promptTokens ?? 0) - (usageBeforeInt.promptTokens ?? 0),
-            completionTokens: (usageAfterInt.completionTokens ?? 0) - (usageBeforeInt.completionTokens ?? 0),
-            modelId: runner.models.critic
-          }
+            promptTokens:
+              (usageAfterInt.promptTokens ?? 0) -
+              (usageBeforeInt.promptTokens ?? 0),
+            completionTokens:
+              (usageAfterInt.completionTokens ?? 0) -
+              (usageBeforeInt.completionTokens ?? 0),
+            modelId: runner.models.critic,
+          },
         });
 
         if (interviewResult.questions.length > 0) {
@@ -634,7 +724,8 @@ export async function resumeReflexion(
     const validPatch = LoopParamsPatchSchema.parse(patch);
     cfg.passThreshold = validPatch.passThreshold ?? cfg.passThreshold;
     cfg.maxRevisions = validPatch.maxRevisions ?? cfg.maxRevisions;
-    cfg.maxStructuralRepairs = validPatch.maxStructuralRepairs ?? cfg.maxStructuralRepairs;
+    cfg.maxStructuralRepairs =
+      validPatch.maxStructuralRepairs ?? cfg.maxStructuralRepairs;
     cfg.focusPillars = validPatch.focus ?? cfg.focusPillars;
     if (validPatch.maxCostUsd || validPatch.maxTotalTokens) {
       cfg.budget = {
@@ -739,15 +830,23 @@ export async function resumeReflexion(
     if (cfg.stateStore) await cfg.stateStore.save(state);
 
     onStep?.({ phase: 'critique', revision: state.revision });
-    
+
     // In resume we aren't generating again immediately, but we might do it on the next loop, so preserveForCache if it meets conditions.
-    const isGooglePlanner = !!runner.models?.creator && (
-      (() => { try { return providerOf(runner.models.creator) === 'google'; } catch { return false; } })()
-    );
+    const isGooglePlanner =
+      !!runner.models?.creator &&
+      (() => {
+        try {
+          return providerOf(runner.models.creator) === 'google';
+        } catch {
+          return false;
+        }
+      })();
     const maxRevs = cfg.maxRevisions ?? 3;
-    const preserveForCache = isGooglePlanner && (maxRevs > 0);
-    const prunedStack = cfg.maxStackChars ? pruneStackContext(cfg.stack ?? '', cfg.maxStackChars, preserveForCache) : (cfg.stack ?? '');
-    
+    const preserveForCache = isGooglePlanner && maxRevs > 0;
+    const prunedStack = cfg.maxStackChars
+      ? pruneStackContext(cfg.stack ?? '', cfg.maxStackChars, preserveForCache)
+      : (cfg.stack ?? '');
+
     const stackBlock = stackContextBlock(prunedStack);
     const focusBlock = focusPillarsBlock(cfg.focusPillars ?? []);
     const critiquePrompt =
@@ -766,10 +865,14 @@ export async function resumeReflexion(
       revision: state.revision,
       critique: crit,
       usage: {
-        promptTokens: (usageAfterCritResume.promptTokens ?? 0) - (usageBeforeCritResume.promptTokens ?? 0),
-        completionTokens: (usageAfterCritResume.completionTokens ?? 0) - (usageBeforeCritResume.completionTokens ?? 0),
-        modelId: runner.models.critic
-      }
+        promptTokens:
+          (usageAfterCritResume.promptTokens ?? 0) -
+          (usageBeforeCritResume.promptTokens ?? 0),
+        completionTokens:
+          (usageAfterCritResume.completionTokens ?? 0) -
+          (usageBeforeCritResume.completionTokens ?? 0),
+        modelId: runner.models.critic,
+      },
     });
 
     // Drop directly back into the interview/adjudication phase, skipping generator

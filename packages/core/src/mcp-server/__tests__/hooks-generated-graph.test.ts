@@ -19,8 +19,12 @@ const graph = JSON.parse(
 );
 
 function hooksWithoutKnowledgeItems(): HookHandlers {
-  const fsService = { loadGraph: async () => graph } as unknown as FileSystemService;
-  const kiService = { readKnowledgeItem: async () => null } as unknown as KiService;
+  const fsService = {
+    loadGraph: async () => graph,
+  } as unknown as FileSystemService;
+  const kiService = {
+    readKnowledgeItem: async () => null,
+  } as unknown as KiService;
   return new HookHandlers(fsService, kiService);
 }
 
@@ -49,36 +53,78 @@ describe('hook guards on the generated skill graph', () => {
   // An agent that starts a deploy or scale skill on its own must say why, and
   // the person answers in their editor (owner's decision, 2026-12-19).
   describe('an agent starting a deploy or scale skill on its own', () => {
-    const REASON = 'The branch is ready and the user asked for a pull request at the end of this task.';
+    const REASON =
+      'The branch is ready and the user asked for a pull request at the end of this task.';
     const withAnswer = (answer: ElicitResult | null) => {
       const askUser = jest.fn(async () => answer);
-      const fsService = { loadGraph: async () => graph } as unknown as FileSystemService;
-      const kiService = { readKnowledgeItem: async () => null } as unknown as KiService;
-      return { hooks: new HookHandlers(fsService, kiService, askUser), askUser };
+      const fsService = {
+        loadGraph: async () => graph,
+      } as unknown as FileSystemService;
+      const kiService = {
+        readKnowledgeItem: async () => null,
+      } as unknown as KiService;
+      return {
+        hooks: new HookHandlers(fsService, kiService, askUser),
+        askUser,
+      };
     };
     const call = (hooks: HookHandlers, extra: Record<string, unknown> = {}) =>
-      hooks.evaluateHooks('get_skill', { skillName: 'pr-automator', actorType: 'AGENT', reason: REASON, ...extra });
+      hooks.evaluateHooks('get_skill', {
+        skillName: 'pr-automator',
+        actorType: 'AGENT',
+        reason: REASON,
+        ...extra,
+      });
 
     it('asks the user with the skill and the agent’s reason, and runs it when they approve', async () => {
-      const { hooks, askUser } = withAnswer({ action: 'accept', content: { decision: 'approve' } });
+      const { hooks, askUser } = withAnswer({
+        action: 'accept',
+        content: { decision: 'approve' },
+      });
 
       expect((await call(hooks)).allowed).toBe(true);
-      const [question] = askUser.mock.calls[0] as unknown as [{ message: string; requestedSchema: { properties: { decision: { oneOf: { title: string }[] } } } }];
+      const [question] = askUser.mock.calls[0] as unknown as [
+        {
+          message: string;
+          requestedSchema: {
+            properties: { decision: { oneOf: { title: string }[] } };
+          };
+        },
+      ];
       expect(question.message).toContain('"pr-automator" skill (deploy phase)');
       expect(question.message).toContain(REASON);
-      expect(question.requestedSchema.properties.decision.oneOf.map((o) => o.title)).toEqual(['Approve', 'Deny', 'Other']);
+      expect(
+        question.requestedSchema.properties.decision.oneOf.map((o) => o.title)
+      ).toEqual(['Approve', 'Deny', 'Other']);
     });
 
     it('asks for scale-phase skills too, and for a call that declares no actor', async () => {
-      const { hooks, askUser } = withAnswer({ action: 'accept', content: { decision: 'approve' } });
+      const { hooks, askUser } = withAnswer({
+        action: 'accept',
+        content: { decision: 'approve' },
+      });
 
-      expect((await hooks.evaluateHooks('get_skill', { skillName: 'capacity-planner', reason: REASON })).allowed).toBe(true);
+      expect(
+        (
+          await hooks.evaluateHooks('get_skill', {
+            skillName: 'capacity-planner',
+            reason: REASON,
+          })
+        ).allowed
+      ).toBe(true);
       expect(askUser).toHaveBeenCalledTimes(1);
     });
 
     it.each([
       ['Deny', { action: 'accept', content: { decision: 'deny' } }, /denied/],
-      ['Other, with the user’s note passed on', { action: 'accept', content: { decision: 'other', note: 'Wait until CI is green' } }, /Wait until CI is green/],
+      [
+        'Other, with the user’s note passed on',
+        {
+          action: 'accept',
+          content: { decision: 'other', note: 'Wait until CI is green' },
+        },
+        /Wait until CI is green/,
+      ],
       ['a declined question', { action: 'decline' }, /declined/],
       ['a closed question', { action: 'cancel' }, /closed the question/],
     ] as const)('does not run it after %s', async (_label, answer, message) => {
@@ -87,11 +133,18 @@ describe('hook guards on the generated skill graph', () => {
       const result = await call(hooks);
 
       expect(result.allowed).toBe(false);
-      expect(refusal(result)).toMatchObject({ refused: true, guardId: 'no-ai-approve-deploy', reason: expect.stringMatching(message) });
+      expect(refusal(result)).toMatchObject({
+        refused: true,
+        guardId: 'no-ai-approve-deploy',
+        reason: expect.stringMatching(message),
+      });
     });
 
     it('asks the agent for a reason before bothering the user', async () => {
-      const { hooks, askUser } = withAnswer({ action: 'accept', content: { decision: 'approve' } });
+      const { hooks, askUser } = withAnswer({
+        action: 'accept',
+        content: { decision: 'approve' },
+      });
 
       const result = await call(hooks, { reason: '  ' });
 
@@ -102,35 +155,59 @@ describe('hook guards on the generated skill graph', () => {
 
     it.each([
       ['cannot show questions', () => withAnswer(null)],
-      ['fails while asking', () => {
-        const fsService = { loadGraph: async () => graph } as unknown as FileSystemService;
-        const kiService = { readKnowledgeItem: async () => null } as unknown as KiService;
-        return { hooks: new HookHandlers(fsService, kiService, async () => { throw new Error('timeout'); }) };
-      }],
+      [
+        'fails while asking',
+        () => {
+          const fsService = {
+            loadGraph: async () => graph,
+          } as unknown as FileSystemService;
+          const kiService = {
+            readKnowledgeItem: async () => null,
+          } as unknown as KiService;
+          return {
+            hooks: new HookHandlers(fsService, kiService, async () => {
+              throw new Error('timeout');
+            }),
+          };
+        },
+      ],
     ])('refuses, never runs, when the editor %s', async (_label, make) => {
       const result = await call(make().hooks);
 
       expect(result.allowed).toBe(false);
-      expect(refusal(result)).toMatchObject({ escalateTo: 'human', reason: expect.stringMatching(/could not show the question/) });
+      expect(refusal(result)).toMatchObject({
+        escalateTo: 'human',
+        reason: expect.stringMatching(/could not show the question/),
+      });
     });
 
     it('never asks when a person started the skill', async () => {
       const { hooks, askUser } = withAnswer(null);
 
-      expect((await call(hooks, { actorType: 'USER', reason: undefined })).allowed).toBe(true);
+      expect(
+        (await call(hooks, { actorType: 'USER', reason: undefined })).allowed
+      ).toBe(true);
       expect(askUser).not.toHaveBeenCalled();
     });
   });
 
   // In an editor, a person starting the skill is the approval (owner's decision,
   // 2026-12-19): no review knowledge item is needed.
-  it.each(['pr-automator', 'changelog-generator', 'qa-handover-generator', 'daily-standup'])(
+  it.each([
+    'pr-automator',
+    'changelog-generator',
+    'qa-handover-generator',
+    'daily-standup',
+  ])(
     'allows the deploy-phase skill %s to a person with no review on record',
     async (skillName) => {
-      const result = await hooksWithoutKnowledgeItems().evaluateHooks('get_skill', {
-        skillName,
-        actorType: 'USER',
-      });
+      const result = await hooksWithoutKnowledgeItems().evaluateHooks(
+        'get_skill',
+        {
+          skillName,
+          actorType: 'USER',
+        }
+      );
 
       expect(result.allowed).toBe(true);
     }
@@ -142,7 +219,9 @@ describe('hook guards on the generated skill graph', () => {
     const required = fs
       .readdirSync(hooksDir)
       .filter((file) => file.endsWith('.json'))
-      .map((file) => JSON.parse(fs.readFileSync(path.join(hooksDir, file), 'utf-8')))
+      .map((file) =>
+        JSON.parse(fs.readFileSync(path.join(hooksDir, file), 'utf-8'))
+      )
       .map((guard) => guard.condition?.requireKiStatus)
       .filter(Boolean);
 
@@ -156,10 +235,13 @@ describe('hook guards on the generated skill graph', () => {
       graph.nodes.find((n: { name?: string }) => n.name === 'planning-expert')
     ).toMatchObject({ phase: 'plan' });
 
-    const result = await hooksWithoutKnowledgeItems().evaluateHooks('get_skill', {
-      skillName: 'planning-expert',
-      actorType: 'AGENT',
-    });
+    const result = await hooksWithoutKnowledgeItems().evaluateHooks(
+      'get_skill',
+      {
+        skillName: 'planning-expert',
+        actorType: 'AGENT',
+      }
+    );
 
     expect(result.allowed).toBe(true);
   });

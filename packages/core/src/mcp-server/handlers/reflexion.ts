@@ -1,8 +1,15 @@
 import { randomUUID } from 'crypto';
-import { resumeReflexion, runReflexion } from '../../lib/ai/reflexion/engine.js';
+import {
+  resumeReflexion,
+  runReflexion,
+} from '../../lib/ai/reflexion/engine.js';
 import { runnerFromEnv } from '../../lib/ai/reflexion/providers-env.js';
 import { FileStateStore } from '../../lib/ai/reflexion/state-store.js';
-import { assessTask, enforceTier, type Tier } from '../../lib/ai/tier-policy.js';
+import {
+  assessTask,
+  enforceTier,
+  type Tier,
+} from '../../lib/ai/tier-policy.js';
 import { reflexionStepTelemetry } from '../../lib/ai/reflexion/step-telemetry.js';
 import { mcpEventClient } from '../event-client.js';
 

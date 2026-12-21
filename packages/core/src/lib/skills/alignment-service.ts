@@ -34,8 +34,12 @@ export class AlignmentService {
     try {
       // Ensure .ai directory exists
       await fs.mkdir(aiDir, { recursive: true });
-      await fs.writeFile(alignmentFile, JSON.stringify(state, null, 2), 'utf-8');
-      
+      await fs.writeFile(
+        alignmentFile,
+        JSON.stringify(state, null, 2),
+        'utf-8'
+      );
+
       return `✅ Mission Alignment Recorded for ${agent} in ${projectName}.\nCompliance token created at ${alignmentFile}`;
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
@@ -47,7 +51,11 @@ export class AlignmentService {
    * Verifies if a mission alignment token exists and is valid.
    */
   async getAlignmentState(): Promise<AlignmentState | null> {
-    const alignmentFile = path.join(this.projectRoot, '.ai', '.mission-alignment.json');
+    const alignmentFile = path.join(
+      this.projectRoot,
+      '.ai',
+      '.mission-alignment.json'
+    );
     try {
       const data = await fs.readFile(alignmentFile, 'utf-8');
       return JSON.parse(data) as AlignmentState;

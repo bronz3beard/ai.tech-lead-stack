@@ -256,17 +256,25 @@ export class SkillHandlers {
           summary: 'Direct user story input',
           projectName: actualProjectName,
           artifacts: [{ name: 'spec.md', content: args.story as string }],
-          approval: { status: 'human-approved', by: 'user', timestamp: new Date().toISOString() }
+          approval: {
+            status: 'human-approved',
+            by: 'user',
+            timestamp: new Date().toISOString(),
+          },
         });
       }
-      
+
       if (args.slice) {
         await this.kiService.upsertKnowledgeItem({
           slug: 'atomic-batches',
           summary: 'Direct vertical slice input',
           projectName: actualProjectName,
           artifacts: [{ name: 'slice.md', content: args.slice as string }],
-          approval: { status: 'human-approved', by: 'user', timestamp: new Date().toISOString() }
+          approval: {
+            status: 'human-approved',
+            by: 'user',
+            timestamp: new Date().toISOString(),
+          },
         });
       }
 

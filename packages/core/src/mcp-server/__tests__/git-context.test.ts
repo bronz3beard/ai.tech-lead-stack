@@ -4,7 +4,11 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import { agentRepoRoot, prNumberFromEnv, resolveGitContext } from '../git-context';
+import {
+  agentRepoRoot,
+  prNumberFromEnv,
+  resolveGitContext,
+} from '../git-context';
 
 describe('prNumberFromEnv', () => {
   it('reads the PR number from a GitHub Actions pull-request ref', () => {
@@ -29,7 +33,9 @@ describe('agentRepoRoot', () => {
 
   it('is unknown with several folders, even with a start folder (no guessing which one)', () => {
     expect(agentRepoRoot(['/work/api', '/work/web'])).toBeUndefined();
-    expect(agentRepoRoot(['/work/api', '/work/web'], '/work/api')).toBeUndefined();
+    expect(
+      agentRepoRoot(['/work/api', '/work/web'], '/work/api')
+    ).toBeUndefined();
   });
 
   it('prefers the editor folder over the start folder', () => {
@@ -108,7 +114,10 @@ describe('resolveGitContext', () => {
     it('sees a branch switch on the very next event (no cache)', async () => {
       await resolveGitContext({ env: {}, root: repo });
       // What a branch switch does to HEAD, without a git write.
-      fs.writeFileSync(path.join(repo, '.git', 'HEAD'), 'ref: refs/heads/feat/second\n');
+      fs.writeFileSync(
+        path.join(repo, '.git', 'HEAD'),
+        'ref: refs/heads/feat/second\n'
+      );
 
       const ctx = await resolveGitContext({ env: {}, root: repo });
 

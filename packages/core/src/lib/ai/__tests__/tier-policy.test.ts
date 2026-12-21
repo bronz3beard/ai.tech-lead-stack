@@ -12,12 +12,19 @@ describe('Tier Policy', () => {
 
     it('detects Risk 2 signals', () => {
       expect(assessTask({ sizeScore: 2, riskSignals: ['auth'] }).risk).toBe(2);
-      expect(assessTask({ sizeScore: 2, riskSignals: ['updating payment info'] }).risk).toBe(2);
-      expect(assessTask({ sizeScore: 2, riskSignals: ['prod deployment'] }).risk).toBe(2);
+      expect(
+        assessTask({ sizeScore: 2, riskSignals: ['updating payment info'] })
+          .risk
+      ).toBe(2);
+      expect(
+        assessTask({ sizeScore: 2, riskSignals: ['prod deployment'] }).risk
+      ).toBe(2);
     });
 
     it('detects Risk 1 signals', () => {
-      expect(assessTask({ sizeScore: 2, riskSignals: ['some complex logic'] }).risk).toBe(1);
+      expect(
+        assessTask({ sizeScore: 2, riskSignals: ['some complex logic'] }).risk
+      ).toBe(1);
     });
 
     it('detects Risk 0 signals', () => {

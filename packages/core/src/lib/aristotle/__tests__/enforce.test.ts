@@ -75,7 +75,7 @@ describe('enforceReply', () => {
   it('discards a rewrite that talks about the check, and sends the draft cut to the limit', async () => {
     // The opening of a real rewrite (qwen3.8:27b, thinking off, AR-005).
     const talksAboutCheck =
-      "I'll fix the question count. I have two questions in the \"Next question\" section.\n\n" +
+      'I\'ll fix the question count. I have two questions in the "Next question" section.\n\n' +
       'Wait, the draft says "It asks more than 3 questions". Let me count the actual questions.';
     const { generate } = scripted([FIVE_QUESTIONS, talksAboutCheck]);
 
@@ -103,7 +103,10 @@ describe('enforceReply', () => {
 
 describe('correctionPrompt', () => {
   it('names each broken rule as an instruction and marks itself as automatic', () => {
-    const prompt = correctionPrompt(['too-many-questions', 'untagged-reference']);
+    const prompt = correctionPrompt([
+      'too-many-questions',
+      'untagged-reference',
+    ]);
 
     expect(prompt).toContain('not a message from the user');
     expect(prompt).toContain('more than 3 questions');

@@ -80,12 +80,13 @@ export class FileStateStore implements StateStore {
           revision: critiqueObj.revisionsUsed || rounds.length,
           params: {
             passThreshold: 8,
-            maxRevisions: 3, maxStructuralRepairs: 1,
+            maxRevisions: 3,
+            maxStructuralRepairs: 1,
           },
           usage: {
             totalTokens: 0,
             costUsd: 0,
-            perPhase: []
+            perPhase: [],
           },
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),

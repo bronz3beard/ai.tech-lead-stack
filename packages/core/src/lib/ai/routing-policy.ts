@@ -5,16 +5,16 @@ import { catalogEntry, providerOf } from './model-registry';
  * Derived from MODEL_CATALOG and grouped by provider/key slot.
  */
 const LADDERS: Record<string, string[]> = {
-  'anthropic': [
+  anthropic: [
     'claude-haiku-4-5',
     'claude-sonnet-4-6',
     'claude-sonnet-5-5',
     'claude-opus-4-6',
     'claude-opus-5-5',
   ],
-  'gemini': ['gemini-3.8-flash', 'gemini-3.1-pro-preview'],
-  'jules': ['gemini-3.1-pro-preview-customtools'],
-  'openai': ['gpt-6.1-sol'],
+  gemini: ['gemini-3.8-flash', 'gemini-3.1-pro-preview'],
+  jules: ['gemini-3.1-pro-preview-customtools'],
+  openai: ['gpt-6.1-sol'],
 };
 
 /**
@@ -24,12 +24,17 @@ const LADDERS: Record<string, string[]> = {
 export function nextModelUp(currentId: string): string | null {
   const entry = catalogEntry(currentId);
   let keySlot = entry?.keySlot;
-  
+
   // If not in catalog, try to infer provider family
   if (!keySlot) {
     try {
       const family = providerOf(currentId);
-      keySlot = family === 'anthropic' ? 'anthropic' : family === 'openai' ? 'openai' : 'gemini';
+      keySlot =
+        family === 'anthropic'
+          ? 'anthropic'
+          : family === 'openai'
+            ? 'openai'
+            : 'gemini';
     } catch {
       return null;
     }
@@ -48,10 +53,13 @@ export function nextModelUp(currentId: string): string | null {
  * Determines whether the loop is stalled and should escalate.
  * Escalates when the last two scores are both < passThreshold and not improving.
  */
-export function shouldEscalate(scores: number[], passThreshold: number): boolean {
+export function shouldEscalate(
+  scores: number[],
+  passThreshold: number
+): boolean {
   if (scores.length < 2) return false;
   const last = scores[scores.length - 1];
   const prev = scores[scores.length - 2];
-  
-  return last < passThreshold && prev < passThreshold && (last - prev <= 0);
+
+  return last < passThreshold && prev < passThreshold && last - prev <= 0;
 }

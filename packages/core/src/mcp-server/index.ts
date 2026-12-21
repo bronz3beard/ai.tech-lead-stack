@@ -682,132 +682,134 @@ const APPLY_PATCH_TOOL: Tool = {
 /**
  * Handlers: Tool Listing
  */
-if (serveTools) server.setRequestHandler(ListToolsRequestSchema, async () => {
-  return {
-    tools: [
-      LIST_SKILLS_TOOL,
-      GET_SKILLS_TOOL,
-      GET_SKILL_TOOL,
-      VERIFY_MISSION_ALIGNMENT_TOOL,
-      LIST_KI_TOOL,
-      READ_KI_TOOL,
-      CREATE_KI_TOOL,
-      APPROVE_KI_TOOL,
-      PLAN_PIPELINE_TOOL,
-      RECORD_INQUIRY_OUTCOME_TOOL,
-      REFLEXION_LOOP_TOOL,
-      REFLEXION_LOOP_SUB_MAX_TOOL,
-      REFLEXION_LOOP_SUB_PRO_TOOL,
-      REFLEXION_RESUME_TOOL,
-      REFLEXION_STATUS_TOOL,
-      REPO_MAP_TOOL,
-      DISCOVER_STACK_TOOL,
-      CODE_SEARCH_TOOL,
-      READ_REGION_TOOL,
-      APPLY_PATCH_TOOL,
-    ],
-  };
-});
+if (serveTools)
+  server.setRequestHandler(ListToolsRequestSchema, async () => {
+    return {
+      tools: [
+        LIST_SKILLS_TOOL,
+        GET_SKILLS_TOOL,
+        GET_SKILL_TOOL,
+        VERIFY_MISSION_ALIGNMENT_TOOL,
+        LIST_KI_TOOL,
+        READ_KI_TOOL,
+        CREATE_KI_TOOL,
+        APPROVE_KI_TOOL,
+        PLAN_PIPELINE_TOOL,
+        RECORD_INQUIRY_OUTCOME_TOOL,
+        REFLEXION_LOOP_TOOL,
+        REFLEXION_LOOP_SUB_MAX_TOOL,
+        REFLEXION_LOOP_SUB_PRO_TOOL,
+        REFLEXION_RESUME_TOOL,
+        REFLEXION_STATUS_TOOL,
+        REPO_MAP_TOOL,
+        DISCOVER_STACK_TOOL,
+        CODE_SEARCH_TOOL,
+        READ_REGION_TOOL,
+        APPLY_PATCH_TOOL,
+      ],
+    };
+  });
 
 /**
  * Handlers: Tool Execution
  */
-if (serveTools) server.setRequestHandler(CallToolRequestSchema, async (request) => {
-  const { name, arguments: args } = request.params;
+if (serveTools)
+  server.setRequestHandler(CallToolRequestSchema, async (request) => {
+    const { name, arguments: args } = request.params;
 
-  const hookCheck = await handlers.evaluateHooks(name, args || {});
-  if (!hookCheck.allowed && hookCheck.refusalPayload) {
-    return hookCheck.refusalPayload;
-  }
+    const hookCheck = await handlers.evaluateHooks(name, args || {});
+    if (!hookCheck.allowed && hookCheck.refusalPayload) {
+      return hookCheck.refusalPayload;
+    }
 
-  if (name === 'list_skills') {
-    return await handlers.handleListSkills();
-  }
+    if (name === 'list_skills') {
+      return await handlers.handleListSkills();
+    }
 
-  if (
-    name === 'get_skills' ||
-    name === 'get_skill' ||
-    name.startsWith('get_')
-  ) {
-    return await handlers.handleGetSkill(name, args || {});
-  }
+    if (
+      name === 'get_skills' ||
+      name === 'get_skill' ||
+      name.startsWith('get_')
+    ) {
+      return await handlers.handleGetSkill(name, args || {});
+    }
 
-  if (name === 'verify_mission_alignment') {
-    return await handlers.handleVerifyMissionAlignment(args || {});
-  }
+    if (name === 'verify_mission_alignment') {
+      return await handlers.handleVerifyMissionAlignment(args || {});
+    }
 
-  if (name === 'list_knowledge_items') {
-    return await handlers.handleListKnowledgeItems(args || {});
-  }
+    if (name === 'list_knowledge_items') {
+      return await handlers.handleListKnowledgeItems(args || {});
+    }
 
-  if (name === 'read_knowledge_item') {
-    return await handlers.handleReadKnowledgeItem(args || {});
-  }
+    if (name === 'read_knowledge_item') {
+      return await handlers.handleReadKnowledgeItem(args || {});
+    }
 
-  if (name === 'create_knowledge_item') {
-    return await handlers.handleCreateKnowledgeItem(args || {});
-  }
+    if (name === 'create_knowledge_item') {
+      return await handlers.handleCreateKnowledgeItem(args || {});
+    }
 
-  if (name === 'approve_knowledge_item') {
-    return await handlers.handleApproveKnowledgeItem(args || {});
-  }
+    if (name === 'approve_knowledge_item') {
+      return await handlers.handleApproveKnowledgeItem(args || {});
+    }
 
-  if (name === 'plan_pipeline') {
-    return await handlers.handlePlanPipeline(args || {});
-  }
+    if (name === 'plan_pipeline') {
+      return await handlers.handlePlanPipeline(args || {});
+    }
 
-  if (name === 'record_inquiry_outcome') {
-    return await handlers.handleRecordInquiryOutcome(args || {});
-  }
+    if (name === 'record_inquiry_outcome') {
+      return await handlers.handleRecordInquiryOutcome(args || {});
+    }
 
-  if (name === 'reflexion_loop') {
-    return await handlers.handleReflexionLoop(args || {});
-  }
+    if (name === 'reflexion_loop') {
+      return await handlers.handleReflexionLoop(args || {});
+    }
 
-  if (name === 'reflexion_loop_sub_max') {
-    return await handlers.handleReflexionLoop({
-      ...(args || {}),
-      tier: 'sub-max',
-    });
-  }
+    if (name === 'reflexion_loop_sub_max') {
+      return await handlers.handleReflexionLoop({
+        ...(args || {}),
+        tier: 'sub-max',
+      });
+    }
 
-  if (name === 'reflexion_loop_sub_pro') {
-    return await handlers.handleReflexionLoop({
-      ...(args || {}),
-      tier: 'sub-pro',
-    });
-  }
+    if (name === 'reflexion_loop_sub_pro') {
+      return await handlers.handleReflexionLoop({
+        ...(args || {}),
+        tier: 'sub-pro',
+      });
+    }
 
-  if (name === 'reflexion_resume') {
-    return await handlers.handleReflexionResume(args || {});
-  }
+    if (name === 'reflexion_resume') {
+      return await handlers.handleReflexionResume(args || {});
+    }
 
-  if (name === 'reflexion_status') {
-    return await handlers.handleReflexionStatus(args || {});
-  }
+    if (name === 'reflexion_status') {
+      return await handlers.handleReflexionStatus(args || {});
+    }
 
-  if (name === 'repo_map') {
-    return await handlers.handleRepoMap(args || {});
-  }
+    if (name === 'repo_map') {
+      return await handlers.handleRepoMap(args || {});
+    }
 
-  if (name === 'discover_stack') {
-    return await handlers.handleDiscoverStack(args || {});
-  }
+    if (name === 'discover_stack') {
+      return await handlers.handleDiscoverStack(args || {});
+    }
 
-  if (name === 'code_search') {
-    return await handlers.handleCodeSearch(args || {});
-  }
+    if (name === 'code_search') {
+      return await handlers.handleCodeSearch(args || {});
+    }
 
-  if (name === 'read_region') {
-    return await handlers.handleReadRegion(args || {});
-  }
+    if (name === 'read_region') {
+      return await handlers.handleReadRegion(args || {});
+    }
 
-  if (name === 'apply_patch') {
-    return await handlers.handleApplyPatch(args || {});
-  }
+    if (name === 'apply_patch') {
+      return await handlers.handleApplyPatch(args || {});
+    }
 
-  throw new Error(`Unknown tool: ${name}`);
-});
+    throw new Error(`Unknown tool: ${name}`);
+  });
 
 /**
  * Server Lifecycle
