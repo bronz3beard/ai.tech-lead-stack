@@ -8,7 +8,10 @@ import { fileURLToPath } from 'node:url';
 
 export const root = fileURLToPath(new URL('../..', import.meta.url));
 const allowlists = JSON.parse(
-  fs.readFileSync(path.join(root, 'scripts/__tests__/guard-allowlists.json'))
+  fs.readFileSync(
+    path.join(root, 'scripts/__tests__/guard-allowlists.json'),
+    'utf8'
+  )
 );
 
 /** Files under `paths` that git tracks or would track, and that exist. */
@@ -24,6 +27,18 @@ export function repoFiles(paths) {
     );
 }
 
+/** A pattern that finds `term` in any case. */
+export const anyCase = (term) =>
+  new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+
+/** The names of the `terms` that `text` has. */
+export function termsIn(text, terms) {
+  // split, unlike match, reads a string term literally.
+  return Object.keys(terms).filter(
+    (term) => text.split(terms[term]).length > 1
+  );
+}
+
 // One line per problem: a hit that is not allowlisted, or an allowlist entry
 // whose file no longer has the term. `terms` maps the name used in messages
 // and in the allowlist to the string or RegExp searched for.
@@ -33,9 +48,7 @@ export function guardProblems({ guard, files, terms }) {
   const hits = new Set();
   for (const file of files) {
     const text = fs.readFileSync(path.join(root, file), 'utf8');
-    for (const [term, pattern] of Object.entries(terms)) {
-      // split, unlike match, reads a string term literally.
-      if (text.split(pattern).length === 1) continue;
+    for (const term of termsIn(text, terms)) {
       hits.add(`${file}\n${term}`);
       if (!allowed[file]?.[term])
         problems.push(

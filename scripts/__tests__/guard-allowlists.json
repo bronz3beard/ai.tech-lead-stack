@@ -180,6 +180,9 @@
       "/chat": "until SC-5: web-app text leaves the skills",
       "Chat UI": "until SC-5: web-app text leaves the skills"
     },
+    ".ai/pm-skills/pm-newsletter-generator.md": {
+      "dashboard": "permanent: \"Dashboard Overhaul\" is an example of a product theme, not the web app"
+    },
     ".ai/pm-skills/pm-story-augmenter.md": {
       "/chat": "until SC-5: web-app text leaves the skills",
       "Chat UI": "until SC-5: web-app text leaves the skills"
@@ -191,6 +194,9 @@
     ".ai/skills/ai-impact-baseline.md": {
       "/chat": "until SC-5: web-app text leaves the skills",
       "Chat UI": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/aristotle-maieutic-engine.md": {
+      "Chat UI": "until SC-5a: web-app text leaves the skills"
     },
     ".ai/skills/ask.md": {
       "/chat": "until SC-5: web-app text leaves the skills",
@@ -255,11 +261,13 @@
     },
     ".ai/skills/planning-expert-quick.md": {
       "/chat": "until SC-5: web-app text leaves the skills",
-      "e2b": "until SC-5: web-app text leaves the skills"
+      "e2b": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills"
     },
     ".ai/skills/planning-expert.md": {
       "/chat": "until SC-5: web-app text leaves the skills",
-      "e2b": "until SC-5: web-app text leaves the skills"
+      "e2b": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills"
     },
     ".ai/skills/pr-automator.md": {
       "/chat": "until SC-5: web-app text leaves the skills",

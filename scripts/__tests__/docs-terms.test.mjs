@@ -5,7 +5,12 @@
 // doc's entries.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { guardProblems, repoFiles } from '../lib/text-guard.mjs';
+import {
+  anyCase,
+  guardProblems,
+  repoFiles,
+  termsIn,
+} from '../lib/text-guard.mjs';
 
 const DOCS = [
   'docs',
@@ -16,8 +21,7 @@ const DOCS = [
 ];
 // Design and decision records keep the words of their day.
 const RECORDS = /^docs\/(designs|decisions)\//;
-const LITERAL_TERMS = [
-  '--domains',
+const ANY_CASE_TERMS = [
   'capacity-planner',
   'mission-architect',
   'verification-auditor',
@@ -27,22 +31,39 @@ const LITERAL_TERMS = [
   'pr-design-review-init',
   'competitive-analysis',
   'antigravity/knowledge',
-  'slm-gate',
   'TLS_ADAPTER',
   'reflexion_loop_sub',
 ];
+
+const terms = {
+  // `get_skills` is the tool that stays; `get_skill` alone goes.
+  get_skill: /get_skill(?!s)/,
+  // The file is `dummy-skill.md`; the skills table shows `Dummy Skill`.
+  'dummy-skill': /dummy[- ]skill/i,
+  // Also written `SLM-Gate` and `SLM Gate`.
+  'slm-gate': /slm[- ]gate/i,
+  '--domains': '--domains',
+  ...Object.fromEntries(ANY_CASE_TERMS.map((term) => [term, anyCase(term)])),
+};
+
+test('an outdated term is caught in any case', () => {
+  for (const sample of [
+    'SLM-Gate',
+    'SLM Gate',
+    ...ANY_CASE_TERMS.map((term) => term.toUpperCase()),
+  ])
+    assert.equal(
+      termsIn(sample, terms).length,
+      1,
+      `docs-terms: "${sample}" is not caught`
+    );
+});
 
 test('docs use an outdated term only where allowlisted', () => {
   const problems = guardProblems({
     guard: 'docs-terms',
     files: repoFiles(DOCS).filter((file) => !RECORDS.test(file)),
-    terms: {
-      // `get_skills` is the tool that stays; `get_skill` alone goes.
-      get_skill: /get_skill(?!s)/,
-      // The file is `dummy-skill.md`; the skills table shows `Dummy Skill`.
-      'dummy-skill': /dummy[- ]skill/i,
-      ...Object.fromEntries(LITERAL_TERMS.map((term) => [term, term])),
-    },
+    terms,
   });
   assert.equal(problems.length, 0, `\n${problems.join('\n')}`);
 });
