@@ -2,7 +2,7 @@
 
 [← Back to the README](../README.md)
 
-There are 61 workflows available across three domains. `--ide claude-code`
+There are 56 workflows available across three domains. `--ide claude-code`
 installs all three by default (narrow it with `--domains`). The Cursor and
 Continue adapters still cover `.agents/workflows/` only, so for those clients
 the `pm-` and `hr-` suites must be copy-pasted or registered manually.
@@ -19,7 +19,6 @@ the `pm-` and `hr-` suites must be copy-pasted or registered manually.
 | **changelog**                           | Generate Changelog                                                                          |
 | **clean-code-audit**                    | Clean Code Audit                                                                            |
 | **code-review**                         | Pre-PR Quality Gatekeeper Code Review                                                       |
-| **competitive-analysis**                | Port of the blog's /competitive-analysis - compare this stack against external sources.     |
 | **design-requirements-to-architecture** | Feature Design Assistant                                                                    |
 | **design-system-review**                | AI-augmented design review with a 2-iteration guard.                                        |
 | **dev-team**                            | The flagship orchestration workflow for an agentic dev team                                 |
@@ -30,12 +29,10 @@ the `pm-` and `hr-` suites must be copy-pasted or registered manually.
 | **handover-prepare**                    | Prepare a handover to another local or cloud agent; sends nothing ([guide](handovers.md))   |
 | **handover-resume**                     | Receive a handover, verify it against the repository, then resume                           |
 | **init**                                | Master Setup                                                                                |
-| **mission-architect**                   | Master Feature Orchestration                                                                |
 | **onboard-dev**                         | Codebase Onboarding Intelligence                                                            |
 | **plan**                                | Implementation & Bug Planning                                                               |
 | **plan-quick**                          | Ultra-lean strategic planning.                                                              |
 | **pr-automator**                        | PR Automator (with Mandatory UI Verification & Draft Mode)                                  |
-| **pr-design-review-init**               | Start an AI-powered design review from an existing GitHub PR URL.                           |
 | **project-resume**                      | Restore a project after a new session or model switch, from records not memory              |
 | **project-status**                      | Report project status from the continuity record and the real repository (read-only)        |
 | **qa-handover**                         | Generate a QA handover + universal smoke-test criteria document and deliver it to ClickUp   |
@@ -96,19 +93,17 @@ flowchart LR
 
 ## Product Management (`.agents/pm-workflows/`)
 
-| Workflow                     | Description                                                  |
-| :--------------------------- | :----------------------------------------------------------- |
-| **pm-action-item-mapper**    | Maps meeting notes into actionable items.                    |
-| **pm-backlog-auditor**       | Audits backlog for stale or blocked tickets.                 |
-| **pm-context-summarizer**    | Summarizes project context for stakeholders.                 |
-| **pm-design-system-auditor** | Reviews designs against the established system.              |
-| **pm-effort-estimator**      | Estimates developer effort for new features.                 |
-| **pm-newsletter-generator**  | Generates an internal product update newsletter.             |
-| **pm-progress-translator**   | Translates dev progress to business value.                   |
-| **pm-release-note-drafter**  | Drafts comprehensive release notes.                          |
-| **pm-risk-detector**         | Identifies potential risks in the roadmap.                   |
-| **pm-story-augmenter**       | Augments basic user stories with acceptance criteria.        |
-| **pm-task-specifier**        | Creates detailed technical specifications from requirements. |
+| Workflow                    | Description                                                  |
+| :-------------------------- | :----------------------------------------------------------- |
+| **pm-action-item-mapper**   | Maps meeting notes into actionable items.                    |
+| **pm-backlog-auditor**      | Audits backlog for stale or blocked tickets.                 |
+| **pm-context-summarizer**   | Summarizes project context for stakeholders.                 |
+| **pm-effort-estimator**     | Estimates developer effort for new features.                 |
+| **pm-newsletter-generator** | Generates an internal product update newsletter.             |
+| **pm-progress-translator**  | Translates dev progress to business value.                   |
+| **pm-risk-detector**        | Identifies potential risks in the roadmap.                   |
+| **pm-story-augmenter**      | Augments basic user stories with acceptance criteria.        |
+| **pm-task-specifier**       | Creates detailed technical specifications from requirements. |
 
 ## Human Resources (`.agents/hr-workflows/`)
 

@@ -23,8 +23,8 @@ const CONVERTED = fs
   .filter((name) => name !== 'ai-impact-baseline')
   .concat(Object.keys(OWN_PHASE_0));
 
-it('finds the 30 skills that discover the stack', () => {
-  expect(new Set(CONVERTED).size).toBe(30);
+it('finds the 28 skills that discover the stack', () => {
+  expect(new Set(CONVERTED).size).toBe(28);
 });
 
 const SHORT = [

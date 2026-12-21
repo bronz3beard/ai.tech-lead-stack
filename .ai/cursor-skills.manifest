@@ -6,12 +6,10 @@ accessibility-auditor|.ai/skills/accessibility-auditor.md
 ai-impact-baseline|.ai/skills/ai-impact-baseline.md
 aristotle-maieutic-engine|.ai/skills/aristotle-maieutic-engine.md
 ask|.ai/skills/ask.md
-capacity-planner|.ai/skills/capacity-planner.md
 changelog-generator|.ai/skills/changelog-generator.md
 clean-code|.ai/skills/clean-code.md
 code-review-checklist|.ai/skills/code-review-checklist.md
 codebase-onboarding-intelligence|.ai/skills/codebase-onboarding-intelligence.md
-competitive-analysis|.ai/skills/competitive-analysis.md
 daily-standup|.ai/skills/daily-standup.md
 design-system-review|.ai/skills/design-system-review.md
 dev-team-local|.ai/skills/dev-team-local.md
@@ -23,7 +21,6 @@ feature-design-assistant|.ai/skills/feature-design-assistant.md
 feature-orchestrator|.ai/skills/feature-orchestrator.md
 handover-prepare|.ai/skills/handover-prepare.md
 handover-resume|.ai/skills/handover-resume.md
-mission-architect|.ai/skills/mission-architect.md
 planning-expert|.ai/skills/planning-expert.md
 planning-expert-quick|.ai/skills/planning-expert-quick.md
 pr-automator|.ai/skills/pr-automator.md
@@ -57,7 +54,6 @@ workflow-audit-tech-debt|.agents/workflows/audit-tech-debt.md
 workflow-changelog|.agents/workflows/changelog.md
 workflow-clean-code-audit|.agents/workflows/clean-code-audit.md
 workflow-code-review|.agents/workflows/code-review.md
-workflow-competitive-analysis|.agents/workflows/competitive-analysis.md
 workflow-design-requirements-to-architecture|.agents/workflows/design-requirements-to-architecture.md
 workflow-design-system-review|.agents/workflows/design-system-review.md
 workflow-dev-team-sub-max|.agents/workflows/dev-team-sub-max.md
@@ -68,12 +64,10 @@ workflow-feature-orchestrator|.agents/workflows/feature-orchestrator.md
 workflow-handover-prepare|.agents/workflows/handover-prepare.md
 workflow-handover-resume|.agents/workflows/handover-resume.md
 workflow-init|.agents/workflows/init.md
-workflow-mission-architect|.agents/workflows/mission-architect.md
 workflow-onboard-dev|.agents/workflows/onboard-dev.md
 workflow-plan-quick|.agents/workflows/plan-quick.md
 workflow-plan|.agents/workflows/plan.md
 workflow-pr-automator|.agents/workflows/pr-automator.md
-workflow-pr-design-review-init|.agents/workflows/pr-design-review-init.md
 workflow-project-resume|.agents/workflows/project-resume.md
 workflow-project-status|.agents/workflows/project-status.md
 workflow-qa-handover|.agents/workflows/qa-handover.md

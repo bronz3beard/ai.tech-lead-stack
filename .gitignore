@@ -85,7 +85,8 @@ packages/*/dist/
 *.orig
 *.rej
 
-# Python virtualenv created by install.sh for requirements.txt
+# A local Python virtualenv that an older install.sh made. Nothing makes one
+# now; this keeps an old one out of git.
 .venv/
 
 # Local-only doc — untracked going forward, must never be re-committed

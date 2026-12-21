@@ -714,122 +714,7 @@ fi
 
 cp "$SOURCE_DIR/templates/PULL_REQUEST_TEMPLATE.md" "$TARGET_DIR/.github/PULL_REQUEST_TEMPLATE.md"
 
-# 2. Python Setup
-# Optional: only the Playwright-backed visual tools read requirements.txt, so a
-# bad interpreter must degrade to a warning rather than dump a traceback that
-# reads as a failed install.
-#
-# The common macOS failure: Homebrew's python@3.14 bottle links pyexpat against
-# the *system* /usr/lib/libexpat.1.dylib, which does not export
-# _XML_SetAllocTrackerActivationThreshold. Homebrew's own expat (1.12.4) does.
-# Because the path is baked into the .so, `brew reinstall python@3.14` and
-# `brew link --overwrite expat` do NOT fix it — verified on 3.14.6 and 3.14.7.
-# Pointing dyld at the Homebrew expat is what actually works.
-echo "🐍 Ensuring Python dependencies are met..."
-
-# pip imports xmlrpc -> pyexpat while building its command table, so an
-# interpreter with a broken expat extension fails every install despite
-# `pip --version` looking fine. Probe both. $2, when set, is a dyld search path
-# to try the probe under.
-python_can_pip() {
-    env ${2:+DYLD_LIBRARY_PATH="$2"} "$1" -m pip --version >/dev/null 2>&1 \
-        && env ${2:+DYLD_LIBRARY_PATH="$2"} "$1" -c "import xml.parsers.expat" >/dev/null 2>&1
-}
-
-BREW_EXPAT_LIB=""
-for _p in /opt/homebrew/opt/expat/lib /usr/local/opt/expat/lib; do
-    [[ -d "$_p" ]] && BREW_EXPAT_LIB="$_p" && break
-done
-
-PY_BIN=""
-PY_DYLD=""
-for candidate in python3 python3.13 python3.12 python3.11; do
-    command -v "$candidate" &>/dev/null || continue
-    if python_can_pip "$candidate"; then
-        PY_BIN="$candidate"
-        break
-    fi
-    if [[ -n "$BREW_EXPAT_LIB" ]] && python_can_pip "$candidate" "$BREW_EXPAT_LIB"; then
-        PY_BIN="$candidate"
-        PY_DYLD="$BREW_EXPAT_LIB"
-        echo "   - $candidate has the known Homebrew libexpat mismatch — working around it via $BREW_EXPAT_LIB."
-        break
-    fi
-    echo "   - $candidate cannot run pip (broken stdlib extension) — trying the next interpreter."
-done
-
-# Deps go in a venv owned by this checkout, never system-wide. A venv sidesteps
-# PEP 668 (which blocks system installs on Homebrew/Debian pythons by design),
-# keeps the user's global site-packages untouched, and is removable with `rm -rf`.
-# It is shared by every project linked to this stack, since the deps belong to
-# the stack rather than to any consumer project.
-VENV_DIR="$SOURCE_DIR/.venv"
-
-if [[ -z "$PY_BIN" ]]; then
-    echo "   ⚠️  No working Python 3 interpreter found — skipping Python dependencies."
-    echo "      WHY THIS IS NOT A FAILURE: the stack's own tooling is Node-based."
-    echo "      Every entry in rtk.tools runs via cat/bash/node/npx, so nothing you"
-    echo "      invoke day to day needs Python. The install below is unaffected."
-    echo "      IF YOU WANT PYTHON ANYWAY: install a working interpreter, e.g."
-    echo "        brew install pyenv && pyenv install 3.12 && pyenv global 3.12"
-    echo "      then re-run this installer. Note that on Homebrew python@3.14 a"
-    echo "      reinstall does NOT help — the bad libexpat path is baked into"
-    echo "      pyexpat.so, so a different interpreter is the only real fix."
-    record_warn "Python dependencies not installed (no working interpreter)" \
-        "no Python 3 on PATH could run pip; on macOS this is usually the Homebrew python@3.14 libexpat bug" \
-        "install a working interpreter (e.g. pyenv install 3.12) and re-run ./install.sh --link"
-else
-    [[ "$PY_BIN" != "python3" ]] && echo "   - Using $PY_BIN (python3 is unusable)."
-    PIP_LOG="$(mktemp "${TMPDIR:-/tmp}/tls-pip.XXXXXX")"
-
-    # The venv inherits the base interpreter's stdlib, so a libexpat workaround
-    # that the base needs applies to the venv's python too.
-    PY_ENV=(env)
-    [[ -n "$PY_DYLD" ]] && PY_ENV=(env DYLD_LIBRARY_PATH="$PY_DYLD")
-
-    if [[ ! -x "$VENV_DIR/bin/python" ]] \
-        && ! "${PY_ENV[@]}" "$PY_BIN" -m venv "$VENV_DIR" >"$PIP_LOG" 2>&1; then
-        echo "   ⚠️  Could not create the virtualenv at $VENV_DIR — skipping Python deps."
-        echo "      WHY THIS IS NOT A FAILURE: the stack's tooling is Node-based;"
-        echo "      no rtk tool shells out to Python. Everything else installs normally."
-        echo "      Last lines of the log:"
-        tail -5 "$PIP_LOG" | sed 's/^/      | /'
-        record_warn "Python virtualenv could not be created" \
-            "$PY_BIN -m venv failed (see $PIP_LOG); often a missing python3-venv package on Debian/Ubuntu" \
-            "install the venv module (e.g. apt install python3-venv), then re-run ./install.sh --link"
-    elif "${PY_ENV[@]}" "$VENV_DIR/bin/pip" install -r "$SOURCE_DIR/requirements.txt" --quiet >"$PIP_LOG" 2>&1; then
-        echo "   ✅ Python dependencies installed into $VENV_DIR"
-        echo "      Activate with: source $VENV_DIR/bin/activate"
-        record_ok "Python dependencies → $VENV_DIR"
-        rm -f "$PIP_LOG"
-    elif grep -q "Failed building wheel\|failed-wheel-build-for-install" "$PIP_LOG" 2>/dev/null; then
-        # The pins in requirements.txt predate this interpreter, so a dependency
-        # has no prebuilt wheel and pip falls back to compiling it from source.
-        PY_VER="$("${PY_ENV[@]}" "$VENV_DIR/bin/python" -c 'import sys;print("%d.%d"%sys.version_info[:2])' 2>/dev/null || echo "?")"
-        echo "   ⚠️  A dependency has no prebuilt wheel for Python $PY_VER — skipping Python deps."
-        echo "      WHY THIS IS NOT A FAILURE: the stack's tooling is Node-based;"
-        echo "      no rtk tool shells out to Python. Everything else installs normally."
-        echo "      WHAT HAPPENED: requirements.txt pins versions that predate Python"
-        echo "      $PY_VER, so pip tried to compile from source and the build failed."
-        echo "      The cleanest fix is an older interpreter, not a newer compiler:"
-        echo "        python3.12 -m venv $VENV_DIR && $VENV_DIR/bin/pip install -r $SOURCE_DIR/requirements.txt"
-        tail -5 "$PIP_LOG" | sed 's/^/      | /'
-        record_warn "Python dependencies not installed (no wheel for Python $PY_VER)" \
-            "requirements.txt pins versions older than Python $PY_VER, so a dependency had to build from source and failed; full log at $PIP_LOG" \
-            "use an older interpreter: rm -rf $VENV_DIR && python3.12 -m venv $VENV_DIR && $VENV_DIR/bin/pip install -r $SOURCE_DIR/requirements.txt"
-    else
-        echo "   ⚠️  pip install failed inside the virtualenv — continuing without Python deps."
-        echo "      WHY THIS IS NOT A FAILURE: the stack's tooling is Node-based;"
-        echo "      no rtk tool shells out to Python. Everything else installs normally."
-        echo "      Last lines of the log:"
-        tail -5 "$PIP_LOG" | sed 's/^/      | /'
-        record_warn "Python dependencies not installed (pip failed in venv)" \
-            "the virtualenv exists but pip could not install requirements.txt; full log at $PIP_LOG" \
-            "retry with: $VENV_DIR/bin/pip install -r $SOURCE_DIR/requirements.txt"
-    fi
-fi
-
-# 3. GitHub CLI Setup
+# 2. GitHub CLI Setup
 echo "🛠️ Ensuring GitHub CLI (gh) is installed..."
 if ! command -v gh &> /dev/null; then
     echo "   - GitHub CLI not found. Attempting to install via Homebrew..."
@@ -876,7 +761,7 @@ else
     record_ok "GitHub CLI authenticated"
 fi
 
-# 4. RTK Setup & Immediate Pre-Flight Check
+# 3. RTK Setup & Immediate Pre-Flight Check
 # The pinned release, installer URL and installer hash live in
 # packages/core/src/install/rtk-pin.mjs, shared with `tech-lead-stack init` and
 # `doctor`. If node cannot read them the values stay empty, the download fails,
@@ -926,12 +811,12 @@ else
     echo "❌ RTK setup failed. Please install it manually: https://rtk-ai.app"
 fi
 
-# 4b. Antigravity Knowledge Items Bootstrap
+# 3b. Antigravity Knowledge Items Bootstrap
 echo "📚 Bootstrapping Antigravity Knowledge Items directory..."
 mkdir -p "$HOME/.gemini/antigravity/knowledge"
 echo "   ✅ Knowledge Items directory initialized: $HOME/.gemini/antigravity/knowledge"
 
-# 4c. Reflexion Loop (✨ Special Feature) — key check
+# 3c. Reflexion Loop (✨ Special Feature) — key check
 # The Reflexion Loop is the one non-agent-agnostic skill: it calls Gemini AND
 # Claude directly. No new deps to install (it reuses @ai-sdk/* already in
 # package.json and is exposed automatically via the MCP server). We only verify
@@ -946,7 +831,7 @@ else
     echo "      Add them (see .env.example) to enable 'rtk run reflexion-loop' and the website page."
 fi
 
-# 5. IDE surfaces: Cursor, Continue, Claude Code, Cline, Gemini, Claude Desktop.
+# 4. IDE surfaces: Cursor, Continue, Claude Code, Cline, Gemini, Claude Desktop.
 #    All global; nothing is written under TARGET_DIR. Same code path as --ide-only.
 run_ide_adapters
 
@@ -954,7 +839,7 @@ print_report
 echo "✨ Initialization complete."
 echo ""
 
-# 6. Native Alias Automation
+# 5. Native Alias Automation
 ALIAS_CMD="alias rtk='$SOURCE_DIR/scripts/rtk-run.sh'"
 ALIAS_ADDED=false
 

@@ -31,7 +31,6 @@ suggests:
   [
     dev-team-orchestrator,
     dev-team-sub-pro,
-    mission-architect,
     reflexion-loop-sub-max,
     reflexion-loop,
     visual-verifier,
@@ -182,7 +181,7 @@ code policy.)_
 | S    | 2–3   | Developer + Reviewer                          | 1                  | reviewer gate                                                    |
 | M    | 4–5   | Planner + Developer + Reviewer                | 1–2                | plan gate + review gate                                          |
 | L    | 6–8   | PM-analyst + Planner + Dev ×N + Reviewer + QA | 2                  | `reflexion-loop-sub-max` recommended                             |
-| XL   | 9–10  | mission-architect strategy + L crew           | 2                  | `reflexion-loop-sub-max` mandatory + Tech-Lead confirmation gate |
+| XL   | 9–10  | L crew                                        | 2                  | `reflexion-loop-sub-max` mandatory + Tech-Lead confirmation gate |
 
 > [!CAUTION] **Sub-Max Sizing Constraints:** Max 2 parallel lanes (enforced by
 > `tier-policy.ts`). XL requires a Tech-Lead confirmation gate in

@@ -402,13 +402,6 @@ operates across several other dimensions, triggered by environment variables:
 
 - **Tier Enforcement Checks**: Asserts deterministic refusal for tier-limited
   boundaries (e.g. `sub-pro` tier blocking `Risk-2` actions).
-- **Convergence Checks (`RUN_CONVERGENCE_EVAL=1`)**: Invokes a live
-  `runReflexion` loop multiple times on a seed brief to ensure the planner
-  actually converges on a passable solution rather than looping to maximum
-  attempts silently.
-- **Cost Regression (`RUN_COST_EVAL=1`)**: Validates the historical and expected
-  aggregate plan token consumption against predefined budgets located in
-  `defect-library/budgets.json`.
 
 ---
 

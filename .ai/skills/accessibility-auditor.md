@@ -22,7 +22,7 @@ targets: [local, api, subscription]
 minModelClass: small
 consumes: [diff]
 emits: [review-report]
-suggests: [pr-automator, qa-handover-generator, mission-architect]
+suggests: [pr-automator, qa-handover-generator, feature-orchestrator]
 policies:
   - user-sovereignty
   - diagnosis-first
@@ -101,6 +101,6 @@ verifies the audit phase in an IDE/MCP agent.
 ## 🛠 Outcome Actions
 
 - **On Success:** Deliver `A11Y_AUDIT.md` and escalate complex rewrites to
-  `mission-architect`.
+  `feature-orchestrator`.
 - **Note:** Ensure all proposed fixes align with the project's detected
   tech-stack standards.

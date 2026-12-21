@@ -1,0 +1,612 @@
+{
+  "skill-text-guards": {
+    ".agents/workflows/accessibility-audit.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/ai-impact-baseline.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/aristotle.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/ask.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/audit-tech-debt.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/changelog.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/clean-code-audit.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/code-review.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".ai/maintainer/workflows/competitive-analysis.md": {
+      "/chat": "until SC-17: a maintainer file, moved unchanged in SC-4b-2",
+      "Chat UI": "until SC-17: a maintainer file, moved unchanged in SC-4b-2"
+    },
+    ".agents/workflows/design-requirements-to-architecture.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/design-system-review.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/dev-team-sub-max.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/dev-team-sub-pro.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/dev-team.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/eval-harness.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/feature-orchestrator.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs",
+      "dashboard": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/handover-prepare.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/handover-resume.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/init.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/onboard-dev.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/plan-quick.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/plan.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/pr-automator.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/project-resume.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/project-status.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/qa-handover.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/reflexion-loop-sub-max.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/reflexion-loop-sub-pro.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/reflexion-loop.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/regression-bug-fix.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/security-audit.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/show-it-deep.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/show-it.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/standup-daily-summary.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/strategy-target-evaluation.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/style-logic-exporter.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/ui-spec-generator.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs",
+      "Agent Chat": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/verify-changes.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/vertical-slice.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".agents/workflows/weekly-leadership-report.md": {
+      "/chat": "until SC-8a: launchers become generated stubs",
+      "Chat UI": "until SC-8a: launchers become generated stubs"
+    },
+    ".ai/agents.md": {
+      "curl": "permanent: curl checks a URL status code, not the web app"
+    },
+    ".ai/hr-skills/hr-candidate-sourcer.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/hr-skills/hr-endorsement-synthesizer.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/pm-skills/pm-context-summarizer.md": {
+      "dashboard": "permanent: an example of a user complaint about their own product"
+    },
+    ".ai/pm-skills/pm-effort-estimator.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/pm-skills/pm-newsletter-generator.md": {
+      "dashboard": "permanent: \"Dashboard Overhaul\" is an example of a product theme, not the web app"
+    },
+    ".ai/pm-skills/pm-story-augmenter.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/accessibility-auditor.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/ai-impact-baseline.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/aristotle-maieutic-engine.md": {
+      "Chat UI": "until SC-5a: web-app text leaves the skills"
+    },
+    ".ai/skills/ask.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/changelog-generator.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/clean-code.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/code-review-checklist.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/codebase-onboarding-intelligence.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/maintainer/skills/competitive-analysis.md": {
+      "/chat": "until SC-17: a maintainer file, moved unchanged in SC-4b-2",
+      "Chat UI": "until SC-17: a maintainer file, moved unchanged in SC-4b-2",
+      "e2b": "until SC-17: a maintainer file, moved unchanged in SC-4b-2"
+    },
+    ".ai/skills/daily-standup.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/design-system-review.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/dev-team-orchestrator.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills",
+      "dashboard": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/dev-team-sub-max.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/dev-team-sub-pro.md": {
+      "/chat": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/eval-harness.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/feature-design-assistant.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/feature-orchestrator.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "dashboard": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/operational-boundaries.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/planning-expert-quick.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "e2b": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/planning-expert.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "e2b": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/pr-automator.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/product-strategist.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/qa-handover-generator.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills",
+      "dashboard": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/reflexion-loop.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "dashboard": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/regression-bug-fix.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/retro.md": {
+      "/chat": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/security-audit.md": {
+      "curl": "permanent: names `curl | bash` as a threat to look for",
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/show-it-deep.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/show-it.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/solutioning-facilitator.md": {
+      "Agent Chat": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/style-logic-exporter.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/technical-debt-auditor.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/vertical-slice-decomposer.md": {
+      "Chat UI": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/visual-verifier.md": {
+      "/chat": "until SC-5: web-app text leaves the skills",
+      "Chat UI": "until SC-5: web-app text leaves the skills"
+    },
+    ".ai/skills/weekly-leadership-report.md": {
+      "/api/": "permanent: names the `src/app/api/` folder of the user's project"
+    }
+  },
+  "repo-owner-literals": {
+    ".agents/hr-workflows/hr-ad-distributor.md": {
+      "model: \"Gemini\"": "until SC-8a: generated launchers take the model from the running agent"
+    },
+    ".agents/hr-workflows/hr-candidate-sourcer.md": {
+      "model: \"Gemini\"": "until SC-8a: generated launchers take the model from the running agent"
+    },
+    ".agents/hr-workflows/hr-endorsement-synthesizer.md": {
+      "model: \"Gemini\"": "until SC-8a: generated launchers take the model from the running agent"
+    },
+    ".agents/hr-workflows/hr-intake-specifier.md": {
+      "model: \"Gemini\"": "until SC-8a: generated launchers take the model from the running agent"
+    },
+    ".agents/hr-workflows/hr-interview-auditor.md": {
+      "model: \"Gemini\"": "until SC-8a: generated launchers take the model from the running agent"
+    },
+    ".agents/hr-workflows/hr-jd-drafter.md": {
+      "model: \"Gemini\"": "until SC-8a: generated launchers take the model from the running agent"
+    },
+    ".agents/hr-workflows/hr-pipeline-translator.md": {
+      "model: \"Gemini\"": "until SC-8a: generated launchers take the model from the running agent"
+    },
+    ".agents/pm-workflows/pm-action-item-mapper.md": {
+      "model: \"Gemini\"": "until SC-8a: generated launchers take the model from the running agent"
+    },
+    ".agents/pm-workflows/pm-backlog-auditor.md": {
+      "model: \"Gemini\"": "until SC-8a: generated launchers take the model from the running agent"
+    },
+    ".agents/pm-workflows/pm-context-summarizer.md": {
+      "model: \"Gemini\"": "until SC-8a: generated launchers take the model from the running agent"
+    },
+    ".agents/pm-workflows/pm-effort-estimator.md": {
+      "model: \"Gemini\"": "until SC-8a: generated launchers take the model from the running agent"
+    },
+    ".agents/pm-workflows/pm-newsletter-generator.md": {
+      "model: \"Gemini\"": "until SC-8a: generated launchers take the model from the running agent"
+    },
+    ".agents/pm-workflows/pm-progress-translator.md": {
+      "model: \"Gemini\"": "until SC-8a: generated launchers take the model from the running agent"
+    },
+    ".agents/pm-workflows/pm-risk-detector.md": {
+      "model: \"Gemini\"": "until SC-8a: generated launchers take the model from the running agent"
+    },
+    ".agents/pm-workflows/pm-story-augmenter.md": {
+      "model: \"Gemini\"": "until SC-8a: generated launchers take the model from the running agent"
+    },
+    ".agents/pm-workflows/pm-task-specifier.md": {
+      "model: \"Gemini\"": "until SC-8a: generated launchers take the model from the running agent"
+    },
+    ".agents/workflows/style-logic-exporter.md": {
+      "gilly": "until SC-8b: the example path is reworded when the launcher text moves",
+      "/Users/": "until SC-8b: the example path is reworded when the launcher text moves"
+    },
+    ".ai/control-ladder.json": {
+      "bronz3beard": "permanent: frozen record, rule C6; retiring and re-proposing a rung is the owner's decision"
+    },
+    ".ai/skills/design-system-review.md": {
+      "gilly": "until SC-6: outside names leave the toolbox"
+    },
+    ".ai/skills/dev-team-orchestrator.md": {
+      "bronz3beard": "until SC-7a-1: friction reports go to the user's repo"
+    },
+    ".ai/skills/handover-prepare.md": {
+      "bronz3beard": "until SC-7a-2: no links into the maintainer's repo"
+    },
+    ".ai/skills/handover-resume.md": {
+      "bronz3beard": "until SC-7a-2: no links into the maintainer's repo"
+    },
+    ".ai/skills/pr-automator.md": {
+      "gilly": "until SC-6: outside names leave the toolbox"
+    },
+    ".ai/skills/project-status.md": {
+      "bronz3beard": "until SC-7a-2: no links into the maintainer's repo"
+    },
+    ".github/CODEOWNERS": {
+      "bronz3beard": "until split S17: maintainer file keeps the repo slug"
+    },
+    ".github/ISSUE_TEMPLATE/config.yml": {
+      "bronz3beard": "until split S17: maintainer file keeps the repo slug"
+    },
+    ".github/workflows/aristotle-eval.yml": {
+      "bronz3beard": "until split S17: CI fork guard keeps the repo slug"
+    },
+    ".github/workflows/evaluator-calibration.yml": {
+      "bronz3beard": "until split S17: CI fork guard keeps the repo slug"
+    },
+    ".github/workflows/reflexion-issue-runner.yml": {
+      "bronz3beard": "until SC-7d: the default becomes the repository owner"
+    },
+    ".vscode/settings.json": {
+      "gilly": "until SC-6: outside names leave the toolbox"
+    },
+    "CONTRIBUTING.md": {
+      "bronz3beard": "until split S17: the repo is renamed"
+    },
+    "LICENSE": {
+      "bronz3beard": "until split S17: maintainer file keeps the repo slug"
+    },
+    "ONBOARDING.md": {
+      "bronz3beard": "until split S17: clone command or issue link, repo not yet renamed"
+    },
+    "README.md": {
+      "bronz3beard": "until split S17: the repo is renamed"
+    },
+    "SECURITY.md": {
+      "bronz3beard": "until split S17: the repo is renamed"
+    },
+    "SUPPORT.md": {
+      "bronz3beard": "until split S17: the repo is renamed"
+    },
+    "defect-library/README.md": {
+      "bronz3beard": "until split S17: clone command or issue link, repo not yet renamed"
+    },
+    "docs/agent-setup.md": {
+      "bronz3beard": "until split S17: the repo is renamed"
+    },
+    "docs/editors/antigravity.md": {
+      "bronz3beard": "until split S17: clone command or issue link, repo not yet renamed"
+    },
+    "docs/editors/claude-code.md": {
+      "bronz3beard": "until split S17: clone command or issue link, repo not yet renamed"
+    },
+    "docs/editors/cline.md": {
+      "bronz3beard": "until split S17: clone command or issue link, repo not yet renamed"
+    },
+    "docs/editors/continue.md": {
+      "bronz3beard": "until split S17: clone command or issue link, repo not yet renamed"
+    },
+    "docs/editors/cursor.md": {
+      "bronz3beard": "until split S17: clone command or issue link, repo not yet renamed"
+    },
+    "docs/eval-harness.md": {
+      "bronz3beard": "until split S17: clone command or issue link, repo not yet renamed"
+    },
+    "docs/handovers.md": {
+      "bronz3beard": "until SC-7a-2: no links into the maintainer's repo"
+    },
+    "docs/reflexion-issue-runner.md": {
+      "bronz3beard": "until SC-7d: the default becomes the repository owner"
+    },
+    "docs/releasing.md": {
+      "bronz3beard": "until split S17: the repo is renamed"
+    },
+    "docs/switch-to-npm.md": {
+      "bronz3beard": "until split S17: clone command or issue link, repo not yet renamed"
+    },
+    "docs/visual-explanations.md": {
+      "bronz3beard": "until split S17: clone command or issue link, repo not yet renamed"
+    },
+    "docs/web-app.md": {
+      "bronz3beard": "until split S1 and S18: the web app's own guide"
+    },
+    "package.json": {
+      "bronz3beard": "until split S17: package metadata"
+    },
+    "packages/core/README.md": {
+      "bronz3beard": "until split S17: the repo is renamed"
+    },
+    "packages/core/package.json": {
+      "bronz3beard": "until split S17: package metadata"
+    },
+    "packages/core/src/cli/continuity.ts": {
+      "bronz3beard": "until SC-7a-2: no links into the maintainer's repo"
+    },
+    "packages/core/src/install/rtk-run.mjs": {
+      "bronz3beard": "until SC-7a-2: no links into the maintainer's repo"
+    },
+    "packages/core/src/lib/ai/reflexion/__tests__/engine.test.ts": {
+      "gilly": "until SC-6: outside names leave the toolbox"
+    },
+    "packages/core/src/lib/ai/reflexion/__tests__/mcp-tools.test.ts": {
+      "gilly": "until SC-6: outside names leave the toolbox"
+    },
+    "packages/core/src/lib/control-ladder/__tests__/ladder-change.test.ts": {
+      "bronz3beard": "permanent: validates the frozen control-ladder record"
+    },
+    "packages/core/src/lib/project-utils.test.ts": {
+      "gilly": "until split S16c",
+      "bronz3beard": "until split S16c"
+    },
+    "packages/core/src/lib/trace-utils.ts": {
+      "gilly": "until split S16c",
+      "bronz3beard": "until split S16c"
+    },
+    "scripts/__tests__/control-ladder-governance.test.mjs": {
+      "bronz3beard": "permanent: validates the frozen control-ladder record"
+    },
+    "scripts/__tests__/control-ladder-validate.test.mjs": {
+      "bronz3beard": "permanent: validates the frozen control-ladder record"
+    },
+    "scripts/__tests__/release.test.mjs": {
+      "bronz3beard": "until split S17: the repo is renamed"
+    },
+    "scripts/__tests__/stage-npm-package.test.mjs": {
+      "bronz3beard": "until split S17: the repo is renamed"
+    },
+    "scripts/check-agent-setup.mjs": {
+      "bronz3beard": "until split S17: maintainer file keeps the repo slug"
+    },
+    "scripts/export-tokens.ts": {
+      "gilly": "until SC-6: outside names leave the toolbox",
+      "/Users/": "until SC-6: outside names leave the toolbox"
+    }
+  },
+  "docs-terms": {
+    "AGENTS.md": {
+      "get_skill": "until SC-9a and SC-9b: the tool is get_skills",
+      "slm-gate": "until SC-7c-3d: the toolbox names no gateway"
+    },
+    "ONBOARDING.md": {
+      "get_skill": "until SC-9a and SC-9b: the tool is get_skills",
+      "slm-gate": "until SC-7c-3d: the toolbox names no gateway",
+      "TLS_ADAPTER": "until SC-7c-3d: the toolbox names no gateway"
+    },
+    "README.md": {
+      "get_skill": "until SC-9a and SC-9b: the tool is get_skills",
+      "antigravity/knowledge": "until SC-18a-1c: items live in the new store",
+      "slm-gate": "until SC-7c-3d: the toolbox names no gateway",
+      "TLS_ADAPTER": "until SC-7c-3d: the toolbox names no gateway"
+    },
+    "docs/agent-setup.md": {
+      "get_skill": "until SC-9a and SC-9b: the tool is get_skills",
+      "slm-gate": "until SC-7c-3d: the toolbox names no gateway",
+      "TLS_ADAPTER": "until SC-7c-3d: the toolbox names no gateway",
+      "reflexion_loop_sub": "until SC-10a: one loop tool"
+    },
+    "docs/architecture.md": {
+      "get_skill": "until SC-9a and SC-9b: the tool is get_skills"
+    },
+    "docs/editors/claude-code.md": {
+      "--domains": "until SC-13d: the pack flags replace it",
+      "slm-gate": "until SC-7c-3d: the toolbox names no gateway"
+    },
+    "docs/editors/cline.md": {
+      "get_skill": "until SC-9a and SC-9b: the tool is get_skills"
+    },
+    "docs/editors/gemini.md": {
+      "get_skill": "until SC-9a and SC-9b: the tool is get_skills"
+    },
+    "docs/handovers-faq.md": {
+      "slm-gate": "until SC-7c-3d: the toolbox names no gateway"
+    },
+    "docs/install-and-uninstall.md": {
+      "get_skill": "until SC-9a and SC-9b: the tool is get_skills",
+      "--domains": "until SC-13d: the pack flags replace it"
+    },
+    "docs/local-model-fit.md": {
+      "get_skill": "until SC-9a and SC-9b: the tool is get_skills"
+    },
+    "docs/mcp-proxy-setup.md": {
+      "slm-gate": "until SC-7c-3d: the toolbox names no gateway",
+      "TLS_ADAPTER": "until SC-7c-3d: the toolbox names no gateway"
+    },
+    "docs/methodology.md": {
+      "get_skill": "until SC-9a and SC-9b: the tool is get_skills"
+    },
+    "docs/releasing.md": {
+      "slm-gate": "until SC-7c-3d: the toolbox names no gateway"
+    },
+    "docs/running-the-mcp-server.md": {
+      "slm-gate": "until SC-7c-3d: the toolbox names no gateway"
+    },
+    "docs/skill-readiness.md": {
+      "get_skill": "until SC-9a and SC-9b: the tool is get_skills",
+      "antigravity/knowledge": "until SC-18a-1c: items live in the new store"
+    },
+    "docs/switch-to-npm.md": {
+      "slm-gate": "until SC-7c-3d: the toolbox names no gateway"
+    },
+    "docs/web-app.md": {
+      "get_skill": "permanent: the web app's own guide, split plan S1 and S18",
+      "slm-gate": "permanent: the web app's own guide, split plan S1 and S18"
+    },
+    "docs/workflows.md": {
+      "--domains": "until SC-13d: the pack flags replace it"
+    },
+    "packages/core/README.md": {
+      "slm-gate": "until SC-7c-3d: the toolbox names no gateway",
+      "TLS_ADAPTER": "until SC-7c-3d: the toolbox names no gateway"
+    }
+  }
+}

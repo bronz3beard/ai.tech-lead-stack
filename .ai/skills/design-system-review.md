@@ -71,6 +71,20 @@ verifies the audit phase in an IDE/MCP agent.
 - **MANDATORY Guardrail:** Focus ONLY on UI/design configuration. Ignore
   unrelated logic, auth, and infrastructure files. Avoid Goal Drift.
 
+### Phase 0.4: Start from a pull request link (only when one is given)
+
+1. **Analyze the URL**: Scrape the provided GitHub PR URL using
+   `firecrawl_scrape`.
+2. **Extract Key Info**:
+   - **Component Name**: Extract from the PR title or by inspecting the file
+     diff (e.g., if `ProjectCard.tsx` was modified).
+   - **Branch Name**: Identify the source branch of the PR.
+3. **Report Findings**: Summarize the detected component and branch to the
+   developer.
+
+Carry the component, the PR link and any Figma or Chromatic link the PR names
+into the session file below.
+
 ### Phase 0.5: Session Memory Init (MANDATORY — runs before Phase 1)
 
 Before doing ANY analysis:
