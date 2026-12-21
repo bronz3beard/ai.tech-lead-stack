@@ -52,7 +52,7 @@ current token state directly from `tailwind.config.ts`.
 ## 🛠 Execution Steps
 
 ### Step 1: Identify the Target Project
-- Confirm the absolute path to the target project (e.g., `/Users/dev/repos/gilly/client`).
+- Confirm the absolute path to the target project (e.g., `/path/to/my-project`).
 - Verify a `tailwind.config.ts` (or `.js`) exists at the root.
 
 ### Step 2: Run the Token Exporter
@@ -60,7 +60,7 @@ From the **Tech-Lead Stack** root directory, execute:
 ```bash
 npx ts-node scripts/export-tokens.ts --project <ABSOLUTE_PATH_TO_TARGET_PROJECT>
 ```
-*(Example: `npx ts-node scripts/export-tokens.ts --project /Users/dev/repos/gilly/client`)*
+*(Example: `npx ts-node scripts/export-tokens.ts --project /path/to/my-project`)*
 
 ### Step 3: Verify the Output
 - Confirm `figma-tokens.json` was created in the target project root.

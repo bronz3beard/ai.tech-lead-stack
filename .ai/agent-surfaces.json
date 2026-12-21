@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-21T06:12:33.892Z",
+  "generatedAt": "2026-12-21T06:12:38.347Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -958,8 +958,8 @@
       "name": "style-logic-exporter",
       "fetchName": "style-logic-exporter",
       "skill": "style-logic-exporter",
-      "cost": "~1100 tokens",
-      "costTokens": 1105,
+      "cost": "~1700 tokens",
+      "costTokens": 1723,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Export Tailwind v3.4 design tokens to Figma (Tokens Studio format)",
@@ -1026,8 +1026,8 @@
       "name": "vertical-slice",
       "fetchName": "vertical-slice-decomposer",
       "skill": "vertical-slice-decomposer",
-      "cost": "~5650 tokens",
-      "costTokens": 5651,
+      "cost": "~6250 tokens",
+      "costTokens": 6268,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Decompose user stories into one checked slice-set of vertical slices",

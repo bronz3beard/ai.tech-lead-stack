@@ -377,10 +377,6 @@
     ".agents/pm-workflows/pm-task-specifier.md": {
       "model: \"Gemini\"": "until SC-8a: generated launchers take the model from the running agent"
     },
-    ".agents/workflows/style-logic-exporter.md": {
-      "gilly": "until SC-8b: the example path is reworded when the launcher text moves",
-      "/Users/": "until SC-8b: the example path is reworded when the launcher text moves"
-    },
     ".ai/control-ladder.json": {
       "bronz3beard": "permanent: frozen record, rule C6; retiring and re-proposing a rung is the owner's decision"
     },
@@ -517,10 +513,6 @@
     },
     "scripts/__tests__/control-ladder-validate.test.mjs": {
       "bronz3beard": "permanent: validates the frozen control-ladder record"
-    },
-    "scripts/__tests__/fixtures/launcher-baseline.json": {
-      "gilly": "until SC-8b-3: the example path is reworded when the launcher text moves",
-      "/Users/": "until SC-8b-3: the example path is reworded when the launcher text moves"
     },
     "scripts/__tests__/release.test.mjs": {
       "bronz3beard": "until split S17: the repo is renamed"

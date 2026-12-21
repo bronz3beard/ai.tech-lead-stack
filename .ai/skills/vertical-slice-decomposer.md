@@ -11,7 +11,7 @@ description: >
   run, checks them against the repo's own merged history via the
   `slice-baseline` tool. Built for greenfield and (primarily) brownfield
   features under Trunk-Based Development.
-cost: ~5650 tokens
+cost: ~6250 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Plan & Harden
@@ -98,6 +98,49 @@ any of them is a hard verification failure.
 The skill's output is a verbatim template; any intermediary that distills it
 must treat the fenced template, tables, GWT lines, and sentinel regions as
 protected regions, not narrative.
+
+## Run order
+
+The whole run in short, in order. The sections below set out each step.
+
+**Precondition:** Requires a formalized spec. If you receive a raw story, run
+the `specify` phase (e.g., `solutioning-facilitator`) first.
+
+**Multi-Repo Grounding:** Expect and enumerate multiple workspace roots; do not
+guess across unmounted repositories.
+
+1. **Phase 0 (cont): Domain & Infra Discovery**: Call `discover_stack` once
+   (reuse an earlier result); never infer the stack from files; if missing, say
+   so and stop. Then identify the team's domain boundary (UI contract vs API
+   contract), the dark-release gate (`beta_*` cookies / `x-beta-flags`), and the
+   mocking layer (backend-first vs MSW fallback). If the user attaches **design
+   screenshots or Figma URLs**, treat them as in-scope spec: read Figma via the
+   Figma MCP/connector when available (else request an exported frame), and
+   extract the states/variants shown — each is a candidate slice boundary.
+   **Sizing baseline (optional):** where you can run commands, run
+   `rtk run slice-baseline` (in the tech-lead-stack repo:
+   `node scripts/slice-baseline.mjs`). If it prints "No history baseline", is
+   missing, or fails, say so and use the defaults (<=2 working days, <=24 files,
+   at most 3 open per developer). Never block on it.
+
+2. **Run the skill workflow**: Build the Slice Ledger from the input story/
+   stories and any design frames, slice vertically (deployability test + BDD
+   boundaries + design states), run the slice-count check and merge pass so each
+   story gets the fewest slices that each deploy, decide beta-flag and
+   mock-vs-real per slice, and render every slice from the template skill
+   `vertical-slice-template`, with every acceptance criterion paired with the
+   test that proves it.
+
+3. **Anti-drift**: This is iterative. After any detour into a single slice's
+   detail or error resolution, fold the result back into that slice, reprint the
+   Ledger, and resume the decomposition queue. Never abandon a pending slice.
+
+4. **Deliver**: One slice-set file plus the final Ledger. Check it with
+   `./.ai/rtk-run run check-slice <slice-set file>` (in the tech-lead-stack
+   repo: `node scripts/check-slice.mjs <slice-set file>`) and report `PASS` only
+   from its output; where you cannot run it, say "slice-set not checked" and
+   give the command. Hand the slice-set to `planning-expert`. Tracker output is
+   an optional adapter step: see `docs/adapters/`.
 
 ## Phase 0: Tech-Stack Discovery & Domain (MANDATORY)
 
