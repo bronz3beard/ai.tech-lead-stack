@@ -21,10 +21,21 @@ test('requirements.txt is gone', () => {
   );
 });
 
+const PIP_ENTRY = /package-ecosystem:\s*["']?pip\b/;
+
+test('a pip entry is recognised with or without quotes', () => {
+  for (const line of [
+    'package-ecosystem: pip',
+    'package-ecosystem: "pip"',
+    "package-ecosystem: 'pip'",
+  ])
+    assert.match(line, PIP_ENTRY, `a Dependabot entry ${line} is not caught`);
+});
+
 test('Dependabot has no pip entry', () => {
   assert.doesNotMatch(
     read('.github/dependabot.yml'),
-    /package-ecosystem: pip/,
+    PIP_ENTRY,
     '.github/dependabot.yml still has a pip entry'
   );
 });

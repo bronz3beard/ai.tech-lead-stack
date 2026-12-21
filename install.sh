@@ -714,7 +714,7 @@ fi
 
 cp "$SOURCE_DIR/templates/PULL_REQUEST_TEMPLATE.md" "$TARGET_DIR/.github/PULL_REQUEST_TEMPLATE.md"
 
-# 3. GitHub CLI Setup
+# 2. GitHub CLI Setup
 echo "🛠️ Ensuring GitHub CLI (gh) is installed..."
 if ! command -v gh &> /dev/null; then
     echo "   - GitHub CLI not found. Attempting to install via Homebrew..."
@@ -761,7 +761,7 @@ else
     record_ok "GitHub CLI authenticated"
 fi
 
-# 4. RTK Setup & Immediate Pre-Flight Check
+# 3. RTK Setup & Immediate Pre-Flight Check
 # The pinned release, installer URL and installer hash live in
 # packages/core/src/install/rtk-pin.mjs, shared with `tech-lead-stack init` and
 # `doctor`. If node cannot read them the values stay empty, the download fails,
@@ -811,12 +811,12 @@ else
     echo "❌ RTK setup failed. Please install it manually: https://rtk-ai.app"
 fi
 
-# 4b. Antigravity Knowledge Items Bootstrap
+# 3b. Antigravity Knowledge Items Bootstrap
 echo "📚 Bootstrapping Antigravity Knowledge Items directory..."
 mkdir -p "$HOME/.gemini/antigravity/knowledge"
 echo "   ✅ Knowledge Items directory initialized: $HOME/.gemini/antigravity/knowledge"
 
-# 4c. Reflexion Loop (✨ Special Feature) — key check
+# 3c. Reflexion Loop (✨ Special Feature) — key check
 # The Reflexion Loop is the one non-agent-agnostic skill: it calls Gemini AND
 # Claude directly. No new deps to install (it reuses @ai-sdk/* already in
 # package.json and is exposed automatically via the MCP server). We only verify
@@ -831,7 +831,7 @@ else
     echo "      Add them (see .env.example) to enable 'rtk run reflexion-loop' and the website page."
 fi
 
-# 5. IDE surfaces: Cursor, Continue, Claude Code, Cline, Gemini, Claude Desktop.
+# 4. IDE surfaces: Cursor, Continue, Claude Code, Cline, Gemini, Claude Desktop.
 #    All global; nothing is written under TARGET_DIR. Same code path as --ide-only.
 run_ide_adapters
 
@@ -839,7 +839,7 @@ print_report
 echo "✨ Initialization complete."
 echo ""
 
-# 6. Native Alias Automation
+# 5. Native Alias Automation
 ALIAS_CMD="alias rtk='$SOURCE_DIR/scripts/rtk-run.sh'"
 ALIAS_ADDED=false
 
