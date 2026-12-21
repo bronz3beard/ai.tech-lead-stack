@@ -67,7 +67,7 @@ describe('providers v2', () => {
     spy.mockRestore();
   });
 
-  it('names the role models it has no price for', () => {
+  it('does not name unpriced role models itself: only the local runner refuses a cost limit', () => {
     const mockModel = {} as aiModule.LanguageModel;
     const runner = buildRunner(mockModel, mockModel, mockModel, {
       creator: 'mistral/x',
@@ -75,7 +75,7 @@ describe('providers v2', () => {
       adjudicator: 'groq/z',
     });
 
-    expect(runner.unpricedRoleModels?.()).toEqual(['mistral/x', 'groq/z']);
+    expect(runner.unpricedRoleModels).toBeUndefined();
   });
 
   it('reports an unpriced model as an unknown cost, never as a cost of 0', async () => {

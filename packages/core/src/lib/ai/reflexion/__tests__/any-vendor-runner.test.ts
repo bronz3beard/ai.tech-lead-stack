@@ -8,6 +8,7 @@ import {
   getModelCapabilities,
 } from '../../model-capabilities';
 import { createModel } from '../../model-registry';
+import { resumeReflexion, runReflexion } from '../engine';
 import { runnerFromEnv } from '../providers-env';
 import { runnerFromUser } from '../providers-user';
 
@@ -180,5 +181,79 @@ describe('vendor/model roles', () => {
 
     expect(builtIds().filter((id) => /gemini/.test(id))).toEqual([]);
     expect(builtIds()).toContain('claude-haiku-4-5');
+  });
+
+  describe('a cost limit', () => {
+    const critique = { passed: false, score: 3, actionableFix: 'x' };
+    const reply = (questions: unknown[] = []) =>
+      (generateText as jest.Mock).mockResolvedValue({
+        text: '## Plan',
+        usage: { inputTokens: 5, outputTokens: 5, totalTokens: 10 },
+        output: { ...critique, recommendation: 'tune-loop', questions },
+      });
+
+    it('leaves the web runner as it was: a resume that sets a limit goes on', async () => {
+      const user = {
+        id: 'user-1',
+        claudeApiKey: encrypt('user-anthropic-key'),
+        geminiApiKey: encrypt('user-gemini-key'),
+        requirementsModel: 'gemini-2.5-pro', // an older id with no price
+        settings: {},
+      } as unknown as User;
+      jest.spyOn(console, 'warn').mockImplementation(() => {});
+      const save = jest.fn();
+      const cfg = { brief: 't', stateStore: { save, load: jest.fn() } };
+      const ask = { id: 'q1', target: 'loop', ref: 'maxCostUsd' };
+      reply([{ ...ask, question: 'limit?', why: 'w' }]);
+      await runReflexion(runnerFromUser(user), { ...cfg, maxRevisions: 0 });
+      const state = JSON.parse(JSON.stringify(save.mock.lastCall[0]));
+      (generateText as jest.Mock).mockClear();
+      reply();
+
+      const answers = {
+        runId: state.runId,
+        decisions: [{ id: 'q1', answer: '0.01' }],
+      };
+      const res = await resumeReflexion(
+        runnerFromUser(user),
+        state,
+        answers,
+        cfg
+      );
+
+      expect(res.stopReason).toBe('passed');
+      expect(generateText).toHaveBeenCalledTimes(2);
+      expect(runnerFromUser(user).unpricedRoleModels).toBeUndefined();
+    });
+
+    it('is refused when a spare model has no price', async () => {
+      process.env.MODEL_PLANNER = 'claude-sonnet-5-5';
+      process.env.MODEL_AUDITOR = 'o1-preview'; // cannot review: kept as a spare
+      process.env.MODEL_ADJUDICATOR = 'claude-opus-5-5';
+      process.env.GEMINI_API_KEY = 'gemini-test-key';
+      process.env.OPENAI_API_KEY = 'openai-test-key';
+      jest.spyOn(console, 'warn').mockImplementation(() => {});
+      const runner = runnerFromEnv();
+
+      expect(runner.unpricedRoleModels?.()).toEqual(['o1-preview']);
+      await expect(
+        runReflexion(runner, { brief: 't', budget: { maxCostUsd: 100 } })
+      ).rejects.toThrow('no price is known for o1-preview.');
+    });
+
+    it('counts a model on your own computer as free', async () => {
+      process.env.LOCAL_MODEL_ENDPOINT = 'http://localhost:11434/v1';
+      process.env.LOCAL_MODEL_NAME = 'qwen3:8b';
+      process.env.MODEL_PLANNER = 'qwen3:8b';
+      process.env.GEMINI_API_KEY = 'gemini-test-key';
+      jest.spyOn(console, 'warn').mockImplementation(() => {});
+      const runner = runnerFromEnv();
+      reply();
+
+      await runner.generate('prompt', 'system');
+
+      expect(runner.unpricedRoleModels?.()).toEqual([]);
+      expect(runner.getUsage().unpricedModels).toEqual([]);
+    });
   });
 });

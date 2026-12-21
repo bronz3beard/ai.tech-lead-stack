@@ -430,10 +430,6 @@ export function buildRunner(
         throw error;
       }
     },
-    unpricedRoleModels() {
-      const roles = [models.creator, models.critic, models.adjudicator];
-      return [...new Set(roles)].filter((id) => !PRICE_PER_MTOK[id]);
-    },
     getUsage() {
       return {
         tokens: accumulatedTokens,
@@ -443,7 +439,8 @@ export function buildRunner(
         cachedReadTokens: accumulatedCacheReadTokens,
         cacheWriteTokens: accumulatedCacheWriteTokens,
         estimatedCacheSavingsUsd: Number(totalCacheSavingsUsd.toFixed(6)),
-        unpricedModels: [...warnedAboutCost],
+        // A model on your own computer costs nothing: its cost is not unknown.
+        unpricedModels: [...warnedAboutCost].filter((id) => !isLocalModel(id)),
       };
     },
     escalatePlanner(newModelId: string) {
@@ -559,6 +556,13 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
       fallbackAdjudicator: fallbackAdjudicator ?? null,
     }
   );
+
+  // Only this runner refuses a cost limit it cannot keep; the web runner never
+  // does. Every model it built can be called: the roles and all their spares.
+  runner.unpricedRoleModels = () =>
+    [...new Set([...Object.values(runner.models), ...built.keys()])].filter(
+      (id) => !isLocalModel(id) && !PRICE_PER_MTOK[id]
+    );
 
   // If we already fell back during setup due to capabilities, mark the runner as degraded.
   if (degraded) {
