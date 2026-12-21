@@ -35,6 +35,22 @@ Other workflows: `control-ladder.yml` (see
 [releasing](releasing.md)), `aristotle-eval.yml`, `evaluator-calibration.yml`
 and `reflexion-issue-runner.yml`.
 
+## Text guards
+
+`test:scripts` also runs guards that scan the repository's text. Each has an
+allowlist in `scripts/__tests__/guard-allowlists.json`: guard, file, term, then
+the reason. A guard fails when a file not on its list has a term, and when a
+listed file no longer has it: delete the entry when you clean the file.
+
+- **`skill-text-guards`**: no hand-written file in `.ai/` or `.agents/` may
+  point an agent at the web app (its address, API, chat or dashboard).
+- **`repo-owner-literals`**: outside the web app, the changelog, the design
+  records and the lock file, no file may name an outside project, a person or a
+  personal home folder, and no launcher may fix one model vendor.
+- **`docs-terms`**: the docs (not the design and decision records) may not keep
+  a term the toolbox has retired: a renamed tool, a replaced flag, a removed
+  skill or a gateway's name.
+
 ## Pro-Tip: The "Profile Locked" Error
 
 If you get an error that the browser profile is "already in use," close your
@@ -47,12 +63,9 @@ tech-lead-stack/
 ├── .ai/
 │   ├── agents.md
 │   └── skills/
-│       ├── agent-optimizer.md
 │       ├── code-review-checklist.md
-│       ├── mission-architect.md
 │       ├── planning-expert.md
 │       ├── regression-bug-fix.md
-│       ├── verification-auditor.md (Internal)
 │       └── visual-verifier.md
 ├── .github/
 │   └── workflows/
@@ -70,7 +83,6 @@ tech-lead-stack/
 ├── ONBOARDING.md
 ├── install.sh
 ├── package.json
-├── README.md
-└── requirements.txt
+└── README.md
 
 ```

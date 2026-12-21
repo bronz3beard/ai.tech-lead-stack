@@ -634,11 +634,10 @@ mean: [Choosing a tier](docs/tiers.md).
   `curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh | sh`
 - **GitHub CLI (gh)**: Required for automated PR management.
 - **Browsers (Playwright)**: `npx playwright install chromium`
-- **Python Deps**: `pip install python-dotenv playwright`
 - **System**: Access to your local Chrome User Data Directory.
 
-* **Firecrawl API**: (Optional) For `competitive-analysis`, `ui-spec-generator`
-  and `pr-design-review-init` to read external links (`firecrawl_scrape`).
+* **Firecrawl API**: (Optional) For `ui-spec-generator` and
+  `design-system-review` to read external links (`firecrawl_scrape`).
 
 ## Set this up with an AI assistant
 

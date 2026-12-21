@@ -1,0 +1,69 @@
+// The docs must not keep a term the spring clean retires: a renamed tool, a
+// replaced flag, a removed skill, a gateway named in the toolbox. The test
+// fails for a hit that guard-allowlists.json does not list, and for a listed
+// entry that no longer hits, so each slice that updates a doc deletes that
+// doc's entries.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  anyCase,
+  guardProblems,
+  repoFiles,
+  termsIn,
+} from '../lib/text-guard.mjs';
+
+const DOCS = [
+  'docs',
+  'README.md',
+  'ONBOARDING.md',
+  'AGENTS.md',
+  'packages/core/README.md',
+];
+// Design and decision records keep the words of their day.
+const RECORDS = /^docs\/(designs|decisions)\//;
+const ANY_CASE_TERMS = [
+  'capacity-planner',
+  'mission-architect',
+  'verification-auditor',
+  'agent-optimizer',
+  'pm-release-note-drafter',
+  'pm-design-system-auditor',
+  'pr-design-review-init',
+  'competitive-analysis',
+  'antigravity/knowledge',
+  'TLS_ADAPTER',
+  'reflexion_loop_sub',
+];
+
+const terms = {
+  // `get_skills` is the tool that stays; `get_skill` alone goes.
+  get_skill: /get_skill(?!s)/,
+  // The file is `dummy-skill.md`; the skills table shows `Dummy Skill`.
+  'dummy-skill': /dummy[- ]skill/i,
+  // Also written `SLM-Gate` and `SLM Gate`.
+  'slm-gate': /slm[- ]gate/i,
+  '--domains': '--domains',
+  ...Object.fromEntries(ANY_CASE_TERMS.map((term) => [term, anyCase(term)])),
+};
+
+test('an outdated term is caught in any case', () => {
+  for (const sample of [
+    'SLM-Gate',
+    'SLM Gate',
+    ...ANY_CASE_TERMS.map((term) => term.toUpperCase()),
+  ])
+    assert.equal(
+      termsIn(sample, terms).length,
+      1,
+      `docs-terms: "${sample}" is not caught`
+    );
+});
+
+test('docs use an outdated term only where allowlisted', () => {
+  const problems = guardProblems({
+    guard: 'docs-terms',
+    files: repoFiles(DOCS).filter((file) => !RECORDS.test(file)),
+    terms,
+  });
+  assert.equal(problems.length, 0, `\n${problems.join('\n')}`);
+});

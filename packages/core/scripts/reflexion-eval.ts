@@ -1,7 +1,6 @@
 import { createAnthropic } from '@ai-sdk/anthropic';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { generateText, Output } from 'ai';
-import { execSync } from 'child_process';
 import * as dotenv from 'dotenv';
 import fs from 'fs';
 import matter from 'gray-matter';
@@ -516,33 +515,6 @@ async function main() {
       console.warn(
         '⚠️  Swap Matrix skipped: ANTHROPIC_API_KEY is not set (API keys are required to run the LLM).'
       );
-    }
-  }
-
-  // Optional Convergence Eval
-  if (process.env.RUN_CONVERGENCE_EVAL && criticRunner && allSuccess) {
-    console.log('\n--- Running Full-Loop Convergence ---');
-    try {
-      execSync(
-        'npx tsx scripts/skill-variance-harness.ts --live --brief-file defect-library/plans/DL-007-golden-pass.md --runs 2',
-        { stdio: 'inherit' }
-      );
-      console.log('✅ Convergence tests completed.');
-    } catch {
-      console.error('❌ Convergence tests failed.');
-      allSuccess = false;
-    }
-  }
-
-  // Optional Cost Regression Eval
-  if (process.env.RUN_COST_EVAL && allSuccess) {
-    console.log('\n--- Running Cost Regression ---');
-    try {
-      execSync('npx tsx scripts/replay-plan-budgets.ts', { stdio: 'inherit' });
-      console.log('✅ Cost Regression tests completed.');
-    } catch {
-      console.error('❌ Cost Regression tests failed.');
-      allSuccess = false;
     }
   }
 

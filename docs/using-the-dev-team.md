@@ -247,7 +247,7 @@ The total maps to a crew size:
 | S    | 2–3   | Developer + Reviewer                          | 1     | reviewer gate                       |
 | M    | 4–5   | Planner + Developer + Reviewer                | 1–2   | plan gate + review gate             |
 | L    | 6–8   | PM-analyst + Planner + Dev ×N + Reviewer + QA | 2–3   | reflexion-hardened plan recommended |
-| XL   | 9–10  | mission-architect + full L crew               | 3+    | reflexion-loop plan gate mandatory  |
+| XL   | 9–10  | Full L crew                                   | 3+    | reflexion-loop plan gate mandatory  |
 
 These are `dev-team-orchestrator`'s lanes. `dev-team-sub-max` caps L and XL at 2
 lanes, uses `reflexion-loop-sub-max`, and adds a Tech-Lead confirmation gate
@@ -327,8 +327,9 @@ path and revision.
 **Phase 3 — Persona Execution.** Each role runs as a chain of existing skills:
 the planner uses `planning-expert` (fed by a slice-set from
 `vertical-slice-decomposer` when the story is not yet sliced), the developer
-implements, the reviewer runs `code-review-checklist` and `verification-auditor`
-with fresh eyes and pastes hard evidence, QA runs `visual-verifier` or
+implements, the reviewer runs `code-review-checklist`, `clean-code` and
+`security-audit` (and `accessibility-auditor` when the slice changes UI) with
+fresh eyes and pastes hard evidence, QA runs `visual-verifier` or
 `accessibility-auditor` for UI work. The Reviewer never sees the developer's
 reasoning — it judges only the actual output, which is the whole point of the
 separation.
@@ -585,11 +586,11 @@ code.
 ## 16. Closing the outer loop
 
 The repository contains skills capable of handling outer-loop concerns—such as
-`product-strategist`, `competitive-analysis`, `weekly-leadership-report`, and
+`product-strategist`, `weekly-leadership-report`, and
 `qa-handover-generator`—but no automated system currently routes external
 signals back into planning. The intended flow is: external signal ->
-`product-strategist` or `competitive-analysis` -> spec revision ->
-`planning-expert` -> `dev-team`. Today, this handoff is **MANUAL**.
+`product-strategist` -> spec revision -> `planning-expert` -> `dev-team`. Today,
+this handoff is **MANUAL**.
 
 No automated pipeline for outer-loop orchestration exists yet. This is candidate
 future work.

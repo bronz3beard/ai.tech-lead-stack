@@ -82,7 +82,7 @@ describe('isSkillTrace', () => {
 describe('isActiveSkill', () => {
   it('should return true for any valid user-facing skill', () => {
     expect(isActiveSkill('planning-expert')).toBe(true);
-    expect(isActiveSkill('agent-optimizer')).toBe(true);
+    expect(isActiveSkill('operational-boundaries')).toBe(true);
     expect(isActiveSkill('some-random-new-skill')).toBe(true);
   });
 

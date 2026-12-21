@@ -23,7 +23,7 @@ minModelClass: small
 consumes: [plan]
 emits: [diff]
 requires: [code-review-checklist]
-suggests: [code-review-checklist, pr-automator, mission-architect]
+suggests: [code-review-checklist, pr-automator, feature-orchestrator]
 policies:
   - user-sovereignty
   - diagnosis-first
@@ -93,8 +93,8 @@ verifies the fix phase in an IDE/MCP agent.
 ## 🛠 Outcome Actions
 
 - **Deliver:** Success notification once the feedback is resolved and verified.
-- **Chain:** Switch back to `mission-architect` if the fix requires structural
-  re-architecture.
+- **Chain:** Switch back to `feature-orchestrator` if the fix requires
+  structural re-architecture.
 
 ## Code Modification Convention
 

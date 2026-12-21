@@ -3,18 +3,18 @@ name: feature-orchestrator
 description: >
   The Three-Phase Engine. Orchestrates the full Research -> Plan -> Implement
   sequence for a single feature by chaining the specialist skills
-  (feature-design-assistant, planning-expert / vertical-slice-decomposer,
-  verification-auditor) into one governed loop. Runtime-aware: produces a
-  verifiable implementation blueprint in read-only chat, and executes + verifies
-  the implement phase in an IDE/MCP agent. Use from the feature-discovery chat
-  to drive a change end-to-end in the sandbox app.
+  (feature-design-assistant, planning-expert / vertical-slice-decomposer, and
+  the four audits) into one governed loop. Runtime-aware: produces a verifiable
+  implementation blueprint in read-only chat, and executes + verifies the
+  implement phase in an IDE/MCP agent. Use from the feature-discovery chat to
+  drive a change end-to-end in the sandbox app.
 cost: ~2050 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Orchestrators
 how:
-  'Chains specialist skills (design assistant, planning expert/decomposer,
-  verification auditor) into a governed, runtime-aware loop.'
+  'Chains specialist skills (design assistant, planning expert/decomposer, the
+  four audits) into a governed, runtime-aware loop.'
 useCase:
   'Use from the feature-discovery chat to drive a single-feature change
   end-to-end in the sandbox app.'
@@ -29,14 +29,15 @@ minModelClass: large
 requires: [feature-design-assistant]
 suggests:
   [
+    accessibility-auditor,
+    clean-code,
     code-review-checklist,
     design-system-review,
-    mission-architect,
     operational-boundaries,
     planning-expert,
     regression-bug-fix,
     ui-spec-generator,
-    verification-auditor,
+    security-audit,
     vertical-slice-decomposer,
     visual-verifier,
   ]
@@ -59,10 +60,10 @@ verifies the implement phase in an IDE/MCP agent.
 > Advice), MinimumCD (atomic batches, vertical slices, continuous verification),
 > Agent Skills (Process over Prose, Anti-Rationalization), Modern Web Guidance.
 >
-> **Relationship to `mission-architect`:** that skill is the heavy multi-feature
-> strategy engine (Strategy→Research→Plan→Deliver). This is the lean
-> **single-feature** Research→Plan→Implement loop optimised for the
-> discovery-chat → sandbox-implement workflow.
+> **Relationship to `dev-team-orchestrator`:** that skill runs a crew over a big
+> or multi-slice feature. This is the lean **single-feature**
+> Research→Plan→Implement loop optimised for the discovery-chat →
+> sandbox-implement workflow.
 
 <!-- -->
 
@@ -112,13 +113,14 @@ verifies the implement phase in an IDE/MCP agent.
   edge cases scheduled immediately after the happy path.
 - **Exit gate:** an atomic, commit-ready task list mapped to the success metric.
 
-## Phase 3: Implement & Verify (Chain → `verification-auditor`)
+## Phase 3: Implement & Verify (Chain → the four audits)
 
 - **Read-only chat:** STOP at a per-slice **implementation blueprint**: target
   files, contract/schema delta, the exact CLI verification commands, and the
   developer technical prompt. Deliver the handoff; do not pretend to execute.
-- **IDE / MCP agent:** execute the first slice in the sandbox, then run
-  `verification-auditor` (and `code-review-checklist` / `visual-verifier`) to
+- **IDE / MCP agent:** execute the first slice in the sandbox, then run the four
+  audits (`code-review-checklist`, `clean-code`, `security-audit`, and
+  `accessibility-auditor` when the slice changes UI) and `visual-verifier` to
   capture fresh evidence. Repeat per slice; keep trunk green; integrate daily.
 - **Exit gate:** hard evidence (test/build output or screenshots) per slice.
   "Seems to work" is not evidence.
