@@ -24,7 +24,6 @@
     "`projectName`: \"<YOUR_CURRENT_PROJECT_NAME>\"": "Phase 0 block: the generated launcher (SC-8a) says how to load the skill",
     "`model`: \"<YOUR_MODEL_NAME>\"": "Phase 0 block: the generated launcher (SC-8a) says how to load the skill",
     "`agent`: \"<YOUR_AGENT_NAME>\"": "Phase 0 block: the generated launcher (SC-8a) says how to load the skill",
-    "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)": "Phase 0 block: the generated launcher (SC-8a) passes actorType \"USER\" itself",
     "**MANDATORY: You MUST call the get_skill tool (which may be prefixed as mcp_tls_get_skill or tls_get_skill) with skillName: \"pm-$1\" before proceeding.**": "get_skill block: the generated launcher (SC-8a) names get_skills and fills model and agent from the running agent",
     "**MANDATORY: You MUST call the get_skill tool (which may be prefixed as mcp_tls_get_skill or tls_get_skill) with skillName: \"hr-$1\" before proceeding.**": "get_skill block: the generated launcher (SC-8a) names get_skills and fills model and agent from the running agent",
     "**Phase 1: Skill Acquisition**: Call the `get_skill` tool:": "get_skill block: the generated launcher (SC-8a) names get_skills and fills model and agent from the running agent",
@@ -1595,6 +1594,7 @@
       "Follow its workflow to perform a deep accessibility audit and generate `A11Y_AUDIT.md`."
     ],
     "ai-impact-baseline": [
+      "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)",
       "[!CAUTION] **READ-ONLY ON THE REPOSITORY**",
       "This workflow never edits, deletes or refactors code, and never changes git state (no fetch, pull, checkout or push).",
       "The ONLY permitted writes are the collector's outputs under `.ai/output/ai-impact/`.",
@@ -1637,6 +1637,7 @@
       "Follow its workflow to perform a structural health scan and identify ROI-prioritized cleanup tasks."
     ],
     "changelog": [
+      "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)",
       "**Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop.",
       "Follow its workflow to transform git history into semantic release notes."
     ],
@@ -1714,6 +1715,7 @@
       "Follow its workflow to convert the ticket description into a methodology-compliant plan."
     ],
     "pr-automator": [
+      "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)",
       "runCodeReview: \"<boolean>\" Set to `true` if the user provided flags like `--code-review` or explicitly asked for a code review in their command. Defaults to `false`.",
       "**Phase 1: Environment & Template Discovery**:",
       "Identify base branch (e.g. from prompt `base branch: <name>` or `main`).",
@@ -1740,6 +1742,7 @@
       "**Report**: Fill the skill's report template. Every line cites its source. No estimates. Write nothing."
     ],
     "qa-handover": [
+      "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)",
       "**Phase 0 (cont): Scope & Architecture Discovery**: Identify the exact modules/screens the change touches. From the REAL code, determine how the feature manages state — distinguish server-driven (URL/query is source of truth, round-trips to server) from client-side/in-memory/offline-first (static fetch, in-memory filtering), or whatever pattern the code actually uses. For each pattern extract the single source of truth and the owning hook/query/function by real name. Scoped searches only (exclude node_modules/.next/.nx/dist/build).",
       "**Gate 1: Architecture Overview**: Write the Architecture Overview split by the patterns actually found — target modules, single source of truth, mechanism (named symbols), pattern-specific behaviours. Every claim traces to real code.",
       "**Gate 2: Universal Smoke-Test Criteria**: For each pattern, write smoke-test acceptance criteria covering general usage and core flows (not edge cases), each with expected result and pattern-specific gotcha. Each criterion must be agent-ingestible AND human-followable. Render as ClickUp checklist items.",
@@ -1782,6 +1785,7 @@
       "Follow its workflow to pick the cheapest visual format the current surface can render, and deliver Title / Visual / Caption / Alt / Source."
     ],
     "standup-daily-summary": [
+      "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)",
       "**Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop.",
       "Follow its workflow to generate a rolling 2-day standup report from git activity."
     ],
@@ -1794,6 +1798,7 @@
       "Follow its workflow to capture before/after screenshots and upload evidence of ecosystem parity."
     ],
     "weekly-leadership-report": [
+      "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)",
       "**Phase 2: Data Extraction (Holistic)**:",
       "**DO NOT** output any plans and **DO NOT** use subagents. You must directly gather the data yourself.",
       "Use the `mcp_chrome-devtools-mcp_navigate_page` and `mcp_chrome-devtools-mcp_take_screenshot` (or related MCP tools) to view the provided ClickUp URLs using the user's existing authenticated browser session.",
