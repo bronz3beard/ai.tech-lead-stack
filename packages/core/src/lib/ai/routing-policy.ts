@@ -1,4 +1,5 @@
 import { catalogEntry, providerOf } from './model-registry';
+import type { KeySlot, VendorSlot } from './model-resolver';
 
 /**
  * Define ordered ladders for model escalation (cost/capability order).
@@ -18,7 +19,7 @@ const LADDERS: Record<string, string[]> = {
 };
 
 /** The known models on one API key, cheapest first; none for a key with no ladder. */
-export function ladderForSlot(slot: string): string[] {
+export function ladderForSlot(slot: KeySlot | VendorSlot): string[] {
   return LADDERS[slot] ?? [];
 }
 

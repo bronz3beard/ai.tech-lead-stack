@@ -96,6 +96,18 @@ export function assertCostLimitUsable(
   );
 }
 
+/**
+ * The line every place that shows a run's cost adds when some models had no
+ * price, so a bare $0.00 is never read as "free". Undefined when all had one.
+ */
+export function unknownCostNote(usage?: {
+  costUsd: number;
+  unpricedModels?: string[];
+}): string | undefined {
+  if (!usage?.unpricedModels?.length) return undefined;
+  return `Cost unknown: no price is known for ${usage.unpricedModels.join(', ')}. The recorded $${usage.costUsd.toFixed(4)} covers the other models only.`;
+}
+
 export function priceFor(
   modelId: string
 ): { price: ModelPrice; exact: boolean } | undefined {

@@ -116,17 +116,6 @@ export function buildRunner(
     if (!usage) return;
     accumulatedTokens += usage.totalTokens || 0;
 
-    const pricing = PRICE_PER_MTOK[modelId];
-    if (!pricing) {
-      if (!warnedAboutCost.has(modelId)) {
-        console.warn(
-          `reflexion: cost tracking not available for provider ${modelId}; its cost is unknown and is left out of the total.`
-        );
-        warnedAboutCost.add(modelId);
-      }
-      return;
-    }
-
     const usageFallback = usage as {
       promptTokens?: number;
       completionTokens?: number;
@@ -138,6 +127,18 @@ export function buildRunner(
 
     accumulatedPromptTokens += rawInputTokens;
     accumulatedCompletionTokens += outputTokens;
+
+    // Tokens are counted above for every model; only the cost can be unknown.
+    const pricing = PRICE_PER_MTOK[modelId];
+    if (!pricing) {
+      if (!warnedAboutCost.has(modelId)) {
+        console.warn(
+          `reflexion: cost tracking not available for provider ${modelId}; its cost is unknown and is left out of the total.`
+        );
+        warnedAboutCost.add(modelId);
+      }
+      return;
+    }
 
     const providerMetadata = (usage as any).providerMetadata;
     const anthropicRead = Number(

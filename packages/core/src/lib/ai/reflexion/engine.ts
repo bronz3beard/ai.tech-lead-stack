@@ -119,6 +119,8 @@ export interface ReflexionResult {
     cachedReadTokens?: number;
     cacheWriteTokens?: number;
     estimatedCacheSavingsUsd?: number;
+    /** Models with no known price: costUsd leaves their calls out. */
+    unpricedModels?: string[];
   };
 }
 
@@ -283,6 +285,7 @@ export async function runReflexion(
           cachedReadTokens: usage.cachedReadTokens,
           cacheWriteTokens: usage.cacheWriteTokens,
           estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
+          unpricedModels: usage.unpricedModels,
           perPhase: [],
         },
         interview: interviewResult,
@@ -554,6 +557,7 @@ export async function runReflexion(
               cachedReadTokens: usage.cachedReadTokens,
               cacheWriteTokens: usage.cacheWriteTokens,
               estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
+              unpricedModels: usage.unpricedModels,
             },
             criticDegraded:
               runner.wasDegraded() || !!existingState?.criticDegraded,
@@ -590,6 +594,7 @@ export async function runReflexion(
           cachedReadTokens: usage.cachedReadTokens,
           cacheWriteTokens: usage.cacheWriteTokens,
           estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
+          unpricedModels: usage.unpricedModels,
         },
         criticDegraded: runner.wasDegraded() || !!existingState?.criticDegraded,
       };
@@ -618,6 +623,7 @@ export async function runReflexion(
       cachedReadTokens: usage.cachedReadTokens,
       cacheWriteTokens: usage.cacheWriteTokens,
       estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
+      unpricedModels: usage.unpricedModels,
     },
     criticDegraded: runner.wasDegraded() || !!existingState?.criticDegraded,
   };
@@ -667,6 +673,7 @@ export async function resumeReflexion(
         cachedReadTokens: usage.cachedReadTokens,
         cacheWriteTokens: usage.cacheWriteTokens,
         estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
+        unpricedModels: usage.unpricedModels,
       },
       criticDegraded: runner.wasDegraded() || !!state.criticDegraded,
     };
@@ -695,6 +702,7 @@ export async function resumeReflexion(
         cachedReadTokens: usage.cachedReadTokens,
         cacheWriteTokens: usage.cacheWriteTokens,
         estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
+        unpricedModels: usage.unpricedModels,
       },
       criticDegraded: runner.wasDegraded() || !!state.criticDegraded,
     };
@@ -779,6 +787,7 @@ export async function resumeReflexion(
               cachedReadTokens: usage.cachedReadTokens,
               cacheWriteTokens: usage.cacheWriteTokens,
               estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
+              unpricedModels: usage.unpricedModels,
             },
             criticDegraded: runner.wasDegraded() || !!state.criticDegraded,
           };
@@ -820,6 +829,7 @@ export async function resumeReflexion(
               cachedReadTokens: usage.cachedReadTokens,
               cacheWriteTokens: usage.cacheWriteTokens,
               estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
+              unpricedModels: usage.unpricedModels,
             },
             criticDegraded: runner.wasDegraded() || !!state.criticDegraded,
           };

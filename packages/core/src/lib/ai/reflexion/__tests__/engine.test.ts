@@ -4,6 +4,7 @@ import {
   resumeReflexion,
   runReflexion,
 } from '../engine';
+import { unknownCostNote } from '../pricing';
 import { Answers, ReflexionStateV2, Interview } from '../schema';
 
 function createMockRunner(
@@ -55,6 +56,25 @@ describe('engine v2', () => {
         resumeReflexion(runner, {} as ReflexionStateV2, {} as Answers, cfg)
       ).rejects.toThrow(refusal);
       expect(runner.generate).not.toHaveBeenCalled();
+    });
+
+    it('names the unpriced models in the result and in the saved state', async () => {
+      const usage = { tokens: 10, costUsd: 0, unpricedModels: ['mistral/x'] };
+      const none = undefined;
+      const runner = createMockRunner('plan', none, none, none, usage);
+      const save = jest.fn();
+      const stateStore = { save, load: jest.fn() };
+
+      const res = await runReflexion(runner, { brief: 't', stateStore });
+
+      expect(res.usage?.unpricedModels).toEqual(['mistral/x']);
+      expect(save.mock.lastCall[0].usage.unpricedModels).toEqual(['mistral/x']);
+      expect(unknownCostNote(res.usage)).toBe(
+        'Cost unknown: no price is known for mistral/x. The recorded $0.0000 covers the other models only.'
+      );
+      expect(
+        unknownCostNote({ costUsd: 1, unpricedModels: [] })
+      ).toBeUndefined();
     });
 
     it('runs when there is no cost limit', async () => {

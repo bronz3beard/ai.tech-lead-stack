@@ -75,6 +75,8 @@ export const UsageSnapshotSchema = z.object({
   cachedReadTokens: z.number().optional(),
   cacheWriteTokens: z.number().optional(),
   estimatedCacheSavingsUsd: z.number().optional(),
+  /** Models with no known price: costUsd leaves their calls out. */
+  unpricedModels: z.array(z.string()).optional(),
   perPhase: z.array(
     z.object({ phase: z.string(), tokens: z.number(), costUsd: z.number() })
   ),

@@ -59,7 +59,10 @@ OpenAI-compatible API, written as `vendor/model`. How to set one up is in
   so a run with a cost limit (`--max-cost-usd` on the command, or
   `budget.maxCostUsd` in the `reflexion_loop` tool) is refused at the start when
   its planner, critic or adjudicator has no price. The message names the models.
-  Remove the limit, or use models that have a price.
+  Remove the limit, or use models that have a price. Without a limit the run
+  goes ahead, and its result, its saved state, the command's summary and
+  `reflexion_status` all name the models whose cost is unknown. Their tokens are
+  still counted.
 
 **Spare models.** When a model's API fails outright (a bad key, no quota left,
 an outage), the loop tries once more with a spare model and marks the run as

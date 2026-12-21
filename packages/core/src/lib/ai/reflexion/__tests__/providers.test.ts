@@ -99,6 +99,9 @@ describe('providers v2', () => {
     await runner.adjudicate('prompt', 'system');
 
     expect(runner.getUsage().unpricedModels).toEqual(['mistral/x']);
+    // Only the cost is unknown: the tokens of the unpriced call are counted.
+    expect(runner.getUsage().promptTokens).toBe(10);
+    expect(runner.getUsage().completionTokens).toBe(10);
     expect(spy).toHaveBeenCalledWith(expect.stringContaining('is unknown'));
     expect(spy).not.toHaveBeenCalledWith(expect.stringContaining('will be 0'));
     spy.mockRestore();
