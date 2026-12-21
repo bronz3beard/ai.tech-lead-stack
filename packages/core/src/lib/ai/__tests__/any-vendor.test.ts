@@ -12,8 +12,9 @@ describe('any vendor (local runs only)', () => {
 
   beforeEach(() => {
     reads = [];
+    // A fresh environment: no real key or setting can leak in.
     const env: NodeJS.ProcessEnv = {
-      ...originalEnv,
+      NODE_ENV: 'test',
       MISTRAL_BASE_URL: 'http://mistral.example/v1',
       MISTRAL_API_KEY: 'mistral-test-key',
     };
@@ -87,4 +88,32 @@ describe('any vendor (local runs only)', () => {
     expect(webCall).toThrow(UNKNOWN);
     expect(reads.filter((name) => name.startsWith('MISTRAL_'))).toEqual([]);
   });
+
+  it.each(['anthropic', 'openai', 'google', 'gemini', 'jules', 'local'])(
+    'refuses the vendor name %s, which the toolbox already knows',
+    (vendor) => {
+      const says = `Write the id without the "${vendor}/" prefix`;
+
+      expect(() => slotForModel(`${vendor}/m`, { anyVendor: true })).toThrow(
+        says
+      );
+      expect(() =>
+        createModel(`${vendor}/m`, 'k', { anyVendor: true })
+      ).toThrow(says);
+      // Without the option (the web app) nothing changes: no new message.
+      expect(() => slotForModel(`${vendor}/m`)).not.toThrow(says);
+      expect(() => providerOf(`${vendor}/m`)).not.toThrow(says);
+    }
+  );
+
+  it.each(['mistral/', '/x', '1abc/x', 'my.vendor/x', 'mistral//x'])(
+    'says how to write the id for the malformed %s',
+    (id) => {
+      const call = () => slotForModel(id, { anyVendor: true });
+
+      expect(call).toThrow('Write it as vendor/model');
+      expect(call).toThrow('letters, digits and "-"');
+      expect(() => slotForModel(id)).toThrow('cannot infer');
+    }
+  );
 });

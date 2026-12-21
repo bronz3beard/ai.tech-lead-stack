@@ -28,7 +28,10 @@ routing).
   `MODEL_PLANNER="mistral/mistral-large-latest"`. The vendor name in capitals
   starts two settings in your `.env`: `MISTRAL_BASE_URL` (the vendor's API
   address) and `MISTRAL_API_KEY`. A `-` in the name becomes `_`. The web app
-  does not accept these ids.
+  does not accept these ids. The vendor name starts with a letter and holds only
+  letters, digits and `-`. The names `anthropic`, `openai`, `google`, `gemini`,
+  `jules` and `local` are taken: write those models without a prefix
+  (`claude-sonnet-5-5`, not `anthropic/claude-sonnet-5-5`).
 
 ## Local Execution Tier
 
