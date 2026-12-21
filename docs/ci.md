@@ -51,6 +51,13 @@ listed file no longer has it: delete the entry when you clean the file.
   a term the toolbox has retired: a renamed tool, a replaced flag, a removed
   skill or a gateway's name.
 
+`launcher-coverage` checks that no launcher instruction is lost:
+`scripts/__tests__/fixtures/launcher-baseline.json` records every launcher line,
+and each must be in the launcher's skill, on the boilerplate list (with a
+reason) or on "not yet moved", a list that can only shrink.
+`node scripts/launcher-lines.mjs` prints the lines of today's launchers that no
+skill holds.
+
 ## Pro-Tip: The "Profile Locked" Error
 
 If you get an error that the browser profile is "already in use," close your

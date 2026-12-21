@@ -518,6 +518,10 @@
     "scripts/__tests__/control-ladder-validate.test.mjs": {
       "bronz3beard": "permanent: validates the frozen control-ladder record"
     },
+    "scripts/__tests__/fixtures/launcher-baseline.json": {
+      "gilly": "until SC-8b-3: the example path is reworded when the launcher text moves",
+      "/Users/": "until SC-8b-3: the example path is reworded when the launcher text moves"
+    },
     "scripts/__tests__/release.test.mjs": {
       "bronz3beard": "until split S17: the repo is renamed"
     },

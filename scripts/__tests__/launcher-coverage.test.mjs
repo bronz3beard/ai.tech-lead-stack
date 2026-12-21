@@ -39,3 +39,21 @@ test('a lost line is named, and so is a listed line that its skill has', () => {
   ]);
   fs.rmSync(dir, { recursive: true });
 });
+
+// Every launcher's lines as they were before the launchers were generated.
+const baseline = JSON.parse(
+  fs.readFileSync(
+    new URL('./fixtures/launcher-baseline.json', import.meta.url),
+    'utf8'
+  )
+);
+
+test('every boilerplate entry says why no skill needs the line', () => {
+  for (const [line, reason] of Object.entries(baseline.boilerplate))
+    assert.ok(String(reason).trim().length > 10, `no reason for "${line}"`);
+});
+
+test('every launcher line is in its skill, boilerplate or not yet moved', () => {
+  const problems = coverageProblems(baseline);
+  assert.equal(problems.length, 0, `\n${problems.join('\n')}`);
+});

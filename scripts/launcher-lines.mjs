@@ -2,12 +2,17 @@
 // has it or the boilerplate list names it. Lines are compared without list or
 // quote markers and with single spaces, so a line the skill wraps or renumbers
 // still counts.
+//
+//   node scripts/launcher-lines.mjs   # each uncovered line of today's launchers
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isMain } from './lib/is-main.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (file) => fs.readFileSync(path.resolve(root, file), 'utf8');
+const list = (dir) => fs.readdirSync(path.join(root, dir)).sort();
+const DOMAINS = ['', 'pm-', 'hr-'];
 
 /** One line with single spaces and no list or quote marker. */
 export const normalise = (line) =>
@@ -48,4 +53,33 @@ export function coverageProblems({ boilerplate, launchers, notYetMoved }) {
       problems.push(`launcher ${name} has no baseline line "${line}"`);
   }
   return problems;
+}
+
+/** Today's launchers as the baseline records them: name -> { skill, lines }. */
+export function launchersOnDisk() {
+  const skills = DOMAINS.flatMap((domain) =>
+    list(`.ai/${domain}skills`).map((file) => `.ai/${domain}skills/${file}`)
+  );
+  const launchers = {};
+  for (const dir of DOMAINS.map((domain) => `.agents/${domain}workflows`))
+    for (const file of list(dir)) {
+      // As the registry does: the first `skillName` that names a skill file.
+      const skill = [
+        ...read(`${dir}/${file}`).matchAll(/skillName`?: "(.+?)"/g),
+      ]
+        .map(([, named]) => skills.find((s) => s.endsWith(`/${named}.md`)))
+        .find(Boolean);
+      const lines = [...new Set(bodyLines(`${dir}/${file}`))];
+      launchers[path.basename(file, '.md')] = { skill, lines };
+    }
+  return launchers;
+}
+
+if (isMain(import.meta.url)) {
+  const { boilerplate } = JSON.parse(
+    read('scripts/__tests__/fixtures/launcher-baseline.json')
+  );
+  const launchers = launchersOnDisk();
+  const lost = coverageProblems({ boilerplate, launchers, notYetMoved: {} });
+  console.log(lost.join('\n') || 'every launcher line is covered');
 }
