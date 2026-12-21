@@ -382,6 +382,9 @@ describe('vendor/model roles', () => {
         text.includes(`the planner stays on ${planner}`)
       );
       expect(stayed).toBe(roles.startsWith(planner));
+      const up = nextModelUp(roles.split(' ')[0]) ?? '';
+      const target = runnerFromEnv().escalationTarget?.(up);
+      expect(target).toBe(roles.startsWith(planner) ? undefined : planner);
     });
 
     it('gives the planner no spare when the only other model is the adjudicator (S16)', async () => {

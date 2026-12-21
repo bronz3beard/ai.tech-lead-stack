@@ -578,13 +578,17 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
   const moveUp = runner.escalatePlanner;
   const held = [auditor.id, adjudicator.id, fallbackCritic?.id];
   held.push(fallbackPlanner?.id, fallbackAdjudicator?.id);
-  runner.escalatePlanner = (id) => {
+  runner.escalationTarget = (id) => {
     let target: string | null = id;
     while (target && held.includes(target)) target = nextModelUp(target);
-    if (target) return moveUp?.(target);
+    if (target) return target;
     console.warn(
       `reflexion: the planner stays on ${runner.models.creator}: every model from ${id} upwards is another role's model or a spare of this run.`
     );
+  };
+  runner.escalatePlanner = (id) => {
+    const target = runner.escalationTarget?.(id);
+    if (target) moveUp?.(target);
   };
 
   // If we already fell back during setup due to capabilities, mark the runner as degraded.

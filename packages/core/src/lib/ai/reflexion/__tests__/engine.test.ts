@@ -5,7 +5,7 @@ import {
   runReflexion,
 } from '../engine';
 import { unknownCostNote } from '../pricing';
-import { Answers, ReflexionStateV2, Interview } from '../schema';
+import { Answers, Critique, ReflexionStateV2, Interview } from '../schema';
 
 function createMockRunner(
   generateResponse = 'plan',
@@ -102,6 +102,48 @@ describe('engine v2', () => {
       const cfg: ReflexionConfig = { brief: 't', mode: 'auto' };
 
       expect((await runReflexion(unpriced(), cfg)).stopReason).toBe('passed');
+    });
+  });
+
+  describe('moving the planner up after a stalled round', () => {
+    const run = async (extra: Partial<ReflexionRunner>) => {
+      const stalled = { passed: false, score: 3, actionableFix: 'x' };
+      const runner: ReflexionRunner = {
+        ...createMockRunner('plan', stalled as Critique),
+        models: { creator: 'claude-haiku-4-5', critic: 'c', adjudicator: 'c' },
+        escalatePlanner: jest.fn(),
+        ...extra,
+      };
+      const events: string[] = [];
+      const cfg = { brief: 't', autoEscalate: true, maxRevisions: 3 };
+      await runReflexion(runner, { ...cfg, mode: 'auto' }, (e) => {
+        if (e.phase === 'escalate') events.push(`${e.from} -> ${e.to}`);
+      });
+      return { events, moved: runner.escalatePlanner };
+    };
+
+    it('a runner that names no target sends the event as before', async () => {
+      const { events, moved } = await run({});
+
+      expect(events).toEqual(['claude-haiku-4-5 -> claude-sonnet-4-6']);
+      expect(moved).toHaveBeenCalledWith('claude-sonnet-4-6');
+    });
+
+    it('sends no event when the runner says the planner stays', async () => {
+      const { events, moved } = await run({
+        escalationTarget: () => undefined,
+      });
+
+      expect(events).toEqual([]);
+      expect(moved).not.toHaveBeenCalled();
+    });
+
+    it('names the model the planner really moves to', async () => {
+      const escalationTarget = () => 'claude-opus-4-6';
+      const { events, moved } = await run({ escalationTarget });
+
+      expect(events).toEqual(['claude-haiku-4-5 -> claude-opus-4-6']);
+      expect(moved).toHaveBeenCalledWith('claude-opus-4-6');
     });
   });
 

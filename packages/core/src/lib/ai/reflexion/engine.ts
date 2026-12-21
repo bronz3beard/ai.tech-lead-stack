@@ -62,6 +62,11 @@ export interface ReflexionRunner {
   /** The role models with no known price; a cost limit cannot be kept for them. */
   unpricedRoleModels?(): string[];
   escalatePlanner?(newModelId: string): void;
+  /**
+   * Local runner only: the model the planner would really move to when asked
+   * to move up to `nextId`, or undefined when it would stay.
+   */
+  escalationTarget?(nextId: string): string | undefined;
 }
 
 export interface ReflexionConfig {
@@ -454,7 +459,13 @@ export async function runReflexion(
 
       if (cfg.autoEscalate && shouldEscalate(scores, passThreshold)) {
         const currentId = runner.models.creator;
-        const nextId = nextModelUp(currentId);
+        const upId = nextModelUp(currentId);
+        // A runner may name another model to move to, or none: then the planner
+        // stays and no step is reported.
+        const nextId =
+          upId && runner.escalationTarget
+            ? runner.escalationTarget(upId)
+            : upId;
         if (nextId && runner.escalatePlanner) {
           onStep?.({ phase: 'escalate', from: currentId, to: nextId });
           runner.escalatePlanner(nextId);
