@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-21T06:12:20.378Z",
+  "generatedAt": "2026-12-21T06:12:31.389Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -191,7 +191,7 @@
       "consumes": ["plan"],
       "emits": ["diff"],
       "surface": "public",
-      "cost": "~3500 tokens"
+      "cost": "~4100 tokens"
     },
     {
       "name": "dev-team-sub-max",
@@ -206,7 +206,7 @@
       "consumes": ["plan"],
       "emits": ["diff"],
       "surface": "public",
-      "cost": "~4600 tokens"
+      "cost": "~5450 tokens"
     },
     {
       "name": "dev-team-sub-pro",
@@ -221,7 +221,7 @@
       "consumes": ["plan"],
       "emits": ["diff"],
       "surface": "public",
-      "cost": "~3700 tokens"
+      "cost": "~4600 tokens"
     },
     {
       "name": "eval-harness",
