@@ -10,7 +10,12 @@ import {
 } from '../context-pruning';
 
 import { MODELS } from '../constants';
-import { createModel, providerOf, vendorModel } from '../model-registry';
+import {
+  createModel,
+  isLocalModel,
+  providerOf,
+  vendorModel,
+} from '../model-registry';
 import {
   assertDistinctModels,
   buildRoleModel,
@@ -478,9 +483,12 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
     built.set(id, model);
     return model;
   };
+  // The local model has no API key of its own and no ladder.
+  const keyOf = (id: string) =>
+    isLocalModel(id) ? 'local' : slotForModel(id, opts);
   const spares = [adjudicator.id, auditor.id, planner.id].flatMap((id) => [
     id,
-    ...ladderForSlot(slotForModel(id, opts)),
+    ...(isLocalModel(id) ? [] : ladderForSlot(slotForModel(id, opts))),
   ]);
   /**
    * The first spare on another key than the failing model, best-effort. Never
@@ -493,7 +501,7 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
   ) => {
     for (const id of spares) {
       if ([planner.id, auditor.id, ...taken].includes(id)) continue;
-      if (slotForModel(id, opts) === slotForModel(failing, opts)) continue;
+      if (keyOf(id) === keyOf(failing)) continue;
       try {
         check?.(id);
         return { id, model: build(id) };
@@ -504,7 +512,7 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
     return undefined;
   };
   const canCritique = (id: string) => assertCanCritique(id, opts);
-  const fallbackCritic = spareFor(auditor.id, [], canCritique);
+  let fallbackCritic = spareFor(auditor.id, [], canCritique);
 
   // Capability guard: Ensure the selected auditor supports structured output.
   let degraded = false;
@@ -517,6 +525,8 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
         `reflexion: Auditor ${auditor.id} lacks structured output capability. Falling back to degraded critic.`
       );
       auditor = fallbackCritic;
+      // The swapped-in critic needs a spare of its own, not itself.
+      fallbackCritic = spareFor(auditor.id, [], canCritique);
       degraded = true;
     } else {
       throw err;

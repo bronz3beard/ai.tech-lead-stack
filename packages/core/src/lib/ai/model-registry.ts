@@ -83,6 +83,12 @@ export function providerOf(
   );
 }
 
+/** True for the model a local run sends to LOCAL_MODEL_ENDPOINT. */
+export function isLocalModel(modelId: string): boolean {
+  const name = process.env.LOCAL_MODEL_NAME;
+  return !!process.env.LOCAL_MODEL_ENDPOINT && modelId.trim() === name;
+}
+
 /** Vendor names the toolbox already routes by the model id alone. */
 const RESERVED_VENDORS = [
   'anthropic',
@@ -106,9 +112,7 @@ export function vendorModel(
 ): { env: string; model: string } | undefined {
   if (!opts.anyVendor || opts.userConfigOnly) return undefined;
   const id = modelId.trim();
-  const isLocal =
-    process.env.LOCAL_MODEL_ENDPOINT && id === process.env.LOCAL_MODEL_NAME;
-  if (isLocal || !id.includes('/')) return undefined;
+  if (isLocalModel(id) || !id.includes('/')) return undefined;
   const match = /^([a-z][a-z0-9-]*)\/([^/].*)$/i.exec(id);
   // Checked before the known prefixes: `gemini/x` would pass as a Google id.
   if (match && RESERVED_VENDORS.includes(match[1].toLowerCase())) {

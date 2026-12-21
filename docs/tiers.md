@@ -64,8 +64,9 @@ degraded. Spares come only from your own setup: the planner, critic and
 adjudicator models you chose, and the other models the toolbox knows on those
 same keys. A spare always uses a different key from the model that failed and is
 never the planner or the critic of that run. A key in your `.env` that no chosen
-model uses is never called. If nothing fits, there is no spare and the failure
-is reported.
+model uses is never called. A model on your own computer (`LOCAL_MODEL_NAME`)
+brings no other models with it. If nothing fits, there is no spare and the
+failure is reported.
 
 ## Architecture: Harness Independence vs. Model Separation
 

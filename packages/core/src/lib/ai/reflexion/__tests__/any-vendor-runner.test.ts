@@ -155,5 +155,30 @@ describe('vendor/model roles', () => {
       await expect(runner.critique('prompt', 'system')).resolves.toBeDefined();
       expect(calledIds()[3]).not.toBe(calledIds()[1]);
     });
+
+    it('does not retry on the critic it swapped in for one that cannot review', async () => {
+      process.env.MODEL_AUDITOR = 'o1-preview';
+      jest.spyOn(console, 'warn').mockImplementation(() => {});
+      const runner = runnerFromEnv();
+      failThenAnswer();
+
+      await runner.critique('prompt', 'system');
+
+      expect(calledIds()[0]).toBe(runner.models.critic);
+      expect(calledIds()[1]).not.toBe(runner.models.critic);
+    });
+  });
+
+  it('gives a local model no ladder: a Gemini key alone brings no Gemini spare', () => {
+    process.env.LOCAL_MODEL_ENDPOINT = 'http://localhost:11434/v1';
+    process.env.LOCAL_MODEL_NAME = 'qwen3:8b';
+    process.env.MODEL_PLANNER = 'qwen3:8b';
+    process.env.MODEL_AUDITOR = MODELS.CLAUDE;
+    process.env.GEMINI_API_KEY = 'gemini-test-key';
+
+    runnerFromEnv();
+
+    expect(builtIds().filter((id) => /gemini/.test(id))).toEqual([]);
+    expect(builtIds()).toContain('claude-haiku-4-5');
   });
 });
