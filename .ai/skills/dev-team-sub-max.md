@@ -145,10 +145,10 @@ The whole run in short, in order. The sections below set out each step.
 - **Hard Gate Rules:** PARK is a hard stop; `git push`, `git add`, `merge`
   STRICTLY FORBIDDEN.
 
-## Pre-Flight Model Contract (MANDATORY BEFORE PHASE 0)
+## Pre-Flight Model Contract (MANDATORY BEFORE PHASE 0A)
 
 The orchestrator MUST read active models from the agent harness at runtime.
-Formulate and print the Pre-Flight Model Contract before Phase 0:
+Formulate and print the Pre-Flight Model Contract before Phase 0A:
 
 | Role             | Model class assigned          | Isolation vs writer | Continuity Fallback        |
 | ---------------- | ----------------------------- | ------------------- | -------------------------- |

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-21T06:13:03.827Z",
+  "generatedAt": "2026-12-21T06:13:06.415Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -211,7 +211,7 @@
       "fetchName": "dev-team-sub-max",
       "skill": "dev-team-sub-max",
       "cost": "~5450 tokens",
-      "costTokens": 5483,
+      "costTokens": 5484,
       "domain": "eng",
       "domainKey": "eng",
       "description": "[DEV-TEAM · SUB-MAX · NO API KEYS · CROSS-MODEL VERIFY] Subscription-tier ($100/mo) dev team orchestrator workflow (up to 2 lanes, reflexion-loop-sub-max, cross-model verify, visual fidelity gate)",
@@ -432,7 +432,7 @@
       "fetchName": "mission-control",
       "skill": "mission-control",
       "cost": "~867 tokens",
-      "costTokens": 871,
+      "costTokens": 862,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Master Setup",
