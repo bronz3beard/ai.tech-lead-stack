@@ -9,7 +9,7 @@ description: >
   real two-model loop via `rtk run reflexion-loop` or the `reflexion_loop` MCP
   tool. Use when you want a plan hardened by an independent critic before
   committing engineering time. (Note: The stated token cost is per loop/run).
-cost: ~1500 tokens
+cost: ~2050 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Plan & Harden
@@ -76,6 +76,52 @@ the web/chat surface hands you a prompt; the IDE surface proceeds to build.
   tool (exposed by `npm run mcp:start`, already wired by `lead-init`). It uses
   the API keys and `MODEL_*` models in your local `.env`, never the web app's.
 - **Website:** the **Reflexion Loop** page (uses your saved keys from Settings).
+
+## Run order
+
+The whole run in short, in order. The other sections set out each step.
+
+1. **Phase 0B: Confirm the brief.** Take the user's feature request / ticket as
+   the brief. If they pointed at a file, read it.
+
+2. **Run the engine (terminal).** From the repo root:
+
+   ```bash
+   rtk run reflexion-loop -- "<BRIEF TEXT>"
+   ```
+
+   (Equivalent:
+   `npx tsx scripts/reflexion-loop.ts "<BRIEF TEXT>" --repo . --max 3 --threshold 8`.)
+   The engine reads the repo for Phase-0 diagnosis, then loops Gemini (writer) ↔
+   Claude (critic) until it passes or caps, and Claude writes the final verdict.
+
+3. **Surface the artifacts** from `.reflexion-out/`:
+   - `plan.md` — the final implementation plan.
+   - `diminishing-returns.svg` — score-per-revision curve.
+   - The adjudicator verdict printed at the end of the run.
+
+4. **Adjudicate (Human-in-the-Loop).** Report:
+
+   > "The Reflexion loop concluded at revision **N** with score **S/10**.
+   > Approve to proceed, or override the last fix and run another loop?"
+
+   Handle the run's exit state correctly:
+   - **0 (Passed/user-approve):** The plan is ready.
+   - **2 (Parked/awaiting answers):** The adjudicator has questions. Instruct
+     the user to edit `interview.md` and resume.
+   - **3 (Budget-exceeded/user-stop):** The budget cap was tripped or manually
+     stopped. Summarise the gap.
+   - **4 (Refine-contract-violation/internal error):** The loop failed strict
+     verification.
+
+5. **On approval**, hand `.reflexion-out/plan.md` forward to the build step: a
+   dev-team tier, or the implementing agent with `ide-prompt.md`. The plan only
+   goes forward.
+
+> [!NOTE] **This is the developer path.** Running here (IDE + MCP) means the
+> agent may go on to **change code** from the reviewed plan, and the run is
+> **logged to Prisma** (`source: 'mcp'`). The website/chat version is read-only
+> and only ever returns a plan + an IDE prompt — it never edits code.
 
 ## What it does
 

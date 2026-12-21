@@ -1808,51 +1808,6 @@
       "**Gate 4: ClickUp Delivery**: Render the ENTIRE document through the shared module `scripts/clickup-format.ts` — never hand-roll ClickUp markdown. Tables via `renderTable(table, mode, target)`: `mode` defaults to `'pipe'` (native ClickUp Doc/task tables) and auto-falls back to `'list'` when a table exceeds the destination column limit (8 for docs, 4 for task descriptions); pass `target` `'doc'` or `'task'` to match where it will be created. When the ClickUp MCP is connected AND a destination (space/folder/list/doc id + title) is provided, create the handover via `clickup_create_document` / `clickup_create_document_page` and confirm headings/table/checkboxes/code render correctly. Otherwise write the rendered content to `.ai/output/qa-handovers/<feature>-handover.md`. Never create in ClickUp without an explicit destination.",
       "**Telemetry**: Pass overrides `{ teamRole: \"qa\", actorType: \"AGENT\", loopRunId: \"<MISSION_ID>\" }` on MCP skill calls."
     ],
-    "reflexion-loop-sub-max": [
-      "**Pre-Flight Model Contract**: Formulate and print generator and critic model assignments and isolation levels (L0-L3). Check `CLAUDE_CODE_SUBAGENT_MODEL` (warn and cap at L2 if overridden). Resolve the critic with `./.ai/rtk-run run resolve-critic --writer <vendor> --writer-model <generator-model>` (Gemini `gemini-cli`/`agy` -> `codex` -> Claude sub-agent/`claude-cli` -> another model -> same model + STRONG `criticAdvisory`); record `criticResolution` in `state.json`. Never ask for `GOOGLE_CLOUD_PROJECT` — for personal Google logins the probe uses `agy`.",
-      "**Phase 0B: Discovery**: Run scoped discovery, write Findings Ledger (`.loop-out/<runId>/findings.md`), and establish stack diagnosis.",
-      "**Phase 1-3: Generate, Critique & Adjudicate**: Execute plan generation and critic passes. Track models in state file (`.loop-out/<runId>/state.json`). Handle exhaustion Modes A/B/C via fallback ladder; mark degraded critic pass as PROVISIONAL.",
-      "**Mandatory Disclosure Verdict**: Emit disclosure status (`Model separation held` vs `MODEL SEPARATION LOST`) as the VERY FIRST line of `.loop-out/<runId>/verdict.md` and chat output, followed by Provenance Table.",
-      "**Adjudicate (Human-in-the-Loop)**: When run is complete, report final verdict.",
-      "\"The Reflexion loop concluded at revision **N** with score **S/10** (Status: **<PASSED|PROVISIONAL>**). Approve to proceed, or override the last fix and run another loop?\"",
-      "**On approval**, hand `.loop-out/<runId>/plan.md` forward to the build step: a dev-team tier, or the implementing agent. The plan only goes forward."
-    ],
-    "reflexion-loop-sub-pro": [
-      "**Pre-Flight Model Contract**: Print model assignments and isolation levels (L0-L3). Check `CLAUDE_CODE_SUBAGENT_MODEL` (warn and cap at L2 if overridden). Resolve the critic with `./.ai/rtk-run run resolve-critic --writer <vendor> --writer-model <generator-model>` (Gemini `gemini-cli`/`agy` -> `codex` -> Claude sub-agent/`claude-cli` -> another model -> same model + STRONG `criticAdvisory`); record `criticResolution` in `.loop-out/<runId>/state.json`.",
-      "**Phase 0B: Discovery**: Run scoped discovery, write Findings Ledger to `.loop-out/<runId>/loop.md`, and establish stack diagnosis.",
-      "**Phase 1-3: Generate & Single-Pass Critique**: Execute single-pass generator and critic. On Mode B quota limit, consolidate into `.loop-out/<runId>/loop.md`, mark status `PARKED`, and report reset window.",
-      "**Mandatory Disclosure Output**: Emit disclosure status (`Model separation held` vs `MODEL SEPARATION LOST`) as the VERY FIRST line of `.loop-out/<runId>/loop.md` and chat output, followed by Provenance Table.",
-      "**Adjudicate (Human-in-the-Loop)**: Report final status to human.",
-      "\"The Reflexion loop concluded with score **S/10** (Status: **<PASSED|PROVISIONAL>**). Approve to proceed, or override and run another pass?\"",
-      "**On approval**, write the final plan to `.loop-out/<runId>/plan.md` (`loop.md` stays the ledger and the disclosure) and hand `.loop-out/<runId>/plan.md` forward to the build step: a dev-team tier, or the implementing agent. The plan only goes forward."
-    ],
-    "reflexion-loop": [
-      "**Phase 0B: Confirm the brief.** Take the user's feature request / ticket as",
-      "the brief. If they pointed at a file, read it.",
-      "**Run the engine (terminal).** From the repo root:",
-      "```",
-      "rtk run reflexion-loop -- \"<BRIEF TEXT>\"",
-      "(Equivalent: `npx tsx scripts/reflexion-loop.ts \"<BRIEF TEXT>\" --repo . --max 3 --threshold 8`.)",
-      "The engine reads the repo for Phase-0 diagnosis, then loops Gemini (writer) ↔",
-      "Claude (critic) until it passes or caps, and Claude writes the final verdict.",
-      "**Surface the artifacts** from `.reflexion-out/`:",
-      "`plan.md` — the final implementation plan.",
-      "`diminishing-returns.svg` — score-per-revision curve.",
-      "The adjudicator verdict printed at the end of the run.",
-      "**Adjudicate (Human-in-the-Loop).** Report:",
-      "\"The Reflexion loop concluded at revision **N** with score **S/10**. Approve",
-      "to proceed, or override the last fix and run another loop?\"",
-      "Handle the run's exit state correctly:",
-      "**0 (Passed/user-approve):** The plan is ready.",
-      "**2 (Parked/awaiting answers):** The adjudicator has questions. Instruct the user to edit `interview.md` and resume.",
-      "**3 (Budget-exceeded/user-stop):** The budget cap was tripped or manually stopped. Summarise the gap.",
-      "**4 (Refine-contract-violation/internal error):** The loop failed strict verification.",
-      "**On approval**, hand `.reflexion-out/plan.md` forward to the build step: a",
-      "[!NOTE] **This is the developer path.** Running here (IDE + MCP) means the",
-      "agent may go on to **change code** from the reviewed plan, and the run is",
-      "**logged to Prisma** (`source: 'mcp'`). The website/chat version is read-only",
-      "and only ever returns a plan + an IDE prompt — it never edits code."
-    ],
     "regression-bug-fix": [
       "**Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop.",
       "Follow its unified workflow to resolve regressions with high-integrity verification."
