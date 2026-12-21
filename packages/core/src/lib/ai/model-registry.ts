@@ -89,12 +89,10 @@ export function isLocalModel(modelId: string): boolean {
   return !!process.env.LOCAL_MODEL_ENDPOINT && modelId.trim() === name;
 }
 
-/**
- * Vendor names the toolbox already routes by the model id alone, and the
- * model family names (`claude/x`, `gpt/x`, `o3/x`) that would be mistaken for one.
- */
-const RESERVED_VENDOR =
-  /^(anthropic|openai|google|gemini|jules|local|claude|gpt|chatgpt|o[1-9])$/i;
+/** Vendor names the toolbox already routes by the model id alone. */
+const RESERVED_VENDOR = /^(anthropic|openai|google|gemini|jules|local)$/i;
+/** Model family names (`claude/x`, `gpt/x`, `o3/x`): never a vendor of their own. */
+const MODEL_FAMILY = /^(claude|gpt|chatgpt|o[1-9])$/i;
 
 /**
  * Local runs only (`anyVendor`): the parts of a `vendor/model` id such as
@@ -118,6 +116,11 @@ export function vendorModel(
   if (match && RESERVED_VENDOR.test(match[1])) {
     throw new Error(
       `model-registry: the toolbox already knows the vendor in "${modelId}". Write the id without the "${match[1]}/" prefix: "${match[2]}".`
+    );
+  }
+  if (match && MODEL_FAMILY.test(match[1])) {
+    throw new Error(
+      `model-registry: "${match[1]}" is a model family, not a vendor. Write the full model id, for example claude-sonnet-5-5 or o3-mini. For a model on your own computer, set LOCAL_MODEL_ENDPOINT and make LOCAL_MODEL_NAME equal to "${modelId}" exactly.`
     );
   }
   // `models` is not a vendor: `models/gemini-...` is how Google writes an id.

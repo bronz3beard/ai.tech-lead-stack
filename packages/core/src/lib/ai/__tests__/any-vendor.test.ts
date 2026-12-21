@@ -94,7 +94,10 @@ describe('any vendor (local runs only)', () => {
   it.each([...known, ...family])(
     'refuses the vendor name %s, which the toolbox already knows',
     (vendor) => {
-      const says = `Write the id without the "${vendor}/" prefix`;
+      // A family name gets no "drop the prefix" advice: `gpt/4o` is not `4o`.
+      const says = known.includes(vendor)
+        ? `Write the id without the "${vendor}/" prefix`
+        : `"${vendor}" is a model family, not a vendor. Write the full model id, for example claude-sonnet-5-5 or o3-mini. For a model on your own computer, set LOCAL_MODEL_ENDPOINT and make LOCAL_MODEL_NAME equal to "${vendor}/m" exactly.`;
 
       expect(() => slotForModel(`${vendor}/m`, { anyVendor: true })).toThrow(
         says
