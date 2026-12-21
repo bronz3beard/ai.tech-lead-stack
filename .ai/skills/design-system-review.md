@@ -293,6 +293,14 @@ with this structure:
   layout strategy — flag as Recommended.
 - **Missing `data-testid`:** UI components without test selectors make visual
   testing brittle — flag as Advisory.
+- **Legacy interaction patterns:** Pre-2023 UI idioms that modern platform APIs
+  replace — flag as Recommended. Examples: custom dropdowns built with
+  positioned `<div>`s instead of the native `<select>` or a Radix Select
+  primitive; modal overlays without `inert` or `aria-modal`; manual focus
+  trapping instead of the Dialog primitive's built-in management; inline `style`
+  attributes for transitions instead of CSS `@keyframes` or the `transition`
+  property. Confirm via Phase 0 that the project's primitives already offer a
+  modern replacement before flagging.
 
 ## 🛠 Companion Skills
 
