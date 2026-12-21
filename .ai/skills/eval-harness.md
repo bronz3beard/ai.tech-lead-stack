@@ -96,7 +96,6 @@ file this skill writes is under `<root>/.ai/output/eval-harness/<date>/`.
 
 Take the first five distinct `touchpointId`s from the `gaps` of
 `./.ai/rtk-run run eval-harness summary [--root <dir>]`. For each, one at a
-time:
 
 1. `./.ai/rtk-run run eval-harness pass-prompt <touchpointId> [--root <dir>]`
    prints `prompt: <file>`, the full path of `passes/<slug>.prompt.txt`.
@@ -113,6 +112,15 @@ Then run `./.ai/rtk-run run eval-harness merge [--root <dir>]`. On exit 1,
 answer each named prompt once more, `pass-wrap` it and `merge` again. A file
 that fails twice is dropped by the script: report it as dropped and never retry
 it.
+
+## Trace review (before scoring)
+
+Before reading the scored report, open `graph.json` and spend at most five
+minutes scanning the traces for obvious failure modes—hallucinated references,
+missing guardrails, or unhandled edge cases. Record any new failure cases you
+spot as notes beside the trace. This qualitative pass informs the human's
+understanding of _why_ a gap exists; the deterministic scoring that follows
+remains the sole authority on ranking and rungs.
 
 ## Judges
 
