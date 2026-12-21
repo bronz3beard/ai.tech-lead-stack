@@ -64,6 +64,8 @@ test('a line counts only as a whole paragraph, item or code block of prose', () 
     '```',
     '',
     'See `lanes/_.md`.',
+    '',
+    'Both `src/_.ts` and `lib/_.ts`.',
   ];
   fs.writeFileSync(skill, text.join('\n'));
   const lost = (lines) =>
@@ -75,10 +77,8 @@ test('a line counts only as a whole paragraph, item or code block of prose', () 
   // In a comment, part of an item, part of a paragraph, prose that is only
   // in a code block, and a `*` that is not emphasis.
   const not = ['Hidden.', 'Whole item.', 'Under the title,', 'Fenced.'];
-  assert.deepEqual(lost([...not, 'See `lanes/*.md`.']), [
-    ...not,
-    'See `lanes/*.md`.',
-  ]);
+  const globs = ['See `lanes/*.md`.', 'Both `src/*.ts` and `lib/*.ts`.'];
+  assert.deepEqual(lost([...not, ...globs]), [...not, ...globs]);
   const held = ['Title', 'Under the title, after a hard break.', '``` Fenced.'];
   assert.deepEqual(lost(held), []);
   fs.rmSync(dir, { recursive: true });
@@ -119,6 +119,29 @@ test('a launcher that differs from its baseline is named, unless generated', () 
     `launcher zz has a new line "Kept.": ${DECIDE}`,
     `launcher zz has a new line "Added.": ${DECIDE}`,
   ]);
+});
+
+test('a launcher is generated only when nothing of it is left to move', () => {
+  const launchers = { zz: { lines: ['One.', 'Two.'] } };
+  const stubbed = (waiting, generated = ['zz']) =>
+    driftProblems({ launchers, generated, notYetMoved: { zz: waiting } }, {});
+  assert.deepEqual(stubbed([]), []);
+  assert.deepEqual(stubbed(['One.']), [
+    'launcher zz cannot be stubbed until its instructions are in the skill: 1 still on "not yet moved"',
+  ]);
+  assert.deepEqual(stubbed([], ['zz', 'yy']), [
+    'launcher yy is named in "generated" but the baseline has no such launcher',
+  ]);
+});
+
+test('a repeated line and a changed order are named', () => {
+  const recorded = { launchers: { zz: { lines: ['One.', 'Two.'] } } };
+  const drift = (lines) =>
+    driftProblems({ ...recorded, generated: [] }, { zz: { lines } });
+  const moved = `launcher zz has its lines in another order or number: ${DECIDE}`;
+  assert.deepEqual(drift(['One.', 'Two.']), []);
+  assert.deepEqual(drift(['Two.', 'One.']), [moved]);
+  assert.deepEqual(drift(['One.', 'Two.', 'Two.']), [moved]);
 });
 
 // SC-8a adds a launcher's name to "generated" when it turns it into a stub.

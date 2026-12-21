@@ -57,7 +57,9 @@ and each must be in the launcher's skill, on the boilerplate list (with a
 reason) or on "not yet moved", a list that can only shrink. A hand-written
 launcher must also have exactly the lines the baseline records: change a
 launcher and the test asks you to update the baseline and decide where the line
-goes. Launchers named under `generated` are stubs and are not compared.
+goes; a repeated line or a changed order counts as a change. Launchers named
+under `generated` are stubs and are not compared, and a launcher can be named
+there only when none of its lines is still on "not yet moved".
 `node scripts/launcher-lines.mjs` prints the lines of today's launchers that no
 skill holds.
 

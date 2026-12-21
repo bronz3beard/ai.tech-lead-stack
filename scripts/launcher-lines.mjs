@@ -61,8 +61,14 @@ export function units(file) {
 }
 
 // Prettier writes `*emphasis*` as `_emphasis_` in a skill: the same text.
-const plain = (text) =>
-  text.replace(/(?<![\w*])\*(?=[^\s*])([^*]*[^\s*])\*(?![\w*])/g, '_$1_');
+// A `code span` is set aside first, so a `*` inside one is never emphasis.
+const plain = (text) => {
+  const spans = [];
+  return text
+    .replace(/`[^`]*`/g, (span) => `\u0000${spans.push(span) - 1}\u0000`)
+    .replace(/(?<![\w*])\*(?=[^\s*])([^*]*[^\s*])\*(?![\w*])/g, '_$1_')
+    .replace(/\u0000(\d+)\u0000/g, (mark, index) => spans[index]);
+};
 
 /** One line per problem in a baseline `{ boilerplate, launchers, notYetMoved }`. */
 export function coverageProblems({ boilerplate, launchers, notYetMoved }) {
@@ -104,7 +110,7 @@ export function launchersOnDisk() {
       ]
         .map(([, named]) => skills.find((s) => s.endsWith(`/${named}.md`)))
         .find(Boolean);
-      const lines = [...new Set(units(`${dir}/${file}`))];
+      const lines = units(`${dir}/${file}`);
       launchers[path.basename(file, '.md')] = { skill, lines };
     }
   return launchers;
@@ -115,9 +121,20 @@ export function launchersOnDisk() {
  * other way round. A launcher named in `generated` is a stub and is skipped.
  */
 export function driftProblems(baseline, onDisk = launchersOnDisk()) {
-  const { launchers, generated } = baseline;
+  const { launchers, generated, notYetMoved = {} } = baseline;
   const decide = 'update the baseline AND decide where the line goes';
   const problems = [];
+  for (const name of generated) {
+    const waiting = notYetMoved[name]?.length;
+    if (!launchers[name])
+      problems.push(
+        `launcher ${name} is named in "generated" but the baseline has no such launcher`
+      );
+    else if (waiting)
+      problems.push(
+        `launcher ${name} cannot be stubbed until its instructions are in the skill: ${waiting} still on "not yet moved"`
+      );
+  }
   for (const name of new Set([
     ...Object.keys(launchers),
     ...Object.keys(onDisk),
@@ -125,10 +142,16 @@ export function driftProblems(baseline, onDisk = launchersOnDisk()) {
     if (generated.includes(name)) continue;
     const recorded = launchers[name]?.lines ?? [];
     const now = onDisk[name]?.lines ?? [];
-    for (const line of now.filter((entry) => !recorded.includes(entry)))
+    const added = now.filter((entry) => !recorded.includes(entry));
+    const lost = recorded.filter((entry) => !now.includes(entry));
+    for (const line of added)
       problems.push(`launcher ${name} has a new line "${line}": ${decide}`);
-    for (const line of recorded.filter((entry) => !now.includes(entry)))
+    for (const line of lost)
       problems.push(`launcher ${name} lost the line "${line}": ${decide}`);
+    if (!added.length && !lost.length && `${now}` !== `${recorded}`)
+      problems.push(
+        `launcher ${name} has its lines in another order or number: ${decide}`
+      );
   }
   return problems;
 }
