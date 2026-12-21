@@ -93,6 +93,33 @@ describe('providers v2', () => {
     spy.mockRestore();
   });
 
+  it('on a hard critic failure uses the spare critic it was given, not a fixed one', async () => {
+    (aiModule.generateText as jest.Mock)
+      .mockRejectedValueOnce(Object.assign(new Error('down'), { status: 503 }))
+      .mockResolvedValueOnce({
+        output: { score: 9 },
+        usage: {
+          promptTokens: 1000,
+          completionTokens: 1000,
+          totalTokens: 2000,
+        },
+      });
+    const mockModel = {} as aiModule.LanguageModel;
+    const spare = { id: 'spare' } as unknown as aiModule.LanguageModel;
+    const models = { creator: 'a', critic: 'b', adjudicator: 'b' };
+    const none = undefined;
+    const runner = buildRunner(
+      ...([mockModel, mockModel, mockModel, models, spare] as const),
+      ...([none, none, none, none, none] as const),
+      { fallbackCriticId: 'claude-sonnet-4-6' }
+    );
+
+    await runner.critique('prompt', 'system');
+
+    // Priced as the spare it was given (3 + 4 per million), not as Gemini Pro.
+    expect(runner.getUsage().costUsd).toBeCloseTo(0.007, 6);
+  });
+
   it('buildRunner computes correct costUsd using deterministic fixture rates', async () => {
     // mock generate with gemini-3.6-flash (creator): 1,000 prompt (1.0/M), 2,000 completion (2.0/M) = $0.001 + $0.004 = $0.005
     (aiModule.generateText as jest.Mock)

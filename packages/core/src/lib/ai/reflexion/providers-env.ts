@@ -78,8 +78,11 @@ export function buildRunner(
   fallbackPlanner?: LanguageModel,
   fallbackPlannerId?: string,
   summarizer?: LanguageModel,
-  summarizerId?: string
+  summarizerId?: string,
+  /** The id of `fallbackCritic`. The web runner passes none and keeps its fixed one. */
+  { fallbackCriticId }: { fallbackCriticId?: string } = {}
 ): ReflexionRunner {
+  const spareCriticId = fallbackCriticId ?? MODELS.GEMINI_FALLBACK_CRITIC;
   let currentCreator = creator;
   let accumulatedTokens = 0;
   let accumulatedPromptTokens = 0;
@@ -266,7 +269,7 @@ export function buildRunner(
         if (isHardApiFailure(error) && fallbackCritic) {
           degraded = true;
           let safeCriticModel = fallbackCritic;
-          let safeCriticId: string = MODELS.GEMINI_FALLBACK_CRITIC;
+          let safeCriticId: string = spareCriticId;
 
           try {
             assertDistinctModels(
@@ -312,7 +315,7 @@ export function buildRunner(
         if (isHardApiFailure(error) && fallbackCritic) {
           degraded = true;
           let safeCriticModel = fallbackCritic;
-          let safeCriticId: string = MODELS.GEMINI_FALLBACK_CRITIC;
+          let safeCriticId: string = spareCriticId;
 
           try {
             assertDistinctModels(
@@ -358,7 +361,7 @@ export function buildRunner(
         if (isHardApiFailure(error) && fallbackCritic) {
           degraded = true;
           let safeCriticModel = fallbackCritic;
-          let safeCriticId: string = MODELS.GEMINI_FALLBACK_CRITIC;
+          let safeCriticId: string = spareCriticId;
 
           try {
             assertDistinctModels(
