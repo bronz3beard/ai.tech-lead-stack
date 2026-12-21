@@ -86,7 +86,6 @@ tech-lead-stack/
 ├── ONBOARDING.md
 ├── install.sh
 ├── package.json
-├── README.md
-└── requirements.txt
+└── README.md
 
 ```
