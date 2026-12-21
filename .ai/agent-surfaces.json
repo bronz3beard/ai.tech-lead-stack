@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-21T06:12:41.010Z",
+  "generatedAt": "2026-12-21T06:12:43.641Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -125,8 +125,8 @@
       "name": "code-review",
       "fetchName": "code-review-checklist",
       "skill": "code-review-checklist",
-      "cost": "~950 tokens",
-      "costTokens": 1067,
+      "cost": "~1000 tokens",
+      "costTokens": 1113,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Pre-PR Quality Gatekeeper Code Review",
@@ -177,7 +177,7 @@
       "fetchName": "dev-team-orchestrator",
       "skill": "dev-team-orchestrator",
       "cost": "~4100 tokens",
-      "costTokens": 4107,
+      "costTokens": 4093,
       "domain": "eng",
       "domainKey": "eng",
       "description": "[DEV-TEAM · FULL · MCP] The flagship orchestration workflow for an agentic dev team",

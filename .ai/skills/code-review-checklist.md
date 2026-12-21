@@ -3,7 +3,7 @@ name: code-review-checklist
 description: >
   Lightweight Pre-Commit Review Checklist. Focuses on Spec Compliance and Rapid
   Verification before GitHub submission.
-cost: ~950 tokens
+cost: ~1000 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Review & Verify
@@ -91,7 +91,13 @@ verifies the audit phase in an IDE/MCP agent.
       tab-order.
 - [ ] **Labels:** Form inputs have associated `<label>` tags or `aria-label`.
 
-### 4. Verification Evidence
+### 4. Performance
+
+- [ ] **Efficient:** Optimized loops; Zero unnecessary overhead; N+1 queries
+      addressed.
+- [ ] **None of:** memory leaks; inefficient data transformations.
+
+### 5. Verification Evidence
 
 - [ ] **Tests:** Unit/Integration tests pass for the changed logic.
 - [ ] **Evidence:** Verification evidence (e.g., screenshot, terminal logs,

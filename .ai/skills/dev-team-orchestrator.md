@@ -235,8 +235,7 @@ lane may only invoke skills whose modes include read-only delivery.
   `vertical-slice-decomposer` when the story is not yet sliced
 - **developer:** the slice's acceptance test first, then Red → Green → Refactor
   per plan task (policy `chain-contract`)
-- **reviewer:** `code-review-checklist` + `clean-code` + `security-audit`, and
-  `accessibility-auditor` when the slice changes UI
+- **reviewer:** `code-review-checklist` + `clean-code` + `security-audit`
 - **qa:** `design-system-review` (authoritative layout/design gate) driving
   `visual-verifier` (capture) + `accessibility-auditor` — MANDATORY for any
   UI-facing slice, not optional

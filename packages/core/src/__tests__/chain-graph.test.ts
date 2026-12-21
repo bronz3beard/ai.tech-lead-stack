@@ -108,6 +108,19 @@ describe('chain graph', () => {
     });
   });
 
+  it('the audits keep the performance checks of verification-auditor', () => {
+    const audits = AUDITS.map((a) => fs.readFileSync(skillFile(a), 'utf-8'));
+    for (const check of ['N+1 queries', 'memory leaks'])
+      expect(audits.join('\n')).toContain(check);
+  });
+
+  it('dev-team-orchestrator: only qa runs accessibility-auditor', () => {
+    const text = fs.readFileSync(skillFile('dev-team-orchestrator'), 'utf-8');
+    const reviewer = text.match(/- \*\*reviewer:\*\*[\s\S]*?(?=\n- \*\*qa:)/);
+    expect(reviewer?.[0]).toContain('`security-audit`');
+    expect(reviewer?.[0]).not.toContain('accessibility-auditor');
+  });
+
   describe('artifact flow:', () => {
     it('a slice-set is emitted and consumed in the plan phase', () => {
       expect(flow('slice-set')).toEqual({
