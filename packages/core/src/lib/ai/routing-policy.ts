@@ -17,6 +17,11 @@ const LADDERS: Record<string, string[]> = {
   openai: ['gpt-6.1-sol'],
 };
 
+/** The known models on one API key, cheapest first; none for a key with no ladder. */
+export function ladderForSlot(slot: string): string[] {
+  return LADDERS[slot] ?? [];
+}
+
 /**
  * Returns the next model up the ladder for the current model's key slot,
  * or null if the current model is at the top (or not in a known ladder).

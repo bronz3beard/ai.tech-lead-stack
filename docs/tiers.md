@@ -58,6 +58,15 @@ OpenAI-compatible API, written as `vendor/model`. How to set one up is in
   cost total; it never counts them as $0. A cost limit
   (`REFLEXION_MAX_COST_USD`) cannot see that spending.
 
+**Spare models.** When a model's API fails outright (a bad key, no quota left,
+an outage), the loop tries once more with a spare model and marks the run as
+degraded. Spares come only from your own setup: the planner, critic and
+adjudicator models you chose, and the other models the toolbox knows on those
+same keys. A spare always uses a different key from the model that failed and is
+never the planner or the critic of that run. A key in your `.env` that no chosen
+model uses is never called. If nothing fits, there is no spare and the failure
+is reported.
+
 ## Architecture: Harness Independence vs. Model Separation
 
 To choose the right tier for your environment, distinguish between these two

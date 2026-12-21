@@ -1,12 +1,22 @@
 import type { User } from '@prisma/client';
 
 import { encrypt } from '../../../crypto';
+import { MODELS } from '../../constants';
 import {
   assertCanCritique,
   getModelCapabilities,
 } from '../../model-capabilities';
+import { createModel } from '../../model-registry';
 import { runnerFromEnv } from '../providers-env';
 import { runnerFromUser } from '../providers-user';
+
+jest.mock('../../model-registry', () => {
+  const actual = jest.requireActual('../../model-registry');
+  return { ...actual, createModel: jest.fn(actual.createModel) };
+});
+/** Every model id built since the test began. */
+const builtIds = () =>
+  (createModel as jest.Mock).mock.calls.map(([id]) => id as string);
 
 const UNKNOWN =
   'model-registry: cannot infer a provider for model id "mistral/x"';
@@ -15,6 +25,7 @@ describe('vendor/model roles', () => {
   const originalEnv = process.env;
 
   beforeEach(() => {
+    jest.clearAllMocks();
     // A fresh environment: no real key or model setting can leak in.
     process.env = {
       NODE_ENV: 'test',
@@ -72,5 +83,34 @@ describe('vendor/model roles', () => {
     expect(runnerFromEnv().models.critic).toBe('mistral/x');
     // Without the option (no local run) the id is unknown, as today.
     expect(() => assertCanCritique('mistral/x')).toThrow(UNKNOWN);
+  });
+
+  it('takes spare models from the configured ones: no Gemini id when the env names none', () => {
+    process.env.MODEL_AUDITOR = 'claude-sonnet-5-5';
+    // Keys alone name no model, so they must not bring a model in.
+    process.env.GEMINI_API_KEY = 'gemini-test-key';
+    process.env.OPENAI_API_KEY = 'openai-test-key';
+
+    runnerFromEnv();
+
+    expect(builtIds().filter((id) => /gemini|gpt/.test(id))).toEqual([]);
+    // The spare planner is on the auditor's key, and is not the auditor.
+    expect(builtIds()).toContain('claude-haiku-4-5');
+  });
+
+  it('keeps the spare models of the default setup', () => {
+    delete process.env.MODEL_PLANNER;
+    delete process.env.MODEL_AUDITOR;
+    process.env.GEMINI_API_KEY = 'gemini-test-key';
+
+    runnerFromEnv();
+
+    expect(builtIds()).toEqual([
+      MODELS.GEMINI,
+      MODELS.CLAUDE,
+      MODELS.CLAUDE,
+      MODELS.GEMINI_FALLBACK_CRITIC,
+      'claude-haiku-4-5',
+    ]);
   });
 });

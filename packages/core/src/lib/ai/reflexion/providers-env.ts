@@ -21,7 +21,7 @@ import {
 } from '../model-resolver';
 import { assertCanCritique } from '../model-capabilities';
 import type { ReflexionRunner } from './engine';
-import { nextModelUp } from '../routing-policy';
+import { ladderForSlot, nextModelUp } from '../routing-policy';
 import { PRICE_PER_MTOK } from './pricing';
 import { CritiqueSchema, InterviewSchema } from './schema';
 
@@ -455,18 +455,32 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
 
   assertDistinct(planner.id, auditor.id);
 
-  // Fallback critic stays a fixed, cheap Gemini model, used only on hard critic
-  // failure. Build it best-effort so an all-Anthropic config without a Gemini key
-  // doesn't fail at setup.
-  let fallbackCritic: LanguageModel | undefined;
-  try {
-    fallbackCritic = createModel(
-      MODELS.GEMINI_FALLBACK_CRITIC,
-      keyFor('gemini', ctx)
-    );
-  } catch {
-    fallbackCritic = undefined;
-  }
+  // Spare models, used only when a model's API fails outright. They come from
+  // the user's own setup: the role models and the other known models on the
+  // same keys. A key with no model configured is never used.
+  const build = (id: string) =>
+    createModel(id, keyFor(slotForModel(id, opts), ctx), opts);
+  const spares = [adjudicator.id, auditor.id, planner.id].flatMap((id) => [
+    id,
+    ...ladderForSlot(slotForModel(id, opts)),
+  ]);
+  /** The first spare on another key than the failing model, best-effort. */
+  const spareFor = (failing: string, check?: (id: string) => void) => {
+    for (const id of spares) {
+      if (id === planner.id || id === auditor.id) continue;
+      if (slotForModel(id, opts) === slotForModel(failing, opts)) continue;
+      try {
+        check?.(id);
+        return { id, model: build(id) };
+      } catch {
+        continue;
+      }
+    }
+    return undefined;
+  };
+  const fallbackCritic = spareFor(auditor.id, (id) =>
+    assertCanCritique(id, opts)
+  );
 
   // Capability guard: Ensure the selected auditor supports structured output.
   let degraded = false;
@@ -478,45 +492,28 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
       console.warn(
         `reflexion: Auditor ${auditor.id} lacks structured output capability. Falling back to degraded critic.`
       );
-      auditor = { id: MODELS.GEMINI_FALLBACK_CRITIC, model: fallbackCritic };
+      auditor = fallbackCritic;
       degraded = true;
     } else {
       throw err;
     }
   }
 
-  const plannerSlot = slotForModel(planner.id, opts);
-  let fallbackPlanner: LanguageModel | undefined;
-  let fallbackPlannerId: string | undefined;
-  const candidatePlanners = [
-    { id: 'claude-haiku-4-5', slot: 'anthropic' as const },
-    { id: MODELS.GEMINI, slot: 'gemini' as const },
-    { id: MODELS.OPENAI, slot: 'openai' as const },
-  ];
-
-  for (const { id, slot } of candidatePlanners) {
-    if (slot === plannerSlot) continue;
-    try {
-      assertDistinct(id, auditor.id);
-      fallbackPlanner = createModel(id, keyFor(slot, ctx));
-      fallbackPlannerId = id;
-      break;
-    } catch {
-      continue;
-    }
-  }
+  const fallbackPlanner = spareFor(planner.id);
 
   const runner = buildRunner(
     planner.model,
     auditor.model,
     adjudicator.model,
     { creator: planner.id, critic: auditor.id, adjudicator: adjudicator.id },
-    fallbackCritic,
-    (id: string) => createModel(id, keyFor(slotForModel(id, opts), ctx), opts),
-    fallbackPlanner,
-    fallbackPlannerId,
-    fallbackCritic || planner.model, // Use fallbackCritic (Flash) as summarizer, fallback to planner if not available
-    fallbackCritic ? MODELS.GEMINI_FALLBACK_CRITIC : planner.id
+    fallbackCritic?.model,
+    build,
+    fallbackPlanner?.model,
+    fallbackPlanner?.id,
+    // The spare critic also summarises the history; else the planner does.
+    (fallbackCritic ?? planner).model,
+    (fallbackCritic ?? planner).id,
+    { fallbackCriticId: fallbackCritic?.id }
   );
 
   // If we already fell back during setup due to capabilities, mark the runner as degraded.
