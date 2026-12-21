@@ -4,7 +4,7 @@ description: >
   AI-augmented design review with a strict 2-iteration guard, sequential memory
   persistence, and KI creation. Enforces Shadcn/Radix token alignment, layout
   fidelity against the Figma frame, and coordinates designer quality gates.
-cost: ~4500 tokens
+cost: ~4600 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Design & UI
@@ -50,9 +50,15 @@ verifies the audit phase in an IDE/MCP agent.
 
 ## Run order
 
-The session from start to finish. Phase 3 runs the gates set out below.
+The order of a session. Phase 0, 0.4 and 0.5 (under "Verification Gates" below)
+run first, then Phases 1 to 5 here; Phase 3 runs Gates 1 to 6. Where these
+phases say "the skill", they mean this file: the gates, the session file, its
+template and the KI schema are all below.
 
 ### Phase 1: Session Init
+
+Phase 0.5 below has already opened the session file: Thought 2 is that same
+step, not a second one.
 
 This workflow never calls the web app. Its only network calls are the MCP tools
 named here (which record usage on their own) and the Figma and Chromatic steps
@@ -91,6 +97,9 @@ Execute the skill's Gates 1–6 in order:
 - Gate 6 (Chromatic): pause if credentials are needed, wait for the user.
 
 ### Phase 4: Iteration Decision
+
+The full rules for each iteration are in "Iteration Management" below; this
+phase is where they are applied.
 
 **When the audit is complete (Score < 90%):**
 

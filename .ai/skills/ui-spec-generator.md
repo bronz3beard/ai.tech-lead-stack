@@ -3,8 +3,8 @@ name: ui-spec-generator
 description: >
   Architectural discovery engine for generating base skeleton UI components
   aligned with G-Stack modularity.
-cost: ~2200 tokens
-modes: [read-only, mcp]
+cost: ~2300 tokens
+modes: [read-only, write, mcp]
 surface: public
 category: Design & UI
 phase: specify
@@ -33,6 +33,9 @@ verifies the generation phase in an IDE/MCP agent.
 
 ## 🎯 Implementation Loop
 
+The rules in short. The numbered procedure is "Execution Steps" below: "Step N"
+always means a step there.
+
 ### Phase 0: Tech-Stack Discovery (MANDATORY)
 
 - **Skill Usage Enforcement (NON-NEGOTIABLE):**
@@ -50,14 +53,14 @@ verifies the generation phase in an IDE/MCP agent.
   2. **Tier 2 — Fallback:** Use standard `src/components/` or `components/`
      patterns.
 
-### Step 1: Pattern Alignment (G-Stack)
+### Pattern Alignment (G-Stack)
 
 - **Action:** Review 2-3 existing components to understand naming
   (`kebab-case`), export patterns, and Storybook co-location.
 - **Constraint:** Maintain strict parity with the project's existing
   architectural decisions.
 
-### Step 2: Skeleton Generation (MinimumCD)
+### Skeleton Generation (MinimumCD)
 
 - **Action:** Implement atomic UI atoms and page-level routes.
 - **Constraint:** Use only Shadcn primitives and project-specific Tailwind
@@ -65,7 +68,7 @@ verifies the generation phase in an IDE/MCP agent.
 - **Tooling:** Always run `npx shadcn-ui@latest add <component>` before
   implementation.
 
-### Step 3: Handoff & Verification (Agent Skills)
+### Handoff & Verification (Agent Skills)
 
 - **Action:** Generate `task.md` for the developer.
 - **Verification:** Ensure all code is strictly typed (TypeScript) and passes
@@ -79,6 +82,9 @@ verifies the generation phase in an IDE/MCP agent.
 This is the **only** workflow permitted to edit code directly from the Tech-Lead
 Stack Agent Chat. It must be executed with extreme caution and adhere strictly
 to branching and styling protocols.
+
+In a read-only chat the result is still only the blueprint (see "Runtime
+modes"): files are edited by an IDE/MCP agent, never from the chat itself.
 
 ### Objective
 
@@ -199,6 +205,10 @@ feature)._
 6. Follow the exact naming and import patterns identified in Step 1e.
 
 #### Step 4: Commit & Push
+
+This step is only for an autonomous agent that works on its own new branch. An
+agent in a local checkout does not stage, commit or push: it leaves the diff for
+the human (`.ai/agents.md`).
 
 Once the code is implemented and verified locally via linting or visual
 inspection (if applicable):

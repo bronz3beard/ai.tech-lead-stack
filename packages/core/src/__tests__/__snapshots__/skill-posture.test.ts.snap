@@ -17,7 +17,6 @@ exports[`Skill Posture read-only skills snapshots the read-only set to a committ
   "pm-task-specifier",
   "project-status",
   "solutioning-facilitator",
-  "ui-spec-generator",
   "user-story-template",
   "vertical-slice-template",
 ]
@@ -60,6 +59,7 @@ exports[`Skill Posture write-capable skills snapshots the write-capable set to a
   "show-it-deep",
   "style-logic-exporter",
   "technical-debt-auditor",
+  "ui-spec-generator",
   "vertical-slice-decomposer",
   "visual-verifier",
   "weekly-leadership-report",

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-21T06:12:54.701Z",
+  "generatedAt": "2026-12-21T06:12:57.252Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -159,8 +159,8 @@
       "name": "design-system-review",
       "fetchName": "design-system-review",
       "skill": "design-system-review",
-      "cost": "~4500 tokens",
-      "costTokens": 4691,
+      "cost": "~4600 tokens",
+      "costTokens": 4794,
       "domain": "eng",
       "domainKey": "eng",
       "description": "AI-augmented design review with a 2-iteration guard, sequential memory, and KI persistence.",
@@ -975,15 +975,15 @@
       "name": "ui-spec-generator",
       "fetchName": "ui-spec-generator",
       "skill": "ui-spec-generator",
-      "cost": "~2200 tokens",
-      "costTokens": 2184,
+      "cost": "~2300 tokens",
+      "costTokens": 2292,
       "domain": "eng",
       "domainKey": "eng",
       "description": "AI-Powered UI Spec Generator",
       "skillPath": ".ai/skills/ui-spec-generator.md",
       "workflowPath": ".agents/workflows/ui-spec-generator.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": ["read-only", "write", "mcp"],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
