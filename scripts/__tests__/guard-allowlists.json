@@ -115,7 +115,8 @@
     },
     ".agents/workflows/reflexion-loop.md": {
       "/chat": "until SC-8a: launchers become generated stubs",
-      "Chat UI": "until SC-8a: launchers become generated stubs"
+      "Chat UI": "until SC-8a: launchers become generated stubs",
+      "dashboard": "until SC-8a: launchers become generated stubs"
     },
     ".agents/workflows/regression-bug-fix.md": {
       "/chat": "until SC-8a: launchers become generated stubs",

@@ -63,5 +63,5 @@ modes:
 
 > [!NOTE] **This is the developer path.** Running here (IDE + MCP) means the
 > agent may go on to **change code** from the reviewed plan, and the run is
-> **logged to Prisma** (`source: 'mcp'`). The website/chat version is read-only
+> **sent to the dashboard's events API**. The website/chat version is read-only
 > and only ever returns a plan + an IDE prompt — it never edits code.

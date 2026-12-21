@@ -110,7 +110,13 @@ describe('chain graph', () => {
 
   it('the audits keep the performance checks of verification-auditor', () => {
     const audits = AUDITS.map((a) => fs.readFileSync(skillFile(a), 'utf-8'));
-    for (const check of ['N+1 queries', 'memory leaks'])
+    for (const check of [
+      'Optimized loops',
+      'Zero unnecessary overhead',
+      'N+1 queries',
+      'memory leaks',
+      'inefficient data transformations',
+    ])
       expect(audits.join('\n')).toContain(check);
   });
 

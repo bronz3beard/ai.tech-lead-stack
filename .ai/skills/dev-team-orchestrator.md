@@ -85,7 +85,8 @@ agent.
 
 ## Run order and guardrails
 
-The whole run in short, in order. The sections below set out each step.
+The whole run in short, in order. "Phase 0 (cont)" is what follows loading this
+skill. The sections below set out each step.
 
 1. **Phase 0 (cont): Discovery & Mission Frame**: Inspect the codebase for tech
    stack & domain boundaries. Establish the mission frame (one sentence +

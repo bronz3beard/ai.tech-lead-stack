@@ -52,7 +52,8 @@ policies:
 
 ## Run order
 
-The whole run in short, in order. The other sections set out each step.
+The whole run in short, in order. "Phase 0B" is what follows loading this skill.
+The other sections set out each step.
 
 1. **Pre-Flight Model Contract**: Formulate and print generator and critic model
    assignments and isolation levels (L0-L3). Check `CLAUDE_CODE_SUBAGENT_MODEL`

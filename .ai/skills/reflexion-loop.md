@@ -61,10 +61,10 @@ the loop phase in an IDE/MCP agent.
 
 ## Two surfaces, two behaviours (read this)
 
-| Surface                                           | Behaviour                                                                                                   | Code changes?                                      | Telemetry                                             |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------- |
-| **Website page + chat**                           | **Read-only / advisory.** Runs the full loop, then returns a reviewed plan **and a copy-paste IDE prompt**. | **Never.** Output is a prompt you carry to an IDE. | n/a                                                   |
-| **MCP tool + Antigravity workflow** (in your IDE) | **Developer path.** Same loop; the IDE agent then **implements** the reviewed plan.                         | **Yes** — the agent edits code from the plan.      | Sent to the dashboard's events API (`origin: 'mcp'`). |
+| Surface                                           | Behaviour                                                                                                   | Code changes?                                      | Telemetry                           |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------- |
+| **Website page + chat**                           | **Read-only / advisory.** Runs the full loop, then returns a reviewed plan **and a copy-paste IDE prompt**. | **Never.** Output is a prompt you carry to an IDE. | n/a                                 |
+| **MCP tool + Antigravity workflow** (in your IDE) | **Developer path.** Same loop; the IDE agent then **implements** the reviewed plan.                         | **Yes** — the agent edits code from the plan.      | Sent to the dashboard's events API. |
 
 Same engine, same loop. The only difference is what happens _after_ the loop:
 the web/chat surface hands you a prompt; the IDE surface proceeds to build.
@@ -79,7 +79,8 @@ the web/chat surface hands you a prompt; the IDE surface proceeds to build.
 
 ## Run order
 
-The whole run in short, in order. The other sections set out each step.
+The whole run in short, in order. "Phase 0B" is what follows loading this skill.
+The other sections set out each step.
 
 1. **Phase 0B: Confirm the brief.** Take the user's feature request / ticket as
    the brief. If they pointed at a file, read it.
@@ -120,7 +121,7 @@ The whole run in short, in order. The other sections set out each step.
 
 > [!NOTE] **This is the developer path.** Running here (IDE + MCP) means the
 > agent may go on to **change code** from the reviewed plan, and the run is
-> **logged to Prisma** (`source: 'mcp'`). The website/chat version is read-only
+> **sent to the dashboard's events API**. The website/chat version is read-only
 > and only ever returns a plan + an IDE prompt — it never edits code.
 
 ## What it does

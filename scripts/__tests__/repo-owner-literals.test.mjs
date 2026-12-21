@@ -16,8 +16,8 @@ const TERMS = {
   bronz3beard: /bronz3beard/i,
   // `/Users/<you>` is a placeholder, not a real home folder. So is
   // `/Users/you`, but only before a slash, a space, a quote, a line end, or
-  // one of `.,;:)` that ends the path (no letter or digit after it).
-  '/Users/': /\/Users\/(?!you(?=[/\s"'`]|[.,;:)](?!\w)|$)|<you>)/m,
+  // marks from `.,;:)` that end the path (a space, quote or line end follows).
+  '/Users/': /\/Users\/(?!you(?=[/\s"'`]|[.,;:)]+(?:[\s"'`]|$)|$)|<you>)/m,
   'model: "Gemini"': /\bmodel: ["']gemini["']/i,
 };
 
@@ -28,6 +28,8 @@ test('a name, a home folder or a fixed vendor is caught however it is written', 
     '/Users/you-know-who',
     '/Users/your-name',
     '/Users/you.name',
+    '/Users/you.-x',
+    '/Users/you..x',
     "model: 'Gemini'",
     'model: "gemini"',
   ])
