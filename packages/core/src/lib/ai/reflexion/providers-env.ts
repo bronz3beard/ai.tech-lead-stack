@@ -578,6 +578,14 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
   const moveUp = runner.escalatePlanner;
   const held = [auditor.id, adjudicator.id, fallbackCritic?.id];
   held.push(fallbackPlanner?.id, fallbackAdjudicator?.id);
+  // A planner model that failed in this run is not moved back up to.
+  const generate = runner.generate;
+  runner.generate = async (prompt, system) => {
+    const before = runner.models.creator;
+    const text = await generate(prompt, system);
+    if (runner.models.creator !== before) held.push(before);
+    return text;
+  };
   runner.escalationTarget = (id) => {
     let target: string | null = id;
     while (target && held.includes(target)) target = nextModelUp(target);

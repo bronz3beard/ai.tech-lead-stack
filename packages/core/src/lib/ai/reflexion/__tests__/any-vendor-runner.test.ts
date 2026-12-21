@@ -408,6 +408,24 @@ describe('vendor/model roles', () => {
       expect(target).toBe(roles.startsWith(planner) ? undefined : planner);
     });
 
+    it.each([
+      ['PEPE', 'claude-opus-5-5'],
+      ['PEPEPE', 'claude-haiku-4-5'],
+    ])(
+      'S04 %s: never moves the planner back onto a model that failed',
+      async (steps, planner) => {
+        Object.assign(process.env, keys('GEMINI OPENAI'));
+        const roles = 'gemini-3.8-flash claude-sonnet-5-5 gpt-6.1-sol';
+
+        expect(await play(roles, steps)).toBe(planner);
+        // When every higher model failed or is held, the planner stays and says so.
+        const stayed = (console.warn as jest.Mock).mock.calls.some(([text]) =>
+          text.includes(`the planner stays on ${planner}`)
+        );
+        expect(stayed).toBe(steps === 'PEPEPE');
+      }
+    );
+
     it('gives the planner no spare when the only other model is the adjudicator (S16)', async () => {
       Object.assign(process.env, keys('GROQ'), {
         GROQ_BASE_URL: 'http://groq.example/v1',
