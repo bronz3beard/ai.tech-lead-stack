@@ -42,6 +42,48 @@ There are four tiers. The name in brackets is the one the code, telemetry and
 >    individual users on 18 June 2026. The consumer replacement is Antigravity
 >    CLI (agy). Enterprise Gemini Code Assist licences are the exception.
 
+## Other vendors in the API-key loop
+
+The API-key loop (`byo`) also takes a model from any vendor with an
+OpenAI-compatible API, written as `vendor/model`. How to set one up is in
+[Configuration](configuration.md).
+
+- **As the critic.** The critic must return its review in a fixed structure. The
+  toolbox cannot tell whether a model it does not know does that reliably, so it
+  refuses such a model as the critic until you set `<PROVIDER>_CAN_CRITIQUE=1`
+  (for `mistral/...` that is `MISTRAL_CAN_CRITIQUE=1`). Setting it says you
+  accept that. The loop never swaps in another critic for you.
+- **Its cost.** The toolbox has no price for a model it does not know. The loop
+  warns once that the model's cost is unknown and leaves its calls out of the
+  cost total; it never counts them as $0. A cost limit cannot see that spending,
+  so a run with a cost limit (`--max-cost-usd` on the command, or
+  `budget.maxCostUsd` in the `reflexion_loop` tool) is refused at the start when
+  its planner, critic, adjudicator or one of their spare models (see below) has
+  no price. The message names the models. A model on your own computer
+  (`LOCAL_MODEL_NAME`) counts as free. A limit you set in an answer when you
+  resume a run is checked the same way, before anything else happens. Remove the
+  limit, or use models that have a price. Without a limit the run goes ahead,
+  and its result, its saved state, the command's summary and `reflexion_status`
+  all name the models whose cost is unknown. Their tokens are still counted.
+
+**Spare models.** When a model's API fails outright (a bad key, no quota left,
+an outage), the loop tries once more with a spare model and marks the run as
+degraded. Spares come only from your own setup: the planner, critic and
+adjudicator models you chose, and the other models the toolbox knows on those
+same keys. A spare always uses a different key from the model that failed and is
+never the planner or the critic of that run; the planner's spare is never the
+adjudicator either. A key in your `.env` that no chosen model uses is never
+called. A model on your own computer (`LOCAL_MODEL_NAME`) brings no other models
+with it. If nothing fits, there is no spare and the failure is reported. These
+rules can leave a model with no spare where earlier versions had one, for
+example when all your models are on one key or the only other model is already
+another role's spare. With automatic escalation, the planner skips a model that
+is the critic, the adjudicator or a spare of the run and moves to the next one
+above it. It never moves back to a model that failed earlier in the run. When no
+such model is higher, the planner stays where it is: in the default setup
+(Gemini planner, Claude critic) the only higher Gemini model is the critic's
+spare, so the planner is not moved up while it runs on Gemini.
+
 ## Architecture: Harness Independence vs. Model Separation
 
 To choose the right tier for your environment, distinguish between these two

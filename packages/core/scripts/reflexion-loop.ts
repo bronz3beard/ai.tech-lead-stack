@@ -21,6 +21,7 @@ import {
   runReflexion,
   type ReflexionResult,
 } from '../src/lib/ai/reflexion/engine';
+import { unknownCostNote } from '../src/lib/ai/reflexion/pricing';
 import { runnerFromEnv } from '../src/lib/ai/reflexion/providers-env';
 import { Answers, ReflexionStateV2 } from '../src/lib/ai/reflexion/schema';
 import { FileStateStore } from '../src/lib/ai/reflexion/state-store';
@@ -356,7 +357,7 @@ async function main(): Promise<number> {
   console.log('\n' + '='.repeat(56));
   if (result.criticDegraded) {
     console.log(
-      '⚠️  WARNING: Critique ran in fallback mode (Gemini 3.1 Pro) because the Claude API was unavailable — model separation was reduced; review this plan with extra scrutiny.'
+      '⚠️  WARNING: This run fell back to a spare model, because a model API was unavailable or the critic could not return a structured review — model separation may be reduced; review this plan with extra scrutiny.'
     );
     console.log('-'.repeat(56));
   }
@@ -365,6 +366,8 @@ async function main(): Promise<number> {
     `Final score         : ${result.finalScore}/10  passed=${result.finalPassed}`
   );
   console.log(`Revisions used      : ${result.revisionsUsed}/${maxRevisions}`);
+  const costNote = unknownCostNote(result.usage);
+  if (costNote) console.log(costNote);
   console.log('-'.repeat(56));
   console.log('ADJUDICATOR VERDICT:\n' + result.verdict);
   console.log('-'.repeat(56));

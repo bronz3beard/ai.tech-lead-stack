@@ -26,6 +26,7 @@ import { type Tier, deriveLoopParams } from '../tier-policy';
 import { nextModelUp, shouldEscalate } from '../routing-policy';
 import { pruneStackContext } from '../context-pruning';
 import { providerOf } from '../model-registry';
+import { assertCostLimitUsable } from './pricing';
 
 /**
  * The Reflexion loop itself — pure orchestration, no I/O and no SDK imports.
@@ -52,11 +53,20 @@ export interface ReflexionRunner {
     cachedReadTokens?: number;
     cacheWriteTokens?: number;
     estimatedCacheSavingsUsd?: number;
+    /** Models with no known price. Their calls are not in costUsd: that part of the cost is unknown, not 0. */
+    unpricedModels?: string[];
   };
   /** The resolved model ids, for display/telemetry. */
   models: { creator: string; critic: string; adjudicator: string };
   wasDegraded(): boolean;
+  /** The role models with no known price; a cost limit cannot be kept for them. */
+  unpricedRoleModels?(): string[];
   escalatePlanner?(newModelId: string): void;
+  /**
+   * Local runner only: the model the planner would really move to when asked
+   * to move up to `nextId`, or undefined when it would stay.
+   */
+  escalationTarget?(nextId: string): string | undefined;
 }
 
 export interface ReflexionConfig {
@@ -114,6 +124,8 @@ export interface ReflexionResult {
     cachedReadTokens?: number;
     cacheWriteTokens?: number;
     estimatedCacheSavingsUsd?: number;
+    /** Models with no known price: costUsd leaves their calls out. */
+    unpricedModels?: string[];
   };
 }
 
@@ -197,6 +209,7 @@ export async function runReflexion(
   onStep?: (e: StepEvent) => void,
   existingState?: ReflexionStateV2
 ): Promise<ReflexionResult> {
+  assertCostLimitUsable(cfg.budget?.maxCostUsd, runner.unpricedRoleModels?.());
   const startTime = Date.now();
   const runId = existingState?.runId || cfg.runId || newRunId();
   const mode = cfg.mode ?? 'interview';
@@ -257,6 +270,9 @@ export async function runReflexion(
     phase = newPhase;
     if (cfg.stateStore) {
       const usage = runner.getUsage();
+      // Models an earlier session of this run had no price for stay listed.
+      const earlier = existingState?.usage?.unpricedModels ?? [];
+      const unpriced = [...earlier, ...(usage.unpricedModels ?? [])];
       await cfg.stateStore.save({
         version: 2,
         runId,
@@ -277,6 +293,7 @@ export async function runReflexion(
           cachedReadTokens: usage.cachedReadTokens,
           cacheWriteTokens: usage.cacheWriteTokens,
           estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
+          unpricedModels: usage.unpricedModels && [...new Set(unpriced)],
           perPhase: [],
         },
         interview: interviewResult,
@@ -442,7 +459,13 @@ export async function runReflexion(
 
       if (cfg.autoEscalate && shouldEscalate(scores, passThreshold)) {
         const currentId = runner.models.creator;
-        const nextId = nextModelUp(currentId);
+        const upId = nextModelUp(currentId);
+        // A runner may name another model to move to, or none: then the planner
+        // stays and no step is reported.
+        const nextId =
+          upId && runner.escalationTarget
+            ? runner.escalationTarget(upId)
+            : upId;
         if (nextId && runner.escalatePlanner) {
           onStep?.({ phase: 'escalate', from: currentId, to: nextId });
           runner.escalatePlanner(nextId);
@@ -548,6 +571,7 @@ export async function runReflexion(
               cachedReadTokens: usage.cachedReadTokens,
               cacheWriteTokens: usage.cacheWriteTokens,
               estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
+              unpricedModels: usage.unpricedModels,
             },
             criticDegraded:
               runner.wasDegraded() || !!existingState?.criticDegraded,
@@ -584,6 +608,7 @@ export async function runReflexion(
           cachedReadTokens: usage.cachedReadTokens,
           cacheWriteTokens: usage.cacheWriteTokens,
           estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
+          unpricedModels: usage.unpricedModels,
         },
         criticDegraded: runner.wasDegraded() || !!existingState?.criticDegraded,
       };
@@ -612,6 +637,7 @@ export async function runReflexion(
       cachedReadTokens: usage.cachedReadTokens,
       cacheWriteTokens: usage.cacheWriteTokens,
       estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
+      unpricedModels: usage.unpricedModels,
     },
     criticDegraded: runner.wasDegraded() || !!existingState?.criticDegraded,
   };
@@ -624,6 +650,7 @@ export async function resumeReflexion(
   cfg: ReflexionConfig,
   onStep?: (e: StepEvent) => void
 ): Promise<ReflexionResult> {
+  assertCostLimitUsable(cfg.budget?.maxCostUsd, runner.unpricedRoleModels?.());
   const startTime = Date.now();
   onStep?.({ phase: 'resume', recommendation: answers.directive || 'refine' });
 
@@ -660,6 +687,7 @@ export async function resumeReflexion(
         cachedReadTokens: usage.cachedReadTokens,
         cacheWriteTokens: usage.cacheWriteTokens,
         estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
+        unpricedModels: usage.unpricedModels,
       },
       criticDegraded: runner.wasDegraded() || !!state.criticDegraded,
     };
@@ -688,6 +716,7 @@ export async function resumeReflexion(
         cachedReadTokens: usage.cachedReadTokens,
         cacheWriteTokens: usage.cacheWriteTokens,
         estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
+        unpricedModels: usage.unpricedModels,
       },
       criticDegraded: runner.wasDegraded() || !!state.criticDegraded,
     };
@@ -703,22 +732,31 @@ export async function resumeReflexion(
     return q?.target === 'plan';
   });
 
+  // What the loop answers ask for; a later answer to the same setting wins.
+  const patch: any = {};
+  for (const ans of loopAnswers) {
+    const q = state.interview?.questions.find((q) => q.id === ans.id);
+    if (q && q.ref) {
+      try {
+        patch[q.ref] = JSON.parse(ans.answer);
+      } catch {
+        patch[q.ref] = ans.answer;
+      }
+    }
+  }
+  // A cost limit set by a valid answer is checked like one set at the start:
+  // before anything is saved or any model is called. Answers that are not
+  // valid are refused below, as before.
+  const asked = LoopParamsPatchSchema.safeParse(patch);
+  assertCostLimitUsable(
+    asked.success ? asked.data.maxCostUsd : undefined,
+    runner.unpricedRoleModels?.()
+  );
+
   if (loopAnswers.length > 0) {
     state.phase = 'TUNING_LOOP';
     state.criticDegraded = runner.wasDegraded() || !!state.criticDegraded;
     if (cfg.stateStore) await cfg.stateStore.save(state);
-
-    const patch: any = {};
-    for (const ans of loopAnswers) {
-      const q = state.interview?.questions.find((q) => q.id === ans.id);
-      if (q && q.ref) {
-        try {
-          patch[q.ref] = JSON.parse(ans.answer);
-        } catch {
-          patch[q.ref] = ans.answer;
-        }
-      }
-    }
 
     // Validates that it only contains known LoopParams keys
     const validPatch = LoopParamsPatchSchema.parse(patch);
@@ -772,6 +810,7 @@ export async function resumeReflexion(
               cachedReadTokens: usage.cachedReadTokens,
               cacheWriteTokens: usage.cacheWriteTokens,
               estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
+              unpricedModels: usage.unpricedModels,
             },
             criticDegraded: runner.wasDegraded() || !!state.criticDegraded,
           };
@@ -813,6 +852,7 @@ export async function resumeReflexion(
               cachedReadTokens: usage.cachedReadTokens,
               cacheWriteTokens: usage.cacheWriteTokens,
               estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
+              unpricedModels: usage.unpricedModels,
             },
             criticDegraded: runner.wasDegraded() || !!state.criticDegraded,
           };
