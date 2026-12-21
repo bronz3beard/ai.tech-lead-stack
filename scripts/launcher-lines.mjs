@@ -1,7 +1,8 @@
-// Which launcher lines are held by no skill. A line is covered when its skill
-// has it or the boilerplate list names it. Lines are compared without list or
-// quote markers and with single spaces, so a line the skill wraps or renumbers
-// still counts.
+// Which launcher lines are held by no skill. A "line" is a whole unit of the
+// launcher (a heading, paragraph, list item, quote or code block). It is
+// covered when its skill has the same unit or the boilerplate list names it.
+// Units are compared without markers and with single spaces, so a unit the
+// skill wraps, renumbers or puts one heading level lower still counts.
 //
 //   node scripts/launcher-lines.mjs   # each uncovered line of today's launchers
 import fs from 'node:fs';
@@ -14,29 +15,60 @@ const read = (file) => fs.readFileSync(path.resolve(root, file), 'utf8');
 const list = (dir) => fs.readdirSync(path.join(root, dir)).sort();
 const DOMAINS = ['', 'pm-', 'hr-'];
 
-/** One line with single spaces and no list or quote marker. */
+/** One line with single spaces and no heading, list or quote marker. */
 export const normalise = (line) =>
   line
     .replace(/\s+/g, ' ')
     .trim()
-    .replace(/^((>|[-*]|\d+\.) )+/, '');
+    .replace(/^((>|#+|[-*]|\d+\.) )+/, '');
 
-/** The lines of a file's body (no frontmatter, no blank lines), normalised. */
-export const bodyLines = (file) =>
-  read(file)
+/**
+ * A file's body (no frontmatter, no HTML comments) as units: one per heading,
+ * paragraph, list item, quote and code block, each normalised and joined to
+ * one line. A code block starts with "```", so prose never equals code.
+ */
+export function units(file) {
+  const body = read(file)
     .replace(/^---\n[\s\S]*?\n---\n/, '')
-    .split('\n')
-    .map(normalise)
-    .filter(Boolean);
+    .replace(/<!--[\s\S]*?-->/g, '');
+  const out = [];
+  let open = [];
+  let code = false;
+  let quoted = false;
+  const close = () => {
+    if (open.length) out.push(open.join(' '));
+    open = [];
+  };
+  for (const raw of body.split('\n')) {
+    const line = raw.trim().replace(/\\$/, ''); // a hard break is a wrap
+    if (/^(```|~~~)/.test(line)) {
+      close();
+      code = !code;
+      if (code) open = ['```'];
+    } else if (code) open.push(...line.split(/\s+/).filter(Boolean));
+    else {
+      const text = normalise(line).replace(/^>$/, '');
+      const alone = /^(#+ .*|---+)$/.test(line); // a heading or a rule
+      const starts = alone || /^(> ?)*([-*]|\d+\.) /.test(line);
+      if (!text || starts || line.startsWith('>') !== quoted) close();
+      quoted = line.startsWith('>');
+      if (text) open.push(text);
+      if (alone) close();
+    }
+  }
+  close();
+  return out;
+}
 
-// Prettier writes `*emphasis*` as `_emphasis_` in a skill: the same line.
-const plain = (text) => text.replace(/(?<!\*)\*(?!\*)/g, '_');
+// Prettier writes `*emphasis*` as `_emphasis_` in a skill: the same text.
+const plain = (text) =>
+  text.replace(/(?<![\w*])\*(?=[^\s*])([^*]*[^\s*])\*(?![\w*])/g, '_$1_');
 
 /** One line per problem in a baseline `{ boilerplate, launchers, notYetMoved }`. */
 export function coverageProblems({ boilerplate, launchers, notYetMoved }) {
   const problems = [];
   for (const [name, { skill, lines }] of Object.entries(launchers)) {
-    const text = plain(bodyLines(skill).join(' '));
+    const held = new Set(units(skill).map(plain));
     const waiting = notYetMoved[name] ?? [];
     // A boilerplate entry names the launcher and its skill as placeholders.
     const generic = Object.keys(boilerplate).map((entry) =>
@@ -46,7 +78,7 @@ export function coverageProblems({ boilerplate, launchers, notYetMoved }) {
     );
     for (const line of lines) {
       const said = `launcher ${name} line "${line}"`;
-      if (!text.includes(plain(line))) {
+      if (!held.has(plain(line))) {
         if (!waiting.includes(line) && !generic.includes(line))
           problems.push(`${said} is in no skill`);
       } else if (waiting.includes(line))
@@ -72,7 +104,7 @@ export function launchersOnDisk() {
       ]
         .map(([, named]) => skills.find((s) => s.endsWith(`/${named}.md`)))
         .find(Boolean);
-      const lines = [...new Set(bodyLines(`${dir}/${file}`))];
+      const lines = [...new Set(units(`${dir}/${file}`))];
       launchers[path.basename(file, '.md')] = { skill, lines };
     }
   return launchers;

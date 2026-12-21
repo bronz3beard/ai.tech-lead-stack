@@ -21,7 +21,7 @@ test('a line is compared without its marker and with single spaces', () => {
 test('a lost line is named, and so is a listed line that its skill has', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'launcher-coverage-'));
   const skill = path.join(dir, 'probe.md');
-  fs.writeFileSync(skill, '# Probe\n\n- Wrapped over\n  two lines.\n_So._\n');
+  fs.writeFileSync(skill, '# Probe\n\n- Wrapped over\n  two lines.\n\n_So._\n');
   const boilerplate = { 'Load {skill} for {launcher}.': 'probe' };
   const problems = (lines, waiting = []) =>
     coverageProblems({
@@ -45,6 +45,42 @@ test('a lost line is named, and so is a listed line that its skill has', () => {
   assert.deepEqual(problems([held], ['Gone.']), [
     'launcher zz has no baseline line "Gone."',
   ]);
+  fs.rmSync(dir, { recursive: true });
+});
+
+test('a line counts only as a whole paragraph, item or code block of prose', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'launcher-coverage-'));
+  const skill = path.join(dir, 'probe.md');
+  const text = [
+    '### Title',
+    'Under the title,\\',
+    'after a hard break.',
+    '',
+    '<!-- Hidden. -->',
+    '- Whole item. And more.',
+    '',
+    '```text',
+    'Fenced.',
+    '```',
+    '',
+    'See `lanes/_.md`.',
+  ];
+  fs.writeFileSync(skill, text.join('\n'));
+  const lost = (lines) =>
+    coverageProblems({
+      boilerplate: {},
+      launchers: { zz: { skill, lines } },
+      notYetMoved: {},
+    }).map((problem) => problem.match(/"(.*)"/)[1]);
+  // In a comment, part of an item, part of a paragraph, prose that is only
+  // in a code block, and a `*` that is not emphasis.
+  const not = ['Hidden.', 'Whole item.', 'Under the title,', 'Fenced.'];
+  assert.deepEqual(lost([...not, 'See `lanes/*.md`.']), [
+    ...not,
+    'See `lanes/*.md`.',
+  ]);
+  const held = ['Title', 'Under the title, after a hard break.', '``` Fenced.'];
+  assert.deepEqual(lost(held), []);
   fs.rmSync(dir, { recursive: true });
 });
 

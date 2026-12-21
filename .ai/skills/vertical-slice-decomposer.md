@@ -104,10 +104,9 @@ protected regions, not narrative.
 The whole run in short, in order. The sections below set out each step.
 
 **Precondition:** Requires a formalized spec. If you receive a raw story, run
-the `specify` phase (e.g., `solutioning-facilitator`) first.
-
-**Multi-Repo Grounding:** Expect and enumerate multiple workspace roots; do not
-guess across unmounted repositories.
+the `specify` phase (e.g., `solutioning-facilitator`) first. **Multi-Repo
+Grounding:** Expect and enumerate multiple workspace roots; do not guess across
+unmounted repositories.
 
 1. **Phase 0 (cont): Domain & Infra Discovery**: Call `discover_stack` once
    (reuse an earlier result); never infer the stack from files; if missing, say
