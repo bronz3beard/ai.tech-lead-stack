@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-21T06:11:41.394Z",
+  "generatedAt": "2026-12-21T06:12:20.385Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -139,23 +139,6 @@
       "ideEligible": true
     },
     {
-      "name": "competitive-analysis",
-      "fetchName": "competitive-analysis",
-      "skill": "competitive-analysis",
-      "cost": "~1150 tokens",
-      "costTokens": 1129,
-      "domain": "eng",
-      "domainKey": "eng",
-      "description": "Port of the blog's /competitive-analysis - compare this stack against external sources and queue accepted ideas.",
-      "skillPath": ".ai/skills/competitive-analysis.md",
-      "workflowPath": ".agents/workflows/competitive-analysis.md",
-      "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
-      "kind": "skill",
-      "mcpCallable": true,
-      "ideEligible": true
-    },
-    {
       "name": "design-requirements-to-architecture",
       "fetchName": "feature-design-assistant",
       "skill": "feature-design-assistant",
@@ -177,7 +160,7 @@
       "fetchName": "design-system-review",
       "skill": "design-system-review",
       "cost": "~3400 tokens",
-      "costTokens": 3596,
+      "costTokens": 3739,
       "domain": "eng",
       "domainKey": "eng",
       "description": "AI-augmented design review with a 2-iteration guard, sequential memory, and KI persistence.",
@@ -717,23 +700,6 @@
       "ideEligible": true
     },
     {
-      "name": "pr-design-review-init",
-      "fetchName": "design-system-review",
-      "skill": "design-system-review",
-      "cost": "~3400 tokens",
-      "costTokens": 3596,
-      "domain": "eng",
-      "domainKey": "eng",
-      "description": "Start an AI-powered design review from an existing GitHub PR URL.",
-      "skillPath": ".ai/skills/design-system-review.md",
-      "workflowPath": ".agents/workflows/pr-design-review-init.md",
-      "surface": "public",
-      "modes": ["read-only", "write", "mcp"],
-      "kind": "skill",
-      "mcpCallable": true,
-      "ideEligible": true
-    },
-    {
       "name": "project-resume",
       "fetchName": "project-resume",
       "skill": "project-resume",
@@ -874,7 +840,7 @@
       "fetchName": "retro",
       "skill": "retro",
       "cost": "~1429 tokens",
-      "costTokens": 1434,
+      "costTokens": 1428,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Propose-only retrospective on a finished run; you approve each proposal in your own terminal.",

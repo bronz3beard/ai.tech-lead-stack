@@ -20,6 +20,8 @@ const REMOVED = [
   'pm-design-system-auditor',
   'mission-architect',
   'verification-auditor',
+  'pr-design-review-init',
+  'competitive-analysis',
 ];
 
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');

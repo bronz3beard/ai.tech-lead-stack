@@ -32,9 +32,9 @@
       "/chat": "until SC-8a: launchers become generated stubs",
       "Chat UI": "until SC-8a: launchers become generated stubs"
     },
-    ".agents/workflows/competitive-analysis.md": {
-      "/chat": "until SC-8a: launchers become generated stubs",
-      "Chat UI": "until SC-8a: launchers become generated stubs"
+    ".ai/maintainer/workflows/competitive-analysis.md": {
+      "/chat": "until SC-17: a maintainer file, moved unchanged in SC-4b-2",
+      "Chat UI": "until SC-17: a maintainer file, moved unchanged in SC-4b-2"
     },
     ".agents/workflows/design-requirements-to-architecture.md": {
       "/chat": "until SC-8a: launchers become generated stubs",
@@ -212,10 +212,10 @@
       "/chat": "until SC-5: web-app text leaves the skills",
       "Chat UI": "until SC-5: web-app text leaves the skills"
     },
-    ".ai/skills/competitive-analysis.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills",
-      "e2b": "until SC-5: web-app text leaves the skills"
+    ".ai/maintainer/skills/competitive-analysis.md": {
+      "/chat": "until SC-17: a maintainer file, moved unchanged in SC-4b-2",
+      "Chat UI": "until SC-17: a maintainer file, moved unchanged in SC-4b-2",
+      "e2b": "until SC-17: a maintainer file, moved unchanged in SC-4b-2"
     },
     ".ai/skills/daily-standup.md": {
       "/chat": "until SC-5: web-app text leaves the skills",
@@ -536,8 +536,6 @@
     },
     "README.md": {
       "get_skill": "until SC-9a and SC-9b: the tool is get_skills",
-      "pr-design-review-init": "until SC-4b-2: the launcher is removed",
-      "competitive-analysis": "until SC-4b-2: the skill moves to the maintainer folder",
       "antigravity/knowledge": "until SC-18a-1c: items live in the new store",
       "slm-gate": "until SC-7c-3d: the toolbox names no gateway",
       "TLS_ADAPTER": "until SC-7c-3d: the toolbox names no gateway"
@@ -588,23 +586,15 @@
       "get_skill": "until SC-9a and SC-9b: the tool is get_skills",
       "antigravity/knowledge": "until SC-18a-1c: items live in the new store"
     },
-    "docs/skills.md": {
-      "competitive-analysis": "until SC-4b-2: the skill moves to the maintainer folder"
-    },
     "docs/switch-to-npm.md": {
       "slm-gate": "until SC-7c-3d: the toolbox names no gateway"
-    },
-    "docs/using-the-dev-team.md": {
-      "competitive-analysis": "until SC-4b-2: the skill moves to the maintainer folder"
     },
     "docs/web-app.md": {
       "get_skill": "permanent: the web app's own guide, split plan S1 and S18",
       "slm-gate": "permanent: the web app's own guide, split plan S1 and S18"
     },
     "docs/workflows.md": {
-      "--domains": "until SC-13d: the pack flags replace it",
-      "pr-design-review-init": "until SC-4b-2: the launcher is removed",
-      "competitive-analysis": "until SC-4b-2: the skill moves to the maintainer folder"
+      "--domains": "until SC-13d: the pack flags replace it"
     },
     "packages/core/README.md": {
       "slm-gate": "until SC-7c-3d: the toolbox names no gateway",

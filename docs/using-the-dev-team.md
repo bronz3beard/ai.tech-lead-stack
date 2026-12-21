@@ -586,11 +586,11 @@ code.
 ## 16. Closing the outer loop
 
 The repository contains skills capable of handling outer-loop concerns—such as
-`product-strategist`, `competitive-analysis`, `weekly-leadership-report`, and
+`product-strategist`, `weekly-leadership-report`, and
 `qa-handover-generator`—but no automated system currently routes external
 signals back into planning. The intended flow is: external signal ->
-`product-strategist` or `competitive-analysis` -> spec revision ->
-`planning-expert` -> `dev-team`. Today, this handoff is **MANUAL**.
+`product-strategist` -> spec revision -> `planning-expert` -> `dev-team`. Today,
+this handoff is **MANUAL**.
 
 No automated pipeline for outer-loop orchestration exists yet. This is candidate
 future work.

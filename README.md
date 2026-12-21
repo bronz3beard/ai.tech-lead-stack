@@ -636,8 +636,8 @@ mean: [Choosing a tier](docs/tiers.md).
 - **Browsers (Playwright)**: `npx playwright install chromium`
 - **System**: Access to your local Chrome User Data Directory.
 
-* **Firecrawl API**: (Optional) For `competitive-analysis`, `ui-spec-generator`
-  and `pr-design-review-init` to read external links (`firecrawl_scrape`).
+* **Firecrawl API**: (Optional) For `ui-spec-generator` and
+  `design-system-review` to read external links (`firecrawl_scrape`).
 
 ## Set this up with an AI assistant
 

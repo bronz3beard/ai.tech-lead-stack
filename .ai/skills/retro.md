@@ -19,8 +19,7 @@ ownership:
 targets: [local, api, subscription]
 minModelClass: small
 consumes: [evidence]
-suggests:
-  [operational-boundaries, competitive-analysis, reflexion-loop, eval-harness]
+suggests: [operational-boundaries, reflexion-loop, eval-harness]
 policies:
   - user-sovereignty
   - diagnosis-first

@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-21T06:11:41.384Z",
+  "generatedAt": "2026-12-21T06:12:20.378Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -129,22 +129,6 @@
       "emits": [],
       "surface": "public",
       "cost": "~1100 tokens"
-    },
-    {
-      "name": "competitive-analysis",
-      "phase": "intent",
-      "kind": "skill",
-      "domain": "eng",
-      "ownership": {
-        "drive": "human-ai",
-        "approve": "human"
-      },
-      "targets": ["local", "api", "subscription"],
-      "minModelClass": "small",
-      "consumes": ["intent-brief"],
-      "emits": ["intent-brief"],
-      "surface": "public",
-      "cost": "~1150 tokens"
     },
     {
       "name": "daily-standup",
@@ -857,31 +841,6 @@
       "type": "suggests"
     },
     {
-      "from": "competitive-analysis",
-      "to": "reflexion-loop",
-      "type": "requires"
-    },
-    {
-      "from": "competitive-analysis",
-      "to": "feature-design-assistant",
-      "type": "suggests"
-    },
-    {
-      "from": "competitive-analysis",
-      "to": "solutioning-facilitator",
-      "type": "suggests"
-    },
-    {
-      "from": "competitive-analysis",
-      "to": "planning-expert",
-      "type": "suggests"
-    },
-    {
-      "from": "competitive-analysis",
-      "to": "vertical-slice-decomposer",
-      "type": "suggests"
-    },
-    {
       "from": "design-system-review",
       "to": "accessibility-auditor",
       "type": "requires"
@@ -1399,11 +1358,6 @@
     {
       "from": "retro",
       "to": "operational-boundaries",
-      "type": "suggests"
-    },
-    {
-      "from": "retro",
-      "to": "competitive-analysis",
       "type": "suggests"
     },
     {

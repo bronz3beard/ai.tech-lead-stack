@@ -2,7 +2,7 @@
 
 [← Back to the README](../README.md)
 
-There are 58 workflows available across three domains. `--ide claude-code`
+There are 56 workflows available across three domains. `--ide claude-code`
 installs all three by default (narrow it with `--domains`). The Cursor and
 Continue adapters still cover `.agents/workflows/` only, so for those clients
 the `pm-` and `hr-` suites must be copy-pasted or registered manually.
@@ -19,7 +19,6 @@ the `pm-` and `hr-` suites must be copy-pasted or registered manually.
 | **changelog**                           | Generate Changelog                                                                          |
 | **clean-code-audit**                    | Clean Code Audit                                                                            |
 | **code-review**                         | Pre-PR Quality Gatekeeper Code Review                                                       |
-| **competitive-analysis**                | Port of the blog's /competitive-analysis - compare this stack against external sources.     |
 | **design-requirements-to-architecture** | Feature Design Assistant                                                                    |
 | **design-system-review**                | AI-augmented design review with a 2-iteration guard.                                        |
 | **dev-team**                            | The flagship orchestration workflow for an agentic dev team                                 |
@@ -34,7 +33,6 @@ the `pm-` and `hr-` suites must be copy-pasted or registered manually.
 | **plan**                                | Implementation & Bug Planning                                                               |
 | **plan-quick**                          | Ultra-lean strategic planning.                                                              |
 | **pr-automator**                        | PR Automator (with Mandatory UI Verification & Draft Mode)                                  |
-| **pr-design-review-init**               | Start an AI-powered design review from an existing GitHub PR URL.                           |
 | **project-resume**                      | Restore a project after a new session or model switch, from records not memory              |
 | **project-status**                      | Report project status from the continuity record and the real repository (read-only)        |
 | **qa-handover**                         | Generate a QA handover + universal smoke-test criteria document and deliver it to ClickUp   |
