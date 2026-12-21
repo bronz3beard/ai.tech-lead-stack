@@ -598,7 +598,6 @@
     },
     "docs/local-model-fit.md": {
       "get_skill": "until SC-9a and SC-9b: the tool is get_skills",
-      "dummy-skill": "until SC-4a-1: the skill is removed",
       "mission-architect": "until SC-4b-1d: the skill is removed"
     },
     "docs/mcp-proxy-setup.md": {
@@ -616,14 +615,11 @@
     },
     "docs/skill-readiness.md": {
       "get_skill": "until SC-9a and SC-9b: the tool is get_skills",
-      "dummy-skill": "until SC-4a-1: the skill is removed",
       "verification-auditor": "until SC-4b-1d: the skill is removed",
       "agent-optimizer": "until SC-4a-2: the skill is removed",
       "antigravity/knowledge": "until SC-18a-1c: items live in the new store"
     },
     "docs/skills.md": {
-      "dummy-skill": "until SC-4a-1: the skill is removed",
-      "capacity-planner": "until SC-4a-1: the skill is removed",
       "mission-architect": "until SC-4b-1d: the skill is removed",
       "verification-auditor": "until SC-4b-1d: the skill is removed",
       "agent-optimizer": "until SC-4a-2: the skill is removed",

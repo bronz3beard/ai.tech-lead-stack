@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-21T02:18:06.612Z",
+  "generatedAt": "2026-12-21T06:11:09.145Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -11,18 +11,10 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "small",
-      "consumes": [
-        "diff"
-      ],
-      "emits": [
-        "review-report"
-      ],
+      "consumes": ["diff"],
+      "emits": ["review-report"],
       "surface": "public",
       "cost": "~1000 tokens"
     },
@@ -35,11 +27,7 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "small",
       "consumes": [],
       "emits": [],
@@ -55,16 +43,10 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "mid",
       "consumes": [],
-      "emits": [
-        "evidence"
-      ],
+      "emits": ["evidence"],
       "surface": "public",
       "cost": "~3200 tokens"
     },
@@ -77,18 +59,10 @@
         "drive": "human",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "mid",
-      "consumes": [
-        "intent-brief"
-      ],
-      "emits": [
-        "intent-brief"
-      ],
+      "consumes": ["intent-brief"],
+      "emits": ["intent-brief"],
       "surface": "public",
       "cost": "~5500 tokens"
     },
@@ -101,44 +75,12 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "small",
-      "consumes": [
-        "intent-brief"
-      ],
-      "emits": [
-        "intent-brief"
-      ],
+      "consumes": ["intent-brief"],
+      "emits": ["intent-brief"],
       "surface": "public",
       "cost": "~3050 tokens"
-    },
-    {
-      "name": "capacity-planner",
-      "phase": "scale",
-      "kind": "skill",
-      "domain": "eng",
-      "ownership": {
-        "drive": "human-ai",
-        "approve": "human"
-      },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
-      "minModelClass": "small",
-      "consumes": [
-        "release"
-      ],
-      "emits": [
-        "review-report"
-      ],
-      "surface": "public",
-      "cost": "~400 tokens"
     },
     {
       "name": "changelog-generator",
@@ -149,18 +91,10 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "small",
-      "consumes": [
-        "review-report"
-      ],
-      "emits": [
-        "release"
-      ],
+      "consumes": ["review-report"],
+      "emits": ["release"],
       "surface": "public",
       "cost": "~1050 tokens"
     },
@@ -173,18 +107,10 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "small",
-      "consumes": [
-        "plan"
-      ],
-      "emits": [
-        "diff"
-      ],
+      "consumes": ["plan"],
+      "emits": ["diff"],
       "surface": "public",
       "cost": "~1350 tokens"
     },
@@ -197,18 +123,10 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "small",
-      "consumes": [
-        "diff"
-      ],
-      "emits": [
-        "review-report"
-      ],
+      "consumes": ["diff"],
+      "emits": ["review-report"],
       "surface": "public",
       "cost": "~950 tokens"
     },
@@ -221,11 +139,7 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "small",
       "consumes": [],
       "emits": [],
@@ -241,18 +155,10 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "small",
-      "consumes": [
-        "intent-brief"
-      ],
-      "emits": [
-        "intent-brief"
-      ],
+      "consumes": ["intent-brief"],
+      "emits": ["intent-brief"],
       "surface": "public",
       "cost": "~1150 tokens"
     },
@@ -265,18 +171,10 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "small",
-      "consumes": [
-        "review-report"
-      ],
-      "emits": [
-        "release"
-      ],
+      "consumes": ["review-report"],
+      "emits": ["release"],
       "surface": "public",
       "cost": "~1000 tokens"
     },
@@ -289,18 +187,10 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "mid",
-      "consumes": [
-        "diff"
-      ],
-      "emits": [
-        "review-report"
-      ],
+      "consumes": ["diff"],
+      "emits": ["review-report"],
       "surface": "public",
       "cost": "~3400 tokens"
     },
@@ -313,16 +203,10 @@
         "drive": "ai",
         "approve": "human"
       },
-      "targets": [
-        "local"
-      ],
+      "targets": ["local"],
       "minModelClass": "small",
-      "consumes": [
-        "plan"
-      ],
-      "emits": [
-        "diff"
-      ],
+      "consumes": ["plan"],
+      "emits": ["diff"],
       "surface": "public",
       "cost": "~530 tokens"
     },
@@ -334,17 +218,10 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "api",
-        "subscription"
-      ],
+      "targets": ["api", "subscription"],
       "minModelClass": "large",
-      "consumes": [
-        "plan"
-      ],
-      "emits": [
-        "diff"
-      ],
+      "consumes": ["plan"],
+      "emits": ["diff"],
       "surface": "public",
       "cost": "~3500 tokens"
     },
@@ -356,17 +233,10 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "api",
-        "subscription"
-      ],
+      "targets": ["api", "subscription"],
       "minModelClass": "large",
-      "consumes": [
-        "plan"
-      ],
-      "emits": [
-        "diff"
-      ],
+      "consumes": ["plan"],
+      "emits": ["diff"],
       "surface": "public",
       "cost": "~4600 tokens"
     },
@@ -378,39 +248,12 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "api",
-        "subscription"
-      ],
+      "targets": ["api", "subscription"],
       "minModelClass": "large",
-      "consumes": [
-        "plan"
-      ],
-      "emits": [
-        "diff"
-      ],
+      "consumes": ["plan"],
+      "emits": ["diff"],
       "surface": "public",
       "cost": "~3700 tokens"
-    },
-    {
-      "name": "Dummy Skill",
-      "phase": "build",
-      "kind": "skill",
-      "domain": "shared",
-      "ownership": {
-        "drive": "human-ai",
-        "approve": "human"
-      },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
-      "minModelClass": "small",
-      "consumes": [],
-      "emits": [],
-      "surface": "internal",
-      "cost": "~200 tokens"
     },
     {
       "name": "eval-harness",
@@ -421,11 +264,7 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "small",
       "consumes": [],
       "emits": [],
@@ -441,18 +280,10 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "small",
-      "consumes": [
-        "intent-brief"
-      ],
-      "emits": [
-        "intent-brief"
-      ],
+      "consumes": ["intent-brief"],
+      "emits": ["intent-brief"],
       "surface": "public",
       "cost": "~1300 tokens"
     },
@@ -464,11 +295,7 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "large",
       "consumes": [],
       "emits": [],
@@ -485,17 +312,9 @@
         "approve": "human",
         "escalate": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "mid",
-      "consumes": [
-        "plan",
-        "evidence",
-        "diff"
-      ],
+      "consumes": ["plan", "evidence", "diff"],
       "emits": [],
       "surface": "public",
       "cost": "~1650 tokens"
@@ -510,16 +329,9 @@
         "approve": "human",
         "escalate": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "mid",
-      "consumes": [
-        "plan",
-        "evidence"
-      ],
+      "consumes": ["plan", "evidence"],
       "emits": [],
       "surface": "public",
       "cost": "~1500 tokens"
@@ -533,11 +345,7 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "small",
       "consumes": [],
       "emits": [],
@@ -552,11 +360,7 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "large",
       "consumes": [],
       "emits": [],
@@ -571,11 +375,7 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "large",
       "consumes": [],
       "emits": [],
@@ -591,11 +391,7 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "small",
       "consumes": [],
       "emits": [],
@@ -611,19 +407,10 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "large",
-      "consumes": [
-        "spec",
-        "slice-set"
-      ],
-      "emits": [
-        "plan"
-      ],
+      "consumes": ["spec", "slice-set"],
+      "emits": ["plan"],
       "surface": "public",
       "cost": "~6950 tokens"
     },
@@ -636,19 +423,10 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "mid",
-      "consumes": [
-        "spec",
-        "slice-set"
-      ],
-      "emits": [
-        "plan"
-      ],
+      "consumes": ["spec", "slice-set"],
+      "emits": ["plan"],
       "surface": "public",
       "cost": "~2300 tokens"
     },
@@ -661,18 +439,10 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "mid",
-      "consumes": [
-        "review-report"
-      ],
-      "emits": [
-        "release"
-      ],
+      "consumes": ["review-report"],
+      "emits": ["release"],
       "surface": "public",
       "cost": "~6650 tokens"
     },
@@ -685,18 +455,10 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "small",
-      "consumes": [
-        "intent-brief"
-      ],
-      "emits": [
-        "intent-brief"
-      ],
+      "consumes": ["intent-brief"],
+      "emits": ["intent-brief"],
       "surface": "public",
       "cost": "~1218 tokens"
     },
@@ -710,16 +472,9 @@
         "approve": "human",
         "escalate": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "mid",
-      "consumes": [
-        "plan",
-        "evidence"
-      ],
+      "consumes": ["plan", "evidence"],
       "emits": [],
       "surface": "public",
       "cost": "~1700 tokens"
@@ -734,16 +489,9 @@
         "approve": "human",
         "escalate": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "small",
-      "consumes": [
-        "plan",
-        "evidence"
-      ],
+      "consumes": ["plan", "evidence"],
       "emits": [],
       "surface": "public",
       "cost": "~1500 tokens"
@@ -757,18 +505,10 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "mid",
-      "consumes": [
-        "review-report"
-      ],
-      "emits": [
-        "release"
-      ],
+      "consumes": ["review-report"],
+      "emits": ["release"],
       "surface": "public",
       "cost": "~2100 tokens"
     },
@@ -781,18 +521,10 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "api",
-        "subscription"
-      ],
+      "targets": ["api", "subscription"],
       "minModelClass": "small",
-      "consumes": [
-        "spec",
-        "slice-set"
-      ],
-      "emits": [
-        "plan"
-      ],
+      "consumes": ["spec", "slice-set"],
+      "emits": ["plan"],
       "surface": "public",
       "cost": "~1500 tokens"
     },
@@ -805,17 +537,10 @@
         "drive": "ai",
         "approve": "human"
       },
-      "targets": [
-        "local"
-      ],
+      "targets": ["local"],
       "minModelClass": "small",
-      "consumes": [
-        "spec",
-        "slice-set"
-      ],
-      "emits": [
-        "plan"
-      ],
+      "consumes": ["spec", "slice-set"],
+      "emits": ["plan"],
       "surface": "public",
       "cost": "~400 tokens"
     },
@@ -828,18 +553,10 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "api",
-        "subscription"
-      ],
+      "targets": ["api", "subscription"],
       "minModelClass": "small",
-      "consumes": [
-        "spec",
-        "slice-set"
-      ],
-      "emits": [
-        "plan"
-      ],
+      "consumes": ["spec", "slice-set"],
+      "emits": ["plan"],
       "surface": "public",
       "cost": "~2900 tokens"
     },
@@ -852,18 +569,10 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "api",
-        "subscription"
-      ],
+      "targets": ["api", "subscription"],
       "minModelClass": "small",
-      "consumes": [
-        "spec",
-        "slice-set"
-      ],
-      "emits": [
-        "plan"
-      ],
+      "consumes": ["spec", "slice-set"],
+      "emits": ["plan"],
       "surface": "public",
       "cost": "~2200 tokens"
     },
@@ -876,18 +585,10 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "small",
-      "consumes": [
-        "plan"
-      ],
-      "emits": [
-        "diff"
-      ],
+      "consumes": ["plan"],
+      "emits": ["diff"],
       "surface": "public",
       "cost": "~950 tokens"
     },
@@ -900,15 +601,9 @@
         "drive": "human",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "small",
-      "consumes": [
-        "evidence"
-      ],
+      "consumes": ["evidence"],
       "emits": [],
       "surface": "public",
       "cost": "~1429 tokens"
@@ -922,18 +617,10 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "small",
-      "consumes": [
-        "diff"
-      ],
-      "emits": [
-        "review-report"
-      ],
+      "consumes": ["diff"],
+      "emits": ["review-report"],
       "surface": "public",
       "cost": "~900 tokens"
     },
@@ -946,18 +633,10 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "mid",
-      "consumes": [
-        "intent-brief"
-      ],
-      "emits": [
-        "intent-brief"
-      ],
+      "consumes": ["intent-brief"],
+      "emits": ["intent-brief"],
       "surface": "public",
       "cost": "~2400 tokens"
     },
@@ -970,18 +649,10 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "mid",
-      "consumes": [
-        "intent-brief"
-      ],
-      "emits": [
-        "intent-brief"
-      ],
+      "consumes": ["intent-brief"],
+      "emits": ["intent-brief"],
       "surface": "public",
       "cost": "~2650 tokens"
     },
@@ -994,18 +665,10 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "mid",
-      "consumes": [
-        "intent-brief"
-      ],
-      "emits": [
-        "spec"
-      ],
+      "consumes": ["intent-brief"],
+      "emits": ["spec"],
       "surface": "public",
       "cost": "~4200 tokens"
     },
@@ -1018,11 +681,7 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "small",
       "consumes": [],
       "emits": [],
@@ -1038,11 +697,7 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "small",
       "consumes": [],
       "emits": [],
@@ -1058,18 +713,10 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "small",
-      "consumes": [
-        "intent-brief"
-      ],
-      "emits": [
-        "spec"
-      ],
+      "consumes": ["intent-brief"],
+      "emits": ["spec"],
       "surface": "public",
       "cost": "~650 tokens"
     },
@@ -1082,11 +729,7 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "small",
       "consumes": [],
       "emits": [],
@@ -1102,18 +745,10 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "small",
-      "consumes": [
-        "diff"
-      ],
-      "emits": [
-        "review-report"
-      ],
+      "consumes": ["diff"],
+      "emits": ["review-report"],
       "surface": "internal",
       "cost": "~1000 tokens"
     },
@@ -1126,18 +761,10 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "large",
-      "consumes": [
-        "spec"
-      ],
-      "emits": [
-        "slice-set"
-      ],
+      "consumes": ["spec"],
+      "emits": ["slice-set"],
       "surface": "public",
       "cost": "~5650 tokens"
     },
@@ -1150,11 +777,7 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "small",
       "consumes": [],
       "emits": [],
@@ -1170,11 +793,7 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "small",
       "consumes": [],
       "emits": [],
@@ -1190,18 +809,10 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": [
-        "local",
-        "api",
-        "subscription"
-      ],
+      "targets": ["local", "api", "subscription"],
       "minModelClass": "mid",
-      "consumes": [
-        "review-report"
-      ],
-      "emits": [
-        "release"
-      ],
+      "consumes": ["review-report"],
+      "emits": ["release"],
       "surface": "public",
       "cost": "~2400 tokens"
     }
@@ -2006,79 +1617,43 @@
   "artifactFlow": [
     {
       "type": "intent-brief",
-      "emittedBy": [
-        "intent"
-      ],
-      "consumedBy": [
-        "intent",
-        "specify"
-      ]
+      "emittedBy": ["intent"],
+      "consumedBy": ["intent", "specify"]
     },
     {
       "type": "spec",
-      "emittedBy": [
-        "specify"
-      ],
-      "consumedBy": [
-        "plan"
-      ]
+      "emittedBy": ["specify"],
+      "consumedBy": ["plan"]
     },
     {
       "type": "plan",
-      "emittedBy": [
-        "plan"
-      ],
-      "consumedBy": [
-        "build",
-        "maintain"
-      ]
+      "emittedBy": ["plan"],
+      "consumedBy": ["build", "maintain"]
     },
     {
       "type": "slice-set",
-      "emittedBy": [
-        "plan"
-      ],
-      "consumedBy": [
-        "plan"
-      ]
+      "emittedBy": ["plan"],
+      "consumedBy": ["plan"]
     },
     {
       "type": "diff",
-      "emittedBy": [
-        "build"
-      ],
-      "consumedBy": [
-        "maintain",
-        "review"
-      ]
+      "emittedBy": ["build"],
+      "consumedBy": ["maintain", "review"]
     },
     {
       "type": "evidence",
-      "emittedBy": [
-        "scale"
-      ],
-      "consumedBy": [
-        "maintain"
-      ]
+      "emittedBy": ["scale"],
+      "consumedBy": ["maintain"]
     },
     {
       "type": "review-report",
-      "emittedBy": [
-        "review",
-        "scale"
-      ],
-      "consumedBy": [
-        "deploy"
-      ]
+      "emittedBy": ["review"],
+      "consumedBy": ["deploy"]
     },
     {
       "type": "release",
-      "emittedBy": [
-        "deploy"
-      ],
-      "consumedBy": [
-        "scale"
-      ]
+      "emittedBy": ["deploy"],
+      "consumedBy": []
     }
   ]
 }

@@ -107,7 +107,7 @@ describe('hook guards on the generated skill graph', () => {
       expect(
         (
           await hooks.evaluateHooks('get_skill', {
-            skillName: 'capacity-planner',
+            skillName: 'ai-impact-baseline',
             reason: REASON,
           })
         ).allowed

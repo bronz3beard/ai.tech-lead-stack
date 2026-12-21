@@ -509,9 +509,9 @@ type SurfaceEntry = {
   name: string;
   /**
    * The identifier `get_skills` actually accepts. `readSkill()` resolves by
-   * FILENAME, while `skill` is the frontmatter `name` and is not always a
-   * filename (dummy-skill declares `name: Dummy Skill`), so launcher names must
-   * be resolved through this field rather than through `skill`.
+   * FILENAME, while `skill` is the frontmatter `name` and need not be a
+   * filename, so launcher names must be resolved through this field rather
+   * than through `skill`.
    */
   fetchName: string;
   skill: string;
