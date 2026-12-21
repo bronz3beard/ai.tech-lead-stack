@@ -47,6 +47,9 @@ listed file no longer has it: delete the entry when you clean the file.
 - **`repo-owner-literals`**: outside the web app, the changelog, the design
   records and the lock file, no file may name an outside project, a person or a
   personal home folder, and no launcher may fix one model vendor.
+- **`docs-terms`**: the docs (not the design and decision records) may not keep
+  a term the toolbox has retired: a renamed tool, a replaced flag, a removed
+  skill or a gateway's name.
 
 ## Pro-Tip: The "Profile Locked" Error
 
