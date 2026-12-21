@@ -46,3 +46,4 @@
 - [morluto/rea](https://github.com/morluto/rea)
 - [pbakaus/impeccable](https://github.com/pbakaus/impeccable)
 - [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail)
+- [ai-evals-course/evals-skills](https://github.com/ai-evals-course/evals-skills)
