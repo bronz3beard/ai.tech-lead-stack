@@ -38,6 +38,32 @@ function createMockRunner(
 }
 
 describe('engine v2', () => {
+  describe('a cost limit with a model that has no price', () => {
+    const unpriced = () => ({
+      ...createMockRunner(),
+      unpricedRoleModels: () => ['mistral/x', 'groq/y'],
+    });
+    const refusal =
+      'The cost limit cannot be kept: no price is known for mistral/x, groq/y. Remove the cost limit, or use models that have a price.';
+
+    it('refuses to start, before any model is called', async () => {
+      const runner = unpriced();
+      const cfg: ReflexionConfig = { brief: 't', budget: { maxCostUsd: 1 } };
+
+      await expect(runReflexion(runner, cfg)).rejects.toThrow(refusal);
+      await expect(
+        resumeReflexion(runner, {} as ReflexionStateV2, {} as Answers, cfg)
+      ).rejects.toThrow(refusal);
+      expect(runner.generate).not.toHaveBeenCalled();
+    });
+
+    it('runs when there is no cost limit', async () => {
+      const cfg: ReflexionConfig = { brief: 't', mode: 'auto' };
+
+      expect((await runReflexion(unpriced(), cfg)).stopReason).toBe('passed');
+    });
+  });
+
   it('legacy auto mode works like v1', async () => {
     const runner = createMockRunner();
     const cfg: ReflexionConfig = { brief: 'test', mode: 'auto' };

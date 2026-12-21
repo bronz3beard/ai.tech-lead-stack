@@ -82,6 +82,20 @@ const FAMILY_FALLBACK: Array<[RegExp, string]> = [
   [/^claude-.*haiku/i, 'claude-haiku-4-5'],
 ];
 
+/**
+ * A cost limit can only be kept when every model has a price. Throws, before
+ * any model is called, when a limit is set and `unpriced` names a model.
+ */
+export function assertCostLimitUsable(
+  maxCostUsd: number | undefined,
+  unpriced: string[] = []
+): void {
+  if (!maxCostUsd || unpriced.length === 0) return;
+  throw new Error(
+    `The cost limit cannot be kept: no price is known for ${unpriced.join(', ')}. Remove the cost limit, or use models that have a price.`
+  );
+}
+
 export function priceFor(
   modelId: string
 ): { price: ModelPrice; exact: boolean } | undefined {

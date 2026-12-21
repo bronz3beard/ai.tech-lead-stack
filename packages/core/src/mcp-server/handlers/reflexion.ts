@@ -3,6 +3,7 @@ import {
   resumeReflexion,
   runReflexion,
 } from '../../lib/ai/reflexion/engine.js';
+import { assertCostLimitUsable } from '../../lib/ai/reflexion/pricing.js';
 import { runnerFromEnv } from '../../lib/ai/reflexion/providers-env.js';
 import { FileStateStore } from '../../lib/ai/reflexion/state-store.js';
 import {
@@ -188,6 +189,8 @@ export class ReflexionHandlers {
 
     try {
       const runner = runnerFromEnv();
+      // Checked here too: the run below is not awaited, so its error is not returned.
+      assertCostLimitUsable(budget?.maxCostUsd, runner.unpricedRoleModels?.());
       const projectName =
         typeof args.projectName === 'string' ? args.projectName : undefined;
       const stateStore = new FileStateStore('.reflexion-out');

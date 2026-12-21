@@ -77,6 +77,21 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
     expect(callResult.models.creator).toBe('claude-opus-4-6');
   });
 
+  it('refuses a cost limit when a model has no price, and starts nothing', async () => {
+    process.env.MODEL_PLANNER = 'mistral/x';
+    process.env.MISTRAL_BASE_URL = 'http://mistral.example/v1';
+    process.env.MISTRAL_API_KEY = 'test-key';
+
+    const res = await newHandlers().handleReflexionLoop({
+      brief: 'Implement a new feature in the codebase',
+      budget: { maxCostUsd: 1 },
+    });
+
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toContain('no price is known for mistral/x');
+    expect(runReflexion).not.toHaveBeenCalled();
+  });
+
   it('labels each step with the project name it was given', async () => {
     const step: StepEvent = { phase: 'generate', revision: 1 };
     (runReflexion as jest.Mock).mockImplementationOnce(

@@ -55,8 +55,11 @@ OpenAI-compatible API, written as `vendor/model`. How to set one up is in
   accept that. The loop never swaps in another critic for you.
 - **Its cost.** The toolbox has no price for a model it does not know. The loop
   warns once that the model's cost is unknown and leaves its calls out of the
-  cost total; it never counts them as $0. A cost limit
-  (`REFLEXION_MAX_COST_USD`) cannot see that spending.
+  cost total; it never counts them as $0. A cost limit cannot see that spending,
+  so a run with a cost limit (`--max-cost-usd` on the command, or
+  `budget.maxCostUsd` in the `reflexion_loop` tool) is refused at the start when
+  its planner, critic or adjudicator has no price. The message names the models.
+  Remove the limit, or use models that have a price.
 
 **Spare models.** When a model's API fails outright (a bad key, no quota left,
 an outage), the loop tries once more with a spare model and marks the run as

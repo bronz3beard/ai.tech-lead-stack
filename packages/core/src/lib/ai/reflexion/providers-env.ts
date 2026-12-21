@@ -429,6 +429,10 @@ export function buildRunner(
         throw error;
       }
     },
+    unpricedRoleModels() {
+      const roles = [models.creator, models.critic, models.adjudicator];
+      return [...new Set(roles)].filter((id) => !PRICE_PER_MTOK[id]);
+    },
     getUsage() {
       return {
         tokens: accumulatedTokens,

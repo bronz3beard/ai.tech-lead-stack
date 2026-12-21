@@ -67,6 +67,17 @@ describe('providers v2', () => {
     spy.mockRestore();
   });
 
+  it('names the role models it has no price for', () => {
+    const mockModel = {} as aiModule.LanguageModel;
+    const runner = buildRunner(mockModel, mockModel, mockModel, {
+      creator: 'mistral/x',
+      critic: 'claude-sonnet-4-6',
+      adjudicator: 'groq/z',
+    });
+
+    expect(runner.unpricedRoleModels?.()).toEqual(['mistral/x', 'groq/z']);
+  });
+
   it('reports an unpriced model as an unknown cost, never as a cost of 0', async () => {
     const reply = {
       text: 'text',

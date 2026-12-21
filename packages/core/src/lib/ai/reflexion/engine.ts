@@ -26,6 +26,7 @@ import { type Tier, deriveLoopParams } from '../tier-policy';
 import { nextModelUp, shouldEscalate } from '../routing-policy';
 import { pruneStackContext } from '../context-pruning';
 import { providerOf } from '../model-registry';
+import { assertCostLimitUsable } from './pricing';
 
 /**
  * The Reflexion loop itself — pure orchestration, no I/O and no SDK imports.
@@ -58,6 +59,8 @@ export interface ReflexionRunner {
   /** The resolved model ids, for display/telemetry. */
   models: { creator: string; critic: string; adjudicator: string };
   wasDegraded(): boolean;
+  /** The role models with no known price; a cost limit cannot be kept for them. */
+  unpricedRoleModels?(): string[];
   escalatePlanner?(newModelId: string): void;
 }
 
@@ -199,6 +202,7 @@ export async function runReflexion(
   onStep?: (e: StepEvent) => void,
   existingState?: ReflexionStateV2
 ): Promise<ReflexionResult> {
+  assertCostLimitUsable(cfg.budget?.maxCostUsd, runner.unpricedRoleModels?.());
   const startTime = Date.now();
   const runId = existingState?.runId || cfg.runId || newRunId();
   const mode = cfg.mode ?? 'interview';
@@ -626,6 +630,7 @@ export async function resumeReflexion(
   cfg: ReflexionConfig,
   onStep?: (e: StepEvent) => void
 ): Promise<ReflexionResult> {
+  assertCostLimitUsable(cfg.budget?.maxCostUsd, runner.unpricedRoleModels?.());
   const startTime = Date.now();
   onStep?.({ phase: 'resume', recommendation: answers.directive || 'refine' });
 
