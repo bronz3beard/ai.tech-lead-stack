@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-21T06:12:59.797Z",
+  "generatedAt": "2026-12-21T06:13:03.820Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -479,7 +479,7 @@
       "consumes": ["spec", "slice-set"],
       "emits": ["plan"],
       "surface": "public",
-      "cost": "~2050 tokens"
+      "cost": "~2100 tokens"
     },
     {
       "name": "reflexion-loop-local",
@@ -511,7 +511,7 @@
       "consumes": ["spec", "slice-set"],
       "emits": ["plan"],
       "surface": "public",
-      "cost": "~3350 tokens"
+      "cost": "~3400 tokens"
     },
     {
       "name": "reflexion-loop-sub-pro",
@@ -527,7 +527,7 @@
       "consumes": ["spec", "slice-set"],
       "emits": ["plan"],
       "surface": "public",
-      "cost": "~2600 tokens"
+      "cost": "~2650 tokens"
     },
     {
       "name": "regression-bug-fix",

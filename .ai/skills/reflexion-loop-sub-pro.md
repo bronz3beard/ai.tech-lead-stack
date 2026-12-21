@@ -4,7 +4,7 @@ description: >
   [LOOP · SUB-PRO · NO API KEYS · CROSS-MODEL VERIFY] $20/mo tier
   context-isolated loop. Single-pass cross-model plan check enforcing Mode B
   quota handling and mandatory disclosure without requiring API keys.
-cost: ~2600 tokens
+cost: ~2650 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Plan & Harden
@@ -60,7 +60,8 @@ policies:
 
 ## Run order
 
-The whole run in short, in order. "Phase 0B" is what follows loading this skill.
+The whole run in short, in order. Phase 0 is loading this skill, which is done;
+the steps below come after it, the Pre-Flight Model Contract before Phase 0B.
 The other sections set out each step.
 
 1. **Pre-Flight Model Contract**: Print model assignments and isolation levels

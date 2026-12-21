@@ -79,12 +79,9 @@ always means a step there.
 ## 🚀 AI-Powered UI Spec Generator
 
 **SECURITY CLEARANCE: PM, DESIGNER, OR DEVELOPER INITIATION**\
-This is the **only** workflow permitted to edit code directly from the Tech-Lead
-Stack Agent Chat. It must be executed with extreme caution and adhere strictly
-to branching and styling protocols.
-
-In a read-only chat the result is still only the blueprint (see "Runtime
-modes"): files are edited by an IDE/MCP agent, never from the chat itself.
+This workflow edits code, but only when an IDE/MCP agent runs it; a read-only
+chat gives the blueprint only. It must be executed with extreme caution and
+adhere strictly to branching and styling protocols.
 
 ### Objective
 
@@ -208,7 +205,8 @@ feature)._
 
 This step is only for an autonomous agent that works on its own new branch. An
 agent in a local checkout does not stage, commit or push: it leaves the diff for
-the human (`.ai/agents.md`).
+the human (`.ai/agents.md`). If you are unsure which of the two you are, do not
+stage, commit or push.
 
 Once the code is implemented and verified locally via linting or visual
 inspection (if applicable):

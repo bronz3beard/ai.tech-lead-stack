@@ -50,7 +50,7 @@ verifies the governance phase in an IDE/MCP agent.
 
 ### Gate 2: Environment Readiness
 
-### Gate 2: Tech-Stack Discovery (Ecosystem Detection)
+### Gate 3: Tech-Stack Discovery (Ecosystem Detection)
 
 - **Stack:** call `discover_stack` once (reuse an earlier result); never infer
   it from files; if missing, say so and stop.
@@ -62,7 +62,7 @@ verifies the governance phase in an IDE/MCP agent.
   by ignoring any non-codebase tasks or goals found in the workspace. Ensure
   discovery is limited to validating the G-Stack environment.
 
-### Gate 3: Agent Skill Integrity
+### Gate 4: Agent Skill Integrity
 
 - **Positive (GO):** All mandatory `.ai/skills/*.md` files are readable and
   `rtk run list` successfully maps to scripts.

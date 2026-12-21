@@ -148,8 +148,7 @@
     },
     ".agents/workflows/ui-spec-generator.md": {
       "/chat": "until SC-8a: launchers become generated stubs",
-      "Chat UI": "until SC-8a: launchers become generated stubs",
-      "Agent Chat": "until SC-8a: launchers become generated stubs"
+      "Chat UI": "until SC-8a: launchers become generated stubs"
     },
     ".agents/workflows/verify-changes.md": {
       "/chat": "until SC-8a: launchers become generated stubs",
@@ -317,9 +316,6 @@
     ".ai/skills/technical-debt-auditor.md": {
       "/chat": "until SC-5: web-app text leaves the skills",
       "Chat UI": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/skills/ui-spec-generator.md": {
-      "Agent Chat": "until SC-5: web-app text leaves the skills"
     },
     ".ai/skills/vertical-slice-decomposer.md": {
       "Chat UI": "until SC-5: web-app text leaves the skills"

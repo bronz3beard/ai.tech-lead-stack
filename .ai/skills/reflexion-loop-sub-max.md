@@ -6,7 +6,7 @@ description: >
   (L0-L3) and exhaustion limits without losing work, delivering cross-model
   verified plans without requiring API keys. (Note: The stated token cost is per
   loop/run).
-cost: ~3350 tokens
+cost: ~3400 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Plan & Harden
@@ -52,7 +52,8 @@ policies:
 
 ## Run order
 
-The whole run in short, in order. "Phase 0B" is what follows loading this skill.
+The whole run in short, in order. Phase 0 is loading this skill, which is done;
+the steps below come after it, the Pre-Flight Model Contract before Phase 0B.
 The other sections set out each step.
 
 1. **Pre-Flight Model Contract**: Formulate and print generator and critic model
@@ -81,10 +82,10 @@ The other sections set out each step.
 6. **On approval**, hand `.loop-out/<runId>/plan.md` forward to the build step:
    a dev-team tier, or the implementing agent. The plan only goes forward.
 
-## Pre-Flight Model Contract (MANDATORY BEFORE PHASE 0)
+## Pre-Flight Model Contract (MANDATORY BEFORE PHASE 0B)
 
 Read active models from the agent harness at runtime. Formulate and print the
-Pre-Flight Model Contract before Phase 0:
+Pre-Flight Model Contract before Phase 0B:
 
 | Role               | Model class assigned          | Isolation vs writer | Continuity Fallback      |
 | ------------------ | ----------------------------- | ------------------- | ------------------------ |

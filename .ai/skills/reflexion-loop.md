@@ -9,7 +9,7 @@ description: >
   real two-model loop via `rtk run reflexion-loop` or the `reflexion_loop` MCP
   tool. Use when you want a plan hardened by an independent critic before
   committing engineering time. (Note: The stated token cost is per loop/run).
-cost: ~2050 tokens
+cost: ~2100 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Plan & Harden
@@ -61,10 +61,10 @@ the loop phase in an IDE/MCP agent.
 
 ## Two surfaces, two behaviours (read this)
 
-| Surface                                           | Behaviour                                                                                                   | Code changes?                                      | Telemetry                           |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------- |
-| **Website page + chat**                           | **Read-only / advisory.** Runs the full loop, then returns a reviewed plan **and a copy-paste IDE prompt**. | **Never.** Output is a prompt you carry to an IDE. | n/a                                 |
-| **MCP tool + Antigravity workflow** (in your IDE) | **Developer path.** Same loop; the IDE agent then **implements** the reviewed plan.                         | **Yes** — the agent edits code from the plan.      | Sent to the dashboard's events API. |
+| Surface                                           | Behaviour                                                                                                   | Code changes?                                      | Telemetry                                                                         |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------- |
+| **Website page + chat**                           | **Read-only / advisory.** Runs the full loop, then returns a reviewed plan **and a copy-paste IDE prompt**. | **Never.** Output is a prompt you carry to an IDE. | n/a                                                                               |
+| **MCP tool + Antigravity workflow** (in your IDE) | **Developer path.** Same loop; the IDE agent then **implements** the reviewed plan.                         | **Yes** — the agent edits code from the plan.      | Sent to the dashboard's events API, only when its URL and an agent token are set. |
 
 Same engine, same loop. The only difference is what happens _after_ the loop:
 the web/chat surface hands you a prompt; the IDE surface proceeds to build.
@@ -121,8 +121,9 @@ The other sections set out each step.
 
 > [!NOTE] **This is the developer path.** Running here (IDE + MCP) means the
 > agent may go on to **change code** from the reviewed plan, and the run is
-> **sent to the dashboard's events API**. The website/chat version is read-only
-> and only ever returns a plan + an IDE prompt — it never edits code.
+> **sent to the dashboard's events API**, but only when the dashboard URL and an
+> agent token are set. The website/chat version is read-only and only ever
+> returns a plan + an IDE prompt — it never edits code.
 
 ## What it does
 
