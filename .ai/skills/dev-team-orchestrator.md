@@ -24,13 +24,13 @@ suggests:
   [
     accessibility-auditor,
     ask,
+    clean-code,
     code-review-checklist,
     dev-team-sub-max,
     dev-team-sub-pro,
     feature-design-assistant,
-    mission-architect,
     planning-expert,
-    verification-auditor,
+    security-audit,
     vertical-slice-decomposer,
     visual-verifier,
     retro,
@@ -128,7 +128,7 @@ Total score → size → crew preset:
 | S    | 2–3   | Developer + Reviewer                          | 1              | reviewer gate                        |
 | M    | 4–5   | Planner + Developer + Reviewer                | 1–2            | plan gate + review gate              |
 | L    | 6–8   | PM-analyst + Planner + Dev ×N + Reviewer + QA | 2–3            | reflexion-hardened plan recommended  |
-| XL   | 9–10  | mission-architect strategy + full L crew      | 3+             | `reflexion-loop` plan gate mandatory |
+| XL   | 9–10  | Full L crew                                   | 3+             | `reflexion-loop` plan gate mandatory |
 
 **Approved plan reuse:** A plan is approved when the task names its file and
 that run's state says so: `.loop-out/<runId>/state.json` `status` is `PASSED` or
@@ -188,7 +188,8 @@ lane may only invoke skills whose modes include read-only delivery.
   `vertical-slice-decomposer` when the story is not yet sliced
 - **developer:** the slice's acceptance test first, then Red → Green → Refactor
   per plan task (policy `chain-contract`)
-- **reviewer:** `code-review-checklist` + `verification-auditor`
+- **reviewer:** `code-review-checklist` + `clean-code` + `security-audit`, and
+  `accessibility-auditor` when the slice changes UI
 - **qa:** `design-system-review` (authoritative layout/design gate) driving
   `visual-verifier` (capture) + `accessibility-auditor` — MANDATORY for any
   UI-facing slice, not optional

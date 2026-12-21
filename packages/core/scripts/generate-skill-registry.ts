@@ -231,11 +231,6 @@ const originalRows: Record<string, string[]> = {
     'Static analysis via `grep`, visual scrutiny of CSS, and read-only runtime DOM inspection.',
     'Ensuring WCAG 2.1 compliance and multi-viewport accessibility.',
   ],
-  'mission-architect': [
-    'Master Blueprint Engine. Orchestrates Strategy -> Research -> Plan -> Deliver for complex features.',
-    'Strategic extraction from roadmaps, deep codebase audit, and multi-stage planning via `planning-expert`.',
-    'Designing and executing a major architectural change or multi-file feature.',
-  ],
   'planning-expert': [
     'The complete Planning Expert. Orchestrates deep pattern discovery, vertical slicing, and safe incremental delivery.',
     'Deep codebase audit followed by an atomic G-Stack blueprint and commit-ready task list.',

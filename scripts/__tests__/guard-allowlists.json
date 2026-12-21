@@ -77,10 +77,6 @@
       "/chat": "until SC-8a: launchers become generated stubs",
       "Chat UI": "until SC-8a: launchers become generated stubs"
     },
-    ".agents/workflows/mission-architect.md": {
-      "/chat": "until SC-8a: launchers become generated stubs",
-      "Chat UI": "until SC-8a: launchers become generated stubs"
-    },
     ".agents/workflows/onboard-dev.md": {
       "/chat": "until SC-8a: launchers become generated stubs",
       "Chat UI": "until SC-8a: launchers become generated stubs"
@@ -253,10 +249,6 @@
       "/chat": "until SC-5: web-app text leaves the skills",
       "dashboard": "until SC-5: web-app text leaves the skills"
     },
-    ".ai/skills/mission-architect.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
-    },
     ".ai/skills/operational-boundaries.md": {
       "/chat": "until SC-5: web-app text leaves the skills",
       "Chat UI": "until SC-5: web-app text leaves the skills"
@@ -314,10 +306,6 @@
       "Chat UI": "until SC-5: web-app text leaves the skills"
     },
     ".ai/skills/technical-debt-auditor.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/skills/verification-auditor.md": {
       "/chat": "until SC-5: web-app text leaves the skills",
       "Chat UI": "until SC-5: web-app text leaves the skills"
     },
@@ -608,8 +596,6 @@
       "antigravity/knowledge": "until SC-18a-1c: items live in the new store"
     },
     "docs/skills.md": {
-      "mission-architect": "until SC-4b-1d: the skill is removed",
-      "verification-auditor": "until SC-4b-1d: the skill is removed",
       "competitive-analysis": "until SC-4b-2: the skill moves to the maintainer folder"
     },
     "docs/switch-to-npm.md": {

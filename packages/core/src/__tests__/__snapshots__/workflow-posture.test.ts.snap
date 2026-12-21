@@ -34,7 +34,6 @@ exports[`Workflow Posture write-capable workflows snapshots the write-capable se
   "hr-jd-drafter",
   "hr-pipeline-translator",
   "init",
-  "mission-architect",
   "onboard-dev",
   "plan",
   "plan-quick",

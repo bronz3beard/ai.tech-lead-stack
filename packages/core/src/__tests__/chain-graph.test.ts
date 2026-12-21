@@ -38,6 +38,16 @@ const BUILDERS = [
   'dev-team-sub-pro',
   'dev-team-local',
 ];
+// The four audits do the review that `verification-auditor` (removed) did.
+const AUDITS = [
+  'code-review-checklist',
+  'clean-code',
+  'security-audit',
+  'accessibility-auditor',
+];
+const AUDIT_CHAINS = ['feature-orchestrator', 'dev-team-orchestrator'];
+const skillFile = (name: string) =>
+  path.join(REPO_ROOT, '.ai', 'skills', `${name}.md`);
 
 function node(name: string): GraphNode {
   const found = graph.nodes.find((n) => n.name === name);
@@ -80,6 +90,21 @@ describe('chain graph', () => {
     it('consumes a plan and emits a diff', () => {
       expect(node(name).consumes).toEqual(['plan']);
       expect(node(name).emits).toEqual(['diff']);
+    });
+  });
+
+  describe.each(AUDIT_CHAINS)('%s:', (name) => {
+    it('chains the four audits, and only skills that exist', () => {
+      const chained = graph.edges
+        .filter((e) => e.from === name)
+        .map((e) => e.to);
+      const unknown = chained
+        .filter((to) => !fs.existsSync(skillFile(to)))
+        .map((to) => `chain-graph: ${name} chains unknown skill ${to}`);
+      expect(unknown).toEqual([]);
+      expect(chained).toEqual(expect.arrayContaining(AUDITS));
+      const text = fs.readFileSync(skillFile(name), 'utf-8');
+      for (const audit of AUDITS) expect(text).toContain(`\`${audit}\``);
     });
   });
 

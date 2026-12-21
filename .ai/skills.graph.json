@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-21T06:11:11.157Z",
+  "generatedAt": "2026-12-21T06:11:41.384Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -335,21 +335,6 @@
       "emits": [],
       "surface": "internal",
       "cost": "~850 tokens"
-    },
-    {
-      "name": "mission-architect",
-      "kind": "orchestrator",
-      "domain": "eng",
-      "ownership": {
-        "drive": "human-ai",
-        "approve": "human"
-      },
-      "targets": ["local", "api", "subscription"],
-      "minModelClass": "large",
-      "consumes": [],
-      "emits": [],
-      "surface": "public",
-      "cost": "~800 tokens"
     },
     {
       "name": "mission-control",
@@ -721,22 +706,6 @@
       "cost": "~900 tokens"
     },
     {
-      "name": "verification-auditor",
-      "phase": "review",
-      "kind": "skill",
-      "domain": "eng",
-      "ownership": {
-        "drive": "human-ai",
-        "approve": "human"
-      },
-      "targets": ["local", "api", "subscription"],
-      "minModelClass": "small",
-      "consumes": ["diff"],
-      "emits": ["review-report"],
-      "surface": "internal",
-      "cost": "~1000 tokens"
-    },
-    {
       "name": "vertical-slice-decomposer",
       "phase": "plan",
       "kind": "skill",
@@ -814,7 +783,7 @@
     },
     {
       "from": "accessibility-auditor",
-      "to": "mission-architect",
+      "to": "feature-orchestrator",
       "type": "suggests"
     },
     {
@@ -964,6 +933,11 @@
     },
     {
       "from": "dev-team-orchestrator",
+      "to": "clean-code",
+      "type": "suggests"
+    },
+    {
+      "from": "dev-team-orchestrator",
       "to": "code-review-checklist",
       "type": "suggests"
     },
@@ -984,17 +958,12 @@
     },
     {
       "from": "dev-team-orchestrator",
-      "to": "mission-architect",
-      "type": "suggests"
-    },
-    {
-      "from": "dev-team-orchestrator",
       "to": "planning-expert",
       "type": "suggests"
     },
     {
       "from": "dev-team-orchestrator",
-      "to": "verification-auditor",
+      "to": "security-audit",
       "type": "suggests"
     },
     {
@@ -1020,11 +989,6 @@
     {
       "from": "dev-team-sub-max",
       "to": "dev-team-sub-pro",
-      "type": "suggests"
-    },
-    {
-      "from": "dev-team-sub-max",
-      "to": "mission-architect",
       "type": "suggests"
     },
     {
@@ -1124,17 +1088,22 @@
     },
     {
       "from": "feature-orchestrator",
+      "to": "accessibility-auditor",
+      "type": "suggests"
+    },
+    {
+      "from": "feature-orchestrator",
+      "to": "clean-code",
+      "type": "suggests"
+    },
+    {
+      "from": "feature-orchestrator",
       "to": "code-review-checklist",
       "type": "suggests"
     },
     {
       "from": "feature-orchestrator",
       "to": "design-system-review",
-      "type": "suggests"
-    },
-    {
-      "from": "feature-orchestrator",
-      "to": "mission-architect",
       "type": "suggests"
     },
     {
@@ -1159,7 +1128,7 @@
     },
     {
       "from": "feature-orchestrator",
-      "to": "verification-auditor",
+      "to": "security-audit",
       "type": "suggests"
     },
     {
@@ -1190,21 +1159,6 @@
     {
       "from": "handover-resume",
       "to": "project-status",
-      "type": "suggests"
-    },
-    {
-      "from": "mission-architect",
-      "to": "planning-expert",
-      "type": "suggests"
-    },
-    {
-      "from": "mission-architect",
-      "to": "regression-bug-fix",
-      "type": "suggests"
-    },
-    {
-      "from": "mission-architect",
-      "to": "verification-auditor",
       "type": "suggests"
     },
     {
@@ -1439,7 +1393,7 @@
     },
     {
       "from": "regression-bug-fix",
-      "to": "mission-architect",
+      "to": "feature-orchestrator",
       "type": "suggests"
     },
     {
@@ -1525,26 +1479,6 @@
     {
       "from": "ui-spec-generator",
       "to": "vertical-slice-decomposer",
-      "type": "suggests"
-    },
-    {
-      "from": "verification-auditor",
-      "to": "pr-automator",
-      "type": "suggests"
-    },
-    {
-      "from": "verification-auditor",
-      "to": "qa-handover-generator",
-      "type": "suggests"
-    },
-    {
-      "from": "verification-auditor",
-      "to": "clean-code",
-      "type": "suggests"
-    },
-    {
-      "from": "verification-auditor",
-      "to": "security-audit",
       "type": "suggests"
     },
     {

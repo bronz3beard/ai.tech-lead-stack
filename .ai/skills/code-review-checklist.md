@@ -101,3 +101,11 @@ verifies the audit phase in an IDE/MCP agent.
 
 - **Suggested:** Proceed to create a PR (e.g., `rtk run create-pr`) if required.
 - **On Fail:** Fix issues and re-run this checklist.
+
+## 🔁 Independent Review for Critical Fixes
+
+When a fix addresses a high-risk finding (security, data loss, or broken
+accessibility) or a check has failed twice, spawn a fresh reviewer with no
+conversation history to re-examine the change in isolation. The reviewer must
+confirm the fix resolves the root cause without introducing new defects. Record
+reviewer independence and resolution status in the audit report.

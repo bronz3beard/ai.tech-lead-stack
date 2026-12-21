@@ -26,7 +26,6 @@
       "eval-harness": "bash scripts/eval-harness.sh",
       "feature-design-assistant": "cat .ai/skills/feature-design-assistant.md",
       "feature-orchestrator": "cat .ai/skills/feature-orchestrator.md",
-      "mission-architect": "cat .ai/skills/mission-architect.md",
       "planning-expert": "cat .ai/skills/planning-expert.md",
       "pr-automator": "cat .ai/skills/pr-automator.md",
       "product-strategist": "cat .ai/skills/product-strategist.md",

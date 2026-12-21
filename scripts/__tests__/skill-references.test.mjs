@@ -18,6 +18,8 @@ const REMOVED = [
   'agent-optimizer',
   'pm-release-note-drafter',
   'pm-design-system-auditor',
+  'mission-architect',
+  'verification-auditor',
 ];
 
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
