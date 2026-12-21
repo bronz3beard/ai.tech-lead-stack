@@ -122,7 +122,6 @@
     "@types/pg": "^8.23.1",
     "@types/react-syntax-highlighter": "^15.5.13",
     "dotenv": "^18.0.10",
-    "p-map": "^7.1.1",
     "postcss": "^8.5.34",
     "tailwind-merge": "^3.7.2",
     "tailwindcss": "^4.3.5",

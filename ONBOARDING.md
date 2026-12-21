@@ -385,8 +385,8 @@ Automate visual confirmation on desktop and mobile viewports.
 ### What to Expect
 
 The agent executes browser capture (via `rtk run visual-verifier`) and saves
-evidence to `.github/evidence/`. If configured, it posts to ClickUp or GitHub
-PRs.
+evidence to `.ai/evidence/<branch>/`. If configured, it posts to ClickUp or
+GitHub PRs.
 
 ---
 

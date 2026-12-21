@@ -45,9 +45,6 @@ importers:
       dotenv:
         specifier: ^18.0.10
         version: 18.0.10
-      p-map:
-        specifier: ^7.1.1
-        version: 7.1.1
       postcss:
         specifier: ^8.5.34
         version: 8.5.34
@@ -350,9 +347,6 @@ importers:
       octokit:
         specifier: ^5.0.5
         version: 5.0.5
-      p-map:
-        specifier: ^7.1.1
-        version: 7.1.1
       pg:
         specifier: ^8.23.1
         version: 8.23.1
@@ -5271,10 +5265,6 @@ packages:
   p-locate@5.0.0:
     resolution: {integrity: sha512-LaNjtRWUBY++zB5nE/NwcaoMylSPk+S+ZHNB1TzdbMJMny6dynpAGt7X/tl/QYq3TIeE6nxHppbo2LGymrG5Pw==}
     engines: {node: '>=10'}
-
-  p-map@7.1.1:
-    resolution: {integrity: sha512-6Lh3jQPLthYujSrlw6ccWXBGZTkoTCz27Hd92g79LH/kjAbgoEu0t442cCCNbegPSJsA0lwDX8z0bcKtkpA32g==}
-    engines: {node: '>=18'}
 
   p-try@2.2.0:
     resolution: {integrity: sha512-R4nPAVTAU0B9D35/Gk3uJf/7XYbQcyohSKdvAxIRSNghFl4e71hVoGnBNQz9cWaXxO2I10KTC+3jMdvvoKw6dQ==}
@@ -12314,8 +12304,6 @@ snapshots:
   p-locate@5.0.0:
     dependencies:
       p-limit: 3.1.0
-
-  p-map@7.1.1: {}
 
   p-try@2.2.0: {}
 

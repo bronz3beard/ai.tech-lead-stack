@@ -541,15 +541,9 @@
     "scripts/check-agent-setup.mjs": {
       "bronz3beard": "until split S17: maintainer file keeps the repo slug"
     },
-    "scripts/debug-eval.ts": {
-      "/Users/": "until SC-3: the script is deleted"
-    },
     "scripts/export-tokens.ts": {
       "gilly": "until SC-6: outside names leave the toolbox",
       "/Users/": "until SC-6: outside names leave the toolbox"
-    },
-    "scripts/hello-ecosystem.sh": {
-      "/Users/": "until SC-3: the script is deleted"
     }
   },
   "docs-terms": {
