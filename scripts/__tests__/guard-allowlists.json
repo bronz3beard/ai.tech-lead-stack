@@ -115,7 +115,8 @@
     },
     ".agents/workflows/reflexion-loop.md": {
       "/chat": "until SC-8a: launchers become generated stubs",
-      "Chat UI": "until SC-8a: launchers become generated stubs"
+      "Chat UI": "until SC-8a: launchers become generated stubs",
+      "dashboard": "until SC-8a: launchers become generated stubs"
     },
     ".agents/workflows/regression-bug-fix.md": {
       "/chat": "until SC-8a: launchers become generated stubs",
@@ -147,8 +148,7 @@
     },
     ".agents/workflows/ui-spec-generator.md": {
       "/chat": "until SC-8a: launchers become generated stubs",
-      "Chat UI": "until SC-8a: launchers become generated stubs",
-      "Agent Chat": "until SC-8a: launchers become generated stubs"
+      "Chat UI": "until SC-8a: launchers become generated stubs"
     },
     ".agents/workflows/verify-changes.md": {
       "/chat": "until SC-8a: launchers become generated stubs",
@@ -376,10 +376,6 @@
     },
     ".agents/pm-workflows/pm-task-specifier.md": {
       "model: \"Gemini\"": "until SC-8a: generated launchers take the model from the running agent"
-    },
-    ".agents/workflows/style-logic-exporter.md": {
-      "gilly": "until SC-8b: the example path is reworded when the launcher text moves",
-      "/Users/": "until SC-8b: the example path is reworded when the launcher text moves"
     },
     ".ai/control-ladder.json": {
       "bronz3beard": "permanent: frozen record, rule C6; retiring and re-proposing a rung is the owner's decision"

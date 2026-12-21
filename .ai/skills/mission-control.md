@@ -48,8 +48,6 @@ verifies the governance phase in an IDE/MCP agent.
   `rtk` CLI tools until resolved (`rtk-run.sh` refuses `run <tool>`; `list` and
   help still work).
 
-### Gate 2: Environment Readiness
-
 ### Gate 2: Tech-Stack Discovery (Ecosystem Detection)
 
 - **Stack:** call `discover_stack` once (reuse an earlier result); never infer
@@ -83,16 +81,16 @@ and "unlock" the RTK CLI tools.
 Use the MCP tool `list_skills` to verify that all core skill modules are
 present. DO NOT use `ls` or `view_file` for discovery.
 
-### 2. Environment Integrity (The ID)
+### 3. Environment Integrity (The ID)
 
 - **Environment Verification**: Check for `.env` or required secrets.
 - **Auth Status**: Run `gh auth status` or equivalent for the project's VCS.
 
-### 3. Execution Layer (The Hands)
+### 4. Execution Layer (The Hands)
 
 - **RTK Check**: Run `rtk run list` and verify the mapping for core scripts.
 
-### 4. Dependency Audit (The Vitals)
+### 5. Dependency Audit (The Vitals)
 
 - **Runtime**: Verify the primary runtime version (Node, Python, .NET, etc.).
 - **Tools**: Check if required CLI tools (Playwright, Git, etc.) are installed.

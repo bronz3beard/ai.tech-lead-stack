@@ -298,7 +298,7 @@ const originalRows: Record<string, string[]> = {
   ],
   'feature-orchestrator': [
     'Three-Phase Engine — Research -> Plan -> Implement for a single feature (chat-safe, IDE-executing).',
-    'Chains specialist skills (design assistant, planning expert/decomposer, verification auditor) into a governed, runtime-aware loop.',
+    'Chains specialist skills (design assistant, planning expert/decomposer, the review audits) into a governed, runtime-aware loop.',
     'Use from the feature-discovery chat to drive a single-feature change end-to-end in the sandbox app.',
   ],
   'style-logic-exporter': [

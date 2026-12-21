@@ -6,7 +6,7 @@ description: >
   worktrees, enforcing turn budgets, builder/checker roles, cross-vendor model
   isolation, Mode B quota handling, and tier-ceiling enforcement without
   requiring API keys.
-cost: ~3700 tokens
+cost: ~4600 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Orchestrators
@@ -76,6 +76,66 @@ Produces a blueprint in read-only chat; executes in IDE/MCP mode.
 > [!CAUTION] **RUNTIME MODE (DETERMINE FIRST — NON-NEGOTIABLE)** Read-only chat
 > (`/chat`): write/exec forbidden; deliver verifiable blueprint + handoff.
 > IDE/MCP mode: full write access via native edits.
+
+## Run order and guardrails
+
+The whole run in short, in order. The sections below set out each step.
+
+> [!NOTE] `// turbo-all` is active for execution velocity, BUT it does NOT
+> license bypassing PARK. Parking at a gate or inbox question is a HARD STOP
+> regardless.
+
+1. **Pre-Flight Model Contract**: Print model assignments and isolation levels
+   (L0-L3). Check `CLAUDE_CODE_SUBAGENT_MODEL` (warn and cap at L2 if
+   overridden). Resolve the Checker model with
+   `./.ai/rtk-run run resolve-critic --writer <vendor> --writer-model <builder-model>`
+   (Gemini `gemini-cli`/`agy` -> `codex` -> Claude sub-agent/`claude-cli` ->
+   another model -> same model + STRONG `Critic Advisory` in the lane state
+   file).
+2. **Phase 0A: Cold Resume Check**: Inspect `.dev-team/lanes/lane-1.md`. If
+   incomplete, print Quota Ledger, read state file and Findings Ledger
+   (`.dev-team/analysis/lane-1.md`), and resume directly from recorded Phase
+   without re-running Phase 0 discovery.
+3. **Phase 0B: Discovery & Mission Frame**: Run scoped discovery (excluding
+   build/dependency dirs), create Findings Ledger, and establish Mission Frame.
+4. **Phase 1: Crew Sizing & Tier Ceiling Gate**: Score the five signals (0-2).
+   Score ≥ 6 (L/XL) or Risk signal = 2 -> REFUSE and escalate immediately. Print
+   scores first regardless.
+5. **Phase 2: Single-Lane & Quota Ledger**: Initialize Quota Ledger
+   (`.dev-team/quota.md`, 20 turn budget, active model tracking). No git
+   worktrees (operate directly on branch). Write checkpoint
+   `.dev-team/lanes/lane-1.md` BEFORE entering gates. If Mode B limit hit or
+   turns reach 20, consolidate into Findings Ledger, PARK, and hand back.
+6. **Phase 3: Two-Hat Execution (Builder & Checker)**: Builder plans and
+   implements (optional `reflexion-loop-sub-pro` if Risk = 1). Checker runs in
+   fresh sub-agent (Context Firewall) and pastes hard evidence. Mark degraded
+   Checker approvals as PROVISIONAL (Risk-2 work MUST PARK). Visual gate for UI
+   slices requires Figma spec in plan and 2-viewport capture.
+7. **Phase 4: Tech-Lead Interview**: Batch questions at gate boundaries in
+   `.dev-team/inbox.md`. PARK is a hard stop. Inbox is read-only after human
+   responds. Never bypass gate failures silently.
+8. **Phase 5: Friction Defect Protocol**: Document rework ≥2, tool failures,
+   or >2 model swaps in `.dev-team/friction/<date>-<slug>.md`. Draft issue
+   command (autofile only if `DEV_TEAM_AUTOFILE_ISSUES=1`).
+9. **Mandatory Disclosure Output**: Emit disclosure status
+   (`Model separation held` vs `MODEL SEPARATION LOST`) as the VERY FIRST line
+   of final output, followed by the full Provenance Table.
+10. **Telemetry**: Include `{ teamRole, loopRunId, actorType: 'AGENT' }` on all
+    skill calls.
+11. **Anti-drift Guard**: Reprint Lane Ledger after every detour or completed
+    gate.
+
+**Execution guardrails (CRITICAL):**
+
+- **Execution Discipline:** Direct native file edits only,
+  produce-don't-deliberate, single branch checkout (no worktrees).
+- **Tier Ceilings:** Refuse L/XL and Risk-2 tasks immediately. Maximum 20 turns
+  per slice.
+- **Interrupt Safety & Model Continuity:** Checkpoint BEFORE gate in
+  `.dev-team/lanes/lane-1.md`. Mode B consolidate-and-park. First-line
+  same-model disclosure line.
+- **Hard Gate Rules:** PARK is a hard stop; `git push`, `git add`, `merge`
+  STRICTLY FORBIDDEN.
 
 ## Pre-Flight Model Contract (FULL)
 

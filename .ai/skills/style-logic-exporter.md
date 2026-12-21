@@ -2,8 +2,8 @@
 name: style-logic-exporter
 description: >
   Extracts design tokens and style logic from code for design-to-code alignment.
-cost: ~1100 tokens
-modes: [read-only, mcp]
+cost: ~1750 tokens
+modes: [read-only, write, mcp]
 surface: public
 category: Design & UI
 how:
@@ -110,6 +110,76 @@ Output a "System Specification Block":
   Config File) over ad-hoc component styles.
 - **Normalization:** Convert units (px, rem, hsl) to the project's preferred
   format.
+
+## 🎨 Figma Token Exporter
+
+Run this section only when the user asks for a Figma token file
+(`figma-tokens.json`). Otherwise the analysis above is the whole job.
+
+> Adds a token export to the "Style Logic Exporter" skill. This workflow
+> produces a machine-readable `figma-tokens.json` in **Tokens Studio v2**
+> format, directly importable into Figma via the
+> [Tokens Studio plugin](https://tokens.studio/). Compatible with Tailwind v3.4.
+
+### Objective
+
+To prevent design decay — when Tailwind tokens in code silently diverge from
+what designers see in Figma — by providing an automated, repeatable export of
+the project's current token state directly from `tailwind.config.ts`.
+
+### ⛔️ Guardrails
+
+1. Always export from the **target client project**, not from the Tech-Lead
+   Stack itself.
+2. The `figma-tokens.json` output is read-only for designers. Designers should
+   **not** edit the JSON manually; changes must originate in
+   `tailwind.config.ts`.
+3. After exporting, run `pnpm tsc --noEmit` on the target project to confirm no
+   config regressions were introduced.
+
+### 🛠 Execution Steps
+
+#### Step 1: Identify the Target Project
+
+- Confirm the absolute path to the target project (e.g., `/path/to/my-project`).
+- Verify a `tailwind.config.ts` (or `.js`) exists at the root.
+
+#### Step 2: Run the Token Exporter
+
+From the **Tech-Lead Stack** root directory, execute:
+
+```bash
+npx ts-node scripts/export-tokens.ts --project <ABSOLUTE_PATH_TO_TARGET_PROJECT>
+```
+
+_(Example:
+`npx ts-node scripts/export-tokens.ts --project /path/to/my-project`)_
+
+#### Step 3: Verify the Output
+
+- Confirm `figma-tokens.json` was created in the target project root.
+- Check the console output for the token count — a well-configured Tailwind
+  project should export 50+ tokens.
+- Open the file and spot-check that color values match the known brand palette.
+
+#### Step 4: Provide the JSON to the Designer
+
+Report the output to the designer/PM with the following message:
+
+> _"Tokens exported successfully. Import `figma-tokens.json` from the repo root
+> into Figma via: Tokens Studio Plugin → `Load` → `From file`. The file contains
+> [N] tokens covering colors, spacing, typography, border radius, and font
+> families."_
+
+#### Step 5: Chromatic Sync Note (Optional)
+
+If this export is being done as part of a design review, remind the team:
+
+> _"After importing to Figma, run a Chromatic snapshot to confirm the rendered
+> component matches the updated token values."_
+
+**Completion:** Summarize what was exported (token count breakdown by category)
+and confirm the `figma-tokens.json` file path.
 
 ## Verification Gate (Hard Evidence)
 

@@ -1,0 +1,53 @@
+// A skill is one procedure: "Step 2", "Phase 1" or "Gate 3" must name one
+// heading only, or an instruction such as "do not proceed to Step 2" can be
+// read two ways.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { repoFiles, root } from '../lib/text-guard.mjs';
+
+const LABEL = /^#+ \**((?:Step|Phase|Gate) [\w.]+?)[:.]?\**(?= |$)/gm;
+
+const HEADING = /^(#+) (?:\**(\d+)\.)?/gm;
+
+/** The labels that more than one heading of a skill carries. */
+function repeated(text) {
+  const prose = text.replace(/^```[\s\S]*?^```/gm, '');
+  const labels = [...prose.matchAll(LABEL)].map(([, label]) => label);
+  // A plain number ("### 2.") counts under its parent heading only.
+  let parent = 0;
+  for (const [, { length: depth }, number] of prose.matchAll(HEADING)) {
+    if (!number) parent += 1;
+    else labels.push(`${'#'.repeat(depth)} ${number}. (section ${parent})`);
+  }
+  return [...new Set(labels.filter((label, i) => labels.indexOf(label) < i))];
+}
+
+test('a repeated label is found however the heading is written', () => {
+  assert.deepEqual(repeated('### Step 1\n\n### Step 1\n'), ['Step 1']);
+  assert.deepEqual(repeated('### **Step 1:** A\n\n## Step 1. B\n'), ['Step 1']);
+  assert.deepEqual(repeated('### Gate 2: A\n\n### Gate 2: B\n'), ['Gate 2']);
+  assert.deepEqual(repeated('## Phase 0B: A\n\n## Phase 0: B\n'), []);
+  assert.deepEqual(repeated('## A\n\n### 2. B\n\n### 2. C\n'), [
+    '### 2. (section 1)',
+  ]);
+  assert.deepEqual(repeated('## A\n\n### 1. B\n\n## C\n\n### 1. D\n'), []);
+  assert.deepEqual(repeated('## Step 1: A\n\n```md\n## Step 1: B\n```\n'), []);
+});
+
+test('no skill numbers two headings alike', () => {
+  const problems = [];
+  for (const file of repoFiles([
+    '.ai/skills',
+    '.ai/pm-skills',
+    '.ai/hr-skills',
+    '.ai/maintainer/skills',
+  ])) {
+    for (const label of repeated(
+      fs.readFileSync(path.join(root, file), 'utf8')
+    ))
+      problems.push(`skill-steps: ${file} has two headings "${label}"`);
+  }
+  assert.equal(problems.length, 0, `\n${problems.join('\n')}`);
+});

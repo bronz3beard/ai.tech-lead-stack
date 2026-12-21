@@ -35,7 +35,7 @@ modes:
    `design-system-review` when designs are provided) → Plan (chain
    `vertical-slice-decomposer` for user-facing work, else `planning-expert`) →
    Implement & Verify (chain `code-review-checklist`, `clean-code`,
-   `security-audit` and `accessibility-auditor`; remediate via
+   `security-audit` and `accessibility-auditor` when the slice changes UI; remediate via
    `regression-bug-fix`). Acquire each specialist skill via `get_skill(s)` so
    every phase emits a trace for the dashboard tracker.
 
