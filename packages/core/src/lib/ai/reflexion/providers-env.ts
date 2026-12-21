@@ -439,8 +439,7 @@ export function buildRunner(
         cachedReadTokens: accumulatedCacheReadTokens,
         cacheWriteTokens: accumulatedCacheWriteTokens,
         estimatedCacheSavingsUsd: Number(totalCacheSavingsUsd.toFixed(6)),
-        // A model on your own computer costs nothing: its cost is not unknown.
-        unpricedModels: [...warnedAboutCost].filter((id) => !isLocalModel(id)),
+        unpricedModels: [...warnedAboutCost],
       };
     },
     escalatePlanner(newModelId: string) {
@@ -564,6 +563,15 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
     [...new Set([...Object.values(runner.models), ...built.keys()])].filter(
       (id) => !isLocalModel(id) && !PRICE_PER_MTOK[id]
     );
+
+  // A model on your own computer costs nothing: its cost is not unknown. Done
+  // here, not in buildRunner: the web runner must not read LOCAL_MODEL_*.
+  const usageOf = runner.getUsage;
+  runner.getUsage = () => {
+    const usage = usageOf();
+    const unpriced = usage.unpricedModels?.filter((id) => !isLocalModel(id));
+    return { ...usage, unpricedModels: unpriced };
+  };
 
   // Moving the planner up must not undo the rules above: it stays where it is
   // when the next model is the adjudicator or a spare grader of this run.

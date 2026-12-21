@@ -276,6 +276,30 @@ describe('vendor/model roles', () => {
       ).rejects.toThrow('no price is known for o1-preview.');
     });
 
+    it("the web runner does not read the server's local-model settings", async () => {
+      const user = {
+        id: 'user-1',
+        claudeApiKey: encrypt('user-anthropic-key'),
+        geminiApiKey: encrypt('user-gemini-key'),
+        requirementsModel: 'gemini-2.5-pro',
+        settings: {},
+      } as unknown as User;
+      jest.spyOn(console, 'warn').mockImplementation(() => {});
+      reply();
+      const unpriced = async () => {
+        const runner = runnerFromUser(user);
+        await runner.generate('prompt', 'system');
+        return runner.getUsage().unpricedModels;
+      };
+
+      const before = await unpriced();
+      process.env.LOCAL_MODEL_ENDPOINT = 'http://localhost:11434/v1';
+      process.env.LOCAL_MODEL_NAME = 'gemini-2.5-pro';
+
+      expect(before).toEqual(['gemini-2.5-pro']);
+      expect(await unpriced()).toEqual(before);
+    });
+
     it('counts a model on your own computer as free', async () => {
       process.env.LOCAL_MODEL_ENDPOINT = 'http://localhost:11434/v1';
       process.env.LOCAL_MODEL_NAME = 'qwen3:8b';
