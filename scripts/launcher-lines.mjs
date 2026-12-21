@@ -22,15 +22,26 @@ export const normalise = (line) =>
     .trim()
     .replace(/^((>|#+|[-*]|\d+\.) )+/, '');
 
+/** Removes HTML comments until none is left: one pass can leave a new "<!--" behind. */
+const stripHtmlComments = (input) => {
+  let prev;
+  let out = input;
+  do {
+    prev = out;
+    out = out.replace(/<!--[\s\S]*?-->/g, '');
+  } while (out !== prev);
+  return out;
+};
+
 /**
  * A file's body (no frontmatter, no HTML comments) as units: one per heading,
  * paragraph, list item, quote and code block, each normalised and joined to
  * one line. A code block starts with "```", so prose never equals code.
  */
 export function units(file) {
-  const body = read(file)
-    .replace(/^---\n[\s\S]*?\n---\n/, '')
-    .replace(/<!--[\s\S]*?-->/g, '');
+  const body = stripHtmlComments(
+    read(file).replace(/^---\n[\s\S]*?\n---\n/, '')
+  );
   const out = [];
   let open = [];
   let code = false;
