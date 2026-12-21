@@ -44,6 +44,9 @@ listed file no longer has it: delete the entry when you clean the file.
 
 - **`skill-text-guards`**: no hand-written file in `.ai/` or `.agents/` may
   point an agent at the web app (its address, API, chat or dashboard).
+- **`repo-owner-literals`**: outside the web app, the changelog, the design
+  records and the lock file, no file may name an outside project, a person or a
+  personal home folder, and no launcher may fix one model vendor.
 
 ## Pro-Tip: The "Profile Locked" Error
 
