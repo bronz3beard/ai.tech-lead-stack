@@ -8,6 +8,7 @@ import {
   getModelCapabilities,
 } from '../../model-capabilities';
 import { createModel } from '../../model-registry';
+import { nextModelUp } from '../../routing-policy';
 import { resumeReflexion, runReflexion } from '../engine';
 import { runnerFromEnv } from '../providers-env';
 import { runnerFromUser } from '../providers-user';
@@ -254,6 +255,84 @@ describe('vendor/model roles', () => {
 
       expect(runner.unpricedRoleModels?.()).toEqual([]);
       expect(runner.getUsage().unpricedModels).toEqual([]);
+    });
+  });
+
+  describe('moving the planner up, and the spares', () => {
+    const keys = (names: string) =>
+      Object.fromEntries(
+        names.split(' ').map((name) => [`${name}_API_KEY`, 'test-key'])
+      );
+    // P, C, J and I fail the planner, critic, adjudicator and interviewer once;
+    // E moves the planner up. Returns the model each failed step was retried on.
+    async function play(roles: string, steps: string): Promise<string[]> {
+      const [planner, auditor, adjudicator] = roles.split(' ');
+      process.env.MODEL_PLANNER = planner;
+      process.env.MODEL_AUDITOR = auditor;
+      process.env.MODEL_ADJUDICATOR = adjudicator;
+      process.env.LOCAL_MODEL_ENDPOINT = 'http://localhost:11434/v1';
+      process.env.LOCAL_MODEL_NAME = 'qwen3:8b';
+      jest.spyOn(console, 'warn').mockImplementation(() => {});
+      const runner = runnerFromEnv();
+      const retries: string[] = [];
+      for (const step of steps) {
+        const next = nextModelUp(runner.models.creator);
+        if (step === 'E' && next) runner.escalatePlanner?.(next);
+        if (step === 'E') continue;
+        const { critic } = runner.models;
+        const first = calledIds().length;
+        failThenAnswer();
+        if (step === 'P') await runner.generate('prompt', 'system');
+        if (step === 'C') await runner.critique('prompt', 'system');
+        if (step === 'J') await runner.adjudicate('prompt', 'system');
+        if (step === 'I') await runner.interview('prompt', 'system');
+        retries.push(calledIds()[first + 1]);
+        // A grader's retry is never the planner; the adjudicator's never the critic.
+        if (step !== 'P')
+          expect(retries.at(-1)).not.toBe(runner.models.creator);
+        if (step === 'J') expect(retries.at(-1)).not.toBe(critic);
+        expect(runner.models.creator).not.toBe(runner.models.adjudicator);
+      }
+      return retries;
+    }
+
+    it.each([
+      'S04: gemini-3.8-flash claude-sonnet-5-5 gpt-6.1-sol | GEMINI OPENAI | PEJ',
+      'S08: qwen3:8b claude-sonnet-5-5 gpt-6.1-sol | GEMINI OPENAI | PEJ',
+      'S11: gpt-6.1-sol claude-sonnet-5-5 gemini-3.1-pro-preview | GEMINI OPENAI | PEC',
+      'S11: gpt-6.1-sol claude-sonnet-5-5 gemini-3.1-pro-preview | GEMINI OPENAI | PEI',
+      'S17: claude-haiku-4-5 claude-sonnet-5-5 gpt-6.1-sol | OPENAI | EJ',
+      'S17: claude-haiku-4-5 claude-sonnet-5-5 gpt-6.1-sol | OPENAI | EEJ',
+      'S20: claude-haiku-4-5 claude-sonnet-5-5 gemini-3.8-flash | GEMINI | EJ',
+      'S09: mistral/x claude-haiku-4-5 claude-sonnet-5-5 | MISTRAL | P',
+    ])('%s keeps every role on its own model', async (row) => {
+      const [roles, names, steps] = row.slice(5).split(' | ');
+      Object.assign(process.env, keys(names));
+
+      await expect(play(roles, steps)).resolves.toBeDefined();
+    });
+
+    it('does not move the planner up onto the spare of the adjudicator, and says so', async () => {
+      Object.assign(process.env, keys('GEMINI OPENAI'));
+      const roles = 'gemini-3.8-flash claude-sonnet-5-5 gpt-6.1-sol';
+
+      const retries = await play(roles, 'PEJ');
+
+      expect(retries).toEqual(['claude-haiku-4-5', 'claude-sonnet-4-6']);
+      expect(console.warn).toHaveBeenCalledWith(
+        expect.stringContaining('planner stays on claude-haiku-4-5')
+      );
+    });
+
+    it('gives the planner no spare when the only other model is the adjudicator (S16)', async () => {
+      Object.assign(process.env, keys('GROQ'), {
+        GROQ_BASE_URL: 'http://groq.example/v1',
+        GROQ_CAN_CRITIQUE: '1',
+      });
+
+      const run = play('mistral/x groq/y groq/z', 'P');
+
+      await expect(run).rejects.toThrow('down');
     });
   });
 });

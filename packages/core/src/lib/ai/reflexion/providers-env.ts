@@ -535,8 +535,9 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
     }
   }
 
-  // The spare planner and the spare graders are never the same model.
-  const fallbackPlanner = spareFor(planner.id, [fallbackCritic?.id]);
+  // The spare planner is never a spare grader, and never the adjudicator.
+  const taken = [fallbackCritic?.id, adjudicator.id];
+  const fallbackPlanner = spareFor(planner.id, taken);
   const fallbackAdjudicator = spareFor(adjudicator.id, [fallbackPlanner?.id]);
 
   const runner = buildRunner(
@@ -563,6 +564,17 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
     [...new Set([...Object.values(runner.models), ...built.keys()])].filter(
       (id) => !isLocalModel(id) && !PRICE_PER_MTOK[id]
     );
+
+  // Moving the planner up must not undo the rules above: it stays where it is
+  // when the next model is the adjudicator or a spare grader of this run.
+  const moveUp = runner.escalatePlanner;
+  runner.escalatePlanner = (id) => {
+    const held = [adjudicator.id, fallbackCritic?.id, fallbackAdjudicator?.id];
+    if (!held.includes(id)) return moveUp?.(id);
+    console.warn(
+      `reflexion: the planner stays on ${runner.models.creator}: ${id} is the adjudicator or a spare model of this run.`
+    );
+  };
 
   // If we already fell back during setup due to capabilities, mark the runner as degraded.
   if (degraded) {

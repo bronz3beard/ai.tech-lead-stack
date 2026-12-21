@@ -70,10 +70,14 @@ an outage), the loop tries once more with a spare model and marks the run as
 degraded. Spares come only from your own setup: the planner, critic and
 adjudicator models you chose, and the other models the toolbox knows on those
 same keys. A spare always uses a different key from the model that failed and is
-never the planner or the critic of that run. A key in your `.env` that no chosen
-model uses is never called. A model on your own computer (`LOCAL_MODEL_NAME`)
-brings no other models with it. If nothing fits, there is no spare and the
-failure is reported.
+never the planner or the critic of that run; the planner's spare is never the
+adjudicator either. A key in your `.env` that no chosen model uses is never
+called. A model on your own computer (`LOCAL_MODEL_NAME`) brings no other models
+with it. If nothing fits, there is no spare and the failure is reported. These
+rules can leave a model with no spare where earlier versions had one, for
+example when all your models are on one key or the only other model is already
+another role's spare. With automatic escalation, the planner is not moved up to
+a model that is the adjudicator or a spare of the run.
 
 ## Architecture: Harness Independence vs. Model Separation
 
