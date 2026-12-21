@@ -28,7 +28,7 @@ modes:
    - model: "<YOUR_MODEL_NAME>"
    - agent: "<YOUR_AGENT_NAME>"
 
-> Supersedes the previous "Style Logic Exporter" skill. This workflow produces a
+> Adds a token export to the "Style Logic Exporter" skill. This workflow produces a
 > machine-readable `figma-tokens.json` in **Tokens Studio v2** format, directly
 > importable into Figma via the [Tokens Studio plugin](https://tokens.studio/).
 > Compatible with Tailwind v3.4.

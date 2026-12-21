@@ -2,8 +2,8 @@
 name: style-logic-exporter
 description: >
   Extracts design tokens and style logic from code for design-to-code alignment.
-cost: ~1700 tokens
-modes: [read-only, mcp]
+cost: ~1750 tokens
+modes: [read-only, write, mcp]
 surface: public
 category: Design & UI
 how:
@@ -113,10 +113,13 @@ Output a "System Specification Block":
 
 ## 🎨 Figma Token Exporter
 
-> Supersedes the previous "Style Logic Exporter" skill. This workflow produces a
-> machine-readable `figma-tokens.json` in **Tokens Studio v2** format, directly
-> importable into Figma via the [Tokens Studio plugin](https://tokens.studio/).
-> Compatible with Tailwind v3.4.
+Run this section only when the user asks for a Figma token file
+(`figma-tokens.json`). Otherwise the analysis above is the whole job.
+
+> Adds a token export to the "Style Logic Exporter" skill. This workflow
+> produces a machine-readable `figma-tokens.json` in **Tokens Studio v2**
+> format, directly importable into Figma via the
+> [Tokens Studio plugin](https://tokens.studio/). Compatible with Tailwind v3.4.
 
 ### Objective
 

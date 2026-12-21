@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-21T06:12:52.145Z",
+  "generatedAt": "2026-12-21T06:12:54.701Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -958,15 +958,15 @@
       "name": "style-logic-exporter",
       "fetchName": "style-logic-exporter",
       "skill": "style-logic-exporter",
-      "cost": "~1700 tokens",
-      "costTokens": 1723,
+      "cost": "~1750 tokens",
+      "costTokens": 1759,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Export Tailwind v3.4 design tokens to Figma (Tokens Studio format)",
       "skillPath": ".ai/skills/style-logic-exporter.md",
       "workflowPath": ".agents/workflows/style-logic-exporter.md",
       "surface": "public",
-      "modes": ["read-only", "mcp"],
+      "modes": ["read-only", "write", "mcp"],
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
