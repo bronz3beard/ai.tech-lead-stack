@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-21T06:12:38.347Z",
+  "generatedAt": "2026-12-21T06:12:41.010Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -159,8 +159,8 @@
       "name": "design-system-review",
       "fetchName": "design-system-review",
       "skill": "design-system-review",
-      "cost": "~3400 tokens",
-      "costTokens": 3739,
+      "cost": "~4500 tokens",
+      "costTokens": 4691,
       "domain": "eng",
       "domainKey": "eng",
       "description": "AI-augmented design review with a 2-iteration guard, sequential memory, and KI persistence.",
@@ -975,8 +975,8 @@
       "name": "ui-spec-generator",
       "fetchName": "ui-spec-generator",
       "skill": "ui-spec-generator",
-      "cost": "~650 tokens",
-      "costTokens": 661,
+      "cost": "~2200 tokens",
+      "costTokens": 2184,
       "domain": "eng",
       "domainKey": "eng",
       "description": "AI-Powered UI Spec Generator",

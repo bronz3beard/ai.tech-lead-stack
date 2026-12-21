@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-21T06:12:38.339Z",
+  "generatedAt": "2026-12-21T06:12:41.002Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -160,7 +160,7 @@
       "consumes": ["diff"],
       "emits": ["review-report"],
       "surface": "public",
-      "cost": "~3400 tokens"
+      "cost": "~4500 tokens"
     },
     {
       "name": "dev-team-local",
@@ -671,7 +671,7 @@
       "consumes": ["intent-brief"],
       "emits": ["spec"],
       "surface": "public",
-      "cost": "~650 tokens"
+      "cost": "~2200 tokens"
     },
     {
       "name": "user-story-template",

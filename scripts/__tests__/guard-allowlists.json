@@ -317,6 +317,9 @@
       "/chat": "until SC-5: web-app text leaves the skills",
       "Chat UI": "until SC-5: web-app text leaves the skills"
     },
+    ".ai/skills/ui-spec-generator.md": {
+      "Agent Chat": "until SC-5: web-app text leaves the skills"
+    },
     ".ai/skills/vertical-slice-decomposer.md": {
       "Chat UI": "until SC-5: web-app text leaves the skills"
     },

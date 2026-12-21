@@ -4,7 +4,7 @@ description: >
   AI-augmented design review with a strict 2-iteration guard, sequential memory
   persistence, and KI creation. Enforces Shadcn/Radix token alignment, layout
   fidelity against the Figma frame, and coordinates designer quality gates.
-cost: ~3400 tokens
+cost: ~4500 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Design & UI
@@ -47,6 +47,97 @@ verifies the audit phase in an IDE/MCP agent.
 > **Methodology Alignment**: This skill strictly adheres to the four core
 > pillars: **G-Stack Ethos**, **MinimumCD**, **Agent Skills**, and **Modern Web
 > Guidance**.
+
+## Run order
+
+The session from start to finish. Phase 3 runs the gates set out below.
+
+### Phase 1: Session Init
+
+This workflow never calls the web app. Its only network calls are the MCP tools
+named here (which record usage on their own) and the Figma and Chromatic steps
+of the skill. Everything else stays in the project.
+
+Use the `sequential-thinking` tool to initialize your session context:
+
+1. **Thought 1** — From the user's message, take the component to review and, if
+   given, the Figma frame URL, the pull request link and the Chromatic build.
+   Ask once for the component if it is missing.
+2. **Thought 2** — Open the session file the skill defines
+   (`scratch/design-review/<project-name>/session-<YYYY-MM-DD>.md`, gitignored):
+   restore the iteration, status and Figma URL from it, or create it from the
+   skill's template.
+3. **Thought 3** — Confirm: "Session initialized. Iteration N. Status: X."
+
+### Phase 2: Existing KI Check
+
+Before auditing, search for past design decisions on this component:
+
+1. Call `list_knowledge_items` with the current project name.
+2. Look for any slug matching `design-decision-<component-name>-*`.
+3. If found: call `read_knowledge_item` and incorporate the past decision into
+   your audit context so you don't contradict approved deviations.
+
+### Phase 3: Run the Audit (Follow Skill Gates)
+
+Execute the skill's Gates 1–6 in order:
+
+- Use `sequential-thinking` to track each gate result as a separate thought.
+- After each gate: record PASS / FAIL and the specific evidence in the session
+  file.
+- Gate 4 (Layout Fidelity) and Gate 5 (Storybook/Figma): if the session has a
+  Figma URL, verify against it. If not, follow the skill: Gate 4 is
+  `BLOCKED — no design source`.
+- Gate 6 (Chromatic): pause if credentials are needed, wait for the user.
+
+### Phase 4: Iteration Decision
+
+**When the audit is complete (Score < 90%):**
+
+- Present the "Must Fix" list (🔴 Critical / 🟡 Recommended / 🟢 Advisory).
+- Instruct the user: "Apply these fixes, then reply
+  `/design-system-review iterate` to trigger the next iteration."
+- **STOP here.** Do not proceed until the user responds.
+
+**On the next iteration (`/design-system-review iterate`):**
+
+- Re-read the session file to confirm the current iteration.
+- Re-run only failed gates.
+- Calculate the new alignment score.
+- Follow the skill's 2-iteration limit and decision branch:
+  - **≥ 90%** → `READY_FOR_DESIGNER_GATE`: call `create_knowledge_item`.
+  - **Below 90% at the limit** → `ESCALATED`: write to `docs/design-debt.md`.
+
+### Phase 5: Results
+
+On **any** session completion (pass or escalation):
+
+- Final `sequential-thinking` thought: summarize the full session outcome.
+- Update the session file: status, alignment score and each gate's result.
+- Give the user the results where they fit the request:
+  - **In the chat** for one component or a short review: status, score, the Must
+    Fix list and each gate's result.
+  - **In a markdown file** when the user asks for a file or the review is long
+    (several components, a full Layout Deviation Report):
+    `.ai/output/design-review/<YYYY-MM-DD>-<component>.md` (gitignored). Tell
+    the user its path, with a short summary in the chat.
+- If `READY_FOR_DESIGNER_GATE`: call `create_knowledge_item` with the KI schema
+  from the skill.
+- If `ESCALATED`: append a new entry to `docs/design-debt.md`:
+
+```markdown
+## [YYYY-MM-DD] <Component Name>
+
+- **Status**: ESCALATED
+- **Alignment Score**: N%
+- **Unresolved Gates**: <list>
+- **Session file**:
+  `scratch/design-review/<project-name>/session-<YYYY-MM-DD>.md`
+- **Action Required**: Manual designer review
+```
+
+_Companion skills: Always run `style-logic-exporter` first to extract current
+token state. Run `accessibility-auditor` in parallel for WCAG coverage._
 
 ## 🎯 Verification Gates
 
