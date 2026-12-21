@@ -573,14 +573,17 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
     return { ...usage, unpricedModels: unpriced };
   };
 
-  // Moving the planner up must not undo the rules above: it stays where it is
-  // when the next model is the adjudicator or a spare grader of this run.
+  // Moving the planner up must not undo the rules above: it goes to the first
+  // model, from `id` upwards, that is not another role's model or a spare.
   const moveUp = runner.escalatePlanner;
+  const held = [auditor.id, adjudicator.id, fallbackCritic?.id];
+  held.push(fallbackPlanner?.id, fallbackAdjudicator?.id);
   runner.escalatePlanner = (id) => {
-    const held = [adjudicator.id, fallbackCritic?.id, fallbackAdjudicator?.id];
-    if (!held.includes(id)) return moveUp?.(id);
+    let target: string | null = id;
+    while (target && held.includes(target)) target = nextModelUp(target);
+    if (target) return moveUp?.(target);
     console.warn(
-      `reflexion: the planner stays on ${runner.models.creator}: ${id} is the adjudicator or a spare model of this run.`
+      `reflexion: the planner stays on ${runner.models.creator}: every model from ${id} upwards is another role's model or a spare of this run.`
     );
   };
 

@@ -77,8 +77,11 @@ called. A model on your own computer (`LOCAL_MODEL_NAME`) brings no other models
 with it. If nothing fits, there is no spare and the failure is reported. These
 rules can leave a model with no spare where earlier versions had one, for
 example when all your models are on one key or the only other model is already
-another role's spare. With automatic escalation, the planner is not moved up to
-a model that is the adjudicator or a spare of the run.
+another role's spare. With automatic escalation, the planner skips a model that
+is the critic, the adjudicator or a spare of the run and moves to the next one
+above it. When no such model is higher, the planner stays where it is: in the
+default setup (Gemini planner, Claude critic) the only higher Gemini model is
+the critic's spare, so the planner is not moved up.
 
 ## Architecture: Harness Independence vs. Model Separation
 

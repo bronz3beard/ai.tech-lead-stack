@@ -322,8 +322,8 @@ describe('vendor/model roles', () => {
         names.split(' ').map((name) => [`${name}_API_KEY`, 'test-key'])
       );
     // P, C, J and I fail the planner, critic, adjudicator and interviewer once;
-    // E moves the planner up. Returns the model each failed step was retried on.
-    async function play(roles: string, steps: string): Promise<string[]> {
+    // E moves the planner up. Returns the model the planner ends on.
+    async function play(roles: string, steps: string): Promise<string> {
       const [planner, auditor, adjudicator] = roles.split(' ');
       process.env.MODEL_PLANNER = planner;
       process.env.MODEL_AUDITOR = auditor;
@@ -332,7 +332,6 @@ describe('vendor/model roles', () => {
       process.env.LOCAL_MODEL_NAME = 'qwen3:8b';
       jest.spyOn(console, 'warn').mockImplementation(() => {});
       const runner = runnerFromEnv();
-      const retries: string[] = [];
       for (const step of steps) {
         const next = nextModelUp(runner.models.creator);
         if (step === 'E' && next) runner.escalatePlanner?.(next);
@@ -344,14 +343,13 @@ describe('vendor/model roles', () => {
         if (step === 'C') await runner.critique('prompt', 'system');
         if (step === 'J') await runner.adjudicate('prompt', 'system');
         if (step === 'I') await runner.interview('prompt', 'system');
-        retries.push(calledIds()[first + 1]);
+        const retry = calledIds()[first + 1];
         // A grader's retry is never the planner; the adjudicator's never the critic.
-        if (step !== 'P')
-          expect(retries.at(-1)).not.toBe(runner.models.creator);
-        if (step === 'J') expect(retries.at(-1)).not.toBe(critic);
+        if (step !== 'P') expect(retry).not.toBe(runner.models.creator);
+        if (step === 'J') expect(retry).not.toBe(critic);
         expect(runner.models.creator).not.toBe(runner.models.adjudicator);
       }
-      return retries;
+      return runner.models.creator;
     }
 
     it.each([
@@ -363,6 +361,7 @@ describe('vendor/model roles', () => {
       'S17: claude-haiku-4-5 claude-sonnet-5-5 gpt-6.1-sol | OPENAI | EEJ',
       'S20: claude-haiku-4-5 claude-sonnet-5-5 gemini-3.8-flash | GEMINI | EJ',
       'S09: mistral/x claude-haiku-4-5 claude-sonnet-5-5 | MISTRAL | P',
+      'S12: claude-sonnet-5-5 gemini-3.1-pro-preview claude-sonnet-5-5 | GEMINI | PE',
     ])('%s keeps every role on its own model', async (row) => {
       const [roles, names, steps] = row.slice(5).split(' | ');
       Object.assign(process.env, keys(names));
@@ -370,16 +369,19 @@ describe('vendor/model roles', () => {
       await expect(play(roles, steps)).resolves.toBeDefined();
     });
 
-    it('does not move the planner up onto the spare of the adjudicator, and says so', async () => {
-      Object.assign(process.env, keys('GEMINI OPENAI'));
-      const roles = 'gemini-3.8-flash claude-sonnet-5-5 gpt-6.1-sol';
+    it.each([
+      'past the spare of the adjudicator: claude-haiku-4-5 gemini-3.8-flash gpt-6.1-sol | GEMINI OPENAI | claude-sonnet-5-5',
+      'past that spare and the critic (S17): claude-haiku-4-5 claude-sonnet-5-5 gpt-6.1-sol | OPENAI | claude-opus-4-6',
+      'nowhere when no allowed model is higher: gemini-3.8-flash claude-sonnet-5-5 claude-sonnet-5-5 | GEMINI | gemini-3.8-flash',
+    ])('moves the planner up %s', async (row) => {
+      const [roles, names, planner] = row.split(': ')[1].split(' | ');
+      Object.assign(process.env, keys(names));
 
-      const retries = await play(roles, 'PEJ');
-
-      expect(retries).toEqual(['claude-haiku-4-5', 'claude-sonnet-4-6']);
-      expect(console.warn).toHaveBeenCalledWith(
-        expect.stringContaining('planner stays on claude-haiku-4-5')
+      expect(await play(roles, 'E')).toBe(planner);
+      const stayed = (console.warn as jest.Mock).mock.calls.some(([text]) =>
+        text.includes(`the planner stays on ${planner}`)
       );
+      expect(stayed).toBe(roles.startsWith(planner));
     });
 
     it('gives the planner no spare when the only other model is the adjudicator (S16)', async () => {
