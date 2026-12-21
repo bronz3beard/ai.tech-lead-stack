@@ -1,7 +1,10 @@
 import type { User } from '@prisma/client';
 
 import { encrypt } from '../../../crypto';
-import { getModelCapabilities } from '../../model-capabilities';
+import {
+  assertCanCritique,
+  getModelCapabilities,
+} from '../../model-capabilities';
 import { runnerFromEnv } from '../providers-env';
 import { runnerFromUser } from '../providers-user';
 
@@ -56,5 +59,18 @@ describe('vendor/model roles', () => {
     } as unknown as User;
 
     expect(() => runnerFromUser(user)).toThrow(UNKNOWN);
+  });
+
+  it('refuses a vendor/model critic until <PROVIDER>_CAN_CRITIQUE=1 is set', () => {
+    process.env.MODEL_PLANNER = 'claude-sonnet-5-5';
+    process.env.MODEL_AUDITOR = 'mistral/x';
+    // A spare key must not turn the refusal into a silent swap of the critic.
+    process.env.GEMINI_API_KEY = 'gemini-test-key';
+
+    expect(() => runnerFromEnv()).toThrow('set MISTRAL_CAN_CRITIQUE=1');
+    process.env.MISTRAL_CAN_CRITIQUE = '1';
+    expect(runnerFromEnv().models.critic).toBe('mistral/x');
+    // Without the option (no local run) the id is unknown, as today.
+    expect(() => assertCanCritique('mistral/x')).toThrow(UNKNOWN);
   });
 });

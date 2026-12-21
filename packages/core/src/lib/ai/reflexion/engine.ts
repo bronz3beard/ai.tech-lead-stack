@@ -52,6 +52,8 @@ export interface ReflexionRunner {
     cachedReadTokens?: number;
     cacheWriteTokens?: number;
     estimatedCacheSavingsUsd?: number;
+    /** Models with no known price. Their calls are not in costUsd: that part of the cost is unknown, not 0. */
+    unpricedModels?: string[];
   };
   /** The resolved model ids, for display/telemetry. */
   models: { creator: string; critic: string; adjudicator: string };

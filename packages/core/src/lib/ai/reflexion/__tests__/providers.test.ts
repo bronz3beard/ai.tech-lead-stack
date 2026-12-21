@@ -67,6 +67,32 @@ describe('providers v2', () => {
     spy.mockRestore();
   });
 
+  it('reports an unpriced model as an unknown cost, never as a cost of 0', async () => {
+    const reply = {
+      text: 'text',
+      usage: { promptTokens: 5, completionTokens: 5, totalTokens: 10 },
+    };
+    (aiModule.generateText as jest.Mock)
+      .mockResolvedValueOnce(reply)
+      .mockResolvedValueOnce(reply);
+    const spy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const mockModel = {} as aiModule.LanguageModel;
+    const runner = buildRunner(mockModel, mockModel, mockModel, {
+      creator: 'mistral/x',
+      critic: 'claude-sonnet-4-6',
+      adjudicator: 'claude-sonnet-4-6',
+    });
+
+    expect(runner.getUsage().unpricedModels).toEqual([]);
+    await runner.generate('prompt', 'system');
+    await runner.adjudicate('prompt', 'system');
+
+    expect(runner.getUsage().unpricedModels).toEqual(['mistral/x']);
+    expect(spy).toHaveBeenCalledWith(expect.stringContaining('is unknown'));
+    expect(spy).not.toHaveBeenCalledWith(expect.stringContaining('will be 0'));
+    spy.mockRestore();
+  });
+
   it('buildRunner computes correct costUsd using deterministic fixture rates', async () => {
     // mock generate with gemini-3.6-flash (creator): 1,000 prompt (1.0/M), 2,000 completion (2.0/M) = $0.001 + $0.004 = $0.005
     (aiModule.generateText as jest.Mock)

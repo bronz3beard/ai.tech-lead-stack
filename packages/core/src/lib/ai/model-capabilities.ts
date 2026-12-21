@@ -63,9 +63,19 @@ export function getModelCapabilities(
 /**
  * Guards against routing an incapable model to a structural critic role.
  * Throws a clear configuration error if the model cannot reliably produce structured output.
+ * A `vendor/model` id (local runs) is unknown here, so the user must accept it.
  */
-export function assertCanCritique(modelId: string): void {
-  const caps = getModelCapabilities(modelId);
+export function assertCanCritique(
+  modelId: string,
+  opts: ModelOptions = {}
+): void {
+  const vendor = vendorModel(modelId, opts);
+  if (vendor && process.env[`${vendor.env}_CAN_CRITIQUE`]?.trim() !== '1') {
+    throw new Error(
+      `Configuration Error: "${modelId}" is not a model this toolbox knows, so it may not return the structured review a critic must give. If you accept that, set ${vendor.env}_CAN_CRITIQUE=1 in your .env.`
+    );
+  }
+  const caps = getModelCapabilities(modelId, opts);
   if (!caps.supportsStructuredOutput) {
     throw new Error(
       `Configuration Error: Model "${modelId}" cannot be used as a critic because it lacks reliable structured output support.`

@@ -10,7 +10,7 @@ import {
 } from '../context-pruning';
 
 import { MODELS } from '../constants';
-import { createModel, providerOf } from '../model-registry';
+import { createModel, providerOf, vendorModel } from '../model-registry';
 import {
   assertDistinctModels,
   buildRoleModel,
@@ -100,7 +100,7 @@ export function buildRunner(
     if (!pricing) {
       if (!warnedAboutCost.has(modelId)) {
         console.warn(
-          `reflexion: cost tracking not available for provider ${modelId}; cost contribution will be 0.`
+          `reflexion: cost tracking not available for provider ${modelId}; its cost is unknown and is left out of the total.`
         );
         warnedAboutCost.add(modelId);
       }
@@ -418,6 +418,7 @@ export function buildRunner(
         cachedReadTokens: accumulatedCacheReadTokens,
         cacheWriteTokens: accumulatedCacheWriteTokens,
         estimatedCacheSavingsUsd: Number(totalCacheSavingsUsd.toFixed(6)),
+        unpricedModels: [...warnedAboutCost],
       };
     },
     escalatePlanner(newModelId: string) {
@@ -467,9 +468,10 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
   // Capability guard: Ensure the selected auditor supports structured output.
   let degraded = false;
   try {
-    assertCanCritique(auditor.id);
+    assertCanCritique(auditor.id, opts);
   } catch (err) {
-    if (fallbackCritic) {
+    // A vendor/model critic the user has not accepted is refused, never swapped.
+    if (fallbackCritic && !vendorModel(auditor.id, opts)) {
       console.warn(
         `reflexion: Auditor ${auditor.id} lacks structured output capability. Falling back to degraded critic.`
       );
