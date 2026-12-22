@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-21T21:54:40.968Z",
+  "generatedAt": "2026-12-21T22:06:25.349Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -64,7 +64,7 @@
       "consumes": ["intent-brief"],
       "emits": ["intent-brief"],
       "surface": "public",
-      "cost": "~3100 tokens"
+      "cost": "~3150 tokens"
     },
     {
       "name": "changelog-generator",
@@ -96,7 +96,7 @@
       "consumes": ["plan"],
       "emits": ["diff"],
       "surface": "public",
-      "cost": "~1500 tokens"
+      "cost": "~1550 tokens"
     },
     {
       "name": "code-review-checklist",
@@ -128,7 +128,7 @@
       "consumes": [],
       "emits": [],
       "surface": "public",
-      "cost": "~1200 tokens"
+      "cost": "~1250 tokens"
     },
     {
       "name": "daily-standup",
@@ -160,7 +160,7 @@
       "consumes": ["diff"],
       "emits": ["review-report"],
       "surface": "public",
-      "cost": "~4800 tokens"
+      "cost": "~4850 tokens"
     },
     {
       "name": "dev-team-local",
@@ -176,7 +176,7 @@
       "consumes": ["plan"],
       "emits": ["diff"],
       "surface": "public",
-      "cost": "~530 tokens"
+      "cost": "~550 tokens"
     },
     {
       "name": "dev-team-orchestrator",
@@ -191,7 +191,7 @@
       "consumes": ["plan"],
       "emits": ["diff"],
       "surface": "public",
-      "cost": "~4100 tokens"
+      "cost": "~4200 tokens"
     },
     {
       "name": "dev-team-sub-max",
@@ -206,7 +206,7 @@
       "consumes": ["plan"],
       "emits": ["diff"],
       "surface": "public",
-      "cost": "~5550 tokens"
+      "cost": "~5600 tokens"
     },
     {
       "name": "dev-team-sub-pro",
@@ -221,7 +221,7 @@
       "consumes": ["plan"],
       "emits": ["diff"],
       "surface": "public",
-      "cost": "~4600 tokens"
+      "cost": "~4650 tokens"
     },
     {
       "name": "eval-harness",
@@ -253,7 +253,7 @@
       "consumes": ["intent-brief"],
       "emits": ["intent-brief"],
       "surface": "public",
-      "cost": "~1400 tokens"
+      "cost": "~1450 tokens"
     },
     {
       "name": "feature-orchestrator",
@@ -268,7 +268,7 @@
       "consumes": [],
       "emits": [],
       "surface": "public",
-      "cost": "~2450 tokens"
+      "cost": "~2500 tokens"
     },
     {
       "name": "handover-prepare",
@@ -302,7 +302,7 @@
       "consumes": ["plan", "evidence"],
       "emits": [],
       "surface": "public",
-      "cost": "~1750 tokens"
+      "cost": "~1800 tokens"
     },
     {
       "name": "knowledge-manager",
@@ -349,7 +349,7 @@
       "consumes": [],
       "emits": [],
       "surface": "internal",
-      "cost": "~1600 tokens"
+      "cost": "~1650 tokens"
     },
     {
       "name": "planning-expert",
@@ -381,7 +381,7 @@
       "consumes": ["spec", "slice-set"],
       "emits": ["plan"],
       "surface": "public",
-      "cost": "~2400 tokens"
+      "cost": "~2450 tokens"
     },
     {
       "name": "pr-automator",
@@ -670,7 +670,7 @@
       "consumes": [],
       "emits": [],
       "surface": "public",
-      "cost": "~1300 tokens"
+      "cost": "~1350 tokens"
     },
     {
       "name": "ui-spec-generator",

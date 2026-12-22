@@ -8,7 +8,7 @@ description: >
   did not travel, changed instructions), re-runs stale evidence, checks tools
   and permissions, and then resumes the next eligible slice through
   project-resume. Stops on any material discrepancy.
-cost: ~1750 tokens
+cost: ~1800 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Continuity

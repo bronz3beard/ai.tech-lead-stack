@@ -3,7 +3,7 @@ name: codebase-onboarding-intelligence
 description: >
   Exhaustive discovery auditor for developer onboarding. Extracts tech stack,
   environment setup, and implementation patterns.
-cost: ~1200 tokens
+cost: ~1250 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Discover & Define

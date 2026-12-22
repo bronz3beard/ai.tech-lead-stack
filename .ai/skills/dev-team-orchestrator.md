@@ -5,7 +5,7 @@ description: >
   "dev team" you manage as a technical product manager. Sizes the crew to the
   task, runs multiple task lanes in parallel without collision, interviews the
   human only at gates, and files friction defects automatically on its own repo.
-cost: ~4100 tokens
+cost: ~4200 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Orchestrators

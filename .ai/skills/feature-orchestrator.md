@@ -8,7 +8,7 @@ description: >
   implementation blueprint in read-only chat, and executes + verifies the
   implement phase in an IDE/MCP agent. Use from the feature-discovery chat to
   drive a change end-to-end in the sandbox app.
-cost: ~2450 tokens
+cost: ~2500 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Orchestrators

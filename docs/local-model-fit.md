@@ -111,14 +111,14 @@ and you can override it.
 | `aristotle-maieutic-engine` | ~5700         | no, measured                                    |
 | `pr-automator`              | ~6850         | **yes (2026-12-12)**                            |
 | `solutioning-facilitator`   | ~4200         | **yes**                                         |
-| `design-system-review`      | ~4800         | **yes**                                         |
+| `design-system-review`      | ~4850         | **yes**                                         |
 | `ai-impact-baseline`        | ~3700         | **yes**                                         |
 | `weekly-leadership-report`  | ~2700         | **yes**                                         |
 | `show-it`                   | ~2750         | **yes**                                         |
 | `qa-handover-generator`     | ~2750         | **yes**                                         |
-| `planning-expert-quick`     | ~2400         | **yes**                                         |
+| `planning-expert-quick`     | ~2450         | **yes**                                         |
 | `handover-prepare`          | ~1900         | no                                              |
-| `handover-resume`           | ~1750         | no                                              |
+| `handover-resume`           | ~1800         | no                                              |
 | `project-resume`            | ~2000         | no                                              |
 | `show-it-deep`              | ~3150         | no (local since 2026-12-12; see the note below) |
 | `roadmap-delivery-forecast` | ~8100         | no (new 2026-12-21)                             |
