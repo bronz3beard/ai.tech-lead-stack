@@ -1,13 +1,13 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import matter from 'gray-matter';
 import { parseFrontmatter } from '../safe-matter';
 
 describe('parseFrontmatter (property-based)', () => {
-  it('never executes JavaScript front-matter, whatever surrounds the payload', () => {
+  it('never executes JavaScript front-matter, whatever surrounds the payload', async () => {
     const flag = '__safeMatterPropertyExecuted';
     const g = globalThis as Record<string, unknown>;
 
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.constantFrom('js', 'javascript', 'JS', 'JavaScript'),
         fc.string(),
@@ -31,12 +31,12 @@ describe('parseFrontmatter (property-based)', () => {
     delete g[flag];
   });
 
-  it('round-trips arbitrary YAML front-matter data', () => {
+  it('round-trips arbitrary YAML front-matter data', async () => {
     const data = fc.dictionary(
       fc.stringMatching(/^[a-z][a-z0-9_]{0,10}$/),
       fc.oneof(fc.integer(), fc.string(), fc.boolean())
     );
-    fc.assert(
+    await fc.assert(
       fc.property(data, (value) => {
         const doc = matter.stringify('Body', value);
         expect(parseFrontmatter(doc).data).toEqual(value);

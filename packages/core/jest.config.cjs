@@ -32,10 +32,11 @@ module.exports = {
     ],
   },
   // A file is skipped when this matches. ai, @ai-sdk/* and @workflow/serde (the
-  // ESM-only packages in the AI SDK tree) and zod (@ai-sdk/provider-utils
-  // imports its ESM-only zod/v4/locales/en.js) are let through in both pnpm
-  // path forms: node_modules/.pnpm/<pkg>@<ver>/... and node_modules/<pkg>/...
+  // ESM-only packages in the AI SDK tree), zod (@ai-sdk/provider-utils imports
+  // its ESM-only zod/v4/locales/en.js) and fast-check (ESM-only since v5) are
+  // let through in both pnpm path forms: node_modules/.pnpm/<pkg>@<ver>/...
+  // and node_modules/<pkg>/...
   transformIgnorePatterns: [
-    'node_modules/(?!(\\.pnpm/(ai|zod|@ai-sdk\\+[a-z0-9-]+|@workflow\\+[a-z0-9-]+)@|(ai|zod|@ai-sdk|@workflow|next-auth|openid-client|jose|@panva/hkdf|preact|preact-render-to-string|@modelcontextprotocol|octokit|@octokit)/))',
+    'node_modules/(?!(\\.pnpm/(ai|zod|fast-check|@ai-sdk\\+[a-z0-9-]+|@workflow\\+[a-z0-9-]+)@|(ai|zod|fast-check|@ai-sdk|@workflow|next-auth|openid-client|jose|@panva/hkdf|preact|preact-render-to-string|@modelcontextprotocol|octokit|@octokit)/))',
   ],
 };
