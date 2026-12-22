@@ -2,7 +2,7 @@
 
 [← Back to the README](../README.md)
 
-There are 56 workflows available across three domains. `--ide claude-code`
+There are 57 workflows available across three domains. `--ide claude-code`
 installs all three by default (narrow it with `--domains`). The Cursor and
 Continue adapters still cover `.agents/workflows/` only, so for those clients
 the `pm-` and `hr-` suites must be copy-pasted or registered manually.
