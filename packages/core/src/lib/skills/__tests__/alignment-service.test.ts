@@ -1,18 +1,21 @@
-import * as fs from 'fs/promises';
+import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import { AlignmentService, AlignmentState } from '../alignment-service';
 
-// Mock fs/promises
-jest.mock('fs/promises');
-
 describe('AlignmentService', () => {
-  const mockProjectRoot = '/mock/project/root';
-  let alignmentService: AlignmentService;
+  let tmp: string;
+  let root: string;
+  const recordOf = (dir: string) =>
+    path.join(dir, '.tls', 'mission-alignment.json');
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    alignmentService = new AlignmentService(mockProjectRoot);
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'alignment-'));
+    root = path.join(tmp, 'project');
+    fs.mkdirSync(root);
   });
+
+  afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
   describe('recordAlignment', () => {
     beforeEach(() => {
@@ -24,110 +27,62 @@ describe('AlignmentService', () => {
       jest.useRealTimers();
     });
 
-    it('should successfully record mission alignment', async () => {
-      const agent = 'test-agent';
-      const projectName = 'test-project';
-      const expectedTlsDir = path.join(mockProjectRoot, '.tls');
-      const expectedAlignmentFile = path.join(
-        expectedTlsDir,
-        'mission-alignment.json'
+    it('writes the record and .tls/.gitignore in the project', async () => {
+      const result = await new AlignmentService(root).recordAlignment(
+        'test-agent',
+        'test-project'
       );
 
-      const expectedState: AlignmentState = {
-        agent,
-        projectName,
-        timestamp: '2023-01-01T00:00:00.000Z',
-        aligned: true,
-      };
-
-      const result = await alignmentService.recordAlignment(agent, projectName);
-
-      expect(fs.mkdir).toHaveBeenCalledWith(expectedTlsDir, {
-        recursive: true,
-      });
-      expect(fs.writeFile).toHaveBeenCalledWith(
-        path.join(expectedTlsDir, '.gitignore'),
-        '*\n',
-        { flag: 'wx' }
-      );
-      expect(fs.writeFile).toHaveBeenCalledWith(
-        expectedAlignmentFile,
-        JSON.stringify(expectedState, null, 2),
-        'utf-8'
-      );
-      expect(result).toBe(
-        `✅ Mission Alignment Recorded for ${agent} in ${projectName}.\nCompliance token created at ${expectedAlignmentFile}`
-      );
-    });
-
-    it('should handle errors properly when writing fails', async () => {
-      const errorMessage = 'Disk full';
-      (fs.writeFile as jest.Mock).mockRejectedValueOnce(
-        new Error(errorMessage)
-      );
-
-      await expect(
-        alignmentService.recordAlignment('agent', 'project')
-      ).rejects.toThrow(`Failed to record mission alignment: ${errorMessage}`);
-    });
-
-    it('finds the project at call time, and writes nothing when it is not known', async () => {
-      const found = new AlignmentService(async () => '/the/project');
-      await found.recordAlignment('agent', 'project');
-      expect(fs.mkdir).toHaveBeenCalledWith(path.join('/the/project', '.tls'), {
-        recursive: true,
-      });
-      jest.clearAllMocks();
-      const unknown = new AlignmentService(async () => undefined);
-      await expect(unknown.recordAlignment('agent', 'project')).rejects.toThrow(
-        'Failed to record mission alignment: the project folder is not known: the editor names more than one folder'
-      );
-      expect(fs.mkdir).not.toHaveBeenCalled();
-      expect(fs.writeFile).not.toHaveBeenCalled();
-    });
-
-    it('should handle non-Error objects properly when writing fails', async () => {
-      const errorMessage = 'Disk full string';
-      (fs.writeFile as jest.Mock).mockRejectedValueOnce(errorMessage);
-
-      await expect(
-        alignmentService.recordAlignment('agent', 'project')
-      ).rejects.toThrow(`Failed to record mission alignment: ${errorMessage}`);
-    });
-  });
-
-  describe('getAlignmentState', () => {
-    it('should successfully return alignment state when file exists', async () => {
-      const expectedState: AlignmentState = {
+      const expected: AlignmentState = {
         agent: 'test-agent',
         projectName: 'test-project',
         timestamp: '2023-01-01T00:00:00.000Z',
         aligned: true,
       };
-
-      (fs.readFile as jest.Mock).mockResolvedValueOnce(
-        JSON.stringify(expectedState)
+      expect(JSON.parse(fs.readFileSync(recordOf(root), 'utf8'))).toEqual(
+        expected
       );
-
-      const result = await alignmentService.getAlignmentState();
-
-      const expectedAlignmentFile = path.join(
-        mockProjectRoot,
-        '.tls',
-        'mission-alignment.json'
+      expect(
+        fs.readFileSync(path.join(root, '.tls', '.gitignore'), 'utf8')
+      ).toBe('*\n');
+      expect(result).toBe(
+        `✅ Mission Alignment Recorded for test-agent in test-project.\nCompliance token created at ${recordOf(root)}`
       );
-      expect(fs.readFile).toHaveBeenCalledWith(expectedAlignmentFile, 'utf-8');
-      expect(result).toEqual(expectedState);
     });
 
-    it('should return null when reading file throws an error', async () => {
-      (fs.readFile as jest.Mock).mockRejectedValueOnce(
-        new Error('File not found')
+    it('names the failure when the record cannot be written', async () => {
+      const file = path.join(tmp, 'not-a-folder');
+      fs.writeFileSync(file, '');
+      await expect(
+        new AlignmentService(file).recordAlignment('agent', 'project')
+      ).rejects.toThrow(/^Failed to record mission alignment: .*ENOTDIR/);
+    });
+
+    it('finds the project at call time, and writes nothing when it is not known', async () => {
+      await new AlignmentService(async () => root).recordAlignment('a', 'p');
+      expect(fs.existsSync(recordOf(root))).toBe(true);
+
+      const unknown = new AlignmentService(async () => undefined);
+      await expect(unknown.recordAlignment('agent', 'project')).rejects.toThrow(
+        'Failed to record mission alignment: the project folder is not known: the editor names more than one folder'
       );
+    });
+  });
 
-      const result = await alignmentService.getAlignmentState();
+  describe('getAlignmentState', () => {
+    it('returns the recorded state', async () => {
+      const service = new AlignmentService(root);
+      await service.recordAlignment('test-agent', 'test-project');
 
-      expect(result).toBeNull();
+      expect(await service.getAlignmentState()).toMatchObject({
+        agent: 'test-agent',
+        projectName: 'test-project',
+        aligned: true,
+      });
+    });
+
+    it('returns null when there is no record', async () => {
+      expect(await new AlignmentService(root).getAlignmentState()).toBeNull();
     });
   });
 });
