@@ -4,7 +4,7 @@ description: >
   Analyzes local git activity and task progress to generate a comprehensive
   2-day rolling standup report following a strict template.
 capabilities: [filesystem_access, shell_access]
-cost: ~1000 tokens
+cost: ~1100 tokens
 modes: [read-only, mcp]
 surface: public
 category: Ship & Communicate
@@ -45,6 +45,19 @@ verifies the generation phase in an IDE/MCP agent.
 > **Methodology Alignment**: This skill strictly adheres to the four core
 > pillars: **G-Stack Ethos**, **MinimumCD**, **Agent Skills**, and **Modern Web
 > Guidance**.
+
+## Run order
+
+The whole run in short, in order, once this skill is loaded. "Phase 1:
+Environment Discovery" is the stack check of Phase 0 below, and "its workflow"
+is this skill's own: the sections below set out each step.
+
+1. **Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an
+   earlier result); never infer the stack from files; if missing, say so and
+   stop.
+
+2. Follow its workflow to generate a rolling 2-day standup report from git
+   activity.
 
 ## 🎯 Verification Gates
 

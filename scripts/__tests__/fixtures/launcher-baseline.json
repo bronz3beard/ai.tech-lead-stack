@@ -1335,13 +1335,7 @@
       "Follow its workflow to provide architectural insights and manually implementable snippets. **CRITICAL: This workflow is strictly READ-ONLY. The agent is forbidden from updating or altering code in any way.**"
     ],
     "changelog": [
-      "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)",
-      "**Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop.",
-      "Follow its workflow to transform git history into semantic release notes."
-    ],
-    "design-requirements-to-architecture": [
-      "**Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop.",
-      "Follow its workflow to translate requirements into technical specifications that align with the detected ecosystem."
+      "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)"
     ],
     "eval-harness": [
       "[!CAUTION] **READ-ONLY ON THE REPOSITORY** This workflow never edits, deletes or refactors code, never writes tests or evals, and never changes git state or the control ladder. The ONLY permitted writes are the script's outputs under `.ai/output/eval-harness/<date>/`. The ONLY permitted commands are the `eval-harness` script and, in full mode, `ollama run` for the model passes.",
@@ -1368,22 +1362,6 @@
       "**Compare and verify**: `npx -y tech-lead-stack@latest continuity receive --item <id> [--file <incoming.md>]`. Exit 3 (stale), 4 (conflict) or 5 (discrepancies): stop and report. Nothing is overwritten.",
       "**Check tools, accept, re-verify**: List the tools and permissions the next action needs and whether you have them. Accept with `--accept --actor agent ...`, then re-run the stale evidence it lists.",
       "**Continue with project-resume**: Propose the next eligible slice, wait for the human's go-ahead, hand off to the existing build skill."
-    ],
-    "init": [
-      "**Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop.",
-      "Follow its workflow to perform a pre-flight diagnostic of the environment and tools."
-    ],
-    "onboard-dev": [
-      "**Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop.",
-      "Follow its workflow to map out tech stack, patterns, and vitals."
-    ],
-    "plan-quick": [
-      "**Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop.",
-      "Follow its workflow to convert the ticket description into a methodology-compliant plan."
-    ],
-    "plan": [
-      "**Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop.",
-      "Follow its workflow to convert the ticket description into a methodology-compliant plan."
     ],
     "pr-automator": [
       "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)",
@@ -1437,13 +1415,7 @@
       "Follow its workflow to pick the cheapest visual format the current surface can render, and deliver Title / Visual / Caption / Alt / Source."
     ],
     "standup-daily-summary": [
-      "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)",
-      "**Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop.",
-      "Follow its workflow to generate a rolling 2-day standup report from git activity."
-    ],
-    "strategy-target-evaluation": [
-      "**Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop.",
-      "Follow its workflow to validate market positioning and roadmap prioritization."
+      "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)"
     ],
     "weekly-leadership-report": [
       "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)",

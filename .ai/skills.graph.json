@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-21T11:50:31.725Z",
+  "generatedAt": "2026-12-21T11:53:05.577Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -80,7 +80,7 @@
       "consumes": ["review-report"],
       "emits": ["release"],
       "surface": "public",
-      "cost": "~1050 tokens"
+      "cost": "~1200 tokens"
     },
     {
       "name": "clean-code",
@@ -128,7 +128,7 @@
       "consumes": [],
       "emits": [],
       "surface": "public",
-      "cost": "~1100 tokens"
+      "cost": "~1200 tokens"
     },
     {
       "name": "daily-standup",
@@ -144,7 +144,7 @@
       "consumes": ["review-report"],
       "emits": ["release"],
       "surface": "public",
-      "cost": "~1000 tokens"
+      "cost": "~1100 tokens"
     },
     {
       "name": "design-system-review",
@@ -253,7 +253,7 @@
       "consumes": ["intent-brief"],
       "emits": ["intent-brief"],
       "surface": "public",
-      "cost": "~1300 tokens"
+      "cost": "~1400 tokens"
     },
     {
       "name": "feature-orchestrator",
@@ -333,7 +333,7 @@
       "consumes": [],
       "emits": [],
       "surface": "internal",
-      "cost": "~910 tokens"
+      "cost": "~1050 tokens"
     },
     {
       "name": "operational-boundaries",
@@ -365,7 +365,7 @@
       "consumes": ["spec", "slice-set"],
       "emits": ["plan"],
       "surface": "public",
-      "cost": "~6950 tokens"
+      "cost": "~7050 tokens"
     },
     {
       "name": "planning-expert-quick",
@@ -381,7 +381,7 @@
       "consumes": ["spec", "slice-set"],
       "emits": ["plan"],
       "surface": "public",
-      "cost": "~2300 tokens"
+      "cost": "~2400 tokens"
     },
     {
       "name": "pr-automator",
@@ -413,7 +413,7 @@
       "consumes": ["intent-brief"],
       "emits": ["intent-brief"],
       "surface": "public",
-      "cost": "~1218 tokens"
+      "cost": "~1300 tokens"
     },
     {
       "name": "project-resume",

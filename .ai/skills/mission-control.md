@@ -5,7 +5,7 @@ description: >
   High-integrity pre-flight diagnostic to verify environment, tools, and skill
   dependencies.
 capabilities: [filesystem_access, rtk_execution, shell_access]
-cost: ~910 tokens
+cost: ~1050 tokens
 modes: [read-only, write, mcp]
 surface: internal
 kind: orchestrator
@@ -36,6 +36,19 @@ verifies the governance phase in an IDE/MCP agent.
 > **Methodology Alignment**: This skill strictly adheres to the four core
 > pillars: **G-Stack Ethos**, **MinimumCD**, **Agent Skills**, and **Modern Web
 > Guidance**.
+
+## Run order
+
+The whole run in short, in order, once this skill is loaded. "Phase 1:
+Environment Discovery" is the stack check of Gate 2 below, and "its workflow" is
+this skill's own: the sections below set out each step.
+
+1. **Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an
+   earlier result); never infer the stack from files; if missing, say so and
+   stop.
+
+2. Follow its workflow to perform a pre-flight diagnostic of the environment and
+   tools.
 
 ## 🎯 Verification Gates
 
