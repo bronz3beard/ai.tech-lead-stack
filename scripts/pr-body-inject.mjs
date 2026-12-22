@@ -60,7 +60,7 @@ function main() {
     const localFolder =
       verifyPayload.localFolder ||
       (manifest && manifest.outputDir) ||
-      '.ai/evidence/unknown';
+      '.tls/output/visual-verifier/unknown';
     screenshotContent = `> 📎 **Screenshots captured locally — drag and drop them here.**
 > Inline embedding was skipped because private repository / evidence push is unavailable, and evidence must not be stored outside this repo.
 >
@@ -102,7 +102,8 @@ function main() {
       '- [x] AI code review completed — see audit below'
     );
     // For this context we'll append a placeholder report at the very end to avoid list breakage.
-    const preCommitReviewPath = '.ai/evidence/pre-commit-review.md';
+    // In the project, never under `.ai` (shared by linked projects).
+    const preCommitReviewPath = '.tls/output/code-review/pre-commit-review.md';
     let auditReport = 'No audit report found.';
     if (fs.existsSync(preCommitReviewPath)) {
       auditReport = fs.readFileSync(preCommitReviewPath, 'utf8');

@@ -1,6 +1,7 @@
-// D80: skills write their files under `<project>/.tls/output/<skill>/`, never
-// under `.ai`, which a linked project shares with every project linked to the
-// same toolbox clone. Git ignores `.tls/` through its own `.tls/.gitignore`.
+// Skills and tools write their files under `<project>/.tls/output/<skill>/`,
+// never under `.ai`, which a linked project shares with every project linked
+// to the same toolbox clone. Git ignores `.tls/` through its own
+// `.tls/.gitignore`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -31,10 +32,11 @@ for (const skill of WRITERS)
     );
   });
 
-// Every other place that names an output folder: none is under `.ai/output`.
-// `docs/web-app.md` is the web app's (recorded for its own plan); tests may
-// name the old folder to check it is gone.
+// Every other place that names an output folder: none is under `.ai/output`
+// or `.ai/evidence`. `docs/web-app.md` is the web app's (recorded for its own
+// plan); tests may name the old folders to check they are gone.
 const SCANNED = ['.ai', '.agents', 'docs', 'scripts', 'packages/core'];
+const OLD = ['.ai/output', '.ai/evidence'];
 const SKIPPED = /(^|\/)(__tests__|node_modules)\/|^docs\/web-app\.md$/;
 const files = (dir) =>
   fs
@@ -46,9 +48,9 @@ const files = (dir) =>
       return /\.(md|mjs|ts|json|sh)$/.test(entry.name) ? [rel] : [];
     });
 
-test('no skill, launcher, doc or script names a folder under .ai/output', () => {
-  const named = SCANNED.flatMap(files)
+test('no skill, launcher, doc or script names an output folder under .ai', () => {
+  const named = [...SCANNED.flatMap(files), 'README.md', 'ONBOARDING.md']
     .filter((file) => !SKIPPED.test(file))
-    .filter((file) => read(file).includes('.ai/output'));
+    .filter((file) => OLD.some((old) => read(file).includes(old)));
   assert.deepEqual(named, []);
 });

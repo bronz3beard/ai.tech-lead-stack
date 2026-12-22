@@ -3,7 +3,7 @@ name: visual-verifier
 description: >
   Performs smoke testing, captures media evidence, and compares renders against
   the Figma design source for any web environment.
-cost: ~1750 tokens
+cost: ~1800 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Design & UI
@@ -131,7 +131,8 @@ must compare, not just capture.
    - If `rtk run visual-verifier` is unavailable or returns "command not found",
      do **NOT STOP**. Use `browser_subagent` to navigate to each URL and capture
      screenshots at the three mandatory resolutions. Save outputs to
-     `.ai/evidence/<feature-branch>/`.
+     `.tls/output/visual-verifier/<feature-branch>/` in the project. If
+     `.tls/.gitignore` is missing, create it holding the one line `*`.
 4. **Publish & Verify**:
    - Handled via `publish-evidence` and `verify-evidence`.
    - **Path A (Public Repo)**: Take this path only when the project's rules
@@ -140,10 +141,10 @@ must compare, not just capture.
      using Git Data API (no worktree checkouts), constructs permanent raw URLs
      pinned to a commit SHA, and verifies them anonymously.
    - **Path B (Private Repo / No Push / Push Not Allowed)**: Skips publishing
-     and leaves images in `.ai/evidence/<feature-branch>/` for local
-     drag-and-drop. When the push was skipped because an agent may not push
-     here, write:
-     ``> ⚠️ Screenshots pending: not pushed (an agent may not push here); they are in `.ai/evidence/<feature-branch>/`. Add before marking Ready for review.``
+     and leaves images in `.tls/output/visual-verifier/<feature-branch>/` for
+     local drag-and-drop. When the push was skipped because an agent may not
+     push here, write:
+     ``> ⚠️ Screenshots pending: not pushed (an agent may not push here); they are in `.tls/output/visual-verifier/<feature-branch>/`. Add before marking Ready for review.``
 5. **Validation**:
    - **Path A**: Confirm "Smoke Test Passed" once visual parity is confirmed
      across all viewports and raw URLs verify successfully anonymously.

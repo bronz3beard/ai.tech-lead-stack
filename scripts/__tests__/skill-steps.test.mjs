@@ -132,7 +132,7 @@ test('visual-verifier pushes screenshots only when an agent may push', () => {
   }
   assert.ok(
     skill.includes(
-      'Screenshots pending: not pushed (an agent may not push here); they are in `.ai/evidence/<feature-branch>/`. Add before marking Ready for review.'
+      'Screenshots pending: not pushed (an agent may not push here); they are in `.tls/output/visual-verifier/<feature-branch>/`. Add before marking Ready for review.'
     ),
     'the note of visual-verifier says the capture was skipped'
   );
