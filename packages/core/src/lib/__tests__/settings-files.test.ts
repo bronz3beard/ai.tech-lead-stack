@@ -78,4 +78,41 @@ describe('loadSettingsFiles', () => {
     expect(said.mock.calls).toEqual(expected ? [] : [[NO_TOOLBOX_FOLDER]]);
     said.mockRestore();
   });
+
+  // A TECH_LEAD_STACK_ROOT that cannot be used is ignored and said, never
+  // resolved against the working directory (the user's project).
+  const FIX = 'Set it to the full path of your toolbox clone, or remove it.';
+  const NONE =
+    'No toolbox folder was found next to this program either: settings are read only from the environment and ~/.tech-lead-stack/.env.';
+  const NEXT =
+    'Settings are read from the toolbox folder next to this program.';
+  it.each([
+    ['a relative path', 'project', false, 'it is not a full path', NONE],
+    ['a missing folder', '/no/such/folder', false, 'no folder is there', NONE],
+    ['a file', 'project/.env', true, 'no folder is there', NEXT],
+  ])(
+    'ignores a TECH_LEAD_STACK_ROOT that is %s and says why',
+    async (_, named, moduleInToolbox, why, then) => {
+      const project = path.join(dir, 'project');
+      await toolbox(project);
+      await writeFile(path.join(project, '.env'), 'SETTINGS_TEST_X=project');
+      if (moduleInToolbox) await toolbox(dir);
+      process.env.TECH_LEAD_STACK_ROOT = named.startsWith('project/')
+        ? path.join(dir, named)
+        : named;
+      const started = process.cwd();
+      process.chdir(dir); // where a relative path would point
+      const said = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      await loadSettingsFiles(path.join(dir, 'module')).finally(() =>
+        process.chdir(started)
+      );
+
+      expect(process.env.SETTINGS_TEST_X).toBeUndefined();
+      expect(said.mock.calls).toEqual([
+        [`TECH_LEAD_STACK_ROOT is ignored: ${why}. ${then} ${FIX}`],
+      ]);
+      said.mockRestore();
+    }
+  );
 });

@@ -57,37 +57,48 @@ export function findRepoRoot(startDir?: string): string {
 
 /**
  * The toolbox folder whose .env holds settings: `TECH_LEAD_STACK_ROOT` when it
- * exists, else the nearest root at or above `moduleDir` (the calling module's
- * own folder) and below any `node_modules`, else null. Never the working
- * directory and never `REPO_ROOT`:
- * an editor starts the toolbox inside the user's project, and a project linked
- * by install.sh looks like a toolbox folder. Async: the MCP server runs it at
- * start.
+ * is the full path of a folder, else the nearest root at or above `moduleDir`
+ * (the calling module's own folder) and below any `node_modules`, else null;
+ * `ignored` says why a set TECH_LEAD_STACK_ROOT was not used. Never the
+ * working directory and never `REPO_ROOT`: an editor starts the toolbox inside
+ * the user's project, and a project linked by install.sh looks like a toolbox
+ * folder. Async: the MCP server runs it at start.
  */
 export async function findToolboxRoot(
   moduleDir: string
-): Promise<string | null> {
+): Promise<{ root: string | null; ignored?: string }> {
   const named = process.env.TECH_LEAD_STACK_ROOT;
   const there = (p: string) =>
     fsp.access(p).then(
       () => true,
       () => false
     );
-  if (named && (await there(named))) return path.resolve(named);
+  // Why TECH_LEAD_STACK_ROOT cannot be used. A relative path is never
+  // resolved: against the working directory it would name the user's project.
+  let ignored: string | undefined;
+  if (named && !path.isAbsolute(named)) ignored = 'it is not a full path';
+  else if (named) {
+    const folder = await fsp.stat(named).then(
+      (s) => s.isDirectory(),
+      () => false
+    );
+    if (folder) return { root: path.resolve(named) };
+    ignored = 'no folder is there';
+  }
   for (let dir = path.resolve(moduleDir); ; dir = path.dirname(dir)) {
     // Installed as a package: what is above node_modules is the project.
     if (dir === path.parse(dir).root || path.basename(dir) === 'node_modules')
-      return null;
+      return { root: null, ignored };
     const markers = await Promise.all([
       there(path.join(dir, '.ai', 'skills')),
       there(path.join(dir, '.agents', 'workflows')),
     ]);
-    if (markers.every(Boolean)) return dir;
+    if (markers.every(Boolean)) return { root: dir, ignored };
     const name = await fsp
       .readFile(path.join(dir, 'package.json'), 'utf-8')
       .then((text) => JSON.parse(text).name)
       .catch(() => undefined);
-    if (name === WORKSPACE) return dir;
+    if (name === WORKSPACE) return { root: dir, ignored };
   }
 }
 

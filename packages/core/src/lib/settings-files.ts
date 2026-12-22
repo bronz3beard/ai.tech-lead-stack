@@ -23,8 +23,15 @@ export const NO_TOOLBOX_FOLDER =
  * that is not there is skipped. No value is ever printed.
  */
 export async function loadSettingsFiles(moduleDir: string): Promise<void> {
-  const root = await findToolboxRoot(moduleDir);
-  if (!root) console.error(NO_TOOLBOX_FOLDER);
+  const { root, ignored } = await findToolboxRoot(moduleDir);
+  if (ignored) {
+    const then = root
+      ? 'Settings are read from the toolbox folder next to this program.'
+      : 'No toolbox folder was found next to this program either: settings are read only from the environment and ~/.tech-lead-stack/.env.';
+    console.error(
+      `TECH_LEAD_STACK_ROOT is ignored: ${ignored}. ${then} Set it to the full path of your toolbox clone, or remove it.`
+    );
+  } else if (!root) console.error(NO_TOOLBOX_FOLDER);
   const files = [
     ...(root ? [path.join(root, '.env')] : []),
     path.join(os.homedir(), '.tech-lead-stack', '.env'),

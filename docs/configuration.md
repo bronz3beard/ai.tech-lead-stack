@@ -31,12 +31,14 @@ routing).
   `DOTENV_OVERRIDE` and `DOTENV_CONFIG_OVERRIDE` are not read. In the GitHub
   issue runner the command reads the workflow's settings only. The toolbox
   folder is the clone the program runs from, or the folder
-  `TECH_LEAD_STACK_ROOT` names; never the folder you start it in, and never
-  `REPO_ROOT`. A toolbox installed as a package in a project's `node_modules`
-  has no toolbox folder. Your project's `.env` belongs to your app and is never
-  read as settings, even in a project linked with `install.sh --link`. When no
-  toolbox folder is found, the program says so once on stderr and reads only the
-  environment and `~/.tech-lead-stack/.env`.
+  `TECH_LEAD_STACK_ROOT` names in the environment by its full path; never the
+  folder you start it in, and never `REPO_ROOT`. A relative
+  `TECH_LEAD_STACK_ROOT`, or one with no folder at that path, is ignored, and
+  the program says so once on stderr. A toolbox installed as a package in a
+  project's `node_modules` has no toolbox folder. Your project's `.env` belongs
+  to your app and is never read as settings, even in a project linked with
+  `install.sh --link`. When no toolbox folder is found, the program says so once
+  on stderr and reads only the environment and `~/.tech-lead-stack/.env`.
 - **Any other vendor, local runs only.** For a vendor with an OpenAI-compatible
   API, write the model as `vendor/model`, for example
   `MODEL_PLANNER="mistral/mistral-large-latest"`. The vendor name in capitals
