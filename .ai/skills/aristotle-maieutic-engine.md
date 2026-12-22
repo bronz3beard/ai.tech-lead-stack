@@ -11,7 +11,7 @@ description: >
   plus up to 7 ranked, tagged references. STRICTLY READ-ONLY / advisory. Use for
   "help me think this through", "I'm trying to figure out...", "teach me why",
   or vague prompts that need sharpening before any code is written.
-cost: ~5500 tokens
+cost: ~5700 tokens
 modes: [read-only, mcp]
 surface: public
 category: Discover & Define
@@ -64,6 +64,18 @@ say so and ask: never claim to have read a file or checked a link you could not.
 > **G-Stack**, **MinimumCD**, **Agent Skills (Production-Grade Ethos)**, and
 > **Modern Web Guidance** — described next. Maieutics is not a gimmick layered
 > on top of them; it is _Diagnosis before Advice_ made conversational.
+
+## Run order
+
+The whole run in short, once this skill is loaded. "Its workflow" and "its own
+Phase 0" are this skill's: the sections below set out each step.
+
+> The agent must act ONLY as a **READ-ONLY SOCRATIC ADVISOR** and may only
+> output questions, framing, gapped pseudocode, and references to the chat.
+
+1. Follow its workflow, starting at its own Phase 0: ask before you answer, at
+   most three questions per turn, and give the direct answer as soon as the user
+   asks for it.
 
 ## 🧠 The Four Pillars (how this skill embodies them)
 

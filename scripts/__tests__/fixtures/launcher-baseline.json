@@ -38,7 +38,14 @@
     "**Execution guardrails (CRITICAL):** This workflow relies on the `{skill}` skill. You MUST follow its explicit execution guardrails covering:": "Heading and a pointer from the launcher to its own skill; the skill has the heading and the guardrail lines it introduces",
     "**Chat UI (/chat):** You MUST call the internal `get_skill` tool with the same 4 fields.": "Chat UI line: no skill or launcher sends an agent to the web app (D-1)",
     "**Phase 0: Skill Acquisition (CRITICAL)**: Call the `get_skills` tool (or `get_feature_orchestrator` alias):": "Phase 0 block: the generated launcher (SC-8a) says how to load the skill",
-    "projectName: \"<NAME_FROM_PACKAGE_JSON>\"": "Phase 0 block: the generated launcher (SC-8a) says how to load the skill"
+    "projectName: \"<NAME_FROM_PACKAGE_JSON>\"": "Phase 0 block: the generated launcher (SC-8a) says how to load the skill",
+    "[!CAUTION] **CRITICAL: MANDATORY READ-ONLY WORKFLOW & SKILL** This workflow and the associated skill are strictly **READ-ONLY**. Under **NO** circumstances may the agent edit, update, delete, or create any code files in the IDE, workspace, or web app. All codebase modifications, file writes, and mutating commands are **STRICTLY PROHIBITED**. The agent is strictly prohibited from using the following tools under this workflow:": "aristotle: names one editor's tools; the skill's Maieutic Contract forbids every write in words that fit any surface",
+    "`write_to_file`": "aristotle: names one editor's tools; the skill's Maieutic Contract forbids every write in words that fit any surface",
+    "`replace_file_content`": "aristotle: names one editor's tools; the skill's Maieutic Contract forbids every write in words that fit any surface",
+    "`multi_replace_file_content`": "aristotle: names one editor's tools; the skill's Maieutic Contract forbids every write in words that fit any surface",
+    "`run_command` (except for purely read-only commands like `git log`, `cat`, etc., with no side-effects)": "aristotle: names one editor's tools; the skill's Maieutic Contract forbids every write in words that fit any surface",
+    "`browser_subagent` (except for purely read-only viewing of web app without clicking mutating actions)": "aristotle: names one editor's tools; the skill's Maieutic Contract forbids every write in words that fit any surface",
+    "**CRITICAL: This workflow is strictly READ-ONLY. The agent is forbidden from updating or altering code in any way.**": "aristotle: names one editor's tools; the skill's Maieutic Contract forbids every write in words that fit any surface"
   },
   "generated": [],
   "launchers": {
@@ -108,7 +115,8 @@
         "projectName: \"<YOUR_CURRENT_PROJECT_NAME>\"",
         "model: \"<YOUR_MODEL_NAME>\"",
         "agent: \"<YOUR_AGENT_NAME>\"",
-        "Follow its workflow, starting at its own Phase 0: ask before you answer, at most three questions per turn, and give the direct answer as soon as the user asks for it. **CRITICAL: This workflow is strictly READ-ONLY. The agent is forbidden from updating or altering code in any way.**"
+        "Follow its workflow, starting at its own Phase 0: ask before you answer, at most three questions per turn, and give the direct answer as soon as the user asks for it.",
+        "**CRITICAL: This workflow is strictly READ-ONLY. The agent is forbidden from updating or altering code in any way.**"
       ]
     },
     "ask": {
@@ -1308,16 +1316,6 @@
   "notYetMoved": {
     "ai-impact-baseline": [
       "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)"
-    ],
-    "aristotle": [
-      "[!CAUTION] **CRITICAL: MANDATORY READ-ONLY WORKFLOW & SKILL** This workflow and the associated skill are strictly **READ-ONLY**. Under **NO** circumstances may the agent edit, update, delete, or create any code files in the IDE, workspace, or web app. All codebase modifications, file writes, and mutating commands are **STRICTLY PROHIBITED**. The agent is strictly prohibited from using the following tools under this workflow:",
-      "`write_to_file`",
-      "`replace_file_content`",
-      "`multi_replace_file_content`",
-      "`run_command` (except for purely read-only commands like `git log`, `cat`, etc., with no side-effects)",
-      "`browser_subagent` (except for purely read-only viewing of web app without clicking mutating actions)",
-      "The agent must act ONLY as a **READ-ONLY SOCRATIC ADVISOR** and may only output questions, framing, gapped pseudocode, and references to the chat.",
-      "Follow its workflow, starting at its own Phase 0: ask before you answer, at most three questions per turn, and give the direct answer as soon as the user asks for it. **CRITICAL: This workflow is strictly READ-ONLY. The agent is forbidden from updating or altering code in any way.**"
     ],
     "changelog": [
       "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)"
