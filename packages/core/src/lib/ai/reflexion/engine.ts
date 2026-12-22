@@ -264,8 +264,18 @@ function reachedBefore(
   const earlier = earlierSpending.get(runner);
   if (stopReason !== 'budget-exceeded' || !earlier || !cfg.budget) return {};
   const reached = reachedLimit(earlier, cfg.budget);
-  return reached ? { limitReachedBefore: reached } : {};
+  if (!reached) return {};
+  const fromAnswer = answeredLimits.get(cfg)?.has(reached.kind);
+  return {
+    limitReachedBefore: { ...reached, ...(fromAnswer && { fromAnswer }) },
+  };
 }
+
+/** The kinds of limit that this session's answers set (resumeReflexion). */
+const answeredLimits = new WeakMap<
+  ReflexionConfig,
+  Set<LimitReached['kind']>
+>();
 
 function budgetStop(
   runner: ReflexionRunner,
@@ -929,6 +939,17 @@ export async function resumeReflexion(
     if (maxCostUsd || maxTotalTokens) {
       cfg.budget = { ...cfg.budget, maxCostUsd, maxTotalTokens };
     }
+    // The limit in force is the answer's own unless a lower one passed now
+    // caps it; then a higher limit passed on resume cannot help.
+    const answered = new Set<LimitReached['kind']>();
+    if (validPatch.maxCostUsd && maxCostUsd === validPatch.maxCostUsd)
+      answered.add('cost');
+    if (
+      validPatch.maxTotalTokens &&
+      maxTotalTokens === validPatch.maxTotalTokens
+    )
+      answered.add('tokens');
+    answeredLimits.set(cfg, answered);
     // Update state params: the limits in force are the ones saved.
     state.params = {
       ...state.params,

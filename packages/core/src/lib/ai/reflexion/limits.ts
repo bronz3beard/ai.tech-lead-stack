@@ -85,6 +85,8 @@ export interface LimitReached {
   /** What all sessions of the run spent: dollars or tokens. */
   spent: number;
   limit: number;
+  /** The limit came from this session's answer to a limit question. */
+  fromAnswer?: true;
 }
 
 const usd = new Intl.NumberFormat('en-US', {
@@ -108,8 +110,14 @@ export function limitReachedText(
     ? `spent ${usd.format(reached.spent)} of its ${usd.format(reached.limit)} limit`
     : `used ${reached.spent.toLocaleString('en-US')} tokens of its ${reached.limit.toLocaleString('en-US')}-token limit`;
   const flag = cost ? '--max-cost-usd' : '--max-tokens';
-  const next =
-    surface === 'command'
+  // A higher limit passed now cannot help: the answer's value is the limit.
+  const answer =
+    'That limit came from your answer to a limit question: answer it with a higher value to go on.';
+  const next = reached.fromAnswer
+    ? surface === 'command'
+      ? `${answer} A ${flag} you pass on the same resume caps that answer.`
+      : answer
+    : surface === 'command'
       ? `Pass a higher ${flag} to go on.`
       : `The reflexion_resume tool takes no limit: to go on, resume the run with the reflexion command and a higher ${flag}, or start a new run.`;
   return `This run has already ${spent}, over all sessions. ${next}`;

@@ -123,7 +123,9 @@ OpenAI-compatible API, written as `vendor/model`. How to set one up is in
   - An answer to a limit question sets that kind of limit only. It cannot go
     above a limit passed on the same resume: the lower of the two applies. An
     answer given through `reflexion_resume` is not capped, because that tool
-    passes no limit.
+    passes no limit. When the run has already spent the limit your answer set, a
+    higher `--max-cost-usd` or `--max-tokens` cannot help, and the message says
+    so: answer the question again with a higher value.
   - Nothing removes a saved limit. To run without one, start a new run.
   - A limit that cannot be read (`abc`, `0`, `1e3`, a flag with nothing after
     it) stops the command with an error. It never means "no limit". The

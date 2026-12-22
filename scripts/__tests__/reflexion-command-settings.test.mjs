@@ -104,36 +104,58 @@ it('says the limit was reached before this resume, in place of the scores', asyn
   assert.ok(run.stdout.includes('Spent over all sessions of this run: $4.00 and 0 tokens.'), run.stdout);
 });
 
-// A stop at a limit ends a session, not the run: after a loop answer, a resume
-// with a higher limit goes on to a model call. The model address is a local
-// server that counts requests and refuses them; fetch to any other host fails.
-it('goes on after a stop at a limit when the next resume passes a higher limit', async () => {
+// The real command on a saved run with a $3 limit and one loop question. The
+// model address is a local server that counts requests and refuses them;
+// fetch to any other host fails, so no call by mistake is ever a real one.
+async function savedRun({ ref, spent }) {
   let calls = 0;
   const server = http.createServer((req, res) => { calls += 1; req.resume(); res.writeHead(400).end('{}'); });
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   after(() => server.close());
-  const out = await mkdtemp(path.join(TMP, 'raise-'));
-  const question = { id: 'q', target: 'loop', ref: 'passThreshold', question: '?', why: '!' };
+  const out = await mkdtemp(path.join(TMP, 'saved-'));
+  const question = { id: 'q', target: 'loop', ref, question: '?', why: '!' };
   const state = { ...STATE, params: { passThreshold: 8, maxRevisions: 3, maxStructuralRepairs: 1, maxCostUsd: 3 },
-    usage: { ...STATE.usage, allSessions: { totalTokens: 0, costUsd: 4 } },
+    usage: { ...STATE.usage, allSessions: { totalTokens: 0, costUsd: spent } },
     interview: { runId: 'r', revision: 0, recommendation: 'refine-plan', questions: [question] } };
   await writeFile(path.join(out, 'state.json'), JSON.stringify(state));
   const answers = path.join(out, 'answers.yaml');
-  await writeFile(answers, 'runId: "r"\ndecisions:\n  - id: "q"\n    answer: "7"\n');
   const models = { MODEL_PLANNER: 'claude-opus-4-6', MODEL_AUDITOR: 'claude-sonnet-4-6', MODEL_ADJUDICATOR: 'claude-sonnet-4-6' };
   const env = { PATH: process.env.PATH, HOME: out, TECH_LEAD_STACK_ROOT: out, ANTHROPIC_API_KEY: KEY,
     ANTHROPIC_BASE_URL: `http://127.0.0.1:${server.address().port}`, ...models };
   const guard = 'data:text/javascript,const f=globalThis.fetch;globalThis.fetch=(u,o)=>' +
     '{const h=new URL(u.url??String(u)).hostname;if(h!=="127.0.0.1")throw new Error("blocked "+h);return f(u,o)}';
-  const resume = (more = []) => new Promise((done) => execFile(process.execPath,
-    ['--import', 'tsx', '--import', guard, 'scripts/reflexion-loop.ts', '--repo', out, '--resume', out, '--answers', answers, ...more],
-    { cwd: CORE, env }, (error, stdout, stderr) => done({ status: error ? error.code : 0, stdout, stderr })));
-  const first = await resume();
+  const resume = async (answer, more = []) => {
+    await writeFile(answers, `runId: "r"\ndecisions:\n  - id: "q"\n    answer: "${answer}"\n`);
+    return new Promise((done) => execFile(process.execPath,
+      ['--import', 'tsx', '--import', guard, 'scripts/reflexion-loop.ts', '--repo', out, '--resume', out, '--answers', answers, ...more],
+      { cwd: CORE, env }, (error, stdout, stderr) => done({ status: error ? error.code : 0, stdout, stderr })));
+  };
+  return { resume, calls: () => calls };
+}
+
+// A stop at a limit ends a session, not the run: after a loop answer, a resume
+// with a higher limit goes on to a model call.
+it('goes on after a stop at a limit when the next resume passes a higher limit', async () => {
+  const run = await savedRun({ ref: 'passThreshold', spent: 4 });
+  const first = await run.resume('7');
   assert.strictEqual(first.status, 3, first.stderr);
   assert.ok(first.stdout.includes('This run has already spent $4.00 of its $3.00 limit'), first.stdout);
-  assert.strictEqual(calls, 0);
-  const second = await resume(['--max-cost-usd', '10']);
-  assert.ok(calls > 0, `no model call: ${second.stdout}${second.stderr}`);
+  assert.strictEqual(run.calls(), 0);
+  const second = await run.resume('7', ['--max-cost-usd', '10']);
+  assert.ok(run.calls() > 0, `no model call: ${second.stdout}${second.stderr}`);
+  assert.doesNotMatch(second.stderr, /blocked/);
+});
+
+// The answer set the limit ($1, $2 spent): the sentence says so, and its advice
+// (answer with a higher value) goes on to a model call.
+it('names the answer as the source of the limit, and its advice works', async () => {
+  const run = await savedRun({ ref: 'maxCostUsd', spent: 2 });
+  const first = await run.resume('1', ['--max-cost-usd', '10']);
+  assert.strictEqual(first.status, 3, first.stderr);
+  assert.ok(first.stdout.includes('This run has already spent $2.00 of its $1.00 limit, over all sessions. That limit came from your answer to a limit question: answer it with a higher value to go on. A --max-cost-usd you pass on the same resume caps that answer.'), first.stdout);
+  assert.strictEqual(run.calls(), 0);
+  const second = await run.resume('5');
+  assert.ok(run.calls() > 0, `no model call: ${second.stdout}${second.stderr}`);
   assert.doesNotMatch(second.stderr, /blocked/);
 });
 

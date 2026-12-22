@@ -428,6 +428,30 @@ describe('spending is counted across all sessions of a run', () => {
     }
   );
 
+  // The answer's own limit: a higher one passed now cannot help, so the result
+  // names the answer. Capped by a lower limit passed now, it is not the answer's.
+  it.each([
+    ['names the answer as the source', undefined, { fromAnswer: true }],
+    ['does not when a lower passed limit holds', 0.5, {}],
+  ])('when an answer set the limit, it %s', async (_, maxCostUsd, extra) => {
+    const { runner } = meteredRunner();
+    const state = parked({ maxCostUsd: 3 });
+    state.usage.allSessions = { totalTokens: 0, costUsd: 2 };
+    const cfg: ReflexionConfig = { brief: 'b', budget: { maxCostUsd } };
+
+    const res = await resumeReflexion(runner, state, answers({ cost: '1' }), {
+      ...cfg,
+      mode: 'interview',
+    });
+
+    expect(res.limitReachedBefore).toEqual({
+      kind: 'cost',
+      spent: 2,
+      limit: maxCostUsd ?? 1,
+      ...extra,
+    });
+  });
+
   it('does not say so when this session spent up to the limit', async () => {
     const { run, called } = session2(undefined, { maxCostUsd: 3 });
 

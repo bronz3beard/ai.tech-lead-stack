@@ -40,6 +40,17 @@ describe('a limit that earlier sessions reached', () => {
       { kind: 'cost', spent: 0.0042, limit: 0.004 },
       'This run has already spent $0.0042 of its $0.004 limit, over all sessions. The reflexion_resume tool takes no limit: to go on, resume the run with the reflexion command and a higher --max-cost-usd, or start a new run.',
     ],
+    // A limit from this session's answer: a higher flag cannot help.
+    [
+      'command',
+      { kind: 'cost', spent: 2, limit: 1, fromAnswer: true },
+      'This run has already spent $2.00 of its $1.00 limit, over all sessions. That limit came from your answer to a limit question: answer it with a higher value to go on. A --max-cost-usd you pass on the same resume caps that answer.',
+    ],
+    [
+      'tool',
+      { kind: 'tokens', spent: 12000, limit: 10000, fromAnswer: true },
+      'This run has already used 12,000 tokens of its 10,000-token limit, over all sessions. That limit came from your answer to a limit question: answer it with a higher value to go on.',
+    ],
   ] as const)('is said in one line for the %s', (surface, reached, text) => {
     expect(limitReachedText(reached, surface)).toBe(text);
   });
