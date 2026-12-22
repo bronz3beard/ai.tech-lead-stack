@@ -62,7 +62,9 @@ Neither holds a path from your machine, so there is nothing to add to your
 `./.ai/rtk-run list` and `./.ai/rtk-run run --help` work in any linked project.
 `./.ai/rtk-run run <tool>` first needs mission alignment: the
 `.tls/mission-alignment.json` an agent writes in the project when it calls
-`verify_mission_alignment`. Until then it says so and exits 1.
+`verify_mission_alignment`. Until then it says so and exits 1. The project is
+the one folder the editor names; when it names more than one, the call writes
+nothing and says to open only the project folder in the editor, then try again.
 
 Some entries in `rtk.tools` name a skill instead of a command (for example
 `vertical-slice`). `list` shows them as `skill <name>: <description>`, and `run`

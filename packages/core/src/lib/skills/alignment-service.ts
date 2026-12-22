@@ -35,7 +35,7 @@ export class AlignmentService {
         : await this.projectRoot();
     if (!root)
       throw new Error(
-        'the project folder is not known: the editor names more than one folder'
+        'the project folder is not known: the editor names more than one folder; open only the project folder in the editor, then try again'
       );
     return root;
   }

@@ -97,7 +97,7 @@ describe('AlignmentService', () => {
 
       const unknown = new AlignmentService(async () => undefined);
       await expect(unknown.recordAlignment('agent', 'project')).rejects.toThrow(
-        'Failed to record mission alignment: the project folder is not known: the editor names more than one folder'
+        'Failed to record mission alignment: the project folder is not known: the editor names more than one folder; open only the project folder in the editor, then try again'
       );
     });
   });
