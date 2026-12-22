@@ -1,6 +1,11 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
-import { pace, velocity, weeklyCounts } from '../delivery-forecast.mjs';
+import {
+  forecast,
+  pace,
+  velocity,
+  weeklyCounts,
+} from '../delivery-forecast.mjs';
 
 const at = (iso) => Date.parse(iso);
 
@@ -69,4 +74,52 @@ describe('pace: capacity x focus, clamped to 10-150, every factor labelled', () 
     );
     assert.strictEqual(pace({ statedPct: 90 }).factors[0].name, 'pace');
   });
+});
+
+describe('forecast: weeks = ceil(units / (rate x pace)), dates in UTC', () => {
+  const rates = { low: 3.6, typical: 5, high: 6.4 };
+  const slow = { low: 0, typical: 2, high: 4 };
+  const never = { low: 0, typical: 0, high: 0 };
+  const dates = ({
+    units = 4,
+    start = '2026-12-21',
+    pacePct = 100,
+    v = rates,
+  }) =>
+    Object.values(forecast({ units, start, pacePct, velocity: v }))
+      .map((d) => `${d.weeks} ${d.date}`)
+      .join(', ');
+  for (const [input, expected] of [
+    // Over a year end.
+    [{ units: 12 }, '2 2027-01-04, 3 2027-01-11, 4 2027-01-18'],
+    [{ units: 12, pacePct: 56 }, '4 2027-01-18, 5 2027-01-25, 6 2027-02-01'],
+    // Over a clock change (2026-10-25 and 2027-03-28 in Europe): 7-day weeks.
+    [
+      { units: 5, start: '2026-10-19' },
+      '1 2026-10-26, 1 2026-10-26, 2 2026-11-02',
+    ],
+    // 18 / 3.6 is exactly 5 weeks, not 6.
+    [
+      { units: 18, start: '2027-03-01' },
+      '3 2027-03-22, 4 2027-03-29, 5 2027-04-05',
+    ],
+    [{ units: 0 }, '0 2026-12-21, 0 2026-12-21, 0 2026-12-21'],
+    [{ units: 0, v: never }, '0 2026-12-21, 0 2026-12-21, 0 2026-12-21'],
+    [{ v: slow }, '1 2026-12-28, 2 2027-01-04, null null'],
+    [{ v: never }, 'null null, null null, null null'],
+  ])
+    it(JSON.stringify(input), () => assert.strictEqual(dates(input), expected));
+
+  for (const [input, message] of [
+    [{ units: -1 }, /units must be a whole number, 0 or more: -1/],
+    [{ units: 1.5 }, /units must be a whole number/],
+    [{ pacePct: 5 }, /pace must be a whole number from 10 to 150: 5/],
+    [{ pacePct: 151 }, /pace must be/],
+    [{ start: '2026-02-30' }, /not a date \(YYYY-MM-DD\): 2026-02-30/],
+    [{ start: '21/12/2026' }, /not a date/],
+    [{ start: 20261221 }, /not a date/],
+    [{ v: null }, /no velocity/],
+  ])
+    it(`rejects ${JSON.stringify(input)}`, () =>
+      assert.throws(() => dates(input), message));
 });
