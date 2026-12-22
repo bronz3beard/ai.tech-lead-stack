@@ -15,7 +15,7 @@ const HIDDEN_WITH_DOCS = new Set(['.ai', '.agents', '.github']);
 function markdownFiles(dir = root) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(dir, entry.name);
-    if (entry.isFile()) return entry.name.endsWith('.md') ? [full] : [];
+    if (entry.isFile()) return /\.mdx?$/.test(entry.name) ? [full] : [];
     if (!entry.isDirectory() || SKIP.has(entry.name)) return [];
     if (entry.name.startsWith('.') && !HIDDEN_WITH_DOCS.has(entry.name))
       return [];
@@ -23,18 +23,41 @@ function markdownFiles(dir = root) {
   });
 }
 
-// A fenced block, also one indented inside a list. The closing fence has the
-// same indent and the same marks as the opening one.
-const FENCE = /^([ \t]*)(`{3,}|~{3,})mermaid[ \t]*\n([\s\S]*?)\n\1\2[ \t]*$/gm;
+// An opening fence: what is before it (indent, also of a list, and `>` of a
+// quote), its marks, and `mermaid` with or without more after it.
+const OPEN = /^((?:[ \t]*>)*[ \t]*)(`{3,}|~{3,})[ \t]*mermaid(?:[ \t].*)?$/;
+// Any row that looks like one: the blocks found must be as many.
+const LOOSE = /^[ \t>]*(?:`{3,}|~{3,})[ \t]*mermaid\b/gm;
 
+const rowsOf = (text) => text.replace(/\r\n?/g, '\n').split('\n');
+
+export function looseCount(text) {
+  return rowsOf(text).join('\n').match(LOOSE)?.length ?? 0;
+}
+
+// A block ends at a fence of the same mark, at least as long as the opening
+// one, or at the end of the file.
 export function mermaidBlocks(text) {
-  return [...text.matchAll(FENCE)].map((match) => ({
-    line: text.slice(0, match.index).split('\n').length,
-    source: match[3]
-      .split('\n')
-      .map((row) => row.replace(match[1], ''))
-      .join('\n'),
-  }));
+  const rows = rowsOf(text);
+  const blocks = [];
+  for (let i = 0; i < rows.length; i += 1) {
+    const open = OPEN.exec(rows[i]);
+    if (!open) continue;
+    const [, before, marks] = open;
+    // Remove what is before the fence only at the start of a row.
+    const strip = (row) => {
+      if (row.startsWith(before)) return row.slice(before.length);
+      return row.trim() === before.trim() ? '' : row;
+    };
+    const close = new RegExp(`^${marks[0]}{${marks.length},}[ \\t]*$`);
+    const source = [];
+    let j = i + 1;
+    for (; j < rows.length && !close.test(strip(rows[j])); j += 1)
+      source.push(strip(rows[j]));
+    blocks.push({ line: i + 1, source: source.join('\n') });
+    i = j;
+  }
+  return blocks;
 }
 
 let mermaid;
@@ -81,6 +104,30 @@ describe('mermaid blocks', () => {
     ]);
   });
 
+  it('finds blocks in quotes, with Windows line ends and longer closing fences', () => {
+    const text = [
+      '> ```mermaid',
+      '> flowchart TD',
+      '>',
+      '>   A --> B',
+      '> ```',
+      '````mermaid title="Flow"',
+      'flowchart LR',
+      '```',
+      '````',
+      '  ```mermaid',
+      '  flowchart LR',
+      'C["two  spaces"]',
+      '  `````',
+    ].join('\r\n');
+    assert.deepStrictEqual(mermaidBlocks(text), [
+      { line: 1, source: 'flowchart TD\n\n  A --> B' },
+      { line: 6, source: 'flowchart LR\n```' },
+      { line: 10, source: 'flowchart LR\nC["two  spaces"]' },
+    ]);
+    assert.strictEqual(looseCount(text), 3);
+  });
+
   it('tells a diagram that parses from one that does not', async () => {
     assert.strictEqual(await problem('flowchart TD\n  A --> B'), '');
     assert.notStrictEqual(await problem('flowchart TD\n  A --> --> B'), '');
@@ -90,7 +137,13 @@ describe('mermaid blocks', () => {
     const failures = [];
     let count = 0;
     for (const file of markdownFiles()) {
-      for (const block of mermaidBlocks(fs.readFileSync(file, 'utf8'))) {
+      const text = fs.readFileSync(file, 'utf8');
+      const blocks = mermaidBlocks(text);
+      if (blocks.length !== looseCount(text))
+        failures.push(
+          `${path.relative(root, file)}: a mermaid fence was missed`
+        );
+      for (const block of blocks) {
         count += 1;
         const message = await problem(block.source);
         if (message)
