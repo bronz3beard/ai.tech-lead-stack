@@ -10,6 +10,7 @@
  * Usage:
  *   node scripts/delivery-forecast.mjs --weekly <n,n,...>
  *     [--scope <name>:<low>-<high> ... --start <YYYY-MM-DD>] [--seed <n>]
+ *     [--slice-set <file> ... --growth <n>]
  *   node scripts/delivery-forecast.mjs --items <file> --as-of <YYYY-MM-DD>
  *     [--done-column <name>] [--baseline-work <text>] [--scope ... --start ...]
  *
@@ -23,6 +24,8 @@
  *                  pace is shown only with it
  * --scope   one feature and its range of items, such as login:8-12; give one
  *           per feature, in roadmap order
+ * --slice-set  a slice-set file as one feature: its range is the number of
+ *              slices up to that number times --growth (1 to 2, default 1.5)
  * --start   the day the work starts; it is never taken from the clock
  * --seed    the random seed; by default it is worked out from the inputs
  *
@@ -43,6 +46,7 @@ import {
   windows,
 } from './forecast/baseline.mjs';
 import { parseItems } from './forecast/items.mjs';
+import { SET_TITLE, splitSet } from './slice/set.mjs';
 import { typeOf } from './slice-baseline.mjs';
 import {
   MAX_WEEKS,
@@ -71,6 +75,9 @@ export const NO_ASSIGNEES =
 export const EMPTY_WINDOW =
   'Nothing finished in the baseline or the current window, so there is no pace.';
 const TITLES_SHOWN = 10;
+// Our choice: sliced work grows by up to half before it is done. The user
+// may set a factor from 1 (no growth) to 2 with --growth.
+export const GROWTH = 1.5;
 export const FORECAST_NOTICE =
   'These dates are a forecast from past work. They are a range, not a commitment.';
 export const NO_VELOCITY = `NO_VELOCITY: fewer than ${MIN_SAMPLE} whole weeks of history, so there is no weekly rate and no forecast.`;
@@ -232,9 +239,11 @@ function dateLines({ weekly, features, start, seed }) {
   return [
     '### Scope',
     '',
-    row(['Feature', 'Low', 'High']),
-    '| :-- | --: | --: |',
-    ...features.map(({ name, low, high }) => row([name, low, high])),
+    row(['Feature', 'Low', 'High', 'Basis']),
+    '| :-- | --: | --: | :-- |',
+    ...features.map(({ name, low, high, basis = 'stated' }) =>
+      row([name, low, high, basis])
+    ),
     '',
     '### Dates',
     '',
@@ -373,6 +382,7 @@ export function baselineOf({ items, weekly, firstWeek, work }) {
   return { label: found.baseline.label, work, then, now };
 }
 
+const REPEATED = ['--scope', '--slice-set'];
 const ITEM_FLAGS = ['--as-of', '--done-column', '--baseline-work'];
 const TEXT_FLAGS = {
   '--items': 'items',
@@ -384,7 +394,7 @@ export function parseArgs(argv) {
   const opts = { features: [] };
   for (let i = 0; i < argv.length; i += 2) {
     const [flag, value = ''] = [argv[i], argv[i + 1]];
-    if (flag !== '--scope' && argv.indexOf(flag) !== i)
+    if (!REPEATED.includes(flag) && argv.indexOf(flag) !== i)
       throw new Error(`given twice: ${flag}`);
     if (flag === '--weekly') {
       if (!/^\d+(,\d+)*$/.test(value))
@@ -395,6 +405,11 @@ export function parseArgs(argv) {
       if (!name)
         throw new Error('--scope needs name:low-high, such as login:8-12');
       opts.features.push({ name, low: Number(low), high: Number(high) });
+    } else if (flag === '--slice-set') opts.features.push({ sliceSet: value });
+    else if (flag === '--growth') {
+      opts.growth = Number(value);
+      if (!/^\d(\.\d+)?$/.test(value) || opts.growth < 1 || opts.growth > 2)
+        throw new Error('--growth needs a number from 1 to 2');
     } else if (flag === '--seed') {
       if (!/^\d+$/.test(value))
         throw new Error('--seed needs a whole number, 0 or more');
@@ -410,11 +425,37 @@ export function parseArgs(argv) {
     throw new Error('give --weekly or --items, not both');
   const stray = ITEM_FLAGS.find((flag) => argv.includes(flag));
   if (opts.weekly && stray) throw new Error(`${stray} goes with --items`);
+  if (opts.growth && !opts.features.some((feature) => feature.sliceSet))
+    throw new Error('--growth goes with --slice-set');
   if (opts.items && !opts.asOf)
     throw new Error('--items needs --as-of: the day the hand-over was written');
   if ((opts.features.length === 0) !== (opts.start === undefined))
     throw new Error('--scope and --start go together');
   return opts;
+}
+
+/** A slice-set file as one feature: its slices, and up to `growth` times that. */
+function fromSliceSet({ file, growth = GROWTH }) {
+  const name = path.basename(file);
+  let text;
+  try {
+    text = fs.readFileSync(file, 'utf8');
+  } catch {
+    throw new Error(`cannot read the slice-set file: ${name}`);
+  }
+  const title = SET_TITLE.exec(text.split(/\r?\n/)[0])?.[1];
+  if (!title)
+    throw new Error(
+      `${name} is not a slice-set: it must start with "# Slice set: "`
+    );
+  const count = splitSet(text).slices.length;
+  if (!count) throw new Error(`${name} has no slices`);
+  return {
+    name: title,
+    low: count,
+    high: Math.ceil(count * growth),
+    basis: `${count === 1 ? '1 slice' : `${count} slices`} in ${name}, times 1 to ${growth}`,
+  };
 }
 
 /** The history of a hand-over file: its counts, its source and its baseline. */
@@ -440,7 +481,12 @@ function fromItems({ items: file, asOf, doneColumn, work }) {
 
 export function main(argv) {
   try {
-    const { weekly, features, start, seed, ...opts } = parseArgs(argv);
+    const { weekly, start, seed, growth, ...opts } = parseArgs(argv);
+    const features = opts.features.map((feature) =>
+      feature.sliceSet
+        ? fromSliceSet({ file: feature.sliceSet, growth })
+        : feature
+    );
     const history = weekly
       ? {
           weekly,

@@ -181,8 +181,8 @@ describe('report: the fixed sentences, word for word', () => {
   it('simulates from 10 weeks: dates at 50, 85 and 95 per feature, in order', () => {
     const output = text(STEADY, [login, billing]);
     for (const line of [
-      '| Feature | Low | High |',
-      '| login | 10 | 10 |',
+      '| Feature | Low | High | Basis |',
+      '| login | 10 | 10 | stated |',
       '| Feature | 50% | 85% | 95% |',
       '| login | 2027-01-04 (2 weeks) | 2027-01-04 (2 weeks) | 2027-01-04 (2 weeks) |',
       '| billing | 2027-01-11 (3 weeks) | 2027-01-11 (3 weeks) | 2027-01-11 (3 weeks) |',
@@ -538,6 +538,95 @@ describe('command line: a hand-over file of finished items', () => {
   ])
     it(`exits 2 for ${name}`, () => {
       const { status, stdout, stderr } = run(args);
+      assert.deepStrictEqual([status, stdout], [df.EXIT_USAGE, '']);
+      assert.ok(stderr.includes(message), stderr);
+    });
+});
+
+describe('command line: scope from slice-set files', () => {
+  const script = fileURLToPath(
+    new URL('../delivery-forecast.mjs', import.meta.url)
+  );
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'delivery-forecast-'));
+  after(() => fs.rmSync(dir, { recursive: true }));
+  const run = (args) =>
+    spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
+  const file = (name, text) => {
+    fs.writeFileSync(path.join(dir, name), text);
+    return path.join(dir, name);
+  };
+  const set = (title, slices) =>
+    [`# Slice set: ${title}`, '', '## Slice Ledger', '']
+      .concat(Array.from({ length: slices }, (_, i) => `# Slice ${i + 1}\n`))
+      .join('\n');
+  const login = file('login.md', set('Login with a code', 4));
+  const pay = file('pay.md', set('Pay by card', 3));
+  const base = ['--weekly', `${STEADY}`, '--start', '2026-12-21'];
+
+  it('counts the slices: low is the count, high is the count times 1.5', () => {
+    const args = [
+      '--slice-set',
+      login,
+      '--scope',
+      'search:2-9',
+      '--slice-set',
+      pay,
+    ];
+    const { stdout, stderr } = run([...base, ...args]);
+    for (const line of [
+      '| Login with a code | 4 | 6 | 4 slices in login.md, times 1 to 1.5 |',
+      '| search | 2 | 9 | stated |',
+      '| Pay by card | 3 | 5 | 3 slices in pay.md, times 1 to 1.5 |',
+    ])
+      assert.ok(
+        stdout.split('\n').includes(line),
+        `${line}\n${stdout}${stderr}`
+      );
+    assert.strictEqual(df.GROWTH, 1.5);
+  });
+
+  it('takes another growth factor from 1 to 2', () => {
+    const { stdout } = run([...base, '--slice-set', login, '--growth', '2']);
+    assert.match(
+      stdout,
+      /^\| Login with a code \| 4 \| 8 \| 4 slices in login\.md, times 1 to 2 \|$/m
+    );
+  });
+
+  for (const [name, args, message] of [
+    [
+      'a growth under 1',
+      ['--slice-set', login, '--growth', '0.5'],
+      '--growth needs a number from 1 to 2',
+    ],
+    [
+      'a growth over 2',
+      ['--slice-set', login, '--growth', '3'],
+      '--growth needs a number from 1 to 2',
+    ],
+    [
+      'a growth with no slice-set',
+      ['--scope', 'a:1-2', '--growth', '2'],
+      '--growth goes with --slice-set',
+    ],
+    [
+      'a file that is no slice-set',
+      ['--slice-set', file('story.md', '# Story\n')],
+      'story.md is not a slice-set: it must start with "# Slice set: "',
+    ],
+    [
+      'a slice-set with no slice',
+      ['--slice-set', file('none.md', set('Empty', 0))],
+      'none.md has no slices',
+    ],
+    [
+      'a file that is not there',
+      ['--slice-set', path.join(dir, 'gone.md')],
+      'cannot read the slice-set file: gone.md',
+    ],
+  ])
+    it(`exits 2 for ${name}`, () => {
+      const { status, stdout, stderr } = run([...base, ...args]);
       assert.deepStrictEqual([status, stdout], [df.EXIT_USAGE, '']);
       assert.ok(stderr.includes(message), stderr);
     });
