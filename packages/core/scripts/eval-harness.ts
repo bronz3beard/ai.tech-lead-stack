@@ -12,7 +12,7 @@
  * full mode only: `pass-prompt <touchpointId>` writes one model-pass prompt,
  * `pass-wrap <touchpointId>` wraps the model's raw answer, and `merge` validates the answers and rewrites `report.md` (LR5). No model,
  * network or child process (LR2). */
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { readdir, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,7 +26,7 @@ import { CapExceeded, capJson } from '../src/lib/eval-harness/cap';
 import { buildInventory } from '../src/lib/eval-harness/inventory';
 import { resolveModelClass } from '../src/lib/eval-harness/model-class';
 import { assertTableIdsInLadder } from '../src/lib/eval-harness/required-controls';
-import { ensureTlsIgnore } from '../src/lib/tls-ignore';
+import { writeTlsFile } from '../src/lib/tls-files';
 import {
   mergePasses,
   passPrompt,
@@ -202,14 +202,22 @@ async function show({
   printCapped({ value, maxBytes, dropOrder: TOUCHPOINT_DROP_ORDER });
 }
 
-/** The latest graph's `passes/` folder (full mode only). Every command that
- * uses it writes there, so `.tls/.gitignore` is made when it is missing. */
+/** Writes `file`, an absolute path under `<root>/.tls`, through the shared
+ * writer, which never follows a link in the project and makes
+ * `.tls/.gitignore` when it is missing. */
+const writeUnderTls = (root: string, file: string, data: string) =>
+  writeTlsFile({
+    root,
+    file: path.relative(path.join(root, '.tls'), file),
+    data,
+  });
+
+/** The latest graph's `passes/` folder (full mode only). */
 async function passesOf(root: string, command: string, mode: string) {
   if (mode !== 'full') fail(2, `${command}: full mode only (mode: ${mode})`);
   const graph = await readLatestGraph(root).catch((error: Error) =>
     fail(2, error.message)
   );
-  await ensureTlsIgnore(root);
   const date = graph.generatedAt.slice(0, 10);
   return { graph, dir: path.join(root, OUTPUT_DIR, date, 'passes') };
 }
@@ -223,9 +231,11 @@ async function writePassPrompt(root: string, id: string, mode: string) {
   } catch (error) {
     fail(2, `pass-prompt: ${(error as Error).message}`);
   }
-  await mkdir(dir, { recursive: true });
-  const file = path.join(dir, `${slugFor(id)}.prompt.txt`);
-  await writeFile(file, text);
+  const file = await writeUnderTls(
+    root,
+    path.join(dir, `${slugFor(id)}.prompt.txt`),
+    text
+  );
   process.stdout.write(`prompt: ${file}\n`);
 }
 
@@ -241,8 +251,11 @@ async function writePassWrap(root: string, id: string, mode: string) {
   } catch (error) {
     fail(2, `pass-wrap: ${(error as Error).message}`);
   }
-  const file = path.join(dir, `${slugFor(id)}.json`);
-  await writeFile(file, text);
+  const file = await writeUnderTls(
+    root,
+    path.join(dir, `${slugFor(id)}.json`),
+    text
+  );
   process.stdout.write(`pass: ${file}\n`);
 }
 
@@ -285,7 +298,11 @@ async function mergeCommand(root: string, mode: string, kinds: Kinds) {
   const r = mergePasses({ graph, files, attempts: attempts.data });
   for (const name of r.dropped) await rm(path.join(dir, name));
   if (r.failed.length)
-    await writeFile(attemptsFile, `${JSON.stringify(r.attempts, null, 2)}\n`);
+    await writeUnderTls(
+      root,
+      attemptsFile,
+      `${JSON.stringify(r.attempts, null, 2)}\n`
+    );
   else await rm(attemptsFile, { force: true });
   const counts = `merged ${r.merged.length}, failed ${r.failed.length}, dropped ${r.dropped.length}`;
   process.stdout.write(`passes: ${counts}\n`);

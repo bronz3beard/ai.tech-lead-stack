@@ -5,6 +5,7 @@ import {
   readdir,
   readFile,
   rm,
+  symlink,
   writeFile,
 } from 'node:fs/promises';
 import os from 'node:os';
@@ -119,6 +120,29 @@ describe('writeOutput', () => {
     await writeOutput({ root: own, now, name: 'report.md', text: '# r\n' });
     expect(await readFile(path.join(own, '.tls/.gitignore'), 'utf8')).toBe(
       '*\n!keep.md\n'
+    );
+    await rm(own, { recursive: true, force: true });
+  });
+
+  it('refuses a folder under .tls that is a link, and writes nothing there', async () => {
+    const own = await mkdtemp(path.join(os.tmpdir(), 'eh-link-'));
+    const project = path.join(own, 'project');
+    const victim = path.join(own, 'elsewhere/eval-harness/2026-12-14');
+    await mkdir(path.join(project, '.tls'), { recursive: true });
+    await mkdir(victim, { recursive: true });
+    await writeFile(path.join(victim, 'report.md'), 'keep me');
+    await symlink(
+      path.join(own, 'elsewhere'),
+      path.join(project, '.tls/output')
+    );
+
+    await expect(
+      writeOutput({ root: project, now, name: 'report.md', text: '# r\n' })
+    ).rejects.toThrow(
+      `${path.join(project, '.tls/output')} is a link or a file, not a folder: remove or rename it, then try again`
+    );
+    expect(await readFile(path.join(victim, 'report.md'), 'utf8')).toBe(
+      'keep me'
     );
     await rm(own, { recursive: true, force: true });
   });

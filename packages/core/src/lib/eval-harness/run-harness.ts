@@ -1,15 +1,15 @@
 /**
  * One eval-harness run on a target repo (plan E2h): inventory, repo meta,
  * controls, the producers' outputs, then the graph, written to
- * `<root>/.tls/output/eval-harness/<date>/graph.json` through a temp file and a
- * rename. Async reads and writes only; no model, network or child process.
+ * `<root>/.tls/output/eval-harness/<date>/graph.json` through the safe `.tls`
+ * writer. Async reads and writes only; no model, network or child process.
  */
-import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { z } from 'zod';
 
-import { ensureTlsIgnore } from '../tls-ignore';
+import { writeTlsFile } from '../tls-files';
 import { TLS_OUTPUT } from '../tls-output';
 import { parseSource } from './ast';
 import { collectControls } from './collect-controls';
@@ -100,14 +100,9 @@ export async function writeOutput({
   name: string;
   text: string;
 }): Promise<string> {
-  const dir = path.join(root, OUTPUT_DIR, now.toISOString().slice(0, 10));
-  await ensureTlsIgnore(root);
-  await mkdir(dir, { recursive: true });
-  const file = path.join(dir, name);
-  const temp = `${file}.${process.pid}.tmp`;
-  await writeFile(temp, text);
-  await rename(temp, file);
-  return file;
+  const day = now.toISOString().slice(0, 10);
+  const file = path.join(path.relative('.tls', OUTPUT_DIR), day, name);
+  return writeTlsFile({ root, file, data: text });
 }
 
 /** The newest dated `graph.json` under the output folder, schema-checked; a

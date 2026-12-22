@@ -2,7 +2,7 @@
  * The one way the toolbox writes a file it keeps in a project, under
  * `<root>/.tls/`. The project is the agent's repository, so anything in it can
  * be a link (a cloned repo can commit `.tls/x -> ~/.bashrc`). Nothing here
- * follows one: `.tls` must be a real folder, and a file is written as a new
+ * follows one: `.tls` and each folder below it must be a real folder, and a file is written as a new
  * temporary file renamed over its target, which replaces a link instead of
  * writing through it. Git ignores `.tls/` through `.tls/.gitignore`, holding
  * `*`, made when missing; the project's own `.gitignore` is never touched.
@@ -51,14 +51,23 @@ export async function ensureTlsFolder(root) {
 }
 
 /**
- * Writes `<root>/.tls/<file>` without following a link.
+ * Writes `<root>/.tls/<file>` without following a link. `file` may name
+ * folders (`output/<skill>/<day>/report.md`): each must be a real folder, and
+ * is made when missing.
  * @param {{ root: string, file: string, data: string | Uint8Array }} options
  * @returns {Promise<string>} the path written
  */
 export async function writeTlsFile({ root, file, data }) {
-  const tls = await ensureTlsFolder(root);
-  const target = path.join(tls, file);
-  const temp = path.join(tls, `.${randomBytes(6).toString('hex')}.tmp`);
+  const parts = path.normalize(file).split(path.sep);
+  if (path.isAbsolute(file) || parts.includes('..'))
+    throw new Error(`${file} is not a path inside .tls`);
+  let dir = await ensureTlsFolder(root);
+  for (const part of parts.slice(0, -1)) {
+    dir = path.join(dir, part);
+    await realFolder(dir);
+  }
+  const target = path.join(dir, parts[parts.length - 1]);
+  const temp = path.join(dir, `.${randomBytes(6).toString('hex')}.tmp`);
   await writeFile(temp, data, { flag: 'wx' });
   try {
     await rename(temp, target);

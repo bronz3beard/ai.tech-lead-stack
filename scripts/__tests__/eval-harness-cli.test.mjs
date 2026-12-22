@@ -400,9 +400,32 @@ test('pass-prompt and pass-wrap put back a missing .tls/.gitignore', () => {
   run('pass-prompt', ID, '--root', target, '--model-class', 'large');
   assert.equal(fs.readFileSync(ignore, 'utf8'), '*\n', 'pass-prompt');
   fs.rmSync(ignore);
-  fs.writeFileSync(file.replace(/\.json$/, '.answer.txt'), '{"failureMode": "W."}\n');
+  fs.writeFileSync(
+    file.replace(/\.json$/, '.answer.txt'),
+    '{"failureMode": "W."}\n'
+  );
   run('pass-wrap', ID, '--root', target, '--model-class', 'large');
   assert.equal(fs.readFileSync(ignore, 'utf8'), '*\n', 'pass-wrap');
+});
+
+test('pass-prompt replaces a link at its file instead of writing through it', () => {
+  freshPass();
+  const prompt = fs
+    .readdirSync(passesDir)
+    .find((n) => n.endsWith('.prompt.txt'));
+  const file = path.join(passesDir, prompt);
+  const victim = path.join(
+    fs.mkdtempSync(path.join(os.tmpdir(), 'eh-victim-')),
+    'victim.txt'
+  );
+  fs.writeFileSync(victim, 'keep me');
+  fs.rmSync(file);
+  fs.symlinkSync(victim, file);
+  const r = run('pass-prompt', ID, '--root', target, '--model-class', 'large');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(fs.readFileSync(victim, 'utf8'), 'keep me');
+  assert.equal(fs.lstatSync(file).isSymbolicLink(), false);
+  fs.rmSync(path.dirname(victim), { recursive: true, force: true });
 });
 
 test('pass-wrap without an answer file exits 2', () => {
