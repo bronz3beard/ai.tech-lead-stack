@@ -25,6 +25,7 @@ import {
   estimatedCostNote,
   unknownCostNote,
 } from '../src/lib/ai/reflexion/pricing';
+import { limitFlag } from '../src/lib/ai/reflexion/limits';
 import { runnerFromEnv } from '../src/lib/ai/reflexion/providers-env';
 import { Answers, ReflexionStateV2 } from '../src/lib/ai/reflexion/schema';
 import { FileStateStore } from '../src/lib/ai/reflexion/state-store';
@@ -32,7 +33,6 @@ import { assessTask, enforceTier, type Tier } from '../src/lib/ai/tier-policy';
 import { stackContext } from '../src/lib/stack/context';
 import {
   costLimitFrom,
-  limitFlag,
   formatInterviewMd,
   parseYamlAnswers,
 } from './reflexion-loop-utils';

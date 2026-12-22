@@ -3,10 +3,10 @@ import path from 'node:path';
 
 import {
   costLimitFrom,
-  limitFlag,
   parseYamlAnswers,
   formatInterviewMd,
 } from '../../../../../scripts/reflexion-loop-utils';
+import { limitFlag } from '../limits';
 
 describe('the cost limit of a run of the command', () => {
   const scripts = path.join(__dirname, '../../../../../scripts');
