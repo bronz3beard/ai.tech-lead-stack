@@ -8,6 +8,8 @@ describe('AlignmentService', () => {
   let root: string;
   const recordOf = (dir: string) =>
     path.join(dir, '.tls', 'mission-alignment.json');
+  const notAFolder = (dir: string) =>
+    `Failed to record mission alignment: ${path.join(dir, '.tls')} is a link or a file, not a folder: remove or rename it, then try again`;
 
   beforeEach(() => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'alignment-'));
@@ -48,6 +50,37 @@ describe('AlignmentService', () => {
       expect(result).toBe(
         `✅ Mission Alignment Recorded for test-agent in test-project.\nCompliance token created at ${recordOf(root)}`
       );
+    });
+
+    it('replaces a link at the record instead of writing through it', async () => {
+      const victim = path.join(tmp, 'victim.txt');
+      fs.writeFileSync(victim, 'keep me');
+      fs.mkdirSync(path.join(root, '.tls'));
+      fs.symlinkSync(victim, recordOf(root));
+
+      await new AlignmentService(root).recordAlignment('agent', 'project');
+
+      expect(fs.readFileSync(victim, 'utf8')).toBe('keep me');
+      expect(fs.lstatSync(recordOf(root)).isSymbolicLink()).toBe(false);
+    });
+
+    it('refuses a .tls that is a link to another folder', async () => {
+      const elsewhere = path.join(tmp, 'elsewhere');
+      fs.mkdirSync(elsewhere);
+      fs.symlinkSync(elsewhere, path.join(root, '.tls'));
+
+      await expect(
+        new AlignmentService(root).recordAlignment('agent', 'project')
+      ).rejects.toThrow(notAFolder(root));
+      expect(fs.readdirSync(elsewhere)).toEqual([]);
+    });
+
+    it('refuses a .tls that is a file, with the same plain message', async () => {
+      fs.writeFileSync(path.join(root, '.tls'), 'a file');
+
+      await expect(
+        new AlignmentService(root).recordAlignment('agent', 'project')
+      ).rejects.toThrow(notAFolder(root));
     });
 
     it('names the failure when the record cannot be written', async () => {

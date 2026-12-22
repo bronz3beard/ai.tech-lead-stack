@@ -1,0 +1,70 @@
+/**
+ * The one way the toolbox writes a file it keeps in a project, under
+ * `<root>/.tls/`. The project is the agent's repository, so anything in it can
+ * be a link (a cloned repo can commit `.tls/x -> ~/.bashrc`). Nothing here
+ * follows one: `.tls` must be a real folder, and a file is written as a new
+ * temporary file renamed over its target, which replaces a link instead of
+ * writing through it. Git ignores `.tls/` through `.tls/.gitignore`, holding
+ * `*`, made when missing; the project's own `.gitignore` is never touched.
+ *
+ * Plain JavaScript with JSDoc types, so the MCP server, its Jest tests and the
+ * stack tool scripts (`scripts/*.mjs`) share it. Async only: the server calls it.
+ */
+import { randomBytes } from 'node:crypto';
+import { lstat, mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
+/** Makes `dir` when it is missing; refuses a link or a file in its place. */
+async function realFolder(dir) {
+  const stat = await lstat(dir).catch((error) => {
+    if (error.code === 'ENOENT') return undefined;
+    throw error;
+  });
+  if (stat?.isDirectory()) return;
+  if (stat)
+    throw new Error(
+      `${dir} is a link or a file, not a folder: remove or rename it, then try again`
+    );
+  try {
+    await mkdir(dir);
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    await realFolder(dir); // made by another run at the same time
+  }
+}
+
+/**
+ * Makes `<root>/.tls` and its `.gitignore` when missing.
+ * @param {string} root the project folder
+ * @returns {Promise<string>} the `.tls` folder
+ */
+export async function ensureTlsFolder(root) {
+  const tls = path.join(root, '.tls');
+  await realFolder(tls);
+  try {
+    // `wx` never follows a link: an existing name, link or not, is kept.
+    await writeFile(path.join(tls, '.gitignore'), '*\n', { flag: 'wx' });
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+  }
+  return tls;
+}
+
+/**
+ * Writes `<root>/.tls/<file>` without following a link.
+ * @param {{ root: string, file: string, data: string | Uint8Array }} options
+ * @returns {Promise<string>} the path written
+ */
+export async function writeTlsFile({ root, file, data }) {
+  const tls = await ensureTlsFolder(root);
+  const target = path.join(tls, file);
+  const temp = path.join(tls, `.${randomBytes(6).toString('hex')}.tmp`);
+  await writeFile(temp, data, { flag: 'wx' });
+  try {
+    await rename(temp, target);
+  } catch (error) {
+    await rm(temp, { force: true });
+    throw error;
+  }
+  return target;
+}

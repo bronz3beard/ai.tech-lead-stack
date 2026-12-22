@@ -1,11 +1,11 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
 
-import { ensureTlsIgnore } from '../tls-ignore';
+import { writeTlsFile } from '../tls-files';
 
 // In the project, never under `.ai`: in a linked project `.ai` is a link into
-// the toolbox clone, which every linked project shares.
-const ALIGNMENT_FILE = path.join('.tls', 'mission-alignment.json');
+// the toolbox clone, which every linked project shares. Below `.tls`.
+const ALIGNMENT_FILE = 'mission-alignment.json';
 
 export interface AlignmentState {
   agent: string;
@@ -54,14 +54,11 @@ export class AlignmentService {
     };
 
     try {
-      const root = await this.root();
-      const alignmentFile = path.join(root, ALIGNMENT_FILE);
-      await ensureTlsIgnore(root);
-      await fs.writeFile(
-        alignmentFile,
-        JSON.stringify(state, null, 2),
-        'utf-8'
-      );
+      const alignmentFile = await writeTlsFile({
+        root: await this.root(),
+        file: ALIGNMENT_FILE,
+        data: JSON.stringify(state, null, 2),
+      });
 
       return `✅ Mission Alignment Recorded for ${agent} in ${projectName}.\nCompliance token created at ${alignmentFile}`;
     } catch (error) {
@@ -75,7 +72,11 @@ export class AlignmentService {
    */
   async getAlignmentState(): Promise<AlignmentState | null> {
     try {
-      const alignmentFile = path.join(await this.root(), ALIGNMENT_FILE);
+      const alignmentFile = path.join(
+        await this.root(),
+        '.tls',
+        ALIGNMENT_FILE
+      );
       const data = await fs.readFile(alignmentFile, 'utf-8');
       return JSON.parse(data) as AlignmentState;
     } catch {
