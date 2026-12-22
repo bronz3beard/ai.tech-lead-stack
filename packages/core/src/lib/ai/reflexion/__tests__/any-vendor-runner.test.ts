@@ -342,16 +342,44 @@ describe('vendor/model roles', () => {
         { GEMINI_API_KEY: 'k', MODEL_AUDITOR: MODELS.GEMINI },
         undefined,
       ],
-    ])('says what removing the setting does when %s', async (_, env, line) => {
+      [
+        'the older setting has no price',
+        {
+          GEMINI_API_KEY: 'k',
+          REFLEXION_CREATOR_MODEL: 'gemini-3.8-flash-live',
+        },
+        'Or remove MODEL_PLANNER and REFLEXION_CREATOR_MODEL: that role then uses its default gemini-3.8-flash (needs GEMINI_API_KEY).',
+        'Removing MODEL_PLANNER alone does not help: REFLEXION_CREATOR_MODEL then takes over with gemini-3.8-flash-live, which has no price.',
+      ],
+      [
+        'the older setting is the critic',
+        { GEMINI_API_KEY: 'k', REFLEXION_CREATOR_MODEL: 'claude-haiku-4-5' },
+        'Or remove MODEL_PLANNER and REFLEXION_CREATOR_MODEL: that role then uses its default gemini-3.8-flash (needs GEMINI_API_KEY).',
+        'Removing MODEL_PLANNER alone does not help: REFLEXION_CREATOR_MODEL then takes over with claude-haiku-4-5, which is the model the critic uses.',
+      ],
+      [
+        'the older setting has no key, and neither has the default',
+        { REFLEXION_CREATOR_MODEL: 'gpt-6.1-sol' },
+        undefined,
+        'Removing MODEL_PLANNER alone does not help: REFLEXION_CREATOR_MODEL then takes over with gpt-6.1-sol, which cannot be used with the keys present.',
+      ],
+    ])('says what removing the setting does when %s', async (...row) => {
+      const [, env, line, alone] = row;
       Object.assign(process.env, env);
       const text = await runReflexion(runnerFromEnv(), { brief: 't', budget })
         .then(() => '')
         .catch((error: Error) => error.message);
 
       expect(text).toContain('no price is known for mistral/x.');
-      expect(text.split('\n').find((l) => l.startsWith('Or remove'))).toBe(
-        line
-      );
+      const said = (start: string) =>
+        text.split('\n').find((l) => l.startsWith(start));
+      expect(said('Or remove')).toBe(line);
+      expect(said('Removing')).toBe(alone);
+      // Following the advice works: no model is left without a price.
+      if (!line) return;
+      const named = line.split(':')[0].match(/[A-Z][A-Z_]+/g) ?? [];
+      named.forEach((name) => delete process.env[name]);
+      expect(runnerFromEnv().unpricedRoleModels?.()).toEqual([]);
     });
 
     it('is refused when a spare model has no price', async () => {

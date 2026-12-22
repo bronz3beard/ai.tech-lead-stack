@@ -87,17 +87,21 @@ export function envSettingFor(role: Responsibility): string {
 }
 
 /**
- * What a role's model becomes on a local run when the env setting in force is
- * removed: the next setting that is set takes over, else the system default.
+ * What a role's model becomes on a local run as its env settings are removed
+ * one by one, the one in force first: each older setting that is set, in the
+ * order they take over, and last the system default (no `setting`).
  */
-export function afterRemovingSetting(role: Responsibility): {
-  id: string;
-  takenOverBy?: string;
-} {
-  const [, next] = ENV_BY_ROLE[role].filter((key) => process.env[key]?.trim());
-  return next
-    ? { id: normalizeLegacy(process.env[next]!.trim()), takenOverBy: next }
-    : { id: SYSTEM_DEFAULT[role] };
+export function afterRemovingSettings(
+  role: Responsibility
+): { id: string; setting?: string }[] {
+  const [, ...older] = ENV_BY_ROLE[role].filter((k) => process.env[k]?.trim());
+  return [
+    ...older.map((setting) => ({
+      id: normalizeLegacy(process.env[setting]!.trim()),
+      setting,
+    })),
+    { id: SYSTEM_DEFAULT[role] },
+  ];
 }
 
 /**

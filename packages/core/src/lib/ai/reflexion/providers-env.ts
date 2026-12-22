@@ -19,7 +19,7 @@ import {
 import {
   assertDistinctModels,
   buildRoleModel,
-  afterRemovingSetting,
+  afterRemovingSettings,
   envSettingFor,
   isVendorSlot,
   keyFor,
@@ -606,22 +606,36 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
     // Removing a role's setting is a way out only when what then runs can be
     // built with the keys present, has a price, and is not the other of the
     // planner and critic pair (those two must differ).
-    const afterRemoval = (role: 'planner' | 'auditor' | 'adjudicator') => {
-      const { id, takenOverBy } = afterRemovingSetting(role);
-      if (takenOverBy) return { model: id, takenOverBy };
-      const slot = slotForModel(id, opts);
-      const pair = {
-        planner: runner.models.critic,
-        auditor: runner.models.creator,
-      };
-      if (isVendorSlot(slot) || !PRICE_PER_MTOK[id]) return undefined;
-      if (role !== 'adjudicator' && pair[role] === id) return undefined;
+    // An older setting that takes over is checked the same way; when it
+    // fails, it must be removed too and the message says why.
+    type Role = 'planner' | 'auditor' | 'adjudicator';
+    const whyNot = (role: Role, id: string) => {
+      const pair = { planner: 'critic', auditor: 'creator' } as const;
+      if (!isLocalModel(id) && !('high' in estimatePrice(id)))
+        return 'has no price';
+      if (role !== 'adjudicator' && runner.models[pair[role]] === id)
+        return `is the model the ${role === 'planner' ? 'critic' : 'planner'} uses`;
       try {
-        keyFor(slot, ctx);
+        if (!isLocalModel(id)) keyFor(slotForModel(id, opts), ctx);
       } catch {
-        return undefined;
+        return 'cannot be used with the keys present';
       }
-      return { model: id, key: KEY_SETTING[slot] };
+      return undefined;
+    };
+    const afterRemoval = (role: Role) => {
+      const remove: string[] = [];
+      let blocked: string | undefined;
+      for (const { id, setting } of afterRemovingSettings(role)) {
+        const why = whyNot(role, id);
+        const slot = isLocalModel(id) ? undefined : slotForModel(id, opts);
+        const key = slot && !isVendorSlot(slot) ? KEY_SETTING[slot] : undefined;
+        if (!why)
+          return { remove, model: id, takenOverBy: setting, key, blocked };
+        if (!setting) break;
+        remove.push(setting);
+        blocked ??= `${setting} then takes over with ${id}, which ${why}`;
+      }
+      return blocked ? { blocked } : undefined;
     };
     const facts = (runner.unpricedRoleModels?.() ?? []).map((id) => {
       const job = inUse.find(([, model]) => model === id)?.[0];

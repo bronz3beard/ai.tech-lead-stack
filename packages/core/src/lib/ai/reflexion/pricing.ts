@@ -195,9 +195,17 @@ export interface UnpricedRole {
   setting?: string;
   /**
    * What runs when that setting is removed: the default model and the key it
-   * needs, or the older setting that takes over. None when removing is no way out.
+   * needs, or the older setting that takes over. `remove` names the older
+   * settings to remove with it, `blocked` why removing it alone does not help.
+   * No `model` when removing is no way out.
    */
-  afterRemoval?: { model: string; key?: string; takenOverBy?: string };
+  afterRemoval?: {
+    model?: string;
+    key?: string;
+    takenOverBy?: string;
+    remove?: string[];
+    blocked?: string;
+  };
   reason: NoEstimate['reason'];
   /** Models with a listed price that can be used instead. */
   instead: string[];
@@ -287,13 +295,17 @@ function changeModelLines(m: UnpricedRole, where: string): string[] {
       `To change the model: no other model with a listed price is on the keys this run uses. Add a key for a vendor with listed models, then set ${m.setting} to one of them ${where}.`,
     ];
   const then = m.afterRemoval;
+  const settings = [m.setting, ...(then?.remove ?? [])].join(' and ');
   const remove = then?.takenOverBy
     ? `${then.takenOverBy} then takes over, which is set to ${then.model}.`
     : `that role then uses its default ${then?.model} (needs ${then?.key}).`;
   return [
     `To change the model: set ${m.setting}=${m.instead[0]} ${where}.`,
     `Models with a listed price on ${m.sameKey ? 'the same key' : 'your other keys'}: ${m.instead.join(', ')}.`,
-    ...(then ? [`Or remove ${m.setting}: ${remove}`] : []),
+    ...(then?.model ? [`Or remove ${settings}: ${remove}`] : []),
+    ...(then?.blocked
+      ? [`Removing ${m.setting} alone does not help: ${then.blocked}.`]
+      : []),
   ];
 }
 
