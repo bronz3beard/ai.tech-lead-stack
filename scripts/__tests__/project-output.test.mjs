@@ -91,3 +91,12 @@ test('the install guide says the old folders in a clone can be deleted', () => {
     assert.ok(text.includes(`<clone>/${old}`), `the guide lacks ${old}`);
   assert.ok(text.includes('can be deleted'), 'the guide does not say so');
 });
+
+// A cloned repository can hold links in `.tls`; users are told what happens.
+test('the install guide says the toolbox never writes through a link in .tls', () => {
+  const text = flat(read('docs/install-and-uninstall.md'));
+  assert.ok(
+    text.includes('never writes through a link in `.tls`'),
+    'the guide does not say so'
+  );
+});

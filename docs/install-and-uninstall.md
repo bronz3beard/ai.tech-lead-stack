@@ -78,6 +78,12 @@ Skills and stack tools save their files in your project, under
 `.tls/.gitignore` holds `*`, so git ignores the folder; your project's own
 `.gitignore` is never changed.
 
+The toolbox never writes through a link in `.tls`. A repository you clone can
+hold links there that point at any file on your machine, so a link where the
+toolbox saves a file is replaced by the file, and when `.tls`, or a folder in
+it, is a link or a file, the toolbox stops and names it: remove or rename it,
+then try again.
+
 **After upgrading from an earlier version.** Earlier versions wrote these files
 into the clone. Nothing reads them any more, and they can be deleted:
 `<clone>/.ai/output`, `<clone>/.ai/evidence`, `<clone>/.ai/tmp` and
