@@ -6,6 +6,7 @@ import {
 import {
   assertCostLimitUsable,
   unknownCostNote,
+  estimatedCostNote,
 } from '../../lib/ai/reflexion/pricing.js';
 import { runnerFromEnv } from '../../lib/ai/reflexion/providers-env.js';
 import { FileStateStore } from '../../lib/ai/reflexion/state-store.js';
@@ -123,7 +124,9 @@ export class ReflexionHandlers {
         extra = `\nRun is finished. Final verdict: ${state.stopReason}. \nTo get the final IDE Prompt, you can call reflexion_resume with { directive: "approve" } or read the state file directly.`;
       }
 
-      const costNote = unknownCostNote(state.usage);
+      const notes = [unknownCostNote(state.usage)];
+      notes.push(estimatedCostNote(state.usage));
+      const costNote = notes.filter(Boolean).join('\n');
       const score =
         state.critiques.length > 0
           ? state.critiques[state.critiques.length - 1].score

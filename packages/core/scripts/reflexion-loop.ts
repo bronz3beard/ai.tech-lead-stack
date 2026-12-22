@@ -21,7 +21,10 @@ import {
   runReflexion,
   type ReflexionResult,
 } from '../src/lib/ai/reflexion/engine';
-import { unknownCostNote } from '../src/lib/ai/reflexion/pricing';
+import {
+  estimatedCostNote,
+  unknownCostNote,
+} from '../src/lib/ai/reflexion/pricing';
 import { runnerFromEnv } from '../src/lib/ai/reflexion/providers-env';
 import { Answers, ReflexionStateV2 } from '../src/lib/ai/reflexion/schema';
 import { FileStateStore } from '../src/lib/ai/reflexion/state-store';
@@ -368,6 +371,8 @@ async function main(): Promise<number> {
   console.log(`Revisions used      : ${result.revisionsUsed}/${maxRevisions}`);
   const costNote = unknownCostNote(result.usage);
   if (costNote) console.log(costNote);
+  const estimateNote = estimatedCostNote(result.usage);
+  if (estimateNote) console.log(estimateNote);
   console.log('-'.repeat(56));
   console.log('ADJUDICATOR VERDICT:\n' + result.verdict);
   console.log('-'.repeat(56));

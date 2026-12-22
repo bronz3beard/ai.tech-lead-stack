@@ -109,6 +109,23 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
     );
   });
 
+  it('reflexion_status says which costs were estimated', async () => {
+    const rate = { inputUsdPerMTok: 5, outputUsdPerMTok: 25 };
+    const model = { basis: 'same-model', from: 'claude-opus-4-6' };
+    const estimatedModels = [{ id: 'acme/o', ...model, low: rate, high: rate }];
+    const state = { runId: 'r', phase: 'CRITIQUE', revision: 0, critiques: [] };
+    jest.spyOn(FileStateStore.prototype, 'load').mockResolvedValueOnce({
+      ...state,
+      usage: { totalTokens: 9, costUsd: 0.1, estimatedModels },
+    } as unknown as ReflexionStateV2);
+
+    const res = await newHandlers().handleReflexionStatus({ runId: 'r' });
+
+    expect(res.content[0].text).toContain(
+      '\nCost estimated: these models have no listed price. acme/o was counted at the listed price of claude-opus-4-6.'
+    );
+  });
+
   it('labels each step with the project name it was given', async () => {
     const step: StepEvent = { phase: 'generate', revision: 1 };
     (runReflexion as jest.Mock).mockImplementationOnce(

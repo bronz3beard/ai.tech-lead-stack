@@ -239,6 +239,30 @@ export function unknownCostNote(usage?: {
   return `Cost unknown: no price is known for ${usage.unpricedModels.join(', ')}. The recorded $${usage.costUsd.toFixed(4)} covers the other models only.`;
 }
 
+/**
+ * The line shown beside a run's cost when some models were counted at an
+ * estimated price: which models, on what basis, the range, and that the high
+ * end was counted. Undefined when none was.
+ */
+export function estimatedCostNote(usage?: {
+  estimatedModels?: EstimatedModel[];
+}): string | undefined {
+  if (!usage?.estimatedModels?.length) return undefined;
+  const usd = (low: number, high: number) =>
+    `$${low.toFixed(2)} to $${high.toFixed(2)}`;
+  const lines = usage.estimatedModels.map(({ id, basis, from, low, high }) => {
+    if (basis === 'same-model' || basis === 'exact') {
+      return `${id} was counted at the listed price of ${from}.`;
+    }
+    const like =
+      basis === 'family'
+        ? `${from}, a listed model of the same family`
+        : `a listed model of the ${from} size class`;
+    return `${id} was counted like ${like}: ${usd(low.inputUsdPerMTok, high.inputUsdPerMTok)} per million input tokens, ${usd(low.outputUsdPerMTok, high.outputUsdPerMTok)} per million output tokens.`;
+  });
+  return `Cost estimated: these models have no listed price. ${lines.join(' ')} The recorded cost and any cost limit use the high end of each range, so the real cost is likely lower.`;
+}
+
 export function priceFor(
   modelId: string
 ): { price: ModelPrice; exact: boolean } | undefined {
