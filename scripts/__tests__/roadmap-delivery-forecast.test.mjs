@@ -254,6 +254,60 @@ describe('roadmap-delivery-forecast: velocity and pace, as the script works', ()
   });
 });
 
+// A project linked the way `install.sh --link` links one: its `.ai` is a link
+// to the `.ai` of a toolbox clone. The clone here holds the runner, a link to
+// the real scripts, and the package.json that names the tools. Nothing has
+// recorded mission alignment yet. The step-7 files are in place.
+const linkedProject = (t) => {
+  const made = (prefix) => fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  const [toolbox, project, bin] = ['tls-clone-', 'tls-linked-', 'tls-rtk-'].map(
+    made
+  );
+  t.after(() => {
+    for (const dir of [toolbox, project, bin])
+      fs.rmSync(dir, { recursive: true, force: true });
+  });
+  fs.mkdirSync(path.join(toolbox, '.ai'));
+  fs.copyFileSync(`${root}.ai/rtk-run`, path.join(toolbox, '.ai/rtk-run'));
+  fs.chmodSync(path.join(toolbox, '.ai/rtk-run'), 0o755);
+  fs.copyFileSync(`${root}package.json`, path.join(toolbox, 'package.json'));
+  fs.symlinkSync(`${root}scripts`, path.join(toolbox, 'scripts'));
+  fs.symlinkSync(path.join(toolbox, '.ai'), path.join(project, '.ai'));
+  // rtk may be absent here: a stand-in that runs `sh <args>`.
+  fs.writeFileSync(path.join(bin, 'rtk'), '#!/bin/sh\nshift\nexec sh "$@"\n', {
+    mode: 0o755,
+  });
+  const out = path.join(project, '.ai/output/roadmap-delivery-forecast');
+  fs.mkdirSync(path.join(out, 'slices'), { recursive: true });
+  fs.copyFileSync(
+    `${root}scripts/__tests__/fixtures/forecast-example-items.csv`,
+    path.join(out, 'items.csv')
+  );
+  fs.copyFileSync(
+    `${root}scripts/__tests__/fixtures/slice-set-valid.md`,
+    path.join(out, 'slices/sign-in.md')
+  );
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
+  return { project, toolbox, env };
+};
+
+// The skill's step-7 bash block with every placeholder filled in.
+const stepSevenCommand = () => {
+  const [, title] = /^# Slice set: (.+)\n/.exec(
+    read('scripts/__tests__/fixtures/slice-set-valid.md')
+  );
+  const [, block] = /```bash\n([\s\S]*?)```/.exec(
+    read(`.ai/skills/${NAME}.md`)
+  );
+  const days = ['2026-11-16', '2026-08-03', '2026-11-16'];
+  return block
+    .replace(/<day>/g, () => days.shift())
+    .replace('<name>', 'the checkout rebuild (inferred)')
+    .replace('<title>:<id>,<id>', `${title}:W0-1,W1-1`)
+    .replace('<file name>', 'sign-in')
+    .replace('<feature>:<low>-<high>', 'Pay by card (web):5-15');
+};
+
 describe('roadmap-delivery-forecast: stories, slices, dates and the report', () => {
   // What get_skills really answers for a pack skill is tested with the real
   // handler in packages/core/src/mcp-server/__tests__/pack-skill.test.ts.
@@ -380,6 +434,46 @@ describe('roadmap-delivery-forecast: stories, slices, dates and the report', () 
       ['`# Slice set: <title>`', 'not the file name'],
       'step 7 on the name of a sliced feature'
     );
+  });
+
+  it('records mission alignment before the first tool run of a linked project', (t) => {
+    const { project, toolbox, env } = linkedProject(t);
+    const command = stepSevenCommand();
+    const refused = spawnSync('bash', ['-c', command], { cwd: project, env });
+    assert.strictEqual(refused.status, 1, 'the runner did not refuse');
+    assert.match(String(refused.stdout), /verify_mission_alignment/);
+
+    // The MCP server records alignment under its own root, the toolbox clone.
+    const record = [
+      `import { AlignmentService } from '${root}packages/core/src/lib/skills/alignment-service.ts';`,
+      `import { AlignmentHandlers } from '${root}packages/core/src/mcp-server/handlers/alignment.ts';`,
+      `const handlers = new AlignmentHandlers(new AlignmentService(${JSON.stringify(toolbox)}));`,
+      `const answer = await handlers.handleVerifyMissionAlignment({ agent: 'a', projectName: 'p' });`,
+      'process.exit(answer.isError ? 1 : 0);',
+    ].join('\n');
+    const script = path.join(toolbox, 'record.mts');
+    fs.writeFileSync(script, record);
+    const tsx = path.join(root, 'packages/core/node_modules/.bin/tsx');
+    const recorded = spawnSync(tsx, [script], { encoding: 'utf8' });
+    assert.strictEqual(recorded.status, 0, recorded.stderr);
+
+    const run = spawnSync('bash', ['-c', command], {
+      cwd: project,
+      encoding: 'utf8',
+      env,
+    });
+    assert.strictEqual(run.status, 0, run.stdout + run.stderr);
+    holds(
+      skill(),
+      [
+        'call `verify_mission_alignment` once, with `agent` and `projectName`',
+        'Mission alignment not recorded yet',
+      ],
+      'Phase 0 on the tool runner'
+    );
+    const phase0 = skill().indexOf('`verify_mission_alignment`');
+    const firstRun = skill().search(/\.\/\.ai\/rtk-run run [a-z]/);
+    assert.ok(phase0 < firstRun, 'alignment comes after the first tool run');
   });
 
   it('has a rule for every point where a tool stops, worded after the tool', (t) => {

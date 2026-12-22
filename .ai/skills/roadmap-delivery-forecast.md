@@ -7,7 +7,7 @@ description: >
   50%, 85% and 95%. A script does every calculation from the team's own finished
   work. Needs no optional pack. Writes only under
   .ai/output/roadmap-delivery-forecast/.
-cost: ~7500 tokens
+cost: ~7600 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Orchestrators
@@ -112,6 +112,12 @@ missing.
   ever required.
 - **The list never names a skill of an optional pack**, installed or not. Step 5
   asks for the one pack skill it can use with `get_skills` and reads the answer.
+- **Unlock the tools.** Before the first `./.ai/rtk-run run`, call
+  `verify_mission_alignment` once, with `agent` and `projectName`. Until an
+  agent has called it, the runner answers "Mission alignment not recorded yet"
+  and runs no tool. Without MCP tools there is no such call: run the tools as
+  `node scripts/<tool>.mjs` in the tech-lead-stack checkout, or give the user
+  the command.
 - **Stack, for step 2 only:** when the roadmap changes an existing codebase,
   call `discover_stack` once (reuse an earlier result); never infer the stack
   from files. When the tool is missing or there is no codebase yet, say so and
