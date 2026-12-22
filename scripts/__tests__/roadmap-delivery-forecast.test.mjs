@@ -632,15 +632,26 @@ describe('roadmap-delivery-forecast: stories, slices, dates and the report', () 
   });
 
   it('names every number of our own, and the flags as the tool takes them', () => {
-    // Table cells are padded: one space stands for any run of them.
+    // The tool's line names every number of our own...
     holds(
-      skill().replace(/ +/g, ' '),
+      df.OURS,
       [
         `the ${CUTOFF_GAP_WEEKS} weeks after a cutoff that count for neither period`,
         `the growth factor of ${df.GROWTH} on sliced work`,
         'the low, typical and high rates at the 15th, 50th and 85th percentiles',
         `the three dates for ${MIN_SAMPLE} to ${MIN_WEEKS_TO_SIMULATE - 1} weeks (under ${MIN_SAMPLE} weeks no forecast)`,
         `${df.MIN_MATCHED} matched items with a start date before their working days are printed`,
+        `the three comparability rules and their limits (${MIN_TYPE_OVERLAP * 100}%, ${MAX_CONTRIBUTOR_CHANGE * 100}%, ${MAX_NEW_SHARE * 100}%)`,
+      ],
+      "the tool's line"
+    );
+    // ...and step 8 quotes the tool's two lines unchanged. Table cells are
+    // padded: one space stands for any run of them.
+    holds(
+      skill().replace(/ +/g, ' '),
+      [
+        df.ESTABLISHED,
+        df.OURS,
         '| `--start <day>` | the day the work starts; needed with `--scope` or `--slice-set`;',
         '| `--as-of <day>` | the last day of the history, counted in: with `--history` usually today, confirmed with the user; with `--items` the day the hand-over was written |',
         "or the merge commit's full hash from git",
@@ -816,6 +827,15 @@ describe('roadmap-delivery-forecast: the guide', () => {
       ],
       'the two headings'
     );
+    // The list of our own is the tool's line, one part a bullet.
+    const from = text.indexOf('\n### Our own construction\n');
+    const section = text.slice(from, text.indexOf('\n## ', from));
+    const list = section.split('\n\n').find((part) => part.startsWith('- '));
+    const parts = list
+      .split(/\n- /)
+      .map((item) => flat(item.replace(/^- /, '')).replace(/\.$/, ''))
+      .map((item) => item[0].toLowerCase() + item.slice(1));
+    assert.strictEqual(`Our own construction: ${parts.join('; ')}.`, df.OURS);
   });
 
   it('has three diagrams: the chain, the pace and the dates', () => {

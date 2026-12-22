@@ -7,7 +7,7 @@ description: >
   50%, 85% and 95%. A script does every calculation from the team's own finished
   work. Needs no optional pack. Writes only under
   .tls/output/roadmap-delivery-forecast/ in the project.
-cost: ~8050 tokens
+cost: ~8100 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Orchestrators
@@ -504,14 +504,18 @@ explained, and nothing the tool did not print.
 3. **What the numbers mean.** Keep the tool's own explaining lines, and add one
    line for each scope: where its low and high come from.
 4. **Established practice and our own construction.** The tool's two lines,
-   unchanged. Established practice: the simulation with dates at 50%, 85% and
-   95%, weeks of 0 kept, scope as a range, similar finished items as the
-   reference. Our own construction: the slowest-period baseline, the 2 weeks
-   after a cutoff that count for neither period, the pace and its range, the
-   comparability rules, the growth factor of 1.5 on sliced work, the low,
-   typical and high rates at the 15th, 50th and 85th percentiles, the three
-   dates for 5 to 9 weeks (under 5 weeks no forecast), and 9 matched items with
-   a start date before their working days are printed.
+   unchanged:
+   - Established practice: throughput simulation with dates at 50%, 85% and 95%,
+     weeks with nothing finished kept, scope as a range, similar finished items
+     as the reference.
+   - Our own construction: the slowest-period baseline, used when the day
+     agent-assisted work began is not known; the pace as a ratio of two medians,
+     and its range from resampling; the three comparability rules and their
+     limits (60%, 50%, 50%); the three dates for 5 to 9 weeks (under 5 weeks no
+     forecast); the growth factor of 1.5 on sliced work; the 2 weeks after a
+     cutoff that count for neither period; the low, typical and high rates at
+     the 15th, 50th and 85th percentiles; 9 matched items with a start date
+     before their working days are printed.
 5. **Not in the dates.** Open questions, dependencies and stories "not ready"
    from the earlier steps; features "stated, not sliced"; every warning that was
    printed. The tool prints assumptions, not risks: list a risk only as the user

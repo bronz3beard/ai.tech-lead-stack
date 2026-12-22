@@ -277,7 +277,7 @@ These parts are choices of this tool. No standard defines them:
   not known.
 - The pace as a ratio of two medians, and its range from resampling.
 - The three comparability rules and their limits (60%, 50%, 50%).
-- The three dates for a history of 5 to 9 weeks.
+- The three dates for 5 to 9 weeks (under 5 weeks no forecast).
 - The growth factor of 1.5 on sliced work.
 - The 2 weeks after a cutoff that count for neither period.
 - The low, typical and high rates at the 15th, 50th and 85th percentiles.
@@ -407,7 +407,7 @@ A date in the 85% column was reached in at least 85 of 100 simulated futures.
 - The dates draw from all 23 weeks, 2026-06-08 to 2026-11-15, not only the current window.
 
 Established practice: throughput simulation with dates at 50%, 85% and 95%, weeks with nothing finished kept, scope as a range, similar finished items as the reference.
-Our own construction: the slowest-period baseline, the pace ratio and its range, the comparability thresholds, and the three-date method under 10 weeks.
+Our own construction: the slowest-period baseline, used when the day agent-assisted work began is not known; the pace as a ratio of two medians, and its range from resampling; the three comparability rules and their limits (60%, 50%, 50%); the three dates for 5 to 9 weeks (under 5 weeks no forecast); the growth factor of 1.5 on sliced work; the 2 weeks after a cutoff that count for neither period; the low, typical and high rates at the 15th, 50th and 85th percentiles; 9 matched items with a start date before their working days are printed.
 
 Re-forecast weekly, and when the team or the kind of work changes.
 

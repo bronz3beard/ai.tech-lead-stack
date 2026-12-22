@@ -53,6 +53,10 @@ import path from 'node:path';
 import { isMain } from './lib/is-main.mjs';
 import { MIN_SAMPLE, percentile, weekStart } from './ai-impact-baseline.mjs';
 import {
+  CUTOFF_GAP_WEEKS,
+  MAX_CONTRIBUTOR_CHANGE,
+  MAX_NEW_SHARE,
+  MIN_TYPE_OVERLAP,
   NO_UPPER_LIMIT,
   RANGE_HIGH,
   RANGE_LOW,
@@ -164,7 +168,19 @@ export const REFORECAST =
   'Re-forecast weekly, and when the team or the kind of work changes.';
 export const ESTABLISHED =
   'Established practice: throughput simulation with dates at 50%, 85% and 95%, weeks with nothing finished kept, scope as a range, similar finished items as the reference.';
-export const OURS = `Our own construction: the slowest-period baseline, the pace ratio and its range, the comparability thresholds, and the three-date method under ${MIN_WEEKS_TO_SIMULATE} weeks.`;
+// Every number of our own, from the constants that hold it. The guide lists
+// these parts, one a bullet, and the skill quotes the line.
+const pct = (share) => `${share * 100}%`;
+export const OURS = `Our own construction: ${[
+  'the slowest-period baseline, used when the day agent-assisted work began is not known',
+  'the pace as a ratio of two medians, and its range from resampling',
+  `the three comparability rules and their limits (${[MIN_TYPE_OVERLAP, MAX_CONTRIBUTOR_CHANGE, MAX_NEW_SHARE].map(pct).join(', ')})`,
+  `the three dates for ${MIN_SAMPLE} to ${MIN_WEEKS_TO_SIMULATE - 1} weeks (under ${MIN_SAMPLE} weeks no forecast)`,
+  `the growth factor of ${GROWTH} on sliced work`,
+  `the ${CUTOFF_GAP_WEEKS} weeks after a cutoff that count for neither period`,
+  `the low, typical and high rates at the ${nth(RATES.low)}, ${nth(RATES.typical)} and ${nth(RATES.high)} percentiles`,
+  `${MIN_MATCHED} matched items with a start date before their working days are printed`,
+].join('; ')}.`;
 const ASSUMPTIONS = [
   'The coming weeks look like the past weeks: the same team, on the same kind of work.',
 ];
