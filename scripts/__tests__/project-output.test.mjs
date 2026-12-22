@@ -43,11 +43,11 @@ for (const skill of ['ai-impact-baseline', 'eval-harness'])
     );
   });
 
-// Every other place that names an output folder: none is under `.ai/output`
-// or `.ai/evidence`. `docs/web-app.md` is the web app's (recorded for its own
+// Every other place that names an output folder: none is under `.ai/output`,
+// `.ai/evidence` or `.ai/tmp`. `docs/web-app.md` is the web app's (recorded for its own
 // plan); tests may name the old folders to check they are gone.
 const SCANNED = ['.ai', '.agents', 'docs', 'scripts', 'packages/core'];
-const OLD = ['.ai/output', '.ai/evidence'];
+const OLD = ['.ai/output', '.ai/evidence', '.ai/tmp'];
 const SKIPPED = /(^|\/)(__tests__|node_modules)\/|^docs\/web-app\.md$/;
 const files = (dir) =>
   fs
@@ -71,7 +71,7 @@ test('no skill, launcher, doc or script names an output folder under .ai', () =>
 
 // The old folders hold nothing of the toolbox's own, so a user can delete them
 // in a clone. Read with git: an old untracked copy may still be there.
-test('the toolbox tracks no file under .ai/output or .ai/evidence', () => {
+test('the toolbox tracks no file under the old folders', () => {
   const tracked = spawnSync('git', ['ls-files', '--', ...OLD], {
     cwd: new URL(root),
     encoding: 'utf8',

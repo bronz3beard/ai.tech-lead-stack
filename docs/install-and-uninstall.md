@@ -80,7 +80,7 @@ Skills and stack tools save their files in your project, under
 
 **After upgrading from an earlier version.** Earlier versions wrote these files
 into the clone. Nothing reads them any more, and they can be deleted:
-`<clone>/.ai/output`, `<clone>/.ai/evidence` and
+`<clone>/.ai/output`, `<clone>/.ai/evidence`, `<clone>/.ai/tmp` and
 `<clone>/.ai/.mission-alignment.json`.
 
 ## Command reference
