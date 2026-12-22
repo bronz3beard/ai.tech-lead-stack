@@ -718,6 +718,9 @@ export async function resumeReflexion(
   cfg: ReflexionConfig,
   onStep?: (e: StepEvent) => void
 ): Promise<ReflexionResult> {
+  // What the caller passed for this session, before the saved limits join in:
+  // an answer may lower these, never pass them.
+  const passed = { ...cfg.budget };
   carryLimits(cfg, state.params);
   assertCostLimitUsable(cfg.budget, runner);
   const startTime = Date.now();
@@ -837,19 +840,26 @@ export async function resumeReflexion(
     cfg.maxStructuralRepairs =
       validPatch.maxStructuralRepairs ?? cfg.maxStructuralRepairs;
     cfg.focusPillars = validPatch.focus ?? cfg.focusPillars;
-    // Update state params. An answer replaces a saved limit, up or down; the
-    // session's other limits (the wall clock) stay.
-    state.params = { ...state.params, ...validPatch };
-    if (validPatch.maxCostUsd || validPatch.maxTotalTokens) {
-      cfg.budget = {
-        ...cfg.budget,
-        maxCostUsd: state.params.maxCostUsd,
-        costLimitFrom: validPatch.maxCostUsd
-          ? 'answer'
-          : cfg.budget?.costLimitFrom,
-        maxTotalTokens: state.params.maxTotalTokens,
-      };
+    // An answer sets the kind of limit it names and no other, and never more
+    // than the caller passed for that kind. The wall clock stays as it is.
+    const capped = (answer?: number, cap?: number) =>
+      answer && cap ? Math.min(answer, cap) : answer;
+    const maxCostUsd =
+      capped(validPatch.maxCostUsd, passed.maxCostUsd) ??
+      cfg.budget?.maxCostUsd;
+    const maxTotalTokens =
+      capped(validPatch.maxTotalTokens, passed.maxTotalTokens) ??
+      cfg.budget?.maxTotalTokens;
+    if (maxCostUsd || maxTotalTokens) {
+      cfg.budget = { ...cfg.budget, maxCostUsd, maxTotalTokens };
     }
+    // Update state params: the limits in force are the ones saved.
+    state.params = {
+      ...state.params,
+      ...validPatch,
+      ...(maxCostUsd && { maxCostUsd }),
+      ...(maxTotalTokens && { maxTotalTokens }),
+    };
   }
 
   if (planAnswers.length > 0) {
