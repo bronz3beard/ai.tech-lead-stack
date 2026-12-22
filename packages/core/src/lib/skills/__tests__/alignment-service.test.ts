@@ -83,12 +83,16 @@ describe('AlignmentService', () => {
       ).rejects.toThrow(notAFolder(root));
     });
 
-    it('names the failure when the record cannot be written', async () => {
+    it('names the failure when the project folder is a file', async () => {
       const file = path.join(tmp, 'not-a-folder');
       fs.writeFileSync(file, '');
       await expect(
         new AlignmentService(file).recordAlignment('agent', 'project')
-      ).rejects.toThrow(/^Failed to record mission alignment: .*ENOTDIR/);
+      ).rejects.toThrow(
+        new Error(
+          `Failed to record mission alignment: the project folder ${file} does not exist or is not a folder; open the project folder in the editor (when the editor names no folder, start the server in the project folder instead), then try again`
+        )
+      );
     });
 
     it('finds the project at call time, and writes nothing when it is not known', async () => {
@@ -147,6 +151,18 @@ describe('AlignmentService', () => {
       await expect(
         new AlignmentService(upper(), { home: root }).recordAlignment('a', 'p')
       ).rejects.toThrow('the project folder would be your home folder');
+    });
+
+    it('says a project folder that does not exist is missing', async () => {
+      const gone = path.join(tmp, 'gone');
+      await expect(
+        new AlignmentService(gone).recordAlignment('a', 'p')
+      ).rejects.toThrow(
+        new Error(
+          `Failed to record mission alignment: the project folder ${gone} does not exist or is not a folder; ${openIt}`
+        )
+      );
+      expect(fs.existsSync(gone)).toBe(false);
     });
 
     it('refuses a folder inside the toolbox clone, and writes nothing', async () => {

@@ -61,6 +61,14 @@ export class AlignmentService {
           `the project folder would be ${inClone ? 'inside ' : ''}the toolbox clone, which every linked project shares; ${OPEN_IT}`
         );
     }
+    const isFolder = await fs.stat(root).then(
+      (stat) => stat.isDirectory(),
+      () => false
+    );
+    if (!isFolder)
+      throw new Error(
+        `the project folder ${root} does not exist or is not a folder; ${OPEN_IT}`
+      );
     return root;
   }
 

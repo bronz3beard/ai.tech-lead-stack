@@ -91,7 +91,11 @@ async function replaceFile(target, data) {
     path.dirname(target),
     `.${randomBytes(6).toString('hex')}.tmp`
   );
-  await writeFile(temp, data, { flag: 'wx' });
+  await writeFile(temp, data, { flag: 'wx' }).catch(async (error) => {
+    // Only the file this call made: `wx` never opens one already there.
+    if (error.code !== 'EEXIST') await rm(temp, { force: true });
+    throw error;
+  });
   try {
     await rename(temp, target);
   } catch (error) {
@@ -221,6 +225,16 @@ export async function writeOutputFile({ root, dir, name, data }) {
     await writeTlsFile({ root, file: inTls, data });
     return file;
   }
-  await mkdir(dir, { recursive: true });
+  await mkdir(dir, { recursive: true }).catch((error) => {
+    if (error.code === 'EEXIST')
+      throw new Error(
+        `${dir} is not a folder: remove or rename it, then try again`
+      );
+    if (error.code === 'ENOTDIR')
+      throw new Error(
+        `${dir} cannot be made: a name in its path is a file, not a folder; remove or rename it, then try again`
+      );
+    throw error;
+  });
   return replaceFile(file, data);
 }

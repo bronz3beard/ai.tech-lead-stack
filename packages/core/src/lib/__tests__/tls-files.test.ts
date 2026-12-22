@@ -219,3 +219,38 @@ describe('readTlsFile', () => {
     rmSync(base, { recursive: true, force: true });
   });
 });
+
+describe('plain messages for odd folders and failed writes', () => {
+  it('says an --out-dir, or a name in its path, that is not a folder', async () => {
+    const base = mkdtempSync(path.join(os.tmpdir(), 'tls-files-'));
+    const dir = path.join(base, 'o');
+    writeFileSync(dir, 'a file');
+    await expect(
+      writeOutputFile({ root: base, dir, name: 'r.json', data: 'x' })
+    ).rejects.toThrow(
+      new Error(`${dir} is not a folder: remove or rename it, then try again`)
+    );
+    const below = path.join(dir, 'reports');
+    await expect(
+      writeOutputFile({ root: base, dir: below, name: 'r.json', data: 'x' })
+    ).rejects.toThrow(
+      new Error(
+        `${below} cannot be made: a name in its path is a file, not a folder; remove or rename it, then try again`
+      )
+    );
+    rmSync(base, { recursive: true, force: true });
+  });
+
+  it('leaves no temporary file when the write itself fails', async () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), 'tls-files-'));
+    async function* failing() {
+      yield 'part';
+      throw new Error('the data broke off');
+    }
+    await expect(
+      writeTlsFile({ root, file: 'r.md', data: failing() as never })
+    ).rejects.toThrow('the data broke off');
+    expect(readdirSync(path.join(root, '.tls'))).toEqual(['.gitignore']);
+    rmSync(root, { recursive: true, force: true });
+  });
+});
