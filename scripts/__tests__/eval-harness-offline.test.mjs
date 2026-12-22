@@ -90,7 +90,7 @@ function scan(file, code) {
 }
 
 const resolve = (base) =>
-  [base, `${base}.ts`, path.join(base, 'index.ts')].find(
+  [base, `${base}.ts`, `${base}.js`, path.join(base, 'index.ts')].find(
     (file) => fs.existsSync(file) && fs.statSync(file).isFile()
   );
 

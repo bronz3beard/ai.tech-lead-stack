@@ -58,7 +58,9 @@ project's root folder, never under `.ai`: in a linked project `.ai` is a link
 into a toolbox clone, and every project linked to it shares it, so a roadmap or
 a client's history written there would be open to all of them. If
 `.tls/.gitignore` is missing, create it holding the one line `*`; never change
-the project's own `.gitignore`.
+the project's own `.gitignore`. If `.tls`, or a folder or file in that path, is
+a link, save nothing: tell the user to remove or rename it (a link can point at
+any file).
 
 > [!IMPORTANT] **The user decides.** This skill advises. The user approves the
 > review document, names the work the baseline covered, confirms which past
@@ -513,9 +515,10 @@ explained, and nothing the tool did not print.
      and its range from resampling; the three comparability rules and their
      limits (60%, 50%, 50%); the three dates for 5 to 9 weeks (under 5 weeks no
      forecast); the growth factor of 1.5 on sliced work; the 2 weeks after a
-     cutoff that count for neither period; the low, typical and high rates at
-     the 15th, 50th and 85th percentiles; 9 matched items with a start date
-     before their working days are printed.
+     cutoff that count for neither period, when at least 5 whole weeks are left
+     after them; the low, typical and high rates at the 15th, 50th and 85th
+     percentiles; 9 matched items with a start date before their working days
+     are printed.
 5. **Not in the dates.** Open questions, dependencies and stories "not ready"
    from the earlier steps; features "stated, not sliced"; every warning that was
    printed. The tool prints assumptions, not risks: list a risk only as the user

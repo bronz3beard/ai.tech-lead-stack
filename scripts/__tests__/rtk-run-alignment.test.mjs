@@ -16,7 +16,21 @@ const fresh = (t) => {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   return dir;
 };
-const run = (cwd, args) => spawnSync('bash', [script, ...args], { cwd, encoding: 'utf8' });
+// rtk may be absent here (CI has none): a stand-in that runs `sh <args>` keeps
+// the test on rtk-run's own behaviour, as rtk-run-arguments.test.mjs does.
+const fakeRtk = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-fake-rtk-'));
+fs.writeFileSync(
+  path.join(fakeRtk, 'rtk'),
+  '#!/bin/sh\nshift\nexec sh "$@"\n',
+  { mode: 0o755 }
+);
+process.on('exit', () => fs.rmSync(fakeRtk, { recursive: true, force: true }));
+const run = (cwd, args) =>
+  spawnSync('bash', [script, ...args], {
+    cwd,
+    encoding: 'utf8',
+    env: { ...process.env, PATH: `${fakeRtk}:${process.env.PATH}` },
+  });
 
 test('list and help skip the mission-alignment check', (t) => {
   const project = fresh(t);

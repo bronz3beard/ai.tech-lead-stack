@@ -227,17 +227,17 @@ describe('parseHandOver: the hand-over of finished items', () => {
     [
       'a JSON id that is not text or a number',
       () => json([{ id: { key: 'A-1' }, done: '2026-10-05' }]),
-      /^Error: row 1: id is not text$/,
+      /^Error: row 1: id is not text or a whole number$/,
     ],
     [
       'a JSON number id with a fraction, which is no id',
       () => json([{ id: 1.5, done: '2026-10-05' }]),
-      /^Error: row 1: id is not text$/,
+      /^Error: row 1: id is not text or a whole number$/,
     ],
     [
       'a JSON number id too large to keep exact, which two ids could share',
       () => json([{ id: 12345678901234567000, done: '2026-10-05' }]),
-      /^Error: row 1: id is not text$/,
+      /^Error: row 1: id is a number too large to keep exact; write it in quotes, as text$/,
     ],
     [
       'JSON assignees that are not text',
