@@ -69,6 +69,13 @@ export const AnswersSchema = z.object({
 });
 export type Answers = z.infer<typeof AnswersSchema>;
 
+const PriceSchema = z.object({
+  inputUsdPerMTok: z.number(),
+  outputUsdPerMTok: z.number(),
+  cachedInputUsdPerMTok: z.number().optional(),
+  cacheWriteUsdPerMTok: z.number().optional(),
+});
+
 export const UsageSnapshotSchema = z.object({
   totalTokens: z.number(),
   costUsd: z.number(),
@@ -77,6 +84,18 @@ export const UsageSnapshotSchema = z.object({
   estimatedCacheSavingsUsd: z.number().optional(),
   /** Models with no known price: costUsd leaves their calls out. */
   unpricedModels: z.array(z.string()).optional(),
+  /** Models counted in costUsd at the high end of an estimated price range. */
+  estimatedModels: z
+    .array(
+      z.object({
+        id: z.string(),
+        basis: z.enum(['exact', 'same-model', 'family', 'size-class']),
+        from: z.string(),
+        low: PriceSchema,
+        high: PriceSchema,
+      })
+    )
+    .optional(),
   perPhase: z.array(
     z.object({ phase: z.string(), tokens: z.number(), costUsd: z.number() })
   ),
