@@ -24,7 +24,9 @@
  * --items   a hand-over file of finished items, .csv or .json, with the
  *           columns id, title, type, started, done, assignees (only done is
  *           required; see scripts/forecast/items.mjs)
- * --as-of   the last day of the history: the day the hand-over was written
+ * --as-of   the last day of the history, counted in: the day the hand-over
+ *           was written. Only whole weeks, Monday to Sunday, are counted; a
+ *           first or last week the history partly covers is left out
  * --done-column    the column that holds the done date, when it is not "done"
  * --cutoff  the day agent-assisted work began: the weeks before it are the
  *           baseline; without it the baseline is the slowest 8 weeks
@@ -103,6 +105,7 @@ export const PACE_NOT_USED =
   'The dates come from the weekly counts. The pace is not multiplied in.';
 export const NO_ASSIGNEES =
   'The items of the baseline or the current window name no assignees, so the windows cannot be compared.';
+const NO_WHOLE_WEEK = 'no baseline: the history has no whole week';
 export const EMPTY_WINDOW =
   'Nothing finished in the baseline or the current window, so there is no pace.';
 const TITLES_SHOWN = 10;
@@ -413,7 +416,11 @@ export function matchLines({ matches, items }) {
  */
 export function report(input) {
   const { weekly, source, span, features, start, seed, baseline } = input;
-  const { matched = [] } = input;
+  const { matched = [], outside = 0 } = input;
+  const left =
+    outside === 1
+      ? ' 1 more item falls outside these weeks and is not counted.'
+      : ` ${outside} more items fall outside these weeks and are not counted.`;
   const weeks =
     `${weekly.length} whole weeks` +
     (span ? ` from ${span.from} to ${span.to}` : '');
@@ -428,7 +435,7 @@ export function report(input) {
   return [
     '## Delivery forecast',
     '',
-    `Source: ${source}, ${weeks}. Unit: finished items a week.`,
+    `Source: ${source}, ${weeks}.${outside ? left : ''} Unit: finished items a week.`,
     '',
     rates,
     '',
@@ -454,15 +461,22 @@ export function report(input) {
 }
 
 /**
- * The weekly counts of finished items: whole weeks from the Monday of the
- * week of the first item up to the `asOf` day.
+ * The weekly counts of finished items. The history runs from the day of the
+ * first item to the `asOf` day, both included, and only its whole weeks
+ * (Monday to Sunday) are counted: a first or last week that the history only
+ * partly covers is left out.
  */
 export function historyOf({ items, asOf }) {
-  const now = parseDay(asOf);
-  if (items.some((item) => item.done >= now + DAY_MS))
-    throw new Error('an item was done after --as-of');
-  const first = Math.min(...items.map((item) => item.done));
-  const firstWeek = Date.parse(weekStart(first));
+  const now = parseDay(asOf) + DAY_MS;
+  let first = Infinity;
+  // A loop: Math.min(...) of 150,000 values overflows the stack.
+  for (const { done } of items) {
+    if (done >= now) throw new Error('an item was done after --as-of');
+    if (done < first) first = done;
+  }
+  const firstDay = first - (first % DAY_MS);
+  const monday = Date.parse(weekStart(firstDay));
+  const firstWeek = monday === firstDay ? monday : monday + WEEK_MS;
   const done = items.map((item) => item.done);
   return { firstWeek, weekly: weeklyCounts(done, { since: firstWeek, now }) };
 }
@@ -621,15 +635,25 @@ function fromSliceSet({ file, growth = GROWTH }) {
   };
 }
 
-/** The counts, the dated source line and the baseline of finished items. */
-function dated({ items, source, asOf, work, cutoff, matches }) {
+/**
+ * The counts, the dated source line and the baseline of finished items.
+ * `where` and `noun` name the source: "<where>, <n> <noun>" counts only the
+ * items inside the counted weeks; `outside` is how many are not.
+ */
+function dated({ items, where, noun, asOf, work, cutoff, matches }) {
   const { weekly, firstWeek } = historyOf({ items, asOf });
-  const last = firstWeek + weekly.length * WEEK_MS - DAY_MS;
+  const end = firstWeek + weekly.length * WEEK_MS;
+  const counted = weekly.reduce((sum, count) => sum + count, 0);
   return {
     weekly,
-    source,
-    span: { from: dayText(firstWeek), to: dayText(last) },
-    baseline: baselineOf({ items, weekly, firstWeek, work, cutoff }),
+    source: `${where}, ${counted} ${noun}`,
+    outside: items.length - counted,
+    span: weekly.length
+      ? { from: dayText(firstWeek), to: dayText(end - DAY_MS) }
+      : undefined,
+    baseline: weekly.length
+      ? baselineOf({ items, weekly, firstWeek, work, cutoff })
+      : { reason: NO_WHOLE_WEEK },
     matched: matchLines({ matches, items }),
   };
 }
@@ -645,8 +669,8 @@ function fromItems({ items: file, doneColumn, ...opts }) {
   }
   const format = path.extname(file).slice(1).toLowerCase();
   const items = parseItems({ text, format, doneColumn });
-  const source = `hand-over file ${name}, ${items.length} finished items`;
-  return dated({ ...opts, items, source });
+  const where = `hand-over file ${name}`;
+  return dated({ ...opts, items, where, noun: 'finished items' });
 }
 
 /** The merged changes of a repository, up to the as-of day, as items. */
@@ -669,8 +693,7 @@ function fromHistory({ history: repoDir, asOf, ...opts }) {
       'no merged changes found: pass the finished items with --items'
     );
   const where = github ? 'merged pull requests on GitHub' : 'git merge commits';
-  const source = `${where}, ${items.length} merged changes`;
-  return dated({ ...opts, items, source, asOf });
+  return dated({ ...opts, items, where, noun: 'merged changes', asOf });
 }
 
 function historyFor({ weekly, items, ...opts }) {

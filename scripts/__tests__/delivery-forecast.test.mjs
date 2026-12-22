@@ -466,7 +466,9 @@ describe('command line: a hand-over file of finished items', () => {
   const weekly = [...counts, ...counts.slice(0, 8)];
   const rows = weekly.flatMap((count, week) =>
     Array.from({ length: count }, (_, n) => {
-      const done = new Date(Date.UTC(2026, 5, 2 + 7 * week)).toISOString();
+      // Tuesdays, but the first item on Monday 06-01: the first week is whole.
+      const day = week || n ? 2 + 7 * week : 1;
+      const done = new Date(Date.UTC(2026, 5, day)).toISOString();
       const who = n % 2 ? 'ana' : 'ana;ben';
       return `W${week}-${n},Item ${week}.${n},${n % 3 ? 'feat' : 'fix'},${done},${who}`;
     })
@@ -584,8 +586,8 @@ describe('command line: a hand-over file of finished items', () => {
     ]);
     for (const line of [
       '### Matched past items',
-      '- login: based on 9 similar completed items, dated 2026-06-02 to 2026-06-09. Working days from start to done: typical 1, slow end 1 (9 items with a start date).',
-      '- pay: based on 2 similar completed items, dated 2026-06-02 to 2026-06-16: too few to rely on.',
+      '- login: based on 9 similar completed items, dated 2026-06-01 to 2026-06-09. Working days from start to done: typical 1, slow end 1 (9 items with a start date).',
+      '- pay: based on 2 similar completed items, dated 2026-06-01 to 2026-06-16: too few to rely on.',
       'Typical is the median of those working days; slow end is the 85th percentile: 85 of 100 matched items took that long or less.',
       df.MATCH_NOTE,
     ])
@@ -597,10 +599,62 @@ describe('command line: a hand-over file of finished items', () => {
     const bare = run([...base, '--match', `login:${nine}`]).stdout;
     assert.match(
       bare,
-      /dated 2026-06-02 to 2026-06-09\. No working days: no matched item has a start date\.$/m
+      /dated 2026-06-01 to 2026-06-09\. No working days: no matched item has a start date\.$/m
     );
     assert.ok(!bare.includes('slow end is'));
     assert.ok(!run(base).stdout.includes('### Matched past items'));
+  });
+
+  it('counts the as-of day as the last day of the history', () => {
+    const source = (name, asOf) =>
+      run(['--items', name, '--as-of', asOf]).stdout.split('\n')[2];
+    // 2026-11-15 is a Sunday: the week from 11-09 is whole.
+    assert.strictEqual(
+      source(items, '2026-11-15'),
+      'Source: hand-over file items.csv, 92 finished items, 24 whole weeks from 2026-06-01 to 2026-11-15. Unit: finished items a week.'
+    );
+    // On the Saturday it is a part week: its 6 items are not counted.
+    assert.strictEqual(
+      source(items, '2026-11-14'),
+      'Source: hand-over file items.csv, 86 finished items, 23 whole weeks from 2026-06-01 to 2026-11-08. 6 more items fall outside these weeks and are not counted. Unit: finished items a week.'
+    );
+  });
+
+  it('does not count a first week that the history starts in the middle of', () => {
+    // Without the item of Monday 06-01 the history starts on a Tuesday.
+    const late = file('late.csv', [header, ...rows.slice(1)].join('\n'));
+    const { stdout } = run(['--items', late, '--as-of', '2026-11-15']);
+    assert.strictEqual(
+      stdout.split('\n')[2],
+      'Source: hand-over file late.csv, 88 finished items, 23 whole weeks from 2026-06-08 to 2026-11-15. 3 more items fall outside these weeks and are not counted. Unit: finished items a week.'
+    );
+    const one = file('one.csv', 'done\n2026-06-03\n');
+    const short = run(['--items', one, '--as-of', '2026-06-05']);
+    assert.strictEqual(short.status, 0, short.stderr);
+    assert.match(
+      short.stdout,
+      /^Source: hand-over file one\.csv, 0 finished items, 0 whole weeks\. 1 more item falls outside these weeks and is not counted\. Unit: /m
+    );
+    assert.match(short.stdout, /^no baseline: the history has no whole week$/m);
+  });
+
+  it('reads a hand-over of 200,000 items', () => {
+    const days = Array.from({ length: 140 }, (_, n) =>
+      new Date(Date.UTC(2026, 5, 1 + n)).toISOString().slice(0, 10)
+    );
+    const many = Array.from({ length: 200000 }, (_, n) => days[n % 140]);
+    const big = file('big.csv', ['done', ...many].join('\n'));
+    const { status, stdout, stderr } = run([
+      '--items',
+      big,
+      '--as-of',
+      '2026-10-18',
+    ]);
+    assert.strictEqual(status, 0, stderr.slice(0, 300));
+    assert.match(
+      stdout,
+      /^Source: hand-over file big\.csv, 200000 finished items, 20 whole weeks /m
+    );
   });
 
   it('gives no pace when the items name no assignees', () => {
@@ -800,7 +854,9 @@ describe('command line: merged history of a repository', () => {
   const counts = [4, 6, 4, 6, 4, 6, 4, 6, 1, 2, 1, 2, 1, 2, 1, 2];
   const merges = [...counts, ...counts.slice(0, 8)].flatMap((count, week) =>
     Array.from({ length: count }, (_, n) => {
-      const at = new Date(Date.UTC(2026, 5, 2 + 7 * week)).toISOString();
+      // Tuesdays, but the first merge on Monday 06-01.
+      const day = week || n ? 2 + 7 * week : 1;
+      const at = new Date(Date.UTC(2026, 5, day)).toISOString();
       const subject = `Merge pull request #${week * 10 + n} from team/item-${week}-${n}`;
       return [`sha${week}x${n}`, at, subject, `feat: Item ${week}.${n}`].join(
         '\x1f'
@@ -892,7 +948,8 @@ describe('command line: every argument is checked before anything runs', () => {
   const items = path.join(dir, 'items.csv');
   // 20 whole weeks from Monday 2026-06-01, 2 items a week; one has no id.
   const rows = Array.from({ length: 40 }, (_, n) => {
-    const done = new Date(Date.UTC(2026, 5, 2 + 7 * Math.floor(n / 2)));
+    // Tuesdays, but the first item on Monday 06-01.
+    const done = new Date(Date.UTC(2026, 5, n ? 2 + 7 * Math.floor(n / 2) : 1));
     return `${n ? `A-${n}` : ''},feat: item ${n},${done.toISOString().slice(0, 10)},ana`;
   });
   fs.writeFileSync(items, ['id,title,done,assignees', ...rows].join('\n'));
