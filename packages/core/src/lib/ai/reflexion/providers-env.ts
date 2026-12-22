@@ -623,6 +623,11 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
             : source === 'default'
               ? `chosen by default (${setting} is not set)`
               : `chosen in your ${source} settings`,
+        setting:
+          source === 'env' || (role && source === 'default')
+            ? setting
+            : undefined,
+        isSet: source === 'env',
         reason: 'reason' in found ? found.reason : ('no-size-word' as const),
         instead: sameKey.length ? sameKey : priced,
         sameKey: sameKey.length > 0,

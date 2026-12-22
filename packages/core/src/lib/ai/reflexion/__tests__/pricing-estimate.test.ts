@@ -41,10 +41,14 @@ describe('estimatePrice', () => {
 
   it('explains a router and a variant, and says when no other model is set up', () => {
     const who = { job: 'the critic', chosenBy: 'the default', instead: [] };
-    const text = costLimitHelp([
-      { ...who, id: 'openrouter/auto', reason: 'router', sameKey: false },
-      { ...who, id: 'x/pro-fast', reason: 'variant', sameKey: true },
-    ]);
+    const text = costLimitHelp(
+      [
+        { ...who, id: 'openrouter/auto', reason: 'router', sameKey: false },
+        { ...who, id: 'x/pro-fast', reason: 'variant', sameKey: true },
+        { ...who, id: 'y/z', reason: 'router', sameKey: true, setting: 'M_X' },
+      ],
+      'tool'
+    );
 
     expect(text).toContain(
       'Why: openrouter/auto has no listed price and no similar listed model to estimate one from: it is a router that picks a model itself, so its price changes from call to call.'
@@ -56,7 +60,10 @@ describe('estimatePrice', () => {
       'Who: x/pro-fast is the critic of this run, the default.'
     );
     expect(text).toContain(
-      'Instead: no other model with a listed price is on the keys you have set up.'
+      'To change the model: no setting of this run chose x/pro-fast, so use one of the two ways below.'
+    );
+    expect(text).toContain(
+      "To change the model: no other model with a listed price is on the keys this run uses. Add a key for a vendor with listed models, then set M_X to one of them in the env block of the toolbox's server in your editor's MCP settings, in the .env of the toolbox folder or in ~/.tech-lead-stack/.env, then restart the server."
     );
   });
 

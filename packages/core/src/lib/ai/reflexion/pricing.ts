@@ -187,6 +187,10 @@ export interface UnpricedRole {
   job: string;
   /** The setting behind it, by name only: "chosen by MODEL_PLANNER". */
   chosenBy: string;
+  /** The setting that changes it; none when no setting of the run chose it. */
+  setting?: string;
+  /** True when that setting is set now, so removing it is a way out too. */
+  isSet?: boolean;
   reason: NoEstimate['reason'];
   /** Models with a listed price that can be used instead. */
   instead: string[];
@@ -196,48 +200,77 @@ export interface UnpricedRole {
 /** Where a run's cost limit was set. */
 export type CostLimitSource = 'flag' | 'env' | 'tool' | 'answer';
 
-/** Per source: where the limit comes from, how to drop it, how to limit tokens instead. */
+const COMMAND_ENV =
+  'in the environment the command is started from (the command reads no .env file)';
+const TOOL_ENV =
+  "in the env block of the toolbox's server in your editor's MCP settings, in the .env of the toolbox folder or in ~/.tech-lead-stack/.env, then restart the server";
+
+/**
+ * Per source: where the limit comes from, how to drop it, how to limit tokens
+ * instead, and where that entry point reads its model settings.
+ */
 const LIMIT_HOW: Record<CostLimitSource | 'unknown', string[]> = {
   flag: [
     'comes from --max-cost-usd on the command',
     'leave out --max-cost-usd, and unset REFLEXION_MAX_COST_USD if it is set',
     'do the same and add --max-tokens 200000.',
+    COMMAND_ENV,
   ],
   env: [
     'comes from REFLEXION_MAX_COST_USD in the environment the command runs in',
     'unset REFLEXION_MAX_COST_USD',
     'do the same and add --max-tokens 200000 to the command.\nIn the GitHub issue runner only a model with a price works: the runner always sets this limit and passes no token limit.',
+    COMMAND_ENV,
   ],
   tool: [
     'comes from budget.maxCostUsd in the reflexion_loop call',
     'call reflexion_loop without budget.maxCostUsd',
     'call it with budget.maxTotalTokens, for example 200000, and without budget.maxCostUsd.',
+    TOOL_ENV,
   ],
   answer: [
     'comes from your maxCostUsd answer on resume',
     'resume again without the maxCostUsd answer',
     'resume again without it and, on the command, add --max-tokens 200000.',
+    `either ${COMMAND_ENV} or, for the reflexion tools, ${TOOL_ENV}`,
   ],
   unknown: [
     'is --max-cost-usd or REFLEXION_MAX_COST_USD on the command, budget.maxCostUsd in the reflexion_loop tool, or a maxCostUsd answer on resume',
     'leave that one out',
     'also use --max-tokens 200000 on the command, or budget.maxTotalTokens in the tool.',
+    `either ${COMMAND_ENV} or, for the reflexion tools, ${TOOL_ENV}`,
   ],
 };
+
+/** How to change one model: the exact line to set, and where. */
+function changeModelLines(m: UnpricedRole, where: string): string[] {
+  if (!m.setting)
+    return [
+      `To change the model: no setting of this run chose ${m.id}, so use one of the two ways below.`,
+    ];
+  if (!m.instead.length)
+    return [
+      `To change the model: no other model with a listed price is on the keys this run uses. Add a key for a vendor with listed models, then set ${m.setting} to one of them ${where}.`,
+    ];
+  const remove = `Or remove ${m.setting}: that role then uses its default model.`;
+  return [
+    `To change the model: set ${m.setting}=${m.instead[0]} ${where}.`,
+    `Models with a listed price on ${m.sameKey ? 'the same key' : 'your other keys'}: ${m.instead.join(', ')}.`,
+    ...(m.isSet ? [remove] : []),
+  ];
+}
 
 /** The lines a refused cost limit adds: why, who, and how to do something else. */
 export function costLimitHelp(
   models: UnpricedRole[],
   from?: CostLimitSource
 ): string {
+  const [source, remove, tokens, where] = LIMIT_HOW[from ?? 'unknown'];
   const lines = models.flatMap((m) => [
     `Why: ${m.id} has no listed price and no similar listed model to estimate one from: ${NO_ESTIMATE_WHY[m.reason]}.`,
     `Who: ${m.id} is ${m.job} of this run, ${m.chosenBy}.`,
-    m.instead.length
-      ? `Instead: use a model with a listed price on ${m.sameKey ? 'the same key' : 'your other keys'}: ${m.instead.join(', ')}.`
-      : 'Instead: no other model with a listed price is on the keys you have set up.',
+    ...changeModelLines(m, where),
   ]);
-  const [source, remove, tokens] = LIMIT_HOW[from ?? 'unknown'];
   return [
     ...lines,
     `The cost limit ${source}.`,
