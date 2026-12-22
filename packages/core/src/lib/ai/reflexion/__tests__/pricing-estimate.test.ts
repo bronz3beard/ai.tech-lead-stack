@@ -36,6 +36,9 @@ describe('estimatePrice', () => {
     ['acme/mini-tts', 'variant'],
     ['gpt-7-audio-mini', 'variant'],
     ['gpt-realtime-mini', 'variant'],
+    ['claude-sonnet-5-5:fast', 'variant'],
+    ['anthropic/claude-opus-5-5:realtime', 'variant'],
+    ['openrouter/claude-opus-5-5:auto', 'router'],
     ['gemini-live-3-flash', 'variant'],
   ])('%s has no estimate: %s', (id, reason) => {
     expect(estimatePrice(id)).toEqual({ reason });
@@ -114,6 +117,16 @@ describe('estimatePrice', () => {
     'To run without a cost limit: start a new run without one. A cost limit is saved with its run: a limit you pass on resume replaces it, and nothing removes it.',
     'To limit tokens instead: start a new run with a token limit and no cost limit (--max-tokens 200000 on the command, budget.maxTotalTokens in the reflexion_loop tool).',
   ];
+  it('says to unset the variable too when a saved limit came from it', () => {
+    expect(costLimitHelp([], { from: 'env', saved: true })).toBe(
+      [
+        'The cost limit comes from REFLEXION_MAX_COST_USD in the environment the command runs in.',
+        'To run without a cost limit: start a new run without one, and with REFLEXION_MAX_COST_USD unset. A cost limit is saved with its run: a limit you pass on resume replaces it, and nothing removes it.',
+        'To limit tokens instead: start a new run with a token limit and no cost limit, and with REFLEXION_MAX_COST_USD unset (--max-tokens 200000 on the command, budget.maxTotalTokens in the reflexion_loop tool).',
+      ].join('\n')
+    );
+  });
+
   it.each([
     [
       { from: 'saved' },

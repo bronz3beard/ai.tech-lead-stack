@@ -154,11 +154,13 @@ export function estimatePrice(modelId: string): PriceEstimate | NoEstimate {
   const name = modelId.trim().toLowerCase().replace(/^.*\//, '');
   const dated = /(-latest|-\d{8}|-\d{4}-\d{2}-\d{2})+$/;
   const bare = name.replace(/:[^:]*$/, '').replace(dated, '');
-  const same = listed.find((id) => id.toLowerCase() === bare);
-  if (same) return at(same, 'same-model');
-  const words = partsOf(bare);
+  // Checked on the whole name, `:tag` included: `claude-sonnet-5-5:fast` is
+  // not sold at the listed price of `claude-sonnet-5-5`.
+  const words = partsOf(name);
   const none = NO_ESTIMATE.find(([, w]) => words.some((x) => w.includes(x)));
   if (none) return { reason: none[0] };
+  const same = listed.find((id) => id.toLowerCase() === bare);
+  if (same) return at(same, 'same-model');
   const family = FAMILY_FALLBACK.find(([re]) => re.test(bare));
   if (family) {
     const group = listed.filter((id) => family[0].test(id));
@@ -231,9 +233,10 @@ const TOOL_ENV =
 
 // On a run with a saved cost limit "leave the flag out" removes nothing: a
 // resume that passes none gets the saved one. These two lines say what does.
-const SAVED_LIMIT_HOW = [
-  'start a new run without one. A cost limit is saved with its run: a limit you pass on resume replaces it, and nothing removes it',
-  'start a new run with a token limit and no cost limit (--max-tokens 200000 on the command, budget.maxTotalTokens in the reflexion_loop tool).',
+// `also` adds what else the new run needs, for a limit that came from a variable.
+const savedLimitHow = (also = '') => [
+  `start a new run without one${also}. A cost limit is saved with its run: a limit you pass on resume replaces it, and nothing removes it`,
+  `start a new run with a token limit and no cost limit${also} (--max-tokens 200000 on the command, budget.maxTotalTokens in the reflexion_loop tool).`,
 ];
 
 /**
@@ -275,7 +278,7 @@ const LIMIT_HOW: Record<CostLimitSource | 'unknown', string[]> = {
   ],
   saved: [
     'was saved with this run in an earlier session. To change it, resume with --max-cost-usd and the new value on the command: it replaces the saved one. The reflexion_resume tool takes no limit, so there it stays as saved',
-    ...SAVED_LIMIT_HOW,
+    ...savedLimitHow(),
     `either ${COMMAND_ENV} or, for the reflexion tools, ${TOOL_ENV}`,
   ],
   unknown: [
@@ -323,7 +326,9 @@ export function costLimitHelp(
   const how = LIMIT_HOW[limit.from ?? 'unknown'];
   const [source, , , where] = how;
   const saved = limit.saved && limit.from !== 'runner';
-  const [remove, tokens] = saved ? SAVED_LIMIT_HOW : how.slice(1);
+  const also =
+    limit.from === 'env' ? ', and with REFLEXION_MAX_COST_USD unset' : '';
+  const [remove, tokens] = saved ? savedLimitHow(also) : how.slice(1);
   const lines = models.flatMap((m) => [
     `Why: ${m.id} has no listed price and no similar listed model to estimate one from: ${NO_ESTIMATE_WHY[m.reason]}.`,
     `Who: ${m.id} is ${m.job} of this run, ${m.chosenBy}.`,
