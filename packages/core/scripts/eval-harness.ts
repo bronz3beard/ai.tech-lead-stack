@@ -26,6 +26,7 @@ import { CapExceeded, capJson } from '../src/lib/eval-harness/cap';
 import { buildInventory } from '../src/lib/eval-harness/inventory';
 import { resolveModelClass } from '../src/lib/eval-harness/model-class';
 import { assertTableIdsInLadder } from '../src/lib/eval-harness/required-controls';
+import { ensureTlsIgnore } from '../src/lib/tls-ignore';
 import {
   mergePasses,
   passPrompt,
@@ -201,12 +202,14 @@ async function show({
   printCapped({ value, maxBytes, dropOrder: TOUCHPOINT_DROP_ORDER });
 }
 
-/** The latest graph's `passes/` folder (full mode only). */
+/** The latest graph's `passes/` folder (full mode only). Every command that
+ * uses it writes there, so `.tls/.gitignore` is made when it is missing. */
 async function passesOf(root: string, command: string, mode: string) {
   if (mode !== 'full') fail(2, `${command}: full mode only (mode: ${mode})`);
   const graph = await readLatestGraph(root).catch((error: Error) =>
     fail(2, error.message)
   );
+  await ensureTlsIgnore(root);
   const date = graph.generatedAt.slice(0, 10);
   return { graph, dir: path.join(root, OUTPUT_DIR, date, 'passes') };
 }

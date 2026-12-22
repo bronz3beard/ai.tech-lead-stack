@@ -9,6 +9,7 @@ import path from 'node:path';
 
 import { z } from 'zod';
 
+import { ensureTlsIgnore } from '../tls-ignore';
 import { TLS_OUTPUT } from '../tls-output';
 import { parseSource } from './ast';
 import { collectControls } from './collect-controls';
@@ -84,17 +85,6 @@ export async function runHarness({
     aiImpact: aiImpact.summary,
     retroEntries: retro.entries,
     problems: [...unread.sort(), ...meta.problems],
-  });
-}
-
-/** Creates `<root>/.tls/.gitignore` holding `*` when it is missing; an
- * existing one is kept as it is. */
-async function ensureTlsIgnore(root: string): Promise<void> {
-  await mkdir(path.join(root, '.tls'), { recursive: true });
-  await writeFile(path.join(root, '.tls', '.gitignore'), '*\n', {
-    flag: 'wx',
-  }).catch((error: NodeJS.ErrnoException) => {
-    if (error.code !== 'EEXIST') throw error;
   });
 }
 

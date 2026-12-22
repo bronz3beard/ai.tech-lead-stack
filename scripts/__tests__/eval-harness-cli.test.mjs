@@ -392,6 +392,19 @@ test('pass-wrap wraps <slug>.answer.txt so merge accepts it', () => {
   assert.match(fs.readFileSync(reportFile, 'utf8'), /Wrapped wording\./);
 });
 
+// Every command that writes under .tls/ makes the ignore file when it is gone.
+test('pass-prompt and pass-wrap put back a missing .tls/.gitignore', () => {
+  const { file } = freshPass();
+  const ignore = path.join(target, '.tls', '.gitignore');
+  fs.rmSync(ignore);
+  run('pass-prompt', ID, '--root', target, '--model-class', 'large');
+  assert.equal(fs.readFileSync(ignore, 'utf8'), '*\n', 'pass-prompt');
+  fs.rmSync(ignore);
+  fs.writeFileSync(file.replace(/\.json$/, '.answer.txt'), '{"failureMode": "W."}\n');
+  run('pass-wrap', ID, '--root', target, '--model-class', 'large');
+  assert.equal(fs.readFileSync(ignore, 'utf8'), '*\n', 'pass-wrap');
+});
+
 test('pass-wrap without an answer file exits 2', () => {
   freshPass();
   const r = run('pass-wrap', ID, '--root', target, '--model-class', 'large');
