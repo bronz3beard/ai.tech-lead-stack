@@ -55,7 +55,8 @@ export class ReflexionHandlers {
           `answers must be an object such as { "decisions": [{ "id": "q1", "answer": "yes" }] } or { "directive": "approve" }. ${issue.path.join('.') || 'answers'}: ${issue.message}`
         );
       }
-      const answers = { runId, ...given.data };
+      // The call's run id wins over one in the answers.
+      const answers = { ...given.data, runId };
 
       const outDir = stateDir || '.reflexion-out';
       const stateStore = new FileStateStore(outDir);
