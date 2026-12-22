@@ -51,7 +51,14 @@ test('the runner calls the same package as the MCP server init registers', (t) =
   // not pin an older exact version than the server whose skills name the flags.
   const manifest = new URL('../../packages/core/package.json', import.meta.url);
   const major = JSON.parse(fs.readFileSync(manifest, 'utf8')).version.split('.')[0];
-  assert.ok(runner.includes(`exec npx -y tech-lead-stack@${major} tool "$@"`), runner);
+  // A bundle older than the source writes the old runner: say how to rebuild.
+  const src = fileURLToPath(new URL('../../packages/core/src', import.meta.url));
+  const newest = Math.max(
+    ...fs.readdirSync(src, { recursive: true }).map((f) => fs.statSync(path.join(src, f)).mtimeMs)
+  );
+  const stale = fs.statSync(bundle).mtimeMs < newest;
+  const why = stale ? `the bundle is older than packages/core/src: run pnpm mcp:build first\n${runner}` : runner;
+  assert.ok(runner.includes(`exec npx -y tech-lead-stack@${major} tool "$@"`), why);
 });
 
 test("init leaves a clone's linked .ai alone", (t) => {
