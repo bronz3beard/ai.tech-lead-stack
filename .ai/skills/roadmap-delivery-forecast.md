@@ -513,9 +513,10 @@ explained, and nothing the tool did not print.
      and its range from resampling; the three comparability rules and their
      limits (60%, 50%, 50%); the three dates for 5 to 9 weeks (under 5 weeks no
      forecast); the growth factor of 1.5 on sliced work; the 2 weeks after a
-     cutoff that count for neither period; the low, typical and high rates at
-     the 15th, 50th and 85th percentiles; 9 matched items with a start date
-     before their working days are printed.
+     cutoff that count for neither period, when at least 5 whole weeks are left
+     after them; the low, typical and high rates at the 15th, 50th and 85th
+     percentiles; 9 matched items with a start date before their working days
+     are printed.
 5. **Not in the dates.** Open questions, dependencies and stories "not ready"
    from the earlier steps; features "stated, not sliced"; every warning that was
    printed. The tool prints assumptions, not risks: list a risk only as the user
