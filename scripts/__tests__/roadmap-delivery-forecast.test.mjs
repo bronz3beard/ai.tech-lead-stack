@@ -631,6 +631,24 @@ describe('roadmap-delivery-forecast: stories, slices, dates and the report', () 
     );
   });
 
+  it('names every number of our own, and the flags as the tool takes them', () => {
+    // Table cells are padded: one space stands for any run of them.
+    holds(
+      skill().replace(/ +/g, ' '),
+      [
+        `the ${CUTOFF_GAP_WEEKS} weeks after a cutoff that count for neither period`,
+        `the growth factor of ${df.GROWTH} on sliced work`,
+        'the low, typical and high rates at the 15th, 50th and 85th percentiles',
+        `the three dates for ${MIN_SAMPLE} to ${MIN_WEEKS_TO_SIMULATE - 1} weeks (under ${MIN_SAMPLE} weeks no forecast)`,
+        `${df.MIN_MATCHED} matched items with a start date before their working days are printed`,
+        '| `--start <day>` | the day the work starts; needed with `--scope` or `--slice-set`;',
+        '| `--as-of <day>` | the last day of the history, counted in: with `--history` usually today, confirmed with the user; with `--items` the day the hand-over was written |',
+        "or the merge commit's full hash from git",
+      ],
+      'step 8 and the flags'
+    );
+  });
+
   it('says what the tool does not do, and separates practice from our own', () => {
     holds(
       skill(),

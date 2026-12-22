@@ -279,6 +279,9 @@ These parts are choices of this tool. No standard defines them:
 - The three comparability rules and their limits (60%, 50%, 50%).
 - The three dates for a history of 5 to 9 weeks.
 - The growth factor of 1.5 on sliced work.
+- The 2 weeks after a cutoff that count for neither period.
+- The low, typical and high rates at the 15th, 50th and 85th percentiles.
+- 9 matched items with a start date before their working days are printed.
 
 The pace compares two periods. It does not show what caused the change, and it
 is not multiplied into the dates.

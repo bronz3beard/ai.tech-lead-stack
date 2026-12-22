@@ -121,7 +121,7 @@ and you can override it.
 | `handover-resume`           | ~1750         | no                                              |
 | `project-resume`            | ~2000         | no                                              |
 | `show-it-deep`              | ~3150         | no (local since 2026-12-12; see the note below) |
-| `roadmap-delivery-forecast` | ~7900         | no (new 2026-12-21)                             |
+| `roadmap-delivery-forecast` | ~8050         | no (new 2026-12-21)                             |
 
 `show-it-deep` has a second requirement besides model size. It needs a shell,
 Node.js 18+ and `archify` installed separately, and it uses about 30,000 tokens

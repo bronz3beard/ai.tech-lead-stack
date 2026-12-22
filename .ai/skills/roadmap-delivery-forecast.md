@@ -7,7 +7,7 @@ description: >
   50%, 85% and 95%. A script does every calculation from the team's own finished
   work. Needs no optional pack. Writes only under
   .tls/output/roadmap-delivery-forecast/ in the project.
-cost: ~7900 tokens
+cost: ~8050 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Orchestrators
@@ -378,7 +378,8 @@ and size, and report how long they took.
 
 - Propose the ids for each feature and ask the user to confirm them. Pass
   `--match <feature>:<id,id,...>`, once per feature. With `--history` an id is
-  `#<pull request number>` from GitHub, or the merge commit's hash from git.
+  `#<pull request number>` from GitHub, or the merge commit's full hash from
+  git.
 - The tool checks that every id is a finished item. It prints how many items
   matched and their dates. Under 9 it prints "too few to rely on". From 9
   matched items with a start date on it also prints their working days from
@@ -462,13 +463,14 @@ colon. With `--slice-set` the tool reads it from the file's first line,
 same name, word for word, or the tool stops with "no feature has that name" and
 lists the names it has.
 
-| Flag                          | Meaning                                                                                                      |
-| :---------------------------- | :----------------------------------------------------------------------------------------------------------- |
-| `--slice-set <file>`          | a sliced feature: low is its number of slices, high is that number times `--growth`, rounded up              |
-| `--growth <n>`                | from 1 to 2, default 1.5: how much sliced work may grow before it is done                                    |
-| `--scope <name>:<low>-<high>` | a feature that is not sliced: a stated range of items, at most 10000                                         |
-| `--start <day>`               | the day the work starts; needed with a scope; never taken from the clock; not before the history's first day |
-| `--seed <n>`                  | repeats a run; without it the seed is worked out from the inputs, and printed                                |
+| Flag                          | Meaning                                                                                                                                            |
+| :---------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--slice-set <file>`          | a sliced feature: low is its number of slices, high is that number times `--growth`, rounded up                                                    |
+| `--growth <n>`                | from 1 to 2, default 1.5: how much sliced work may grow before it is done                                                                          |
+| `--scope <name>:<low>-<high>` | a feature that is not sliced: a stated range of items, at most 10000                                                                               |
+| `--start <day>`               | the day the work starts; needed with `--scope` or `--slice-set`; never taken from the clock; not before the history's first day                    |
+| `--as-of <day>`               | the last day of the history, counted in: with `--history` usually today, confirmed with the user; with `--items` the day the hand-over was written |
+| `--seed <n>`                  | repeats a run; without it the seed is worked out from the inputs, and printed                                                                      |
 
 How the dates are worked out:
 
@@ -504,8 +506,12 @@ explained, and nothing the tool did not print.
 4. **Established practice and our own construction.** The tool's two lines,
    unchanged. Established practice: the simulation with dates at 50%, 85% and
    95%, weeks of 0 kept, scope as a range, similar finished items as the
-   reference. Our own construction: the slowest-period baseline, the pace and
-   its range, the comparability rules, and the three dates under 10 weeks.
+   reference. Our own construction: the slowest-period baseline, the 2 weeks
+   after a cutoff that count for neither period, the pace and its range, the
+   comparability rules, the growth factor of 1.5 on sliced work, the low,
+   typical and high rates at the 15th, 50th and 85th percentiles, the three
+   dates for 5 to 9 weeks (under 5 weeks no forecast), and 9 matched items with
+   a start date before their working days are printed.
 5. **Not in the dates.** Open questions, dependencies and stories "not ready"
    from the earlier steps; features "stated, not sliced"; every warning that was
    printed. The tool prints assumptions, not risks: list a risk only as the user
