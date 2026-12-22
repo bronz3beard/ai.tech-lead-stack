@@ -507,6 +507,43 @@ describe('command line: a hand-over file of finished items', () => {
     );
   });
 
+  it('reports matched past items, and says when they are too few', () => {
+    const started = rows.map((row) => {
+      const done = row.split(',')[3];
+      return `${row},${new Date(Date.parse(done) - 864e5).toISOString()}`;
+    });
+    const timed = file(
+      'timed.csv',
+      [`${header},started`, ...started].join('\n')
+    );
+    const nine = 'W0-0,W0-1,W0-2,W0-3,W1-0,W1-1,W1-2,W1-3,W1-4';
+    const args = ['--match', `login:${nine}`, '--match', 'pay:W0-0,W2-0'];
+    const { stdout, stderr } = run([
+      '--items',
+      timed,
+      '--as-of',
+      '2026-11-16',
+      ...args,
+    ]);
+    for (const line of [
+      '### Matched past items',
+      '- login: based on 9 similar completed items, dated 2026-06-02 to 2026-06-09. Working days from start to done: typical 1, slow end 1 (9 items with a start date).',
+      '- pay: based on 2 similar completed items, dated 2026-06-02 to 2026-06-16: too few to rely on.',
+      df.MATCH_NOTE,
+    ])
+      assert.ok(
+        stdout.split('\n').includes(line),
+        `${line}\n${stdout}${stderr}`
+      );
+    assert.strictEqual(df.MIN_MATCHED, 9);
+    const bare = run([...base, '--match', `login:${nine}`]).stdout;
+    assert.match(
+      bare,
+      /dated 2026-06-02 to 2026-06-09\. No working days: no matched item has a start date\.$/m
+    );
+    assert.ok(!run(base).stdout.includes('### Matched past items'));
+  });
+
   it('gives no pace when the items name no assignees', () => {
     const bare = file(
       'bare.csv',
@@ -536,6 +573,26 @@ describe('command line: a hand-over file of finished items', () => {
       'a cutoff that is no day',
       [...base, '--cutoff', 'spring'],
       'not a date (YYYY-MM-DD): spring',
+    ],
+    [
+      'a match with weekly numbers',
+      ['--weekly', '1,2,3', '--match', 'a:W0-0'],
+      '--match goes with --items or --history',
+    ],
+    [
+      'a match with no ids',
+      [...base, '--match', 'login'],
+      '--match needs name:id,id, such as login:A-1,A-7',
+    ],
+    [
+      'a match with an unknown id',
+      [...base, '--match', 'login:W0-0,X-9'],
+      '--match login: no finished item has the id "X-9"',
+    ],
+    [
+      'a match with an id twice',
+      [...base, '--match', 'login:W0-0,W0-0'],
+      '--match login: the id "W0-0" is given twice',
     ],
     [
       'both sources',

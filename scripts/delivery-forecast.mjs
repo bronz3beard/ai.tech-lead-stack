@@ -28,6 +28,9 @@
  * --done-column    the column that holds the done date, when it is not "done"
  * --cutoff  the day agent-assisted work began: the weeks before it are the
  *           baseline; without it the baseline is the slowest 8 weeks
+ * --match   past items that are like a feature, by id: login:A-1,A-7 (one
+ *           per feature); the output says how many, from when, and how long
+ *           they took
  * --baseline-work  the features or project the baseline window covered; the
  *                  pace is shown only with it
  * --scope   one feature and its range of items, such as login:8-12; give one
@@ -55,7 +58,7 @@ import {
 } from './forecast/baseline.mjs';
 import { parseItems } from './forecast/items.mjs';
 import { SET_TITLE, splitSet } from './slice/set.mjs';
-import { fromGit, fromGitHub, typeOf } from './slice-baseline.mjs';
+import { fromGit, fromGitHub, typeOf, workingDays } from './slice-baseline.mjs';
 import {
   MAX_WEEKS,
   MIN_WEEKS_TO_SIMULATE,
@@ -86,6 +89,11 @@ const TITLES_SHOWN = 10;
 // Our choice: sliced work grows by up to half before it is done. The user
 // may set a factor from 1 (no growth) to 2 with --growth.
 export const GROWTH = 1.5;
+// Our choice: under this many matched items the output says "too few to rely
+// on" and gives no durations.
+export const MIN_MATCHED = 9;
+export const MATCH_NOTE =
+  'Which past items are similar is a judgment of the person or agent who chose them.';
 // Our choice: --history reads one year of merged changes.
 const HISTORY_WEEKS = 52;
 export const FORECAST_NOTICE =
@@ -309,14 +317,43 @@ function paceLines({ reason, label, work, then, now }) {
   return [...lines, filled, COMPARE_NOTICE, statement, PACE_NOT_USED];
 }
 
+/** One line per feature about the past items that were matched to it. */
+export function matchLines({ matches, items }) {
+  if (!matches.length) return [];
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const lines = matches.map(({ name, ids }) => {
+    const found = ids.map((id, i) => {
+      if (ids.indexOf(id) !== i)
+        throw new Error(`--match ${name}: the id "${id}" is given twice`);
+      if (!byId.has(id))
+        throw new Error(`--match ${name}: no finished item has the id "${id}"`);
+      return byId.get(id);
+    });
+    const done = found.map((item) => item.done);
+    const head =
+      `- ${name}: based on ${found.length} similar completed items, ` +
+      `dated ${dayText(Math.min(...done))} to ${dayText(Math.max(...done))}`;
+    if (found.length < MIN_MATCHED) return `${head}: too few to rely on.`;
+    const days = found
+      .filter((item) => item.started !== null)
+      .map((item) => workingDays(item.started, item.done));
+    if (!days.length)
+      return `${head}. No working days: no matched item has a start date.`;
+    return `${head}. Working days from start to done: typical ${percentile(days, 0.5)}, slow end ${percentile(days, 0.85)} (${days.length} items with a start date).`;
+  });
+  return ['### Matched past items', '', ...lines, '', MATCH_NOTE, ''];
+}
+
 /**
  * The whole output as markdown. `weekly` is the finished items per whole
  * week; `features` is `{ name, low, high }` per feature, in roadmap order;
  * `baseline` is what `paceLines` takes; `span` is the first and last day of
- * the weeks, when the history has dates.
+ * the weeks, when the history has dates; `matched` is the lines of
+ * `matchLines`.
  */
 export function report(input) {
   const { weekly, source, span, features, start, seed, baseline } = input;
+  const { matched = [] } = input;
   const weeks =
     `${weekly.length} whole weeks` +
     (span ? ` from ${span.from} to ${span.to}` : '');
@@ -336,6 +373,7 @@ export function report(input) {
     '',
     ...paceLines(baseline),
     '',
+    ...matched,
     ...dateLines({ weekly, features, start, seed }),
     '',
     '### Assumptions',
@@ -405,8 +443,8 @@ export function baselineOf({ items, weekly, firstWeek, work, cutoff }) {
   return { label: found.baseline.label, work, then, now };
 }
 
-const REPEATED = ['--scope', '--slice-set'];
-const DATED_FLAGS = ['--as-of', '--baseline-work', '--cutoff'];
+const REPEATED = ['--scope', '--slice-set', '--match'];
+const DATED_FLAGS = ['--as-of', '--baseline-work', '--cutoff', '--match'];
 const TEXT_FLAGS = {
   '--items': 'items',
   '--start': 'start',
@@ -416,7 +454,7 @@ const TEXT_FLAGS = {
 };
 
 export function parseArgs(argv) {
-  const opts = { features: [] };
+  const opts = { features: [], matches: [] };
   for (let i = 0; i < argv.length; i += 2) {
     const [flag, value = ''] = [argv[i], argv[i + 1]];
     if (!REPEATED.includes(flag) && argv.indexOf(flag) !== i)
@@ -430,6 +468,11 @@ export function parseArgs(argv) {
       if (!name)
         throw new Error('--scope needs name:low-high, such as login:8-12');
       opts.features.push({ name, low: Number(low), high: Number(high) });
+    } else if (flag === '--match') {
+      const [, name, ids] = /^(.+):([^:]+)$/.exec(value) ?? [];
+      if (!name)
+        throw new Error('--match needs name:id,id, such as login:A-1,A-7');
+      opts.matches.push({ name, ids: ids.split(',') });
     } else if (flag === '--slice-set') opts.features.push({ sliceSet: value });
     else if (flag === '--growth') {
       opts.growth = Number(value);
@@ -490,7 +533,7 @@ function fromSliceSet({ file, growth = GROWTH }) {
 }
 
 /** The counts, the dated source line and the baseline of finished items. */
-function dated({ items, source, asOf, work, cutoff }) {
+function dated({ items, source, asOf, work, cutoff, matches }) {
   const { weekly, firstWeek } = historyOf({ items, asOf });
   const last = firstWeek + weekly.length * WEEK_MS - DAY_MS;
   return {
@@ -498,6 +541,7 @@ function dated({ items, source, asOf, work, cutoff }) {
     source,
     span: { from: dayText(firstWeek), to: dayText(last) },
     baseline: baselineOf({ items, weekly, firstWeek, work, cutoff }),
+    matched: matchLines({ matches, items }),
   };
 }
 
