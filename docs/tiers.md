@@ -115,12 +115,20 @@ OpenAI-compatible API, written as `vendor/model`. How to set one up is in
   - A limit you pass on resume (`--max-cost-usd`, `REFLEXION_MAX_COST_USD`,
     `--max-tokens`) replaces the saved one, higher or lower. That is how you
     raise a limit. The `reflexion_resume` tool takes no limit, so there the
-    saved one stays.
+    saved one stays. A `REFLEXION_MAX_COST_USD` that is set in your shell counts
+    as passed on every resume of the command, so it also replaces a lower saved
+    limit.
   - An answer to a limit question sets that kind of limit only. It cannot go
-    above a limit passed on the same resume: the lower of the two applies.
+    above a limit passed on the same resume: the lower of the two applies. An
+    answer given through `reflexion_resume` is not capped, because that tool
+    passes no limit.
   - Nothing removes a saved limit. To run without one, start a new run.
   - A limit that cannot be read (`abc`, `0`, `1e3`, a flag with nothing after
-    it) stops the command with an error. It never means "no limit".
+    it) stops the command with an error. It never means "no limit". The
+    `reflexion_loop` tool refuses a `budget` it cannot read in the same way,
+    before any call or save.
+  - A saved run whose state file cannot be used is an error that names the file
+    and the field. It is never reported as "no state found".
 
   Spending is counted across all sessions of a run. While a cost or token limit
   is in force, what the run spent so far is saved with it, and each resume adds
