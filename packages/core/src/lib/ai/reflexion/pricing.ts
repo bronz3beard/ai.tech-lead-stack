@@ -99,15 +99,19 @@ export type NoEstimate = { reason: 'router' | 'variant' | 'no-size-word' };
 /** A router picks the model itself; a variant word often means another price. */
 const NO_ESTIMATE: Array<[NoEstimate['reason'], string[]]> = [
   ['router', ['auto', 'router']],
-  ['variant', ['fast', 'batch', 'priority', 'image', 'tts', 'audio']],
+  [
+    'variant',
+    ['fast', 'batch', 'priority', 'image', 'tts', 'audio', 'realtime', 'live'],
+  ],
 ];
 
 /** Whole name parts: `promax-x` holds neither `pro` nor `max`. */
 const partsOf = (id: string) => id.toLowerCase().split(/[^a-z0-9]+/);
 
 /**
- * An estimate is this many times the highest listed price it is drawn from: listed prices inside one size class, and across versions of one
- * model, differ by up to about that much.
+ * An estimate is this many times the highest listed price it is drawn from:
+ * listed prices inside one size class, and across versions of one model,
+ * differ by up to about that much.
  */
 export const ESTIMATE_HIGH_FACTOR = 3;
 
@@ -177,7 +181,7 @@ const NO_ESTIMATE_WHY: Record<NoEstimate['reason'], string> = {
   router:
     'it is a router that picks a model itself, so its price changes from call to call',
   variant:
-    'its name has "fast", "batch", "priority", "image", "tts" or "audio" in it, and such a model is often sold at a different price from the same name without that word',
+    'its name has "fast", "batch", "priority", "image", "tts", "audio", "realtime" or "live" in it, and such a model is often sold at a different price from the same name without that word',
 };
 
 /** One model a cost limit cannot be kept for, as the local runner describes it. */
@@ -357,7 +361,7 @@ export function estimatedCostNote(usage?: {
       return `${id} was counted at the listed price of ${from}.`;
     }
     const like = basis === 'family' ? from : `models of the ${from} size class`;
-    return `${id} was counted like the listed ${like}, at up to $${high.inputUsdPerMTok.toFixed(2)} per million input tokens and $${high.outputUsdPerMTok.toFixed(2)} per million output tokens (${ESTIMATE_HIGH_FACTOR} times the highest listed price in that group).`;
+    return `${id} was counted like the listed ${like}, at $${high.inputUsdPerMTok.toFixed(2)} per million input tokens and $${high.outputUsdPerMTok.toFixed(2)} per million output tokens (${ESTIMATE_HIGH_FACTOR} times the highest listed price in that group).`;
   });
   return `Cost estimated: these models are not in the price list under the name used. ${lines.join(' ')} The recorded cost and any cost limit use these prices, so the real cost is likely lower.`;
 }

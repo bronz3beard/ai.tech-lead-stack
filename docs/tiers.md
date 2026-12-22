@@ -70,16 +70,16 @@ OpenAI-compatible API, written as `vendor/model`. How to set one up is in
   were estimated, on what basis and at what price.
 - **No estimate.** Three kinds of model get none: a router that picks the model
   itself (`auto`, `openrouter/auto`), a name with `fast`, `batch`, `priority`,
-  `image`, `tts` or `audio` in it (such a model is often sold at a different
-  price), and a name with no size word. The loop warns once that the model's
-  cost is unknown and leaves its calls out of the cost total; it never counts
-  them as $0. A cost limit cannot see that spending, so a run with a cost limit
-  (`--max-cost-usd` or `REFLEXION_MAX_COST_USD` on the command, or
-  `budget.maxCostUsd` in the `reflexion_loop` tool) is refused at the start when
-  its planner, critic, adjudicator or one of their spare models (see below) has
-  no estimate. The message says why, names the model, its job and the setting
-  that chose it, and says where the limit came from. Then it says how to do one
-  of three things:
+  `image`, `tts`, `audio`, `realtime` or `live` in it (such a model is often
+  sold at a different price), and a name with no size word. The loop warns once
+  that the model's cost is unknown and leaves its calls out of the cost total;
+  it never counts them as $0. A cost limit cannot see that spending, so a run
+  with a cost limit (`--max-cost-usd` or `REFLEXION_MAX_COST_USD` on the
+  command, or `budget.maxCostUsd` in the `reflexion_loop` tool) is refused at
+  the start when its planner, critic, adjudicator or one of their spare models
+  (see below) has no estimate. The message says why, names the model, its job
+  and the setting that chose it, and says where the limit came from. Then it
+  says how to do one of three things:
   - **Change the model.** Set the setting the message names to a model with a
     listed price, for example `MODEL_PLANNER=claude-sonnet-4-6`. The message
     lists the models you can use on the keys this run uses. The command reads

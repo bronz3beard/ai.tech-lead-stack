@@ -35,6 +35,8 @@ describe('estimatePrice', () => {
     ['gpt-7-mini-image', 'variant'],
     ['acme/mini-tts', 'variant'],
     ['gpt-7-audio-mini', 'variant'],
+    ['gpt-realtime-mini', 'variant'],
+    ['gemini-live-3-flash', 'variant'],
   ])('%s has no estimate: %s', (id, reason) => {
     expect(estimatePrice(id)).toEqual({ reason });
   });
@@ -54,7 +56,7 @@ describe('estimatePrice', () => {
       'Why: openrouter/auto has no listed price and no similar listed model to estimate one from: it is a router that picks a model itself, so its price changes from call to call.'
     );
     expect(text).toContain(
-      'estimate one from: its name has "fast", "batch", "priority", "image", "tts" or "audio" in it, and such a model is often sold at a different price from the same name without that word.'
+      'estimate one from: its name has "fast", "batch", "priority", "image", "tts", "audio", "realtime" or "live" in it, and such a model is often sold at a different price from the same name without that word.'
     );
     expect(text).toContain(
       'Who: x/pro-fast is the critic of this run, the default.'
@@ -134,8 +136,8 @@ describe('estimatePrice', () => {
 
     expect(estimatedCostNote({ estimatedModels: [...estimatedModels] })).toBe(
       'Cost estimated: these models are not in the price list under the name used. ' +
-        'acme/x-mini was counted like the listed models of the small size class, at up to $3.00 per million input tokens and $15.00 per million output tokens (3 times the highest listed price in that group). ' +
-        'claude-opus-7 was counted like the listed claude-opus-5-5, claude-opus-4-6, at up to $3.00 per million input tokens and $15.00 per million output tokens (3 times the highest listed price in that group). ' +
+        'acme/x-mini was counted like the listed models of the small size class, at $3.00 per million input tokens and $15.00 per million output tokens (3 times the highest listed price in that group). ' +
+        'claude-opus-7 was counted like the listed claude-opus-5-5, claude-opus-4-6, at $3.00 per million input tokens and $15.00 per million output tokens (3 times the highest listed price in that group). ' +
         'acme/o was counted at the listed price of claude-opus-4-6. ' +
         'The recorded cost and any cost limit use these prices, so the real cost is likely lower.'
     );
