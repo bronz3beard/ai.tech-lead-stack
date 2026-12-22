@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -21,6 +22,24 @@ describe('writeTlsFile', () => {
       writeTlsFile({ root, file: '/etc/outside.txt', data: 'x' })
     ).rejects.toThrow('/etc/outside.txt is not a path inside .tls');
     expect(existsSync(path.join(root, 'outside.txt'))).toBe(false);
+    rmSync(root, { recursive: true, force: true });
+  });
+});
+
+describe('writeTlsFile onto a folder', () => {
+  it('says the file is a folder, and leaves no temporary file', async () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), 'tls-files-'));
+    const file = path.join(root, '.tls', 'report.md');
+    mkdirSync(file, { recursive: true });
+    await expect(
+      writeTlsFile({ root, file: 'report.md', data: 'x' })
+    ).rejects.toThrow(
+      new Error(`${file} is a folder: remove or rename it, then try again`)
+    );
+    expect(readdirSync(path.join(root, '.tls')).sort()).toEqual([
+      '.gitignore',
+      'report.md',
+    ]);
     rmSync(root, { recursive: true, force: true });
   });
 });

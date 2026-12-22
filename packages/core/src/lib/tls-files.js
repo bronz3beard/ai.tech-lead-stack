@@ -79,6 +79,10 @@ export async function writeTlsFile({ root, file, data }) {
     await rename(temp, target);
   } catch (error) {
     await rm(temp, { force: true });
+    if (error.code === 'EISDIR')
+      throw new Error(
+        `${target} is a folder: remove or rename it, then try again`
+      );
     throw error;
   }
   return target;
