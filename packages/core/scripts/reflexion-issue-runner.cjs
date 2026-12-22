@@ -28,6 +28,8 @@ const TOKEN = process.env.GITHUB_TOKEN;
 const WORKSPACE = process.env.GITHUB_WORKSPACE || process.cwd();
 
 const OUT_DIR = path.join(WORKSPACE, '.reflexion-out');
+const START_AGAIN =
+  'To start again: remove the `reflexion:run` label from this issue and add it again, or run the workflow from the Actions tab.';
 
 async function main() {
   if (!EVENT_PATH || !fs.existsSync(EVENT_PATH)) {
@@ -96,6 +98,8 @@ async function runLoop(issueNumber, args) {
       console.error(`The saved state could not be read: ${err.message}`);
     }
   }
+  // A stop the user asked for is a normal end: the status comment says so.
+  if (result.status === 3 && stopReason === 'user-stop') return;
   const server = process.env.GITHUB_SERVER_URL;
   const repo = process.env.GITHUB_REPOSITORY;
   throw new Error(
@@ -371,7 +375,7 @@ async function handleResumePath(payload) {
   }
 
   if (!prevRunId) {
-    const msg = `### 🚨 Prior State Not Found\n\nThe prior reflexion state could not be found. The artifact may have expired after the 7-day retention period, or the previous runs failed to produce a valid state.\n\nPlease start a fresh run by closing/reopening the issue, or triggering a new run manually.`;
+    const msg = `### 🚨 Prior State Not Found\n\nThe prior reflexion state could not be found. The artifact may have expired after the 7-day retention period, or the previous runs failed to produce a valid state.\n\n${START_AGAIN}`;
     await createIssueComment(issue.number, msg);
     process.exit(1);
   }
@@ -381,7 +385,7 @@ async function handleResumePath(payload) {
   try {
     await downloadArtifact(prevRunId, artifactName, TOKEN);
   } catch (err) {
-    const msg = `### 🚨 Failed to Download Prior State\n\nFailed to download prior state artifact for run ID \`${prevRunId}\`: ${err.message}\n\nPlease try starting a fresh run by closing and reopening this issue.`;
+    const msg = `### 🚨 Failed to Download Prior State\n\nFailed to download prior state artifact for run ID \`${prevRunId}\`: ${err.message}\n\n${START_AGAIN}`;
     await createIssueComment(issue.number, msg);
     process.exit(1);
   }
@@ -485,6 +489,8 @@ async function postResultComment(issueNumber, triggeringCommentId) {
     });
   }
 
+  // A run the user stopped has no open questions, whatever the state holds.
+  const stoppedByUser = state.stopReason === 'user-stop';
   let verdict = 'stop';
   if (state.stopReason === 'passed') verdict = 'approve';
   else if (
@@ -492,12 +498,14 @@ async function postResultComment(issueNumber, triggeringCommentId) {
     state.stopReason === 'budget-exceeded'
   )
     verdict = state.stopReason;
+  else if (stoppedByUser)
+    verdict = `stopped, as your answer asked (\`directive: stop\`). ${START_AGAIN}`;
   else if (state.interview) verdict = state.interview.recommendation;
 
   let interviewQuestions = null;
   let answersTemplate = null;
 
-  if (state.interview && state.interview.questions) {
+  if (!stoppedByUser && state.interview && state.interview.questions) {
     interviewQuestions = state.interview.questions
       .map((q) => `**${q.id}**: ${q.question}\n*Why: ${q.why}*`)
       .join('\n\n');

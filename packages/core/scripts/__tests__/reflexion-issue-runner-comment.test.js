@@ -10,6 +10,8 @@ const {
 
 const RUNNER = path.join(__dirname, '../reflexion-issue-runner.cjs');
 const TOKEN = 'ghs-token-value-123456';
+const AGAIN =
+  'To start again: remove the `reflexion:run` label from this issue and add it again, or run the workflow from the Actions tab.';
 const REFUSAL = [
   '[reflexion] creator=mistral/x critic=claude-sonnet-5-5',
   '[reflexion] error: The cost limit cannot be kept: no price is known for mistral/x.',
@@ -40,7 +42,7 @@ global.fetch = async (url, init = {}) => {
 `;
 
 /** Runs the real runner for a labeled issue, with a faked command result. */
-function runRunner({ command, postFails = false, state }) {
+function runRunner({ command, postFails = false, state, event }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'runner-comment-'));
   const file = (name, text) => {
     fs.writeFileSync(path.join(dir, name), text);
@@ -59,10 +61,13 @@ function runRunner({ command, postFails = false, state }) {
       encoding: 'utf8',
       env: {
         PATH: process.env.PATH,
-        GITHUB_EVENT_NAME: 'issues',
+        GITHUB_EVENT_NAME: event ? 'issue_comment' : 'issues',
         GITHUB_EVENT_PATH: file(
           'event.json',
-          JSON.stringify({ issue: { number: 7, title: 't', body: 'b' } })
+          JSON.stringify({
+            issue: { number: 7, title: 't', body: 'b' },
+            ...event,
+          })
         ),
         GITHUB_REPOSITORY: 'o/r',
         GITHUB_SERVER_URL: 'https://github.com',
@@ -141,6 +146,42 @@ describe('the issue runner, when the command refuses or stops a run', () => {
     expect(run.stderr).toContain(
       'The comment could not be posted: network down'
     );
+  });
+
+  it('reports a stop the user asked for as a stop, not as an error', () => {
+    const question = { id: 'q1', question: '?', why: '!' };
+    const { run, posted } = runRunner({
+      command: {
+        status: 3,
+        stderr: '[reflexion] stopped: the answers asked\n',
+      },
+      state: {
+        stopReason: 'user-stop',
+        interview: { recommendation: 'tune-loop', questions: [question] },
+      },
+    });
+
+    expect(run.status).toBe(0);
+    expect(posted[0].body).toContain('### 🤖 Reflexion Loop Status');
+    expect(posted[0].body).toContain(
+      '**Verdict:** stopped, as your answer asked (`directive: stop`). ' + AGAIN
+    );
+    expect(posted[0].body).not.toContain('Error');
+    expect(posted[0].body).not.toContain('Your Turn');
+  });
+
+  it('says the true way to start again when the prior state is gone', () => {
+    const comment = {
+      id: 5,
+      body: '/reflexion answers',
+      user: { login: 'me' },
+    };
+    const { run, posted } = runRunner({ command: {}, event: { comment } });
+
+    expect(run.status).toBe(1);
+    expect(posted[0].body).toContain('### 🚨 Prior State Not Found');
+    expect(posted[0].body).toContain(AGAIN);
+    expect(posted[0].body).not.toContain('reopening');
   });
 
   it('keeps the reason when the saved state cannot be read', () => {
