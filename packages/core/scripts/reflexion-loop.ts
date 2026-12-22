@@ -15,19 +15,34 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
+import { fileURLToPath } from 'url';
 
 import {
   resumeReflexion,
   runReflexion,
   type ReflexionResult,
 } from '../src/lib/ai/reflexion/engine';
-import { unknownCostNote } from '../src/lib/ai/reflexion/pricing';
+import {
+  estimatedCostNote,
+  unknownCostNote,
+} from '../src/lib/ai/reflexion/pricing';
+import {
+  allSessionsNote,
+  limitFlag,
+  limitReachedText,
+  wholeFlag,
+} from '../src/lib/ai/reflexion/limits';
 import { runnerFromEnv } from '../src/lib/ai/reflexion/providers-env';
 import { Answers, ReflexionStateV2 } from '../src/lib/ai/reflexion/schema';
 import { FileStateStore } from '../src/lib/ai/reflexion/state-store';
 import { assessTask, enforceTier, type Tier } from '../src/lib/ai/tier-policy';
+import { loadSettingsFiles } from '../src/lib/settings-files';
 import { stackContext } from '../src/lib/stack/context';
-import { formatInterviewMd, parseYamlAnswers } from './reflexion-loop-utils';
+import {
+  costLimitFrom,
+  formatInterviewMd,
+  parseYamlAnswers,
+} from './reflexion-loop-utils';
 
 function arg(flag: string): string | undefined {
   const i = process.argv.indexOf(flag);
@@ -36,6 +51,11 @@ function arg(flag: string): string | undefined {
 
 function hasFlag(flag: string): boolean {
   return process.argv.includes(flag);
+}
+
+/** A limit flag's text; '' when the flag is there with nothing after it. */
+function limitArg(flag: string): string | undefined {
+  return hasFlag(flag) ? (arg(flag) ?? '') : undefined;
 }
 
 /** Hand-rolled SVG line chart — zero dependencies, renders anywhere. */
@@ -100,29 +120,55 @@ async function handleInteractive(state: ReflexionStateV2): Promise<Answers> {
 }
 
 async function main(): Promise<number> {
+  // The same settings files as the MCP server. Not in the GitHub issue
+  // runner: there every setting comes from the workflow, and only from it.
+  if (process.env.REFLEXION_COST_LIMIT_FROM !== 'runner') {
+    // From this file's folder, never from the folder the command is started
+    // in: that is the user's project, and its .env belongs to their app.
+    await loadSettingsFiles(path.dirname(fileURLToPath(import.meta.url)));
+  }
   const resumeArg = arg('--resume');
   const answersArg = arg('--answers');
   const isInteractive = hasFlag('--interactive');
   const autoMode = hasFlag('--auto');
 
   const repo = arg('--repo') || '.';
-  const maxRevisions = Number(arg('--max') || 3);
-  const passThreshold = Number(arg('--threshold') || 8);
+  const revisions = {
+    name: '--max',
+    value: limitArg('--max'),
+    min: 0,
+    max: 10,
+  };
+  const maxRevisions = wholeFlag(revisions) ?? 3;
+  const threshold = { name: '--threshold', value: limitArg('--threshold') };
+  const passThreshold = wholeFlag({ ...threshold, min: 1, max: 10 }) ?? 8;
   const tier = arg('--tier') as Tier | undefined;
-  const maxCostUsd =
-    tier === 'local'
-      ? undefined
-      : arg('--max-cost-usd')
-        ? Number(arg('--max-cost-usd'))
-        : undefined;
-  const maxTokens = arg('--max-tokens')
-    ? Number(arg('--max-tokens'))
-    : undefined;
-  const maxWallClockMs = arg('--max-wallclock-ms')
-    ? Number(arg('--max-wallclock-ms'))
-    : tier === 'local' && process.env.REFLEXION_MAX_WALLCLOCK_MS
-      ? Number(process.env.REFLEXION_MAX_WALLCLOCK_MS)
+  // The GitHub issue runner says that the limit is its own.
+  const byRunner = process.env.REFLEXION_COST_LIMIT_FROM === 'runner';
+  const maxCostUsd = costLimitFrom({
+    flag: limitArg('--max-cost-usd'),
+    env: process.env.REFLEXION_MAX_COST_USD,
+    tier,
+    byRunner,
+  });
+  const maxTokens = limitFlag('--max-tokens', limitArg('--max-tokens'));
+  const wallClockSetting =
+    process.env.REFLEXION_MAX_WALLCLOCK_MS?.trim() || undefined;
+  const maxWallClockMs = hasFlag('--max-wallclock-ms')
+    ? limitFlag('--max-wallclock-ms', limitArg('--max-wallclock-ms'))
+    : tier === 'local'
+      ? limitFlag('REFLEXION_MAX_WALLCLOCK_MS', wallClockSetting)
       : undefined;
+  const budget = {
+    maxCostUsd,
+    costLimitFrom: hasFlag('--max-cost-usd')
+      ? ('flag' as const)
+      : byRunner
+        ? ('runner' as const)
+        : ('env' as const),
+    maxTotalTokens: maxTokens,
+    maxWallClockMs,
+  };
   const focus = arg('--focus') ? arg('--focus')!.split(',') : undefined;
 
   const sizeScore = arg('--size-score') ? Number(arg('--size-score')) : 0;
@@ -184,7 +230,7 @@ async function main(): Promise<number> {
         stack: await stackContext(repo),
         maxRevisions: state.params.maxRevisions,
         passThreshold: state.params.passThreshold,
-        budget: { maxCostUsd, maxTotalTokens: maxTokens, maxWallClockMs },
+        budget,
         focusPillars: focus,
         stateStore,
       },
@@ -274,7 +320,7 @@ async function main(): Promise<number> {
         maxRevisions,
         passThreshold,
         mode: autoMode ? 'auto' : 'interview',
-        budget: { maxCostUsd, maxTotalTokens: maxTokens, maxWallClockMs },
+        budget,
         focusPillars: focus,
         stateStore,
       },
@@ -289,6 +335,13 @@ async function main(): Promise<number> {
           console.error(`[reflexion] phase: ${e.phase}`);
         }
       }
+    );
+  }
+
+  // Exit code 3 for a stop is a stop, not a failure: say so.
+  if (result.stopReason === 'user-stop') {
+    console.error(
+      '[reflexion] stopped: the answers asked to stop this run (directive: stop). This is not an error.'
     );
   }
 
@@ -361,16 +414,40 @@ async function main(): Promise<number> {
     );
     console.log('-'.repeat(56));
   }
-  console.log(`Scores per revision : ${JSON.stringify(result.scores)}`);
-  console.log(
-    `Final score         : ${result.finalScore}/10  passed=${result.finalPassed}`
-  );
+  // A session that stopped before its first call has no scores or verdict of
+  // its own: say what stopped it instead.
+  const before = result.limitReachedBefore;
+  if (before) {
+    console.log(limitReachedText(before, 'command'));
+  } else {
+    console.log(`Scores per revision : ${JSON.stringify(result.scores)}`);
+    console.log(
+      `Final score         : ${result.finalScore}/10  passed=${result.finalPassed}`
+    );
+  }
   console.log(`Revisions used      : ${result.revisionsUsed}/${maxRevisions}`);
+  // The saved state lists the models with no price of every session; this
+  // session's own list is empty when it made no call.
+  const saved = result.usage?.allSessions
+    ? await stateStore.load(result.runId)
+    : null;
+  const spentNote = allSessionsNote({
+    ...result.usage,
+    unpricedModels: [
+      ...(saved?.usage?.unpricedModels ?? []),
+      ...(result.usage?.unpricedModels ?? []),
+    ],
+  });
+  if (spentNote) console.log(spentNote);
   const costNote = unknownCostNote(result.usage);
   if (costNote) console.log(costNote);
+  const estimateNote = estimatedCostNote(result.usage);
+  if (estimateNote) console.log(estimateNote);
   console.log('-'.repeat(56));
-  console.log('ADJUDICATOR VERDICT:\n' + result.verdict);
-  console.log('-'.repeat(56));
+  if (!before) {
+    console.log('ADJUDICATOR VERDICT:\n' + result.verdict);
+    console.log('-'.repeat(56));
+  }
   console.log(`Artifacts written to: ${path.resolve(outDir)}`);
   console.log(
     `  plan.md · critique.json${result.scores.length >= 2 ? ' · diminishing-returns.svg' : ''}${exitCode === 2 ? ' · interview.md' : ''}${exitCode === 0 ? ' · ide-prompt.md' : ''}`

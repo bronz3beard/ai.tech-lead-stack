@@ -72,7 +72,7 @@ export function assertCanCritique(
   const vendor = vendorModel(modelId, opts);
   if (vendor && process.env[`${vendor.env}_CAN_CRITIQUE`]?.trim() !== '1') {
     throw new Error(
-      `Configuration Error: "${modelId}" is not a model this toolbox knows, so it may not return the structured review a critic must give. If you accept that, set ${vendor.env}_CAN_CRITIQUE=1 in your .env.`
+      `Configuration Error: "${modelId}" is not a model this toolbox knows, so it may not return the structured review a critic must give. If you accept that, set ${vendor.env}_CAN_CRITIQUE=1 in the environment, in the .env of the toolbox folder or in ~/.tech-lead-stack/.env.`
     );
   }
   const caps = getModelCapabilities(modelId, opts);

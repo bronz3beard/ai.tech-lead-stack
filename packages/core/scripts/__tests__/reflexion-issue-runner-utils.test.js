@@ -4,7 +4,7 @@ const {
   formatRunnerComment,
   extractYamlBlock,
   validateAnswers,
-} = require('../reflexion-issue-runner-utils.js');
+} = require('../reflexion-issue-runner-utils.cjs');
 
 describe('reflexion-issue-runner-utils', () => {
   describe('extractRunIdMarker', () => {

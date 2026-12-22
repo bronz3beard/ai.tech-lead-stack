@@ -15,6 +15,7 @@ import {
   Answers,
   Critique,
   Interview,
+  LoopParams,
   LoopParamsPatchSchema,
   ReflexionStateV2,
   StateStore,
@@ -27,6 +28,12 @@ import { nextModelUp, shouldEscalate } from '../routing-policy';
 import { pruneStackContext } from '../context-pruning';
 import { providerOf } from '../model-registry';
 import { assertCostLimitUsable } from './pricing';
+import type { LimitReached } from './limits';
+import type {
+  CostLimitFacts,
+  CostLimitSource,
+  EstimatedModel,
+} from './pricing';
 
 /**
  * The Reflexion loop itself — pure orchestration, no I/O and no SDK imports.
@@ -55,12 +62,16 @@ export interface ReflexionRunner {
     estimatedCacheSavingsUsd?: number;
     /** Models with no known price. Their calls are not in costUsd: that part of the cost is unknown, not 0. */
     unpricedModels?: string[];
+    /** Local runner only: models counted at the high end of an estimated price. */
+    estimatedModels?: EstimatedModel[];
   };
   /** The resolved model ids, for display/telemetry. */
   models: { creator: string; critic: string; adjudicator: string };
   wasDegraded(): boolean;
   /** The role models with no known price; a cost limit cannot be kept for them. */
   unpricedRoleModels?(): string[];
+  /** Local runner only: why, who and what to do instead, for those models. */
+  costLimitHelp?(limit?: CostLimitFacts): string;
   escalatePlanner?(newModelId: string): void;
   /**
    * Local runner only: the model the planner would really move to when asked
@@ -79,6 +90,10 @@ export interface ReflexionConfig {
   mode?: 'auto' | 'interview';
   budget?: {
     maxCostUsd?: number;
+    /** Where maxCostUsd was set, so a refused limit can say how to change it. */
+    costLimitFrom?: CostLimitSource;
+    /** Set by the engine: the resumed run has a saved cost limit. */
+    costLimitSaved?: boolean;
     maxTotalTokens?: number;
     maxWallClockMs?: number;
   };
@@ -114,6 +129,12 @@ export interface ReflexionResult {
   idePrompt: string;
   models: ReflexionRunner['models'];
   stopReason?: StopReason;
+  /**
+   * Set when the run stopped at a cost or token limit that its earlier
+   * sessions had reached: this session made no model call, so its scores and
+   * verdict say nothing new.
+   */
+  limitReachedBefore?: LimitReached;
   interview?: Interview;
   criticDegraded: boolean;
   usage?: {
@@ -126,6 +147,10 @@ export interface ReflexionResult {
     estimatedCacheSavingsUsd?: number;
     /** Models with no known price: costUsd leaves their calls out. */
     unpricedModels?: string[];
+    /** Models counted in costUsd at the high end of an estimated price. */
+    estimatedModels?: EstimatedModel[];
+    /** What all sessions of the run spent; only while a cost or token limit is in force. */
+    allSessions?: { totalTokens: number; costUsd: number };
   };
 }
 
@@ -174,15 +199,85 @@ export type StepEvent =
   | { phase: 'resume'; recommendation: string }
   | { phase: 'escalate'; from: string; to: string };
 
-function checkBudget(runner: ReflexionRunner, cfg: ReflexionConfig): boolean {
-  if (!cfg.budget) return true;
-  const usage = runner.getUsage();
-  if (cfg.budget.maxTotalTokens && usage.tokens > cfg.budget.maxTotalTokens)
-    return false;
-  if (cfg.budget.maxCostUsd && usage.costUsd > cfg.budget.maxCostUsd)
-    return false;
-  return true;
+/**
+ * What the sessions of a run before this one spent. A runner counts one
+ * session only, so this is kept per runner and read once, from the saved
+ * state. A state saved before this was recorded has none: the count is 0.
+ */
+const earlierSpending = new WeakMap<
+  ReflexionRunner,
+  { totalTokens: number; costUsd: number }
+>();
+function noteEarlierSpending(
+  runner: ReflexionRunner,
+  saved?: ReflexionStateV2
+) {
+  if (earlierSpending.has(runner)) return;
+  const all = saved?.usage?.allSessions ?? { totalTokens: 0, costUsd: 0 };
+  earlierSpending.set(runner, all);
 }
+
+/** What the whole run spent so far; none when no cost or token limit is in force. */
+function runSpending(runner: ReflexionRunner, cfg: ReflexionConfig) {
+  if (!cfg.budget?.maxCostUsd && !cfg.budget?.maxTotalTokens) return undefined;
+  const earlier = earlierSpending.get(runner);
+  const usage = runner.getUsage();
+  return {
+    totalTokens: (earlier?.totalTokens ?? 0) + usage.tokens,
+    costUsd: (earlier?.costUsd ?? 0) + usage.costUsd,
+  };
+}
+
+/** The limit that `spent` has reached, cost first; undefined when none. */
+function reachedLimit(
+  spent: { totalTokens: number; costUsd: number },
+  budget: NonNullable<ReflexionConfig['budget']>
+): LimitReached | undefined {
+  // A limit is a limit: reached counts, so no call starts at or above it. A
+  // limit is above 0, so a run that has spent nothing is never stopped here.
+  // Money is compared in whole millionths of a dollar: ten calls of $0.10 add
+  // up to 0.9999999999999999, and that has reached a $1 limit. A limit below
+  // half a millionth counts as one millionth, never as 0, so a run that has
+  // spent nothing is not stopped by it.
+  const micro = (usd: number) => Math.round(usd * 1e6);
+  const { maxCostUsd, maxTotalTokens } = budget;
+  if (maxCostUsd && micro(spent.costUsd) >= Math.max(1, micro(maxCostUsd)))
+    return { kind: 'cost', spent: spent.costUsd, limit: maxCostUsd };
+  if (maxTotalTokens && spent.totalTokens >= maxTotalTokens)
+    return { kind: 'tokens', spent: spent.totalTokens, limit: maxTotalTokens };
+  return undefined;
+}
+
+function checkBudget(runner: ReflexionRunner, cfg: ReflexionConfig): boolean {
+  const spent = runSpending(runner, cfg);
+  if (!spent || !cfg.budget) return true;
+  return !reachedLimit(spent, cfg.budget);
+}
+
+/**
+ * For a stop at a cost or token limit: the limit when the earlier sessions had
+ * reached it already, so this session made no call. No key otherwise.
+ */
+function reachedBefore(
+  runner: ReflexionRunner,
+  cfg: ReflexionConfig,
+  stopReason?: StopReason
+): { limitReachedBefore?: LimitReached } {
+  const earlier = earlierSpending.get(runner);
+  if (stopReason !== 'budget-exceeded' || !earlier || !cfg.budget) return {};
+  const reached = reachedLimit(earlier, cfg.budget);
+  if (!reached) return {};
+  const fromAnswer = answeredLimits.get(cfg)?.has(reached.kind);
+  return {
+    limitReachedBefore: { ...reached, ...(fromAnswer && { fromAnswer }) },
+  };
+}
+
+/** The kinds of limit that this session's answers set (resumeReflexion). */
+const answeredLimits = new WeakMap<
+  ReflexionConfig,
+  Set<LimitReached['kind']>
+>();
 
 function budgetStop(
   runner: ReflexionRunner,
@@ -198,6 +293,64 @@ function budgetStop(
   return null;
 }
 
+/**
+ * A run's cost and token limits belong to the run, not to one call of the
+ * engine: they are saved in the state's params. This brings the saved ones
+ * into `cfg.budget` at the start of every session, for each kind the caller
+ * passed no limit for. A limit the caller passes replaces the saved one.
+ */
+function carryLimits(cfg: ReflexionConfig, saved?: LoopParams): void {
+  const passed = cfg.budget ?? {};
+  const maxCostUsd = passed.maxCostUsd || saved?.maxCostUsd;
+  const maxTotalTokens = passed.maxTotalTokens || saved?.maxTotalTokens;
+  if (!maxCostUsd && !maxTotalTokens) return;
+  cfg.budget = {
+    ...passed,
+    maxCostUsd,
+    maxTotalTokens,
+    costLimitFrom: passed.maxCostUsd ? passed.costLimitFrom : 'saved',
+    costLimitSaved: passed.costLimitSaved ?? !!saved?.maxCostUsd,
+  };
+  // The limits in force are the ones saved from here on.
+  if (saved) {
+    saved.maxCostUsd = maxCostUsd;
+    saved.maxTotalTokens = maxTotalTokens;
+  }
+}
+
+/**
+ * The lists a local runner gives: the models with no price, and those counted
+ * at an estimated one. A runner that gives none (the web runner) gets no key.
+ */
+const costLists = (usage: {
+  unpricedModels?: string[];
+  estimatedModels?: EstimatedModel[];
+}) => ({
+  ...(usage.unpricedModels && { unpricedModels: usage.unpricedModels }),
+  ...(usage.estimatedModels && { estimatedModels: usage.estimatedModels }),
+});
+
+/**
+ * A result's usage: this session's, and what all sessions of the run spent
+ * while a cost or token limit is in force (no key otherwise).
+ */
+function resultUsage(
+  runner: ReflexionRunner,
+  cfg: ReflexionConfig
+): NonNullable<ReflexionResult['usage']> {
+  const usage = runner.getUsage();
+  const allSessions = runSpending(runner, cfg);
+  return {
+    totalTokens: usage.tokens,
+    costUsd: usage.costUsd,
+    cachedReadTokens: usage.cachedReadTokens,
+    cacheWriteTokens: usage.cacheWriteTokens,
+    estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
+    ...costLists(usage),
+    ...(allSessions && { allSessions }),
+  };
+}
+
 /** The run id keys stored state and resume/status lookups, so it must be unguessable. */
 export function newRunId(): string {
   return `run-${Date.now()}-${randomUUID()}`;
@@ -209,7 +362,9 @@ export async function runReflexion(
   onStep?: (e: StepEvent) => void,
   existingState?: ReflexionStateV2
 ): Promise<ReflexionResult> {
-  assertCostLimitUsable(cfg.budget?.maxCostUsd, runner.unpricedRoleModels?.());
+  carryLimits(cfg, existingState?.params);
+  noteEarlierSpending(runner, existingState);
+  assertCostLimitUsable(cfg.budget, runner);
   const startTime = Date.now();
   const runId = existingState?.runId || cfg.runId || newRunId();
   const mode = cfg.mode ?? 'interview';
@@ -270,9 +425,17 @@ export async function runReflexion(
     phase = newPhase;
     if (cfg.stateStore) {
       const usage = runner.getUsage();
+      const allSessions = runSpending(runner, cfg);
       // Models an earlier session of this run had no price for stay listed.
       const earlier = existingState?.usage?.unpricedModels ?? [];
       const unpriced = [...earlier, ...(usage.unpricedModels ?? [])];
+      // The same for estimated prices: one entry per model, the newest kept.
+      const estimated = new Map(
+        [
+          ...(existingState?.usage?.estimatedModels ?? []),
+          ...(usage.estimatedModels ?? []),
+        ].map((model) => [model.id, model])
+      );
       await cfg.stateStore.save({
         version: 2,
         runId,
@@ -286,6 +449,11 @@ export async function runReflexion(
           maxRevisions,
           maxStructuralRepairs,
           focus: cfg.focusPillars,
+          // The run's limits, so every later session has them (carryLimits).
+          ...(cfg.budget?.maxCostUsd && { maxCostUsd: cfg.budget.maxCostUsd }),
+          ...(cfg.budget?.maxTotalTokens && {
+            maxTotalTokens: cfg.budget.maxTotalTokens,
+          }),
         },
         usage: {
           totalTokens: usage.tokens,
@@ -293,7 +461,14 @@ export async function runReflexion(
           cachedReadTokens: usage.cachedReadTokens,
           cacheWriteTokens: usage.cacheWriteTokens,
           estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
-          unpricedModels: usage.unpricedModels && [...new Set(unpriced)],
+          ...costLists({
+            unpricedModels: usage.unpricedModels && [...new Set(unpriced)],
+            // Kept from earlier sessions too; no key when there is none.
+            estimatedModels: estimated.size
+              ? [...estimated.values()]
+              : undefined,
+          }),
+          ...(allSessions && { allSessions }),
           perPhase: [],
         },
         interview: interviewResult,
@@ -311,6 +486,8 @@ export async function runReflexion(
 
   const checkAndCompactHistory = async () => {
     if (!runner.summarizeHistory) return;
+    // Compacting is a model call: not past a limit. The next check stops the run.
+    if (budgetStop(runner, cfg, startTime)) return;
     const currentSize =
       Math.floor(JSON.stringify(rounds.map((r) => r.critique)).length / 4) +
       Math.floor((existingState?.historySummary?.length || 0) / 4);
@@ -508,7 +685,13 @@ export async function runReflexion(
         },
       });
 
-      if (mode === 'interview') {
+      // The adjudicator's call can pass a limit; the interview is a call too.
+      const bStop4 =
+        mode === 'interview' ? budgetStop(runner, cfg, startTime) : null;
+      if (bStop4) {
+        stopReason = bStop4;
+        await saveState(`STOPPED(${stopReason})`);
+      } else if (mode === 'interview') {
         await saveState('INTERVIEWING');
         const interviewPrompt =
           `BRIEF:\n${cfg.brief}\n\n` +
@@ -552,7 +735,6 @@ export async function runReflexion(
 
         if (interviewResult.questions.length > 0) {
           await saveState('AWAITING_ANSWERS');
-          const usage = runner.getUsage();
           return {
             runId,
             brief: cfg.brief,
@@ -565,14 +747,7 @@ export async function runReflexion(
             idePrompt: '', // Empty while parked
             models: runner.models,
             interview: interviewResult,
-            usage: {
-              totalTokens: usage.tokens,
-              costUsd: usage.costUsd,
-              cachedReadTokens: usage.cachedReadTokens,
-              cacheWriteTokens: usage.cacheWriteTokens,
-              estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
-              unpricedModels: usage.unpricedModels,
-            },
+            usage: resultUsage(runner, cfg),
             criticDegraded:
               runner.wasDegraded() || !!existingState?.criticDegraded,
           };
@@ -587,8 +762,6 @@ export async function runReflexion(
           stopReason === 'passed' ? 'APPROVED' : `STOPPED(${stopReason})`
         );
       }
-
-      const usage = runner.getUsage();
       return {
         runId,
         brief: cfg.brief,
@@ -602,20 +775,11 @@ export async function runReflexion(
         models: runner.models,
         stopReason,
         interview: interviewResult,
-        usage: {
-          totalTokens: usage.tokens,
-          costUsd: usage.costUsd,
-          cachedReadTokens: usage.cachedReadTokens,
-          cacheWriteTokens: usage.cacheWriteTokens,
-          estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
-          unpricedModels: usage.unpricedModels,
-        },
+        usage: resultUsage(runner, cfg),
         criticDegraded: runner.wasDegraded() || !!existingState?.criticDegraded,
       };
     }
   }
-
-  const usage = runner.getUsage();
   return {
     runId,
     brief: cfg.brief,
@@ -631,14 +795,8 @@ export async function runReflexion(
         : '',
     models: runner.models,
     stopReason,
-    usage: {
-      totalTokens: usage.tokens,
-      costUsd: usage.costUsd,
-      cachedReadTokens: usage.cachedReadTokens,
-      cacheWriteTokens: usage.cacheWriteTokens,
-      estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
-      unpricedModels: usage.unpricedModels,
-    },
+    ...reachedBefore(runner, cfg, stopReason),
+    usage: resultUsage(runner, cfg),
     criticDegraded: runner.wasDegraded() || !!existingState?.criticDegraded,
   };
 }
@@ -650,7 +808,25 @@ export async function resumeReflexion(
   cfg: ReflexionConfig,
   onStep?: (e: StepEvent) => void
 ): Promise<ReflexionResult> {
-  assertCostLimitUsable(cfg.budget?.maxCostUsd, runner.unpricedRoleModels?.());
+  // What the caller passed for this session, before the saved limits join in:
+  // an answer may lower these, never pass them.
+  const passed = { ...cfg.budget };
+  // A stop at a limit ends a session, not the run: this session checks the
+  // limits again, so a higher one goes on. Left in place, the saved reason
+  // skipped every later step. A run with no limit never has one.
+  if (
+    state.stopReason === 'budget-exceeded' ||
+    state.stopReason === 'wallclock-exceeded'
+  )
+    delete state.stopReason;
+  carryLimits(cfg, state.params);
+  noteEarlierSpending(runner, state);
+  assertCostLimitUsable(cfg.budget, runner);
+  // Before each save of this session: what the run spent, when a limit holds.
+  const noteSpending = () => {
+    const allSessions = runSpending(runner, cfg);
+    if (allSessions) state.usage = { ...state.usage, allSessions };
+  };
   const startTime = Date.now();
   onStep?.({ phase: 'resume', recommendation: answers.directive || 'refine' });
 
@@ -660,7 +836,6 @@ export async function resumeReflexion(
     if (cfg.stateStore) await cfg.stateStore.save(state);
 
     const last = state.critiques[state.critiques.length - 1];
-    const usage = runner.getUsage();
     return {
       runId: state.runId,
       brief: state.brief,
@@ -681,14 +856,7 @@ export async function resumeReflexion(
       ),
       models: runner.models,
       stopReason: 'user-approve',
-      usage: {
-        totalTokens: usage.tokens,
-        costUsd: usage.costUsd,
-        cachedReadTokens: usage.cachedReadTokens,
-        cacheWriteTokens: usage.cacheWriteTokens,
-        estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
-        unpricedModels: usage.unpricedModels,
-      },
+      usage: resultUsage(runner, cfg),
       criticDegraded: runner.wasDegraded() || !!state.criticDegraded,
     };
   }
@@ -697,7 +865,6 @@ export async function resumeReflexion(
     state.stopReason = 'user-stop';
     state.phase = 'STOPPED(user-stop)';
     if (cfg.stateStore) await cfg.stateStore.save(state);
-    const usage = runner.getUsage();
     return {
       runId: state.runId,
       brief: state.brief,
@@ -710,14 +877,7 @@ export async function resumeReflexion(
       idePrompt: '',
       models: runner.models,
       stopReason: 'user-stop',
-      usage: {
-        totalTokens: usage.tokens,
-        costUsd: usage.costUsd,
-        cachedReadTokens: usage.cachedReadTokens,
-        cacheWriteTokens: usage.cacheWriteTokens,
-        estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
-        unpricedModels: usage.unpricedModels,
-      },
+      usage: resultUsage(runner, cfg),
       criticDegraded: runner.wasDegraded() || !!state.criticDegraded,
     };
   }
@@ -749,8 +909,11 @@ export async function resumeReflexion(
   // valid are refused below, as before.
   const asked = LoopParamsPatchSchema.safeParse(patch);
   assertCostLimitUsable(
-    asked.success ? asked.data.maxCostUsd : undefined,
-    runner.unpricedRoleModels?.()
+    {
+      maxCostUsd: asked.success ? asked.data.maxCostUsd : undefined,
+      costLimitFrom: 'answer',
+    },
+    runner
   );
 
   if (loopAnswers.length > 0) {
@@ -765,15 +928,37 @@ export async function resumeReflexion(
     cfg.maxStructuralRepairs =
       validPatch.maxStructuralRepairs ?? cfg.maxStructuralRepairs;
     cfg.focusPillars = validPatch.focus ?? cfg.focusPillars;
-    if (validPatch.maxCostUsd || validPatch.maxTotalTokens) {
-      cfg.budget = {
-        maxCostUsd: validPatch.maxCostUsd ?? cfg.budget?.maxCostUsd,
-        maxTotalTokens: validPatch.maxTotalTokens ?? cfg.budget?.maxTotalTokens,
-      };
+    // An answer sets the kind of limit it names and no other, and never more
+    // than the caller passed for that kind. The wall clock stays as it is.
+    const capped = (answer?: number, cap?: number) =>
+      answer && cap ? Math.min(answer, cap) : answer;
+    const maxCostUsd =
+      capped(validPatch.maxCostUsd, passed.maxCostUsd) ??
+      cfg.budget?.maxCostUsd;
+    const maxTotalTokens =
+      capped(validPatch.maxTotalTokens, passed.maxTotalTokens) ??
+      cfg.budget?.maxTotalTokens;
+    if (maxCostUsd || maxTotalTokens) {
+      cfg.budget = { ...cfg.budget, maxCostUsd, maxTotalTokens };
     }
-
-    // Update state params
-    state.params = { ...state.params, ...validPatch };
+    // The limit in force is the answer's own unless a lower one passed now
+    // caps it; then a higher limit passed on resume cannot help.
+    const answered = new Set<LimitReached['kind']>();
+    if (validPatch.maxCostUsd && maxCostUsd === validPatch.maxCostUsd)
+      answered.add('cost');
+    if (
+      validPatch.maxTotalTokens &&
+      maxTotalTokens === validPatch.maxTotalTokens
+    )
+      answered.add('tokens');
+    answeredLimits.set(cfg, answered);
+    // Update state params: the limits in force are the ones saved.
+    state.params = {
+      ...state.params,
+      ...validPatch,
+      ...(maxCostUsd && { maxCostUsd }),
+      ...(maxTotalTokens && { maxTotalTokens }),
+    };
   }
 
   if (planAnswers.length > 0) {
@@ -781,40 +966,44 @@ export async function resumeReflexion(
     state.criticDegraded = runner.wasDegraded() || !!state.criticDegraded;
     if (cfg.stateStore) await cfg.stateStore.save(state);
 
+    /** Saves the run as stopped and gives the result of a refinement that did not finish. */
+    const stopWith = async (
+      reason: StopReason,
+      verdict: string
+    ): Promise<ReflexionResult> => {
+      state.stopReason = reason;
+      state.phase = `STOPPED(${reason})`;
+      state.criticDegraded = runner.wasDegraded() || !!state.criticDegraded;
+      noteSpending();
+      if (cfg.stateStore) await cfg.stateStore.save(state);
+      return {
+        runId: state.runId,
+        brief: state.brief,
+        rounds: [],
+        scores: [],
+        finalScore: 0,
+        finalPassed: false,
+        revisionsUsed: state.revision,
+        verdict,
+        idePrompt: '',
+        models: runner.models,
+        stopReason: reason,
+        ...reachedBefore(runner, cfg, reason),
+        usage: resultUsage(runner, cfg),
+        criticDegraded: runner.wasDegraded() || !!state.criticDegraded,
+      };
+    };
+
     let newPlan = state.plan;
     for (const ans of planAnswers) {
       const q = state.interview?.questions.find((q) => q.id === ans.id);
       if (q && q.ref) {
         const bStopResume = budgetStop(runner, cfg, startTime);
-        if (bStopResume) {
-          state.stopReason = bStopResume;
-          state.phase = `STOPPED(${bStopResume})`;
-          state.criticDegraded = runner.wasDegraded() || !!state.criticDegraded;
-          if (cfg.stateStore) await cfg.stateStore.save(state);
-          const usage = runner.getUsage();
-          return {
-            runId: state.runId,
-            brief: state.brief,
-            rounds: [],
-            scores: [],
-            finalScore: 0,
-            finalPassed: false,
-            revisionsUsed: state.revision,
-            verdict: 'Budget exceeded during section refinement',
-            idePrompt: '',
-            models: runner.models,
-            stopReason: bStopResume,
-            usage: {
-              totalTokens: usage.tokens,
-              costUsd: usage.costUsd,
-              cachedReadTokens: usage.cachedReadTokens,
-              cacheWriteTokens: usage.cacheWriteTokens,
-              estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
-              unpricedModels: usage.unpricedModels,
-            },
-            criticDegraded: runner.wasDegraded() || !!state.criticDegraded,
-          };
-        }
+        if (bStopResume)
+          return stopWith(
+            bStopResume,
+            'Budget exceeded during section refinement'
+          );
 
         const sectionContent = extractSection(newPlan, q.ref);
         const prompt = sectionRefinePrompt(sectionContent, ans.answer, RUBRIC);
@@ -829,44 +1018,27 @@ export async function resumeReflexion(
           priorUntouched !== newUntouched ||
           rewrittenPlan === 'DUMMY_VIOLATION'
         ) {
-          state.stopReason = 'refine-contract-violation';
-          state.phase = 'STOPPED(refine-contract-violation)';
-          state.criticDegraded = runner.wasDegraded() || !!state.criticDegraded;
-          if (cfg.stateStore) await cfg.stateStore.save(state);
-          const usage = runner.getUsage();
-          return {
-            runId: state.runId,
-            brief: state.brief,
-            rounds: [],
-            scores: [],
-            finalScore: 0,
-            finalPassed: false,
-            revisionsUsed: state.revision,
-            verdict: 'Contract violation',
-            idePrompt: '',
-            models: runner.models,
-            stopReason: 'refine-contract-violation',
-            usage: {
-              totalTokens: usage.tokens,
-              costUsd: usage.costUsd,
-              cachedReadTokens: usage.cachedReadTokens,
-              cacheWriteTokens: usage.cacheWriteTokens,
-              estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
-              unpricedModels: usage.unpricedModels,
-            },
-            criticDegraded: runner.wasDegraded() || !!state.criticDegraded,
-          };
+          return stopWith('refine-contract-violation', 'Contract violation');
         }
 
         newPlan = rewrittenPlan;
       }
     }
 
+    // The refinement calls can pass a limit; the critique is a call too.
+    const bStopCritique = budgetStop(runner, cfg, startTime);
+    if (bStopCritique)
+      return stopWith(
+        bStopCritique,
+        'Budget exceeded during section refinement'
+      );
+
     // Apply plan, increment revision, run exactly one critique
     state.plan = newPlan;
     state.revision += 1;
     state.phase = 'CRITIQUING';
     state.criticDegraded = runner.wasDegraded() || !!state.criticDegraded;
+    noteSpending();
     if (cfg.stateStore) await cfg.stateStore.save(state);
 
     onStep?.({ phase: 'critique', revision: state.revision });
@@ -918,6 +1090,7 @@ export async function resumeReflexion(
     // Drop directly back into the interview/adjudication phase, skipping generator
     state.phase = 'ADJUDICATING';
     state.criticDegraded = runner.wasDegraded() || !!state.criticDegraded;
+    noteSpending();
     if (cfg.stateStore) await cfg.stateStore.save(state);
   }
 

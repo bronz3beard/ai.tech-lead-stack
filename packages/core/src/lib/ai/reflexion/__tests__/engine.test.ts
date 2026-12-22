@@ -5,7 +5,13 @@ import {
   runReflexion,
 } from '../engine';
 import { unknownCostNote } from '../pricing';
-import { Answers, Critique, ReflexionStateV2, Interview } from '../schema';
+import {
+  Answers,
+  Critique,
+  ReflexionStateV2,
+  Interview,
+  UsageSnapshotSchema,
+} from '../schema';
 
 function createMockRunner(
   generateResponse = 'plan',
@@ -96,6 +102,52 @@ describe('engine v2', () => {
 
       const saved = save.mock.lastCall[0].usage.unpricedModels;
       expect(saved).toEqual(['mistral/x', 'groq/y']);
+    });
+
+    it('carries the estimated models into the result and the saved state, across a resume', async () => {
+      const rate = { inputUsdPerMTok: 1, outputUsdPerMTok: 5 };
+      const model = (id: string, from: string) =>
+        ({ id, basis: 'family', from, high: rate }) as const;
+      const estimatedModels = [model('a', 'now'), model('b', 'now')];
+      const usage = { tokens: 10, costUsd: 0, estimatedModels };
+      const none = undefined;
+      const runner = createMockRunner('plan', none, none, none, usage);
+      const save = jest.fn();
+      const earlier = {
+        critiques: [],
+        usage: {
+          estimatedModels: [model('b', 'before'), model('c', 'before')],
+        },
+      } as unknown as ReflexionStateV2;
+
+      const res = await runReflexion(
+        runner,
+        { brief: 't', stateStore: { save, load: jest.fn() } },
+        undefined,
+        earlier
+      );
+
+      expect(res.usage?.estimatedModels).toEqual(estimatedModels);
+      const saved = UsageSnapshotSchema.parse(save.mock.lastCall[0].usage);
+      // One entry per model; this session's entry replaces the earlier one.
+      expect(saved.estimatedModels).toEqual([
+        model('b', 'now'),
+        model('c', 'before'),
+        model('a', 'now'),
+      ]);
+      // A later session that called no estimated model keeps the list.
+      const quiet = createMockRunner();
+      const state = {
+        critiques: [],
+        usage: saved,
+      } as unknown as ReflexionStateV2;
+      await runReflexion(
+        quiet,
+        { brief: 't', stateStore: { save, load: jest.fn() } },
+        undefined,
+        state
+      );
+      expect(save.mock.lastCall[0].usage.estimatedModels).toHaveLength(3);
     });
 
     it('runs when there is no cost limit', async () => {

@@ -35,8 +35,25 @@ Ensure the repository has the following Action secrets configured:
 Configure these repository environment variables (defaults are applied securely
 if unset):
 
-- `REFLEXION_MAX_COST_USD` (Default: `3`)
-- `REFLEXION_MAX_REVISIONS` (Default: `3`)
+- `REFLEXION_MAX_COST_USD` (Default: `3`): the cost limit, in USD, of each run.
+  The runner passes it to the reflexion command, which stops the run when the
+  recorded cost has reached it. A value that is not a number above 0 stops the
+  command with an error. The runner always sets a limit (`3` when the variable
+  is unset) and passes no token limit. It passes the limit again on every
+  `/reflexion` reply, so the variable's value at that time applies: raise the
+  variable to raise the limit of a run that is waiting for answers. An answer to
+  a limit question can lower the cost limit for the session it is given in. It
+  cannot go above the runner's limit, and on the next reply the runner's limit
+  applies again. The limit cannot be removed here. So a run whose planner,
+  critic, adjudicator or spare model has no listed or estimated price is refused
+  at the start, before any model is called. The reason and the model to change
+  are posted as a comment on the issue, and are in the Actions log. The workflow
+  passes no model setting, so this only happens after you add one (for example
+  `MODEL_PLANNER`) to the workflow's `env` block. The only way out is a model
+  with a price: set that setting to one of the models the log lists, or remove
+  it. See [Its cost](tiers.md) for which models have a price.
+- `REFLEXION_MAX_REVISIONS` (Default: `3`): a whole number from 0 to 10. Any
+  other value stops the command with an error.
 - `REFLEXION_AUTHORIZED_ACTORS` (comma-separated GitHub logins that may start
   the runner besides owners, members and collaborators; default: `bronz3beard`)
 
@@ -62,7 +79,26 @@ if unset):
 
 - **Missing Keys:** If a run immediately fails with a diagnostic comment stating
   missing API keys, check GitHub Secrets.
-- **Cap Reached:** The system will log a comment terminating if max cost
-  threshold or `10` comment loop cycles per issue turn is reached.
+- **A run is refused or stops:** the runner posts a comment on the issue that
+  says why, in the reflexion command's own words, and what to do. This covers a
+  cost limit that cannot be kept (a model with no price), a
+  `REFLEXION_MAX_COST_USD` that is not a number above 0, a limit that was
+  reached, and any other error of the command. The runner tells the command that
+  the limit is its own (it sets `REFLEXION_COST_LIMIT_FROM=runner` for the
+  command; this setting is internal to the runner, so do not set it yourself:
+  the command then reads no settings file), so the reason never says to remove
+  the limit: it says that the limit cannot be removed here, where to raise it,
+  and that every model of the run must have a price. The comment also says where
+  the setting lives in this runner and links the Actions log. Before the reason
+  is posted, the runner cuts out of it each value of 6 characters or more of an
+  environment variable whose name ends in `_KEY`, `_TOKEN`, `_SECRET` or
+  `_PASSWORD`, in any letter case. A secret under another name, or a shorter
+  one, is not cut out. A reason longer than 6000 characters is cut there, and
+  the comment says so. If the comment cannot be posted, the run still fails and
+  the reason is in the Actions log.
+- **You stop a run:** an answer with `directive: stop` ends the run. The runner
+  posts a status comment that says so; the job does not fail.
+- **Cap Reached:** a run stops with a comment when its cost limit is reached,
+  and a new run is refused after `10` loop turns on one issue.
 - **Stuck State:** Due to concurrency boundaries per issue, parallel comments on
   the same issue will wait.

@@ -12,7 +12,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 
 import { readManifest, sourceOf } from '../install/copies.mjs';
-import { repoRoot } from '../mcp-server/config.js';
+import { repoRoot, settingsError } from '../mcp-server/config.js';
 import { lockHolder } from '../install/lock.mjs';
 import { adoptLegacy } from '../install/refresh.mjs';
 import { RTK_VERSION } from '../install/rtk-pin.mjs';
@@ -38,6 +38,7 @@ import {
   hasFailure,
 } from './doctor-checks.js';
 import { readEditorConfig } from './editor-config.js';
+import { folderIsFile } from './settings-file.js';
 
 const run = promisify(execFile);
 
@@ -64,6 +65,9 @@ async function rtkVersion(): Promise<string | null> {
 
 function settingsFile() {
   const file = path.join(os.homedir(), '.tech-lead-stack', '.env');
+  const folder = folderIsFile(file);
+  if (folder)
+    return { path: file, exists: false, othersCanRead: false, folder };
   if (!fs.existsSync(file))
     return { path: file, exists: false, othersCanRead: false };
   // Windows has no Unix permission bits to check.
@@ -85,7 +89,7 @@ export async function collectChecks(version: string): Promise<Check[]> {
   return [
     checkNode(process.version),
     checkPlatform(process.platform),
-    checkSettingsFile(settingsFile()),
+    checkSettingsFile({ ...settingsFile(), unreadable: settingsError }),
     ...checkFeatures(process.env),
     checkMetrics(await probeMetrics()),
     ...editors,

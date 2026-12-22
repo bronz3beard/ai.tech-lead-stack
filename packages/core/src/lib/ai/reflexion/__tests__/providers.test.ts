@@ -87,12 +87,17 @@ describe('providers v2', () => {
       .mockResolvedValueOnce(reply)
       .mockResolvedValueOnce(reply);
     const spy = jest.spyOn(console, 'warn').mockImplementation(() => {});
-    const mockModel = {} as aiModule.LanguageModel;
-    const runner = buildRunner(mockModel, mockModel, mockModel, {
+    const m = {} as aiModule.LanguageModel;
+    const sonnet = 'claude-sonnet-4-6';
+    const models = {
       creator: 'mistral/x',
-      critic: 'claude-sonnet-4-6',
-      adjudicator: 'claude-sonnet-4-6',
-    });
+      critic: sonnet,
+      adjudicator: sonnet,
+    };
+    const no = undefined;
+    // As the local runner builds it; the web runner lists nothing.
+    const opts = { listUnpriced: true };
+    const runner = buildRunner(m, m, m, models, no, no, no, no, no, no, opts);
 
     expect(runner.getUsage().unpricedModels).toEqual([]);
     await runner.generate('prompt', 'system');
