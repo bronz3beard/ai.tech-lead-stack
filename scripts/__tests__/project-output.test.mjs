@@ -109,13 +109,17 @@ test('the install guide says the old folders in a clone can be deleted', () => {
 });
 
 // A cloned repository can hold links in `.tls`; users are told what happens.
-test('the install guide says who never writes through a link in .tls, and what is left', () => {
+test('the install guide says who never writes, deletes or reads through a link in .tls, and what is left', () => {
   const text = flat(read('docs/install-and-uninstall.md'));
   assert.ok(
     text.includes(
-      "The MCP server and the stack tool scripts never write through a link in `.tls`; skills that save with the agent's own file tool check for links first."
+      "The MCP server and the stack tool scripts never write or delete through a link in `.tls`, and eval-harness reads its files there only when they are plain files; skills that save with the agent's own file tool check for links first."
     ),
     'the guide does not name who'
+  );
+  assert.ok(
+    text.includes('Some other reads there still follow a link'),
+    'the guide does not name the reads left'
   );
   assert.ok(
     text.includes('A repository you clone cannot do that on its own'),

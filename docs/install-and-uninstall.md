@@ -83,12 +83,17 @@ Skills and stack tools save their files in your project, under
 `.tls/.gitignore` holds `*`, so git ignores the folder; your project's own
 `.gitignore` is never changed.
 
-The MCP server and the stack tool scripts never write through a link in `.tls`;
-skills that save with the agent's own file tool check for links first. A
+The MCP server and the stack tool scripts never write or delete through a link
+in `.tls`, and eval-harness reads its files there only when they are plain
+files; skills that save with the agent's own file tool check for links first. A
 repository you clone can hold links there that point at any file on your
 machine, so a link where the toolbox saves a file is replaced by the file, and
-when `.tls`, or a folder in it, is a link or a file, the toolbox stops and names
-it: remove or rename it, then try again.
+when `.tls`, or a folder in it, is a link or a file, or a file eval-harness
+reads is not a plain file, the toolbox stops and names it: remove or rename it,
+then try again. Some other reads there still follow a link: the mission
+alignment record, which `verify_mission_alignment` and `.ai/rtk-run` check, and
+the files `pr-body-inject` and `validate-gherkin` read. Moving them to the same
+checks is a planned follow-up.
 
 One case is left: a program already running on your machine, with write access
 to the project, could swap a folder for a link in the instant between the
