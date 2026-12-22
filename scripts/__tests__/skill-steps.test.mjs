@@ -171,11 +171,11 @@ test('pr-automator has one list of hard stops, with the review stop', () => {
   assert.ok(skill.includes('are the four items in [Hard stops]'));
 });
 
-// An agent in a local checkout never stages, commits or pushes: the step for
-// automated auditors must say whom it is for, in the skill and its launcher.
-test('code-review scopes its auditor step to an autonomous agent', () => {
-  const scope =
-    'Only for an autonomous agent that works on its own new branch. An agent in a local checkout only reviews and reports: it never stages, commits, pushes or opens a pull request. If unsure which you are, do not commit.';
+// Auditors only review and report (owner decision): code-review never makes
+// a branch, a commit or a pull request, so pr-automator needs no override.
+test('code-review only reports, in the skill and its launcher', () => {
+  const step =
+    '**Report only.** List the findings. Never stage, commit, push or open a pull request.';
   for (const file of [
     '.ai/skills/code-review-checklist.md',
     '.agents/workflows/code-review.md',
@@ -183,7 +183,13 @@ test('code-review scopes its auditor step to an autonomous agent', () => {
     const text = fs
       .readFileSync(path.join(root, file), 'utf8')
       .replace(/\s+/g, ' ');
-    const at = text.indexOf('**MANDATORY FOR AUDITORS**: ' + scope);
-    assert.notStrictEqual(at, -1, `${file} does not scope the auditor step`);
+    assert.ok(text.includes(step), `${file} lacks "${step}"`);
+    for (const old of ['MANDATORY FOR AUDITORS', 'audit/<original-branch>'])
+      assert.ok(!text.includes(old), `${file} still says "${old}"`);
   }
+  const automator = fs.readFileSync(
+    path.join(root, '.ai/skills/pr-automator.md'),
+    'utf8'
+  );
+  assert.ok(!automator.includes('no PR of its own'), 'the override is left');
 });

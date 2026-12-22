@@ -30,9 +30,5 @@ modes:
 
 3. Follow its workflow to run a high-density logic and quality audit on the branch.
 
-4. **MANDATORY FOR AUDITORS**: Only for an autonomous agent that works on its own new branch. An agent in a local checkout only reviews and reports: it never stages, commits, pushes or opens a pull request. If unsure which you are, do not commit. When performing an automated audit, you MUST:
-   - Create a new branch named `audit/<original-branch>`.
-   - Commit your findings and any suggested fixes to this new branch.
-   - Create a Pull Request targeting the original branch.
-   - Assign the person who triggered the audit as the primary reviewer.
+4. **Report only.** List the findings. Never stage, commit, push or open a pull request.
 

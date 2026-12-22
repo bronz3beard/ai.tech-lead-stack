@@ -124,9 +124,8 @@ are a short form of the "Step-by-Step Workflow" below, which sets out each step.
      commits, and diff.
    - When `runCodeReview` is `true`: load `code-review-checklist` with
      `get_skills` (its four fields) and run it on the branch before the PR is
-     created. In this run it only reviews and reports: no branch, no commit, no
-     push and no PR of its own. Show the user its findings. When one of its
-     gates fails, ask the user whether to create the draft PR.
+     created. Show the user its findings. When one of its gates fails, ask the
+     user whether to create the draft PR.
    - Execute `gh pr create --draft` non-interactively with `--body-file` and
      return the resulting PR URL to the user.
 
@@ -454,9 +453,8 @@ If the user instructed not to collect evidence:
 
 **Code review first.** When `runCodeReview` is `true`: load
 `code-review-checklist` with `get_skills` (its four fields) and run it on the
-branch before the PR is created. In this run it only reviews and reports: no
-branch, no commit, no push and no PR of its own. Show the user its findings.
-When one of its gates fails, ask the user whether to create the draft PR.
+branch before the PR is created. Show the user its findings. When one of its
+gates fails, ask the user whether to create the draft PR.
 
 1. Write the completed PR description to `.github/.pr_body_temp.md` (plain
    markdown, no surrounding markdown fences).
