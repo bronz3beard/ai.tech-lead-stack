@@ -162,7 +162,8 @@ describe('comparability: type mix and contributors, always stated', () => {
         [comparable, overlap]
       );
       assert.match(c.statement, /^Work types then: feat 60%, fix 40%; now: /);
-      assert.strictEqual(c.statement.endsWith(b.NOT_COMPARABLE), !comparable);
+      assert.match(c.statement, /now: \d+\.$/);
+      assert.strictEqual(c.warning === null, comparable);
     });
 
   for (const [name, side] of [
@@ -189,6 +190,14 @@ describe('comparability: type mix and contributors, always stated', () => {
       ],
       [8, 0.6, 0.5, 10000]
     );
-    assert.strictEqual(b.NOT_COMPARABLE, 'not comparable: shown, not used');
+    assert.deepStrictEqual([b.RANGE_LOW, b.RANGE_HIGH], [0.05, 0.95]);
+  });
+
+  it('gives the warning with the measured numbers and the rules', () => {
+    const now = { types: { feat: 1, chore: 9 }, contributors: 7 };
+    assert.strictEqual(
+      b.comparability(then, now).warning,
+      'Not comparable: work types overlap 10% (rule: 60% or more); contributors 4 to 7 (rule: a change of 50% or less). The pace below is shown, not used.'
+    );
   });
 });

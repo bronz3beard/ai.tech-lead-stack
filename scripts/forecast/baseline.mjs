@@ -16,10 +16,12 @@ export const MIN_TYPE_OVERLAP = 0.6; // work-type mixes must share this much
 export const MAX_CONTRIBUTOR_CHANGE = 0.5; // contributors may change this much
 export const RESAMPLES = 10000; // draws behind the range of the pace
 export const CUTOFF_GAP_WEEKS = 2; // weeks after the cutoff that count for neither window
+// The range of the pace runs between these two percentiles of the resamples.
+export const RANGE_LOW = 0.05;
+export const RANGE_HIGH = 0.95;
 
 export const BEFORE_AI = 'the period before agent-assisted work';
 export const SLOWEST = 'our slowest period';
-export const NOT_COMPARABLE = 'not comparable: shown, not used';
 export const NO_UPPER_LIMIT = 'no upper limit';
 
 const median = (values) => percentile(values, 0.5);
@@ -84,7 +86,7 @@ const checkCounts = (name, counts) => {
 
 /**
  * Pace in percent: median weekly count now / median then - 1. `low` and
- * `high` are the 5th and 95th percentile of that ratio when both windows are
+ * `high` are the RANGE_LOW and RANGE_HIGH percentile of that ratio when both windows are
  * resampled with replacement (seeded, so the same windows give the same
  * range). A baseline median of 0 has no ratio: `pct` is null, with a reason.
  * A resample whose baseline median is 0 has no ratio either: it is left out,
@@ -118,9 +120,11 @@ export function pace({ baseline, current, seed, resamples = RESAMPLES }) {
   return {
     ...medians,
     pct: pct(currentMedian, baselineMedian),
-    low: Math.round(percentile(ratios, 0.05)),
+    low: Math.round(percentile(ratios, RANGE_LOW)),
     high:
-      ratios.length < resamples ? null : Math.round(percentile(ratios, 0.95)),
+      ratios.length < resamples
+        ? null
+        : Math.round(percentile(ratios, RANGE_HIGH)),
     seed: used,
     resamples: ratios.length,
   };
@@ -139,8 +143,9 @@ const mixText = (mix) =>
 
 /**
  * Can the two windows be compared? Each side is `{ types: { feat: 6, ... },
- * contributors: 4 }`. The statement is printed always; the pace is used only
- * when `comparable` is true.
+ * contributors: 4 }`. The statement is printed always. `warning` is null
+ * when the windows can be compared; else it gives the measured numbers beside
+ * the two rules, and is printed before the pace.
  */
 export function comparability(then, now) {
   for (const { types, contributors } of [then, now]) {
@@ -159,9 +164,14 @@ export function comparability(then, now) {
     Math.abs(now.contributors - then.contributors) / then.contributors;
   const comparable =
     overlap >= MIN_TYPE_OVERLAP && change <= MAX_CONTRIBUTOR_CHANGE;
+  const overlapPct = Math.round(overlap * 100);
   const statement =
     `Work types then: ${mixText(a)}; now: ${mixText(b)}. ` +
-    `Contributors then: ${then.contributors}; now: ${now.contributors}.` +
-    (comparable ? '' : ` ${NOT_COMPARABLE}`);
-  return { comparable, overlapPct: Math.round(overlap * 100), statement };
+    `Contributors then: ${then.contributors}; now: ${now.contributors}.`;
+  const warning = comparable
+    ? null
+    : `Not comparable: work types overlap ${overlapPct}% (rule: ${MIN_TYPE_OVERLAP * 100}% or more); ` +
+      `contributors ${then.contributors} to ${now.contributors} (rule: a change of ${MAX_CONTRIBUTOR_CHANGE * 100}% or less). ` +
+      'The pace below is shown, not used.';
+  return { comparable, overlapPct, statement, warning };
 }

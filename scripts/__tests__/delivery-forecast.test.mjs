@@ -223,6 +223,25 @@ describe('report: the fixed sentences, word for word', () => {
     assert.strictEqual(MIN_WEEKS_TO_SIMULATE, 10);
   });
 
+  it('explains the three rates, the three columns and the weeks behind the dates', () => {
+    const span = { from: '2026-10-05', to: '2026-12-13' };
+    const full = text(STEADY, [login], { span });
+    for (const line of [
+      'Low, typical and high are the 15th, 50th and 85th percentile of the weekly counts.',
+      'A date in the 85% column was reached in 85 of 100 simulated futures.',
+      '- The dates draw from all 10 weeks, 2026-10-05 to 2026-12-13, not only the current window.',
+    ])
+      has(full, line);
+    const thin = text(THIN, [login]);
+    has(
+      thin,
+      'Earliest is the least work at the high rate, likely the middle of the range at the typical rate, latest the most work at the low rate.'
+    );
+    has(thin, '- The dates draw from all 5 weeks.');
+    assert.ok(!thin.includes('simulated futures'));
+    assert.ok(!text([4, 6]).includes('Low, typical and high are'));
+  });
+
   it('states the order of the features and how the scope is drawn', () => {
     for (const line of [
       '- The features are finished in roadmap order, one after the other.',
@@ -311,11 +330,39 @@ describe('report: the pace, beside the forecast and never in it', () => {
     assert.strictEqual(dates(fast), dates(text({ reason: 'none' })));
   });
 
-  it('marks windows that cannot be compared', () => {
+  it('says before the pace that the windows cannot be compared, with the numbers', () => {
     const now = side(4, { types: { fix: 8 }, contributors: 9 });
-    const output = text({ ...named, then: side(2), now });
-    assert.match(output, /now: 9\. not comparable: shown, not used$/m);
-    assert.ok(output.includes('Pace: 100% ('));
+    const lines = text({ ...named, then: side(2), now }).split('\n');
+    const warning = lines.indexOf(
+      'Not comparable: work types overlap 25% (rule: 60% or more); contributors 4 to 9 (rule: a change of 50% or less). The pace below is shown, not used.'
+    );
+    assert.ok(warning > 0, 'report has no "Not comparable:" line');
+    assert.match(lines[warning + 1], /^Pace: 100% \(/);
+    assert.ok(
+      lines.includes(
+        'Work types then: feat 75%, fix 25%; now: fix 100%. Contributors then: 4; now: 9.'
+      )
+    );
+    const same = text({ ...named, then: side(2), now: side(4) });
+    assert.ok(!same.includes('Not comparable'));
+  });
+
+  it('says what the pace and its range mean, with both medians', () => {
+    const output = text({ ...named, then: side(2), now: side(4) });
+    has(
+      output,
+      'Pace is the change in a typical (median) week: 4 finished items a week now against 2 in the baseline. 0% means no change; 100% means twice as many. The range holds 90% of 10,000 resampled comparisons.'
+    );
+    const lines = output.split('\n');
+    const pace = lines.findIndex((line) => line.startsWith('Pace: 100% ('));
+    assert.match(lines[pace + 1], /^Pace is the change in a typical/);
+    // With no upper limit some comparisons were left out: no 90% claim.
+    const then = side(1, { weekly: [0, 0, 1, 1, 1] });
+    const open = text({ ...named, then, now: side(3) });
+    has(
+      open,
+      'Pace is the change in a typical (median) week: 3 finished items a week now against 1 in the baseline. 0% means no change; 100% means twice as many.'
+    );
   });
 
   it('shows no pace until the work of the baseline is named', () => {
@@ -529,6 +576,7 @@ describe('command line: a hand-over file of finished items', () => {
       '### Matched past items',
       '- login: based on 9 similar completed items, dated 2026-06-02 to 2026-06-09. Working days from start to done: typical 1, slow end 1 (9 items with a start date).',
       '- pay: based on 2 similar completed items, dated 2026-06-02 to 2026-06-16: too few to rely on.',
+      'Typical is the median of those working days; slow end is the 85th percentile: 85 of 100 matched items took that long or less.',
       df.MATCH_NOTE,
     ])
       assert.ok(
@@ -541,6 +589,7 @@ describe('command line: a hand-over file of finished items', () => {
       bare,
       /dated 2026-06-02 to 2026-06-09\. No working days: no matched item has a start date\.$/m
     );
+    assert.ok(!bare.includes('slow end is'));
     assert.ok(!run(base).stdout.includes('### Matched past items'));
   });
 

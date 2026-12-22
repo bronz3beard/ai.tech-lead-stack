@@ -52,6 +52,9 @@ import { isMain } from './lib/is-main.mjs';
 import { MIN_SAMPLE, percentile, weekStart } from './ai-impact-baseline.mjs';
 import {
   NO_UPPER_LIMIT,
+  RANGE_HIGH,
+  RANGE_LOW,
+  RESAMPLES,
   comparability,
   pace,
   windows,
@@ -75,6 +78,22 @@ export const PACE_NOTICE =
   'Pace: {n}% ({low}% to {high}%) against {baseline}. This percentage is an estimate. Work can be slower in practice.';
 export const COMPARE_NOTICE =
   'This compares two periods. It does not show what caused the change.';
+// What the pace and its range mean; the range is claimed only when every
+// resampled comparison had a ratio.
+const PACE_MEANING =
+  'Pace is the change in a typical (median) week: {now} finished items a week now against {then} in the baseline. 0% means no change; 100% means twice as many.';
+const RANGE_MEANING = `The range holds ${Math.round((RANGE_HIGH - RANGE_LOW) * 100)}% of ${RESAMPLES.toLocaleString('en-US')} resampled comparisons.`;
+// The three weekly rates are these percentiles of the weekly counts.
+const RATES = { low: 0.15, typical: 0.5, high: 0.85 };
+const nth = (share) => `${Math.round(share * 100)}th`;
+const RATES_MEANING = `Low, typical and high are the ${nth(RATES.low)}, ${nth(RATES.typical)} and ${nth(RATES.high)} percentile of the weekly counts.`;
+const COLUMNS_MEANING =
+  'A date in the 85% column was reached in 85 of 100 simulated futures.';
+const THREE_RATES_MEANING =
+  'Earliest is the least work at the high rate, likely the middle of the range at the typical rate, latest the most work at the low rate.';
+// Of the working days of matched items: the median and this percentile.
+const SLOW_END = 0.85;
+const SLOW_END_MEANING = `Typical is the median of those working days; slow end is the ${nth(SLOW_END)} percentile: ${Math.round(SLOW_END * 100)} of 100 matched items took that long or less.`;
 export const NO_PACE =
   'Pace: not worked out. It needs a baseline window and a current window.';
 export const UNNAMED_BASELINE =
@@ -147,9 +166,9 @@ export function velocity(samples) {
   if (samples.length < MIN_SAMPLE) return null;
   return {
     weeks: samples.length,
-    low: percentile(samples, 0.15),
-    typical: percentile(samples, 0.5),
-    high: percentile(samples, 0.85),
+    low: percentile(samples, RATES.low),
+    typical: percentile(samples, RATES.typical),
+    high: percentile(samples, RATES.high),
   };
 }
 
@@ -207,6 +226,7 @@ function simulatedRows({ weekly, features, seed }) {
   const cells = ({ p50, p85, p95 }) => [p50, p85, p95];
   return {
     method: `simulation, ${run.trials} trials, seed ${run.seed}`,
+    meaning: COLUMNS_MEANING,
     columns: ['50%', '85%', '95%'],
     rows: [...perFeature, total].map(cells),
   };
@@ -231,6 +251,7 @@ function threeRateRows({ weekly, features, start }) {
   });
   return {
     method: `three weekly rates (${LOW_CONFIDENCE})`,
+    meaning: THREE_RATES_MEANING,
     columns: ['Earliest', 'Likely', 'Latest'],
     rows: [...rows, rows.at(-1)],
   };
@@ -241,7 +262,7 @@ function dateLines({ weekly, features, start, seed }) {
   if (!features.length) return ['No dates: no scope was given.'];
   if (!weekly.some(Boolean)) return [NOTHING_FINISHED];
   const from = parseDay(start);
-  const { method, columns, rows } =
+  const { method, meaning, columns, rows } =
     weekly.length < MIN_WEEKS_TO_SIMULATE
       ? threeRateRows({ weekly, features, start })
       : simulatedRows({ weekly, features, seed });
@@ -270,6 +291,8 @@ function dateLines({ weekly, features, start, seed }) {
     row(['Feature', ...columns]),
     '| :-- | :-- | :-- | :-- |',
     ...rows.map((weeks, i) => row([names[i], ...weeks.map(cell)])),
+    '',
+    meaning,
   ];
 }
 
@@ -313,8 +336,21 @@ function paceLines({ reason, label, work, then, now }) {
       result.high === null ? NO_UPPER_LIMIT : `${result.high}%`
     )
     .replace('{baseline}', label);
-  const { statement } = comparability(then, now);
-  return [...lines, filled, COMPARE_NOTICE, statement, PACE_NOT_USED];
+  const meaning =
+    PACE_MEANING.replace('{now}', result.currentMedian).replace(
+      '{then}',
+      result.baselineMedian
+    ) + (result.high === null ? '' : ` ${RANGE_MEANING}`);
+  const { statement, warning } = comparability(then, now);
+  return [
+    ...lines,
+    ...(warning ? [warning] : []),
+    filled,
+    meaning,
+    COMPARE_NOTICE,
+    statement,
+    PACE_NOT_USED,
+  ];
 }
 
 /** One line per feature about the past items that were matched to it. */
@@ -339,9 +375,18 @@ export function matchLines({ matches, items }) {
       .map((item) => workingDays(item.started, item.done));
     if (!days.length)
       return `${head}. No working days: no matched item has a start date.`;
-    return `${head}. Working days from start to done: typical ${percentile(days, 0.5)}, slow end ${percentile(days, 0.85)} (${days.length} items with a start date).`;
+    return `${head}. Working days from start to done: typical ${percentile(days, 0.5)}, slow end ${percentile(days, SLOW_END)} (${days.length} items with a start date).`;
   });
-  return ['### Matched past items', '', ...lines, '', MATCH_NOTE, ''];
+  const timed = lines.some((line) => line.includes('slow end'));
+  return [
+    '### Matched past items',
+    '',
+    ...lines,
+    '',
+    ...(timed ? [SLOW_END_MEANING] : []),
+    MATCH_NOTE,
+    '',
+  ];
 }
 
 /**
@@ -360,8 +405,11 @@ export function report(input) {
   checkFeatures(features);
   const v = velocity(weekly);
   const rates = v
-    ? `Finished items a week: low ${v.low}, typical ${v.typical}, high ${v.high}.`
+    ? `Finished items a week: low ${v.low}, typical ${v.typical}, high ${v.high}.\n${RATES_MEANING}`
     : NO_VELOCITY;
+  const drawn =
+    `The dates draw from all ${weekly.length} weeks` +
+    (span ? `, ${span.from} to ${span.to}, not only the current window.` : '.');
   return [
     '## Delivery forecast',
     '',
@@ -378,7 +426,7 @@ export function report(input) {
     '',
     '### Assumptions',
     '',
-    ...ASSUMPTIONS.map((line) => `- ${line}`),
+    ...[...ASSUMPTIONS, drawn].map((line) => `- ${line}`),
     '',
     ESTABLISHED,
     OURS,
