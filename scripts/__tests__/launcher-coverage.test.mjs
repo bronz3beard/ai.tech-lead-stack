@@ -4,9 +4,11 @@
 // has fails, so that list can only shrink.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   coverageProblems,
   driftProblems,
@@ -155,4 +157,12 @@ test('nothing is left to move and every launcher is generated', () => {
 test('every hand-written launcher has exactly its baseline lines', () => {
   const problems = driftProblems(baseline);
   assert.equal(problems.length, 0, `\n${problems.join('\n')}`);
+});
+
+test('the report names no line of a generated launcher', () => {
+  const script = new URL('../launcher-lines.mjs', import.meta.url);
+  const out = execFileSync(process.execPath, [fileURLToPath(script)], {
+    encoding: 'utf8',
+  });
+  assert.equal(out, 'every launcher line is covered\n');
 });

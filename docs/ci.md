@@ -60,8 +60,8 @@ launcher and the test asks you to update the baseline and decide where the line
 goes; a repeated line or a changed order counts as a change. Launchers named
 under `generated` are stubs and are not compared, and a launcher can be named
 there only when none of its lines is still on "not yet moved".
-`node scripts/launcher-lines.mjs` prints the lines of today's launchers that no
-skill holds.
+`node scripts/launcher-lines.mjs` prints the lines of today's hand-written
+launchers that no skill holds; it skips the stubs named under `generated`.
 
 ## Pro-Tip: The "Profile Locked" Error
 

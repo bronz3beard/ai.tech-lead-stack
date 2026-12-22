@@ -5,6 +5,7 @@
 // skill wraps, renumbers or puts one heading level lower still counts.
 //
 //   node scripts/launcher-lines.mjs   # each uncovered line of today's launchers
+//                                     # (generated stubs are skipped)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -168,10 +169,15 @@ export function driftProblems(baseline, onDisk = launchersOnDisk()) {
 }
 
 if (isMain(import.meta.url)) {
-  const { boilerplate } = JSON.parse(
+  const { boilerplate, generated } = JSON.parse(
     read('scripts/__tests__/fixtures/launcher-baseline.json')
   );
-  const launchers = launchersOnDisk();
+  // A generated stub only says to load its skill: none of its lines is moved.
+  const launchers = Object.fromEntries(
+    Object.entries(launchersOnDisk()).filter(
+      ([name]) => !generated.includes(name)
+    )
+  );
   const lost = coverageProblems({ boilerplate, launchers, notYetMoved: {} });
   console.log(lost.join('\n') || 'every launcher line is covered');
 }
