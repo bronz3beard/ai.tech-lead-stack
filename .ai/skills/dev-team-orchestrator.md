@@ -5,7 +5,7 @@ description: >
   "dev team" you manage as a technical product manager. Sizes the crew to the
   task, runs multiple task lanes in parallel without collision, interviews the
   human only at gates, and files friction defects automatically on its own repo.
-cost: ~3500 tokens
+cost: ~4200 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Orchestrators
@@ -30,6 +30,7 @@ suggests:
     dev-team-sub-pro,
     feature-design-assistant,
     planning-expert,
+    roadmap-delivery-forecast,
     security-audit,
     vertical-slice-decomposer,
     visual-verifier,
@@ -83,6 +84,54 @@ agent.
 >   mutate source (they fail silently and leave no reviewable diff). Use native
 >   file edit tools.
 
+## Run order and guardrails
+
+The whole run in short, in order. "Phase 0 (cont)" is what follows loading this
+skill. The sections below set out each step.
+
+1. **Phase 0 (cont): Discovery & Mission Frame**: Inspect the codebase for tech
+   stack & domain boundaries. Establish the mission frame (one sentence +
+   success metric).
+
+2. **Phase 1: Crew Sizing Gate**: Score the five signals (Surface area, Novelty,
+   Risk, Ambiguity, Parallelism) from 0-2. Sum to get size (XS to XL) and assign
+   the appropriate crew and lane setup. Print the sizing decision before any
+   work.
+
+3. **Phase 2: Lane Ledger**: Set up the Lane Ledger tracking each lane's status,
+   branch/worktree, state-file (`.dev-team/lanes/<lane-id>.md`), and next-gate.
+
+4. **Phase 3: Persona Execution**: Orchestrate the active lanes using existing
+   skills for pm-analyst, planner, developer, reviewer, and qa. Ensure Reviewer
+   must ACT, not read.
+
+5. **Phase 4: Tech-Lead Interview**: Batch questions at gate boundaries ONLY,
+   appended to `.dev-team/inbox.md` using the YAML answers convention. Park the
+   lane if unanswered.
+
+6. **Phase 5: Friction Defect Protocol**: File friction defects at
+   `.dev-team/friction/<date>-<slug>.md` using the `friction-defect` template
+   for >=2 rework loops, skill behavioral deviations, or missing tools. Create
+   an issue command (draft only by default).
+
+7. **Telemetry**: Ensure telemetry events capture persona actions with
+   `{ teamRole, loopRunId, actorType: 'AGENT' }`.
+
+8. **Anti-drift Guard**: Reprint the Lane Ledger after every detour or completed
+   gate. Multiple lanes advance independently.
+
+**Execution guardrails (CRITICAL):**
+
+- **Execution Discipline:** Direct native file edits only (no patch.js/regex),
+  produce-don't-deliberate, no stall commands.
+- **Discovery Budget:** Strict caps on search, omitting build/dependency
+  directories.
+- **Lane & Worktree Integrity:** No silent lane creation; mandatory bootstrap
+  (deps, `.env`, clients, builds) of fresh worktrees before testing.
+- **Hard Gate Rules:** Inbox is read-only after human writes; PARK is a hard
+  stop; NEVER silently bypass a tool failure (e.g., `reflexion-loop`) without
+  human consent.
+
 ## Phase 0 — Discovery (MANDATORY)
 
 - **Skill acquisition (NON-NEGOTIABLE):** IDE/MCP agent MUST call `get_skills`
@@ -129,6 +178,11 @@ Total score → size → crew preset:
 | M    | 4–5   | Planner + Developer + Reviewer                | 1–2            | plan gate + review gate              |
 | L    | 6–8   | PM-analyst + Planner + Dev ×N + Reviewer + QA | 2–3            | reflexion-hardened plan recommended  |
 | XL   | 9–10  | Full L crew                                   | 3+             | `reflexion-loop` plan gate mandatory |
+
+**Roadmap offer (XL only):** when the task names a roadmap or several features,
+offer `roadmap-delivery-forecast` before planning, when `list_skills` shows it.
+It is an offer, never a requirement: carry on when the user declines or the
+skill is not listed.
 
 **Approved plan reuse:** A plan is approved when the task names its file and
 that run's state says so: `.loop-out/<runId>/state.json` `status` is `PASSED` or
@@ -188,8 +242,7 @@ lane may only invoke skills whose modes include read-only delivery.
   `vertical-slice-decomposer` when the story is not yet sliced
 - **developer:** the slice's acceptance test first, then Red → Green → Refactor
   per plan task (policy `chain-contract`)
-- **reviewer:** `code-review-checklist` + `clean-code` + `security-audit`, and
-  `accessibility-auditor` when the slice changes UI
+- **reviewer:** `code-review-checklist` + `clean-code` + `security-audit`
 - **qa:** `design-system-review` (authoritative layout/design gate) driving
   `visual-verifier` (capture) + `accessibility-auditor` — MANDATORY for any
   UI-facing slice, not optional

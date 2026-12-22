@@ -104,7 +104,9 @@ On **any** session completion (pass or escalation):
     Must Fix list and each gate's result.
   - **In a markdown file** when the user asks for a file or the review is long
     (several components, a full Layout Deviation Report):
-    `.ai/output/design-review/<YYYY-MM-DD>-<component>.md` (gitignored). Tell
+    `.tls/output/design-system-review/<YYYY-MM-DD>-<component>.md` in the
+    project, never under `.ai`; if `.tls/.gitignore` is missing, create it
+    holding the one line `*`. Tell
     the user its path, with a short summary in the chat.
 - If `READY_FOR_DESIGNER_GATE`: call `create_knowledge_item` with the KI
   schema from the skill.

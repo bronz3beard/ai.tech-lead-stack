@@ -11,7 +11,7 @@ description: >
   heavy tasks, architectural refactors, multi-file features, or whenever a plan
   will touch more than ~24 files and must be split into stacked PRs under
   Trunk-Based Development.
-cost: ~6950 tokens
+cost: ~7100 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Plan & Harden
@@ -114,6 +114,19 @@ Continue
 >   branch before resuming. When invoked under `feature-orchestrator`, the
 >   boundary is a Phase-3 checkpoint; the orchestrator must not auto-advance
 >   past it.
+
+## Run order
+
+The whole run in short, in order, once this skill is loaded. "Phase 1:
+Environment Discovery" is the stack check of Phase 0 below, and "its workflow"
+is this skill's own: the sections below set out each step.
+
+1. **Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an
+   earlier result); never infer the stack from files; if missing, say so and
+   stop.
+
+2. Follow its workflow to convert the ticket description into a
+   methodology-compliant plan.
 
 ## 📥 Input Contract (Vertical-Slice Aware)
 
@@ -276,8 +289,10 @@ backend-first, and state those assumptions back.)
   CLI commands (Build, Test, Lint). A slice-first task also carries
   `Expected failure: <assertion or error>`.
 - **ATDD Generation:** When planning acceptance criteria, you MUST generate a
-  living Gherkin scenario file in `.ai/output/features/<feature-name>.feature`.
-  Use declarative business language (avoid imperative commands like "Click" or
+  living Gherkin scenario file in
+  `.tls/output/planning-expert/<feature-name>.feature` in the project (if
+  `.tls/.gitignore` is missing, create it holding the one line `*`). Use
+  declarative business language (avoid imperative commands like "Click" or
   "Type"). Name the scenario file in the slice-first task, beside the acceptance
   test, and in no other task, so no task names a third file. Commit these files
   as part of the PR batch.

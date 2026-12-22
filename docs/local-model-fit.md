@@ -77,15 +77,15 @@ Consequences on that machine:
 
 - The only `large` model is `gpt-oss:120b`. The skills with a `large` floor
   appear only when you serve it.
-- The only `small` model is `qwen3.5:4b`. Among the 47 skills in the graph, the
+- The only `small` model is `qwen3.5:4b`. Among the 48 skills in the graph, the
   27 `small` skills are the only ones whose floor it meets.
 - `gemma4:31b` with thinking off is the model the Aristotle test found best for
   a local `mid` skill.
 
 ## The floors that ship today
 
-Counted on 2026-12-20 from `.ai/skills.graph.json`, which lists the 47 skills in
-`.ai/skills`: **27 `small`, 13 `mid` and 7 `large`**. Six of the 47 are not
+Counted on 2026-12-21 from `.ai/skills.graph.json`, which lists the 48 skills in
+`.ai/skills`: **27 `small`, 14 `mid` and 7 `large`**. Six of the 48 are not
 local at all ([listed below](#skills-that-are-not-local)). The `pm-*` and `hr-*`
 skills are not in that graph, so `plan_pipeline` never filters them. Their
 frontmatter says `small`.
@@ -94,8 +94,8 @@ frontmatter says `small`.
 
 | Skill                       | Why this high                                                   |
 | :-------------------------- | :-------------------------------------------------------------- |
-| `planning-expert`           | Long (~6000 tokens), plans across many files                    |
-| `vertical-slice-decomposer` | Long (~5500 tokens), decomposes into many slices                |
+| `planning-expert`           | Long (~7100 tokens), plans across many files                    |
+| `vertical-slice-decomposer` | Long (~6350 tokens), decomposes into many slices                |
 | `feature-orchestrator`      | Orchestrator that chains several skills (made local 2026-12-12) |
 | `mission-control`           | Orchestrator that chains several skills (made local 2026-12-12) |
 
@@ -108,19 +108,20 @@ and you can override it.
 
 | Skill                       | Cost (tokens) | Raised from `small`?                            |
 | :-------------------------- | :------------ | :---------------------------------------------- |
-| `aristotle-maieutic-engine` | ~5500         | no, measured                                    |
-| `pr-automator`              | ~6650         | **yes (2026-12-12)**                            |
-| `solutioning-facilitator`   | ~3750         | **yes**                                         |
-| `design-system-review`      | ~3400         | **yes**                                         |
-| `ai-impact-baseline`        | ~3200         | **yes**                                         |
-| `weekly-leadership-report`  | ~2400         | **yes**                                         |
-| `show-it`                   | ~2400         | **yes**                                         |
-| `qa-handover-generator`     | ~2100         | **yes**                                         |
-| `planning-expert-quick`     | ~2000         | **yes**                                         |
-| `handover-prepare`          | ~1650         | no                                              |
-| `handover-resume`           | ~1500         | no                                              |
-| `project-resume`            | ~1700         | no                                              |
-| `show-it-deep`              | ~2650         | no (local since 2026-12-12; see the note below) |
+| `aristotle-maieutic-engine` | ~5700         | no, measured                                    |
+| `pr-automator`              | ~6850         | **yes (2026-12-12)**                            |
+| `solutioning-facilitator`   | ~4200         | **yes**                                         |
+| `design-system-review`      | ~4850         | **yes**                                         |
+| `ai-impact-baseline`        | ~3700         | **yes**                                         |
+| `weekly-leadership-report`  | ~2750         | **yes**                                         |
+| `show-it`                   | ~2800         | **yes**                                         |
+| `qa-handover-generator`     | ~2750         | **yes**                                         |
+| `planning-expert-quick`     | ~2450         | **yes**                                         |
+| `handover-prepare`          | ~1900         | no                                              |
+| `handover-resume`           | ~1800         | no                                              |
+| `project-resume`            | ~2050         | no                                              |
+| `show-it-deep`              | ~3150         | no (local since 2026-12-12; see the note below) |
+| `roadmap-delivery-forecast` | ~8100         | no (new 2026-12-21)                             |
 
 `show-it-deep` has a second requirement besides model size. It needs a shell,
 Node.js 18+ and `archify` installed separately, and it uses about 30,000 tokens
@@ -186,7 +187,7 @@ changes.
 | :------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Format                    | `skill=class` pairs separated by commas. Spaces and capitals in the class are fine. The skill is its `name` in the frontmatter.                                                                           |
 | Classes                   | `small`, `mid` or `large`. You can go up or down.                                                                                                                                                         |
-| Which skills              | The 47 skills in `.ai/skills`. The `pm-*` and `hr-*` skills are never filtered, so naming one is an error.                                                                                                |
+| Which skills              | The 48 skills in `.ai/skills`. The `pm-*` and `hr-*` skills are never filtered, so naming one is an error.                                                                                                |
 | Needs `LOCAL_MODEL_CLASS` | With `LOCAL_MODEL_CLASS` unset, nothing is filtered, so an override changes nothing.                                                                                                                      |
 | Mistakes are errors       | A bad pair, an unknown class or a skill name that does not exist makes `plan_pipeline` return `Error: LOCAL_SKILL_CLASS_OVERRIDES: ...` and no plan, until you fix the line. It is never ignored quietly. |
 | Restart                   | Restart your editor or terminal agent so the MCP server reads the new line.                                                                                                                               |

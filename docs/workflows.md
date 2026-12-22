@@ -2,7 +2,7 @@
 
 [← Back to the README](../README.md)
 
-There are 56 workflows available across three domains. `--ide claude-code`
+There are 57 workflows available across three domains. `--ide claude-code`
 installs all three by default (narrow it with `--domains`). The Cursor and
 Continue adapters still cover `.agents/workflows/` only, so for those clients
 the `pm-` and `hr-` suites must be copy-pasted or registered manually.
@@ -41,6 +41,7 @@ the `pm-` and `hr-` suites must be copy-pasted or registered manually.
 | **reflexion-loop-sub-pro**              | $20/mo tier loop with a single-pass cross-model plan check. No API keys.                    |
 | **regression-bug-fix**                  | Unified Feedback & Regression Fix                                                           |
 | **retro**                               | Propose-only retrospective on a finished run; you approve each item ([guide](retro.md))     |
+| **roadmap-delivery-forecast**           | A roadmap in, a range of delivery dates out: review document, stories, slices, forecast.    |
 | **security-audit**                      | Security Audit                                                                              |
 | **show-it**                             | Explain the codebase visually with diagrams, terminal mocks, and static visuals.            |
 | **show-it-deep**                        | Interactive, explorable diagrams via archify (installed separately). IDE only.              |
@@ -84,6 +85,10 @@ flowchart LR
 | `diff`           | the dev-team tiers, `regression-bug-fix`            | the review skills                        | the project's own tests                                       |
 | discovery record | the build step, in `discoveries.md` beside the plan | the plan, the slice-set, the story       | `check-discoveries` ([format](skills.md))                     |
 
+- With the optional PM pack, `pm-story-augmenter` also emits a story in the same
+  template and runs the same check on it.
+- `roadmap-delivery-forecast` also emits stories (`spec`) and slice-sets, with
+  the same checks, and its forecast as `evidence`.
 - A slice-set is tracker-neutral. Putting slices into a tracker is an optional
   step after the check: see [the ClickUp adapter](adapters/clickup.md).
 - A plan has the same four headings whichever skill wrote it, so a loop can
@@ -102,7 +107,7 @@ flowchart LR
 | **pm-newsletter-generator** | Generates an internal product update newsletter.             |
 | **pm-progress-translator**  | Translates dev progress to business value.                   |
 | **pm-risk-detector**        | Identifies potential risks in the roadmap.                   |
-| **pm-story-augmenter**      | Augments basic user stories with acceptance criteria.        |
+| **pm-story-augmenter**      | Writes an augmented story in the story template, checked.    |
 | **pm-task-specifier**       | Creates detailed technical specifications from requirements. |
 
 ## Human Resources (`.agents/hr-workflows/`)

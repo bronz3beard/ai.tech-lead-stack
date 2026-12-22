@@ -42,11 +42,11 @@ describe('discover_stack', () => {
     try {
       // npm --prefix runs the server in the toolbox; INIT_CWD is the caller.
       process.env.INIT_CWD = root;
-      expect(await summary(new CodebaseHandlers(async () => null))).toBe(
+      expect(await summary(new CodebaseHandlers(async () => []))).toBe(
         'Python 1 file (not scanned)'
       );
       process.env.INIT_CWD = os.tmpdir();
-      expect(await summary(new CodebaseHandlers(async () => root))).toBe(
+      expect(await summary(new CodebaseHandlers(async () => [root]))).toBe(
         'Python 1 file (not scanned)'
       );
     } finally {

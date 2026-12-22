@@ -30,6 +30,8 @@ export class Handlers {
   private codebaseHandlers: CodebaseHandlers;
   private inquiryHandlers: InquiryHandlers;
   private promptHandlers: PromptHandlers;
+  /** The MCP client's roots (set by index.ts); [] until then. */
+  private clientRoots: () => Promise<string[]> = async () => [];
 
   constructor(
     private fsService: FileSystemService,
@@ -53,8 +55,11 @@ export class Handlers {
       this.fsService,
       this.telemetry
     );
-    this.codebaseHandlers = new CodebaseHandlers(() =>
-      this.fsService.findProjectRoot(process.cwd())
+    // The code tools' folder: the MCP client's root first (setClientRoots),
+    // then INIT_CWD, then the nearest project above the working directory.
+    this.codebaseHandlers = new CodebaseHandlers(
+      () => this.clientRoots(),
+      () => this.fsService.findProjectRoot(process.cwd())
     );
     this.inquiryHandlers = new InquiryHandlers(this.telemetry);
     this.promptHandlers = new PromptHandlers(
@@ -88,6 +93,11 @@ export class Handlers {
   /** How `ask-user` guards ask the person in their editor (set by index.ts). */
   setAskUser(askUser: AskUser) {
     this.hookHandlers.setAskUser(askUser);
+  }
+
+  /** The MCP client's roots, which the code tools try first (set by index.ts). */
+  setClientRoots(roots: () => Promise<string[]>) {
+    this.clientRoots = roots;
   }
 
   async handleListSkills() {

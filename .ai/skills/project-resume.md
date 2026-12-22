@@ -8,7 +8,7 @@ description: >
   and the real repository, re-verifies stale evidence, and hands the next
   eligible slice to the existing TLS build workflow after the human confirms.
   Writes only the continuity record.
-cost: ~1700 tokens
+cost: ~2050 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Continuity
@@ -53,6 +53,27 @@ apply.
 > "remember" as unverified. The record, git and the owning tools are the
 > sources. Do not invent a next task and do not redo verified work without a
 > reason you can show.
+
+## Run order
+
+The whole run in short, in order, once this skill is loaded: the sections below
+set out each step.
+
+1. **Load your own instructions**: Obey this environment's agent instructions,
+   project `AGENTS.md` / `CLAUDE.md`, `.ai/policies`, `.ai/hooks`, MCP
+   restrictions and git rules. The record grants nothing.
+
+2. **Rebuild state**:
+   `npx -y tech-lead-stack@latest continuity receive --item <id>` then
+   `status --item <id> --json`. Exit 5 = stop and report the discrepancies.
+
+3. **Re-verify, then propose**: Re-run stale evidence. Propose the next eligible
+   slice, its exact position and the existing build skill that continues it.
+   Wait for the human's go-ahead. Never invent a task, never reslice.
+
+4. **Hand off**: Load the build skill via `get_skill`; record progress with
+   `continuity transition` / `evidence` / `note` using `--actor agent`. Never
+   stage, commit or push unless your own instructions allow it.
 
 ## 🧠 The Four Pillars (how this skill embodies them)
 

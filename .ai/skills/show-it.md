@@ -4,8 +4,8 @@ description: >
   Visual explainer for a codebase: answers "how does this work?" with a mermaid
   diagram, terminal mock, annotated screenshot, or tiny static HTML page instead
   of prose, choosing the cheapest visual that carries the idea. Never edits
-  source; may write only under .ai/output/visuals/.
-cost: ~2400 tokens
+  source; may write only under .tls/output/show-it/.
+cost: ~2800 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Discover & Define
@@ -40,18 +40,41 @@ are capped at a title, a caption of at most two sentences, and a one-line text
 alternative per visual. In read-only chat it returns inline visuals (mermaid,
 text mocks). In an IDE/MCP agent that can write files it may also produce a
 static HTML page or an annotated screenshot, but **only** under
-`.ai/output/visuals/`. It never implements, refactors, or edits source.
+`.tls/output/show-it/`. It never implements, refactors, or edits source.
 
 > [!CAUTION] **WRITE GUARDRAIL (capability-based, not name-based)** The only
 > permitted write effect is **creating new files under
-> `.ai/output/visuals/<YYYY-MM-DD>-<slug>/`**. The only permitted command is the
-> stack's screenshot tool (`visual-verifier`). Everything else is forbidden,
+> `.tls/output/show-it/<YYYY-MM-DD>-<slug>/`**. The only permitted command is
+> the stack's screenshot tool (`visual-verifier`). Everything else is forbidden,
 > whatever the tool is called: editing or deleting any other file, git
 > operations, package installs (including installing visual tools), and mutating
 > actions in apps or browsers. Before **every** tool call ask: _"Does this
 > change bytes or state anywhere other than a new file under
-> `.ai/output/visuals/`?"_ If **yes or unsure → don't.** Return an inline visual
-> instead.
+> `.tls/output/show-it/` or a missing `.tls/.gitignore`?"_ If **yes or unsure →
+> don't.** Return an inline visual instead. The folder is in the project's root
+> folder, never under `.ai`. If `.tls/.gitignore` is missing, create it holding
+> the one line `*`; never change the project's own `.gitignore`.
+
+## Run order
+
+The whole run in short, in order, once this skill is loaded. "This workflow" is
+this skill. "Phase 1: Environment Discovery" is the stack check of Phase 0
+below, and "its workflow" is this skill's own: the sections below set out each
+step. Elsewhere in this skill, "Phase 1" means "Phase 1: Contextual Analysis".
+
+> [!CAUTION] **CRITICAL: VISUAL-ONLY WORKFLOW & SKILL** This workflow never
+> edits, deletes, or refactors code, and never touches git or packages. The ONLY
+> permitted write is creating new files under `.tls/output/show-it/`. The ONLY
+> permitted command is the stack's screenshot tool (`visual-verifier`). The
+> agent answers with visuals (mermaid, terminal mocks, static HTML, annotated
+> screenshots), not prose.
+
+1. **Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an
+   earlier result); never infer the stack from files; if missing, say so and
+   stop.
+
+2. Follow its workflow to pick the cheapest visual format the current surface
+   can render, and deliver Title / Visual / Caption / Alt / Source.
 
 ## 🧠 The Four Pillars (how this skill embodies them)
 
@@ -136,7 +159,7 @@ elided output with `…`. Never fabricate flags the CLI does not have.
 **Static HTML contract:**
 
 - Single file `index.html`, ≤ 6 KB, written to
-  `.ai/output/visuals/<YYYY-MM-DD>-<slug>/`.
+  `.tls/output/show-it/<YYYY-MM-DD>-<slug>/`.
 - `<figure>` + `<figcaption>`; inline `<svg role="img">` with a `<title>`.
 - Inline `<style>` only; system font stack; `prefers-color-scheme` light and
   dark; text contrast ≥ 4.5:1.
@@ -146,7 +169,7 @@ elided output with `…`. Never fabricate flags the CLI does not have.
 **Annotated screenshot:**
 
 1. Run the stack's screenshot tool with the target URL and
-   `--out-dir .ai/output/visuals/<YYYY-MM-DD>-<slug>` (via
+   `--out-dir .tls/output/show-it/<YYYY-MM-DD>-<slug>` (via
    `./.ai/rtk-run run visual-verifier` in linked projects, or
    `node scripts/visual-verifier.mjs` in this repo). Read the JSON manifest on
    stdout.
@@ -172,7 +195,7 @@ Structure every answer as:
 | Excuse                                            | Correct response                                                                             |
 | :------------------------------------------------ | :------------------------------------------------------------------------------------------- |
 | "A paragraph would be clearer here."              | Pick the simplest visual. If prose truly wins, say so and suggest `ask`.                     |
-| "This diagram belongs in `docs/`."                | Write it under `.ai/output/visuals/` and give the path; the user moves it.                   |
+| "This diagram belongs in `docs/`."                | Write it under `.tls/output/show-it/` and give the path; the user moves it.                  |
 | "I'll install a diagram tool to do it better."    | Installs are forbidden. Name the tool and its install command; the user decides.             |
 | "One more node will make it complete."            | Over 15 nodes means split into overview + zoom-in visuals.                                   |
 | "I can infer this connection."                    | Draw only what you read. Mark anything unverified as dashed and label it `unverified`.       |
@@ -188,8 +211,8 @@ roughly 3-5x the token cost. Never install anything yourself.
 ## Operational Constraints
 
 1. **Visual-first:** words are limited to title, caption, alt, and source.
-2. **Write scope:** new files under `.ai/output/visuals/` only; never anything
-   else.
+2. **Write scope:** new files under `.tls/output/show-it/` only, and
+   `.tls/.gitignore` when it is missing; never anything else.
 3. **Diagnosis-first:** complete Phase 0 and Phase 1 before drawing.
 4. **Truthful:** every element traces to code you read.
 5. **Token efficiency:** choose the cheapest format that carries the idea.

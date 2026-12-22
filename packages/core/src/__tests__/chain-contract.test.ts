@@ -37,6 +37,10 @@ const FACILITATOR = 'solutioning-facilitator';
 const STORY_TEMPLATE = 'user-story-template';
 const STORY_CHECK = 'check-story';
 const PM_STORY_SKILLS = ['pm-story-augmenter', 'pm-task-specifier'];
+/** The one warning for given content that lacks a template section. */
+const MISSING_SECTION_WARNING =
+  'Warning: the input has no `<section>` section, which the story template requires. Review this output before you rely on it.';
+const SKILL_FOLDERS = ['skills', 'pm-skills', 'hr-skills'];
 /** The file that holds the discovery records, beside the plan. */
 const DISCOVERIES = 'discoveries.md';
 const RECORD_FIELDS = [
@@ -166,8 +170,92 @@ describe('chain contract', () => {
     });
   });
 
+  describe('pm-story-augmenter:', () => {
+    const file = path.join(REPO_ROOT, '.ai/pm-skills/pm-story-augmenter.md');
+    const body = () => flat(matter(fs.readFileSync(file, 'utf-8')).content);
+
+    it('writes the story in the template, with what the slicer checks', () => {
+      for (const term of [
+        `\`${STORY_TEMPLATE}\``,
+        '`get_skills`',
+        '`## Business rules`',
+        '`Example`',
+        '`## Open questions`',
+        '`## Acceptance criteria`',
+        '`AC<n>`',
+        '`## Dependencies`',
+        '`## Technical notes`',
+        '`## Design states`',
+        'every other heading',
+      ]) {
+        expect(body()).toContain(term);
+      }
+    });
+
+    it('checks the story, and warns about a missing section', () => {
+      expect(body()).toContain(`\`${STORY_CHECK}\``);
+      expect(body()).toContain('story not checked by the script');
+      expect(body()).toMatch(
+        /missing-section warning of `user-story-template`/
+      );
+    });
+
+    it('names only headings of the story template', () => {
+      const template = fs.readFileSync(
+        path.join(REPO_ROOT, '.ai', 'skills', `${STORY_TEMPLATE}.md`),
+        'utf-8'
+      );
+      const block = template.split('## Story template')[1].split('```')[1];
+      const headings = block.match(/^## .+$/gm) ?? [];
+      const named = body().match(/`## [^`]+`/g) ?? [];
+      expect(named.length).toBeGreaterThan(0);
+      for (const name of named) expect(headings).toContain(name.slice(1, -1));
+    });
+
+    it('hands a checked story to the slicer, an open question to the facilitator', () => {
+      expect(body()).toMatch(
+        /passes the check goes to `vertical-slice-decomposer`/
+      );
+      expect(body()).toMatch(/open question goes to `solutioning-facilitator`/);
+    });
+  });
+
+  describe('pm-task-specifier:', () => {
+    it('says which story sections its spec feeds', () => {
+      const text = readFlat('.ai', 'pm-skills', 'pm-task-specifier.md');
+      expect(text).toContain('`## Technical notes`');
+      expect(text).toContain('`## Dependencies`');
+    });
+  });
+
+  describe('story template:', () => {
+    it('defines the missing-section warning, and no other skill repeats it', () => {
+      const holders = SKILL_FOLDERS.flatMap((folder) =>
+        fs
+          .readdirSync(path.join(REPO_ROOT, '.ai', folder))
+          .filter((file) =>
+            readFlat('.ai', folder, file).includes(MISSING_SECTION_WARNING)
+          )
+          .map((file) => `${folder}/${file}`)
+      );
+      expect(holders).toEqual([`skills/${STORY_TEMPLATE}.md`]);
+    });
+
+    it('says the warning names a section by its heading', () => {
+      expect(readFlat('.ai', 'skills', `${STORY_TEMPLATE}.md`)).toContain(
+        "with the section's heading as the template writes it, for example `## Business rules`, in place of `<section>`"
+      );
+    });
+  });
+
   describe('slicer:', () => {
     const skill = () => readFlat('.ai', 'skills', `${SLICER}.md`);
+
+    it('prints the missing-section warning of the story template', () => {
+      expect(readSkill(SLICER).body).toMatch(
+        /missing-section warning of `user-story-template`/
+      );
+    });
 
     it('amends a slice for an accepted discovery record', () => {
       expect(skill()).toMatch(/accepted discovery record/i);

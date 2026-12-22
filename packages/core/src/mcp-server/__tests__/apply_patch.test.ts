@@ -3,6 +3,21 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 
 jest.mock('fs/promises');
+// The path guard reads the real file system (tested in
+// codebase-index.test.ts); here every path is inside the mocked project.
+jest.mock('../../lib/code-index/project', () => ({
+  ...jest.requireActual('../../lib/code-index/project'),
+  resolveProject: async (input: { clientRoots: () => Promise<string[]> }) => ({
+    root: (await input.clientRoots())[0],
+    source: 'client root',
+    unusedRoots: [],
+  }),
+  resolveWriteTarget: async (input: { root: string; filePath: string }) => {
+    const nodePath = jest.requireActual('path');
+    const full = nodePath.resolve(input.root, input.filePath);
+    return { full, rel: nodePath.relative(input.root, full) };
+  },
+}));
 
 describe('CodebaseHandlers.handleApplyPatch', () => {
   const originalCwd = process.cwd;
@@ -11,6 +26,10 @@ describe('CodebaseHandlers.handleApplyPatch', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     process.cwd = jest.fn().mockReturnValue(tmpDir);
+    // No hooks folder unless a test lists one.
+    (fs.readdir as jest.Mock).mockRejectedValue(
+      Object.assign(new Error('ENOENT'), { code: 'ENOENT' })
+    );
   });
 
   afterAll(() => {
@@ -18,7 +37,7 @@ describe('CodebaseHandlers.handleApplyPatch', () => {
   });
 
   it('successfully applies a patch to an existing file', async () => {
-    const handler = new CodebaseHandlers();
+    const handler = new CodebaseHandlers(async () => [tmpDir]);
     const filePath = 'src/test.ts';
     const fullPath = path.resolve(tmpDir, filePath);
 
@@ -41,7 +60,7 @@ describe('CodebaseHandlers.handleApplyPatch', () => {
   });
 
   it('creates a new file when file does not exist and search is empty', async () => {
-    const handler = new CodebaseHandlers();
+    const handler = new CodebaseHandlers(async () => [tmpDir]);
     const filePath = 'src/new-file.ts';
     const fullPath = path.resolve(tmpDir, filePath);
 
@@ -64,7 +83,7 @@ describe('CodebaseHandlers.handleApplyPatch', () => {
   });
 
   it('returns a structured error if search text is ambiguous (matches multiple times)', async () => {
-    const handler = new CodebaseHandlers();
+    const handler = new CodebaseHandlers(async () => [tmpDir]);
     const filePath = 'src/test.ts';
     const fullPath = path.resolve(tmpDir, filePath);
 
@@ -85,7 +104,7 @@ describe('CodebaseHandlers.handleApplyPatch', () => {
   });
 
   it('returns a structured error if search text is not found', async () => {
-    const handler = new CodebaseHandlers();
+    const handler = new CodebaseHandlers(async () => [tmpDir]);
     const filePath = 'src/test.ts';
     const fullPath = path.resolve(tmpDir, filePath);
 
@@ -106,7 +125,7 @@ describe('CodebaseHandlers.handleApplyPatch', () => {
   });
 
   it('triggers human-approval refusal payload for protected paths', async () => {
-    const handler = new CodebaseHandlers();
+    const handler = new CodebaseHandlers(async () => [tmpDir]);
     const filePath = 'infra/config.ts';
 
     // Mock hooks reading
@@ -164,7 +183,9 @@ describe('CodebaseHandlers.handleApplyPatch', () => {
       'infra/modules/db.tf',
     ])('refuses to patch protected path %s', async (filePath) => {
       mockGuard();
-      const result = await new CodebaseHandlers().handleApplyPatch({
+      const result = await new CodebaseHandlers(async () => [
+        tmpDir,
+      ]).handleApplyPatch({
         path: filePath,
         patch,
       });
@@ -179,7 +200,9 @@ describe('CodebaseHandlers.handleApplyPatch', () => {
       'docs/infra/x.md',
     ])('does not treat look-alike path %s as protected', async (filePath) => {
       mockGuard();
-      const result = await new CodebaseHandlers().handleApplyPatch({
+      const result = await new CodebaseHandlers(async () => [
+        tmpDir,
+      ]).handleApplyPatch({
         path: filePath,
         patch,
       });

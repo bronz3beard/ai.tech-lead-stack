@@ -22,6 +22,16 @@ for (const name of MAINTAINER) {
       );
   });
 
+  // AGENTS.md: every get_skills call supplies all four fields.
+  test(`the ${name} launcher asks for all four get_skills fields`, () => {
+    const launcher = read(`.ai/maintainer/workflows/${name}.md`);
+    for (const field of ['skillName', 'projectName', 'model', 'agent'])
+      assert.ok(
+        new RegExp(`^ *- ${field}: "`, 'm').test(launcher),
+        `the ${name} launcher does not ask for "${field}"`
+      );
+  });
+
   test(`${name} is not in the registry`, () => {
     const listed = surfaces.some((e) => [e.name, e.fetchName].includes(name));
     assert.ok(!listed, `registry contains ${name}`);

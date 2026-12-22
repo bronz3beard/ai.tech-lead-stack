@@ -5,7 +5,7 @@ description: >
   sources (blog posts, other agent stacks/plugins, papers, vendor docs), produce
   a Four-Pillars gap report grounded in OUR actual artifacts, and queue accepted
   ideas as GitHub issues + reflexion briefs — the self-improvement flywheel.
-cost: ~1150 tokens
+cost: ~1100 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Discover & Define
@@ -43,12 +43,12 @@ agent.
 
 > [!CAUTION] **RUNTIME MODE (DETERMINE FIRST — NON-NEGOTIABLE)**
 >
-> - **Read-only chat (`/chat`, the tech-lead-stack web app):** write/exec tools
->   are forbidden. Produce the full gap matrix, summary, and issue commands
->   inline. The user will manually copy these to execute.
-> - **IDE / MCP agent + e2b sandbox:** write/exec exist. You must write the
->   report file and execute the `gh` commands if `DEV_TEAM_AUTOFILE_ISSUES=1` is
->   set, otherwise just write the drafted `gh` commands to the inbox file.
+> - **Read-only chat:** write/exec tools are forbidden. Produce the full gap
+>   matrix, summary, and issue commands inline. The user will manually copy
+>   these to execute.
+> - **IDE / MCP agent:** write/exec exist. You must write the report file and
+>   execute the `gh` commands if `DEV_TEAM_AUTOFILE_ISSUES=1` is set, otherwise
+>   just write the drafted `gh` commands to the inbox file.
 
 ## 🎯 Verification Gates
 
@@ -58,7 +58,6 @@ agent.
 - **Skill Usage Enforcement (NON-NEGOTIABLE):**
   - **IDE / MCP-enabled Agent:** Call the `get_skills` tool (which may be
     prefixed as `mcp_tls_get_skills` or `tls_get_skills`).
-  - **Chat UI (/chat):** Call the internal `get_skills` tool.
 - **Target Files:** Read the `README.md` section on "Four Pillars" and the skill
   table.
 - **MANDATORY Guardrail:** Build the "our side" of the comparison from real

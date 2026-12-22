@@ -29,7 +29,7 @@ modes:
    - agent: "<YOUR_AGENT_NAME>"
 
 **SECURITY CLEARANCE: PM, DESIGNER, OR DEVELOPER INITIATION**
-This is the **only** workflow permitted to edit code directly from the Tech-Lead Stack Agent Chat. It must be executed with extreme caution and adhere strictly to branching and styling protocols.
+This workflow edits code, but only when an IDE/MCP agent runs it; a read-only chat gives the blueprint only. It must be executed with extreme caution and adhere strictly to branching and styling protocols.
 
 ## Objective
 To take natural language feature requirements from a PM and generate a "Technical UI Spec" consisting of functional, base-theme Shadcn/Radix components placed in the **correct location** for the target project's design system. This allows developers to immediately begin wiring up state and logic without waiting for pixel-perfect Figma designs.

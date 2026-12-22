@@ -5,7 +5,7 @@ description: >
   rules. The facilitator renders the story from it, the slicer checks a story
   against it, and the check-story script applies the rules.
 internal: true
-cost: ~900 tokens
+cost: ~1100 tokens
 modes: [read-only]
 surface: internal
 phase: specify
@@ -120,6 +120,24 @@ A story is complete when all ten hold. The check prints one finding per gap.
    backticks.
 10. Every heading of the template is present, in the template's order, and every
     section that rules 1 to 8 do not name holds content or `None`.
+
+## Missing-section warning
+
+A skill that is given a story, a roadmap or other content without a section of
+this template still does its work. It prints this sentence once for each missing
+section, with the section's heading as the template writes it, for example
+`## Business rules`, in place of `<section>`:
+
+<!-- slm-gate:verbatim-start -->
+
+```text
+Warning: the input has no `<section>` section, which the story template requires. Review this output before you rely on it.
+```
+
+<!-- slm-gate:verbatim-end -->
+
+This is the only wording. Other skills name this section; they do not repeat or
+reword the sentence.
 
 ## Check
 

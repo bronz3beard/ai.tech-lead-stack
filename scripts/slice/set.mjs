@@ -8,7 +8,7 @@
 import { tokenize } from './tokenize.mjs';
 import { acceptanceCriteria, acceptanceTests, sliceFacts } from './values.mjs';
 
-const SET_TITLE = /^# Slice set: (\S.*)$/;
+export const SET_TITLE = /^# Slice set: (\S.*)$/;
 /** The preamble's sections, in order. */
 const SECTIONS = [
   '## Requirement Inventory',

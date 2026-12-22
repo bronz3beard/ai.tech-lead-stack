@@ -795,16 +795,16 @@ if command -v rtk &> /dev/null; then
     (cd "$TARGET_DIR" && rtk init)
     
     echo "📡 Running Mission Control Pre-Flight..."
-    # A fresh project has no .ai/.mission-alignment.json yet, so this check is
+    # A fresh project has no .tls/mission-alignment.json yet, so this check is
     # expected to decline on a first install. Report it as informational —
     # surfacing it as a failure alarms every new user for a non-problem.
     if ! (cd "$TARGET_DIR" && bash "$SOURCE_DIR/scripts/rtk-run.sh" run mission-control); then
         echo "   - Pre-flight declined, which is the expected result on a first install:"
-        echo "     .ai/.mission-alignment.json is written by an agent the first time it"
+        echo "     .tls/mission-alignment.json is written by an agent the first time it"
         echo "     calls verify_mission_alignment, so it cannot exist yet. Nothing is"
         echo "     broken and no action is needed — it resolves itself on first agent use."
         record_warn "Mission Control pre-flight did not run" \
-            "a fresh project has no .ai/.mission-alignment.json yet — it is written by an agent on its first skill call, so this is expected on a new install and not an error" \
+            "a fresh project has no .tls/mission-alignment.json yet — it is written by an agent on its first skill call, so this is expected on a new install and not an error" \
             "nothing to do; it clears itself the first time an agent runs a stack skill in this project"
     fi
 else

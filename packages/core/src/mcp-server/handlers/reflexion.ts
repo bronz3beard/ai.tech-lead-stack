@@ -3,7 +3,19 @@ import {
   resumeReflexion,
   runReflexion,
 } from '../../lib/ai/reflexion/engine.js';
+import {
+  assertCostLimitUsable,
+  unknownCostNote,
+  estimatedCostNote,
+} from '../../lib/ai/reflexion/pricing.js';
+import {
+  allSessionsNote,
+  limitFlag,
+  limitReachedText,
+  toolBudget,
+} from '../../lib/ai/reflexion/limits.js';
 import { runnerFromEnv } from '../../lib/ai/reflexion/providers-env.js';
+import { AnswersSchema } from '../../lib/ai/reflexion/schema.js';
 import { FileStateStore } from '../../lib/ai/reflexion/state-store.js';
 import {
   assessTask,
@@ -12,6 +24,12 @@ import {
 } from '../../lib/ai/tier-policy.js';
 import { reflexionStepTelemetry } from '../../lib/ai/reflexion/step-telemetry.js';
 import { mcpEventClient } from '../event-client.js';
+
+/** What reflexion_resume takes: the run id is its own argument, and a directive needs no decisions. */
+const ResumeAnswersSchema = AnswersSchema.extend({
+  runId: AnswersSchema.shape.runId.optional(),
+  decisions: AnswersSchema.shape.decisions.default([]),
+});
 
 export class ReflexionHandlers {
   /**
@@ -26,10 +44,19 @@ export class ReflexionHandlers {
 
   async handleReflexionResume(args: Record<string, any>) {
     try {
-      const { runId, stateDir, answers } = args;
-      if (!runId || !answers) {
+      const { runId, stateDir } = args;
+      if (!runId || !args.answers) {
         throw new Error('runId and answers are required');
       }
+      const given = ResumeAnswersSchema.safeParse(args.answers);
+      if (!given.success) {
+        const [issue] = given.error.issues;
+        throw new Error(
+          `answers must be an object such as { "decisions": [{ "id": "q1", "answer": "yes" }] } or { "directive": "approve" }. ${issue.path.join('.') || 'answers'}: ${issue.message}`
+        );
+      }
+      // The call's run id wins over one in the answers.
+      const answers = { ...given.data, runId };
 
       const outDir = stateDir || '.reflexion-out';
       const stateStore = new FileStateStore(outDir);
@@ -67,6 +94,10 @@ export class ReflexionHandlers {
 
       const finalPass =
         result.stopReason === 'passed' || result.stopReason === 'user-approve';
+      // A session that stopped before its first call has no verdict of its own.
+      const verdict = result.limitReachedBefore
+        ? limitReachedText(result.limitReachedBefore, 'tool')
+        : `Verdict: ${result.verdict}`;
 
       return {
         content: [
@@ -74,7 +105,7 @@ export class ReflexionHandlers {
             type: 'text',
             text:
               `Run ID: ${result.runId}\n` +
-              `Verdict: ${result.verdict}\n` +
+              `${verdict}\n` +
               (result.interview?.questions.length
                 ? '\nQuestions waiting:\n' +
                   JSON.stringify(result.interview.questions, null, 2) +
@@ -119,6 +150,12 @@ export class ReflexionHandlers {
         extra = `\nRun is finished. Final verdict: ${state.stopReason}. \nTo get the final IDE Prompt, you can call reflexion_resume with { directive: "approve" } or read the state file directly.`;
       }
 
+      const notes = [
+        allSessionsNote(state.usage),
+        unknownCostNote(state.usage),
+      ];
+      notes.push(estimatedCostNote(state.usage));
+      const costNote = notes.filter(Boolean).join('\n');
       const score =
         state.critiques.length > 0
           ? state.critiques[state.critiques.length - 1].score
@@ -128,7 +165,7 @@ export class ReflexionHandlers {
         content: [
           {
             type: 'text',
-            text: `Run ID: ${state.runId}\nPhase: ${state.phase}\nRevision: ${state.revision}\nLast Score: ${score}${extra}`,
+            text: `Run ID: ${state.runId}\nPhase: ${state.phase}\nRevision: ${state.revision}\nLast Score: ${score}${costNote ? `\n${costNote}` : ''}${extra}`,
           },
         ],
       };
@@ -150,14 +187,25 @@ export class ReflexionHandlers {
     const stack = args.stack ?? '';
     const mode = args.mode || 'interview';
     const tier = args.tier as Tier | undefined;
-    const budget =
-      tier === 'local'
-        ? {
-            maxTotalTokens: args.budget?.maxTotalTokens,
-            maxWallClockMs:
-              Number(process.env.REFLEXION_MAX_WALLCLOCK_MS) || undefined,
-          }
-        : args.budget;
+    // A limit that cannot be read is an error, before any call or save.
+    let budget: ReturnType<typeof toolBudget>;
+    try {
+      const asked = toolBudget(args.budget);
+      const wallClock = process.env.REFLEXION_MAX_WALLCLOCK_MS?.trim();
+      budget =
+        tier === 'local'
+          ? {
+              maxTotalTokens: asked.maxTotalTokens,
+              maxWallClockMs: limitFlag(
+                'REFLEXION_MAX_WALLCLOCK_MS',
+                wallClock || undefined
+              ),
+            }
+          : asked;
+    } catch (e) {
+      const text = `Error: ${(e as Error).message}`;
+      return { content: [{ type: 'text', text }], isError: true };
+    }
 
     if (tier && tier !== 'byo') {
       const sizeScore = args.sizeScore ?? 0;
@@ -188,6 +236,8 @@ export class ReflexionHandlers {
 
     try {
       const runner = runnerFromEnv();
+      // Checked here too: the run below is not awaited, so its error is not returned.
+      assertCostLimitUsable({ ...budget, costLimitFrom: 'tool' }, runner);
       const projectName =
         typeof args.projectName === 'string' ? args.projectName : undefined;
       const stateStore = new FileStateStore('.reflexion-out');

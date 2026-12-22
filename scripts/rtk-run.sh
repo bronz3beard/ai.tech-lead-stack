@@ -24,7 +24,9 @@ STACK_PKG="$SCRIPT_DIR/../package.json"
 
 # --- Compliance Check (Phase 0 Verification) ---
 # Enforce mission alignment before allowing tool execution to ensure telemetry integrity.
-CHECK_FILE=".ai/.mission-alignment.json"
+# It is the project's own: in a linked project .ai is a link into the toolbox
+# clone, which every linked project shares.
+CHECK_FILE=".tls/mission-alignment.json"
 # Listing tools and reading help run no tool, so they work before alignment.
 NEEDS_ALIGNMENT=true
 case "$1 ${2:-}" in
@@ -122,15 +124,17 @@ if [[ "$1" == "run" ]]; then
     # Execution Phase
     echo "🚀 Executing RTK tool: $TOOL_NAME"
     
-    # Argument handling: Pass everything after the tool name
-    TOOL_ARGS="${@:3}"
-    
+    # Argument handling: everything after the tool name reaches the tool as the
+    # positional parameters, so the shell reads only the tool's own command. An
+    # argument with spaces, quotes, brackets, `$`, `*` or `;` stays one argument.
+    shift 2
+
     # Optimization: Use 'eval' for simple 'cat' commands to avoid subshell overhead,
     # otherwise use 'rtk sh -c' to benefit from rtk's token-saving output compression.
     if [[ "$CMD" == cat* ]]; then
-        eval "$CMD $TOOL_ARGS"
+        eval "$CMD \"\$@\""
     else
-        rtk sh -c "$CMD $TOOL_ARGS"
+        rtk sh -c "$CMD \"\$@\"" rtk-run "$@"
     fi
 
 # --- Command: rtk list ---

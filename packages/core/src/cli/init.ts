@@ -27,6 +27,8 @@ import {
   SETTINGS_TEMPLATE,
   SETTING_QUESTIONS,
   assignedNames,
+  folderIsFile,
+  folderIsFileSaid,
   withSettings,
 } from './settings-file.js';
 
@@ -127,7 +129,17 @@ async function applyChange(change: EditorChange): Promise<void> {
 }
 
 async function askSettings(prompt: ReturnType<typeof createPrompt>) {
-  const text = fs.readFileSync(SETTINGS_FILE, 'utf8');
+  let text: string;
+  try {
+    text = fs.readFileSync(SETTINGS_FILE, 'utf8');
+  } catch (err) {
+    // A file that is there but cannot be read (a folder, no permission): the
+    // answers could not be saved, so none is asked for. Never a stack trace.
+    console.log(
+      `  ✗ Settings file: ${SETTINGS_FILE} could not be read (${why(err)}). The optional extras are skipped. Make it a plain file you can read, or remove it, then run init again.`
+    );
+    return;
+  }
   const already = assignedNames(text);
   const answers: Record<string, string> = {};
   for (const q of SETTING_QUESTIONS) {
@@ -172,9 +184,47 @@ function cloneEntry(): string | null {
     : null;
 }
 
-function createSettingsFile() {
-  fs.mkdirSync(path.dirname(SETTINGS_FILE), { recursive: true, mode: 0o700 });
-  fs.writeFileSync(SETTINGS_FILE, SETTINGS_TEMPLATE, { mode: 0o600 });
+/** An error's code, or its message when it has none. */
+const why = (err: unknown) =>
+  (err as NodeJS.ErrnoException).code ?? (err as Error).message;
+
+/**
+ * What is at the settings path: nothing ('missing'), a link into a folder that
+ * is not there ('blocked': nothing to read, nowhere to write), or something
+ * ('there'). existsSync is false for a link to itself (ELOOP) too, and writing
+ * there would end in a stack trace.
+ */
+function settingsFileState(): 'missing' | 'blocked' | 'there' {
+  try {
+    fs.statSync(SETTINGS_FILE);
+    return 'there';
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code !== 'ENOENT' && code !== 'ENOTDIR') return 'there';
+  }
+  try {
+    const target = path.resolve(
+      path.dirname(SETTINGS_FILE),
+      fs.readlinkSync(SETTINGS_FILE)
+    );
+    return fs.existsSync(path.dirname(target)) ? 'missing' : 'blocked';
+  } catch {
+    return 'missing'; // not a link
+  }
+}
+
+function createSettingsFile(): boolean {
+  try {
+    fs.mkdirSync(path.dirname(SETTINGS_FILE), { recursive: true, mode: 0o700 });
+    fs.writeFileSync(SETTINGS_FILE, SETTINGS_TEMPLATE, { mode: 0o600 });
+    console.log(`  ✓ Settings file: ${SETTINGS_FILE}`);
+    return true;
+  } catch (err) {
+    console.log(
+      `  ✗ Settings file: ${SETTINGS_FILE} could not be created (${why(err)}). Make ${path.dirname(SETTINGS_FILE)} writable, or fix the link, then run init again.`
+    );
+    return false;
+  }
 }
 
 export async function runInit({
@@ -189,6 +239,11 @@ export async function runInit({
     console.error(
       'On Windows, run this inside WSL: https://learn.microsoft.com/windows/wsl/install'
     );
+    return 1;
+  }
+  const fileFolder = folderIsFile(SETTINGS_FILE);
+  if (fileFolder) {
+    console.error(folderIsFileSaid(fileFolder, 'init'));
     return 1;
   }
 
@@ -212,7 +267,8 @@ export async function runInit({
     server,
     fromClone: clone !== null,
   });
-  const needsSettingsFile = !fs.existsSync(SETTINGS_FILE);
+  const settingsState = settingsFileState();
+  const needsSettingsFile = settingsState === 'missing';
   const toApply = changes.filter((c) => c.action !== 'keep');
   const manifest = readManifest();
   const { steps, notes } = planSurfaces({
@@ -234,6 +290,10 @@ export async function runInit({
   if (needsSettingsFile)
     console.log(
       `  • Create your settings file: ${SETTINGS_FILE} (private to you)`
+    );
+  if (settingsState === 'blocked')
+    console.log(
+      `  · Settings file: ${SETTINGS_FILE} is a link into a folder that does not exist. Create that folder, or remove the link, then run init again.`
     );
   for (const note of notes) console.log(`  · ${note}`);
 
@@ -303,11 +363,11 @@ export async function runInit({
     } finally {
       await lock?.release();
     }
-    if (needsSettingsFile) {
-      createSettingsFile();
-      console.log(`  ✓ Settings file: ${SETTINGS_FILE}`);
-    }
-    if (prompt) {
+    // The optional extras are saved to the file: asked only when it is there.
+    const settingsThere =
+      settingsState === 'there' || (needsSettingsFile && createSettingsFile());
+    if (!settingsThere) failed += 1;
+    if (prompt && settingsThere) {
       console.log(
         '\nOptional extras. Press Enter to skip any of them; you can add them to the settings file later.'
       );

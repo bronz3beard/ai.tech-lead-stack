@@ -13,8 +13,8 @@ const script = fileURLToPath(new URL('../rtk-run.sh', import.meta.url));
 const project = (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-skill-tools-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  fs.mkdirSync(path.join(dir, '.ai'));
-  fs.writeFileSync(path.join(dir, '.ai', '.mission-alignment.json'), '{}\n');
+  fs.mkdirSync(path.join(dir, '.tls'));
+  fs.writeFileSync(path.join(dir, '.tls', 'mission-alignment.json'), '{}\n');
   const tools = {
     plain: 'echo plain-ran',
     described: { skill: 'skill-one', description: 'Does one thing' },

@@ -5,7 +5,7 @@ description: >
   High-integrity pre-flight diagnostic to verify environment, tools, and skill
   dependencies.
 capabilities: [filesystem_access, rtk_execution, shell_access]
-cost: ~867 tokens
+cost: ~1050 tokens
 modes: [read-only, write, mcp]
 surface: internal
 kind: orchestrator
@@ -37,18 +37,29 @@ verifies the governance phase in an IDE/MCP agent.
 > pillars: **G-Stack Ethos**, **MinimumCD**, **Agent Skills**, and **Modern Web
 > Guidance**.
 
+## Run order
+
+The whole run in short, in order, once this skill is loaded. "Phase 1:
+Environment Discovery" is the stack check of Gate 2 below, and "its workflow" is
+this skill's own: the sections below set out each step.
+
+1. **Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an
+   earlier result); never infer the stack from files; if missing, say so and
+   stop.
+
+2. Follow its workflow to perform a pre-flight diagnostic of the environment and
+   tools.
+
 ## 🎯 Verification Gates
 
 ### Gate 1: Mission Alignment (The Key)
 
-- **Positive (GO):** Found `.ai/.mission-alignment.json` file with a valid
-  timestamp and agent signature.
+- **Positive (GO):** Found `.tls/mission-alignment.json` in the project with a
+  valid timestamp and agent signature.
 - **Negative (ABORT):** Missing or expired alignment token.
 - **Action:** MANDATORY call to MCP tool `verify_mission_alignment`. Block all
   `rtk` CLI tools until resolved (`rtk-run.sh` refuses `run <tool>`; `list` and
   help still work).
-
-### Gate 2: Environment Readiness
 
 ### Gate 2: Tech-Stack Discovery (Ecosystem Detection)
 
@@ -83,16 +94,19 @@ and "unlock" the RTK CLI tools.
 Use the MCP tool `list_skills` to verify that all core skill modules are
 present. DO NOT use `ls` or `view_file` for discovery.
 
-### 2. Environment Integrity (The ID)
+### 3. Environment Integrity (The ID)
 
 - **Environment Verification**: Check for `.env` or required secrets.
 - **Auth Status**: Run `gh auth status` or equivalent for the project's VCS.
+- **Negative (ABORT):** Missing `.env` variables or auth failures.
+- **Action:** Immediately halt processes and print the exact bash command the
+  user needs to run to fix it.
 
-### 3. Execution Layer (The Hands)
+### 4. Execution Layer (The Hands)
 
 - **RTK Check**: Run `rtk run list` and verify the mapping for core scripts.
 
-### 4. Dependency Audit (The Vitals)
+### 5. Dependency Audit (The Vitals)
 
 - **Runtime**: Verify the primary runtime version (Node, Python, .NET, etc.).
 - **Tools**: Check if required CLI tools (Playwright, Git, etc.) are installed.

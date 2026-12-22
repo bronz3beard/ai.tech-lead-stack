@@ -46,6 +46,11 @@ by themselves: each time the server starts on a new release, it updates them
 To remove it all: `npx -y tech-lead-stack@latest uninstall` shows what it would
 remove, and `--apply` removes it. Your settings file and RTK are kept.
 
+The toolbox keeps your settings file and install record in the folder
+`~/.tech-lead-stack`. If a file has that name, `init` and `uninstall` stop and
+say so, and `doctor` reports it: move or rename that file, then run the command
+again.
+
 ## Connect it by hand
 
 ### Claude Code

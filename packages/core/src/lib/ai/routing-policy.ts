@@ -1,4 +1,5 @@
 import { catalogEntry, providerOf } from './model-registry';
+import type { KeySlot, VendorSlot } from './model-resolver';
 
 /**
  * Define ordered ladders for model escalation (cost/capability order).
@@ -16,6 +17,11 @@ const LADDERS: Record<string, string[]> = {
   jules: ['gemini-3.1-pro-preview-customtools'],
   openai: ['gpt-6.1-sol'],
 };
+
+/** The known models on one API key, cheapest first; none for a key with no ladder. */
+export function ladderForSlot(slot: KeySlot | VendorSlot): string[] {
+  return LADDERS[slot] ?? [];
+}
 
 /**
  * Returns the next model up the ladder for the current model's key slot,

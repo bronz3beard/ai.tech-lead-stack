@@ -43,13 +43,23 @@ export function versionAtLeast(a, b) {
  * a fixed `../package.json` is only right for one of those layouts.
  */
 export async function packageVersion(from = import.meta.url) {
+  return (await findPackage(from)).version;
+}
+
+/** The folder of that package.json: the root of this package. */
+export async function packageRoot(from = import.meta.url) {
+  return (await findPackage(from)).dir;
+}
+
+async function findPackage(from) {
   let dir = path.dirname(fileURLToPath(from));
   for (;;) {
     try {
       const pkg = JSON.parse(
         await fs.readFile(path.join(dir, 'package.json'), 'utf8')
       );
-      if (PACKAGE_NAMES.has(pkg.name) && pkg.version) return pkg.version;
+      if (PACKAGE_NAMES.has(pkg.name) && pkg.version)
+        return { dir, version: pkg.version };
     } catch {
       // No package.json here, or not readable: keep walking up.
     }

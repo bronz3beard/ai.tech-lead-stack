@@ -1,14 +1,17 @@
 /** `validate-findings <findings.json> [...]`, run by `scripts/validate-findings.sh`.
  * Exit 0 all valid, 1 a file is invalid, 2 no arguments. Imports only node:fs,
- * node:path and the schema: no model, network or child process. */
+ * node:path, the schema and the output folder's name: no model, network or
+ * child process. */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { findingsFileSchema } from '../src/lib/findings/audit-finding-schema';
+import { TLS_OUTPUT } from '../src/lib/tls-output';
 
-/** `.ai/output/<skill>/<date>/findings.json` names the skill that wrote it. */
-const LOCATION =
-  /(?:^|\/)\.ai\/output\/([^/]+)\/\d{4}-\d{2}-\d{2}\/findings\.json$/;
+/** `.tls/output/<skill>/<date>/findings.json` names the skill that wrote it. */
+const LOCATION = new RegExp(
+  `(?:^|/)${TLS_OUTPUT.replaceAll('.', '\\.')}/([^/]+)/\\d{4}-\\d{2}-\\d{2}/findings\\.json$`
+);
 
 /** The problems in one file, or the number of findings when it is valid. */
 function check(file: string): string[] | number {
