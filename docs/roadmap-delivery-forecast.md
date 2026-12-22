@@ -306,7 +306,8 @@ the hand-over file from the export and shows you the file before it uses it.
 
 The tool matches column names without regard to letter case: `Assignees` is
 `assignees`. A column that it does not read but that looks like a known one,
-such as `Assignee` or `Start Date`, is named in a line under `Source:`.
+such as `Assignee`, `Start Date` or `Task Name`, is named in a line under
+`Source:`.
 
 ```csv
 id,title,type,done,assignees,started

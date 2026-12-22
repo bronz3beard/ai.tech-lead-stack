@@ -5,14 +5,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { COLUMNS, parseHandOver, parseItems } from '../forecast/items.mjs';
+import { COLUMNS, parseHandOver } from '../forecast/items.mjs';
 
+const parseItems = (input) => parseHandOver(input).items;
 const csv = (text, more) => parseItems({ text, format: 'csv', ...more });
 const json = (value, more) =>
   parseItems({ text: JSON.stringify(value), format: 'json', ...more });
 const day = (text) => Date.parse(`${text}T00:00:00Z`);
 
-describe('parseItems: the hand-over of finished items', () => {
+describe('parseHandOver: the hand-over of finished items', () => {
   it('opens a quote only at the start of a field', () => {
     const [item] = csv('title,done\n"","2026-10-05"\r\n');
     assert.deepStrictEqual([item.title, item.done], ['', day('2026-10-05')]);
@@ -106,11 +107,12 @@ describe('parseItems: the hand-over of finished items', () => {
       parseHandOver({ text, format: 'csv', ...more }).notes;
     assert.deepStrictEqual(
       notes(
-        'Assignee,Start Date,done,Points,Status\nana,2026-10-01,2026-10-05,3,x\n'
+        'Assignee,Start Date,done,Points,Status,Task Name\nana,2026-10-01,2026-10-05,3,x,a\n'
       ),
       [
         'The column "Assignee" is not read: it looks like "assignees". Rename it if it holds that.',
         'The column "Start Date" is not read: it looks like "started". Rename it if it holds that.',
+        'The column "Task Name" is not read: it looks like "title". Rename it if it holds that.',
       ]
     );
     assert.deepStrictEqual(

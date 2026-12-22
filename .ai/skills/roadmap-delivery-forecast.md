@@ -246,8 +246,8 @@ out, before using it.
 
 The tool matches column names without regard to letter case: `Assignees` is
 `assignees`. A column it does not read but that looks like a known one, such as
-`Assignee` or `Start Date`, is named in a line under `Source:`. Rename it when
-it holds that data, and run again.
+`Assignee`, `Start Date` or `Task Name`, is named in a line under `Source:`.
+Rename it when it holds that data, and run again.
 
 Where the done date is on a board:
 

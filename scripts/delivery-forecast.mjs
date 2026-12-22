@@ -164,6 +164,9 @@ export const ESTABLISHED =
 export const OURS = `Our own construction: the slowest-period baseline, the pace ratio and its range, the comparability thresholds, and the three-date method under ${MIN_WEEKS_TO_SIMULATE} weeks.`;
 const ASSUMPTIONS = [
   'The coming weeks look like the past weeks: the same team, on the same kind of work.',
+];
+// How the dates are worked out: said only when there are dates.
+const DATE_ASSUMPTIONS = [
   'One item of scope is as much work as one finished item in the history.',
   'The features are finished in roadmap order, one after the other.',
   'The scope of each feature is drawn evenly between its low and its high.',
@@ -468,9 +471,11 @@ export function report(input) {
     ? `Finished items a week: low ${v.low}, typical ${v.typical}, high ${v.high}.\n${RATES_MEANING}`
     : NO_VELOCITY;
   const dates = dateLines({ weekly, features, start, seed });
-  // Where the dates draw from is said only when there are dates.
+  // How the dates are worked out and where they draw from is said only when
+  // there are dates.
   const drawn = dates.includes('### Dates')
     ? [
+        ...DATE_ASSUMPTIONS,
         `The dates draw from all ${weekly.length} weeks` +
           (span
             ? `, ${span.from} to ${span.to}, not only the current window.`

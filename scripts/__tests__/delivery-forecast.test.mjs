@@ -264,6 +264,9 @@ describe('report: the fixed sentences, word for word', () => {
     ]) {
       assert.ok(!output.includes('### Dates'), `${why}: dates printed`);
       assert.ok(!output.includes('The dates draw'), `${why}: ${output}`);
+      for (const about of ['One item of scope', 'roadmap order', 'evenly'])
+        assert.ok(!output.includes(about), `${why}: ${about}: ${output}`);
+      assert.ok(output.includes('- The coming weeks look like'), output);
     }
   });
 

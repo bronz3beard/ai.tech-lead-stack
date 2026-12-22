@@ -18,6 +18,8 @@ const LOOKS_LIKE = {
   start: 'started',
   done: 'done',
   title: 'title',
+  // ClickUp exports the title as "Task Name".
+  name: 'title',
   type: 'type',
 };
 const lower = (name) => name.trim().toLowerCase();
@@ -122,14 +124,12 @@ function dateMs(text) {
 const text = (value) => String(value ?? '').trim();
 
 /**
- * The finished items of a hand-over file: `{ id, title, type, started, done,
- * assignees }`, with `started` and `done` in milliseconds (`started` may be
- * null). `format` is `csv` or `json`; `doneColumn` names the column of the
- * done date when a tracker export calls it something else.
+ * `{ items, notes }`: the finished items of a hand-over file, `{ id, title,
+ * type, started, done, assignees }` with `started` and `done` in milliseconds
+ * (`started` may be null), and the look-alike notes. `format` is `csv` or
+ * `json`; `doneColumn` names the column of the done date when a tracker export
+ * calls it something else.
  */
-export const parseItems = (input) => parseHandOver(input).items;
-
-/** `{ items, notes }`: the items of `parseItems`, and the look-alike notes. */
 export function parseHandOver({ text: content, format, doneColumn = 'done' }) {
   if (format !== 'csv' && format !== 'json')
     throw new Error('the hand-over file must end in .csv or .json');
