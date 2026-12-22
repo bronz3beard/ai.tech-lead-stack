@@ -32,9 +32,10 @@ routing).
   issue runner the command reads the workflow's settings only. The toolbox
   folder is the clone the program runs from, or the folder
   `TECH_LEAD_STACK_ROOT` names; never the folder you start it in, and never
-  `REPO_ROOT`. Your project's `.env` belongs to your app and is never read as
-  settings, even in a project linked with `install.sh --link`. When no toolbox
-  folder is found, the program says so once on stderr and reads only the
+  `REPO_ROOT`. A toolbox installed as a package in a project's `node_modules`
+  has no toolbox folder. Your project's `.env` belongs to your app and is never
+  read as settings, even in a project linked with `install.sh --link`. When no
+  toolbox folder is found, the program says so once on stderr and reads only the
   environment and `~/.tech-lead-stack/.env`.
 - **Any other vendor, local runs only.** For a vendor with an OpenAI-compatible
   API, write the model as `vendor/model`, for example

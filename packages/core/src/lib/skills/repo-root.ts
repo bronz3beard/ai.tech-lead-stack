@@ -58,7 +58,8 @@ export function findRepoRoot(startDir?: string): string {
 /**
  * The toolbox folder whose .env holds settings: `TECH_LEAD_STACK_ROOT` when it
  * exists, else the nearest root at or above `moduleDir` (the calling module's
- * own folder), else null. Never the working directory and never `REPO_ROOT`:
+ * own folder) and below any `node_modules`, else null. Never the working
+ * directory and never `REPO_ROOT`:
  * an editor starts the toolbox inside the user's project, and a project linked
  * by install.sh looks like a toolbox folder. Async: the MCP server runs it at
  * start.
@@ -74,7 +75,9 @@ export async function findToolboxRoot(
     );
   if (named && (await there(named))) return path.resolve(named);
   for (let dir = path.resolve(moduleDir); ; dir = path.dirname(dir)) {
-    if (dir === path.parse(dir).root) return null;
+    // Installed as a package: what is above node_modules is the project.
+    if (dir === path.parse(dir).root || path.basename(dir) === 'node_modules')
+      return null;
     const markers = await Promise.all([
       there(path.join(dir, '.ai', 'skills')),
       there(path.join(dir, '.agents', 'workflows')),
