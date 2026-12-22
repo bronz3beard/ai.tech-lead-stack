@@ -1303,10 +1303,6 @@
     }
   },
   "notYetMoved": {
-    "accessibility-audit": [
-      "**Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop.",
-      "Follow its workflow to perform a deep accessibility audit and generate `A11Y_AUDIT.md`."
-    ],
     "ai-impact-baseline": [
       "[!CAUTION] **READ-ONLY ON THE REPOSITORY** This workflow never edits, deletes or refactors code, and never changes git state (no fetch, pull, checkout or push). The ONLY permitted writes are the collector's outputs under `.ai/output/ai-impact/`. The ONLY permitted commands are the collector (`ai-impact-baseline`), read-only `git` and `gh api` reads.",
       "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)",
@@ -1338,27 +1334,10 @@
       "**Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop.",
       "Follow its workflow to provide architectural insights and manually implementable snippets. **CRITICAL: This workflow is strictly READ-ONLY. The agent is forbidden from updating or altering code in any way.**"
     ],
-    "audit-tech-debt": [
-      "**Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop.",
-      "Follow its workflow to perform a structural health scan and identify ROI-prioritized cleanup tasks."
-    ],
     "changelog": [
       "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)",
       "**Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop.",
       "Follow its workflow to transform git history into semantic release notes."
-    ],
-    "clean-code-audit": [
-      "**Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop.",
-      "Follow its workflow to audit architecture and recommend SOLID improvements."
-    ],
-    "code-review": [
-      "**Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop.",
-      "Follow its workflow to run a high-density logic and quality audit on the branch.",
-      "**MANDATORY FOR AUDITORS**: When performing an automated audit, you MUST:",
-      "Create a new branch named `audit/<original-branch>`.",
-      "Commit your findings and any suggested fixes to this new branch.",
-      "Create a Pull Request targeting the original branch.",
-      "Assign the person who triggered the audit as the primary reviewer."
     ],
     "design-requirements-to-architecture": [
       "**Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop.",
@@ -1442,17 +1421,9 @@
       "**Gate 4: ClickUp Delivery**: Render the ENTIRE document through the shared module `scripts/clickup-format.ts` — never hand-roll ClickUp markdown. Tables via `renderTable(table, mode, target)`: `mode` defaults to `'pipe'` (native ClickUp Doc/task tables) and auto-falls back to `'list'` when a table exceeds the destination column limit (8 for docs, 4 for task descriptions); pass `target` `'doc'` or `'task'` to match where it will be created. When the ClickUp MCP is connected AND a destination (space/folder/list/doc id + title) is provided, create the handover via `clickup_create_document` / `clickup_create_document_page` and confirm headings/table/checkboxes/code render correctly. Otherwise write the rendered content to `.ai/output/qa-handovers/<feature>-handover.md`. Never create in ClickUp without an explicit destination.",
       "**Telemetry**: Pass overrides `{ teamRole: \"qa\", actorType: \"AGENT\", loopRunId: \"<MISSION_ID>\" }` on MCP skill calls."
     ],
-    "regression-bug-fix": [
-      "**Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop.",
-      "Follow its unified workflow to resolve regressions with high-integrity verification."
-    ],
     "retro": [
       "[!CAUTION] **READ-ONLY ON THE REPOSITORY** This workflow never edits, deletes or refactors code, and never changes git state. The ONLY permitted writes are the digest, pass files and the proposals file under `.dev-team/retro/`. Only the human's own terminal gate writes `.dev-team/inbox.md`. Only a human starts this workflow.",
       "**Phase 1–3: Digest, passes, assemble**: Follow the `retro` skill: run the digest, follow the `mode:` it prints, run one tool-free pass per category in `full` mode only, and assemble at most 5 proposals."
-    ],
-    "security-audit": [
-      "**Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop.",
-      "Follow its workflow to scan for malicious patterns and potential ecosystem vulnerabilities."
     ],
     "show-it-deep": [
       "[!CAUTION] **CRITICAL: VISUAL-ONLY WORKFLOW & SKILL** This workflow never edits, deletes, or refactors code, and never touches git or packages. The ONLY permitted write is creating new files under `.ai/output/visuals/`. The ONLY permitted commands are the skill's archify guard check, `node -v`, and archify's `doctor`, `guide`, and `finalize` (the last three prefixed with `ARCHIFY_UPDATE_CHECK_DISABLED=1`). The agent never installs or updates archify. If archify or a shell is missing, it STOPS immediately and explains why, with a link to https://github.com/tt-a1i/archify.",
@@ -1473,10 +1444,6 @@
     "strategy-target-evaluation": [
       "**Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop.",
       "Follow its workflow to validate market positioning and roadmap prioritization."
-    ],
-    "verify-changes": [
-      "**Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop.",
-      "Follow its workflow to capture before/after screenshots and upload evidence of ecosystem parity."
     ],
     "weekly-leadership-report": [
       "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)",

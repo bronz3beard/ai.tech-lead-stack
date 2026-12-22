@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-21T11:41:56.239Z",
+  "generatedAt": "2026-12-21T11:50:31.725Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -16,7 +16,7 @@
       "consumes": ["diff"],
       "emits": ["review-report"],
       "surface": "public",
-      "cost": "~1000 tokens"
+      "cost": "~1150 tokens"
     },
     {
       "name": "ai-impact-baseline",
@@ -96,7 +96,7 @@
       "consumes": ["plan"],
       "emits": ["diff"],
       "surface": "public",
-      "cost": "~1350 tokens"
+      "cost": "~1500 tokens"
     },
     {
       "name": "code-review-checklist",
@@ -112,7 +112,7 @@
       "consumes": ["diff"],
       "emits": ["review-report"],
       "surface": "public",
-      "cost": "~1000 tokens"
+      "cost": "~1300 tokens"
     },
     {
       "name": "codebase-onboarding-intelligence",
@@ -543,7 +543,7 @@
       "consumes": ["plan"],
       "emits": ["diff"],
       "surface": "public",
-      "cost": "~950 tokens"
+      "cost": "~1050 tokens"
     },
     {
       "name": "retro",
@@ -575,7 +575,7 @@
       "consumes": ["diff"],
       "emits": ["review-report"],
       "surface": "public",
-      "cost": "~900 tokens"
+      "cost": "~1050 tokens"
     },
     {
       "name": "show-it",
@@ -655,7 +655,7 @@
       "consumes": [],
       "emits": [],
       "surface": "public",
-      "cost": "~1150 tokens"
+      "cost": "~1300 tokens"
     },
     {
       "name": "ui-spec-generator",
@@ -735,7 +735,7 @@
       "consumes": [],
       "emits": [],
       "surface": "public",
-      "cost": "~1450 tokens"
+      "cost": "~1600 tokens"
     },
     {
       "name": "weekly-leadership-report",

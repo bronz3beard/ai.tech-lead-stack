@@ -3,7 +3,7 @@ name: code-review-checklist
 description: >
   Lightweight Pre-Commit Review Checklist. Focuses on Spec Compliance and Rapid
   Verification before GitHub submission.
-cost: ~1000 tokens
+cost: ~1300 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Review & Verify
@@ -42,6 +42,25 @@ verifies the audit phase in an IDE/MCP agent.
 > **Methodology Alignment**: This skill strictly adheres to the four core
 > pillars: **G-Stack Ethos**, **MinimumCD**, **Agent Skills**, and **Modern Web
 > Guidance**.
+
+## Run order
+
+The whole run in short, in order, once this skill is loaded. "Phase 1:
+Environment Discovery" is the stack check of Phase 0 below, and "its workflow"
+is this skill's own: the sections below set out each step.
+
+1. **Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an
+   earlier result); never infer the stack from files; if missing, say so and
+   stop.
+
+2. Follow its workflow to run a high-density logic and quality audit on the
+   branch.
+
+3. **MANDATORY FOR AUDITORS**: When performing an automated audit, you MUST:
+   - Create a new branch named `audit/<original-branch>`.
+   - Commit your findings and any suggested fixes to this new branch.
+   - Create a Pull Request targeting the original branch.
+   - Assign the person who triggered the audit as the primary reviewer.
 
 ## 📋 Quality Gates
 

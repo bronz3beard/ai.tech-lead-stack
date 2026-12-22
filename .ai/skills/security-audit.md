@@ -3,7 +3,7 @@ name: security-audit
 description: >
   Cross-platform security scanner for AI Agent configurations to detect malware,
   prompt injection, and exfiltration.
-cost: ~900 tokens
+cost: ~1050 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Review & Verify
@@ -36,6 +36,19 @@ policies:
 
 Produces a verifiable security blueprint in read-only chat, and executes +
 verifies the audit phase in an IDE/MCP agent.
+
+## Run order
+
+The whole run in short, in order, once this skill is loaded. "Phase 1:
+Environment Discovery" is the stack check of Phase 0 below, and "its workflow"
+is this skill's own: the sections below set out each step.
+
+1. **Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an
+   earlier result); never infer the stack from files; if missing, say so and
+   stop.
+
+2. Follow its workflow to scan for malicious patterns and potential ecosystem
+   vulnerabilities.
 
 ## 🎯 Verification Gates
 

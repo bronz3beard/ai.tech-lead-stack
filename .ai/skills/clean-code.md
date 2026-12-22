@@ -3,7 +3,7 @@ name: clean-code
 description: >
   High-density architectural auditor. Enforces SOLID as the primary structural
   framework and pragmatic standards (KISS, DRY, YAGNI) for implementation.
-cost: ~1350 tokens
+cost: ~1500 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Review & Verify
@@ -47,6 +47,18 @@ verifies the implement phase in an IDE/MCP agent.
 > **Methodology Alignment**: This skill strictly adheres to the four core
 > pillars: **G-Stack Ethos**, **MinimumCD**, **Agent Skills**, and **Modern Web
 > Guidance**.
+
+## Run order
+
+The whole run in short, in order, once this skill is loaded. "Phase 1:
+Environment Discovery" is the stack check of Phase 0 below, and "its workflow"
+is this skill's own: the sections below set out each step.
+
+1. **Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an
+   earlier result); never infer the stack from files; if missing, say so and
+   stop.
+
+2. Follow its workflow to audit architecture and recommend SOLID improvements.
 
 ## 🎯 Verification Gates (SOLID Framework)
 

@@ -3,7 +3,7 @@ name: visual-verifier
 description: >
   Performs smoke testing, captures media evidence, and compares renders against
   the Figma design source for any web environment.
-cost: ~1450 tokens
+cost: ~1600 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Design & UI
@@ -36,6 +36,19 @@ verifies the verification phase in an IDE/MCP agent.
 **Persistence & Quality Mindset**: There is no reward for completion. The reward
 comes from persistence on resolving the issue to an extremely high standard and
 also by results and consistent iteration on a task.
+
+## Run order
+
+The whole run in short, in order, once this skill is loaded. "Phase 1:
+Environment Discovery" is the stack check of Phase 0 below, and "its workflow"
+is this skill's own: the sections below set out each step.
+
+1. **Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an
+   earlier result); never infer the stack from files; if missing, say so and
+   stop.
+
+2. Follow its workflow to capture before/after screenshots and upload evidence
+   of ecosystem parity.
 
 ## 🎯 Verification Gates
 
