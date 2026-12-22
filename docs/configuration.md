@@ -26,8 +26,10 @@ routing).
   places, and the first place that names a setting wins: the environment they
   are started in (for the server, the `env` block of its entry in your editor's
   MCP settings), then the `.env` of the toolbox folder, then
-  `~/.tech-lead-stack/.env`. In the GitHub issue runner the command reads the
-  workflow's settings only.
+  `~/.tech-lead-stack/.env`. The environment always wins: a file never replaces
+  a setting that is there, also not one set to an empty value, and
+  `DOTENV_OVERRIDE` and `DOTENV_CONFIG_OVERRIDE` are not read. In the GitHub
+  issue runner the command reads the workflow's settings only.
 - **Any other vendor, local runs only.** For a vendor with an OpenAI-compatible
   API, write the model as `vendor/model`, for example
   `MODEL_PLANNER="mistral/mistral-large-latest"`. The vendor name in capitals

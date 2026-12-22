@@ -52,7 +52,8 @@ if unset):
   `MODEL_PLANNER`) to the workflow's `env` block. The only way out is a model
   with a price: set that setting to one of the models the log lists, or remove
   it. See [Its cost](tiers.md) for which models have a price.
-- `REFLEXION_MAX_REVISIONS` (Default: `3`)
+- `REFLEXION_MAX_REVISIONS` (Default: `3`): a whole number from 0 to 10. Any
+  other value stops the command with an error.
 - `REFLEXION_AUTHORIZED_ACTORS` (comma-separated GitHub logins that may start
   the runner besides owners, members and collaborators; default: `bronz3beard`)
 
@@ -84,15 +85,17 @@ if unset):
   `REFLEXION_MAX_COST_USD` that is not a number above 0, a limit that was
   reached, and any other error of the command. The runner tells the command that
   the limit is its own (it sets `REFLEXION_COST_LIMIT_FROM=runner` for the
-  command), so the reason never says to remove the limit: it says that the limit
-  cannot be removed here, where to raise it, and that every model of the run
-  must have a price. The comment also says where the setting lives in this
-  runner and links the Actions log. Before the reason is posted, the runner cuts
-  out of it each value of 6 characters or more of an environment variable whose
-  name ends in `_KEY`, `_TOKEN`, `_SECRET` or `_PASSWORD`, in any letter case. A
-  secret under another name, or a shorter one, is not cut out. A reason longer
-  than 6000 characters is cut there, and the comment says so. If the comment
-  cannot be posted, the run still fails and the reason is in the Actions log.
+  command; this setting is internal to the runner, so do not set it yourself:
+  the command then reads no settings file), so the reason never says to remove
+  the limit: it says that the limit cannot be removed here, where to raise it,
+  and that every model of the run must have a price. The comment also says where
+  the setting lives in this runner and links the Actions log. Before the reason
+  is posted, the runner cuts out of it each value of 6 characters or more of an
+  environment variable whose name ends in `_KEY`, `_TOKEN`, `_SECRET` or
+  `_PASSWORD`, in any letter case. A secret under another name, or a shorter
+  one, is not cut out. A reason longer than 6000 characters is cut there, and
+  the comment says so. If the comment cannot be posted, the run still fails and
+  the reason is in the Actions log.
 - **You stop a run:** an answer with `directive: stop` ends the run. The runner
   posts a status comment that says so; the job does not fail.
 - **Cap Reached:** a run stops with a comment when its cost limit is reached,

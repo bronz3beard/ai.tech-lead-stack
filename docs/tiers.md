@@ -136,14 +136,18 @@ OpenAI-compatible API, written as `vendor/model`. How to set one up is in
   to that before every limit check. The command's summary and `reflexion_status`
   show that total (`Spent over all sessions of this run: …`); the other cost
   lines are about the last session. A run saved by an older version has no such
-  record: its count starts at 0 on the first resume. A resume that finds the
-  limit reached already makes no model call: in place of the scores and the
-  verdict, the command's summary and `reflexion_resume` say what the run spent
-  of which limit, and how to go on. A time limit (`--max-wallclock-ms`) is
-  different: it is per session, and each resume starts its clock at 0. Without a
-  limit the run goes ahead, and its result, its saved state, the command's
-  summary and `reflexion_status` all name the models whose cost is unknown.
-  Their tokens are still counted.
+  record: its count starts at 0 on the first resume. The same holds for a run
+  that gets its first cost or token limit on a resume: what the sessions before
+  spent was not recorded and is not counted. Two resumes of the same run at the
+  same time each start from the same saved total, and the one that saves last
+  wins, so its total leaves out the other's spending: resume a run once at a
+  time. A resume that finds the limit reached already makes no model call: in
+  place of the scores and the verdict, the command's summary and
+  `reflexion_resume` say what the run spent of which limit, and how to go on. A
+  time limit (`--max-wallclock-ms`) is different: it is per session, and each
+  resume starts its clock at 0. Without a limit the run goes ahead, and its
+  result, its saved state, the command's summary and `reflexion_status` all name
+  the models whose cost is unknown. Their tokens are still counted.
 
 **Spare models.** When a model's API fails outright (a bad key, no quota left,
 an outage), the loop tries once more with a spare model and marks the run as
