@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-21T15:18:32.332Z",
+  "generatedAt": "2026-12-21T15:20:30.497Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -126,7 +126,7 @@
       "fetchName": "code-review-checklist",
       "skill": "code-review-checklist",
       "cost": "~1300 tokens",
-      "costTokens": 1316,
+      "costTokens": 1372,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Pre-PR Quality Gatekeeper Code Review",

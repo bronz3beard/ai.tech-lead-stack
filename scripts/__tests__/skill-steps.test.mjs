@@ -130,3 +130,20 @@ test('pr-automator runs the code review when runCodeReview is set', () => {
   );
   assert.match(skill, /suggests: \[[^\]]*code-review-checklist/);
 });
+
+// An agent in a local checkout never stages, commits or pushes: the step for
+// automated auditors must say whom it is for, in the skill and its launcher.
+test('code-review scopes its auditor step to an autonomous agent', () => {
+  const scope =
+    'Only for an autonomous agent that works on its own new branch. An agent in a local checkout only reviews and reports: it never stages, commits, pushes or opens a pull request. If unsure which you are, do not commit.';
+  for (const file of [
+    '.ai/skills/code-review-checklist.md',
+    '.agents/workflows/code-review.md',
+  ]) {
+    const text = fs
+      .readFileSync(path.join(root, file), 'utf8')
+      .replace(/\s+/g, ' ');
+    const at = text.indexOf('**MANDATORY FOR AUDITORS**: ' + scope);
+    assert.notStrictEqual(at, -1, `${file} does not scope the auditor step`);
+  }
+});
