@@ -5,7 +5,7 @@ description: >
   diagram, terminal mock, annotated screenshot, or tiny static HTML page instead
   of prose, choosing the cheapest visual that carries the idea. Never edits
   source; may write only under .tls/output/show-it/.
-cost: ~2750 tokens
+cost: ~2800 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Discover & Define

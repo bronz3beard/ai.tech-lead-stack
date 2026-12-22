@@ -95,7 +95,7 @@ frontmatter says `small`.
 | Skill                       | Why this high                                                   |
 | :-------------------------- | :-------------------------------------------------------------- |
 | `planning-expert`           | Long (~7100 tokens), plans across many files                    |
-| `vertical-slice-decomposer` | Long (~6250 tokens), decomposes into many slices                |
+| `vertical-slice-decomposer` | Long (~6350 tokens), decomposes into many slices                |
 | `feature-orchestrator`      | Orchestrator that chains several skills (made local 2026-12-12) |
 | `mission-control`           | Orchestrator that chains several skills (made local 2026-12-12) |
 
@@ -113,13 +113,13 @@ and you can override it.
 | `solutioning-facilitator`   | ~4200         | **yes**                                         |
 | `design-system-review`      | ~4850         | **yes**                                         |
 | `ai-impact-baseline`        | ~3700         | **yes**                                         |
-| `weekly-leadership-report`  | ~2700         | **yes**                                         |
-| `show-it`                   | ~2750         | **yes**                                         |
+| `weekly-leadership-report`  | ~2750         | **yes**                                         |
+| `show-it`                   | ~2800         | **yes**                                         |
 | `qa-handover-generator`     | ~2750         | **yes**                                         |
 | `planning-expert-quick`     | ~2450         | **yes**                                         |
 | `handover-prepare`          | ~1900         | no                                              |
 | `handover-resume`           | ~1800         | no                                              |
-| `project-resume`            | ~2000         | no                                              |
+| `project-resume`            | ~2050         | no                                              |
 | `show-it-deep`              | ~3150         | no (local since 2026-12-12; see the note below) |
 | `roadmap-delivery-forecast` | ~8100         | no (new 2026-12-21)                             |
 

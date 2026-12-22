@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-21T22:06:25.349Z",
+  "generatedAt": "2026-12-21T22:08:10.886Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -144,7 +144,7 @@
       "consumes": ["review-report"],
       "emits": ["release"],
       "surface": "public",
-      "cost": "~1100 tokens"
+      "cost": "~1150 tokens"
     },
     {
       "name": "design-system-review",
@@ -413,7 +413,7 @@
       "consumes": ["intent-brief"],
       "emits": ["intent-brief"],
       "surface": "public",
-      "cost": "~1300 tokens"
+      "cost": "~1350 tokens"
     },
     {
       "name": "project-resume",
@@ -430,7 +430,7 @@
       "consumes": ["plan", "evidence"],
       "emits": [],
       "surface": "public",
-      "cost": "~2000 tokens"
+      "cost": "~2050 tokens"
     },
     {
       "name": "project-status",
@@ -479,7 +479,7 @@
       "consumes": ["spec", "slice-set"],
       "emits": ["plan"],
       "surface": "public",
-      "cost": "~2100 tokens"
+      "cost": "~2150 tokens"
     },
     {
       "name": "reflexion-loop-local",
@@ -495,7 +495,7 @@
       "consumes": ["spec", "slice-set"],
       "emits": ["plan"],
       "surface": "public",
-      "cost": "~400 tokens"
+      "cost": "~450 tokens"
     },
     {
       "name": "reflexion-loop-sub-max",
@@ -527,7 +527,7 @@
       "consumes": ["spec", "slice-set"],
       "emits": ["plan"],
       "surface": "public",
-      "cost": "~2650 tokens"
+      "cost": "~2700 tokens"
     },
     {
       "name": "regression-bug-fix",
@@ -543,7 +543,7 @@
       "consumes": ["plan"],
       "emits": ["diff"],
       "surface": "public",
-      "cost": "~1050 tokens"
+      "cost": "~1100 tokens"
     },
     {
       "name": "retro",
@@ -559,7 +559,7 @@
       "consumes": ["evidence"],
       "emits": [],
       "surface": "public",
-      "cost": "~1600 tokens"
+      "cost": "~1650 tokens"
     },
     {
       "name": "roadmap-delivery-forecast",
@@ -590,7 +590,7 @@
       "consumes": ["diff"],
       "emits": ["review-report"],
       "surface": "public",
-      "cost": "~1050 tokens"
+      "cost": "~1100 tokens"
     },
     {
       "name": "show-it",
@@ -606,7 +606,7 @@
       "consumes": ["intent-brief"],
       "emits": ["intent-brief"],
       "surface": "public",
-      "cost": "~2750 tokens"
+      "cost": "~2800 tokens"
     },
     {
       "name": "show-it-deep",
@@ -654,7 +654,7 @@
       "consumes": [],
       "emits": [],
       "surface": "public",
-      "cost": "~1750 tokens"
+      "cost": "~1800 tokens"
     },
     {
       "name": "technical-debt-auditor",
@@ -718,7 +718,7 @@
       "consumes": ["spec"],
       "emits": ["slice-set"],
       "surface": "public",
-      "cost": "~6250 tokens"
+      "cost": "~6350 tokens"
     },
     {
       "name": "vertical-slice-template",
@@ -766,7 +766,7 @@
       "consumes": ["review-report"],
       "emits": ["release"],
       "surface": "public",
-      "cost": "~2700 tokens"
+      "cost": "~2750 tokens"
     }
   ],
   "edges": [

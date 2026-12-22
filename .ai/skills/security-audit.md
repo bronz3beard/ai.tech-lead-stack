@@ -3,7 +3,7 @@ name: security-audit
 description: >
   Cross-platform security scanner for AI Agent configurations to detect malware,
   prompt injection, and exfiltration.
-cost: ~1050 tokens
+cost: ~1100 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Review & Verify

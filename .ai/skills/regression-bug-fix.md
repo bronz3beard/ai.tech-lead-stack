@@ -3,7 +3,7 @@ name: regression-bug-fix
 description: >
   Unified Remediation Engine for resolving Design Review (DR), QA, and
   Regression feedback.
-cost: ~1050 tokens
+cost: ~1100 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Build & Fix

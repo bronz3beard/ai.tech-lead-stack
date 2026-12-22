@@ -11,7 +11,7 @@ description: >
   run, checks them against the repo's own merged history via the
   `slice-baseline` tool. Built for greenfield and (primarily) brownfield
   features under Trunk-Based Development.
-cost: ~6250 tokens
+cost: ~6350 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Plan & Harden

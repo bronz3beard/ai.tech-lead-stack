@@ -8,7 +8,7 @@ description: >
   and the real repository, re-verifies stale evidence, and hands the next
   eligible slice to the existing TLS build workflow after the human confirms.
   Writes only the continuity record.
-cost: ~2000 tokens
+cost: ~2050 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Continuity

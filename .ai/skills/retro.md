@@ -6,7 +6,7 @@ description: >
   evidence-linked changes to the agent environment, preferring a check over a
   rule. Propose-only: the human approves each item in their own terminal and
   approved items become issue drafts. Nothing else is stored.
-cost: ~1600 tokens
+cost: ~1650 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Maintain & Improve

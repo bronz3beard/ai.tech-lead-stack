@@ -4,7 +4,7 @@ description: >
   High-density product strategy and roadmap auditor. Use to validate market
   positioning, feature prioritization, and GTM strategy against business
   objectives.
-cost: ~1300 tokens
+cost: ~1350 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Discover & Define
