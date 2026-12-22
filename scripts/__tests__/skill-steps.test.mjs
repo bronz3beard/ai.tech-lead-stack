@@ -154,6 +154,23 @@ test('pr-automator runs the code review when runCodeReview is set', () => {
   assert.match(skill, /suggests: \[[^\]]*code-review-checklist/);
 });
 
+// Asking after a failed review gate is a stop too: one list names every stop.
+test('pr-automator has one list of hard stops, with the review stop', () => {
+  const skill = fs
+    .readFileSync(path.join(root, '.ai/skills/pr-automator.md'), 'utf8')
+    .replace(/\s+/g, ' ');
+  const headings = skill.match(/## 🛑 Hard stops/gi) ?? [];
+  assert.strictEqual(headings.length, 1, 'pr-automator has two stop lists');
+  const stops = skill.split('## 🛑 Hard stops')[1].split('Nothing else')[0];
+  assert.ok(
+    stops.includes(
+      '4. **`runCodeReview` is `true` and a gate of `code-review-checklist` failed.** Show the findings and ask whether to create the draft PR, then act on the answer.'
+    ),
+    stops
+  );
+  assert.ok(skill.includes('are the four items in [Hard stops]'));
+});
+
 // An agent in a local checkout never stages, commits or pushes: the step for
 // automated auditors must say whom it is for, in the skill and its launcher.
 test('code-review scopes its auditor step to an autonomous agent', () => {

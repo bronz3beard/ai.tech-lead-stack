@@ -109,7 +109,7 @@ and you can override it.
 | Skill                       | Cost (tokens) | Raised from `small`?                            |
 | :-------------------------- | :------------ | :---------------------------------------------- |
 | `aristotle-maieutic-engine` | ~5700         | no, measured                                    |
-| `pr-automator`              | ~6750         | **yes (2026-12-12)**                            |
+| `pr-automator`              | ~6850         | **yes (2026-12-12)**                            |
 | `solutioning-facilitator`   | ~4200         | **yes**                                         |
 | `design-system-review`      | ~4800         | **yes**                                         |
 | `ai-impact-baseline`        | ~3650         | **yes**                                         |

@@ -9,7 +9,7 @@ description:
   template, automatically applies repository labels, and creates the draft PR
   via the gh CLI. It pushes an unpushed branch only when the project's rules
   allow an agent to push.
-cost: ~6750 tokens
+cost: ~6850 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Ship & Communicate
@@ -62,7 +62,7 @@ review" when satisfied. So opening the draft takes nothing away from the user;
 it just does the mechanical work and leaves them the final decision. The edit
 step the user cares about happens on the draft PR, not on a local file.
 
-**The only reasons to stop before the PR exists** are the three items in
+**The only reasons to stop before the PR exists** are the four items in
 [Hard stops](#-hard-stops--the-only-reasons-not-to-create-the-pr). Everything
 else that goes wrong is a
 [recoverable error](#-recoverable-errors--fix-and-retry-never-hand-off) that you
@@ -214,6 +214,9 @@ and give the user the one command they need. Otherwise, proceed to creation.
    not silently open a live PR — that notifies reviewers unexpectedly. Ask the
    user whether to open a normal (non-draft) PR instead, then act on their
    answer.
+4. **`runCodeReview` is `true` and a gate of `code-review-checklist` failed.**
+   Show the findings and ask whether to create the draft PR, then act on the
+   answer.
 
 Nothing else qualifies. In particular, a normal `gh` error (bad label, assignee
 rejected, missing flag) is **not** a hard stop — see below.
@@ -275,21 +278,8 @@ Do **not** convert the error into a "here's the command, you run it" handoff.
 
 ---
 
-## 🛑 Hard Stops — The ONLY Reasons Not to Create the PR
-
-If and only if one of these is true, pause, explain the blocker, and provide the
-remediation step:
-
-1. **`gh` is not authenticated:** `gh auth status` fails completely. Instruct
-   the user to authenticate via `gh auth login`.
-2. **Repository explicitly rejects draft PRs:** Draft mode is disabled on the
-   repository or GitHub organization. Ask the user if they want a live PR
-   instead.
-
-_Note on unpushed branches:_ If the local feature branch is not on origin, push
-it only when the project's rules allow an agent to push; otherwise stop, ask the
-user to push it, then continue. The command is
-`git push -u origin <HEAD_BRANCH>`.
+The only stops are the
+[Hard stops](#-hard-stops--the-only-reasons-not-to-create-the-pr) above.
 
 ---
 

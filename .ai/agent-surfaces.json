@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-21T20:45:34.478Z",
+  "generatedAt": "2026-12-21T20:49:25.231Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -686,8 +686,8 @@
       "name": "pr-automator",
       "fetchName": "pr-automator",
       "skill": "pr-automator",
-      "cost": "~6750 tokens",
-      "costTokens": 6965,
+      "cost": "~6850 tokens",
+      "costTokens": 6856,
       "domain": "eng",
       "domainKey": "eng",
       "description": "PR Automator (with Mandatory Dynamic Template Adherence, Commit History Review, Label Matching, & Draft Mode)",
