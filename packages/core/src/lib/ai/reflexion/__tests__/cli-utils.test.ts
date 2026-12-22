@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import {
   costLimitFrom,
+  limitFlag,
   parseYamlAnswers,
   formatInterviewMd,
 } from '../../../../../scripts/reflexion-loop-utils';
@@ -17,11 +18,32 @@ describe('the cost limit of a run of the command', () => {
       undefined,
     ],
     ['none when nothing is set', { env: ' ' }, undefined],
+    ['a plain decimal', { flag: '0.5' }, 0.5],
   ])('is %s', (_, from, limit) => {
     expect(costLimitFrom(from)).toBe(limit);
   });
 
-  it.each(['abc', '0', '-1', 'Infinity'])(
+  it.each(['abc', '0', '-1', '', ' ', '0x10', '1e3', 'Infinity', '--auto'])(
+    'refuses --max-cost-usd "%s" with a clear error',
+    (flag) => {
+      expect(() => costLimitFrom({ flag, env: '3' })).toThrow(
+        `--max-cost-usd must be a number above 0, for example 3. It is "${flag}". Fix it, or leave it out to run without that limit.`
+      );
+    }
+  );
+
+  it.each([
+    ['--max-tokens', 'abc', 'for example 200000. It is "abc".'],
+    ['--max-tokens', '1.5', 'must be a whole number above 0'],
+    ['--max-wallclock-ms', '0x10', 'for example 600000. It is "0x10".'],
+  ])('refuses %s %s too', (name, value, text) => {
+    expect(() => limitFlag(name, value)).toThrow(`${name} must be a`);
+    expect(() => limitFlag(name, value)).toThrow(text);
+    expect(limitFlag(name, '5000')).toBe(5000);
+    expect(limitFlag(name, undefined)).toBeUndefined();
+  });
+
+  it.each(['abc', '0', '-1', 'Infinity', '0x10', '1e3'])(
     'refuses REFLEXION_MAX_COST_USD=%s with a clear error',
     (env) => {
       expect(() => costLimitFrom({ env })).toThrow(

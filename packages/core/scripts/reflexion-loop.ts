@@ -32,6 +32,7 @@ import { assessTask, enforceTier, type Tier } from '../src/lib/ai/tier-policy';
 import { stackContext } from '../src/lib/stack/context';
 import {
   costLimitFrom,
+  limitFlag,
   formatInterviewMd,
   parseYamlAnswers,
 } from './reflexion-loop-utils';
@@ -43,6 +44,11 @@ function arg(flag: string): string | undefined {
 
 function hasFlag(flag: string): boolean {
   return process.argv.includes(flag);
+}
+
+/** A limit flag's text; '' when the flag is there with nothing after it. */
+function limitArg(flag: string): string | undefined {
+  return hasFlag(flag) ? (arg(flag) ?? '') : undefined;
 }
 
 /** Hand-rolled SVG line chart — zero dependencies, renders anywhere. */
@@ -117,21 +123,21 @@ async function main(): Promise<number> {
   const passThreshold = Number(arg('--threshold') || 8);
   const tier = arg('--tier') as Tier | undefined;
   const maxCostUsd = costLimitFrom({
-    flag: arg('--max-cost-usd'),
+    flag: limitArg('--max-cost-usd'),
     env: process.env.REFLEXION_MAX_COST_USD,
     tier,
   });
-  const maxTokens = arg('--max-tokens')
-    ? Number(arg('--max-tokens'))
-    : undefined;
-  const maxWallClockMs = arg('--max-wallclock-ms')
-    ? Number(arg('--max-wallclock-ms'))
+  const maxTokens = limitFlag('--max-tokens', limitArg('--max-tokens'));
+  const maxWallClockMs = hasFlag('--max-wallclock-ms')
+    ? limitFlag('--max-wallclock-ms', limitArg('--max-wallclock-ms'))
     : tier === 'local' && process.env.REFLEXION_MAX_WALLCLOCK_MS
       ? Number(process.env.REFLEXION_MAX_WALLCLOCK_MS)
       : undefined;
   const budget = {
     maxCostUsd,
-    costLimitFrom: arg('--max-cost-usd') ? ('flag' as const) : ('env' as const),
+    costLimitFrom: hasFlag('--max-cost-usd')
+      ? ('flag' as const)
+      : ('env' as const),
     maxTotalTokens: maxTokens,
     maxWallClockMs,
   };
