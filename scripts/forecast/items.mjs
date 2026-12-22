@@ -161,10 +161,13 @@ export function parseHandOver({ text: content, format, doneColumn = 'done' }) {
     const done = date('done', doneKey);
     const started = text(record.started) ? date('started', 'started') : null;
     if (started !== null && started > done) throw fail('started is after done');
-    // A JSON id may be a number or null; anything else that is not text would
-    // be "[object Object]".
+    // A JSON id may be a whole number or null; anything else that is not text
+    // would be "[object Object]", and a fraction or a number too large to
+    // keep exact is no id two items could not share.
     const idType = record.id === null ? 'undefined' : typeof record.id;
     if (!['string', 'number', 'undefined'].includes(idType))
+      throw fail('id is not text');
+    if (idType === 'number' && !Number.isSafeInteger(record.id))
       throw fail('id is not text');
     const id = text(record.id);
     if (id && ids.has(id)) throw fail(`id "${id}" is used twice`);

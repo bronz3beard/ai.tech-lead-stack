@@ -309,9 +309,10 @@ One row per finished item, as `.csv` or as `.json` (a list of objects).
 | `assignees` | no      | who did it: `;` between names in CSV, a list in JSON; needed for a pace |
 
 A date is `YYYY-MM-DD`, or an ISO date and time with its zone. In JSON, `id` is
-text or a number, and `title` and every name in `assignees` are text; the tool
-refuses anything else. Only finished items go in. When your export calls the
-done date something else, pass `--done-column <name>`.
+text or a whole number (up to 9007199254740991), and `title` and every name in
+`assignees` are text; the tool refuses anything else. Only finished items go in.
+When your export calls the done date something else, pass
+`--done-column <name>`.
 
 An export of a tracker is not this format. It has its own column names, and
 dates such as "Monday, June 1st 2026", which the tool refuses. The agent writes
