@@ -451,9 +451,16 @@ export function report(input) {
   const rates = v
     ? `Finished items a week: low ${v.low}, typical ${v.typical}, high ${v.high}.\n${RATES_MEANING}`
     : NO_VELOCITY;
-  const drawn =
-    `The dates draw from all ${weekly.length} weeks` +
-    (span ? `, ${span.from} to ${span.to}, not only the current window.` : '.');
+  const dates = dateLines({ weekly, features, start, seed });
+  // Where the dates draw from is said only when there are dates.
+  const drawn = dates.includes('### Dates')
+    ? [
+        `The dates draw from all ${weekly.length} weeks` +
+          (span
+            ? `, ${span.from} to ${span.to}, not only the current window.`
+            : '.'),
+      ]
+    : [];
   return [
     '## Delivery forecast',
     '',
@@ -467,11 +474,11 @@ export function report(input) {
     ...paceLines(baseline),
     '',
     ...matched,
-    ...dateLines({ weekly, features, start, seed }),
+    ...dates,
     '',
     '### Assumptions',
     '',
-    ...[...ASSUMPTIONS, drawn].map((line) => `- ${line}`),
+    ...[...ASSUMPTIONS, ...drawn].map((line) => `- ${line}`),
     '',
     ESTABLISHED,
     OURS,

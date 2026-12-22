@@ -244,6 +244,17 @@ describe('report: the fixed sentences, word for word', () => {
     assert.ok(!text([4, 6]).includes('Low, typical and high are'));
   });
 
+  it('says where the dates draw from only when it prints dates', () => {
+    for (const [why, output] of [
+      ['no scope', text(STEADY, [])],
+      ['under 5 weeks', text([4, 6, 5, 7], [login])],
+      ['nothing finished', text(Array(10).fill(0), [login])],
+    ]) {
+      assert.ok(!output.includes('### Dates'), `${why}: dates printed`);
+      assert.ok(!output.includes('The dates draw'), `${why}: ${output}`);
+    }
+  });
+
   it('states the order of the features and how the scope is drawn', () => {
     for (const line of [
       '- The features are finished in roadmap order, one after the other.',
