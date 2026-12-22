@@ -78,12 +78,9 @@ export async function findToolboxRoot(
   let ignored: string | undefined;
   if (named && !path.isAbsolute(named)) ignored = 'it is not a full path';
   else if (named) {
-    const folder = await fsp.stat(named).then(
-      (s) => s.isDirectory(),
-      () => false
-    );
-    if (folder) return { root: path.resolve(named) };
-    ignored = 'no folder is there';
+    const found = await fsp.stat(named).catch(() => null);
+    if (found?.isDirectory()) return { root: path.resolve(named) };
+    ignored = found ? 'it is a file, not a folder' : 'no folder is there';
   }
   for (let dir = path.resolve(moduleDir); ; dir = path.dirname(dir)) {
     // Installed as a package: what is above node_modules is the project.

@@ -27,6 +27,8 @@ import {
   SETTINGS_TEMPLATE,
   SETTING_QUESTIONS,
   assignedNames,
+  folderIsFile,
+  folderIsFileSaid,
   withSettings,
 } from './settings-file.js';
 
@@ -219,7 +221,7 @@ function createSettingsFile(): boolean {
     return true;
   } catch (err) {
     console.log(
-      `  ✗ Settings file: ${SETTINGS_FILE} could not be created (${why(err)}).`
+      `  ✗ Settings file: ${SETTINGS_FILE} could not be created (${why(err)}). Make ${path.dirname(SETTINGS_FILE)} writable, or fix the link, then run init again.`
     );
     return false;
   }
@@ -239,11 +241,9 @@ export async function runInit({
     );
     return 1;
   }
-  const folder = path.dirname(SETTINGS_FILE);
-  if (fs.existsSync(folder) && !fs.statSync(folder).isDirectory()) {
-    console.error(
-      `${folder} is a file, not a folder. The toolbox keeps your settings file and install record in that folder: move or rename that file, then run init again.`
-    );
+  const fileFolder = folderIsFile(SETTINGS_FILE);
+  if (fileFolder) {
+    console.error(folderIsFileSaid(fileFolder, 'init'));
     return 1;
   }
 

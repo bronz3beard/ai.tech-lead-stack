@@ -138,7 +138,7 @@ it('init in a terminal says once that the settings file cannot be created', asyn
     { cwd: CORE, env: envFor(home), encoding: 'utf8', input: '\n' });
   noTrace(r);
   assert.strictEqual(r.status, 1, r.stderr);
-  assert.ok(r.stdout.includes(`  ✗ Settings file: ${path.join(folder, '.env')} could not be created (EACCES).`), r.stdout);
+  assert.ok(r.stdout.includes(`  ✗ Settings file: ${path.join(folder, '.env')} could not be created (EACCES). Make ${folder} writable, or fix the link, then run init again.`), r.stdout);
   assert.strictEqual(r.stdout.split('✗ Settings file:').length - 1, 1, r.stdout);
   assert.doesNotMatch(r.stdout, /Optional extras/);
 });
@@ -160,12 +160,24 @@ it('doctor says the settings folder is a file, and goes on', () => {
   assert.match(r.stdout, /Node\.js/);
 });
 
-for (const args of [['--dry-run', '--yes'], ['--yes']]) {
-  it(`init ${args.join(' ')} stops in one line when the settings folder is a file`, () => {
-    const r = cliIn(FILE_HOME, ['init', '--no-rtk', '--no-project', ...args]);
+for (const [command, ...args] of [['init', '--dry-run', '--yes'], ['init', '--yes'], ['uninstall'], ['uninstall', '--apply']]) {
+  it(`${[command, ...args].join(' ')} stops in one line when the settings folder is a file`, () => {
+    const skip = command === 'init' ? ['--no-rtk', '--no-project'] : [];
+    const r = cliIn(FILE_HOME, [command, ...skip, ...args]);
     noTrace(r);
     assert.strictEqual(r.status, 1, r.stdout + r.stderr);
-    assert.strictEqual(r.stderr, `${NOT_DIR} is a file, not a folder. The toolbox keeps your settings file and install record in that folder: move or rename that file, then run init again.\n`);
+    assert.strictEqual(r.stderr, `${NOT_DIR} is a file, not a folder. The toolbox keeps your settings file and install record in that folder: move or rename that file, then run ${command} again.\n`);
     assert.strictEqual(r.stdout, '');
   });
 }
+
+// With that file moved away, uninstall runs, and keeps no settings file that
+// is not there.
+it('uninstall does not say it keeps a settings file that is not there', async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'settings-none-'));
+  after(() => rm(home, { recursive: true, force: true }));
+  const r = cliIn(home, ['uninstall']);
+  noTrace(r);
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.doesNotMatch(r.stdout, /kept: your settings file/);
+});

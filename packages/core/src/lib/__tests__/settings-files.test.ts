@@ -89,7 +89,7 @@ describe('loadSettingsFiles', () => {
   it.each([
     ['a relative path', 'project', false, 'it is not a full path', NONE],
     ['a missing folder', '/no/such/folder', false, 'no folder is there', NONE],
-    ['a file', 'project/.env', true, 'no folder is there', NEXT],
+    ['a file', 'project/.env', true, 'it is a file, not a folder', NEXT],
   ])(
     'ignores a TECH_LEAD_STACK_ROOT that is %s and says why',
     async (_, named, moduleInToolbox, why, then) => {

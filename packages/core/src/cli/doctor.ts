@@ -38,6 +38,7 @@ import {
   hasFailure,
 } from './doctor-checks.js';
 import { readEditorConfig } from './editor-config.js';
+import { folderIsFile } from './settings-file.js';
 
 const run = promisify(execFile);
 
@@ -64,8 +65,8 @@ async function rtkVersion(): Promise<string | null> {
 
 function settingsFile() {
   const file = path.join(os.homedir(), '.tech-lead-stack', '.env');
-  const folder = path.dirname(file);
-  if (fs.existsSync(folder) && !fs.statSync(folder).isDirectory())
+  const folder = folderIsFile(file);
+  if (folder)
     return { path: file, exists: false, othersCanRead: false, folder };
   if (!fs.existsSync(file))
     return { path: file, exists: false, othersCanRead: false };
