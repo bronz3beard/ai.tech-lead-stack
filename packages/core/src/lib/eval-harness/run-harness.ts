@@ -9,7 +9,7 @@ import path from 'node:path';
 
 import { z } from 'zod';
 
-import { writeTlsFile } from '../tls-files';
+import { assertTlsFolder, readTlsFile, writeTlsFile } from '../tls-files';
 import { TLS_OUTPUT } from '../tls-output';
 import { parseSource } from './ast';
 import { collectControls } from './collect-controls';
@@ -106,9 +106,11 @@ export async function writeOutput({
 }
 
 /** The newest dated `graph.json` under the output folder, schema-checked; a
- * dated folder without one (an interrupted run) is skipped. */
+ * dated folder without one (an interrupted run) is skipped. Nothing is listed
+ * or read through a link, and no error quotes the file. */
 export async function readLatestGraph(root: string): Promise<GraphFile> {
   const dir = path.join(root, OUTPUT_DIR);
+  await assertTlsFolder({ root, dir });
   const names = await readdir(dir).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return [];
     throw error;
@@ -116,13 +118,18 @@ export async function readLatestGraph(root: string): Promise<GraphFile> {
   const dates = names.filter((n) => z.iso.date().safeParse(n).success);
   for (const date of dates.sort().reverse()) {
     const file = path.join(dir, date, 'graph.json');
-    const text = await readFile(file, 'utf8').catch(
-      (error: NodeJS.ErrnoException) => {
-        if (error.code === 'ENOENT') return undefined;
-        throw error;
-      }
-    );
-    if (text !== undefined) return graphFileSchema.parse(JSON.parse(text));
+    const text = await readTlsFile({
+      root,
+      file: path.relative(path.join(root, '.tls'), file),
+    });
+    if (text === undefined) continue;
+    let json: unknown;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      throw new Error(`${file}: not JSON`);
+    }
+    return graphFileSchema.parse(json);
   }
   throw new Error(
     `no graph.json under ${OUTPUT_DIR}; run \`eval-harness run\` first`

@@ -176,6 +176,42 @@ describe('readLatestGraph', () => {
     );
   });
 
+  // A cloned repository decides what is in `.tls`: nothing is read through a
+  // link, and no error quotes a file's text.
+  it('refuses a graph.json that is a link, and one that is not JSON says so without its text', async () => {
+    const own = await mkdtemp(path.join(os.tmpdir(), 'eh-graph-'));
+    const dir = path.join(own, 'p', '.tls/output/eval-harness/2026-12-15');
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(own, 'secret.txt'), 'SECRET-TEXT');
+    await symlink(path.join(own, 'secret.txt'), path.join(dir, 'graph.json'));
+    await expect(readLatestGraph(path.join(own, 'p'))).rejects.toThrow(
+      `${path.join(dir, 'graph.json')} is not a plain file`
+    );
+    await rm(path.join(dir, 'graph.json'));
+    await writeFile(path.join(dir, 'graph.json'), 'SECRET-TEXT');
+    const error = await readLatestGraph(path.join(own, 'p')).catch(
+      (e: Error) => e
+    );
+    expect((error as Error).message).toBe(
+      `${path.join(dir, 'graph.json')}: not JSON`
+    );
+    await rm(own, { recursive: true, force: true });
+  });
+
+  it('lists nothing through a linked output folder', async () => {
+    const own = await mkdtemp(path.join(os.tmpdir(), 'eh-graph-'));
+    await mkdir(path.join(own, 'p', '.tls/output'), { recursive: true });
+    await mkdir(path.join(own, 'v', '2026-12-15'), { recursive: true });
+    await symlink(
+      path.join(own, 'v'),
+      path.join(own, 'p', '.tls/output/eval-harness')
+    );
+    await expect(readLatestGraph(path.join(own, 'p'))).rejects.toThrow(
+      'is a link or a file, not a folder'
+    );
+    await rm(own, { recursive: true, force: true });
+  });
+
   it('says to run first when there is no graph', async () => {
     await expect(readLatestGraph(path.join(root, 'src'))).rejects.toThrow(
       'no graph.json under .tls/output/eval-harness; run `eval-harness run` first'
