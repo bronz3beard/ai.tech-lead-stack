@@ -21,7 +21,9 @@ const repoRoot = findRepoRoot(__dirname);
 // scripts/__tests__/model-class-parity.test.mjs.
 // A file that is there but cannot be read does not end the import: the server
 // says it in one line and stops, doctor reports it, init goes on.
-const settingsError: string | undefined = await loadSettingsFiles(repoRoot)
+// The toolbox folder for settings comes from this file's own folder, never
+// from repoRoot: that falls back to the working directory, the user's project.
+const settingsError: string | undefined = await loadSettingsFiles(__dirname)
   .then(() => undefined)
   .catch((error: Error) => error.message);
 

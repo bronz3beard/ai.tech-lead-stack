@@ -37,7 +37,6 @@ import { Answers, ReflexionStateV2 } from '../src/lib/ai/reflexion/schema';
 import { FileStateStore } from '../src/lib/ai/reflexion/state-store';
 import { assessTask, enforceTier, type Tier } from '../src/lib/ai/tier-policy';
 import { loadSettingsFiles } from '../src/lib/settings-files';
-import { findRepoRoot } from '../src/lib/skills/repo-root';
 import { stackContext } from '../src/lib/stack/context';
 import {
   costLimitFrom,
@@ -126,8 +125,7 @@ async function main(): Promise<number> {
   if (process.env.REFLEXION_COST_LIMIT_FROM !== 'runner') {
     // From this file's folder, never from the folder the command is started
     // in: that is the user's project, and its .env belongs to their app.
-    const here = path.dirname(fileURLToPath(import.meta.url));
-    await loadSettingsFiles(findRepoRoot(here));
+    await loadSettingsFiles(path.dirname(fileURLToPath(import.meta.url)));
   }
   const resumeArg = arg('--resume');
   const answersArg = arg('--answers');

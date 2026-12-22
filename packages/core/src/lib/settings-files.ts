@@ -3,19 +3,30 @@ import { readFile } from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
 
+import { findToolboxRoot } from './skills/repo-root';
+
+/** Said once on stderr when there is no toolbox folder to read a .env from. */
+export const NO_TOOLBOX_FOLDER =
+  'No toolbox folder was found next to this program, and TECH_LEAD_STACK_ROOT is not set: settings are read only from the environment and ~/.tech-lead-stack/.env.';
+
 /**
  * Loads the toolbox's settings files into the environment. The MCP server and
  * the reflexion command both call this, so they read the same places:
  *   1. the environment the program is started in (for the server, the `env`
  *      block of its entry in the editor's MCP settings);
- *   2. the .env of the toolbox folder (a clone; with npx this folder has none);
+ *   2. the .env of the toolbox folder (a clone; with npx this folder has none),
+ *      found from `moduleDir`, the caller's own folder, or named by
+ *      TECH_LEAD_STACK_ROOT. Never the folder the program is started in: that
+ *      is the user's project, and its .env belongs to their app;
  *   3. ~/.tech-lead-stack/.env, the one settings file for npx installs.
  * The first place that names a variable wins, also with an empty value. A file
  * that is not there is skipped. No value is ever printed.
  */
-export async function loadSettingsFiles(repoRoot: string): Promise<void> {
+export async function loadSettingsFiles(moduleDir: string): Promise<void> {
+  const root = await findToolboxRoot(moduleDir);
+  if (!root) console.error(NO_TOOLBOX_FOLDER);
   const files = [
-    path.join(repoRoot, '.env'),
+    ...(root ? [path.join(root, '.env')] : []),
     path.join(os.homedir(), '.tech-lead-stack', '.env'),
   ];
   for (const file of files) {

@@ -1,8 +1,11 @@
 /** @jest-environment node */
-import { mkdtemp, rm, writeFile } from 'fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
-import { loadSettingsFiles } from '../settings-files';
+import { NO_TOOLBOX_FOLDER, loadSettingsFiles } from '../settings-files';
+
+// Jest's process.env is its own copy: os.homedir() would read the real HOME.
+jest.mock('os', () => ({ ...jest.requireActual('os'), homedir: jest.fn() }));
 
 describe('loadSettingsFiles', () => {
   const NAMES = [
@@ -11,16 +14,25 @@ describe('loadSettingsFiles', () => {
     'hasOwnProperty',
     'SETTINGS_TEST_X',
   ];
+  const SET_HERE = ['SETTINGS_TEST_HOME', 'TECH_LEAD_STACK_ROOT', 'REPO_ROOT'];
   let dir: string;
-  const home = process.env.HOME;
 
   beforeEach(async () => {
     dir = await mkdtemp(path.join(os.tmpdir(), 'settings-files-'));
-    process.env.HOME = dir;
+    jest.mocked(os.homedir).mockReturnValue(dir);
+    await mkdir(path.join(dir, '.tech-lead-stack'));
+    await writeFile(
+      path.join(dir, '.tech-lead-stack', '.env'),
+      'SETTINGS_TEST_HOME=home'
+    );
   });
+  // A toolbox folder: what a clone has at its top.
+  const toolbox = async (folder: string) => {
+    await mkdir(path.join(folder, '.ai', 'skills'), { recursive: true });
+    await mkdir(path.join(folder, '.agents', 'workflows'), { recursive: true });
+  };
   afterEach(async () => {
-    NAMES.forEach((name) => delete process.env[name]);
-    process.env.HOME = home;
+    [...NAMES, ...SET_HERE].forEach((name) => delete process.env[name]);
     await rm(dir, { recursive: true, force: true });
   });
 
@@ -28,8 +40,9 @@ describe('loadSettingsFiles', () => {
     process.env.SETTINGS_TEST_X = '';
     const text = NAMES.map((name) => `${name}=from-file`).join('\n');
     await writeFile(path.join(dir, '.env'), text);
+    await toolbox(dir);
 
-    await loadSettingsFiles(dir);
+    await loadSettingsFiles(path.join(dir, 'packages', 'core'));
 
     expect(NAMES.map((name) => process.env[name])).toEqual([
       'from-file',
@@ -37,5 +50,32 @@ describe('loadSettingsFiles', () => {
       'from-file',
       '',
     ]);
+  });
+
+  // The project a program is started in, or a folder REPO_ROOT names, may look
+  // like a toolbox folder; only the module's own folder or
+  // TECH_LEAD_STACK_ROOT counts.
+  it.each([
+    ['no toolbox folder above the module', {}, undefined],
+    ['REPO_ROOT names one', { REPO_ROOT: 'project' }, undefined],
+    [
+      'TECH_LEAD_STACK_ROOT names one',
+      { TECH_LEAD_STACK_ROOT: 'project' },
+      'project',
+    ],
+  ])('with %s', async (_, names: Record<string, string>, expected) => {
+    const project = path.join(dir, 'project');
+    await toolbox(project);
+    await writeFile(path.join(project, '.env'), 'SETTINGS_TEST_X=project');
+    for (const [name, folder] of Object.entries(names))
+      process.env[name] = path.join(dir, folder);
+    const said = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    await loadSettingsFiles(path.join(dir, 'module'));
+
+    expect(process.env.SETTINGS_TEST_X).toBe(expected);
+    expect(process.env.SETTINGS_TEST_HOME).toBe('home');
+    expect(said.mock.calls).toEqual(expected ? [] : [[NO_TOOLBOX_FOLDER]]);
+    said.mockRestore();
   });
 });

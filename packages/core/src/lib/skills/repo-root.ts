@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import * as fsp from 'fs/promises';
 import * as path from 'path';
 
 /**
@@ -54,6 +55,41 @@ export function findRepoRoot(startDir?: string): string {
   );
 }
 
+/**
+ * The toolbox folder whose .env holds settings: `TECH_LEAD_STACK_ROOT` when it
+ * exists, else the nearest root at or above `moduleDir` (the calling module's
+ * own folder), else null. Never the working directory and never `REPO_ROOT`:
+ * an editor starts the toolbox inside the user's project, and a project linked
+ * by install.sh looks like a toolbox folder. Async: the MCP server runs it at
+ * start.
+ */
+export async function findToolboxRoot(
+  moduleDir: string
+): Promise<string | null> {
+  const named = process.env.TECH_LEAD_STACK_ROOT;
+  const there = (p: string) =>
+    fsp.access(p).then(
+      () => true,
+      () => false
+    );
+  if (named && (await there(named))) return path.resolve(named);
+  for (let dir = path.resolve(moduleDir); ; dir = path.dirname(dir)) {
+    if (dir === path.parse(dir).root) return null;
+    const markers = await Promise.all([
+      there(path.join(dir, '.ai', 'skills')),
+      there(path.join(dir, '.agents', 'workflows')),
+    ]);
+    if (markers.every(Boolean)) return dir;
+    const name = await fsp
+      .readFile(path.join(dir, 'package.json'), 'utf-8')
+      .then((text) => JSON.parse(text).name)
+      .catch(() => undefined);
+    if (name === WORKSPACE) return dir;
+  }
+}
+
+const WORKSPACE = 'tech-lead-stack-workspace';
+
 /** The nearest directory at or above `start` that is the repository root. */
 function searchUp(start: string): string | null {
   let curr = start;
@@ -69,7 +105,7 @@ function searchUp(start: string): string | null {
     if (fs.existsSync(pkgPath)) {
       try {
         const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
-        if (pkg.name === 'tech-lead-stack-workspace') {
+        if (pkg.name === WORKSPACE) {
           return curr;
         }
       } catch {
