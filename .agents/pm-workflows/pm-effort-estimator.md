@@ -5,8 +5,6 @@ modes:
   - write
 ---
 
-<!-- Written by `npm run generate:registry`. Edit the frontmatter only. -->
-
 Load the skill `pm-effort-estimator` with the `get_skills` tool (in a chat whose
 own skill tool has another name, use that) with
 skillName: "pm-effort-estimator", projectName: the current project's folder name,

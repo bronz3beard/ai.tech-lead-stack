@@ -5,8 +5,6 @@ modes:
   - read-only
 ---
 
-<!-- Written by `npm run generate:registry`. Edit the frontmatter only. -->
-
 Load the skill `aristotle-maieutic-engine` with the `get_skills` tool (in a chat whose
 own skill tool has another name, use that) with
 skillName: "aristotle-maieutic-engine", projectName: the current project's folder name,

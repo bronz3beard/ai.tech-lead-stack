@@ -7,8 +7,6 @@ modes:
   - write
 ---
 
-<!-- Written by `npm run generate:registry`. Edit the frontmatter only. -->
-
 Load the skill `design-system-review` with the `get_skills` tool (in a chat whose
 own skill tool has another name, use that) with
 skillName: "design-system-review", projectName: the current project's folder name,

@@ -5,8 +5,6 @@ modes:
   - write
 ---
 
-<!-- Written by `npm run generate:registry`. Edit the frontmatter only. -->
-
 Load the skill `hr-jd-drafter` with the `get_skills` tool (in a chat whose
 own skill tool has another name, use that) with
 skillName: "hr-jd-drafter", projectName: the current project's folder name,

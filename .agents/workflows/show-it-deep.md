@@ -6,8 +6,6 @@ modes:
   - write
 ---
 
-<!-- Written by `npm run generate:registry`. Edit the frontmatter only. -->
-
 Load the skill `show-it-deep` with the `get_skills` tool (in a chat whose
 own skill tool has another name, use that) with
 skillName: "show-it-deep", projectName: the current project's folder name,

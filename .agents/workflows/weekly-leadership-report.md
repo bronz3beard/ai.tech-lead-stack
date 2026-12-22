@@ -5,8 +5,6 @@ modes:
   - write
 ---
 
-<!-- Written by `npm run generate:registry`. Edit the frontmatter only. -->
-
 Load the skill `weekly-leadership-report` with the `get_skills` tool (in a chat whose
 own skill tool has another name, use that) with
 skillName: "weekly-leadership-report", projectName: the current project's folder name,

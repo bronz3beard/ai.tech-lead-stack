@@ -53,6 +53,12 @@ describe('generated launchers', () => {
     expect(text).toContain('own skill tool has another name, use that');
   });
 
+  // Cursor and Continue copy launchers as they are, so a note for people in
+  // a launcher would reach the agent.
+  it('no launcher holds an HTML comment', () => {
+    expect(launchers.filter((file) => read(file).includes('<!--'))).toEqual([]);
+  });
+
   // A stub has no numbered phases, so no skill may point at one.
   it('no skill names a numbered phase of its command', () => {
     const skills = ['skills', 'pm-skills', 'hr-skills'].flatMap((dir) =>

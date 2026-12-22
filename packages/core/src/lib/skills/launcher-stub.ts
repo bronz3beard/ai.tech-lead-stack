@@ -3,7 +3,9 @@
  * is written by `npm run generate:registry`. It holds no skill text: it tells
  * the agent to load the skill through the server and follow it. Its words name
  * no tool prefix and no editor, so every chat that reads launchers can follow
- * it, including one whose skill tool has another name.
+ * it, including one whose skill tool has another name. It carries no note for
+ * people: Cursor and Continue copy it as it is, so the agent reads every word,
+ * and `npm run generate:registry -- --check` names a launcher edited by hand.
  */
 
 /** The launcher that loads `skill`, under the launcher's own frontmatter. */
@@ -18,8 +20,6 @@ export function renderLauncher({
 }): string {
   return [
     frontmatter.trimEnd(),
-    '',
-    '<!-- Written by `npm run generate:registry`. Edit the frontmatter only. -->',
     '',
     `Load the skill \`${skill}\` with the \`get_skills\` tool (in a chat whose`,
     'own skill tool has another name, use that) with',
