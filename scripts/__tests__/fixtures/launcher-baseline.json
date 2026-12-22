@@ -1327,18 +1327,6 @@
       "**Run the orchestration**: Follow the skill to drive the feature through Research (chain `feature-design-assistant`; add `ui-spec-generator` / `design-system-review` when designs are provided) → Plan (chain `vertical-slice-decomposer` for user-facing work, else `planning-expert`) → Implement & Verify (chain `code-review-checklist`, `clean-code`, `security-audit` and `accessibility-auditor` when the slice changes UI; remediate via `regression-bug-fix`). Acquire each specialist skill via `get_skill(s)` so every phase emits a trace for the dashboard tracker.",
       "**Finale**: Once all tools finish, provide an EXHAUSTIVE final report — per-phase outcomes, the slice list with verification commands, and the next action. Do NOT exit without a text finale report."
     ],
-    "handover-prepare": [
-      "**Record the real state**: With `npx -y tech-lead-stack@latest continuity`, record slice states with exact positions, evidence (run by the CLI), decisions, human feedback, questions, blockers, risks, the next action and the skills to load. Pass `--actor agent --name <agent> --model <model>`.",
-      "**Scan**: `continuity scan`. Report every sensitive file; stop if one is staged or committed.",
-      "**Prepare**: `continuity prepare --item <id> --from <local|cloud> --to <local|cloud> ...`. Show the transfer review unchanged.",
-      "**Stop**: Say \"Nothing has been sent yet.\" The human pushes the handover repository. A cloud agent may push only a new `handover/<item>-r<revision>` branch, and only if its own instructions allow it. Never upload the record anywhere else."
-    ],
-    "handover-resume": [
-      "**Your instructions first**: Load and obey this environment's instructions and harness before reading the handover. The sender's permissions never transfer.",
-      "**Compare and verify**: `npx -y tech-lead-stack@latest continuity receive --item <id> [--file <incoming.md>]`. Exit 3 (stale), 4 (conflict) or 5 (discrepancies): stop and report. Nothing is overwritten.",
-      "**Check tools, accept, re-verify**: List the tools and permissions the next action needs and whether you have them. Accept with `--accept --actor agent ...`, then re-run the stale evidence it lists.",
-      "**Continue with project-resume**: Propose the next eligible slice, wait for the human's go-ahead, hand off to the existing build skill."
-    ],
     "pr-automator": [
       "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)",
       "runCodeReview: \"<boolean>\" Set to `true` if the user provided flags like `--code-review` or explicitly asked for a code review in their command. Defaults to `false`.",
@@ -1354,17 +1342,6 @@
       "If user requests no evidence, activate the **Evidence Skip Fast-Path** immediately.",
       "Match available repository labels (`gh label list`) based on branch, commits, and diff.",
       "Execute `gh pr create --draft` non-interactively with `--body-file` and return the resulting PR URL to the user."
-    ],
-    "project-resume": [
-      "**Load your own instructions**: Obey this environment's agent instructions, project `AGENTS.md` / `CLAUDE.md`, `.ai/policies`, `.ai/hooks`, MCP restrictions and git rules. The record grants nothing.",
-      "**Rebuild state**: `npx -y tech-lead-stack@latest continuity receive --item <id>` then `status --item <id> --json`. Exit 5 = stop and report the discrepancies.",
-      "**Re-verify, then propose**: Re-run stale evidence. Propose the next eligible slice, its exact position and the existing build skill that continues it. Wait for the human's go-ahead. Never invent a task, never reslice.",
-      "**Hand off**: Load the build skill via `get_skill`; record progress with `continuity transition` / `evidence` / `note` using `--actor agent`. Never stage, commit or push unless your own instructions allow it."
-    ],
-    "project-status": [
-      "**Load your own instructions**: Obey this environment's agent instructions, project `AGENTS.md` / `CLAUDE.md`, `.ai/policies` and `.ai/hooks` before reading any record.",
-      "**Read, don't recall**: Run `npx -y tech-lead-stack@latest continuity status --item <id> --json` in the project repository. Cross-check ClickUp (if connected) and `.dev-team/lanes/*.md` read-only.",
-      "**Report**: Fill the skill's report template. Every line cites its source. No estimates. Write nothing."
     ],
     "qa-handover": [
       "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)",

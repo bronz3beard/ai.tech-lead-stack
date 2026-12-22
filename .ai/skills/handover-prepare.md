@@ -8,7 +8,7 @@ description: >
   for anything that must not leave the machine, writes the handover into your
   local clone of the private handover repository, and produces a transfer
   review. Sends nothing: the human pushes.
-cost: ~1650 tokens
+cost: ~1900 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Continuity
@@ -51,6 +51,28 @@ generating a handover is not a transfer.
 > only when the human pushes the handover repository. Never say a transfer
 > happened because a file was written. Never upload, paste or send the record to
 > any external service yourself.
+
+## Run order
+
+The whole run in short, in order, once this skill is loaded: the sections below
+set out each step.
+
+1. **Record the real state**: With `npx -y tech-lead-stack@latest continuity`,
+   record slice states with exact positions, evidence (run by the CLI),
+   decisions, human feedback, questions, blockers, risks, the next action and
+   the skills to load. Pass `--actor agent --name <agent> --model <model>`.
+
+2. **Scan**: `continuity scan`. Report every sensitive file; stop if one is
+   staged or committed.
+
+3. **Prepare**:
+   `continuity prepare --item <id> --from <local|cloud> --to <local|cloud> ...`.
+   Show the transfer review unchanged.
+
+4. **Stop**: Say "Nothing has been sent yet." The human pushes the handover
+   repository. A cloud agent may push only a new `handover/<item>-r<revision>`
+   branch, and only if its own instructions allow it. Never upload the record
+   anywhere else.
 
 ## 🧠 The Four Pillars (how this skill embodies them)
 
