@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-21T14:16:12.341Z",
+  "generatedAt": "2026-12-21T14:19:25.715Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -652,8 +652,8 @@
       "name": "pm-story-augmenter",
       "fetchName": "pm-story-augmenter",
       "skill": "pm-story-augmenter",
-      "cost": "~700 tokens",
-      "costTokens": 716,
+      "cost": "~1150 tokens",
+      "costTokens": 1177,
       "domain": "product",
       "domainKey": "pm",
       "description": "Technical User Story Detail Augmenter",
@@ -670,7 +670,7 @@
       "fetchName": "pm-task-specifier",
       "skill": "pm-task-specifier",
       "cost": "~600 tokens",
-      "costTokens": 595,
+      "costTokens": 649,
       "domain": "product",
       "domainKey": "pm",
       "description": "Auto-Draft Technical Task Specifier",

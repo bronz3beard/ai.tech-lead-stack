@@ -84,6 +84,8 @@ flowchart LR
 | `diff`           | the dev-team tiers, `regression-bug-fix`            | the review skills                        | the project's own tests                                       |
 | discovery record | the build step, in `discoveries.md` beside the plan | the plan, the slice-set, the story       | `check-discoveries` ([format](skills.md))                     |
 
+- With the optional PM pack, `pm-story-augmenter` also emits a story in the same
+  template and runs the same check on it.
 - A slice-set is tracker-neutral. Putting slices into a tracker is an optional
   step after the check: see [the ClickUp adapter](adapters/clickup.md).
 - A plan has the same four headings whichever skill wrote it, so a loop can
@@ -102,7 +104,7 @@ flowchart LR
 | **pm-newsletter-generator** | Generates an internal product update newsletter.             |
 | **pm-progress-translator**  | Translates dev progress to business value.                   |
 | **pm-risk-detector**        | Identifies potential risks in the roadmap.                   |
-| **pm-story-augmenter**      | Augments basic user stories with acceptance criteria.        |
+| **pm-story-augmenter**      | Writes an augmented story in the story template, checked.    |
 | **pm-task-specifier**       | Creates detailed technical specifications from requirements. |
 
 ## Human Resources (`.agents/hr-workflows/`)

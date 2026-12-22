@@ -170,6 +170,52 @@ describe('chain contract', () => {
     });
   });
 
+  describe('pm-story-augmenter:', () => {
+    const file = path.join(REPO_ROOT, '.ai/pm-skills/pm-story-augmenter.md');
+    const body = () => flat(matter(fs.readFileSync(file, 'utf-8')).content);
+
+    it('writes the story in the template, with what the slicer checks', () => {
+      for (const term of [
+        `\`${STORY_TEMPLATE}\``,
+        '`get_skills`',
+        '`## Business rules`',
+        '`Example`',
+        '`## Open questions`',
+        '`## Acceptance criteria`',
+        '`AC<n>`',
+        '`## Dependencies`',
+        '`## Technical notes`',
+        '`## Design states`',
+        'every other heading',
+      ]) {
+        expect(body()).toContain(term);
+      }
+    });
+
+    it('checks the story, and warns about a missing section', () => {
+      expect(body()).toContain(`\`${STORY_CHECK}\``);
+      expect(body()).toContain('story not checked by the script');
+      expect(body()).toMatch(
+        /missing-section warning of `user-story-template`/
+      );
+    });
+
+    it('hands a checked story to the slicer, an open question to the facilitator', () => {
+      expect(body()).toMatch(
+        /passes the check goes to `vertical-slice-decomposer`/
+      );
+      expect(body()).toMatch(/open question goes to `solutioning-facilitator`/);
+    });
+  });
+
+  describe('pm-task-specifier:', () => {
+    it('says which story sections its spec feeds', () => {
+      const text = readFlat('.ai', 'pm-skills', 'pm-task-specifier.md');
+      expect(text).toContain('`## Technical notes`');
+      expect(text).toContain('`## Dependencies`');
+    });
+  });
+
   describe('story template:', () => {
     it('defines the missing-section warning, and no other skill repeats it', () => {
       const holders = SKILL_FOLDERS.flatMap((folder) =>

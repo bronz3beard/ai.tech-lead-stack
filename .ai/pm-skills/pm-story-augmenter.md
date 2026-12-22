@@ -3,7 +3,7 @@ name: pm-story-augmenter
 description:
   Enhance user stories with technical depth and edge-case detection. Bridges the
   gap between product vision and technical feasibility.
-cost: ~700 tokens
+cost: ~1150 tokens
 modes: [read-only, mcp]
 surface: public
 phase: specify
@@ -37,8 +37,8 @@ policies:
 - **Skill Usage Enforcement (NON-NEGOTIABLE):**
   - **FORBIDDEN:** Direct analysis without architectural context is prohibited.
   - **IDE / MCP-enabled Agent:** You MUST call the MCP `get_skills` tool (which
-    may be prefixed as `mcp_tls_get_skills` or
-    `tls_get_skills` depending on client prefixing).
+    may be prefixed as `mcp_tls_get_skills` or `tls_get_skills` depending on
+    client prefixing).
   - **Chat UI (/chat):** You MUST call the internal `get_skill` tool.
 
 - **Action:** Identify existing modules that overlap with the story scope.
@@ -65,9 +65,31 @@ policies:
 
 ## 📋 Outcome Actions
 
-- **Deliver**: An augmented User Story with a "Technical Polish" section.
-- **For slicing**: a story meant for `vertical-slice-decomposer` goes through
-  `solutioning-facilitator` first. It writes the story in the story template
-  (`user-story-template`) and checks that it is complete.
+- **Deliver**: the augmented story, written in the story template. Load the
+  internal skill `user-story-template` with `get_skills` and fill it; never
+  write the story from memory. Put what you found where the slicer looks for it:
+
+  | What you found                                           | Template section                                                        |
+  | :------------------------------------------------------- | :---------------------------------------------------------------------- |
+  | Edge cases and logic gaps                                | `## Business rules`: one `### Rule n` each, with at least one `Example` |
+  | Technical acceptance criteria                            | `## Acceptance criteria`: each one `AC<n>`, Given, when, then           |
+  | What nobody could answer ("Strategic Debt")              | `## Open questions`, each with an owner                                 |
+  | Overlapping modules, migrations, work that must be first | `## Dependencies`                                                       |
+  | Touchpoints, contracts and the repository's own patterns | `## Technical notes`                                                    |
+  | Screens and states the given story names                 | `## Design states`, else `None`                                         |
+
+  Keep every other heading of the template, in its order: content from the given
+  story, or `None` where the template allows it.
+
+- **Missing sections**: for every template section the given story did not have,
+  print the missing-section warning of `user-story-template`, word for word.
+- **Check**: in an IDE or MCP session, write the story to one file, run the
+  `check-story` tool (`./.ai/rtk-run run check-story <story file>`) and report
+  `PASS` only from its output. In read-only chat, apply the template's ten rules
+  by hand and say "story not checked by the script".
+- **For slicing**: a story that passes the check goes to
+  `vertical-slice-decomposer` as it is. A story with an open question goes to
+  `solutioning-facilitator` first, which settles it with the people who can
+  answer.
 - **Ethos**: Diagnosis before Advice. If the repo uses a specific pattern (e.g.,
   Zod for validation), the TAC must explicitly mention using that pattern.
