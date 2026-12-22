@@ -454,7 +454,8 @@ export class CodebaseHandlers {
       // could not run, the repository is the nearest folder above with .git.
       const guardFolders = [targetDir];
       const repoTop =
-        project.top ?? (project.note ? await nearestRepoFolder(targetDir) : null);
+        project.top ??
+        (project.note ? await nearestRepoFolder(targetDir) : null);
       if (repoTop && repoTop !== targetDir) guardFolders.push(repoTop);
       const noted = project.note ? { note: project.note } : {};
       const checks: { guard: PathGuard; rel: string }[] = [];

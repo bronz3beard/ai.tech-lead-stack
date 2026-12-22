@@ -53,7 +53,11 @@ type Behaviour = (prompt: string) => 'ok' | 'reject' | 'down' | number;
  * the build's probe) answer at once, as `queries` says (default ok).
  */
 function fakeOllama(
-  opts: { gate?: Promise<void>; behaviour?: Behaviour; queries?: Behaviour } = {}
+  opts: {
+    gate?: Promise<void>;
+    behaviour?: Behaviour;
+    queries?: Behaviour;
+  } = {}
 ) {
   fetchMock.mockImplementation(async (_url, init) => {
     const { prompt } = JSON.parse(String(init?.body)) as { prompt: string };
@@ -70,7 +74,8 @@ function fakeOllama(
         cause: new Error('connect ECONNREFUSED 127.0.0.1:11434'),
       });
     }
-    if (how === 'reject') return new Response('input too long', { status: 400 });
+    if (how === 'reject')
+      return new Response('input too long', { status: 400 });
     if (typeof how === 'number') return new Response('no', { status: how });
     return new Response(JSON.stringify({ embedding: fakeVector(prompt) }), {
       status: 200,
@@ -174,9 +179,13 @@ describe('repo_map', () => {
     const root = await makeRepo();
     const r = await handlersFor(root).handleRepoMap({});
     expect(r.isError).toBe(false);
-    expect(text(r).startsWith(`project: ${root} (from client root)\n`)).toBe(true);
+    expect(text(r).startsWith(`project: ${root} (from client root)\n`)).toBe(
+      true
+    );
     expect(text(r)).toContain('src/alpha.ts:\n  export function alphaWidget()');
-    expect(text(r)).toContain("src/beta.ts:\n  export const betaHelper = () =>");
+    expect(text(r)).toContain(
+      'src/beta.ts:\n  export const betaHelper = () =>'
+    );
     expect(
       await readFile(path.join(root, INDEX_DIR, '.gitignore'), 'utf8')
     ).toBe('*\n');
@@ -275,12 +284,16 @@ describe('repo_map', () => {
       await Promise.all(
         names
           .slice(i, i + 1000)
-          .map((n) => writeFile(path.join(root, 'many', n), 'export const a = 1;\n'))
+          .map((n) =>
+            writeFile(path.join(root, 'many', n), 'export const a = 1;\n')
+          )
       );
     }
     // Over-size files do not take places under the cap.
     await writeFile(path.join(root, 'aaa-huge.ts'), 'x'.repeat(300 * 1024));
-    const map = text(await handlersFor(root).handleRepoMap({ tokenBudget: 200 }));
+    const map = text(
+      await handlersFor(root).handleRepoMap({ tokenBudget: 200 })
+    );
     ollamaFullyDown();
     const search = text(
       await handlersFor(root).handleCodeSearch({ query: 'nothing-here' })
@@ -297,7 +310,10 @@ describe('repo_map', () => {
     const root = await makeRepo();
     const alias = path.join(await tempDir('tls-alias-'), 'repo');
     await symlink(root, alias);
-    const [a, b] = await Promise.all([ensureRepoMap(alias), ensureRepoMap(root)]);
+    const [a, b] = await Promise.all([
+      ensureRepoMap(alias),
+      ensureRepoMap(root),
+    ]);
     expect(a).toBe(b);
   });
 
@@ -337,15 +353,25 @@ describe('code_search', () => {
       expect(text(r)).toContain(
         'semantic index is being built (0 of 2 files); results below are text matches.'
       );
-      expect(text(r)).toContain('src/alpha.ts:1: export function alphaWidget()');
+      expect(text(r)).toContain(
+        'src/alpha.ts:1: export function alphaWidget()'
+      );
     }
     expect(ticket).toBeDefined();
-    expect(await ticket?.done).toEqual({ kind: 'built', embedded: 2, skipped: 0 });
+    expect(await ticket?.done).toEqual({
+      kind: 'built',
+      embedded: 2,
+      skipped: 0,
+    });
     expect(filePrompts).toHaveLength(2); // one build: each chunk embedded once
 
-    const searched = text(await handlers.handleCodeSearch({ query: 'alphaWidget' }));
+    const searched = text(
+      await handlers.handleCodeSearch({ query: 'alphaWidget' })
+    );
     expect(searched).toContain('File: src/alpha.ts (Lines 1-4)');
-    expect(await readdir(path.join(root, INDEX_DIR))).not.toContain('build.lock');
+    expect(await readdir(path.join(root, INDEX_DIR))).not.toContain(
+      'build.lock'
+    );
   });
 
   it('respects a build another live process holds, naming its lock, and replaces a crashed one', async () => {
@@ -356,7 +382,9 @@ describe('code_search', () => {
 
     const live = process.ppid;
     await writeFile(lock, JSON.stringify({ pid: live, token: 'x', at: '' }));
-    const held = text(await handlersFor(root).handleCodeSearch({ query: 'beta' }));
+    const held = text(
+      await handlersFor(root).handleCodeSearch({ query: 'beta' })
+    );
     expect(held).toContain(
       `semantic index is being built by another process (pid ${live}, lock ${lock}); results below are text matches.`
     );
@@ -365,7 +393,9 @@ describe('code_search', () => {
 
     const dead = spawnSync(process.execPath, ['-e', '']).pid;
     await writeFile(lock, JSON.stringify({ pid: dead, token: 'x', at: '' }));
-    const taken = text(await handlersFor(root).handleCodeSearch({ query: 'beta' }));
+    const taken = text(
+      await handlersFor(root).handleCodeSearch({ query: 'beta' })
+    );
     expect(taken).toContain('semantic index is being built (');
     expect(await runningBuild(root)?.done).toMatchObject({ kind: 'built' });
   });
@@ -388,7 +418,10 @@ describe('code_search', () => {
     fakeOllama();
     const lock = path.join(root, INDEX_DIR, 'build.lock');
     await mkdir(path.join(root, INDEX_DIR));
-    await writeFile(lock, JSON.stringify({ pid: process.ppid, token: 'x', at: '' }));
+    await writeFile(
+      lock,
+      JSON.stringify({ pid: process.ppid, token: 'x', at: '' })
+    );
     const old = new Date(Date.now() - 10 * 60_000);
     await utimes(lock, old, old);
     const r = text(await handlersFor(root).handleCodeSearch({ query: 'beta' }));
@@ -405,14 +438,20 @@ describe('code_search', () => {
     try {
       await until(() => filePrompts.length > 0);
       const lock = path.join(root, INDEX_DIR, 'build.lock');
-      const theirs = JSON.stringify({ pid: process.ppid, token: 'theirs', at: '' });
+      const theirs = JSON.stringify({
+        pid: process.ppid,
+        token: 'theirs',
+        at: '',
+      });
       await writeFile(lock, theirs);
       open();
       expect(await ticket?.done).toEqual({
         kind: 'failed',
         message: expect.stringContaining('took over the build lock'),
       });
-      expect(await readdir(path.join(root, INDEX_DIR))).not.toContain('index.json');
+      expect(await readdir(path.join(root, INDEX_DIR))).not.toContain(
+        'index.json'
+      );
       expect(await readFile(lock, 'utf8')).toBe(theirs); // not released by us
     } finally {
       open();
@@ -428,7 +467,10 @@ describe('code_search', () => {
       "export function zebraZone() {\n  return 'zzz zebra';\n}\n"
     );
     const r = text(
-      await handlersFor(root).handleCodeSearch({ query: 'zebra zone zzz', k: 1 })
+      await handlersFor(root).handleCodeSearch({
+        query: 'zebra zone zzz',
+        k: 1,
+      })
     );
     expect(filePrompts).toHaveLength(1);
     expect(r).toContain('File: src/alpha.ts');
@@ -446,11 +488,15 @@ describe('code_search', () => {
         `export const extra${i} = () => ${i};\n`
       );
     }
-    const r = text(await handlersFor(root).handleCodeSearch({ query: 'alpha' }));
+    const r = text(
+      await handlersFor(root).handleCodeSearch({ query: 'alpha' })
+    );
     expect(r).toContain(
       'semantic index is stale for 6 changed or removed file(s) (refreshing in the background)'
     );
-    expect(r).toContain(`Fix: call code_search again in a moment, or prebuild with`);
+    expect(r).toContain(
+      `Fix: call code_search again in a moment, or prebuild with`
+    );
     expect(r).toContain('File: src/');
     expect(await runningBuild(root)?.done).toEqual({
       kind: 'built',
@@ -462,12 +508,17 @@ describe('code_search', () => {
   it('answers stale and goes on in the background when the inline re-embed is slow (M5)', async () => {
     const root = await makeRepo();
     await buildIndex(root);
-    await writeFile(path.join(root, 'src/alpha.ts'), 'export const slow = 1;\n');
+    await writeFile(
+      path.join(root, 'src/alpha.ts'),
+      'export const slow = 1;\n'
+    );
     let open = () => undefined as void;
     fakeOllama({ gate: new Promise<void>((r) => (open = r)) });
     try {
       const started = Date.now();
-      const r = text(await handlersFor(root).handleCodeSearch({ query: 'beta' }));
+      const r = text(
+        await handlersFor(root).handleCodeSearch({ query: 'beta' })
+      );
       expect(Date.now() - started).toBeGreaterThanOrEqual(9_900);
       expect(r).toContain(
         'semantic index is stale for 1 changed or removed file(s) (re-embedding takes over 10 s; continuing in the background)'
@@ -499,7 +550,8 @@ describe('code_search', () => {
       path.join(root, 'src/bad.ts'),
       'export const rejectMe = 1;\n'
     );
-    const rejectBad: Behaviour = (p) => (p.includes('rejectMe') ? 'reject' : 'ok');
+    const rejectBad: Behaviour = (p) =>
+      p.includes('rejectMe') ? 'reject' : 'ok';
     expect(await buildIndex(root, { behaviour: rejectBad })).toEqual({
       kind: 'built',
       embedded: 2,
@@ -507,7 +559,9 @@ describe('code_search', () => {
     });
     filePrompts = [];
     fakeOllama({ behaviour: rejectBad });
-    const r = text(await handlersFor(root).handleCodeSearch({ query: 'alpha' }));
+    const r = text(
+      await handlersFor(root).handleCodeSearch({ query: 'alpha' })
+    );
     expect(filePrompts).toHaveLength(0); // not retried while unchanged
     expect(r).toContain('1 file(s) are not in the semantic index');
     expect(r).toContain('(first: src/bad.ts, Ollama at');
@@ -540,7 +594,9 @@ describe('code_search', () => {
     });
     let open = () => undefined as void;
     fakeOllama({ gate: new Promise<void>((r) => (open = r)) });
-    const r = text(await handlersFor(root).handleCodeSearch({ query: 'alpha' }));
+    const r = text(
+      await handlersFor(root).handleCodeSearch({ query: 'alpha' })
+    );
     open();
     expect(r).toContain(
       'semantic index is being built (0 of 2 files); last build failed: Ollama is not reachable at'
@@ -551,8 +607,11 @@ describe('code_search', () => {
 
   it('keeps a partial build and retries only the rest (M8)', async () => {
     const root = await makeRepo();
-    const betaDown: Behaviour = (p) => (p.includes('betaHelper') ? 'down' : 'ok');
-    expect(await buildIndex(root, { behaviour: betaDown })).toMatchObject({ kind: 'failed' });
+    const betaDown: Behaviour = (p) =>
+      p.includes('betaHelper') ? 'down' : 'ok';
+    expect(await buildIndex(root, { behaviour: betaDown })).toMatchObject({
+      kind: 'failed',
+    });
     expect(await indexText(root)).toContain('alphaWidget');
     filePrompts = [];
     const r = text(
@@ -566,7 +625,10 @@ describe('code_search', () => {
   it('never serves, and drops from the index, a file that became ignored (M8)', async () => {
     const root = await makeRepo();
     await buildIndex(root);
-    await writeFile(path.join(root, '.gitignore'), 'secret/\n.env\nlogs/\nsrc/beta.ts\n');
+    await writeFile(
+      path.join(root, '.gitignore'),
+      'secret/\n.env\nlogs/\nsrc/beta.ts\n'
+    );
     const r = text(
       await handlersFor(root).handleCodeSearch({ query: 'betaHelper', k: 5 })
     );
@@ -587,7 +649,9 @@ describe('code_search', () => {
         if (String(to).includes('.claim.')) throw new Error('EPERM simulated');
         return realRename(from, to);
       });
-    const quiet = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const quiet = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     try {
       expect(await buildIndex(root)).toMatchObject({ kind: 'built' });
       expect(quiet).toHaveBeenCalledWith(
@@ -637,7 +701,9 @@ describe('file selection', () => {
     const map = text(await handlers.handleRepoMap({}));
     await buildIndex(root);
     const index = await indexText(root);
-    const semantic = text(await handlers.handleCodeSearch({ query: 'hunter2', k: 50 }));
+    const semantic = text(
+      await handlers.handleCodeSearch({ query: 'hunter2', k: 50 })
+    );
     ollamaFullyDown();
     const plain = text(await handlers.handleCodeSearch({ query: 'hunter2' }));
 
@@ -654,10 +720,16 @@ describe('file selection', () => {
   it('leaves out a tracked folder that was swapped for a link out of the project', async () => {
     const root = await makeRepo();
     await mkdir(path.join(root, 'lib'));
-    await writeFile(path.join(root, 'lib/inner.ts'), 'export function innerOne() {}\n');
+    await writeFile(
+      path.join(root, 'lib/inner.ts'),
+      'export function innerOne() {}\n'
+    );
     gitIn(root, 'add', 'lib/inner.ts');
     const outside = await tempDir('tls-swap-');
-    await writeFile(path.join(outside, 'inner.ts'), 'export function swappedIn() {}\n');
+    await writeFile(
+      path.join(outside, 'inner.ts'),
+      'export function swappedIn() {}\n'
+    );
     await rm(path.join(root, 'lib'), { recursive: true });
     await symlink(outside, path.join(root, 'lib'));
     const map = text(await handlersFor(root).handleRepoMap({}));
@@ -668,23 +740,49 @@ describe('file selection', () => {
 
   it('leaves out what .tls-index-ignore lists, tracked or not, and key files (M3)', async () => {
     const root = await makeRepo();
-    await writeFile(path.join(root, '.tls-index-ignore'), 'private/\n*.secret.ts\ndrafts/\n');
+    await writeFile(
+      path.join(root, '.tls-index-ignore'),
+      'private/\n*.secret.ts\ndrafts/\n'
+    );
     await mkdir(path.join(root, 'private'));
-    await writeFile(path.join(root, 'private/plan.ts'), 'export function privatePlan() {}\n');
-    await writeFile(path.join(root, 'src/token.secret.ts'), 'export function tokenSecret() {}\n');
+    await writeFile(
+      path.join(root, 'private/plan.ts'),
+      'export function privatePlan() {}\n'
+    );
+    await writeFile(
+      path.join(root, 'src/token.secret.ts'),
+      'export function tokenSecret() {}\n'
+    );
     await mkdir(path.join(root, 'drafts'));
-    await writeFile(path.join(root, 'drafts/idea.ts'), 'export function draftIdea() {}\n');
+    await writeFile(
+      path.join(root, 'drafts/idea.ts'),
+      'export function draftIdea() {}\n'
+    );
     await mkdir(path.join(root, 'keys'));
-    await writeFile(path.join(root, 'keys/id_rsa'), 'PRIVATE KEY privatePlan\n');
+    await writeFile(
+      path.join(root, 'keys/id_rsa'),
+      'PRIVATE KEY privatePlan\n'
+    );
     await writeFile(path.join(root, '.npmrc'), '//registry/:_authToken=abc\n');
-    gitIn(root, 'add', 'private/plan.ts', 'src/token.secret.ts', 'keys/id_rsa', '.npmrc');
+    gitIn(
+      root,
+      'add',
+      'private/plan.ts',
+      'src/token.secret.ts',
+      'keys/id_rsa',
+      '.npmrc'
+    );
     const handlers = handlersFor(root);
 
     const map = text(await handlers.handleRepoMap({}));
     await buildIndex(root);
     const index = await indexText(root);
     ollamaFullyDown();
-    const plain = text(await handlers.handleCodeSearch({ query: 'privatePlan tokenSecret draftIdea' }));
+    const plain = text(
+      await handlers.handleCodeSearch({
+        query: 'privatePlan tokenSecret draftIdea',
+      })
+    );
     for (const output of [map, index, plain]) {
       expect(output).not.toMatch(/privatePlan|tokenSecret|draftIdea/);
     }
@@ -694,7 +792,11 @@ describe('file selection', () => {
       ['keys/id_rsa', 'files named like id_rsa* can hold keys or credentials'],
       ['.npmrc', 'files named like .npmrc can hold keys or credentials'],
     ]) {
-      const r = await handlers.handleReadRegion({ path: file, startLine: 1, endLine: 1 });
+      const r = await handlers.handleReadRegion({
+        path: file,
+        startLine: 1,
+        endLine: 1,
+      });
       expect(r.isError).toBe(true);
       expect(text(r)).toContain(why);
     }
@@ -709,7 +811,9 @@ describe('file selection', () => {
       await handlersFor(root).handleCodeSearch({ query: 'a' }),
     ]) {
       expect(r.isError).toBe(true);
-      expect(text(r)).toContain(`${root} (from client root) is not inside a git repository`);
+      expect(text(r)).toContain(
+        `${root} (from client root) is not inside a git repository`
+      );
       expect(text(r)).toContain('git init');
     }
     expect(await readdir(root)).toEqual(['a.ts']);
@@ -729,7 +833,10 @@ describe('which project (H2)', () => {
     const repo = await makeRepo();
     const stray = await makeRepo();
     process.env.INIT_CWD = stray;
-    const h = new CodebaseHandlers(async () => [repo], async () => stray);
+    const h = new CodebaseHandlers(
+      async () => [repo],
+      async () => stray
+    );
     expect(await projectOf(h)).toBe(`project: ${repo} (from client root)`);
   });
 
@@ -737,14 +844,20 @@ describe('which project (H2)', () => {
     const repo = await makeRepo();
     const stray = await makeRepo();
     process.env.INIT_CWD = repo;
-    const h = new CodebaseHandlers(async () => [], async () => stray);
+    const h = new CodebaseHandlers(
+      async () => [],
+      async () => stray
+    );
     expect(await projectOf(h)).toBe(`project: ${repo} (from INIT_CWD)`);
   });
 
   it('takes the ancestor project when there is no client root and no INIT_CWD', async () => {
     const repo = await makeRepo();
     delete process.env.INIT_CWD;
-    const h = new CodebaseHandlers(async () => [], async () => repo);
+    const h = new CodebaseHandlers(
+      async () => [],
+      async () => repo
+    );
     expect(await projectOf(h)).toBe(`project: ${repo} (from walk-up)`);
   });
 
@@ -753,8 +866,14 @@ describe('which project (H2)', () => {
     const repo = await makeRepo();
     const web = path.join(repo, 'apps/web');
     await mkdir(path.join(web, 'drafts'), { recursive: true });
-    await writeFile(path.join(web, 'page.ts'), 'export function webPage() {}\n');
-    await writeFile(path.join(web, 'drafts/idea.ts'), 'export function webDraft() {}\n');
+    await writeFile(
+      path.join(web, 'page.ts'),
+      'export function webPage() {}\n'
+    );
+    await writeFile(
+      path.join(web, 'drafts/idea.ts'),
+      'export function webDraft() {}\n'
+    );
     return { repo, web };
   }
 
@@ -768,13 +887,20 @@ describe('which project (H2)', () => {
     expect(await indexText(web)).toContain('webPage');
     expect(await indexText(web)).not.toContain('alphaWidget');
     await expect(readdir(path.join(repo, INDEX_DIR))).rejects.toThrow(/ENOENT/);
-    expect(gitIn(repo, 'ls-files', '-o', '--exclude-standard')).not.toContain(INDEX_DIR);
+    expect(gitIn(repo, 'ls-files', '-o', '--exclude-standard')).not.toContain(
+      INDEX_DIR
+    );
   });
 
   it('widens a guessed folder (walk-up) to its git top-level (F1)', async () => {
     const { repo, web } = await makeMonorepo();
     delete process.env.INIT_CWD;
-    const r = text(await new CodebaseHandlers(async () => [], async () => web).handleRepoMap({}));
+    const r = text(
+      await new CodebaseHandlers(
+        async () => [],
+        async () => web
+      ).handleRepoMap({})
+    );
     expect(r.split('\n')[0]).toBe(`project: ${repo} (from walk-up)`);
     expect(r).toContain('src/alpha.ts:');
     expect(r).toContain('apps/web/page.ts:');
@@ -786,20 +912,33 @@ describe('which project (H2)', () => {
     // name) patterns: both relative to apps/web, never the repository.
     await writeFile(path.join(web, '.tls-index-ignore'), '/drafts/\nweb\n');
     await mkdir(path.join(repo, 'drafts'));
-    await writeFile(path.join(repo, 'drafts/top.ts'), 'export function topDraft() {}\n');
+    await writeFile(
+      path.join(repo, 'drafts/top.ts'),
+      'export function topDraft() {}\n'
+    );
     gitIn(repo, 'add', 'apps/web/drafts/idea.ts'); // tracked files too
     const h = handlersFor(web);
-    const read = await h.handleReadRegion({ path: 'page.ts', startLine: 1, endLine: 1 });
+    const read = await h.handleReadRegion({
+      path: 'page.ts',
+      startLine: 1,
+      endLine: 1,
+    });
     expect(text(read)).toBe(
       `project: ${web} (from client root)\nFile: page.ts (Lines 1-1)\n\nexport function webPage() {}`
     );
-    const draft = await h.handleReadRegion({ path: 'drafts/idea.ts', startLine: 1, endLine: 1 });
+    const draft = await h.handleReadRegion({
+      path: 'drafts/idea.ts',
+      startLine: 1,
+      endLine: 1,
+    });
     expect(draft.isError).toBe(true);
     expect(text(draft)).toContain('.tls-index-ignore lists it');
     const map = text(await h.handleRepoMap({}));
     expect(map).not.toContain('webDraft');
     expect(map).toContain('page.ts:');
-    expect(text(await handlersFor(repo).handleRepoMap({}))).toContain('topDraft');
+    expect(text(await handlersFor(repo).handleRepoMap({}))).toContain(
+      'topDraft'
+    );
   });
 
   it('refuses a non-git folder inside a stray repository at HOME, loudly (F1)', async () => {
@@ -815,7 +954,11 @@ describe('which project (H2)', () => {
       for (const r of [
         await handlersFor(child).handleRepoMap({}),
         await handlersFor(child).handleCodeSearch({ query: 'a' }),
-        await handlersFor(child).handleReadRegion({ path: 'a.ts', startLine: 1, endLine: 1 }),
+        await handlersFor(child).handleReadRegion({
+          path: 'a.ts',
+          startLine: 1,
+          endLine: 1,
+        }),
         await handlersFor(home).handleRepoMap({}),
       ]) {
         expect(text(r)).toContain(`which is your home folder`);
@@ -826,9 +969,17 @@ describe('which project (H2)', () => {
       expect((await readdir(home)).sort()).toEqual(['.git', 'work']);
       // apply_patch needs no git: it patches inside the folder itself.
       const patch = '<<<<<<< SEARCH\n=======\nnew\n>>>>>>> REPLACE';
-      const ok = await handlersFor(child).handleApplyPatch({ path: 'b.ts', patch });
-      expect(text(ok)).toBe(`project: ${child} (from client root)\nSuccessfully applied patch to b.ts`);
-      const atHome = await handlersFor(home).handleApplyPatch({ path: 'b.ts', patch });
+      const ok = await handlersFor(child).handleApplyPatch({
+        path: 'b.ts',
+        patch,
+      });
+      expect(text(ok)).toBe(
+        `project: ${child} (from client root)\nSuccessfully applied patch to b.ts`
+      );
+      const atHome = await handlersFor(home).handleApplyPatch({
+        path: 'b.ts',
+        patch,
+      });
       expect(atHome.isError).toBe(true);
       expect(text(atHome)).toContain('your home folder');
     } finally {
@@ -841,7 +992,9 @@ describe('which project (H2)', () => {
     process.env.INIT_CWD = plain;
     const r = await new CodebaseHandlers(async () => []).handleRepoMap({});
     expect(r.isError).toBe(true);
-    expect(text(r)).toContain(`${plain} (from INIT_CWD) is not inside a git repository`);
+    expect(text(r)).toContain(
+      `${plain} (from INIT_CWD) is not inside a git repository`
+    );
   });
 
   it('says which client root is used when there are several (F7)', async () => {
@@ -860,9 +1013,15 @@ describe('which project (H2)', () => {
     const repo = path.join(parent, 'repo ');
     await mkdir(path.join(repo, 'src'), { recursive: true });
     gitIn(repo, 'init', '-q');
-    await writeFile(path.join(repo, 'src/a.ts'), 'export function spaced() {}\n');
+    await writeFile(
+      path.join(repo, 'src/a.ts'),
+      'export function spaced() {}\n'
+    );
     delete process.env.INIT_CWD;
-    const h = new CodebaseHandlers(async () => [], async () => path.join(repo, 'src'));
+    const h = new CodebaseHandlers(
+      async () => [],
+      async () => path.join(repo, 'src')
+    );
     const r = text(await h.handleRepoMap({}));
     expect(r.split('\n')[0]).toBe(`project: ${repo} (from walk-up)`);
     expect(r).toContain('src/a.ts:');
@@ -897,7 +1056,11 @@ describe('read_region and apply_patch paths (M2)', () => {
       ['.git/config', 'git internals (.git)'],
       ['secret/key.ts', 'git ignores it'],
     ]) {
-      const r = await handlers.handleReadRegion({ path: file, startLine: 1, endLine: 1 });
+      const r = await handlers.handleReadRegion({
+        path: file,
+        startLine: 1,
+        endLine: 1,
+      });
       expect(r.isError).toBe(true);
       expect(text(r)).toMatch(/^read_region: refused /);
       expect(text(r)).toContain(why);
@@ -907,7 +1070,10 @@ describe('read_region and apply_patch paths (M2)', () => {
 
   it('refuses patches outside the project, to .git, .env, .tls-index and through links', async () => {
     const root = await makeRepo();
-    await symlink(path.join(root, 'src/alpha.ts'), path.join(root, 'src/alias.ts'));
+    await symlink(
+      path.join(root, 'src/alpha.ts'),
+      path.join(root, 'src/alias.ts')
+    );
     const patch = '<<<<<<< SEARCH\n=======\nchanged\n>>>>>>> REPLACE';
     const handlers = handlersFor(root);
     for (const [file, why] of [
@@ -922,15 +1088,23 @@ describe('read_region and apply_patch paths (M2)', () => {
       expect(text(r)).toMatch(/^apply_patch: refused /);
       expect(text(r)).toContain(why);
     }
-    expect(await readFile(path.join(root, '.env'), 'utf8')).toBe('TOKEN=hunter2\n');
-    expect(await readFile(path.join(root, 'src/alpha.ts'), 'utf8')).toContain('alphaWidget');
-    await expect(readFile(path.join(path.dirname(root), 'escape.ts'))).rejects.toThrow();
+    expect(await readFile(path.join(root, '.env'), 'utf8')).toBe(
+      'TOKEN=hunter2\n'
+    );
+    expect(await readFile(path.join(root, 'src/alpha.ts'), 'utf8')).toContain(
+      'alphaWidget'
+    );
+    await expect(
+      readFile(path.join(path.dirname(root), 'escape.ts'))
+    ).rejects.toThrow();
 
     const ok = await handlers.handleApplyPatch({ path: 'src/new.ts', patch });
     expect(text(ok)).toBe(
       `project: ${root} (from client root)\nSuccessfully applied patch to src/new.ts`
     );
-    expect(await readFile(path.join(root, 'src/new.ts'), 'utf8')).toBe('changed\n');
+    expect(await readFile(path.join(root, 'src/new.ts'), 'utf8')).toBe(
+      'changed\n'
+    );
   });
 });
 
@@ -942,20 +1116,23 @@ describe('embedding failures during a build (F2)', () => {
     [401, 'nothing in between asks for a login'],
     [403, 'nothing in between asks for a login'],
     [404, 'ollama pull'],
-  ])('stops on HTTP %i without a probe, names the fix and records no skip', async (status, fix) => {
-    const root = await makeRepo();
-    const outcome = await buildIndex(root, { behaviour: () => status });
-    expect(outcome).toEqual({
-      kind: 'failed',
-      message: expect.stringContaining(`answered ${status}`),
-    });
-    expect((outcome as { message: string }).message).toContain(fix);
-    expect(filePrompts).toHaveLength(1); // stopped at the first file
-    expect(fetchMock.mock.calls.map(([, init]) => String(init?.body))).not.toContainEqual(
-      expect.stringContaining('"prompt":"ok"')
-    ); // no probe
-    await noSkips(root);
-  });
+  ])(
+    'stops on HTTP %i without a probe, names the fix and records no skip',
+    async (status, fix) => {
+      const root = await makeRepo();
+      const outcome = await buildIndex(root, { behaviour: () => status });
+      expect(outcome).toEqual({
+        kind: 'failed',
+        message: expect.stringContaining(`answered ${status}`),
+      });
+      expect((outcome as { message: string }).message).toContain(fix);
+      expect(filePrompts).toHaveLength(1); // stopped at the first file
+      expect(
+        fetchMock.mock.calls.map(([, init]) => String(init?.body))
+      ).not.toContainEqual(expect.stringContaining('"prompt":"ok"')); // no probe
+      await noSkips(root);
+    }
+  );
 
   it.each([429, 500, 502, 503, 504])(
     'stops on HTTP %i when the probe fails too, records no skip and does not say pull (N2)',
@@ -980,7 +1157,10 @@ describe('embedding failures during a build (F2)', () => {
 
   it('skips a file that gets a 500 while the probe still embeds, and goes on (N2)', async () => {
     const root = await makeRepo();
-    await writeFile(path.join(root, 'src/bad.ts'), 'export const chokeOnMe = 1;\n');
+    await writeFile(
+      path.join(root, 'src/bad.ts'),
+      'export const chokeOnMe = 1;\n'
+    );
     const outcome = await buildIndex(root, {
       behaviour: (p) => (p.includes('chokeOnMe') ? 500 : 'ok'),
     });
@@ -996,7 +1176,10 @@ describe('embedding failures during a build (F2)', () => {
 
   it('retries a chunk once after a short delay when a 500 passes the probe (r4)', async () => {
     const root = await makeRepo();
-    await writeFile(path.join(root, 'src/bad.ts'), 'export const chokeOnce = 1;\n');
+    await writeFile(
+      path.join(root, 'src/bad.ts'),
+      'export const chokeOnce = 1;\n'
+    );
     let failed = false;
     const started = Date.now();
     const outcome = await buildIndex(root, {
@@ -1007,14 +1190,22 @@ describe('embedding failures during a build (F2)', () => {
       },
     });
     expect(outcome).toEqual({ kind: 'built', embedded: 3, skipped: 0 });
-    expect(Date.now() - started).toBeGreaterThanOrEqual(SERVER_ERROR_RETRY_DELAY_MS - 50);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(
+      SERVER_ERROR_RETRY_DELAY_MS - 50
+    );
     expect(await indexText(root)).toContain('chokeOnce');
   }, 15_000); // waits the real SERVER_ERROR_RETRY_DELAY_MS
 
   it('retries server-error skips after 5 min and rejections only after 1 h (r4)', async () => {
     const root = await makeRepo();
-    await writeFile(path.join(root, 'src/bad1.ts'), 'export const chokeOnMe = 1;\n');
-    await writeFile(path.join(root, 'src/bad2.ts'), 'export const rejectMe = 1;\n');
+    await writeFile(
+      path.join(root, 'src/bad1.ts'),
+      'export const chokeOnMe = 1;\n'
+    );
+    await writeFile(
+      path.join(root, 'src/bad2.ts'),
+      'export const rejectMe = 1;\n'
+    );
     const failing: Behaviour = (p) =>
       p.includes('chokeOnMe') ? 500 : p.includes('rejectMe') ? 'reject' : 'ok';
     expect(await buildIndex(root, { behaviour: failing })).toEqual({
@@ -1039,7 +1230,10 @@ describe('embedding failures during a build (F2)', () => {
 
   it('stops and records no skip when a tiny probe fails after a rejection', async () => {
     const root = await makeRepo();
-    await writeFile(path.join(root, 'src/bad.ts'), 'export const rejectMe = 1;\n');
+    await writeFile(
+      path.join(root, 'src/bad.ts'),
+      'export const rejectMe = 1;\n'
+    );
     const outcome = await buildIndex(root, {
       behaviour: (p) => (p.includes('rejectMe') ? 'reject' : 'ok'),
       queries: (p) => (p === 'ok' ? 500 : 'ok'), // the probe text is 'ok'
@@ -1048,14 +1242,19 @@ describe('embedding failures during a build (F2)', () => {
       kind: 'failed',
       message: expect.stringContaining('then a tiny probe failed too'),
     });
-    expect((outcome as { message: string }).message).toContain('no file was marked skipped');
+    expect((outcome as { message: string }).message).toContain(
+      'no file was marked skipped'
+    );
     await noSkips(root);
   });
 
   it('keeps going after several rejections in a row while the probe works (N3)', async () => {
     const root = await makeRepo();
     for (const n of [1, 2, 3, 4]) {
-      await writeFile(path.join(root, `src/bad${n}.ts`), `export const rejectMe${n} = 1;\n`);
+      await writeFile(
+        path.join(root, `src/bad${n}.ts`),
+        `export const rejectMe${n} = 1;\n`
+      );
     }
     const outcome = await buildIndex(root, {
       behaviour: (p) => (p.includes('rejectMe') ? 'reject' : 'ok'),
@@ -1063,13 +1262,12 @@ describe('embedding failures during a build (F2)', () => {
     expect(outcome).toEqual({ kind: 'built', embedded: 2, skipped: 4 });
     expect(filePrompts.join('')).toContain('betaHelper'); // went on after the four
     const index = JSON.parse(await indexText(root));
-    expect(Object.keys(index.files).filter((f) => index.files[f].skipped)).toEqual([
-      'src/bad1.ts',
-      'src/bad2.ts',
-      'src/bad3.ts',
-      'src/bad4.ts',
-    ]);
-    const r = text(await handlersFor(root).handleCodeSearch({ query: 'alpha' }));
+    expect(
+      Object.keys(index.files).filter((f) => index.files[f].skipped)
+    ).toEqual(['src/bad1.ts', 'src/bad2.ts', 'src/bad3.ts', 'src/bad4.ts']);
+    const r = text(
+      await handlersFor(root).handleCodeSearch({ query: 'alpha' })
+    );
     expect(r).toContain('4 file(s) are not in the semantic index');
     expect(r).toContain('(first: src/bad1.ts, Ollama at');
     expect(r).toContain('delete .tls-index/index.json to retry all files');
@@ -1077,8 +1275,13 @@ describe('embedding failures during a build (F2)', () => {
 
   it('retries a skipped file after the retry window even when unchanged', async () => {
     const root = await makeRepo();
-    await writeFile(path.join(root, 'src/bad.ts'), 'export const rejectMe = 1;\n');
-    await buildIndex(root, { behaviour: (p) => (p.includes('rejectMe') ? 'reject' : 'ok') });
+    await writeFile(
+      path.join(root, 'src/bad.ts'),
+      'export const rejectMe = 1;\n'
+    );
+    await buildIndex(root, {
+      behaviour: (p) => (p.includes('rejectMe') ? 'reject' : 'ok'),
+    });
     const file = path.join(root, INDEX_DIR, 'index.json');
     const index = JSON.parse(await readFile(file, 'utf8'));
     expect(index.files['src/bad.ts'].skippedAt).toEqual(expect.any(Number));
@@ -1086,7 +1289,9 @@ describe('embedding failures during a build (F2)', () => {
     await writeFile(file, JSON.stringify(index));
     filePrompts = [];
     fakeOllama(); // the model takes it now
-    const r = text(await handlersFor(root).handleCodeSearch({ query: 'rejectMe', k: 5 }));
+    const r = text(
+      await handlersFor(root).handleCodeSearch({ query: 'rejectMe', k: 5 })
+    );
     expect(filePrompts.join('')).toContain('rejectMe');
     expect(r).toContain('File: src/bad.ts');
     expect(await indexText(root)).not.toContain('"skipped"');
@@ -1095,7 +1300,11 @@ describe('embedding failures during a build (F2)', () => {
 
 describe('read_region and apply_patch refusals (F5, F6, F8, F9)', () => {
   const read = (root: string, file: string) =>
-    handlersFor(root).handleReadRegion({ path: file, startLine: 1, endLine: 1 });
+    handlersFor(root).handleReadRegion({
+      path: file,
+      startLine: 1,
+      endLine: 1,
+    });
   const patch = '<<<<<<< SEARCH\n=======\nchanged\n>>>>>>> REPLACE';
 
   it('refuses .git, .env* and key names in any case (F5)', async () => {
@@ -1123,13 +1332,20 @@ describe('read_region and apply_patch refusals (F5, F6, F8, F9)', () => {
       expect(r.isError).toBe(true);
       expect(text(r)).toContain(why);
     }
-    expect(await readFile(path.join(root, '.env'), 'utf8')).toBe('TOKEN=hunter2\n');
+    expect(await readFile(path.join(root, '.env'), 'utf8')).toBe(
+      'TOKEN=hunter2\n'
+    );
   });
 
   it('reads env templates, refuses other env files and still refuses ignored ones (F6)', async () => {
     const root = await makeRepo();
     await mkdir(path.join(root, 'config'));
-    for (const name of ['.env.example', '.env.sample', 'config/.env.template', 'config/.ENV.Example']) {
+    for (const name of [
+      '.env.example',
+      '.env.sample',
+      'config/.env.template',
+      'config/.ENV.Example',
+    ]) {
       await writeFile(path.join(root, name), 'TOKEN=\n');
       const r = await read(root, name);
       expect(r.isError).toBe(false);
@@ -1137,10 +1353,16 @@ describe('read_region and apply_patch refusals (F5, F6, F8, F9)', () => {
     }
     await writeFile(path.join(root, '.env.local'), 'TOKEN=hunter2\n');
     expect(text(await read(root, '.env.local'))).toContain('environment files');
-    await writeFile(path.join(root, '.gitignore'), 'secret/\n.env\nlogs/\n.env.example\n');
+    await writeFile(
+      path.join(root, '.gitignore'),
+      'secret/\n.env\nlogs/\n.env.example\n'
+    );
     expect(text(await read(root, '.env.example'))).toContain('git ignores it');
     // apply_patch still never writes any .env* file.
-    const w = await handlersFor(root).handleApplyPatch({ path: '.env.sample', patch });
+    const w = await handlersFor(root).handleApplyPatch({
+      path: '.env.sample',
+      patch,
+    });
     expect(text(w)).toContain('environment files');
   });
 
@@ -1176,7 +1398,10 @@ describe('read_region and apply_patch refusals (F5, F6, F8, F9)', () => {
     const linked = await makeRepo();
     const elsewhere = await tempDir('tls-ignore-');
     await writeFile(path.join(elsewhere, 'list'), 'src/\n');
-    await symlink(path.join(elsewhere, 'list'), path.join(linked, '.tls-index-ignore'));
+    await symlink(
+      path.join(elsewhere, 'list'),
+      path.join(linked, '.tls-index-ignore')
+    );
     const fromLink = await handlersFor(linked).handleRepoMap({});
     expect(fromLink.isError).toBe(true);
     expect(text(fromLink)).toContain('.tls-index-ignore is a symbolic link');
@@ -1190,25 +1415,39 @@ describe('read_region and apply_patch refusals (F5, F6, F8, F9)', () => {
       endLine: 1,
     });
     expect(fromFolder.isError).toBe(true);
-    expect(text(fromFolder)).toContain('.tls-index-ignore is not a regular file');
+    expect(text(fromFolder)).toContain(
+      '.tls-index-ignore is not a regular file'
+    );
   });
 
   it('patches into a missing folder, refuses a path through a file or a dangling link (F9)', async () => {
     const root = await makeRepo();
     const h = handlersFor(root);
-    const deep = await h.handleApplyPatch({ path: 'src/new/deep/file.ts', patch });
+    const deep = await h.handleApplyPatch({
+      path: 'src/new/deep/file.ts',
+      patch,
+    });
     expect(deep.isError).toBe(false);
-    expect(await readFile(path.join(root, 'src/new/deep/file.ts'), 'utf8')).toBe('changed\n');
+    expect(
+      await readFile(path.join(root, 'src/new/deep/file.ts'), 'utf8')
+    ).toBe('changed\n');
 
-    const through = await h.handleApplyPatch({ path: 'src/alpha.ts/inner.ts', patch });
+    const through = await h.handleApplyPatch({
+      path: 'src/alpha.ts/inner.ts',
+      patch,
+    });
     expect(through.isError).toBe(true);
-    expect(text(through)).toContain('a part of the path is a file, not a folder');
+    expect(text(through)).toContain(
+      'a part of the path is a file, not a folder'
+    );
 
     const target = path.join(await tempDir('tls-gone-'), 'missing');
     await symlink(target, path.join(root, 'gone'));
     const dangling = await h.handleApplyPatch({ path: 'gone/x.ts', patch });
     expect(dangling.isError).toBe(true);
-    expect(text(dangling)).toContain('gone is a symbolic link to a missing target');
+    expect(text(dangling)).toContain(
+      'gone is a symbolic link to a missing target'
+    );
     await expect(readdir(target)).rejects.toThrow(/ENOENT/);
   });
 
@@ -1230,11 +1469,19 @@ describe('read_region and apply_patch refusals (F5, F6, F8, F9)', () => {
     const h = handlersFor(web);
     const refused = await h.handleApplyPatch({ path: 'infra/main.tf', patch });
     const payload = JSON.parse(text(refused));
-    expect(payload).toMatchObject({ refused: true, guardId: 'infra-guard', project: web });
-    expect(payload.warnings).toEqual([expect.stringContaining('a-broken.json was not applied')]);
+    expect(payload).toMatchObject({
+      refused: true,
+      guardId: 'infra-guard',
+      project: web,
+    });
+    expect(payload.warnings).toEqual([
+      expect.stringContaining('a-broken.json was not applied'),
+    ]);
 
     const ok = text(await h.handleApplyPatch({ path: 'src/ok.ts', patch }));
-    expect(ok).toContain(`warning: hooks file ${path.join(hooks, 'a-broken.json')} was not applied`);
+    expect(ok).toContain(
+      `warning: hooks file ${path.join(hooks, 'a-broken.json')} was not applied`
+    );
     expect(ok).toContain('Successfully applied patch to src/ok.ts');
   });
 });
@@ -1244,22 +1491,45 @@ describe('r3: opt-out only removes, git failures, repository guards, sources (N1
 
   it('never brings a git-ignored file back with a ! line in .tls-index-ignore (N1)', async () => {
     const root = await makeRepo();
-    await writeFile(path.join(root, 'src/one.draft.ts'), 'export function oneDraft() {}\n');
-    await writeFile(path.join(root, 'src/keep.draft.ts'), 'export function keepDraft() {}\n');
+    await writeFile(
+      path.join(root, 'src/one.draft.ts'),
+      'export function oneDraft() {}\n'
+    );
+    await writeFile(
+      path.join(root, 'src/keep.draft.ts'),
+      'export function keepDraft() {}\n'
+    );
     await writeFile(
       path.join(root, '.tls-index-ignore'),
-      ['!secret/key.ts', '!/secret/', '!secret/', '!*.ts', '!.env', '!logs/run.json', '*.draft.ts', '!keep.draft.ts'].join('\n')
+      [
+        '!secret/key.ts',
+        '!/secret/',
+        '!secret/',
+        '!*.ts',
+        '!.env',
+        '!logs/run.json',
+        '*.draft.ts',
+        '!keep.draft.ts',
+      ].join('\n')
     );
     const h = handlersFor(root);
     const map = text(await h.handleRepoMap({}));
     ollamaFullyDown();
-    const plain = text(await h.handleCodeSearch({ query: 'leakSecret hunter2 oneDraft keepDraft' }));
+    const plain = text(
+      await h.handleCodeSearch({
+        query: 'leakSecret hunter2 oneDraft keepDraft',
+      })
+    );
     for (const output of [map, plain]) {
       expect(output).not.toMatch(/leakSecret|hunter2|secret\/key\.ts|oneDraft/);
     }
     expect(map).toContain('export function keepDraft()'); // ! still re-includes its own opt-outs
     for (const file of ['secret/key.ts', 'logs/run.json']) {
-      const r = await h.handleReadRegion({ path: file, startLine: 1, endLine: 1 });
+      const r = await h.handleReadRegion({
+        path: file,
+        startLine: 1,
+        endLine: 1,
+      });
       expect(r.isError).toBe(true);
       expect(text(r)).toContain('git ignores it');
     }
@@ -1270,7 +1540,10 @@ describe('r3: opt-out only removes, git failures, repository guards, sources (N1
     const savedPath = process.env.PATH;
     process.env.PATH = path.join(root, 'no-git-here'); // git is not found
     try {
-      const r = await handlersFor(root).handleApplyPatch({ path: 'src/new.ts', patch });
+      const r = await handlersFor(root).handleApplyPatch({
+        path: 'src/new.ts',
+        patch,
+      });
       expect(r.isError).toBe(false);
       expect(text(r)).toBe(
         [
@@ -1285,7 +1558,9 @@ describe('r3: opt-out only removes, git failures, repository guards, sources (N1
     } finally {
       process.env.PATH = savedPath;
     }
-    expect(await readFile(path.join(root, 'src/new.ts'), 'utf8')).toBe('changed\n');
+    expect(await readFile(path.join(root, 'src/new.ts'), 'utf8')).toBe(
+      'changed\n'
+    );
   });
 
   it('finds the repository guards by walking up when git cannot run, and notes it in payloads (r4)', async () => {
@@ -1307,11 +1582,21 @@ describe('r3: opt-out only removes, git failures, repository guards, sources (N1
     process.env.PATH = path.join(root, 'no-git-here');
     try {
       const h = handlersFor(web);
-      const refused = JSON.parse(text(await h.handleApplyPatch({ path: 'infra/main.tf', patch })));
-      expect(refused).toMatchObject({ refused: true, guardId: 'top-guard', project: web });
+      const refused = JSON.parse(
+        text(await h.handleApplyPatch({ path: 'infra/main.tf', patch }))
+      );
+      expect(refused).toMatchObject({
+        refused: true,
+        guardId: 'top-guard',
+        project: web,
+      });
       expect(refused.note).toContain('git could not be used');
-      const mismatch = '<<<<<<< SEARCH\nnot there\n=======\nnew\n>>>>>>> REPLACE';
-      const failed = await h.handleApplyPatch({ path: 'src/x.ts', patch: mismatch });
+      const mismatch =
+        '<<<<<<< SEARCH\nnot there\n=======\nnew\n>>>>>>> REPLACE';
+      const failed = await h.handleApplyPatch({
+        path: 'src/x.ts',
+        patch: mismatch,
+      });
       expect(failed.isError).toBe(true);
       expect(JSON.parse(text(failed))).toMatchObject({
         error: 'PatchFailed',
@@ -1328,7 +1613,12 @@ describe('r3: opt-out only removes, git failures, repository guards, sources (N1
     await mkdir(path.join(home, '.ai/hooks'), { recursive: true });
     await writeFile(
       path.join(home, '.ai/hooks/all.json'),
-      JSON.stringify({ id: 'home-guard', condition: { diffContains: ['**'] }, action: 'block', message: 'no' })
+      JSON.stringify({
+        id: 'home-guard',
+        condition: { diffContains: ['**'] },
+        action: 'block',
+        message: 'no',
+      })
     );
     const child = path.join(home, 'work');
     await mkdir(child);
@@ -1336,7 +1626,10 @@ describe('r3: opt-out only removes, git failures, repository guards, sources (N1
     const savedPath = process.env.PATH;
     process.env.PATH = path.join(child, 'no-git-here');
     try {
-      const r = await handlersFor(child).handleApplyPatch({ path: 'a.ts', patch });
+      const r = await handlersFor(child).handleApplyPatch({
+        path: 'a.ts',
+        patch,
+      });
       expect(text(r)).toContain('Successfully applied patch to a.ts');
       expect(text(r)).not.toContain('home-guard');
     } finally {
@@ -1360,23 +1653,52 @@ describe('r3: opt-out only removes, git failures, repository guards, sources (N1
       })
     );
     const h = handlersFor(web);
-    const refused = JSON.parse(text(await h.handleApplyPatch({ path: 'infra/main.tf', patch })));
-    expect(refused).toMatchObject({ refused: true, guardId: 'top-guard', project: web });
+    const refused = JSON.parse(
+      text(await h.handleApplyPatch({ path: 'infra/main.tf', patch }))
+    );
+    expect(refused).toMatchObject({
+      refused: true,
+      guardId: 'top-guard',
+      project: web,
+    });
     const ok = await h.handleApplyPatch({ path: 'src/free.ts', patch });
     expect(text(ok)).toContain('Successfully applied patch to src/free.ts');
   });
 
   it('scopes .tls-index-ignore patterns under a prefix and escapes glob characters in it (N6)', () => {
     const lines = [
-      '/x', 'x', 'a/b', 'build/', '**/gen', 'foo/**', '# comment', '', '   ',
-      '\\#hash', '\\!bang', '!keep.ts', 'trail  ', 'esc\\ ',
+      '/x',
+      'x',
+      'a/b',
+      'build/',
+      '**/gen',
+      'foo/**',
+      '# comment',
+      '',
+      '   ',
+      '\\#hash',
+      '\\!bang',
+      '!keep.ts',
+      'trail  ',
+      'esc\\ ',
     ];
     expect(scopePatterns(lines, '')).toEqual([
-      '/x', '/**/x', '/a/b', '/**/build/', '/**/gen', '/foo/**',
-      '/**/\\#hash', '/**/\\!bang', '!/**/keep.ts', '/**/trail', '/**/esc\\ ',
+      '/x',
+      '/**/x',
+      '/a/b',
+      '/**/build/',
+      '/**/gen',
+      '/foo/**',
+      '/**/\\#hash',
+      '/**/\\!bang',
+      '!/**/keep.ts',
+      '/**/trail',
+      '/**/esc\\ ',
     ]);
     expect(scopePatterns(['/x', 'x', 'build/'], 'apps/web/')).toEqual([
-      '/apps/web/x', '/apps/web/**/x', '/apps/web/**/build/',
+      '/apps/web/x',
+      '/apps/web/**/x',
+      '/apps/web/**/build/',
     ]);
     expect(scopePatterns(['x'], 'a*b/q?r/[x]/back\\slash/')).toEqual([
       '/a\\*b/q\\?r/\\[x]/back\\\\slash/**/x',
@@ -1387,7 +1709,10 @@ describe('r3: opt-out only removes, git failures, repository guards, sources (N1
     const root = await makeRepo();
     for (const folder of ['apps/w[e]b', 'apps/web']) {
       await mkdir(path.join(root, folder, 'drafts'), { recursive: true });
-      await writeFile(path.join(root, folder, 'drafts/idea.ts'), 'export function draftIdea() {}\n');
+      await writeFile(
+        path.join(root, folder, 'drafts/idea.ts'),
+        'export function draftIdea() {}\n'
+      );
     }
     const odd = path.join(root, 'apps/w[e]b');
     await writeFile(path.join(odd, '.tls-index-ignore'), '/drafts/\n');
@@ -1400,16 +1725,25 @@ describe('r3: opt-out only removes, git failures, repository guards, sources (N1
     const repo = await makeRepo();
     const wt = path.join(await tempDir('tls-wt-'), 'wt');
     gitIn(repo, 'worktree', 'add', '--quiet', '--orphan', '-b', 'wt', wt);
-    await writeFile(path.join(wt, 'tree.ts'), 'export function treeOnly() {}\n');
+    await writeFile(
+      path.join(wt, 'tree.ts'),
+      'export function treeOnly() {}\n'
+    );
     const h = handlersFor(wt);
     const map = text(await h.handleRepoMap({}));
     expect(map.split('\n')[0]).toBe(`project: ${wt} (from client root)`);
     expect(map).toContain('tree.ts:\n  export function treeOnly()');
     expect(map).not.toContain('alphaWidget');
-    const dotGit = await h.handleReadRegion({ path: '.git', startLine: 1, endLine: 1 });
+    const dotGit = await h.handleReadRegion({
+      path: '.git',
+      startLine: 1,
+      endLine: 1,
+    });
     expect(dotGit.isError).toBe(true);
     expect(text(dotGit)).toContain('git internals');
-    expect(gitIn(wt, 'ls-files', '-o', '--exclude-standard')).not.toContain(INDEX_DIR);
+    expect(gitIn(wt, 'ls-files', '-o', '--exclude-standard')).not.toContain(
+      INDEX_DIR
+    );
   });
 
   it('follows the client roots as they change between calls (N6)', async () => {
@@ -1432,7 +1766,11 @@ describe('r3: opt-out only removes, git failures, repository guards, sources (N1
       ancestorProject: async () => other,
       requireGit: true,
     });
-    expect(project).toMatchObject({ root: repo, source: 'argument', top: repo });
+    expect(project).toMatchObject({
+      root: repo,
+      source: 'argument',
+      top: repo,
+    });
     const plain = await tempDir('tls-arg-');
     await expect(
       resolveProject({
@@ -1441,12 +1779,15 @@ describe('r3: opt-out only removes, git failures, repository guards, sources (N1
         ancestorProject: async () => null,
         requireGit: true,
       })
-    ).rejects.toThrow(`${plain} (from argument) is not inside a git repository`);
+    ).rejects.toThrow(
+      `${plain} (from argument) is not inside a git repository`
+    );
   });
 });
 
 describe('file checks and the leftover sweep (F10, F12)', () => {
-  const fsp = jest.requireActual<typeof import('node:fs/promises')>('node:fs/promises');
+  const fsp =
+    jest.requireActual<typeof import('node:fs/promises')>('node:fs/promises');
 
   it('looks at no more than 64 files at once', async () => {
     const root = await makeRepo();
@@ -1472,7 +1813,9 @@ describe('file checks and the leftover sweep (F10, F12)', () => {
       }
     }) as typeof realLstat);
     try {
-      const map = text(await handlersFor(root).handleRepoMap({ tokenBudget: 50 }));
+      const map = text(
+        await handlersFor(root).handleRepoMap({ tokenBudget: 50 })
+      );
       expect(map).toContain('project: ');
     } finally {
       lstat.mockRestore();
@@ -1488,10 +1831,13 @@ describe('file checks and the leftover sweep (F10, F12)', () => {
     const spy = jest.spyOn(fsp, 'readdir').mockImplementation((async (
       ...args: Parameters<typeof realReaddir>
     ) => {
-      if (String(args[0]).endsWith(INDEX_DIR)) throw new Error('EACCES simulated');
+      if (String(args[0]).endsWith(INDEX_DIR))
+        throw new Error('EACCES simulated');
       return realReaddir(...args);
     }) as typeof realReaddir);
-    const quiet = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const quiet = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     try {
       expect(await buildIndex(root)).toMatchObject({ kind: 'built' });
       expect(quiet).toHaveBeenCalledWith(

@@ -393,11 +393,11 @@ flowchart LR
 
 ##### 7. Code tools
 
-All of these tools start from one folder, chosen in this order: the MCP
-client's first root, npm's `INIT_CWD` (the folder the editor started the server
-from), the nearest project above the server's working directory (walk-up), the
-working directory (cwd). A slow or failed client-roots query reuses the last
-answer for up to a minute, so the folder does not flip.
+All of these tools start from one folder, chosen in this order: the MCP client's
+first root, npm's `INIT_CWD` (the folder the editor started the server from),
+the nearest project above the server's working directory (walk-up), the working
+directory (cwd). A slow or failed client-roots query reuses the last answer for
+up to a minute, so the folder does not flip.
 
 `repo_map`, `code_search`, `read_region` and `apply_patch` work in a project
 folder, never outside it:
@@ -408,16 +408,16 @@ folder, never outside it:
 - A guessed folder (walk-up, cwd) widens to its git top-level.
 - Refused, with the cause and fix: a folder that is not inside a git work tree
   (`apply_patch` then works in the folder itself, and also when git cannot be
-  run, saying why on the second line), a folder whose only git
-  repository is at your home folder or the file system root (a stray
-  repository, not a project), and a project that would be your home folder or
-  the file system root.
+  run, saying why on the second line), a folder whose only git repository is at
+  your home folder or the file system root (a stray repository, not a project),
+  and a project that would be your home folder or the file system root.
 
-Every answer starts with `project: <folder> (from <client root | INIT_CWD |
-walk-up | cwd>)`; when the client sent several roots, the next line names the
-ones not used. Relative paths for `read_region` and `apply_patch`, the
-`.tls-index-ignore` list and the `.ai/hooks` guards all belong to that project
-folder (the repository's guards apply too; see `apply_patch` below).
+Every answer starts with
+`project: <folder> (from <client root | INIT_CWD | walk-up | cwd>)`; when the
+client sent several roots, the next line names the ones not used. Relative paths
+for `read_region` and `apply_patch`, the `.tls-index-ignore` list and the
+`.ai/hooks` guards all belong to that project folder (the repository's guards
+apply too; see `apply_patch` below).
 
 `discover_stack` differs on purpose: it scans its `root` argument when given,
 else the chosen folder as it is (no git check, no widening), because it reads
@@ -427,19 +427,18 @@ file names only.
 which ignores itself in git. They index only files git would show
 (`git ls-files -co --exclude-standard`), so git-ignored files such as `.env`,
 logs and data are never read; a folder that is not a git repository is refused.
-A file git tracks is searchable unless you list it: add gitignore-style
-patterns to `.tls-index-ignore` in the project folder to leave tracked files
-out of the map, the index, search results and `read_region`. Its patterns are
-relative to the project folder, also when that is a sub-folder of the
-repository. The list can only remove files: a `!` line re-includes what an
-earlier line of it left out, never a file git ignores. A `.tls-index-ignore`
-that is a symbolic link or a folder is an
-error, not silently skipped. Always left out, in any letter case: files named
-like keys or credentials (`*.pem`, `*.key`, `id_rsa*`, `id_ed25519*`, `*.p12`,
-`*.pfx`, `.npmrc`, `.netrc`), and data or config files (`.json`, `.yml`,
-`.yaml`, `.toml`, `.ini`, `.cfg`, `.conf`, `.properties`, `.txt`, `.xml`,
-`.plist` or no extension) named like `*secret*`, `*credential*` or
-`service-account*`. Source files such as `secret-manager.ts` stay searchable.
+A file git tracks is searchable unless you list it: add gitignore-style patterns
+to `.tls-index-ignore` in the project folder to leave tracked files out of the
+map, the index, search results and `read_region`. Its patterns are relative to
+the project folder, also when that is a sub-folder of the repository. The list
+can only remove files: a `!` line re-includes what an earlier line of it left
+out, never a file git ignores. A `.tls-index-ignore` that is a symbolic link or
+a folder is an error, not silently skipped. Always left out, in any letter case:
+files named like keys or credentials (`*.pem`, `*.key`, `id_rsa*`,
+`id_ed25519*`, `*.p12`, `*.pfx`, `.npmrc`, `.netrc`), and data or config files
+(`.json`, `.yml`, `.yaml`, `.toml`, `.ini`, `.cfg`, `.conf`, `.properties`,
+`.txt`, `.xml`, `.plist` or no extension) named like `*secret*`, `*credential*`
+or `service-account*`. Source files such as `secret-manager.ts` stay searchable.
 Files over 256 KiB and symbolic links are skipped, at most 20 000 files are
 indexed, and answers count what was left out and how to change it.
 
@@ -448,24 +447,23 @@ its map when it is missing and reads changed files again before answering.
 `code_search` (`query`; optional `k`, 1 to 50, default 5) embeds your query and
 the code with a local Ollama (`OLLAMA_URL`, default `localhost:11434`;
 `EMBED_MODEL`, default `nomic-embed-text`). With no index yet it starts one
-background build for the project and answers with plain text matches
-meanwhile; with up to 5 changed files it re-embeds them first (for at most
-10 s); with more it searches the existing index, says it is stale and refreshes
-in the background; with Ollama unreachable it says so and answers with text
-matches. A file whose embedding fails with HTTP 400, 413, 422, 429 or 500-504
-while a tiny probe still embeds is skipped until it changes or for an hour (a
-429 or 5xx chunk is first tried once more after 2 s, and its skip lasts 5
-minutes), and the answer names the first cause and the fix (delete
-`.tls-index/index.json` to retry all). A failed probe, or any other failure
-(unreachable, 401, 403, model missing), stops the build without marking that
-file skipped, and the next answer says why the last build failed. If
-`.tls-index` cannot be used or written, the
+background build for the project and answers with plain text matches meanwhile;
+with up to 5 changed files it re-embeds them first (for at most 10 s); with more
+it searches the existing index, says it is stale and refreshes in the
+background; with Ollama unreachable it says so and answers with text matches. A
+file whose embedding fails with HTTP 400, 413, 422, 429 or 500-504 while a tiny
+probe still embeds is skipped until it changes or for an hour (a 429 or 5xx
+chunk is first tried once more after 2 s, and its skip lasts 5 minutes), and the
+answer names the first cause and the fix (delete `.tls-index/index.json` to
+retry all). A failed probe, or any other failure (unreachable, 401, 403, model
+missing), stops the build without marking that file skipped, and the next answer
+says why the last build failed. If `.tls-index` cannot be used or written, the
 tools answer from memory and say why. `npm run index:build -- <folder>` in
-`packages/core` prebuilds both, which is optional; the folder is used as it
-is, like a client root, and named `(from argument)`.
+`packages/core` prebuilds both, which is optional; the folder is used as it is,
+like a client root, and named `(from argument)`.
 
-`read_region` reads a line range from a file inside the project. It refuses,
-so an agent never pulls secrets into its context:
+`read_region` reads a line range from a file inside the project. It refuses, so
+an agent never pulls secrets into its context:
 
 - anything outside the project after following links;
 - `.git` and `.tls-index` (any case);
@@ -475,18 +473,17 @@ so an agent never pulls secrets into its context:
 - files git ignores or `.tls-index-ignore` lists, even env templates.
 
 `apply_patch` writes a file inside the project after checking the project's
-`.ai/hooks/*.json` guards, whose globs match paths relative to the project,
-and, when the project is a sub-folder of a repository, the repository's
-`.ai/hooks` guards too, matched against paths relative to the repository
-(when git cannot run, the repository is the nearest folder above with a
-`.git`, never at or above your home folder, and every answer and payload
-carries the git note). A
-hooks file it cannot read or parse is reported as a warning in the answer, and
-the other hooks files still apply. It refuses `.git`, every `.env*` (templates
-too), `.tls-index`, a symbolic link, a path through a file, and a path through
-a link to a missing target; missing folders are created. `discover_stack` returns the folder's languages, file counts and
-manifests from file names alone; skills take the stack from it instead of
-guessing (see [Methodology](docs/methodology.md)).
+`.ai/hooks/*.json` guards, whose globs match paths relative to the project, and,
+when the project is a sub-folder of a repository, the repository's `.ai/hooks`
+guards too, matched against paths relative to the repository (when git cannot
+run, the repository is the nearest folder above with a `.git`, never at or above
+your home folder, and every answer and payload carries the git note). A hooks
+file it cannot read or parse is reported as a warning in the answer, and the
+other hooks files still apply. It refuses `.git`, every `.env*` (templates too),
+`.tls-index`, a symbolic link, a path through a file, and a path through a link
+to a missing target; missing folders are created. `discover_stack` returns the
+folder's languages, file counts and manifests from file names alone; skills take
+the stack from it instead of guessing (see [Methodology](docs/methodology.md)).
 
 ```mermaid
 flowchart LR

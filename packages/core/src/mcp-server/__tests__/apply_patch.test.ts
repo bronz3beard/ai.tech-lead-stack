@@ -183,7 +183,9 @@ describe('CodebaseHandlers.handleApplyPatch', () => {
       'infra/modules/db.tf',
     ])('refuses to patch protected path %s', async (filePath) => {
       mockGuard();
-      const result = await new CodebaseHandlers(async () => [tmpDir]).handleApplyPatch({
+      const result = await new CodebaseHandlers(async () => [
+        tmpDir,
+      ]).handleApplyPatch({
         path: filePath,
         patch,
       });
@@ -198,7 +200,9 @@ describe('CodebaseHandlers.handleApplyPatch', () => {
       'docs/infra/x.md',
     ])('does not treat look-alike path %s as protected', async (filePath) => {
       mockGuard();
-      const result = await new CodebaseHandlers(async () => [tmpDir]).handleApplyPatch({
+      const result = await new CodebaseHandlers(async () => [
+        tmpDir,
+      ]).handleApplyPatch({
         path: filePath,
         patch,
       });

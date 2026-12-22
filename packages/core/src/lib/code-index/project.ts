@@ -99,11 +99,7 @@ export async function git(input: {
 }
 
 export type FolderSource =
-  | 'argument'
-  | 'client root'
-  | 'INIT_CWD'
-  | 'walk-up'
-  | 'cwd';
+  'argument' | 'client root' | 'INIT_CWD' | 'walk-up' | 'cwd';
 
 export interface ChosenFolder {
   folder: string;
@@ -248,7 +244,9 @@ export async function resolveProject(input: {
  * home folder and at the file system root, so a stray repository there is
  * never taken.
  */
-export async function nearestRepoFolder(folder: string): Promise<string | null> {
+export async function nearestRepoFolder(
+  folder: string
+): Promise<string | null> {
   const home = await fs.realpath(os.homedir()).catch(() => os.homedir());
   for (let dir = folder; ; dir = path.dirname(dir)) {
     if (dir === home || dir === path.parse(dir).root) return null;
@@ -325,10 +323,9 @@ export async function listVisible(
   const exclude = info
     ? scopePatterns(
         (await fs.readFile(ignoreFile, 'utf8')).split(/\r?\n/),
-        (await git({ cwd: root, args: ['rev-parse', '--show-prefix'] })).replace(
-          /\n$/,
-          ''
-        )
+        (
+          await git({ cwd: root, args: ['rev-parse', '--show-prefix'] })
+        ).replace(/\n$/, '')
       ).map((pattern) => `--exclude=${pattern}`)
     : [];
   if (exclude.length === 0) return listed;
@@ -341,13 +338,23 @@ export async function listVisible(
     splitZ(
       await git({
         cwd: root,
-        args: ['ls-files', '-co', '--exclude-standard', ...exclude, '-z', ...spec],
+        args: [
+          'ls-files',
+          '-co',
+          '--exclude-standard',
+          ...exclude,
+          '-z',
+          ...spec,
+        ],
       })
     )
   );
   const trackedOut = new Set(
     splitZ(
-      await git({ cwd: root, args: ['ls-files', '-ci', ...exclude, '-z', ...spec] })
+      await git({
+        cwd: root,
+        args: ['ls-files', '-ci', ...exclude, '-z', ...spec],
+      })
     )
   );
   return listed.filter((rel) => kept.has(rel) && !trackedOut.has(rel));

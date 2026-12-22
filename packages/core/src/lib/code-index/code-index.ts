@@ -235,7 +235,9 @@ async function mapLimit<T, R>(
       results[i] = await run(items[i]);
     }
   };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, worker)
+  );
   return results;
 }
 
@@ -727,7 +729,10 @@ async function embedAndWrite(
         try {
           const chunks: Chunk[] = [];
           for (const chunk of chunkFile(content)) {
-            const embedding = await embedChunk({ text: chunk.text, rel: file.rel });
+            const embedding = await embedChunk({
+              text: chunk.text,
+              rel: file.rel,
+            });
             chunks.push({ ...chunk, path: file.rel, embedding });
           }
           replaced.set(file.rel, chunks);
@@ -735,7 +740,10 @@ async function embedAndWrite(
           embedded += 1;
           log(`embedded ${file.rel}`);
         } catch (e) {
-          failure = await fileFailureVerdict({ error: e as Error, rel: file.rel });
+          failure = await fileFailureVerdict({
+            error: e as Error,
+            rel: file.rel,
+          });
           if (failure) break; // keep what is done; the rest is retried next build
           const reason = (e as Error).message;
           const skipKind =
@@ -788,14 +796,19 @@ const RETRY_ALL_FIX = `delete ${INDEX_DIR}/index.json to retry all files`;
  * embeds, waits SERVER_ERROR_RETRY_DELAY_MS and tries the chunk once more;
  * a failed probe is thrown as the error that stops the build.
  */
-async function embedChunk(input: { text: string; rel: string }): Promise<number[]> {
+async function embedChunk(input: {
+  text: string;
+  rel: string;
+}): Promise<number[]> {
   try {
     return await embedText(input.text);
   } catch (e) {
     if (!(e instanceof EmbeddingServerError)) throw e;
     const stop = await fileFailureVerdict({ error: e, rel: input.rel });
     if (stop) throw stop;
-    await new Promise((resolve) => setTimeout(resolve, SERVER_ERROR_RETRY_DELAY_MS));
+    await new Promise((resolve) =>
+      setTimeout(resolve, SERVER_ERROR_RETRY_DELAY_MS)
+    );
     return embedText(input.text);
   }
 }
@@ -871,12 +884,10 @@ export function requestBuild(input: {
     log: input.log ?? (() => undefined),
     markStarted: (heldBy) => markStarted(heldBy),
   })
-    .catch(
-      (e: Error): BuildOutcome => ({
-        kind: 'failed',
-        message: failureText(root, e),
-      })
-    )
+    .catch((e: Error): BuildOutcome => ({
+      kind: 'failed',
+      message: failureText(root, e),
+    }))
     .then((outcome) => {
       markStarted(null); // settles `started` after an early failure too
       lastOutcomes.set(root, outcome);
