@@ -80,7 +80,13 @@ describe('estimatePrice', () => {
       'env',
       'The cost limit comes from REFLEXION_MAX_COST_USD in the environment the command runs in.',
       'To run without a cost limit: unset REFLEXION_MAX_COST_USD.',
-      'To limit tokens instead: do the same and add --max-tokens 200000 to the command.\nIn the GitHub issue runner only a model with a price works: the runner always sets this limit and passes no token limit.',
+      'To limit tokens instead: do the same and add --max-tokens 200000 to the command.',
+    ],
+    [
+      'runner',
+      'The cost limit is set by the GitHub issue runner on every run, from the repository variable REFLEXION_MAX_COST_USD (3 when it is unset). To raise it: repository Settings, Secrets and variables, Actions, Variables. A higher limit does not lift this refusal.',
+      'To run without a cost limit: not possible in the issue runner. The limit cannot be removed here.',
+      'To limit tokens instead: not possible in the issue runner either: it passes no token limit. So every model of a run here must have a listed price or an estimate.',
     ],
     [
       'tool',
@@ -117,12 +123,17 @@ describe('estimatePrice', () => {
       { from: 'flag', saved: true },
       'The cost limit comes from --max-cost-usd on the command.',
     ],
+    [{ from: 'runner', saved: true }, undefined],
     [
       { from: 'answer', saved: true },
       'The cost limit comes from your maxCostUsd answer on resume.',
     ],
   ] as const)('tells the truth about a saved limit: %j', (limit, first) => {
-    expect(costLimitHelp([], limit)).toBe([first, ...newRun].join('\n'));
+    const text = costLimitHelp([], limit);
+
+    if (first) expect(text).toBe([first, ...newRun].join('\n'));
+    // The issue runner passes its limit on every reply: nothing is "saved" there.
+    else expect(text).toBe(costLimitHelp([], { from: 'runner' }));
   });
 
   it('writes the estimate note: which models, on what basis, at what price', () => {

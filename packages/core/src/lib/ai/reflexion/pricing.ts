@@ -205,7 +205,8 @@ export interface UnpricedRole {
 }
 
 /** Where a run's cost limit was set. */
-export type CostLimitSource = 'flag' | 'env' | 'tool' | 'answer' | 'saved';
+export type CostLimitSource =
+  'flag' | 'env' | 'tool' | 'answer' | 'saved' | 'runner';
 
 /** Where the cost limit in force was set, and whether the resumed run has one saved. */
 export interface CostLimitFacts {
@@ -239,8 +240,16 @@ const LIMIT_HOW: Record<CostLimitSource | 'unknown', string[]> = {
   env: [
     'comes from REFLEXION_MAX_COST_USD in the environment the command runs in',
     'unset REFLEXION_MAX_COST_USD',
-    'do the same and add --max-tokens 200000 to the command.\nIn the GitHub issue runner only a model with a price works: the runner always sets this limit and passes no token limit.',
+    'do the same and add --max-tokens 200000 to the command.',
     COMMAND_ENV,
+  ],
+  // The GitHub issue runner sets a cost limit on every run and passes no token
+  // limit, so these lines never say that the limit can be removed.
+  runner: [
+    'is set by the GitHub issue runner on every run, from the repository variable REFLEXION_MAX_COST_USD (3 when it is unset). To raise it: repository Settings, Secrets and variables, Actions, Variables. A higher limit does not lift this refusal',
+    'not possible in the issue runner. The limit cannot be removed here',
+    'not possible in the issue runner either: it passes no token limit. So every model of a run here must have a listed price or an estimate.',
+    'in the env block of the step "Run Reflexion Loop" in .github/workflows/reflexion-issue-runner.yml',
   ],
   tool: [
     'comes from budget.maxCostUsd in the reflexion_loop call',
@@ -295,7 +304,8 @@ export function costLimitHelp(
 ): string {
   const how = LIMIT_HOW[limit.from ?? 'unknown'];
   const [source, , , where] = how;
-  const [remove, tokens] = limit.saved ? SAVED_LIMIT_HOW : how.slice(1);
+  const saved = limit.saved && limit.from !== 'runner';
+  const [remove, tokens] = saved ? SAVED_LIMIT_HOW : how.slice(1);
   const lines = models.flatMap((m) => [
     `Why: ${m.id} has no listed price and no similar listed model to estimate one from: ${NO_ESTIMATE_WHY[m.reason]}.`,
     `Who: ${m.id} is ${m.job} of this run, ${m.chosenBy}.`,

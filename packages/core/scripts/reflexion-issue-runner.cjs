@@ -69,7 +69,12 @@ async function runLoop(issueNumber, args) {
   const result = await new Promise((resolve, reject) => {
     const child = spawn('npx', ['tsx', 'scripts/reflexion-loop.ts', ...args], {
       stdio: ['inherit', 'inherit', 'pipe'],
-      env: { ...process.env, REFLEXION_MAX_COST_USD: maxCostUsd },
+      env: {
+        ...process.env,
+        REFLEXION_MAX_COST_USD: maxCostUsd,
+        // The command then says what holds here: the limit cannot be removed.
+        REFLEXION_COST_LIMIT_FROM: 'runner',
+      },
     });
     let stderr = '';
     child.stderr.on('data', (chunk) => {

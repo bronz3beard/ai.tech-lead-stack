@@ -122,10 +122,13 @@ async function main(): Promise<number> {
   const maxRevisions = Number(arg('--max') || 3);
   const passThreshold = Number(arg('--threshold') || 8);
   const tier = arg('--tier') as Tier | undefined;
+  // The GitHub issue runner says that the limit is its own.
+  const byRunner = process.env.REFLEXION_COST_LIMIT_FROM === 'runner';
   const maxCostUsd = costLimitFrom({
     flag: limitArg('--max-cost-usd'),
     env: process.env.REFLEXION_MAX_COST_USD,
     tier,
+    byRunner,
   });
   const maxTokens = limitFlag('--max-tokens', limitArg('--max-tokens'));
   const wallClockSetting =
@@ -139,7 +142,9 @@ async function main(): Promise<number> {
     maxCostUsd,
     costLimitFrom: hasFlag('--max-cost-usd')
       ? ('flag' as const)
-      : ('env' as const),
+      : byRunner
+        ? ('runner' as const)
+        : ('env' as const),
     maxTotalTokens: maxTokens,
     maxWallClockMs,
   };

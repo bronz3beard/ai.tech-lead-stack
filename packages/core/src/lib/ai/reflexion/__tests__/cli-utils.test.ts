@@ -71,9 +71,19 @@ describe('the cost limit of a run of the command', () => {
     }
   );
 
+  it('does not say "remove it to run without a limit" in the issue runner', () => {
+    expect(() => costLimitFrom({ env: 'abc', byRunner: true })).toThrow(
+      'REFLEXION_MAX_COST_USD must be a number above 0, for example 3. It is "abc". Fix it, or remove the repository variable: the issue runner then uses 3.'
+    );
+    expect(costLimitFrom({ env: '2', byRunner: true })).toBe(2);
+  });
+
   it('is read by the command: the issue runner sets it for its child process', () => {
-    expect(read('reflexion-issue-runner.cjs')).toContain(
-      'env: { ...process.env, REFLEXION_MAX_COST_USD: maxCostUsd }'
+    const runner = read('reflexion-issue-runner.cjs');
+    expect(runner).toContain('REFLEXION_MAX_COST_USD: maxCostUsd,');
+    expect(runner).toContain("REFLEXION_COST_LIMIT_FROM: 'runner',");
+    expect(read('reflexion-loop.ts')).toContain(
+      "process.env.REFLEXION_COST_LIMIT_FROM === 'runner'"
     );
     expect(read('reflexion-loop.ts')).toContain(
       'env: process.env.REFLEXION_MAX_COST_USD'

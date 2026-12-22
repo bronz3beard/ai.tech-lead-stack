@@ -50,9 +50,19 @@ export function parseYamlAnswers(text: string): Answers {
 }
 
 /** The limits the command takes as text: whole numbers only, and an example. */
-const LIMITS: Record<string, { whole: boolean; example: number }> = {
+const LIMITS: Record<
+  string,
+  { whole: boolean; example: number; name?: string; drop?: string }
+> = {
   '--max-cost-usd': { whole: false, example: 3 },
   REFLEXION_MAX_COST_USD: { whole: false, example: 3 },
+  // In the GitHub issue runner the limit cannot be removed: unset means 3.
+  'runner REFLEXION_MAX_COST_USD': {
+    whole: false,
+    example: 3,
+    name: 'REFLEXION_MAX_COST_USD',
+    drop: 'remove the repository variable: the issue runner then uses 3',
+  },
   '--max-tokens': { whole: true, example: 200000 },
   '--max-wallclock-ms': { whole: true, example: 600000 },
   REFLEXION_MAX_WALLCLOCK_MS: { whole: true, example: 600000 },
@@ -68,14 +78,15 @@ export function limitFlag(
   value: string | undefined
 ): number | undefined {
   if (value === undefined) return undefined;
-  const { whole, example } = LIMITS[name];
+  const { whole, example, name: label = name, drop: runnerDrop } = LIMITS[name];
   const plain = whole ? /^\d+$/ : /^(\d+(\.\d*)?|\.\d+)$/;
   if (plain.test(value.trim()) && Number(value) > 0) return Number(value);
   const drop = name.startsWith('--')
     ? 'leave it out to run without that limit'
-    : `remove it to run without ${whole ? 'that' : 'a cost'} limit`;
+    : (runnerDrop ??
+      `remove it to run without ${whole ? 'that' : 'a cost'} limit`);
   throw new Error(
-    `${name} must be a ${whole ? 'whole ' : ''}number above 0, for example ${example}. It is "${value}". Fix it, or ${drop}.`
+    `${label} must be a ${whole ? 'whole ' : ''}number above 0, for example ${example}. It is "${value}". Fix it, or ${drop}.`
   );
 }
 
@@ -88,11 +99,14 @@ export function costLimitFrom(from: {
   flag?: string;
   env?: string;
   tier?: string;
+  /** True when the GitHub issue runner set the limit. */
+  byRunner?: boolean;
 }): number | undefined {
   // Read first, so a value that cannot be read is an error for every tier.
   const flag = limitFlag('--max-cost-usd', from.flag);
   const setting = from.env?.trim() || undefined;
-  const env = limitFlag('REFLEXION_MAX_COST_USD', setting);
+  const name = `${from.byRunner ? 'runner ' : ''}REFLEXION_MAX_COST_USD`;
+  const env = limitFlag(name, setting);
   return from.tier === 'local' ? undefined : (flag ?? env);
 }
 

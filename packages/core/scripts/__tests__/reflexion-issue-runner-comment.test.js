@@ -14,7 +14,7 @@ const REFUSAL = [
   '[reflexion] creator=mistral/x critic=claude-sonnet-5-5',
   '[reflexion] error: The cost limit cannot be kept: no price is known for mistral/x.',
   'Who: mistral/x is the planner of this run, chosen by MODEL_PLANNER.',
-  'To run without a cost limit: unset REFLEXION_MAX_COST_USD.',
+  'To run without a cost limit: not possible in the issue runner. The limit cannot be removed here.',
   '',
 ].join('\n');
 
@@ -100,7 +100,7 @@ describe('the issue runner, when the command refuses or stops a run', () => {
         '<!-- reflexion-run:77 -->',
         '### 🚨 Reflexion Loop Error',
         'The reflexion command stopped with an error (exit code 4):',
-        '```text\nThe cost limit cannot be kept: no price is known for mistral/x.\nWho: mistral/x is the planner of this run, chosen by MODEL_PLANNER.\nTo run without a cost limit: unset REFLEXION_MAX_COST_USD.\n```',
+        '```text\nThe cost limit cannot be kept: no price is known for mistral/x.\nWho: mistral/x is the planner of this run, chosen by MODEL_PLANNER.\nTo run without a cost limit: not possible in the issue runner. The limit cannot be removed here.\n```',
         'Where to change it in this runner:\n- `REFLEXION_MAX_COST_USD` is a repository variable: Settings, Secrets and variables, Actions, Variables. The runner always sets it (3 when the variable is unset), so a run here always has a cost limit.\n- A model setting such as `MODEL_PLANNER` is set in the `env` block of the step "Run Reflexion Loop" in `.github/workflows/reflexion-issue-runner.yml`.',
         'The full log: https://github.com/o/r/actions/runs/77',
       ].join('\n\n')

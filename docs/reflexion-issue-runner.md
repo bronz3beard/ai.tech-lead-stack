@@ -82,14 +82,17 @@ if unset):
   says why, in the reflexion command's own words, and what to do. This covers a
   cost limit that cannot be kept (a model with no price), a
   `REFLEXION_MAX_COST_USD` that is not a number above 0, a limit that was
-  reached, and any other error of the command. The comment also says where the
-  setting lives in this runner and links the Actions log. Before the reason is
-  posted, the runner cuts out of it each value of 6 characters or more of an
-  environment variable whose name ends in `_KEY`, `_TOKEN`, `_SECRET` or
-  `_PASSWORD`. A secret under another name, or a shorter one, is not cut out. A
-  reason longer than 6000 characters is cut there, and the comment says so. If
-  the comment cannot be posted, the run still fails and the reason is in the
-  Actions log.
+  reached, and any other error of the command. The runner tells the command that
+  the limit is its own (it sets `REFLEXION_COST_LIMIT_FROM=runner` for the
+  command), so the reason never says to remove the limit: it says that the limit
+  cannot be removed here, where to raise it, and that every model of the run
+  must have a price. The comment also says where the setting lives in this
+  runner and links the Actions log. Before the reason is posted, the runner cuts
+  out of it each value of 6 characters or more of an environment variable whose
+  name ends in `_KEY`, `_TOKEN`, `_SECRET` or `_PASSWORD`. A secret under
+  another name, or a shorter one, is not cut out. A reason longer than 6000
+  characters is cut there, and the comment says so. If the comment cannot be
+  posted, the run still fails and the reason is in the Actions log.
 - **Cap Reached:** a run stops with a comment when its cost limit is reached,
   and a new run is refused after `10` loop turns on one issue.
 - **Stuck State:** Due to concurrency boundaries per issue, parallel comments on
