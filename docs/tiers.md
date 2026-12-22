@@ -53,18 +53,36 @@ OpenAI-compatible API, written as `vendor/model`. How to set one up is in
   refuses such a model as the critic until you set `<PROVIDER>_CAN_CRITIQUE=1`
   (for `mistral/...` that is `MISTRAL_CAN_CRITIQUE=1`). Setting it says you
   accept that. The loop never swaps in another critic for you.
-- **Its cost.** The toolbox has no price for a model it does not know. The loop
-  warns once that the model's cost is unknown and leaves its calls out of the
-  cost total; it never counts them as $0. A cost limit cannot see that spending,
-  so a run with a cost limit (`--max-cost-usd` on the command, or
-  `budget.maxCostUsd` in the `reflexion_loop` tool) is refused at the start when
-  its planner, critic, adjudicator or one of their spare models (see below) has
-  no price. The message names the models. A model on your own computer
-  (`LOCAL_MODEL_NAME`) counts as free. A limit you set in an answer when you
-  resume a run is checked the same way, before anything else happens. Remove the
-  limit, or use models that have a price. Without a limit the run goes ahead,
-  and its result, its saved state, the command's summary and `reflexion_status`
-  all name the models whose cost is unknown. Their tokens are still counted.
+- **Its cost.** The toolbox lists a price for each model it knows. For any other
+  model the loop works out a price from that list, in this order. The same model
+  under another name (a vendor before it, or a date, `-latest` or a `:tag` after
+  it) gets the listed price. Another model of a listed family
+  (`claude-opus-...`, `gemini-...-pro`) gets a range from that family. A model
+  whose name holds a size word gets a range from the listed models of that size:
+  small is `haiku`, `flash`, `mini`, `nano` or `lite`; mid is `sonnet` or `pro`;
+  large is `opus`, `ultra` or `max`. A range runs from the lowest listed price
+  in the group to 3 times the highest. The recorded cost and a cost limit count
+  the high end, so a limit can stop a run early but cannot let it overspend; the
+  real cost is likely lower. The run's result, its saved state, the command's
+  summary and `reflexion_status` say which models were estimated, on what basis
+  and in what range.
+- **No estimate.** Three kinds of model get none: a router that picks the model
+  itself (`auto`, `openrouter/auto`), a `fast`, `batch` or `priority` variant,
+  and a name with no size word. The loop warns once that the model's cost is
+  unknown and leaves its calls out of the cost total; it never counts them as
+  $0. A cost limit cannot see that spending, so a run with a cost limit
+  (`--max-cost-usd` on the command, or `budget.maxCostUsd` in the
+  `reflexion_loop` tool) is refused at the start when its planner, critic,
+  adjudicator or one of their spare models (see below) has no estimate. The
+  message says why, names the model, its job and the setting that chose it, and
+  lists the models with a listed price you can use instead. You can also run
+  without the cost limit, or limit tokens instead (`--max-tokens` on the
+  command, `budget.maxTotalTokens` in the tool). A model on your own computer
+  (`LOCAL_MODEL_NAME`) counts as free and is never estimated. A limit you set in
+  an answer when you resume a run is checked the same way, before anything else
+  happens. Without a limit the run goes ahead, and its result, its saved state,
+  the command's summary and `reflexion_status` all name the models whose cost is
+  unknown. Their tokens are still counted.
 
 **Spare models.** When a model's API fails outright (a bad key, no quota left,
 an outage), the loop tries once more with a spare model and marks the run as
