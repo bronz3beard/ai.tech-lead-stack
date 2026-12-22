@@ -10,7 +10,7 @@ modes:
 
 > [!CAUTION] **CRITICAL: VISUAL-ONLY WORKFLOW & SKILL**
 > This workflow never edits, deletes, or refactors code, and never touches git or packages.
-> The ONLY permitted write is creating new files under `.ai/output/visuals/`.
+> The ONLY permitted write is creating new files under `.tls/output/show-it-deep/`.
 > The ONLY permitted commands are the skill's archify guard check, `node -v`, and archify's `doctor`, `guide`, and `finalize` (the last three prefixed with `ARCHIFY_UPDATE_CHECK_DISABLED=1`).
 > The agent never installs or updates archify. If archify or a shell is missing, it STOPS immediately and explains why, with a link to <https://github.com/tt-a1i/archify>.
 

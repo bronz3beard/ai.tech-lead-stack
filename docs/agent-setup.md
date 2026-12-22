@@ -153,7 +153,7 @@ Visual explanations: /tls:show-it answers questions with diagrams and other pict
 everywhere and needs no setup. /tls:show-it-deep makes one interactive, explorable diagram with archify, a free
 third-party tool I install myself (npx skills add tt-a1i/archify -g, needs Node.js 18+). It costs roughly 3-5 times the
 tokens and only works in apps that can run commands. Never install archify for me: if I ask, show me that command and the
-visual explanations guide, and let me run it. Both skills only create files in .ai/output/visuals/ and never change code.
+visual explanations guide, and let me run it. Both skills only create files in .tls/output/<skill>/ and never change code.
 Audit findings files: in an IDE or MCP agent, /tls:audit-tech-debt, /tls:clean-code-audit and
 /tls:strategy-target-evaluation also leave .tls/output/<skill>/<date>/findings.json, a checked list of what they found,
 for other skills to read. Git ignores .tls/ through its own .gitignore, so it stays on my machine. ./.ai/rtk-run run validate-findings
