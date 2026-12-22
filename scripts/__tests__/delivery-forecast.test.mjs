@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as df from '../delivery-forecast.mjs';
 
-const { forecast, pace, report, velocity, weeklyCounts } = df;
+const { forecast, report, velocity, weeklyCounts } = df;
 
 const at = (iso) => Date.parse(iso);
 
@@ -48,34 +48,6 @@ describe('velocity: low, typical and high rate, or null under 5 weeks', () => {
     });
 });
 
-describe('pace: capacity x focus, clamped to 10-150, every factor labelled', () => {
-  const ASSUMED = 'assumed 100%';
-  for (const [input, pct, labels] of [
-    [{}, 100, `${ASSUMED}, ${ASSUMED}`],
-    [{ capacityPct: 80, focusPct: 70 }, 56, 'stated by user, stated by user'],
-    [{ focusPct: 62, measured: ['focus'] }, 62, `${ASSUMED}, measured`],
-    [{ capacityPct: 20, focusPct: 20 }, 10, 'stated by user, stated by user'],
-    [{ capacityPct: 200 }, 150, `stated by user, ${ASSUMED}`],
-    [{ capacityPct: 50, statedPct: 90 }, 90, 'stated by user'],
-    [{ statedPct: 5 }, 10, 'stated by user'],
-  ])
-    it(JSON.stringify(input), () => {
-      const result = pace(input);
-      assert.strictEqual(result.pct, pct);
-      assert.strictEqual(result.factors.map((f) => f.label).join(', '), labels);
-    });
-
-  it('keeps the factors and the unclamped product', () => {
-    const { raw, factors } = pace({ capacityPct: 20, focusPct: 20 });
-    assert.strictEqual(raw, 4);
-    assert.deepStrictEqual(
-      factors.map((f) => `${f.name} ${f.pct}`),
-      ['capacity 20', 'focus 20']
-    );
-    assert.strictEqual(pace({ statedPct: 90 }).factors[0].name, 'pace');
-  });
-});
-
 describe('forecast: weeks = ceil(units / (rate x pace)), dates in UTC', () => {
   const rates = { low: 3.6, typical: 5, high: 6.4 };
   const slow = { low: 0, typical: 2, high: 4 };
@@ -113,8 +85,8 @@ describe('forecast: weeks = ceil(units / (rate x pace)), dates in UTC', () => {
   for (const [input, message] of [
     [{ units: -1 }, /units must be a whole number, 0 or more: -1/],
     [{ units: 1.5 }, /units must be a whole number/],
-    [{ pacePct: 5 }, /pace must be a whole number from 10 to 150: 5/],
-    [{ pacePct: 151 }, /pace must be/],
+    [{ pacePct: 0 }, /pace must be a whole number above 0: 0/],
+    [{ pacePct: 55.5 }, /pace must be/],
     [{ start: '2026-02-30' }, /not a date \(YYYY-MM-DD\): 2026-02-30/],
     [{ start: '21/12/2026' }, /not a date/],
     [{ start: 20261221 }, /not a date/],
@@ -124,17 +96,23 @@ describe('forecast: weeks = ceil(units / (rate x pace)), dates in UTC', () => {
       assert.throws(() => dates(input), message));
 });
 
-describe('report: both notices in every output, word for word', () => {
+describe('report: the fixed sentences, word for word', () => {
   const v = velocity([0, 0, 0, 10, 10, 10]);
-  const job = { units: 4, start: '2026-12-21', pacePct: 10 };
+  const job = { units: 4, start: '2026-12-21' };
   const full = report({ velocity: v, ...job });
   const none = report({ velocity: null, ...job });
 
   it('exports the fixed sentences', () => {
+    const against = df.PACE_NOTICE?.includes('against');
+    assert.ok(against, 'PACE_NOTICE does not say "against"');
     for (const [name, text] of [
       [
         'PACE_NOTICE',
-        'Pace: {n}%. This is an estimate, not a measurement. Work can be slower in practice.',
+        'Pace: {n}% ({low}% to {high}%) against {baseline}. This percentage is an estimate. Work can be slower in practice.',
+      ],
+      [
+        'COMPARE_NOTICE',
+        'This compares two periods. It does not show what caused the change.',
       ],
       [
         'FORECAST_NOTICE',
@@ -146,28 +124,19 @@ describe('report: both notices in every output, word for word', () => {
     assert.match(df.NO_VELOCITY, /^NO_VELOCITY: /);
   });
 
-  for (const [name, text] of [
-    ['a forecast', full],
-    ['no amount of work', report({ velocity: v, pacePct: 100 })],
-    ['no velocity', none],
-  ])
-    it(`prints both for ${name}`, () => {
-      const lines = text.split('\n');
-      assert.ok(
-        lines.includes(
-          df.PACE_NOTICE.replace('{n}', /Pace: (\d+)/.exec(text)[1])
-        )
-      );
+  it('says in every output that no pace was worked out, and ends with the forecast notice', () => {
+    for (const text of [full, none, report({ velocity: v })]) {
+      assert.ok(text.split('\n').includes(df.NO_PACE), text);
       assert.ok(text.endsWith(`\n${df.FORECAST_NOTICE}\n`));
-    });
+    }
+  });
 
-  it('shows the rates, the pace and the three dates', () => {
+  it('shows the rates and the three dates', () => {
     for (const line of [
       'Finished items a week, from 6 whole weeks: low 0, typical 5, high 10.',
-      'Pace: 10%. This is an estimate, not a measurement. Work can be slower in practice.',
       '4 units of work, starting 2026-12-21:',
-      '| Earliest | 4 | 2027-01-18 |',
-      '| Likely | 8 | 2027-02-15 |',
+      '| Earliest | 1 | 2026-12-28 |',
+      '| Likely | 1 | 2026-12-28 |',
       `| Latest | - | ${df.NO_LATEST} |`,
     ])
       assert.ok(full.split('\n').includes(line), `${line}\n---\n${full}`);
@@ -175,13 +144,6 @@ describe('report: both notices in every output, word for word', () => {
 
   it('says NO_VELOCITY and gives no dates under 5 weeks', () => {
     assert.ok(none.includes(df.NO_VELOCITY) && !none.includes('| Earliest'));
-  });
-
-  it('rejects a bad pace even when there are no dates to work out', () => {
-    assert.throws(
-      () => report({ velocity: null, pacePct: 500 }),
-      /pace must be/
-    );
   });
 });
 
@@ -193,7 +155,7 @@ describe('command line', () => {
     spawnSync(process.execPath, [script, ...args.split(' ').filter(Boolean)], {
       encoding: 'utf8',
     });
-  const W = '--weekly 4,6,5,7,3 --pace 100';
+  const W = '--weekly 4,6,5,7,3';
 
   it('prints the rates and the dates for pasted weekly numbers', () => {
     const { status, stdout } = run(`${W} --units 12 --start 2026-12-21`);
@@ -203,7 +165,7 @@ describe('command line', () => {
   });
 
   it('exits 0 with NO_VELOCITY under 5 weeks, and with no --units', () => {
-    const few = run('--weekly 4,6,5,7 --pace 100');
+    const few = run('--weekly 4,6,5,7');
     assert.strictEqual(few.status, 0);
     assert.ok(few.stdout.includes(df.NO_VELOCITY));
     assert.match(run(W).stdout, /^No dates: /m);
@@ -213,8 +175,7 @@ describe('command line', () => {
     ['--nope', 'unknown argument: --nope'],
     ['', 'give the finished items per week: --weekly'],
     ['--weekly 4,x,5', '--weekly needs whole numbers'],
-    ['--weekly 4,6,5,7,3', '--pace is required'],
-    ['--weekly 4,6,5,7,3 --pace 9', 'pace must be a whole number from 10'],
+    [`${W} --pace 100`, 'unknown argument: --pace'],
     [`${W} --units -1`, '--units needs a whole number, 0 or more'],
     [`${W} --units 12`, '--units and --start go together'],
     [`${W} --start 2026-12-21`, '--units and --start go together'],
