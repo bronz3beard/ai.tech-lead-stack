@@ -7,6 +7,13 @@ installs all three by default (narrow it with `--domains`). The Cursor and
 Continue adapters still cover `.agents/workflows/` only, so for those clients
 the `pm-` and `hr-` suites must be copy-pasted or registered manually.
 
+Each workflow file (a launcher) is a short stub that `npm run generate:registry`
+writes: it tells the agent to load the skill with the `get_skills` tool and
+follow it, and to stop if that tool is not connected. The steps live in the
+skill, so every editor runs the same text. Change a launcher's name or
+description in its frontmatter; the generator rewrites the rest, and
+`npm run generate:registry -- --check` fails on a launcher edited by hand.
+
 ## Engineering (`.agents/workflows/`)
 
 | Workflow                                | Description                                                                                 |

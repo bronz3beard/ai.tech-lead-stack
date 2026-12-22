@@ -372,7 +372,7 @@ flowchart LR
   you(("You, in the editor"))
   mcp["MCP server<br/>mcp-server/index.ts"]
   hooks[(".ai/hooks<br/>(working directory)")]
-  toolbox[("Toolbox files<br/>.ai/skills · workflows · policies")]
+  toolbox[("Toolbox files<br/>.ai/skills · policies · launcher stubs")]
   project[("Project .ai overrides<br/>skills.graph.json · policies")]
   kis[("Knowledge items<br/>~/.gemini/antigravity/knowledge")]
   telemetry["Telemetry<br/>(see close-up 9)"]

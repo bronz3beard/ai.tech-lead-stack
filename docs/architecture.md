@@ -45,10 +45,10 @@ The **MCP Server** serves as the **Intelligence Layer** for your IDE.
 
 ### 3. Agent Skills vs. Dev Workflows
 
-| Category          | Storage              | Purpose                                                                                                                       |
-| :---------------- | :------------------- | :---------------------------------------------------------------------------------------------------------------------------- |
-| **Agent Skills**  | `.ai/skills/`        | **Core Brains**: High-density instructions for the AI. Some are "Internal" support logic.                                     |
-| **Dev Workflows** | `.agents/workflows/` | **User Orchestrations**: the steps behind each slash command (MCP prompts, Antigravity workflows) or manual starting prompts. |
+| Category          | Storage              | Purpose                                                                                                                     |
+| :---------------- | :------------------- | :-------------------------------------------------------------------------------------------------------------------------- |
+| **Agent Skills**  | `.ai/skills/`        | **Core Brains**: High-density instructions for the AI. Some are "Internal" support logic.                                   |
+| **Dev Workflows** | `.agents/workflows/` | **Launchers**: generated stubs behind each slash command that load the skill with `get_skills`; the steps are in the skill. |
 
 ## 🛠 Technical Overview: Skill Discovery & Priority
 

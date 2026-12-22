@@ -266,7 +266,7 @@ sequenceDiagram
   Editor->>TLS: prompts/get "plan" (to the prompts-only tls entry when a gateway is used)
   TLS->>Dash: event, mcpMethod prompts/get
   Note over Dash: invokedBy user
-  TLS-->>Editor: launcher steps + skill
+  TLS-->>Editor: the skill
   Editor->>Gate: tools/call get_skills (another skill the agent chose)
   Gate->>TLS: tools/call get_skills
   TLS->>Dash: event, mcpMethod tools/call
