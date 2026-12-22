@@ -55,6 +55,7 @@ const LIMITS: Record<string, { whole: boolean; example: number }> = {
   REFLEXION_MAX_COST_USD: { whole: false, example: 3 },
   '--max-tokens': { whole: true, example: 200000 },
   '--max-wallclock-ms': { whole: true, example: 600000 },
+  REFLEXION_MAX_WALLCLOCK_MS: { whole: true, example: 600000 },
 };
 
 /**
@@ -72,7 +73,7 @@ export function limitFlag(
   if (plain.test(value.trim()) && Number(value) > 0) return Number(value);
   const drop = name.startsWith('--')
     ? 'leave it out to run without that limit'
-    : 'remove it to run without a cost limit';
+    : `remove it to run without ${whole ? 'that' : 'a cost'} limit`;
   throw new Error(
     `${name} must be a ${whole ? 'whole ' : ''}number above 0, for example ${example}. It is "${value}". Fix it, or ${drop}.`
   );
@@ -88,10 +89,11 @@ export function costLimitFrom(from: {
   env?: string;
   tier?: string;
 }): number | undefined {
-  if (from.tier === 'local') return undefined;
-  if (from.flag !== undefined) return limitFlag('--max-cost-usd', from.flag);
-  const setting = from.env?.trim();
-  return limitFlag('REFLEXION_MAX_COST_USD', setting || undefined);
+  // Read first, so a value that cannot be read is an error for every tier.
+  const flag = limitFlag('--max-cost-usd', from.flag);
+  const setting = from.env?.trim() || undefined;
+  const env = limitFlag('REFLEXION_MAX_COST_USD', setting);
+  return from.tier === 'local' ? undefined : (flag ?? env);
 }
 
 export function formatInterviewMd(runId: string, questions: any[]): string {

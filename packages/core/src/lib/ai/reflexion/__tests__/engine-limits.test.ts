@@ -4,7 +4,7 @@ import {
   resumeReflexion,
   runReflexion,
 } from '../engine';
-import { Answers, ReflexionStateV2 } from '../schema';
+import { Answers, LoopParamsSchema, ReflexionStateV2 } from '../schema';
 
 const critique = {
   passed: true,
@@ -248,6 +248,14 @@ describe('a limit set in a resume answer', () => {
 });
 
 describe('a limit set when the run starts', () => {
+  it.each([{ maxCostUsd: 0 }, { maxCostUsd: -1 }, { maxTotalTokens: 0 }])(
+    'cannot be saved as %j: a saved limit is above 0',
+    (params) => {
+      expect(LoopParamsSchema.safeParse(params).success).toBe(false);
+      expect(LoopParamsSchema.safeParse({}).success).toBe(true);
+    }
+  );
+
   it('is saved with the run, so a resume that passes none still has it', async () => {
     const { runner } = meteredRunner();
     const { stateStore, lastParams } = store();

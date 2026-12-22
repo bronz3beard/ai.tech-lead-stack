@@ -128,10 +128,12 @@ async function main(): Promise<number> {
     tier,
   });
   const maxTokens = limitFlag('--max-tokens', limitArg('--max-tokens'));
+  const wallClockSetting =
+    process.env.REFLEXION_MAX_WALLCLOCK_MS?.trim() || undefined;
   const maxWallClockMs = hasFlag('--max-wallclock-ms')
     ? limitFlag('--max-wallclock-ms', limitArg('--max-wallclock-ms'))
-    : tier === 'local' && process.env.REFLEXION_MAX_WALLCLOCK_MS
-      ? Number(process.env.REFLEXION_MAX_WALLCLOCK_MS)
+    : tier === 'local'
+      ? limitFlag('REFLEXION_MAX_WALLCLOCK_MS', wallClockSetting)
       : undefined;
   const budget = {
     maxCostUsd,
