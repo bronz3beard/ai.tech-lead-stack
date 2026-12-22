@@ -96,9 +96,14 @@ OpenAI-compatible API, written as `vendor/model`. How to set one up is in
 
   A model on your own computer (`LOCAL_MODEL_NAME`) counts as free and is never
   estimated. A limit you set in an answer when you resume a run is checked the
-  same way, before anything else happens. Without a limit the run goes ahead,
-  and its result, its saved state, the command's summary and `reflexion_status`
-  all name the models whose cost is unknown. Their tokens are still counted.
+  same way, before anything else happens. A cost or token limit belongs to the
+  run: it is saved with the run and holds for every later model call, in this
+  session and after each later resume. When a resume passes another limit, the
+  lower of the two applies. An answer to a limit question replaces the saved
+  limit. Spending is counted per session: each resume starts its count at 0.
+  Without a limit the run goes ahead, and its result, its saved state, the
+  command's summary and `reflexion_status` all name the models whose cost is
+  unknown. Their tokens are still counted.
 
 **Spare models.** When a model's API fails outright (a bad key, no quota left,
 an outage), the loop tries once more with a spare model and marks the run as
