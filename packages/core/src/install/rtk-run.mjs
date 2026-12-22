@@ -24,13 +24,18 @@ export const NPM_TOOLS = {
   'slice-baseline': 'slice-baseline.mjs',
 };
 
-export const RTK_RUN_STUB = `#!/bin/bash
+/**
+ * The stand-in calls the version of the package that wrote it, never
+ * `@latest`: the tools then take the flags that the installed skills name.
+ * `init` writes it again after an upgrade.
+ */
+const rtkRunStub = (version) => `#!/bin/bash
 # Written by \`tech-lead-stack init\`; \`tech-lead-stack uninstall --apply\` removes it.
 if [ "$1" = run ]; then
   case "$2" in
     ${Object.keys(NPM_TOOLS).join('|')})
       shift
-      exec npx -y tech-lead-stack@latest tool "$@"
+      exec npx -y tech-lead-stack@${version} tool "$@"
       ;;
   esac
 fi
@@ -41,10 +46,15 @@ exit 2
 export const rtkRunPath = (dir) => path.join(dir, '.ai', 'rtk-run');
 
 /** Returns 'written', 'same' or 'kept' (see copies.mjs). */
-export const writeRtkRunStub = ({ projectDir, manifest }) =>
-  writeOwned({
+export const writeRtkRunStub = ({ projectDir, manifest, version }) => {
+  if (!/^\d+\.\d+\.\d+/.test(version ?? ''))
+    throw new Error(
+      'the stand-in needs the version of the package that writes it'
+    );
+  return writeOwned({
     to: rtkRunPath(projectDir),
-    content: RTK_RUN_STUB,
+    content: rtkRunStub(version),
     manifest,
     mode: 0o755,
   });
+};

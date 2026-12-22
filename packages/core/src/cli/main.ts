@@ -76,7 +76,7 @@ switch (command) {
   }
   case 'tool': {
     const { runTool } = await import('./tool.js');
-    process.exitCode = runTool({ args });
+    process.exitCode = await runTool({ args });
     break;
   }
   case '--version':

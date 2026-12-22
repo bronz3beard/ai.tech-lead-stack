@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NPM_TOOLS } from '../../packages/core/src/install/rtk-run.mjs';
@@ -30,9 +31,14 @@ describe('tech-lead-stack tool <name>', () => {
   });
 
   it('passes the exit code of the script on', () => {
-    const run = cli(['tool', 'delivery-forecast', '--nope']);
-    assert.strictEqual(run.status, 2);
-    assert.match(run.stderr, /unknown argument: --nope/);
+    // check-story exits 1 for a story with gaps; `tool` itself only exits 2.
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-tool-'));
+    const story = path.join(dir, 'story.md');
+    fs.writeFileSync(story, '# Story: half a story\n');
+    const run = cli(['tool', 'check-story', story]);
+    fs.rmSync(dir, { recursive: true });
+    assert.strictEqual(run.status, 1, run.stderr);
+    assert.ok(!run.stdout.includes('PASS'), run.stdout);
   });
 
   it('names the tools when the name is missing or not shipped', () => {

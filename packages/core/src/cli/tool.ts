@@ -6,33 +6,32 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { NPM_TOOLS } from '../install/rtk-run.mjs';
+import { packageRoot } from '../install/version.mjs';
 
 /**
- * The nearest `scripts/<file>` at or above this file: the package root when
- * installed from npm, the repository root in a clone.
+ * `scripts/<file>` of this package and nowhere else. From npm the scripts
+ * are in the package root. In a clone the package is `packages/core`, and the
+ * scripts are in the repository root, two folders up. No other folder is
+ * looked at, so a file of that name above the package is never run.
  */
-function findScript(file: string): string | null {
-  let dir = path.dirname(fileURLToPath(import.meta.url));
-  for (;;) {
-    const candidate = path.join(dir, 'scripts', file);
-    if (existsSync(candidate)) return candidate;
-    const parent = path.dirname(dir);
-    if (parent === dir) return null;
-    dir = parent;
-  }
+async function findScript(file: string): Promise<string | null> {
+  const root = await packageRoot();
+  const candidates = [root, path.resolve(root, '../..')].map((dir) =>
+    path.join(dir, 'scripts', file)
+  );
+  return candidates.find((candidate) => existsSync(candidate)) ?? null;
 }
 
-export function runTool({ args }: { args: string[] }): number {
+export async function runTool({ args }: { args: string[] }): Promise<number> {
   const [name = '', ...rest] = args;
   const tools: Record<string, string> = NPM_TOOLS;
   if (!Object.hasOwn(tools, name)) {
     console.error(`Give one of these tools: ${Object.keys(tools).join(', ')}.`);
     return 2;
   }
-  const script = findScript(tools[name]);
+  const script = await findScript(tools[name]);
   if (!script) {
     console.error(`This install has no scripts/${tools[name]}.`);
     return 2;

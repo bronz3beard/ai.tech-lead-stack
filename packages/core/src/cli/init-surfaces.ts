@@ -24,6 +24,7 @@ import {
 } from '../install/rtk-install.mjs';
 import { RTK_VERSION } from '../install/rtk-pin.mjs';
 import { rtkRunPath, writeRtkRunStub } from '../install/rtk-run.mjs';
+import { packageVersion } from '../install/version.mjs';
 import { selectSurfaces } from '../install/surfaces.mjs';
 import {
   type EditorChange,
@@ -296,9 +297,15 @@ export function planSurfaces({
     } else {
       steps.push({
         label: 'Stack tool runner',
-        describe: `This project: add ${rtkRunPath(projectDir)}, which says stack tools need a clone (the npm package has no scripts)`,
+        describe: `This project: add ${rtkRunPath(projectDir)}, which runs the stack tools the npm package ships and says which ones need a clone`,
         apply: async () =>
-          summarize([writeRtkRunStub({ projectDir, manifest })]),
+          summarize([
+            writeRtkRunStub({
+              projectDir,
+              manifest,
+              version: await packageVersion(),
+            }),
+          ]),
       });
     }
   }
