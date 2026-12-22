@@ -207,6 +207,11 @@ async function show({
   printCapped({ value, maxBytes, dropOrder: TOUCHPOINT_DROP_ORDER });
 }
 
+/** A refused or failed write under `.tls` is an environment error: exit 2
+ * with the command's name, not a stack trace (exit 1 means a pass failed). */
+const orExit2 = <T>(command: string, work: Promise<T>): Promise<T> =>
+  work.catch((error: Error) => fail(2, `${command}: ${error.message}`));
+
 /** Writes `file`, an absolute path under `<root>/.tls`, through the shared
  * writer, which never follows a link in the project and makes
  * `.tls/.gitignore` when it is missing. */
@@ -249,10 +254,9 @@ async function writePassPrompt(root: string, id: string, mode: string) {
   } catch (error) {
     fail(2, `pass-prompt: ${(error as Error).message}`);
   }
-  const file = await writeUnderTls(
-    root,
-    path.join(dir, `${slugFor(id)}.prompt.txt`),
-    text
+  const file = await orExit2(
+    'pass-prompt',
+    writeUnderTls(root, path.join(dir, `${slugFor(id)}.prompt.txt`), text)
   );
   process.stdout.write(`prompt: ${file}\n`);
 }
@@ -269,10 +273,9 @@ async function writePassWrap(root: string, id: string, mode: string) {
   } catch (error) {
     fail(2, `pass-wrap: ${(error as Error).message}`);
   }
-  const file = await writeUnderTls(
-    root,
-    path.join(dir, `${slugFor(id)}.json`),
-    text
+  const file = await orExit2(
+    'pass-wrap',
+    writeUnderTls(root, path.join(dir, `${slugFor(id)}.json`), text)
   );
   process.stdout.write(`pass: ${file}\n`);
 }
@@ -314,14 +317,12 @@ async function mergeCommand(root: string, mode: string, kinds: Kinds) {
     }))
   );
   const r = mergePasses({ graph, files, attempts: attempts.data });
-  for (const name of r.dropped) await removePass(root, dir, name);
+  for (const name of r.dropped)
+    await orExit2('merge', removePass(root, dir, name));
+  const attemptsText = `${JSON.stringify(r.attempts, null, 2)}\n`;
   if (r.failed.length)
-    await writeUnderTls(
-      root,
-      attemptsFile,
-      `${JSON.stringify(r.attempts, null, 2)}\n`
-    );
-  else await removePass(root, dir, 'attempts.json');
+    await orExit2('merge', writeUnderTls(root, attemptsFile, attemptsText));
+  else await orExit2('merge', removePass(root, dir, 'attempts.json'));
   const counts = `merged ${r.merged.length}, failed ${r.failed.length}, dropped ${r.dropped.length}`;
   process.stdout.write(`passes: ${counts}\n`);
   for (const f of r.failed)
@@ -330,7 +331,10 @@ async function mergeCommand(root: string, mode: string, kinds: Kinds) {
     fail(1, 'merge: fix each failing file once, then run merge again');
   const text = renderReport({ graph, kinds, passes: r });
   const now = new Date(graph.generatedAt);
-  const file = await writeOutput({ root, now, name: 'report.md', text });
+  const file = await orExit2(
+    'merge',
+    writeOutput({ root, now, name: 'report.md', text })
+  );
   process.stdout.write(`report: ${file}\n`);
 }
 
@@ -375,6 +379,10 @@ if (command === 'inventory') {
   } catch (error) {
     fail(2, `ladder: ${(error as Error).message}`);
   }
+  // Before the scan, which reads `.tls/output`: a `.tls` that is a link or a
+  // file stops here with one line.
+  const out = path.join(root, OUTPUT_DIR);
+  await orExit2('run', assertTlsFolder({ root, dir: out }));
   const graph = await runHarness({ root, mode, ladder, now });
   checkStack(graph.stack, graph.touchpoints.length);
   const outputs = [
@@ -382,7 +390,7 @@ if (command === 'inventory') {
     ['report', 'report.md', renderReport({ graph, kinds })],
   ] as const;
   for (const [label, name, text] of outputs) {
-    const file = await writeOutput({ root, now, name, text });
+    const file = await orExit2('run', writeOutput({ root, now, name, text }));
     process.stdout.write(`${label}: ${file}\n`);
   }
 }

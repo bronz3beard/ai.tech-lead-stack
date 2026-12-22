@@ -164,6 +164,27 @@ test('run --now twice writes byte-identical graph.json and report.md', () => {
   assert.doesNotMatch(String(bytes[1]), /<!-- model:/);
 });
 
+for (const kind of ['a link', 'a file']) {
+  test(`run with .tls as ${kind} exits 2 with one plain line`, () => {
+    const own = fs.mkdtempSync(path.join(os.tmpdir(), 'eh-tls-'));
+    fs.copyFileSync(path.join(target, 'chat.ts'), path.join(own, 'chat.ts'));
+    const victim = path.join(own, 'victim');
+    fs.mkdirSync(victim);
+    const tls = path.join(own, '.tls');
+    if (kind === 'a link') fs.symlinkSync(victim, tls);
+    else fs.writeFileSync(tls, 'not a folder');
+    const r = run('run', '--root', own, '--now', NOW);
+    assert.equal(r.status, 2, r.stderr);
+    assert.equal(
+      r.stderr.trim().split('\n').at(-1),
+      `run: ${tls} is a link or a file, not a folder: remove or rename it, then try again`
+    );
+    assert.equal(r.stdout, '');
+    assert.deepEqual(fs.readdirSync(victim), []);
+    fs.rmSync(own, { recursive: true, force: true });
+  });
+}
+
 for (const [name, args, message] of [
   ['an unknown run flag', ['run', '--nope'], /usage: eval-harness/],
   ['a bad --now', ['run', '--now', 'yesterday'], /--now: /],
