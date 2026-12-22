@@ -149,6 +149,8 @@ export interface ReflexionResult {
     unpricedModels?: string[];
     /** Models counted in costUsd at the high end of an estimated price. */
     estimatedModels?: EstimatedModel[];
+    /** What all sessions of the run spent; only while a cost or token limit is in force. */
+    allSessions?: { totalTokens: number; costUsd: number };
   };
 }
 
@@ -315,6 +317,27 @@ const costLists = (usage: {
   ...(usage.unpricedModels && { unpricedModels: usage.unpricedModels }),
   ...(usage.estimatedModels && { estimatedModels: usage.estimatedModels }),
 });
+
+/**
+ * A result's usage: this session's, and what all sessions of the run spent
+ * while a cost or token limit is in force (no key otherwise).
+ */
+function resultUsage(
+  runner: ReflexionRunner,
+  cfg: ReflexionConfig
+): NonNullable<ReflexionResult['usage']> {
+  const usage = runner.getUsage();
+  const allSessions = runSpending(runner, cfg);
+  return {
+    totalTokens: usage.tokens,
+    costUsd: usage.costUsd,
+    cachedReadTokens: usage.cachedReadTokens,
+    cacheWriteTokens: usage.cacheWriteTokens,
+    estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
+    ...costLists(usage),
+    ...(allSessions && { allSessions }),
+  };
+}
 
 /** The run id keys stored state and resume/status lookups, so it must be unguessable. */
 export function newRunId(): string {
@@ -700,7 +723,6 @@ export async function runReflexion(
 
         if (interviewResult.questions.length > 0) {
           await saveState('AWAITING_ANSWERS');
-          const usage = runner.getUsage();
           return {
             runId,
             brief: cfg.brief,
@@ -713,14 +735,7 @@ export async function runReflexion(
             idePrompt: '', // Empty while parked
             models: runner.models,
             interview: interviewResult,
-            usage: {
-              totalTokens: usage.tokens,
-              costUsd: usage.costUsd,
-              cachedReadTokens: usage.cachedReadTokens,
-              cacheWriteTokens: usage.cacheWriteTokens,
-              estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
-              ...costLists(usage),
-            },
+            usage: resultUsage(runner, cfg),
             criticDegraded:
               runner.wasDegraded() || !!existingState?.criticDegraded,
           };
@@ -735,8 +750,6 @@ export async function runReflexion(
           stopReason === 'passed' ? 'APPROVED' : `STOPPED(${stopReason})`
         );
       }
-
-      const usage = runner.getUsage();
       return {
         runId,
         brief: cfg.brief,
@@ -750,20 +763,11 @@ export async function runReflexion(
         models: runner.models,
         stopReason,
         interview: interviewResult,
-        usage: {
-          totalTokens: usage.tokens,
-          costUsd: usage.costUsd,
-          cachedReadTokens: usage.cachedReadTokens,
-          cacheWriteTokens: usage.cacheWriteTokens,
-          estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
-          ...costLists(usage),
-        },
+        usage: resultUsage(runner, cfg),
         criticDegraded: runner.wasDegraded() || !!existingState?.criticDegraded,
       };
     }
   }
-
-  const usage = runner.getUsage();
   return {
     runId,
     brief: cfg.brief,
@@ -780,14 +784,7 @@ export async function runReflexion(
     models: runner.models,
     stopReason,
     ...reachedBefore(runner, cfg, stopReason),
-    usage: {
-      totalTokens: usage.tokens,
-      costUsd: usage.costUsd,
-      cachedReadTokens: usage.cachedReadTokens,
-      cacheWriteTokens: usage.cacheWriteTokens,
-      estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
-      ...costLists(usage),
-    },
+    usage: resultUsage(runner, cfg),
     criticDegraded: runner.wasDegraded() || !!existingState?.criticDegraded,
   };
 }
@@ -819,7 +816,6 @@ export async function resumeReflexion(
     if (cfg.stateStore) await cfg.stateStore.save(state);
 
     const last = state.critiques[state.critiques.length - 1];
-    const usage = runner.getUsage();
     return {
       runId: state.runId,
       brief: state.brief,
@@ -840,14 +836,7 @@ export async function resumeReflexion(
       ),
       models: runner.models,
       stopReason: 'user-approve',
-      usage: {
-        totalTokens: usage.tokens,
-        costUsd: usage.costUsd,
-        cachedReadTokens: usage.cachedReadTokens,
-        cacheWriteTokens: usage.cacheWriteTokens,
-        estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
-        ...costLists(usage),
-      },
+      usage: resultUsage(runner, cfg),
       criticDegraded: runner.wasDegraded() || !!state.criticDegraded,
     };
   }
@@ -856,7 +845,6 @@ export async function resumeReflexion(
     state.stopReason = 'user-stop';
     state.phase = 'STOPPED(user-stop)';
     if (cfg.stateStore) await cfg.stateStore.save(state);
-    const usage = runner.getUsage();
     return {
       runId: state.runId,
       brief: state.brief,
@@ -869,14 +857,7 @@ export async function resumeReflexion(
       idePrompt: '',
       models: runner.models,
       stopReason: 'user-stop',
-      usage: {
-        totalTokens: usage.tokens,
-        costUsd: usage.costUsd,
-        cachedReadTokens: usage.cachedReadTokens,
-        cacheWriteTokens: usage.cacheWriteTokens,
-        estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
-        ...costLists(usage),
-      },
+      usage: resultUsage(runner, cfg),
       criticDegraded: runner.wasDegraded() || !!state.criticDegraded,
     };
   }
@@ -964,7 +945,6 @@ export async function resumeReflexion(
       state.criticDegraded = runner.wasDegraded() || !!state.criticDegraded;
       noteSpending();
       if (cfg.stateStore) await cfg.stateStore.save(state);
-      const usage = runner.getUsage();
       return {
         runId: state.runId,
         brief: state.brief,
@@ -978,14 +958,7 @@ export async function resumeReflexion(
         models: runner.models,
         stopReason: reason,
         ...reachedBefore(runner, cfg, reason),
-        usage: {
-          totalTokens: usage.tokens,
-          costUsd: usage.costUsd,
-          cachedReadTokens: usage.cachedReadTokens,
-          cacheWriteTokens: usage.cacheWriteTokens,
-          estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
-          ...costLists(usage),
-        },
+        usage: resultUsage(runner, cfg),
         criticDegraded: runner.wasDegraded() || !!state.criticDegraded,
       };
     };

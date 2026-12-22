@@ -6,7 +6,22 @@ import {
   parseYamlAnswers,
   formatInterviewMd,
 } from '../../../../../scripts/reflexion-loop-utils';
-import { limitFlag, limitReachedText } from '../limits';
+import { allSessionsNote, limitFlag, limitReachedText } from '../limits';
+
+describe('the spending of the whole run', () => {
+  it('is said in one line when it was recorded', () => {
+    const usage = { allSessions: { totalTokens: 12345, costUsd: 3.5 } };
+
+    expect(allSessionsNote(usage)).toBe(
+      'Spent over all sessions of this run: $3.50 and 12,345 tokens.'
+    );
+  });
+
+  it('is not said when it was not recorded (no cost or token limit)', () => {
+    expect(allSessionsNote({})).toBeUndefined();
+    expect(allSessionsNote(undefined)).toBeUndefined();
+  });
+});
 
 describe('a limit that earlier sessions reached', () => {
   it.each([

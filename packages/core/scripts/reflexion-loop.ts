@@ -27,6 +27,7 @@ import {
   unknownCostNote,
 } from '../src/lib/ai/reflexion/pricing';
 import {
+  allSessionsNote,
   limitFlag,
   limitReachedText,
   wholeFlag,
@@ -427,6 +428,8 @@ async function main(): Promise<number> {
     );
   }
   console.log(`Revisions used      : ${result.revisionsUsed}/${maxRevisions}`);
+  const spentNote = allSessionsNote(result.usage);
+  if (spentNote) console.log(spentNote);
   const costNote = unknownCostNote(result.usage);
   if (costNote) console.log(costNote);
   const estimateNote = estimatedCostNote(result.usage);

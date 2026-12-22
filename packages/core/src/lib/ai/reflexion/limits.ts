@@ -116,6 +116,18 @@ export function limitReachedText(
 }
 
 /**
+ * What all sessions of a run spent, in one line. Undefined when it was not
+ * recorded: it is recorded only while a cost or token limit is in force.
+ */
+export function allSessionsNote(usage?: {
+  allSessions?: { totalTokens: number; costUsd: number };
+}): string | undefined {
+  const all = usage?.allSessions;
+  if (!all) return undefined;
+  return `Spent over all sessions of this run: ${usd.format(all.costUsd)} and ${all.totalTokens.toLocaleString('en-US')} tokens.`;
+}
+
+/**
  * A whole-number flag with a range, such as `--max 3`. Undefined when it is
  * not given. Throws for anything else: a value that cannot be read must never
  * turn into another number without a word.

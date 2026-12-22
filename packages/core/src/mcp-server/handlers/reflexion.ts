@@ -9,6 +9,7 @@ import {
   estimatedCostNote,
 } from '../../lib/ai/reflexion/pricing.js';
 import {
+  allSessionsNote,
   limitFlag,
   limitReachedText,
   toolBudget,
@@ -148,7 +149,10 @@ export class ReflexionHandlers {
         extra = `\nRun is finished. Final verdict: ${state.stopReason}. \nTo get the final IDE Prompt, you can call reflexion_resume with { directive: "approve" } or read the state file directly.`;
       }
 
-      const notes = [unknownCostNote(state.usage)];
+      const notes = [
+        allSessionsNote(state.usage),
+        unknownCostNote(state.usage),
+      ];
       notes.push(estimatedCostNote(state.usage));
       const costNote = notes.filter(Boolean).join('\n');
       const score =

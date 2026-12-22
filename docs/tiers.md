@@ -132,7 +132,9 @@ OpenAI-compatible API, written as `vendor/model`. How to set one up is in
 
   Spending is counted across all sessions of a run. While a cost or token limit
   is in force, what the run spent so far is saved with it, and each resume adds
-  to that before every limit check. A run saved by an older version has no such
+  to that before every limit check. The command's summary and `reflexion_status`
+  show that total (`Spent over all sessions of this run: …`); the other cost
+  lines are about the last session. A run saved by an older version has no such
   record: its count starts at 0 on the first resume. A resume that finds the
   limit reached already makes no model call: in place of the scores and the
   verdict, the command's summary and `reflexion_resume` say what the run spent

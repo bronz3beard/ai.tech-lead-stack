@@ -342,6 +342,30 @@ describe('spending is counted across all sessions of a run', () => {
     });
   });
 
+  // Four calls of $1 after the $2.50 of session 1, under a limit of $10.
+  it.each([
+    ['stops at the limit', 3, 3500],
+    ['ends without reaching it', 10, 6500],
+  ])(
+    'gives the whole run spending in a result that %s',
+    async (_, maxCostUsd, tokens) => {
+      const { run } = session2(undefined, { maxCostUsd });
+
+      const res = await run;
+
+      expect(res.usage?.allSessions).toEqual({
+        totalTokens: tokens,
+        costUsd: tokens / 1000,
+      });
+    }
+  );
+
+  it('gives no whole run spending for a run with no cost or token limit', async () => {
+    const { run } = session2({ maxWallClockMs: 60000 }, {}, {});
+
+    expect((await run).usage).not.toHaveProperty('allSessions');
+  });
+
   // A limit is a limit: no call starts once spending has reached it.
   it.each([
     ['$2 of $3 are spent: one more call', { costUsd: 2 }, 3, ['generate']],

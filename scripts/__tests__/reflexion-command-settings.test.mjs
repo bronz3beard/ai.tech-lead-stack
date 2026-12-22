@@ -100,6 +100,7 @@ it('says the limit was reached before this resume, in place of the scores', asyn
   assert.strictEqual(run.status, 3, run.stderr);
   assert.ok(run.stdout.includes('This run has already spent $4.00 of its $3.00 limit, over all sessions. Pass a higher --max-cost-usd to go on.'), run.stdout);
   assert.doesNotMatch(run.stdout, /Scores per revision|Final score|ADJUDICATOR VERDICT|Budget exceeded/);
+  assert.ok(run.stdout.includes('Spent over all sessions of this run: $4.00 and 0 tokens.'), run.stdout);
 });
 
 // The settings files are the toolbox's own, wherever the command is started.

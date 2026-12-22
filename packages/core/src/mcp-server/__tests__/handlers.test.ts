@@ -209,6 +209,21 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
     );
   });
 
+  it('reflexion_status gives the spending of all sessions when it was recorded', async () => {
+    const allSessions = { totalTokens: 3500, costUsd: 3.5 };
+    const state = { runId: 'r', phase: 'CRITIQUE', revision: 0, critiques: [] };
+    jest.spyOn(FileStateStore.prototype, 'load').mockResolvedValueOnce({
+      ...state,
+      usage: { totalTokens: 1000, costUsd: 1, allSessions },
+    } as unknown as ReflexionStateV2);
+
+    const res = await newHandlers().handleReflexionStatus({ runId: 'r' });
+
+    expect(res.content[0].text).toBe(
+      'Run ID: r\nPhase: CRITIQUE\nRevision: 0\nLast Score: N/A\nSpent over all sessions of this run: $3.50 and 3,500 tokens.'
+    );
+  });
+
   it('reflexion_status says which costs were estimated', async () => {
     const rate = { inputUsdPerMTok: 5, outputUsdPerMTok: 25 };
     const model = { basis: 'same-model', from: 'claude-opus-4-6' };
