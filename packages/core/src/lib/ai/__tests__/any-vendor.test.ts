@@ -73,7 +73,7 @@ describe('any vendor (local runs only)', () => {
     expect(() => keyFor(slot, {})).toThrow('local runs only');
     delete process.env.MISTRAL_API_KEY;
     expect(() => keyFor(slot, { anyVendor: true })).toThrow(
-      'Set MISTRAL_API_KEY'
+      "No API key for this model's vendor. Set MISTRAL_API_KEY in the environment, in the .env of the toolbox folder or in ~/.tech-lead-stack/.env."
     );
   });
 

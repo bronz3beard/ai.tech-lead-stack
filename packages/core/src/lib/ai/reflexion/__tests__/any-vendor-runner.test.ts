@@ -97,7 +97,9 @@ describe('vendor/model roles', () => {
     // A spare key must not turn the refusal into a silent swap of the critic.
     process.env.GEMINI_API_KEY = 'gemini-test-key';
 
-    expect(() => runnerFromEnv()).toThrow('set MISTRAL_CAN_CRITIQUE=1');
+    expect(() => runnerFromEnv()).toThrow(
+      'If you accept that, set MISTRAL_CAN_CRITIQUE=1 in the environment, in the .env of the toolbox folder or in ~/.tech-lead-stack/.env.'
+    );
     process.env.MISTRAL_CAN_CRITIQUE = '1';
     expect(runnerFromEnv().models.critic).toBe('mistral/x');
     // Without the option (no local run) the id is unknown, as today.

@@ -246,7 +246,7 @@ export function isVendorSlot(slot: KeySlot | VendorSlot): slot is VendorSlot {
   return slot.startsWith('vendor:');
 }
 
-/** A vendor's key comes from the local `.env` only; the web app has no such slot. */
+/** A vendor's key comes from the local settings only; the web app has no such slot. */
 function vendorKey(slot: VendorSlot, ctx: ResolveCtx): string {
   const name = `${slot.slice('vendor:'.length)}_API_KEY`;
   if (!ctx.anyVendor || ctx.userConfigOnly) {
@@ -255,7 +255,7 @@ function vendorKey(slot: VendorSlot, ctx: ResolveCtx): string {
   const key = process.env[name]?.trim();
   if (key) return key;
   throw new Error(
-    `No API key for this model's vendor. Set ${name} in your .env.`
+    `No API key for this model's vendor. Set ${name} in the environment, in the .env of the toolbox folder or in ~/.tech-lead-stack/.env.`
   );
 }
 
