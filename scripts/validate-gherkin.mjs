@@ -92,7 +92,7 @@ if (isMain(import.meta.url)) {
     filesToScan = args.filter((f) => f.endsWith('.feature'));
   } else {
     filesToScan = findFeatureFiles(
-      path.join(process.cwd(), '.ai/output/features')
+      path.join(process.cwd(), '.tls/output/planning-expert')
     );
   }
 

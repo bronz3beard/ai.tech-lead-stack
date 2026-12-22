@@ -11,7 +11,7 @@ description: >
   heavy tasks, architectural refactors, multi-file features, or whenever a plan
   will touch more than ~24 files and must be split into stacked PRs under
   Trunk-Based Development.
-cost: ~7050 tokens
+cost: ~7100 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Plan & Harden
@@ -289,8 +289,10 @@ backend-first, and state those assumptions back.)
   CLI commands (Build, Test, Lint). A slice-first task also carries
   `Expected failure: <assertion or error>`.
 - **ATDD Generation:** When planning acceptance criteria, you MUST generate a
-  living Gherkin scenario file in `.ai/output/features/<feature-name>.feature`.
-  Use declarative business language (avoid imperative commands like "Click" or
+  living Gherkin scenario file in
+  `.tls/output/planning-expert/<feature-name>.feature` in the project (if
+  `.tls/.gitignore` is missing, create it holding the one line `*`). Use
+  declarative business language (avoid imperative commands like "Click" or
   "Type"). Name the scenario file in the slice-first task, beside the acceptance
   test, and in no other task, so no task names a third file. Commit these files
   as part of the PR batch.

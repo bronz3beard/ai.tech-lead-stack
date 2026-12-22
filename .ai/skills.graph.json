@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-21T19:47:33.641Z",
+  "generatedAt": "2026-12-21T19:52:40.557Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -160,7 +160,7 @@
       "consumes": ["diff"],
       "emits": ["review-report"],
       "surface": "public",
-      "cost": "~4600 tokens"
+      "cost": "~4800 tokens"
     },
     {
       "name": "dev-team-local",
@@ -365,7 +365,7 @@
       "consumes": ["spec", "slice-set"],
       "emits": ["plan"],
       "surface": "public",
-      "cost": "~7050 tokens"
+      "cost": "~7100 tokens"
     },
     {
       "name": "planning-expert-quick",
@@ -463,7 +463,7 @@
       "consumes": ["review-report"],
       "emits": ["release"],
       "surface": "public",
-      "cost": "~2700 tokens"
+      "cost": "~2750 tokens"
     },
     {
       "name": "reflexion-loop",

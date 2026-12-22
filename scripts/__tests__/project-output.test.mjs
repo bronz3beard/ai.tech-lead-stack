@@ -30,3 +30,25 @@ for (const skill of WRITERS)
       `${skill}: no ignore file`
     );
   });
+
+// Every other place that names an output folder: none is under `.ai/output`.
+// `docs/web-app.md` is the web app's (recorded for its own plan); tests may
+// name the old folder to check it is gone.
+const SCANNED = ['.ai', '.agents', 'docs', 'scripts', 'packages/core'];
+const SKIPPED = /(^|\/)(__tests__|node_modules)\/|^docs\/web-app\.md$/;
+const files = (dir) =>
+  fs
+    .readdirSync(new URL(dir, root), { withFileTypes: true })
+    .flatMap((entry) => {
+      const rel = `${dir}/${entry.name}`;
+      if (entry.isSymbolicLink()) return [];
+      if (entry.isDirectory()) return files(rel);
+      return /\.(md|mjs|ts|json|sh)$/.test(entry.name) ? [rel] : [];
+    });
+
+test('no skill, launcher, doc or script names a folder under .ai/output', () => {
+  const named = SCANNED.flatMap(files)
+    .filter((file) => !SKIPPED.test(file))
+    .filter((file) => read(file).includes('.ai/output'));
+  assert.deepEqual(named, []);
+});

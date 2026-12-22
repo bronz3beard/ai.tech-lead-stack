@@ -8,7 +8,7 @@ description: >
   generating formal acceptance criteria) and directly followable by a human
   tester. All ClickUp output is rendered through the shared clickup-format
   module (single source of truth for ClickUp formatting).
-cost: ~2700 tokens
+cost: ~2750 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Ship & Communicate
@@ -94,8 +94,9 @@ what follows loading this skill, and the gates are set out in full below.
    is provided, create the handover via `clickup_create_document` /
    `clickup_create_document_page` and confirm headings/table/checkboxes/code
    render correctly. Otherwise write the rendered content to
-   `.ai/output/qa-handovers/<feature>-handover.md`. Never create in ClickUp
-   without an explicit destination.
+   `.tls/output/qa-handover-generator/<feature>-handover.md` in the project (if
+   `.tls/.gitignore` is missing, create it holding the one line `*`). Never
+   create in ClickUp without an explicit destination.
 
 6. **Telemetry**: Pass overrides
    `{ teamRole: "qa", actorType: "AGENT", loopRunId: "<MISSION_ID>" }` on MCP
@@ -180,8 +181,8 @@ what follows loading this skill, and the gates are set out in full below.
   content. Confirm the created doc's headings, table, checkboxes and code render
   correctly.
 - **File fallback (no destination / no MCP):** write the same rendered content
-  to `.ai/output/qa-handovers/<feature>-handover.md` for manual paste into
-  ClickUp.
+  to `.tls/output/qa-handover-generator/<feature>-handover.md` for manual paste
+  into ClickUp.
 - **Opt-in:** never create in ClickUp without an explicit destination.
 
 ## Handover Structure (rendered via clickup-format)
