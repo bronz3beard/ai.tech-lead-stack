@@ -449,26 +449,39 @@ test('pass-prompt replaces a link at its file instead of writing through it', ()
   fs.rmSync(path.dirname(victim), { recursive: true, force: true });
 });
 
-for (const command of ['merge', 'pass-prompt']) {
+// The victim folder holds a pass, an answer and an attempts file with text of
+// its own, and is closed: any read through the link fails with
+// EACCES (or would show that text), so only the folder check passes this test.
+const SECRET = 'SECRET-IN-VICTIM';
+for (const command of ['merge', 'pass-prompt', 'pass-wrap']) {
   test(`${command} reads and deletes nothing through a linked passes folder (exit 2)`, () => {
     freshPass();
     const victim = fs.mkdtempSync(path.join(os.tmpdir(), 'eh-victim-'));
-    fs.writeFileSync(path.join(victim, 'v.json'), 'keep me');
-    fs.writeFileSync(path.join(victim, 'attempts.json'), '{"v.json":1}');
+    const slug = fs
+      .readdirSync(passesDir)
+      .find((n) => n.endsWith('.prompt.txt'))
+      .replace(/\.prompt\.txt$/, '');
+    const files = {
+      'attempts.json': '{"v.json":1}',
+      'v.json': SECRET,
+      [`${slug}.answer.txt`]: SECRET,
+    };
+    for (const [name, text] of Object.entries(files))
+      fs.writeFileSync(path.join(victim, name), text);
+    fs.chmodSync(victim, 0o000);
     fs.rmSync(passesDir, { recursive: true });
     fs.symlinkSync(victim, passesDir);
     const args = command === 'merge' ? [] : [ID];
     const r = run(command, ...args, '--root', target, '--model-class', 'large');
     fs.rmSync(passesDir);
+    fs.chmodSync(victim, 0o700);
     assert.equal(r.status, 2, r.stderr);
     assert.equal(
       r.stderr.split('\n')[1],
       `${command}: ${passesDir} is a link or a file, not a folder: remove or rename it, then try again`
     );
-    assert.deepEqual(fs.readdirSync(victim).sort(), [
-      'attempts.json',
-      'v.json',
-    ]);
+    assert.ok(!`${r.stdout}${r.stderr}`.includes(SECRET), 'victim text shown');
+    assert.deepEqual(fs.readdirSync(victim).sort(), Object.keys(files).sort());
     fs.rmSync(victim, { recursive: true, force: true });
   });
 }
