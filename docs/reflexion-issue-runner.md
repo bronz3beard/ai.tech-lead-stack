@@ -35,7 +35,10 @@ Ensure the repository has the following Action secrets configured:
 Configure these repository environment variables (defaults are applied securely
 if unset):
 
-- `REFLEXION_MAX_COST_USD` (Default: `3`)
+- `REFLEXION_MAX_COST_USD` (Default: `3`): the cost limit, in USD, of each run.
+  The runner passes it to the reflexion command, which stops the run when the
+  recorded cost passes it. A value that is not a number above 0 stops the
+  command with an error.
 - `REFLEXION_MAX_REVISIONS` (Default: `3`)
 - `REFLEXION_AUTHORIZED_ACTORS` (comma-separated GitHub logins that may start
   the runner besides owners, members and collaborators; default: `bronz3beard`)

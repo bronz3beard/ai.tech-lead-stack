@@ -49,6 +49,29 @@ export function parseYamlAnswers(text: string): Answers {
   return result as Answers;
 }
 
+/**
+ * The cost limit of a run: `--max-cost-usd` when given, else
+ * REFLEXION_MAX_COST_USD. `--tier local` has none. Throws for a setting that is
+ * not a number above 0.
+ */
+export function costLimitFrom(from: {
+  flag?: string;
+  env?: string;
+  tier?: string;
+}): number | undefined {
+  if (from.tier === 'local') return undefined;
+  if (from.flag) return Number(from.flag);
+  const setting = from.env?.trim();
+  if (!setting) return undefined;
+  const limit = Number(setting);
+  if (!Number.isFinite(limit) || limit <= 0) {
+    throw new Error(
+      `REFLEXION_MAX_COST_USD must be a number above 0, for example 3. It is "${setting}". Fix it, or remove it to run without a cost limit.`
+    );
+  }
+  return limit;
+}
+
 export function formatInterviewMd(runId: string, questions: any[]): string {
   const md = [
     '# Reflexion Loop Interview',

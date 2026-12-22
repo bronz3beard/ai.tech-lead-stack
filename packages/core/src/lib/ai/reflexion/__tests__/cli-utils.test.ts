@@ -1,7 +1,48 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import {
+  costLimitFrom,
   parseYamlAnswers,
   formatInterviewMd,
 } from '../../../../../scripts/reflexion-loop-utils';
+
+describe('the cost limit of a run of the command', () => {
+  it.each([
+    ['the env setting when no flag is given', { env: '3' }, 3],
+    ['the flag, over the env setting', { flag: '1.5', env: '3' }, 1.5],
+    [
+      'none for --tier local',
+      { flag: '1', env: '3', tier: 'local' },
+      undefined,
+    ],
+    ['none when nothing is set', { env: ' ' }, undefined],
+  ])('is %s', (_, from, limit) => {
+    expect(costLimitFrom(from)).toBe(limit);
+  });
+
+  it.each(['abc', '0', '-1', 'Infinity'])(
+    'refuses REFLEXION_MAX_COST_USD=%s with a clear error',
+    (env) => {
+      expect(() => costLimitFrom({ env })).toThrow(
+        `REFLEXION_MAX_COST_USD must be a number above 0, for example 3. It is "${env}". Fix it, or remove it to run without a cost limit.`
+      );
+    }
+  );
+
+  it('is read by the command: the issue runner sets it for its child process', () => {
+    const scripts = path.join(__dirname, '../../../../../scripts');
+    const read = (file: string) =>
+      readFileSync(path.join(scripts, file), 'utf8');
+
+    expect(read('reflexion-issue-runner.js')).toContain(
+      'env: { ...process.env, REFLEXION_MAX_COST_USD: maxCostUsd }'
+    );
+    expect(read('reflexion-loop.ts')).toContain(
+      'env: process.env.REFLEXION_MAX_COST_USD'
+    );
+  });
+});
 
 describe('CLI logic', () => {
   it('parses answers block from plain YAML', () => {

@@ -30,7 +30,11 @@ import { Answers, ReflexionStateV2 } from '../src/lib/ai/reflexion/schema';
 import { FileStateStore } from '../src/lib/ai/reflexion/state-store';
 import { assessTask, enforceTier, type Tier } from '../src/lib/ai/tier-policy';
 import { stackContext } from '../src/lib/stack/context';
-import { formatInterviewMd, parseYamlAnswers } from './reflexion-loop-utils';
+import {
+  costLimitFrom,
+  formatInterviewMd,
+  parseYamlAnswers,
+} from './reflexion-loop-utils';
 
 function arg(flag: string): string | undefined {
   const i = process.argv.indexOf(flag);
@@ -112,12 +116,11 @@ async function main(): Promise<number> {
   const maxRevisions = Number(arg('--max') || 3);
   const passThreshold = Number(arg('--threshold') || 8);
   const tier = arg('--tier') as Tier | undefined;
-  const maxCostUsd =
-    tier === 'local'
-      ? undefined
-      : arg('--max-cost-usd')
-        ? Number(arg('--max-cost-usd'))
-        : undefined;
+  const maxCostUsd = costLimitFrom({
+    flag: arg('--max-cost-usd'),
+    env: process.env.REFLEXION_MAX_COST_USD,
+    tier,
+  });
   const maxTokens = arg('--max-tokens')
     ? Number(arg('--max-tokens'))
     : undefined;

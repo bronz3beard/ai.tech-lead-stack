@@ -71,18 +71,18 @@ OpenAI-compatible API, written as `vendor/model`. How to set one up is in
   and a name with no size word. The loop warns once that the model's cost is
   unknown and leaves its calls out of the cost total; it never counts them as
   $0. A cost limit cannot see that spending, so a run with a cost limit
-  (`--max-cost-usd` on the command, or `budget.maxCostUsd` in the
-  `reflexion_loop` tool) is refused at the start when its planner, critic,
-  adjudicator or one of their spare models (see below) has no estimate. The
-  message says why, names the model, its job and the setting that chose it, and
-  lists the models with a listed price you can use instead. You can also run
-  without the cost limit, or limit tokens instead (`--max-tokens` on the
-  command, `budget.maxTotalTokens` in the tool). A model on your own computer
-  (`LOCAL_MODEL_NAME`) counts as free and is never estimated. A limit you set in
-  an answer when you resume a run is checked the same way, before anything else
-  happens. Without a limit the run goes ahead, and its result, its saved state,
-  the command's summary and `reflexion_status` all name the models whose cost is
-  unknown. Their tokens are still counted.
+  (`--max-cost-usd` or `REFLEXION_MAX_COST_USD` on the command, or
+  `budget.maxCostUsd` in the `reflexion_loop` tool) is refused at the start when
+  its planner, critic, adjudicator or one of their spare models (see below) has
+  no estimate. The message says why, names the model, its job and the setting
+  that chose it, and lists the models with a listed price you can use instead.
+  You can also run without the cost limit, or limit tokens instead
+  (`--max-tokens` on the command, `budget.maxTotalTokens` in the tool). A model
+  on your own computer (`LOCAL_MODEL_NAME`) counts as free and is never
+  estimated. A limit you set in an answer when you resume a run is checked the
+  same way, before anything else happens. Without a limit the run goes ahead,
+  and its result, its saved state, the command's summary and `reflexion_status`
+  all name the models whose cost is unknown. Their tokens are still counted.
 
 **Spare models.** When a model's API fails outright (a bad key, no quota left,
 an outage), the loop tries once more with a spare model and marks the run as
