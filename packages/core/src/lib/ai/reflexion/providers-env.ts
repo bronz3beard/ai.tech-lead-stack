@@ -19,8 +19,11 @@ import {
 import {
   assertDistinctModels,
   buildRoleModel,
+  afterRemovingSetting,
   envSettingFor,
+  isVendorSlot,
   keyFor,
+  KEY_SETTING,
   resolveModelWithSource,
   slotForModel,
   toResponsibility,
@@ -600,6 +603,26 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
       adjudicator: 'adjudicator',
     };
     const inUse = Object.entries(runner.models);
+    // Removing a role's setting is a way out only when what then runs can be
+    // built with the keys present, has a price, and is not the other of the
+    // planner and critic pair (those two must differ).
+    const afterRemoval = (role: 'planner' | 'auditor' | 'adjudicator') => {
+      const { id, takenOverBy } = afterRemovingSetting(role);
+      if (takenOverBy) return { model: id, takenOverBy };
+      const slot = slotForModel(id, opts);
+      const pair = {
+        planner: runner.models.critic,
+        auditor: runner.models.creator,
+      };
+      if (isVendorSlot(slot) || !PRICE_PER_MTOK[id]) return undefined;
+      if (role !== 'adjudicator' && pair[role] === id) return undefined;
+      try {
+        keyFor(slot, ctx);
+      } catch {
+        return undefined;
+      }
+      return { model: id, key: KEY_SETTING[slot] };
+    };
     const facts = (runner.unpricedRoleModels?.() ?? []).map((id) => {
       const job = inUse.find(([, model]) => model === id)?.[0];
       const role = (['planner', 'auditor', 'adjudicator'] as const).find(
@@ -627,7 +650,7 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
           source === 'env' || (role && source === 'default')
             ? setting
             : undefined,
-        isSet: source === 'env',
+        afterRemoval: role && source === 'env' ? afterRemoval(role) : undefined,
         reason: 'reason' in found ? found.reason : ('no-size-word' as const),
         instead: sameKey.length ? sameKey : priced,
         sameKey: sameKey.length > 0,

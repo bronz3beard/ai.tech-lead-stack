@@ -316,12 +316,41 @@ describe('vendor/model roles', () => {
             'Who: mistral/x is the planner of this run, chosen by MODEL_PLANNER.',
             'To change the model: set MODEL_PLANNER=claude-sonnet-4-6 in the environment the command is started from (the command reads no .env file).',
             'Models with a listed price on your other keys: claude-sonnet-4-6, claude-opus-4-6, claude-opus-5-5.',
-            'Or remove MODEL_PLANNER: that role then uses its default model.',
             'The cost limit comes from --max-cost-usd on the command.',
             'To run without a cost limit: leave out --max-cost-usd, and unset REFLEXION_MAX_COST_USD if it is set.',
             'To limit tokens instead: do the same and add --max-tokens 200000.',
           ].join('\n')
         )
+      );
+    });
+
+    // Removing the setting is offered only when it works, and says what then runs.
+    it.each([
+      [
+        'the default can be built',
+        { GEMINI_API_KEY: 'k' },
+        'Or remove MODEL_PLANNER: that role then uses its default gemini-3.8-flash (needs GEMINI_API_KEY).',
+      ],
+      [
+        'an older setting takes over',
+        { GEMINI_API_KEY: 'k', REFLEXION_CREATOR_MODEL: 'claude-opus-4-6' },
+        'Or remove MODEL_PLANNER: REFLEXION_CREATOR_MODEL then takes over, which is set to claude-opus-4-6.',
+      ],
+      ['the default has no key', {}, undefined],
+      [
+        'the default is the critic already',
+        { GEMINI_API_KEY: 'k', MODEL_AUDITOR: MODELS.GEMINI },
+        undefined,
+      ],
+    ])('says what removing the setting does when %s', async (_, env, line) => {
+      Object.assign(process.env, env);
+      const text = await runReflexion(runnerFromEnv(), { brief: 't', budget })
+        .then(() => '')
+        .catch((error: Error) => error.message);
+
+      expect(text).toContain('no price is known for mistral/x.');
+      expect(text.split('\n').find((l) => l.startsWith('Or remove'))).toBe(
+        line
       );
     });
 
@@ -348,7 +377,6 @@ describe('vendor/model roles', () => {
           'Who: o1-preview is a spare model of this run, chosen by MODEL_AUDITOR.',
           'To change the model: set MODEL_AUDITOR=gpt-6.1-sol in the environment the command is started from (the command reads no .env file).',
           'Models with a listed price on the same key: gpt-6.1-sol.',
-          'Or remove MODEL_AUDITOR: that role then uses its default model.',
           'The cost limit comes from REFLEXION_MAX_COST_USD in the environment the command runs in.',
           'To run without a cost limit: unset REFLEXION_MAX_COST_USD.',
         ].join('\n')

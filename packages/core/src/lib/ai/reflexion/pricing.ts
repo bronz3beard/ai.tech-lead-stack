@@ -193,8 +193,11 @@ export interface UnpricedRole {
   chosenBy: string;
   /** The setting that changes it; none when no setting of the run chose it. */
   setting?: string;
-  /** True when that setting is set now, so removing it is a way out too. */
-  isSet?: boolean;
+  /**
+   * What runs when that setting is removed: the default model and the key it
+   * needs, or the older setting that takes over. None when removing is no way out.
+   */
+  afterRemoval?: { model: string; key?: string; takenOverBy?: string };
   reason: NoEstimate['reason'];
   /** Models with a listed price that can be used instead. */
   instead: string[];
@@ -274,11 +277,14 @@ function changeModelLines(m: UnpricedRole, where: string): string[] {
     return [
       `To change the model: no other model with a listed price is on the keys this run uses. Add a key for a vendor with listed models, then set ${m.setting} to one of them ${where}.`,
     ];
-  const remove = `Or remove ${m.setting}: that role then uses its default model.`;
+  const then = m.afterRemoval;
+  const remove = then?.takenOverBy
+    ? `${then.takenOverBy} then takes over, which is set to ${then.model}.`
+    : `that role then uses its default ${then?.model} (needs ${then?.key}).`;
   return [
     `To change the model: set ${m.setting}=${m.instead[0]} ${where}.`,
     `Models with a listed price on ${m.sameKey ? 'the same key' : 'your other keys'}: ${m.instead.join(', ')}.`,
-    ...(m.isSet ? [remove] : []),
+    ...(then ? [`Or remove ${m.setting}: ${remove}`] : []),
   ];
 }
 

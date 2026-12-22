@@ -87,6 +87,20 @@ export function envSettingFor(role: Responsibility): string {
 }
 
 /**
+ * What a role's model becomes on a local run when the env setting in force is
+ * removed: the next setting that is set takes over, else the system default.
+ */
+export function afterRemovingSetting(role: Responsibility): {
+  id: string;
+  takenOverBy?: string;
+} {
+  const [, next] = ENV_BY_ROLE[role].filter((key) => process.env[key]?.trim());
+  return next
+    ? { id: normalizeLegacy(process.env[next]!.trim()), takenOverBy: next }
+    : { id: SYSTEM_DEFAULT[role] };
+}
+
+/**
  * System defaults. NOTE: `auditor` defaults to Claude — this unifies the reflexion
  * critic (was MODELS.CLAUDE) and the orchestrator auditor (was legacy 'jules').
  * If you want the old orchestrator behaviour, set CODE_AUDIT_MODEL=jules or an
@@ -209,6 +223,14 @@ const STORED_KEY = {
   jules: 'julesApiKey',
 } as const satisfies Record<KeySlot, keyof User>;
 
+/** The env setting that holds each slot's API key on a local run, by name. */
+export const KEY_SETTING: Record<KeySlot, string> = {
+  anthropic: 'ANTHROPIC_API_KEY',
+  gemini: 'GEMINI_API_KEY',
+  openai: 'OPENAI_API_KEY',
+  jules: 'JULES_API_KEY',
+};
+
 const KEY_LABEL: Record<KeySlot, string> = {
   anthropic: 'Claude',
   gemini: 'Gemini',
@@ -216,7 +238,7 @@ const KEY_LABEL: Record<KeySlot, string> = {
   jules: 'Jules',
 };
 
-function isVendorSlot(slot: KeySlot | VendorSlot): slot is VendorSlot {
+export function isVendorSlot(slot: KeySlot | VendorSlot): slot is VendorSlot {
   return slot.startsWith('vendor:');
 }
 

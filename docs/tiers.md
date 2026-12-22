@@ -86,8 +86,11 @@ OpenAI-compatible API, written as `vendor/model`. How to set one up is in
     the setting from the environment it is started from; it reads no `.env`
     file. The tools read it from the `env` block of the toolbox's server in your
     editor's MCP settings, from the `.env` of the toolbox folder or from
-    `~/.tech-lead-stack/.env`; restart the server after a change. You can also
-    remove the setting, and the role then uses its default model.
+    `~/.tech-lead-stack/.env`; restart the server after a change. When removing
+    the setting works, the message says so and names what then runs: the role's
+    default model and the key it needs, or the older setting that takes over. It
+    does not offer this when the default model has no key, has no listed price,
+    or is the model the other of planner and critic already uses.
   - **Run without a cost limit.** For a new run: on the command, leave out
     `--max-cost-usd` and unset `REFLEXION_MAX_COST_USD`; in the tool, call
     `reflexion_loop` without `budget.maxCostUsd`. A run that already has a saved
