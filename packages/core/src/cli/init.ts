@@ -183,9 +183,33 @@ function cloneEntry(): string | null {
     : null;
 }
 
-function createSettingsFile() {
-  fs.mkdirSync(path.dirname(SETTINGS_FILE), { recursive: true, mode: 0o700 });
-  fs.writeFileSync(SETTINGS_FILE, SETTINGS_TEMPLATE, { mode: 0o600 });
+/**
+ * True only when nothing is at the settings path. existsSync is false for a
+ * link to itself (ELOOP) too, and writing there would end in a stack trace.
+ */
+function settingsFileMissing(): boolean {
+  try {
+    fs.statSync(SETTINGS_FILE);
+    return false;
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    return code === 'ENOENT' || code === 'ENOTDIR';
+  }
+}
+
+function createSettingsFile(): boolean {
+  try {
+    fs.mkdirSync(path.dirname(SETTINGS_FILE), { recursive: true, mode: 0o700 });
+    fs.writeFileSync(SETTINGS_FILE, SETTINGS_TEMPLATE, { mode: 0o600 });
+    console.log(`  ✓ Settings file: ${SETTINGS_FILE}`);
+    return true;
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    console.log(
+      `  ✗ Settings file: ${SETTINGS_FILE} could not be created (${code}).`
+    );
+    return false;
+  }
 }
 
 export async function runInit({
@@ -223,7 +247,7 @@ export async function runInit({
     server,
     fromClone: clone !== null,
   });
-  const needsSettingsFile = !fs.existsSync(SETTINGS_FILE);
+  const needsSettingsFile = settingsFileMissing();
   const toApply = changes.filter((c) => c.action !== 'keep');
   const manifest = readManifest();
   const { steps, notes } = planSurfaces({
@@ -314,10 +338,7 @@ export async function runInit({
     } finally {
       await lock?.release();
     }
-    if (needsSettingsFile) {
-      createSettingsFile();
-      console.log(`  ✓ Settings file: ${SETTINGS_FILE}`);
-    }
+    if (needsSettingsFile && !createSettingsFile()) failed += 1;
     if (prompt) {
       console.log(
         '\nOptional extras. Press Enter to skip any of them; you can add them to the settings file later.'
