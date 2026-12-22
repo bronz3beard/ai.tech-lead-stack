@@ -799,6 +799,14 @@ export async function resumeReflexion(
   // What the caller passed for this session, before the saved limits join in:
   // an answer may lower these, never pass them.
   const passed = { ...cfg.budget };
+  // A stop at a limit ends a session, not the run: this session checks the
+  // limits again, so a higher one goes on. Left in place, the saved reason
+  // skipped every later step. A run with no limit never has one.
+  if (
+    state.stopReason === 'budget-exceeded' ||
+    state.stopReason === 'wallclock-exceeded'
+  )
+    delete state.stopReason;
   carryLimits(cfg, state.params);
   noteEarlierSpending(runner, state);
   assertCostLimitUsable(cfg.budget, runner);

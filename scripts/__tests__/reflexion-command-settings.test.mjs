@@ -2,7 +2,8 @@
 // same order (packages/core/src/lib/settings-files.ts).
 import { after, it } from 'node:test';
 import assert from 'node:assert';
-import { spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
+import http from 'node:http';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -101,6 +102,39 @@ it('says the limit was reached before this resume, in place of the scores', asyn
   assert.ok(run.stdout.includes('This run has already spent $4.00 of its $3.00 limit, over all sessions. Pass a higher --max-cost-usd to go on.'), run.stdout);
   assert.doesNotMatch(run.stdout, /Scores per revision|Final score|ADJUDICATOR VERDICT|Budget exceeded/);
   assert.ok(run.stdout.includes('Spent over all sessions of this run: $4.00 and 0 tokens.'), run.stdout);
+});
+
+// A stop at a limit ends a session, not the run: after a loop answer, a resume
+// with a higher limit goes on to a model call. The model address is a local
+// server that counts requests and refuses them; fetch to any other host fails.
+it('goes on after a stop at a limit when the next resume passes a higher limit', async () => {
+  let calls = 0;
+  const server = http.createServer((req, res) => { calls += 1; req.resume(); res.writeHead(400).end('{}'); });
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  after(() => server.close());
+  const out = await mkdtemp(path.join(TMP, 'raise-'));
+  const question = { id: 'q', target: 'loop', ref: 'passThreshold', question: '?', why: '!' };
+  const state = { ...STATE, params: { passThreshold: 8, maxRevisions: 3, maxStructuralRepairs: 1, maxCostUsd: 3 },
+    usage: { ...STATE.usage, allSessions: { totalTokens: 0, costUsd: 4 } },
+    interview: { runId: 'r', revision: 0, recommendation: 'refine-plan', questions: [question] } };
+  await writeFile(path.join(out, 'state.json'), JSON.stringify(state));
+  const answers = path.join(out, 'answers.yaml');
+  await writeFile(answers, 'runId: "r"\ndecisions:\n  - id: "q"\n    answer: "7"\n');
+  const models = { MODEL_PLANNER: 'claude-opus-4-6', MODEL_AUDITOR: 'claude-sonnet-4-6', MODEL_ADJUDICATOR: 'claude-sonnet-4-6' };
+  const env = { PATH: process.env.PATH, HOME: out, TECH_LEAD_STACK_ROOT: out, ANTHROPIC_API_KEY: KEY,
+    ANTHROPIC_BASE_URL: `http://127.0.0.1:${server.address().port}`, ...models };
+  const guard = 'data:text/javascript,const f=globalThis.fetch;globalThis.fetch=(u,o)=>' +
+    '{const h=new URL(u.url??String(u)).hostname;if(h!=="127.0.0.1")throw new Error("blocked "+h);return f(u,o)}';
+  const resume = (more = []) => new Promise((done) => execFile(process.execPath,
+    ['--import', 'tsx', '--import', guard, 'scripts/reflexion-loop.ts', '--repo', out, '--resume', out, '--answers', answers, ...more],
+    { cwd: CORE, env }, (error, stdout, stderr) => done({ status: error ? error.code : 0, stdout, stderr })));
+  const first = await resume();
+  assert.strictEqual(first.status, 3, first.stderr);
+  assert.ok(first.stdout.includes('This run has already spent $4.00 of its $3.00 limit'), first.stdout);
+  assert.strictEqual(calls, 0);
+  const second = await resume(['--max-cost-usd', '10']);
+  assert.ok(calls > 0, `no model call: ${second.stdout}${second.stderr}`);
+  assert.doesNotMatch(second.stderr, /blocked/);
 });
 
 // The settings files are the toolbox's own, wherever the command is started.
