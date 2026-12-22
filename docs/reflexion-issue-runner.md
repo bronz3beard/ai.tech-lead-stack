@@ -37,7 +37,7 @@ if unset):
 
 - `REFLEXION_MAX_COST_USD` (Default: `3`): the cost limit, in USD, of each run.
   The runner passes it to the reflexion command, which stops the run when the
-  recorded cost passes it. A value that is not a number above 0 stops the
+  recorded cost has reached it. A value that is not a number above 0 stops the
   command with an error. The runner always sets a limit (`3` when the variable
   is unset) and passes no token limit. It passes the limit again on every
   `/reflexion` reply, so the variable's value at that time applies: raise the

@@ -222,12 +222,14 @@ function runSpending(runner: ReflexionRunner, cfg: ReflexionConfig) {
 function checkBudget(runner: ReflexionRunner, cfg: ReflexionConfig): boolean {
   const spent = runSpending(runner, cfg);
   if (!spent || !cfg.budget) return true;
+  // A limit is a limit: reached counts, so no call starts at or above it. A
+  // limit is above 0, so a run that has spent nothing is never stopped here.
   if (
     cfg.budget.maxTotalTokens &&
-    spent.totalTokens > cfg.budget.maxTotalTokens
+    spent.totalTokens >= cfg.budget.maxTotalTokens
   )
     return false;
-  if (cfg.budget.maxCostUsd && spent.costUsd > cfg.budget.maxCostUsd)
+  if (cfg.budget.maxCostUsd && spent.costUsd >= cfg.budget.maxCostUsd)
     return false;
   return true;
 }

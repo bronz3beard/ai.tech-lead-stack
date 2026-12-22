@@ -331,6 +331,24 @@ describe('spending is counted across all sessions of a run', () => {
     });
   });
 
+  // A limit is a limit: no call starts once spending has reached it.
+  it.each([
+    ['$2 of $3 are spent: one more call', { costUsd: 2 }, 3, ['generate']],
+    [
+      'nothing is spent and one call costs the whole limit',
+      {},
+      1,
+      ['generate'],
+    ],
+    ['the limit is reached already: no call', { costUsd: 3 }, 3, []],
+  ])('stops at the limit when %s', async (_, spent, maxCostUsd, calls) => {
+    const before = { allSessions: { totalTokens: 0, costUsd: 0, ...spent } };
+    const { run, called } = session2(undefined, { maxCostUsd }, before);
+
+    expect((await run).stopReason).toBe('budget-exceeded');
+    expect(called()).toEqual(calls);
+  });
+
   it('starts from 0 for a state saved before spending was recorded', async () => {
     const old = { totalTokens: 2500, costUsd: 2.5 };
     const { run, called, usageSaved } = session2(
@@ -341,13 +359,8 @@ describe('spending is counted across all sessions of a run', () => {
 
     await run;
 
-    expect(called()).toEqual([
-      'generate',
-      'critique',
-      'adjudicate',
-      'interview',
-    ]);
-    expect(usageSaved().allSessions).toEqual({ totalTokens: 4000, costUsd: 4 });
+    expect(called()).toEqual(['generate', 'critique', 'adjudicate']);
+    expect(usageSaved().allSessions).toEqual({ totalTokens: 3000, costUsd: 3 });
   });
 
   it('saves nothing new for a run with no cost or token limit', async () => {

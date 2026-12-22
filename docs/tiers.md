@@ -65,9 +65,10 @@ OpenAI-compatible API, written as `vendor/model`. How to set one up is in
   3 times the highest listed price in its group, for each kind of token. The
   recorded cost and a cost limit use that price, so a limit is more likely to
   stop a run early than late; the real cost is likely lower. The limit is
-  checked after each call, so the last call can pass it. The run's result, its
-  saved state, the command's summary and `reflexion_status` say which models
-  were estimated, on what basis and at what price.
+  checked before each call: no call starts once spending has reached the limit,
+  and the last call can take it past the limit. The run's result, its saved
+  state, the command's summary and `reflexion_status` say which models were
+  estimated, on what basis and at what price.
 - **No estimate.** Three kinds of model get none: a router that picks the model
   itself (`auto`, `openrouter/auto`), a name with `fast`, `batch`, `priority`,
   `image`, `tts`, `audio`, `realtime` or `live` in it (such a model is often
