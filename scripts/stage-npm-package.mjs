@@ -55,6 +55,10 @@ export const SHIPPED_SCRIPTS = [
   'lib/is-main.mjs',
 ];
 
+// Files outside scripts/ that a shipped script imports, kept at the same path
+// so its import works from the package as it does from a clone.
+export const SHIPPED_IMPORTS = ['packages/core/src/lib/tls-files.js'];
+
 const packageName = (specifier) =>
   specifier
     .split('/')
@@ -111,7 +115,7 @@ export function buildManifest({ corePackage, runtimeDependencies }) {
     engines: corePackage.engines,
     type: 'module',
     bin: { [PUBLISHED_NAME]: 'dist/mcp-server.mjs' },
-    files: ['dist', '.ai', '.agents', 'scripts'],
+    files: ['dist', '.ai', '.agents', 'scripts', ...SHIPPED_IMPORTS],
     dependencies,
   };
 }
@@ -138,6 +142,10 @@ function stage(outDir) {
     const to = path.join(outDir, 'scripts', entry);
     fs.mkdirSync(path.dirname(to), { recursive: true });
     fs.cpSync(path.join(ROOT, 'scripts', entry), to, { recursive: true });
+  }
+  for (const entry of SHIPPED_IMPORTS) {
+    fs.mkdirSync(path.dirname(path.join(outDir, entry)), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, entry), path.join(outDir, entry));
   }
   fs.copyFileSync(path.join(CORE, 'README.md'), path.join(outDir, 'README.md'));
   fs.writeFileSync(

@@ -8,7 +8,9 @@
 >    project's root folder (today's date; a re-run the same day overwrites it).
 >    Never under `.ai`: in a linked project it is shared with other projects. If
 >    `.tls/.gitignore` is missing, create it holding the one line `*`; never
->    change the project's own `.gitignore`.
+>    change the project's own `.gitignore`. If `.tls`, or a folder or file in
+>    that path, is a link, save nothing: tell the user to remove or rename it (a
+>    link can point at any file).
 > 3. **Shape:** the schema in
 >    `packages/core/src/lib/findings/audit-finding-schema.ts` is the source of
 >    truth: `{ schemaVersion: 1, source, generatedAt, findings }`, at most 100

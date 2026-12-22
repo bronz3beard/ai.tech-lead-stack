@@ -132,7 +132,9 @@ must compare, not just capture.
      do **NOT STOP**. Use `browser_subagent` to navigate to each URL and capture
      screenshots at the three mandatory resolutions. Save outputs to
      `.tls/output/visual-verifier/<feature-branch>/` in the project. If
-     `.tls/.gitignore` is missing, create it holding the one line `*`.
+     `.tls/.gitignore` is missing, create it holding the one line `*`. If
+     `.tls`, or a folder or file in that path, is a link, save nothing: tell the
+     user to remove or rename it (a link can point at any file).
 4. **Publish & Verify**:
    - Handled via `publish-evidence` and `verify-evidence`.
    - **Path A (Public Repo)**: Take this path only when the project's rules

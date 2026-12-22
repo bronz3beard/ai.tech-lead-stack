@@ -130,8 +130,9 @@ On **any** session completion (pass or escalation):
     (several components, a full Layout Deviation Report):
     `.tls/output/design-system-review/<YYYY-MM-DD>-<component>.md` in the
     project, never under `.ai`; if `.tls/.gitignore` is missing, create it
-    holding the one line `*`. Tell the user its path, with a short summary in
-    the chat.
+    holding the one line `*`. If `.tls`, or a folder or file in that path, is a
+    link, save nothing: tell the user to remove or rename it (a link can point
+    at any file). Tell the user its path, with a short summary in the chat.
 - If `READY_FOR_DESIGNER_GATE`: call `create_knowledge_item` with the KI schema
   from the skill.
 - If `ESCALATED`: append a new entry to `docs/design-debt.md`:

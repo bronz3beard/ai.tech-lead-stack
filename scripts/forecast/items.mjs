@@ -165,10 +165,15 @@ export function parseHandOver({ text: content, format, doneColumn = 'done' }) {
     // would be "[object Object]", and a fraction or a number too large to
     // keep exact is no id two items could not share.
     const idType = record.id === null ? 'undefined' : typeof record.id;
-    if (!['string', 'number', 'undefined'].includes(idType))
-      throw fail('id is not text');
+    if (
+      !['string', 'number', 'undefined'].includes(idType) ||
+      (idType === 'number' && !Number.isInteger(record.id))
+    )
+      throw fail('id is not text or a whole number');
     if (idType === 'number' && !Number.isSafeInteger(record.id))
-      throw fail('id is not text');
+      throw fail(
+        'id is a number too large to keep exact; write it in quotes, as text'
+      );
     const id = text(record.id);
     if (id && ids.has(id)) throw fail(`id "${id}" is used twice`);
     ids.add(id);
