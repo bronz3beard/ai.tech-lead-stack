@@ -81,3 +81,22 @@ test('pr-automator has one rule for a branch that is not on the remote', () => {
   ])
     assert.ok(!skill.includes(old), `pr-automator still says "${old}"`);
 });
+
+// The evidence-branch push is a push by an agent too: same rule, four places.
+test('pr-automator pushes screenshots only when an agent may push', () => {
+  const skill = fs
+    .readFileSync(path.join(root, '.ai/skills/pr-automator.md'), 'utf8')
+    .replace(/\s+/g, ' ');
+  const clause =
+    "only when the project's rules allow an agent to push; otherwise skip the capture and write the 'Screenshots pending' note";
+  const places = skill.split(clause).length - 1;
+  assert.strictEqual(places, 4, `the evidence clause is in ${places} places`);
+  for (const old of ['evidencePush', 'Step D'])
+    assert.ok(!skill.includes(old), `pr-automator still says "${old}"`);
+  assert.ok(
+    skill.includes(
+      'no `git add`, no `git commit` and no push on the evidence branch'
+    ),
+    'pr-automator does not forbid staging on the evidence branch'
+  );
+});
