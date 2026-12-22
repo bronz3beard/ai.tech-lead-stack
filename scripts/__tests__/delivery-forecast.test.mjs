@@ -870,9 +870,9 @@ describe('command line: merged history of a repository', () => {
     [
       '#!/bin/sh',
       'case "$*" in',
-      '  *"remote get-url"*) exit 1 ;;',
       '  *--merges*) cat "$(dirname "$0")/$FAKE_MERGES" ;;',
-      "  *--reverse*) printf '2026-06-01T10:00:00+00:00\\037ana\\n' ;;",
+      '  *"remote get-url"*) [ -n "$FAKE_ORIGIN" ] && echo "$FAKE_ORIGIN" || exit 1 ;;',
+      '  *--reverse*) printf \'2026-06-01T10:00:00+00:00\\037%s\\n\' "$FAKE_AUTHOR" ;;',
       "  *diff*) printf 'a.js\\nb.js\\n' ;;",
       '  *) exit 1 ;;',
       'esac',
@@ -880,10 +880,35 @@ describe('command line: merged history of a repository', () => {
     ].join('\n'),
     { mode: 0o755 }
   );
-  const run = (args, recorded = 'merges') =>
+  // A stand-in for gh: signed in, and every page of a search is full with
+  // one more page to come, so the search runs into GitHub's limit.
+  const node = {
+    number: 1,
+    title: 'feat: x',
+    mergedAt: '2026-11-03T10:00:00Z',
+  };
+  const page = {
+    pageInfo: { hasNextPage: true, endCursor: 'next' },
+    nodes: Array(100).fill({ ...node, createdAt: node.mergedAt }),
+  };
+  fs.writeFileSync(
+    path.join(bin, 'page.json'),
+    JSON.stringify({ data: { search: page } })
+  );
+  fs.writeFileSync(
+    path.join(bin, 'gh'),
+    '#!/bin/sh\n[ "$1" = auth ] && exit 0\ncat "$(dirname "$0")/page.json"\n',
+    { mode: 0o755 }
+  );
+  const run = (args, recorded = 'merges', more = {}) =>
     spawnSync(process.execPath, [script, ...args], {
       encoding: 'utf8',
-      env: { PATH: `${bin}:/bin:/usr/bin`, FAKE_MERGES: recorded },
+      env: {
+        PATH: `${bin}:/bin:/usr/bin`,
+        FAKE_MERGES: recorded,
+        FAKE_AUTHOR: 'ana',
+        ...more,
+      },
     });
   const base = ['--history', bin, '--as-of', '2026-11-16'];
 
@@ -896,6 +921,30 @@ describe('command line: merged history of a repository', () => {
     ])
       assert.ok(stdout.split('\n').includes(line), `${line}\n${stdout}`);
     assert.match(stdout, /Titles in the baseline: feat: Item 0\.0; /);
+  });
+
+  it('stops when GitHub cuts the list of pull requests short', () => {
+    const FAKE_ORIGIN = 'https://github.com/team/shop.git';
+    const { status, stdout, stderr } = run(base, 'merges', { FAKE_ORIGIN });
+    assert.deepStrictEqual([status, stdout], [df.EXIT_USAGE, ''], stderr);
+    assert.ok(
+      stderr.includes(
+        'GitHub lists at most 1000 merged pull requests for one search, and this repository has more in the 52 weeks up to --as-of. Pass the finished items with --items, or the weekly counts with --weekly.'
+      ),
+      stderr
+    );
+    assert.ok(!stderr.includes('--window-days'), stderr);
+  });
+
+  it('counts a merged change with no author for no contributor', () => {
+    const { stdout } = run(base, 'merges', { FAKE_AUTHOR: '' });
+    const lines = stdout.split('\n');
+    assert.strictEqual(
+      lines[3],
+      '92 merged changes name no author; they count for no contributor.'
+    );
+    assert.ok(lines.includes(df.NO_ASSIGNEES), stdout);
+    assert.ok(!run(base).stdout.includes('name no author'));
   });
 
   it('leaves out what was merged after the as-of day', () => {

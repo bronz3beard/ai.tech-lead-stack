@@ -63,7 +63,14 @@ import {
 } from './forecast/baseline.mjs';
 import { parseItems } from './forecast/items.mjs';
 import { SET_TITLE, splitSet } from './slice/set.mjs';
-import { fromGit, fromGitHub, typeOf, workingDays } from './slice-baseline.mjs';
+import {
+  NO_DEV,
+  SEARCH_CAP,
+  fromGit,
+  fromGitHub,
+  typeOf,
+  workingDays,
+} from './slice-baseline.mjs';
 import {
   MAX_WEEKS,
   MIN_WEEKS_TO_SIMULATE,
@@ -416,7 +423,7 @@ export function matchLines({ matches, items }) {
  */
 export function report(input) {
   const { weekly, source, span, features, start, seed, baseline } = input;
-  const { matched = [], outside = 0 } = input;
+  const { matched = [], outside = 0, notes = [] } = input;
   const left =
     outside === 1
       ? ' 1 more item falls outside these weeks and is not counted.'
@@ -436,6 +443,7 @@ export function report(input) {
     '## Delivery forecast',
     '',
     `Source: ${source}, ${weeks}.${outside ? left : ''} Unit: finished items a week.`,
+    ...notes,
     '',
     rates,
     '',
@@ -678,7 +686,13 @@ function fromHistory({ history: repoDir, asOf, ...opts }) {
   const end = parseDay(asOf) + DAY_MS;
   const since = end - HISTORY_WEEKS * WEEK_MS;
   const github = fromGitHub({ repoDir, since, disabled: false });
-  const items = (github ?? fromGit({ repoDir, since }))
+  // A list cut short would give a history with weeks missing, and no sign of it.
+  if (github?.capped)
+    throw new Error(
+      `GitHub lists at most ${SEARCH_CAP} merged pull requests for one search, and this repository has more in the ${HISTORY_WEEKS} weeks up to --as-of. Pass the finished items with --items, or the weekly counts with --weekly.`
+    );
+  const noDev = github ? NO_DEV.github : NO_DEV.git;
+  const items = (github?.changes ?? fromGit({ repoDir, since }))
     .filter((change) => change.end < end)
     .map(({ id, title, type, start, end: done, dev }) => ({
       id,
@@ -686,14 +700,21 @@ function fromHistory({ history: repoDir, asOf, ...opts }) {
       type,
       started: start,
       done,
-      assignees: [dev],
+      assignees: dev === noDev ? [] : [dev],
     }));
+  const nameless = items.filter((item) => !item.assignees.length).length;
+  const notes = nameless
+    ? [
+        `${nameless} merged changes name no author; they count for no contributor.`,
+      ]
+    : [];
   if (!items.length)
     throw new Error(
       'no merged changes found: pass the finished items with --items'
     );
   const where = github ? 'merged pull requests on GitHub' : 'git merge commits';
-  return dated({ ...opts, items, where, noun: 'merged changes', asOf });
+  const noun = 'merged changes';
+  return { ...dated({ ...opts, items, where, noun, asOf }), notes };
 }
 
 function historyFor({ weekly, items, ...opts }) {

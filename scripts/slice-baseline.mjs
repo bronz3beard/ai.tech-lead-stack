@@ -39,7 +39,9 @@ export const TARGET_FILES = 24;
 export const CEILING_FILES = 45;
 export const OPEN_LIMIT = 3;
 const DEFAULT_WINDOW_DAYS = 180;
-const SEARCH_CAP = 1000; // GitHub search returns at most 1000 results.
+export const SEARCH_CAP = 1000; // GitHub search returns at most 1000 results.
+// The developer of a change whose author is not known.
+export const NO_DEV = { github: 'ghost', git: 'unknown' };
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SAMPLE_HOUR_UTC = 14;
 
@@ -202,7 +204,7 @@ export function parseGitHubPrs(nodes) {
       return {
         id: `#${p.number}`,
         title: p.title,
-        dev: p.author?.login ?? 'ghost',
+        dev: p.author?.login ?? NO_DEV.github,
         type: typeOf(p.title),
         files: p.changedFiles ?? 0,
         start: Number.isFinite(firstCommit)
@@ -213,7 +215,11 @@ export function parseGitHubPrs(nodes) {
     });
 }
 
-/** Merged work PRs since `since`, or null when GitHub cannot be asked. */
+/**
+ * Merged work PRs since `since` as `{ changes, capped }`, or null when GitHub
+ * cannot be asked. `capped` is true when GitHub had more than SEARCH_CAP
+ * results, so the list is cut short.
+ */
 export function fromGitHub({ repoDir, since, disabled }) {
   const gh = githubAvailability(repoDir, disabled);
   if (!gh.ok) {
@@ -228,11 +234,7 @@ export function fromGitHub({ repoDir, since, disabled }) {
       q: `repo:${owner}/${repo} is:pr is:merged merged:>=${day}`,
       cap: SEARCH_CAP,
     });
-    if (capped)
-      log(
-        `GitHub search stops at ${SEARCH_CAP} PRs; use a shorter --window-days.`
-      );
-    return parseGitHubPrs(nodes);
+    return { changes: parseGitHubPrs(nodes), capped };
   } catch (err) {
     log(
       `GitHub query failed (${String(err.message).split('\n')[0]}); using git.`
@@ -308,7 +310,7 @@ export function fromGit({ repoDir, since }) {
         return {
           id: m.sha,
           title: m.title,
-          dev: dev || 'unknown',
+          dev: dev || NO_DEV.git,
           type: typeOf(m.title),
           files,
           start: Number.isFinite(start) ? Math.min(start, m.end) : m.end,
@@ -372,8 +374,12 @@ export function main(argv) {
     since,
     disabled: !opts.github,
   });
+  if (github?.capped)
+    log(
+      `GitHub search stops at ${SEARCH_CAP} PRs; use a shorter --window-days.`
+    );
   const report = buildReport({
-    items: github ?? fromGit({ repoDir: opts.repoDir, since }),
+    items: github?.changes ?? fromGit({ repoDir: opts.repoDir, since }),
     since,
     now: opts.now,
     source: github ? 'GitHub merged PRs' : 'git merge commits',

@@ -441,7 +441,7 @@ export function ghSearchAll({ query, q, cap }) {
     for (const n of page.nodes)
       if (n && typeof n === 'object' && 'number' in n) nodes.push(n);
     if (nodes.length >= cap) {
-      capped = page.hasNextPage || nodes.length > cap;
+      capped = page.pageInfo.hasNextPage || nodes.length > cap;
       nodes.length = Math.min(nodes.length, cap);
       break;
     }
