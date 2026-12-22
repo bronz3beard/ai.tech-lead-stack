@@ -57,7 +57,7 @@ describe('the cost limit of a run of the command', () => {
     const read = (file: string) =>
       readFileSync(path.join(scripts, file), 'utf8');
 
-    expect(read('reflexion-issue-runner.js')).toContain(
+    expect(read('reflexion-issue-runner.cjs')).toContain(
       'env: { ...process.env, REFLEXION_MAX_COST_USD: maxCostUsd }'
     );
     expect(read('reflexion-loop.ts')).toContain(

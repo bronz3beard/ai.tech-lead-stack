@@ -1,5 +1,8 @@
 /**
- * scripts/reflexion-issue-runner.js
+ * scripts/reflexion-issue-runner.cjs
+ *
+ * A .cjs file: this package is "type": "module", and the workflow starts this
+ * file with plain `node`, which would read a .js file here as an ES module.
  *
  * Entry point for the GitHub action runner.
  * Communicates ONLY through issue comments and workflow artifacts. Never pushes to the repo.
@@ -15,7 +18,7 @@ const {
   extractYamlBlock,
   formatRunnerComment,
   validateAnswers,
-} = require('./reflexion-issue-runner-utils.js');
+} = require('./reflexion-issue-runner-utils.cjs');
 
 const RUN_ID = process.env.GITHUB_RUN_ID;
 const EVENT_PATH = process.env.GITHUB_EVENT_PATH;
