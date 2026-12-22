@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as df from '../delivery-forecast.mjs';
-import { RESAMPLES, pace as paceOf } from '../forecast/baseline.mjs';
+import { BEFORE_AI, RESAMPLES, pace as paceOf } from '../forecast/baseline.mjs';
 import { MAX_WEEKS, MIN_WEEKS_TO_SIMULATE } from '../forecast/simulate.mjs';
 import { workingDays } from '../slice-baseline.mjs';
 
@@ -336,6 +336,23 @@ describe('report: the pace, beside the forecast and never in it', () => {
     ])
       has(output, line);
     assert.ok(!output.includes(df.NO_PACE));
+  });
+
+  it('says that a pace against the slowest period reads higher', () => {
+    const line = df.SLOWEST_NOTE;
+    assert.strictEqual(
+      line,
+      'Measured against the slowest period, the pace is higher than against an ordinary one.'
+    );
+    const lines = text({ ...named, then: side(2), now: side(4) }).split('\n');
+    const at = lines.indexOf(line);
+    assert.ok(at > 0, 'no line on the slowest period');
+    assert.match(lines[at - 1], /^Pace is the change in a typical/);
+    const before = { ...named, label: BEFORE_AI };
+    const cutoff = text({ ...before, then: side(2), now: side(4) });
+    assert.ok(!cutoff.includes(line), 'the line is printed with a cutoff');
+    const unnamed = text({ label: named.label, then: side(2), now: side(4) });
+    assert.ok(!unnamed.includes(line), 'the line is printed with no pace');
   });
 
   it('prints "no upper limit" when the range has none', () => {

@@ -339,6 +339,8 @@ number of items, and shows the pace only when that work is named:
 - **Its range:** the 5th to the 95th percentile of that percentage over 10,000
   seeded resamples of both periods, so it holds 90% of them.
 - **Always:** the work types and the number of contributors of both periods.
+- **Against the slowest period**, after the pace: "Measured against the slowest
+  period, the pace is higher than against an ordinary one."
 - **"Not comparable"**, before the pace, with the figures of each rule that
   failed: the work types overlap under 60%; the team's size changed by more than
   50% of the larger team; or more than 50% of the current contributors were not

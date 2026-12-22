@@ -179,9 +179,17 @@ describe('roadmap-delivery-forecast: velocity and pace, as the script works', ()
     );
     holds(
       skill(),
-      [`"${BEFORE_AI}" or "${SLOWEST}"`, `"${NO_UPPER_LIMIT}"`, df.MATCH_NOTE],
+      [
+        `"${BEFORE_AI}" or "${SLOWEST}"`,
+        `"${NO_UPPER_LIMIT}"`,
+        df.MATCH_NOTE,
+        df.SLOWEST_NOTE,
+      ],
       'the skill'
     );
+    // The guide holds it once in the worked example and once in its text.
+    const guide = read('docs/roadmap-delivery-forecast.md');
+    assert.strictEqual(flat(guide).split(df.SLOWEST_NOTE).length, 3);
   });
 
   it('names only flags that the script takes', () => {

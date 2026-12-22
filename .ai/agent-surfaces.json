@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-21T16:48:47.247Z",
+  "generatedAt": "2026-12-21T16:53:47.263Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -857,7 +857,7 @@
       "fetchName": "roadmap-delivery-forecast",
       "skill": "roadmap-delivery-forecast",
       "cost": "~7800 tokens",
-      "costTokens": 7758,
+      "costTokens": 7793,
       "domain": "eng",
       "domainKey": "eng",
       "description": "From a roadmap to user stories, slices and a range of delivery dates",

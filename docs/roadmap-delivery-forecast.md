@@ -122,7 +122,9 @@ The baseline is the first of these that applies:
 1. **The period before agent-assisted work.** The forecast tool does not find
    that day itself. It comes from the `ai-impact-baseline` tool or from you.
 2. **Your slowest sustained period:** the 8 weeks in a row with the lowest
-   typical count. This needs 16 whole weeks of history.
+   typical count. This needs 16 whole weeks of history. The tool then adds:
+   "Measured against the slowest period, the pace is higher than against an
+   ordinary one."
 
 Different work is often not comparable. So the tool shows the pace only when the
 work the baseline covered is named: the features or the project. The skill
@@ -330,6 +332,7 @@ Current: 2026-09-21 to 2026-11-15, 40 finished items.
 Work the baseline covered: the checkout rebuild (inferred).
 Pace: 233% (100% to 500%) against our slowest period. This percentage is an estimate. Work can be slower in practice.
 Pace is the change in a typical (median) week: 5 finished items a week now against 1.5 in the baseline. 0% means no change; 100% means twice as many. The range holds 90% of 10,000 resampled comparisons.
+Measured against the slowest period, the pace is higher than against an ordinary one.
 This compares two periods. It does not show what caused the change.
 Work types then: fix 56%, feat 44%; now: fix 40%, feat 60%. Contributors then: 2; now: 2.
 The dates come from the weekly counts. The pace is not multiplied in.

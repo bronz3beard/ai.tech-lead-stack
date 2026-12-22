@@ -57,6 +57,7 @@ import {
   RANGE_HIGH,
   RANGE_LOW,
   RESAMPLES,
+  SLOWEST,
   comparability,
   pace,
   windows,
@@ -119,6 +120,9 @@ export const UNNAMED_BASELINE =
   'Pace: not shown. The work the baseline covered is not named.';
 export const PACE_NOT_USED =
   'The dates come from the weekly counts. The pace is not multiplied in.';
+// Printed after the pace when the baseline is the slowest period.
+export const SLOWEST_NOTE =
+  'Measured against the slowest period, the pace is higher than against an ordinary one.';
 export const NO_ASSIGNEES =
   'The items of the baseline or the current window name no assignees, so the windows cannot be compared.';
 const NO_WHOLE_WEEK = 'no baseline: the history has no whole week';
@@ -380,6 +384,7 @@ function paceLines({ reason, label, work, then, now }) {
     ...(warning ? [warning] : []),
     filled,
     meaning,
+    ...(label === SLOWEST ? [SLOWEST_NOTE] : []),
     COMPARE_NOTICE,
     statement,
     PACE_NOT_USED,
