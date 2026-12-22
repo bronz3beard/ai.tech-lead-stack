@@ -43,6 +43,17 @@ test('init writes .ai/rtk-run once, and uninstall --apply removes it', (t) => {
   assert.ok(!fs.existsSync(path.join(project, '.ai')), 'uninstall left .ai behind');
 });
 
+test('the runner calls the same package as the MCP server init registers', (t) => {
+  const { project, cli } = setup(t);
+  assert.equal(cli('init', '--yes', '--no-rtk').status, 0);
+  const runner = fs.readFileSync(path.join(project, '.ai/rtk-run'), 'utf8');
+  // toolboxServer registers `npx -y tech-lead-stack@<major>`; the runner must
+  // not pin an older exact version than the server whose skills name the flags.
+  const manifest = new URL('../../packages/core/package.json', import.meta.url);
+  const major = JSON.parse(fs.readFileSync(manifest, 'utf8')).version.split('.')[0];
+  assert.ok(runner.includes(`exec npx -y tech-lead-stack@${major} tool "$@"`), runner);
+});
+
 test("init leaves a clone's linked .ai alone", (t) => {
   const { project, cli } = setup(t);
   const clone = scratch(t, 'tls-clone-ai-');

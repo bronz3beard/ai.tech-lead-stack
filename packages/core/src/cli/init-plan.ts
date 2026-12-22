@@ -102,6 +102,13 @@ export interface PlanOptions {
   fromClone: boolean;
 }
 
+/**
+ * The npm package an editor's server and `./.ai/rtk-run` call: the major
+ * version of the package that runs init, so both pick up the same release.
+ */
+export const npmPackage = (version: string): string =>
+  `tech-lead-stack@${version.split('.')[0]}`;
+
 /** What an editor should start: the clone init runs from, else the npm package. */
 export function toolboxServer({
   version,
@@ -113,7 +120,7 @@ export function toolboxServer({
   if (cloneEntry) return { command: 'node', args: [cloneEntry] };
   return {
     command: 'npx',
-    args: ['-y', `tech-lead-stack@${version.split('.')[0]}`],
+    args: ['-y', npmPackage(version)],
   };
 }
 

@@ -25,17 +25,17 @@ export const NPM_TOOLS = {
 };
 
 /**
- * The stand-in calls the version of the package that wrote it, never
- * `@latest`: the tools then take the flags that the installed skills name.
- * `init` writes it again after an upgrade.
+ * The stand-in calls `spec`, the package the MCP server runs (`npmPackage` in
+ * cli/init-plan.ts), never `@latest`: the tools then take the flags that the
+ * skills of that server name. `init` writes it again after an upgrade.
  */
-const rtkRunStub = (version) => `#!/bin/bash
+const rtkRunStub = (spec) => `#!/bin/bash
 # Written by \`tech-lead-stack init\`; \`tech-lead-stack uninstall --apply\` removes it.
 if [ "$1" = run ]; then
   case "$2" in
     ${Object.keys(NPM_TOOLS).join('|')})
       shift
-      exec npx -y tech-lead-stack@${version} tool "$@"
+      exec npx -y ${spec} tool "$@"
       ;;
   esac
 fi
@@ -46,14 +46,12 @@ exit 2
 export const rtkRunPath = (dir) => path.join(dir, '.ai', 'rtk-run');
 
 /** Returns 'written', 'same' or 'kept' (see copies.mjs). */
-export const writeRtkRunStub = ({ projectDir, manifest, version }) => {
-  if (!/^\d+\.\d+\.\d+/.test(version ?? ''))
-    throw new Error(
-      'the stand-in needs the version of the package that writes it'
-    );
+export const writeRtkRunStub = ({ projectDir, manifest, spec }) => {
+  if (!/^tech-lead-stack@\d+$/.test(spec ?? ''))
+    throw new Error('the stand-in needs the package the MCP server runs');
   return writeOwned({
     to: rtkRunPath(projectDir),
-    content: rtkRunStub(version),
+    content: rtkRunStub(spec),
     manifest,
     mode: 0o755,
   });

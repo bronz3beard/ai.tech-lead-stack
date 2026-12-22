@@ -29,6 +29,7 @@ import { selectSurfaces } from '../install/surfaces.mjs';
 import {
   type EditorChange,
   commandServer,
+  npmPackage,
   servesPromptCommands,
   describeRtk,
   planRtk,
@@ -303,7 +304,7 @@ export function planSurfaces({
             writeRtkRunStub({
               projectDir,
               manifest,
-              version: await packageVersion(),
+              spec: npmPackage(await packageVersion()),
             }),
           ]),
       });

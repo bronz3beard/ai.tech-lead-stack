@@ -208,12 +208,12 @@ Some skills run a stack tool with `./.ai/rtk-run`, for example
 package includes five of them: `ai-impact-baseline`, `check-slice`,
 `check-story`, `delivery-forecast` and `slice-baseline`. In a project set up
 with `init`, `./.ai/rtk-run run <tool>` runs those through
-`npx -y tech-lead-stack@<version> tool <tool>`, so the same command works in
-both kinds of install. `<version>` is the version of the package that ran
-`init`: the tools then take the flags that your installed skills name. Run
-`init` again after an upgrade, and it writes the new version in. For every other
-tool `./.ai/rtk-run` prints a link to this section and stops with exit code 2.
-The skills, commands and everything else keep working.
+`npx -y tech-lead-stack@<major> tool <tool>`, so the same command works in both
+kinds of install. `<major>` is the major version of the package that ran `init`,
+the same one your editor's MCP server runs: the tools then take the flags that
+its skills name. Run `init` again after a new major version, and it writes that
+in. For every other tool `./.ai/rtk-run` prints a link to this section and stops
+with exit code 2. The skills, commands and everything else keep working.
 
 To run the other tools, set that project up from a downloaded copy (a clone)
 instead:

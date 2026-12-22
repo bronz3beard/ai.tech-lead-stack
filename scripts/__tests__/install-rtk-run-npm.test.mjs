@@ -24,16 +24,17 @@ test('the npm .ai/rtk-run is executable, fails clearly for a tool that is not sh
   t.after(() => fs.rmSync(project, { recursive: true, force: true }));
   fs.mkdirSync(path.join(project, '.git'));
   const manifest = { version: null, files: {} };
-  const write = (version) =>
-    writeRtkRunStub({ projectDir: project, manifest, version });
-  assert.throws(
-    () => write(),
-    /the stand-in needs the version of the package that writes it/
-  );
-  // A newer package rewrites the stand-in, so it always calls its own version.
-  assert.equal(write('9.9.8'), 'written');
-  assert.equal(write('9.9.9'), 'written');
-  assert.equal(write('9.9.9'), 'same');
+  const write = (spec) =>
+    writeRtkRunStub({ projectDir: project, manifest, spec });
+  for (const spec of [undefined, 'tech-lead-stack@9.9.9'])
+    assert.throws(
+      () => write(spec),
+      /the stand-in needs the package the MCP server runs/
+    );
+  // A newer major rewrites the stand-in, so it calls what the server runs.
+  assert.equal(write('tech-lead-stack@8'), 'written');
+  assert.equal(write('tech-lead-stack@9'), 'written');
+  assert.equal(write('tech-lead-stack@9'), 'same');
   assert.equal(fs.statSync(rtkRunPath(project)).mode & 0o777, 0o755);
 
   const result = spawnSync('./.ai/rtk-run', ['list'], {
@@ -69,7 +70,7 @@ test('the npm .ai/rtk-run is executable, fails clearly for a tool that is not sh
     });
     assert.equal(
       run.stdout,
-      `npx -y tech-lead-stack@9.9.9 tool ${tool} --flag a b\n`
+      `npx -y tech-lead-stack@9 tool ${tool} --flag a b\n`
     );
     assert.equal(run.status, 7, 'the exit code of the tool is passed on');
   }

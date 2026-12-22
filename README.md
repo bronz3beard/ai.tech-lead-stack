@@ -810,8 +810,9 @@ lead-init
 It links `.ai` and `.agents` into the project, and `AGENTS.md` unless the
 project already has one. Agents run stack tools there with
 `./.ai/rtk-run run <tool>`; `./.ai/rtk-run list` shows them. In a project set up
-only with `npx tech-lead-stack init`, `./.ai/rtk-run` instead explains that the
-tools need a clone; init leaves a `.ai` linked from a clone alone
+only with `npx tech-lead-stack init`, `./.ai/rtk-run` runs the five tools the
+npm package ships and explains that the others need a clone; init leaves a `.ai`
+linked from a clone alone
 ([details](docs/install-and-uninstall.md#running-stack-tools-airtk-run)).
 
 ### Next steps
