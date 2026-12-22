@@ -240,8 +240,9 @@ describe('wrapAnswer', () => {
     const answer = 'Sure! ```json\n{"failureMode": "x"}\n```';
     expect(wrap(answer)).toBe(answer);
     expect(wrap('[1]')).toBe('[1]');
-    expect(passErrors(graph, asFile(wrap(answer))).errors[0]).toMatch(
-      /^not JSON/
-    );
+    // The parser's own message would quote the text: never shown.
+    expect(passErrors(graph, asFile(wrap(answer))).errors).toEqual([
+      'not JSON',
+    ]);
   });
 });

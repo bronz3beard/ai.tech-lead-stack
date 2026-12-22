@@ -80,8 +80,9 @@ const fsService = new FileSystemService(repoRoot);
 // Alignment is recorded in the agent's project, found at each call: the one
 // folder the editor names, else the folder the server started in. Never the
 // toolbox (repoRoot): every project linked to it would share the record.
-const alignmentService = new AlignmentService(async () =>
-  agentRepoRoot(await clientRoots(), process.cwd())
+const alignmentService = new AlignmentService(
+  async () => agentRepoRoot(await clientRoots(), process.cwd()),
+  { toolbox: repoRoot }
 );
 const kiService = new KiService();
 const handlers = new Handlers(

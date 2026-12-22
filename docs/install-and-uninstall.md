@@ -62,12 +62,48 @@ Neither holds a path from your machine, so there is nothing to add to your
 `./.ai/rtk-run list` and `./.ai/rtk-run run --help` work in any linked project.
 `./.ai/rtk-run run <tool>` first needs mission alignment: the
 `.tls/mission-alignment.json` an agent writes in the project when it calls
-`verify_mission_alignment`. Until then it says so and exits 1.
+`verify_mission_alignment`. Until then it says so and exits 1. The project is
+the one folder the editor names; when it names more than one, the call writes
+nothing and says to open only the project folder in the editor, then try again.
+It also writes nothing when that folder is your home folder, or the toolbox
+clone or a folder inside it (reached through a link too), and says how to point
+it at the project.
 
 Some entries in `rtk.tools` name a skill instead of a command (for example
 `vertical-slice`). `list` shows them as `skill <name>: <description>`, and `run`
 does not run them: it names the skill to load with the MCP `get_skill` tool and
 exits 1.
+
+## What the toolbox keeps in your project: `.tls/`
+
+Skills and stack tools save their files in your project, under
+`.tls/output/<skill>/`, and the mission alignment record is
+`.tls/mission-alignment.json`. Nothing goes under `.ai`: in a linked project
+`.ai` is a link into the one toolbox clone, which every linked project shares.
+`.tls/.gitignore` holds `*`, so git ignores the folder; your project's own
+`.gitignore` is never changed.
+
+The MCP server and the stack tool scripts never write or delete through a link
+in `.tls`, and eval-harness reads its files there only when they are plain
+files; skills that save with the agent's own file tool check for links first. A
+repository you clone can hold links there that point at any file on your
+machine, so a link where the toolbox saves a file is replaced by the file, and
+when `.tls`, or a folder in it, is a link or a file, or a file eval-harness
+reads is not a plain file, the toolbox stops and names it: remove or rename it,
+then try again. Some other reads there still follow a link: the mission
+alignment record, which `verify_mission_alignment` and `.ai/rtk-run` check, and
+the files `pr-body-inject` and `validate-gherkin` read. Moving them to the same
+checks is a planned follow-up.
+
+One case is left: a program already running on your machine, with write access
+to the project, could swap a folder for a link in the instant between the
+toolbox's check and its write. A repository you clone cannot do that on its own;
+it needs such a program running at the same time.
+
+**After upgrading from an earlier version.** Earlier versions wrote these files
+into the clone. Nothing reads them any more, and they can be deleted:
+`<clone>/.ai/output`, `<clone>/.ai/evidence`, `<clone>/.ai/tmp` and
+`<clone>/.ai/.mission-alignment.json`.
 
 ## Command reference
 

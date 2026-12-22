@@ -131,8 +131,9 @@ export function passErrors(
   let json: unknown;
   try {
     json = JSON.parse(file.text);
-  } catch (error) {
-    return { errors: [`not JSON: ${(error as Error).message}`] };
+  } catch {
+    // Never the parser's message: it quotes the file's text.
+    return { errors: ['not JSON'] };
   }
   const parsed = modelPassSchema.safeParse(json);
   if (!parsed.success)

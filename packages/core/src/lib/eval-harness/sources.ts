@@ -14,6 +14,7 @@ import {
   type AuditFinding,
   findingsFileSchema,
 } from '../findings/audit-finding-schema';
+import { assertTlsFolder, readTlsFile } from '../tls-files';
 import { TLS_OUTPUT } from '../tls-output';
 
 export interface SourceStatus {
@@ -36,7 +37,8 @@ export const FINDINGS_SOURCES = [
 const isMissing = (error: unknown) =>
   (error as NodeJS.ErrnoException).code === 'ENOENT';
 
-/** `<dir>/<latest YYYY-MM-DD>/<name>` repo-relative, or null. */
+/** `<dir>/<latest YYYY-MM-DD>/<name>` repo-relative, or null. `dir` is in
+ * `.tls`: nothing is listed through a link. */
 export async function latestDated({
   root,
   dir,
@@ -46,6 +48,7 @@ export async function latestDated({
   dir: string;
   name: string;
 }): Promise<string | null> {
+  await assertTlsFolder({ root, dir: path.join(root, dir) });
   const entries = await readdir(path.join(root, dir)).catch((error) => {
     if (isMissing(error)) return [];
     throw error;
@@ -62,10 +65,25 @@ export async function readIfPresent(root: string, file: string) {
   });
 }
 
+/** A repo-relative file in `.tls`, read only when it is a plain file; null
+ * when it does not exist. */
+const readTlsText = async (root: string, file: string) =>
+  (await readTlsFile({ root, file: path.relative('.tls', file) })) ?? null;
+
+/** The newest dated `<name>` in `dir` and its text; a refused link stays an
+ * error for the caller to report. */
+async function latestText(root: string, dir: string, name: string) {
+  const file = await latestDated({ root, dir, name });
+  return { file, text: file ? await readTlsText(root, file) : null };
+}
+
+// Never the JSON parser's message: it quotes the file's text.
 const errorsOf = (error: unknown) =>
   error instanceof z.ZodError
     ? z.prettifyError(error).split('\n')
-    : [String((error as Error).message ?? error)];
+    : error instanceof SyntaxError
+      ? ['not JSON']
+      : [String((error as Error).message ?? error)];
 
 export async function readFindingsSources(root: string): Promise<{
   sources: SourceStatus[];
@@ -74,12 +92,16 @@ export async function readFindingsSources(root: string): Promise<{
   const sources: SourceStatus[] = [];
   const findings: AuditFinding[] = [];
   for (const { id, command } of FINDINGS_SOURCES) {
-    const file = await latestDated({
-      root,
-      dir: `${TLS_OUTPUT}/${id}`,
-      name: 'findings.json',
-    });
-    const text = file ? await readIfPresent(root, file) : null;
+    const dir = `${TLS_OUTPUT}/${id}`;
+    let read: { file: string | null; text: string | null };
+    try {
+      read = await latestText(root, dir, 'findings.json');
+    } catch (error) {
+      const errors = errorsOf(error);
+      sources.push({ id, status: 'invalid', file: dir, command: null, errors });
+      continue;
+    }
+    const { file, text } = read;
     if (file === null || text === null) {
       sources.push({ id, status: 'not-run', file: null, command, errors: [] });
       continue;
@@ -126,12 +148,18 @@ export async function readAiImpact(root: string): Promise<{
     (await readIfPresent(root, script)) === null
       ? './.ai/rtk-run run ai-impact-baseline'
       : `node ${script}`;
-  const file = await latestDated({
-    root,
-    dir: `${TLS_OUTPUT}/ai-impact-baseline`,
-    name: 'report.json',
-  });
-  const text = file ? await readIfPresent(root, file) : null;
+  const dir = `${TLS_OUTPUT}/ai-impact-baseline`;
+  let read: { file: string | null; text: string | null };
+  try {
+    read = await latestText(root, dir, 'report.json');
+  } catch (error) {
+    const errors = errorsOf(error);
+    return {
+      source: { id, status: 'invalid', file: dir, command: null, errors },
+      summary: null,
+    };
+  }
+  const { file, text } = read;
   if (file === null || text === null)
     return {
       source: { id, status: 'not-run', file: null, command, errors: [] },
