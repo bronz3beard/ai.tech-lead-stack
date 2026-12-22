@@ -659,11 +659,43 @@ describe('roadmap-delivery-forecast: the guide', () => {
       'Scope',
       'Slice',
       'Whole week',
+      'Percentile',
+      'Resample',
+      'Seed',
+      'UTC',
     ])
       assert.ok(
         text.includes(`| **${term}**`),
         `guide does not define "${term}"`
       );
+    holds(text, [`(n% to ${NO_UPPER_LIMIT})`], 'the guide on the range');
+  });
+
+  it('names a sliced feature by its slice-set title, also in --match', () => {
+    const set = 'scripts/__tests__/fixtures/slice-set-valid.md';
+    const [, title] = /^# Slice set: (.+)\n/.exec(read(set));
+    const forecast = (name) =>
+      spawnSync(
+        process.execPath,
+        [
+          `${root}scripts/delivery-forecast.mjs`,
+          ...EXAMPLE.slice(0, 4),
+          ...['--slice-set', set, '--start', '2026-11-16'],
+          ...['--match', `${name}:W0-2`],
+        ],
+        { cwd: root, encoding: 'utf8' }
+      );
+    const byFile = forecast('slice-set-valid');
+    assert.strictEqual(byFile.status, df.EXIT_USAGE);
+    assert.match(byFile.stderr, /no feature has that name/);
+    assert.strictEqual(forecast(title).status, 0);
+    holds(
+      flat(guide()),
+      [
+        'A sliced feature is named by the title of its slice set, the first line `# Slice set: <title>`, not by the file name.',
+      ],
+      'the guide on feature names'
+    );
   });
 
   it('holds the eight steps, the fixed sentences and the hand-over format', () => {

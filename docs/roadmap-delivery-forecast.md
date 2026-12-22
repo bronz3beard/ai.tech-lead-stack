@@ -17,22 +17,26 @@ Two rules hold everywhere in this guide:
 
 ## Words used in this guide
 
-| Word                   | Meaning                                                                                                                         |
-| :--------------------- | :------------------------------------------------------------------------------------------------------------------------------ |
-| **Item**               | One finished piece of work in your history: a merged pull request, or a closed card on a board.                                 |
-| **Whole week**         | Monday to Sunday, in UTC. A week that the history covers only in part is left out. A week with nothing finished counts as 0.    |
-| **Velocity**           | A count: the finished items per whole week, over a named period. It is measured, never estimated.                               |
-| **Low, typical, high** | Three weekly rates: the 15th, 50th and 85th percentile of the weekly counts. Typical is the median: half the weeks were higher. |
-| **Baseline**           | The earlier period that the pace is measured against. It has a first day, a last day and a named piece of work.                 |
-| **Current period**     | The latest weeks of the history, as many as the baseline has.                                                                   |
-| **Pace**               | A comparison: how much the typical week changed from the baseline to the current period, as a percentage with a range.          |
-| **Feature**            | One line of the roadmap that a person can observe when it is done.                                                              |
-| **Story**              | A feature written in the story template, with checkable acceptance criteria.                                                    |
-| **Slice**              | The smallest part of a story that can be deployed by itself.                                                                    |
-| **Scope**              | How many items a feature is, as a range: a low and a high number.                                                               |
-| **Trial**              | One simulated future: the tool draws past weeks at random until the scope is done.                                              |
-| **50%, 85%, 95% date** | The date by which the work was done in at least 50, 85 or 95 of 100 trials.                                                     |
-| **Hand-over file**     | A file with one row per finished item. It carries a board's history to the tool.                                                |
+| Word                   | Meaning                                                                                                                             |
+| :--------------------- | :---------------------------------------------------------------------------------------------------------------------------------- |
+| **Item**               | One finished piece of work in your history: a merged pull request, or a closed card on a board.                                     |
+| **UTC**                | Coordinated Universal Time. The tool counts weeks in it, so a week starts at the same moment wherever you are.                      |
+| **Whole week**         | Monday to Sunday, in UTC. A week that the history covers only in part is left out. A week with nothing finished counts as 0.        |
+| **Velocity**           | A count: the finished items per whole week, over a named period. It is measured, never estimated.                                   |
+| **Percentile**         | Sort the numbers from low to high: the 85th percentile is the value 85% of the way along. The 50th is the median.                   |
+| **Low, typical, high** | Three weekly rates: the 15th, 50th and 85th percentile of the weekly counts. Typical is the median: half the weeks were higher.     |
+| **Baseline**           | The earlier period that the pace is measured against. It has a first day, a last day and a named piece of work.                     |
+| **Current period**     | The latest weeks of the history, as many as the baseline has.                                                                       |
+| **Pace**               | A comparison: how much the typical week changed from the baseline to the current period, as a percentage with a range.              |
+| **Feature**            | One line of the roadmap that a person can observe when it is done.                                                                  |
+| **Story**              | A feature written in the story template, with checkable acceptance criteria.                                                        |
+| **Slice**              | The smallest part of a story that can be deployed by itself.                                                                        |
+| **Scope**              | How many items a feature is, as a range: a low and a high number.                                                                   |
+| **Trial**              | One simulated future: the tool draws past weeks at random until the scope is done.                                                  |
+| **Seed**               | The number that starts the random draws of the tool. The same inputs and seed give the same output, and the output prints the seed. |
+| **Resample**           | A new set of weeks drawn at random, with repeats, from the weeks of one period. The range of the pace comes from 10,000 of them.    |
+| **50%, 85%, 95% date** | The date by which the work was done in at least 50, 85 or 95 of 100 trials.                                                         |
+| **Hand-over file**     | A file with one row per finished item. It carries a board's history to the tool.                                                    |
 
 Velocity and pace are two different things. Velocity is one count for one
 period. Pace needs two periods. The skill never works pace out from velocity.
@@ -180,6 +184,12 @@ For a sliced feature the low end of the scope is its number of slices. The high
 end is that number times 1.5, rounded up, because work grows before it is done.
 You can set that factor from 1 to 2.
 
+Each feature has a name. A feature with a range you state is named in
+`--scope <name>:<low>-<high>`. A sliced feature is named by the title of its
+slice set, the first line `# Slice set: <title>`, not by the file name. Past
+items matched to a feature, `--match <name>:<id>,<id>`, use the same name, word
+for word; another name stops the tool with "no feature has that name".
+
 ### Diagram 3: how the dates are worked out
 
 ```mermaid
@@ -225,6 +235,9 @@ These dates are a forecast from past work. They are a range, not a commitment.
 ```
 
 `{baseline}` is "the period before agent-assisted work" or "our slowest period".
+The range may have no upper end: when the typical week of the baseline was 0 in
+some resamples, the pace line reads "(n% to no upper limit)", and the next line
+says how many resamples had a ratio.
 
 ## What is established practice, and what is ours
 
