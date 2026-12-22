@@ -104,6 +104,24 @@ it('says the limit was reached before this resume, in place of the scores', asyn
   assert.ok(run.stdout.includes('Spent over all sessions of this run: $4.00 and 0 tokens.'), run.stdout);
 });
 
+// An earlier session used a model with no price, and this one made no call:
+// the whole-run line still says the cost is unknown, not $0.00.
+it('says the cost is unknown when an earlier session used a model with no price', async () => {
+  const out = await mkdtemp(path.join(TMP, 'unpriced-'));
+  const question = { id: 'q', target: 'plan', ref: '## A', question: '?', why: '!' };
+  const state = { ...STATE, params: { passThreshold: 8, maxRevisions: 3, maxStructuralRepairs: 1, maxTotalTokens: 1000 },
+    usage: { ...STATE.usage, unpricedModels: ['mistral/x'], allSessions: { totalTokens: 2000, costUsd: 0 } },
+    interview: { runId: 'r', revision: 0, recommendation: 'refine-plan', questions: [question] } };
+  await writeFile(path.join(out, 'state.json'), JSON.stringify(state));
+  await writeFile(path.join(out, 'answers.yaml'), 'runId: "r"\ndecisions:\n  - id: "q"\n    answer: "x"\n');
+  const models = { MODEL_PLANNER: 'claude-opus-4-6', MODEL_AUDITOR: 'claude-sonnet-4-6', MODEL_ADJUDICATOR: 'claude-sonnet-4-6' };
+  const env = { ANTHROPIC_API_KEY: KEY, ANTHROPIC_BASE_URL: 'http://127.0.0.1:9', ...models };
+  const run = await command({ env, args: ['--resume', out, '--answers', path.join(out, 'answers.yaml')] });
+  assert.strictEqual(run.status, 3, run.stderr);
+  assert.ok(run.stdout.includes('This run has already used 2,000 tokens of its 1,000-token limit'), run.stdout);
+  assert.ok(run.stdout.includes('Spent over all sessions of this run: 2,000 tokens. The cost is unknown.'), run.stdout);
+});
+
 // The real command on a saved run with a $3 limit and one loop question. The
 // model address is a local server that counts requests and refuses them;
 // fetch to any other host fails, so no call by mistake is ever a real one.

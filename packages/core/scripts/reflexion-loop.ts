@@ -426,7 +426,18 @@ async function main(): Promise<number> {
     );
   }
   console.log(`Revisions used      : ${result.revisionsUsed}/${maxRevisions}`);
-  const spentNote = allSessionsNote(result.usage);
+  // The saved state lists the models with no price of every session; this
+  // session's own list is empty when it made no call.
+  const saved = result.usage?.allSessions
+    ? await stateStore.load(result.runId)
+    : null;
+  const spentNote = allSessionsNote({
+    ...result.usage,
+    unpricedModels: [
+      ...(saved?.usage?.unpricedModels ?? []),
+      ...(result.usage?.unpricedModels ?? []),
+    ],
+  });
   if (spentNote) console.log(spentNote);
   const costNote = unknownCostNote(result.usage);
   if (costNote) console.log(costNote);
