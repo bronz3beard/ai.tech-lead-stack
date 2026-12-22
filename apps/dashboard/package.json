@@ -14,7 +14,7 @@
     "aristotle:retention": "tsx scripts/aristotle-retention.ts"
   },
   "dependencies": {
-    "@ai-sdk/react": "^4.0.130",
+    "@ai-sdk/react": "4.0.210",
     "@base-ui/react": "^1.9.0",
     "@next-auth/prisma-adapter": "^1.0.7",
     "@prisma/adapter-pg": "^7.10.1",
