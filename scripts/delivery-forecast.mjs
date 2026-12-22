@@ -116,7 +116,7 @@ const THREE_RATES_MEANING =
 // Of the working days of matched items: the median and this percentile, by
 // nearest rank, so the slow end is the days of one matched item, rounded up.
 const SLOW_END = 0.85;
-const SLOW_END_MEANING = `Typical is the median of those working days; slow end is the ${nth(SLOW_END)} percentile: at least ${Math.round(SLOW_END * 100)} of every 100 matched items took that long or less.`;
+const SLOW_END_MEANING = `Typical is the median of those working days; slow end is the ${nth(SLOW_END)} percentile: at least ${Math.round(SLOW_END * 100)} of every 100 matched items with a start date took that long or less.`;
 export const NO_PACE =
   'Pace: not worked out. It needs a baseline window and a current window.';
 export const UNNAMED_BASELINE =
@@ -135,8 +135,8 @@ const TITLES_SHOWN = 10;
 // Our choice: sliced work grows by up to half before it is done. The user
 // may set a factor from 1 (no growth) to 2 with --growth.
 export const GROWTH = 1.5;
-// Our choice: under this many matched items the output says "too few to rely
-// on" and gives no durations.
+// Our choice: under this many matched items, or matched items with a start
+// date, the output says "too few to rely on" and gives no durations.
 export const MIN_MATCHED = 9;
 // Our choice: no feature is more than this many items. A larger number is a
 // typing mistake, and the simulation would only answer "later than 10 years".
@@ -419,6 +419,10 @@ function matchLines({ matches, items }) {
       .map((item) => workingDays(item.started, item.done));
     if (!days.length)
       return `${head}. No working days: no matched item has a start date.`;
+    // The same floor as for the matched items: the slow end and the typical
+    // value come only from enough items with a start date.
+    if (days.length < MIN_MATCHED)
+      return `${head}. No working days: only ${counted(days.length, 'matched item has', 'matched items have')} a start date, too few to rely on.`;
     const slow = rank(
       [...days].sort((a, b) => a - b),
       SLOW_END

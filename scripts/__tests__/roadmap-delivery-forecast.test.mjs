@@ -254,7 +254,7 @@ describe('roadmap-delivery-forecast: velocity and pace, as the script works', ()
         `overlap under ${pct(MIN_TYPE_OVERLAP)}`,
         `more than ${pct(MAX_CONTRIBUTOR_CHANGE)} of the larger team`,
         `more than ${pct(MAX_NEW_SHARE)} of the current contributors were not in the baseline`,
-        `From ${df.MIN_MATCHED} items on`,
+        `From ${df.MIN_MATCHED} matched items with a start date on`,
         'The tool does not turn them into scope, and they do not change the dates.',
       ],
       'step 4'

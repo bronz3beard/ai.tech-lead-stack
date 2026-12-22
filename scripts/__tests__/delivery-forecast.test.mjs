@@ -644,7 +644,7 @@ describe('command line: a hand-over file of finished items', () => {
       '- login: based on 9 similar completed items, dated 2026-06-01 to 2026-06-09. Working days from start to done: typical 1, slow end 1 (9 items with a start date).',
       '- pay: based on 2 similar completed items, dated 2026-06-01 to 2026-06-16: too few to rely on.',
       '- one: based on 1 similar completed item, dated 2026-06-16 to 2026-06-16: too few to rely on.',
-      'Typical is the median of those working days; slow end is the 85th percentile: at least 85 of every 100 matched items took that long or less.',
+      'Typical is the median of those working days; slow end is the 85th percentile: at least 85 of every 100 matched items with a start date took that long or less.',
       df.MATCH_NOTE,
     ])
       assert.ok(
@@ -700,7 +700,7 @@ describe('command line: a hand-over file of finished items', () => {
     const under = days.filter((d) => d <= slow).length;
     assert.ok(under / days.length >= 0.85, `only ${under} of 10 took ${slow}`);
     const meaning =
-      'Typical is the median of those working days; slow end is the 85th percentile: at least 85 of every 100 matched items took that long or less.';
+      'Typical is the median of those working days; slow end is the 85th percentile: at least 85 of every 100 matched items with a start date took that long or less.';
     assert.ok(stdout.split('\n').includes(meaning), stdout);
   });
 
@@ -718,6 +718,25 @@ describe('command line: a hand-over file of finished items', () => {
       ...['--items', timed, '--as-of', '2026-11-16', '--match', `a:${ids}`],
     ]);
     assert.match(stdout, /slow end 0\.86 \(/, stdout);
+  });
+
+  it('gives working days only from 9 matched items with a start date', () => {
+    // Ten matched items, two of them with a start date.
+    const ten = rows.slice(1, 11).map((row, k) => {
+      const done = Date.parse(row.split(',')[3]);
+      return `${row},${k < 2 ? new Date(done - 864e5).toISOString() : ''}`;
+    });
+    const some = file('some.csv', [`${header},started`, ...ten].join('\n'));
+    const ids = ten.map((row) => row.split(',')[0]).join(',');
+    const { stdout } = run([
+      ...['--items', some, '--as-of', '2026-11-16', '--match', `a:${ids}`],
+    ]);
+    assert.match(
+      stdout,
+      /2026-06-16\. No working days: only 2 matched items have a start date, too few to rely on\.$/m,
+      stdout
+    );
+    assert.ok(!stdout.includes('slow end'), stdout);
   });
 
   it('counts the as-of day as the last day of the history', () => {

@@ -360,7 +360,7 @@ The dates come from the weekly counts. The pace is not multiplied in.
 - refunds: based on 10 similar completed items, dated 2026-06-04 to 2026-09-08. Working days from start to done: typical 1.5, slow end 3 (10 items with a start date).
 - search: based on 2 similar completed items, dated 2026-06-12 to 2026-06-18: too few to rely on.
 
-Typical is the median of those working days; slow end is the 85th percentile: at least 85 of every 100 matched items took that long or less.
+Typical is the median of those working days; slow end is the 85th percentile: at least 85 of every 100 matched items with a start date took that long or less.
 Which past items are similar is a judgment of the person or agent who chose them.
 
 ### Scope
