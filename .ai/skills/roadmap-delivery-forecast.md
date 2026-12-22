@@ -7,7 +7,7 @@ description: >
   50%, 85% and 95%. A script does every calculation from the team's own finished
   work. Needs no optional pack. Writes only under
   .ai/output/roadmap-delivery-forecast/.
-cost: ~6750 tokens
+cost: ~7000 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Orchestrators
@@ -342,7 +342,9 @@ and size, and report how long they took.
   who chose them."
 - Matched items are a reference beside the forecast. The tool does not turn them
   into scope, and they do not change the dates.
-- Once step 7 gives a scope, every `--match` name must be the name of a feature.
+- Once step 7 gives a scope, every `--match` name must be the name of a feature,
+  as step 7 sets it out: for a sliced feature that is the title of its slice
+  set, not the file name.
 
 ## Step 5: User stories
 
@@ -376,7 +378,8 @@ One story for each approved feature, in the story template.
 
 - Load `vertical-slice-decomposer` with `get_skills` and run it on each approved
   story, one story at a time. It delivers one slice-set file for a story and
-  checks it with `check-slice`. Save each as `slices/<feature>.md`.
+  checks it with `check-slice`. Save each as `slices/<file name>.md`. Its first
+  line, `# Slice set: <title>`, is the name the tool gives the feature.
 - **Not sliced:** when the user skips this step, the slicer is not listed, or a
   story is not ready, ask the user for a low and a high number of items for that
   feature. It goes to the tool as `--scope`, and the report calls it "stated,
@@ -388,14 +391,25 @@ Run the tool once: the history of step 3, the baseline flags of step 4, and one
 scope for each feature, in roadmap order.
 
 ```bash
-./.ai/rtk-run run delivery-forecast --items items.csv --as-of <day> \
+./.ai/rtk-run run delivery-forecast \
+  --items .ai/output/roadmap-delivery-forecast/items.csv --as-of <day> \
   --cutoff <day> --baseline-work "<name>" \
-  --slice-set slices/<feature>.md --scope "<feature>:<low>-<high>" \
+  --match "<title>:<id>,<id>" \
+  --slice-set ".ai/output/roadmap-delivery-forecast/slices/<file name>.md" \
+  --scope "<feature>:<low>-<high>" \
   --start <day>
 ```
 
 In the tech-lead-stack checkout the command is
-`node scripts/delivery-forecast.mjs` with the same flags.
+`node scripts/delivery-forecast.mjs` with the same flags. Run it from the
+project's root folder, and keep the double quotes: a name may hold spaces and
+brackets.
+
+**The name of a feature.** With `--scope` it is the name written before the
+colon. With `--slice-set` the tool reads it from the file's first line,
+`# Slice set: <title>`: it is that title, not the file name. `--match` takes the
+same name, word for word, or the tool stops with "no feature has that name" and
+lists the names it has.
 
 | Flag                          | Meaning                                                                                         |
 | :---------------------------- | :---------------------------------------------------------------------------------------------- |

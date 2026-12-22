@@ -5,6 +5,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as df from '../delivery-forecast.mjs';
@@ -311,24 +313,70 @@ describe('roadmap-delivery-forecast: stories, slices, dates and the report', () 
     holds(skill(), flags, 'the skill');
   });
 
-  it('gives a command that the script accepts', () => {
+  it('gives a command that runs through the runner as it is written', (t) => {
+    // A project as the skill leaves it: its files under the write scope, a
+    // baseline name with spaces and "(inferred)", a slice set whose title is
+    // not its file name.
+    const out = '.ai/output/roadmap-delivery-forecast';
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-forecast-run-'));
+    const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-fake-rtk-'));
+    t.after(() => {
+      for (const made of [dir, bin])
+        fs.rmSync(made, { recursive: true, force: true });
+    });
+    // rtk may be absent here: a stand-in that runs `sh <args>`.
+    fs.writeFileSync(
+      path.join(bin, 'rtk'),
+      '#!/bin/sh\nshift\nexec sh "$@"\n',
+      {
+        mode: 0o755,
+      }
+    );
+    fs.mkdirSync(path.join(dir, out, 'slices'), { recursive: true });
+    fs.symlinkSync(`${root}.ai/rtk-run`, path.join(dir, '.ai/rtk-run'));
+    fs.writeFileSync(path.join(dir, '.ai/.mission-alignment.json'), '{}\n');
+    fs.copyFileSync(
+      `${root}scripts/__tests__/fixtures/forecast-example-items.csv`,
+      path.join(dir, out, 'items.csv')
+    );
+    const set = read('scripts/__tests__/fixtures/slice-set-valid.md');
+    const [, title] = /^# Slice set: (.+)\n/.exec(set);
+    fs.writeFileSync(path.join(dir, out, 'slices/sign-in.md'), set);
+
     const [, block] = /```bash\n([\s\S]*?)```/.exec(
       read(`.ai/skills/${NAME}.md`)
     );
-    const words = block
-      .replace(/\\\n/g, ' ')
-      .replace(/<day>/g, '2026-11-16')
-      .replace('"<name>"', 'x')
-      .replace('"<feature>:<low>-<high>"', 'a:1-2')
-      .trim()
-      .split(/\s+/);
-    assert.deepStrictEqual(words.slice(0, 3), [
-      './.ai/rtk-run',
-      'run',
-      'delivery-forecast',
-    ]);
-    const opts = df.parseArgs(words.slice(3));
-    assert.strictEqual(opts.features.length, 2);
+    const days = ['2026-11-16', '2026-08-03', '2026-11-16'];
+    const command = block
+      .replace(/<day>/g, () => days.shift())
+      .replace('<name>', 'the checkout rebuild (inferred)')
+      .replace('<title>:<id>,<id>', `${title}:W0-1,W1-1`)
+      .replace('<file name>', 'sign-in')
+      .replace('<feature>:<low>-<high>', 'Pay by card (web):5-15');
+    assert.doesNotMatch(command, /<[a-z]/, 'a placeholder is left');
+    assert.match(command, /^\.\/\.ai\/rtk-run run delivery-forecast /);
+    const run = spawnSync('bash', ['-c', command], {
+      cwd: dir,
+      encoding: 'utf8',
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+    });
+    assert.strictEqual(run.status, 0, run.stdout + run.stderr);
+    holds(
+      run.stdout,
+      [
+        'Work the baseline covered: the checkout rebuild (inferred).',
+        `- ${title}: based on 2 similar completed items`,
+        `| ${title} |`,
+        '| Pay by card (web) | 5 | 15 | stated |',
+        'Start: 2026-11-16.',
+      ],
+      'the output'
+    );
+    holds(
+      skill(),
+      ['`# Slice set: <title>`', 'not the file name'],
+      'step 7 on the name of a sliced feature'
+    );
   });
 
   it('says what the tool does not do, and separates practice from our own', () => {
