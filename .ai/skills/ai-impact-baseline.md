@@ -196,7 +196,8 @@ What it does, so you can explain it:
   is never touched.
 
 Read the manifest. If `status` is anything but `ok`, report the `reason` and
-stop; the exit codes are `2` usage, `20` cutoff unknown, `30` not a repo.
+stop; the exit codes are `2` usage or a report it could not write
+(`write_failed`), `20` cutoff unknown, `30` not a repo.
 
 ### Phase 4: Qualify before you interpret
 
