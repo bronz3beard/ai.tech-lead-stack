@@ -145,42 +145,60 @@ describe('a limit set in a resume answer', () => {
     });
   });
 
+  // [what, saved with the run, passed by the caller, answers, spent before,
+  //  calls made, limits saved at the end]. Every call costs $1, 1000 tokens.
+  const two = ['generate', 'critique'];
   it.each([
-    ['the caller gives none', undefined],
-    ['the caller gives a higher one', { maxCostUsd: 3, maxTotalTokens: 9000 }],
-  ])('holds in a later session when %s', async (_, budget) => {
-    const { runner, called } = meteredRunner(1);
-    const state = parked({ maxCostUsd: 0.5, maxTotalTokens: 500 });
-    const cfg: ReflexionConfig = { brief: 'b', mode: 'interview', budget };
+    [
+      'a saved limit holds when the caller passes none',
+      { maxCostUsd: 0.5, maxTotalTokens: 500 },
+      undefined,
+      {},
+      1,
+      [],
+      { maxCostUsd: 0.5, maxTotalTokens: 500 },
+    ],
+    [
+      'a limit the caller passes replaces the saved one: lower',
+      { maxCostUsd: 5 },
+      { maxCostUsd: 0.5 },
+      {},
+      1,
+      [],
+      { maxCostUsd: 0.5 },
+    ],
+    [
+      'a limit the caller passes replaces the saved one: higher',
+      { maxCostUsd: 0.5 },
+      { maxCostUsd: 50 },
+      {},
+      1,
+      [...CALLS],
+      { maxCostUsd: 50 },
+    ],
+    [
+      'the caller replaces one kind only; the other stays as saved',
+      { maxCostUsd: 50, maxTotalTokens: 1500 },
+      { maxCostUsd: 60 },
+      {},
+      0,
+      two,
+      { maxCostUsd: 60, maxTotalTokens: 1500 },
+    ],
+  ])('%s', async (_, saved, budget, given, spent, calls, kept) => {
+    const { runner, called } = meteredRunner(spent);
+    const { stateStore, lastParams } = store();
+    const cfg = { brief: 'b', mode: 'interview' as const, stateStore, budget };
 
-    const res = await resumeReflexion(
+    await resumeReflexion(
       runner,
-      state,
-      answers({ plan: 'change it' }),
+      parked(saved),
+      answers({ ...given, plan: 'change it' }),
       cfg
     );
 
-    expect(called()).toEqual([]);
-    expect(res.stopReason).toBe('budget-exceeded');
-  });
-
-  it('gives way to a lower limit of the caller, and to a later answer', async () => {
-    const lower = meteredRunner(1);
-    const state = parked({ maxCostUsd: 5 });
-    const tight: ReflexionConfig = { brief: 'b', budget: { maxCostUsd: 0.5 } };
-    await resumeReflexion(lower.runner, state, answers({ plan: 'x' }), tight);
-    expect(lower.called()).toEqual([]);
-
-    const raised = meteredRunner(1);
-    const { stateStore, lastParams } = store();
-    const res = await resumeReflexion(
-      raised.runner,
-      parked({ maxCostUsd: 0.5 }),
-      answers({ cost: '50' }),
-      { brief: 'b', mode: 'interview', stateStore }
-    );
-    expect(res.stopReason).toBe('passed');
-    expect(lastParams()).toMatchObject({ maxCostUsd: 50 });
+    expect(called()).toEqual(calls);
+    expect(lastParams()).toMatchObject(kept);
   });
 });
 

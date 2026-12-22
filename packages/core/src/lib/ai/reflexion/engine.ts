@@ -211,24 +211,20 @@ function budgetStop(
 /**
  * A run's cost and token limits belong to the run, not to one call of the
  * engine: they are saved in the state's params. This brings the saved ones
- * into `cfg.budget` at the start of every session. The lower of a saved limit
- * and the caller's wins, so no session spends past a limit set earlier.
+ * into `cfg.budget` at the start of every session, for each kind the caller
+ * passed no limit for. A limit the caller passes replaces the saved one.
  */
 function carryLimits(cfg: ReflexionConfig, saved?: LoopParams): void {
-  const lower = (a?: number, b?: number) =>
-    a && b ? Math.min(a, b) : a || b || undefined;
-  const maxCostUsd = lower(saved?.maxCostUsd, cfg.budget?.maxCostUsd);
-  const maxTotalTokens = lower(
-    saved?.maxTotalTokens,
-    cfg.budget?.maxTotalTokens
-  );
+  const passed = cfg.budget ?? {};
+  const maxCostUsd = passed.maxCostUsd || saved?.maxCostUsd;
+  const maxTotalTokens = passed.maxTotalTokens || saved?.maxTotalTokens;
   if (!maxCostUsd && !maxTotalTokens) return;
-  // A saved limit that wins was not set where this session's caller says.
-  const costLimitFrom =
-    maxCostUsd === cfg.budget?.maxCostUsd
-      ? cfg.budget?.costLimitFrom
-      : undefined;
-  cfg.budget = { ...cfg.budget, maxCostUsd, costLimitFrom, maxTotalTokens };
+  cfg.budget = { ...passed, maxCostUsd, maxTotalTokens };
+  // The limits in force are the ones saved from here on.
+  if (saved) {
+    saved.maxCostUsd = maxCostUsd;
+    saved.maxTotalTokens = maxTotalTokens;
+  }
 }
 
 /**
