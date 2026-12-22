@@ -220,7 +220,7 @@ shows a note naming these editors and why (see
 [Reading the usage dashboard](#reading-the-usage-dashboard)).
 
 The MCP server serves every editor-eligible skill as a prompt. A prompt returns
-the launcher's steps and the skill together, and tells the agent the skill is
+the skill alone (the launcher only says to load it), and tells the agent it is
 already loaded, so it does not call `get_skills` for it again. If the agent
 loads it anyway, the dashboard does not store that load: a `get_skills` call for
 the same skill by the same user, up to 30 seconds after the prompt was stored,
