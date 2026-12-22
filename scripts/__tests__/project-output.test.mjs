@@ -4,6 +4,7 @@
 // `.tls/.gitignore`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 
 const root = new URL('../../', import.meta.url);
@@ -63,4 +64,19 @@ test('no skill, launcher, doc or script names an output folder under .ai', () =>
     .filter((file) => !SKIPPED.test(file))
     .filter((file) => OLD.some((old) => read(file).includes(old)));
   assert.deepEqual(named, []);
+});
+
+// The old folders hold nothing of the toolbox's own, so a user can delete them
+// in a clone. Read with git: an old untracked copy may still be there.
+test('the toolbox tracks no file under .ai/output or .ai/evidence', () => {
+  const tracked = spawnSync('git', ['ls-files', '--', ...OLD], {
+    cwd: new URL(root),
+    encoding: 'utf8',
+  });
+  assert.equal(tracked.status, 0, tracked.stderr);
+  // A file deleted but not yet committed is gone.
+  const kept = tracked.stdout
+    .split('\n')
+    .filter((file) => file && fs.existsSync(new URL(file, root)));
+  assert.deepEqual(kept, []);
 });
