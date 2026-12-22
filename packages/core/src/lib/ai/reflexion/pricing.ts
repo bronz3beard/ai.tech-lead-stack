@@ -225,7 +225,7 @@ export interface CostLimitFacts {
 }
 
 const COMMAND_ENV =
-  'in the environment the command is started from (the command reads no .env file)';
+  'in the environment the command is started from, in the .env of the toolbox folder or in ~/.tech-lead-stack/.env (the environment wins)';
 const TOOL_ENV =
   "in the env block of the toolbox's server in your editor's MCP settings, in the .env of the toolbox folder or in ~/.tech-lead-stack/.env, then restart the server";
 

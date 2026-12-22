@@ -97,7 +97,8 @@ const MODEL_FAMILY = /^(claude|gpt|chatgpt|o[1-9])$/i;
 /**
  * Local runs only (`anyVendor`): the parts of a `vendor/model` id such as
  * `mistral/mistral-large-latest`, for a vendor that speaks the OpenAI API. Its
- * address and key are `<PROVIDER>_BASE_URL` and `<PROVIDER>_API_KEY` in `.env`.
+ * address and key are `<PROVIDER>_BASE_URL` and `<PROVIDER>_API_KEY`, read from
+ * the local settings (lib/settings-files.ts).
  * Undefined for the web app, for the local model, for an id with no `/` and for
  * Google's `models/gemini-...` form. A valid vendor name wins over the known
  * prefixes: `omniroute/x` is the vendor `omniroute`, not an OpenAI id. Throws
@@ -219,7 +220,7 @@ export function createModel(
       throw new Error(
         baseURL
           ? `model-registry: no API key supplied for model "${modelId}".`
-          : `model-registry: no address for model "${modelId}". Set ${vendor.env}_BASE_URL in your .env.`
+          : `model-registry: no address for model "${modelId}". Set ${vendor.env}_BASE_URL in the environment, in the .env of the toolbox folder or in ~/.tech-lead-stack/.env.`
       );
     }
     // Other vendors offer the chat completions API, not OpenAI's newer one.

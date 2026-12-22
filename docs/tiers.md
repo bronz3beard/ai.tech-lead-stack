@@ -83,19 +83,21 @@ OpenAI-compatible API, written as `vendor/model`. How to set one up is in
   says how to do one of three things:
   - **Change the model.** Set the setting the message names to a model with a
     listed price, for example `MODEL_PLANNER=claude-sonnet-4-6`. The message
-    lists the models you can use on the keys this run uses. The command reads
-    the setting from the environment it is started from; it reads no `.env`
-    file. The tools read it from the `env` block of the toolbox's server in your
-    editor's MCP settings, from the `.env` of the toolbox folder or from
-    `~/.tech-lead-stack/.env`; restart the server after a change. When removing
-    the setting works, the message says so and names what then runs: the role's
-    default model and the key it needs, or the older setting that takes over
-    (for example `REFLEXION_CREATOR_MODEL` after `MODEL_PLANNER`). Each model
-    that would then run is checked three ways: it has a price, its key is there,
-    and it is not the model the other of planner and critic uses. When an older
-    setting fails a check, the message says which and why, and names all the
-    settings to remove together. When the default model fails too, it offers no
-    removal.
+    lists the models you can use on the keys this run uses. The command and the
+    tools read the setting from the same three places, and the first place that
+    names it wins: the environment (for the command, the one it is started from;
+    for the tools, the `env` block of the toolbox's server in your editor's MCP
+    settings), then the `.env` of the toolbox folder, then
+    `~/.tech-lead-stack/.env`. Restart the server after a change. In the GitHub
+    issue runner the command reads the workflow's settings only, no file. When
+    removing the setting works, the message says so and names what then runs:
+    the role's default model and the key it needs, or the older setting that
+    takes over (for example `REFLEXION_CREATOR_MODEL` after `MODEL_PLANNER`).
+    Each model that would then run is checked three ways: it has a price, its
+    key is there, and it is not the model the other of planner and critic uses.
+    When an older setting fails a check, the message says which and why, and
+    names all the settings to remove together. When the default model fails too,
+    it offers no removal.
   - **Run without a cost limit.** For a new run: on the command, leave out
     `--max-cost-usd` and unset `REFLEXION_MAX_COST_USD`; in the tool, call
     `reflexion_loop` without `budget.maxCostUsd`. A run that already has a saved

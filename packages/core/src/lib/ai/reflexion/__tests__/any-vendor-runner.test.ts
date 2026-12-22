@@ -314,7 +314,7 @@ describe('vendor/model roles', () => {
             'The cost limit cannot be kept: no price is known for mistral/x.',
             'Why: mistral/x has no listed price and no similar listed model to estimate one from: its name has no size word such as "mini", "sonnet" or "ultra".',
             'Who: mistral/x is the planner of this run, chosen by MODEL_PLANNER.',
-            'To change the model: set MODEL_PLANNER=claude-sonnet-4-6 in the environment the command is started from (the command reads no .env file).',
+            'To change the model: set MODEL_PLANNER=claude-sonnet-4-6 in the environment the command is started from, in the .env of the toolbox folder or in ~/.tech-lead-stack/.env (the environment wins).',
             'Models with a listed price on your other keys: claude-sonnet-4-6, claude-opus-4-6, claude-opus-5-5.',
             'The cost limit comes from --max-cost-usd on the command.',
             'To run without a cost limit: leave out --max-cost-usd, and unset REFLEXION_MAX_COST_USD if it is set.',
@@ -427,7 +427,7 @@ describe('vendor/model roles', () => {
       ).rejects.toThrow(
         [
           'Who: o1-preview is a spare model of this run, chosen by MODEL_AUDITOR.',
-          'To change the model: set MODEL_AUDITOR=gpt-6.1-sol in the environment the command is started from (the command reads no .env file).',
+          'To change the model: set MODEL_AUDITOR=gpt-6.1-sol in the environment the command is started from, in the .env of the toolbox folder or in ~/.tech-lead-stack/.env (the environment wins).',
           'Models with a listed price on the same key: gpt-6.1-sol.',
           'The cost limit comes from REFLEXION_MAX_COST_USD in the environment the command runs in.',
           'To run without a cost limit: unset REFLEXION_MAX_COST_USD.',

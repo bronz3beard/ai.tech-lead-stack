@@ -17,27 +17,32 @@ routing).
   model, never supply a key and never redirect the call. A missing key shows "No
   <vendor> API key saved. Add yours in Settings."
 - **Local runs** (the MCP server, the CLI and the scripts) use only your local
-  `.env` and never read the database, so the settings saved in the web app do
+  settings and never read the database, so the settings saved in the web app do
   not apply to them. `MODEL_*` variables (and their legacy names
   `REFLEXION_CREATOR_MODEL`, `REQUIREMENTS_DEVELOPMENT_MODEL`,
   `REFLEXION_CRITIC_MODEL`, `CODE_AUDIT_MODEL`, `REFLEXION_ADJUDICATOR_MODEL`)
   choose the models, else `System Default`, and the `*_API_KEY` variables supply
-  the keys.
+  the keys. The MCP server and the reflexion command read them from three
+  places, and the first place that names a setting wins: the environment they
+  are started in (for the server, the `env` block of its entry in your editor's
+  MCP settings), then the `.env` of the toolbox folder, then
+  `~/.tech-lead-stack/.env`. In the GitHub issue runner the command reads the
+  workflow's settings only.
 - **Any other vendor, local runs only.** For a vendor with an OpenAI-compatible
   API, write the model as `vendor/model`, for example
   `MODEL_PLANNER="mistral/mistral-large-latest"`. The vendor name in capitals
-  starts two settings in your `.env`: `MISTRAL_BASE_URL` (the vendor's API
-  address) and `MISTRAL_API_KEY`. A `-` in the name becomes `_`. The web app
-  does not accept these ids. The vendor name starts with a letter and holds only
-  letters, digits and `-`. The names `anthropic`, `openai`, `google`, `gemini`,
-  `jules`, `local`, `claude`, `gpt`, `chatgpt` and `o1` to `o9` are taken, in
-  any letter case: the run stops and tells you to write the full model id with
-  no prefix (`claude-sonnet-5-5`, not `anthropic/claude-sonnet-5-5` or
-  `claude/claude-sonnet-5-5`). `models` is not a vendor name either:
-  `models/gemini-...` stays a Google id. Any other valid name before the `/` is
-  the vendor, even one that starts like a known model family:
-  `omniroute/llama-3` goes to `OMNIROUTE_BASE_URL`, not to OpenAI. An id with a
-  `/` and a name that is not valid (`claude_proxy/x`) is refused.
+  starts two settings, read from those same places: `MISTRAL_BASE_URL` (the
+  vendor's API address) and `MISTRAL_API_KEY`. A `-` in the name becomes `_`.
+  The web app does not accept these ids. The vendor name starts with a letter
+  and holds only letters, digits and `-`. The names `anthropic`, `openai`,
+  `google`, `gemini`, `jules`, `local`, `claude`, `gpt`, `chatgpt` and `o1` to
+  `o9` are taken, in any letter case: the run stops and tells you to write the
+  full model id with no prefix (`claude-sonnet-5-5`, not
+  `anthropic/claude-sonnet-5-5` or `claude/claude-sonnet-5-5`). `models` is not
+  a vendor name either: `models/gemini-...` stays a Google id. Any other valid
+  name before the `/` is the vendor, even one that starts like a known model
+  family: `omniroute/llama-3` goes to `OMNIROUTE_BASE_URL`, not to OpenAI. An id
+  with a `/` and a name that is not valid (`claude_proxy/x`) is refused.
 
 ## Local Execution Tier
 
