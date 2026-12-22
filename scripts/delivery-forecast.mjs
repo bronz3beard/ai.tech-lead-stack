@@ -113,7 +113,7 @@ export const PACE_NOT_USED =
 export const NO_ASSIGNEES =
   'The items of the baseline or the current window name no assignees, so the windows cannot be compared.';
 const NO_WHOLE_WEEK = 'no baseline: the history has no whole week';
-export const EMPTY_WINDOW =
+const EMPTY_WINDOW =
   'Nothing finished in the baseline or the current window, so there is no pace.';
 const TITLES_SHOWN = 10;
 // Our choice: sliced work grows by up to half before it is done. The user
@@ -146,7 +146,7 @@ export const REFORECAST =
 export const ESTABLISHED =
   'Established practice: throughput simulation with dates at 50%, 85% and 95%, weeks with nothing finished kept, scope as a range, similar finished items as the reference.';
 export const OURS = `Our own construction: the slowest-period baseline, the pace ratio and its range, the comparability thresholds, and the three-date method under ${MIN_WEEKS_TO_SIMULATE} weeks.`;
-export const ASSUMPTIONS = [
+const ASSUMPTIONS = [
   'The coming weeks look like the past weeks: the same team, on the same kind of work.',
   'One item of scope is as much work as one finished item in the history.',
   'The features are finished in roadmap order, one after the other.',
@@ -187,7 +187,7 @@ export function velocity(samples) {
 }
 
 /** Milliseconds at 00:00 UTC of a `YYYY-MM-DD` day; throws on anything else. */
-export function parseDay(text) {
+function parseDay(text) {
   const ms = /^\d{4}-\d{2}-\d{2}$/.test(text)
     ? Date.parse(`${text}T00:00:00Z`)
     : NaN;
@@ -376,7 +376,7 @@ function paceLines({ reason, label, work, then, now }) {
 }
 
 /** One line per feature about the past items that were matched to it. */
-export function matchLines({ matches, items }) {
+function matchLines({ matches, items }) {
   if (!matches.length) return [];
   // An item without an id cannot be matched.
   const byId = new Map(
@@ -474,7 +474,7 @@ export function report(input) {
  * (Monday to Sunday) are counted: a first or last week that the history only
  * partly covers is left out.
  */
-export function historyOf({ items, asOf }) {
+function historyOf({ items, asOf }) {
   const now = parseDay(asOf) + DAY_MS;
   let first = Infinity;
   // A loop: Math.min(...) of 150,000 values overflows the stack.
@@ -493,7 +493,7 @@ export function historyOf({ items, asOf }) {
  * What `paceLines` takes, from the items of the two windows. `cutoff` is the
  * day agent-assisted work began, when that is known.
  */
-export function baselineOf({ items, weekly, firstWeek, work, cutoff }) {
+function baselineOf({ items, weekly, firstWeek, work, cutoff }) {
   const lastDay = firstWeek + weekly.length * WEEK_MS - DAY_MS;
   const cutoffWeekOf = (day) => {
     if (day === undefined) return undefined;
