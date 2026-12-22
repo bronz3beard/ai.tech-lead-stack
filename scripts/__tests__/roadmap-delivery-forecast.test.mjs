@@ -23,6 +23,7 @@ import {
   SLOWEST_WINDOW_WEEKS,
 } from '../forecast/baseline.mjs';
 import { COLUMNS } from '../forecast/items.mjs';
+import { MIN_WEEKS_TO_SIMULATE, TRIALS } from '../forecast/simulate.mjs';
 
 const NAME = 'roadmap-delivery-forecast';
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -243,6 +244,102 @@ describe('roadmap-delivery-forecast: velocity and pace, as the script works', ()
         'The tool does not turn them into scope, and they do not change the dates.',
       ],
       'step 4'
+    );
+  });
+});
+
+describe('roadmap-delivery-forecast: stories, slices, dates and the report', () => {
+  it('takes stories from the PM skill when it is listed, else from the template', () => {
+    const check = skill().includes('run check-story <story file>');
+    assert.ok(check, 'skill does not name check-story');
+    holds(
+      skill(),
+      [
+        '`pm-story-augmenter` is in the `list_skills` result',
+        'load `user-story-template` with `get_skills`',
+        'This path needs no optional pack.',
+        'story not checked by the script',
+        'the missing-section warning of `user-story-template`',
+        'The user then knows that the output needs a review.',
+      ],
+      'step 5'
+    );
+    const pm = read('.ai/pm-skills/pm-story-augmenter.md');
+    assert.match(pm, new RegExp(`^suggests:[^\\]]*${NAME}`, 'm'));
+  });
+
+  it('takes slices from the slicer, and a stated range for what is not sliced', () => {
+    holds(
+      skill(),
+      [
+        'Load `vertical-slice-decomposer` with `get_skills`',
+        '`check-slice`',
+        '"stated, not sliced"',
+      ],
+      'step 6'
+    );
+  });
+
+  it('describes the dates with the numbers of the script', () => {
+    const trials = TRIALS.toLocaleString('en-US');
+    holds(
+      skill(),
+      [
+        `**${MIN_WEEKS_TO_SIMULATE} whole weeks or more:** a simulation of ${trials} trials`,
+        `**${MIN_SAMPLE} to ${MIN_WEEKS_TO_SIMULATE - 1} whole weeks:**`,
+        `"${df.LOW_CONFIDENCE}"`,
+        `**Under ${MIN_SAMPLE} whole weeks:** no dates.`,
+        '50%, 85% and 95%',
+        `default ${df.GROWTH}`,
+        `at most ${df.MAX_SCOPE}`,
+        'never taken from the clock',
+        'forecast not computed',
+        `"${df.REFORECAST}"`,
+      ],
+      'steps 7 and 8'
+    );
+  });
+
+  it('names every flag of the script', () => {
+    const header = read('scripts/delivery-forecast.mjs').split('*/')[0];
+    const flags = [...new Set(header.match(/--[a-z][a-z-]+/g))];
+    assert.ok(flags.length >= 13, `the header names ${flags.length} flags`);
+    holds(skill(), flags, 'the skill');
+  });
+
+  it('gives a command that the script accepts', () => {
+    const [, block] = /```bash\n([\s\S]*?)```/.exec(
+      read(`.ai/skills/${NAME}.md`)
+    );
+    const words = block
+      .replace(/\\\n/g, ' ')
+      .replace(/<day>/g, '2026-11-16')
+      .replace('"<name>"', 'x')
+      .replace('"<feature>:<low>-<high>"', 'a:1-2')
+      .trim()
+      .split(/\s+/);
+    assert.deepStrictEqual(words.slice(0, 3), [
+      './.ai/rtk-run',
+      'run',
+      'delivery-forecast',
+    ]);
+    const opts = df.parseArgs(words.slice(3));
+    assert.strictEqual(opts.features.length, 2);
+  });
+
+  it('says what the tool does not do, and separates practice from our own', () => {
+    holds(
+      skill(),
+      [
+        'It does not find the day agent-assisted work began.',
+        'It does not call a tracker or open a board.',
+        'no `forecast.json`',
+        'It lists assumptions, not risks.',
+        'It does not turn the working days of matched items into a scope.',
+        'Established practice:',
+        'Our own construction:',
+      ],
+      'the skill'
     );
   });
 });

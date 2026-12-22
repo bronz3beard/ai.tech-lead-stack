@@ -16,7 +16,13 @@ targets: [local, api, subscription]
 minModelClass: small
 consumes: [intent-brief]
 emits: [spec]
-suggests: [planning-expert, vertical-slice-decomposer, solutioning-facilitator]
+suggests:
+  [
+    planning-expert,
+    vertical-slice-decomposer,
+    solutioning-facilitator,
+    roadmap-delivery-forecast,
+  ]
 policies:
   - user-sovereignty
   - diagnosis-first

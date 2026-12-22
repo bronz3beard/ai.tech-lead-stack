@@ -7,7 +7,7 @@ description: >
   50%, 85% and 95%. A script does every calculation from the team's own finished
   work. Needs no optional pack. Writes only under
   .ai/output/roadmap-delivery-forecast/.
-cost: ~4750 tokens
+cost: ~6600 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Orchestrators
@@ -341,6 +341,127 @@ and size, and report how long they took.
 - Matched items are a reference beside the forecast. The tool does not turn them
   into scope, and they do not change the dates.
 - Once step 7 gives a scope, every `--match` name must be the name of a feature.
+
+## Step 5: User stories
+
+One story for each approved feature, in the story template.
+
+- **The PM pack is installed** (`pm-story-augmenter` is in the `list_skills`
+  result): load it with `get_skills` and let it write each story.
+- **No PM pack:** load `user-story-template` with `get_skills` and write each
+  story from it yourself. This path needs no optional pack.
+- **Check every story:** `./.ai/rtk-run run check-story <story file>` (in the
+  tech-lead-stack checkout: `node scripts/check-story.mjs <story file>`). Report
+  `PASS` only from its output. In read-only chat, apply the template's ten rules
+  by hand and say "story not checked by the script".
+- **Missing sections:** when the content given for a story lacks a section of
+  the template, still write the story, and print the missing-section warning of
+  `user-story-template`, word for word, once for each missing section. The user
+  then knows that the output needs a review.
+- **Open questions stay in the story.** A story with one does not pass the
+  check. List it in the report as "not ready", and offer
+  `solutioning-facilitator` when it is listed.
+- Save each story as `stories/<feature>.md`. Stop and ask the user to approve
+  the stories.
+
+## Step 6: Slices
+
+- Load `vertical-slice-decomposer` with `get_skills` and run it on each approved
+  story, one story at a time. It delivers one slice-set file for a story and
+  checks it with `check-slice`. Save each as `slices/<feature>.md`.
+- **Not sliced:** when the user skips this step, the slicer is not listed, or a
+  story is not ready, ask the user for a low and a high number of items for that
+  feature. It goes to the tool as `--scope`, and the report calls it "stated,
+  not sliced".
+
+## Step 7: The date forecast
+
+Run the tool once: the history of step 3, the baseline flags of step 4, and one
+scope for each feature, in roadmap order.
+
+```bash
+./.ai/rtk-run run delivery-forecast --items items.csv --as-of <day> \
+  --cutoff <day> --baseline-work "<name>" \
+  --slice-set slices/<feature>.md --scope "<feature>:<low>-<high>" \
+  --start <day>
+```
+
+In the tech-lead-stack checkout the command is
+`node scripts/delivery-forecast.mjs` with the same flags.
+
+| Flag                          | Meaning                                                                                         |
+| :---------------------------- | :---------------------------------------------------------------------------------------------- |
+| `--slice-set <file>`          | a sliced feature: low is its number of slices, high is that number times `--growth`, rounded up |
+| `--growth <n>`                | from 1 to 2, default 1.5: how much sliced work may grow before it is done                       |
+| `--scope <name>:<low>-<high>` | a feature that is not sliced: a stated range of items, at most 10000                            |
+| `--start <day>`               | the day the work starts; needed with a scope; never taken from the clock                        |
+| `--seed <n>`                  | repeats a run; without it the seed is worked out from the inputs, and printed                   |
+
+How the dates are worked out:
+
+- **10 whole weeks or more:** a simulation of 10,000 trials. Each trial draws a
+  scope for every feature from its range, then draws past weeks at random, weeks
+  of 0 included, until the work is done. The table gives the dates at 50%, 85%
+  and 95%: a date in the 85% column was reached in 85 of 100 simulated futures.
+- **5 to 9 whole weeks:** three dates from the three weekly rates, marked "low
+  confidence: under 10 weeks": earliest, likely and latest.
+- **Under 5 whole weeks:** no dates.
+- The dates draw from all weeks of the history, not only the current period.
+  Features are finished in roadmap order, one after the other. A date is a whole
+  number of weeks after the start day.
+- The tool writes nothing. Keep its output, unchanged, for the report.
+
+## Step 8: The report
+
+Write `forecast.md`, fit to hand to a client: plain words, every number
+explained, and nothing the tool did not print.
+
+1. **Summary.** What was forecast, from which history, the 85% date for all
+   features, and the fixed sentence about the dates.
+2. **The tool's output**, unchanged, with its seed and its two fixed sentences
+   about the pace.
+3. **What the numbers mean.** Keep the tool's own explaining lines, and add one
+   line for each scope: where its low and high come from.
+4. **Established practice and our own construction.** The tool's two lines,
+   unchanged. Established practice: the simulation with dates at 50%, 85% and
+   95%, weeks of 0 kept, scope as a range, similar finished items as the
+   reference. Our own construction: the slowest-period baseline, the pace and
+   its range, the comparability rules, and the three dates under 10 weeks.
+5. **Not in the dates.** Open questions, dependencies and stories "not ready"
+   from the earlier steps; features "stated, not sliced"; every warning that was
+   printed. The tool prints assumptions, not risks: list a risk only as the user
+   named it, with no number.
+6. **Close** with the tool's line: "Re-forecast weekly, and when the team or the
+   kind of work changes."
+
+Then fill section 7 of `roadmap-review.md` and give the user the path of every
+file.
+
+## What the tool does not do
+
+Say so when the user expects one of these; never make it up.
+
+- It does not find the day agent-assisted work began. Step 4 gets it from the
+  `ai-impact-baseline` tool or from the user.
+- It does not call a tracker or open a board. The agent or the user writes the
+  hand-over file.
+- It writes no file: no `forecast.json`, no `forecast.md`. It prints Markdown,
+  and the skill saves it.
+- It lists assumptions, not risks.
+- It does not turn the working days of matched items into a scope.
+- It gives no single date and no date from the clock.
+
+## Anti-Rationalization
+
+| Excuse                                                   | Correct response                                                                                     |
+| :------------------------------------------------------- | :--------------------------------------------------------------------------------------------------- |
+| "The user wants one date."                               | Give the table. Name the 85% date as the one to plan on, and keep the range.                         |
+| "Velocity doubled, so the pace is 100%."                 | Pace compares two named periods. It is never worked out from velocity. Run the tool with a baseline. |
+| "The roadmap is vague; I will design it myself."         | Ask the question of step 1 first, and wait for the answer.                                           |
+| "The PM pack is not installed, so there are no stories." | Write them from `user-story-template`. No optional pack is required.                                 |
+| "The board has a web address; the tool can fetch it."    | The tool never calls a tracker. The agent writes the hand-over file, or the user exports one.        |
+| "I can work the dates out myself."                       | Give the command and say "forecast not computed".                                                    |
+| "Nobody named the baseline work; I will leave it out."   | Then the tool shows no pace. Name it from the titles, marked "(inferred)", and ask.                  |
 
 ## Operational Constraints
 

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-21T14:58:12.959Z",
+  "generatedAt": "2026-12-21T15:00:51.699Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -653,7 +653,7 @@
       "fetchName": "pm-story-augmenter",
       "skill": "pm-story-augmenter",
       "cost": "~1150 tokens",
-      "costTokens": 1177,
+      "costTokens": 1189,
       "domain": "product",
       "domainKey": "pm",
       "description": "Technical User Story Detail Augmenter",
@@ -856,8 +856,8 @@
       "name": "roadmap-delivery-forecast",
       "fetchName": "roadmap-delivery-forecast",
       "skill": "roadmap-delivery-forecast",
-      "cost": "~4750 tokens",
-      "costTokens": 4761,
+      "cost": "~6600 tokens",
+      "costTokens": 6595,
       "domain": "eng",
       "domainKey": "eng",
       "description": "From a roadmap to user stories, slices and a range of delivery dates",
