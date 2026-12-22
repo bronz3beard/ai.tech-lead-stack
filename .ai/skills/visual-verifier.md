@@ -133,12 +133,16 @@ must compare, not just capture.
      `.ai/evidence/<feature-branch>/`.
 4. **Publish & Verify**:
    - Handled via `publish-evidence` and `verify-evidence`.
-   - **Path A (Public Repo)**: Pushes screenshots to
-     `pr/evidence-<project-name>` using Git Data API (no worktree checkouts),
-     constructs permanent raw URLs pinned to a commit SHA, and verifies them
-     anonymously.
-   - **Path B (Private Repo / No Push)**: Skips publishing and leaves images in
-     `.ai/evidence/<feature-branch>/` for local drag-and-drop.
+   - **Path A (Public Repo)**: Take this path only when the project's rules
+     allow an agent to push; otherwise skip the push and write the 'Screenshots
+     pending' note (Path B). Pushes screenshots to `pr/evidence-<project-name>`
+     using Git Data API (no worktree checkouts), constructs permanent raw URLs
+     pinned to a commit SHA, and verifies them anonymously.
+   - **Path B (Private Repo / No Push / Push Not Allowed)**: Skips publishing
+     and leaves images in `.ai/evidence/<feature-branch>/` for local
+     drag-and-drop. When the push was skipped because an agent may not push
+     here, write:
+     `> ⚠️ Screenshots pending — evidence capture skipped (an agent may not push here). Add before marking Ready for review.`
 5. **Validation**:
    - **Path A**: Confirm "Smoke Test Passed" once visual parity is confirmed
      across all viewports and raw URLs verify successfully anonymously.

@@ -100,3 +100,17 @@ test('pr-automator pushes screenshots only when an agent may push', () => {
     'pr-automator does not forbid staging on the evidence branch'
   );
 });
+
+// visual-verifier pushes to the same evidence branch: the same condition.
+test('visual-verifier pushes screenshots only when an agent may push', () => {
+  const skill = fs
+    .readFileSync(path.join(root, '.ai/skills/visual-verifier.md'), 'utf8')
+    .replace(/\s+/g, ' ');
+  const clause =
+    "only when the project's rules allow an agent to push; otherwise skip the push and write the 'Screenshots pending' note";
+  assert.ok(skill.includes(clause), `visual-verifier lacks "${clause}"`);
+  assert.ok(
+    skill.includes('**Path B (Private Repo / No Push / Push Not Allowed)**'),
+    'Path B does not cover a project where an agent may not push'
+  );
+});
