@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-21T14:19:25.715Z",
+  "generatedAt": "2026-12-21T14:53:42.984Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -849,6 +849,23 @@
       "surface": "public",
       "modes": ["read-only", "write", "mcp"],
       "kind": "skill",
+      "mcpCallable": true,
+      "ideEligible": true
+    },
+    {
+      "name": "roadmap-delivery-forecast",
+      "fetchName": "roadmap-delivery-forecast",
+      "skill": "roadmap-delivery-forecast",
+      "cost": "~2450 tokens",
+      "costTokens": 2429,
+      "domain": "eng",
+      "domainKey": "eng",
+      "description": "From a roadmap to user stories, slices and a range of delivery dates",
+      "skillPath": ".ai/skills/roadmap-delivery-forecast.md",
+      "workflowPath": ".agents/workflows/roadmap-delivery-forecast.md",
+      "surface": "public",
+      "modes": ["read-only", "write", "mcp"],
+      "kind": "orchestrator",
       "mcpCallable": true,
       "ideEligible": true
     },

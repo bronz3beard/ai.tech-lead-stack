@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-21T14:19:25.705Z",
+  "generatedAt": "2026-12-21T14:53:42.976Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -560,6 +560,21 @@
       "emits": [],
       "surface": "public",
       "cost": "~1600 tokens"
+    },
+    {
+      "name": "roadmap-delivery-forecast",
+      "kind": "orchestrator",
+      "domain": "eng",
+      "ownership": {
+        "drive": "human-ai",
+        "approve": "human"
+      },
+      "targets": ["local", "api", "subscription"],
+      "minModelClass": "mid",
+      "consumes": [],
+      "emits": ["intent-brief", "spec", "slice-set", "evidence"],
+      "surface": "public",
+      "cost": "~2450 tokens"
     },
     {
       "name": "security-audit",
@@ -1368,6 +1383,36 @@
     {
       "from": "retro",
       "to": "eval-harness",
+      "type": "suggests"
+    },
+    {
+      "from": "roadmap-delivery-forecast",
+      "to": "ai-impact-baseline",
+      "type": "suggests"
+    },
+    {
+      "from": "roadmap-delivery-forecast",
+      "to": "feature-design-assistant",
+      "type": "suggests"
+    },
+    {
+      "from": "roadmap-delivery-forecast",
+      "to": "planning-expert",
+      "type": "suggests"
+    },
+    {
+      "from": "roadmap-delivery-forecast",
+      "to": "product-strategist",
+      "type": "suggests"
+    },
+    {
+      "from": "roadmap-delivery-forecast",
+      "to": "solutioning-facilitator",
+      "type": "suggests"
+    },
+    {
+      "from": "roadmap-delivery-forecast",
+      "to": "vertical-slice-decomposer",
       "type": "suggests"
     },
     {
