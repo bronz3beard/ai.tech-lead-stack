@@ -125,14 +125,20 @@ export function limitReachedText(
 
 /**
  * What all sessions of a run spent, in one line. Undefined when it was not
- * recorded: it is recorded only while a cost or token limit is in force.
+ * recorded: it is recorded only while a cost or token limit is in force. No
+ * dollars when nothing priced was counted but some model had no price: $0.00
+ * would read as free.
  */
 export function allSessionsNote(usage?: {
   allSessions?: { totalTokens: number; costUsd: number };
+  unpricedModels?: string[];
 }): string | undefined {
   const all = usage?.allSessions;
   if (!all) return undefined;
-  return `Spent over all sessions of this run: ${usd.format(all.costUsd)} and ${all.totalTokens.toLocaleString('en-US')} tokens.`;
+  const tokens = `${all.totalTokens.toLocaleString('en-US')} tokens`;
+  if (all.costUsd === 0 && usage?.unpricedModels?.length)
+    return `Spent over all sessions of this run: ${tokens}. The cost is unknown.`;
+  return `Spent over all sessions of this run: ${usd.format(all.costUsd)} and ${tokens}.`;
 }
 
 /**

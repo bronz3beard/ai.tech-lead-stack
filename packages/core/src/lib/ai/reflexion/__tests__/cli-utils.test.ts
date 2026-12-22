@@ -17,6 +17,18 @@ describe('the spending of the whole run', () => {
     );
   });
 
+  // A token limit with models that have no price: $0.00 would read as free.
+  it('gives tokens only when no model of the run had a price', () => {
+    const usage = {
+      allSessions: { totalTokens: 12345, costUsd: 0 },
+      unpricedModels: ['acme/x'],
+    };
+
+    expect(allSessionsNote(usage)).toBe(
+      'Spent over all sessions of this run: 12,345 tokens. The cost is unknown.'
+    );
+  });
+
   it('is not said when it was not recorded (no cost or token limit)', () => {
     expect(allSessionsNote({})).toBeUndefined();
     expect(allSessionsNote(undefined)).toBeUndefined();
