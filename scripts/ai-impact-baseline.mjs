@@ -396,6 +396,7 @@ export function weeklySeries(commits, windows, prs = []) {
 const MERGED_PRS_QUERY = `
 query MergedPullRequests($q: String!, $cursor: String) {
   search(query: $q, type: ISSUE, first: 50, after: $cursor) {
+    issueCount
     pageInfo { hasNextPage endCursor }
     nodes {
       ... on PullRequest {
@@ -412,6 +413,7 @@ query MergedPullRequests($q: String!, $cursor: String) {
 const ISSUES_QUERY = `
 query Issues($q: String!, $cursor: String) {
   search(query: $q, type: ISSUE, first: 100, after: $cursor) {
+    issueCount
     pageInfo { hasNextPage endCursor }
     nodes {
       ... on Issue {
@@ -436,10 +438,13 @@ export function ghSearchAll({ query, q, cap }) {
   const nodes = [];
   let cursor = null;
   let capped = false;
+  // GitHub may end a search at 1000 results while it found more.
+  let total = 0;
   for (;;) {
     const args = ['api', 'graphql', '-f', `query=${query}`, '-f', `q=${q}`];
     if (cursor) args.push('-f', `cursor=${cursor}`);
     const page = ghJson(args).data.search;
+    total = Math.max(total, page.issueCount ?? 0);
     for (const n of page.nodes)
       if (n && typeof n === 'object' && 'number' in n) nodes.push(n);
     if (nodes.length >= cap) {
@@ -450,7 +455,7 @@ export function ghSearchAll({ query, q, cap }) {
     if (!page.pageInfo.hasNextPage) break;
     cursor = page.pageInfo.endCursor;
   }
-  return { nodes, capped };
+  return { nodes, capped: capped || total > nodes.length };
 }
 
 function ghRestAll({ route, key, cap, stopWhen }) {

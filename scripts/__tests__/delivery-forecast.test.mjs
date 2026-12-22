@@ -1112,9 +1112,20 @@ describe('command line: merged history of a repository', () => {
     path.join(bin, 'page.json'),
     JSON.stringify({ data: { search: page } })
   );
+  // GitHub may also end the list early while it found more than it listed.
+  const short = {
+    issueCount: 1500,
+    pageInfo: { hasNextPage: false, endCursor: null },
+    nodes: page.nodes,
+  };
+  fs.writeFileSync(
+    path.join(bin, 'short.json'),
+    JSON.stringify({ data: { search: short } })
+  );
+  // It writes down what it was asked, and answers with $FAKE_PAGE.
   fs.writeFileSync(
     path.join(bin, 'gh'),
-    '#!/bin/sh\n[ "$1" = auth ] && exit 0\ncat "$(dirname "$0")/page.json"\n',
+    '#!/bin/sh\n[ "$1" = auth ] && exit 0\necho "$*" >> "$(dirname "$0")/gh.log"\ncat "$(dirname "$0")/${FAKE_PAGE:-page.json}"\n',
     { mode: 0o755 }
   );
   const run = (args, recorded = 'merges', more = {}) =>
@@ -1151,6 +1162,17 @@ describe('command line: merged history of a repository', () => {
       stderr
     );
     assert.ok(!stderr.includes('--window-days'), stderr);
+  });
+
+  it('asks GitHub for the 52 weeks up to --as-of and no later', () => {
+    const FAKE_ORIGIN = 'https://github.com/team/shop.git';
+    fs.rmSync(path.join(bin, 'gh.log'), { force: true });
+    const more = { FAKE_ORIGIN, FAKE_PAGE: 'short.json' };
+    const { status, stderr } = run(base, 'merges', more);
+    assert.strictEqual(status, df.EXIT_USAGE, stderr);
+    assert.match(stderr, /GitHub lists at most 1000 merged pull requests/);
+    const asked = fs.readFileSync(path.join(bin, 'gh.log'), 'utf8');
+    assert.ok(asked.includes('merged:2025-11-18..2026-11-16'), asked);
   });
 
   it('counts a merged change with no author for no contributor', () => {

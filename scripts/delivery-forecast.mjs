@@ -761,7 +761,8 @@ function fromItems({ items: file, doneColumn, ...opts }) {
 function fromHistory({ history: repoDir, asOf, ...opts }) {
   const end = parseDay(asOf) + DAY_MS;
   const since = end - HISTORY_WEEKS * WEEK_MS;
-  const github = fromGitHub({ repoDir, since, disabled: false });
+  const until = end - DAY_MS;
+  const github = fromGitHub({ repoDir, since, until, disabled: false });
   // A list cut short would give a history with weeks missing, and no sign of it.
   if (github?.capped)
     throw new Error(

@@ -176,6 +176,7 @@ export function renderMarkdown(report) {
 const PR_QUERY = `
 query MergedPullRequests($q: String!, $cursor: String) {
   search(query: $q, type: ISSUE, first: 100, after: $cursor) {
+    issueCount
     pageInfo { hasNextPage endCursor }
     nodes {
       ... on PullRequest {
@@ -216,11 +217,11 @@ export function parseGitHubPrs(nodes) {
 }
 
 /**
- * Merged work PRs since `since` as `{ changes, capped }`, or null when GitHub
- * cannot be asked. `capped` is true when GitHub had more than SEARCH_CAP
- * results, so the list is cut short.
+ * Merged work PRs from `since` to `until` as `{ changes, capped }`, or null
+ * when GitHub cannot be asked. `capped` is true when GitHub had more results
+ * than it listed, so the list is cut short.
  */
-export function fromGitHub({ repoDir, since, disabled }) {
+export function fromGitHub({ repoDir, since, until, disabled }) {
   const gh = githubAvailability(repoDir, disabled);
   if (!gh.ok) {
     log(`GitHub unavailable (${gh.reason}); using git merge commits.`);
@@ -228,10 +229,10 @@ export function fromGitHub({ repoDir, since, disabled }) {
   }
   try {
     const { owner, repo } = gh.origin;
-    const day = new Date(since).toISOString().slice(0, 10);
+    const day = (ms) => new Date(ms).toISOString().slice(0, 10);
     const { nodes, capped } = ghSearchAll({
       query: PR_QUERY,
-      q: `repo:${owner}/${repo} is:pr is:merged merged:>=${day}`,
+      q: `repo:${owner}/${repo} is:pr is:merged merged:${day(since)}..${day(until)}`,
       cap: SEARCH_CAP,
     });
     return { changes: parseGitHubPrs(nodes), capped };
@@ -372,6 +373,7 @@ export function main(argv) {
   const github = fromGitHub({
     repoDir: opts.repoDir,
     since,
+    until: opts.now,
     disabled: !opts.github,
   });
   if (github?.capped)
