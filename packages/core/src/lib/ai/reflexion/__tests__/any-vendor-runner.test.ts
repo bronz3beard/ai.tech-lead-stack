@@ -9,7 +9,7 @@ import {
 } from '../../model-capabilities';
 import { createModel } from '../../model-registry';
 import { nextModelUp } from '../../routing-policy';
-import { resumeReflexion, runReflexion } from '../engine';
+import { type ReflexionConfig, resumeReflexion, runReflexion } from '../engine';
 import { estimatePrice } from '../pricing';
 import { runnerFromEnv } from '../providers-env';
 import { runnerFromUser } from '../providers-user';
@@ -274,6 +274,23 @@ describe('vendor/model roles', () => {
         expect(save).not.toHaveBeenCalled();
       }
     );
+
+    it('says a saved limit is saved, and not that leaving the flag out removes it', async () => {
+      const state = { runId: 'r', critiques: [], params: { maxCostUsd: 3 } };
+      const run = { runId: 'r', decisions: [] };
+      const resumed = (cfg: ReflexionConfig) =>
+        resumeReflexion(runnerFromEnv(), { ...state } as never, run, cfg);
+
+      const none = resumed({ brief: 't' });
+      await expect(none).rejects.toThrow('was saved with this run');
+      await expect(none).rejects.not.toThrow('leave out --max-cost-usd');
+      const flag = resumed({
+        brief: 't',
+        budget: { maxCostUsd: 3, costLimitFrom: 'flag' },
+      });
+      await expect(flag).rejects.toThrow('comes from --max-cost-usd');
+      await expect(flag).rejects.not.toThrow('leave out --max-cost-usd');
+    });
 
     it.each(['q1=-1', 'q1=Infinity', 'q1=0x10', 'q4=1 q1=0.5'])(
       'leaves the answers that are not valid (%s) to the usual check',

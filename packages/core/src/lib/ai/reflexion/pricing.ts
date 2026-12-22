@@ -198,12 +198,25 @@ export interface UnpricedRole {
 }
 
 /** Where a run's cost limit was set. */
-export type CostLimitSource = 'flag' | 'env' | 'tool' | 'answer';
+export type CostLimitSource = 'flag' | 'env' | 'tool' | 'answer' | 'saved';
+
+/** Where the cost limit in force was set, and whether the resumed run has one saved. */
+export interface CostLimitFacts {
+  from?: CostLimitSource;
+  saved?: boolean;
+}
 
 const COMMAND_ENV =
   'in the environment the command is started from (the command reads no .env file)';
 const TOOL_ENV =
   "in the env block of the toolbox's server in your editor's MCP settings, in the .env of the toolbox folder or in ~/.tech-lead-stack/.env, then restart the server";
+
+// On a run with a saved cost limit "leave the flag out" removes nothing: a
+// resume that passes none gets the saved one. These two lines say what does.
+const SAVED_LIMIT_HOW = [
+  'start a new run without one. A cost limit is saved with its run: a limit you pass on resume replaces it, and nothing removes it',
+  'start a new run with a token limit and no cost limit (--max-tokens 200000 on the command, budget.maxTotalTokens in the reflexion_loop tool).',
+];
 
 /**
  * Per source: where the limit comes from, how to drop it, how to limit tokens
@@ -230,8 +243,13 @@ const LIMIT_HOW: Record<CostLimitSource | 'unknown', string[]> = {
   ],
   answer: [
     'comes from your maxCostUsd answer on resume',
-    'resume again without the maxCostUsd answer',
+    'resume again without the maxCostUsd answer. A limit of the run or of the command then applies, if there is one',
     'resume again without it and, on the command, add --max-tokens 200000.',
+    `either ${COMMAND_ENV} or, for the reflexion tools, ${TOOL_ENV}`,
+  ],
+  saved: [
+    'was saved with this run in an earlier session. To change it, resume with --max-cost-usd and the new value on the command: it replaces the saved one. The reflexion_resume tool takes no limit, so there it stays as saved',
+    ...SAVED_LIMIT_HOW,
     `either ${COMMAND_ENV} or, for the reflexion tools, ${TOOL_ENV}`,
   ],
   unknown: [
@@ -263,9 +281,11 @@ function changeModelLines(m: UnpricedRole, where: string): string[] {
 /** The lines a refused cost limit adds: why, who, and how to do something else. */
 export function costLimitHelp(
   models: UnpricedRole[],
-  from?: CostLimitSource
+  limit: CostLimitFacts = {}
 ): string {
-  const [source, remove, tokens, where] = LIMIT_HOW[from ?? 'unknown'];
+  const how = LIMIT_HOW[limit.from ?? 'unknown'];
+  const [source, , , where] = how;
+  const [remove, tokens] = limit.saved ? SAVED_LIMIT_HOW : how.slice(1);
   const lines = models.flatMap((m) => [
     `Why: ${m.id} has no listed price and no similar listed model to estimate one from: ${NO_ESTIMATE_WHY[m.reason]}.`,
     `Who: ${m.id} is ${m.job} of this run, ${m.chosenBy}.`,
@@ -285,16 +305,25 @@ export function costLimitHelp(
  * none. The local runner adds why, who and what to do instead.
  */
 export function assertCostLimitUsable(
-  budget: { maxCostUsd?: number; costLimitFrom?: CostLimitSource } | undefined,
+  budget:
+    | {
+        maxCostUsd?: number;
+        costLimitFrom?: CostLimitSource;
+        costLimitSaved?: boolean;
+      }
+    | undefined,
   runner: {
     unpricedRoleModels?(): string[];
-    costLimitHelp?(from?: CostLimitSource): string;
+    costLimitHelp?(limit?: CostLimitFacts): string;
   }
 ): void {
   const unpriced = runner.unpricedRoleModels?.() ?? [];
   if (!budget?.maxCostUsd || unpriced.length === 0) return;
   const first = `The cost limit cannot be kept: no price is known for ${unpriced.join(', ')}.`;
-  const help = runner.costLimitHelp?.(budget.costLimitFrom);
+  const help = runner.costLimitHelp?.({
+    from: budget.costLimitFrom,
+    saved: budget.costLimitSaved,
+  });
   throw new Error(
     help
       ? `${first}\n${help}`

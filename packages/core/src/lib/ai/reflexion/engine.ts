@@ -28,7 +28,11 @@ import { nextModelUp, shouldEscalate } from '../routing-policy';
 import { pruneStackContext } from '../context-pruning';
 import { providerOf } from '../model-registry';
 import { assertCostLimitUsable } from './pricing';
-import type { CostLimitSource, EstimatedModel } from './pricing';
+import type {
+  CostLimitFacts,
+  CostLimitSource,
+  EstimatedModel,
+} from './pricing';
 
 /**
  * The Reflexion loop itself — pure orchestration, no I/O and no SDK imports.
@@ -66,7 +70,7 @@ export interface ReflexionRunner {
   /** The role models with no known price; a cost limit cannot be kept for them. */
   unpricedRoleModels?(): string[];
   /** Local runner only: why, who and what to do instead, for those models. */
-  costLimitHelp?(from?: CostLimitSource): string;
+  costLimitHelp?(limit?: CostLimitFacts): string;
   escalatePlanner?(newModelId: string): void;
   /**
    * Local runner only: the model the planner would really move to when asked
@@ -87,6 +91,8 @@ export interface ReflexionConfig {
     maxCostUsd?: number;
     /** Where maxCostUsd was set, so a refused limit can say how to change it. */
     costLimitFrom?: CostLimitSource;
+    /** Set by the engine: the resumed run has a saved cost limit. */
+    costLimitSaved?: boolean;
     maxTotalTokens?: number;
     maxWallClockMs?: number;
   };
@@ -219,7 +225,13 @@ function carryLimits(cfg: ReflexionConfig, saved?: LoopParams): void {
   const maxCostUsd = passed.maxCostUsd || saved?.maxCostUsd;
   const maxTotalTokens = passed.maxTotalTokens || saved?.maxTotalTokens;
   if (!maxCostUsd && !maxTotalTokens) return;
-  cfg.budget = { ...passed, maxCostUsd, maxTotalTokens };
+  cfg.budget = {
+    ...passed,
+    maxCostUsd,
+    maxTotalTokens,
+    costLimitFrom: passed.maxCostUsd ? passed.costLimitFrom : 'saved',
+    costLimitSaved: passed.costLimitSaved ?? !!saved?.maxCostUsd,
+  };
   // The limits in force are the ones saved from here on.
   if (saved) {
     saved.maxCostUsd = maxCostUsd;

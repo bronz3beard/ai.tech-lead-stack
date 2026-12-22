@@ -47,7 +47,7 @@ describe('estimatePrice', () => {
         { ...who, id: 'x/pro-fast', reason: 'variant', sameKey: true },
         { ...who, id: 'y/z', reason: 'router', sameKey: true, setting: 'M_X' },
       ],
-      'tool'
+      { from: 'tool' }
     );
 
     expect(text).toContain(
@@ -89,7 +89,7 @@ describe('estimatePrice', () => {
     [
       'answer',
       'The cost limit comes from your maxCostUsd answer on resume.',
-      'To run without a cost limit: resume again without the maxCostUsd answer.',
+      'To run without a cost limit: resume again without the maxCostUsd answer. A limit of the run or of the command then applies, if there is one.',
       'To limit tokens instead: resume again without it and, on the command, add --max-tokens 200000.',
     ],
     [
@@ -99,7 +99,28 @@ describe('estimatePrice', () => {
       'To limit tokens instead: also use --max-tokens 200000 on the command, or budget.maxTotalTokens in the tool.',
     ],
   ] as const)('says how to change a limit set by %s', (from, ...lines) => {
-    expect(costLimitHelp([], from)).toBe(lines.join('\n'));
+    expect(costLimitHelp([], { from })).toBe(lines.join('\n'));
+  });
+
+  const newRun = [
+    'To run without a cost limit: start a new run without one. A cost limit is saved with its run: a limit you pass on resume replaces it, and nothing removes it.',
+    'To limit tokens instead: start a new run with a token limit and no cost limit (--max-tokens 200000 on the command, budget.maxTotalTokens in the reflexion_loop tool).',
+  ];
+  it.each([
+    [
+      { from: 'saved' },
+      'The cost limit was saved with this run in an earlier session. To change it, resume with --max-cost-usd and the new value on the command: it replaces the saved one. The reflexion_resume tool takes no limit, so there it stays as saved.',
+    ],
+    [
+      { from: 'flag', saved: true },
+      'The cost limit comes from --max-cost-usd on the command.',
+    ],
+    [
+      { from: 'answer', saved: true },
+      'The cost limit comes from your maxCostUsd answer on resume.',
+    ],
+  ] as const)('tells the truth about a saved limit: %j', (limit, first) => {
+    expect(costLimitHelp([], limit)).toBe([first, ...newRun].join('\n'));
   });
 
   it('writes the estimate note: which models, on what basis, at what price', () => {
