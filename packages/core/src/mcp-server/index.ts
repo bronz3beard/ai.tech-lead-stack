@@ -71,12 +71,18 @@ import { FileSystemService } from '../lib/skills/fs-service.js';
 import { Handlers } from './handlers.js';
 import { serveMode } from './serve-mode.js';
 import { lastGoodRoots } from './client-roots.js';
+import { agentRepoRoot } from './git-context.js';
 import { setClientRoots, setMcpClient, Telemetry } from './telemetry.js';
 
 // Initialize Services
 const telemetry = new Telemetry();
 const fsService = new FileSystemService(repoRoot);
-const alignmentService = new AlignmentService(repoRoot); // Default to repoRoot, updated if clientRoot found
+// Alignment is recorded in the agent's project, found at each call: the one
+// folder the editor names, else the folder the server started in. Never the
+// toolbox (repoRoot): every project linked to it would share the record.
+const alignmentService = new AlignmentService(async () =>
+  agentRepoRoot(await clientRoots(), process.cwd())
+);
 const kiService = new KiService();
 const handlers = new Handlers(
   fsService,
@@ -98,10 +104,6 @@ fsService
     fsService.setClientProjectRoot(clientRoot);
     if (clientRoot) {
       console.error(`[MCP] Resolved client project root: ${clientRoot}`);
-      // Update AlignmentService to use client root for token storage
-      const updatedAlignmentService = new AlignmentService(clientRoot);
-      // We need to re-inject or update the service in handlers
-      (handlers as any).alignmentService = updatedAlignmentService;
     } else {
       console.error(
         '[MCP] Running as standalone server - local skill lookup disabled.'

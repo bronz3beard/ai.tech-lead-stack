@@ -64,6 +64,21 @@ describe('AlignmentService', () => {
       ).rejects.toThrow(`Failed to record mission alignment: ${errorMessage}`);
     });
 
+    it('finds the project at call time, and writes nothing when it is not known', async () => {
+      const found = new AlignmentService(async () => '/the/project');
+      await found.recordAlignment('agent', 'project');
+      expect(fs.mkdir).toHaveBeenCalledWith(path.join('/the/project', '.ai'), {
+        recursive: true,
+      });
+      jest.clearAllMocks();
+      const unknown = new AlignmentService(async () => undefined);
+      await expect(unknown.recordAlignment('agent', 'project')).rejects.toThrow(
+        'Failed to record mission alignment: the project folder is not known: the editor names more than one folder'
+      );
+      expect(fs.mkdir).not.toHaveBeenCalled();
+      expect(fs.writeFile).not.toHaveBeenCalled();
+    });
+
     it('should handle non-Error objects properly when writing fails', async () => {
       const errorMessage = 'Disk full string';
       (fs.writeFile as jest.Mock).mockRejectedValueOnce(errorMessage);

@@ -44,9 +44,10 @@ const BLANKED = [
 
 /**
  * Starts the built server and returns helpers to talk JSON-RPC to it.
- * `extraEnv` is applied over the blanked environment.
+ * `extraEnv` is applied over the blanked environment; `cwd` is the folder it
+ * starts in.
  */
-function startServer(t, extraEnv) {
+function startServer(t, extraEnv, cwd = repoRoot) {
   assert.ok(
     fs.existsSync(serverBundle),
     `${serverBundle} is missing; run pnpm install (it builds the bundle).`
@@ -55,7 +56,7 @@ function startServer(t, extraEnv) {
   const env = { ...process.env };
   for (const key of BLANKED) env[key] = '';
   Object.assign(env, extraEnv);
-  const child = spawn(process.execPath, [serverBundle], { cwd: repoRoot, env });
+  const child = spawn(process.execPath, [serverBundle], { cwd, env });
   t.after(() => child.kill());
 
   const stdoutLines = [];
@@ -211,5 +212,32 @@ test('a refresh due at start updates editor files without disturbing the protoco
     'the /tls:ask command was written'
   );
   assert.match(stderr(), /\[tls\] refreshed editor files/);
+  assert.deepEqual(pollution(), [], 'non-JSON-RPC output reached stdout');
+});
+
+test('verify_mission_alignment records in the project, not in the toolbox', async (t) => {
+  // A project with no package.json, as a Python one: no editor folder is named,
+  // so the project is the folder the server starts in.
+  const project = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), 'tls-stdio-align-'))
+  );
+  t.after(() => fs.rmSync(project, { recursive: true, force: true }));
+  const inToolbox = path.join(repoRoot, '.ai', '.mission-alignment.json');
+  const before = fs.existsSync(inToolbox) && fs.statSync(inToolbox).mtimeMs;
+  const { request, initialize, pollution } = startServer(
+    t,
+    { TLS_AUTO_REFRESH: '0' },
+    project
+  );
+  await initialize();
+  const answer = await request('tools/call', {
+    name: 'verify_mission_alignment',
+    arguments: { agent: 'a', projectName: 'p' },
+  });
+  assert.notEqual(answer.isError, true, answer.content?.[0]?.text);
+  const record = path.join(project, '.ai', '.mission-alignment.json');
+  assert.equal(JSON.parse(fs.readFileSync(record, 'utf8')).agent, 'a');
+  const after = fs.existsSync(inToolbox) && fs.statSync(inToolbox).mtimeMs;
+  assert.equal(after, before, 'the toolbox got the record');
   assert.deepEqual(pollution(), [], 'non-JSON-RPC output reached stdout');
 });
