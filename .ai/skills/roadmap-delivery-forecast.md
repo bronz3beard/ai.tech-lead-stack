@@ -58,7 +58,9 @@ project's root folder, never under `.ai`: in a linked project `.ai` is a link
 into a toolbox clone, and every project linked to it shares it, so a roadmap or
 a client's history written there would be open to all of them. If
 `.tls/.gitignore` is missing, create it holding the one line `*`; never change
-the project's own `.gitignore`.
+the project's own `.gitignore`. If `.tls`, or a folder or file in that path, is
+a link, save nothing: tell the user to remove or rename it (a link can point at
+any file).
 
 > [!IMPORTANT] **The user decides.** This skill advises. The user approves the
 > review document, names the work the baseline covered, confirms which past

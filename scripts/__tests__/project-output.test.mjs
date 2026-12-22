@@ -33,6 +33,22 @@ for (const skill of WRITERS)
     );
   });
 
+// An agent saves with its own file tool, which follows a link: every file that
+// tells it to make the ignore file also tells it to check for links first.
+const LINK_RULE =
+  'is a link, save nothing: tell the user to remove or rename it';
+
+test('every skill whose agent writes in .tls checks for links first', () => {
+  const unguarded = ['.ai', '.agents']
+    .flatMap(files)
+    .filter((file) => !SKIPPED.test(file))
+    .map((file) => [file, flat(read(file))])
+    .filter(([, text]) => /create it holding the one line `\*`/.test(text))
+    .filter(([, text]) => !text.includes(LINK_RULE))
+    .map(([file]) => file);
+  assert.deepEqual(unguarded, []);
+});
+
 // Skills whose tool makes the ignore file: their write scope names it too.
 for (const skill of ['ai-impact-baseline', 'eval-harness'])
   test(`${skill} names the ignore file in its write scope`, () => {
