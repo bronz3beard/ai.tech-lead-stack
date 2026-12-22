@@ -52,4 +52,18 @@ describe('generated launchers', () => {
     expect(text).toContain('Load the skill `code-review-checklist` with the');
     expect(text).toContain('own skill tool has another name, use that');
   });
+
+  // A stub has no numbered phases, so no skill may point at one.
+  it('no skill names a numbered phase of its command', () => {
+    const skills = ['skills', 'pm-skills', 'hr-skills'].flatMap((dir) =>
+      fs
+        .readdirSync(path.join(repoRoot, '.ai', dir))
+        .filter((file) => file.endsWith('.md'))
+        .map((file) => `.ai/${dir}/${file}`)
+    );
+    const stale = skills.filter((file) =>
+      /Phase \d+ of the\s+command/.test(read(file))
+    );
+    expect(stale).toEqual([]);
+  });
 });

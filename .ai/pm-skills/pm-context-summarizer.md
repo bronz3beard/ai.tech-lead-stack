@@ -31,9 +31,8 @@ policies:
 
 ## Run order
 
-The whole run in short, once this skill is loaded. Phase 1 of the command loads
-this skill, so "the acquired skill" is this one: the sections below set out its
-workflow.
+The whole run in short, once this skill is loaded. The command loads this skill,
+so "the acquired skill" is this one: the sections below set out its workflow.
 
 **Phase 2: Context Synthesis**: Follow the acquired skill's workflow to
 summarize recent git activity and blockers into a non-technical meeting

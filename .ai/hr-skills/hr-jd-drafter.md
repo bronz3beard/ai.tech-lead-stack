@@ -31,9 +31,8 @@ policies:
 
 ## Run order
 
-The whole run in short, once this skill is loaded. Phase 1 of the command loads
-this skill, so "the acquired skill" is this one: the sections below set out its
-workflow.
+The whole run in short, once this skill is loaded. The command loads this skill,
+so "the acquired skill" is this one: the sections below set out its workflow.
 
 **Phase 2: JD Drafting**: Follow the acquired skill's workflow to produce a
 finalized, inclusive, market-ready Job Description from the intake brief or
