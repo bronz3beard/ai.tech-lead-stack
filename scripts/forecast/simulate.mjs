@@ -59,8 +59,11 @@ export function checkSeed(seed) {
     throw new Error(`seed must be a whole number from 0 to ${UINT32}`);
 }
 
-/** The value at or below which `p` of the sorted trials fall (nearest rank). */
-const rank = (ascending, p) =>
+/**
+ * The smallest value of `ascending` at or below which at least `p` of the
+ * values fall (nearest rank). It is always one of the values.
+ */
+export const rank = (ascending, p) =>
   ascending[Math.max(0, Math.ceil(p * ascending.length) - 1)];
 
 const summary = (weeks) => {

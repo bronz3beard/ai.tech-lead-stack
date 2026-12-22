@@ -76,6 +76,7 @@ import {
   MIN_WEEKS_TO_SIMULATE,
   checkSeed,
   isCounts,
+  rank,
   simulate,
 } from './forecast/simulate.mjs';
 
@@ -97,13 +98,15 @@ const RANGE_MEANING = `The range holds ${Math.round((RANGE_HIGH - RANGE_LOW) * 1
 const RATES = { low: 0.15, typical: 0.5, high: 0.85 };
 const nth = (share) => `${Math.round(share * 100)}th`;
 const RATES_MEANING = `Low, typical and high are the ${nth(RATES.low)}, ${nth(RATES.typical)} and ${nth(RATES.high)} percentile of the weekly counts.`;
+// The dates are nearest-rank values of the trials, so "at least".
 const COLUMNS_MEANING =
-  'A date in the 85% column was reached in 85 of 100 simulated futures.';
+  'A date in the 85% column was reached in at least 85 of 100 simulated futures.';
 const THREE_RATES_MEANING =
   'Earliest is the least work at the high rate, likely the middle of the range at the typical rate, latest the most work at the low rate.';
-// Of the working days of matched items: the median and this percentile.
+// Of the working days of matched items: the median and this percentile, by
+// nearest rank, so the slow end is the days of one matched item.
 const SLOW_END = 0.85;
-const SLOW_END_MEANING = `Typical is the median of those working days; slow end is the ${nth(SLOW_END)} percentile: ${Math.round(SLOW_END * 100)} of 100 matched items took that long or less.`;
+const SLOW_END_MEANING = `Typical is the median of those working days; slow end is the ${nth(SLOW_END)} percentile: at least ${Math.round(SLOW_END * 100)} of every 100 matched items took that long or less.`;
 export const NO_PACE =
   'Pace: not worked out. It needs a baseline window and a current window.';
 export const UNNAMED_BASELINE =
@@ -400,7 +403,11 @@ function matchLines({ matches, items }) {
       .map((item) => workingDays(item.started, item.done));
     if (!days.length)
       return `${head}. No working days: no matched item has a start date.`;
-    return `${head}. Working days from start to done: typical ${percentile(days, 0.5)}, slow end ${percentile(days, SLOW_END)} (${days.length} items with a start date).`;
+    const slow = rank(
+      [...days].sort((a, b) => a - b),
+      SLOW_END
+    );
+    return `${head}. Working days from start to done: typical ${percentile(days, 0.5)}, slow end ${Number(slow.toFixed(2))} (${days.length} items with a start date).`;
   });
   const timed = lines.some((line) => line.includes('slow end'));
   return [

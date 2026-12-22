@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as df from '../delivery-forecast.mjs';
 import { MAX_WEEKS, MIN_WEEKS_TO_SIMULATE } from '../forecast/simulate.mjs';
+import { workingDays } from '../slice-baseline.mjs';
 
 const { forecast, report, velocity, weeklyCounts } = df;
 
@@ -228,7 +229,7 @@ describe('report: the fixed sentences, word for word', () => {
     const full = text(STEADY, [login], { span });
     for (const line of [
       'Low, typical and high are the 15th, 50th and 85th percentile of the weekly counts.',
-      'A date in the 85% column was reached in 85 of 100 simulated futures.',
+      'A date in the 85% column was reached in at least 85 of 100 simulated futures.',
       '- The dates draw from all 10 weeks, 2026-10-05 to 2026-12-13, not only the current window.',
     ])
       has(full, line);
@@ -588,7 +589,7 @@ describe('command line: a hand-over file of finished items', () => {
       '### Matched past items',
       '- login: based on 9 similar completed items, dated 2026-06-01 to 2026-06-09. Working days from start to done: typical 1, slow end 1 (9 items with a start date).',
       '- pay: based on 2 similar completed items, dated 2026-06-01 to 2026-06-16: too few to rely on.',
-      'Typical is the median of those working days; slow end is the 85th percentile: 85 of 100 matched items took that long or less.',
+      'Typical is the median of those working days; slow end is the 85th percentile: at least 85 of every 100 matched items took that long or less.',
       df.MATCH_NOTE,
     ])
       assert.ok(
@@ -603,6 +604,32 @@ describe('command line: a hand-over file of finished items', () => {
     );
     assert.ok(!bare.includes('slow end is'));
     assert.ok(!run(base).stdout.includes('### Matched past items'));
+  });
+
+  it('gives a slow end that at least 85 of every 100 matched items took or less', () => {
+    // Ten matched items, done on Tuesdays, that took 0.1 to 1 working day: an
+    // interpolated 85th percentile falls between two of them, and only 8 of
+    // 10 are at or under it.
+    const ten = rows.slice(1, 11).map((row, k) => {
+      const done = Date.parse(row.split(',')[3]);
+      return `${row},${new Date(done - (k + 1) * 864e4).toISOString()}`;
+    });
+    const timed = file('ten.csv', [`${header},started`, ...ten].join('\n'));
+    const ids = ten.map((row) => row.split(',')[0]).join(',');
+    const { stdout } = run([
+      ...['--items', timed, '--as-of', '2026-11-16', '--match', `a:${ids}`],
+    ]);
+    const days = ten.map((row) => {
+      const [, , , done, , started] = row.split(',');
+      return workingDays(Date.parse(started), Date.parse(done));
+    });
+    const slow = Number(/slow end ([\d.]+)/.exec(stdout)?.[1]);
+    assert.ok(days.includes(slow), `slow end ${slow} is no item's days`);
+    const under = days.filter((d) => d <= slow).length;
+    assert.ok(under / days.length >= 0.85, `only ${under} of 10 took ${slow}`);
+    const meaning =
+      'Typical is the median of those working days; slow end is the 85th percentile: at least 85 of every 100 matched items took that long or less.';
+    assert.ok(stdout.split('\n').includes(meaning), stdout);
   });
 
   it('counts the as-of day as the last day of the history', () => {

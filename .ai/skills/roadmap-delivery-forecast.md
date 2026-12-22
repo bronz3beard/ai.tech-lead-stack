@@ -376,8 +376,9 @@ and size, and report how long they took.
   `#<pull request number>` from GitHub, or the merge commit's hash from git.
 - The tool checks that every id is a finished item. It prints how many items
   matched and their dates. From 9 items on it also prints their working days
-  from start to done: typical (the median) and slow end (the 85th percentile).
-  Under 9 it prints "too few to rely on".
+  from start to done: typical (the median) and slow end (the 85th percentile,
+  the days of one matched item: at least 85 of every 100 matched items took that
+  long or less). Under 9 it prints "too few to rely on".
 - It adds: "Which past items are similar is a judgment of the person or agent
   who chose them."
 - Matched items are a reference beside the forecast. The tool does not turn them
@@ -468,7 +469,8 @@ How the dates are worked out:
 - **10 whole weeks or more:** a simulation of 10,000 trials. Each trial draws a
   scope for every feature from its range, then draws past weeks at random, weeks
   of 0 included, until the work is done. The table gives the dates at 50%, 85%
-  and 95%: a date in the 85% column was reached in 85 of 100 simulated futures.
+  and 95%: a date in the 85% column was reached in at least 85 of 100 simulated
+  futures.
 - **5 to 9 whole weeks:** three dates from the three weekly rates, marked "low
   confidence: under 10 weeks": earliest, likely and latest.
 - **Under 5 whole weeks:** no dates.

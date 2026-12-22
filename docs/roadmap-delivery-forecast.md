@@ -31,7 +31,7 @@ Two rules hold everywhere in this guide:
 | **Slice**              | The smallest part of a story that can be deployed by itself.                                                                    |
 | **Scope**              | How many items a feature is, as a range: a low and a high number.                                                               |
 | **Trial**              | One simulated future: the tool draws past weeks at random until the scope is done.                                              |
-| **50%, 85%, 95% date** | The date by which the work was done in 50, 85 or 95 of 100 trials.                                                              |
+| **50%, 85%, 95% date** | The date by which the work was done in at least 50, 85 or 95 of 100 trials.                                                     |
 | **Hand-over file**     | A file with one row per finished item. It carries a board's history to the tool.                                                |
 
 Velocity and pace are two different things. Velocity is one count for one
@@ -192,7 +192,7 @@ flowchart TD
 ```
 
 - **10 whole weeks or more:** 10,000 trials. A date in the 85% column was
-  reached in 85 of 100 simulated futures.
+  reached in at least 85 of 100 simulated futures.
 - **5 to 9 whole weeks:** three dates only, earliest, likely and latest, marked
   "low confidence".
 - **Under 5 whole weeks:** no dates.
@@ -336,10 +336,10 @@ The dates come from the weekly counts. The pace is not multiplied in.
 
 ### Matched past items
 
-- login: based on 10 similar completed items, dated 2026-06-02 to 2026-06-16. Working days from start to done: typical 2, slow end 3.65 (10 items with a start date).
+- login: based on 10 similar completed items, dated 2026-06-02 to 2026-06-16. Working days from start to done: typical 2, slow end 4 (10 items with a start date).
 - billing: based on 2 similar completed items, dated 2026-06-23 to 2026-06-24: too few to rely on.
 
-Typical is the median of those working days; slow end is the 85th percentile: 85 of 100 matched items took that long or less.
+Typical is the median of those working days; slow end is the 85th percentile: at least 85 of every 100 matched items took that long or less.
 Which past items are similar is a judgment of the person or agent who chose them.
 
 ### Scope
@@ -359,7 +359,7 @@ Method: simulation, 10000 trials, seed 757915435. Start: 2026-11-16.
 | billing | 2026-12-28 (6 weeks) | 2027-01-04 (7 weeks) | 2027-01-11 (8 weeks) |
 | All features | 2026-12-28 (6 weeks) | 2027-01-04 (7 weeks) | 2027-01-11 (8 weeks) |
 
-A date in the 85% column was reached in 85 of 100 simulated futures.
+A date in the 85% column was reached in at least 85 of 100 simulated futures.
 
 ### Assumptions
 
@@ -391,9 +391,9 @@ How to read it:
   took 2 working days in a typical case. For "billing" only 2 were chosen, and
   the tool says that this is too few to rely on.
 - **Scope.** Both ranges were stated by hand, so the table says "stated".
-- **Dates.** "login" is done by 2026-12-14 in 85 of 100 trials. Both features
-  are done by 2027-01-04 in 85 of 100 trials. The date to plan on is the 85%
-  date, with the range beside it.
+- **Dates.** "login" is done by 2026-12-14 in at least 85 of 100 trials. Both
+  features are done by 2027-01-04 in at least 85 of 100 trials. The date to plan
+  on is the 85% date, with the range beside it.
 
 ## Related
 
