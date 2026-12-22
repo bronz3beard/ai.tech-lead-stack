@@ -116,6 +116,10 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
       'budget.maxWallClockMs must be a whole number above 0, for example 600000. It is 0.',
     ],
     ['3', 'budget must be an object such as { "maxCostUsd": 3 }. It is "3".'],
+    [
+      { maxCostUSD: 3, maxTotalTokens: 9 },
+      'budget.maxCostUSD is not a limit this tool knows. Use maxCostUsd, maxTotalTokens or maxWallClockMs.',
+    ],
   ])('refuses the budget %j before any call or save', async (budget, text) => {
     const save = jest.spyOn(FileStateStore.prototype, 'save');
 
@@ -143,6 +147,26 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
       'REFLEXION_MAX_WALLCLOCK_MS must be a whole number above 0, for example 600000. It is "10m".'
     );
     expect(runReflexion).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a string', '{"directive":"approve"}'],
+    ['a list', []],
+    ['decisions that are not a list', { decisions: 'q1: yes' }],
+    ['a directive it does not know', { directive: 'go' }],
+  ])('reflexion_resume refuses answers that are %s', async (_, answers) => {
+    const load = jest.spyOn(FileStateStore.prototype, 'load');
+
+    const res = await newHandlers().handleReflexionResume({
+      runId: 'r',
+      answers,
+    });
+
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toContain(
+      'answers must be an object such as { "decisions": [{ "id": "q1", "answer": "yes" }] } or { "directive": "approve" }.'
+    );
+    expect(load).not.toHaveBeenCalled();
   });
 
   it('reflexion_status says the cost is unknown for a run with unpriced models', async () => {

@@ -504,6 +504,17 @@ const REFLEXION_LOOP_TOOL: Tool = {
         type: 'number',
         description: 'Critic score 0-10 needed to pass early (default 8).',
       },
+      budget: {
+        type: 'object',
+        description:
+          'Optional limits of the run, each a number above 0. Any other key is refused.',
+        properties: {
+          maxCostUsd: { type: 'number' },
+          maxTotalTokens: { type: 'integer' },
+          maxWallClockMs: { type: 'integer' },
+        },
+        additionalProperties: false,
+      },
       projectName: {
         type: 'string',
         description: 'Optional project name, for usage analytics.',

@@ -41,7 +41,7 @@ export function limitFlag(
   );
 }
 
-const ToolBudgetSchema = z.object({
+const ToolBudgetSchema = z.strictObject({
   maxCostUsd: z.number().positive().optional(),
   maxTotalTokens: z.number().int().positive().optional(),
   maxWallClockMs: z.number().int().positive().optional(),
@@ -57,8 +57,17 @@ const BUDGET_EXAMPLE = {
 export function toolBudget(budget: unknown): z.infer<typeof ToolBudgetSchema> {
   const asked = ToolBudgetSchema.safeParse(budget ?? {});
   if (asked.success) return asked.data;
-  const name = asked.error.issues[0].path[0] as keyof typeof BUDGET_EXAMPLE;
+  const [issue] = asked.error.issues;
+  const name = issue.path[0] as keyof typeof BUDGET_EXAMPLE;
   const drop = 'Fix it, or leave it out to run without that limit.';
+  // A misspelt limit must not be dropped: that would mean no limit.
+  if (issue.code === 'unrecognized_keys') {
+    const known = Object.keys(BUDGET_EXAMPLE);
+    const names = `${known.slice(0, -1).join(', ')} or ${known.at(-1)}`;
+    throw new Error(
+      `budget.${issue.keys[0]} is not a limit this tool knows. Use ${names}. ${drop}`
+    );
+  }
   if (!name)
     throw new Error(
       `budget must be an object such as { "maxCostUsd": 3 }. It is ${JSON.stringify(budget)}. ${drop}`

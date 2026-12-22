@@ -10,6 +10,7 @@ import {
 } from '../../lib/ai/reflexion/pricing.js';
 import { limitFlag, toolBudget } from '../../lib/ai/reflexion/limits.js';
 import { runnerFromEnv } from '../../lib/ai/reflexion/providers-env.js';
+import { AnswersSchema } from '../../lib/ai/reflexion/schema.js';
 import { FileStateStore } from '../../lib/ai/reflexion/state-store.js';
 import {
   assessTask,
@@ -18,6 +19,12 @@ import {
 } from '../../lib/ai/tier-policy.js';
 import { reflexionStepTelemetry } from '../../lib/ai/reflexion/step-telemetry.js';
 import { mcpEventClient } from '../event-client.js';
+
+/** What reflexion_resume takes: the run id is its own argument, and a directive needs no decisions. */
+const ResumeAnswersSchema = AnswersSchema.extend({
+  runId: AnswersSchema.shape.runId.optional(),
+  decisions: AnswersSchema.shape.decisions.default([]),
+});
 
 export class ReflexionHandlers {
   /**
@@ -32,10 +39,18 @@ export class ReflexionHandlers {
 
   async handleReflexionResume(args: Record<string, any>) {
     try {
-      const { runId, stateDir, answers } = args;
-      if (!runId || !answers) {
+      const { runId, stateDir } = args;
+      if (!runId || !args.answers) {
         throw new Error('runId and answers are required');
       }
+      const given = ResumeAnswersSchema.safeParse(args.answers);
+      if (!given.success) {
+        const [issue] = given.error.issues;
+        throw new Error(
+          `answers must be an object such as { "decisions": [{ "id": "q1", "answer": "yes" }] } or { "directive": "approve" }. ${issue.path.join('.') || 'answers'}: ${issue.message}`
+        );
+      }
+      const answers = { runId, ...given.data };
 
       const outDir = stateDir || '.reflexion-out';
       const stateStore = new FileStateStore(outDir);
