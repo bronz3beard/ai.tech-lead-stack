@@ -200,6 +200,8 @@ export function parseGitHubPrs(nodes) {
         p.commits?.nodes?.[0]?.commit?.authoredDate
       );
       return {
+        id: `#${p.number}`,
+        title: p.title,
         dev: p.author?.login ?? 'ghost',
         type: typeOf(p.title),
         files: p.changedFiles ?? 0,
@@ -211,7 +213,8 @@ export function parseGitHubPrs(nodes) {
     });
 }
 
-function fromGitHub({ repoDir, since, disabled }) {
+/** Merged work PRs since `since`, or null when GitHub cannot be asked. */
+export function fromGitHub({ repoDir, since, disabled }) {
   const gh = githubAvailability(repoDir, disabled);
   if (!gh.ok) {
     log(`GitHub unavailable (${gh.reason}); using git merge commits.`);
@@ -272,7 +275,8 @@ const git = (repoDir, args) =>
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 
-function fromGit({ repoDir, since }) {
+/** Merge commits since `since` as changes; none when git has no history. */
+export function fromGit({ repoDir, since }) {
   try {
     const raw = git(repoDir, [
       'log',
@@ -302,6 +306,8 @@ function fromGit({ repoDir, since }) {
           .filter(Boolean).length;
         const start = Date.parse(firstAt);
         return {
+          id: m.sha,
+          title: m.title,
           dev: dev || 'unknown',
           type: typeOf(m.title),
           files,

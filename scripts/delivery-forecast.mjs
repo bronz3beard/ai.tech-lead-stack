@@ -14,12 +14,17 @@
  *   node scripts/delivery-forecast.mjs --items <file> --as-of <YYYY-MM-DD>
  *     [--done-column <name>] [--baseline-work <text>] [--cutoff <YYYY-MM-DD>]
  *     [--scope ... --start ...]
+ *   node scripts/delivery-forecast.mjs --history <repo-dir> --as-of <YYYY-MM-DD>
+ *     [--baseline-work <text>] [--cutoff <YYYY-MM-DD>] [--scope ... --start ...]
  *
  * --weekly  finished items per whole week, oldest first, such as 4,6,5,7,3
+ * --history a repository: its merged pull requests of the last 52 weeks are
+ *           the finished items (GitHub through `gh` first, else git merge
+ *           commits)
  * --items   a hand-over file of finished items, .csv or .json, with the
  *           columns id, title, type, started, done, assignees (only done is
  *           required; see scripts/forecast/items.mjs)
- * --as-of   the day the hand-over was written: the history ends there
+ * --as-of   the last day of the history: the day the hand-over was written
  * --done-column    the column that holds the done date, when it is not "done"
  * --cutoff  the day agent-assisted work began: the weeks before it are the
  *           baseline; without it the baseline is the slowest 8 weeks
@@ -50,7 +55,7 @@ import {
 } from './forecast/baseline.mjs';
 import { parseItems } from './forecast/items.mjs';
 import { SET_TITLE, splitSet } from './slice/set.mjs';
-import { typeOf } from './slice-baseline.mjs';
+import { fromGit, fromGitHub, typeOf } from './slice-baseline.mjs';
 import {
   MAX_WEEKS,
   MIN_WEEKS_TO_SIMULATE,
@@ -81,6 +86,8 @@ const TITLES_SHOWN = 10;
 // Our choice: sliced work grows by up to half before it is done. The user
 // may set a factor from 1 (no growth) to 2 with --growth.
 export const GROWTH = 1.5;
+// Our choice: --history reads one year of merged changes.
+const HISTORY_WEEKS = 52;
 export const FORECAST_NOTICE =
   'These dates are a forecast from past work. They are a range, not a commitment.';
 export const NO_VELOCITY = `NO_VELOCITY: fewer than ${MIN_SAMPLE} whole weeks of history, so there is no weekly rate and no forecast.`;
@@ -399,10 +406,11 @@ export function baselineOf({ items, weekly, firstWeek, work, cutoff }) {
 }
 
 const REPEATED = ['--scope', '--slice-set'];
-const ITEM_FLAGS = ['--as-of', '--done-column', '--baseline-work', '--cutoff'];
+const DATED_FLAGS = ['--as-of', '--baseline-work', '--cutoff'];
 const TEXT_FLAGS = {
   '--items': 'items',
   '--start': 'start',
+  '--history': 'history',
   '--as-of': 'asOf',
   '--cutoff': 'cutoff',
 };
@@ -436,16 +444,22 @@ export function parseArgs(argv) {
     else if (flag === '--baseline-work') opts.work = value;
     else throw new Error(`unknown argument: ${flag}`);
   }
-  if (!opts.weekly && !opts.items)
-    throw new Error('give the history: --weekly or --items');
-  if (opts.weekly && opts.items)
-    throw new Error('give --weekly or --items, not both');
-  const stray = ITEM_FLAGS.find((flag) => argv.includes(flag));
-  if (opts.weekly && stray) throw new Error(`${stray} goes with --items`);
+  const sources = ['weekly', 'items', 'history'].filter((name) => opts[name]);
+  if (!sources.length)
+    throw new Error('give the history: --weekly, --items or --history');
+  if (sources.length > 1)
+    throw new Error('give one history only: --weekly, --items or --history');
+  const stray = DATED_FLAGS.find((flag) => argv.includes(flag));
+  if (opts.weekly && stray)
+    throw new Error(`${stray} goes with --items or --history`);
+  if (opts.doneColumn !== undefined && !opts.items)
+    throw new Error('--done-column goes with --items');
   if (opts.growth && !opts.features.some((feature) => feature.sliceSet))
     throw new Error('--growth goes with --slice-set');
   if (opts.items && !opts.asOf)
     throw new Error('--items needs --as-of: the day the hand-over was written');
+  if (opts.history && !opts.asOf)
+    throw new Error('--history needs --as-of: the last day of the history');
   if ((opts.features.length === 0) !== (opts.start === undefined))
     throw new Error('--scope and --start go together');
   return opts;
@@ -475,8 +489,20 @@ function fromSliceSet({ file, growth = GROWTH }) {
   };
 }
 
-/** The history of a hand-over file: its counts, its source and its baseline. */
-function fromItems({ items: file, asOf, doneColumn, work, cutoff }) {
+/** The counts, the dated source line and the baseline of finished items. */
+function dated({ items, source, asOf, work, cutoff }) {
+  const { weekly, firstWeek } = historyOf({ items, asOf });
+  const last = firstWeek + weekly.length * WEEK_MS - DAY_MS;
+  return {
+    weekly,
+    source,
+    span: { from: dayText(firstWeek), to: dayText(last) },
+    baseline: baselineOf({ items, weekly, firstWeek, work, cutoff }),
+  };
+}
+
+/** The finished items of a hand-over file. */
+function fromItems({ items: file, doneColumn, ...opts }) {
   const name = path.basename(file);
   let text;
   try {
@@ -486,14 +512,42 @@ function fromItems({ items: file, asOf, doneColumn, work, cutoff }) {
   }
   const format = path.extname(file).slice(1).toLowerCase();
   const items = parseItems({ text, format, doneColumn });
-  const { weekly, firstWeek } = historyOf({ items, asOf });
-  const last = firstWeek + weekly.length * WEEK_MS - DAY_MS;
-  return {
-    weekly,
-    source: `hand-over file ${name}, ${items.length} finished items`,
-    span: { from: dayText(firstWeek), to: dayText(last) },
-    baseline: baselineOf({ items, weekly, firstWeek, work, cutoff }),
-  };
+  const source = `hand-over file ${name}, ${items.length} finished items`;
+  return dated({ ...opts, items, source });
+}
+
+/** The merged changes of a repository, up to the as-of day, as items. */
+function fromHistory({ history: repoDir, asOf, ...opts }) {
+  const end = parseDay(asOf) + DAY_MS;
+  const since = end - HISTORY_WEEKS * WEEK_MS;
+  const github = fromGitHub({ repoDir, since, disabled: false });
+  const items = (github ?? fromGit({ repoDir, since }))
+    .filter((change) => change.end < end)
+    .map(({ id, title, type, start, end: done, dev }) => ({
+      id,
+      title,
+      type,
+      started: start,
+      done,
+      assignees: [dev],
+    }));
+  if (!items.length)
+    throw new Error(
+      'no merged changes found: pass the finished items with --items'
+    );
+  const where = github ? 'merged pull requests on GitHub' : 'git merge commits';
+  const source = `${where}, ${items.length} merged changes`;
+  return dated({ ...opts, items, source, asOf });
+}
+
+function historyFor({ weekly, items, ...opts }) {
+  if (weekly)
+    return {
+      weekly,
+      source: 'pasted weekly numbers',
+      baseline: { reason: WEEKLY_ONLY },
+    };
+  return items ? fromItems({ items, ...opts }) : fromHistory(opts);
 }
 
 export function main(argv) {
@@ -504,13 +558,7 @@ export function main(argv) {
         ? fromSliceSet({ file: feature.sliceSet, growth })
         : feature
     );
-    const history = weekly
-      ? {
-          weekly,
-          source: 'pasted weekly numbers',
-          baseline: { reason: WEEKLY_ONLY },
-        }
-      : fromItems(opts);
+    const history = historyFor({ weekly, ...opts });
     process.stdout.write(report({ ...history, features, start, seed }));
     return 0;
   } catch (err) {

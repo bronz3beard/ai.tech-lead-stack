@@ -368,7 +368,7 @@ describe('command line', () => {
 
   for (const [args, message] of [
     ['--nope', 'unknown argument: --nope'],
-    ['', 'give the history: --weekly or --items'],
+    ['', 'give the history: --weekly, --items or --history'],
     ['--weekly 4,x,5', '--weekly needs whole numbers'],
     [`${W} --weekly 1,2,3`, 'given twice: --weekly'],
     [`${W} --scope a:1-2 ${START} ${START}`, 'given twice: --start'],
@@ -540,7 +540,7 @@ describe('command line: a hand-over file of finished items', () => {
     [
       'both sources',
       [...base, '--weekly', '1,2,3'],
-      'give --weekly or --items, not both',
+      'give one history only: --weekly, --items or --history',
     ],
     [
       'no as-of day',
@@ -669,6 +669,99 @@ describe('command line: scope from slice-set files', () => {
   ])
     it(`exits 2 for ${name}`, () => {
       const { status, stdout, stderr } = run([...base, ...args]);
+      assert.deepStrictEqual([status, stdout], [df.EXIT_USAGE, '']);
+      assert.ok(stderr.includes(message), stderr);
+    });
+});
+
+describe('command line: merged history of a repository', () => {
+  const script = fileURLToPath(
+    new URL('../delivery-forecast.mjs', import.meta.url)
+  );
+  // A stand-in for git that prints recorded output: no repository, no commit.
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'delivery-forecast-git-'));
+  after(() => fs.rmSync(bin, { recursive: true }));
+  const counts = [4, 6, 4, 6, 4, 6, 4, 6, 1, 2, 1, 2, 1, 2, 1, 2];
+  const merges = [...counts, ...counts.slice(0, 8)].flatMap((count, week) =>
+    Array.from({ length: count }, (_, n) => {
+      const at = new Date(Date.UTC(2026, 5, 2 + 7 * week)).toISOString();
+      const subject = `Merge pull request #${week * 10 + n} from team/item-${week}-${n}`;
+      return [`sha${week}x${n}`, at, subject, `feat: Item ${week}.${n}`].join(
+        '\x1f'
+      );
+    })
+  );
+  fs.writeFileSync(path.join(bin, 'merges'), merges.join('\x1e'));
+  fs.writeFileSync(path.join(bin, 'none'), '');
+  fs.writeFileSync(
+    path.join(bin, 'git'),
+    [
+      '#!/bin/sh',
+      'case "$*" in',
+      '  *"remote get-url"*) exit 1 ;;',
+      '  *--merges*) cat "$(dirname "$0")/$FAKE_MERGES" ;;',
+      "  *--reverse*) printf '2026-06-01T10:00:00+00:00\\037ana\\n' ;;",
+      "  *diff*) printf 'a.js\\nb.js\\n' ;;",
+      '  *) exit 1 ;;',
+      'esac',
+      '',
+    ].join('\n'),
+    { mode: 0o755 }
+  );
+  const run = (args, recorded = 'merges') =>
+    spawnSync(process.execPath, [script, ...args], {
+      encoding: 'utf8',
+      env: { PATH: `${bin}:/bin:/usr/bin`, FAKE_MERGES: recorded },
+    });
+  const base = ['--history', bin, '--as-of', '2026-11-16'];
+
+  it('counts the merged changes per week and finds the baseline', () => {
+    const { status, stdout, stderr } = run([...base, '--cutoff', '2026-07-27']);
+    assert.strictEqual(status, 0, stderr);
+    for (const line of [
+      'Source: git merge commits, 92 merged changes, 24 whole weeks from 2026-06-01 to 2026-11-15. Unit: finished items a week.',
+      'Baseline (the period before agent-assisted work): 2026-06-01 to 2026-07-26, 40 finished items.',
+    ])
+      assert.ok(stdout.split('\n').includes(line), `${line}\n${stdout}`);
+    assert.match(stdout, /Titles in the baseline: feat: Item 0\.0; /);
+  });
+
+  it('leaves out what was merged after the as-of day', () => {
+    const { stdout } = run(['--history', bin, '--as-of', '2026-07-27']);
+    assert.match(
+      stdout,
+      /^Source: git merge commits, 40 merged changes, 8 whole weeks /m
+    );
+  });
+
+  for (const [name, args, recorded, message] of [
+    [
+      'no merged change',
+      base,
+      'none',
+      'no merged changes found: pass the finished items with --items',
+    ],
+    [
+      'no as-of day',
+      ['--history', bin],
+      'merges',
+      '--history needs --as-of: the last day of the history',
+    ],
+    [
+      'two histories',
+      [...base, '--weekly', '1,2,3'],
+      'merges',
+      'give one history only: --weekly, --items or --history',
+    ],
+    [
+      'a done column',
+      [...base, '--done-column', 'x'],
+      'merges',
+      '--done-column goes with --items',
+    ],
+  ])
+    it(`exits 2 for ${name}`, () => {
+      const { status, stdout, stderr } = run(args, recorded);
       assert.deepStrictEqual([status, stdout], [df.EXIT_USAGE, '']);
       assert.ok(stderr.includes(message), stderr);
     });
