@@ -207,6 +207,11 @@ never takes a date from the clock.
 means, established practice apart from our own construction, what is not in the
 dates, and the advice to forecast again every week.
 
+The skill saves its files under `.ai/output/roadmap-delivery-forecast/`. In a
+project linked to a toolbox clone, `.ai` belongs to the clone, and every project
+linked to it can read that folder. There the skill asks you which folder of your
+project to use instead.
+
 ## Sentences that never change
 
 The tool prints these three sentences, and the skill copies them word for word:

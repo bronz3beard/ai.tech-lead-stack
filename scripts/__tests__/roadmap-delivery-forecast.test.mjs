@@ -476,6 +476,45 @@ describe('roadmap-delivery-forecast: stories, slices, dates and the report', () 
     assert.ok(phase0 < firstRun, 'alignment comes after the first tool run');
   });
 
+  it('writes a linked project files into the project, not into the shared clone', (t) => {
+    const { project, toolbox, env } = linkedProject(t);
+    fs.writeFileSync(path.join(toolbox, '.ai/.mission-alignment.json'), '{}\n');
+    const scope = '.ai/output/roadmap-delivery-forecast';
+    // The files the step-7 block names are in the clone, shared by every
+    // project linked to it.
+    assert.ok(fs.existsSync(path.join(toolbox, scope, 'items.csv')));
+    const linked = (dir) =>
+      spawnSync('bash', ['-c', 'test -L .ai'], { cwd: dir }).status === 0;
+    assert.ok(linked(project), 'the check does not see the link');
+    assert.ok(!linked(toolbox), 'the check sees a link in the clone');
+
+    // The same block with the folder the user names runs from the project.
+    fs.renameSync(path.join(project, scope), path.join(project, 'forecast'));
+    const command = stepSevenCommand().replaceAll(scope, 'forecast');
+    assert.ok(!command.includes('.ai/output'), 'a path is left in the clone');
+    const run = spawnSync('bash', ['-c', command], {
+      cwd: project,
+      encoding: 'utf8',
+      env,
+    });
+    assert.strictEqual(run.status, 0, run.stdout + run.stderr);
+    holds(
+      skill(),
+      [
+        'Run `test -L .ai` in the project',
+        'every project linked to it shares',
+        'Ask the user which folder of the project the files go in',
+        'wherever this skill writes `.ai/output/roadmap-delivery-forecast/`, also in the step-7 command',
+      ],
+      'where the files go'
+    );
+    holds(
+      flat(read('docs/roadmap-delivery-forecast.md')),
+      ['asks you which folder of your project to use instead'],
+      'the guide'
+    );
+  });
+
   it('has a rule for every point where a tool stops, worded after the tool', (t) => {
     const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-no-repo-'));
     t.after(() => fs.rmSync(empty, { recursive: true, force: true }));
