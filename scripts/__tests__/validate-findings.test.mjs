@@ -18,10 +18,10 @@ const finding = {
   ...{ category: 'injection', severity: 'high', kind: 'mechanical' },
   evidence: 'Raw SQL built from the request body.',
 };
-/** Writes `.ai/output/<dir>/2026-12-13/findings.json` in a temp project. */
+/** Writes `.tls/output/<dir>/2026-12-13/findings.json` in a temp project. */
 function write(dir, findings = [finding]) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'findings-'));
-  const file = path.join(root, '.ai/output', dir, '2026-12-13/findings.json');
+  const file = path.join(root, '.tls/output', dir, '2026-12-13/findings.json');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const generatedAt = '2026-12-13T10:00:00Z';
   const body = { schemaVersion: 1, source: 'security-audit', generatedAt };

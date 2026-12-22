@@ -8,7 +8,7 @@ description: >
   slice, completed and remaining work, evidence freshness, blockers, open human
   decisions, repository state, and whether the work can resume or hand over.
   Read-only.
-cost: ~1500 tokens
+cost: ~1700 tokens
 modes: [read-only, mcp]
 surface: public
 category: Continuity
@@ -50,6 +50,23 @@ never edits code, and never changes ClickUp.
 > source: the record revision, a command's output, a ClickUp task id, or a lane
 > file. Anything you remember from conversation but cannot find in a source is
 > left out or marked "unconfirmed". No estimates.
+
+## Run order
+
+The whole run in short, in order, once this skill is loaded. "The skill" is this
+skill: the sections below set out each step.
+
+1. **Load your own instructions**: Obey this environment's agent instructions,
+   project `AGENTS.md` / `CLAUDE.md`, `.ai/policies` and `.ai/hooks` before
+   reading any record.
+
+2. **Read, don't recall**: Run
+   `npx -y tech-lead-stack@latest continuity status --item <id> --json` in the
+   project repository. Cross-check ClickUp (if connected) and
+   `.dev-team/lanes/*.md` read-only.
+
+3. **Report**: Fill the skill's report template. Every line cites its source. No
+   estimates. Write nothing.
 
 ## 🧠 The Four Pillars (how this skill embodies them)
 

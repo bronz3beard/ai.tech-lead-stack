@@ -253,6 +253,12 @@ These are `dev-team-orchestrator`'s lanes. `dev-team-sub-max` caps L and XL at 2
 lanes, uses `reflexion-loop-sub-max`, and adds a Tech-Lead confirmation gate
 (~60 turns) for XL; `dev-team-sub-pro` and `dev-team-local` stop at M.
 
+At XL, when the task names a roadmap or several features,
+`dev-team-orchestrator` and `dev-team-sub-max` offer the
+`roadmap-delivery-forecast` skill before planning. It is an offer, never a
+requirement: the team carries on when you decline or the skill is not installed.
+See the [roadmap delivery forecast guide](roadmap-delivery-forecast.md).
+
 Three hard rules the orchestrator follows here: idle personas are never spun up
 (an XS task gets exactly one developer, not a full crew standing around); the
 sizing decision and its scores are always printed before any work starts; and a

@@ -8,6 +8,19 @@ import * as os from 'os';
 import { FileStateStore } from '../state-store';
 import { ReflexionStateV2 } from '../schema';
 
+const validState = () => ({
+  version: 2,
+  runId: 'r',
+  brief: 'b',
+  phase: 'INIT',
+  plan: '',
+  critiques: [],
+  revision: 0,
+  usage: { totalTokens: 0, costUsd: 0, perPhase: [] },
+  createdAt: 'd',
+  updatedAt: 'd',
+});
+
 describe('FileStateStore', () => {
   let testDir: string;
 
@@ -121,6 +134,23 @@ describe('FileStateStore', () => {
     expect(loaded?.revision).toBe(2);
     expect(loaded?.critiques.length).toBe(2);
     expect(loaded?.critiques[1].score).toBe(8);
+  });
+
+  // A state file that is there but cannot be used is not "no state found".
+  it.each([
+    [
+      'a limit that is not above 0',
+      JSON.stringify({ ...validState(), params: { maxCostUsd: -1 } }),
+      'is not valid: params.maxCostUsd: ',
+    ],
+    ['text that is not JSON', '{not json', 'is not valid: it is not JSON ('],
+  ])('says what is wrong with %s', async (_, text, why) => {
+    fs.writeFileSync(path.join(testDir, 'state.json'), text);
+    const file = path.join(testDir, 'state.json');
+
+    await expect(new FileStateStore(testDir).load('r')).rejects.toThrow(
+      `The saved state in ${file} ${why}`
+    );
   });
 
   it('returns null if no files exist', async () => {

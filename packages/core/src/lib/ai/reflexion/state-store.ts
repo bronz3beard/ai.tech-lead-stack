@@ -45,13 +45,20 @@ export class FileStateStore implements StateStore {
     const statePath = path.join(this.dir, 'state.json');
     if (fs.existsSync(statePath)) {
       const content = fs.readFileSync(statePath, 'utf-8');
+      // A file that is there but cannot be used is an error that says why,
+      // never "no state found".
+      const notValid = (why: string) =>
+        new Error(`The saved state in ${statePath} is not valid: ${why}`);
+      let parsed: unknown;
       try {
-        const parsed = JSON.parse(content);
-        return ReflexionStateV2Schema.parse(parsed);
+        parsed = JSON.parse(content);
       } catch (err) {
-        console.error(`[FileStateStore] Failed to parse state.json:`, err);
-        return null;
+        throw notValid(`it is not JSON (${(err as Error).message}).`);
       }
+      const state = ReflexionStateV2Schema.safeParse(parsed);
+      if (state.success) return state.data;
+      const [issue] = state.error.issues;
+      throw notValid(`${issue.path.join('.')}: ${issue.message}.`);
     }
 
     // v1 migration: no state.json, but check for plan.md and critique.json

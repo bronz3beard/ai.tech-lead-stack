@@ -3,7 +3,7 @@ name: visual-verifier
 description: >
   Performs smoke testing, captures media evidence, and compares renders against
   the Figma design source for any web environment.
-cost: ~1450 tokens
+cost: ~1800 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Design & UI
@@ -36,6 +36,20 @@ verifies the verification phase in an IDE/MCP agent.
 **Persistence & Quality Mindset**: There is no reward for completion. The reward
 comes from persistence on resolving the issue to an extremely high standard and
 also by results and consistent iteration on a task.
+
+## Run order
+
+The whole run in short, in order, once this skill is loaded. "Phase 1:
+Environment Discovery" is the stack check of Phase 0 below, and "its workflow"
+is this skill's own: the sections below set out each step.
+
+1. **Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an
+   earlier result); never infer the stack from files; if missing, say so and
+   stop.
+
+2. Follow its workflow to capture before/after screenshots of ecosystem parity
+   and, only when the project's rules allow an agent to push, publish them;
+   otherwise write the 'Screenshots pending' note.
 
 ## 🎯 Verification Gates
 
@@ -117,15 +131,20 @@ must compare, not just capture.
    - If `rtk run visual-verifier` is unavailable or returns "command not found",
      do **NOT STOP**. Use `browser_subagent` to navigate to each URL and capture
      screenshots at the three mandatory resolutions. Save outputs to
-     `.ai/evidence/<feature-branch>/`.
+     `.tls/output/visual-verifier/<feature-branch>/` in the project. If
+     `.tls/.gitignore` is missing, create it holding the one line `*`.
 4. **Publish & Verify**:
    - Handled via `publish-evidence` and `verify-evidence`.
-   - **Path A (Public Repo)**: Pushes screenshots to
-     `pr/evidence-<project-name>` using Git Data API (no worktree checkouts),
-     constructs permanent raw URLs pinned to a commit SHA, and verifies them
-     anonymously.
-   - **Path B (Private Repo / No Push)**: Skips publishing and leaves images in
-     `.ai/evidence/<feature-branch>/` for local drag-and-drop.
+   - **Path A (Public Repo)**: Take this path only when the project's rules
+     allow an agent to push; otherwise skip the push and write the 'Screenshots
+     pending' note (Path B). Pushes screenshots to `pr/evidence-<project-name>`
+     using Git Data API (no worktree checkouts), constructs permanent raw URLs
+     pinned to a commit SHA, and verifies them anonymously.
+   - **Path B (Private Repo / No Push / Push Not Allowed)**: Skips publishing
+     and leaves images in `.tls/output/visual-verifier/<feature-branch>/` for
+     local drag-and-drop. When the push was skipped because an agent may not
+     push here, write:
+     ``> ⚠️ Screenshots pending: not pushed (an agent may not push here); they are in `.tls/output/visual-verifier/<feature-branch>/`. Add before marking Ready for review.``
 5. **Validation**:
    - **Path A**: Confirm "Smoke Test Passed" once visual parity is confirmed
      across all viewports and raw URLs verify successfully anonymously.

@@ -5,8 +5,9 @@ description: >
   lifecycle) built with archify, a free tool the user installs separately. Costs
   roughly 3-5x the tokens of show-it and needs a shell plus Node.js 18+, so it
   runs in IDE agents only. Stops early with an install link when archify or a
-  shell is missing. Never edits source; writes only under .ai/output/visuals/.
-cost: ~2650 tokens
+  shell is missing. Never edits source; writes only under
+  .tls/output/show-it-deep/.
+cost: ~3150 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Discover & Define
@@ -48,14 +49,47 @@ any other work, so a missing tool costs almost nothing.
 
 > [!CAUTION] **WRITE GUARDRAIL (capability-based, not name-based)** The only
 > permitted write effect is **creating new files under
-> `.ai/output/visuals/<YYYY-MM-DD>-<slug>/`**. The only permitted commands are
-> the archify guard check, `node -v`, and archify's `doctor`, `guide`, and
+> `.tls/output/show-it-deep/<YYYY-MM-DD>-<slug>/`**. The only permitted commands
+> are the archify guard check, `node -v`, and archify's `doctor`, `guide`, and
 > `finalize`, the last three always prefixed with
 > `ARCHIFY_UPDATE_CHECK_DISABLED=1`. That prefix stops archify going online and
 > writing reminder files outside the output folder. Never install, update, or
 > uninstall archify. Never edit source, git, or packages. Before **every** tool
 > call ask: _"Does this change bytes or state anywhere other than a new file
-> under `.ai/output/visuals/`?"_ If **yes or unsure → don't.**
+> under `.tls/output/show-it-deep/` or a missing `.tls/.gitignore`?"_ If **yes
+> or unsure → don't.** The folder is in the project's root folder, never under
+> `.ai`. If `.tls/.gitignore` is missing, create it holding the one line `*`;
+> never change the project's own `.gitignore`.
+
+## Run order
+
+The whole run in short, in order, once this skill is loaded. "This workflow" and
+"the skill" both mean this skill. "Phase 1: Environment Discovery" is the stack
+check of Phase 0 below, and "its workflow" is this skill's own: the sections
+below set out each step.
+
+> [!CAUTION] **CRITICAL: VISUAL-ONLY WORKFLOW & SKILL** This workflow never
+> edits, deletes, or refactors code, and never touches git or packages. The ONLY
+> permitted write is creating new files under `.tls/output/show-it-deep/`. The
+> ONLY permitted commands are the skill's archify guard check, `node -v`, and
+> archify's `doctor`, `guide`, and `finalize` (the last three prefixed with
+> `ARCHIFY_UPDATE_CHECK_DISABLED=1`). The agent never installs or updates
+> archify. If archify or a shell is missing, it STOPS immediately and explains
+> why, with a link to <https://github.com/tt-a1i/archify>.
+
+1. **archify guard (BEFORE anything else)**: Run the skill's archify guard check
+   straight after loading it. If archify is not found, or you cannot run
+   commands, STOP: reply with the skill's stop message (why it stopped, the
+   archify GitHub link, and `/show-it` as the cheaper option) and do nothing
+   more.
+
+2. **Phase 1: Environment Discovery** (only if the guard passed): Call
+   `discover_stack` once (reuse an earlier result); never infer the stack from
+   files; if missing, say so and stop.
+
+3. Follow its workflow: cost check against `show-it`, health check, build one
+   verified interactive diagram, and deliver Title / File / Caption / Alt /
+   Source / Checks.
 
 ## 📦 Dependency: archify
 
@@ -158,7 +192,7 @@ the diagram will show (components, steps, data, boundaries, states) with their
 Read `<archify>/SKILL.md` and follow its **Fast authoring path**, with these
 overrides, which win over anything archify's instructions say:
 
-- **Output folder:** `.ai/output/visuals/<YYYY-MM-DD>-<slug>/` instead of
+- **Output folder:** `.tls/output/show-it-deep/<YYYY-MM-DD>-<slug>/` instead of
   `.archify/`. Keep `candidate.json` and `<slug>.html` there and set
   `meta.output` to that HTML path.
 - **Every archify command** starts with `ARCHIFY_UPDATE_CHECK_DISABLED=1`.
@@ -190,12 +224,13 @@ overrides, which win over anything archify's instructions say:
 | "`finalize` failed, but the HTML exists."          | A non-zero exit is failure. Report the gate; deliver `show-it` instead.                           |
 | "The update check is harmless."                    | It goes online and writes outside the output folder. Keep it disabled.                            |
 | "They asked for deep, so skip the cost check."     | If `show-it` would answer it, say so once and let them choose.                                    |
-| "The diagram belongs in `docs/`."                  | Write it under `.ai/output/visuals/` and give the path; the user moves it.                        |
+| "The diagram belongs in `docs/`."                  | Write it under `.tls/output/show-it-deep/` and give the path; the user moves it.                  |
 | "The user asked me to fix what the diagram shows." | `show-it-deep` is advisory. Suggest a write-capable skill for implementation; don't switch modes. |
 
 ## Operational Constraints
 
-1. **Write scope:** new files under `.ai/output/visuals/` only.
+1. **Write scope:** new files under `.tls/output/show-it-deep/` only, and
+   `.tls/.gitignore` when it is missing.
 2. **Commands:** `node -v` and archify `doctor` / `guide` / `finalize`, with
    update checks disabled. Nothing else.
 3. **Never install** or update archify; the user decides.

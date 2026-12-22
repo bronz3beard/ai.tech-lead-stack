@@ -294,6 +294,27 @@ export class FileSystemService implements CodeProvider {
   }
 
   /**
+   * Reads a maintainer skill (`.ai/maintainer/skills`) by its exact name. Only
+   * a clone of the toolbox has that folder; it is never listed or shipped.
+   */
+  async readMaintainerSkill(
+    safeName: string
+  ): Promise<{ content: string; path: string } | null> {
+    const fullPath = path.join(
+      this.repoRoot,
+      '.ai',
+      'maintainer',
+      'skills',
+      `${safeName}.md`
+    );
+    try {
+      return { content: await fs.readFile(fullPath, 'utf-8'), path: fullPath };
+    } catch {
+      return null;
+    }
+  }
+
+  /**
    * Reads a specific policy file content. Uses a cache.
    */
   async readPolicy(name: string): Promise<string | null> {

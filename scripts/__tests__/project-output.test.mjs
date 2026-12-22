@@ -1,0 +1,66 @@
+// Skills and tools write their files under `<project>/.tls/output/<skill>/`,
+// never under `.ai`, which a linked project shares with every project linked
+// to the same toolbox clone. Git ignores `.tls/` through its own
+// `.tls/.gitignore`.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const root = new URL('../../', import.meta.url);
+const read = (rel) => fs.readFileSync(new URL(rel, root), 'utf8');
+// Markdown wraps lines and quotes them with `>`: compare the words only.
+const flat = (text) => text.replace(/\s*\n[\s>]*/g, ' ');
+const IGNORE =
+  'If `.tls/.gitignore` is missing, create it holding the one line `*`';
+// The skills whose agent writes the files itself, so the skill tells it about
+// the ignore file.
+const WRITERS = ['show-it', 'show-it-deep'];
+
+for (const skill of WRITERS)
+  test(`${skill} writes under .tls/output/${skill}/ only, with its ignore file`, () => {
+    for (const file of [
+      `.ai/skills/${skill}.md`,
+      `.agents/workflows/${skill}.md`,
+    ]) {
+      const text = read(file);
+      assert.ok(!text.includes('.ai/output'), `${file} names .ai/output`);
+      assert.ok(text.includes(`.tls/output/${skill}/`), `${file}: no folder`);
+    }
+    assert.ok(
+      flat(read(`.ai/skills/${skill}.md`)).includes(IGNORE),
+      `${skill}: no ignore file`
+    );
+  });
+
+// Skills whose tool makes the ignore file: their write scope names it too.
+for (const skill of ['ai-impact-baseline', 'eval-harness'])
+  test(`${skill} names the ignore file in its write scope`, () => {
+    const text = flat(read(`.ai/skills/${skill}.md`));
+    assert.ok(
+      text.includes('and `.tls/.gitignore` when it is missing'),
+      `${skill}: the write scope does not name .tls/.gitignore`
+    );
+  });
+
+// Every other place that names an output folder: none is under `.ai/output`
+// or `.ai/evidence`. `docs/web-app.md` is the web app's (recorded for its own
+// plan); tests may name the old folders to check they are gone.
+const SCANNED = ['.ai', '.agents', 'docs', 'scripts', 'packages/core'];
+const OLD = ['.ai/output', '.ai/evidence'];
+const SKIPPED = /(^|\/)(__tests__|node_modules)\/|^docs\/web-app\.md$/;
+const files = (dir) =>
+  fs
+    .readdirSync(new URL(dir, root), { withFileTypes: true })
+    .flatMap((entry) => {
+      const rel = `${dir}/${entry.name}`;
+      if (entry.isSymbolicLink()) return [];
+      if (entry.isDirectory()) return files(rel);
+      return /\.(md|mjs|ts|json|sh)$/.test(entry.name) ? [rel] : [];
+    });
+
+test('no skill, launcher, doc or script names an output folder under .ai', () => {
+  const named = [...SCANNED.flatMap(files), 'README.md', 'ONBOARDING.md']
+    .filter((file) => !SKIPPED.test(file))
+    .filter((file) => OLD.some((old) => read(file).includes(old)));
+  assert.deepEqual(named, []);
+});

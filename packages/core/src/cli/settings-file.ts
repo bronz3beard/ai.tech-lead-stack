@@ -1,8 +1,12 @@
 /**
  * ~/.tech-lead-stack/.env: the one settings file for npx installs. The MCP
  * server reads it (mcp-server/config.ts); init creates it and fills in the
- * answers people give. Pure text in, text out, so it is easy to test.
+ * answers people give. Pure text in, text out, so it is easy to test, apart
+ * from `folderIsFile`, which looks at the disk.
  */
+import fs from 'node:fs';
+import path from 'node:path';
+
 import { z } from 'zod';
 
 import { resolveEventsUrl } from '../mcp-server/event-client.js';
@@ -20,6 +24,21 @@ export const SETTINGS_TEMPLATE = `# Tech-Lead Stack settings. Every editor on th
 # ANTHROPIC_API_KEY=""
 # GEMINI_API_KEY=""
 `;
+
+/**
+ * The folder of `settingsFile` when a file is in its place, else null. Nothing
+ * can be kept in it then: init, doctor and uninstall stop or say so.
+ */
+export function folderIsFile(settingsFile: string): string | null {
+  const folder = path.dirname(settingsFile);
+  return fs.existsSync(folder) && !fs.statSync(folder).isDirectory()
+    ? folder
+    : null;
+}
+
+/** What init and uninstall say on stderr, before they stop, in that case. */
+export const folderIsFileSaid = (folder: string, command: string) =>
+  `${folder} is a file, not a folder. The toolbox keeps your settings file and install record in that folder: move or rename that file, then run ${command} again.`;
 
 /** The questions init asks, in order. Every one is optional. */
 export const SETTING_QUESTIONS = [

@@ -1,0 +1,207 @@
+// A skill is one procedure: "Step 2", "Phase 1" or "Gate 3" must name one
+// heading only, or an instruction such as "do not proceed to Step 2" can be
+// read two ways.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { repoFiles, root } from '../lib/text-guard.mjs';
+
+const LABEL = /^#+ \**((?:Step|Phase|Gate) [\w.]+?)[:.]?\**(?= |$)/gm;
+
+const HEADING = /^(#+) (?:\**(\d+)\.)?/gm;
+
+/** The labels that more than one heading of a skill carries. */
+function repeated(text) {
+  const prose = text.replace(/^```[\s\S]*?^```/gm, '');
+  const labels = [...prose.matchAll(LABEL)].map(([, label]) => label);
+  // A plain number ("### 2.") counts under its parent heading only.
+  let parent = 0;
+  for (const [, { length: depth }, number] of prose.matchAll(HEADING)) {
+    if (!number) parent += 1;
+    else labels.push(`${'#'.repeat(depth)} ${number}. (section ${parent})`);
+  }
+  return [...new Set(labels.filter((label, i) => labels.indexOf(label) < i))];
+}
+
+test('a repeated label is found however the heading is written', () => {
+  assert.deepEqual(repeated('### Step 1\n\n### Step 1\n'), ['Step 1']);
+  assert.deepEqual(repeated('### **Step 1:** A\n\n## Step 1. B\n'), ['Step 1']);
+  assert.deepEqual(repeated('### Gate 2: A\n\n### Gate 2: B\n'), ['Gate 2']);
+  assert.deepEqual(repeated('## Phase 0B: A\n\n## Phase 0: B\n'), []);
+  assert.deepEqual(repeated('## A\n\n### 2. B\n\n### 2. C\n'), [
+    '### 2. (section 1)',
+  ]);
+  assert.deepEqual(repeated('## A\n\n### 1. B\n\n## C\n\n### 1. D\n'), []);
+  assert.deepEqual(repeated('## Step 1: A\n\n```md\n## Step 1: B\n```\n'), []);
+});
+
+test('no skill numbers two headings alike', () => {
+  const problems = [];
+  for (const file of repoFiles([
+    '.ai/skills',
+    '.ai/pm-skills',
+    '.ai/hr-skills',
+    '.ai/maintainer/skills',
+  ])) {
+    for (const label of repeated(
+      fs.readFileSync(path.join(root, file), 'utf8')
+    ))
+      problems.push(`skill-steps: ${file} has two headings "${label}"`);
+  }
+  assert.equal(problems.length, 0, `\n${problems.join('\n')}`);
+});
+
+test('mission-control stops when the environment check fails', () => {
+  const skill = fs
+    .readFileSync(path.join(root, '.ai/skills/mission-control.md'), 'utf8')
+    .replace(/\s+/g, ' ');
+  for (const rule of [
+    '- **Negative (ABORT):** Missing `.env` variables or auth failures.',
+    '- **Action:** Immediately halt processes and print the exact bash command the user needs to run to fix it.',
+  ])
+    assert.ok(skill.includes(rule), `mission-control lacks the rule "${rule}"`);
+});
+
+// One rule for an unpushed branch, in every part of the skill.
+test('pr-automator has one rule for a branch that is not on the remote', () => {
+  const skill = fs
+    .readFileSync(path.join(root, '.ai/skills/pr-automator.md'), 'utf8')
+    .replace(/\s+/g, ' ');
+  const rule =
+    "push it only when the project's rules allow an agent to push; otherwise stop, ask the user to push it, then continue";
+  assert.ok(skill.includes(rule), `pr-automator lacks the rule "${rule}"`);
+  for (const old of [
+    'push it automatically',
+    'Do not treat an unpushed branch as a hard stop',
+    'You must not push it for them',
+    'You cannot push code',
+    '"Push the branch so the PR works." **Never.**',
+    'asking the user to run `git push` or `gh pr create` is a FAILURE',
+  ])
+    assert.ok(!skill.includes(old), `pr-automator still says "${old}"`);
+});
+
+// The evidence-branch push is a push by an agent too: same rule, four places.
+test('pr-automator pushes screenshots only when an agent may push', () => {
+  const skill = fs
+    .readFileSync(path.join(root, '.ai/skills/pr-automator.md'), 'utf8')
+    .replace(/\s+/g, ' ');
+  // The screenshots are still captured: only the push is skipped.
+  const clause =
+    "only when the project's rules allow an agent to push; otherwise skip the push and write the 'Screenshots pending' note";
+  const places = skill.split(clause).length - 1;
+  assert.strictEqual(places, 4, `the evidence clause is in ${places} places`);
+  assert.ok(
+    skill.includes(
+      'Screenshots pending: not pushed (an agent may not push here); they are in `.tls/output/visual-verifier/<feature-branch>/`. Add before marking Ready for review.'
+    ),
+    'the note of pr-automator is not the note of visual-verifier'
+  );
+  for (const old of [
+    'evidencePush',
+    'Step D',
+    'skip the capture',
+    'capture skipped',
+  ])
+    assert.ok(!skill.includes(old), `pr-automator still says "${old}"`);
+  assert.ok(
+    skill.includes(
+      'no `git add`, no `git commit` and no push on the evidence branch'
+    ),
+    'pr-automator does not forbid staging on the evidence branch'
+  );
+});
+
+// visual-verifier pushes to the same evidence branch: the same condition.
+test('visual-verifier pushes screenshots only when an agent may push', () => {
+  const skill = fs
+    .readFileSync(path.join(root, '.ai/skills/visual-verifier.md'), 'utf8')
+    .replace(/\s+/g, ' ');
+  const clause =
+    "only when the project's rules allow an agent to push; otherwise skip the push and write the 'Screenshots pending' note";
+  assert.ok(skill.includes(clause), `visual-verifier lacks "${clause}"`);
+  assert.ok(
+    skill.includes('**Path B (Private Repo / No Push / Push Not Allowed)**'),
+    'Path B does not cover a project where an agent may not push'
+  );
+  // Its first steps and its launcher say the same, and the note says that the
+  // screenshots exist and where.
+  const step =
+    "Follow its workflow to capture before/after screenshots of ecosystem parity and, only when the project's rules allow an agent to push, publish them; otherwise write the 'Screenshots pending' note.";
+  const launcher = fs
+    .readFileSync(
+      path.join(root, '.agents/workflows/verify-changes.md'),
+      'utf8'
+    )
+    .replace(/\s+/g, ' ');
+  for (const [name, text] of [
+    ['visual-verifier', skill],
+    ['verify-changes', launcher],
+  ]) {
+    assert.ok(text.includes(step), `${name} lacks "${step}"`);
+    assert.ok(!text.includes('upload evidence'), `${name} uploads always`);
+  }
+  assert.ok(
+    skill.includes(
+      'Screenshots pending: not pushed (an agent may not push here); they are in `.tls/output/visual-verifier/<feature-branch>/`. Add before marking Ready for review.'
+    ),
+    'the note of visual-verifier says the capture was skipped'
+  );
+});
+
+// The launcher passes runCodeReview: a step of the skill must act on it.
+test('pr-automator runs the code review when runCodeReview is set', () => {
+  const skill = fs
+    .readFileSync(path.join(root, '.ai/skills/pr-automator.md'), 'utf8')
+    .replace(/\s+/g, ' ');
+  const step =
+    'When `runCodeReview` is `true`: load `code-review-checklist` with `get_skills` (its four fields) and run it on the branch before the PR is created.';
+  const places = skill.split(step).length - 1;
+  assert.strictEqual(places, 2, `the code review step is in ${places} places`);
+  assert.ok(
+    !skill.includes('No step of this skill acts on it yet'),
+    'pr-automator still says that runCodeReview does nothing'
+  );
+  assert.match(skill, /suggests: \[[^\]]*code-review-checklist/);
+});
+
+// Asking after a failed review gate is a stop too: one list names every stop.
+test('pr-automator has one list of hard stops, with the review stop', () => {
+  const skill = fs
+    .readFileSync(path.join(root, '.ai/skills/pr-automator.md'), 'utf8')
+    .replace(/\s+/g, ' ');
+  const headings = skill.match(/## 🛑 Hard stops/gi) ?? [];
+  assert.strictEqual(headings.length, 1, 'pr-automator has two stop lists');
+  const stops = skill.split('## 🛑 Hard stops')[1].split('Nothing else')[0];
+  assert.ok(
+    stops.includes(
+      '4. **`runCodeReview` is `true` and a gate of `code-review-checklist` failed.** Show the findings and ask whether to create the draft PR, then act on the answer.'
+    ),
+    stops
+  );
+  assert.ok(skill.includes('are the four items in [Hard stops]'));
+});
+
+// Auditors only review and report: code-review never makes
+// a branch, a commit or a pull request, so pr-automator needs no override.
+test('code-review only reports, in the skill and its launcher', () => {
+  const step =
+    '**Report only.** List the findings. Never stage, commit, push or open a pull request.';
+  for (const file of [
+    '.ai/skills/code-review-checklist.md',
+    '.agents/workflows/code-review.md',
+  ]) {
+    const text = fs
+      .readFileSync(path.join(root, file), 'utf8')
+      .replace(/\s+/g, ' ');
+    assert.ok(text.includes(step), `${file} lacks "${step}"`);
+    for (const old of ['MANDATORY FOR AUDITORS', 'audit/<original-branch>'])
+      assert.ok(!text.includes(old), `${file} still says "${old}"`);
+  }
+  const automator = fs.readFileSync(
+    path.join(root, '.ai/skills/pr-automator.md'),
+    'utf8'
+  );
+  assert.ok(!automator.includes('no PR of its own'), 'the override is left');
+});

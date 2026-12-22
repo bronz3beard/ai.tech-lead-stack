@@ -15,8 +15,9 @@ const TERMS = {
   gilly: /gilly/i,
   bronz3beard: /bronz3beard/i,
   // `/Users/<you>` is a placeholder, not a real home folder. So is
-  // `/Users/you`, but only before a slash, a space, a quote or a line end.
-  '/Users/': /\/Users\/(?!you(?=[/\s"'`]|$)|<you>)/m,
+  // `/Users/you`, but only before a slash, a space, a quote, a line end, or
+  // marks from `.,;:)` that end the path (a space, quote or line end follows).
+  '/Users/': /\/Users\/(?!you(?=[/\s"'`]|[.,;:)]+(?:[\s"'`]|$)|$)|<you>)/m,
   'model: "Gemini"': /\bmodel: ["']gemini["']/i,
 };
 
@@ -25,6 +26,10 @@ test('a name, a home folder or a fixed vendor is caught however it is written', 
     'Gilly',
     'BRONZ3BEARD',
     '/Users/you-know-who',
+    '/Users/your-name',
+    '/Users/you.name',
+    '/Users/you.-x',
+    '/Users/you..x',
     "model: 'Gemini'",
     'model: "gemini"',
   ])
@@ -37,6 +42,9 @@ test('a name, a home folder or a fixed vendor is caught however it is written', 
     '/Users/you/project',
     'cd /Users/you',
     '"/Users/you"',
+    'Run it from /Users/you.',
+    'in /Users/you, then',
+    '(or /Users/you); next /Users/you: done',
     '/Users/<you>/project',
     "auditModel: 'gemini'",
   ])

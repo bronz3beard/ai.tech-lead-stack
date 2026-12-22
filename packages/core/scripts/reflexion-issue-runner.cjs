@@ -1,5 +1,8 @@
 /**
- * scripts/reflexion-issue-runner.js
+ * scripts/reflexion-issue-runner.cjs
+ *
+ * A .cjs file: this package is "type": "module", and the workflow starts this
+ * file with plain `node`, which would read a .js file here as an ES module.
  *
  * Entry point for the GitHub action runner.
  * Communicates ONLY through issue comments and workflow artifacts. Never pushes to the repo.
@@ -7,15 +10,17 @@
 
 const fs = require('fs');
 const path = require('path');
-const { spawnSync } = require('child_process');
+const { spawn } = require('child_process');
 const yaml = require('js-yaml');
 const {
+  ERROR_MARK,
   extractRunIdMarker,
   extractProcessedCommentIdMarker,
   extractYamlBlock,
+  failureComment,
   formatRunnerComment,
   validateAnswers,
-} = require('./reflexion-issue-runner-utils.js');
+} = require('./reflexion-issue-runner-utils.cjs');
 
 const RUN_ID = process.env.GITHUB_RUN_ID;
 const EVENT_PATH = process.env.GITHUB_EVENT_PATH;
@@ -23,6 +28,8 @@ const TOKEN = process.env.GITHUB_TOKEN;
 const WORKSPACE = process.env.GITHUB_WORKSPACE || process.cwd();
 
 const OUT_DIR = path.join(WORKSPACE, '.reflexion-out');
+const START_AGAIN =
+  'To start again: remove the `reflexion:run` label from this issue and add it again, or run the workflow from the Actions tab.';
 
 async function main() {
   if (!EVENT_PATH || !fs.existsSync(EVENT_PATH)) {
@@ -44,9 +51,86 @@ async function main() {
     }
   } catch (err) {
     console.error('Runner error:', err);
-    await postDiagnosticComment(eventPayload, err.message);
+    // The run fails with the reason above in the log, comment or no comment.
+    try {
+      await postDiagnosticComment(eventPayload, err.message);
+    } catch (postErr) {
+      console.error(`The comment could not be posted: ${postErr.message}`);
+    }
     process.exit(1);
   }
+}
+
+/**
+ * Runs the reflexion command. Its stderr goes to the log as it comes and its
+ * end is kept, so a run that is refused or stopped is reported on the issue
+ * with its reason.
+ */
+async function runLoop(issueNumber, args) {
+  const maxCostUsd = process.env.REFLEXION_MAX_COST_USD || '3';
+  const result = await new Promise((resolve, reject) => {
+    const child = spawn('npx', ['tsx', 'scripts/reflexion-loop.ts', ...args], {
+      stdio: ['inherit', 'inherit', 'pipe'],
+      env: {
+        ...process.env,
+        REFLEXION_MAX_COST_USD: maxCostUsd,
+        // The command then says what holds here: the limit cannot be removed.
+        REFLEXION_COST_LIMIT_FROM: 'runner',
+      },
+    });
+    let stderr = '';
+    child.stderr.on('data', (chunk) => {
+      process.stderr.write(chunk);
+      stderr = (stderr + chunk).slice(-100000);
+    });
+    child.on('error', reject);
+    child.on('close', (status) => resolve({ status, stderr }));
+  });
+  if (result.status === 0 || result.status === 2) return;
+
+  // The saved state is read only when the command gave no reason of its own
+  // (a stop at a limit, or no reason at all), and never replaces one.
+  let stopReason;
+  if (result.status === 3 || !result.stderr.includes(ERROR_MARK)) {
+    try {
+      stopReason = readState()?.stopReason;
+    } catch (err) {
+      console.error(`The saved state could not be read: ${err.message}`);
+    }
+  }
+  // A stop the user asked for is a normal end: the status comment says so.
+  if (result.status === 3 && stopReason === 'user-stop') return;
+  const server = process.env.GITHUB_SERVER_URL;
+  const repo = process.env.GITHUB_REPOSITORY;
+  throw new Error(
+    failureComment({
+      status: result.status,
+      stderr: result.stderr,
+      stopReason,
+      maxCostUsd,
+      issueNumber,
+      env: process.env,
+      logUrl: server && `${server}/${repo}/actions/runs/${RUN_ID}`,
+    })
+  );
+}
+
+/** The saved state of the run in OUT_DIR, or null when there is none. */
+function readState() {
+  if (!fs.existsSync(OUT_DIR)) return null;
+  const stateFiles = fs
+    .readdirSync(OUT_DIR)
+    .filter(
+      (f) =>
+        f.endsWith('.json') &&
+        !f.endsWith('-answers.json') &&
+        !f.endsWith('-critique.json') &&
+        f !== 'eval.json'
+    );
+  if (stateFiles.length === 0) return null;
+  return JSON.parse(
+    fs.readFileSync(path.join(OUT_DIR, stateFiles[0]), 'utf-8')
+  );
 }
 
 async function handleDispatchPath(payload) {
@@ -84,7 +168,6 @@ async function handleStartPath(payload) {
   console.log(`Starting loop for issue #${issue.number}`);
 
   const maxRevisions = process.env.REFLEXION_MAX_REVISIONS || '3';
-  const maxCostUsd = process.env.REFLEXION_MAX_COST_USD || '3';
 
   const turnCount = await countTurns(issue.number);
   if (turnCount >= 10) {
@@ -97,10 +180,7 @@ async function handleStartPath(payload) {
   fs.writeFileSync(briefFile, brief, 'utf-8');
 
   console.log('Invoking reflexion-loop.ts for start...');
-  const cmd = 'npx';
-  const args = [
-    'tsx',
-    'scripts/reflexion-loop.ts',
+  await runLoop(issue.number, [
     '--brief-file',
     briefFile,
     '--repo',
@@ -109,16 +189,7 @@ async function handleStartPath(payload) {
     maxRevisions,
     '--out',
     OUT_DIR,
-  ];
-
-  const result = spawnSync(cmd, args, {
-    stdio: 'inherit',
-    env: { ...process.env, REFLEXION_MAX_COST_USD: maxCostUsd },
-  });
-
-  if (result.status !== 0 && result.status !== 2) {
-    throw new Error(`Reflexion script failed with status ${result.status}`);
-  }
+  ]);
 
   await postResultComment(issue.number, null);
 }
@@ -304,7 +375,7 @@ async function handleResumePath(payload) {
   }
 
   if (!prevRunId) {
-    const msg = `### 🚨 Prior State Not Found\n\nThe prior reflexion state could not be found. The artifact may have expired after the 7-day retention period, or the previous runs failed to produce a valid state.\n\nPlease start a fresh run by closing/reopening the issue, or triggering a new run manually.`;
+    const msg = `### 🚨 Prior State Not Found\n\nThe prior reflexion state could not be found. The artifact may have expired after the 7-day retention period, or the previous runs failed to produce a valid state.\n\n${START_AGAIN}`;
     await createIssueComment(issue.number, msg);
     process.exit(1);
   }
@@ -314,7 +385,7 @@ async function handleResumePath(payload) {
   try {
     await downloadArtifact(prevRunId, artifactName, TOKEN);
   } catch (err) {
-    const msg = `### 🚨 Failed to Download Prior State\n\nFailed to download prior state artifact for run ID \`${prevRunId}\`: ${err.message}\n\nPlease try starting a fresh run by closing and reopening this issue.`;
+    const msg = `### 🚨 Failed to Download Prior State\n\nFailed to download prior state artifact for run ID \`${prevRunId}\`: ${err.message}\n\n${START_AGAIN}`;
     await createIssueComment(issue.number, msg);
     process.exit(1);
   }
@@ -400,45 +471,16 @@ async function handleResumePath(payload) {
   );
 
   console.log('Invoking reflexion-loop.ts for resume...');
-  const maxCostUsd = process.env.REFLEXION_MAX_COST_USD || '3';
-  const cmd = 'npx';
-  const args = [
-    'tsx',
-    'scripts/reflexion-loop.ts',
-    '--resume',
-    OUT_DIR,
-    '--answers',
-    answersFile,
-  ];
-
-  const result = spawnSync(cmd, args, {
-    stdio: 'inherit',
-    env: { ...process.env, REFLEXION_MAX_COST_USD: maxCostUsd },
-  });
-
-  if (result.status !== 0 && result.status !== 2) {
-    throw new Error(`Reflexion script failed with status ${result.status}`);
-  }
+  await runLoop(issue.number, ['--resume', OUT_DIR, '--answers', answersFile]);
 
   await postResultComment(issue.number, comment.id);
 }
 
 async function postResultComment(issueNumber, triggeringCommentId) {
-  const stateFiles = fs
-    .readdirSync(OUT_DIR)
-    .filter(
-      (f) =>
-        f.endsWith('.json') &&
-        !f.endsWith('-answers.json') &&
-        !f.endsWith('-critique.json') &&
-        f !== 'eval.json'
-    );
-  if (stateFiles.length === 0) {
+  const state = readState();
+  if (!state) {
     throw new Error('No state file generated.');
   }
-
-  const statePath = path.join(OUT_DIR, stateFiles[0]);
-  const state = JSON.parse(fs.readFileSync(statePath, 'utf-8'));
 
   let scoreTable = '| Rev | Score |\n|---|---|\n';
   if (state.critiques) {
@@ -447,6 +489,8 @@ async function postResultComment(issueNumber, triggeringCommentId) {
     });
   }
 
+  // A run the user stopped has no open questions, whatever the state holds.
+  const stoppedByUser = state.stopReason === 'user-stop';
   let verdict = 'stop';
   if (state.stopReason === 'passed') verdict = 'approve';
   else if (
@@ -454,12 +498,14 @@ async function postResultComment(issueNumber, triggeringCommentId) {
     state.stopReason === 'budget-exceeded'
   )
     verdict = state.stopReason;
+  else if (stoppedByUser)
+    verdict = `stopped, as your answer asked (\`directive: stop\`). ${START_AGAIN}`;
   else if (state.interview) verdict = state.interview.recommendation;
 
   let interviewQuestions = null;
   let answersTemplate = null;
 
-  if (state.interview && state.interview.questions) {
+  if (!stoppedByUser && state.interview && state.interview.questions) {
     interviewQuestions = state.interview.questions
       .map((q) => `**${q.id}**: ${q.question}\n*Why: ${q.why}*`)
       .join('\n\n');

@@ -10,7 +10,7 @@ modes:
 
 > [!CAUTION] **READ-ONLY ON THE REPOSITORY**
 > This workflow never edits, deletes or refactors code, and never changes git state (no fetch, pull, checkout or push).
-> The ONLY permitted writes are the collector's outputs under `.ai/output/ai-impact/`.
+> The ONLY permitted writes are the collector's outputs under `.tls/output/ai-impact-baseline/`.
 > The ONLY permitted commands are the collector (`ai-impact-baseline`), read-only `git` and `gh api` reads.
 
 **CRITICAL: PHASE 0 - SKILL ACQUISITION IS NON-NEGOTIABLE.**

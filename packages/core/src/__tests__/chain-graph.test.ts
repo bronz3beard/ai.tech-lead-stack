@@ -60,6 +60,13 @@ function flow(type: string) {
   return found && { emittedBy: found.emittedBy, consumedBy: found.consumedBy };
 }
 
+const FORECAST = 'roadmap-delivery-forecast';
+const XL_OFFER =
+  `**Roadmap offer (XL only):** when the task names a roadmap or several ` +
+  `features, offer \`${FORECAST}\` before planning, when \`list_skills\` ` +
+  `shows it. It is an offer, never a requirement: carry on when the user ` +
+  `declines or the skill is not listed.`;
+
 describe('chain graph', () => {
   it('solutioning-facilitator: emits the story as a spec', () => {
     expect(node('solutioning-facilitator').emits).toEqual(['spec']);
@@ -86,6 +93,22 @@ describe('chain graph', () => {
     });
   });
 
+  describe.each(['dev-team-orchestrator', 'dev-team-sub-max'])(
+    '%s:',
+    (name) => {
+      it('offers the roadmap forecast at XL, and never requires it', () => {
+        const to = (type: string) =>
+          graph.edges
+            .filter((e) => e.from === name && e.type === type)
+            .map((e) => e.to);
+        expect(to('suggests')).toContain(FORECAST);
+        expect(to('requires')).not.toContain(FORECAST);
+        const text = fs.readFileSync(skillFile(name), 'utf-8');
+        expect(text.replace(/\s+/g, ' ')).toContain(XL_OFFER);
+      });
+    }
+  );
+
   describe.each(BUILDERS)('%s:', (name) => {
     it('consumes a plan and emits a diff', () => {
       expect(node(name).consumes).toEqual(['plan']);
@@ -106,6 +129,25 @@ describe('chain graph', () => {
       const text = fs.readFileSync(skillFile(name), 'utf-8');
       for (const audit of AUDITS) expect(text).toContain(`\`${audit}\``);
     });
+  });
+
+  it('the audits keep the performance checks of verification-auditor', () => {
+    const audits = AUDITS.map((a) => fs.readFileSync(skillFile(a), 'utf-8'));
+    for (const check of [
+      'Optimized loops',
+      'Zero unnecessary overhead',
+      'N+1 queries',
+      'memory leaks',
+      'inefficient data transformations',
+    ])
+      expect(audits.join('\n')).toContain(check);
+  });
+
+  it('dev-team-orchestrator: only qa runs accessibility-auditor', () => {
+    const text = fs.readFileSync(skillFile('dev-team-orchestrator'), 'utf-8');
+    const reviewer = text.match(/- \*\*reviewer:\*\*[\s\S]*?(?=\n- \*\*qa:)/);
+    expect(reviewer?.[0]).toContain('`security-audit`');
+    expect(reviewer?.[0]).not.toContain('accessibility-auditor');
   });
 
   describe('artifact flow:', () => {

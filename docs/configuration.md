@@ -17,12 +17,44 @@ routing).
   model, never supply a key and never redirect the call. A missing key shows "No
   <vendor> API key saved. Add yours in Settings."
 - **Local runs** (the MCP server, the CLI and the scripts) use only your local
-  `.env` and never read the database, so the settings saved in the web app do
+  settings and never read the database, so the settings saved in the web app do
   not apply to them. `MODEL_*` variables (and their legacy names
   `REFLEXION_CREATOR_MODEL`, `REQUIREMENTS_DEVELOPMENT_MODEL`,
   `REFLEXION_CRITIC_MODEL`, `CODE_AUDIT_MODEL`, `REFLEXION_ADJUDICATOR_MODEL`)
   choose the models, else `System Default`, and the `*_API_KEY` variables supply
-  the keys.
+  the keys. The MCP server and the reflexion command read them from three
+  places, and the first place that names a setting wins: the environment they
+  are started in (for the server, the `env` block of its entry in your editor's
+  MCP settings), then the `.env` of the toolbox folder, then
+  `~/.tech-lead-stack/.env`. The environment always wins: a file never replaces
+  a setting that is there, also not one set to an empty value, and
+  `DOTENV_OVERRIDE` and `DOTENV_CONFIG_OVERRIDE` are not read. In the GitHub
+  issue runner the command reads the workflow's settings only. The toolbox
+  folder is the clone the program runs from, or the folder
+  `TECH_LEAD_STACK_ROOT` names in the environment by its full path; never the
+  folder you start it in, and never `REPO_ROOT`. A relative
+  `TECH_LEAD_STACK_ROOT`, or one with no folder at that path, is ignored, and
+  the program says so once on stderr. An empty one counts as not set. A toolbox
+  installed as a package in a project's `node_modules` has no toolbox folder.
+  Your project's `.env` belongs to your app and is never read as settings, even
+  in a project linked with `install.sh --link`. When no toolbox folder is found,
+  the program says so once on stderr and reads only the environment and
+  `~/.tech-lead-stack/.env`.
+- **Any other vendor, local runs only.** For a vendor with an OpenAI-compatible
+  API, write the model as `vendor/model`, for example
+  `MODEL_PLANNER="mistral/mistral-large-latest"`. The vendor name in capitals
+  starts two settings, read from those same places: `MISTRAL_BASE_URL` (the
+  vendor's API address) and `MISTRAL_API_KEY`. A `-` in the name becomes `_`.
+  The web app does not accept these ids. The vendor name starts with a letter
+  and holds only letters, digits and `-`. The names `anthropic`, `openai`,
+  `google`, `gemini`, `jules`, `local`, `claude`, `gpt`, `chatgpt` and `o1` to
+  `o9` are taken, in any letter case: the run stops and tells you to write the
+  full model id with no prefix (`claude-sonnet-5-5`, not
+  `anthropic/claude-sonnet-5-5` or `claude/claude-sonnet-5-5`). `models` is not
+  a vendor name either: `models/gemini-...` stays a Google id. Any other valid
+  name before the `/` is the vendor, even one that starts like a known model
+  family: `omniroute/llama-3` goes to `OMNIROUTE_BASE_URL`, not to OpenAI. An id
+  with a `/` and a name that is not valid (`claude_proxy/x`) is refused.
 
 ## Local Execution Tier
 
@@ -61,13 +93,13 @@ machine, and no API key or subscription is needed.
 
 ### What each setting means
 
-| Setting                       | What to put                                                                                                                                                                                                                                                                                                                                                                                  |
-| :---------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `LOCAL_MODEL_ENDPOINT`        | The server's OpenAI-compatible address, ending in `/v1`. Ollama: `http://localhost:11434/v1`. LM Studio: `http://localhost:1234/v1`.                                                                                                                                                                                                                                                         |
-| `LOCAL_MODEL_NAME`            | The model's exact name, tag included, as the server lists it (`ollama list`). It must match character for character: a name starting with `gpt`, `claude` or `gemini` that does not match is sent to that company's cloud API instead.                                                                                                                                                       |
-| `LOCAL_MODEL_CLASS`           | Optional. `small` (under 10B parameters, e.g. `qwen2.5-coder:7b`), `mid` (10B to 35B, e.g. `qwen2.5-coder:32b`) or `large` (over 35B, e.g. `gpt-oss:120b`, `llama3.1:70b`). Any other value, such as `medium`, is an error from `plan_pipeline`.                                                                                                                                             |
-| `LOCAL_SKILL_CLASS_OVERRIDES` | Optional. Your own floor for chosen skills, as `skill=class` pairs: `pr-automator=small,planning-expert=mid`. It replaces the shipped `minModelClass` on this machine only, and does nothing while `LOCAL_MODEL_CLASS` is unset. A mistake is an error from `plan_pipeline`. See [Which skills fit your local model](local-model-fit.md#change-it-for-you-only-local_skill_class_overrides). |
-| `REFLEXION_MAX_WALLCLOCK_MS`  | Optional. Time limit in milliseconds for one local reflexion run. No limit when unset.                                                                                                                                                                                                                                                                                                       |
+| Setting                       | What to put                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| :---------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LOCAL_MODEL_ENDPOINT`        | The server's OpenAI-compatible address, ending in `/v1`. Ollama: `http://localhost:11434/v1`. LM Studio: `http://localhost:1234/v1`.                                                                                                                                                                                                                                                                                                                                             |
+| `LOCAL_MODEL_NAME`            | The model's exact name, tag included, as the server lists it (`ollama list`). It must match character for character: a name starting with `gpt`, `claude` or `gemini` that does not match is sent to that company's cloud API instead, and one with a `/` in it that does not match is refused when the part before the `/` is a model family (`gpt/local`) or a vendor the toolbox already knows (`openai/local`); any other vendor name is read as a vendor (`mistral/local`). |
+| `LOCAL_MODEL_CLASS`           | Optional. `small` (under 10B parameters, e.g. `qwen2.5-coder:7b`), `mid` (10B to 35B, e.g. `qwen2.5-coder:32b`) or `large` (over 35B, e.g. `gpt-oss:120b`, `llama3.1:70b`). Any other value, such as `medium`, is an error from `plan_pipeline`.                                                                                                                                                                                                                                 |
+| `LOCAL_SKILL_CLASS_OVERRIDES` | Optional. Your own floor for chosen skills, as `skill=class` pairs: `pr-automator=small,planning-expert=mid`. It replaces the shipped `minModelClass` on this machine only, and does nothing while `LOCAL_MODEL_CLASS` is unset. A mistake is an error from `plan_pipeline`. See [Which skills fit your local model](local-model-fit.md#change-it-for-you-only-local_skill_class_overrides).                                                                                     |
+| `REFLEXION_MAX_WALLCLOCK_MS`  | Optional. Time limit in milliseconds for one local reflexion run. No limit when unset.                                                                                                                                                                                                                                                                                                                                                                                           |
 
 ### What uses them
 

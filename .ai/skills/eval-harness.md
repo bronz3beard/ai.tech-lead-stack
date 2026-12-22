@@ -8,8 +8,8 @@ description: >
   it recognises are named as not scanned, never skipped), detects the controls
   already there, joins the five audits' findings by file, scores each gap with
   fixed weights and recommends the lowest active control-ladder rung that closes
-  it. Rules rank, not a model. Writes only under .ai/output/eval-harness/.
-cost: ~1557 tokens
+  it. Rules rank, not a model. Writes only under .tls/output/eval-harness/.
+cost: ~2000 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Review & Verify
@@ -49,6 +49,33 @@ policies:
 > [!IMPORTANT] **The script decides; you explain.** Touchpoints, controls,
 > priorities and recommended rungs come from rules in the script. Never add,
 > drop or re-rank a gap, and never invent a touchpoint the script did not list.
+
+## Run order
+
+The whole run in short, in order, once this skill is loaded. "This workflow" and
+"the `eval-harness` skill" both mean this skill: the sections below set out each
+step. Phase 0 below comes first.
+
+> [!CAUTION] **READ-ONLY ON THE REPOSITORY** This workflow never edits, deletes
+> or refactors code, never writes tests or evals, and never changes git state or
+> the control ladder. The ONLY permitted writes are the script's outputs under
+> `.tls/output/eval-harness/<date>/`, and `.tls/.gitignore` when it is missing.
+> The ONLY permitted commands are the `eval-harness` script and, in full mode,
+> `ollama run` for the model passes.
+
+1. **Phase 1: Run**: Run `./.ai/rtk-run run eval-harness run` (in this repo:
+   `bash scripts/eval-harness.sh run`) and follow the `mode:` line it prints.
+   Repeat the `stack:` line it prints and name every `not scanned` language as
+   uncovered. Stop with the script's message on any non-zero exit (`4`: no
+   scanned language here).
+
+2. **Phase 2 (mode `full` only)**: Follow the `eval-harness` skill: at most five
+   model passes, one prompt per fresh context with no tool calls, `pass-wrap`,
+   then `merge` with one retry.
+
+3. **Deliver**: Show `report.md`, name every `not-run` source with its command,
+   and offer one-line briefs for the top gaps. The human decides; never
+   implement them here.
 
 ## Phase 0: Skill acquisition and Tech-Stack Discovery (MANDATORY)
 
@@ -90,7 +117,8 @@ its command, so the human can run that audit and re-run this skill.
 
 The target is the repository you are in unless the human names another: then
 pass the same `--root <dir>` to `run` and to every command in Phase 2. Every
-file this skill writes is under `<root>/.ai/output/eval-harness/<date>/`.
+file this skill writes is under `<root>/.tls/output/eval-harness/<date>/`, and
+`.tls/.gitignore` when it is missing.
 
 ## Phase 2: Model passes (mode `full` only)
 

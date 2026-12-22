@@ -103,12 +103,18 @@ importers:
       jest-environment-jsdom:
         specifier: ^30.5.2
         version: 30.5.2
+      jsdom:
+        specifier: ^26.1.0
+        version: 26.1.0
       lint-staged:
         specifier: ^17.6.3
         version: 17.6.3
       markdownlint-cli:
         specifier: ^0.50.1
         version: 0.50.1
+      mermaid:
+        specifier: ^12.4.1
+        version: 12.4.1
       playwright:
         specifier: ^1.65.2
         version: 1.65.2

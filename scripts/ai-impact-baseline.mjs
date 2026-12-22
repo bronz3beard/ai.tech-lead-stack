@@ -10,7 +10,9 @@
  * signed in; no other host API is implemented.
  *
  * Read-only: it never mutates the repository, installs nothing, and the only
- * files it writes are report.json and report.md under the output directory.
+ * files it writes are report.json and report.md under the output directory,
+ * by default `<repo>/.tls/output/ai-impact-baseline/<day>/`, and there
+ * `.tls/.gitignore` when it is missing.
  * The JSON manifest goes to stdout; human-readable logs go to stderr.
  *
  * AI-assisted detection uses the same signals as the dashboard's AI-impact
@@ -394,6 +396,7 @@ export function weeklySeries(commits, windows, prs = []) {
 const MERGED_PRS_QUERY = `
 query MergedPullRequests($q: String!, $cursor: String) {
   search(query: $q, type: ISSUE, first: 50, after: $cursor) {
+    issueCount
     pageInfo { hasNextPage endCursor }
     nodes {
       ... on PullRequest {
@@ -410,6 +413,7 @@ query MergedPullRequests($q: String!, $cursor: String) {
 const ISSUES_QUERY = `
 query Issues($q: String!, $cursor: String) {
   search(query: $q, type: ISSUE, first: 100, after: $cursor) {
+    issueCount
     pageInfo { hasNextPage endCursor }
     nodes {
       ... on Issue {
@@ -434,21 +438,24 @@ export function ghSearchAll({ query, q, cap }) {
   const nodes = [];
   let cursor = null;
   let capped = false;
+  // GitHub may end a search at 1000 results while it found more.
+  let total = 0;
   for (;;) {
     const args = ['api', 'graphql', '-f', `query=${query}`, '-f', `q=${q}`];
     if (cursor) args.push('-f', `cursor=${cursor}`);
     const page = ghJson(args).data.search;
+    total = Math.max(total, page.issueCount ?? 0);
     for (const n of page.nodes)
       if (n && typeof n === 'object' && 'number' in n) nodes.push(n);
     if (nodes.length >= cap) {
-      capped = page.hasNextPage || nodes.length > cap;
+      capped = page.pageInfo.hasNextPage || nodes.length > cap;
       nodes.length = Math.min(nodes.length, cap);
       break;
     }
     if (!page.pageInfo.hasNextPage) break;
     cursor = page.pageInfo.endCursor;
   }
-  return { nodes, capped };
+  return { nodes, capped: capped || total > nodes.length };
 }
 
 function ghRestAll({ route, key, cap, stopWhen }) {
@@ -932,6 +939,23 @@ export function parseArgs(argv) {
 const emit = (manifest) =>
   process.stdout.write(JSON.stringify(manifest, null, 2) + '\n');
 
+/**
+ * The default output folder, `<repo>/.tls/output/ai-impact-baseline/<day>`,
+ * never under `.ai` (a linked project shares that with others). Git ignores
+ * `.tls/` through `.tls/.gitignore`, holding `*`, created here when missing; an
+ * existing one is kept and the project's `.gitignore` is never touched.
+ */
+export function prepareOutDir(repoDir, now) {
+  const tls = path.join(repoDir, '.tls');
+  fs.mkdirSync(tls, { recursive: true });
+  try {
+    fs.writeFileSync(path.join(tls, '.gitignore'), '*\n', { flag: 'wx' });
+  } catch (e) {
+    if (e.code !== 'EEXIST') throw e;
+  }
+  return path.join(tls, 'output', 'ai-impact-baseline', dayOf(now));
+}
+
 export function main(argv) {
   let opts;
   try {
@@ -1074,9 +1098,7 @@ export function main(argv) {
     series: { weekly: weeklySeries(commits, windows, prs ?? []) },
   };
 
-  const outDir =
-    opts.outDir ??
-    path.join(opts.repoDir, '.ai', 'output', 'ai-impact', dayOf(opts.now));
+  const outDir = opts.outDir ?? prepareOutDir(opts.repoDir, opts.now);
   fs.mkdirSync(outDir, { recursive: true });
   const jsonPath = path.join(outDir, 'report.json');
   const mdPath = path.join(outDir, 'report.md');

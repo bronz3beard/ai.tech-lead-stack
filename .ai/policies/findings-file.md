@@ -4,8 +4,11 @@
 >
 > 1. **Only in write mode.** In read-only chat write nothing and say
 >    "findings.json not written: read-only mode".
-> 2. **Path:** `.ai/output/<skill-name>/<YYYY-MM-DD>/findings.json` (today's
->    date; a re-run the same day overwrites it). `.ai/output` is gitignored.
+> 2. **Path:** `.tls/output/<skill-name>/<YYYY-MM-DD>/findings.json` in the
+>    project's root folder (today's date; a re-run the same day overwrites it).
+>    Never under `.ai`: in a linked project it is shared with other projects. If
+>    `.tls/.gitignore` is missing, create it holding the one line `*`; never
+>    change the project's own `.gitignore`.
 > 3. **Shape:** the schema in
 >    `packages/core/src/lib/findings/audit-finding-schema.ts` is the source of
 >    truth: `{ schemaVersion: 1, source, generatedAt, findings }`, at most 100
