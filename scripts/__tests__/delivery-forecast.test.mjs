@@ -765,6 +765,20 @@ describe('command line: a hand-over file of finished items', () => {
     );
   });
 
+  it('stops at 8 empty weeks at the start, an early item on any weekday', () => {
+    // A Wednesday: its part week is left out, so the history starts empty.
+    const early = file(
+      'early-wed.csv',
+      [header, 'X-1,Old,feat,2025-06-04,ana', ...rows].join('\n')
+    );
+    const r = run(['--items', early, '--as-of', '2026-11-16']);
+    assert.strictEqual(r.status, 2, r.stdout);
+    assert.match(
+      r.stderr,
+      /^the first 51 whole weeks of the history, 2025-06-09 to 2026-05-31, have nothing finished: check the done dates$/m
+    );
+  });
+
   it('trims the names and ids of --scope and --match', () => {
     const twice = run([...base, ...job, '--scope', 'login :1-2']);
     assert.strictEqual(twice.status, 2);

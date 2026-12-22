@@ -537,8 +537,8 @@ function historyOf({ items, asOf }) {
   return { firstDay, firstWeek, weekly };
 }
 
-/** Stops at MAX_EMPTY_END_WEEKS empty weeks at the end of the history, or
- * right after its first week with items, and names their dates. */
+/** Stops at MAX_EMPTY_END_WEEKS empty weeks at the start or the end of the
+ * history, or right after its first week with items, and names their dates. */
 function checkEnds(weekly, firstWeek) {
   const span = (from, n) =>
     `${dayText(firstWeek + from * WEEK_MS)} to ${dayText(firstWeek + (from + n) * WEEK_MS - DAY_MS)}`;
@@ -549,6 +549,12 @@ function checkEnds(weekly, firstWeek) {
       `the last ${tail} whole weeks of the history, ${span(last + 1, tail)}, have nothing finished: check --as-of and the done dates`
     );
   const lead = weekly.findIndex((count) => count > 0);
+  // A first item on a day but Monday falls in a part week, which is left
+  // out, so an early wrong date shows as empty weeks at the start.
+  if (lead >= MAX_EMPTY_END_WEEKS)
+    throw new Error(
+      `the first ${lead} whole weeks of the history, ${span(0, lead)}, have nothing finished: check the done dates`
+    );
   const next = weekly.findIndex((count, i) => i > lead && count > 0);
   const gap = next - lead - 1;
   if (lead >= 0 && next > 0 && gap >= MAX_EMPTY_END_WEEKS)

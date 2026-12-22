@@ -275,9 +275,9 @@ Where the done date is on a board:
 - With `--history`, when GitHub has more than 1000 merged pull requests in the
   52 weeks, the tool stops and asks for `--items` or `--weekly`.
 - **A wrong date:** when 8 or more whole weeks in a row have nothing finished at
-  the end of the history, or right after its first week, the tool stops and
-  names them. Check the as-of day and the done dates with the user, then run it
-  again.
+  the start or the end of the history, or right after its first week, the tool
+  stops and names them. Check the as-of day and the done dates with the user,
+  then run it again.
 
 **The unit question.** Ask the user: "Is one finished item in this history about
 as much work as one slice?" The forecast takes that as true. When the answer is
