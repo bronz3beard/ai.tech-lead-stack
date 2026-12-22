@@ -200,6 +200,18 @@ describe('chain contract', () => {
       );
     });
 
+    it('names only headings of the story template', () => {
+      const template = fs.readFileSync(
+        path.join(REPO_ROOT, '.ai', 'skills', `${STORY_TEMPLATE}.md`),
+        'utf-8'
+      );
+      const block = template.split('## Story template')[1].split('```')[1];
+      const headings = block.match(/^## .+$/gm) ?? [];
+      const named = body().match(/`## [^`]+`/g) ?? [];
+      expect(named.length).toBeGreaterThan(0);
+      for (const name of named) expect(headings).toContain(name.slice(1, -1));
+    });
+
     it('hands a checked story to the slicer, an open question to the facilitator', () => {
       expect(body()).toMatch(
         /passes the check goes to `vertical-slice-decomposer`/
@@ -227,6 +239,12 @@ describe('chain contract', () => {
           .map((file) => `${folder}/${file}`)
       );
       expect(holders).toEqual([`skills/${STORY_TEMPLATE}.md`]);
+    });
+
+    it('says the warning names a section by its heading', () => {
+      expect(readFlat('.ai', 'skills', `${STORY_TEMPLATE}.md`)).toContain(
+        "with the section's heading as the template writes it, for example `## Business rules`, in place of `<section>`"
+      );
     });
   });
 

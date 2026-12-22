@@ -87,6 +87,8 @@ flowchart LR
 
 - With the optional PM pack, `pm-story-augmenter` also emits a story in the same
   template and runs the same check on it.
+- `roadmap-delivery-forecast` also emits stories (`spec`) and slice-sets, with
+  the same checks, and its forecast as `evidence`.
 - A slice-set is tracker-neutral. Putting slices into a tracker is an optional
   step after the check: see [the ClickUp adapter](adapters/clickup.md).
 - A plan has the same four headings whichever skill wrote it, so a loop can

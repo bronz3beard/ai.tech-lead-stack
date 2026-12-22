@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-21T20:57:32.123Z",
+  "generatedAt": "2026-12-21T21:01:32.175Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -1009,8 +1009,8 @@
       "name": "user-story-template",
       "fetchName": "user-story-template",
       "skill": "user-story-template",
-      "cost": "~1050 tokens",
-      "costTokens": 1063,
+      "cost": "~1100 tokens",
+      "costTokens": 1078,
       "domain": "eng",
       "domainKey": "eng",
       "description": "The fixed, tracker-neutral template of a user story and its ten completeness rules. The facilitator renders the story from it, the slicer checks a story against it, and the check-story script applies the rules.",
