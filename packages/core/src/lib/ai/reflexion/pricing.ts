@@ -105,6 +105,36 @@ const NO_ESTIMATE: Array<[NoEstimate['reason'], string[]]> = [
 const partsOf = (id: string) => id.toLowerCase().split(/[^a-z0-9]+/);
 
 /**
+ * An estimate's high end is this many times the highest listed price it is
+ * drawn from: listed prices inside one size class, and across versions of one
+ * model, differ by up to about that much.
+ */
+export const ESTIMATE_HIGH_FACTOR = 3;
+
+/** Name parts that put a model in a size class. The larger class is tried first. */
+const SIZE_WORDS: Record<string, string[]> = {
+  large: ['opus', 'ultra', 'max'],
+  mid: ['sonnet', 'pro'],
+  small: ['haiku', 'flash', 'mini', 'nano', 'lite'],
+};
+
+/** The lowest listed rate of `ids`, and `ESTIMATE_HIGH_FACTOR` x the highest. */
+function rangeOf(ids: string[]): Pick<PriceEstimate, 'low' | 'high'> {
+  const side = (pick: (...n: number[]) => number, times: number) => {
+    const of = (rate: (p: ModelPrice) => number) =>
+      times * pick(...ids.map((id) => rate(PRICE_PER_MTOK[id])));
+    const cache = (p: ModelPrice, r?: number) => r ?? p.inputUsdPerMTok;
+    return {
+      inputUsdPerMTok: of((p) => p.inputUsdPerMTok),
+      outputUsdPerMTok: of((p) => p.outputUsdPerMTok),
+      cachedInputUsdPerMTok: of((p) => cache(p, p.cachedInputUsdPerMTok)),
+      cacheWriteUsdPerMTok: of((p) => cache(p, p.cacheWriteUsdPerMTok)),
+    };
+  };
+  return { low: side(Math.min, 1), high: side(Math.max, ESTIMATE_HIGH_FACTOR) };
+}
+
+/**
  * A price for a model of the local plan loop, from the table alone (read at
  * call time), or the reason there is none. The web app does not use this.
  */
@@ -124,6 +154,18 @@ export function estimatePrice(modelId: string): PriceEstimate | NoEstimate {
   const words = partsOf(bare);
   const none = NO_ESTIMATE.find(([, w]) => words.some((x) => w.includes(x)));
   if (none) return { reason: none[0] };
+  const family = FAMILY_FALLBACK.find(([re]) => re.test(bare));
+  if (family) {
+    const group = listed.filter((id) => family[0].test(id));
+    return { basis: 'family', from: family[1], ...rangeOf(group) };
+  }
+  for (const [from, size] of Object.entries(SIZE_WORDS)) {
+    const has = (id: string) => partsOf(id).some((w) => size.includes(w));
+    const group = listed.filter(has);
+    if (has(bare) && group.length) {
+      return { basis: 'size-class', from, ...rangeOf(group) };
+    }
+  }
   return { reason: 'no-size-word' };
 }
 
