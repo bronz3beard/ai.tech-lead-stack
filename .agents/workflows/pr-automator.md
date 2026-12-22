@@ -27,12 +27,12 @@ modes:
    - model: "<YOUR_MODEL_NAME>"
    - agent: "<YOUR_AGENT_NAME>"
    - actorType: "USER" (a person started this command; without it this deploy- or scale-phase skill is refused)
-   - runCodeReview: "<boolean>" Set to `true` if the user provided flags like `--code-review` or explicitly asked for a code review in their command. Defaults to `false`.
+   - runCodeReview: "`<boolean>`" Set to `true` if the user provided flags like `--code-review` or explicitly asked for a code review in their command. Defaults to `false`.
 
 2. **Phase 1: Environment & Template Discovery**:
    - Identify base branch (e.g. from prompt `base branch: <name>` or `main`).
    - Discover host project's PR template (`.github/pull_request_template.md` or variants). Retain its exact headings and sections.
-   - Sync branch to remote if unpushed: `git push -u origin <HEAD_BRANCH>`.
+   - Branch not on the remote yet (`git push -u origin <HEAD_BRANCH>`): push it only when the project's rules allow an agent to push; otherwise stop, ask the user to push it, then continue.
 
 3. **Phase 2: Review Commit History & Semantic Extraction**:
    - Run `git log <base>...HEAD --pretty=format:"%h %s"` to review all commits on the branch.

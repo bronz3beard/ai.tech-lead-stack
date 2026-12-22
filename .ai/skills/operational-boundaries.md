@@ -4,7 +4,7 @@ description: >
   Global behavioral guardrails to prevent agent deviation and context hijacking,
   and the token-efficiency gates.
 internal: true
-cost: ~1600 tokens
+cost: ~1650 tokens
 modes: [read-only, mcp]
 surface: internal
 phase: maintain

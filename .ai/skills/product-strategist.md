@@ -4,7 +4,7 @@ description: >
   High-density product strategy and roadmap auditor. Use to validate market
   positioning, feature prioritization, and GTM strategy against business
   objectives.
-cost: ~1218 tokens
+cost: ~1350 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Discover & Define
@@ -36,6 +36,19 @@ policies:
 
 Produces a verifiable strategy blueprint in read-only chat, and executes +
 verifies the audit phase in an IDE/MCP agent.
+
+## Run order
+
+The whole run in short, in order, once this skill is loaded. "Phase 1:
+Environment Discovery" is the stack check of Phase 0 below, and "its workflow"
+is this skill's own: the sections below set out each step.
+
+1. **Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an
+   earlier result); never infer the stack from files; if missing, say so and
+   stop.
+
+2. Follow its workflow to validate market positioning and roadmap
+   prioritization.
 
 ## 🎯 Verification Gates
 

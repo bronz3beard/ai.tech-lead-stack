@@ -80,6 +80,30 @@ const ENV_BY_ROLE: Record<Responsibility, string[]> = {
   adjudicator: ['MODEL_ADJUDICATOR', 'REFLEXION_ADJUDICATOR_MODEL'],
 };
 
+/** The env variable that chooses a role's model on a local run: the one set, else the first one read. */
+export function envSettingFor(role: Responsibility): string {
+  const names = ENV_BY_ROLE[role];
+  return names.find((key) => process.env[key]?.trim()) ?? names[0];
+}
+
+/**
+ * What a role's model becomes on a local run as its env settings are removed
+ * one by one, the one in force first: each older setting that is set, in the
+ * order they take over, and last the system default (no `setting`).
+ */
+export function afterRemovingSettings(
+  role: Responsibility
+): { id: string; setting?: string }[] {
+  const [, ...older] = ENV_BY_ROLE[role].filter((k) => process.env[k]?.trim());
+  return [
+    ...older.map((setting) => ({
+      id: normalizeLegacy(process.env[setting]!.trim()),
+      setting,
+    })),
+    { id: SYSTEM_DEFAULT[role] },
+  ];
+}
+
 /**
  * System defaults. NOTE: `auditor` defaults to Claude — this unifies the reflexion
  * critic (was MODELS.CLAUDE) and the orchestrator auditor (was legacy 'jules').
@@ -203,6 +227,14 @@ const STORED_KEY = {
   jules: 'julesApiKey',
 } as const satisfies Record<KeySlot, keyof User>;
 
+/** The env setting that holds each slot's API key on a local run, by name. */
+export const KEY_SETTING: Record<KeySlot, string> = {
+  anthropic: 'ANTHROPIC_API_KEY',
+  gemini: 'GEMINI_API_KEY',
+  openai: 'OPENAI_API_KEY',
+  jules: 'JULES_API_KEY',
+};
+
 const KEY_LABEL: Record<KeySlot, string> = {
   anthropic: 'Claude',
   gemini: 'Gemini',
@@ -210,11 +242,11 @@ const KEY_LABEL: Record<KeySlot, string> = {
   jules: 'Jules',
 };
 
-function isVendorSlot(slot: KeySlot | VendorSlot): slot is VendorSlot {
+export function isVendorSlot(slot: KeySlot | VendorSlot): slot is VendorSlot {
   return slot.startsWith('vendor:');
 }
 
-/** A vendor's key comes from the local `.env` only; the web app has no such slot. */
+/** A vendor's key comes from the local settings only; the web app has no such slot. */
 function vendorKey(slot: VendorSlot, ctx: ResolveCtx): string {
   const name = `${slot.slice('vendor:'.length)}_API_KEY`;
   if (!ctx.anyVendor || ctx.userConfigOnly) {
@@ -223,7 +255,7 @@ function vendorKey(slot: VendorSlot, ctx: ResolveCtx): string {
   const key = process.env[name]?.trim();
   if (key) return key;
   throw new Error(
-    `No API key for this model's vendor. Set ${name} in your .env.`
+    `No API key for this model's vendor. Set ${name} in the environment, in the .env of the toolbox folder or in ~/.tech-lead-stack/.env.`
   );
 }
 

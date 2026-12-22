@@ -4,7 +4,7 @@ description: >
   Specialized audit for Web Accessibility (A11y). Scans for contrast issues,
   missing semantics, ARIA debt, and keyboard navigation barriers. Uses static
   analysis (grep/read) and read-only runtime inspection — no script injection.
-cost: ~1000 tokens
+cost: ~1150 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Review & Verify
@@ -35,6 +35,19 @@ policies:
 
 Produces a verifiable accessibility blueprint in read-only chat, and executes +
 verifies the audit phase in an IDE/MCP agent.
+
+## Run order
+
+The whole run in short, in order, once this skill is loaded. "Phase 1:
+Environment Discovery" is the stack check of Phase 0 below, and "its workflow"
+is this skill's own: the sections below set out each step.
+
+1. **Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an
+   earlier result); never infer the stack from files; if missing, say so and
+   stop.
+
+2. Follow its workflow to perform a deep accessibility audit and generate
+   `A11Y_AUDIT.md`.
 
 ## 🎯 Strategic Workflow
 

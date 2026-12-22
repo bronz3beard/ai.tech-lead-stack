@@ -7,8 +7,10 @@ paragraphs**. Ask "how does a request reach the database?" and you get a
 diagram, not an essay.
 
 Neither skill ever changes your code. The only files they create are the
-pictures themselves, saved in `.ai/output/visuals/` inside your project. Git
-ignores that folder, so the pictures never end up in a commit by accident.
+pictures themselves, saved inside your project in `.tls/output/show-it/` or
+`.tls/output/show-it-deep/`. The `.tls/` folder holds its own `.gitignore`, so
+git ignores it and the pictures never end up in a commit by accident. Your own
+`.gitignore` is not changed.
 
 ## Which one should I use?
 
@@ -111,8 +113,8 @@ don't need archify, an account, or an internet connection.
    lays it out, builds the HTML, and opens it in a hidden browser to make sure
    it really displays. If a check fails, archify says exactly what is wrong, the
    agent fixes it, and tries again, within archify's own retry limit.
-7. **Hand over.** You get the HTML file in `.ai/output/visuals/`, the sources it
-   was drawn from, and the result of archify's checks.
+7. **Hand over.** You get the HTML file in `.tls/output/show-it-deep/`, the
+   sources it was drawn from, and the result of archify's checks.
 
 ### Why archify was chosen
 
@@ -197,8 +199,8 @@ node ~/.claude/skills/archify/bin/archify.mjs doctor
 - It **turns off archify's update check.** That check contacts archify's website
   about once a day and saves a small reminder file outside your project. Turning
   it off keeps `show-it-deep` from going online or writing anywhere except
-  `.ai/output/visuals/`. To hear about new archify versions, watch its GitHub
-  page, or run archify yourself without the skill.
+  `.tls/output/show-it-deep/`. To hear about new archify versions, watch its
+  GitHub page, or run archify yourself without the skill.
 - It **never uses archify's no-shell shortcut**, where the AI hand-edits
   archify's 700 KB page template directly. That would cost a huge number of
   tokens; if commands can't run, the guard stops it first.

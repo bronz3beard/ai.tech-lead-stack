@@ -34,6 +34,7 @@ reflexion-loop-sub-max|.ai/skills/reflexion-loop-sub-max.md
 reflexion-loop-sub-pro|.ai/skills/reflexion-loop-sub-pro.md
 regression-bug-fix|.ai/skills/regression-bug-fix.md
 retro|.ai/skills/retro.md
+roadmap-delivery-forecast|.ai/skills/roadmap-delivery-forecast.md
 security-audit|.ai/skills/security-audit.md
 show-it|.ai/skills/show-it.md
 show-it-deep|.ai/skills/show-it-deep.md
@@ -76,6 +77,7 @@ workflow-reflexion-loop-sub-pro|.agents/workflows/reflexion-loop-sub-pro.md
 workflow-reflexion-loop|.agents/workflows/reflexion-loop.md
 workflow-regression-bug-fix|.agents/workflows/regression-bug-fix.md
 workflow-retro|.agents/workflows/retro.md
+workflow-roadmap-delivery-forecast|.agents/workflows/roadmap-delivery-forecast.md
 workflow-security-audit|.agents/workflows/security-audit.md
 workflow-show-it-deep|.agents/workflows/show-it-deep.md
 workflow-show-it|.agents/workflows/show-it.md

@@ -24,6 +24,10 @@ const REMOVED = [
   'competitive-analysis',
 ];
 
+// A launcher writes `skillName: "x"`, some with backticks around the key.
+// `pm-$1` is filled in from the command's argument.
+const LOADS = /skillName`?: "([^"$]+)"/g;
+
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const skillFiles = repoFiles(SKILL_DIRS).filter((f) => f.endsWith('.md'));
 const known = new Set(skillFiles.map((f) => path.basename(f, '.md')));
@@ -32,6 +36,16 @@ const check = (name, where) => {
   if (!known.has(name))
     problems.push(`skill-references: ${where} unknown skill ${name}`);
 };
+
+test('a launcher may write skillName with or without backticks', () => {
+  for (const line of ['skillName: "x"', '   - `skillName`: "x"'])
+    assert.deepEqual(
+      [...line.matchAll(LOADS)].map(([, name]) => name),
+      ['x'],
+      `skill-references: \`${line.trim()}\` is not read`
+    );
+  assert.equal('skillName: "pm-$1"'.match(LOADS), null);
+});
 
 test('every skill reference resolves to an existing skill', () => {
   for (const file of skillFiles) {
@@ -57,9 +71,7 @@ test('every skill reference resolves to an existing skill', () => {
 
   for (const file of [...skillFiles, ...repoFiles(LAUNCHER_DIRS)]) {
     const text = read(file);
-    // `pm-$1` is filled in from the command's argument.
-    for (const [, name] of text.matchAll(/skillName: "([^"$]+)"/g))
-      check(name, `${file} loads`);
+    for (const [, name] of text.matchAll(LOADS)) check(name, `${file} loads`);
     for (const name of REMOVED)
       if (text.includes(name))
         problems.push(`skill-references: ${file} names removed skill ${name}`);

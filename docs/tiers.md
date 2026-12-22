@@ -53,18 +53,104 @@ OpenAI-compatible API, written as `vendor/model`. How to set one up is in
   refuses such a model as the critic until you set `<PROVIDER>_CAN_CRITIQUE=1`
   (for `mistral/...` that is `MISTRAL_CAN_CRITIQUE=1`). Setting it says you
   accept that. The loop never swaps in another critic for you.
-- **Its cost.** The toolbox has no price for a model it does not know. The loop
-  warns once that the model's cost is unknown and leaves its calls out of the
-  cost total; it never counts them as $0. A cost limit cannot see that spending,
-  so a run with a cost limit (`--max-cost-usd` on the command, or
-  `budget.maxCostUsd` in the `reflexion_loop` tool) is refused at the start when
-  its planner, critic, adjudicator or one of their spare models (see below) has
-  no price. The message names the models. A model on your own computer
-  (`LOCAL_MODEL_NAME`) counts as free. A limit you set in an answer when you
-  resume a run is checked the same way, before anything else happens. Remove the
-  limit, or use models that have a price. Without a limit the run goes ahead,
-  and its result, its saved state, the command's summary and `reflexion_status`
-  all name the models whose cost is unknown. Their tokens are still counted.
+- **Its cost.** The toolbox lists a price for each model it knows. For any other
+  model the loop works out a price from that list, in this order. The same model
+  under another name (a vendor before it, or a date, `-latest` or a `:tag` after
+  it) gets the listed price. Another model of a listed family
+  (`claude-opus-...`, `gemini-...-pro`) is priced from the listed models of that
+  family. A model whose name holds a size word is priced from the listed models
+  of that size: small is `haiku`, `flash`, `mini`, `nano` or `lite`; mid is
+  `sonnet`; large is `opus`, `ultra` or `max`. `pro` is not a size word: some
+  vendors' "pro" models cost many times a mid model. Such a model is counted at
+  3 times the highest listed price in its group, for each kind of token. The
+  recorded cost and a cost limit use that price, so a limit is more likely to
+  stop a run early than late; the real cost is likely lower. The limit is
+  checked before each call: no call starts once spending has reached the limit,
+  and the last call can take it past the limit. The run's result, its saved
+  state, the command's summary and `reflexion_status` say which models were
+  estimated, on what basis and at what price.
+- **No estimate.** Three kinds of model get none: a router that picks the model
+  itself (`auto`, `openrouter/auto`), a name with `fast`, `batch`, `priority`,
+  `image`, `tts`, `audio`, `realtime` or `live` in it (such a model is often
+  sold at a different price), and a name with no size word. The loop warns once
+  that the model's cost is unknown and leaves its calls out of the cost total;
+  it never counts them as $0. A cost limit cannot see that spending, so a run
+  with a cost limit (`--max-cost-usd` or `REFLEXION_MAX_COST_USD` on the
+  command, or `budget.maxCostUsd` in the `reflexion_loop` tool) is refused at
+  the start when its planner, critic, adjudicator or one of their spare models
+  (see below) has no estimate. The message says why, names the model, its job
+  and the setting that chose it, and says where the limit came from. Then it
+  says how to do one of three things:
+  - **Change the model.** Set the setting the message names to a model with a
+    listed price, for example `MODEL_PLANNER=claude-sonnet-4-6`. The message
+    lists the models you can use on the keys this run uses. The command and the
+    tools read the setting from the same three places, and the first place that
+    names it wins: the environment (for the command, the one it is started from;
+    for the tools, the `env` block of the toolbox's server in your editor's MCP
+    settings), then the `.env` of the toolbox folder, then
+    `~/.tech-lead-stack/.env`. Restart the server after a change. In the GitHub
+    issue runner the command reads the workflow's settings only, no file. When
+    removing the setting works, the message says so and names what then runs:
+    the role's default model and the key it needs, or the older setting that
+    takes over (for example `REFLEXION_CREATOR_MODEL` after `MODEL_PLANNER`).
+    Each model that would then run is checked: it has a price, its key is there,
+    and it is not the model the other of planner and critic uses. A critic's
+    model must also be able to review (give the structured review a critic must;
+    a `vendor/model` needs `<VENDOR>_CAN_CRITIQUE=1`). When an older setting
+    fails a check, the message says which and why, and names all the settings to
+    remove together. When the default model fails too, it offers no removal.
+  - **Run without a cost limit.** For a new run: on the command, leave out
+    `--max-cost-usd` and unset `REFLEXION_MAX_COST_USD`; in the tool, call
+    `reflexion_loop` without `budget.maxCostUsd`. A run that already has a saved
+    cost limit keeps it (see below): start a new run without one.
+  - **Limit tokens instead.** Start the run with `--max-tokens 200000` on the
+    command or `budget.maxTotalTokens` in the tool call, and no cost limit.
+
+  A model on your own computer (`LOCAL_MODEL_NAME`) counts as free and is never
+  estimated. A limit you set in an answer when you resume a run is checked the
+  same way, before anything else happens. A cost or token limit belongs to the
+  run: it is saved with the run and holds for every later model call, in this
+  session and after each later resume. These rules apply to each kind of limit
+  (cost, tokens) on its own:
+  - A resume that passes no limit gets the saved one.
+  - A limit you pass on resume (`--max-cost-usd`, `REFLEXION_MAX_COST_USD`,
+    `--max-tokens`) replaces the saved one, higher or lower. That is how you
+    raise a limit, also for a run that stopped at one: the next resume checks
+    the limits again and goes on. The `reflexion_resume` tool takes no limit, so
+    there the saved one stays. A `REFLEXION_MAX_COST_USD` that is set in your
+    shell counts as passed on every resume of the command, so it also replaces a
+    lower saved limit.
+  - An answer to a limit question sets that kind of limit only. It cannot go
+    above a limit passed on the same resume: the lower of the two applies. An
+    answer given through `reflexion_resume` is not capped, because that tool
+    passes no limit. When the run has already spent the limit your answer set, a
+    higher `--max-cost-usd` or `--max-tokens` cannot help, and the message says
+    so: answer the question again with a higher value.
+  - Nothing removes a saved limit. To run without one, start a new run.
+  - A limit that cannot be read (`abc`, `0`, `1e3`, a flag with nothing after
+    it) stops the command with an error. It never means "no limit". The
+    `reflexion_loop` tool refuses a `budget` it cannot read in the same way,
+    before any call or save.
+  - A saved run whose state file cannot be used is an error that names the file
+    and the field. It is never reported as "no state found".
+
+  Spending is counted across all sessions of a run. While a cost or token limit
+  is in force, what the run spent so far is saved with it, and each resume adds
+  to that before every limit check. The command's summary and `reflexion_status`
+  show that total (`Spent over all sessions of this run: …`); the other cost
+  lines are about the last session. A run saved by an older version has no such
+  record: its count starts at 0 on the first resume. The same holds for a run
+  that gets its first cost or token limit on a resume: what the sessions before
+  spent was not recorded and is not counted. Two resumes of the same run at the
+  same time each start from the same saved total, and the one that saves last
+  wins, so its total leaves out the other's spending: resume a run once at a
+  time. A resume that finds the limit reached already makes no model call: in
+  place of the scores and the verdict, the command's summary and
+  `reflexion_resume` say what the run spent of which limit, and how to go on. A
+  time limit (`--max-wallclock-ms`) is different: it is per session, and each
+  resume starts its clock at 0. Without a limit the run goes ahead, and its
+  result, its saved state, the command's summary and `reflexion_status` all name
+  the models whose cost is unknown. Their tokens are still counted.
 
 **Spare models.** When a model's API fails outright (a bad key, no quota left,
 an outage), the loop tries once more with a spare model and marks the run as
@@ -79,7 +165,8 @@ rules can leave a model with no spare where earlier versions had one, for
 example when all your models are on one key or the only other model is already
 another role's spare. With automatic escalation, the planner skips a model that
 is the critic, the adjudicator or a spare of the run and moves to the next one
-above it. It never moves back to a model that failed earlier in the run. When no
+above it. It never moves back to a model that failed in the same start or resume
+of the run; a resumed run starts on your configured planner model again. When no
 such model is higher, the planner stays where it is: in the default setup
 (Gemini planner, Claude critic) the only higher Gemini model is the critic's
 spare, so the planner is not moved up while it runs on Gemini.

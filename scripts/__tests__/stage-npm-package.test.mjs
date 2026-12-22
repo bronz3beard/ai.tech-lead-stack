@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   PUBLISHED_NAME,
+  SHIPPED_SCRIPTS,
   bareImports,
   buildManifest,
 } from '../stage-npm-package.mjs';
@@ -101,6 +102,60 @@ describe('staging the built bundle', () => {
       }
     } finally {
       fs.rmSync(out, { recursive: true, force: true });
+    }
+  });
+
+  it('ships the scripts of the skills, and they run from the package alone', () => {
+    const out = fs.mkdtempSync(path.join(os.tmpdir(), 'stage-npm-'));
+    const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'stage-npm-cwd-'));
+    try {
+      const node = (args) =>
+        spawnSync(process.execPath, args, { encoding: 'utf8', cwd: empty });
+      assert.strictEqual(node([STAGE_SCRIPT, out]).status, 0);
+      const scripts = path.join(out, 'scripts');
+      const forecast = path.join(scripts, 'delivery-forecast.mjs');
+      assert.ok(
+        fs.existsSync(forecast),
+        'staged package has no scripts/delivery-forecast.mjs'
+      );
+      for (const entry of SHIPPED_SCRIPTS)
+        assert.ok(fs.existsSync(path.join(scripts, entry)), entry);
+      const { files } = JSON.parse(
+        fs.readFileSync(path.join(out, 'package.json'), 'utf8')
+      );
+      assert.ok(files.includes('scripts'), `files: ${files}`);
+
+      // Every local import of a shipped script is shipped too.
+      const shipped = fs
+        .readdirSync(scripts, { recursive: true })
+        .filter((name) => name.endsWith('.mjs'));
+      assert.ok(!shipped.includes('stage-npm-package.mjs'), `${shipped}`);
+      for (const name of shipped) {
+        const file = path.join(scripts, name);
+        const source = fs.readFileSync(file, 'utf8');
+        for (const [, local] of source.matchAll(/from '(\.[^']+)'/g))
+          assert.ok(
+            fs.existsSync(path.resolve(path.dirname(file), local)),
+            `${name} imports ${local}, which is not shipped`
+          );
+      }
+
+      const run = node([
+        forecast,
+        '--weekly',
+        '5,5,5,5,5',
+        '--scope',
+        'a:5-5',
+        '--start',
+        '2026-12-21',
+      ]);
+      assert.strictEqual(run.status, 0, run.stderr);
+      assert.match(run.stdout, /^\| a \| 2026-12-28 \(1 week\) \|/m);
+      const story = node([path.join(scripts, 'check-story.mjs'), '--help']);
+      assert.doesNotMatch(story.stderr, /ERR_MODULE_NOT_FOUND|ENOENT/);
+    } finally {
+      fs.rmSync(out, { recursive: true, force: true });
+      fs.rmSync(empty, { recursive: true, force: true });
     }
   });
 });

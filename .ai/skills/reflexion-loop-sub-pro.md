@@ -4,7 +4,7 @@ description: >
   [LOOP · SUB-PRO · NO API KEYS · CROSS-MODEL VERIFY] $20/mo tier
   context-isolated loop. Single-pass cross-model plan check enforcing Mode B
   quota handling and mandatory disclosure without requiring API keys.
-cost: ~2200 tokens
+cost: ~2700 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Plan & Harden
@@ -57,6 +57,36 @@ policies:
 > The Pre-Flight Model Contract, `CLAUDE_CODE_SUBAGENT_MODEL` check, Mode B
 > consolidate-and-park protocol, and Mandatory Three-State Disclosure rules are
 > included **FULL and uncompressed**.
+
+## Run order
+
+The whole run in short, in order. Phase 0 is loading this skill, which is done;
+the steps below come after it, the Pre-Flight Model Contract before Phase 0B.
+The other sections set out each step.
+
+1. **Pre-Flight Model Contract**: Print model assignments and isolation levels
+   (L0-L3). Check `CLAUDE_CODE_SUBAGENT_MODEL` (warn and cap at L2 if
+   overridden). Resolve the critic with
+   `./.ai/rtk-run run resolve-critic --writer <vendor> --writer-model <generator-model>`
+   (Gemini `gemini-cli`/`agy` -> `codex` -> Claude sub-agent/`claude-cli` ->
+   another model -> same model + STRONG `criticAdvisory`); record
+   `criticResolution` in `.loop-out/<runId>/state.json`.
+2. **Phase 0B: Discovery**: Run scoped discovery, write Findings Ledger to
+   `.loop-out/<runId>/loop.md`, and establish stack diagnosis.
+3. **Phase 1-3: Generate & Single-Pass Critique**: Execute single-pass generator
+   and critic. On Mode B quota limit, consolidate into
+   `.loop-out/<runId>/loop.md`, mark status `PARKED`, and report reset window.
+4. **Mandatory Disclosure Output**: Emit disclosure status
+   (`Model separation held` vs `MODEL SEPARATION LOST`) as the VERY FIRST line
+   of `.loop-out/<runId>/loop.md` and chat output, followed by Provenance Table.
+5. **Adjudicate (Human-in-the-Loop)**: Report final status to human.
+   > "The Reflexion loop concluded with score **S/10** (Status:
+   > **<PASSED|PROVISIONAL>**). Approve to proceed, or override and run another
+   > pass?"
+6. **On approval**, write the final plan to `.loop-out/<runId>/plan.md`
+   (`loop.md` stays the ledger and the disclosure) and hand
+   `.loop-out/<runId>/plan.md` forward to the build step: a dev-team tier, or
+   the implementing agent. The plan only goes forward.
 
 ## Pre-Flight Model Contract (FULL)
 

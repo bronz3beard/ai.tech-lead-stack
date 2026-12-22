@@ -1,6 +1,6 @@
 /**
  * The findings file an audit skill leaves at
- * `.ai/output/<skill-name>/<YYYY-MM-DD>/findings.json`, read by eval-harness
+ * `.tls/output/<skill-name>/<YYYY-MM-DD>/findings.json`, read by eval-harness
  * and retro. A missing file means "not run"; empty `findings`, "ran, found
  * nothing". Imports only zod: no model, network or child process.
  */

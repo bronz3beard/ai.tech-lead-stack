@@ -123,6 +123,99 @@ function formatRunnerComment(opts) {
   return finalString;
 }
 
+/**
+ * Cuts out of `text` each value of 6 characters or more of a variable whose
+ * name ends in _KEY, _TOKEN, _SECRET or _PASSWORD, in any letter case. Every
+ * place a value stands is marked on the text as it came, then each marked
+ * stretch is replaced: values that overlap leave no part behind.
+ */
+function hideSecrets(text, env) {
+  const values = Object.entries(env)
+    .filter(([name]) => /_(KEY|TOKEN|SECRET|PASSWORD)$/i.test(name))
+    .map(([, value]) => value || '')
+    .filter((value) => value.length >= 6);
+  const hidden = new Array(text.length).fill(false);
+  for (const value of values) {
+    for (
+      let at = text.indexOf(value);
+      at >= 0;
+      at = text.indexOf(value, at + 1)
+    )
+      hidden.fill(true, at, at + value.length);
+  }
+  return [...hidden.keys()]
+    .map((i) => (!hidden[i] ? text[i] : hidden[i - 1] ? '' : '[hidden]'))
+    .join('');
+}
+
+const CUT_AT = 6000;
+const CUT_NOTE = `\n[cut here: the reason is longer than ${CUT_AT} characters. The full text is in the log.]`;
+
+const ERROR_MARK = '[reflexion] error:';
+const WHERE_IN_RUNNER = [
+  'Where to change it in this runner:',
+  '- `REFLEXION_MAX_COST_USD` is a repository variable: Settings, Secrets and variables, Actions, Variables. The runner always sets it (3 when the variable is unset), so a run here always has a cost limit.',
+  '- A model setting such as `MODEL_PLANNER` is set in the `env` block of the step "Run Reflexion Loop" in `.github/workflows/reflexion-issue-runner.yml`.',
+].join('\n');
+
+/**
+ * What the issue comment says when the reflexion command did not finish: the
+ * command's own reason and how-to, as in the Actions log, and what to do in
+ * this runner. `failure` is { status, stderr, stopReason, maxCostUsd,
+ * issueNumber, env, logUrl }. Secret values are cut out: see hideSecrets.
+ */
+function failureComment(failure) {
+  const { status, maxCostUsd, issueNumber } = failure;
+  // From a file: only a plain word such as `budget-exceeded` goes in a comment.
+  const plain = /^[a-z-]{1,40}$/.test(failure.stopReason);
+  const stopReason = plain ? failure.stopReason : undefined;
+  const log = failure.logUrl
+    ? `The full log: ${failure.logUrl}`
+    : 'The full log is in the Actions run.';
+  if (status === 3 && stopReason === 'budget-exceeded') {
+    return [
+      'The run stopped: a cost or token limit was reached (`budget-exceeded`).',
+      `This runner's cost limit is $${maxCostUsd} for each run, from the repository variable \`REFLEXION_MAX_COST_USD\` (3 when it is unset). A limit set in an answer counts too.`,
+      'To go on:\n1. Raise the limit: repository Settings, Secrets and variables, Actions, Variables, `REFLEXION_MAX_COST_USD`.\n2. Start a new run: remove the `reflexion:run` label from this issue and add it again, or run the workflow from the Actions tab.',
+      `The plan so far is in the run artifact \`reflexion-state-${issueNumber}\`.`,
+      log,
+    ].join('\n\n');
+  }
+  if (status === 3 && stopReason) {
+    return [`The run stopped (\`${stopReason}\`).`, log].join('\n\n');
+  }
+  const stderr = failure.stderr || '';
+  const at = stderr.lastIndexOf(ERROR_MARK);
+  // No exit code: the system ended the command (a time-out, a cancelled job).
+  const code = status === null ? 'no exit code' : `exit code ${status}`;
+  if (at < 0) {
+    const how =
+      status === null
+        ? `was ended before it finished (${code})`
+        : `failed with ${code}`;
+    const saved = stopReason
+      ? ` The saved state of the run says \`${stopReason}\`; that can be from an earlier session.`
+      : '';
+    return [
+      `The reflexion command ${how}. It gave no reason.${saved}`,
+      log,
+    ].join('\n\n');
+  }
+  // Neither a code fence nor a comment marker of this runner can be forged.
+  const all = hideSecrets(stderr.slice(at + ERROR_MARK.length), failure.env)
+    .trim()
+    .replace(/```/g, "'''")
+    .replace(/<!--/g, '<! --');
+  const reason = all.length > CUT_AT ? all.slice(0, CUT_AT) + CUT_NOTE : all;
+  const named = /REFLEXION_MAX_COST_USD|MODEL_[A-Z]+/.test(reason);
+  return [
+    `The reflexion command stopped with an error (${code}):`,
+    '```text\n' + reason + '\n```',
+    ...(named ? [WHERE_IN_RUNNER] : []),
+    log,
+  ].join('\n\n');
+}
+
 function extractYamlBlock(text) {
   if (!text) return null;
   const regex = /```([^\n]*)\n([\s\S]*?)```/gi;
@@ -165,9 +258,11 @@ function validateAnswers(yamlObj) {
 }
 
 module.exports = {
+  ERROR_MARK,
   extractRunIdMarker,
   extractProcessedCommentIdMarker,
   formatRunnerComment,
+  failureComment,
   extractYamlBlock,
   validateAnswers,
 };

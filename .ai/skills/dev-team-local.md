@@ -20,7 +20,7 @@ ownership:
   drive: ai
   approve: human
 suggests: [retro]
-cost: ~530 tokens
+cost: ~550 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Orchestrators

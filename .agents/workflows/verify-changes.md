@@ -28,4 +28,4 @@ modes:
 
 2. **Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop.
 
-3. Follow its workflow to capture before/after screenshots and upload evidence of ecosystem parity.
+3. Follow its workflow to capture before/after screenshots of ecosystem parity and, only when the project's rules allow an agent to push, publish them; otherwise write the 'Screenshots pending' note.

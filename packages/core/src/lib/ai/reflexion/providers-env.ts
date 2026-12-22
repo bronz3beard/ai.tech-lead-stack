@@ -19,7 +19,12 @@ import {
 import {
   assertDistinctModels,
   buildRoleModel,
+  afterRemovingSettings,
+  envSettingFor,
+  isVendorSlot,
   keyFor,
+  KEY_SETTING,
+  resolveModelWithSource,
   slotForModel,
   toResponsibility,
   type ResolveCtx,
@@ -27,7 +32,8 @@ import {
 import { assertCanCritique } from '../model-capabilities';
 import type { ReflexionRunner } from './engine';
 import { ladderForSlot, nextModelUp } from '../routing-policy';
-import { PRICE_PER_MTOK } from './pricing';
+import { costLimitHelp, estimatePrice, PRICE_PER_MTOK } from './pricing';
+import type { EstimatedModel, ModelPrice } from './pricing';
 import { CritiqueSchema, InterviewSchema } from './schema';
 
 /**
@@ -88,10 +94,20 @@ export function buildRunner(
   {
     fallbackCriticId,
     fallbackAdjudicator,
+    listUnpriced,
+    priceOf = (modelId) => PRICE_PER_MTOK[modelId],
   }: {
     fallbackCriticId?: string;
     /** The adjudicator's own spare, or null for none. */
     fallbackAdjudicator?: { id: string; model: LanguageModel } | null;
+    /**
+     * Local runner only: count the prompt and completion tokens of a model
+     * with no price, and list such models in `getUsage`. The web runner passes
+     * none: it counts and reports exactly as it always did.
+     */
+    listUnpriced?: boolean;
+    /** The price to count a call at. The web runner passes none: listed prices only. */
+    priceOf?: (modelId: string) => ModelPrice | undefined;
   } = {}
 ): ReflexionRunner {
   const spareCriticId = fallbackCriticId ?? MODELS.GEMINI_FALLBACK_CRITIC;
@@ -125,11 +141,13 @@ export function buildRunner(
     const outputTokens =
       usageFallback.completionTokens ?? usage.outputTokens ?? 0;
 
-    accumulatedPromptTokens += rawInputTokens;
-    accumulatedCompletionTokens += outputTokens;
-
-    // Tokens are counted above for every model; only the cost can be unknown.
-    const pricing = PRICE_PER_MTOK[modelId];
+    // The local runner counts these for every model: only the cost can be
+    // unknown. The web runner counts them for priced models only, as before.
+    const pricing = priceOf(modelId);
+    if (pricing || listUnpriced) {
+      accumulatedPromptTokens += rawInputTokens;
+      accumulatedCompletionTokens += outputTokens;
+    }
     if (!pricing) {
       if (!warnedAboutCost.has(modelId)) {
         console.warn(
@@ -439,7 +457,7 @@ export function buildRunner(
         cachedReadTokens: accumulatedCacheReadTokens,
         cacheWriteTokens: accumulatedCacheWriteTokens,
         estimatedCacheSavingsUsd: Number(totalCacheSavingsUsd.toFixed(6)),
-        unpricedModels: [...warnedAboutCost],
+        ...(listUnpriced && { unpricedModels: [...warnedAboutCost] }),
       };
     },
     escalatePlanner(newModelId: string) {
@@ -539,6 +557,16 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
   const fallbackPlanner = spareFor(planner.id, taken);
   const fallbackAdjudicator = spareFor(adjudicator.id, [fallbackPlanner?.id]);
 
+  // A model with no listed price is counted at the high end of its estimate,
+  // when similar listed models give one. Not a model on your own computer.
+  const estimated = new Map<string, EstimatedModel>();
+  const priceOf = (id: string) => {
+    const found = isLocalModel(id) ? undefined : estimatePrice(id);
+    if (!found || !('high' in found)) return undefined;
+    if (found.basis !== 'exact') estimated.set(id, { id, ...found });
+    return found.high;
+  };
+
   const runner = buildRunner(
     planner.model,
     auditor.model,
@@ -554,6 +582,8 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
     {
       fallbackCriticId: fallbackCritic?.id,
       fallbackAdjudicator: fallbackAdjudicator ?? null,
+      listUnpriced: true,
+      priceOf,
     }
   );
 
@@ -561,8 +591,112 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
   // does. Every model it built can be called: the roles and all their spares.
   runner.unpricedRoleModels = () =>
     [...new Set([...Object.values(runner.models), ...built.keys()])].filter(
-      (id) => !isLocalModel(id) && !PRICE_PER_MTOK[id]
+      (id) => !isLocalModel(id) && !('high' in estimatePrice(id))
     );
+
+  // What a refused cost limit says about each of those models. Settings are
+  // named, never shown.
+  runner.costLimitHelp = (limit) => {
+    const jobs = {
+      creator: 'planner',
+      critic: 'critic',
+      adjudicator: 'adjudicator',
+    };
+    const inUse = Object.entries(runner.models);
+    // Removing a role's setting is a way out only when what then runs can be
+    // built with the keys present, has a price, and is not the other of the
+    // planner and critic pair (those two must differ).
+    // An older setting that takes over is checked the same way; when it
+    // fails, it must be removed too and the message says why.
+    type Role = 'planner' | 'auditor' | 'adjudicator';
+    const whyNot = (role: Role, id: string) => {
+      const pair = { planner: 'critic', auditor: 'creator' } as const;
+      if (!isLocalModel(id) && !('high' in estimatePrice(id)))
+        return 'has no price';
+      if (role !== 'adjudicator' && runner.models[pair[role]] === id)
+        return `is the model the ${role === 'planner' ? 'critic' : 'planner'} uses`;
+      try {
+        if (!isLocalModel(id)) keyFor(slotForModel(id, opts), ctx);
+      } catch {
+        return 'cannot be used with the keys present';
+      }
+      // The critic's model must give a structured review: the start refuses
+      // one that cannot, so removing a setting for it does not help.
+      if (role === 'auditor') {
+        try {
+          canCritique(id);
+        } catch {
+          return 'cannot review: it may not return the structured review a critic must give';
+        }
+      }
+      return undefined;
+    };
+    const afterRemoval = (role: Role) => {
+      const remove: string[] = [];
+      let blocked: string | undefined;
+      for (const { id, setting } of afterRemovingSettings(role)) {
+        const why = whyNot(role, id);
+        const slot = isLocalModel(id) ? undefined : slotForModel(id, opts);
+        const key = slot && !isVendorSlot(slot) ? KEY_SETTING[slot] : undefined;
+        if (!why)
+          return { remove, model: id, takenOverBy: setting, key, blocked };
+        if (!setting) break;
+        remove.push(setting);
+        blocked ??= `${setting} then takes over with ${id}, which ${why}`;
+      }
+      return blocked ? { blocked } : undefined;
+    };
+    const facts = (runner.unpricedRoleModels?.() ?? []).map((id) => {
+      const job = inUse.find(([, model]) => model === id)?.[0];
+      const role = (['planner', 'auditor', 'adjudicator'] as const).find(
+        (r) => resolveModelWithSource(r, ctx).id === id
+      );
+      const source = role
+        ? resolveModelWithSource(role, ctx).source
+        : 'default';
+      const setting = role ? envSettingFor(role) : 'no setting';
+      // A spare no setting chose comes from the ladder of a role model's key.
+      const owner = role
+        ? undefined
+        : inUse.find(
+            ([, model]) =>
+              !isLocalModel(model) &&
+              ladderForSlot(slotForModel(model, opts)).includes(id)
+          )?.[0];
+      const ownerJob = owner && jobs[owner as keyof typeof jobs];
+      const spareOf = ownerJob && {
+        job: ownerJob,
+        setting: envSettingFor(toResponsibility(owner as 'creator')),
+      };
+      const priced = [...new Set(spares)].filter(
+        (other) => PRICE_PER_MTOK[other] && !inUse.some(([, m]) => m === other)
+      );
+      const sameKey = priced.filter((other) => keyOf(other) === keyOf(id));
+      const found = estimatePrice(id);
+      return {
+        id,
+        job: job ? `the ${jobs[job as keyof typeof jobs]}` : 'a spare model',
+        chosenBy:
+          source === 'env'
+            ? `chosen by ${setting}`
+            : spareOf
+              ? `a spare that comes with the model of the ${spareOf.job}`
+              : source === 'default'
+                ? `chosen by default (${setting} is not set)`
+                : `chosen in your ${source} settings`,
+        setting:
+          source === 'env' || (role && source === 'default')
+            ? setting
+            : undefined,
+        afterRemoval: role && source === 'env' ? afterRemoval(role) : undefined,
+        spareOf: spareOf || undefined,
+        reason: 'reason' in found ? found.reason : ('no-size-word' as const),
+        instead: sameKey.length ? sameKey : priced,
+        sameKey: sameKey.length > 0,
+      };
+    });
+    return costLimitHelp(facts, limit);
+  };
 
   // A model on your own computer costs nothing: its cost is not unknown. Done
   // here, not in buildRunner: the web runner must not read LOCAL_MODEL_*.
@@ -570,7 +704,12 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
   runner.getUsage = () => {
     const usage = usageOf();
     const unpriced = usage.unpricedModels?.filter((id) => !isLocalModel(id));
-    return { ...usage, unpricedModels: unpriced };
+    return {
+      ...usage,
+      unpricedModels: unpriced,
+      // No empty list: a run with listed prices only is as it was before.
+      ...(estimated.size > 0 && { estimatedModels: [...estimated.values()] }),
+    };
   };
 
   // Moving the planner up must not undo the rules above: it goes to the first

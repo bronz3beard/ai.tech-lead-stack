@@ -6,7 +6,7 @@ description: >
   (L0-L3) and exhaustion limits without losing work, delivering cross-model
   verified plans without requiring API keys. (Note: The stated token cost is per
   loop/run).
-cost: ~2900 tokens
+cost: ~3400 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Plan & Harden
@@ -50,10 +50,42 @@ policies:
 > using multi-vendor model isolation (L0–L3) without requiring API keys. Handles
 > model exhaustion limits seamlessly while preserving verification integrity.
 
-## Pre-Flight Model Contract (MANDATORY BEFORE PHASE 0)
+## Run order
+
+The whole run in short, in order. Phase 0 is loading this skill, which is done;
+the steps below come after it, the Pre-Flight Model Contract before Phase 0B.
+The other sections set out each step.
+
+1. **Pre-Flight Model Contract**: Formulate and print generator and critic model
+   assignments and isolation levels (L0-L3). Check `CLAUDE_CODE_SUBAGENT_MODEL`
+   (warn and cap at L2 if overridden). Resolve the critic with
+   `./.ai/rtk-run run resolve-critic --writer <vendor> --writer-model <generator-model>`
+   (Gemini `gemini-cli`/`agy` -> `codex` -> Claude sub-agent/`claude-cli` ->
+   another model -> same model + STRONG `criticAdvisory`); record
+   `criticResolution` in `state.json`. Never ask for `GOOGLE_CLOUD_PROJECT` —
+   for personal Google logins the probe uses `agy`.
+2. **Phase 0B: Discovery**: Run scoped discovery, write Findings Ledger
+   (`.loop-out/<runId>/findings.md`), and establish stack diagnosis.
+3. **Phase 1-3: Generate, Critique & Adjudicate**: Execute plan generation and
+   critic passes. Track models in state file (`.loop-out/<runId>/state.json`).
+   Handle exhaustion Modes A/B/C via fallback ladder; mark degraded critic pass
+   as PROVISIONAL.
+4. **Mandatory Disclosure Verdict**: Emit disclosure status
+   (`Model separation held` vs `MODEL SEPARATION LOST`) as the VERY FIRST line
+   of `.loop-out/<runId>/verdict.md` and chat output, followed by Provenance
+   Table.
+5. **Adjudicate (Human-in-the-Loop)**: When run is complete, report final
+   verdict.
+   > "The Reflexion loop concluded at revision **N** with score **S/10**
+   > (Status: **<PASSED|PROVISIONAL>**). Approve to proceed, or override the
+   > last fix and run another loop?"
+6. **On approval**, hand `.loop-out/<runId>/plan.md` forward to the build step:
+   a dev-team tier, or the implementing agent. The plan only goes forward.
+
+## Pre-Flight Model Contract (MANDATORY BEFORE PHASE 0B)
 
 Read active models from the agent harness at runtime. Formulate and print the
-Pre-Flight Model Contract before Phase 0:
+Pre-Flight Model Contract before Phase 0B:
 
 | Role               | Model class assigned          | Isolation vs writer | Continuity Fallback      |
 | ------------------ | ----------------------------- | ------------------- | ------------------------ |

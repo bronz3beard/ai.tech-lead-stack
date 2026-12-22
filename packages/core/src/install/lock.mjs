@@ -36,7 +36,8 @@ async function readText(file) {
   try {
     return await fs.readFile(file, 'utf8');
   } catch (e) {
-    if (e.code === 'ENOENT') return null;
+    // ENOTDIR: ~/.tech-lead-stack is a file, so no lock can be in it.
+    if (e.code === 'ENOENT' || e.code === 'ENOTDIR') return null;
     throw e;
   }
 }

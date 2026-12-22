@@ -245,6 +245,18 @@ describe('checkMetrics', () => {
 });
 
 describe('checkSettingsFile', () => {
+  it('fails for a file that is there and cannot be read', () => {
+    const file = { path: '/h/.env', exists: true, othersCanRead: false };
+    const unreadable = 'The settings file /h/.env could not be read (EISDIR).';
+
+    expect(checkSettingsFile({ ...file, unreadable })).toEqual({
+      id: 'settings-file',
+      status: 'fail',
+      title: 'Settings file: /h/.env could not be read (EISDIR)',
+      fix: 'No setting in it is used until this is fixed. Make it a plain file you can read, or remove it and run: npx -y tech-lead-stack@latest init',
+    });
+  });
+
   it('warns when other users can read a file that may hold keys', () => {
     const check = checkSettingsFile({
       path: '/h/.tech-lead-stack/.env',

@@ -97,7 +97,8 @@ const MODEL_FAMILY = /^(claude|gpt|chatgpt|o[1-9])$/i;
 /**
  * Local runs only (`anyVendor`): the parts of a `vendor/model` id such as
  * `mistral/mistral-large-latest`, for a vendor that speaks the OpenAI API. Its
- * address and key are `<PROVIDER>_BASE_URL` and `<PROVIDER>_API_KEY` in `.env`.
+ * address and key are `<PROVIDER>_BASE_URL` and `<PROVIDER>_API_KEY`, read from
+ * the local settings (lib/settings-files.ts).
  * Undefined for the web app, for the local model, for an id with no `/` and for
  * Google's `models/gemini-...` form. A valid vendor name wins over the known
  * prefixes: `omniroute/x` is the vendor `omniroute`, not an OpenAI id. Throws
@@ -114,8 +115,19 @@ export function vendorModel(
   const match = /^([a-z][a-z0-9-]*)\/([^/].*)$/i.exec(id);
   // Checked before the known prefixes: `gemini/x` would pass as a Google id.
   if (match && RESERVED_VENDOR.test(match[1])) {
+    // The rest is offered only when it works alone: `gemini/2.5-pro` is not `2.5-pro`.
+    const works = (() => {
+      try {
+        return !vendorModel(match[2], opts) && !!providerOf(match[2], opts);
+      } catch {
+        return false;
+      }
+    })();
     throw new Error(
-      `model-registry: the toolbox already knows the vendor in "${modelId}". Write the id without the "${match[1]}/" prefix: "${match[2]}".`
+      `model-registry: the toolbox already knows the vendor in "${modelId}". ` +
+        (works
+          ? `Write the id without the "${match[1]}/" prefix: "${match[2]}".`
+          : `Write the full model id with no vendor before it, for example claude-sonnet-5-5 or gemini-3.8-flash.`)
     );
   }
   if (match && MODEL_FAMILY.test(match[1])) {
@@ -208,7 +220,7 @@ export function createModel(
       throw new Error(
         baseURL
           ? `model-registry: no API key supplied for model "${modelId}".`
-          : `model-registry: no address for model "${modelId}". Set ${vendor.env}_BASE_URL in your .env.`
+          : `model-registry: no address for model "${modelId}". Set ${vendor.env}_BASE_URL in the environment, in the .env of the toolbox folder or in ~/.tech-lead-stack/.env.`
       );
     }
     // Other vendors offer the chat completions API, not OpenAI's newer one.

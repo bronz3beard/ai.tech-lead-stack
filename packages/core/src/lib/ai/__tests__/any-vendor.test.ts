@@ -73,7 +73,7 @@ describe('any vendor (local runs only)', () => {
     expect(() => keyFor(slot, {})).toThrow('local runs only');
     delete process.env.MISTRAL_API_KEY;
     expect(() => keyFor(slot, { anyVendor: true })).toThrow(
-      'Set MISTRAL_API_KEY'
+      "No API key for this model's vendor. Set MISTRAL_API_KEY in the environment, in the .env of the toolbox folder or in ~/.tech-lead-stack/.env."
     );
   });
 
@@ -96,7 +96,7 @@ describe('any vendor (local runs only)', () => {
     (vendor) => {
       // A family name gets no "drop the prefix" advice: `gpt/4o` is not `4o`.
       const says = known.includes(vendor)
-        ? `Write the id without the "${vendor}/" prefix`
+        ? `already knows the vendor in "${vendor}/m". Write the full model id`
         : `"${vendor}" is a model family, not a vendor. Write the full model id, for example claude-sonnet-5-5 or o3-mini. For a model on your own computer, set LOCAL_MODEL_ENDPOINT and make LOCAL_MODEL_NAME equal to "${vendor}/m" exactly.`;
 
       expect(() => slotForModel(`${vendor}/m`, { anyVendor: true })).toThrow(
@@ -110,6 +110,28 @@ describe('any vendor (local runs only)', () => {
       expect(() => providerOf(`${vendor}/m`)).not.toThrow(says);
     }
   );
+
+  it.each([
+    ['gemini/2.5-pro', undefined],
+    ['anthropic/sonnet-5-5', undefined],
+    ['anthropic/claude/sonnet', undefined], // `claude/sonnet` is refused too
+    ['anthropic/claude-sonnet-5-5', 'claude-sonnet-5-5'],
+  ])('for %s suggests only an id that then works', (id, suggested) => {
+    const local = { anyVendor: true };
+    let message = '';
+    try {
+      slotForModel(id, local);
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    const offered = /prefix: "(.*)"\.$/.exec(message)?.[1];
+
+    if (offered) expect(() => slotForModel(offered, local)).not.toThrow();
+    expect(offered).toBe(suggested);
+    expect(message).toContain(
+      offered ? 'already knows the vendor' : 'with no vendor before it, for'
+    );
+  });
 
   it.each(['mistral/', '/x', '1abc/x', 'my.vendor/x', 'mistral//x'])(
     'says how to write the id for the malformed %s',
