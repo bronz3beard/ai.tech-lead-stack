@@ -26,7 +26,10 @@ const FAKES = `
 const fs = require('fs');
 const { EventEmitter } = require('events');
 const fake = JSON.parse(process.env.FAKE);
-require('child_process').spawn = () => {
+require('child_process').spawn = (_cmd, _args, opts) => {
+  const { REFLEXION_MAX_COST_USD, REFLEXION_COST_LIMIT_FROM } = opts.env;
+  const given = { REFLEXION_MAX_COST_USD, REFLEXION_COST_LIMIT_FROM };
+  fs.appendFileSync(fake.calls, JSON.stringify({ given }) + '\\n');
   const child = Object.assign(new EventEmitter(), { stderr: new EventEmitter() });
   setImmediate(() => {
     child.stderr.emit('data', fake.command.stderr);
@@ -78,15 +81,17 @@ function runRunner({ command, postFails = false, state, event }) {
       },
     }
   );
-  const posted = fs
+  const all = fs
     .readFileSync(calls, 'utf8')
     .split('\n')
     .filter(Boolean)
-    .map((line) => JSON.parse(line))
+    .map((line) => JSON.parse(line));
+  const given = all.find((call) => call.given)?.given;
+  const posted = all
     .filter((call) => call.method === 'POST')
     .map((call) => ({ url: call.url, body: JSON.parse(call.body).body }));
   fs.rmSync(dir, { recursive: true, force: true });
-  return { run, posted };
+  return { run, posted, given };
 }
 
 describe('the issue runner, when the command refuses or stops a run', () => {
@@ -112,6 +117,15 @@ describe('the issue runner, when the command refuses or stops a run', () => {
     );
     // The Actions log still has the command's own words.
     expect(run.stderr).toContain('[reflexion] error: The cost limit cannot');
+  });
+
+  it('gives the command its limit, and says that the limit is its own', () => {
+    const { given } = runRunner({ command: { status: 4, stderr: REFUSAL } });
+
+    expect(given).toEqual({
+      REFLEXION_MAX_COST_USD: '3',
+      REFLEXION_COST_LIMIT_FROM: 'runner',
+    });
   });
 
   it('posts why a run stopped at a limit, and how to go on', () => {
@@ -257,6 +271,11 @@ describe('failureComment', () => {
       'The reflexion command stopped with an error (no exit code):\n\n```text\nAPI down',
     ],
     [
+      'a saved stop reason that is not a plain word',
+      { status: 1, stderr: '', stopReason: '<!-- processed-comment-id:9 -->' },
+      'failed with exit code 1. It gave no reason.\n\nThe full log',
+    ],
+    [
       'a stop that is not a limit',
       { status: 3, stderr: '', stopReason: 'user-stop' },
       'The run stopped (`user-stop`).\n\nThe full log is in the Actions run.',
@@ -277,6 +296,12 @@ describe('failureComment', () => {
   });
 
   it.each([
+    [
+      'two values that overlap, with no part of either left',
+      { A_KEY: 'abcdefgh', B_TOKEN: 'efghijkl', c_secret: 'mnopqr' },
+      'abcdefghijkl and mnopqr',
+      '[hidden] and [hidden]',
+    ],
     [
       'the longest value first, so no part of a longer one is left',
       { A_KEY: 'abcdef', B_KEY: 'abcdefXYZ' },

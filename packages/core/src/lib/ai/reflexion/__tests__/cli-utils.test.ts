@@ -77,18 +77,6 @@ describe('the cost limit of a run of the command', () => {
     );
     expect(costLimitFrom({ env: '2', byRunner: true })).toBe(2);
   });
-
-  it('is read by the command: the issue runner sets it for its child process', () => {
-    const runner = read('reflexion-issue-runner.cjs');
-    expect(runner).toContain('REFLEXION_MAX_COST_USD: maxCostUsd,');
-    expect(runner).toContain("REFLEXION_COST_LIMIT_FROM: 'runner',");
-    expect(read('reflexion-loop.ts')).toContain(
-      "process.env.REFLEXION_COST_LIMIT_FROM === 'runner'"
-    );
-    expect(read('reflexion-loop.ts')).toContain(
-      'env: process.env.REFLEXION_MAX_COST_USD'
-    );
-  });
 });
 
 describe('CLI logic', () => {

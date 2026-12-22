@@ -89,10 +89,10 @@ if unset):
   must have a price. The comment also says where the setting lives in this
   runner and links the Actions log. Before the reason is posted, the runner cuts
   out of it each value of 6 characters or more of an environment variable whose
-  name ends in `_KEY`, `_TOKEN`, `_SECRET` or `_PASSWORD`. A secret under
-  another name, or a shorter one, is not cut out. A reason longer than 6000
-  characters is cut there, and the comment says so. If the comment cannot be
-  posted, the run still fails and the reason is in the Actions log.
+  name ends in `_KEY`, `_TOKEN`, `_SECRET` or `_PASSWORD`, in any letter case. A
+  secret under another name, or a shorter one, is not cut out. A reason longer
+  than 6000 characters is cut there, and the comment says so. If the comment
+  cannot be posted, the run still fails and the reason is in the Actions log.
 - **You stop a run:** an answer with `directive: stop` ends the run. The runner
   posts a status comment that says so; the job does not fail.
 - **Cap Reached:** a run stops with a comment when its cost limit is reached,

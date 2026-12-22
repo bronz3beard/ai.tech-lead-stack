@@ -13,6 +13,7 @@ const TMP = await mkdtemp(path.join(os.tmpdir(), 'reflexion-settings-'));
 after(() => rm(TMP, { recursive: true, force: true }));
 
 const KEY = 'fake-key-value-0001';
+const keys = { ANTHROPIC_API_KEY: KEY, GEMINI_API_KEY: KEY };
 // A planner with no price and a cost limit: the command refuses and names the model.
 const settings = (planner) =>
   [`MODEL_PLANNER=${planner}`, `ANTHROPIC_API_KEY=${KEY}`, 'REFLEXION_MAX_COST_USD=3',
@@ -45,6 +46,14 @@ for (const [name, input, planner] of CASES) {
   });
 }
 
+it('takes its limit from the environment, and from the issue runner as the runner\'s own', async () => {
+  const env = { ...keys, MISTRAL_API_KEY: KEY, MISTRAL_BASE_URL: 'http://127.0.0.1:9', MODEL_PLANNER: 'mistral/x', REFLEXION_MAX_COST_USD: '3' };
+  const plain = await command({ env });
+  const runner = await command({ env: { ...env, REFLEXION_COST_LIMIT_FROM: 'runner' } });
+  assert.match(plain.stderr, /The cost limit comes from REFLEXION_MAX_COST_USD in the environment/);
+  assert.match(runner.stderr, /The cost limit is set by the GitHub issue runner on every run/);
+});
+
 it('reads no settings file in the GitHub issue runner', async () => {
   const env = { REFLEXION_COST_LIMIT_FROM: 'runner' };
   const run = await command({ env, stackEnvText: settings('mistral/x'), homeEnvText: settings('mistral/x') });
@@ -52,7 +61,6 @@ it('reads no settings file in the GitHub issue runner', async () => {
   assert.doesNotMatch(run.stderr, /mistral/);
 });
 
-const keys = { ANTHROPIC_API_KEY: KEY, GEMINI_API_KEY: KEY };
 const CRITIQUE = { passed: false, score: 5, actionableFix: 'f', gstackDiagnosis: 5, atomicBatches: 5, productionEthos: 5, modernWeb: 5 };
 const STATE = { version: 2, runId: 'r', brief: 'b', phase: 'AWAITING_ANSWERS', plan: 'p', critiques: [CRITIQUE], revision: 0,
   params: {}, usage: { totalTokens: 0, costUsd: 0, perPhase: [] }, createdAt: 'd', updatedAt: 'd' };

@@ -125,16 +125,27 @@ function formatRunnerComment(opts) {
 
 /**
  * Cuts out of `text` each value of 6 characters or more of a variable whose
- * name ends in _KEY, _TOKEN, _SECRET or _PASSWORD. The longest value goes
- * first, so a value that starts with another one leaves no part behind.
+ * name ends in _KEY, _TOKEN, _SECRET or _PASSWORD, in any letter case. Every
+ * place a value stands is marked on the text as it came, then each marked
+ * stretch is replaced: values that overlap leave no part behind.
  */
 function hideSecrets(text, env) {
-  return Object.entries(env)
+  const values = Object.entries(env)
     .filter(([name]) => /_(KEY|TOKEN|SECRET|PASSWORD)$/i.test(name))
     .map(([, value]) => value || '')
-    .filter((value) => value.length >= 6)
-    .sort((a, b) => b.length - a.length)
-    .reduce((out, value) => out.split(value).join('[hidden]'), text);
+    .filter((value) => value.length >= 6);
+  const hidden = new Array(text.length).fill(false);
+  for (const value of values) {
+    for (
+      let at = text.indexOf(value);
+      at >= 0;
+      at = text.indexOf(value, at + 1)
+    )
+      hidden.fill(true, at, at + value.length);
+  }
+  return [...hidden.keys()]
+    .map((i) => (!hidden[i] ? text[i] : hidden[i - 1] ? '' : '[hidden]'))
+    .join('');
 }
 
 const CUT_AT = 6000;
@@ -154,7 +165,10 @@ const WHERE_IN_RUNNER = [
  * issueNumber, env, logUrl }. Secret values are cut out: see hideSecrets.
  */
 function failureComment(failure) {
-  const { status, stopReason, maxCostUsd, issueNumber } = failure;
+  const { status, maxCostUsd, issueNumber } = failure;
+  // From a file: only a plain word such as `budget-exceeded` goes in a comment.
+  const plain = /^[a-z-]{1,40}$/.test(failure.stopReason);
+  const stopReason = plain ? failure.stopReason : undefined;
   const log = failure.logUrl
     ? `The full log: ${failure.logUrl}`
     : 'The full log is in the Actions run.';
