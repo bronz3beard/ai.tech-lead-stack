@@ -7,6 +7,11 @@
  * Pure functions; nothing is read or written here.
  */
 
+export const TRIALS = 10000;
+// Our choice: under this many whole weeks the history is too thin to simulate.
+export const MIN_WEEKS_TO_SIMULATE = 10;
+const UINT32 = 0xffffffff;
+
 /** FNV-1a, 32 bit: a small, well-known hash. Returns an unsigned integer. */
 export function fnv1a(text) {
   let hash = 0x811c9dc5;
@@ -38,3 +43,63 @@ const sorted = (value) =>
 /** The seed for a set of inputs: the same inputs in any key order, same seed. */
 export const seedOf = (inputs) =>
   fnv1a(JSON.stringify(inputs, (_key, value) => sorted(value)));
+
+const whole = (n, min = 0) => Number.isInteger(n) && n >= min;
+
+/** The value at or below which `p` of the sorted trials fall (nearest rank). */
+const rank = (ascending, p) =>
+  ascending[Math.max(0, Math.ceil(p * ascending.length) - 1)];
+
+const summary = (weeks) => {
+  const ascending = [...weeks].sort((a, b) => a - b);
+  return {
+    p50: rank(ascending, 0.5),
+    p85: rank(ascending, 0.85),
+    p95: rank(ascending, 0.95),
+  };
+};
+
+/**
+ * Weeks until each feature, and the whole set, is done. `scopes` is one
+ * `{ low, high }` item count per feature, in roadmap order: the team is taken
+ * to finish them in that order. Each trial draws every scope, then draws past
+ * weeks with replacement until all of it is done.
+ */
+export function simulate({ weekly, scopes, trials = TRIALS, seed }) {
+  if (!weekly.length || !weekly.every((n) => whole(n)) || !weekly.some(Boolean))
+    throw new Error(
+      'weekly counts must be whole numbers, 0 or more, with one above 0'
+    );
+  if (!scopes.length) throw new Error('give at least one scope');
+  scopes.forEach(({ low, high }, i) => {
+    if (!whole(low) || !whole(high) || low > high)
+      throw new Error(
+        `scope ${i + 1} must be whole numbers with 0 <= low <= high`
+      );
+  });
+  if (!whole(trials, 1))
+    throw new Error('trials must be a whole number above 0');
+  const used = seed ?? seedOf({ weekly, scopes, trials });
+  if (!whole(used) || used > UINT32)
+    throw new Error(`seed must be a whole number from 0 to ${UINT32}`);
+  const random = mulberry32(used);
+  const pick = (n) => Math.floor(random() * n);
+  const perFeature = scopes.map(() => []);
+  for (let trial = 0; trial < trials; trial++) {
+    let target = 0;
+    const targets = scopes.map(
+      ({ low, high }) => (target += low + pick(high - low + 1))
+    );
+    let done = 0;
+    let week = 0;
+    targets.forEach((needed, i) => {
+      while (done < needed) {
+        done += weekly[pick(weekly.length)];
+        week += 1;
+      }
+      perFeature[i].push(week);
+    });
+  }
+  const features = perFeature.map(summary);
+  return { seed: used, trials, features, total: features.at(-1) };
+}
