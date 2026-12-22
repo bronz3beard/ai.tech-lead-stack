@@ -297,28 +297,65 @@ describe('vendor/model roles', () => {
       ).rejects.toThrow('no price is known for o1-preview.');
     });
 
-    it("the web runner does not read the server's local-model settings", async () => {
-      const user = {
+    /** A web user whose planner (`gemini-2.5-pro`) has no exact price. */
+    const webUser = () =>
+      ({
         id: 'user-1',
         claudeApiKey: encrypt('user-anthropic-key'),
         geminiApiKey: encrypt('user-gemini-key'),
         requirementsModel: 'gemini-2.5-pro',
         settings: {},
-      } as unknown as User;
+      }) as unknown as User;
+    const noCache = {
+      cachedReadTokens: 0,
+      cacheWriteTokens: 0,
+      estimatedCacheSavingsUsd: 0,
+    };
+
+    it("the web runner does not read the server's local-model settings", async () => {
       jest.spyOn(console, 'warn').mockImplementation(() => {});
       reply();
-      const unpriced = async () => {
-        const runner = runnerFromUser(user);
+      const usageOfOneCall = async () => {
+        const runner = runnerFromUser(webUser());
         await runner.generate('prompt', 'system');
-        return runner.getUsage().unpricedModels;
+        return runner.getUsage();
       };
 
-      const before = await unpriced();
+      const before = await usageOfOneCall();
       process.env.LOCAL_MODEL_ENDPOINT = 'http://localhost:11434/v1';
       process.env.LOCAL_MODEL_NAME = 'gemini-2.5-pro';
 
-      expect(before).toEqual(['gemini-2.5-pro']);
-      expect(await unpriced()).toEqual(before);
+      // As on main: the unpriced call adds to `tokens` only, and no list.
+      const counted = { tokens: 10, promptTokens: 0, completionTokens: 0 };
+      expect(before).toStrictEqual({ ...counted, costUsd: 0, ...noCache });
+      expect(await usageOfOneCall()).toStrictEqual(before);
+    });
+
+    it('gives a web run with an unpriced planner the result and state of main', async () => {
+      jest.spyOn(console, 'warn').mockImplementation(() => {});
+      const save = jest.fn();
+      reply();
+
+      const runner = runnerFromUser(webUser());
+      const res = await runReflexion(runner, {
+        brief: 't',
+        maxRevisions: 0,
+        stateStore: { save, load: jest.fn() },
+      });
+
+      // Three calls: the planner's has no price, the critic's two have one.
+      const usage = { totalTokens: 30, costUsd: 0.00012, ...noCache };
+      expect(res.usage).toStrictEqual(usage);
+      expect(save.mock.lastCall[0].usage).toStrictEqual({
+        ...usage,
+        perPhase: [],
+      });
+      const counted = { tokens: 30, promptTokens: 10, completionTokens: 10 };
+      expect(runner.getUsage()).toStrictEqual({
+        ...counted,
+        costUsd: 0.00012,
+        ...noCache,
+      });
     });
 
     it('counts a model on your own computer as free', async () => {

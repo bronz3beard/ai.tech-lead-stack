@@ -88,10 +88,17 @@ export function buildRunner(
   {
     fallbackCriticId,
     fallbackAdjudicator,
+    listUnpriced,
   }: {
     fallbackCriticId?: string;
     /** The adjudicator's own spare, or null for none. */
     fallbackAdjudicator?: { id: string; model: LanguageModel } | null;
+    /**
+     * Local runner only: count the prompt and completion tokens of a model
+     * with no price, and list such models in `getUsage`. The web runner passes
+     * none: it counts and reports exactly as it always did.
+     */
+    listUnpriced?: boolean;
   } = {}
 ): ReflexionRunner {
   const spareCriticId = fallbackCriticId ?? MODELS.GEMINI_FALLBACK_CRITIC;
@@ -125,11 +132,13 @@ export function buildRunner(
     const outputTokens =
       usageFallback.completionTokens ?? usage.outputTokens ?? 0;
 
-    accumulatedPromptTokens += rawInputTokens;
-    accumulatedCompletionTokens += outputTokens;
-
-    // Tokens are counted above for every model; only the cost can be unknown.
+    // The local runner counts these for every model: only the cost can be
+    // unknown. The web runner counts them for priced models only, as before.
     const pricing = PRICE_PER_MTOK[modelId];
+    if (pricing || listUnpriced) {
+      accumulatedPromptTokens += rawInputTokens;
+      accumulatedCompletionTokens += outputTokens;
+    }
     if (!pricing) {
       if (!warnedAboutCost.has(modelId)) {
         console.warn(
@@ -439,7 +448,7 @@ export function buildRunner(
         cachedReadTokens: accumulatedCacheReadTokens,
         cacheWriteTokens: accumulatedCacheWriteTokens,
         estimatedCacheSavingsUsd: Number(totalCacheSavingsUsd.toFixed(6)),
-        unpricedModels: [...warnedAboutCost],
+        ...(listUnpriced && { unpricedModels: [...warnedAboutCost] }),
       };
     },
     escalatePlanner(newModelId: string) {
@@ -554,6 +563,7 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
     {
       fallbackCriticId: fallbackCritic?.id,
       fallbackAdjudicator: fallbackAdjudicator ?? null,
+      listUnpriced: true,
     }
   );
 

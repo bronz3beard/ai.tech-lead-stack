@@ -198,6 +198,9 @@ function budgetStop(
   return null;
 }
 
+/** The list of unpriced models, for a runner that gives one; else no key at all (the web runner). */
+const unpricedOf = (list?: string[]) => (list ? { unpricedModels: list } : {});
+
 /** The run id keys stored state and resume/status lookups, so it must be unguessable. */
 export function newRunId(): string {
   return `run-${Date.now()}-${randomUUID()}`;
@@ -293,7 +296,7 @@ export async function runReflexion(
           cachedReadTokens: usage.cachedReadTokens,
           cacheWriteTokens: usage.cacheWriteTokens,
           estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
-          unpricedModels: usage.unpricedModels && [...new Set(unpriced)],
+          ...unpricedOf(usage.unpricedModels && [...new Set(unpriced)]),
           perPhase: [],
         },
         interview: interviewResult,
@@ -571,7 +574,7 @@ export async function runReflexion(
               cachedReadTokens: usage.cachedReadTokens,
               cacheWriteTokens: usage.cacheWriteTokens,
               estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
-              unpricedModels: usage.unpricedModels,
+              ...unpricedOf(usage.unpricedModels),
             },
             criticDegraded:
               runner.wasDegraded() || !!existingState?.criticDegraded,
@@ -608,7 +611,7 @@ export async function runReflexion(
           cachedReadTokens: usage.cachedReadTokens,
           cacheWriteTokens: usage.cacheWriteTokens,
           estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
-          unpricedModels: usage.unpricedModels,
+          ...unpricedOf(usage.unpricedModels),
         },
         criticDegraded: runner.wasDegraded() || !!existingState?.criticDegraded,
       };
@@ -637,7 +640,7 @@ export async function runReflexion(
       cachedReadTokens: usage.cachedReadTokens,
       cacheWriteTokens: usage.cacheWriteTokens,
       estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
-      unpricedModels: usage.unpricedModels,
+      ...unpricedOf(usage.unpricedModels),
     },
     criticDegraded: runner.wasDegraded() || !!existingState?.criticDegraded,
   };
@@ -687,7 +690,7 @@ export async function resumeReflexion(
         cachedReadTokens: usage.cachedReadTokens,
         cacheWriteTokens: usage.cacheWriteTokens,
         estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
-        unpricedModels: usage.unpricedModels,
+        ...unpricedOf(usage.unpricedModels),
       },
       criticDegraded: runner.wasDegraded() || !!state.criticDegraded,
     };
@@ -716,7 +719,7 @@ export async function resumeReflexion(
         cachedReadTokens: usage.cachedReadTokens,
         cacheWriteTokens: usage.cacheWriteTokens,
         estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
-        unpricedModels: usage.unpricedModels,
+        ...unpricedOf(usage.unpricedModels),
       },
       criticDegraded: runner.wasDegraded() || !!state.criticDegraded,
     };
@@ -810,7 +813,7 @@ export async function resumeReflexion(
               cachedReadTokens: usage.cachedReadTokens,
               cacheWriteTokens: usage.cacheWriteTokens,
               estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
-              unpricedModels: usage.unpricedModels,
+              ...unpricedOf(usage.unpricedModels),
             },
             criticDegraded: runner.wasDegraded() || !!state.criticDegraded,
           };
@@ -852,7 +855,7 @@ export async function resumeReflexion(
               cachedReadTokens: usage.cachedReadTokens,
               cacheWriteTokens: usage.cacheWriteTokens,
               estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
-              unpricedModels: usage.unpricedModels,
+              ...unpricedOf(usage.unpricedModels),
             },
             criticDegraded: runner.wasDegraded() || !!state.criticDegraded,
           };
