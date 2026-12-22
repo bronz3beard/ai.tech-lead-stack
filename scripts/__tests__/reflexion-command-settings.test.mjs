@@ -19,14 +19,14 @@ const settings = (planner) =>
     ...['MISTRAL', 'ACME'].flatMap((v) => [`${v}_API_KEY=${KEY}`, `${v}_BASE_URL=http://127.0.0.1:9`])].join('\n');
 
 /** Runs the real command in a child that sees only temp settings files. */
-async function command({ env = {}, stackEnvText, homeEnvText }) {
+async function command({ env = {}, args: more = [], stackEnvText, homeEnvText }) {
   const dir = await mkdtemp(path.join(TMP, 'case-'));
   const [stack, home] = [path.join(dir, 'stack'), path.join(dir, 'home', '.tech-lead-stack')];
   await Promise.all([mkdir(stack), mkdir(home, { recursive: true })]);
   if (stackEnvText) await writeFile(path.join(stack, '.env'), stackEnvText);
   if (homeEnvText) await writeFile(path.join(home, '.env'), homeEnvText);
   const childEnv = { PATH: process.env.PATH, TECH_LEAD_STACK_ROOT: stack, HOME: path.join(dir, 'home'), ...env };
-  const args = ['--import', 'tsx', 'scripts/reflexion-loop.ts', 't', '--repo', dir, '--out', path.join(dir, 'out')];
+  const args = ['--import', 'tsx', 'scripts/reflexion-loop.ts', 't', '--repo', dir, '--out', path.join(dir, 'out'), ...more];
   return spawnSync(process.execPath, args, { cwd: CORE, env: childEnv, encoding: 'utf8' });
 }
 
@@ -50,4 +50,27 @@ it('reads no settings file in the GitHub issue runner', async () => {
   const run = await command({ env, stackEnvText: settings('mistral/x'), homeEnvText: settings('mistral/x') });
   assert.notStrictEqual(run.status, 0);
   assert.doesNotMatch(run.stderr, /mistral/);
+});
+
+const keys = { ANTHROPIC_API_KEY: KEY, GEMINI_API_KEY: KEY };
+const CRITIQUE = { passed: false, score: 5, actionableFix: 'f', gstackDiagnosis: 5, atomicBatches: 5, productionEthos: 5, modernWeb: 5 };
+const STATE = { version: 2, runId: 'r', brief: 'b', phase: 'AWAITING_ANSWERS', plan: 'p', critiques: [CRITIQUE], revision: 0,
+  params: {}, usage: { totalTokens: 0, costUsd: 0, perPhase: [] }, createdAt: 'd', updatedAt: 'd' };
+
+for (const [flag, value, range] of [['--max', 'abc', '0 to 10'], ['--max', '11', '0 to 10'], ['--threshold', '0', '1 to 10']]) {
+  it(`refuses ${flag} ${value} with a clear error`, async () => {
+    const run = await command({ env: keys, args: [flag, value] });
+    assert.strictEqual(run.status, 4, run.stderr);
+    assert.ok(run.stderr.includes(`[reflexion] error: ${flag} must be a whole number from ${range}. It is "${value}". Fix it, or leave it out to use the default.`), run.stderr);
+  });
+}
+
+it('says that a stop you asked for is a stop, not an error', async () => {
+  const out = await mkdtemp(path.join(TMP, 'stop-'));
+  await writeFile(path.join(out, 'state.json'), JSON.stringify(STATE));
+  await writeFile(path.join(out, 'answers.yaml'), 'runId: "r"\ndirective: "stop"\n');
+  const run = await command({ env: keys, args: ['--resume', out, '--answers', path.join(out, 'answers.yaml')] });
+  assert.strictEqual(run.status, 3, run.stderr);
+  assert.ok(run.stderr.includes('[reflexion] stopped: the answers asked to stop this run (directive: stop). This is not an error.'), run.stderr);
+  assert.doesNotMatch(run.stderr, /\[reflexion\] error:/);
 });

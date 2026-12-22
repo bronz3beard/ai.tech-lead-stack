@@ -25,7 +25,7 @@ import {
   estimatedCostNote,
   unknownCostNote,
 } from '../src/lib/ai/reflexion/pricing';
-import { limitFlag } from '../src/lib/ai/reflexion/limits';
+import { limitFlag, wholeFlag } from '../src/lib/ai/reflexion/limits';
 import { runnerFromEnv } from '../src/lib/ai/reflexion/providers-env';
 import { Answers, ReflexionStateV2 } from '../src/lib/ai/reflexion/schema';
 import { FileStateStore } from '../src/lib/ai/reflexion/state-store';
@@ -126,8 +126,15 @@ async function main(): Promise<number> {
   const autoMode = hasFlag('--auto');
 
   const repo = arg('--repo') || '.';
-  const maxRevisions = Number(arg('--max') || 3);
-  const passThreshold = Number(arg('--threshold') || 8);
+  const revisions = {
+    name: '--max',
+    value: limitArg('--max'),
+    min: 0,
+    max: 10,
+  };
+  const maxRevisions = wholeFlag(revisions) ?? 3;
+  const threshold = { name: '--threshold', value: limitArg('--threshold') };
+  const passThreshold = wholeFlag({ ...threshold, min: 1, max: 10 }) ?? 8;
   const tier = arg('--tier') as Tier | undefined;
   // The GitHub issue runner says that the limit is its own.
   const byRunner = process.env.REFLEXION_COST_LIMIT_FROM === 'runner';
@@ -321,6 +328,13 @@ async function main(): Promise<number> {
           console.error(`[reflexion] phase: ${e.phase}`);
         }
       }
+    );
+  }
+
+  // Exit code 3 for a stop is a stop, not a failure: say so.
+  if (result.stopReason === 'user-stop') {
+    console.error(
+      '[reflexion] stopped: the answers asked to stop this run (directive: stop). This is not an error.'
     );
   }
 

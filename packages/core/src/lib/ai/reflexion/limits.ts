@@ -69,3 +69,23 @@ export function toolBudget(budget: unknown): z.infer<typeof ToolBudgetSchema> {
     `budget.${name} must be a ${whole}number above 0, for example ${BUDGET_EXAMPLE[name]}. It is ${value}. ${drop}`
   );
 }
+
+/**
+ * A whole-number flag with a range, such as `--max 3`. Undefined when it is
+ * not given. Throws for anything else: a value that cannot be read must never
+ * turn into another number without a word.
+ */
+export function wholeFlag(flag: {
+  name: string;
+  value: string | undefined;
+  min: number;
+  max: number;
+}): number | undefined {
+  const { name, value, min, max } = flag;
+  if (value === undefined) return undefined;
+  const n = /^\d+$/.test(value.trim()) ? Number(value) : NaN;
+  if (n >= min && n <= max) return n;
+  throw new Error(
+    `${name} must be a whole number from ${min} to ${max}. It is "${value}". Fix it, or leave it out to use the default.`
+  );
+}
