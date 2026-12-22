@@ -143,6 +143,9 @@ export const MIN_MATCHED = 9;
 export const MAX_SCOPE = 10000;
 export const MATCH_NOTE =
   'Which past items are similar is a judgment of the person or agent who chose them.';
+// Our choice: this many empty weeks in a row at either end of a dated history
+// are a wrong date (an --as-of or a done date off by months), not a pause.
+export const MAX_EMPTY_END_WEEKS = 8;
 // Our choice: --history reads one year of merged changes.
 const HISTORY_WEEKS = 52;
 export const FORECAST_NOTICE =
@@ -529,7 +532,29 @@ function historyOf({ items, asOf }) {
   const monday = Date.parse(weekStart(firstDay));
   const firstWeek = monday === firstDay ? monday : monday + WEEK_MS;
   const done = items.map((item) => item.done);
-  return { firstWeek, weekly: weeklyCounts(done, { since: firstWeek, now }) };
+  const weekly = weeklyCounts(done, { since: firstWeek, now });
+  checkEnds(weekly, firstWeek);
+  return { firstDay, firstWeek, weekly };
+}
+
+/** Stops at MAX_EMPTY_END_WEEKS empty weeks at the end of the history, or
+ * right after its first week with items, and names their dates. */
+function checkEnds(weekly, firstWeek) {
+  const span = (from, n) =>
+    `${dayText(firstWeek + from * WEEK_MS)} to ${dayText(firstWeek + (from + n) * WEEK_MS - DAY_MS)}`;
+  const last = weekly.findLastIndex((count) => count > 0);
+  const tail = weekly.length - 1 - last;
+  if (last >= 0 && tail >= MAX_EMPTY_END_WEEKS)
+    throw new Error(
+      `the last ${tail} whole weeks of the history, ${span(last + 1, tail)}, have nothing finished: check --as-of and the done dates`
+    );
+  const lead = weekly.findIndex((count) => count > 0);
+  const next = weekly.findIndex((count, i) => i > lead && count > 0);
+  const gap = next - lead - 1;
+  if (lead >= 0 && next > 0 && gap >= MAX_EMPTY_END_WEEKS)
+    throw new Error(
+      `the ${gap} whole weeks after the first week of the history, ${span(lead + 1, gap)}, have nothing finished: check the done dates`
+    );
 }
 
 /**
@@ -696,11 +721,12 @@ function fromSliceSet({ file, growth = GROWTH }) {
  * items inside the counted weeks; `outside` is how many are not.
  */
 function dated({ items, where, noun, asOf, work, cutoff, matches }) {
-  const { weekly, firstWeek } = historyOf({ items, asOf });
+  const { weekly, firstWeek, firstDay } = historyOf({ items, asOf });
   const end = firstWeek + weekly.length * WEEK_MS;
   const counted = weekly.reduce((sum, count) => sum + count, 0);
   return {
     weekly,
+    firstDay,
     source: `${where}, ${counted} ${noun}`,
     outside: items.length - counted,
     span: weekly.length
@@ -793,6 +819,15 @@ export function main(argv) {
         `--match ${stray.name}: no feature has that name (${names.join(', ')})`
       );
     const history = historyFor({ weekly, ...opts });
+    const { firstDay } = history;
+    if (
+      start !== undefined &&
+      firstDay !== undefined &&
+      parseDay(start) < firstDay
+    )
+      throw new Error(
+        `--start ${start} is before the first day of the history, ${dayText(firstDay)}`
+      );
     process.stdout.write(report({ ...history, features, start, seed }));
     return 0;
   } catch (err) {

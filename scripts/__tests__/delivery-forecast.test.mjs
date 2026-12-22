@@ -692,7 +692,7 @@ describe('command line: a hand-over file of finished items', () => {
     const timed = file('ten.csv', [`${header},started`, ...ten].join('\n'));
     const ids = ten.map((row) => row.split(',')[0]).join(',');
     const { stdout } = run([
-      ...['--items', timed, '--as-of', '2026-11-16', '--match', `a:${ids}`],
+      ...['--items', timed, '--as-of', '2026-06-21', '--match', `a:${ids}`],
     ]);
     const days = ten.map((row) => {
       const [, , , done, , started] = row.split(',');
@@ -718,7 +718,7 @@ describe('command line: a hand-over file of finished items', () => {
     const timed = file('hours.csv', [`${header},started`, ...ten].join('\n'));
     const ids = ten.map((row) => row.split(',')[0]).join(',');
     const { stdout } = run([
-      ...['--items', timed, '--as-of', '2026-11-16', '--match', `a:${ids}`],
+      ...['--items', timed, '--as-of', '2026-06-21', '--match', `a:${ids}`],
     ]);
     assert.match(stdout, /slow end 0\.86 \(/, stdout);
   });
@@ -732,7 +732,7 @@ describe('command line: a hand-over file of finished items', () => {
     const some = file('some.csv', [`${header},started`, ...ten].join('\n'));
     const ids = ten.map((row) => row.split(',')[0]).join(',');
     const { stdout } = run([
-      ...['--items', some, '--as-of', '2026-11-16', '--match', `a:${ids}`],
+      ...['--items', some, '--as-of', '2026-06-21', '--match', `a:${ids}`],
     ]);
     assert.match(
       stdout,
@@ -740,6 +740,38 @@ describe('command line: a hand-over file of finished items', () => {
       stdout
     );
     assert.ok(!stdout.includes('slow end'), stdout);
+  });
+
+  it('stops at 8 empty weeks at either end of the history, a wrong date', () => {
+    const late = run(['--items', items, '--as-of', '2027-11-16']);
+    assert.strictEqual(late.status, 2, late.stdout);
+    assert.match(
+      late.stderr,
+      /^the last 52 whole weeks of the history, 2026-11-16 to 2027-11-14, have nothing finished: check --as-of and the done dates$/m
+    );
+    // 7 empty weeks at the end are still a history.
+    const seven = run(['--items', items, '--as-of', '2027-01-03']);
+    assert.strictEqual(seven.status, 0, seven.stderr);
+    assert.strictEqual(df.MAX_EMPTY_END_WEEKS, 8);
+    const early = file(
+      'early.csv',
+      [header, 'X-1,Old,feat,2025-06-02,ana', ...rows].join('\n')
+    );
+    const first = run(['--items', early, '--as-of', '2026-11-16']);
+    assert.strictEqual(first.status, 2, first.stdout);
+    assert.match(
+      first.stderr,
+      /^the 51 whole weeks after the first week of the history, 2025-06-09 to 2026-05-31, have nothing finished: check the done dates$/m
+    );
+  });
+
+  it('refuses a --start before the first day of the history', () => {
+    const r = run([...base, '--scope', 'login:10-20', '--start', '2026-05-31']);
+    assert.strictEqual(r.status, 2, r.stdout);
+    assert.match(
+      r.stderr,
+      /^--start 2026-05-31 is before the first day of the history, 2026-06-01$/m
+    );
   });
 
   it('counts the as-of day as the last day of the history', () => {
@@ -1109,7 +1141,9 @@ describe('command line: merged history of a repository', () => {
     assert.ok(!run(base).stdout.includes('name no author'));
     // One such change is written in the singular.
     fs.writeFileSync(path.join(bin, 'one'), merges[0]);
-    const one = run(base, 'one', { FAKE_AUTHOR: '' }).stdout;
+    // Its history ends with its week: more empty weeks would be a wrong date.
+    const near = ['--history', bin, '--as-of', '2026-06-07'];
+    const one = run(near, 'one', { FAKE_AUTHOR: '' }).stdout;
     assert.ok(
       one.includes(
         '1 merged change names no author; it counts for no contributor.'

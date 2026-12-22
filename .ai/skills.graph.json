@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-21T20:04:13.459Z",
+  "generatedAt": "2026-12-21T20:10:00.921Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -574,7 +574,7 @@
       "consumes": [],
       "emits": ["intent-brief", "spec", "slice-set", "evidence"],
       "surface": "public",
-      "cost": "~7850 tokens"
+      "cost": "~7900 tokens"
     },
     {
       "name": "security-audit",

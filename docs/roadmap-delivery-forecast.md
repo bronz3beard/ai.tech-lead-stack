@@ -116,6 +116,11 @@ tool that can read your board, it asks you for an export.
 Under 5 whole weeks of history there is no velocity and no forecast. The tool
 prints `NO_VELOCITY` and the skill asks for more history.
 
+When 8 or more whole weeks in a row have nothing finished at the end of the
+history, or right after its first week, the tool stops and names those weeks: a
+date is likely wrong, such as the as-of day or one done date. The start day of
+the work may not be before the first day of the history.
+
 The skill also asks one question: "Is one finished item in this history about as
 much work as one slice?" The dates take that as true. If your answer is no, the
 skill asks you for the range of each feature in items of your history.

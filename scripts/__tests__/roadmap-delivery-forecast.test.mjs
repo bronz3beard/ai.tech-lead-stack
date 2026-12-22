@@ -550,6 +550,22 @@ describe('roadmap-delivery-forecast: stories, slices, dates and the report', () 
       'step 4 on a day that is not found'
     );
 
+    // A wrong date: empty weeks at an end of the history stop the tool.
+    const late = node('delivery-forecast.mjs', [
+      ...['--items', items, '--as-of', '2027-11-16'],
+    ]);
+    assert.strictEqual(late.status, df.EXIT_USAGE);
+    holds(
+      skill(),
+      [
+        `when ${df.MAX_EMPTY_END_WEEKS} or more whole weeks in a row have nothing finished`,
+        'the tool stops and names them',
+        'Check the as-of day and the done dates with the user',
+        "not before the history's first day",
+      ],
+      'step 3 on a wrong date'
+    );
+
     // A cutoff outside the history is an error of the tool.
     const outside = node('delivery-forecast.mjs', [
       ...history,

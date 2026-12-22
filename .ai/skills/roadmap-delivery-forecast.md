@@ -7,7 +7,7 @@ description: >
   50%, 85% and 95%. A script does every calculation from the team's own finished
   work. Needs no optional pack. Writes only under
   .tls/output/roadmap-delivery-forecast/ in the project.
-cost: ~7850 tokens
+cost: ~7900 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Orchestrators
@@ -274,6 +274,10 @@ Where the done date is on a board:
   report then has no forecast, and says why.
 - With `--history`, when GitHub has more than 1000 merged pull requests in the
   52 weeks, the tool stops and asks for `--items` or `--weekly`.
+- **A wrong date:** when 8 or more whole weeks in a row have nothing finished at
+  the end of the history, or right after its first week, the tool stops and
+  names them. Check the as-of day and the done dates with the user, then run it
+  again.
 
 **The unit question.** Ask the user: "Is one finished item in this history about
 as much work as one slice?" The forecast takes that as true. When the answer is
@@ -458,13 +462,13 @@ colon. With `--slice-set` the tool reads it from the file's first line,
 same name, word for word, or the tool stops with "no feature has that name" and
 lists the names it has.
 
-| Flag                          | Meaning                                                                                         |
-| :---------------------------- | :---------------------------------------------------------------------------------------------- |
-| `--slice-set <file>`          | a sliced feature: low is its number of slices, high is that number times `--growth`, rounded up |
-| `--growth <n>`                | from 1 to 2, default 1.5: how much sliced work may grow before it is done                       |
-| `--scope <name>:<low>-<high>` | a feature that is not sliced: a stated range of items, at most 10000                            |
-| `--start <day>`               | the day the work starts; needed with a scope; never taken from the clock                        |
-| `--seed <n>`                  | repeats a run; without it the seed is worked out from the inputs, and printed                   |
+| Flag                          | Meaning                                                                                                      |
+| :---------------------------- | :----------------------------------------------------------------------------------------------------------- |
+| `--slice-set <file>`          | a sliced feature: low is its number of slices, high is that number times `--growth`, rounded up              |
+| `--growth <n>`                | from 1 to 2, default 1.5: how much sliced work may grow before it is done                                    |
+| `--scope <name>:<low>-<high>` | a feature that is not sliced: a stated range of items, at most 10000                                         |
+| `--start <day>`               | the day the work starts; needed with a scope; never taken from the clock; not before the history's first day |
+| `--seed <n>`                  | repeats a run; without it the seed is worked out from the inputs, and printed                                |
 
 How the dates are worked out:
 
