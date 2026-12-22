@@ -80,6 +80,12 @@ const ENV_BY_ROLE: Record<Responsibility, string[]> = {
   adjudicator: ['MODEL_ADJUDICATOR', 'REFLEXION_ADJUDICATOR_MODEL'],
 };
 
+/** The env variable that chooses a role's model on a local run: the one set, else the first one read. */
+export function envSettingFor(role: Responsibility): string {
+  const names = ENV_BY_ROLE[role];
+  return names.find((key) => process.env[key]?.trim()) ?? names[0];
+}
+
 /**
  * System defaults. NOTE: `auditor` defaults to Claude — this unifies the reflexion
  * critic (was MODELS.CLAUDE) and the orchestrator auditor (was legacy 'jules').

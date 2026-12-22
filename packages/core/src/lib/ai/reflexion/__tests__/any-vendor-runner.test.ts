@@ -188,6 +188,7 @@ describe('vendor/model roles', () => {
 
   describe('a cost limit', () => {
     const critique = { passed: false, score: 3, actionableFix: 'x' };
+    const budget = { maxCostUsd: 100 };
     const reply = (questions: unknown[] = []) =>
       (generateText as jest.Mock).mockResolvedValue({
         text: '## Plan',
@@ -283,6 +284,22 @@ describe('vendor/model roles', () => {
       }
     );
 
+    it('says why, who and what to do instead when it refuses a cost limit', async () => {
+      const run = runReflexion(runnerFromEnv(), { brief: 't', budget });
+
+      await expect(run).rejects.toThrow(
+        new Error(
+          [
+            'The cost limit cannot be kept: no price is known for mistral/x.',
+            'Why: mistral/x has no listed price and no similar listed model to estimate one from: its name has no size word such as "mini", "pro" or "ultra".',
+            'Who: mistral/x is the planner of this run, chosen by MODEL_PLANNER.',
+            'Instead: use a model with a listed price on your other keys: claude-sonnet-4-6, claude-opus-4-6, claude-opus-5-5.',
+            'Or run without a cost limit (--max-cost-usd on the command, budget.maxCostUsd in the reflexion_loop tool, a maxCostUsd answer on resume), or limit tokens instead (--max-tokens on the command, budget.maxTotalTokens in the tool).',
+          ].join('\n')
+        )
+      );
+    });
+
     it('is refused when a spare model has no price', async () => {
       process.env.MODEL_PLANNER = 'claude-sonnet-5-5';
       process.env.MODEL_AUDITOR = 'o1-preview'; // cannot review: kept as a spare
@@ -296,6 +313,11 @@ describe('vendor/model roles', () => {
       await expect(
         runReflexion(runner, { brief: 't', budget: { maxCostUsd: 100 } })
       ).rejects.toThrow('no price is known for o1-preview.');
+      await expect(
+        runReflexion(runner, { brief: 't', budget })
+      ).rejects.toThrow(
+        'Who: o1-preview is a spare model of this run, chosen by MODEL_AUDITOR.\nInstead: use a model with a listed price on the same key: gpt-6.1-sol.'
+      );
     });
 
     /** A web user whose planner (`gemini-2.5-pro`) has no exact price. */

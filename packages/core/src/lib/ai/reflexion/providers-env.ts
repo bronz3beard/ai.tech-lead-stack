@@ -19,7 +19,9 @@ import {
 import {
   assertDistinctModels,
   buildRoleModel,
+  envSettingFor,
   keyFor,
+  resolveModelWithSource,
   slotForModel,
   toResponsibility,
   type ResolveCtx,
@@ -27,7 +29,7 @@ import {
 import { assertCanCritique } from '../model-capabilities';
 import type { ReflexionRunner } from './engine';
 import { ladderForSlot, nextModelUp } from '../routing-policy';
-import { estimatePrice, PRICE_PER_MTOK } from './pricing';
+import { costLimitHelp, estimatePrice, PRICE_PER_MTOK } from './pricing';
 import type { EstimatedModel, ModelPrice } from './pricing';
 import { CritiqueSchema, InterviewSchema } from './schema';
 
@@ -588,6 +590,46 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
     [...new Set([...Object.values(runner.models), ...built.keys()])].filter(
       (id) => !isLocalModel(id) && !('high' in estimatePrice(id))
     );
+
+  // What a refused cost limit says about each of those models. Settings are
+  // named, never shown.
+  runner.costLimitHelp = () => {
+    const jobs = {
+      creator: 'planner',
+      critic: 'critic',
+      adjudicator: 'adjudicator',
+    };
+    const inUse = Object.entries(runner.models);
+    const facts = (runner.unpricedRoleModels?.() ?? []).map((id) => {
+      const job = inUse.find(([, model]) => model === id)?.[0];
+      const role = (['planner', 'auditor', 'adjudicator'] as const).find(
+        (r) => resolveModelWithSource(r, ctx).id === id
+      );
+      const source = role
+        ? resolveModelWithSource(role, ctx).source
+        : 'default';
+      const setting = role ? envSettingFor(role) : 'no setting';
+      const priced = [...new Set(spares)].filter(
+        (other) => PRICE_PER_MTOK[other] && !inUse.some(([, m]) => m === other)
+      );
+      const sameKey = priced.filter((other) => keyOf(other) === keyOf(id));
+      const found = estimatePrice(id);
+      return {
+        id,
+        job: job ? `the ${jobs[job as keyof typeof jobs]}` : 'a spare model',
+        chosenBy:
+          source === 'env'
+            ? `chosen by ${setting}`
+            : source === 'default'
+              ? `chosen by default (${setting} is not set)`
+              : `chosen in your ${source} settings`,
+        reason: 'reason' in found ? found.reason : ('no-size-word' as const),
+        instead: sameKey.length ? sameKey : priced,
+        sameKey: sameKey.length > 0,
+      };
+    });
+    return costLimitHelp(facts);
+  };
 
   // A model on your own computer costs nothing: its cost is not unknown. Done
   // here, not in buildRunner: the web runner must not read LOCAL_MODEL_*.
