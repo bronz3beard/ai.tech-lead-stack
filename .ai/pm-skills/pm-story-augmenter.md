@@ -3,7 +3,7 @@ name: pm-story-augmenter
 description:
   Enhance user stories with technical depth and edge-case detection. Bridges the
   gap between product vision and technical feasibility.
-cost: ~1150 tokens
+cost: ~1200 tokens
 modes: [read-only, mcp]
 surface: public
 phase: specify

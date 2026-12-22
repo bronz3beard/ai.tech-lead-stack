@@ -3,7 +3,7 @@ name: pm-task-specifier
 description:
   Draft high-fidelity technical specifications for new features. Focuses on data
   models, API contracts, and schema integrity.
-cost: ~600 tokens
+cost: ~650 tokens
 modes: [read-only, mcp]
 surface: public
 phase: specify

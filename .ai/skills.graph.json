@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-21T21:01:32.168Z",
+  "generatedAt": "2026-12-21T21:04:00.336Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -206,7 +206,7 @@
       "consumes": ["plan"],
       "emits": ["diff"],
       "surface": "public",
-      "cost": "~5450 tokens"
+      "cost": "~5550 tokens"
     },
     {
       "name": "dev-team-sub-pro",
