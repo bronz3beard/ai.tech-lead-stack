@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -77,8 +77,8 @@ describe('shouldUseSsl (property-based)', () => {
     'supabase.com'
   );
 
-  it('ignores managed domains that appear outside the hostname', () => {
-    fc.assert(
+  it('ignores managed domains that appear outside the hostname', async () => {
+    await fc.assert(
       fc.property(label, managed, fc.webPath(), (host, domain, path) => {
         const url = `postgresql://u:p@${host}.example/${domain}${path}?q=${domain}`;
         expect(shouldUseSsl(url)).toBe(false);
@@ -86,8 +86,8 @@ describe('shouldUseSsl (property-based)', () => {
     );
   });
 
-  it('accepts any subdomain of a managed host', () => {
-    fc.assert(
+  it('accepts any subdomain of a managed host', async () => {
+    await fc.assert(
       fc.property(label, managed, (sub, domain) => {
         expect(shouldUseSsl(`postgresql://u:p@${sub}.${domain}/db`)).toBe(true);
       })
