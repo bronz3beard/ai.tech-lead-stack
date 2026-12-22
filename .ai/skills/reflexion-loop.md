@@ -67,7 +67,7 @@ the loop phase in an IDE/MCP agent.
 | **MCP tool + Antigravity workflow** (in your IDE) | **Developer path.** Same loop; the IDE agent then **implements** the reviewed plan.                         | **Yes** — the agent edits code from the plan.      | Sent to the dashboard's events API, only when its URL and an agent token are set. |
 
 Same engine, same loop. The only difference is what happens _after_ the loop:
-the web/chat surface hands you a prompt; the IDE surface proceeds to build.
+the website hands you a prompt; the IDE surface proceeds to build.
 
 ## Invoke
 
@@ -122,8 +122,8 @@ The other sections set out each step.
 > [!NOTE] **This is the developer path.** Running here (IDE + MCP) means the
 > agent may go on to **change code** from the reviewed plan, and the run is
 > **sent to the dashboard's events API**, but only when the dashboard URL and an
-> agent token are set. The website/chat version is read-only and only ever
-> returns a plan + an IDE prompt — it never edits code.
+> agent token are set. The website version is read-only and only ever returns a
+> plan + an IDE prompt — it never edits code.
 
 ## What it does
 

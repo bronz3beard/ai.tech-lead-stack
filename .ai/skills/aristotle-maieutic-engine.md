@@ -150,7 +150,7 @@ satisfied**; later phases are unlocked by the user's own answers.
 ### Phase 0: Diagnosis & Specification Check (MANDATORY) — _G-Stack_
 
 - **Skill acquisition:** load skill logic via the MCP `get_skills` tool (or the
-  chat UI's `get_skill`), never by reading `.ai/skills/` directly.
+  chat's own skill tool), never by reading `.ai/skills/` directly.
 - **Ground in reality:** if a codebase is available, read the relevant source
   and manifests (`package.json`, `tsconfig.json`, `pyproject.toml`, ...)
   read-only instead of asking what you could look up. Say briefly what you

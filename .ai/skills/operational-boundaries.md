@@ -64,7 +64,6 @@ in an IDE/MCP agent.
    - **IDE / MCP-enabled Agent**: You MUST use the MCP `get_skills` tool (which
      may be prefixed as `mcp_tls_get_skills` or `tls_get_skills` depending on
      client prefixing).
-   - **Chat UI (/chat)**: You MUST use the internal `get_skill` tool.
    - **The IsSkillFile Fallacy**: Using the `IsSkillFile: true` parameter in
      `view_file` is strictly FORBIDDEN for reading `.ai/skills/`. This parameter
      bypasses the repository-level telemetry system and is considered a boundary

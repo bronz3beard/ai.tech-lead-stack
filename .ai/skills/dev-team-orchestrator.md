@@ -65,9 +65,9 @@ agent.
 
 > [!CAUTION] **RUNTIME MODE (DETERMINE FIRST — NON-NEGOTIABLE)**
 >
-> - **Read-only chat (`/chat`):** write/exec tools are forbidden; only
->   `get_skill`, `list_skills`, `read_file` exist. Deliver a **verifiable
->   blueprint + handoff**.
+> - **Read-only surface (no write or shell tools):** write/exec tools are
+>   forbidden; only `get_skill`, `list_skills`, `read_file` exist. Deliver a
+>   **verifiable blueprint + handoff**.
 > - **IDE / MCP-enabled Agent:** you have full write access and must use `rtk`
 >   (Run Tool Kit) to execute and verify changes.
 
@@ -135,8 +135,7 @@ skill. The sections below set out each step.
 ## Phase 0 — Discovery (MANDATORY)
 
 - **Skill acquisition (NON-NEGOTIABLE):** IDE/MCP agent MUST call `get_skills`
-  tool; Chat UI MUST call `get_skill`. Never read `.ai/skills/` via raw file
-  access.
+  tool. Never read `.ai/skills/` via raw file access.
 - **Discovery Budget:** Apply a small cap of scoped searches only. Every
   grep/find MUST exclude `node_modules`, `.next`, `.nx`, `dist`, and `build`. No
   unscoped recursive search. Discovery is COMPLETE once the stack, relevant

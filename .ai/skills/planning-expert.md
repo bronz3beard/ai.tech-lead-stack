@@ -94,13 +94,13 @@ Continue
 <!-- -->
 
 > [!CAUTION] **RUNTIME MODE (DETERMINE FIRST — NON-NEGOTIABLE)** This is **one
-> skill**, identical across the web chat UI, the IDE/MCP agent, and the e2b
+> skill**, identical across a read-only surface, the IDE/MCP agent, and the e2b
 > feature-discovery sandbox. It adapts; it is never forked per environment.
 > State the mode once, then proceed — never fake the boundary.
 >
-> - **Read-only chat (`/chat`, the tech-lead-stack web app):** write/exec tools
->   are forbidden; only `get_skill`, `list_skills`, `read_file` exist. Produce
->   the **full plan + PR-batch blueprint** and deliver the boundary hand-off as
+> - **Read-only surface (no write or shell tools):** write/exec tools are
+>   forbidden; only `get_skill`, `list_skills`, `read_file` exist. Produce the
+>   **full plan + PR-batch blueprint** and deliver the boundary hand-off as
 >   **instructions** (recommend `pr-automator`, list the branch commands) for
 >   the user / IDE agent to run. You cannot run `git`, so enforce the file
 >   ceiling against the **estimate + the file list the user reports**, and emit

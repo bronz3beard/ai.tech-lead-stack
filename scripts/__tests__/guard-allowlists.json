@@ -3,159 +3,35 @@
     ".ai/agents.md": {
       "curl": "permanent: curl checks a URL status code, not the web app"
     },
-    ".ai/hr-skills/hr-candidate-sourcer.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/hr-skills/hr-endorsement-synthesizer.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
-    },
     ".ai/pm-skills/pm-context-summarizer.md": {
       "dashboard": "permanent: an example of a user complaint about their own product"
-    },
-    ".ai/pm-skills/pm-effort-estimator.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
     },
     ".ai/pm-skills/pm-newsletter-generator.md": {
       "dashboard": "permanent: \"Dashboard Overhaul\" is an example of a product theme, not the web app"
     },
-    ".ai/pm-skills/pm-story-augmenter.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/skills/accessibility-auditor.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/skills/ai-impact-baseline.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/skills/aristotle-maieutic-engine.md": {
-      "Chat UI": "until SC-5a: web-app text leaves the skills"
-    },
-    ".ai/skills/ask.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/skills/changelog-generator.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/skills/clean-code.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/skills/code-review-checklist.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/skills/codebase-onboarding-intelligence.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/skills/daily-standup.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/skills/design-system-review.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
-    },
     ".ai/skills/dev-team-orchestrator.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills",
       "dashboard": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/skills/dev-team-sub-max.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/skills/dev-team-sub-pro.md": {
-      "/chat": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/skills/eval-harness.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/skills/feature-design-assistant.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
     },
     ".ai/skills/feature-orchestrator.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
       "dashboard": "until SC-5: web-app text leaves the skills"
     },
-    ".ai/skills/operational-boundaries.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
-    },
     ".ai/skills/planning-expert-quick.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "e2b": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
+      "e2b": "until SC-5: web-app text leaves the skills"
     },
     ".ai/skills/planning-expert.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "e2b": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/skills/pr-automator.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/skills/product-strategist.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
+      "e2b": "until SC-5: web-app text leaves the skills"
     },
     ".ai/skills/qa-handover-generator.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills",
       "dashboard": "until SC-5: web-app text leaves the skills"
     },
     ".ai/skills/reflexion-loop.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
       "dashboard": "until SC-5: web-app text leaves the skills"
     },
-    ".ai/skills/regression-bug-fix.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/skills/retro.md": {
-      "/chat": "until SC-5: web-app text leaves the skills"
-    },
     ".ai/skills/security-audit.md": {
-      "curl": "permanent: names `curl | bash` as a threat to look for",
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/skills/show-it-deep.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/skills/show-it.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
+      "curl": "permanent: names `curl | bash` as a threat to look for"
     },
     ".ai/skills/solutioning-facilitator.md": {
       "Agent Chat": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/skills/style-logic-exporter.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/skills/technical-debt-auditor.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/skills/vertical-slice-decomposer.md": {
-      "Chat UI": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/skills/visual-verifier.md": {
-      "/chat": "until SC-5: web-app text leaves the skills",
-      "Chat UI": "until SC-5: web-app text leaves the skills"
     },
     ".ai/skills/weekly-leadership-report.md": {
       "/api/": "permanent: names the `src/app/api/` folder of the user's project"

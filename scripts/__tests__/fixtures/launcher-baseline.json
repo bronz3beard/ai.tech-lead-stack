@@ -46,7 +46,9 @@
     "`run_command` (except for purely read-only commands like `git log`, `cat`, etc., with no side-effects)": "aristotle: names one editor's tools; the skill's Maieutic Contract forbids every write in words that fit any surface",
     "`browser_subagent` (except for purely read-only viewing of web app without clicking mutating actions)": "aristotle: names one editor's tools; the skill's Maieutic Contract forbids every write in words that fit any surface",
     "**CRITICAL: This workflow is strictly READ-ONLY. The agent is forbidden from updating or altering code in any way.**": "aristotle: names one editor's tools; the skill's Maieutic Contract forbids every write in words that fit any surface",
-    "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)": "Argument of the call that loads the skill: every generated launcher passes actorType \"USER\" (launcher-stubs.test.ts checks each deploy- and scale-phase launcher)"
+    "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)": "Argument of the call that loads the skill: every generated launcher passes actorType \"USER\" (launcher-stubs.test.ts checks each deploy- and scale-phase launcher)",
+    "**Determine Runtime Mode**: Read-only chat (`/chat`) → run Research + Plan and deliver Implement as a verifiable blueprint + handoff. IDE/MCP agent → execute and verify the Implement phase in the sandbox.": "SC-5a: feature-orchestrator holds this step with the web app chat named \"Read-only surface (no write or shell tools)\"; nothing else changed",
+    "[!NOTE] **This is the developer path.** Running here (IDE + MCP) means the agent may go on to **change code** from the reviewed plan, and the run is **sent to the dashboard's events API**, but only when the dashboard URL and an agent token are set. The website/chat version is read-only and only ever returns a plan + an IDE prompt — it never edits code.": "SC-5a: reflexion-loop holds this note with \"website/chat\" written \"website\"; nothing else changed"
   },
   "generated": [
     "accessibility-audit",

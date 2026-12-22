@@ -239,7 +239,6 @@ Do **not** convert the error into a "here's the command, you run it" handoff.
 - **Skill usage enforcement:**
   - **IDE / MCP-enabled agent:** call the MCP `get_skills` tool (may be prefixed
     `mcp_tls_get_skills` or `tls_get_skills` depending on client prefixing).
-  - **Chat UI (/chat):** call the internal `get_skill` tool.
 - **Stack:** call `discover_stack` once (reuse an earlier result); never infer
   it from files; if missing, say so and stop.
 - **Action:** find the PR templates and label schemas in `.github/`, `.gitlab/`

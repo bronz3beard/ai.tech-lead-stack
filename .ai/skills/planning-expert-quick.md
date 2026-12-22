@@ -83,12 +83,13 @@ verifies the planning phase in an IDE/MCP agent.
 
 <!-- -->
 
-> [!CAUTION] **Runtime mode (one skill, env-adaptive).** Identical in the web
-> chat UI, the IDE/MCP agent, and the e2b sandbox. In **read-only `/chat`** you
-> cannot run git/exec — deliver the plan + the PR-boundary hand-off as
-> instructions; the pause is conversational and does **not** block the chat
-> workflow. In the **IDE / e2b sandbox** you run the live diff check and the
-> real boundary gate. Never claim a file was changed or a PR created in chat.
+> [!CAUTION] **Runtime mode (one skill, env-adaptive).** Identical on a
+> read-only surface, the IDE/MCP agent, and the e2b sandbox. On a **read-only
+> surface** you cannot run git/exec — deliver the plan + the PR-boundary
+> hand-off as instructions; the pause is conversational and does **not** block
+> the chat workflow. In the **IDE / e2b sandbox** you run the live diff check
+> and the real boundary gate. Never claim a file was changed or a PR created in
+> chat.
 
 ## Run order
 

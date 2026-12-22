@@ -143,8 +143,8 @@ unmounted repositories.
 
 ## Phase 0: Tech-Stack Discovery & Domain (MANDATORY)
 
-- **Skill acquisition (NON-NEGOTIABLE):** IDE/MCP agent MUST call `get_skills`;
-  Chat UI MUST call `get_skill`. Never read `.ai/skills/` via raw file access.
+- **Skill acquisition (NON-NEGOTIABLE):** IDE/MCP agent MUST call `get_skills`.
+  Never read `.ai/skills/` via raw file access.
 - **Stack:** call `discover_stack` once (reuse an earlier result); never infer
   it from files; if missing, say so and stop. Read a manifest it lists, the
   schema (`schema.prisma`/`*.graphql`) and CI yaml only for conventions (case
