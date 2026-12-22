@@ -29,7 +29,7 @@ minModelClass: mid
 consumes: [review-report]
 emits: [release]
 requires: [visual-verifier]
-suggests: [ask]
+suggests: [ask, code-review-checklist]
 policies:
   - user-sovereignty
   - diagnosis-first
@@ -93,7 +93,8 @@ in which handing over the command is acceptable.
   `--code-review` or explicitly asked for a code review in their command.
   Defaults to `false`.
 
-No step of this skill acts on it yet, so a `--code-review` flag changes nothing.
+When it is `true`, the code review runs before the PR is created: see Phase 3 of
+the run order and Step 6.
 
 ## Run order
 
@@ -121,6 +122,11 @@ are a short form of the "Step-by-Step Workflow" below, which sets out each step.
      immediately.
    - Match available repository labels (`gh label list`) based on branch,
      commits, and diff.
+   - When `runCodeReview` is `true`: load `code-review-checklist` with
+     `get_skills` (its four fields) and run it on the branch before the PR is
+     created. In this run it only reviews and reports: no branch, no commit, no
+     push and no PR of its own. Show the user its findings. When one of its
+     gates fails, ask the user whether to create the draft PR.
    - Execute `gh pr create --draft` non-interactively with `--body-file` and
      return the resulting PR URL to the user.
 
@@ -455,6 +461,12 @@ If the user instructed not to collect evidence:
 ---
 
 ### Step 6: PR Creation Execution (Non-Interactive)
+
+**Code review first.** When `runCodeReview` is `true`: load
+`code-review-checklist` with `get_skills` (its four fields) and run it on the
+branch before the PR is created. In this run it only reviews and reports: no
+branch, no commit, no push and no PR of its own. Show the user its findings.
+When one of its gates fails, ask the user whether to create the draft PR.
 
 1. Write the completed PR description to `.github/.pr_body_temp.md` (plain
    markdown, no surrounding markdown fences).

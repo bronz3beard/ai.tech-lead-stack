@@ -114,3 +114,19 @@ test('visual-verifier pushes screenshots only when an agent may push', () => {
     'Path B does not cover a project where an agent may not push'
   );
 });
+
+// The launcher passes runCodeReview: a step of the skill must act on it.
+test('pr-automator runs the code review when runCodeReview is set', () => {
+  const skill = fs
+    .readFileSync(path.join(root, '.ai/skills/pr-automator.md'), 'utf8')
+    .replace(/\s+/g, ' ');
+  const step =
+    'When `runCodeReview` is `true`: load `code-review-checklist` with `get_skills` (its four fields) and run it on the branch before the PR is created.';
+  const places = skill.split(step).length - 1;
+  assert.strictEqual(places, 2, `the code review step is in ${places} places`);
+  assert.ok(
+    !skill.includes('No step of this skill acts on it yet'),
+    'pr-automator still says that runCodeReview does nothing'
+  );
+  assert.match(skill, /suggests: \[[^\]]*code-review-checklist/);
+});
