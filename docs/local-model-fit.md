@@ -112,7 +112,7 @@ and you can override it.
 | `pr-automator`              | ~6850         | **yes (2026-12-12)**                            |
 | `solutioning-facilitator`   | ~4200         | **yes**                                         |
 | `design-system-review`      | ~4800         | **yes**                                         |
-| `ai-impact-baseline`        | ~3650         | **yes**                                         |
+| `ai-impact-baseline`        | ~3700         | **yes**                                         |
 | `weekly-leadership-report`  | ~2700         | **yes**                                         |
 | `show-it`                   | ~2750         | **yes**                                         |
 | `qa-handover-generator`     | ~2750         | **yes**                                         |

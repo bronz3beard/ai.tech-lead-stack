@@ -8,7 +8,7 @@ description: >
   visually with show-it. Git metrics work on any host; GitHub adds PR, issue, CI
   and release metrics through the gh CLI. Writes only under
   .tls/output/ai-impact-baseline/.
-cost: ~3650 tokens
+cost: ~3700 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Review & Verify
@@ -268,7 +268,8 @@ Structure the answer as:
 1. **Read-only on the repository:** the collector only runs `git log`,
    `git for-each-ref`, `git remote` and `gh api` reads. Never fetch, pull,
    checkout, or change any ref.
-2. **Write scope:** new files under `.tls/output/ai-impact-baseline/` only.
+2. **Write scope:** new files under `.tls/output/ai-impact-baseline/` only, and
+   `.tls/.gitignore` when it is missing.
 3. **Secrets:** `gh` holds the token; never print it, never ask for one, never
    pass one on the command line.
 4. **Cutoff sovereignty:** the user, not the agent, decides any date the

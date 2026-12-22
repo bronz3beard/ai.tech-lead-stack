@@ -10,7 +10,7 @@ modes:
 
 > [!CAUTION] **READ-ONLY ON THE REPOSITORY**
 > This workflow never edits, deletes or refactors code, never writes tests or evals, and never changes git state or the control ladder.
-> The ONLY permitted writes are the script's outputs under `.tls/output/eval-harness/<date>/`.
+> The ONLY permitted writes are the script's outputs under `.tls/output/eval-harness/<date>/`, and `.tls/.gitignore` when it is missing.
 > The ONLY permitted commands are the `eval-harness` script and, in full mode, `ollama run` for the model passes.
 
 **CRITICAL: PHASE 0 - SKILL ACQUISITION IS NON-NEGOTIABLE.**

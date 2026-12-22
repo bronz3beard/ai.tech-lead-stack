@@ -149,6 +149,6 @@ checked against the code. Issues found and corrected in this change:
   `deploy-requires-review` hook, whose required status `passed` no KI can have.
 - Skill output under the shared `.ai` held another project's plans because `.ai`
   is shared by link. Fixed: skills write under `<project>/.tls/output/<skill>/`,
-  and `.tls/.gitignore` holds `*` (D80).
+  and `.tls/.gitignore` holds `*`.
 - slm-gate forwards to `npx tech-lead-stack@latest`, so unreleased skills are
   invisible through it.

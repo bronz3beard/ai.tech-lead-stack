@@ -32,6 +32,16 @@ for (const skill of WRITERS)
     );
   });
 
+// Skills whose tool makes the ignore file: their write scope names it too.
+for (const skill of ['ai-impact-baseline', 'eval-harness'])
+  test(`${skill} names the ignore file in its write scope`, () => {
+    const text = flat(read(`.ai/skills/${skill}.md`));
+    assert.ok(
+      text.includes('and `.tls/.gitignore` when it is missing'),
+      `${skill}: the write scope does not name .tls/.gitignore`
+    );
+  });
+
 // Every other place that names an output folder: none is under `.ai/output`
 // or `.ai/evidence`. `docs/web-app.md` is the web app's (recorded for its own
 // plan); tests may name the old folders to check they are gone.
