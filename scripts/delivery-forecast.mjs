@@ -511,6 +511,7 @@ function baselineOf({ items, weekly, firstWeek, work, cutoff }) {
     const [from, to] = [start, end].map((week) => firstWeek + week * WEEK_MS);
     const inside = items.filter((item) => item.done >= from && item.done < to);
     const types = Object.groupBy(inside, (i) => i.type || typeOf(i.title));
+    const names = [...new Set(inside.flatMap((item) => item.assignees))];
     return {
       weekly: weekly.slice(start, end),
       from: dayText(from),
@@ -519,7 +520,8 @@ function baselineOf({ items, weekly, firstWeek, work, cutoff }) {
       types: Object.fromEntries(
         Object.entries(types).map(([type, group]) => [type, group.length])
       ),
-      contributors: new Set(inside.flatMap((item) => item.assignees)).size,
+      contributors: names.length,
+      names,
       titles: inside.map((item) => item.title).filter(Boolean),
     };
   };

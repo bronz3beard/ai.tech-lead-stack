@@ -344,7 +344,7 @@ describe('report: the pace, beside the forecast and never in it', () => {
     const now = side(4, { types: { fix: 8 }, contributors: 9 });
     const lines = text({ ...named, then: side(2), now }).split('\n');
     const warning = lines.indexOf(
-      'Not comparable: work types overlap 25% (rule: 60% or more); contributors 4 to 9 (rule: a change of 50% or less). The pace below is shown, not used.'
+      'Not comparable: work types overlap 25% (rule: 60% or more); contributors 4 to 9, a change of 56% of the larger team (rule: 50% or less). The pace below is shown, not used.'
     );
     assert.ok(warning > 0, 'report has no "Not comparable:" line');
     assert.match(lines[warning + 1], /^Pace: 100% \(/);
@@ -655,6 +655,31 @@ describe('command line: a hand-over file of finished items', () => {
       stdout,
       /^Source: hand-over file big\.csv, 200000 finished items, 20 whole weeks /m
     );
+  });
+
+  it('says so when the same number of other people did the current work', () => {
+    // From week 16 on, the two people are cy and dee.
+    const swapped = rows.map((row) =>
+      Number(/^W(\d+)-/.exec(row)[1]) < 16
+        ? row
+        : row.replace(/ana;ben$/, 'cy;dee').replace(/ana$/, 'cy')
+    );
+    const other = file('other.csv', [header, ...swapped].join('\n'));
+    const { stdout } = run([
+      '--items',
+      other,
+      '--as-of',
+      '2026-11-15',
+      '--baseline-work',
+      'the shop',
+    ]);
+    const lines = stdout.split('\n');
+    const warning = lines.indexOf(
+      'Not comparable: 2 of 2 current contributors were not in the baseline (rule: 50% or fewer). The pace below is shown, not used.'
+    );
+    assert.ok(warning > 0, stdout);
+    assert.match(lines[warning + 1], /^Pace: /);
+    assert.ok(!/\bcy\b|\bdee\b/.test(stdout), 'a name is printed');
   });
 
   it('gives no pace when the items name no assignees', () => {

@@ -152,7 +152,8 @@ describe('comparability: type mix and contributors, always stated', () => {
   for (const [now, comparable, overlap] of [
     [{ types: { feat: 5, fix: 5 }, contributors: 5 }, true, 90],
     [{ types: { feat: 1, chore: 9 }, contributors: 4 }, false, 10],
-    [{ types: { feat: 6, fix: 4 }, contributors: 7 }, false, 100],
+    [{ types: { feat: 6, fix: 4 }, contributors: 7 }, true, 100],
+    [{ types: { feat: 6, fix: 4 }, contributors: 9 }, false, 100],
     [{ types: { feat: 6, fix: 4 }, contributors: 2 }, true, 100],
   ])
     it(JSON.stringify(now), () => {
@@ -193,11 +194,52 @@ describe('comparability: type mix and contributors, always stated', () => {
     assert.deepStrictEqual([b.RANGE_LOW, b.RANGE_HIGH], [0.05, 0.95]);
   });
 
-  it('gives the warning with the measured numbers and the rules', () => {
-    const now = { types: { feat: 1, chore: 9 }, contributors: 7 };
+  it('names each rule that failed, with its figures', () => {
+    const now = { types: { feat: 1, chore: 9 }, contributors: 9 };
     assert.strictEqual(
       b.comparability(then, now).warning,
-      'Not comparable: work types overlap 10% (rule: 60% or more); contributors 4 to 7 (rule: a change of 50% or less). The pace below is shown, not used.'
+      'Not comparable: work types overlap 10% (rule: 60% or more); contributors 4 to 9, a change of 56% of the larger team (rule: 50% or less). The pace below is shown, not used.'
+    );
+    assert.strictEqual(b.MAX_NEW_SHARE, 0.5);
+  });
+
+  it('measures a change of team size against the larger team, both ways', () => {
+    const team = (contributors) => ({ types: { feat: 1 }, contributors });
+    for (const [a, z, comparable] of [
+      [4, 2, true],
+      [2, 4, true],
+      [9, 4, false],
+      [4, 9, false],
+    ])
+      assert.strictEqual(
+        b.comparability(team(a), team(z)).comparable,
+        comparable,
+        `${a} to ${z}`
+      );
+  });
+
+  it('is not comparable when more than half of the people are new', () => {
+    const team = (names) => ({
+      types: { feat: 1 },
+      contributors: names.length,
+      names,
+    });
+    const before = team(['ana', 'ben', 'cy', 'dee']);
+    const replaced = b.comparability(
+      before,
+      team(['eve', 'fay', 'gus', 'hal'])
+    );
+    assert.strictEqual(
+      replaced.warning,
+      'Not comparable: 4 of 4 current contributors were not in the baseline (rule: 50% or fewer). The pace below is shown, not used.'
+    );
+    assert.ok(!/ana|eve/.test(replaced.statement), 'a name is printed');
+    const half = b.comparability(before, team(['ana', 'ben', 'eve', 'fay']));
+    assert.strictEqual(half.comparable, true);
+    const most = b.comparability(before, team(['ana', 'eve', 'fay']));
+    assert.match(
+      most.warning,
+      /^Not comparable: 2 of 3 current contributors were not/
     );
   });
 });

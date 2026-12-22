@@ -10,10 +10,11 @@
 import { MIN_SAMPLE, percentile } from '../ai-impact-baseline.mjs';
 import { checkSeed, isCounts, mulberry32, seedOf } from './simulate.mjs';
 
-// The five numbers below are our choices, not an industry standard.
+// The numbers below are our choices, not an industry standard.
 export const SLOWEST_WINDOW_WEEKS = 8; // length of the rolling window
 export const MIN_TYPE_OVERLAP = 0.6; // work-type mixes must share this much
-export const MAX_CONTRIBUTOR_CHANGE = 0.5; // contributors may change this much
+export const MAX_CONTRIBUTOR_CHANGE = 0.5; // team size may change this much, of the larger team
+export const MAX_NEW_SHARE = 0.5; // this share of current contributors may be new
 export const RESAMPLES = 10000; // draws behind the range of the pace
 export const CUTOFF_GAP_WEEKS = 2; // weeks after the cutoff that count for neither window
 // The range of the pace runs between these two percentiles of the resamples.
@@ -143,7 +144,8 @@ const mixText = (mix) =>
 
 /**
  * Can the two windows be compared? Each side is `{ types: { feat: 6, ... },
- * contributors: 4 }`. The statement is printed always. `warning` is null
+ * contributors: 4, names: [...] }`; without `names` on both sides the rule
+ * about new people is left out. No name is ever printed. The statement is printed always. `warning` is null
  * when the windows can be compared; else it gives the measured numbers beside
  * the two rules, and is printed before the pace.
  */
@@ -160,18 +162,33 @@ export function comparability(then, now) {
     (sum, type) => sum + Math.min(a[type], b[type] ?? 0),
     0
   );
-  const change =
-    Math.abs(now.contributors - then.contributors) / then.contributors;
-  const comparable =
-    overlap >= MIN_TYPE_OVERLAP && change <= MAX_CONTRIBUTOR_CHANGE;
+  // Against the larger team, so 4 to 2 and 2 to 4 give the same answer.
+  const [few, many] = [then.contributors, now.contributors].sort(
+    (x, y) => x - y
+  );
+  const change = (many - few) / many;
+  // Who, not only how many: a team of the same size can be other people.
+  const known = then.names && now.names;
+  const fresh = known
+    ? now.names.filter((name) => !then.names.includes(name)).length
+    : 0;
   const overlapPct = Math.round(overlap * 100);
+  const pct = (share) => `${Math.round(share * 100)}%`;
+  const failed = [
+    overlap < MIN_TYPE_OVERLAP &&
+      `work types overlap ${overlapPct}% (rule: ${pct(MIN_TYPE_OVERLAP)} or more)`,
+    change > MAX_CONTRIBUTOR_CHANGE &&
+      `contributors ${then.contributors} to ${now.contributors}, a change of ${pct(change)} of the larger team (rule: ${pct(MAX_CONTRIBUTOR_CHANGE)} or less)`,
+    known &&
+      fresh / now.names.length > MAX_NEW_SHARE &&
+      `${fresh} of ${now.names.length} current contributors were not in the baseline (rule: ${pct(MAX_NEW_SHARE)} or fewer)`,
+  ].filter(Boolean);
+  const comparable = failed.length === 0;
   const statement =
     `Work types then: ${mixText(a)}; now: ${mixText(b)}. ` +
     `Contributors then: ${then.contributors}; now: ${now.contributors}.`;
   const warning = comparable
     ? null
-    : `Not comparable: work types overlap ${overlapPct}% (rule: ${MIN_TYPE_OVERLAP * 100}% or more); ` +
-      `contributors ${then.contributors} to ${now.contributors} (rule: a change of ${MAX_CONTRIBUTOR_CHANGE * 100}% or less). ` +
-      'The pace below is shown, not used.';
+    : `Not comparable: ${failed.join('; ')}. The pace below is shown, not used.`;
   return { comparable, overlapPct, statement, warning };
 }
