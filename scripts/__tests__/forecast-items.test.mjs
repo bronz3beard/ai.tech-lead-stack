@@ -8,6 +8,12 @@ const json = (value, more) =>
 const day = (text) => Date.parse(`${text}T00:00:00Z`);
 
 describe('parseItems: the hand-over of finished items', () => {
+  it('opens a quote only at the start of a field', () => {
+    const [item] = csv('title,done\n"","2026-10-05"\r\n');
+    assert.deepStrictEqual([item.title, item.done], ['', day('2026-10-05')]);
+    assert.strictEqual(json([{ done: '2026-10-05' }])[0].title, '');
+  });
+
   it('names its columns', () => {
     assert.strictEqual(
       COLUMNS.join(','),
@@ -98,7 +104,7 @@ describe('parseItems: the hand-over of finished items', () => {
     ],
     [
       'a done date that is none',
-      () => csv('done\n2026-10-05\n05\/10\/2026\n'),
+      () => csv('done\n2026-10-05\n05/10/2026\n'),
       /row 2: done is not a date \(YYYY-MM-DD or ISO\): 05\/10\/2026/,
     ],
     [
@@ -117,9 +123,26 @@ describe('parseItems: the hand-over of finished items', () => {
       /row 2: id "A-1" is used twice/,
     ],
     [
-      'an open quote',
-      () => csv('title,done\n"open,2026-10-05\n'),
-      /a quoted field is never closed/,
+      'an open quote, with the line it opened on',
+      () =>
+        csv('title,done\nok,2026-10-05\n"open,2026-10-05\nnext,2026-10-06\n'),
+      /^Error: line 3: a quoted field is never closed$/,
+    ],
+    [
+      'a quote inside an unquoted field, which would merge two rows',
+      () =>
+        csv('id,title,done\n1,5" screen,2026-10-05\n2,7" screen,2026-10-06\n'),
+      /^Error: line 2: a quote inside a field that does not start with a quote$/,
+    ],
+    [
+      'text after a closing quote',
+      () => csv('title,done\n"a\nb",2026-10-05\n"c" d,2026-10-06\n'),
+      /^Error: line 4: text after a closing quote$/,
+    ],
+    [
+      'a JSON title that is not text',
+      () => json([{ title: { name: 'x' }, done: '2026-10-05' }]),
+      /^Error: row 1: title is not text$/,
     ],
     [
       'JSON that is not a list',

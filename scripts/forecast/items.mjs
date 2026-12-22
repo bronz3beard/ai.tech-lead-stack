@@ -10,25 +10,39 @@
 
 export const COLUMNS = ['id', 'title', 'type', 'started', 'done', 'assignees'];
 
-/** Rows of fields from CSV text (RFC 4180: quotes, doubled quotes, CRLF). */
+/**
+ * Rows of fields from CSV text (RFC 4180: quotes, doubled quotes, CRLF). A
+ * quote opens a field only as its first character, and only a comma or a line
+ * end may follow the closing quote; anything else is an error that names the
+ * line of the file, so a stray quote never merges two rows.
+ */
 function parseCsv(text) {
   const rows = [];
-  let [row, field, quoted] = [[], '', false];
-  const endField = () => (row.push(field), (field = ''));
+  let [row, field, quoted, closed, line, opened] = [[], '', false, false, 1, 0];
+  const fail = (at, message) => new Error(`line ${at}: ${message}`);
+  const endField = () => (row.push(field), (field = ''), (closed = false));
   const endRow = () => (endField(), rows.push(row), (row = []));
   for (let i = 0; i < text.length; i++) {
     const char = text[i];
     if (quoted) {
       if (char !== '"') field += char;
       else if (text[i + 1] === '"') field += text[++i];
-      else quoted = false;
-    } else if (char === '"') quoted = true;
-    else if (char === ',') endField();
+      else [quoted, closed] = [false, true];
+    } else if (char === ',') endField();
     else if (char === '\n') endRow();
-    else if (char !== '\r') field += char;
+    else if (char === '\r') continue;
+    else if (closed) throw fail(line, 'text after a closing quote');
+    else if (char !== '"') field += char;
+    else if (field)
+      throw fail(
+        line,
+        'a quote inside a field that does not start with a quote'
+      );
+    else [quoted, opened] = [true, line];
+    if (char === '\n') line += 1;
   }
-  if (quoted) throw new Error('a quoted field is never closed');
-  if (field || row.length) endRow();
+  if (quoted) throw fail(opened, 'a quoted field is never closed');
+  if (field || row.length || closed) endRow();
   return rows.filter((fields) => fields.some(Boolean));
 }
 
@@ -103,9 +117,11 @@ export function parseItems({ text: content, format, doneColumn = 'done' }) {
     const assignees = Array.isArray(record.assignees)
       ? record.assignees
       : text(record.assignees).split(';');
+    const title = record.title ?? '';
+    if (typeof title !== 'string') throw fail('title is not text');
     return {
       id,
-      title: String(record.title ?? ''),
+      title,
       type: text(record.type),
       started,
       done,
