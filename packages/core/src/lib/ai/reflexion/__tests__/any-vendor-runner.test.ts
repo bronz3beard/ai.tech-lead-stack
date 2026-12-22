@@ -269,6 +269,7 @@ describe('vendor/model roles', () => {
         );
 
         await expect(run).rejects.toThrow('no price is known for mistral/x.');
+        await expect(run).rejects.toThrow('your maxCostUsd answer on resume.');
         expect(generateText).not.toHaveBeenCalled();
         expect(save).not.toHaveBeenCalled();
       }
@@ -285,7 +286,10 @@ describe('vendor/model roles', () => {
     );
 
     it('says why, who and what to do instead when it refuses a cost limit', async () => {
-      const run = runReflexion(runnerFromEnv(), { brief: 't', budget });
+      const run = runReflexion(runnerFromEnv(), {
+        brief: 't',
+        budget: { ...budget, costLimitFrom: 'flag' },
+      });
 
       await expect(run).rejects.toThrow(
         new Error(
@@ -294,9 +298,9 @@ describe('vendor/model roles', () => {
             'Why: mistral/x has no listed price and no similar listed model to estimate one from: its name has no size word such as "mini", "sonnet" or "ultra".',
             'Who: mistral/x is the planner of this run, chosen by MODEL_PLANNER.',
             'Instead: use a model with a listed price on your other keys: claude-sonnet-4-6, claude-opus-4-6, claude-opus-5-5.',
-            'The cost limit is --max-cost-usd or REFLEXION_MAX_COST_USD on the command, budget.maxCostUsd in the reflexion_loop tool, or a maxCostUsd answer on resume.',
-            'To run without a cost limit: leave that one out.',
-            'To limit tokens instead: also use --max-tokens 200000 on the command, or budget.maxTotalTokens in the tool.',
+            'The cost limit comes from --max-cost-usd on the command.',
+            'To run without a cost limit: leave out --max-cost-usd, and unset REFLEXION_MAX_COST_USD if it is set.',
+            'To limit tokens instead: do the same and add --max-tokens 200000.',
           ].join('\n')
         )
       );

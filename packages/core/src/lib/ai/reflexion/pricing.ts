@@ -252,13 +252,16 @@ export function costLimitHelp(
  * none. The local runner adds why, who and what to do instead.
  */
 export function assertCostLimitUsable(
-  maxCostUsd: number | undefined,
-  runner: { unpricedRoleModels?(): string[]; costLimitHelp?(): string }
+  budget: { maxCostUsd?: number; costLimitFrom?: CostLimitSource } | undefined,
+  runner: {
+    unpricedRoleModels?(): string[];
+    costLimitHelp?(from?: CostLimitSource): string;
+  }
 ): void {
   const unpriced = runner.unpricedRoleModels?.() ?? [];
-  if (!maxCostUsd || unpriced.length === 0) return;
+  if (!budget?.maxCostUsd || unpriced.length === 0) return;
   const first = `The cost limit cannot be kept: no price is known for ${unpriced.join(', ')}.`;
-  const help = runner.costLimitHelp?.();
+  const help = runner.costLimitHelp?.(budget.costLimitFrom);
   throw new Error(
     help
       ? `${first}\n${help}`

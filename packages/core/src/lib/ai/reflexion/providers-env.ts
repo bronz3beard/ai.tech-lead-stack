@@ -593,7 +593,7 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
 
   // What a refused cost limit says about each of those models. Settings are
   // named, never shown.
-  runner.costLimitHelp = () => {
+  runner.costLimitHelp = (from) => {
     const jobs = {
       creator: 'planner',
       critic: 'critic',
@@ -628,7 +628,7 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
         sameKey: sameKey.length > 0,
       };
     });
-    return costLimitHelp(facts);
+    return costLimitHelp(facts, from);
   };
 
   // A model on your own computer costs nothing: its cost is not unknown. Done

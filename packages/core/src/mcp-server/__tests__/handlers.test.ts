@@ -91,6 +91,9 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
 
     expect(res.isError).toBe(true);
     expect(res.content[0].text).toContain('no price is known for mistral/x');
+    expect(res.content[0].text).toContain(
+      'To run without a cost limit: call reflexion_loop without budget.maxCostUsd.'
+    );
     expect(runReflexion).not.toHaveBeenCalled();
   });
 

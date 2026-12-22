@@ -27,7 +27,7 @@ import { nextModelUp, shouldEscalate } from '../routing-policy';
 import { pruneStackContext } from '../context-pruning';
 import { providerOf } from '../model-registry';
 import { assertCostLimitUsable } from './pricing';
-import type { EstimatedModel } from './pricing';
+import type { CostLimitSource, EstimatedModel } from './pricing';
 
 /**
  * The Reflexion loop itself — pure orchestration, no I/O and no SDK imports.
@@ -65,7 +65,7 @@ export interface ReflexionRunner {
   /** The role models with no known price; a cost limit cannot be kept for them. */
   unpricedRoleModels?(): string[];
   /** Local runner only: why, who and what to do instead, for those models. */
-  costLimitHelp?(): string;
+  costLimitHelp?(from?: CostLimitSource): string;
   escalatePlanner?(newModelId: string): void;
   /**
    * Local runner only: the model the planner would really move to when asked
@@ -84,6 +84,8 @@ export interface ReflexionConfig {
   mode?: 'auto' | 'interview';
   budget?: {
     maxCostUsd?: number;
+    /** Where maxCostUsd was set, so a refused limit can say how to change it. */
+    costLimitFrom?: CostLimitSource;
     maxTotalTokens?: number;
     maxWallClockMs?: number;
   };
@@ -228,7 +230,7 @@ export async function runReflexion(
   onStep?: (e: StepEvent) => void,
   existingState?: ReflexionStateV2
 ): Promise<ReflexionResult> {
-  assertCostLimitUsable(cfg.budget?.maxCostUsd, runner);
+  assertCostLimitUsable(cfg.budget, runner);
   const startTime = Date.now();
   const runId = existingState?.runId || cfg.runId || newRunId();
   const mode = cfg.mode ?? 'interview';
@@ -682,7 +684,7 @@ export async function resumeReflexion(
   cfg: ReflexionConfig,
   onStep?: (e: StepEvent) => void
 ): Promise<ReflexionResult> {
-  assertCostLimitUsable(cfg.budget?.maxCostUsd, runner);
+  assertCostLimitUsable(cfg.budget, runner);
   const startTime = Date.now();
   onStep?.({ phase: 'resume', recommendation: answers.directive || 'refine' });
 
@@ -781,7 +783,10 @@ export async function resumeReflexion(
   // valid are refused below, as before.
   const asked = LoopParamsPatchSchema.safeParse(patch);
   assertCostLimitUsable(
-    asked.success ? asked.data.maxCostUsd : undefined,
+    {
+      maxCostUsd: asked.success ? asked.data.maxCostUsd : undefined,
+      costLimitFrom: 'answer',
+    },
     runner
   );
 

@@ -129,6 +129,12 @@ async function main(): Promise<number> {
     : tier === 'local' && process.env.REFLEXION_MAX_WALLCLOCK_MS
       ? Number(process.env.REFLEXION_MAX_WALLCLOCK_MS)
       : undefined;
+  const budget = {
+    maxCostUsd,
+    costLimitFrom: arg('--max-cost-usd') ? ('flag' as const) : ('env' as const),
+    maxTotalTokens: maxTokens,
+    maxWallClockMs,
+  };
   const focus = arg('--focus') ? arg('--focus')!.split(',') : undefined;
 
   const sizeScore = arg('--size-score') ? Number(arg('--size-score')) : 0;
@@ -190,7 +196,7 @@ async function main(): Promise<number> {
         stack: await stackContext(repo),
         maxRevisions: state.params.maxRevisions,
         passThreshold: state.params.passThreshold,
-        budget: { maxCostUsd, maxTotalTokens: maxTokens, maxWallClockMs },
+        budget,
         focusPillars: focus,
         stateStore,
       },
@@ -280,7 +286,7 @@ async function main(): Promise<number> {
         maxRevisions,
         passThreshold,
         mode: autoMode ? 'auto' : 'interview',
-        budget: { maxCostUsd, maxTotalTokens: maxTokens, maxWallClockMs },
+        budget,
         focusPillars: focus,
         stateStore,
       },
