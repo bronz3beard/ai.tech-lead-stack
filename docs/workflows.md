@@ -41,6 +41,7 @@ the `pm-` and `hr-` suites must be copy-pasted or registered manually.
 | **reflexion-loop-sub-pro**              | $20/mo tier loop with a single-pass cross-model plan check. No API keys.                    |
 | **regression-bug-fix**                  | Unified Feedback & Regression Fix                                                           |
 | **retro**                               | Propose-only retrospective on a finished run; you approve each item ([guide](retro.md))     |
+| **roadmap-delivery-forecast**           | A roadmap in, a range of delivery dates out: review document, stories, slices, forecast.    |
 | **security-audit**                      | Security Audit                                                                              |
 | **show-it**                             | Explain the codebase visually with diagrams, terminal mocks, and static visuals.            |
 | **show-it-deep**                        | Interactive, explorable diagrams via archify (installed separately). IDE only.              |

@@ -5,6 +5,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as df from '../delivery-forecast.mjs';
 import { MIN_SAMPLE } from '../ai-impact-baseline.mjs';
@@ -340,6 +341,118 @@ describe('roadmap-delivery-forecast: stories, slices, dates and the report', () 
         'Our own construction:',
       ],
       'the skill'
+    );
+  });
+});
+
+describe('roadmap-delivery-forecast: the guide', () => {
+  const guide = () => read(`docs/${NAME}.md`);
+  const EXAMPLE = [
+    '--items',
+    'scripts/__tests__/fixtures/forecast-example-items.csv',
+    '--as-of',
+    '2026-11-16',
+    '--baseline-work',
+    'the checkout rebuild (inferred)',
+    '--match',
+    'login:W0-0,W0-1,W0-2,W0-3,W1-0,W1-1,W1-2,W1-3,W1-4,W2-0',
+    '--match',
+    'billing:W3-0,W3-1',
+    '--scope',
+    'login:8-12',
+    '--scope',
+    'billing:5-15',
+    '--start',
+    '2026-11-16',
+  ];
+
+  it('defines every term before it uses it', () => {
+    const text = fs.existsSync(`${root}docs/${NAME}.md`) ? flat(guide()) : '';
+    for (const term of [
+      'Pace',
+      'Velocity',
+      'Baseline',
+      'Current period',
+      'Scope',
+      'Slice',
+      'Whole week',
+    ])
+      assert.ok(
+        text.includes(`| **${term}**`),
+        `guide does not define "${term}"`
+      );
+  });
+
+  it('holds the eight steps, the fixed sentences and the hand-over format', () => {
+    const text = flat(guide());
+    inOrder(
+      STEPS.map((step, i) =>
+        text.search(new RegExp(`\\| ${i + 1} +\\| ${step} `))
+      ),
+      'the steps of the guide'
+    );
+    holds(
+      text,
+      [
+        df.PACE_NOTICE,
+        df.COMPARE_NOTICE,
+        df.FORECAST_NOTICE,
+        ...COLUMNS.map((column) => `| \`${column}\``),
+        'The tool never calls a tracker and never opens a URL.',
+        `${MIN_TYPE_OVERLAP * 100}%`,
+        `${MAX_CONTRIBUTOR_CHANGE * 100}% of the larger team`,
+        `${MAX_NEW_SHARE * 100}% of the current contributors`,
+        `${TRIALS.toLocaleString('en-US')} trials`,
+        `Under ${MIN_SAMPLE} whole weeks`,
+        `${MIN_WEEKS_TO_SIMULATE} whole weeks or more`,
+      ],
+      'the guide'
+    );
+  });
+
+  it('keeps established practice apart from our own construction', () => {
+    const text = guide();
+    inOrder(
+      [
+        text.indexOf('\n### Established practice\n'),
+        text.indexOf('\n### Our own construction\n'),
+      ],
+      'the two headings'
+    );
+  });
+
+  it('has three diagrams: the chain, the pace and the dates', () => {
+    const titles = [...guide().matchAll(/\n### ([^\n]+)\n\n```mermaid\n/g)].map(
+      (match) => match[1]
+    );
+    assert.deepStrictEqual(titles, [
+      'Diagram 1: the chain',
+      'Diagram 2: how the pace is worked out',
+      'Diagram 3: how the dates are worked out',
+    ]);
+  });
+
+  it('shows a worked example that is the output of a real run', () => {
+    const text = guide();
+    const run = spawnSync(
+      process.execPath,
+      [`${root}scripts/delivery-forecast.mjs`, ...EXAMPLE],
+      { cwd: root, encoding: 'utf8' }
+    );
+    assert.strictEqual(run.status, 0, run.stderr);
+    const found = text.includes(`\`\`\`text\n${run.stdout.trim()}\n\`\`\``);
+    assert.ok(found, 'the worked example is not the output of the command');
+    for (const arg of EXAMPLE.filter((arg) => !arg.startsWith('--')))
+      assert.ok(flat(text).includes(arg), `the command lacks ${arg}`);
+  });
+
+  it('is linked from the workflow list, the README and the dev-team guide', () => {
+    holds(read('docs/workflows.md'), [`| **${NAME}**`], 'docs/workflows.md');
+    holds(read('README.md'), [`\`/${NAME}\``, `docs/${NAME}.md`], 'README.md');
+    holds(
+      read('docs/using-the-dev-team.md'),
+      [`(${NAME}.md)`],
+      'docs/using-the-dev-team.md'
     );
   });
 });

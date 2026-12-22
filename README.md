@@ -676,26 +676,27 @@ flowchart LR
 
 ## Commands Quick Reference
 
-| What you're doing                 | Call this               | Key principle                                |
-| :-------------------------------- | :---------------------- | :------------------------------------------- |
-| **Leading a multi-agent team**    | `/dev-team`             | Orchestrates sub-agents safely in parallel.  |
-| **Deep architecture planning**    | `/plan`                 | Full codebase audit, solid vertical slices.  |
-| **Fast lean tasks**               | `/plan-quick`           | High velocity for smaller changes.           |
-| **Breaking down tickets**         | `/vertical-slice`       | Fewest slices, <= 2d / <= 24 files, checked. |
-| **Local pre-commit check**        | `/code-review`          | 4 gates (Spec, SOLID, A11y, Evidence).       |
-| **Visual testing**                | `/verify-changes`       | Playwright-powered before/after screenshots. |
-| **Fixing QA/Regression feedback** | `/regression-bug-fix`   | Maps impact and remediates safely.           |
-| **Merging to main**               | `/pr-automator`         | Synthesized diffs with visual proof.         |
-| **Full feature loop (Sandbox)**   | `/feature-orchestrator` | End-to-end implementation from idea.         |
-| **Asking codebase questions**     | `/ask`                  | High-density technical advice.               |
-| **Thinking a problem through**    | `/aristotle`            | Questions first; the answer when you ask.    |
-| **Seeing how the code works**     | `/show-it`              | Cheapest visual that carries the idea.       |
-| **Exploring a big system**        | `/show-it-deep`         | Interactive diagram via archify (opt-in).    |
-| **Measuring AI adoption**         | `/ai-impact-baseline`   | Same metrics before vs after AI, visualised. |
-| **Where does the work stand?**    | `/project-status`       | From records and evidence, never memory.     |
-| **Picking work up again**         | `/project-resume`       | Next eligible slice; nothing redone.         |
-| **Handing to another agent**      | `/handover-prepare`     | Prepared is not sent: you push.              |
-| **Receiving a handover**          | `/handover-resume`      | Verify against the repo before resuming.     |
+| What you're doing                 | Call this                    | Key principle                                                                    |
+| :-------------------------------- | :--------------------------- | :------------------------------------------------------------------------------- |
+| **Leading a multi-agent team**    | `/dev-team`                  | Orchestrates sub-agents safely in parallel.                                      |
+| **Deep architecture planning**    | `/plan`                      | Full codebase audit, solid vertical slices.                                      |
+| **Fast lean tasks**               | `/plan-quick`                | High velocity for smaller changes.                                               |
+| **Breaking down tickets**         | `/vertical-slice`            | Fewest slices, <= 2d / <= 24 files, checked.                                     |
+| **Local pre-commit check**        | `/code-review`               | 4 gates (Spec, SOLID, A11y, Evidence).                                           |
+| **Visual testing**                | `/verify-changes`            | Playwright-powered before/after screenshots.                                     |
+| **Fixing QA/Regression feedback** | `/regression-bug-fix`        | Maps impact and remediates safely.                                               |
+| **Merging to main**               | `/pr-automator`              | Synthesized diffs with visual proof.                                             |
+| **Full feature loop (Sandbox)**   | `/feature-orchestrator`      | End-to-end implementation from idea.                                             |
+| **Asking codebase questions**     | `/ask`                       | High-density technical advice.                                                   |
+| **Thinking a problem through**    | `/aristotle`                 | Questions first; the answer when you ask.                                        |
+| **Seeing how the code works**     | `/show-it`                   | Cheapest visual that carries the idea.                                           |
+| **Exploring a big system**        | `/show-it-deep`              | Interactive diagram via archify (opt-in).                                        |
+| **Measuring AI adoption**         | `/ai-impact-baseline`        | Same metrics before vs after AI, visualised.                                     |
+| **Forecasting a roadmap**         | `/roadmap-delivery-forecast` | A range of dates from finished work: [guide](docs/roadmap-delivery-forecast.md). |
+| **Where does the work stand?**    | `/project-status`            | From records and evidence, never memory.                                         |
+| **Picking work up again**         | `/project-resume`            | Next eligible slice; nothing redone.                                             |
+| **Handing to another agent**      | `/handover-prepare`          | Prepared is not sent: you push.                                                  |
+| **Receiving a handover**          | `/handover-resume`           | Verify against the repo before resuming.                                         |
 
 ## Which tier am I on?
 
