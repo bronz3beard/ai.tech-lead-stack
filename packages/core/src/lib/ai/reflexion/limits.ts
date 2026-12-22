@@ -95,6 +95,14 @@ const usd = new Intl.NumberFormat('en-US', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 4,
 });
+// Below a cent, two significant digits: a small limit never reads "$0.00".
+const usdBelowCent = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  maximumSignificantDigits: 2,
+});
+const money = (n: number) =>
+  n > 0 && n < 0.01 ? usdBelowCent.format(n) : usd.format(n);
 
 /**
  * The line that replaces a session's scores when it stopped before its first
@@ -107,7 +115,7 @@ export function limitReachedText(
 ): string {
   const cost = reached.kind === 'cost';
   const spent = cost
-    ? `spent ${usd.format(reached.spent)} of its ${usd.format(reached.limit)} limit`
+    ? `spent ${money(reached.spent)} of its ${money(reached.limit)} limit`
     : `used ${reached.spent.toLocaleString('en-US')} tokens of its ${reached.limit.toLocaleString('en-US')}-token limit`;
   const flag = cost ? '--max-cost-usd' : '--max-tokens';
   // A higher limit passed now cannot help: the answer's value is the limit.
@@ -138,7 +146,7 @@ export function allSessionsNote(usage?: {
   const tokens = `${all.totalTokens.toLocaleString('en-US')} tokens`;
   if (all.costUsd === 0 && usage?.unpricedModels?.length)
     return `Spent over all sessions of this run: ${tokens}. The cost is unknown.`;
-  return `Spent over all sessions of this run: ${usd.format(all.costUsd)} and ${tokens}.`;
+  return `Spent over all sessions of this run: ${money(all.costUsd)} and ${tokens}.`;
 }
 
 /**

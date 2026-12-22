@@ -17,6 +17,14 @@ describe('the spending of the whole run', () => {
     );
   });
 
+  it('gives an amount below a cent with two significant digits', () => {
+    const usage = { allSessions: { totalTokens: 10, costUsd: 0.000042 } };
+
+    expect(allSessionsNote(usage)).toBe(
+      'Spent over all sessions of this run: $0.000042 and 10 tokens.'
+    );
+  });
+
   // A token limit with models that have no price: $0.00 would read as free.
   it('gives tokens only when no model of the run had a price', () => {
     const usage = {
@@ -57,6 +65,12 @@ describe('a limit that earlier sessions reached', () => {
       'command',
       { kind: 'cost', spent: 2, limit: 1, fromAnswer: true },
       'This run has already spent $2.00 of its $1.00 limit, over all sessions. That limit came from your answer to a limit question: answer it with a higher value to go on. A --max-cost-usd you pass on the same resume caps that answer.',
+    ],
+    // Amounts below a cent keep two significant digits: never "$0.00".
+    [
+      'command',
+      { kind: 'cost', spent: 0.00004, limit: 0.0000005 },
+      'This run has already spent $0.00004 of its $0.0000005 limit, over all sessions. Pass a higher --max-cost-usd to go on.',
     ],
     [
       'tool',
