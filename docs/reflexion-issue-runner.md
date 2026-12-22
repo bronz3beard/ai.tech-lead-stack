@@ -38,7 +38,15 @@ if unset):
 - `REFLEXION_MAX_COST_USD` (Default: `3`): the cost limit, in USD, of each run.
   The runner passes it to the reflexion command, which stops the run when the
   recorded cost passes it. A value that is not a number above 0 stops the
-  command with an error.
+  command with an error. The runner always sets a limit (`3` when the variable
+  is unset) and passes no token limit. So a run whose planner, critic,
+  adjudicator or spare model has no listed or estimated price is refused at the
+  start, before any model is called. The reason and the model to change are in
+  the Actions log. The workflow passes no model setting, so this only happens
+  after you add one (for example `MODEL_PLANNER`) to the workflow's `env` block.
+  The only way out is a model with a price: set that setting to one of the
+  models the log lists, or remove it. See [Its cost](tiers.md) for which models
+  have a price.
 - `REFLEXION_MAX_REVISIONS` (Default: `3`)
 - `REFLEXION_AUTHORIZED_ACTORS` (comma-separated GitHub logins that may start
   the runner besides owners, members and collaborators; default: `bronz3beard`)

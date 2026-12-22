@@ -78,10 +78,23 @@ OpenAI-compatible API, written as `vendor/model`. How to set one up is in
   `budget.maxCostUsd` in the `reflexion_loop` tool) is refused at the start when
   its planner, critic, adjudicator or one of their spare models (see below) has
   no estimate. The message says why, names the model, its job and the setting
-  that chose it, and lists the models with a listed price you can use instead.
-  You can also run without the cost limit, or limit tokens instead
-  (`--max-tokens` on the command, `budget.maxTotalTokens` in the tool). A model
-  on your own computer (`LOCAL_MODEL_NAME`) counts as free and is never
+  that chose it, and says where the limit came from. Then it says how to do one
+  of three things:
+  - **Change the model.** Set the setting the message names to a model with a
+    listed price, for example `MODEL_PLANNER=claude-sonnet-4-6`. The message
+    lists the models you can use on the keys this run uses. The command reads
+    the setting from the environment it is started from; it reads no `.env`
+    file. The tools read it from the `env` block of the toolbox's server in your
+    editor's MCP settings, from the `.env` of the toolbox folder or from
+    `~/.tech-lead-stack/.env`; restart the server after a change. You can also
+    remove the setting, and the role then uses its default model.
+  - **Run without a cost limit.** On the command, leave out `--max-cost-usd` and
+    unset `REFLEXION_MAX_COST_USD`. In the tool, call `reflexion_loop` without
+    `budget.maxCostUsd`. On resume, leave out the `maxCostUsd` answer.
+  - **Limit tokens instead.** Do the same, and add `--max-tokens 200000` to the
+    command or `budget.maxTotalTokens` to the tool call.
+
+  A model on your own computer (`LOCAL_MODEL_NAME`) counts as free and is never
   estimated. A limit you set in an answer when you resume a run is checked the
   same way, before anything else happens. Without a limit the run goes ahead,
   and its result, its saved state, the command's summary and `reflexion_status`
