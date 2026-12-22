@@ -96,7 +96,7 @@ describe('any vendor (local runs only)', () => {
     (vendor) => {
       // A family name gets no "drop the prefix" advice: `gpt/4o` is not `4o`.
       const says = known.includes(vendor)
-        ? `Write the id without the "${vendor}/" prefix`
+        ? `already knows the vendor in "${vendor}/m". Write the full model id`
         : `"${vendor}" is a model family, not a vendor. Write the full model id, for example claude-sonnet-5-5 or o3-mini. For a model on your own computer, set LOCAL_MODEL_ENDPOINT and make LOCAL_MODEL_NAME equal to "${vendor}/m" exactly.`;
 
       expect(() => slotForModel(`${vendor}/m`, { anyVendor: true })).toThrow(
@@ -110,6 +110,14 @@ describe('any vendor (local runs only)', () => {
       expect(() => providerOf(`${vendor}/m`)).not.toThrow(says);
     }
   );
+
+  it.each([
+    ['gemini/2.5-pro', 'with no vendor before it, for example claude-sonnet'],
+    ['anthropic/sonnet-5-5', 'with no vendor before it, for example claude-'],
+    ['anthropic/claude-sonnet-5-5', 'prefix: "claude-sonnet-5-5".'],
+  ])('for %s suggests only an id that then works', (id, says) => {
+    expect(() => slotForModel(id, { anyVendor: true })).toThrow(says);
+  });
 
   it.each(['mistral/', '/x', '1abc/x', 'my.vendor/x', 'mistral//x'])(
     'says how to write the id for the malformed %s',

@@ -114,8 +114,14 @@ export function vendorModel(
   const match = /^([a-z][a-z0-9-]*)\/([^/].*)$/i.exec(id);
   // Checked before the known prefixes: `gemini/x` would pass as a Google id.
   if (match && RESERVED_VENDOR.test(match[1])) {
+    // The rest is offered only when it works alone: `gemini/2.5-pro` is not `2.5-pro`.
+    const works =
+      isLocalModel(match[2]) || PREFIX_RULES.some(([re]) => re.test(match[2]));
     throw new Error(
-      `model-registry: the toolbox already knows the vendor in "${modelId}". Write the id without the "${match[1]}/" prefix: "${match[2]}".`
+      `model-registry: the toolbox already knows the vendor in "${modelId}". ` +
+        (works
+          ? `Write the id without the "${match[1]}/" prefix: "${match[2]}".`
+          : `Write the full model id with no vendor before it, for example claude-sonnet-5-5 or gemini-3.8-flash.`)
     );
   }
   if (match && MODEL_FAMILY.test(match[1])) {
