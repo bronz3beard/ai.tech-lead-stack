@@ -428,6 +428,30 @@ test('pass-prompt replaces a link at its file instead of writing through it', ()
   fs.rmSync(path.dirname(victim), { recursive: true, force: true });
 });
 
+for (const command of ['merge', 'pass-prompt']) {
+  test(`${command} reads and deletes nothing through a linked passes folder (exit 2)`, () => {
+    freshPass();
+    const victim = fs.mkdtempSync(path.join(os.tmpdir(), 'eh-victim-'));
+    fs.writeFileSync(path.join(victim, 'v.json'), 'keep me');
+    fs.writeFileSync(path.join(victim, 'attempts.json'), '{"v.json":1}');
+    fs.rmSync(passesDir, { recursive: true });
+    fs.symlinkSync(victim, passesDir);
+    const args = command === 'merge' ? [] : [ID];
+    const r = run(command, ...args, '--root', target, '--model-class', 'large');
+    fs.rmSync(passesDir);
+    assert.equal(r.status, 2, r.stderr);
+    assert.equal(
+      r.stderr.split('\n')[1],
+      `${command}: ${passesDir} is a link or a file, not a folder: remove or rename it, then try again`
+    );
+    assert.deepEqual(fs.readdirSync(victim).sort(), [
+      'attempts.json',
+      'v.json',
+    ]);
+    fs.rmSync(victim, { recursive: true, force: true });
+  });
+}
+
 test('pass-wrap without an answer file exits 2', () => {
   freshPass();
   const r = run('pass-wrap', ID, '--root', target, '--model-class', 'large');

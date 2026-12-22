@@ -2,7 +2,8 @@
  * 1 a model pass failed validation (`merge`; fix it once, then it is dropped),
  * 2 usage or environment (bad command, flag, model class, `--now` or
  * `--max-bytes`; the ladder is unreadable, invalid or lacks a required-controls
- * rung; no `graph.json` to read; an unknown touchpoint), 3 the ladder has no active rungs, 4 no
+ * rung; no `graph.json` to read; an unknown touchpoint; `.tls` or a folder in it is a
+ * link or a file), 3 the ladder has no active rungs, 4 no
  * scanned language and no touchpoint under `--root` (a report would cover nothing), 41 the
  * output cannot fit `--max-bytes`. `inventory` and `run` print the discovered stack on stderr;
  * `inventory` prints; `run` writes
@@ -12,7 +13,7 @@
  * full mode only: `pass-prompt <touchpointId>` writes one model-pass prompt,
  * `pass-wrap <touchpointId>` wraps the model's raw answer, and `merge` validates the answers and rewrites `report.md` (LR5). No model,
  * network or child process (LR2). */
-import { readdir, readFile, rm } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,7 +27,11 @@ import { CapExceeded, capJson } from '../src/lib/eval-harness/cap';
 import { buildInventory } from '../src/lib/eval-harness/inventory';
 import { resolveModelClass } from '../src/lib/eval-harness/model-class';
 import { assertTableIdsInLadder } from '../src/lib/eval-harness/required-controls';
-import { writeTlsFile } from '../src/lib/tls-files';
+import {
+  assertTlsFolder,
+  removeTlsFile,
+  writeTlsFile,
+} from '../src/lib/tls-files';
 import {
   mergePasses,
   passPrompt,
@@ -212,15 +217,28 @@ const writeUnderTls = (root: string, file: string, data: string) =>
     data,
   });
 
-/** The latest graph's `passes/` folder (full mode only). */
+/** The latest graph's `passes/` folder (full mode only). Exit 2 when it, or
+ * a folder above it in `.tls`, is a link or a file: nothing is read or
+ * deleted through one. */
 async function passesOf(root: string, command: string, mode: string) {
   if (mode !== 'full') fail(2, `${command}: full mode only (mode: ${mode})`);
   const graph = await readLatestGraph(root).catch((error: Error) =>
     fail(2, error.message)
   );
   const date = graph.generatedAt.slice(0, 10);
-  return { graph, dir: path.join(root, OUTPUT_DIR, date, 'passes') };
+  const dir = path.join(root, OUTPUT_DIR, date, 'passes');
+  await assertTlsFolder({ root, dir }).catch((error: Error) =>
+    fail(2, `${command}: ${error.message}`)
+  );
+  return { graph, dir };
 }
+
+/** Deletes `<dir>/<name>`, a file in the checked `passes/` folder. */
+const removePass = (root: string, dir: string, name: string) =>
+  removeTlsFile({
+    root,
+    file: path.relative(path.join(root, '.tls'), path.join(dir, name)),
+  });
 
 /** Writes the exact prompt for one top-5 touchpoint and prints its path. */
 async function writePassPrompt(root: string, id: string, mode: string) {
@@ -296,14 +314,14 @@ async function mergeCommand(root: string, mode: string, kinds: Kinds) {
     }))
   );
   const r = mergePasses({ graph, files, attempts: attempts.data });
-  for (const name of r.dropped) await rm(path.join(dir, name));
+  for (const name of r.dropped) await removePass(root, dir, name);
   if (r.failed.length)
     await writeUnderTls(
       root,
       attemptsFile,
       `${JSON.stringify(r.attempts, null, 2)}\n`
     );
-  else await rm(attemptsFile, { force: true });
+  else await removePass(root, dir, 'attempts.json');
   const counts = `merged ${r.merged.length}, failed ${r.failed.length}, dropped ${r.dropped.length}`;
   process.stdout.write(`passes: ${counts}\n`);
   for (const f of r.failed)
