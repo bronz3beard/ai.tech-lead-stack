@@ -9,6 +9,7 @@ import {
   ciStats,
   commitAiSignals,
   commitStats,
+  defaultOutDir,
   detectFirstAiCommit,
   ghSearchAll,
   issueStats,
@@ -18,11 +19,11 @@ import {
   percentile,
   prAiSignals,
   prStats,
-  prepareOutDir,
   relativeDelta,
   renderMarkdown,
   splitWindows,
   weeklySeries,
+  writeReport,
 } from '../ai-impact-baseline.mjs';
 
 const REC = '\x1e';
@@ -505,21 +506,55 @@ describe('helpers', () => {
   });
 });
 
-describe('prepareOutDir', () => {
-  it('is the dated folder under .tls/output, ignored by .tls/.gitignore', () => {
-    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'impact-out-'));
-    const now = '2026-12-21T09:00:00Z';
+describe('defaultOutDir and writeReport', () => {
+  const now = '2026-12-21T09:00:00Z';
+  const report = { json: '{}\n', markdown: '# r\n' };
+  const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'impact-out-'));
+
+  it('writes the dated folder under .tls/output, ignored by .tls/.gitignore', async () => {
+    const repo = temp();
+    const outDir = defaultOutDir(repo, now);
     assert.strictEqual(
-      prepareOutDir(repo, now),
+      outDir,
       path.join(repo, '.tls/output/ai-impact-baseline/2026-12-21')
     );
+    const files = await writeReport({ repoDir: repo, outDir, ...report });
+    assert.strictEqual(fs.readFileSync(files.markdown, 'utf8'), '# r\n');
     const ignore = path.join(repo, '.tls/.gitignore');
     assert.strictEqual(fs.readFileSync(ignore, 'utf8'), '*\n');
     // An ignore file that is already there is kept.
     fs.writeFileSync(ignore, '*\n!keep.md\n');
-    prepareOutDir(repo, now);
+    await writeReport({ repoDir: repo, outDir, ...report });
     assert.strictEqual(fs.readFileSync(ignore, 'utf8'), '*\n!keep.md\n');
     assert.ok(!fs.existsSync(path.join(repo, '.gitignore')));
+    fs.rmSync(repo, { recursive: true, force: true });
+  });
+
+  it('replaces a link at a report file instead of writing through it', async () => {
+    const repo = temp();
+    const outDir = defaultOutDir(repo, now);
+    const victim = path.join(temp(), 'victim.txt');
+    fs.writeFileSync(victim, 'keep me');
+    fs.mkdirSync(outDir, { recursive: true });
+    fs.symlinkSync(victim, path.join(outDir, 'report.json'));
+    await writeReport({ repoDir: repo, outDir, ...report });
+    assert.strictEqual(fs.readFileSync(victim, 'utf8'), 'keep me');
+    fs.rmSync(repo, { recursive: true, force: true });
+  });
+
+  it('writes nothing into a .tls that is a link to another folder', async () => {
+    const repo = temp();
+    const elsewhere = temp();
+    fs.symlinkSync(elsewhere, path.join(repo, '.tls'));
+    await assert.rejects(
+      writeReport({
+        repoDir: repo,
+        outDir: defaultOutDir(repo, now),
+        ...report,
+      }),
+      /\.tls is a link or a file, not a folder: remove or rename it/
+    );
+    assert.deepStrictEqual(fs.readdirSync(elsewhere), []);
     fs.rmSync(repo, { recursive: true, force: true });
   });
 });
