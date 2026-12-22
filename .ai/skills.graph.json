@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-21T11:53:05.577Z",
+  "generatedAt": "2026-12-21T11:58:25.212Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -32,7 +32,7 @@
       "consumes": [],
       "emits": ["evidence"],
       "surface": "public",
-      "cost": "~3200 tokens"
+      "cost": "~3600 tokens"
     },
     {
       "name": "aristotle-maieutic-engine",
@@ -64,7 +64,7 @@
       "consumes": ["intent-brief"],
       "emits": ["intent-brief"],
       "surface": "public",
-      "cost": "~3050 tokens"
+      "cost": "~3100 tokens"
     },
     {
       "name": "changelog-generator",
@@ -237,7 +237,7 @@
       "consumes": [],
       "emits": [],
       "surface": "public",
-      "cost": "~1557 tokens"
+      "cost": "~1950 tokens"
     },
     {
       "name": "feature-design-assistant",
@@ -559,7 +559,7 @@
       "consumes": ["evidence"],
       "emits": [],
       "surface": "public",
-      "cost": "~1429 tokens"
+      "cost": "~1600 tokens"
     },
     {
       "name": "security-audit",
@@ -591,7 +591,7 @@
       "consumes": ["intent-brief"],
       "emits": ["intent-brief"],
       "surface": "public",
-      "cost": "~2400 tokens"
+      "cost": "~2650 tokens"
     },
     {
       "name": "show-it-deep",
@@ -607,7 +607,7 @@
       "consumes": ["intent-brief"],
       "emits": ["intent-brief"],
       "surface": "public",
-      "cost": "~2650 tokens"
+      "cost": "~3050 tokens"
     },
     {
       "name": "solutioning-facilitator",

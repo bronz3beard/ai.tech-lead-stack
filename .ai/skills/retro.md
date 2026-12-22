@@ -6,7 +6,7 @@ description: >
   evidence-linked changes to the agent environment, preferring a check over a
   rule. Propose-only: the human approves each item in their own terminal and
   approved items become issue drafts. Nothing else is stored.
-cost: ~1429 tokens
+cost: ~1600 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Maintain & Improve
@@ -36,6 +36,21 @@ The only files this skill writes are the digest (`.dev-team/retro/digest.json`),
 pass files and one proposals file under `.dev-team/retro/proposals/`. The
 scripts refuse (exit 3) any path that is not under `.dev-team/`, is reached
 through a symlink, or is not ignored by git.
+
+## Run order
+
+The whole run in short, in order, once this skill is loaded. "This workflow" and
+"the `retro` skill" both mean this skill: the sections below set out each step.
+
+> [!CAUTION] **READ-ONLY ON THE REPOSITORY** This workflow never edits, deletes
+> or refactors code, and never changes git state. The ONLY permitted writes are
+> the digest, pass files and the proposals file under `.dev-team/retro/`. Only
+> the human's own terminal gate writes `.dev-team/inbox.md`. Only a human starts
+> this workflow.
+
+1. **Phase 1–3: Digest, passes, assemble**: Follow the `retro` skill: run the
+   digest, follow the `mode:` it prints, run one tool-free pass per category in
+   `full` mode only, and assemble at most 5 proposals.
 
 ## Phase 0: Skill acquisition and inputs (MANDATORY)
 

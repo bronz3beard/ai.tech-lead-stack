@@ -5,7 +5,7 @@ description: >
   diagram, terminal mock, annotated screenshot, or tiny static HTML page instead
   of prose, choosing the cheapest visual that carries the idea. Never edits
   source; may write only under .ai/output/visuals/.
-cost: ~2400 tokens
+cost: ~2650 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Discover & Define
@@ -52,6 +52,27 @@ static HTML page or an annotated screenshot, but **only** under
 > change bytes or state anywhere other than a new file under
 > `.ai/output/visuals/`?"_ If **yes or unsure → don't.** Return an inline visual
 > instead.
+
+## Run order
+
+The whole run in short, in order, once this skill is loaded. "This workflow" is
+this skill. "Phase 1: Environment Discovery" is the stack check of Phase 0
+below, and "its workflow" is this skill's own: the sections below set out each
+step.
+
+> [!CAUTION] **CRITICAL: VISUAL-ONLY WORKFLOW & SKILL** This workflow never
+> edits, deletes, or refactors code, and never touches git or packages. The ONLY
+> permitted write is creating new files under `.ai/output/visuals/`. The ONLY
+> permitted command is the stack's screenshot tool (`visual-verifier`). The
+> agent answers with visuals (mermaid, terminal mocks, static HTML, annotated
+> screenshots), not prose.
+
+1. **Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an
+   earlier result); never infer the stack from files; if missing, say so and
+   stop.
+
+2. Follow its workflow to pick the cheapest visual format the current surface
+   can render, and deliver Title / Visual / Caption / Alt / Source.
 
 ## 🧠 The Four Pillars (how this skill embodies them)
 

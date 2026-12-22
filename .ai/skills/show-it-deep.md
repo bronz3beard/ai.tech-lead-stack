@@ -6,7 +6,7 @@ description: >
   roughly 3-5x the tokens of show-it and needs a shell plus Node.js 18+, so it
   runs in IDE agents only. Stops early with an install link when archify or a
   shell is missing. Never edits source; writes only under .ai/output/visuals/.
-cost: ~2650 tokens
+cost: ~3050 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Discover & Define
@@ -56,6 +56,36 @@ any other work, so a missing tool costs almost nothing.
 > uninstall archify. Never edit source, git, or packages. Before **every** tool
 > call ask: _"Does this change bytes or state anywhere other than a new file
 > under `.ai/output/visuals/`?"_ If **yes or unsure → don't.**
+
+## Run order
+
+The whole run in short, in order, once this skill is loaded. "This workflow" and
+"the skill" both mean this skill. "Phase 1: Environment Discovery" is the stack
+check of Phase 0 below, and "its workflow" is this skill's own: the sections
+below set out each step.
+
+> [!CAUTION] **CRITICAL: VISUAL-ONLY WORKFLOW & SKILL** This workflow never
+> edits, deletes, or refactors code, and never touches git or packages. The ONLY
+> permitted write is creating new files under `.ai/output/visuals/`. The ONLY
+> permitted commands are the skill's archify guard check, `node -v`, and
+> archify's `doctor`, `guide`, and `finalize` (the last three prefixed with
+> `ARCHIFY_UPDATE_CHECK_DISABLED=1`). The agent never installs or updates
+> archify. If archify or a shell is missing, it STOPS immediately and explains
+> why, with a link to <https://github.com/tt-a1i/archify>.
+
+1. **archify guard (BEFORE anything else)**: Run the skill's archify guard check
+   straight after loading it. If archify is not found, or you cannot run
+   commands, STOP: reply with the skill's stop message (why it stopped, the
+   archify GitHub link, and `/show-it` as the cheaper option) and do nothing
+   more.
+
+2. **Phase 1: Environment Discovery** (only if the guard passed): Call
+   `discover_stack` once (reuse an earlier result); never infer the stack from
+   files; if missing, say so and stop.
+
+3. Follow its workflow: cost check against `show-it`, health check, build one
+   verified interactive diagram, and deliver Title / File / Caption / Alt /
+   Source / Checks.
 
 ## 📦 Dependency: archify
 

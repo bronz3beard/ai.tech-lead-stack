@@ -35,7 +35,8 @@
     "agent: \"PM-Assistant\"": "get_skill block: the generated launcher (SC-8a) names get_skills and fills model and agent from the running agent",
     "**MANDATORY: You MUST call the get_skill tool (which may be prefixed as mcp_tls_get_skill or tls_get_skill) with skillName: \"hr-$1\" before proceeding.**": "get_skill block: the generated launcher (SC-8a) names get_skills and fills model and agent from the running agent",
     "agent: \"HR-Assistant\"": "get_skill block: the generated launcher (SC-8a) names get_skills and fills model and agent from the running agent",
-    "**Execution guardrails (CRITICAL):** This workflow relies on the `{skill}` skill. You MUST follow its explicit execution guardrails covering:": "Heading and a pointer from the launcher to its own skill; the skill has the heading and the guardrail lines it introduces"
+    "**Execution guardrails (CRITICAL):** This workflow relies on the `{skill}` skill. You MUST follow its explicit execution guardrails covering:": "Heading and a pointer from the launcher to its own skill; the skill has the heading and the guardrail lines it introduces",
+    "**Chat UI (/chat):** You MUST call the internal `get_skill` tool with the same 4 fields.": "Chat UI line: no skill or launcher sends an agent to the web app (D-1)"
   },
   "generated": [],
   "launchers": {
@@ -808,7 +809,7 @@
       "skill": ".ai/skills/show-it-deep.md",
       "lines": [
         "// turbo",
-        "[!CAUTION] **CRITICAL: VISUAL-ONLY WORKFLOW & SKILL** This workflow never edits, deletes, or refactors code, and never touches git or packages. The ONLY permitted write is creating new files under `.ai/output/visuals/`. The ONLY permitted commands are the skill's archify guard check, `node -v`, and archify's `doctor`, `guide`, and `finalize` (the last three prefixed with `ARCHIFY_UPDATE_CHECK_DISABLED=1`). The agent never installs or updates archify. If archify or a shell is missing, it STOPS immediately and explains why, with a link to https://github.com/tt-a1i/archify.",
+        "[!CAUTION] **CRITICAL: VISUAL-ONLY WORKFLOW & SKILL** This workflow never edits, deletes, or refactors code, and never touches git or packages. The ONLY permitted write is creating new files under `.ai/output/visuals/`. The ONLY permitted commands are the skill's archify guard check, `node -v`, and archify's `doctor`, `guide`, and `finalize` (the last three prefixed with `ARCHIFY_UPDATE_CHECK_DISABLED=1`). The agent never installs or updates archify. If archify or a shell is missing, it STOPS immediately and explains why, with a link to <https://github.com/tt-a1i/archify>.",
         "**CRITICAL: PHASE 0 - SKILL ACQUISITION IS NON-NEGOTIABLE.** **YOU MUST CALL THE GET_SKILLS TOOL EVEN IF YOU ALREADY HAVE THE CONTEXT. FAILURE TO DO SO BYPASSES MISSION TELEMETRY.**",
         "[!IMPORTANT] **ANTI-CONFLATION DIRECTIVE:** This file (`.agents/workflows/show-it-deep.md`) is a workflow launcher stub, NOT the skill definition. Viewing this file via `view_file` does NOT satisfy Phase 0. You MUST call the MCP `get_skills` or `get_skill` tool FIRST with all 4 required fields before executing any other steps.",
         "**Skill Usage Enforcement (NON-NEGOTIABLE):**",
@@ -1304,14 +1305,7 @@
   },
   "notYetMoved": {
     "ai-impact-baseline": [
-      "[!CAUTION] **READ-ONLY ON THE REPOSITORY** This workflow never edits, deletes or refactors code, and never changes git state (no fetch, pull, checkout or push). The ONLY permitted writes are the collector's outputs under `.ai/output/ai-impact/`. The ONLY permitted commands are the collector (`ai-impact-baseline`), read-only `git` and `gh api` reads.",
-      "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)",
-      "**Phase 1: Capability and Host Check**: Confirm a git checkout and read the origin URL. GitHub origins with a signed-in `gh` CLI get PR, issue, CI and release metrics; every other host (Bitbucket, GitLab, self-hosted) gets git metrics only. Say which applies.",
-      "**Phase 2: Find the Cutoff**: Run `./.ai/rtk-run run ai-impact-baseline --detect-only` (in this repo: `node scripts/ai-impact-baseline.mjs --detect-only`).",
-      "`detected` → use the first AI-assisted commit it names.",
-      "`cutoff_unknown` (exit code 20) → **STOP and ask the user** for the date or date range they know or suspect AI was first introduced, showing the manifest's hints. Pass their answer as `--cutoff <date>` and, for a range, `--cutoff-end <date>`.",
-      "**Phase 3: Collect**: Run the collector with the cutoff flags (and `--window-days <n>` if the user wants a bound). Read the JSON manifest on stdout; stop with the `reason` if `status` is not `ok`.",
-      "**Phase 4–6: Qualify, Render, Deliver**: Follow the `ai-impact-baseline` skill: state the window length and sample caveats first, then render the headline tiles, the weekly trend chart and the detail tables using the `show-it` contract (load `show-it` through the broker). Finish with the `report.json` / `report.md` paths and a one-line question about what else changed at the cutoff."
+      "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)"
     ],
     "aristotle": [
       "[!CAUTION] **CRITICAL: MANDATORY READ-ONLY WORKFLOW & SKILL** This workflow and the associated skill are strictly **READ-ONLY**. Under **NO** circumstances may the agent edit, update, delete, or create any code files in the IDE, workspace, or web app. All codebase modifications, file writes, and mutating commands are **STRICTLY PROHIBITED**. The agent is strictly prohibited from using the following tools under this workflow:",
@@ -1323,26 +1317,8 @@
       "The agent must act ONLY as a **READ-ONLY SOCRATIC ADVISOR** and may only output questions, framing, gapped pseudocode, and references to the chat.",
       "Follow its workflow, starting at its own Phase 0: ask before you answer, at most three questions per turn, and give the direct answer as soon as the user asks for it. **CRITICAL: This workflow is strictly READ-ONLY. The agent is forbidden from updating or altering code in any way.**"
     ],
-    "ask": [
-      "[!CAUTION] **CRITICAL: MANDATORY READ-ONLY WORKFLOW & SKILL** This workflow and the associated skill are strictly **READ-ONLY**. Under **NO** circumstances may the agent edit, update, delete, or create any code files in the IDE, workspace, or web app. All codebase modifications, file writes, and mutating commands are **STRICTLY PROHIBITED**. The agent is strictly prohibited from using the following tools under this workflow:",
-      "`write_to_file`",
-      "`replace_file_content`",
-      "`multi_replace_file_content`",
-      "`run_command` (except for purely read-only commands like `git log`, `cat`, etc., with no side-effects)",
-      "`browser_subagent` (except for purely read-only viewing of web app without clicking mutating actions)",
-      "The agent must act ONLY as a **READ-ONLY ADVISORY ORACLE** and may only output explanation, guidelines, and copy-pasteable code snippets to the chat for manual implementation by the developer.",
-      "**Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop.",
-      "Follow its workflow to provide architectural insights and manually implementable snippets. **CRITICAL: This workflow is strictly READ-ONLY. The agent is forbidden from updating or altering code in any way.**"
-    ],
     "changelog": [
       "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)"
-    ],
-    "eval-harness": [
-      "[!CAUTION] **READ-ONLY ON THE REPOSITORY** This workflow never edits, deletes or refactors code, never writes tests or evals, and never changes git state or the control ladder. The ONLY permitted writes are the script's outputs under `.ai/output/eval-harness/<date>/`. The ONLY permitted commands are the `eval-harness` script and, in full mode, `ollama run` for the model passes.",
-      "**Chat UI (/chat):** You MUST call the internal `get_skill` tool with the same 4 fields.",
-      "**Phase 1: Run**: Run `./.ai/rtk-run run eval-harness run` (in this repo: `bash scripts/eval-harness.sh run`) and follow the `mode:` line it prints. Repeat the `stack:` line it prints and name every `not scanned` language as uncovered. Stop with the script's message on any non-zero exit (`4`: no scanned language here).",
-      "**Phase 2 (mode `full` only)**: Follow the `eval-harness` skill: at most five model passes, one prompt per fresh context with no tool calls, `pass-wrap`, then `merge` with one retry.",
-      "**Deliver**: Show `report.md`, name every `not-run` source with its command, and offer one-line briefs for the top gaps. The human decides; never implement them here."
     ],
     "feature-orchestrator": [
       "**Phase 0: Skill Acquisition (CRITICAL)**: Call the `get_skills` tool (or `get_feature_orchestrator` alias):",
@@ -1398,21 +1374,6 @@
       "**Gate 3: Testability & Environment Notes**: State URLs/modules, auth/role, offline/PWA and data/environment considerations so QA does not report false failures.",
       "**Gate 4: ClickUp Delivery**: Render the ENTIRE document through the shared module `scripts/clickup-format.ts` — never hand-roll ClickUp markdown. Tables via `renderTable(table, mode, target)`: `mode` defaults to `'pipe'` (native ClickUp Doc/task tables) and auto-falls back to `'list'` when a table exceeds the destination column limit (8 for docs, 4 for task descriptions); pass `target` `'doc'` or `'task'` to match where it will be created. When the ClickUp MCP is connected AND a destination (space/folder/list/doc id + title) is provided, create the handover via `clickup_create_document` / `clickup_create_document_page` and confirm headings/table/checkboxes/code render correctly. Otherwise write the rendered content to `.ai/output/qa-handovers/<feature>-handover.md`. Never create in ClickUp without an explicit destination.",
       "**Telemetry**: Pass overrides `{ teamRole: \"qa\", actorType: \"AGENT\", loopRunId: \"<MISSION_ID>\" }` on MCP skill calls."
-    ],
-    "retro": [
-      "[!CAUTION] **READ-ONLY ON THE REPOSITORY** This workflow never edits, deletes or refactors code, and never changes git state. The ONLY permitted writes are the digest, pass files and the proposals file under `.dev-team/retro/`. Only the human's own terminal gate writes `.dev-team/inbox.md`. Only a human starts this workflow.",
-      "**Phase 1–3: Digest, passes, assemble**: Follow the `retro` skill: run the digest, follow the `mode:` it prints, run one tool-free pass per category in `full` mode only, and assemble at most 5 proposals."
-    ],
-    "show-it-deep": [
-      "[!CAUTION] **CRITICAL: VISUAL-ONLY WORKFLOW & SKILL** This workflow never edits, deletes, or refactors code, and never touches git or packages. The ONLY permitted write is creating new files under `.ai/output/visuals/`. The ONLY permitted commands are the skill's archify guard check, `node -v`, and archify's `doctor`, `guide`, and `finalize` (the last three prefixed with `ARCHIFY_UPDATE_CHECK_DISABLED=1`). The agent never installs or updates archify. If archify or a shell is missing, it STOPS immediately and explains why, with a link to https://github.com/tt-a1i/archify.",
-      "**archify guard (BEFORE anything else)**: Run the skill's archify guard check straight after loading it. If archify is not found, or you cannot run commands, STOP: reply with the skill's stop message (why it stopped, the archify GitHub link, and `/show-it` as the cheaper option) and do nothing more.",
-      "**Phase 1: Environment Discovery** (only if the guard passed): Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop.",
-      "Follow its workflow: cost check against `show-it`, health check, build one verified interactive diagram, and deliver Title / File / Caption / Alt / Source / Checks."
-    ],
-    "show-it": [
-      "[!CAUTION] **CRITICAL: VISUAL-ONLY WORKFLOW & SKILL** This workflow never edits, deletes, or refactors code, and never touches git or packages. The ONLY permitted write is creating new files under `.ai/output/visuals/`. The ONLY permitted command is the stack's screenshot tool (`visual-verifier`). The agent answers with visuals (mermaid, terminal mocks, static HTML, annotated screenshots), not prose.",
-      "**Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an earlier result); never infer the stack from files; if missing, say so and stop.",
-      "Follow its workflow to pick the cheapest visual format the current surface can render, and deliver Title / Visual / Caption / Alt / Source."
     ],
     "standup-daily-summary": [
       "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)"

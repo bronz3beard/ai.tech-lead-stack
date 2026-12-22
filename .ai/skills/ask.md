@@ -7,7 +7,7 @@ description: >
   files, runs mutating commands, or implements changes itself. Use for "how does
   this work?", "where should this change go?", or "how would I change this?"
   questions about a codebase, in read-only chat or inside an IDE/MCP agent.
-cost: ~3050 tokens
+cost: ~3100 tokens
 modes: [read-only, mcp]
 surface: public
 category: Discover & Define
@@ -61,6 +61,40 @@ write-capable skill (the Developer Path). `ask` never crosses over.
 > **Methodology Alignment**: This skill embodies the four core pillars —
 > **G-Stack**, **MinimumCD**, **Agent Skills (Production-Grade Ethos)**, and
 > **Modern Web Guidance** — described next.
+
+## Run order
+
+The whole run in short, in order, once this skill is loaded. "This workflow and
+the associated skill" both mean this skill. "Phase 1: Environment Discovery" is
+the stack check of Phase 0 below, and "its workflow" is this skill's own: the
+sections below set out each step.
+
+> [!CAUTION] **CRITICAL: MANDATORY READ-ONLY WORKFLOW & SKILL** This workflow
+> and the associated skill are strictly **READ-ONLY**. Under **NO**
+> circumstances may the agent edit, update, delete, or create any code files in
+> the IDE, workspace, or web app. All codebase modifications, file writes, and
+> mutating commands are **STRICTLY PROHIBITED**. The agent is strictly
+> prohibited from using the following tools under this workflow:
+>
+> - `write_to_file`
+> - `replace_file_content`
+> - `multi_replace_file_content`
+> - `run_command` (except for purely read-only commands like `git log`, `cat`,
+>   etc., with no side-effects)
+> - `browser_subagent` (except for purely read-only viewing of web app without
+>   clicking mutating actions)
+>
+> The agent must act ONLY as a **READ-ONLY ADVISORY ORACLE** and may only output
+> explanation, guidelines, and copy-pasteable code snippets to the chat for
+> manual implementation by the developer.
+
+1. **Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an
+   earlier result); never infer the stack from files; if missing, say so and
+   stop.
+
+2. Follow its workflow to provide architectural insights and manually
+   implementable snippets. **CRITICAL: This workflow is strictly READ-ONLY. The
+   agent is forbidden from updating or altering code in any way.**
 
 ## 🧠 The Four Pillars (how this skill embodies them)
 
