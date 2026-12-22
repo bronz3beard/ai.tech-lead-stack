@@ -10,12 +10,13 @@
 
 const fs = require('fs');
 const path = require('path');
-const { spawnSync } = require('child_process');
+const { spawn } = require('child_process');
 const yaml = require('js-yaml');
 const {
   extractRunIdMarker,
   extractProcessedCommentIdMarker,
   extractYamlBlock,
+  failureComment,
   formatRunnerComment,
   validateAnswers,
 } = require('./reflexion-issue-runner-utils.cjs');
@@ -47,9 +48,69 @@ async function main() {
     }
   } catch (err) {
     console.error('Runner error:', err);
-    await postDiagnosticComment(eventPayload, err.message);
+    // The run fails with the reason above in the log, comment or no comment.
+    try {
+      await postDiagnosticComment(eventPayload, err.message);
+    } catch (postErr) {
+      console.error(`The comment could not be posted: ${postErr.message}`);
+    }
     process.exit(1);
   }
+}
+
+/**
+ * Runs the reflexion command. Its stderr goes to the log as it comes and its
+ * end is kept, so a run that is refused or stopped is reported on the issue
+ * with its reason.
+ */
+async function runLoop(issueNumber, args) {
+  const maxCostUsd = process.env.REFLEXION_MAX_COST_USD || '3';
+  const result = await new Promise((resolve, reject) => {
+    const child = spawn('npx', ['tsx', 'scripts/reflexion-loop.ts', ...args], {
+      stdio: ['inherit', 'inherit', 'pipe'],
+      env: { ...process.env, REFLEXION_MAX_COST_USD: maxCostUsd },
+    });
+    let stderr = '';
+    child.stderr.on('data', (chunk) => {
+      process.stderr.write(chunk);
+      stderr = (stderr + chunk).slice(-100000);
+    });
+    child.on('error', reject);
+    child.on('close', (status) => resolve({ status, stderr }));
+  });
+  if (result.status === 0 || result.status === 2) return;
+
+  const server = process.env.GITHUB_SERVER_URL;
+  const repo = process.env.GITHUB_REPOSITORY;
+  throw new Error(
+    failureComment({
+      status: result.status,
+      stderr: result.stderr,
+      stopReason: readState()?.stopReason,
+      maxCostUsd,
+      issueNumber,
+      env: process.env,
+      logUrl: server && `${server}/${repo}/actions/runs/${RUN_ID}`,
+    })
+  );
+}
+
+/** The saved state of the run in OUT_DIR, or null when there is none. */
+function readState() {
+  if (!fs.existsSync(OUT_DIR)) return null;
+  const stateFiles = fs
+    .readdirSync(OUT_DIR)
+    .filter(
+      (f) =>
+        f.endsWith('.json') &&
+        !f.endsWith('-answers.json') &&
+        !f.endsWith('-critique.json') &&
+        f !== 'eval.json'
+    );
+  if (stateFiles.length === 0) return null;
+  return JSON.parse(
+    fs.readFileSync(path.join(OUT_DIR, stateFiles[0]), 'utf-8')
+  );
 }
 
 async function handleDispatchPath(payload) {
@@ -87,7 +148,6 @@ async function handleStartPath(payload) {
   console.log(`Starting loop for issue #${issue.number}`);
 
   const maxRevisions = process.env.REFLEXION_MAX_REVISIONS || '3';
-  const maxCostUsd = process.env.REFLEXION_MAX_COST_USD || '3';
 
   const turnCount = await countTurns(issue.number);
   if (turnCount >= 10) {
@@ -100,10 +160,7 @@ async function handleStartPath(payload) {
   fs.writeFileSync(briefFile, brief, 'utf-8');
 
   console.log('Invoking reflexion-loop.ts for start...');
-  const cmd = 'npx';
-  const args = [
-    'tsx',
-    'scripts/reflexion-loop.ts',
+  await runLoop(issue.number, [
     '--brief-file',
     briefFile,
     '--repo',
@@ -112,16 +169,7 @@ async function handleStartPath(payload) {
     maxRevisions,
     '--out',
     OUT_DIR,
-  ];
-
-  const result = spawnSync(cmd, args, {
-    stdio: 'inherit',
-    env: { ...process.env, REFLEXION_MAX_COST_USD: maxCostUsd },
-  });
-
-  if (result.status !== 0 && result.status !== 2) {
-    throw new Error(`Reflexion script failed with status ${result.status}`);
-  }
+  ]);
 
   await postResultComment(issue.number, null);
 }
@@ -403,45 +451,16 @@ async function handleResumePath(payload) {
   );
 
   console.log('Invoking reflexion-loop.ts for resume...');
-  const maxCostUsd = process.env.REFLEXION_MAX_COST_USD || '3';
-  const cmd = 'npx';
-  const args = [
-    'tsx',
-    'scripts/reflexion-loop.ts',
-    '--resume',
-    OUT_DIR,
-    '--answers',
-    answersFile,
-  ];
-
-  const result = spawnSync(cmd, args, {
-    stdio: 'inherit',
-    env: { ...process.env, REFLEXION_MAX_COST_USD: maxCostUsd },
-  });
-
-  if (result.status !== 0 && result.status !== 2) {
-    throw new Error(`Reflexion script failed with status ${result.status}`);
-  }
+  await runLoop(issue.number, ['--resume', OUT_DIR, '--answers', answersFile]);
 
   await postResultComment(issue.number, comment.id);
 }
 
 async function postResultComment(issueNumber, triggeringCommentId) {
-  const stateFiles = fs
-    .readdirSync(OUT_DIR)
-    .filter(
-      (f) =>
-        f.endsWith('.json') &&
-        !f.endsWith('-answers.json') &&
-        !f.endsWith('-critique.json') &&
-        f !== 'eval.json'
-    );
-  if (stateFiles.length === 0) {
+  const state = readState();
+  if (!state) {
     throw new Error('No state file generated.');
   }
-
-  const statePath = path.join(OUT_DIR, stateFiles[0]);
-  const state = JSON.parse(fs.readFileSync(statePath, 'utf-8'));
 
   let scoreTable = '| Rev | Score |\n|---|---|\n';
   if (state.critiques) {

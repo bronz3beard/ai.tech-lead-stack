@@ -41,12 +41,12 @@ if unset):
   command with an error. The runner always sets a limit (`3` when the variable
   is unset) and passes no token limit. So a run whose planner, critic,
   adjudicator or spare model has no listed or estimated price is refused at the
-  start, before any model is called. The reason and the model to change are in
-  the Actions log. The workflow passes no model setting, so this only happens
-  after you add one (for example `MODEL_PLANNER`) to the workflow's `env` block.
-  The only way out is a model with a price: set that setting to one of the
-  models the log lists, or remove it. See [Its cost](tiers.md) for which models
-  have a price.
+  start, before any model is called. The reason and the model to change are
+  posted as a comment on the issue, and are in the Actions log. The workflow
+  passes no model setting, so this only happens after you add one (for example
+  `MODEL_PLANNER`) to the workflow's `env` block. The only way out is a model
+  with a price: set that setting to one of the models the log lists, or remove
+  it. See [Its cost](tiers.md) for which models have a price.
 - `REFLEXION_MAX_REVISIONS` (Default: `3`)
 - `REFLEXION_AUTHORIZED_ACTORS` (comma-separated GitHub logins that may start
   the runner besides owners, members and collaborators; default: `bronz3beard`)
@@ -73,7 +73,15 @@ if unset):
 
 - **Missing Keys:** If a run immediately fails with a diagnostic comment stating
   missing API keys, check GitHub Secrets.
-- **Cap Reached:** The system will log a comment terminating if max cost
-  threshold or `10` comment loop cycles per issue turn is reached.
+- **A run is refused or stops:** the runner posts a comment on the issue that
+  says why, in the reflexion command's own words, and what to do. This covers a
+  cost limit that cannot be kept (a model with no price), a
+  `REFLEXION_MAX_COST_USD` that is not a number above 0, a limit that was
+  reached, and any other error of the command. The comment also says where the
+  setting lives in this runner and links the Actions log. It never holds the
+  value of a key, token or secret. If the comment cannot be posted, the run
+  still fails and the reason is in the Actions log.
+- **Cap Reached:** a run stops with a comment when its cost limit is reached,
+  and a new run is refused after `10` loop turns on one issue.
 - **Stuck State:** Due to concurrency boundaries per issue, parallel comments on
   the same issue will wait.

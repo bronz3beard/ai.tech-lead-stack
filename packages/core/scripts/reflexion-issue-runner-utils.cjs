@@ -123,6 +123,65 @@ function formatRunnerComment(opts) {
   return finalString;
 }
 
+/** Text that is safe to post: the value of every key, token or secret is cut out. */
+function hideSecrets(text, env) {
+  return Object.entries(env)
+    .filter(([name, value]) => /KEY|TOKEN|SECRET|PASSWORD/i.test(name) && value)
+    .filter(([, value]) => value.length >= 6)
+    .reduce((out, [, value]) => out.split(value).join('[hidden]'), text);
+}
+
+const ERROR_MARK = '[reflexion] error:';
+const WHERE_IN_RUNNER = [
+  'Where to change it in this runner:',
+  '- `REFLEXION_MAX_COST_USD` is a repository variable: Settings, Secrets and variables, Actions, Variables. The runner always sets it (3 when the variable is unset), so a run here always has a cost limit.',
+  '- A model setting such as `MODEL_PLANNER` is set in the `env` block of the step "Run Reflexion Loop" in `.github/workflows/reflexion-issue-runner.yml`.',
+].join('\n');
+
+/**
+ * What the issue comment says when the reflexion command did not finish: the
+ * command's own reason and how-to, as in the Actions log, and what to do in
+ * this runner. `failure` is { status, stderr, stopReason, maxCostUsd,
+ * issueNumber, env, logUrl }. Never holds the value of a key or secret.
+ */
+function failureComment(failure) {
+  const { status, stopReason, maxCostUsd, issueNumber } = failure;
+  const log = failure.logUrl
+    ? `The full log: ${failure.logUrl}`
+    : 'The full log is in the Actions run.';
+  if (status === 3 && stopReason === 'budget-exceeded') {
+    return [
+      'The run stopped: a cost or token limit was reached (`budget-exceeded`).',
+      `This runner's cost limit is $${maxCostUsd} for each run, from the repository variable \`REFLEXION_MAX_COST_USD\` (3 when it is unset). A limit set in an answer counts too.`,
+      'To go on:\n1. Raise the limit: repository Settings, Secrets and variables, Actions, Variables, `REFLEXION_MAX_COST_USD`.\n2. Start a new run: remove the `reflexion:run` label from this issue and add it again, or run the workflow from the Actions tab.',
+      `The plan so far is in the run artifact \`reflexion-state-${issueNumber}\`.`,
+      log,
+    ].join('\n\n');
+  }
+  if (status === 3 && stopReason) {
+    return [`The run stopped (\`${stopReason}\`).`, log].join('\n\n');
+  }
+  const stderr = failure.stderr || '';
+  const at = stderr.lastIndexOf(ERROR_MARK);
+  if (at < 0) {
+    return [
+      `The reflexion command failed with exit code ${status}. It gave no reason.`,
+      log,
+    ].join('\n\n');
+  }
+  const reason = hideSecrets(stderr.slice(at + ERROR_MARK.length), failure.env)
+    .trim()
+    .replace(/```/g, "'''")
+    .slice(0, 6000);
+  const named = /REFLEXION_MAX_COST_USD|MODEL_[A-Z]+/.test(reason);
+  return [
+    `The reflexion command stopped with an error (exit code ${status}):`,
+    '```text\n' + reason + '\n```',
+    ...(named ? [WHERE_IN_RUNNER] : []),
+    log,
+  ].join('\n\n');
+}
+
 function extractYamlBlock(text) {
   if (!text) return null;
   const regex = /```([^\n]*)\n([\s\S]*?)```/gi;
@@ -168,6 +227,7 @@ module.exports = {
   extractRunIdMarker,
   extractProcessedCommentIdMarker,
   formatRunnerComment,
+  failureComment,
   extractYamlBlock,
   validateAnswers,
 };
