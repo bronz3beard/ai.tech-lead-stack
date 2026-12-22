@@ -8,17 +8,19 @@
  */
 
 import { MIN_SAMPLE, percentile } from '../ai-impact-baseline.mjs';
-import { mulberry32, seedOf } from './simulate.mjs';
+import { checkSeed, isCounts, mulberry32, seedOf } from './simulate.mjs';
 
-// The four numbers below are our choices, not an industry standard.
+// The five numbers below are our choices, not an industry standard.
 export const SLOWEST_WINDOW_WEEKS = 8; // length of the rolling window
 export const MIN_TYPE_OVERLAP = 0.6; // work-type mixes must share this much
 export const MAX_CONTRIBUTOR_CHANGE = 0.5; // contributors may change this much
 export const RESAMPLES = 10000; // draws behind the range of the pace
+export const CUTOFF_GAP_WEEKS = 2; // weeks after the cutoff that count for neither window
 
 export const BEFORE_AI = 'the period before agent-assisted work';
 export const SLOWEST = 'our slowest period';
 export const NOT_COMPARABLE = 'not comparable: shown, not used';
+export const NO_UPPER_LIMIT = 'no upper limit';
 
 const median = (values) => percentile(values, 0.5);
 
@@ -41,8 +43,11 @@ export function slowestWindow(weekly, size = SLOWEST_WINDOW_WEEKS) {
  * The baseline window and the current window, as week indexes into `weekly`,
  * both the same length. `cutoffWeek` is the index of the first week of
  * agent-assisted work, when that is known; else the slowest window is used.
+ * The first CUTOFF_GAP_WEEKS weeks after a cutoff are a change-over and are in
+ * neither window, as long as MIN_SAMPLE weeks remain after them.
  */
-export function windows(weekly, { cutoffWeek }) {
+export function windows(weekly, { cutoffWeek } = {}) {
+  checkCounts('weekly', weekly);
   const total = weekly.length;
   if (cutoffWeek === undefined) {
     const slowest = slowestWindow(weekly);
@@ -58,11 +63,14 @@ export function windows(weekly, { cutoffWeek }) {
   }
   if (!Number.isInteger(cutoffWeek) || cutoffWeek < 0 || cutoffWeek > total)
     throw new Error(`cutoff week must be a whole number from 0 to ${total}`);
-  const size = Math.min(SLOWEST_WINDOW_WEEKS, cutoffWeek, total - cutoffWeek);
-  if (size < MIN_SAMPLE)
-    return {
-      reason: `no baseline: fewer than ${MIN_SAMPLE} whole weeks before or after the cutoff`,
-    };
+  const after = total - cutoffWeek;
+  const short = (side) => ({
+    reason: `no baseline: fewer than ${MIN_SAMPLE} whole weeks ${side} the cutoff`,
+  });
+  if (cutoffWeek < MIN_SAMPLE) return short('before');
+  if (after < MIN_SAMPLE) return short('after');
+  const gap = after - CUTOFF_GAP_WEEKS >= MIN_SAMPLE ? CUTOFF_GAP_WEEKS : 0;
+  const size = Math.min(SLOWEST_WINDOW_WEEKS, cutoffWeek, after - gap);
   return {
     baseline: { start: cutoffWeek - size, end: cutoffWeek, label: BEFORE_AI },
     current: { start: total - size, end: total },
@@ -70,7 +78,7 @@ export function windows(weekly, { cutoffWeek }) {
 }
 
 const checkCounts = (name, counts) => {
-  if (!counts.length || !counts.every((n) => Number.isInteger(n) && n >= 0))
+  if (!isCounts(counts) || !counts.length)
     throw new Error(`${name} must be whole numbers, 0 or more, one per week`);
 };
 
@@ -79,10 +87,14 @@ const checkCounts = (name, counts) => {
  * `high` are the 5th and 95th percentile of that ratio when both windows are
  * resampled with replacement (seeded, so the same windows give the same
  * range). A baseline median of 0 has no ratio: `pct` is null, with a reason.
+ * A resample whose baseline median is 0 has no ratio either: it is left out,
+ * and then nothing is known about the upper end, so `high` is null.
  */
 export function pace({ baseline, current, seed, resamples = RESAMPLES }) {
   checkCounts('baseline', baseline);
   checkCounts('current', current);
+  if (!Number.isInteger(resamples) || resamples < 1)
+    throw new Error('resamples must be a whole number above 0');
   const [baselineMedian, currentMedian] = [median(baseline), median(current)];
   const medians = { baselineMedian, currentMedian };
   if (baselineMedian === 0)
@@ -92,6 +104,7 @@ export function pace({ baseline, current, seed, resamples = RESAMPLES }) {
       reason: 'the baseline median is 0 items a week',
     };
   const used = seed ?? seedOf({ baseline, current, resamples });
+  checkSeed(used);
   const random = mulberry32(used);
   const draw = (counts) =>
     median(counts.map(() => counts[Math.floor(random() * counts.length)]));
@@ -101,11 +114,13 @@ export function pace({ baseline, current, seed, resamples = RESAMPLES }) {
     const [then, now] = [draw(baseline), draw(current)];
     if (then > 0) ratios.push(pct(now, then));
   }
+  if (!ratios.length) throw new Error('no resample had a baseline above 0');
   return {
     ...medians,
     pct: pct(currentMedian, baselineMedian),
     low: Math.round(percentile(ratios, 0.05)),
-    high: Math.round(percentile(ratios, 0.95)),
+    high:
+      ratios.length < resamples ? null : Math.round(percentile(ratios, 0.95)),
     seed: used,
     resamples: ratios.length,
   };
@@ -128,6 +143,13 @@ const mixText = (mix) =>
  * when `comparable` is true.
  */
 export function comparability(then, now) {
+  for (const { types, contributors } of [then, now]) {
+    const counts = Object.values(types);
+    if (!isCounts(counts) || !counts.some(Boolean) || !(contributors >= 1))
+      throw new Error(
+        'each window needs whole-number type counts above 0 in total and 1 or more contributors'
+      );
+  }
   const [a, b] = [shares(then.types), shares(now.types)];
   const overlap = Object.keys(a).reduce(
     (sum, type) => sum + Math.min(a[type], b[type] ?? 0),

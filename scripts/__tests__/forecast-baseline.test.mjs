@@ -48,6 +48,24 @@ describe('windows: the baseline and the current weeks, same length', () => {
     );
   });
 
+  it('leaves a gap of 2 weeks after the cutoff when 5 weeks remain after it', () => {
+    for (const [cutoffWeek, expected] of [
+      [17, `12-17 ${b.BEFORE_AI}; now 19-24`],
+      // Only 4 weeks would remain after a gap, so there is none.
+      [18, `12-18 ${b.BEFORE_AI}; now 18-24`],
+      [21, 'no baseline: fewer than 5 whole weeks after the cutoff'],
+      [3, 'no baseline: fewer than 5 whole weeks before the cutoff'],
+    ])
+      assert.strictEqual(text(b.windows(weekly, { cutoffWeek })), expected);
+    assert.strictEqual(b.CUTOFF_GAP_WEEKS, 2);
+  });
+
+  it('needs weekly counts, and takes the slowest window with no options', () => {
+    assert.strictEqual(text(b.windows(weekly)), text(b.windows(weekly, {})));
+    for (const bad of [undefined, 'x', [1.5]])
+      assert.throws(() => b.windows(bad), /weekly must be whole numbers/);
+  });
+
   it('gives a reason when there is too little history', () => {
     assert.match(text(b.windows(slow, {})), /^no baseline: /);
     assert.match(
@@ -87,6 +105,36 @@ describe('pace: the change of the median weekly count, with a range', () => {
     );
   });
 
+  it('has no upper limit when a resample had a baseline of 0', () => {
+    const p = b.pace({ baseline: [0, 0, 1, 1, 1], current: [3, 3, 3, 3, 3] });
+    assert.deepStrictEqual([p.pct, p.low, p.high], [200, 200, null]);
+    assert.ok(p.resamples < 10000, `${p.resamples}`);
+    assert.strictEqual(b.NO_UPPER_LIMIT, 'no upper limit');
+  });
+
+  it('checks the seed and the number of resamples', () => {
+    const input = { baseline: [0, 0, 1, 1, 1], current: fast };
+    for (const [more, message] of [
+      [{ seed: -1 }, /seed must be a whole number from 0 to 4294967295/],
+      [{ seed: 1.5 }, /seed must be/],
+      [{ resamples: 0 }, /resamples must be a whole number above 0/],
+      [{ resamples: 2.5 }, /resamples must be/],
+    ])
+      assert.throws(() => b.pace({ ...input, ...more }), message);
+    const none = /no resample had a baseline above 0/;
+    const thrown = [...Array(20).keys()].filter((seed) => {
+      try {
+        return !b.pace({ ...input, seed, resamples: 1 });
+      } catch (err) {
+        return none.test(err.message);
+      }
+    });
+    assert.ok(
+      thrown.length > 0,
+      'no seed left a single resample without a ratio'
+    );
+  });
+
   it('rejects windows that are not weekly counts', () => {
     assert.throws(
       () => b.pace({ baseline: [], current: fast }),
@@ -106,7 +154,6 @@ describe('comparability: type mix and contributors, always stated', () => {
     [{ types: { feat: 1, chore: 9 }, contributors: 4 }, false, 10],
     [{ types: { feat: 6, fix: 4 }, contributors: 7 }, false, 100],
     [{ types: { feat: 6, fix: 4 }, contributors: 2 }, true, 100],
-    [{ types: {}, contributors: 4 }, false, 0],
   ])
     it(JSON.stringify(now), () => {
       const c = b.comparability(then, now);
@@ -116,6 +163,20 @@ describe('comparability: type mix and contributors, always stated', () => {
       );
       assert.match(c.statement, /^Work types then: feat 60%, fix 40%; now: /);
       assert.strictEqual(c.statement.endsWith(b.NOT_COMPARABLE), !comparable);
+    });
+
+  for (const [name, side] of [
+    ['no types', { types: {}, contributors: 4 }],
+    ['a count of 0 only', { types: { feat: 0 }, contributors: 4 }],
+    ['a part count', { types: { feat: 1.5 }, contributors: 4 }],
+    ['no contributors', { types: { feat: 3 } }],
+    ['0 contributors', { types: { feat: 3 }, contributors: 0 }],
+  ])
+    it(`rejects ${name}, then or now`, () => {
+      const message =
+        /needs whole-number type counts above 0 in total and 1 or more contributors/;
+      assert.throws(() => b.comparability(side, then), message);
+      assert.throws(() => b.comparability(then, side), message);
     });
 
   it('names its own thresholds', () => {

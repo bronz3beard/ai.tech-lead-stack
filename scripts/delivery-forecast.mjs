@@ -25,7 +25,7 @@
 
 import { isMain } from './lib/is-main.mjs';
 import { MIN_SAMPLE, percentile, weekStart } from './ai-impact-baseline.mjs';
-import { comparability, pace } from './forecast/baseline.mjs';
+import { NO_UPPER_LIMIT, comparability, pace } from './forecast/baseline.mjs';
 import {
   MAX_WEEKS,
   MIN_WEEKS_TO_SIMULATE,
@@ -249,7 +249,10 @@ function paceLines({ reason, label, work, then, now }) {
     return [...lines, `Pace: not worked out: ${result.reason}.`];
   const filled = PACE_NOTICE.replace('{n}', result.pct)
     .replace('{low}', result.low)
-    .replace('{high}', result.high)
+    .replace(
+      '{high}%',
+      result.high === null ? NO_UPPER_LIMIT : `${result.high}%`
+    )
     .replace('{baseline}', label);
   const { statement } = comparability(then, now);
   return [...lines, filled, COMPARE_NOTICE, statement, PACE_NOT_USED];

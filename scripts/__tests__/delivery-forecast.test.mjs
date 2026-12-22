@@ -293,6 +293,15 @@ describe('report: the pace, beside the forecast and never in it', () => {
     assert.ok(!output.includes(df.NO_PACE));
   });
 
+  it('prints "no upper limit" when the range has none', () => {
+    const then = side(1, { weekly: [0, 0, 1, 1, 1] });
+    const now = side(3, { weekly: [3, 3, 3, 3, 3] });
+    has(
+      text({ ...named, then, now }),
+      'Pace: 200% (200% to no upper limit) against our slowest period. This percentage is an estimate. Work can be slower in practice.'
+    );
+  });
+
   it('gives the same dates with and without a pace', () => {
     const dates = (output) => output.slice(output.indexOf('### Dates'));
     const fast = text({ ...named, then: side(1), now: side(9) });
