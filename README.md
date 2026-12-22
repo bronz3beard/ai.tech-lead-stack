@@ -354,10 +354,11 @@ are stored in your home directory, in `~/.gemini/antigravity/knowledge`.
 project: the one folder your editor names, else the folder the server started
 in. When the editor names more than one folder, it writes nothing and says to
 open only the project folder in the editor, then try again. It also writes
-nothing when that folder is your home folder or the toolbox clone, and says how
-to point it at the project. `get_*` and `plan_pipeline` calls are recorded as
-telemetry. `record_inquiry_outcome` writes nothing but telemetry: how an
-Aristotle session in your editor ended, as counts, never the conversation.
+nothing when that folder is your home folder, or the toolbox clone or a folder
+inside it (reached through a link too), and says how to point it at the project.
+`get_*` and `plan_pipeline` calls are recorded as telemetry.
+`record_inquiry_outcome` writes nothing but telemetry: how an Aristotle session
+in your editor ended, as counts, never the conversation.
 
 The same skills are also MCP prompts. When you pick one from your editor's slash
 menu (`/tls:<skill>` in Claude Code), the editor sends `prompts/get`, which the

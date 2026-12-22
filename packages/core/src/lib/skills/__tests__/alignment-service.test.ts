@@ -129,6 +129,36 @@ describe('AlignmentService', () => {
       );
       expect(fs.existsSync(path.join(root, '.tls'))).toBe(false);
     });
+
+    // Compared as real paths: a link or another spelling of the same folder.
+    it('refuses the home folder reached through a link', async () => {
+      const link = path.join(tmp, 'home-link');
+      fs.symlinkSync(root, link);
+      await expect(
+        new AlignmentService(link, { home: root }).recordAlignment('a', 'p')
+      ).rejects.toThrow('the project folder would be your home folder');
+      expect(fs.existsSync(path.join(root, '.tls'))).toBe(false);
+    });
+
+    const upper = () => path.join(tmp, 'PROJECT');
+    const caseBlind = () => fs.existsSync(upper());
+    it('refuses the home folder spelled in another case, where case does not count', async () => {
+      if (!caseBlind()) return; // a case-sensitive file system: nothing to test
+      await expect(
+        new AlignmentService(upper(), { home: root }).recordAlignment('a', 'p')
+      ).rejects.toThrow('the project folder would be your home folder');
+    });
+
+    it('refuses a folder inside the toolbox clone, and writes nothing', async () => {
+      const docs = path.join(root, 'docs');
+      fs.mkdirSync(docs);
+      await expect(
+        new AlignmentService(docs, { toolbox: root }).recordAlignment('a', 'p')
+      ).rejects.toThrow(
+        `Failed to record mission alignment: the project folder would be inside the toolbox clone, which every linked project shares; ${openIt}`
+      );
+      expect(fs.existsSync(path.join(docs, '.tls'))).toBe(false);
+    });
   });
 
   describe('getAlignmentState', () => {

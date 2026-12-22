@@ -11,6 +11,11 @@ const ALIGNMENT_FILE = 'mission-alignment.json';
 const OPEN_IT =
   'open the project folder in the editor (when the editor names no folder, start the server in the project folder instead), then try again';
 
+/** `dir` with links resolved and in its on-disk case, so two spellings of one
+ * folder compare equal; as given when it does not exist. */
+const realPath = (dir: string) =>
+  fs.realpath(dir).catch(() => path.resolve(dir));
+
 export interface AlignmentState {
   agent: string;
   projectName: string;
@@ -25,8 +30,9 @@ export interface AlignmentState {
  *
  * `projectRoot` is the agent's project folder, or a function that finds it
  * at call time (undefined when it is not known). It is refused when it is
- * `home` (the home folder by default) or `toolbox`, the toolbox clone: neither
- * is a project, and every project linked to the clone would share the record.
+ * `home` (the home folder by default), or `toolbox` (the toolbox clone) or a
+ * folder inside it, compared as real paths: none is a project, and every
+ * project linked to the clone would share the record.
  */
 export class AlignmentService {
   constructor(
@@ -43,15 +49,18 @@ export class AlignmentService {
       throw new Error(
         'the project folder is not known: the editor names more than one folder; open only the project folder in the editor, then try again'
       );
-    const at = path.resolve(root);
-    if (at === path.resolve(this.options.home ?? os.homedir()))
+    const at = await realPath(root);
+    if (at === (await realPath(this.options.home ?? os.homedir())))
       throw new Error(
         `the project folder would be your home folder; ${OPEN_IT}`
       );
-    if (this.options.toolbox && at === path.resolve(this.options.toolbox))
-      throw new Error(
-        `the project folder would be the toolbox clone, which every linked project shares; ${OPEN_IT}`
-      );
+    if (this.options.toolbox) {
+      const inClone = path.relative(await realPath(this.options.toolbox), at);
+      if (!path.isAbsolute(inClone) && inClone.split(path.sep)[0] !== '..')
+        throw new Error(
+          `the project folder would be ${inClone ? 'inside ' : ''}the toolbox clone, which every linked project shares; ${OPEN_IT}`
+        );
+    }
     return root;
   }
 
