@@ -6,8 +6,7 @@ description: >
   against a named baseline, user stories, slices and a forecast with dates at
   50%, 85% and 95%. A script does every calculation from the team's own finished
   work. Needs no optional pack. Writes only under
-  .ai/output/roadmap-delivery-forecast/, or in a linked project under a folder
-  the user names.
+  .tls/output/roadmap-delivery-forecast/ in the project.
 cost: ~7850 tokens
 modes: [read-only, write, mcp]
 surface: public
@@ -48,20 +47,19 @@ policies:
 ## Runtime modes
 
 - **IDE or MCP session with a shell:** the skill runs the `delivery-forecast`
-  tool and writes its files under `.ai/output/roadmap-delivery-forecast/`, or in
-  a linked project under a folder the user names (below). It changes nothing
-  else.
+  tool and writes its files under `.tls/output/roadmap-delivery-forecast/`
+  (below). It changes nothing else.
 - **Read-only chat:** it prints every document instead of writing it. It cannot
   run the tool, so it gives the user the exact command, says "forecast not
   computed", and works on from the output the user pastes back. It never works
   the dates out by hand.
 
-**Where the files go.** Run `test -L .ai` in the project's root folder. When it
-succeeds, `.ai` is a link into a toolbox clone, so `.ai/output/` is a folder of
-that clone, and every project linked to it shares it: a roadmap or a client's
-history written there is open to all of them. Ask the user which folder of the
-project the files go in, and use that folder wherever this skill writes
-`.ai/output/roadmap-delivery-forecast/`, also in the step-7 command.
+**Where the files go.** Under `.tls/output/roadmap-delivery-forecast/` in the
+project's root folder, never under `.ai`: in a linked project `.ai` is a link
+into a toolbox clone, and every project linked to it shares it, so a roadmap or
+a client's history written there would be open to all of them. If
+`.tls/.gitignore` is missing, create it holding the one line `*`; never change
+the project's own `.gitignore`.
 
 > [!IMPORTANT] **The user decides.** This skill advises. The user approves the
 > review document, names the work the baseline covered, confirms which past
@@ -443,10 +441,10 @@ scope for each feature, in roadmap order.
 
 ```bash
 ./.ai/rtk-run run delivery-forecast \
-  --items .ai/output/roadmap-delivery-forecast/items.csv --as-of <day> \
+  --items .tls/output/roadmap-delivery-forecast/items.csv --as-of <day> \
   --cutoff <day> --baseline-work "<name>" \
   --match "<title>:<id>,<id>" \
-  --slice-set ".ai/output/roadmap-delivery-forecast/slices/<file name>.md" \
+  --slice-set ".tls/output/roadmap-delivery-forecast/slices/<file name>.md" \
   --scope "<feature>:<low>-<high>" \
   --start <day>
 ```
@@ -544,10 +542,9 @@ Say so when the user expects one of these; never make it up.
 
 ## Operational Constraints
 
-1. **Write scope:** new files under `.ai/output/roadmap-delivery-forecast/`, or
-   in a linked project under the folder the user named, only:
-   `roadmap-review.md`, `items.csv` or `items.json`, `stories/`, `slices/` and
-   `forecast.md`.
+1. **Write scope:** `.tls/.gitignore` when it is missing, and new files under
+   `.tls/output/roadmap-delivery-forecast/` only: `roadmap-review.md`,
+   `items.csv` or `items.json`, `stories/`, `slices/` and `forecast.md`.
 2. **Read-only on the repository and on the board:** never change git state, and
    never change, move or comment on a tracker item.
 3. **Secrets:** never print a token and never ask for one. A board the agent

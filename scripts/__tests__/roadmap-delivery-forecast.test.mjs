@@ -285,7 +285,7 @@ const linkedProject = (t) => {
   fs.writeFileSync(path.join(bin, 'rtk'), '#!/bin/sh\nshift\nexec sh "$@"\n', {
     mode: 0o755,
   });
-  const out = path.join(project, '.ai/output/roadmap-delivery-forecast');
+  const out = path.join(project, '.tls/output/roadmap-delivery-forecast');
   fs.mkdirSync(path.join(out, 'slices'), { recursive: true });
   fs.copyFileSync(
     `${root}scripts/__tests__/fixtures/forecast-example-items.csv`,
@@ -382,7 +382,7 @@ describe('roadmap-delivery-forecast: stories, slices, dates and the report', () 
     // A project as the skill leaves it: its files under the write scope, a
     // baseline name with spaces and "(inferred)", a slice set whose title is
     // not its file name.
-    const out = '.ai/output/roadmap-delivery-forecast';
+    const out = '.tls/output/roadmap-delivery-forecast';
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-forecast-run-'));
     const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-fake-rtk-'));
     t.after(() => {
@@ -398,6 +398,7 @@ describe('roadmap-delivery-forecast: stories, slices, dates and the report', () 
       }
     );
     fs.mkdirSync(path.join(dir, out, 'slices'), { recursive: true });
+    fs.mkdirSync(path.join(dir, '.ai'));
     fs.symlinkSync(`${root}.ai/rtk-run`, path.join(dir, '.ai/rtk-run'));
     fs.writeFileSync(path.join(dir, '.ai/.mission-alignment.json'), '{}\n');
     fs.copyFileSync(
@@ -487,18 +488,13 @@ describe('roadmap-delivery-forecast: stories, slices, dates and the report', () 
   it('writes a linked project files into the project, not into the shared clone', (t) => {
     const { project, toolbox, env } = linkedProject(t);
     fs.writeFileSync(path.join(toolbox, '.ai/.mission-alignment.json'), '{}\n');
-    const scope = '.ai/output/roadmap-delivery-forecast';
-    // The files the step-7 block names are in the clone, shared by every
-    // project linked to it.
-    assert.ok(fs.existsSync(path.join(toolbox, scope, 'items.csv')));
-    const linked = (dir) =>
-      spawnSync('bash', ['-c', 'test -L .ai'], { cwd: dir }).status === 0;
-    assert.ok(linked(project), 'the check does not see the link');
-    assert.ok(!linked(toolbox), 'the check sees a link in the clone');
-
-    // The same block with the folder the user names runs from the project.
-    fs.renameSync(path.join(project, scope), path.join(project, 'forecast'));
-    const command = stepSevenCommand().replaceAll(scope, 'forecast');
+    const scope = '.tls/output/roadmap-delivery-forecast';
+    // The files the step-7 block names are in the project, not in the clone
+    // that every linked project shares.
+    assert.ok(fs.existsSync(path.join(project, scope, 'items.csv')));
+    assert.ok(!fs.existsSync(path.join(toolbox, scope)));
+    const command = stepSevenCommand();
+    assert.ok(command.includes(scope), 'the block names another folder');
     assert.ok(!command.includes('.ai/output'), 'a path is left in the clone');
     const run = spawnSync('bash', ['-c', command], {
       cwd: project,
@@ -509,16 +505,18 @@ describe('roadmap-delivery-forecast: stories, slices, dates and the report', () 
     holds(
       skill(),
       [
-        'Run `test -L .ai` in the project',
+        "in the project's root folder, never under `.ai`",
         'every project linked to it shares',
-        'Ask the user which folder of the project the files go in',
-        'wherever this skill writes `.ai/output/roadmap-delivery-forecast/`, also in the step-7 command',
+        'If `.tls/.gitignore` is missing, create it holding the one line `*`',
       ],
       'where the files go'
     );
+    assert.ok(!skill().includes('test -L'), 'the skill still asks');
     holds(
       flat(read('docs/roadmap-delivery-forecast.md')),
-      ['asks you which folder of your project to use instead'],
+      [
+        'The skill saves its files in your project, under `.tls/output/roadmap-delivery-forecast/`',
+      ],
       'the guide'
     );
   });
