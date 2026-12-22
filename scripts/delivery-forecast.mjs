@@ -10,8 +10,17 @@
  * Usage:
  *   node scripts/delivery-forecast.mjs --weekly <n,n,...>
  *     [--scope <name>:<low>-<high> ... --start <YYYY-MM-DD>] [--seed <n>]
+ *   node scripts/delivery-forecast.mjs --items <file> --as-of <YYYY-MM-DD>
+ *     [--done-column <name>] [--baseline-work <text>] [--scope ... --start ...]
  *
  * --weekly  finished items per whole week, oldest first, such as 4,6,5,7,3
+ * --items   a hand-over file of finished items, .csv or .json, with the
+ *           columns id, title, type, started, done, assignees (only done is
+ *           required; see scripts/forecast/items.mjs)
+ * --as-of   the day the hand-over was written: the history ends there
+ * --done-column    the column that holds the done date, when it is not "done"
+ * --baseline-work  the features or project the baseline window covered; the
+ *                  pace is shown only with it
  * --scope   one feature and its range of items, such as login:8-12; give one
  *           per feature, in roadmap order
  * --start   the day the work starts; it is never taken from the clock
@@ -23,9 +32,18 @@
  * Exit codes: 0 ok, with or without a velocity · 2 usage.
  */
 
+import fs from 'node:fs';
+import path from 'node:path';
 import { isMain } from './lib/is-main.mjs';
 import { MIN_SAMPLE, percentile, weekStart } from './ai-impact-baseline.mjs';
-import { NO_UPPER_LIMIT, comparability, pace } from './forecast/baseline.mjs';
+import {
+  NO_UPPER_LIMIT,
+  comparability,
+  pace,
+  windows,
+} from './forecast/baseline.mjs';
+import { parseItems } from './forecast/items.mjs';
+import { typeOf } from './slice-baseline.mjs';
 import {
   MAX_WEEKS,
   MIN_WEEKS_TO_SIMULATE,
@@ -35,7 +53,8 @@ import {
 
 export const EXIT_USAGE = 2;
 
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const WEEK_MS = 7 * DAY_MS;
 // Fixed wording: the skill and the guide hold the same sentences.
 export const PACE_NOTICE =
   'Pace: {n}% ({low}% to {high}%) against {baseline}. This percentage is an estimate. Work can be slower in practice.';
@@ -47,6 +66,11 @@ export const UNNAMED_BASELINE =
   'Pace: not shown. The work the baseline covered is not named.';
 export const PACE_NOT_USED =
   'The dates come from the weekly counts. The pace is not multiplied in.';
+export const NO_ASSIGNEES =
+  'The items of the baseline or the current window name no assignees, so the windows cannot be compared.';
+export const EMPTY_WINDOW =
+  'Nothing finished in the baseline or the current window, so there is no pace.';
+const TITLES_SHOWN = 10;
 export const FORECAST_NOTICE =
   'These dates are a forecast from past work. They are a range, not a commitment.';
 export const NO_VELOCITY = `NO_VELOCITY: fewer than ${MIN_SAMPLE} whole weeks of history, so there is no weekly rate and no forecast.`;
@@ -235,14 +259,22 @@ function checkFeatures(features) {
 /**
  * The pace beside the forecast. `baseline` is `{ reason }` when there is no
  * baseline, else `{ label, work, then, now }`: each window has its `weekly`
- * counts, `from`, `to`, `items`, `types` and `contributors`.
+ * counts, `from`, `to`, `items`, `types`, `contributors` and `titles`.
  */
 function paceLines({ reason, label, work, then, now }) {
   if (reason) return [NO_PACE, reason];
   const window = (name, { from, to, items }) =>
     `${name}: ${from} to ${to}, ${items} finished items.`;
   const lines = [window(`Baseline (${label})`, then), window('Current', now)];
-  if (!work) return [...lines, UNNAMED_BASELINE];
+  if (!work) {
+    const shown = then.titles.slice(0, TITLES_SHOWN).join('; ') || 'none given';
+    const of =
+      then.titles.length > TITLES_SHOWN
+        ? ` (${TITLES_SHOWN} of ${then.titles.length})`
+        : '';
+    const naming = `Name it with --baseline-work. Titles in the baseline: ${shown}${of}.`;
+    return [...lines, UNNAMED_BASELINE, naming];
+  }
   lines.push(`Work the baseline covered: ${work}.`);
   const result = pace({ baseline: then.weekly, current: now.weekly });
   if (result.pct === null)
@@ -261,9 +293,14 @@ function paceLines({ reason, label, work, then, now }) {
 /**
  * The whole output as markdown. `weekly` is the finished items per whole
  * week; `features` is `{ name, low, high }` per feature, in roadmap order;
- * `baseline` is what `paceLines` takes.
+ * `baseline` is what `paceLines` takes; `span` is the first and last day of
+ * the weeks, when the history has dates.
  */
-export function report({ weekly, source, features, start, seed, baseline }) {
+export function report(input) {
+  const { weekly, source, span, features, start, seed, baseline } = input;
+  const weeks =
+    `${weekly.length} whole weeks` +
+    (span ? ` from ${span.from} to ${span.to}` : '');
   checkFeatures(features);
   const v = velocity(weekly);
   const rates = v
@@ -272,7 +309,7 @@ export function report({ weekly, source, features, start, seed, baseline }) {
   return [
     '## Delivery forecast',
     '',
-    `Source: ${source}, ${weekly.length} whole weeks. Unit: finished items a week.`,
+    `Source: ${source}, ${weeks}. Unit: finished items a week.`,
     '',
     rates,
     '',
@@ -296,6 +333,53 @@ export function report({ weekly, source, features, start, seed, baseline }) {
   ].join('\n');
 }
 
+/**
+ * The weekly counts of finished items: whole weeks from the Monday of the
+ * week of the first item up to the `asOf` day.
+ */
+export function historyOf({ items, asOf }) {
+  const now = parseDay(asOf);
+  if (items.some((item) => item.done >= now + DAY_MS))
+    throw new Error('an item was done after --as-of');
+  const first = Math.min(...items.map((item) => item.done));
+  const firstWeek = Date.parse(weekStart(first));
+  const done = items.map((item) => item.done);
+  return { firstWeek, weekly: weeklyCounts(done, { since: firstWeek, now }) };
+}
+
+/** What `paceLines` takes, from the items of the two windows. */
+export function baselineOf({ items, weekly, firstWeek, work }) {
+  const found = windows(weekly);
+  if (found.reason) return { reason: found.reason };
+  const side = ({ start, end }) => {
+    const [from, to] = [start, end].map((week) => firstWeek + week * WEEK_MS);
+    const inside = items.filter((item) => item.done >= from && item.done < to);
+    const types = Object.groupBy(inside, (i) => i.type || typeOf(i.title));
+    return {
+      weekly: weekly.slice(start, end),
+      from: dayText(from),
+      to: dayText(to - DAY_MS),
+      items: inside.length,
+      types: Object.fromEntries(
+        Object.entries(types).map(([type, group]) => [type, group.length])
+      ),
+      contributors: new Set(inside.flatMap((item) => item.assignees)).size,
+      titles: inside.map((item) => item.title).filter(Boolean),
+    };
+  };
+  const [then, now] = [side(found.baseline), side(found.current)];
+  if (!then.items || !now.items) return { reason: EMPTY_WINDOW };
+  if (!then.contributors || !now.contributors) return { reason: NO_ASSIGNEES };
+  return { label: found.baseline.label, work, then, now };
+}
+
+const ITEM_FLAGS = ['--as-of', '--done-column', '--baseline-work'];
+const TEXT_FLAGS = {
+  '--items': 'items',
+  '--start': 'start',
+  '--as-of': 'asOf',
+};
+
 export function parseArgs(argv) {
   const opts = { features: [] };
   for (let i = 0; i < argv.length; i += 2) {
@@ -315,23 +399,56 @@ export function parseArgs(argv) {
       if (!/^\d+$/.test(value))
         throw new Error('--seed needs a whole number, 0 or more');
       opts.seed = Number(value);
-    } else if (flag === '--start') opts.start = value;
+    } else if (TEXT_FLAGS[flag]) opts[TEXT_FLAGS[flag]] = value;
+    else if (flag === '--done-column') opts.doneColumn = value;
+    else if (flag === '--baseline-work') opts.work = value;
     else throw new Error(`unknown argument: ${flag}`);
   }
-  if (!opts.weekly)
-    throw new Error('give the finished items per week: --weekly');
+  if (!opts.weekly && !opts.items)
+    throw new Error('give the history: --weekly or --items');
+  if (opts.weekly && opts.items)
+    throw new Error('give --weekly or --items, not both');
+  const stray = ITEM_FLAGS.find((flag) => argv.includes(flag));
+  if (opts.weekly && stray) throw new Error(`${stray} goes with --items`);
+  if (opts.items && !opts.asOf)
+    throw new Error('--items needs --as-of: the day the hand-over was written');
   if ((opts.features.length === 0) !== (opts.start === undefined))
     throw new Error('--scope and --start go together');
   return opts;
 }
 
+/** The history of a hand-over file: its counts, its source and its baseline. */
+function fromItems({ items: file, asOf, doneColumn, work }) {
+  const name = path.basename(file);
+  let text;
+  try {
+    text = fs.readFileSync(file, 'utf8');
+  } catch {
+    throw new Error(`cannot read the hand-over file: ${name}`);
+  }
+  const format = path.extname(file).slice(1).toLowerCase();
+  const items = parseItems({ text, format, doneColumn });
+  const { weekly, firstWeek } = historyOf({ items, asOf });
+  const last = firstWeek + weekly.length * WEEK_MS - DAY_MS;
+  return {
+    weekly,
+    source: `hand-over file ${name}, ${items.length} finished items`,
+    span: { from: dayText(firstWeek), to: dayText(last) },
+    baseline: baselineOf({ items, weekly, firstWeek, work }),
+  };
+}
+
 export function main(argv) {
   try {
-    const opts = parseArgs(argv);
-    const source = 'pasted weekly numbers';
-    process.stdout.write(
-      report({ ...opts, source, baseline: { reason: WEEKLY_ONLY } })
-    );
+    const { weekly, features, start, seed, ...opts } = parseArgs(argv);
+    const history = weekly
+      ? {
+          weekly,
+          source: 'pasted weekly numbers',
+          baseline: { reason: WEEKLY_ONLY },
+        }
+      : fromItems(opts);
+    process.stdout.write(report({ ...history, features, start, seed }));
     return 0;
   } catch (err) {
     const help = 'See the header of scripts/delivery-forecast.mjs for flags.';

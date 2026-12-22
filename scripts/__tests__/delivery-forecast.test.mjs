@@ -1,7 +1,9 @@
-import { describe, it } from 'node:test';
+import { after, describe, it } from 'node:test';
 import assert from 'node:assert';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as df from '../delivery-forecast.mjs';
 import { MAX_WEEKS, MIN_WEEKS_TO_SIMULATE } from '../forecast/simulate.mjs';
@@ -263,6 +265,7 @@ describe('report: the pace, beside the forecast and never in it', () => {
     items: 8 * count,
     types: { feat: 6, fix: 2 },
     contributors: 4,
+    titles: ['Pay by card', 'Basket'],
     ...more,
   });
   const text = (baseline) =>
@@ -318,6 +321,10 @@ describe('report: the pace, beside the forecast and never in it', () => {
   it('shows no pace until the work of the baseline is named', () => {
     const output = text({ label: named.label, then: side(2), now: side(4) });
     has(output, df.UNNAMED_BASELINE);
+    has(
+      output,
+      'Name it with --baseline-work. Titles in the baseline: Pay by card; Basket.'
+    );
     assert.ok(!output.includes('Pace: 100%') && output.includes('Baseline ('));
   });
 
@@ -361,7 +368,7 @@ describe('command line', () => {
 
   for (const [args, message] of [
     ['--nope', 'unknown argument: --nope'],
-    ['', 'give the finished items per week: --weekly'],
+    ['', 'give the history: --weekly or --items'],
     ['--weekly 4,x,5', '--weekly needs whole numbers'],
     [`${W} --weekly 1,2,3`, 'given twice: --weekly'],
     [`${W} --scope a:1-2 ${START} ${START}`, 'given twice: --start'],
@@ -387,4 +394,151 @@ describe('command line', () => {
     const command = 'node scripts/delivery-forecast.mjs';
     assert.strictEqual(tools['delivery-forecast'], command);
   });
+});
+
+describe('command line: a hand-over file of finished items', () => {
+  const script = fileURLToPath(
+    new URL('../delivery-forecast.mjs', import.meta.url)
+  );
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'delivery-forecast-'));
+  after(() => fs.rmSync(dir, { recursive: true }));
+  const run = (args) =>
+    spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
+  // 24 weeks from Monday 2026-06-01: 8 fast, 8 slow, 8 fast.
+  const counts = [4, 6, 4, 6, 4, 6, 4, 6, 1, 2, 1, 2, 1, 2, 1, 2];
+  const weekly = [...counts, ...counts.slice(0, 8)];
+  const rows = weekly.flatMap((count, week) =>
+    Array.from({ length: count }, (_, n) => {
+      const done = new Date(Date.UTC(2026, 5, 2 + 7 * week)).toISOString();
+      const who = n % 2 ? 'ana' : 'ana;ben';
+      return `W${week}-${n},Item ${week}.${n},${n % 3 ? 'feat' : 'fix'},${done},${who}`;
+    })
+  );
+  const file = (name, text) => {
+    fs.writeFileSync(path.join(dir, name), text);
+    return path.join(dir, name);
+  };
+  const header = 'id,title,type,done,assignees';
+  const items = file('items.csv', [header, ...rows].join('\n'));
+  const base = ['--items', items, '--as-of', '2026-11-16'];
+  const job = ['--scope', 'login:10-20', '--start', '2026-11-16'];
+
+  it('counts the weeks, finds the slowest period and asks for its name', () => {
+    const { status, stdout, stderr } = run([...base, ...job]);
+    assert.strictEqual(status, 0, stderr);
+    for (const line of [
+      'Source: hand-over file items.csv, 92 finished items, 24 whole weeks from 2026-06-01 to 2026-11-15. Unit: finished items a week.',
+      'Baseline (our slowest period): 2026-07-20 to 2026-09-13, 16 finished items.',
+      'Current: 2026-09-21 to 2026-11-15, 40 finished items.',
+      df.UNNAMED_BASELINE,
+    ])
+      assert.ok(stdout.split('\n').includes(line), `${line}\n---\n${stdout}`);
+    assert.match(
+      stdout,
+      /^Name it with --baseline-work\. Titles in the baseline: Item 7\.0; .* \(10 of 16\)\.$/m
+    );
+    assert.match(stdout, /^Method: simulation, 10000 trials, seed \d+\./m);
+    assert.ok(!stdout.includes('Pace: 233%'));
+  });
+
+  it('prints the pace once the work of the baseline is named', () => {
+    const named = [...base, '--baseline-work', 'the checkout rebuild'];
+    const { stdout } = run(named);
+    assert.match(
+      stdout,
+      /^Work the baseline covered: the checkout rebuild\.$/m
+    );
+    assert.match(
+      stdout,
+      /^Pace: 233% \(\d+% to \d+%\) against our slowest period\. /m
+    );
+    assert.match(
+      stdout,
+      /^Work types then: .*Contributors then: 2; now: 2\.$/m
+    );
+  });
+
+  it('reads JSON, takes a named done column, and says why there is no baseline', () => {
+    const list = file(
+      'few.json',
+      JSON.stringify(
+        rows.slice(0, 40).map((row) => ({ closed: row.split(',')[3] }))
+      )
+    );
+    const { stdout, stderr } = run([
+      '--items',
+      list,
+      '--as-of',
+      '2026-07-27',
+      '--done-column',
+      'closed',
+    ]);
+    assert.match(
+      stdout,
+      /^Source: hand-over file few\.json, 40 finished items, /m,
+      stderr
+    );
+    assert.ok(stdout.includes(df.NO_PACE), stdout);
+    assert.match(
+      stdout,
+      /^no baseline: fewer than 16 whole weeks of history$/m
+    );
+  });
+
+  it('gives no pace when the items name no assignees', () => {
+    const bare = file(
+      'bare.csv',
+      ['done', ...rows.map((row) => row.split(',')[3])].join('\n')
+    );
+    const { stdout } = run(['--items', bare, '--as-of', '2026-11-16']);
+    assert.ok(stdout.split('\n').includes(df.NO_ASSIGNEES), stdout);
+  });
+
+  for (const [name, args, message] of [
+    [
+      'both sources',
+      [...base, '--weekly', '1,2,3'],
+      'give --weekly or --items, not both',
+    ],
+    [
+      'no as-of day',
+      ['--items', items],
+      '--items needs --as-of: the day the hand-over was written',
+    ],
+    [
+      'as-of with weekly numbers',
+      ['--weekly', '1,2,3', '--as-of', '2026-11-16'],
+      '--as-of goes with --items',
+    ],
+    [
+      'a name with weekly numbers',
+      ['--weekly', '1,2,3', '--baseline-work', 'x'],
+      '--baseline-work goes with --items',
+    ],
+    [
+      'a file that is not there',
+      ['--items', path.join(dir, 'none.csv'), '--as-of', '2026-11-16'],
+      'cannot read the hand-over file: none.csv',
+    ],
+    [
+      'a file of another kind',
+      ['--items', file('items.txt', 'x'), '--as-of', '2026-11-16'],
+      'the hand-over file must end in .csv or .json',
+    ],
+    [
+      'an item done after the as-of day',
+      [...base.slice(0, 3), '2026-11-01'],
+      'an item was done after --as-of',
+    ],
+    [
+      'a bad row',
+      ['--items', file('bad.csv', 'done\nsoon\n'), '--as-of', '2026-11-16'],
+      'row 1: done is not a date',
+    ],
+  ])
+    it(`exits 2 for ${name}`, () => {
+      const { status, stdout, stderr } = run(args);
+      assert.deepStrictEqual([status, stdout], [df.EXIT_USAGE, '']);
+      assert.ok(stderr.includes(message), stderr);
+    });
 });
