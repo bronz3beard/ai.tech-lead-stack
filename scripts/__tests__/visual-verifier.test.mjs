@@ -3,7 +3,12 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { detectAuthWall, outputDirOf, saveShot } from '../visual-verifier.mjs';
+import {
+  detectAuthWall,
+  outcome,
+  outputDirOf,
+  saveShot,
+} from '../visual-verifier.mjs';
 
 describe('detectAuthWall', () => {
   it('should return false for benign path additions like /permits -> /permits/authored-by/me', async () => {
@@ -138,5 +143,43 @@ describe('outputDirOf', () => {
     assert.strictEqual(outputDirOf(args, { root, branch: 'b' }), 'shots');
     assert.deepStrictEqual(args, ['http://localhost:3000']);
     assert.ok(!fs.existsSync(path.join(root, '.tls')));
+  });
+});
+
+// The exit codes are kept (no 2 in this tool's contract); a run that captured
+// nothing because a save failed names the plain reason in the manifest.
+describe('outcome', () => {
+  const run = (over) => ({
+    total: 3,
+    captured: 0,
+    anyAuthWall: false,
+    anyUnreachable: false,
+    authMode: 'none',
+    firstError: null,
+    ...over,
+  });
+  it('keeps the existing statuses and exit codes', () => {
+    assert.deepStrictEqual(outcome(run({ captured: 3 })), {
+      status: 'ok',
+      reason: null,
+      code: 0,
+    });
+    assert.strictEqual(outcome(run({ captured: 1 })).code, 10);
+    assert.deepStrictEqual(outcome(run({ anyAuthWall: true })), {
+      status: 'blocked',
+      reason: 'no_auth_supplied',
+      code: 20,
+    });
+    assert.strictEqual(outcome(run({ anyUnreachable: true })).code, 40);
+  });
+
+  it('names the error that stopped every capture, such as a refused .tls', () => {
+    const firstError =
+      '/p/.tls is a link or a file, not a folder: remove or rename it, then try again';
+    assert.deepStrictEqual(outcome(run({ firstError })), {
+      status: 'failed',
+      reason: firstError,
+      code: 1,
+    });
   });
 });

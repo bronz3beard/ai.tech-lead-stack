@@ -313,6 +313,7 @@ async function main() {
   let successShots = 0;
   let anyAuthWall = false;
   let anyUnreachable = false;
+  let firstError = null;
 
   for (let i = 0; i < targetUrls.length; i++) {
     const url = targetUrls[i];
@@ -390,6 +391,7 @@ async function main() {
         }
       } catch (e) {
         console.error(`Failed to capture ${url} on ${config.name}:`, e.message);
+        firstError ??= e.message;
       } finally {
         await context.close();
       }
@@ -415,30 +417,42 @@ async function main() {
 
   await browser.close();
 
-  if (totalViewports > 0 && successShots === totalViewports) {
-    manifest.status = 'ok';
-    process.stdout.write(JSON.stringify(manifest, null, 2) + '\n');
-    process.exit(0);
-  } else if (successShots > 0) {
-    manifest.status = 'partial';
-    process.stdout.write(JSON.stringify(manifest, null, 2) + '\n');
-    process.exit(10);
-  } else {
-    manifest.status = 'blocked';
-    if (anyAuthWall) {
-      manifest.reason = auth.mode !== 'none' ? 'auth_wall' : 'no_auth_supplied';
-      process.stdout.write(JSON.stringify(manifest, null, 2) + '\n');
-      process.exit(20);
-    } else if (anyUnreachable) {
-      manifest.reason = 'target_unreachable';
-      process.stdout.write(JSON.stringify(manifest, null, 2) + '\n');
-      process.exit(40);
-    } else {
-      manifest.status = 'failed';
-      process.stdout.write(JSON.stringify(manifest, null, 2) + '\n');
-      process.exit(1);
-    }
+  const { code, ...result } = outcome({
+    total: totalViewports,
+    captured: successShots,
+    anyAuthWall,
+    anyUnreachable,
+    authMode: auth.mode,
+    firstError,
+  });
+  Object.assign(manifest, result);
+  process.stdout.write(JSON.stringify(manifest, null, 2) + '\n');
+  process.exit(code);
+}
+
+/**
+ * The run's status, reason and exit code: 0 ok, 10 partial, 20 auth wall, 40
+ * unreachable, 1 failed. A failed run names the error that stopped its first
+ * capture (a refused `.tls`, for example) as the reason.
+ */
+export function outcome({
+  total,
+  captured,
+  anyAuthWall,
+  anyUnreachable,
+  authMode,
+  firstError,
+}) {
+  if (total > 0 && captured === total)
+    return { status: 'ok', reason: null, code: 0 };
+  if (captured > 0) return { status: 'partial', reason: null, code: 10 };
+  if (anyAuthWall) {
+    const reason = authMode !== 'none' ? 'auth_wall' : 'no_auth_supplied';
+    return { status: 'blocked', reason, code: 20 };
   }
+  if (anyUnreachable)
+    return { status: 'blocked', reason: 'target_unreachable', code: 40 };
+  return { status: 'failed', reason: firstError, code: 1 };
 }
 
 // Ensure this file runs when executed directly
