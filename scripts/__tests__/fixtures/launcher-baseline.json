@@ -1343,54 +1343,6 @@
     ],
     "weekly-leadership-report": [
       "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)"
-    ],
-    "pm-action-item-mapper": [
-      "**Phase 2: Item Mapping**: Follow the acquired skill's workflow to translate meeting decisions into actionable technical tasks linked to specific parts of the codebase."
-    ],
-    "pm-backlog-auditor": [
-      "**Phase 2: Logic Audit**: Follow the acquired skill's workflow to validate the backlog for consistency, feasibility, and technical logic."
-    ],
-    "pm-context-summarizer": [
-      "**Phase 2: Context Synthesis**: Follow the acquired skill's workflow to summarize recent git activity and blockers into a non-technical meeting briefing."
-    ],
-    "pm-effort-estimator": [
-      "**Phase 2: Estimate Generation**: Follow the acquired skill's workflow to provide a data-driven effort estimation based on the codebase's historical churn and complexity."
-    ],
-    "pm-newsletter-generator": [
-      "**Phase 2: Newsletter Generation**: Follow the acquired skill's workflow to synthesize git history into a product-focused newsletter."
-    ],
-    "pm-progress-translator": [
-      "**Phase 2: Update Translation**: Follow the acquired skill's workflow to translate technical achievements into user-centric updates for clients or stakeholders."
-    ],
-    "pm-risk-detector": [
-      "**Phase 2: Risk Audit**: Follow the acquired skill's workflow to identify technical risks and bottlenecks threatening the upcoming milestone."
-    ],
-    "pm-story-augmenter": [
-      "**Phase 2: Story Polish**: Follow the acquired skill's workflow to enhance the user story with technical depth, edge cases, and technical acceptance criteria."
-    ],
-    "pm-task-specifier": [
-      "**Phase 2: Spec Drafting**: Follow the acquired skill's workflow to generate high-fidelity technical specifications for new features."
-    ],
-    "hr-ad-distributor": [
-      "**Phase 2: Distribution**: Follow the acquired skill's workflow to prepare a parity-checked distribution manifest for the approved JD across LinkedIn and Ashby."
-    ],
-    "hr-candidate-sourcer": [
-      "**Phase 2: Sourcing**: Follow the acquired skill's workflow to produce a compliance-checked, match-scored sourcing longlist of passive candidates."
-    ],
-    "hr-endorsement-synthesizer": [
-      "**Phase 2: Endorsement Synthesis**: Follow the acquired skill's workflow to synthesize resumes and interview notes into an evidence-traceable endorsement report of the top 3-5 applicants."
-    ],
-    "hr-intake-specifier": [
-      "**Phase 2: Intake Drafting**: Follow the acquired skill's workflow to translate the client kickoff call into a complete, deduplicated requisition intake brief."
-    ],
-    "hr-interview-auditor": [
-      "**Phase 2: Interview Evaluation**: Follow the acquired skill's workflow to evaluate the applicant against the requisition scorecard and capture evidence-backed interview notes."
-    ],
-    "hr-jd-drafter": [
-      "**Phase 2: JD Drafting**: Follow the acquired skill's workflow to produce a finalized, inclusive, market-ready Job Description from the intake brief or client-provided draft."
-    ],
-    "hr-pipeline-translator": [
-      "**Phase 2: Update Translation**: Follow the acquired skill's workflow to translate recent ATS pipeline movement into a clear, client-facing recruitment status update."
     ]
   }
 }

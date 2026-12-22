@@ -4,7 +4,7 @@ description:
   Synthesize resumes and raw interviewer notes into an evidence-traceable client
   shortlist of the top 3-5 applicants. Focuses on source fidelity, ranking
   integrity, and a Gemini-driven synthesis pass.
-cost: ~760 tokens
+cost: ~850 tokens
 modes: [read-only, mcp]
 surface: public
 phase: build
@@ -28,6 +28,16 @@ policies:
 > Discovery**. The agent must gather the interview notes, resumes, and scorecards
 > before synthesizing. Follow **MinimumCD** by grounding every endorsement claim
 > in the smallest verifiable unit of evidence.
+
+## Run order
+
+The whole run in short, once this skill is loaded. Phase 1 of the command loads
+this skill, so "the acquired skill" is this one: the sections below set out its
+workflow.
+
+**Phase 2: Endorsement Synthesis**: Follow the acquired skill's workflow to
+synthesize resumes and interview notes into an evidence-traceable endorsement
+report of the top 3-5 applicants.
 
 ## 🎯 Verification Gates (Evidence & Ranking Integrity)
 

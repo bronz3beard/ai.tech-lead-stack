@@ -3,7 +3,7 @@ name: pm-story-augmenter
 description:
   Enhance user stories with technical depth and edge-case detection. Bridges the
   gap between product vision and technical feasibility.
-cost: ~1200 tokens
+cost: ~1300 tokens
 modes: [read-only, mcp]
 surface: public
 phase: specify
@@ -35,6 +35,15 @@ policies:
 > constraints and existing logic patterns before suggesting augmentations.
 > Follow **MinimumCD** by identifying the smallest verifiable logic gaps in a
 > requirement.
+
+## Run order
+
+The whole run in short, once this skill is loaded. Phase 1 of the command loads
+this skill, so "the acquired skill" is this one: the sections below set out its
+workflow.
+
+**Phase 2: Story Polish**: Follow the acquired skill's workflow to enhance the
+user story with technical depth, edge cases, and technical acceptance criteria.
 
 ## 🎯 Verification Gates (Product-Logic Alignment)
 

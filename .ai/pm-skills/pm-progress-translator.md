@@ -28,6 +28,16 @@ policies:
 > a technical change before framing it. Follow **MinimumCD** by celebrating the
 > completion of small, verifiable logic units.
 
+## Run order
+
+The whole run in short, once this skill is loaded. Phase 1 of the command loads
+this skill, so "the acquired skill" is this one: the sections below set out its
+workflow.
+
+**Phase 2: Update Translation**: Follow the acquired skill's workflow to
+translate technical achievements into user-centric updates for clients or
+stakeholders.
+
 ## 🎯 Verification Gates (Clarity & Impact)
 
 ### Phase 0: Tech-Stack Discovery (MANDATORY)

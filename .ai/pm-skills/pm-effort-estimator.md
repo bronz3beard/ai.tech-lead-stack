@@ -3,7 +3,7 @@ name: pm-effort-estimator
 description:
   Estimate development effort based on codebase history and complexity. Uses
   historical churn to provide data-driven velocity predictions.
-cost: ~650 tokens
+cost: ~700 tokens
 modes: [read-only, mcp]
 surface: public
 phase: plan
@@ -28,6 +28,16 @@ policies:
 > **Tech-Stack Discovery**. The agent must identify the "Churn Level" of target
 > files before predicting delivery timelines. Follow **MinimumCD** by breaking
 > large estimates into small, verifiable effort batches.
+
+## Run order
+
+The whole run in short, once this skill is loaded. Phase 1 of the command loads
+this skill, so "the acquired skill" is this one: the sections below set out its
+workflow.
+
+**Phase 2: Estimate Generation**: Follow the acquired skill's workflow to
+provide a data-driven effort estimation based on the codebase's historical churn
+and complexity.
 
 ## 🎯 Verification Gates (Velocity Prediction)
 

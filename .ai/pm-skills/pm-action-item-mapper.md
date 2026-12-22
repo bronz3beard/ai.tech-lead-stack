@@ -3,7 +3,7 @@ name: pm-action-item-mapper
 description:
   Translate meeting notes into actionable technical tasks linked to code.
   Ensures full traceability from product intent to technical footprint.
-cost: ~550 tokens
+cost: ~600 tokens
 modes: [read-only, mcp]
 surface: public
 phase: build
@@ -28,6 +28,16 @@ policies:
 > **Tech-Stack Discovery**. The agent must identify the specific logic nodes
 > (files/functions) that correspond to the meeting decisions. Follow
 > **MinimumCD** by linking intent to small, verifiable code changes.
+
+## Run order
+
+The whole run in short, once this skill is loaded. Phase 1 of the command loads
+this skill, so "the acquired skill" is this one: the sections below set out its
+workflow.
+
+**Phase 2: Item Mapping**: Follow the acquired skill's workflow to translate
+meeting decisions into actionable technical tasks linked to specific parts of
+the codebase.
 
 ## 🎯 Verification Gates (Discovery & Mapping)
 

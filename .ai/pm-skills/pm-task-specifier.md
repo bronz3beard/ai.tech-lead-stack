@@ -3,7 +3,7 @@ name: pm-task-specifier
 description:
   Draft high-fidelity technical specifications for new features. Focuses on data
   models, API contracts, and schema integrity.
-cost: ~650 tokens
+cost: ~750 tokens
 modes: [read-only, mcp]
 surface: public
 phase: specify
@@ -28,6 +28,15 @@ policies:
 > **Tech-Stack Discovery**. The agent must audit existing schemas and types
 > before drafting new feature blueprints. Follow **MinimumCD** by defining the
 > "Minimum Viable Schema" required for the feature.
+
+## Run order
+
+The whole run in short, once this skill is loaded. Phase 1 of the command loads
+this skill, so "the acquired skill" is this one: the sections below set out its
+workflow.
+
+**Phase 2: Spec Drafting**: Follow the acquired skill's workflow to generate
+high-fidelity technical specifications for new features.
 
 ## 🎯 Verification Gates (Spec Integrity)
 

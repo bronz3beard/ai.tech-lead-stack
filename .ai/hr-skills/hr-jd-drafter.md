@@ -4,7 +4,7 @@ description:
   Transform intake notes or a client-provided draft into a finalized,
   market-ready Job Description. Focuses on requirement fidelity and inclusive,
   compliant language.
-cost: ~500 tokens
+cost: ~600 tokens
 modes: [read-only, mcp]
 surface: public
 phase: specify
@@ -28,6 +28,16 @@ policies:
 > Discovery**. The agent must audit the intake brief and any client-provided JD
 > before writing. Follow **MinimumCD** by capturing the "Minimum Viable
 > Requirement" set that still attracts the right candidate.
+
+## Run order
+
+The whole run in short, once this skill is loaded. Phase 1 of the command loads
+this skill, so "the acquired skill" is this one: the sections below set out its
+workflow.
+
+**Phase 2: JD Drafting**: Follow the acquired skill's workflow to produce a
+finalized, inclusive, market-ready Job Description from the intake brief or
+client-provided draft.
 
 ## 🎯 Verification Gates (JD Fidelity)
 
