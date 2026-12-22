@@ -115,10 +115,14 @@ OpenAI-compatible API, written as `vendor/model`. How to set one up is in
   - A limit that cannot be read (`abc`, `0`, `1e3`, a flag with nothing after
     it) stops the command with an error. It never means "no limit".
 
-  Spending is counted per session: each resume starts its count at 0. Without a
-  limit the run goes ahead, and its result, its saved state, the command's
-  summary and `reflexion_status` all name the models whose cost is unknown.
-  Their tokens are still counted.
+  Spending is counted across all sessions of a run. While a cost or token limit
+  is in force, what the run spent so far is saved with it, and each resume adds
+  to that before every limit check. A run saved by an older version has no such
+  record: its count starts at 0 on the first resume. A time limit
+  (`--max-wallclock-ms`) is different: it is per session, and each resume starts
+  its clock at 0. Without a limit the run goes ahead, and its result, its saved
+  state, the command's summary and `reflexion_status` all name the models whose
+  cost is unknown. Their tokens are still counted.
 
 **Spare models.** When a model's API fails outright (a bad key, no quota left,
 an outage), the loop tries once more with a spare model and marks the run as

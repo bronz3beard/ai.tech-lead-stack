@@ -303,7 +303,8 @@ describe('spending is counted across all sessions of a run', () => {
     Object.assign(state.usage, usage);
     const cfg = { brief: 'b', mode: 'interview' as const, stateStore, budget };
     const run = resumeReflexion(runner, state, answers({ plan: 'x' }), cfg);
-    return { run, called };
+    const usageSaved = () => stateStore.save.mock.calls.at(-1)?.[0].usage;
+    return { run, called, usageSaved };
   };
 
   it.each([
@@ -320,9 +321,47 @@ describe('spending is counted across all sessions of a run', () => {
       { maxTotalTokens: 3000 },
     ],
   ])('stops after one more call when %s', async (_, budget, saved) => {
-    const { run, called } = session2(budget, saved);
+    const { run, called, usageSaved } = session2(budget, saved);
 
     expect((await run).stopReason).toBe('budget-exceeded');
     expect(called()).toEqual(['generate']);
+    expect(usageSaved().allSessions).toEqual({
+      totalTokens: 3500,
+      costUsd: 3.5,
+    });
+  });
+
+  it('starts from 0 for a state saved before spending was recorded', async () => {
+    const old = { totalTokens: 2500, costUsd: 2.5 };
+    const { run, called, usageSaved } = session2(
+      undefined,
+      { maxCostUsd: 3 },
+      old
+    );
+
+    await run;
+
+    expect(called()).toEqual([
+      'generate',
+      'critique',
+      'adjudicate',
+      'interview',
+    ]);
+    expect(usageSaved().allSessions).toEqual({ totalTokens: 4000, costUsd: 4 });
+  });
+
+  it('saves nothing new for a run with no cost or token limit', async () => {
+    const { run, usageSaved } = session2({ maxWallClockMs: 60000 }, {}, {});
+
+    await run;
+
+    expect(Object.keys(usageSaved())).toEqual([
+      'totalTokens',
+      'costUsd',
+      'cachedReadTokens',
+      'cacheWriteTokens',
+      'estimatedCacheSavingsUsd',
+      'perPhase',
+    ]);
   });
 });

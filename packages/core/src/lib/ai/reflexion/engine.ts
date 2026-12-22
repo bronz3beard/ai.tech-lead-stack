@@ -357,6 +357,7 @@ export async function runReflexion(
     phase = newPhase;
     if (cfg.stateStore) {
       const usage = runner.getUsage();
+      const allSessions = runSpending(runner, cfg);
       // Models an earlier session of this run had no price for stay listed.
       const earlier = existingState?.usage?.unpricedModels ?? [];
       const unpriced = [...earlier, ...(usage.unpricedModels ?? [])];
@@ -399,6 +400,7 @@ export async function runReflexion(
               ? [...estimated.values()]
               : undefined,
           }),
+          ...(allSessions && { allSessions }),
           perPhase: [],
         },
         interview: interviewResult,
@@ -769,6 +771,11 @@ export async function resumeReflexion(
   carryLimits(cfg, state.params);
   noteEarlierSpending(runner, state);
   assertCostLimitUsable(cfg.budget, runner);
+  // Before each save of this session: what the run spent, when a limit holds.
+  const noteSpending = () => {
+    const allSessions = runSpending(runner, cfg);
+    if (allSessions) state.usage = { ...state.usage, allSessions };
+  };
   const startTime = Date.now();
   onStep?.({ phase: 'resume', recommendation: answers.directive || 'refine' });
 
@@ -921,6 +928,7 @@ export async function resumeReflexion(
       state.stopReason = reason;
       state.phase = `STOPPED(${reason})`;
       state.criticDegraded = runner.wasDegraded() || !!state.criticDegraded;
+      noteSpending();
       if (cfg.stateStore) await cfg.stateStore.save(state);
       const usage = runner.getUsage();
       return {
@@ -991,6 +999,7 @@ export async function resumeReflexion(
     state.revision += 1;
     state.phase = 'CRITIQUING';
     state.criticDegraded = runner.wasDegraded() || !!state.criticDegraded;
+    noteSpending();
     if (cfg.stateStore) await cfg.stateStore.save(state);
 
     onStep?.({ phase: 'critique', revision: state.revision });
@@ -1042,6 +1051,7 @@ export async function resumeReflexion(
     // Drop directly back into the interview/adjudication phase, skipping generator
     state.phase = 'ADJUDICATING';
     state.criticDegraded = runner.wasDegraded() || !!state.criticDegraded;
+    noteSpending();
     if (cfg.stateStore) await cfg.stateStore.save(state);
   }
 
