@@ -620,6 +620,15 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
       } catch {
         return 'cannot be used with the keys present';
       }
+      // The critic's model must give a structured review: the start refuses
+      // one that cannot, so removing a setting for it does not help.
+      if (role === 'auditor') {
+        try {
+          canCritique(id);
+        } catch {
+          return 'cannot review: it may not return the structured review a critic must give';
+        }
+      }
       return undefined;
     };
     const afterRemoval = (role: Role) => {

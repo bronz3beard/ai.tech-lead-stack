@@ -382,6 +382,34 @@ describe('vendor/model roles', () => {
       expect(runnerFromEnv().unpricedRoleModels?.()).toEqual([]);
     });
 
+    // The older critic setting names a model the user has not accepted as a
+    // critic (no ACME_CAN_CRITIQUE): removing MODEL_AUDITOR alone would make
+    // the next start fail, so it is not offered.
+    it('does not offer an older critic setting whose model cannot review', async () => {
+      Object.assign(process.env, {
+        MODEL_PLANNER: 'claude-opus-5-5',
+        MODEL_AUDITOR: 'mistral/y',
+        MISTRAL_CAN_CRITIQUE: '1',
+        REFLEXION_CRITIC_MODEL: 'acme/claude-sonnet-5-5',
+        ACME_BASE_URL: 'http://acme.example/v1',
+        ACME_API_KEY: 'acme-test-key',
+      });
+      const text = runnerFromEnv().costLimitHelp?.({ from: 'flag' }) ?? '';
+      const said = (start: string) =>
+        text.split('\n').find((l) => l.startsWith(start));
+
+      expect(said('Removing')).toBe(
+        'Removing MODEL_AUDITOR alone does not help: REFLEXION_CRITIC_MODEL then takes over with acme/claude-sonnet-5-5, which cannot review: it may not return the structured review a critic must give.'
+      );
+      const named = said('Or remove')
+        ?.split(':')[0]
+        .match(/[A-Z][A-Z_]+/g);
+      expect(named).toEqual(['MODEL_AUDITOR', 'REFLEXION_CRITIC_MODEL']);
+      // Following the advice works.
+      named?.forEach((name) => delete process.env[name]);
+      expect(runnerFromEnv().unpricedRoleModels?.()).toEqual([]);
+    });
+
     it('gives advice that works for a spare model no setting chose', async () => {
       // gpt-6.1-sol comes with the adjudicator's key. Here it has no price.
       const listed = PRICE_PER_MTOK['gpt-6.1-sol'];
