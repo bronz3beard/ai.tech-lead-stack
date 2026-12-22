@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-21T22:08:10.893Z",
+  "generatedAt": "2026-12-21T23:03:01.871Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -1027,7 +1027,7 @@
       "fetchName": "visual-verifier",
       "skill": "visual-verifier",
       "cost": "~1800 tokens",
-      "costTokens": 1757,
+      "costTokens": 1794,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Visual Smoke Test",

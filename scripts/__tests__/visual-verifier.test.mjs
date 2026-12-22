@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { detectAuthWall, outputDirOf } from '../visual-verifier.mjs';
+import { detectAuthWall, outputDirOf, saveShot } from '../visual-verifier.mjs';
 
 describe('detectAuthWall', () => {
   it('should return false for benign path additions like /permits -> /permits/authored-by/me', async () => {
@@ -81,21 +81,55 @@ describe('detectAuthWall', () => {
 // is a toolbox clone every linked project shares.
 describe('outputDirOf', () => {
   const project = () => fs.mkdtempSync(path.join(os.tmpdir(), 'vv-out-'));
+  // Like Playwright's page: writes to `path` when given, returns the bytes.
+  const page = {
+    screenshot: async (options) => {
+      if (options.path) fs.writeFileSync(options.path, 'PNG');
+      return Buffer.from('PNG');
+    },
+  };
 
-  it('defaults to .tls/output/visual-verifier/<branch>, ignored by git', () => {
+  it('defaults to .tls/output/visual-verifier/<branch>, ignored by git', async () => {
     const root = project();
     const args = ['http://localhost:3000'];
+    const dir = outputDirOf(args, { root, branch: 'feat-login' });
     assert.strictEqual(
-      outputDirOf(args, { root, branch: 'feat-login' }),
+      dir,
       path.join(root, '.tls/output/visual-verifier/feat-login')
     );
+    assert.deepStrictEqual(args, ['http://localhost:3000']);
+    const shot = await saveShot({ page, root, dir, name: 'desktop.png' });
+    assert.strictEqual(fs.readFileSync(shot, 'utf8'), 'PNG');
     const ignore = path.join(root, '.tls/.gitignore');
     assert.strictEqual(fs.readFileSync(ignore, 'utf8'), '*\n');
-    assert.deepStrictEqual(args, ['http://localhost:3000']);
     // An existing ignore file is kept as it is.
     fs.writeFileSync(ignore, '*\n!keep\n');
-    outputDirOf([], { root, branch: 'feat-login' });
+    await saveShot({ page, root, dir, name: 'mobile.png' });
     assert.strictEqual(fs.readFileSync(ignore, 'utf8'), '*\n!keep\n');
+  });
+
+  it('replaces a link at a screenshot instead of writing through it', async () => {
+    const root = project();
+    const dir = outputDirOf([], { root, branch: 'b' });
+    const victim = path.join(project(), 'victim.txt');
+    fs.writeFileSync(victim, 'keep me');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.symlinkSync(victim, path.join(dir, 'desktop.png'));
+    await saveShot({ page, root, dir, name: 'desktop.png' });
+    assert.strictEqual(fs.readFileSync(victim, 'utf8'), 'keep me');
+    assert.ok(!fs.lstatSync(path.join(dir, 'desktop.png')).isSymbolicLink());
+  });
+
+  it('writes nothing into a .tls that is a link to another folder', async () => {
+    const root = project();
+    const elsewhere = project();
+    fs.symlinkSync(elsewhere, path.join(root, '.tls'));
+    const dir = outputDirOf([], { root, branch: 'b' });
+    await assert.rejects(
+      saveShot({ page, root, dir, name: 'desktop.png' }),
+      /\.tls is a link or a file, not a folder: remove or rename it/
+    );
+    assert.deepStrictEqual(fs.readdirSync(elsewhere), []);
   });
 
   it('takes --out-dir as given and writes nothing', () => {

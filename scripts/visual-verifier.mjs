@@ -11,6 +11,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { chromium, devices } from 'playwright';
+import { writeOutputFile } from '../packages/core/src/lib/tls-files.js';
 import { isMain } from './lib/is-main.mjs';
 
 // Redirect console.log and console.warn to stderr
@@ -243,10 +244,8 @@ function hashFile(filePath) {
 /**
  * The screenshot folder: `--out-dir <dir>` as given, else
  * `<root>/.tls/output/visual-verifier/<branch>`, never under `.ai` (in a
- * linked project that is a toolbox clone other projects share). Git ignores
- * `.tls/` through `.tls/.gitignore`, holding `*`, created here when missing;
- * an existing one is kept and the project's `.gitignore` is never touched.
- * Takes `--out-dir` and its value out of `args`.
+ * linked project that is a toolbox clone other projects share). Makes
+ * nothing: `saveShot` writes. Takes `--out-dir` and its value out of `args`.
  */
 export function outputDirOf(
   args,
@@ -254,14 +253,17 @@ export function outputDirOf(
 ) {
   const at = args.indexOf('--out-dir');
   if (at !== -1 && args[at + 1]) return args.splice(at, 2)[1];
-  const tls = path.join(root, '.tls');
-  fs.mkdirSync(tls, { recursive: true });
-  try {
-    fs.writeFileSync(path.join(tls, '.gitignore'), '*\n', { flag: 'wx' });
-  } catch (e) {
-    if (e.code !== 'EEXIST') throw e;
-  }
-  return path.join(tls, 'output', 'visual-verifier', branch);
+  return path.join(root, '.tls', 'output', 'visual-verifier', branch);
+}
+
+/**
+ * Saves one full-page screenshot as `<dir>/<name>` and returns its path. In
+ * `.tls` it goes through the shared writer, which never follows a link in the
+ * project and makes `.tls/.gitignore` (holding `*`) when it is missing.
+ */
+export async function saveShot({ page, root, dir, name }) {
+  const data = await page.screenshot({ fullPage: true });
+  return writeOutputFile({ root, dir, name, data });
 }
 
 async function main() {
@@ -316,8 +318,6 @@ async function main() {
     const url = targetUrls[i];
     const urlSlug = targetUrls.length > 1 ? `target-${i + 1}` : '';
     const targetDir = urlSlug ? path.join(outputDir, urlSlug) : outputDir;
-
-    fs.mkdirSync(targetDir, { recursive: true });
 
     const configs = [
       { name: 'desktop', width: 1920, height: 1080 },
@@ -374,9 +374,12 @@ async function main() {
           shotStatus = 'rejected_blank';
         } else {
           // Capture
-          const fileName = `${config.name}.png`;
-          const filePath = path.join(targetDir, fileName);
-          await page.screenshot({ path: filePath, fullPage: true });
+          const filePath = await saveShot({
+            page,
+            root: '.',
+            dir: targetDir,
+            name: `${config.name}.png`,
+          });
           shotPath = filePath;
           shotStatus = 'captured';
 

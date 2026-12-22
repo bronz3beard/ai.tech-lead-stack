@@ -77,3 +77,22 @@ export async function writeTlsFile({ root, file, data }) {
   }
   return target;
 }
+
+/**
+ * Writes `<dir>/<name>` for a stack tool: through `writeTlsFile` when `dir` is
+ * inside `<root>/.tls` (the default output folder), else into `dir` as given,
+ * a folder the person named with `--out-dir`, made when missing.
+ * @param {{ root: string, dir: string, name: string, data: string | Uint8Array }} options
+ * @returns {Promise<string>} `<dir>/<name>`
+ */
+export async function writeOutputFile({ root, dir, name, data }) {
+  const file = path.join(dir, name);
+  const inTls = path.relative(path.resolve(root, '.tls'), path.resolve(file));
+  if (inTls.split(path.sep)[0] !== '..' && !path.isAbsolute(inTls)) {
+    await writeTlsFile({ root, file: inTls, data });
+    return file;
+  }
+  await mkdir(dir, { recursive: true });
+  await writeFile(file, data);
+  return file;
+}
