@@ -13,6 +13,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const yaml = require('js-yaml');
 const {
+  ERROR_MARK,
   extractRunIdMarker,
   extractProcessedCommentIdMarker,
   extractYamlBlock,
@@ -80,13 +81,23 @@ async function runLoop(issueNumber, args) {
   });
   if (result.status === 0 || result.status === 2) return;
 
+  // The saved state is read only when the command gave no reason of its own
+  // (a stop at a limit, or no reason at all), and never replaces one.
+  let stopReason;
+  if (result.status === 3 || !result.stderr.includes(ERROR_MARK)) {
+    try {
+      stopReason = readState()?.stopReason;
+    } catch (err) {
+      console.error(`The saved state could not be read: ${err.message}`);
+    }
+  }
   const server = process.env.GITHUB_SERVER_URL;
   const repo = process.env.GITHUB_REPOSITORY;
   throw new Error(
     failureComment({
       status: result.status,
       stderr: result.stderr,
-      stopReason: readState()?.stopReason,
+      stopReason,
       maxCostUsd,
       issueNumber,
       env: process.env,

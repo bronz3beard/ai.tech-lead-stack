@@ -48,7 +48,8 @@ function runRunner({ command, postFails = false, state }) {
   };
   if (state) {
     fs.mkdirSync(path.join(dir, '.reflexion-out'));
-    file('.reflexion-out/run-1.json', JSON.stringify(state));
+    const text = typeof state === 'string' ? state : JSON.stringify(state);
+    file('.reflexion-out/run-1.json', text);
   }
   const calls = file('calls.jsonl', '');
   const run = spawnSync(
@@ -142,6 +143,24 @@ describe('the issue runner, when the command refuses or stops a run', () => {
     );
   });
 
+  it('keeps the reason when the saved state cannot be read', () => {
+    const refused = runRunner({
+      command: { status: 4, stderr: REFUSAL },
+      state: '{not json',
+    });
+    const stopped = runRunner({
+      command: { status: 3, stderr: '' },
+      state: '{not json',
+    });
+
+    expect(refused.posted[0].body).toContain('no price is known for mistral/x');
+    expect(refused.run.stderr).not.toContain('saved state');
+    expect(stopped.posted[0].body).toContain(
+      'The reflexion command failed with exit code 3. It gave no reason.\n\nThe full log'
+    );
+    expect(stopped.run.stderr).toContain('The saved state could not be read:');
+  });
+
   it('never puts the value of a key, token or secret in the comment', () => {
     const { posted } = runRunner({
       command: {
@@ -180,6 +199,21 @@ describe('failureComment', () => {
       'a command that gave no reason',
       { status: 1, stderr: 'npm ERR! tsx not found' },
       'The reflexion command failed with exit code 1. It gave no reason.\n\nThe full log is in the Actions run.',
+    ],
+    [
+      'a command that gave no reason, with a saved stop reason',
+      { status: 1, stderr: 'npm ERR!', stopReason: 'parked' },
+      'failed with exit code 1. It gave no reason. The saved state of the run says `parked`; that can be from an earlier session.\n\nThe full log',
+    ],
+    [
+      'a command that was ended with no exit code',
+      { status: null, stderr: '', stopReason: 'budget-exceeded' },
+      'The reflexion command was ended before it finished (no exit code). It gave no reason. The saved state of the run says `budget-exceeded`; that can be from an earlier session.',
+    ],
+    [
+      'an error of a command that was ended with no exit code',
+      { status: null, stderr: '[reflexion] error: API down' },
+      'The reflexion command stopped with an error (no exit code):\n\n```text\nAPI down',
     ],
     [
       'a stop that is not a limit',

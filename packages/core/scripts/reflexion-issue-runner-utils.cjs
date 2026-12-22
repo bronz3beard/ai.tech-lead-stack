@@ -172,9 +172,18 @@ function failureComment(failure) {
   }
   const stderr = failure.stderr || '';
   const at = stderr.lastIndexOf(ERROR_MARK);
+  // No exit code: the system ended the command (a time-out, a cancelled job).
+  const code = status === null ? 'no exit code' : `exit code ${status}`;
   if (at < 0) {
+    const how =
+      status === null
+        ? `was ended before it finished (${code})`
+        : `failed with ${code}`;
+    const saved = stopReason
+      ? ` The saved state of the run says \`${stopReason}\`; that can be from an earlier session.`
+      : '';
     return [
-      `The reflexion command failed with exit code ${status}. It gave no reason.`,
+      `The reflexion command ${how}. It gave no reason.${saved}`,
       log,
     ].join('\n\n');
   }
@@ -186,7 +195,7 @@ function failureComment(failure) {
   const reason = all.length > CUT_AT ? all.slice(0, CUT_AT) + CUT_NOTE : all;
   const named = /REFLEXION_MAX_COST_USD|MODEL_[A-Z]+/.test(reason);
   return [
-    `The reflexion command stopped with an error (exit code ${status}):`,
+    `The reflexion command stopped with an error (${code}):`,
     '```text\n' + reason + '\n```',
     ...(named ? [WHERE_IN_RUNNER] : []),
     log,
@@ -235,6 +244,7 @@ function validateAnswers(yamlObj) {
 }
 
 module.exports = {
+  ERROR_MARK,
   extractRunIdMarker,
   extractProcessedCommentIdMarker,
   formatRunnerComment,
