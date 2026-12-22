@@ -1,4 +1,5 @@
 import * as fs from 'fs/promises';
+import * as os from 'os';
 import * as path from 'path';
 
 import { writeTlsFile } from '../tls-files';
@@ -6,6 +7,9 @@ import { writeTlsFile } from '../tls-files';
 // In the project, never under `.ai`: in a linked project `.ai` is a link into
 // the toolbox clone, which every linked project shares. Below `.tls`.
 const ALIGNMENT_FILE = 'mission-alignment.json';
+
+const OPEN_IT =
+  'open the project folder in the editor (when the editor names no folder, start the server in the project folder instead), then try again';
 
 export interface AlignmentState {
   agent: string;
@@ -20,12 +24,14 @@ export interface AlignmentState {
  * before they are allowed to use RTK CLI tools.
  *
  * `projectRoot` is the agent's project folder, or a function that finds it
- * at call time (undefined when it is not known). Never the toolbox clone:
- * every project linked to the clone would share the record.
+ * at call time (undefined when it is not known). It is refused when it is
+ * `home` (the home folder by default) or `toolbox`, the toolbox clone: neither
+ * is a project, and every project linked to the clone would share the record.
  */
 export class AlignmentService {
   constructor(
-    private projectRoot: string | (() => Promise<string | undefined>)
+    private projectRoot: string | (() => Promise<string | undefined>),
+    private options: { toolbox?: string; home?: string } = {}
   ) {}
 
   private async root(): Promise<string> {
@@ -36,6 +42,15 @@ export class AlignmentService {
     if (!root)
       throw new Error(
         'the project folder is not known: the editor names more than one folder; open only the project folder in the editor, then try again'
+      );
+    const at = path.resolve(root);
+    if (at === path.resolve(this.options.home ?? os.homedir()))
+      throw new Error(
+        `the project folder would be your home folder; ${OPEN_IT}`
+      );
+    if (this.options.toolbox && at === path.resolve(this.options.toolbox))
+      throw new Error(
+        `the project folder would be the toolbox clone, which every linked project shares; ${OPEN_IT}`
       );
     return root;
   }

@@ -65,6 +65,8 @@ Neither holds a path from your machine, so there is nothing to add to your
 `verify_mission_alignment`. Until then it says so and exits 1. The project is
 the one folder the editor names; when it names more than one, the call writes
 nothing and says to open only the project folder in the editor, then try again.
+It also writes nothing when that folder is your home folder or the toolbox
+clone, and says how to point it at the project.
 
 Some entries in `rtk.tools` name a skill instead of a command (for example
 `vertical-slice`). `list` shows them as `skill <name>: <description>`, and `run`

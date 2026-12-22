@@ -100,6 +100,35 @@ describe('AlignmentService', () => {
         'Failed to record mission alignment: the project folder is not known: the editor names more than one folder; open only the project folder in the editor, then try again'
       );
     });
+
+    // Like knowledge items, which carry no project tag there: neither folder
+    // is a project, and the toolbox clone is shared by every linked project.
+    const openIt =
+      'open the project folder in the editor (when the editor names no folder, start the server in the project folder instead), then try again';
+
+    it('refuses the home folder, and writes nothing', async () => {
+      await expect(
+        new AlignmentService(root, { home: root }).recordAlignment(
+          'agent',
+          'project'
+        )
+      ).rejects.toThrow(
+        `Failed to record mission alignment: the project folder would be your home folder; ${openIt}`
+      );
+      expect(fs.existsSync(path.join(root, '.tls'))).toBe(false);
+    });
+
+    it('refuses the toolbox clone, and writes nothing', async () => {
+      await expect(
+        new AlignmentService(root, { toolbox: root }).recordAlignment(
+          'agent',
+          'project'
+        )
+      ).rejects.toThrow(
+        `Failed to record mission alignment: the project folder would be the toolbox clone, which every linked project shares; ${openIt}`
+      );
+      expect(fs.existsSync(path.join(root, '.tls'))).toBe(false);
+    });
   });
 
   describe('getAlignmentState', () => {
