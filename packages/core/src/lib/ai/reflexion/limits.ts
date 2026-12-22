@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 /** The limits the command takes as text: whole numbers only, and an example. */
 const LIMITS: Record<
   string,
@@ -36,5 +38,34 @@ export function limitFlag(
       `remove it to run without ${whole ? 'that' : 'a cost'} limit`);
   throw new Error(
     `${label} must be a ${whole ? 'whole ' : ''}number above 0, for example ${example}. It is "${value}". Fix it, or ${drop}.`
+  );
+}
+
+const ToolBudgetSchema = z.object({
+  maxCostUsd: z.number().positive().optional(),
+  maxTotalTokens: z.number().int().positive().optional(),
+  maxWallClockMs: z.number().int().positive().optional(),
+});
+const BUDGET_EXAMPLE = {
+  maxCostUsd: 3,
+  maxTotalTokens: 200000,
+  maxWallClockMs: 600000,
+};
+
+// The budget of a reflexion_loop call. Throws like limitFlag: a limit that
+// cannot be read must never mean "no limit", and must never be saved.
+export function toolBudget(budget: unknown): z.infer<typeof ToolBudgetSchema> {
+  const asked = ToolBudgetSchema.safeParse(budget ?? {});
+  if (asked.success) return asked.data;
+  const name = asked.error.issues[0].path[0] as keyof typeof BUDGET_EXAMPLE;
+  const drop = 'Fix it, or leave it out to run without that limit.';
+  if (!name)
+    throw new Error(
+      `budget must be an object such as { "maxCostUsd": 3 }. It is ${JSON.stringify(budget)}. ${drop}`
+    );
+  const value = JSON.stringify((budget as Record<string, unknown>)[name]);
+  const whole = name === 'maxCostUsd' ? '' : 'whole ';
+  throw new Error(
+    `budget.${name} must be a ${whole}number above 0, for example ${BUDGET_EXAMPLE[name]}. It is ${value}. ${drop}`
   );
 }

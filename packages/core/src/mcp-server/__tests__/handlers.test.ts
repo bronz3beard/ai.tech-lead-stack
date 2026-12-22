@@ -97,6 +97,54 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
     expect(runReflexion).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [
+      { maxCostUsd: 0 },
+      'budget.maxCostUsd must be a number above 0, for example 3. It is 0.',
+    ],
+    [
+      { maxCostUsd: 'abc' },
+      'budget.maxCostUsd must be a number above 0, for example 3. It is "abc".',
+    ],
+    [{ maxCostUsd: -1 }, 'budget.maxCostUsd must be a number above 0'],
+    [
+      { maxTotalTokens: 1.5 },
+      'budget.maxTotalTokens must be a whole number above 0, for example 200000. It is 1.5.',
+    ],
+    [
+      { maxWallClockMs: 0 },
+      'budget.maxWallClockMs must be a whole number above 0, for example 600000. It is 0.',
+    ],
+    ['3', 'budget must be an object such as { "maxCostUsd": 3 }. It is "3".'],
+  ])('refuses the budget %j before any call or save', async (budget, text) => {
+    const save = jest.spyOn(FileStateStore.prototype, 'save');
+
+    const res = await newHandlers().handleReflexionLoop({ brief: 'b', budget });
+
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toContain(text);
+    expect(res.content[0].text).toContain(
+      'Fix it, or leave it out to run without that limit.'
+    );
+    expect(runReflexion).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('refuses a REFLEXION_MAX_WALLCLOCK_MS it cannot read on the local tier', async () => {
+    process.env.REFLEXION_MAX_WALLCLOCK_MS = '10m';
+
+    const res = await newHandlers().handleReflexionLoop({
+      brief: 'b',
+      tier: 'local',
+    });
+
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toContain(
+      'REFLEXION_MAX_WALLCLOCK_MS must be a whole number above 0, for example 600000. It is "10m".'
+    );
+    expect(runReflexion).not.toHaveBeenCalled();
+  });
+
   it('reflexion_status says the cost is unknown for a run with unpriced models', async () => {
     const usage = { totalTokens: 9, costUsd: 0, unpricedModels: ['mistral/x'] };
     const state = { runId: 'r', phase: 'CRITIQUE', revision: 0, critiques: [] };

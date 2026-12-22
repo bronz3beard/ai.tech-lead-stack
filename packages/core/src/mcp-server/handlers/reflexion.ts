@@ -8,6 +8,7 @@ import {
   unknownCostNote,
   estimatedCostNote,
 } from '../../lib/ai/reflexion/pricing.js';
+import { limitFlag, toolBudget } from '../../lib/ai/reflexion/limits.js';
 import { runnerFromEnv } from '../../lib/ai/reflexion/providers-env.js';
 import { FileStateStore } from '../../lib/ai/reflexion/state-store.js';
 import {
@@ -158,14 +159,25 @@ export class ReflexionHandlers {
     const stack = args.stack ?? '';
     const mode = args.mode || 'interview';
     const tier = args.tier as Tier | undefined;
-    const budget =
-      tier === 'local'
-        ? {
-            maxTotalTokens: args.budget?.maxTotalTokens,
-            maxWallClockMs:
-              Number(process.env.REFLEXION_MAX_WALLCLOCK_MS) || undefined,
-          }
-        : args.budget;
+    // A limit that cannot be read is an error, before any call or save.
+    let budget: ReturnType<typeof toolBudget>;
+    try {
+      const asked = toolBudget(args.budget);
+      const wallClock = process.env.REFLEXION_MAX_WALLCLOCK_MS?.trim();
+      budget =
+        tier === 'local'
+          ? {
+              maxTotalTokens: asked.maxTotalTokens,
+              maxWallClockMs: limitFlag(
+                'REFLEXION_MAX_WALLCLOCK_MS',
+                wallClock || undefined
+              ),
+            }
+          : asked;
+    } catch (e) {
+      const text = `Error: ${(e as Error).message}`;
+      return { content: [{ type: 'text', text }], isError: true };
+    }
 
     if (tier && tier !== 'byo') {
       const sizeScore = args.sizeScore ?? 0;
