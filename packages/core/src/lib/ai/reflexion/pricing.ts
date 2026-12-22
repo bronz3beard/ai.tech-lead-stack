@@ -206,6 +206,8 @@ export interface UnpricedRole {
     remove?: string[];
     blocked?: string;
   };
+  /** For a spare no setting chose: the role whose model it comes with. */
+  spareOf?: { job: string; setting: string };
   reason: NoEstimate['reason'];
   /** Models with a listed price that can be used instead. */
   instead: string[];
@@ -286,6 +288,10 @@ const LIMIT_HOW: Record<CostLimitSource | 'unknown', string[]> = {
 
 /** How to change one model: the exact line to set, and where. */
 function changeModelLines(m: UnpricedRole, where: string): string[] {
+  if (!m.setting && m.spareOf)
+    return [
+      `To change the model: no setting names ${m.id}. Change the model of the ${m.spareOf.job}: set ${m.spareOf.setting} to a model on another key ${where}. The run then picks other spares.`,
+    ];
   if (!m.setting)
     return [
       `To change the model: no setting of this run chose ${m.id}, so use one of the two ways below.`,

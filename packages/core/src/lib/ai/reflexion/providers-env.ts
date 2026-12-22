@@ -646,6 +646,19 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
         ? resolveModelWithSource(role, ctx).source
         : 'default';
       const setting = role ? envSettingFor(role) : 'no setting';
+      // A spare no setting chose comes from the ladder of a role model's key.
+      const owner = role
+        ? undefined
+        : inUse.find(
+            ([, model]) =>
+              !isLocalModel(model) &&
+              ladderForSlot(slotForModel(model, opts)).includes(id)
+          )?.[0];
+      const ownerJob = owner && jobs[owner as keyof typeof jobs];
+      const spareOf = ownerJob && {
+        job: ownerJob,
+        setting: envSettingFor(toResponsibility(owner as 'creator')),
+      };
       const priced = [...new Set(spares)].filter(
         (other) => PRICE_PER_MTOK[other] && !inUse.some(([, m]) => m === other)
       );
@@ -657,14 +670,17 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
         chosenBy:
           source === 'env'
             ? `chosen by ${setting}`
-            : source === 'default'
-              ? `chosen by default (${setting} is not set)`
-              : `chosen in your ${source} settings`,
+            : spareOf
+              ? `a spare that comes with the model of the ${spareOf.job}`
+              : source === 'default'
+                ? `chosen by default (${setting} is not set)`
+                : `chosen in your ${source} settings`,
         setting:
           source === 'env' || (role && source === 'default')
             ? setting
             : undefined,
         afterRemoval: role && source === 'env' ? afterRemoval(role) : undefined,
+        spareOf: spareOf || undefined,
         reason: 'reason' in found ? found.reason : ('no-size-word' as const),
         instead: sameKey.length ? sameKey : priced,
         sameKey: sameKey.length > 0,

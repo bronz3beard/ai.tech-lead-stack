@@ -10,7 +10,7 @@ import {
 import { createModel } from '../../model-registry';
 import { nextModelUp } from '../../routing-policy';
 import { type ReflexionConfig, resumeReflexion, runReflexion } from '../engine';
-import { estimatePrice } from '../pricing';
+import { estimatePrice, PRICE_PER_MTOK } from '../pricing';
 import { runnerFromEnv } from '../providers-env';
 import { runnerFromUser } from '../providers-user';
 import type { ReflexionStateV2 } from '../schema';
@@ -380,6 +380,30 @@ describe('vendor/model roles', () => {
       const named = line.split(':')[0].match(/[A-Z][A-Z_]+/g) ?? [];
       named.forEach((name) => delete process.env[name]);
       expect(runnerFromEnv().unpricedRoleModels?.()).toEqual([]);
+    });
+
+    it('gives advice that works for a spare model no setting chose', async () => {
+      // gpt-6.1-sol comes with the adjudicator's key. Here it has no price.
+      const listed = PRICE_PER_MTOK['gpt-6.1-sol'];
+      delete PRICE_PER_MTOK['gpt-6.1-sol'];
+      Object.assign(process.env, {
+        MODEL_PLANNER: 'claude-sonnet-5-5',
+        MODEL_ADJUDICATOR: 'gpt-7-mini',
+        OPENAI_API_KEY: 'k',
+      });
+      const runner = runnerFromEnv();
+      const unpriced = runner.unpricedRoleModels?.();
+      const text = runner.costLimitHelp?.({ from: 'runner' });
+      PRICE_PER_MTOK['gpt-6.1-sol'] = listed;
+
+      expect(unpriced).toEqual(['gpt-6.1-sol']);
+      expect(text).toContain(
+        'Who: gpt-6.1-sol is a spare model of this run, a spare that comes with the model of the adjudicator.'
+      );
+      expect(text).toContain(
+        'To change the model: no setting names gpt-6.1-sol. Change the model of the adjudicator: set MODEL_ADJUDICATOR to a model on another key in the env block of the step "Run Reflexion Loop" in .github/workflows/reflexion-issue-runner.yml. The run then picks other spares.'
+      );
+      expect(text).not.toContain('two ways below');
     });
 
     it('is refused when a spare model has no price', async () => {
