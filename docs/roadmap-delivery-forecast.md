@@ -308,9 +308,9 @@ node scripts/delivery-forecast.mjs \
   --items scripts/__tests__/fixtures/forecast-example-items.csv \
   --as-of 2026-11-16 \
   --baseline-work "the checkout rebuild (inferred)" \
-  --match login:W0-0,W0-1,W0-2,W0-3,W1-0,W1-1,W1-2,W1-3,W1-4,W2-0 \
-  --match billing:W3-0,W3-1 \
-  --scope login:8-12 --scope billing:5-15 \
+  --match refunds:W0-2,W1-1,W2-0,W3-5,W5-3,W6-2,W7-1,W8-0,W13-1,W14-0 \
+  --match search:W1-3,W2-2 \
+  --scope refunds:8-12 --scope search:5-15 \
   --start 2026-11-16
 ```
 
@@ -339,8 +339,8 @@ The dates come from the weekly counts. The pace is not multiplied in.
 
 ### Matched past items
 
-- login: based on 10 similar completed items, dated 2026-06-02 to 2026-06-16. Working days from start to done: typical 2, slow end 4 (10 items with a start date).
-- billing: based on 2 similar completed items, dated 2026-06-23 to 2026-06-24: too few to rely on.
+- refunds: based on 10 similar completed items, dated 2026-06-04 to 2026-09-08. Working days from start to done: typical 1.5, slow end 3 (10 items with a start date).
+- search: based on 2 similar completed items, dated 2026-06-12 to 2026-06-18: too few to rely on.
 
 Typical is the median of those working days; slow end is the 85th percentile: at least 85 of every 100 matched items took that long or less.
 Which past items are similar is a judgment of the person or agent who chose them.
@@ -349,8 +349,8 @@ Which past items are similar is a judgment of the person or agent who chose them
 
 | Feature | Low | High | Basis |
 | :-- | --: | --: | :-- |
-| login | 8 | 12 | stated |
-| billing | 5 | 15 | stated |
+| refunds | 8 | 12 | stated |
+| search | 5 | 15 | stated |
 
 ### Dates
 
@@ -358,8 +358,8 @@ Method: simulation, 10000 trials, seed 757915435. Start: 2026-11-16.
 
 | Feature | 50% | 85% | 95% |
 | :-- | :-- | :-- | :-- |
-| login | 2026-12-07 (3 weeks) | 2026-12-14 (4 weeks) | 2026-12-21 (5 weeks) |
-| billing | 2026-12-28 (6 weeks) | 2027-01-04 (7 weeks) | 2027-01-11 (8 weeks) |
+| refunds | 2026-12-07 (3 weeks) | 2026-12-14 (4 weeks) | 2026-12-21 (5 weeks) |
+| search | 2026-12-28 (6 weeks) | 2027-01-04 (7 weeks) | 2027-01-11 (8 weeks) |
 | All features | 2026-12-28 (6 weeks) | 2027-01-04 (7 weeks) | 2027-01-11 (8 weeks) |
 
 A date in the 85% column was reached in at least 85 of 100 simulated futures.
@@ -389,14 +389,17 @@ How to read it:
 - **Baseline.** No cutoff day was given, so the baseline is the slowest 8 weeks
   in a row: 16 items. The current period is the latest 8 weeks: 40 items.
 - **Pace.** A typical week now has 5 items, against 1.5 then. 5 divided by 1.5,
-  minus 1, is 233%. The range of 100% to 500% is wide because 8 weeks are few.
-- **Matched items.** 10 finished items were chosen as similar to "login". They
-  took 2 working days in a typical case. For "billing" only 2 were chosen, and
-  the tool says that this is too few to rely on.
+  minus 1, is 233%. That is about 3.3 times as many items in a typical week.
+  Measured against the slowest period, the pace is higher than against an
+  ordinary one. The range of 100% to 500% is wide because 8 weeks are few.
+- **Matched items.** For the feature "refunds", 10 finished Refunds items were
+  chosen as similar. Half of them took 1.5 working days or less (typical), and
+  at least 85 of every 100 took 3 or less (slow end). For "search" only 2 Search
+  items were chosen, and the tool says that this is too few to rely on.
 - **Scope.** Both ranges were stated by hand, so the table says "stated".
-- **Dates.** "login" is done by 2026-12-14 in at least 85 of 100 trials. Both
+- **Dates.** "refunds" is done by 2026-12-14 in at least 85 of 100 trials. Both
   features are done by 2027-01-04 in at least 85 of 100 trials. The date to plan
-  on is the 85% date, with the range beside it.
+  on is the 85% date, with the range beside it. It is not a promise.
 
 ## Related
 

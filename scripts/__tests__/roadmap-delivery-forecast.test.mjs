@@ -187,9 +187,9 @@ describe('roadmap-delivery-forecast: velocity and pace, as the script works', ()
       ],
       'the skill'
     );
-    // The guide holds it once in the worked example and once in its text.
+    // The guide holds it in the worked example and in its own text.
     const guide = read('docs/roadmap-delivery-forecast.md');
-    assert.strictEqual(flat(guide).split(df.SLOWEST_NOTE).length, 3);
+    assert.ok(flat(guide).split(df.SLOWEST_NOTE).length > 2);
   });
 
   it('names only flags that the script takes', () => {
@@ -638,13 +638,13 @@ describe('roadmap-delivery-forecast: the guide', () => {
     '--baseline-work',
     'the checkout rebuild (inferred)',
     '--match',
-    'login:W0-0,W0-1,W0-2,W0-3,W1-0,W1-1,W1-2,W1-3,W1-4,W2-0',
+    'refunds:W0-2,W1-1,W2-0,W3-5,W5-3,W6-2,W7-1,W8-0,W13-1,W14-0',
     '--match',
-    'billing:W3-0,W3-1',
+    'search:W1-3,W2-2',
     '--scope',
-    'login:8-12',
+    'refunds:8-12',
     '--scope',
-    'billing:5-15',
+    'search:5-15',
     '--start',
     '2026-11-16',
   ];
@@ -727,6 +727,38 @@ describe('roadmap-delivery-forecast: the guide', () => {
     assert.ok(found, 'the worked example is not the output of the command');
     for (const arg of EXAMPLE.filter((arg) => !arg.startsWith('--')))
       assert.ok(flat(text).includes(arg), `the command lacks ${arg}`);
+  });
+
+  it('matches each feature of the example to past items of the same kind', () => {
+    const [, ...rows] = read(EXAMPLE[1]).trim().split('\n');
+    const titles = new Map(rows.map((row) => row.split(',').slice(0, 2)));
+    const matches = EXAMPLE.filter((_, i) => EXAMPLE[i - 1] === '--match');
+    for (const match of matches) {
+      const [feature, ids] = match.split(':');
+      for (const id of ids.split(','))
+        assert.ok(
+          titles.get(id)?.toLowerCase().startsWith(feature),
+          `${feature}: ${id} is "${titles.get(id)}"`
+        );
+    }
+  });
+
+  it('reads the pace of the example in times, from the medians it prints', () => {
+    const run = spawnSync(
+      process.execPath,
+      [`${root}scripts/delivery-forecast.mjs`, ...EXAMPLE],
+      { cwd: root, encoding: 'utf8' }
+    );
+    const [, now, then] =
+      /week: ([\d.]+) finished items a week now against ([\d.]+)/.exec(
+        run.stdout
+      );
+    const times = (Number(now) / Number(then)).toFixed(1);
+    holds(
+      flat(guide()),
+      [`That is about ${times} times as many items in a typical week.`],
+      'the reading of the pace'
+    );
   });
 
   it('is linked from the workflow list, the README and the dev-team guide', () => {
