@@ -5,7 +5,7 @@ description: >
   High-integrity pre-flight diagnostic to verify environment, tools, and skill
   dependencies.
 capabilities: [filesystem_access, rtk_execution, shell_access]
-cost: ~867 tokens
+cost: ~910 tokens
 modes: [read-only, write, mcp]
 surface: internal
 kind: orchestrator
@@ -85,6 +85,9 @@ present. DO NOT use `ls` or `view_file` for discovery.
 
 - **Environment Verification**: Check for `.env` or required secrets.
 - **Auth Status**: Run `gh auth status` or equivalent for the project's VCS.
+- **Negative (ABORT):** Missing `.env` variables or auth failures.
+- **Action:** Immediately halt processes and print the exact bash command the
+  user needs to run to fix it.
 
 ### 4. Execution Layer (The Hands)
 

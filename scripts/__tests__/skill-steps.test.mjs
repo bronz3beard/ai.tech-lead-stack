@@ -51,3 +51,14 @@ test('no skill numbers two headings alike', () => {
   }
   assert.equal(problems.length, 0, `\n${problems.join('\n')}`);
 });
+
+test('mission-control stops when the environment check fails', () => {
+  const skill = fs
+    .readFileSync(path.join(root, '.ai/skills/mission-control.md'), 'utf8')
+    .replace(/\s+/g, ' ');
+  for (const rule of [
+    '- **Negative (ABORT):** Missing `.env` variables or auth failures.',
+    '- **Action:** Immediately halt processes and print the exact bash command the user needs to run to fix it.',
+  ])
+    assert.ok(skill.includes(rule), `mission-control lacks the rule "${rule}"`);
+});
