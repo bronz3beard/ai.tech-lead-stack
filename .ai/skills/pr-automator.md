@@ -143,17 +143,16 @@ Two things are true at once, and keeping them separate is the whole game:
    the human the sole author of code commits. `pr-automator` is the one
    exception, and it is narrow: you may read history and open the PR, and you
    may push screenshots to a dedicated evidence branch (see Step 4, Option B),
-   only when the project's rules allow an agent to push; otherwise skip the
-   capture and write the 'Screenshots pending' note. You do not touch the user's
-   code.
+   only when the project's rules allow an agent to push; otherwise skip the push
+   and write the 'Screenshots pending' note. You do not touch the user's code.
 
-| You may always                                                                                                                                                                                      | You never (under any framing or urgency)                                                                                                                           |
-| :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Read history: `git status`, `git log`, `git diff`, `git diff --name-only <base>...HEAD`, `git show`, `git branch --list`, `git rev-parse`, `git ls-remote`, `git fetch`.                            | `git add` or `git commit` on the **feature/code branch** or on **any of the user's working-tree changes**.                                                         |
-| Read-only checkout to _inspect_ a branch.                                                                                                                                                           | Force-push, branch deletion, history rewrite, merge, or rebase of any code branch.                                                                                 |
-| Read GitHub metadata: `gh api user`, `gh label list`, `gh pr view`.                                                                                                                                 | Pushing the feature branch when the project's rules do not allow an agent to push. Then it is [Hard stop #1](#-hard-stops--the-only-reasons-not-to-create-the-pr). |
-| **Create the PR:** `gh pr create --draft …` over a branch that is on the remote.                                                                                                                    | Staging/committing the user's local changes "into the PR." The PR reflects only what is already on the remote.                                                     |
-| Push screenshots to `pr/evidence-[project-name]` **only** (path-scoped), only when the project's rules allow an agent to push; otherwise skip the capture and write the 'Screenshots pending' note. | `git add .` on the evidence branch (it can sweep in the user's uncommitted code — path-scope it: `git add screenshots/…`).                                         |
+| You may always                                                                                                                                                                                   | You never (under any framing or urgency)                                                                                                                           |
+| :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Read history: `git status`, `git log`, `git diff`, `git diff --name-only <base>...HEAD`, `git show`, `git branch --list`, `git rev-parse`, `git ls-remote`, `git fetch`.                         | `git add` or `git commit` on the **feature/code branch** or on **any of the user's working-tree changes**.                                                         |
+| Read-only checkout to _inspect_ a branch.                                                                                                                                                        | Force-push, branch deletion, history rewrite, merge, or rebase of any code branch.                                                                                 |
+| Read GitHub metadata: `gh api user`, `gh label list`, `gh pr view`.                                                                                                                              | Pushing the feature branch when the project's rules do not allow an agent to push. Then it is [Hard stop #1](#-hard-stops--the-only-reasons-not-to-create-the-pr). |
+| **Create the PR:** `gh pr create --draft …` over a branch that is on the remote.                                                                                                                 | Staging/committing the user's local changes "into the PR." The PR reflects only what is already on the remote.                                                     |
+| Push screenshots to `pr/evidence-[project-name]` **only** (path-scoped), only when the project's rules allow an agent to push; otherwise skip the push and write the 'Screenshots pending' note. | `git add .` on the evidence branch (it can sweep in the user's uncommitted code — path-scope it: `git add screenshots/…`).                                         |
 
 **Pre-flight:** the PR opens over what is already on the remote. Verify the HEAD
 branch is on the remote using the concrete procedure in Workflow → Step 1. If it
@@ -267,13 +266,13 @@ Do **not** convert the error into a "here's the command, you run it" handoff.
 
 ## 🔐 Git & CLI Command Policy
 
-| Allowed & Mandated in PR Automator                                                                                                                                                                   | Strictly Forbidden                                                       |
-| :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------- |
-| Read history: `git status`, `git log`, `git diff`, `git rev-parse`, `git branch`.                                                                                                                    | Force-pushing (`--force`, `+ref`) under any circumstances.               |
-| Discover GitHub metadata: `gh api user`, `gh label list`, `gh auth status`.                                                                                                                          | Deleting, rebasing, or merging any branch.                               |
-| **Push an unpushed feature branch, only when the project's rules allow an agent to push:** `git push -u origin <HEAD_BRANCH>`.                                                                       | Modifying or pushing directly to `main` / `master` / protected branches. |
-| **Create the Draft PR:** `gh pr create --draft ...` non-interactively.                                                                                                                               | Creating live (non-draft) PRs without explicit confirmation.             |
-| Push screenshots to `pr/evidence-*` when evidence capture is enabled, and only when the project's rules allow an agent to push; otherwise skip the capture and write the 'Screenshots pending' note. | `git add .` (always path-scope additions).                               |
+| Allowed & Mandated in PR Automator                                                                                                                                                                | Strictly Forbidden                                                       |
+| :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :----------------------------------------------------------------------- |
+| Read history: `git status`, `git log`, `git diff`, `git rev-parse`, `git branch`.                                                                                                                 | Force-pushing (`--force`, `+ref`) under any circumstances.               |
+| Discover GitHub metadata: `gh api user`, `gh label list`, `gh auth status`.                                                                                                                       | Deleting, rebasing, or merging any branch.                               |
+| **Push an unpushed feature branch, only when the project's rules allow an agent to push:** `git push -u origin <HEAD_BRANCH>`.                                                                    | Modifying or pushing directly to `main` / `master` / protected branches. |
+| **Create the Draft PR:** `gh pr create --draft ...` non-interactively.                                                                                                                            | Creating live (non-draft) PRs without explicit confirmation.             |
+| Push screenshots to `pr/evidence-*` when evidence capture is enabled, and only when the project's rules allow an agent to push; otherwise skip the push and write the 'Screenshots pending' note. | `git add .` (always path-scope additions).                               |
 
 ---
 
@@ -408,14 +407,15 @@ If the user instructed not to collect evidence:
 
 1. Run `git diff --name-only <BASE_BRANCH>...HEAD` to check for `.tsx`, `.jsx`,
    `.css`, or styling changes.
-2. The screenshots go to a branch that you push. Go on only when the project's
-   rules allow an agent to push; otherwise skip the capture and write the
+2. If UI changes are present, capture screenshots using
+   `rtk run visual-verifier` (or project test harness). They are saved in
+   `.tls/output/visual-verifier/<feature-branch>/` in the project.
+3. The screenshots go to a branch that you push. Push only when the project's
+   rules allow an agent to push; otherwise skip the push and write the
    'Screenshots pending' note:
-   `> ⚠️ Screenshots pending — evidence capture skipped (an agent may not push here). Add before marking Ready for review.`
+   ``> ⚠️ Screenshots pending: not pushed (an agent may not push here); they are in `.tls/output/visual-verifier/<feature-branch>/`. Add before marking Ready for review.``
    In that case there is no `git add`, no `git commit` and no push on the
    evidence branch; go to Step 5.
-3. If UI changes are present, capture screenshots using
-   `rtk run visual-verifier` (or project test harness).
 4. Persist screenshots to `pr/evidence-[project-name]` and switch back to the
    feature branch.
 5. Inject table links into the `## Screenshots` section:

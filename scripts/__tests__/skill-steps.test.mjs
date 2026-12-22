@@ -87,11 +87,23 @@ test('pr-automator pushes screenshots only when an agent may push', () => {
   const skill = fs
     .readFileSync(path.join(root, '.ai/skills/pr-automator.md'), 'utf8')
     .replace(/\s+/g, ' ');
+  // The screenshots are still captured: only the push is skipped.
   const clause =
-    "only when the project's rules allow an agent to push; otherwise skip the capture and write the 'Screenshots pending' note";
+    "only when the project's rules allow an agent to push; otherwise skip the push and write the 'Screenshots pending' note";
   const places = skill.split(clause).length - 1;
   assert.strictEqual(places, 4, `the evidence clause is in ${places} places`);
-  for (const old of ['evidencePush', 'Step D'])
+  assert.ok(
+    skill.includes(
+      'Screenshots pending: not pushed (an agent may not push here); they are in `.tls/output/visual-verifier/<feature-branch>/`. Add before marking Ready for review.'
+    ),
+    'the note of pr-automator is not the note of visual-verifier'
+  );
+  for (const old of [
+    'evidencePush',
+    'Step D',
+    'skip the capture',
+    'capture skipped',
+  ])
     assert.ok(!skill.includes(old), `pr-automator still says "${old}"`);
   assert.ok(
     skill.includes(
@@ -171,7 +183,7 @@ test('pr-automator has one list of hard stops, with the review stop', () => {
   assert.ok(skill.includes('are the four items in [Hard stops]'));
 });
 
-// Auditors only review and report (owner decision): code-review never makes
+// Auditors only review and report: code-review never makes
 // a branch, a commit or a pull request, so pr-automator needs no override.
 test('code-review only reports, in the skill and its launcher', () => {
   const step =
