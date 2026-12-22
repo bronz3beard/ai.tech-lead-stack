@@ -105,6 +105,8 @@ const openRangeMeaning = (had) => {
 // The three weekly rates are these percentiles of the weekly counts.
 const RATES = { low: 0.15, typical: 0.5, high: 0.85 };
 const nth = (share) => `${Math.round(share * 100)}th`;
+// A count and its noun, singular at 1: `counted(2, 'week', 'weeks')`.
+const counted = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const RATES_MEANING = `Low, typical and high are the ${nth(RATES.low)}, ${nth(RATES.typical)} and ${nth(RATES.high)} percentile of the weekly counts.`;
 // The dates are nearest-rank values of the trials, so "at least".
 const COLUMNS_MEANING =
@@ -350,7 +352,7 @@ function checkFeatures(features) {
 function paceLines({ reason, label, work, then, now }) {
   if (reason) return [NO_PACE, reason];
   const window = (name, { from, to, items }) =>
-    `${name}: ${from} to ${to}, ${items} finished items.`;
+    `${name}: ${from} to ${to}, ${counted(items, 'finished item', 'finished items')}.`;
   const lines = [window(`Baseline (${label})`, then), window('Current', now)];
   if (!work) {
     const shown = then.titles.slice(0, TITLES_SHOWN).join('; ') || 'none given';
@@ -409,7 +411,7 @@ function matchLines({ matches, items }) {
     });
     const done = found.map((item) => item.done);
     const head =
-      `- ${name}: based on ${found.length} similar completed items, ` +
+      `- ${name}: based on ${counted(found.length, 'similar completed item', 'similar completed items')}, ` +
       `dated ${dayText(Math.min(...done))} to ${dayText(Math.max(...done))}`;
     if (found.length < MIN_MATCHED) return `${head}: too few to rely on.`;
     const days = found
@@ -425,7 +427,7 @@ function matchLines({ matches, items }) {
     // The 1e-9 keeps an exact value such as 0.07 (7.000000000000001 when
     // multiplied) from rising a step.
     const up = Math.ceil(slow * 100 - 1e-9) / 100;
-    return `${head}. Working days from start to done: typical ${percentile(days, 0.5)}, slow end ${up} (${days.length} items with a start date).`;
+    return `${head}. Working days from start to done: typical ${percentile(days, 0.5)}, slow end ${up} (${counted(days.length, 'item', 'items')} with a start date).`;
   });
   const timed = lines.some((line) => line.includes('slow end'));
   return [
@@ -454,7 +456,7 @@ export function report(input) {
       ? ' 1 more item falls outside these weeks and is not counted.'
       : ` ${outside} more items fall outside these weeks and are not counted.`;
   const weeks =
-    (weekly.length === 1 ? '1 whole week' : `${weekly.length} whole weeks`) +
+    counted(weekly.length, 'whole week', 'whole weeks') +
     (span ? ` from ${span.from} to ${span.to}` : '');
   checkFeatures(features);
   const v = velocity(weekly);

@@ -334,6 +334,12 @@ describe('report: the pace, beside the forecast and never in it', () => {
   const has = (output, line) =>
     assert.ok(output.split('\n').includes(line), `${line}\n---\n${output}`);
 
+  it('writes a window of one finished item in the singular', () => {
+    const one = side(0, { items: 1 });
+    const output = text({ ...named, then: one, now: one });
+    has(output, 'Current: 2026-03-02 to 2026-04-26, 1 finished item.');
+  });
+
   it('prints the pace with its range, the baseline and the work it covered', () => {
     const output = text({ ...named, then: side(2), now: side(4) });
     assert.ok(output.includes('Pace: 100% ('), 'report has no pace line');
@@ -625,6 +631,7 @@ describe('command line: a hand-over file of finished items', () => {
     );
     const nine = 'W0-0,W0-1,W0-2,W0-3,W1-0,W1-1,W1-2,W1-3,W1-4';
     const args = ['--match', `login:${nine}`, '--match', 'pay:W0-0,W2-0'];
+    args.push('--match', 'one:W2-0');
     const { stdout, stderr } = run([
       '--items',
       timed,
@@ -636,6 +643,7 @@ describe('command line: a hand-over file of finished items', () => {
       '### Matched past items',
       '- login: based on 9 similar completed items, dated 2026-06-01 to 2026-06-09. Working days from start to done: typical 1, slow end 1 (9 items with a start date).',
       '- pay: based on 2 similar completed items, dated 2026-06-01 to 2026-06-16: too few to rely on.',
+      '- one: based on 1 similar completed item, dated 2026-06-16 to 2026-06-16: too few to rely on.',
       'Typical is the median of those working days; slow end is the 85th percentile: at least 85 of every 100 matched items took that long or less.',
       df.MATCH_NOTE,
     ])
