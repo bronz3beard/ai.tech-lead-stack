@@ -19,10 +19,14 @@ const repoRoot = findRepoRoot(__dirname);
 // and the loader are in lib/settings-files.ts, shared with the reflexion
 // command. LOCAL_MODEL_CLASS has two more copies of this order; see
 // scripts/__tests__/model-class-parity.test.mjs.
-await loadSettingsFiles(repoRoot);
+// A file that is there but cannot be read does not end the import: the server
+// says it in one line and stops, doctor reports it, init goes on.
+const settingsError: string | undefined = await loadSettingsFiles(repoRoot)
+  .then(() => undefined)
+  .catch((error: Error) => error.message);
 
 // Never read .env from the current folder: an editor starts this server inside
 // the user's project, and that file belongs to their app (see lib/prisma.ts).
 process.env.TLS_SKIP_CWD_ENV = '1';
 
-export { repoRoot };
+export { repoRoot, settingsError };

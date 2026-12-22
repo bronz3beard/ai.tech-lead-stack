@@ -61,7 +61,7 @@ import {
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import './config.js';
-import { repoRoot } from './config.js';
+import { repoRoot, settingsError } from './config.js';
 
 import { refreshInstalledSurfaces } from '../install/refresh.mjs';
 import { packageVersion } from '../install/version.mjs';
@@ -84,6 +84,11 @@ const handlers = new Handlers(
   alignmentService,
   kiService
 );
+
+if (settingsError) {
+  console.error(settingsError);
+  process.exit(1);
+}
 
 // Resolve caller's project root once at startup (after dotenv has loaded)
 // fsService.findProjectRoot skips the tech-lead-stack itself, returning null when cwd IS the server.

@@ -369,7 +369,18 @@ export function checkSettingsFile(file: {
   path: string;
   exists: boolean;
   othersCanRead: boolean;
+  /** The loader's own words when it could not read a settings file. */
+  unreadable?: string;
 }): Check {
+  if (file.unreadable) {
+    const why = file.unreadable.match(/\((\w+)\)\.$/)?.[1] ?? 'error';
+    return {
+      id: 'settings-file',
+      status: 'fail',
+      title: `Settings file: ${file.path} could not be read (${why})`,
+      fix: `No setting in it is used until this is fixed. Make it a plain file you can read, or remove it and run: ${INIT}`,
+    };
+  }
   if (!file.exists) {
     return {
       id: 'settings-file',
