@@ -14,17 +14,23 @@ import { randomBytes } from 'node:crypto';
 import { lstat, mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-/** Makes `dir` when it is missing; refuses a link or a file in its place. */
-async function realFolder(dir) {
+/** `dir` without following a link: `undefined` when it is missing; throws
+ * when a link or a file is in its place. */
+async function folderStat(dir) {
   const stat = await lstat(dir).catch((error) => {
     if (error.code === 'ENOENT') return undefined;
     throw error;
   });
-  if (stat?.isDirectory()) return;
-  if (stat)
+  if (stat && !stat.isDirectory())
     throw new Error(
       `${dir} is a link or a file, not a folder: remove or rename it, then try again`
     );
+  return stat;
+}
+
+/** Makes `dir` when it is missing; refuses a link or a file in its place. */
+async function realFolder(dir) {
+  if (await folderStat(dir)) return;
   try {
     await mkdir(dir);
   } catch (error) {
@@ -76,6 +82,35 @@ export async function writeTlsFile({ root, file, data }) {
     throw error;
   }
   return target;
+}
+
+/**
+ * Checks, writing nothing, that `dir` is inside `<root>/.tls` and that `.tls`
+ * and each folder below it down to `dir` is a real folder or missing. Call it
+ * before listing, reading or deleting there.
+ * @param {{ root: string, dir: string }} options
+ */
+export async function assertTlsFolder({ root, dir }) {
+  const tls = path.join(root, '.tls');
+  const inside = path.relative(tls, dir);
+  if (path.isAbsolute(inside) || inside.split(path.sep)[0] === '..')
+    throw new Error(`${dir} is not a folder inside .tls`);
+  let at = tls;
+  for (const part of ['', ...inside.split(path.sep).filter(Boolean)]) {
+    at = path.join(at, part);
+    if (!(await folderStat(at))) return;
+  }
+}
+
+/**
+ * Deletes `<root>/.tls/<file>` when it is there, never through a linked
+ * folder; a link in the file's place is deleted, not what it points to.
+ * @param {{ root: string, file: string }} options
+ */
+export async function removeTlsFile({ root, file }) {
+  const target = path.join(root, '.tls', file);
+  await assertTlsFolder({ root, dir: path.dirname(target) });
+  await rm(target, { force: true });
 }
 
 /**
