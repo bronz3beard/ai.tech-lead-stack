@@ -360,6 +360,59 @@ describe('spending is counted across all sessions of a run', () => {
     expect(called()).toEqual(calls);
   });
 
+  // Earlier sessions reached the limit: this session makes no call, and the
+  // result says what the run spent of which limit, on either way through.
+  it.each([
+    [
+      'a cost',
+      'a plan answer',
+      { costUsd: 4 },
+      { maxCostUsd: 3 },
+      { plan: 'x' },
+    ],
+    [
+      'a cost',
+      'a loop answer',
+      { costUsd: 4 },
+      { maxCostUsd: 3 },
+      { tokens: '9' },
+    ],
+    [
+      'a token',
+      'a plan answer',
+      { totalTokens: 5000 },
+      { maxTotalTokens: 3000 },
+      { plan: 'x' },
+    ],
+  ])(
+    'says %s limit was reached before this session, after %s',
+    async (_, _how, spent, saved, given) => {
+      const { runner, called } = meteredRunner();
+      const state = parked(saved);
+      state.usage.allSessions = { totalTokens: 0, costUsd: 0, ...spent };
+      const cfg = { brief: 'b', mode: 'interview' as const };
+
+      const res = await resumeReflexion(runner, state, answers(given), cfg);
+
+      expect(called()).toEqual([]);
+      expect(res.stopReason).toBe('budget-exceeded');
+      expect(res.limitReachedBefore).toEqual(
+        'costUsd' in spent
+          ? { kind: 'cost', spent: 4, limit: 3 }
+          : { kind: 'tokens', spent: 5000, limit: 3000 }
+      );
+    }
+  );
+
+  it('does not say so when this session spent up to the limit', async () => {
+    const { run, called } = session2(undefined, { maxCostUsd: 3 });
+
+    const res = await run;
+
+    expect(called()).toEqual(['generate']);
+    expect(res.limitReachedBefore).toBeUndefined();
+  });
+
   // Ten calls of $0.10 add up to 0.9999999999999999 in floating point. The
   // tenth call still reaches a $1 limit: no eleventh call starts.
   it.each([

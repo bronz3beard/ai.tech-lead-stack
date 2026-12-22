@@ -6,7 +6,29 @@ import {
   parseYamlAnswers,
   formatInterviewMd,
 } from '../../../../../scripts/reflexion-loop-utils';
-import { limitFlag } from '../limits';
+import { limitFlag, limitReachedText } from '../limits';
+
+describe('a limit that earlier sessions reached', () => {
+  it.each([
+    [
+      'command',
+      { kind: 'cost', spent: 4, limit: 3 },
+      'This run has already spent $4.00 of its $3.00 limit, over all sessions. Pass a higher --max-cost-usd to go on.',
+    ],
+    [
+      'command',
+      { kind: 'tokens', spent: 12000, limit: 10000 },
+      'This run has already used 12,000 tokens of its 10,000-token limit, over all sessions. Pass a higher --max-tokens to go on.',
+    ],
+    [
+      'tool',
+      { kind: 'cost', spent: 0.0042, limit: 0.004 },
+      'This run has already spent $0.0042 of its $0.004 limit, over all sessions. The reflexion_resume tool takes no limit: to go on, resume the run with the reflexion command and a higher --max-cost-usd, or start a new run.',
+    ],
+  ] as const)('is said in one line for the %s', (surface, reached, text) => {
+    expect(limitReachedText(reached, surface)).toBe(text);
+  });
+});
 
 describe('the cost limit of a run of the command', () => {
   const scripts = path.join(__dirname, '../../../../../scripts');

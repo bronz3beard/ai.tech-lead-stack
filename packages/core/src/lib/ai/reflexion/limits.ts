@@ -79,6 +79,42 @@ export function toolBudget(budget: unknown): z.infer<typeof ToolBudgetSchema> {
   );
 }
 
+/** A cost or token limit the run had reached before this session made any call. */
+export interface LimitReached {
+  kind: 'cost' | 'tokens';
+  /** What all sessions of the run spent: dollars or tokens. */
+  spent: number;
+  limit: number;
+}
+
+const usd = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 4,
+});
+
+/**
+ * The line that replaces a session's scores when it stopped before its first
+ * call: what was spent, of which limit, and how to go on. The command takes a
+ * limit; the reflexion_resume tool takes none.
+ */
+export function limitReachedText(
+  reached: LimitReached,
+  surface: 'command' | 'tool'
+): string {
+  const cost = reached.kind === 'cost';
+  const spent = cost
+    ? `spent ${usd.format(reached.spent)} of its ${usd.format(reached.limit)} limit`
+    : `used ${reached.spent.toLocaleString('en-US')} tokens of its ${reached.limit.toLocaleString('en-US')}-token limit`;
+  const flag = cost ? '--max-cost-usd' : '--max-tokens';
+  const next =
+    surface === 'command'
+      ? `Pass a higher ${flag} to go on.`
+      : `The reflexion_resume tool takes no limit: to go on, resume the run with the reflexion command and a higher ${flag}, or start a new run.`;
+  return `This run has already ${spent}, over all sessions. ${next}`;
+}
+
 /**
  * A whole-number flag with a range, such as `--max 3`. Undefined when it is
  * not given. Throws for anything else: a value that cannot be read must never

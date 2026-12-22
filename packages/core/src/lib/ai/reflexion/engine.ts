@@ -28,6 +28,7 @@ import { nextModelUp, shouldEscalate } from '../routing-policy';
 import { pruneStackContext } from '../context-pruning';
 import { providerOf } from '../model-registry';
 import { assertCostLimitUsable } from './pricing';
+import type { LimitReached } from './limits';
 import type {
   CostLimitFacts,
   CostLimitSource,
@@ -128,6 +129,12 @@ export interface ReflexionResult {
   idePrompt: string;
   models: ReflexionRunner['models'];
   stopReason?: StopReason;
+  /**
+   * Set when the run stopped at a cost or token limit that its earlier
+   * sessions had reached: this session made no model call, so its scores and
+   * verdict say nothing new.
+   */
+  limitReachedBefore?: LimitReached;
   interview?: Interview;
   criticDegraded: boolean;
   usage?: {
@@ -219,25 +226,43 @@ function runSpending(runner: ReflexionRunner, cfg: ReflexionConfig) {
   };
 }
 
-function checkBudget(runner: ReflexionRunner, cfg: ReflexionConfig): boolean {
-  const spent = runSpending(runner, cfg);
-  if (!spent || !cfg.budget) return true;
+/** The limit that `spent` has reached, cost first; undefined when none. */
+function reachedLimit(
+  spent: { totalTokens: number; costUsd: number },
+  budget: NonNullable<ReflexionConfig['budget']>
+): LimitReached | undefined {
   // A limit is a limit: reached counts, so no call starts at or above it. A
   // limit is above 0, so a run that has spent nothing is never stopped here.
   // Money is compared in whole millionths of a dollar: ten calls of $0.10 add
   // up to 0.9999999999999999, and that has reached a $1 limit.
   const micro = (usd: number) => Math.round(usd * 1e6);
-  if (
-    cfg.budget.maxTotalTokens &&
-    spent.totalTokens >= cfg.budget.maxTotalTokens
-  )
-    return false;
-  if (
-    cfg.budget.maxCostUsd &&
-    micro(spent.costUsd) >= micro(cfg.budget.maxCostUsd)
-  )
-    return false;
-  return true;
+  const { maxCostUsd, maxTotalTokens } = budget;
+  if (maxCostUsd && micro(spent.costUsd) >= micro(maxCostUsd))
+    return { kind: 'cost', spent: spent.costUsd, limit: maxCostUsd };
+  if (maxTotalTokens && spent.totalTokens >= maxTotalTokens)
+    return { kind: 'tokens', spent: spent.totalTokens, limit: maxTotalTokens };
+  return undefined;
+}
+
+function checkBudget(runner: ReflexionRunner, cfg: ReflexionConfig): boolean {
+  const spent = runSpending(runner, cfg);
+  if (!spent || !cfg.budget) return true;
+  return !reachedLimit(spent, cfg.budget);
+}
+
+/**
+ * For a stop at a cost or token limit: the limit when the earlier sessions had
+ * reached it already, so this session made no call. No key otherwise.
+ */
+function reachedBefore(
+  runner: ReflexionRunner,
+  cfg: ReflexionConfig,
+  stopReason?: StopReason
+): { limitReachedBefore?: LimitReached } {
+  const earlier = earlierSpending.get(runner);
+  if (stopReason !== 'budget-exceeded' || !earlier || !cfg.budget) return {};
+  const reached = reachedLimit(earlier, cfg.budget);
+  return reached ? { limitReachedBefore: reached } : {};
 }
 
 function budgetStop(
@@ -754,6 +779,7 @@ export async function runReflexion(
         : '',
     models: runner.models,
     stopReason,
+    ...reachedBefore(runner, cfg, stopReason),
     usage: {
       totalTokens: usage.tokens,
       costUsd: usage.costUsd,
@@ -951,6 +977,7 @@ export async function resumeReflexion(
         idePrompt: '',
         models: runner.models,
         stopReason: reason,
+        ...reachedBefore(runner, cfg, reason),
         usage: {
           totalTokens: usage.tokens,
           costUsd: usage.costUsd,
