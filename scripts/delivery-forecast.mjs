@@ -89,11 +89,17 @@ export const PACE_NOTICE =
   'Pace: {n}% ({low}% to {high}%) against {baseline}. This percentage is an estimate. Work can be slower in practice.';
 export const COMPARE_NOTICE =
   'This compares two periods. It does not show what caused the change.';
-// What the pace and its range mean; the range is claimed only when every
+// What the pace and its range mean; the 90% is claimed only when every
 // resampled comparison had a ratio.
 const PACE_MEANING =
   'Pace is the change in a typical (median) week: {now} finished items a week now against {then} in the baseline. 0% means no change; 100% means twice as many.';
 const RANGE_MEANING = `The range holds ${Math.round((RANGE_HIGH - RANGE_LOW) * 100)}% of ${RESAMPLES.toLocaleString('en-US')} resampled comparisons.`;
+// With no upper limit: how many comparisons had a ratio (`had`), and why the
+// others had none.
+const openRangeMeaning = (had) => {
+  const count = (n) => n.toLocaleString('en-US');
+  return `The range starts at the ${nth(RANGE_LOW)} percentile of the ${count(had)} of ${count(RESAMPLES)} resampled comparisons that had a ratio. In the other ${count(RESAMPLES - had)} the baseline median was 0, so there is no upper limit.`;
+};
 // The three weekly rates are these percentiles of the weekly counts.
 const RATES = { low: 0.15, typical: 0.5, high: 0.85 };
 const nth = (share) => `${Math.round(share * 100)}th`;
@@ -365,7 +371,9 @@ function paceLines({ reason, label, work, then, now }) {
     PACE_MEANING.replace('{now}', result.currentMedian).replace(
       '{then}',
       result.baselineMedian
-    ) + (result.high === null ? '' : ` ${RANGE_MEANING}`);
+    ) +
+    ' ' +
+    (result.high === null ? openRangeMeaning(result.resamples) : RANGE_MEANING);
   const { statement, warning } = comparability(then, now);
   return [
     ...lines,

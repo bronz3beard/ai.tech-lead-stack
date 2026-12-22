@@ -8,7 +8,7 @@ description: >
   work. Needs no optional pack. Writes only under
   .ai/output/roadmap-delivery-forecast/, or in a linked project under a folder
   the user names.
-cost: ~7750 tokens
+cost: ~7800 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Orchestrators
@@ -364,7 +364,9 @@ These dates are a forecast from past work. They are a range, not a commitment.
 
 `{baseline}` is "the period before agent-assisted work" or "our slowest period".
 Never write "against typical". Where the range has no upper end the tool writes
-"no upper limit" in place of the high percentage.
+"no upper limit" in place of the high percentage, and says how many of the
+10,000 resampled comparisons had a ratio: in the others the baseline median
+was 0.
 
 ### Past items that match a feature
 

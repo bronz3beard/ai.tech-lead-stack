@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as df from '../delivery-forecast.mjs';
+import { RESAMPLES, pace as paceOf } from '../forecast/baseline.mjs';
 import { MAX_WEEKS, MIN_WEEKS_TO_SIMULATE } from '../forecast/simulate.mjs';
 import { workingDays } from '../slice-baseline.mjs';
 
@@ -367,12 +368,18 @@ describe('report: the pace, beside the forecast and never in it', () => {
     const lines = output.split('\n');
     const pace = lines.findIndex((line) => line.startsWith('Pace: 100% ('));
     assert.match(lines[pace + 1], /^Pace is the change in a typical/);
-    // With no upper limit some comparisons were left out: no 90% claim.
+    // With no upper limit some comparisons had no ratio: no 90% claim, and
+    // the line says how many had one and why the others did not.
     const then = side(1, { weekly: [0, 0, 1, 1, 1] });
     const open = text({ ...named, then, now: side(3) });
+    const { resamples } = paceOf({
+      baseline: then.weekly,
+      current: side(3).weekly,
+    });
+    assert.ok(resamples < RESAMPLES, 'every comparison had a ratio');
     has(
       open,
-      'Pace is the change in a typical (median) week: 3 finished items a week now against 1 in the baseline. 0% means no change; 100% means twice as many.'
+      `Pace is the change in a typical (median) week: 3 finished items a week now against 1 in the baseline. 0% means no change; 100% means twice as many. The range starts at the 5th percentile of the ${resamples.toLocaleString('en-US')} of 10,000 resampled comparisons that had a ratio. In the other ${(RESAMPLES - resamples).toLocaleString('en-US')} the baseline median was 0, so there is no upper limit.`
     );
   });
 
