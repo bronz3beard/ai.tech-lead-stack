@@ -236,10 +236,12 @@ function reachedLimit(
   // A limit is a limit: reached counts, so no call starts at or above it. A
   // limit is above 0, so a run that has spent nothing is never stopped here.
   // Money is compared in whole millionths of a dollar: ten calls of $0.10 add
-  // up to 0.9999999999999999, and that has reached a $1 limit.
+  // up to 0.9999999999999999, and that has reached a $1 limit. A limit below
+  // half a millionth counts as one millionth, never as 0, so a run that has
+  // spent nothing is not stopped by it.
   const micro = (usd: number) => Math.round(usd * 1e6);
   const { maxCostUsd, maxTotalTokens } = budget;
-  if (maxCostUsd && micro(spent.costUsd) >= micro(maxCostUsd))
+  if (maxCostUsd && micro(spent.costUsd) >= Math.max(1, micro(maxCostUsd)))
     return { kind: 'cost', spent: spent.costUsd, limit: maxCostUsd };
   if (maxTotalTokens && spent.totalTokens >= maxTotalTokens)
     return { kind: 'tokens', spent: spent.totalTokens, limit: maxTotalTokens };

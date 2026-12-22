@@ -485,6 +485,23 @@ describe('spending is counted across all sessions of a run', () => {
     expect(called()).toEqual(['generate']);
   });
 
+  // Below half a millionth of a dollar the limit rounds to 0 millionths; a run
+  // that has spent nothing still makes its first call.
+  it('makes the first call under a limit too small to count in millionths', async () => {
+    const { runner, called } = meteredRunner(0, 0.000001);
+    const cfg = { brief: 'b', mode: 'interview' as const };
+
+    const res = await resumeReflexion(
+      runner,
+      parked({ maxCostUsd: 0.0000004 }),
+      answers({ plan: 'x' }),
+      cfg
+    );
+
+    expect(res.limitReachedBefore).toBeUndefined();
+    expect(called()).toEqual(['generate']);
+  });
+
   it('refuses a saved spending below 0, which would raise the limit', () => {
     const allSessions = { totalTokens: 0, costUsd: -100 };
     const usage = { ...parked().usage, allSessions };
