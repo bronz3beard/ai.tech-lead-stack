@@ -72,8 +72,16 @@ export async function writeTlsFile({ root, file, data }) {
     dir = path.join(dir, part);
     await realFolder(dir);
   }
-  const target = path.join(dir, parts[parts.length - 1]);
-  const temp = path.join(dir, `.${randomBytes(6).toString('hex')}.tmp`);
+  return replaceFile(path.join(dir, parts[parts.length - 1]), data);
+}
+
+/** Writes `target` as a new temporary file renamed over it, which replaces a
+ * link at `target` instead of writing through it. */
+async function replaceFile(target, data) {
+  const temp = path.join(
+    path.dirname(target),
+    `.${randomBytes(6).toString('hex')}.tmp`
+  );
   await writeFile(temp, data, { flag: 'wx' });
   try {
     await rename(temp, target);
@@ -117,21 +125,38 @@ export async function removeTlsFile({ root, file }) {
   await rm(target, { force: true });
 }
 
+/** `file` relative to `<root>/.tls`, or `undefined` when it is not inside it.
+ * Where the file system ignores case, `.TLS` names the same entry as `.tls`,
+ * so a first folder that differs only in case counts when it is that entry. */
+async function inTlsFolder(root, file) {
+  const rel = path.relative(path.resolve(root), path.resolve(file));
+  const [first, ...rest] = rel.split(path.sep);
+  if (path.isAbsolute(rel) || !rest.length || first.toLowerCase() !== '.tls')
+    return undefined;
+  if (first !== '.tls') {
+    const [a, b] = await Promise.all(
+      [first, '.tls'].map((n) => lstat(path.join(root, n)).catch(() => null))
+    );
+    if (!a || !b || a.ino !== b.ino || a.dev !== b.dev) return undefined;
+  }
+  return path.join(...rest);
+}
+
 /**
  * Writes `<dir>/<name>` for a stack tool: through `writeTlsFile` when `dir` is
  * inside `<root>/.tls` (the default output folder), else into `dir` as given,
- * a folder the person named with `--out-dir`, made when missing.
+ * a folder the person named with `--out-dir`, made when missing. Either way a
+ * link at the file is replaced, not written through.
  * @param {{ root: string, dir: string, name: string, data: string | Uint8Array }} options
  * @returns {Promise<string>} `<dir>/<name>`
  */
 export async function writeOutputFile({ root, dir, name, data }) {
   const file = path.join(dir, name);
-  const inTls = path.relative(path.resolve(root, '.tls'), path.resolve(file));
-  if (inTls.split(path.sep)[0] !== '..' && !path.isAbsolute(inTls)) {
+  const inTls = await inTlsFolder(root, file);
+  if (inTls !== undefined) {
     await writeTlsFile({ root, file: inTls, data });
     return file;
   }
   await mkdir(dir, { recursive: true });
-  await writeFile(file, data);
-  return file;
+  return replaceFile(file, data);
 }

@@ -3,6 +3,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -10,7 +11,12 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 
-import { assertTlsFolder, removeTlsFile, writeTlsFile } from '../tls-files';
+import {
+  assertTlsFolder,
+  removeTlsFile,
+  writeOutputFile,
+  writeTlsFile,
+} from '../tls-files';
 
 describe('writeTlsFile', () => {
   it('refuses a path that leaves .tls, and writes nothing', async () => {
@@ -93,6 +99,43 @@ describe('assertTlsFolder and removeTlsFile', () => {
     await removeTlsFile({ root, file: 'gone.json' });
     expect(existsSync(path.join(root, '.tls', 'out'))).toBe(false);
     expect(existsSync(path.join(victim, 'v.json'))).toBe(true);
+    rmSync(base, { recursive: true, force: true });
+  });
+});
+
+describe('writeOutputFile', () => {
+  /** A project, and a victim file and folder beside it. */
+  function setUp() {
+    const base = mkdtempSync(path.join(os.tmpdir(), 'tls-files-'));
+    const root = path.join(base, 'project');
+    const victim = path.join(base, 'victim');
+    mkdirSync(victim, { recursive: true });
+    mkdirSync(root);
+    writeFileSync(path.join(base, 'victim.txt'), 'keep');
+    return { base, root, victim };
+  }
+
+  it('replaces a link at a file in a folder the person named', async () => {
+    const { base, root } = setUp();
+    const dir = path.join(root, 'reports');
+    mkdirSync(dir);
+    symlinkSync(path.join(base, 'victim.txt'), path.join(dir, 'r.md'));
+    await writeOutputFile({ root, dir, name: 'r.md', data: 'new' });
+    expect(readFileSync(path.join(base, 'victim.txt'), 'utf8')).toBe('keep');
+    expect(readFileSync(path.join(dir, 'r.md'), 'utf8')).toBe('new');
+    rmSync(base, { recursive: true, force: true });
+  });
+
+  it('treats .TLS as .tls where the file system ignores case', async () => {
+    const { base, root, victim } = setUp();
+    symlinkSync(victim, path.join(root, '.tls'));
+    if (existsSync(path.join(root, '.TLS'))) {
+      const dir = path.join(root, '.TLS', 'output');
+      await expect(
+        writeOutputFile({ root, dir, name: 'r.md', data: 'x' })
+      ).rejects.toThrow('is a link or a file, not a folder');
+      expect(readdirSync(victim)).toEqual([]);
+    }
     rmSync(base, { recursive: true, force: true });
   });
 });
