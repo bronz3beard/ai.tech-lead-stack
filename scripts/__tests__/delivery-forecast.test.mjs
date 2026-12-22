@@ -7,6 +7,9 @@ import * as df from '../delivery-forecast.mjs';
 
 const { forecast, report, velocity, weeklyCounts } = df;
 
+const STEADY = Array(10).fill(5);
+const THIN = [4, 6, 5, 7, 3];
+
 const at = (iso) => Date.parse(iso);
 
 describe('weeklyCounts', () => {
@@ -97,15 +100,18 @@ describe('forecast: weeks = ceil(units / (rate x pace)), dates in UTC', () => {
 });
 
 describe('report: the fixed sentences, word for word', () => {
-  const v = velocity([0, 0, 0, 10, 10, 10]);
-  const job = { units: 4, start: '2026-12-21' };
-  const full = report({ velocity: v, ...job });
-  const none = report({ velocity: null, ...job });
+  const login = { name: 'login', low: 10, high: 10 };
+  const billing = { name: 'billing', low: 5, high: 5 };
+  const job = { source: 'a test', start: '2026-12-21' };
+  const text = (weekly, features = [login], more = {}) =>
+    report({ weekly, features, ...job, ...more });
+  const has = (output, line) =>
+    assert.ok(output.split('\n').includes(line), `${line}\n---\n${output}`);
 
   it('exports the fixed sentences', () => {
     const against = df.PACE_NOTICE?.includes('against');
     assert.ok(against, 'PACE_NOTICE does not say "against"');
-    for (const [name, text] of [
+    for (const [name, sentence] of [
       [
         'PACE_NOTICE',
         'Pace: {n}% ({low}% to {high}%) against {baseline}. This percentage is an estimate. Work can be slower in practice.',
@@ -119,31 +125,83 @@ describe('report: the fixed sentences, word for word', () => {
         'These dates are a forecast from past work. They are a range, not a commitment.',
       ],
       ['NO_LATEST', 'no latest date: in the slowest weeks nothing finished'],
+      ['LOW_CONFIDENCE', 'low confidence: under 10 weeks'],
+      [
+        'REFORECAST',
+        'Re-forecast weekly, and when the team or the kind of work changes.',
+      ],
     ])
-      assert.strictEqual(df[name], text);
+      assert.strictEqual(df[name], sentence);
     assert.match(df.NO_VELOCITY, /^NO_VELOCITY: /);
   });
 
-  it('says in every output that no pace was worked out, and ends with the forecast notice', () => {
-    for (const text of [full, none, report({ velocity: v })]) {
-      assert.ok(text.split('\n').includes(df.NO_PACE), text);
-      assert.ok(text.endsWith(`\n${df.FORECAST_NOTICE}\n`));
+  it('lists the source, the unit, the assumptions, the method and the seed in every output', () => {
+    const full = text(STEADY);
+    const section = full.includes('### Assumptions');
+    assert.ok(section, 'report has no "Assumptions" section');
+    for (const output of [full, text(THIN), text([4, 6]), text(STEADY, [])]) {
+      assert.match(output, /^Source: a test, \d+ whole weeks\. Unit: /m);
+      for (const line of [
+        '### Assumptions',
+        df.ESTABLISHED,
+        df.OURS,
+        df.REFORECAST,
+      ])
+        has(output, line);
+      assert.ok(output.endsWith(`\n${df.FORECAST_NOTICE}\n`));
     }
+    assert.match(full, /^Method: simulation, 10000 trials, seed \d+\./m);
   });
 
-  it('shows the rates and the three dates', () => {
+  it('simulates from 10 weeks: dates at 50, 85 and 95 per feature, in order', () => {
+    const output = text(STEADY, [login, billing]);
     for (const line of [
-      'Finished items a week, from 6 whole weeks: low 0, typical 5, high 10.',
-      '4 units of work, starting 2026-12-21:',
-      '| Earliest | 1 | 2026-12-28 |',
-      '| Likely | 1 | 2026-12-28 |',
-      `| Latest | - | ${df.NO_LATEST} |`,
+      '| Feature | Low | High |',
+      '| login | 10 | 10 |',
+      '| Feature | 50% | 85% | 95% |',
+      '| login | 2027-01-04 (2 weeks) | 2027-01-04 (2 weeks) | 2027-01-04 (2 weeks) |',
+      '| billing | 2027-01-11 (3 weeks) | 2027-01-11 (3 weeks) | 2027-01-11 (3 weeks) |',
+      '| All features | 2027-01-11 (3 weeks) | 2027-01-11 (3 weeks) | 2027-01-11 (3 weeks) |',
     ])
-      assert.ok(full.split('\n').includes(line), `${line}\n---\n${full}`);
+      has(output, line);
+    assert.ok(!output.includes(df.LOW_CONFIDENCE));
   });
 
-  it('says NO_VELOCITY and gives no dates under 5 weeks', () => {
-    assert.ok(none.includes(df.NO_VELOCITY) && !none.includes('| Earliest'));
+  it('gives the same text for the same inputs, and uses a given seed', () => {
+    const ranged = [{ name: 'login', low: 8, high: 30 }];
+    const weekly = [0, 3, 9, 4, 0, 6, 2, 8, 5, 1, 7];
+    assert.strictEqual(text(weekly, ranged), text(weekly, ranged));
+    assert.match(text(weekly, ranged, { seed: 7 }), /trials, seed 7\./);
+  });
+
+  it('uses the three weekly rates from 5 to 9 weeks, labelled low confidence', () => {
+    const output = text(THIN, [{ name: 'login', low: 6, high: 18 }]);
+    for (const line of [
+      'Finished items a week: low 3.6, typical 5, high 6.4.',
+      `Method: three weekly rates (${df.LOW_CONFIDENCE}). Start: 2026-12-21.`,
+      '| Feature | Earliest | Likely | Latest |',
+      // 6 / 6.4, 12 / 5 and 18 / 3.6, each rounded up.
+      '| login | 2026-12-28 (1 week) | 2027-01-11 (3 weeks) | 2027-01-25 (5 weeks) |',
+    ])
+      has(output, line);
+  });
+
+  it('says why there is no date', () => {
+    const none = text([4, 6, 5, 7]);
+    assert.ok(none.includes(df.NO_VELOCITY) && !none.includes('| Feature'));
+    has(text(Array(10).fill(0)), df.NOTHING_FINISHED);
+    has(text(STEADY, []), 'No dates: no scope was given.');
+    const stuck = text([0, 0, 0, 0, 9], [login]);
+    assert.ok(stuck.includes(`| ${df.NO_LATEST} |`), stuck);
+  });
+
+  it('rejects a scope that is not a range', () => {
+    for (const bad of [
+      { name: 'x', low: 5, high: 4 },
+      { name: 'x', low: 1.5, high: 4 },
+      { name: '', low: 1, high: 4 },
+    ])
+      assert.throws(() => text(STEADY, [bad]), /scope .* low <= high/);
   });
 });
 
@@ -156,19 +214,24 @@ describe('command line', () => {
       encoding: 'utf8',
     });
   const W = '--weekly 4,6,5,7,3';
+  const START = '--start 2026-12-21';
 
   it('prints the rates and the dates for pasted weekly numbers', () => {
-    const { status, stdout } = run(`${W} --units 12 --start 2026-12-21`);
+    const { status, stdout } = run(
+      `--weekly ${STEADY} --scope login:10-10 --scope billing:5-5 ${START} --seed 3`
+    );
     assert.strictEqual(status, 0);
-    assert.match(stdout, /from 5 whole weeks: low 3.6, typical 5, high 6.4\./);
-    assert.match(stdout, /\| Latest \| 4 \| 2027-01-18 \|/);
+    assert.match(stdout, /^Source: pasted weekly numbers, 10 whole weeks\./m);
+    assert.match(stdout, /trials, seed 3\./);
+    assert.match(stdout, /^\| All features \| 2027-01-11 \(3 weeks\) \|/m);
+    assert.ok(stdout.includes(df.WEEKLY_ONLY), stdout);
   });
 
-  it('exits 0 with NO_VELOCITY under 5 weeks, and with no --units', () => {
+  it('exits 0 with NO_VELOCITY under 5 weeks, and with no --scope', () => {
     const few = run('--weekly 4,6,5,7');
     assert.strictEqual(few.status, 0);
     assert.ok(few.stdout.includes(df.NO_VELOCITY));
-    assert.match(run(W).stdout, /^No dates: /m);
+    assert.match(run(W).stdout, /^No dates: no scope was given\.$/m);
   });
 
   for (const [args, message] of [
@@ -176,10 +239,13 @@ describe('command line', () => {
     ['', 'give the finished items per week: --weekly'],
     ['--weekly 4,x,5', '--weekly needs whole numbers'],
     [`${W} --pace 100`, 'unknown argument: --pace'],
-    [`${W} --units -1`, '--units needs a whole number, 0 or more'],
-    [`${W} --units 12`, '--units and --start go together'],
-    [`${W} --start 2026-12-21`, '--units and --start go together'],
-    [`${W} --units 12 --start today`, 'not a date (YYYY-MM-DD): today'],
+    [`${W} --units 12`, 'unknown argument: --units'],
+    [`${W} --scope login:12 ${START}`, '--scope needs name:low-high'],
+    [`${W} --scope login:9-3 ${START}`, 'scope "login" must be whole numbers'],
+    [`${W} --scope login:8-12`, '--scope and --start go together'],
+    [`${W} ${START}`, '--scope and --start go together'],
+    [`${W} --scope a:1-2 --start today`, 'not a date (YYYY-MM-DD): today'],
+    [`${W} --scope a:1-2 ${START} --seed x`, '--seed needs a whole number'],
   ])
     it(`exits 2 for "${args}"`, () => {
       const { status, stdout, stderr } = run(args);

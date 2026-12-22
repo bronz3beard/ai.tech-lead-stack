@@ -9,15 +9,23 @@
  *
  * Usage:
  *   node scripts/delivery-forecast.mjs --weekly <n,n,...>
- *     [--units <n> --start <YYYY-MM-DD>]
+ *     [--scope <name>:<low>-<high> ... --start <YYYY-MM-DD>] [--seed <n>]
  *
- * --weekly  finished items per whole week, such as 4,6,5,7,3
- * --units   items of work to forecast; --start is never taken from the clock
+ * --weekly  finished items per whole week, oldest first, such as 4,6,5,7,3
+ * --scope   one feature and its range of items, such as login:8-12; give one
+ *           per feature, in roadmap order
+ * --start   the day the work starts; it is never taken from the clock
+ * --seed    the random seed; by default it is worked out from the inputs
+ *
+ * History: 10 whole weeks or more are simulated (dates at 50%, 85% and 95%);
+ * 5 to 9 give three dates from the weekly rates, marked low confidence; under
+ * 5 there is no forecast.
  * Exit codes: 0 ok, with or without a velocity · 2 usage.
  */
 
 import { isMain } from './lib/is-main.mjs';
 import { MIN_SAMPLE, percentile, weekStart } from './ai-impact-baseline.mjs';
+import { MIN_WEEKS_TO_SIMULATE, simulate } from './forecast/simulate.mjs';
 
 export const EXIT_USAGE = 2;
 
@@ -34,7 +42,23 @@ export const FORECAST_NOTICE =
 export const NO_VELOCITY = `NO_VELOCITY: fewer than ${MIN_SAMPLE} whole weeks of history, so there is no weekly rate and no forecast.`;
 export const NO_LATEST =
   'no latest date: in the slowest weeks nothing finished';
-('no latest date: in the slowest weeks nothing finished');
+// Our choice: from MIN_SAMPLE weeks up to this line the three weekly rates
+// give the dates, and every such output carries this label.
+export const LOW_CONFIDENCE = `low confidence: under ${MIN_WEEKS_TO_SIMULATE} weeks`;
+export const NOTHING_FINISHED =
+  'No dates: nothing finished in any week of the history.';
+export const WEEKLY_ONLY =
+  'Pasted weekly numbers have no items, so no baseline and no matching is possible.';
+export const REFORECAST =
+  'Re-forecast weekly, and when the team or the kind of work changes.';
+export const ESTABLISHED =
+  'Established practice: throughput simulation with dates at 50%, 85% and 95%, weeks with nothing finished kept, scope as a range, similar finished items as the reference.';
+export const OURS = `Our own construction: the slowest-period baseline, the pace ratio and its range, the comparability thresholds, and the three-date method under ${MIN_WEEKS_TO_SIMULATE} weeks.`;
+export const ASSUMPTIONS = [
+  'The coming weeks look like the past weeks: the same team, on the same kind of work.',
+  'One item of scope is as much work as one finished item in the history.',
+  'The features are finished in the order given, one after the other.',
+];
 
 /**
  * Finished items in each whole week of the window, Monday to Monday in UTC.
@@ -93,65 +117,173 @@ export function forecast({ units, start, velocity: v, pacePct = 100 }) {
     const perWeek = Math.round(rate * 100) * pacePct;
     if (units > 0 && perWeek === 0) return { weeks: null, date: null };
     const weeks = units === 0 ? 0 : Math.ceil((units * 10000) / perWeek);
-    const date = new Date(from + weeks * WEEK_MS).toISOString().slice(0, 10);
+    const date = dayText(from + weeks * WEEK_MS);
     return { weeks, date };
   };
   return { earliest: at(v.high), likely: at(v.typical), latest: at(v.low) };
 }
 
-/** The whole output as markdown. Both notices are in every output. */
-export function report({ velocity: v, units, start }) {
-  const rates = v
-    ? `Finished items a week, from ${v.weeks} whole weeks: low ${v.low}, typical ${v.typical}, high ${v.high}.`
-    : NO_VELOCITY;
-  const lines = ['## Delivery forecast', '', rates, ''];
-  lines.push(NO_PACE, '');
-  if (!v || units === undefined)
-    lines.push('No dates: there is no weekly rate or no amount of work.');
-  else {
-    const dates = forecast({ units, start, velocity: v });
-    lines.push(`${units} units of work, starting ${start}:`, '');
-    lines.push('| | Weeks | Date |', '| :-- | --: | :-- |');
-    for (const [name, { weeks, date }] of Object.entries(dates)) {
-      const none =
-        name === 'latest'
-          ? NO_LATEST
-          : `no ${name} date: at this rate nothing finishes`;
-      const title = name[0].toUpperCase() + name.slice(1);
-      lines.push(`| ${title} | ${weeks ?? '-'} | ${date ?? none} |`);
-    }
+const dayText = (ms) => new Date(ms).toISOString().slice(0, 10);
+const row = (cells) => `| ${cells.join(' | ')} |`;
+const weeksText = (weeks) => (weeks === 1 ? '1 week' : `${weeks} weeks`);
+
+/** One row per feature and one for the whole set: weeks from 10,000 trials. */
+function simulatedRows({ weekly, features, seed }) {
+  const scopes = features.map(({ low, high }) => ({ low, high }));
+  const {
+    features: perFeature,
+    total,
+    ...run
+  } = simulate({
+    weekly,
+    scopes,
+    seed,
+  });
+  const cells = ({ p50, p85, p95 }) => [p50, p85, p95];
+  return {
+    method: `simulation, ${run.trials} trials, seed ${run.seed}`,
+    columns: ['50%', '85%', '95%'],
+    rows: [...perFeature, total].map(cells),
+  };
+}
+
+/**
+ * Under MIN_WEEKS_TO_SIMULATE weeks: the least work at the high rate, the
+ * middle of the range at the typical rate, the most work at the low rate.
+ */
+function threeRateRows({ weekly, features, start }) {
+  const v = velocity(weekly);
+  const done = { low: 0, high: 0 };
+  const rows = features.map(({ low, high }) => {
+    done.low += low;
+    done.high += high;
+    const at = (units) => forecast({ units, start, velocity: v });
+    return [
+      at(done.low).earliest.weeks,
+      at(Math.ceil((done.low + done.high) / 2)).likely.weeks,
+      at(done.high).latest.weeks,
+    ];
+  });
+  return {
+    method: `three weekly rates (${LOW_CONFIDENCE})`,
+    columns: ['Earliest', 'Likely', 'Latest'],
+    rows: [...rows, rows.at(-1)],
+  };
+}
+
+function dateLines({ weekly, features, start, seed }) {
+  if (weekly.length < MIN_SAMPLE) return [];
+  if (!features.length) return ['No dates: no scope was given.'];
+  if (!weekly.some(Boolean)) return [NOTHING_FINISHED];
+  const from = parseDay(start);
+  const { method, columns, rows } =
+    weekly.length < MIN_WEEKS_TO_SIMULATE
+      ? threeRateRows({ weekly, features, start })
+      : simulatedRows({ weekly, features, seed });
+  const cell = (weeks, i) => {
+    if (weeks !== null)
+      return `${dayText(from + weeks * WEEK_MS)} (${weeksText(weeks)})`;
+    return columns[i] === 'Latest'
+      ? NO_LATEST
+      : 'no date: at this rate nothing finishes';
+  };
+  const names = [...features.map((f) => f.name), 'All features'];
+  return [
+    '### Scope',
+    '',
+    row(['Feature', 'Low', 'High']),
+    '| :-- | --: | --: |',
+    ...features.map(({ name, low, high }) => row([name, low, high])),
+    '',
+    '### Dates',
+    '',
+    `Method: ${method}. Start: ${start}.`,
+    '',
+    row(['Feature', ...columns]),
+    '| :-- | :-- | :-- | :-- |',
+    ...rows.map((weeks, i) => row([names[i], ...weeks.map(cell)])),
+  ];
+}
+
+function checkFeatures(features) {
+  for (const { name, low, high } of features) {
+    const whole = Number.isInteger(low) && Number.isInteger(high);
+    if (!name || !whole || low < 0 || low > high)
+      throw new Error(
+        `scope "${name}" must be whole numbers with 0 <= low <= high`
+      );
   }
-  return [...lines, '', FORECAST_NOTICE, ''].join('\n');
+}
+
+/**
+ * The whole output as markdown. `weekly` is the finished items per whole
+ * week; `features` is `{ name, low, high }` per feature, in roadmap order;
+ * `noPace` says why there is no pace.
+ */
+export function report({ weekly, source, features, start, seed, noPace }) {
+  checkFeatures(features);
+  const v = velocity(weekly);
+  const rates = v
+    ? `Finished items a week: low ${v.low}, typical ${v.typical}, high ${v.high}.`
+    : NO_VELOCITY;
+  return [
+    '## Delivery forecast',
+    '',
+    `Source: ${source}, ${weekly.length} whole weeks. Unit: finished items a week.`,
+    '',
+    rates,
+    '',
+    NO_PACE,
+    ...(noPace ? [noPace] : []),
+    '',
+    ...dateLines({ weekly, features, start, seed }),
+    '',
+    '### Assumptions',
+    '',
+    ...ASSUMPTIONS.map((line) => `- ${line}`),
+    '',
+    ESTABLISHED,
+    OURS,
+    '',
+    REFORECAST,
+    '',
+    FORECAST_NOTICE,
+    '',
+  ].join('\n');
 }
 
 export function parseArgs(argv) {
-  const opts = {};
-  const whole = (flag, value) => {
-    if (!/^\d+$/.test(value))
-      throw new Error(`${flag} needs a whole number, 0 or more`);
-    return Number(value);
-  };
+  const opts = { features: [] };
   for (let i = 0; i < argv.length; i += 2) {
     const [flag, value = ''] = [argv[i], argv[i + 1]];
     if (flag === '--weekly') {
       if (!/^\d+(,\d+)*$/.test(value))
         throw new Error('--weekly needs whole numbers, such as 4,6,5,7,3');
       opts.weekly = value.split(',').map(Number);
-    } else if (flag === '--units') opts.units = whole(flag, value);
-    else if (flag === '--start') opts.start = value;
+    } else if (flag === '--scope') {
+      const [, name, low, high] = /^(.+):(\d+)-(\d+)$/.exec(value) ?? [];
+      if (!name)
+        throw new Error('--scope needs name:low-high, such as login:8-12');
+      opts.features.push({ name, low: Number(low), high: Number(high) });
+    } else if (flag === '--seed') {
+      if (!/^\d+$/.test(value))
+        throw new Error('--seed needs a whole number, 0 or more');
+      opts.seed = Number(value);
+    } else if (flag === '--start') opts.start = value;
     else throw new Error(`unknown argument: ${flag}`);
   }
   if (!opts.weekly)
     throw new Error('give the finished items per week: --weekly');
-  if ((opts.units === undefined) !== (opts.start === undefined))
-    throw new Error('--units and --start go together');
+  if ((opts.features.length === 0) !== (opts.start === undefined))
+    throw new Error('--scope and --start go together');
   return opts;
 }
 
 export function main(argv) {
   try {
-    const { weekly, ...opts } = parseArgs(argv);
-    process.stdout.write(report({ velocity: velocity(weekly), ...opts }));
+    const opts = parseArgs(argv);
+    const source = 'pasted weekly numbers';
+    process.stdout.write(report({ ...opts, source, noPace: WEEKLY_ONLY }));
     return 0;
   } catch (err) {
     const help = 'See the header of scripts/delivery-forecast.mjs for flags.';
