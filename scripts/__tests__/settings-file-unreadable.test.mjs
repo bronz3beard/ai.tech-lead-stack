@@ -3,7 +3,7 @@
 import { after, it } from 'node:test';
 import assert from 'node:assert';
 import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -49,4 +49,24 @@ it('init does not crash on it', () => {
   const r = run('src/cli/main.ts', ['init', '--dry-run', '--yes']);
   noTrace(r);
   assert.notStrictEqual(r.status, null);
+});
+
+// The throw-away HOME has no editor, so init changes nothing there either way.
+it('init --yes ends, leaves the folder as it is, and reports it', async () => {
+  const r = run('src/cli/main.ts', ['init', '--yes']);
+  noTrace(r);
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.ok((await stat(FILE)).isDirectory());
+  assert.match(r.stdout, new RegExp(`✗ Settings file: ${FILE} could not be read \\(EISDIR\\)`));
+});
+
+// In a terminal, init asks for optional settings it then writes to the file.
+// The test has no terminal, so the child is told stdin is one.
+it('init in a terminal skips its questions in one line', () => {
+  const tty = ['--import', 'data:text/javascript,process.stdin.isTTY=true'];
+  const r = spawnSync(process.execPath, ['--import', 'tsx', ...tty, 'src/cli/main.ts', 'init'],
+    { cwd: CORE, env: { PATH: process.env.PATH, HOME }, encoding: 'utf8', input: '' });
+  noTrace(r);
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.ok(r.stdout.includes(`  ✗ Settings file: ${FILE} could not be read (EISDIR). The optional extras are skipped. Make it a plain file you can read, or remove it, then run init again.`), r.stdout);
 });

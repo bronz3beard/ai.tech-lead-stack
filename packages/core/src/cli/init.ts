@@ -127,7 +127,18 @@ async function applyChange(change: EditorChange): Promise<void> {
 }
 
 async function askSettings(prompt: ReturnType<typeof createPrompt>) {
-  const text = fs.readFileSync(SETTINGS_FILE, 'utf8');
+  let text: string;
+  try {
+    text = fs.readFileSync(SETTINGS_FILE, 'utf8');
+  } catch (err) {
+    // A file that is there but cannot be read (a folder, no permission): the
+    // answers could not be saved, so none is asked for. Never a stack trace.
+    const code = (err as NodeJS.ErrnoException).code;
+    console.log(
+      `  ✗ Settings file: ${SETTINGS_FILE} could not be read (${code}). The optional extras are skipped. Make it a plain file you can read, or remove it, then run init again.`
+    );
+    return;
+  }
   const already = assignedNames(text);
   const answers: Record<string, string> = {};
   for (const q of SETTING_QUESTIONS) {
