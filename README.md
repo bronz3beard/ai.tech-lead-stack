@@ -350,8 +350,9 @@ checks the hook rules in `.ai/hooks` and can refuse the call. When an agent
 starts a deploy or scale skill on its own, the server asks you in your editor
 first (with the agent's reason: Approve, Deny or Other). Knowledge Items (KIs)
 are stored in your home directory, in `~/.gemini/antigravity/knowledge`.
-`verify_mission_alignment` writes `.ai/.mission-alignment.json` into the toolbox
-checkout. `get_*` and `plan_pipeline` calls are recorded as telemetry.
+`verify_mission_alignment` writes `.tls/mission-alignment.json` into your
+project: the one folder your editor names, else the folder the server started
+in. `get_*` and `plan_pipeline` calls are recorded as telemetry.
 `record_inquiry_outcome` writes nothing but telemetry: how an Aristotle session
 in your editor ended, as counts, never the conversation.
 
@@ -376,8 +377,9 @@ flowchart LR
   you -->|"pick a slash command<br/>(prompts/get)"| mcp
   mcp -->|"get_* calls checked first,<br/>can refuse"| hooks
   mcp -.->|"agent starts a deploy or scale skill:<br/>asks you (Approve · Deny · Other)"| you
-  mcp -->|"reads skills, graph, policies<br/>· writes .mission-alignment.json"| toolbox
+  mcp -->|"reads skills, graph, policies"| toolbox
   mcp -.->|"reads, if a client project is found"| project
+  mcp -->|"writes .tls/mission-alignment.json"| project
   mcp -->|"reads and writes KIs"| kis
   mcp -->|"prompts, get_*, plan_pipeline<br/>and record_inquiry_outcome<br/>record events"| telemetry
 
@@ -676,26 +678,27 @@ flowchart LR
 
 ## Commands Quick Reference
 
-| What you're doing                 | Call this               | Key principle                                |
-| :-------------------------------- | :---------------------- | :------------------------------------------- |
-| **Leading a multi-agent team**    | `/dev-team`             | Orchestrates sub-agents safely in parallel.  |
-| **Deep architecture planning**    | `/plan`                 | Full codebase audit, solid vertical slices.  |
-| **Fast lean tasks**               | `/plan-quick`           | High velocity for smaller changes.           |
-| **Breaking down tickets**         | `/vertical-slice`       | Fewest slices, <= 2d / <= 24 files, checked. |
-| **Local pre-commit check**        | `/code-review`          | 4 gates (Spec, SOLID, A11y, Evidence).       |
-| **Visual testing**                | `/verify-changes`       | Playwright-powered before/after screenshots. |
-| **Fixing QA/Regression feedback** | `/regression-bug-fix`   | Maps impact and remediates safely.           |
-| **Merging to main**               | `/pr-automator`         | Synthesized diffs with visual proof.         |
-| **Full feature loop (Sandbox)**   | `/feature-orchestrator` | End-to-end implementation from idea.         |
-| **Asking codebase questions**     | `/ask`                  | High-density technical advice.               |
-| **Thinking a problem through**    | `/aristotle`            | Questions first; the answer when you ask.    |
-| **Seeing how the code works**     | `/show-it`              | Cheapest visual that carries the idea.       |
-| **Exploring a big system**        | `/show-it-deep`         | Interactive diagram via archify (opt-in).    |
-| **Measuring AI adoption**         | `/ai-impact-baseline`   | Same metrics before vs after AI, visualised. |
-| **Where does the work stand?**    | `/project-status`       | From records and evidence, never memory.     |
-| **Picking work up again**         | `/project-resume`       | Next eligible slice; nothing redone.         |
-| **Handing to another agent**      | `/handover-prepare`     | Prepared is not sent: you push.              |
-| **Receiving a handover**          | `/handover-resume`      | Verify against the repo before resuming.     |
+| What you're doing                 | Call this                    | Key principle                                                                    |
+| :-------------------------------- | :--------------------------- | :------------------------------------------------------------------------------- |
+| **Leading a multi-agent team**    | `/dev-team`                  | Orchestrates sub-agents safely in parallel.                                      |
+| **Deep architecture planning**    | `/plan`                      | Full codebase audit, solid vertical slices.                                      |
+| **Fast lean tasks**               | `/plan-quick`                | High velocity for smaller changes.                                               |
+| **Breaking down tickets**         | `/vertical-slice`            | Fewest slices, <= 2d / <= 24 files, checked.                                     |
+| **Local pre-commit check**        | `/code-review`               | 4 gates (Spec, SOLID, A11y, Evidence).                                           |
+| **Visual testing**                | `/verify-changes`            | Playwright-powered before/after screenshots.                                     |
+| **Fixing QA/Regression feedback** | `/regression-bug-fix`        | Maps impact and remediates safely.                                               |
+| **Merging to main**               | `/pr-automator`              | Synthesized diffs with visual proof.                                             |
+| **Full feature loop (Sandbox)**   | `/feature-orchestrator`      | End-to-end implementation from idea.                                             |
+| **Asking codebase questions**     | `/ask`                       | High-density technical advice.                                                   |
+| **Thinking a problem through**    | `/aristotle`                 | Questions first; the answer when you ask.                                        |
+| **Seeing how the code works**     | `/show-it`                   | Cheapest visual that carries the idea.                                           |
+| **Exploring a big system**        | `/show-it-deep`              | Interactive diagram via archify (opt-in).                                        |
+| **Measuring AI adoption**         | `/ai-impact-baseline`        | Same metrics before vs after AI, visualised.                                     |
+| **Forecasting a roadmap**         | `/roadmap-delivery-forecast` | A range of dates from finished work: [guide](docs/roadmap-delivery-forecast.md). |
+| **Where does the work stand?**    | `/project-status`            | From records and evidence, never memory.                                         |
+| **Picking work up again**         | `/project-resume`            | Next eligible slice; nothing redone.                                             |
+| **Handing to another agent**      | `/handover-prepare`          | Prepared is not sent: you push.                                                  |
+| **Receiving a handover**          | `/handover-resume`           | Verify against the repo before resuming.                                         |
 
 ## Which tier am I on?
 
@@ -809,8 +812,9 @@ lead-init
 It links `.ai` and `.agents` into the project, and `AGENTS.md` unless the
 project already has one. Agents run stack tools there with
 `./.ai/rtk-run run <tool>`; `./.ai/rtk-run list` shows them. In a project set up
-only with `npx tech-lead-stack init`, `./.ai/rtk-run` instead explains that the
-tools need a clone; init leaves a `.ai` linked from a clone alone
+only with `npx tech-lead-stack init`, `./.ai/rtk-run` runs the five tools the
+npm package ships and explains that the others need a clone; init leaves a `.ai`
+linked from a clone alone
 ([details](docs/install-and-uninstall.md#running-stack-tools-airtk-run)).
 
 ### Next steps

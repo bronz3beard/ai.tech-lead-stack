@@ -2,7 +2,7 @@
 name: style-logic-exporter
 description: >
   Extracts design tokens and style logic from code for design-to-code alignment.
-cost: ~1750 tokens
+cost: ~1800 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Design & UI

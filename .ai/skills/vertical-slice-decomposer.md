@@ -11,7 +11,7 @@ description: >
   run, checks them against the repo's own merged history via the
   `slice-baseline` tool. Built for greenfield and (primarily) brownfield
   features under Trunk-Based Development.
-cost: ~6250 tokens
+cost: ~6350 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Plan & Harden
@@ -198,8 +198,10 @@ unmounted repositories.
   story source.)
 - **If the user chooses to continue anyway:** bring the story into the template
   if it is not in it, get the user's explicit confirmation of that text, then
-  slice with an **accuracy warning**. Each gap the check lists becomes a
-  Grounding gap, numbered after the set's other gaps
+  slice with an **accuracy warning**. For every template section the given story
+  did not have, print the missing-section warning of `user-story-template`, word
+  for word. Each gap the check lists becomes a Grounding gap, numbered after the
+  set's other gaps
   (``- **G<n>** `story: <section or rule>`: accuracy warning: <the gap>``), and
   every slice's `Source material:` ends with
   `accuracy warning: sliced from an incomplete story (<the G ids>)`.

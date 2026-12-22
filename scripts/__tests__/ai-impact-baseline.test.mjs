@@ -1,5 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {
   MIN_SAMPLE,
   buildDeltas,
@@ -7,6 +10,7 @@ import {
   commitAiSignals,
   commitStats,
   detectFirstAiCommit,
+  ghSearchAll,
   issueStats,
   parseArgs,
   parseGitHubOrigin,
@@ -14,6 +18,7 @@ import {
   percentile,
   prAiSignals,
   prStats,
+  prepareOutDir,
   relativeDelta,
   renderMarkdown,
   splitWindows,
@@ -497,5 +502,64 @@ describe('helpers', () => {
     );
     assert.throws(() => parseArgs(['--window-days', '0']), /positive integer/);
     assert.throws(() => parseArgs(['--bogus']), /Unknown argument/);
+  });
+});
+
+describe('prepareOutDir', () => {
+  it('is the dated folder under .tls/output, ignored by .tls/.gitignore', () => {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'impact-out-'));
+    const now = '2026-12-21T09:00:00Z';
+    assert.strictEqual(
+      prepareOutDir(repo, now),
+      path.join(repo, '.tls/output/ai-impact-baseline/2026-12-21')
+    );
+    const ignore = path.join(repo, '.tls/.gitignore');
+    assert.strictEqual(fs.readFileSync(ignore, 'utf8'), '*\n');
+    // An ignore file that is already there is kept.
+    fs.writeFileSync(ignore, '*\n!keep.md\n');
+    prepareOutDir(repo, now);
+    assert.strictEqual(fs.readFileSync(ignore, 'utf8'), '*\n!keep.md\n');
+    assert.ok(!fs.existsSync(path.join(repo, '.gitignore')));
+    fs.rmSync(repo, { recursive: true, force: true });
+  });
+});
+
+describe('ghSearchAll', () => {
+  // A stand-in for gh that prints the same page of 100 results each time.
+  const withPage = (page, body) => {
+    const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'impact-gh-'));
+    fs.writeFileSync(path.join(bin, 'page.json'), JSON.stringify(page));
+    const gh = '#!/bin/sh\ncat "$(dirname "$0")/page.json"\n';
+    fs.writeFileSync(path.join(bin, 'gh'), gh, { mode: 0o755 });
+    const before = process.env.PATH;
+    process.env.PATH = `${bin}:${before}`;
+    try {
+      return body();
+    } finally {
+      process.env.PATH = before;
+      fs.rmSync(bin, { recursive: true, force: true });
+    }
+  };
+  const nodes = Array.from({ length: 100 }, (_, number) => ({ number }));
+  const search = (more) => ({ data: { search: { nodes, ...more } } });
+  const all = (cap) => ghSearchAll({ query: 'q', q: 'x', cap });
+
+  it('reports a list cut at its cap of 500 when GitHub has a next page', () => {
+    const page = search({ pageInfo: { hasNextPage: true, endCursor: 'n' } });
+    const { nodes: got, capped } = withPage(page, () => all(500));
+    assert.deepStrictEqual([got.length, capped], [500, true]);
+  });
+
+  it('reports a list cut short when GitHub found more than it listed', () => {
+    // GitHub may say there is no next page at result 1000 while it found more.
+    const end = { hasNextPage: false, endCursor: null };
+    const more = withPage(search({ pageInfo: end, issueCount: 1500 }), () =>
+      all(1000)
+    );
+    assert.deepStrictEqual([more.nodes.length, more.capped], [100, true]);
+    const exact = withPage(search({ pageInfo: end, issueCount: 100 }), () =>
+      all(1000)
+    );
+    assert.strictEqual(exact.capped, false);
   });
 });

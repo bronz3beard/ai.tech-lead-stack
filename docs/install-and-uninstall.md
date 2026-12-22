@@ -51,17 +51,17 @@ Skills and workflows run stack tools with `./.ai/rtk-run list` and
 alias the installer adds to `~/.zshrc` and `~/.bashrc`. What that file is
 depends on how the project was set up:
 
-| Install                                                           | `./.ai/rtk-run` in the project                                                                                                                                                                | Removed by                                        |
-| :---------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------ |
-| `install.sh --link`                                               | The stack's own tracked `.ai/rtk-run`, reached through the `.ai` link. It runs `scripts/rtk-run.sh` in your checkout, with every argument you pass.                                           | `lead-clean`, with the `.ai` link                 |
-| `tech-lead-stack init` (npm), in a project without a linked `.ai` | A short script that prints a link and exits 2: the npm package has no `scripts/` ([how to switch](switch-to-npm.md#run-stack-tools-from-a-clone)). A `.ai` linked from a clone is left alone. | `npx -y tech-lead-stack@latest uninstall --apply` |
+| Install                                                           | `./.ai/rtk-run` in the project                                                                                                                                                                                                                                                                                      | Removed by                                        |
+| :---------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------ |
+| `install.sh --link`                                               | The stack's own tracked `.ai/rtk-run`, reached through the `.ai` link. It runs `scripts/rtk-run.sh` in your checkout, with every argument you pass.                                                                                                                                                                 | `lead-clean`, with the `.ai` link                 |
+| `tech-lead-stack init` (npm), in a project without a linked `.ai` | A short script that runs the five tools the npm package ships through `npx -y tech-lead-stack@<major> tool`, the same major version as the MCP server; for any other tool it prints a link and exits 2 ([how to switch](switch-to-npm.md#run-stack-tools-from-a-clone)). A `.ai` linked from a clone is left alone. | `npx -y tech-lead-stack@latest uninstall --apply` |
 
 Neither holds a path from your machine, so there is nothing to add to your
 `.gitignore`. `--ide-only` and `init --no-project` create neither.
 
 `./.ai/rtk-run list` and `./.ai/rtk-run run --help` work in any linked project.
 `./.ai/rtk-run run <tool>` first needs mission alignment: the
-`.ai/.mission-alignment.json` an agent writes when it calls
+`.tls/mission-alignment.json` an agent writes in the project when it calls
 `verify_mission_alignment`. Until then it says so and exits 1.
 
 Some entries in `rtk.tools` name a skill instead of a command (for example

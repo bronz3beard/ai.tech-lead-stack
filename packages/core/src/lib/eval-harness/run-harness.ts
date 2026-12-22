@@ -1,7 +1,7 @@
 /**
  * One eval-harness run on a target repo (plan E2h): inventory, repo meta,
  * controls, the producers' outputs, then the graph, written to
- * `<root>/.ai/output/eval-harness/<date>/graph.json` through a temp file and a
+ * `<root>/.tls/output/eval-harness/<date>/graph.json` through a temp file and a
  * rename. Async reads and writes only; no model, network or child process.
  */
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
@@ -9,6 +9,8 @@ import path from 'node:path';
 
 import { z } from 'zod';
 
+import { ensureTlsIgnore } from '../tls-ignore';
+import { TLS_OUTPUT } from '../tls-output';
 import { parseSource } from './ast';
 import { collectControls } from './collect-controls';
 import { buildGraph } from './graph';
@@ -26,7 +28,7 @@ import {
 } from './sources';
 import { walk } from './walk';
 
-export const OUTPUT_DIR = '.ai/output/eval-harness';
+export const OUTPUT_DIR = `${TLS_OUTPUT}/eval-harness`;
 
 export async function runHarness({
   root,
@@ -99,6 +101,7 @@ export async function writeOutput({
   text: string;
 }): Promise<string> {
   const dir = path.join(root, OUTPUT_DIR, now.toISOString().slice(0, 10));
+  await ensureTlsIgnore(root);
   await mkdir(dir, { recursive: true });
   const file = path.join(dir, name);
   const temp = `${file}.${process.pid}.tmp`;

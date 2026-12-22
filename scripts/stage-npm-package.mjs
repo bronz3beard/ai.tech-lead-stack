@@ -41,6 +41,20 @@ const BUNDLED_PATHS = [
   'LICENSE',
 ];
 
+// The scripts that skills run, and every local file they import. They need
+// Node only, so they run from the package with no install step. The CLI's
+// `tool` command starts them (packages/core/src/cli/tool.ts).
+export const SHIPPED_SCRIPTS = [
+  'delivery-forecast.mjs',
+  'forecast',
+  'ai-impact-baseline.mjs',
+  'slice-baseline.mjs',
+  'check-story.mjs',
+  'check-slice.mjs',
+  'slice',
+  'lib/is-main.mjs',
+];
+
 const packageName = (specifier) =>
   specifier
     .split('/')
@@ -97,7 +111,7 @@ export function buildManifest({ corePackage, runtimeDependencies }) {
     engines: corePackage.engines,
     type: 'module',
     bin: { [PUBLISHED_NAME]: 'dist/mcp-server.mjs' },
-    files: ['dist', '.ai', '.agents'],
+    files: ['dist', '.ai', '.agents', 'scripts'],
     dependencies,
   };
 }
@@ -119,6 +133,11 @@ function stage(outDir) {
     fs.cpSync(path.join(ROOT, entry), path.join(outDir, entry), {
       recursive: true,
     });
+  }
+  for (const entry of SHIPPED_SCRIPTS) {
+    const to = path.join(outDir, 'scripts', entry);
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.cpSync(path.join(ROOT, 'scripts', entry), to, { recursive: true });
   }
   fs.copyFileSync(path.join(CORE, 'README.md'), path.join(outDir, 'README.md'));
   fs.writeFileSync(

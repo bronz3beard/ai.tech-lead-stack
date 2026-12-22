@@ -215,6 +215,10 @@ export class SkillHandlers {
       }
     }
 
+    // Last, a maintainer skill by its exact name (a toolbox clone only), so it
+    // can never shadow a shipped skill or a launcher name.
+    skill ??= await this.fsService.readMaintainerSkill(safeSkillName);
+
     if (skill) {
       const { content: rawContent } = skill;
       let actualProjectName = projectName;

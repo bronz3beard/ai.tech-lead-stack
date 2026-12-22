@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-21T06:13:06.408Z",
+  "generatedAt": "2026-12-21T22:08:10.886Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -16,7 +16,7 @@
       "consumes": ["diff"],
       "emits": ["review-report"],
       "surface": "public",
-      "cost": "~1000 tokens"
+      "cost": "~1150 tokens"
     },
     {
       "name": "ai-impact-baseline",
@@ -32,7 +32,7 @@
       "consumes": [],
       "emits": ["evidence"],
       "surface": "public",
-      "cost": "~3200 tokens"
+      "cost": "~3700 tokens"
     },
     {
       "name": "aristotle-maieutic-engine",
@@ -48,7 +48,7 @@
       "consumes": ["intent-brief"],
       "emits": ["intent-brief"],
       "surface": "public",
-      "cost": "~5500 tokens"
+      "cost": "~5700 tokens"
     },
     {
       "name": "ask",
@@ -64,7 +64,7 @@
       "consumes": ["intent-brief"],
       "emits": ["intent-brief"],
       "surface": "public",
-      "cost": "~3050 tokens"
+      "cost": "~3150 tokens"
     },
     {
       "name": "changelog-generator",
@@ -80,7 +80,7 @@
       "consumes": ["review-report"],
       "emits": ["release"],
       "surface": "public",
-      "cost": "~1050 tokens"
+      "cost": "~1200 tokens"
     },
     {
       "name": "clean-code",
@@ -96,7 +96,7 @@
       "consumes": ["plan"],
       "emits": ["diff"],
       "surface": "public",
-      "cost": "~1350 tokens"
+      "cost": "~1550 tokens"
     },
     {
       "name": "code-review-checklist",
@@ -112,7 +112,7 @@
       "consumes": ["diff"],
       "emits": ["review-report"],
       "surface": "public",
-      "cost": "~1000 tokens"
+      "cost": "~1300 tokens"
     },
     {
       "name": "codebase-onboarding-intelligence",
@@ -128,7 +128,7 @@
       "consumes": [],
       "emits": [],
       "surface": "public",
-      "cost": "~1100 tokens"
+      "cost": "~1250 tokens"
     },
     {
       "name": "daily-standup",
@@ -144,7 +144,7 @@
       "consumes": ["review-report"],
       "emits": ["release"],
       "surface": "public",
-      "cost": "~1000 tokens"
+      "cost": "~1150 tokens"
     },
     {
       "name": "design-system-review",
@@ -160,7 +160,7 @@
       "consumes": ["diff"],
       "emits": ["review-report"],
       "surface": "public",
-      "cost": "~4600 tokens"
+      "cost": "~4850 tokens"
     },
     {
       "name": "dev-team-local",
@@ -176,7 +176,7 @@
       "consumes": ["plan"],
       "emits": ["diff"],
       "surface": "public",
-      "cost": "~530 tokens"
+      "cost": "~550 tokens"
     },
     {
       "name": "dev-team-orchestrator",
@@ -191,7 +191,7 @@
       "consumes": ["plan"],
       "emits": ["diff"],
       "surface": "public",
-      "cost": "~4100 tokens"
+      "cost": "~4200 tokens"
     },
     {
       "name": "dev-team-sub-max",
@@ -206,7 +206,7 @@
       "consumes": ["plan"],
       "emits": ["diff"],
       "surface": "public",
-      "cost": "~5450 tokens"
+      "cost": "~5600 tokens"
     },
     {
       "name": "dev-team-sub-pro",
@@ -221,7 +221,7 @@
       "consumes": ["plan"],
       "emits": ["diff"],
       "surface": "public",
-      "cost": "~4600 tokens"
+      "cost": "~4650 tokens"
     },
     {
       "name": "eval-harness",
@@ -237,7 +237,7 @@
       "consumes": [],
       "emits": [],
       "surface": "public",
-      "cost": "~1557 tokens"
+      "cost": "~2000 tokens"
     },
     {
       "name": "feature-design-assistant",
@@ -253,7 +253,7 @@
       "consumes": ["intent-brief"],
       "emits": ["intent-brief"],
       "surface": "public",
-      "cost": "~1300 tokens"
+      "cost": "~1450 tokens"
     },
     {
       "name": "feature-orchestrator",
@@ -268,7 +268,7 @@
       "consumes": [],
       "emits": [],
       "surface": "public",
-      "cost": "~2050 tokens"
+      "cost": "~2500 tokens"
     },
     {
       "name": "handover-prepare",
@@ -285,7 +285,7 @@
       "consumes": ["plan", "evidence", "diff"],
       "emits": [],
       "surface": "public",
-      "cost": "~1650 tokens"
+      "cost": "~1900 tokens"
     },
     {
       "name": "handover-resume",
@@ -302,7 +302,7 @@
       "consumes": ["plan", "evidence"],
       "emits": [],
       "surface": "public",
-      "cost": "~1500 tokens"
+      "cost": "~1800 tokens"
     },
     {
       "name": "knowledge-manager",
@@ -333,7 +333,7 @@
       "consumes": [],
       "emits": [],
       "surface": "internal",
-      "cost": "~867 tokens"
+      "cost": "~1050 tokens"
     },
     {
       "name": "operational-boundaries",
@@ -349,7 +349,7 @@
       "consumes": [],
       "emits": [],
       "surface": "internal",
-      "cost": "~1600 tokens"
+      "cost": "~1650 tokens"
     },
     {
       "name": "planning-expert",
@@ -365,7 +365,7 @@
       "consumes": ["spec", "slice-set"],
       "emits": ["plan"],
       "surface": "public",
-      "cost": "~6950 tokens"
+      "cost": "~7100 tokens"
     },
     {
       "name": "planning-expert-quick",
@@ -381,7 +381,7 @@
       "consumes": ["spec", "slice-set"],
       "emits": ["plan"],
       "surface": "public",
-      "cost": "~2300 tokens"
+      "cost": "~2450 tokens"
     },
     {
       "name": "pr-automator",
@@ -397,7 +397,7 @@
       "consumes": ["review-report"],
       "emits": ["release"],
       "surface": "public",
-      "cost": "~6650 tokens"
+      "cost": "~6850 tokens"
     },
     {
       "name": "product-strategist",
@@ -413,7 +413,7 @@
       "consumes": ["intent-brief"],
       "emits": ["intent-brief"],
       "surface": "public",
-      "cost": "~1218 tokens"
+      "cost": "~1350 tokens"
     },
     {
       "name": "project-resume",
@@ -430,7 +430,7 @@
       "consumes": ["plan", "evidence"],
       "emits": [],
       "surface": "public",
-      "cost": "~1700 tokens"
+      "cost": "~2050 tokens"
     },
     {
       "name": "project-status",
@@ -447,7 +447,7 @@
       "consumes": ["plan", "evidence"],
       "emits": [],
       "surface": "public",
-      "cost": "~1500 tokens"
+      "cost": "~1700 tokens"
     },
     {
       "name": "qa-handover-generator",
@@ -463,7 +463,7 @@
       "consumes": ["review-report"],
       "emits": ["release"],
       "surface": "public",
-      "cost": "~2100 tokens"
+      "cost": "~2750 tokens"
     },
     {
       "name": "reflexion-loop",
@@ -479,7 +479,7 @@
       "consumes": ["spec", "slice-set"],
       "emits": ["plan"],
       "surface": "public",
-      "cost": "~2100 tokens"
+      "cost": "~2150 tokens"
     },
     {
       "name": "reflexion-loop-local",
@@ -495,7 +495,7 @@
       "consumes": ["spec", "slice-set"],
       "emits": ["plan"],
       "surface": "public",
-      "cost": "~400 tokens"
+      "cost": "~450 tokens"
     },
     {
       "name": "reflexion-loop-sub-max",
@@ -527,7 +527,7 @@
       "consumes": ["spec", "slice-set"],
       "emits": ["plan"],
       "surface": "public",
-      "cost": "~2650 tokens"
+      "cost": "~2700 tokens"
     },
     {
       "name": "regression-bug-fix",
@@ -543,7 +543,7 @@
       "consumes": ["plan"],
       "emits": ["diff"],
       "surface": "public",
-      "cost": "~950 tokens"
+      "cost": "~1100 tokens"
     },
     {
       "name": "retro",
@@ -559,7 +559,22 @@
       "consumes": ["evidence"],
       "emits": [],
       "surface": "public",
-      "cost": "~1429 tokens"
+      "cost": "~1650 tokens"
+    },
+    {
+      "name": "roadmap-delivery-forecast",
+      "kind": "orchestrator",
+      "domain": "eng",
+      "ownership": {
+        "drive": "human-ai",
+        "approve": "human"
+      },
+      "targets": ["local", "api", "subscription"],
+      "minModelClass": "mid",
+      "consumes": [],
+      "emits": ["intent-brief", "spec", "slice-set", "evidence"],
+      "surface": "public",
+      "cost": "~8100 tokens"
     },
     {
       "name": "security-audit",
@@ -575,7 +590,7 @@
       "consumes": ["diff"],
       "emits": ["review-report"],
       "surface": "public",
-      "cost": "~900 tokens"
+      "cost": "~1100 tokens"
     },
     {
       "name": "show-it",
@@ -591,7 +606,7 @@
       "consumes": ["intent-brief"],
       "emits": ["intent-brief"],
       "surface": "public",
-      "cost": "~2400 tokens"
+      "cost": "~2800 tokens"
     },
     {
       "name": "show-it-deep",
@@ -607,7 +622,7 @@
       "consumes": ["intent-brief"],
       "emits": ["intent-brief"],
       "surface": "public",
-      "cost": "~2650 tokens"
+      "cost": "~3150 tokens"
     },
     {
       "name": "solutioning-facilitator",
@@ -639,7 +654,7 @@
       "consumes": [],
       "emits": [],
       "surface": "public",
-      "cost": "~1750 tokens"
+      "cost": "~1800 tokens"
     },
     {
       "name": "technical-debt-auditor",
@@ -655,7 +670,7 @@
       "consumes": [],
       "emits": [],
       "surface": "public",
-      "cost": "~1150 tokens"
+      "cost": "~1350 tokens"
     },
     {
       "name": "ui-spec-generator",
@@ -687,7 +702,7 @@
       "consumes": [],
       "emits": [],
       "surface": "internal",
-      "cost": "~900 tokens"
+      "cost": "~1100 tokens"
     },
     {
       "name": "vertical-slice-decomposer",
@@ -703,7 +718,7 @@
       "consumes": ["spec"],
       "emits": ["slice-set"],
       "surface": "public",
-      "cost": "~6250 tokens"
+      "cost": "~6350 tokens"
     },
     {
       "name": "vertical-slice-template",
@@ -735,7 +750,7 @@
       "consumes": [],
       "emits": [],
       "surface": "public",
-      "cost": "~1450 tokens"
+      "cost": "~1800 tokens"
     },
     {
       "name": "weekly-leadership-report",
@@ -751,7 +766,7 @@
       "consumes": ["review-report"],
       "emits": ["release"],
       "surface": "public",
-      "cost": "~2400 tokens"
+      "cost": "~2750 tokens"
     }
   ],
   "edges": [
@@ -922,6 +937,11 @@
     },
     {
       "from": "dev-team-orchestrator",
+      "to": "roadmap-delivery-forecast",
+      "type": "suggests"
+    },
+    {
+      "from": "dev-team-orchestrator",
       "to": "security-audit",
       "type": "suggests"
     },
@@ -958,6 +978,11 @@
     {
       "from": "dev-team-sub-max",
       "to": "reflexion-loop",
+      "type": "suggests"
+    },
+    {
+      "from": "dev-team-sub-max",
+      "to": "roadmap-delivery-forecast",
       "type": "suggests"
     },
     {
@@ -1206,6 +1231,11 @@
       "type": "suggests"
     },
     {
+      "from": "pr-automator",
+      "to": "code-review-checklist",
+      "type": "suggests"
+    },
+    {
       "from": "product-strategist",
       "to": "feature-design-assistant",
       "type": "suggests"
@@ -1368,6 +1398,31 @@
     {
       "from": "retro",
       "to": "eval-harness",
+      "type": "suggests"
+    },
+    {
+      "from": "roadmap-delivery-forecast",
+      "to": "ai-impact-baseline",
+      "type": "suggests"
+    },
+    {
+      "from": "roadmap-delivery-forecast",
+      "to": "feature-design-assistant",
+      "type": "suggests"
+    },
+    {
+      "from": "roadmap-delivery-forecast",
+      "to": "product-strategist",
+      "type": "suggests"
+    },
+    {
+      "from": "roadmap-delivery-forecast",
+      "to": "solutioning-facilitator",
+      "type": "suggests"
+    },
+    {
+      "from": "roadmap-delivery-forecast",
+      "to": "vertical-slice-decomposer",
       "type": "suggests"
     },
     {

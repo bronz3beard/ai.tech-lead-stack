@@ -141,8 +141,26 @@ async function smoke(tarball) {
         '`tech-lead-stack doctor --json` did not report its checks.'
       );
     }
+    // A shipped script must run from the installed package.
+    const forecast = execFileSync(
+      'npx',
+      ['--no-install', 'tech-lead-stack', 'tool', 'delivery-forecast'].concat([
+        '--weekly',
+        '5,5,5,5,5',
+        '--scope',
+        'a:5-5',
+        '--start',
+        '2026-12-21',
+      ]),
+      { cwd: dir, env, encoding: 'utf8' }
+    );
+    if (!forecast.includes('| a | 2026-12-28 (1 week) |')) {
+      throw new Error(
+        '`tech-lead-stack tool delivery-forecast` gave no dates.'
+      );
+    }
     console.log(
-      `Smoke test passed: ${path.basename(tarball)} starts, serves bundled skills, and runs doctor.`
+      `Smoke test passed: ${path.basename(tarball)} starts, serves bundled skills, runs doctor and runs a shipped script.`
     );
   } finally {
     child.removeAllListeners('exit');

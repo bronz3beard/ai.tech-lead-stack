@@ -1,6 +1,7 @@
 import assert from 'node:assert';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { validateGherkin } from '../validate-gherkin.mjs';
@@ -54,4 +55,18 @@ test('CLI exit code - malformed feature exits with 1', () => {
 test('CLI exit code - valid feature exits with 0', () => {
   const result = spawnSync(process.execPath, [CLI_SCRIPT, VALID_FIXTURE]);
   assert.strictEqual(result.status, 0, 'Should exit 0 on valid feature');
+});
+
+test('CLI with no files scans the project .tls/output/planning-expert', () => {
+  const project = fs.mkdtempSync(path.join(os.tmpdir(), 'gherkin-'));
+  const dir = path.join(project, '.tls/output/planning-expert');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.copyFileSync(IMPERATIVE_FIXTURE, path.join(dir, 'login.feature'));
+  const result = spawnSync(process.execPath, [CLI_SCRIPT], {
+    cwd: project,
+    encoding: 'utf8',
+  });
+  fs.rmSync(project, { recursive: true, force: true });
+  assert.strictEqual(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stderr, /Invalid Gherkin in .*login\.feature/);
 });

@@ -4,7 +4,7 @@ description: >
   AI-augmented design review with a strict 2-iteration guard, sequential memory
   persistence, and KI creation. Enforces Shadcn/Radix token alignment, layout
   fidelity against the Figma frame, and coordinates designer quality gates.
-cost: ~4600 tokens
+cost: ~4850 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Design & UI
@@ -128,8 +128,10 @@ On **any** session completion (pass or escalation):
     Fix list and each gate's result.
   - **In a markdown file** when the user asks for a file or the review is long
     (several components, a full Layout Deviation Report):
-    `.ai/output/design-review/<YYYY-MM-DD>-<component>.md` (gitignored). Tell
-    the user its path, with a short summary in the chat.
+    `.tls/output/design-system-review/<YYYY-MM-DD>-<component>.md` in the
+    project, never under `.ai`; if `.tls/.gitignore` is missing, create it
+    holding the one line `*`. Tell the user its path, with a short summary in
+    the chat.
 - If `READY_FOR_DESIGNER_GATE`: call `create_knowledge_item` with the KI schema
   from the skill.
 - If `ESCALATED`: append a new entry to `docs/design-debt.md`:

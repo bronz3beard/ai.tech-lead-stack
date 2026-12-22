@@ -15,8 +15,9 @@ named as not scanned, never skipped
 
 The scripts never call a model, the network or a child process. They read the
 target repository and write only under
-`<root>/.ai/output/eval-harness/<YYYY-MM-DD>/` (gitignored). The skill
-(`/tls:eval-harness`) runs them and, in full mode, lets a model reword the
+`<root>/.tls/output/eval-harness/<YYYY-MM-DD>/`. Git ignores `.tls/` through its
+own `.tls/.gitignore`, which holds `*`; your `.gitignore` is not changed. The
+skill (`/tls:eval-harness`) runs them and, in full mode, lets a model reword the
 failure mode of at most five touchpoints' top gaps. The script checks the
 answer's shape (one line, no URL, bound to its prompt), not whether the wording
 is true.
@@ -195,11 +196,11 @@ literal model id as a touchpoint it judges. A judge never counts as `CL-GATE`.
 
 ### Sources
 
-| Source                                                                         | Read from (target root)                                | Adds                                                                                                                               |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `security-audit`, `technical-debt-auditor`, `clean-code`, `product-strategist` | latest `.ai/output/<skill>/<YYYY-MM-DD>/findings.json` | findings joined to the touchpoints of the same file                                                                                |
-| `ai-impact-baseline`                                                           | latest `.ai/output/ai-impact/<YYYY-MM-DD>/report.json` | one repo-level `aiImpact` node: no file join, no priority change ("correlation, not causation")                                    |
-| retro ledger                                                                   | `.dev-team/retro/entries/*.json`                       | `retroEntries` joined by `target` or `evidence[].path`; only `id`, `target`, `evidence[].path`, `status` are read, never free text |
+| Source                                                                         | Read from (target root)                                          | Adds                                                                                                                               |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `security-audit`, `technical-debt-auditor`, `clean-code`, `product-strategist` | latest `.tls/output/<skill>/<YYYY-MM-DD>/findings.json`          | findings joined to the touchpoints of the same file                                                                                |
+| `ai-impact-baseline`                                                           | latest `.tls/output/ai-impact-baseline/<YYYY-MM-DD>/report.json` | one repo-level `aiImpact` node: no file join, no priority change ("correlation, not causation")                                    |
+| retro ledger                                                                   | `.dev-team/retro/entries/*.json`                                 | `retroEntries` joined by `target` or `evidence[].path`; only `id`, `target`, `evidence[].path`, `status` are read, never free text |
 
 A findings file is parsed with the shared `findingsFileSchema`. A missing one is
 `not-run`, with the command to run (`/tls:security-audit`,

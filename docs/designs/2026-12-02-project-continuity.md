@@ -45,7 +45,8 @@ feature, so this change adds no endpoint, schema migration or UI.
 
 - `install.sh` links each project's `.ai` to this toolbox's shared `.ai`, so
   per-project state can never live under `.ai`: it would leak between projects.
-  `.ai/output` already shows this leak (friction, below).
+  Skill output showed this leak until it moved to `<project>/.tls/output/`
+  (friction, below).
 - Knowledge Items live in `~/.gemini/antigravity/knowledge`, the slm-gate ledger
   is per machine and keyed by conversation, and `.dev-team/` is gitignored. None
   of them reach a cloud agent, so none can be the store.
@@ -146,6 +147,8 @@ checked against the code. Issues found and corrected in this change:
   `n.id`, but generated graph nodes carry `name`, so MCP-time hooks never
   matched in production. Fixed in a separate pull request, together with the
   `deploy-requires-review` hook, whose required status `passed` no KI can have.
-- `.ai/output` holds another project's plans because `.ai` is shared by link.
+- Skill output under the shared `.ai` held another project's plans because `.ai`
+  is shared by link. Fixed: skills write under `<project>/.tls/output/<skill>/`,
+  and `.tls/.gitignore` holds `*`.
 - slm-gate forwards to `npx tech-lead-stack@latest`, so unreleased skills are
   invisible through it.

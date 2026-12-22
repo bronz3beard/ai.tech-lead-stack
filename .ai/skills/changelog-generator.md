@@ -3,7 +3,7 @@ name: changelog-generator
 description: >
   High-density semantic changelog processor. Transforms Git history into
   user-facing release notes.
-cost: ~1050 tokens
+cost: ~1200 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Ship & Communicate
@@ -47,6 +47,18 @@ verifies the generation phase in an IDE/MCP agent.
 > **Methodology Alignment**: This skill strictly adheres to the four core
 > pillars: **G-Stack Ethos**, **MinimumCD**, **Agent Skills**, and **Modern Web
 > Guidance**.
+
+## Run order
+
+The whole run in short, in order, once this skill is loaded. "Phase 1:
+Environment Discovery" is the stack check of Phase 0 below, and "its workflow"
+is this skill's own: the sections below set out each step.
+
+1. **Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an
+   earlier result); never infer the stack from files; if missing, say so and
+   stop.
+
+2. Follow its workflow to transform git history into semantic release notes.
 
 ## 🎯 Verification Gates
 

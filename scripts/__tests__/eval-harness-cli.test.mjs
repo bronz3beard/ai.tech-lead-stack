@@ -72,7 +72,7 @@ test('run names the stack on stderr and opens the report with it', () => {
     /^stack: Python 2 files \(not scanned\), TypeScript\/JavaScript 1 file \(scanned\)$/m
   );
   const report = fs.readFileSync(
-    path.join(dir, '.ai/output/eval-harness/2026-12-15/report.md'),
+    path.join(dir, '.tls/output/eval-harness/2026-12-15/report.md'),
     'utf8'
   );
   assert.match(report, /^## Stack$/m);
@@ -144,7 +144,7 @@ for (const [name, text] of [
 const NOW = '2026-12-14T09:30:00Z';
 const graphFile = path.join(
   target,
-  '.ai/output/eval-harness/2026-12-14/graph.json'
+  '.tls/output/eval-harness/2026-12-14/graph.json'
 );
 
 test('run --now twice writes byte-identical graph.json and report.md', () => {
@@ -390,6 +390,19 @@ test('pass-wrap wraps <slug>.answer.txt so merge accepts it', () => {
   assert.equal(r.stdout.trim(), `pass: ${file}`);
   assert.equal(merge().status, 0);
   assert.match(fs.readFileSync(reportFile, 'utf8'), /Wrapped wording\./);
+});
+
+// Every command that writes under .tls/ makes the ignore file when it is gone.
+test('pass-prompt and pass-wrap put back a missing .tls/.gitignore', () => {
+  const { file } = freshPass();
+  const ignore = path.join(target, '.tls', '.gitignore');
+  fs.rmSync(ignore);
+  run('pass-prompt', ID, '--root', target, '--model-class', 'large');
+  assert.equal(fs.readFileSync(ignore, 'utf8'), '*\n', 'pass-prompt');
+  fs.rmSync(ignore);
+  fs.writeFileSync(file.replace(/\.json$/, '.answer.txt'), '{"failureMode": "W."}\n');
+  run('pass-wrap', ID, '--root', target, '--model-class', 'large');
+  assert.equal(fs.readFileSync(ignore, 'utf8'), '*\n', 'pass-wrap');
 });
 
 test('pass-wrap without an answer file exits 2', () => {

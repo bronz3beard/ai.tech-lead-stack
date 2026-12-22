@@ -10,7 +10,7 @@ modes:
 
 > [!CAUTION] **CRITICAL: VISUAL-ONLY WORKFLOW & SKILL**
 > This workflow never edits, deletes, or refactors code, and never touches git or packages.
-> The ONLY permitted write is creating new files under `.ai/output/visuals/`.
+> The ONLY permitted write is creating new files under `.tls/output/show-it/`.
 > The ONLY permitted command is the stack's screenshot tool (`visual-verifier`).
 > The agent answers with visuals (mermaid, terminal mocks, static HTML, annotated screenshots), not prose.
 

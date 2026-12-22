@@ -7,8 +7,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // rtk-run.sh refuses to run a tool until an agent has recorded mission
-// alignment (.ai/.mission-alignment.json). Listing tools and reading help run
-// nothing, so they work in a fresh project too.
+// alignment in the project (.tls/mission-alignment.json). Listing tools and
+// reading help run nothing, so they work in a fresh project too.
 const script = fileURLToPath(new URL('../rtk-run.sh', import.meta.url));
 const ALIGNMENT = /Mission alignment not recorded yet/;
 const fresh = (t) => {
@@ -38,4 +38,23 @@ test('running a tool still needs mission alignment', (t) => {
   const result = run(fresh(t), ['run', 'validate-skills']);
   assert.equal(result.status, 1);
   assert.match(result.stdout, ALIGNMENT);
+});
+
+// In a linked project `.ai` is a link into the toolbox clone, which every
+// linked project shares: a record there is not this project's.
+test('the record is read from the project, not from .ai', (t) => {
+  const project = fresh(t);
+  const tools = { hello: 'echo tool-ran' };
+  fs.writeFileSync(path.join(project, 'package.json'), JSON.stringify({ rtk: { tools } }));
+  fs.mkdirSync(path.join(project, '.ai'));
+  fs.writeFileSync(path.join(project, '.ai', '.mission-alignment.json'), '{}\n');
+  const shared = run(project, ['run', 'hello']);
+  assert.equal(shared.status, 1);
+  assert.match(shared.stdout, ALIGNMENT);
+  assert.match(shared.stdout, /which writes \.tls\/mission-alignment\.json\./);
+  fs.mkdirSync(path.join(project, '.tls'));
+  fs.writeFileSync(path.join(project, '.tls', 'mission-alignment.json'), '{}\n');
+  const aligned = run(project, ['run', 'hello']);
+  assert.equal(aligned.status, 0, aligned.stdout);
+  assert.match(aligned.stdout, /tool-ran/);
 });

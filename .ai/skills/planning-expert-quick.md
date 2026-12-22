@@ -8,7 +8,7 @@ description: >
   hands off to `pr-automator` and escalates multi-batch sequencing to
   `planning-expert`. Use for common, lightweight tasks (1-2 files) where
   velocity is the priority.
-cost: ~2300 tokens
+cost: ~2450 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Plan & Harden
@@ -89,6 +89,19 @@ verifies the planning phase in an IDE/MCP agent.
 > instructions; the pause is conversational and does **not** block the chat
 > workflow. In the **IDE / e2b sandbox** you run the live diff check and the
 > real boundary gate. Never claim a file was changed or a PR created in chat.
+
+## Run order
+
+The whole run in short, in order, once this skill is loaded. "Phase 1:
+Environment Discovery" is the stack check of Phase 0 below, and "its workflow"
+is this skill's own: the sections below set out each step.
+
+1. **Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an
+   earlier result); never infer the stack from files; if missing, say so and
+   stop.
+
+2. Follow its workflow to convert the ticket description into a
+   methodology-compliant plan.
 
 ## 🎯 Strategic Workflow
 
