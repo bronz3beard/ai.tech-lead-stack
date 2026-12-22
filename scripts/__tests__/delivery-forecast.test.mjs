@@ -485,6 +485,28 @@ describe('command line: a hand-over file of finished items', () => {
     );
   });
 
+  it('takes the weeks before a given cutoff as the baseline', () => {
+    const args = [...base, '--cutoff', '2026-07-27', '--baseline-work', 'x'];
+    const { stdout, stderr } = run(args);
+    for (const line of [
+      'Baseline (the period before agent-assisted work): 2026-06-01 to 2026-07-26, 40 finished items.',
+      'Current: 2026-09-21 to 2026-11-15, 40 finished items.',
+    ])
+      assert.ok(
+        stdout.split('\n').includes(line),
+        `${line}\n${stdout}${stderr}`
+      );
+    assert.match(
+      stdout,
+      /^Pace: 0% \(.* against the period before agent-assisted work\. /m
+    );
+    const early = run([...base, '--cutoff', '2026-06-20']).stdout;
+    assert.match(
+      early,
+      /^no baseline: fewer than 5 whole weeks before the cutoff$/m
+    );
+  });
+
   it('gives no pace when the items name no assignees', () => {
     const bare = file(
       'bare.csv',
@@ -495,6 +517,26 @@ describe('command line: a hand-over file of finished items', () => {
   });
 
   for (const [name, args, message] of [
+    [
+      'a cutoff with weekly numbers',
+      ['--weekly', '1,2,3', '--cutoff', '2026-07-27'],
+      '--cutoff goes with --items',
+    ],
+    [
+      'a cutoff before the history',
+      [...base, '--cutoff', '2025-01-01'],
+      '--cutoff is outside the history: 2026-06-01 to 2026-11-15',
+    ],
+    [
+      'a cutoff after the history',
+      [...base, '--cutoff', '2026-11-30'],
+      '--cutoff is outside the history',
+    ],
+    [
+      'a cutoff that is no day',
+      [...base, '--cutoff', 'spring'],
+      'not a date (YYYY-MM-DD): spring',
+    ],
     [
       'both sources',
       [...base, '--weekly', '1,2,3'],

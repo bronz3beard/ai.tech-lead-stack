@@ -12,7 +12,8 @@
  *     [--scope <name>:<low>-<high> ... --start <YYYY-MM-DD>] [--seed <n>]
  *     [--slice-set <file> ... --growth <n>]
  *   node scripts/delivery-forecast.mjs --items <file> --as-of <YYYY-MM-DD>
- *     [--done-column <name>] [--baseline-work <text>] [--scope ... --start ...]
+ *     [--done-column <name>] [--baseline-work <text>] [--cutoff <YYYY-MM-DD>]
+ *     [--scope ... --start ...]
  *
  * --weekly  finished items per whole week, oldest first, such as 4,6,5,7,3
  * --items   a hand-over file of finished items, .csv or .json, with the
@@ -20,6 +21,8 @@
  *           required; see scripts/forecast/items.mjs)
  * --as-of   the day the hand-over was written: the history ends there
  * --done-column    the column that holds the done date, when it is not "done"
+ * --cutoff  the day agent-assisted work began: the weeks before it are the
+ *           baseline; without it the baseline is the slowest 8 weeks
  * --baseline-work  the features or project the baseline window covered; the
  *                  pace is shown only with it
  * --scope   one feature and its range of items, such as login:8-12; give one
@@ -356,9 +359,22 @@ export function historyOf({ items, asOf }) {
   return { firstWeek, weekly: weeklyCounts(done, { since: firstWeek, now }) };
 }
 
-/** What `paceLines` takes, from the items of the two windows. */
-export function baselineOf({ items, weekly, firstWeek, work }) {
-  const found = windows(weekly);
+/**
+ * What `paceLines` takes, from the items of the two windows. `cutoff` is the
+ * day agent-assisted work began, when that is known.
+ */
+export function baselineOf({ items, weekly, firstWeek, work, cutoff }) {
+  const lastDay = firstWeek + weekly.length * WEEK_MS - DAY_MS;
+  const cutoffWeekOf = (day) => {
+    if (day === undefined) return undefined;
+    const week = Math.floor((parseDay(day) - firstWeek) / WEEK_MS);
+    if (week < 0 || week > weekly.length)
+      throw new Error(
+        `--cutoff is outside the history: ${dayText(firstWeek)} to ${dayText(lastDay)}`
+      );
+    return week;
+  };
+  const found = windows(weekly, { cutoffWeek: cutoffWeekOf(cutoff) });
   if (found.reason) return { reason: found.reason };
   const side = ({ start, end }) => {
     const [from, to] = [start, end].map((week) => firstWeek + week * WEEK_MS);
@@ -383,11 +399,12 @@ export function baselineOf({ items, weekly, firstWeek, work }) {
 }
 
 const REPEATED = ['--scope', '--slice-set'];
-const ITEM_FLAGS = ['--as-of', '--done-column', '--baseline-work'];
+const ITEM_FLAGS = ['--as-of', '--done-column', '--baseline-work', '--cutoff'];
 const TEXT_FLAGS = {
   '--items': 'items',
   '--start': 'start',
   '--as-of': 'asOf',
+  '--cutoff': 'cutoff',
 };
 
 export function parseArgs(argv) {
@@ -459,7 +476,7 @@ function fromSliceSet({ file, growth = GROWTH }) {
 }
 
 /** The history of a hand-over file: its counts, its source and its baseline. */
-function fromItems({ items: file, asOf, doneColumn, work }) {
+function fromItems({ items: file, asOf, doneColumn, work, cutoff }) {
   const name = path.basename(file);
   let text;
   try {
@@ -475,7 +492,7 @@ function fromItems({ items: file, asOf, doneColumn, work }) {
     weekly,
     source: `hand-over file ${name}, ${items.length} finished items`,
     span: { from: dayText(firstWeek), to: dayText(last) },
-    baseline: baselineOf({ items, weekly, firstWeek, work }),
+    baseline: baselineOf({ items, weekly, firstWeek, work, cutoff }),
   };
 }
 
