@@ -765,6 +765,29 @@ describe('command line: a hand-over file of finished items', () => {
     );
   });
 
+  it('trims the names and ids of --scope and --match', () => {
+    const twice = run([...base, ...job, '--scope', 'login :1-2']);
+    assert.strictEqual(twice.status, 2);
+    assert.match(twice.stderr, /^the feature "login" is given twice$/m);
+    // A slice-set title with spaces after it names the same feature.
+    const valid = fs.readFileSync(
+      new URL('./fixtures/slice-set-valid.md', import.meta.url),
+      'utf8'
+    );
+    const titled = file(
+      'titled.md',
+      valid.replace(/^.*\n/, '# Slice set: login  \n')
+    );
+    const both = run([...base, ...job, '--slice-set', titled]);
+    assert.match(both.stderr, /^the feature "login" is given twice$/m);
+    const spaced = run([...base, ...job, '--match', ' login : W0-0, W0-1 ']);
+    assert.strictEqual(spaced.status, 0, spaced.stderr);
+    assert.match(
+      spaced.stdout,
+      /^- login: based on 2 similar completed items, /m
+    );
+  });
+
   it('refuses a --start before the first day of the history', () => {
     const r = run([...base, '--scope', 'login:10-20', '--start', '2026-05-31']);
     assert.strictEqual(r.status, 2, r.stdout);

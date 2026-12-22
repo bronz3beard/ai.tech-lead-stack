@@ -201,7 +201,8 @@ Each feature has a name. A feature with a range you state is named in
 `--scope <name>:<low>-<high>`. A sliced feature is named by the title of its
 slice set, the first line `# Slice set: <title>`, not by the file name. Past
 items matched to a feature, `--match <name>:<id>,<id>`, use the same name, word
-for word; another name stops the tool with "no feature has that name".
+for word; another name stops the tool with "no feature has that name". Spaces
+before or after a name or an id do not count.
 
 ### Diagram 3: how the dates are worked out
 

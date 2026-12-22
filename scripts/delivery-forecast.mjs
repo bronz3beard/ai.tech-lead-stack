@@ -635,14 +635,17 @@ export function parseArgs(argv) {
         throw new Error('--weekly needs whole numbers, such as 4,6,5,7,3');
       opts.weekly = value.split(',').map(Number);
     } else if (flag === '--scope') {
-      const [, name, low, high] = /^(.+):(\d+)-(\d+)$/.exec(value) ?? [];
-      if (!name?.trim())
+      // Spaces around the name do not count: "a" and "a " are one feature.
+      const [, given, low, high] = /^(.+):(\d+)-(\d+)$/.exec(value) ?? [];
+      const name = given?.trim();
+      if (!name)
         throw new Error('--scope needs name:low-high, such as login:8-12');
       opts.features.push({ name, low: Number(low), high: Number(high) });
     } else if (flag === '--match') {
-      const [, name, list = ''] = /^(.+):([^:]+)$/.exec(value) ?? [];
-      const ids = list.split(',');
-      if (!name?.trim() || ids.includes(''))
+      const [, given, list = ''] = /^(.+):([^:]+)$/.exec(value) ?? [];
+      const name = given?.trim();
+      const ids = list.split(',').map((id) => id.trim());
+      if (!name || ids.includes(''))
         throw new Error('--match needs name:id,id, such as login:A-1,A-7');
       if (opts.matches.some((match) => match.name === name))
         throw new Error(`--match ${name} is given twice`);
@@ -700,7 +703,7 @@ function fromSliceSet({ file, growth = GROWTH }) {
   } catch {
     throw new Error(`cannot read the slice-set file: ${name}`);
   }
-  const title = SET_TITLE.exec(text.split(/\r?\n/)[0])?.[1];
+  const title = SET_TITLE.exec(text.split(/\r?\n/)[0])?.[1].trim();
   if (!title)
     throw new Error(
       `${name} is not a slice-set: it must start with "# Slice set: "`
