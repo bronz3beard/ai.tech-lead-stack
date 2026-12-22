@@ -171,17 +171,59 @@ export function estimatePrice(modelId: string): PriceEstimate | NoEstimate {
   return { reason: 'no-size-word' };
 }
 
+/** Why a model has no estimate, in plain words. */
+const NO_ESTIMATE_WHY: Record<NoEstimate['reason'], string> = {
+  'no-size-word': 'its name has no size word such as "mini", "pro" or "ultra"',
+  router:
+    'it is a router that picks a model itself, so its price changes from call to call',
+  variant:
+    'it is a "fast", "batch" or "priority" variant, which is not sold at the price of the listed model',
+};
+
+/** One model a cost limit cannot be kept for, as the local runner describes it. */
+export interface UnpricedRole {
+  id: string;
+  /** For example "the planner" or "a spare model". */
+  job: string;
+  /** The setting behind it, by name only: "chosen by MODEL_PLANNER". */
+  chosenBy: string;
+  reason: NoEstimate['reason'];
+  /** Models with a listed price that can be used instead. */
+  instead: string[];
+  sameKey: boolean;
+}
+
+/** The lines a refused cost limit adds: why, who, and what to do instead. */
+export function costLimitHelp(models: UnpricedRole[]): string {
+  const lines = models.flatMap((m) => [
+    `Why: ${m.id} has no listed price and no similar listed model to estimate one from: ${NO_ESTIMATE_WHY[m.reason]}.`,
+    `Who: ${m.id} is ${m.job} of this run, ${m.chosenBy}.`,
+    m.instead.length
+      ? `Instead: use a model with a listed price on ${m.sameKey ? 'the same key' : 'your other keys'}: ${m.instead.join(', ')}.`
+      : 'Instead: no other model with a listed price is on the keys you have set up.',
+  ]);
+  const last =
+    'Or run without a cost limit (--max-cost-usd on the command, budget.maxCostUsd in the reflexion_loop tool, a maxCostUsd answer on resume), or limit tokens instead (--max-tokens on the command, budget.maxTotalTokens in the tool).';
+  return [...lines, last].join('\n');
+}
+
 /**
  * A cost limit can only be kept when every model has a price. Throws, before
- * any model is called, when a limit is set and `unpriced` names a model.
+ * any model is called, when a limit is set and the runner names a model with
+ * none. The local runner adds why, who and what to do instead.
  */
 export function assertCostLimitUsable(
   maxCostUsd: number | undefined,
-  unpriced: string[] = []
+  runner: { unpricedRoleModels?(): string[]; costLimitHelp?(): string }
 ): void {
+  const unpriced = runner.unpricedRoleModels?.() ?? [];
   if (!maxCostUsd || unpriced.length === 0) return;
+  const first = `The cost limit cannot be kept: no price is known for ${unpriced.join(', ')}.`;
+  const help = runner.costLimitHelp?.();
   throw new Error(
-    `The cost limit cannot be kept: no price is known for ${unpriced.join(', ')}. Remove the cost limit, or use models that have a price.`
+    help
+      ? `${first}\n${help}`
+      : `${first} Remove the cost limit, or use models that have a price.`
   );
 }
 

@@ -1,4 +1,9 @@
-import { estimatePrice, PRICE_PER_MTOK, priceFor } from '../pricing';
+import {
+  costLimitHelp,
+  estimatePrice,
+  PRICE_PER_MTOK,
+  priceFor,
+} from '../pricing';
 
 describe('estimatePrice', () => {
   it.each([
@@ -33,6 +38,27 @@ describe('estimatePrice', () => {
     ['acme/sonnet-priority', 'variant'],
   ])('%s has no estimate: %s', (id, reason) => {
     expect(estimatePrice(id)).toEqual({ reason });
+  });
+
+  it('explains a router and a variant, and says when no other model is set up', () => {
+    const who = { job: 'the critic', chosenBy: 'the default', instead: [] };
+    const text = costLimitHelp([
+      { ...who, id: 'openrouter/auto', reason: 'router', sameKey: false },
+      { ...who, id: 'x/pro-fast', reason: 'variant', sameKey: true },
+    ]);
+
+    expect(text).toContain(
+      'Why: openrouter/auto has no listed price and no similar listed model to estimate one from: it is a router that picks a model itself, so its price changes from call to call.'
+    );
+    expect(text).toContain(
+      'estimate one from: it is a "fast", "batch" or "priority" variant, which is not sold at the price of the listed model.'
+    );
+    expect(text).toContain(
+      'Who: x/pro-fast is the critic of this run, the default.'
+    );
+    expect(text).toContain(
+      'Instead: no other model with a listed price is on the keys you have set up.'
+    );
   });
 
   it('leaves the web price lookup (priceFor) as it was', () => {

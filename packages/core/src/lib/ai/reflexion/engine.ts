@@ -64,6 +64,8 @@ export interface ReflexionRunner {
   wasDegraded(): boolean;
   /** The role models with no known price; a cost limit cannot be kept for them. */
   unpricedRoleModels?(): string[];
+  /** Local runner only: why, who and what to do instead, for those models. */
+  costLimitHelp?(): string;
   escalatePlanner?(newModelId: string): void;
   /**
    * Local runner only: the model the planner would really move to when asked
@@ -226,7 +228,7 @@ export async function runReflexion(
   onStep?: (e: StepEvent) => void,
   existingState?: ReflexionStateV2
 ): Promise<ReflexionResult> {
-  assertCostLimitUsable(cfg.budget?.maxCostUsd, runner.unpricedRoleModels?.());
+  assertCostLimitUsable(cfg.budget?.maxCostUsd, runner);
   const startTime = Date.now();
   const runId = existingState?.runId || cfg.runId || newRunId();
   const mode = cfg.mode ?? 'interview';
@@ -677,7 +679,7 @@ export async function resumeReflexion(
   cfg: ReflexionConfig,
   onStep?: (e: StepEvent) => void
 ): Promise<ReflexionResult> {
-  assertCostLimitUsable(cfg.budget?.maxCostUsd, runner.unpricedRoleModels?.());
+  assertCostLimitUsable(cfg.budget?.maxCostUsd, runner);
   const startTime = Date.now();
   onStep?.({ phase: 'resume', recommendation: answers.directive || 'refine' });
 
@@ -777,7 +779,7 @@ export async function resumeReflexion(
   const asked = LoopParamsPatchSchema.safeParse(patch);
   assertCostLimitUsable(
     asked.success ? asked.data.maxCostUsd : undefined,
-    runner.unpricedRoleModels?.()
+    runner
   );
 
   if (loopAnswers.length > 0) {

@@ -194,7 +194,7 @@ export class ReflexionHandlers {
     try {
       const runner = runnerFromEnv();
       // Checked here too: the run below is not awaited, so its error is not returned.
-      assertCostLimitUsable(budget?.maxCostUsd, runner.unpricedRoleModels?.());
+      assertCostLimitUsable(budget?.maxCostUsd, runner);
       const projectName =
         typeof args.projectName === 'string' ? args.projectName : undefined;
       const stateStore = new FileStateStore('.reflexion-out');
