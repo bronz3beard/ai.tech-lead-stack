@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-21T12:28:04.892Z",
+  "generatedAt": "2026-12-21T12:43:21.573Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -397,7 +397,7 @@
       "consumes": ["review-report"],
       "emits": ["release"],
       "surface": "public",
-      "cost": "~6200 tokens"
+      "cost": "~6450 tokens"
     },
     {
       "name": "product-strategist",

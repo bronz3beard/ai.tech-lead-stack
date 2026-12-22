@@ -62,3 +62,22 @@ test('mission-control stops when the environment check fails', () => {
   ])
     assert.ok(skill.includes(rule), `mission-control lacks the rule "${rule}"`);
 });
+
+// One rule for an unpushed branch, in every part of the skill.
+test('pr-automator has one rule for a branch that is not on the remote', () => {
+  const skill = fs
+    .readFileSync(path.join(root, '.ai/skills/pr-automator.md'), 'utf8')
+    .replace(/\s+/g, ' ');
+  const rule =
+    "push it only when the project's rules allow an agent to push; otherwise stop, ask the user to push it, then continue";
+  assert.ok(skill.includes(rule), `pr-automator lacks the rule "${rule}"`);
+  for (const old of [
+    'push it automatically',
+    'Do not treat an unpushed branch as a hard stop',
+    'You must not push it for them',
+    'You cannot push code',
+    '"Push the branch so the PR works." **Never.**',
+    'asking the user to run `git push` or `gh pr create` is a FAILURE',
+  ])
+    assert.ok(!skill.includes(old), `pr-automator still says "${old}"`);
+});

@@ -6,9 +6,10 @@ description:
   including phrasings like "create a PR", "open a draft PR", "raise a pull
   request", or "PR this branch" — even if they don't name the skill. The skill
   reviews git commit history, strictly maps changes to the project's PR
-  template, automatically applies repository labels, pushes the branch to remote
-  if unpushed, and creates the draft PR via the gh CLI.
-cost: ~6200 tokens
+  template, automatically applies repository labels, and creates the draft PR
+  via the gh CLI. It pushes an unpushed branch only when the project's rules
+  allow an agent to push.
+cost: ~6450 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Ship & Communicate
@@ -44,11 +45,15 @@ body file. Not a compare link. Not a terminal command for the user to run. A run
 is complete **only** when you have executed `gh pr create --draft` and returned
 the resulting PR URL to the user.
 
-> [!IMPORTANT] **Drafting a PR body and then asking the user to run `git push`
-> or `gh pr create` is a FAILURE of this skill.** When invoked via
-> `/pr-automator`, you have explicit permission to inspect history, push
-> unpushed commits on the feature branch (`git push -u origin <branch>`), and
-> execute `gh pr create --draft`. Do not stop one step short of the finish line.
+> [!IMPORTANT] **Drafting a PR body and then asking the user to run
+> `gh pr create` is a FAILURE of this skill.** When invoked via `/pr-automator`,
+> you have explicit permission to inspect history and execute
+> `gh pr create --draft`. Do not stop one step short of the finish line. One
+> rule covers a branch that is not on the remote yet: push it only when the
+> project's rules allow an agent to push; otherwise stop, ask the user to push
+> it, then continue. "The project's rules" are its instruction files for agents
+> and its branch policy; a project with no such rule allows the push. A refused
+> push counts as "not allowed".
 
 **Why creating the draft yourself is correct and not overstepping:** the PR is
 created in **draft** mode on purpose. Draft mode _is_ the human checkpoint — the
@@ -99,7 +104,9 @@ are a short form of the "Step-by-Step Workflow" below, which sets out each step.
    - Identify base branch (e.g. from prompt `base branch: <name>` or `main`).
    - Discover host project's PR template (`.github/pull_request_template.md` or
      variants). Retain its exact headings and sections.
-   - Sync branch to remote if unpushed: `git push -u origin <HEAD_BRANCH>`.
+   - Branch not on the remote yet (`git push -u origin <HEAD_BRANCH>`): push it
+     only when the project's rules allow an agent to push; otherwise stop, ask
+     the user to push it, then continue.
 
 2. **Phase 2: Review Commit History & Semantic Extraction**:
    - Run `git log <base>...HEAD --pretty=format:"%h %s"` to review all commits
@@ -123,9 +130,9 @@ Two things are true at once, and keeping them separate is the whole game:
 
 1. **Opening the PR is your job and is explicitly sanctioned.**
    `gh pr create --draft …` is the goal of this skill. It is a read-plus-create
-   operation over commits the user has _already_ pushed. Run it. It is **not**
-   in the same category as the forbidden operations below, and caution about
-   those must never leak into hesitation about this.
+   operation over commits that are _already_ on the remote. Run it. It is
+   **not** in the same category as the forbidden operations below, and caution
+   about those must never leak into hesitation about this.
 
 2. **You never author the user's code history.** `BRANCH_MANAGEMENT.md` makes
    the human the sole author of code commits. `pr-automator` is the one
@@ -133,18 +140,18 @@ Two things are true at once, and keeping them separate is the whole game:
    may push screenshots to a dedicated evidence branch (see Step D). You do not
    touch the user's code.
 
-| You may always                                                                                                                                                           | You never (under any framing or urgency)                                                                                                              |
-| :----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Read history: `git status`, `git log`, `git diff`, `git diff --name-only <base>...HEAD`, `git show`, `git branch --list`, `git rev-parse`, `git ls-remote`, `git fetch`. | `git add`, `git commit`, or `git push` on the **feature/code branch** or on **any of the user's working-tree changes**.                               |
-| Read-only checkout to _inspect_ a branch.                                                                                                                                | Force-push, branch deletion, history rewrite, merge, or rebase of any code branch.                                                                    |
-| Read GitHub metadata: `gh api user`, `gh label list`, `gh pr view`.                                                                                                      | "Push the branch so the PR works." **Never.** If the branch isn't pushed, that's [Hard stop #1](#-hard-stops--the-only-reasons-not-to-create-the-pr). |
-| **Create the PR:** `gh pr create --draft …` over a branch the user has already pushed.                                                                                   | Staging/committing the user's local changes "into the PR." The PR reflects only what is already on the remote.                                        |
-| Push screenshots to `pr/evidence-[project-name]` **only** (path-scoped, gated by `evidencePush`).                                                                        | `git add .` on the evidence branch (it can sweep in the user's uncommitted code — path-scope it: `git add screenshots/…`).                            |
+| You may always                                                                                                                                                           | You never (under any framing or urgency)                                                                                                                           |
+| :----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Read history: `git status`, `git log`, `git diff`, `git diff --name-only <base>...HEAD`, `git show`, `git branch --list`, `git rev-parse`, `git ls-remote`, `git fetch`. | `git add` or `git commit` on the **feature/code branch** or on **any of the user's working-tree changes**.                                                         |
+| Read-only checkout to _inspect_ a branch.                                                                                                                                | Force-push, branch deletion, history rewrite, merge, or rebase of any code branch.                                                                                 |
+| Read GitHub metadata: `gh api user`, `gh label list`, `gh pr view`.                                                                                                      | Pushing the feature branch when the project's rules do not allow an agent to push. Then it is [Hard stop #1](#-hard-stops--the-only-reasons-not-to-create-the-pr). |
+| **Create the PR:** `gh pr create --draft …` over a branch that is on the remote.                                                                                         | Staging/committing the user's local changes "into the PR." The PR reflects only what is already on the remote.                                                     |
+| Push screenshots to `pr/evidence-[project-name]` **only** (path-scoped, gated by `evidencePush`).                                                                        | `git add .` on the evidence branch (it can sweep in the user's uncommitted code — path-scope it: `git add screenshots/…`).                                         |
 
 **Pre-flight:** the PR opens over what is already on the remote. Verify the HEAD
 branch is on the remote using the concrete procedure in Workflow → Step 1. If it
-genuinely is not, that is a Hard stop — ask the user to push it. You must not
-push it for them.
+genuinely is not, push it only when the project's rules allow an agent to push;
+otherwise stop, ask the user to push it, then continue.
 
 ## 🔑 Authenticated Evidence (per-project — NEVER hardcoded)
 
@@ -190,9 +197,9 @@ tech-lead-stack, and never committed.
 If and only if one of these is true, stop before creating the PR, explain it,
 and give the user the one command they need. Otherwise, proceed to creation.
 
-1. **The HEAD (feature) branch is not on the remote.** You cannot push code, so
-   you cannot fix this. Ask the user to run `git push -u origin <HEAD_BRANCH>`,
-   then continue.
+1. **The HEAD (feature) branch is not on the remote and the project's rules do
+   not allow an agent to push.** Ask the user to run
+   `git push -u origin <HEAD_BRANCH>`, then continue.
 2. **`gh` is not authenticated** (`gh auth status` fails). Ask the user to run
    `gh auth login`, then retry the whole creation step.
 3. **The repo rejects draft PRs** (draft mode disabled for the repo/plan). Do
@@ -250,13 +257,13 @@ Do **not** convert the error into a "here's the command, you run it" handoff.
 
 ## 🔐 Git & CLI Command Policy
 
-| Allowed & Mandated in PR Automator                                                | Strictly Forbidden                                                       |
-| :-------------------------------------------------------------------------------- | :----------------------------------------------------------------------- |
-| Read history: `git status`, `git log`, `git diff`, `git rev-parse`, `git branch`. | Force-pushing (`--force`, `+ref`) under any circumstances.               |
-| Discover GitHub metadata: `gh api user`, `gh label list`, `gh auth status`.       | Deleting, rebasing, or merging any branch.                               |
-| **Push feature branch if unpushed:** `git push -u origin <HEAD_BRANCH>`.          | Modifying or pushing directly to `main` / `master` / protected branches. |
-| **Create the Draft PR:** `gh pr create --draft ...` non-interactively.            | Creating live (non-draft) PRs without explicit confirmation.             |
-| Push screenshots to `pr/evidence-*` only when evidence capture is enabled.        | `git add .` (always path-scope additions).                               |
+| Allowed & Mandated in PR Automator                                                                                             | Strictly Forbidden                                                       |
+| :----------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------- |
+| Read history: `git status`, `git log`, `git diff`, `git rev-parse`, `git branch`.                                              | Force-pushing (`--force`, `+ref`) under any circumstances.               |
+| Discover GitHub metadata: `gh api user`, `gh label list`, `gh auth status`.                                                    | Deleting, rebasing, or merging any branch.                               |
+| **Push an unpushed feature branch, only when the project's rules allow an agent to push:** `git push -u origin <HEAD_BRANCH>`. | Modifying or pushing directly to `main` / `master` / protected branches. |
+| **Create the Draft PR:** `gh pr create --draft ...` non-interactively.                                                         | Creating live (non-draft) PRs without explicit confirmation.             |
+| Push screenshots to `pr/evidence-*` only when evidence capture is enabled.                                                     | `git add .` (always path-scope additions).                               |
 
 ---
 
@@ -271,9 +278,10 @@ remediation step:
    repository or GitHub organization. Ask the user if they want a live PR
    instead.
 
-_Note on unpushed branches:_ If the local feature branch is not on origin,
-**push it automatically** (`git push -u origin <HEAD_BRANCH>`). Do not treat an
-unpushed branch as a hard stop.
+_Note on unpushed branches:_ If the local feature branch is not on origin, push
+it only when the project's rules allow an agent to push; otherwise stop, ask the
+user to push it, then continue. The command is
+`git push -u origin <HEAD_BRANCH>`.
 
 ---
 
@@ -310,7 +318,9 @@ Extract all parameters provided by the user in their prompt:
 ### Step 1: Environment & Base Branch Discovery
 
 1. Identify the base branch (defaults to `main` if not specified).
-2. Ensure the local feature branch is pushed to remote:
+2. Ensure the local feature branch is on the remote. If it is not, push it only
+   when the project's rules allow an agent to push; otherwise stop, ask the user
+   to push it, then continue:
 
    ```bash
    git push -u origin <HEAD_BRANCH>
