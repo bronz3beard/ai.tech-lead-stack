@@ -32,10 +32,6 @@
       "/chat": "until SC-8a: launchers become generated stubs",
       "Chat UI": "until SC-8a: launchers become generated stubs"
     },
-    ".ai/maintainer/workflows/competitive-analysis.md": {
-      "/chat": "until SC-17: a maintainer file, moved unchanged in SC-4b-2",
-      "Chat UI": "until SC-17: a maintainer file, moved unchanged in SC-4b-2"
-    },
     ".agents/workflows/design-requirements-to-architecture.md": {
       "/chat": "until SC-8a: launchers become generated stubs",
       "Chat UI": "until SC-8a: launchers become generated stubs"
@@ -217,11 +213,6 @@
     ".ai/skills/codebase-onboarding-intelligence.md": {
       "/chat": "until SC-5: web-app text leaves the skills",
       "Chat UI": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/maintainer/skills/competitive-analysis.md": {
-      "/chat": "until SC-17: a maintainer file, moved unchanged in SC-4b-2",
-      "Chat UI": "until SC-17: a maintainer file, moved unchanged in SC-4b-2",
-      "e2b": "until SC-17: a maintainer file, moved unchanged in SC-4b-2"
     },
     ".ai/skills/daily-standup.md": {
       "/chat": "until SC-5: web-app text leaves the skills",
