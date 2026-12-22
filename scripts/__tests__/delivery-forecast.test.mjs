@@ -1,11 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
-import {
-  forecast,
-  pace,
-  velocity,
-  weeklyCounts,
-} from '../delivery-forecast.mjs';
+import * as df from '../delivery-forecast.mjs';
+
+const { forecast, pace, report, velocity, weeklyCounts } = df;
 
 const at = (iso) => Date.parse(iso);
 
@@ -122,4 +119,65 @@ describe('forecast: weeks = ceil(units / (rate x pace)), dates in UTC', () => {
   ])
     it(`rejects ${JSON.stringify(input)}`, () =>
       assert.throws(() => dates(input), message));
+});
+
+describe('report: both notices in every output, word for word', () => {
+  const v = velocity([0, 0, 0, 10, 10, 10]);
+  const job = { units: 4, start: '2026-12-21', pacePct: 10 };
+  const full = report({ velocity: v, ...job });
+  const none = report({ velocity: null, ...job });
+
+  it('exports the fixed sentences', () => {
+    for (const [name, text] of [
+      [
+        'PACE_NOTICE',
+        'Pace: {n}%. This is an estimate, not a measurement. Work can be slower in practice.',
+      ],
+      [
+        'FORECAST_NOTICE',
+        'These dates are a forecast from past work. They are a range, not a commitment.',
+      ],
+      ['NO_LATEST', 'no latest date: in the slowest weeks nothing finished'],
+    ])
+      assert.strictEqual(df[name], text);
+    assert.match(df.NO_VELOCITY, /^NO_VELOCITY: /);
+  });
+
+  for (const [name, text] of [
+    ['a forecast', full],
+    ['no amount of work', report({ velocity: v, pacePct: 100 })],
+    ['no velocity', none],
+  ])
+    it(`prints both for ${name}`, () => {
+      const lines = text.split('\n');
+      assert.ok(
+        lines.includes(
+          df.PACE_NOTICE.replace('{n}', /Pace: (\d+)/.exec(text)[1])
+        )
+      );
+      assert.ok(text.endsWith(`\n${df.FORECAST_NOTICE}\n`));
+    });
+
+  it('shows the rates, the pace and the three dates', () => {
+    for (const line of [
+      'Finished items a week, from 6 whole weeks: low 0, typical 5, high 10.',
+      'Pace: 10%. This is an estimate, not a measurement. Work can be slower in practice.',
+      '4 units of work, starting 2026-12-21:',
+      '| Earliest | 4 | 2027-01-18 |',
+      '| Likely | 8 | 2027-02-15 |',
+      `| Latest | - | ${df.NO_LATEST} |`,
+    ])
+      assert.ok(full.split('\n').includes(line), `${line}\n---\n${full}`);
+  });
+
+  it('says NO_VELOCITY and gives no dates under 5 weeks', () => {
+    assert.ok(none.includes(df.NO_VELOCITY) && !none.includes('| Earliest'));
+  });
+
+  it('rejects a bad pace even when there are no dates to work out', () => {
+    assert.throws(
+      () => report({ velocity: null, pacePct: 500 }),
+      /pace must be/
+    );
+  });
 });

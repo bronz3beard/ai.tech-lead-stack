@@ -11,6 +11,13 @@ import { MIN_SAMPLE, percentile, weekStart } from './ai-impact-baseline.mjs';
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 export const PACE_MIN = 10;
 export const PACE_MAX = 150;
+export const PACE_NOTICE =
+  'Pace: {n}%. This is an estimate, not a measurement. Work can be slower in practice.';
+export const FORECAST_NOTICE =
+  'These dates are a forecast from past work. They are a range, not a commitment.';
+export const NO_VELOCITY = `NO_VELOCITY: fewer than ${MIN_SAMPLE} whole weeks of history, so there is no weekly rate and no forecast.`;
+export const NO_LATEST =
+  'no latest date: in the slowest weeks nothing finished';
 ('no latest date: in the slowest weeks nothing finished');
 
 /**
@@ -77,6 +84,13 @@ export function parseDay(text) {
   return ms;
 }
 
+function checkPace(pacePct) {
+  if (!Number.isInteger(pacePct) || pacePct < PACE_MIN || pacePct > PACE_MAX)
+    throw new Error(
+      `pace must be a whole number from ${PACE_MIN} to ${PACE_MAX}: ${pacePct}`
+    );
+}
+
 /**
  * Three dates for `units` of work from `start`: earliest at the high rate,
  * likely at the typical rate, latest at the low rate. A rate of 0 never
@@ -87,10 +101,7 @@ export function forecast({ units, start, velocity: v, pacePct }) {
     throw new Error('no velocity: a forecast needs the three weekly rates');
   if (!Number.isInteger(units) || units < 0)
     throw new Error(`units must be a whole number, 0 or more: ${units}`);
-  if (!Number.isInteger(pacePct) || pacePct < PACE_MIN || pacePct > PACE_MAX)
-    throw new Error(
-      `pace must be a whole number from ${PACE_MIN} to ${PACE_MAX}: ${pacePct}`
-    );
+  checkPace(pacePct);
   const from = parseDay(start);
   const at = (rate) => {
     // Whole numbers only (rates have two decimals), so 18 / 3.6 is exactly 5.
@@ -101,4 +112,30 @@ export function forecast({ units, start, velocity: v, pacePct }) {
     return { weeks, date };
   };
   return { earliest: at(v.high), likely: at(v.typical), latest: at(v.low) };
+}
+
+/** The whole output as markdown. Both notices are in every output. */
+export function report({ velocity: v, pacePct, units, start }) {
+  checkPace(pacePct);
+  const rates = v
+    ? `Finished items a week, from ${v.weeks} whole weeks: low ${v.low}, typical ${v.typical}, high ${v.high}.`
+    : NO_VELOCITY;
+  const lines = ['## Delivery forecast', '', rates, ''];
+  lines.push(PACE_NOTICE.replace('{n}', pacePct), '');
+  if (!v || units === undefined)
+    lines.push('No dates: there is no weekly rate or no amount of work.');
+  else {
+    const dates = forecast({ units, start, velocity: v, pacePct });
+    lines.push(`${units} units of work, starting ${start}:`, '');
+    lines.push('| | Weeks | Date |', '| :-- | --: | :-- |');
+    for (const [name, { weeks, date }] of Object.entries(dates)) {
+      const none =
+        name === 'latest'
+          ? NO_LATEST
+          : `no ${name} date: at this rate nothing finishes`;
+      const title = name[0].toUpperCase() + name.slice(1);
+      lines.push(`| ${title} | ${weeks ?? '-'} | ${date ?? none} |`);
+    }
+  }
+  return [...lines, '', FORECAST_NOTICE, ''].join('\n');
 }
