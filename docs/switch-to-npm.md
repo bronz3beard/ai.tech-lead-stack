@@ -204,12 +204,17 @@ would remove, and `--apply` removes it. Your settings file and RTK are kept.
 ## Run stack tools from a clone
 
 Some skills run a stack tool with `./.ai/rtk-run`, for example
-`./.ai/rtk-run run validate-findings <file>`. Those tools are scripts, and the
-npm package does not include them. So in a project set up with `init`,
-`./.ai/rtk-run` only prints a link to this section and stops with exit code 2.
-The skills, commands and everything else keep working.
+`./.ai/rtk-run run validate-findings <file>`. Those tools are scripts. The npm
+package includes five of them: `ai-impact-baseline`, `check-slice`,
+`check-story`, `delivery-forecast` and `slice-baseline`. In a project set up
+with `init`, `./.ai/rtk-run run <tool>` runs those through
+`npx -y tech-lead-stack@latest tool <tool>`, so the same command works in both
+kinds of install. For every other tool `./.ai/rtk-run` prints a link to this
+section and stops with exit code 2. The skills, commands and everything else
+keep working.
 
-To run the tools, set that project up from a downloaded copy (a clone) instead:
+To run the other tools, set that project up from a downloaded copy (a clone)
+instead:
 
 1. Download it once:
    `git clone https://github.com/bronz3beard/ai.tech-lead-stack.git ~/tech-lead-stack`.

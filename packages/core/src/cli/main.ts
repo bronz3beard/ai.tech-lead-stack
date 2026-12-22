@@ -27,6 +27,9 @@ const USAGE = `Usage: tech-lead-stack [command]
                  kept in your private handover repository. Reads the project
                  repository only and never pushes. "continuity help" lists
                  its commands.
+  tool <name>    Run a script that a skill needs, with the arguments after its
+                 name: ai-impact-baseline, check-slice, check-story,
+                 delivery-forecast or slice-baseline.
   --version      Print the version.
   help           Show this message.`;
 
@@ -69,6 +72,11 @@ switch (command) {
       env: process.env,
       cwd: process.cwd(),
     });
+    break;
+  }
+  case 'tool': {
+    const { runTool } = await import('./tool.js');
+    process.exitCode = runTool({ args });
     break;
   }
   case '--version':
