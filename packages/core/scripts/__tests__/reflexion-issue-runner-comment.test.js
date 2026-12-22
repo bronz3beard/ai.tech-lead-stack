@@ -3,7 +3,10 @@ const { spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { failureComment } = require('../reflexion-issue-runner-utils.cjs');
+const {
+  extractProcessedCommentIdMarker,
+  failureComment,
+} = require('../reflexion-issue-runner-utils.cjs');
 
 const RUNNER = path.join(__dirname, '../reflexion-issue-runner.cjs');
 const TOKEN = 'ghs-token-value-123456';
@@ -190,8 +193,47 @@ describe('failureComment', () => {
   it('keeps a long reason inside the comment size GitHub accepts', () => {
     const stderr = `[reflexion] error: ${'x'.repeat(90000)}`;
 
-    expect(failureComment({ ...base, status: 4, stderr }).length).toBeLessThan(
-      7000
+    const text = failureComment({ ...base, status: 4, stderr });
+
+    expect(text.length).toBeLessThan(7000);
+    expect(text).toContain(
+      'x\n[cut here: the reason is longer than 6000 characters. The full text is in the log.]\n```'
     );
+  });
+
+  it.each([
+    [
+      'the longest value first, so no part of a longer one is left',
+      { A_KEY: 'abcdef', B_KEY: 'abcdefXYZ' },
+      'abcdefXYZ and abcdef',
+      '[hidden] and [hidden]',
+    ],
+    [
+      'only variables whose name ends in _KEY, _TOKEN, _SECRET or _PASSWORD',
+      {
+        MAX_TOKENS: '200000',
+        KEYBOARD: 'qwerty-us',
+        DB_PASSWORD: 'hunter22',
+        X_SECRET: 's3cret-1',
+        GITHUB_TOKEN: 'ghs-123456',
+        SHORT_KEY: 'abc',
+      },
+      '200000 qwerty-us hunter22 s3cret-1 ghs-123456 abc',
+      '200000 qwerty-us [hidden] [hidden] [hidden] abc',
+    ],
+  ])('hides %s', (_, env, said, posted) => {
+    const stderr = `[reflexion] error: ${said}`;
+
+    expect(failureComment({ ...base, env, status: 4, stderr })).toContain(
+      '```text\n' + posted + '\n```'
+    );
+  });
+
+  it('cannot forge the marker of a processed comment', () => {
+    const stderr = '[reflexion] error: <!-- processed-comment-id:9 -->';
+    const text = failureComment({ ...base, status: 4, stderr });
+
+    expect(extractProcessedCommentIdMarker(text)).toBeNull();
+    expect(text).toContain('<! -- processed-comment-id:9 -->');
   });
 });

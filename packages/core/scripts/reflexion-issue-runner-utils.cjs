@@ -123,13 +123,22 @@ function formatRunnerComment(opts) {
   return finalString;
 }
 
-/** Text that is safe to post: the value of every key, token or secret is cut out. */
+/**
+ * Cuts out of `text` each value of 6 characters or more of a variable whose
+ * name ends in _KEY, _TOKEN, _SECRET or _PASSWORD. The longest value goes
+ * first, so a value that starts with another one leaves no part behind.
+ */
 function hideSecrets(text, env) {
   return Object.entries(env)
-    .filter(([name, value]) => /KEY|TOKEN|SECRET|PASSWORD/i.test(name) && value)
-    .filter(([, value]) => value.length >= 6)
-    .reduce((out, [, value]) => out.split(value).join('[hidden]'), text);
+    .filter(([name]) => /_(KEY|TOKEN|SECRET|PASSWORD)$/i.test(name))
+    .map(([, value]) => value || '')
+    .filter((value) => value.length >= 6)
+    .sort((a, b) => b.length - a.length)
+    .reduce((out, value) => out.split(value).join('[hidden]'), text);
 }
+
+const CUT_AT = 6000;
+const CUT_NOTE = `\n[cut here: the reason is longer than ${CUT_AT} characters. The full text is in the log.]`;
 
 const ERROR_MARK = '[reflexion] error:';
 const WHERE_IN_RUNNER = [
@@ -142,7 +151,7 @@ const WHERE_IN_RUNNER = [
  * What the issue comment says when the reflexion command did not finish: the
  * command's own reason and how-to, as in the Actions log, and what to do in
  * this runner. `failure` is { status, stderr, stopReason, maxCostUsd,
- * issueNumber, env, logUrl }. Never holds the value of a key or secret.
+ * issueNumber, env, logUrl }. Secret values are cut out: see hideSecrets.
  */
 function failureComment(failure) {
   const { status, stopReason, maxCostUsd, issueNumber } = failure;
@@ -169,10 +178,12 @@ function failureComment(failure) {
       log,
     ].join('\n\n');
   }
-  const reason = hideSecrets(stderr.slice(at + ERROR_MARK.length), failure.env)
+  // Neither a code fence nor a comment marker of this runner can be forged.
+  const all = hideSecrets(stderr.slice(at + ERROR_MARK.length), failure.env)
     .trim()
     .replace(/```/g, "'''")
-    .slice(0, 6000);
+    .replace(/<!--/g, '<! --');
+  const reason = all.length > CUT_AT ? all.slice(0, CUT_AT) + CUT_NOTE : all;
   const named = /REFLEXION_MAX_COST_USD|MODEL_[A-Z]+/.test(reason);
   return [
     `The reflexion command stopped with an error (exit code ${status}):`,

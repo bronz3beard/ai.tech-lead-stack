@@ -83,9 +83,13 @@ if unset):
   cost limit that cannot be kept (a model with no price), a
   `REFLEXION_MAX_COST_USD` that is not a number above 0, a limit that was
   reached, and any other error of the command. The comment also says where the
-  setting lives in this runner and links the Actions log. It never holds the
-  value of a key, token or secret. If the comment cannot be posted, the run
-  still fails and the reason is in the Actions log.
+  setting lives in this runner and links the Actions log. Before the reason is
+  posted, the runner cuts out of it each value of 6 characters or more of an
+  environment variable whose name ends in `_KEY`, `_TOKEN`, `_SECRET` or
+  `_PASSWORD`. A secret under another name, or a shorter one, is not cut out. A
+  reason longer than 6000 characters is cut there, and the comment says so. If
+  the comment cannot be posted, the run still fails and the reason is in the
+  Actions log.
 - **Cap Reached:** a run stops with a comment when its cost limit is reached,
   and a new run is refused after `10` loop turns on one issue.
 - **Stuck State:** Due to concurrency boundaries per issue, parallel comments on

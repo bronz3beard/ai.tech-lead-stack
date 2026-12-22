@@ -15,7 +15,7 @@
 > - `src/app/*`, `src/components/*` → `apps/dashboard/src/…`
 > - `scripts/{reflexion-loop,reflexion-eval,generate-skill-registry,backfill-actor-type}.ts`
 >   → `packages/core/scripts/`; the issue runner shipped as
->   `packages/core/scripts/reflexion-issue-runner.js`
+>   `packages/core/scripts/reflexion-issue-runner.cjs`
 > - `scripts/{validate-skills.sh,autoeval-check.mjs}` are unchanged at the root
 
 ---
