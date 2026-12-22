@@ -3,10 +3,24 @@
  * @file delivery-forecast.mjs
  * @description The arithmetic of a delivery forecast: how many items a team
  * finishes per week (velocity) and what share of that pace to expect (pace).
- * Pure functions; nothing is read or written here.
+ *
+ * Read-only: it writes nothing. The report goes to stdout as markdown; errors
+ * go to stderr. Too little history prints NO_VELOCITY and exits 0.
+ *
+ * Usage:
+ *   node scripts/delivery-forecast.mjs --weekly <n,n,...> --pace <percent>
+ *     [--units <n> --start <YYYY-MM-DD>]
+ *
+ * --weekly  finished items per whole week, such as 4,6,5,7,3
+ * --pace    share of that speed to expect, 10 to 150; 100 is the same speed
+ * --units   items of work to forecast; --start is never taken from the clock
+ * Exit codes: 0 ok, with or without a velocity · 2 usage.
  */
 
+import { isMain } from './lib/is-main.mjs';
 import { MIN_SAMPLE, percentile, weekStart } from './ai-impact-baseline.mjs';
+
+export const EXIT_USAGE = 2;
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 export const PACE_MIN = 10;
@@ -139,3 +153,44 @@ export function report({ velocity: v, pacePct, units, start }) {
   }
   return [...lines, '', FORECAST_NOTICE, ''].join('\n');
 }
+
+export function parseArgs(argv) {
+  const opts = {};
+  const whole = (flag, value) => {
+    if (!/^\d+$/.test(value))
+      throw new Error(`${flag} needs a whole number, 0 or more`);
+    return Number(value);
+  };
+  for (let i = 0; i < argv.length; i += 2) {
+    const [flag, value = ''] = [argv[i], argv[i + 1]];
+    if (flag === '--weekly') {
+      if (!/^\d+(,\d+)*$/.test(value))
+        throw new Error('--weekly needs whole numbers, such as 4,6,5,7,3');
+      opts.weekly = value.split(',').map(Number);
+    } else if (flag === '--units') opts.units = whole(flag, value);
+    else if (flag === '--pace') opts.pacePct = whole(flag, value);
+    else if (flag === '--start') opts.start = value;
+    else throw new Error(`unknown argument: ${flag}`);
+  }
+  if (!opts.weekly)
+    throw new Error('give the finished items per week: --weekly');
+  if (opts.pacePct === undefined)
+    throw new Error('--pace is required: a percent, 100 for the same speed');
+  if ((opts.units === undefined) !== (opts.start === undefined))
+    throw new Error('--units and --start go together');
+  return opts;
+}
+
+export function main(argv) {
+  try {
+    const { weekly, ...opts } = parseArgs(argv);
+    process.stdout.write(report({ velocity: velocity(weekly), ...opts }));
+    return 0;
+  } catch (err) {
+    const help = 'See the header of scripts/delivery-forecast.mjs for flags.';
+    process.stderr.write(`${err.message}\n${help}\n`);
+    return EXIT_USAGE;
+  }
+}
+
+if (isMain(import.meta.url)) process.exit(main(process.argv.slice(2)));

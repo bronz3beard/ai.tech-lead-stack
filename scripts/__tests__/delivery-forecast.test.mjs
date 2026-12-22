@@ -1,5 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import * as df from '../delivery-forecast.mjs';
 
 const { forecast, pace, report, velocity, weeklyCounts } = df;
@@ -179,5 +182,54 @@ describe('report: both notices in every output, word for word', () => {
       () => report({ velocity: null, pacePct: 500 }),
       /pace must be/
     );
+  });
+});
+
+describe('command line', () => {
+  const script = fileURLToPath(
+    new URL('../delivery-forecast.mjs', import.meta.url)
+  );
+  const run = (args) =>
+    spawnSync(process.execPath, [script, ...args.split(' ').filter(Boolean)], {
+      encoding: 'utf8',
+    });
+  const W = '--weekly 4,6,5,7,3 --pace 100';
+
+  it('prints the rates and the dates for pasted weekly numbers', () => {
+    const { status, stdout } = run(`${W} --units 12 --start 2026-12-21`);
+    assert.strictEqual(status, 0);
+    assert.match(stdout, /from 5 whole weeks: low 3.6, typical 5, high 6.4\./);
+    assert.match(stdout, /\| Latest \| 4 \| 2027-01-18 \|/);
+  });
+
+  it('exits 0 with NO_VELOCITY under 5 weeks, and with no --units', () => {
+    const few = run('--weekly 4,6,5,7 --pace 100');
+    assert.strictEqual(few.status, 0);
+    assert.ok(few.stdout.includes(df.NO_VELOCITY));
+    assert.match(run(W).stdout, /^No dates: /m);
+  });
+
+  for (const [args, message] of [
+    ['--nope', 'unknown argument: --nope'],
+    ['', 'give the finished items per week: --weekly'],
+    ['--weekly 4,x,5', '--weekly needs whole numbers'],
+    ['--weekly 4,6,5,7,3', '--pace is required'],
+    ['--weekly 4,6,5,7,3 --pace 9', 'pace must be a whole number from 10'],
+    [`${W} --units -1`, '--units needs a whole number, 0 or more'],
+    [`${W} --units 12`, '--units and --start go together'],
+    [`${W} --start 2026-12-21`, '--units and --start go together'],
+    [`${W} --units 12 --start today`, 'not a date (YYYY-MM-DD): today'],
+  ])
+    it(`exits 2 for "${args}"`, () => {
+      const { status, stdout, stderr } = run(args);
+      assert.deepStrictEqual([status, stdout], [df.EXIT_USAGE, '']);
+      assert.ok(stderr.includes(message), stderr);
+    });
+
+  it('is a stack tool', () => {
+    const pkg = new URL('../../package.json', import.meta.url);
+    const { tools } = JSON.parse(fs.readFileSync(pkg, 'utf8')).rtk;
+    const command = 'node scripts/delivery-forecast.mjs';
+    assert.strictEqual(tools['delivery-forecast'], command);
   });
 });
