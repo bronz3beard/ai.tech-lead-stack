@@ -1,6 +1,6 @@
 /**
  * The producers eval-harness joins (plan E2e): the four audits' latest
- * `findings.json` under `.ai/output/<skill>/<YYYY-MM-DD>/`, parsed only with
+ * `findings.json` under `.tls/output/<skill>/<YYYY-MM-DD>/`, parsed only with
  * the shared `findingsFileSchema`. A missing file is `not-run` with the
  * command to run; a file that does not parse is `invalid` and its findings are
  * not used. Async reads only; no model, network or child process.
@@ -14,6 +14,7 @@ import {
   type AuditFinding,
   findingsFileSchema,
 } from '../findings/audit-finding-schema';
+import { TLS_OUTPUT } from '../tls-output';
 
 export interface SourceStatus {
   id: string;
@@ -75,7 +76,7 @@ export async function readFindingsSources(root: string): Promise<{
   for (const { id, command } of FINDINGS_SOURCES) {
     const file = await latestDated({
       root,
-      dir: `.ai/output/${id}`,
+      dir: `${TLS_OUTPUT}/${id}`,
       name: 'findings.json',
     });
     const text = file ? await readIfPresent(root, file) : null;

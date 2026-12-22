@@ -7,7 +7,7 @@
  * output cannot fit `--max-bytes`. `inventory` and `run` print the discovered stack on stderr;
  * `inventory` prints; `run` writes
  * `graph.json` and `report.md` under the target's
- * `.ai/output/eval-harness/<date>/`; `summary` prints the latest ranked gaps and
+ * `.tls/output/eval-harness/<date>/`; `summary` prints the latest ranked gaps and
  * `show <touchpointId>` one touchpoint's subgraph, both byte-capped (LR4);
  * full mode only: `pass-prompt <touchpointId>` writes one model-pass prompt,
  * `pass-wrap <touchpointId>` wraps the model's raw answer, and `merge` validates the answers and rewrites `report.md` (LR5). No model,
