@@ -83,6 +83,25 @@ it('says that a stop you asked for is a stop, not an error', async () => {
   assert.doesNotMatch(run.stderr, /\[reflexion\] error:/);
 });
 
+// Earlier sessions spent $4 of the run's $3 limit: the resume makes no call, and
+// says so in place of scores and a verdict that would say nothing new. The models
+// point at a closed port, so a call by mistake fails and is never a real one.
+it('says the limit was reached before this resume, in place of the scores', async () => {
+  const out = await mkdtemp(path.join(TMP, 'spent-'));
+  const question = { id: 'q', target: 'plan', ref: '## A', question: '?', why: '!' };
+  const state = { ...STATE, params: { passThreshold: 8, maxRevisions: 3, maxStructuralRepairs: 1, maxCostUsd: 3 },
+    usage: { ...STATE.usage, allSessions: { totalTokens: 0, costUsd: 4 } },
+    interview: { runId: 'r', revision: 0, recommendation: 'refine-plan', questions: [question] } };
+  await writeFile(path.join(out, 'state.json'), JSON.stringify(state));
+  await writeFile(path.join(out, 'answers.yaml'), 'runId: "r"\ndecisions:\n  - id: "q"\n    answer: "x"\n');
+  const models = { MODEL_PLANNER: 'claude-opus-4-6', MODEL_AUDITOR: 'claude-sonnet-4-6', MODEL_ADJUDICATOR: 'claude-sonnet-4-6' };
+  const env = { ANTHROPIC_API_KEY: KEY, ANTHROPIC_BASE_URL: 'http://127.0.0.1:9', ...models };
+  const run = await command({ env, args: ['--resume', out, '--answers', path.join(out, 'answers.yaml')] });
+  assert.strictEqual(run.status, 3, run.stderr);
+  assert.ok(run.stdout.includes('This run has already spent $4.00 of its $3.00 limit, over all sessions. Pass a higher --max-cost-usd to go on.'), run.stdout);
+  assert.doesNotMatch(run.stdout, /Scores per revision|Final score|ADJUDICATOR VERDICT|Budget exceeded/);
+});
+
 // The settings files are the toolbox's own, wherever the command is started.
 // A project the toolbox is linked into looks like a toolbox folder, and a
 // plain project once fell back to three folders up: neither .env is read.

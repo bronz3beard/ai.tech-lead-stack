@@ -8,7 +8,11 @@ import {
   unknownCostNote,
   estimatedCostNote,
 } from '../../lib/ai/reflexion/pricing.js';
-import { limitFlag, toolBudget } from '../../lib/ai/reflexion/limits.js';
+import {
+  limitFlag,
+  limitReachedText,
+  toolBudget,
+} from '../../lib/ai/reflexion/limits.js';
 import { runnerFromEnv } from '../../lib/ai/reflexion/providers-env.js';
 import { AnswersSchema } from '../../lib/ai/reflexion/schema.js';
 import { FileStateStore } from '../../lib/ai/reflexion/state-store.js';
@@ -88,6 +92,10 @@ export class ReflexionHandlers {
 
       const finalPass =
         result.stopReason === 'passed' || result.stopReason === 'user-approve';
+      // A session that stopped before its first call has no verdict of its own.
+      const verdict = result.limitReachedBefore
+        ? limitReachedText(result.limitReachedBefore, 'tool')
+        : `Verdict: ${result.verdict}`;
 
       return {
         content: [
@@ -95,7 +103,7 @@ export class ReflexionHandlers {
             type: 'text',
             text:
               `Run ID: ${result.runId}\n` +
-              `Verdict: ${result.verdict}\n` +
+              `${verdict}\n` +
               (result.interview?.questions.length
                 ? '\nQuestions waiting:\n' +
                   JSON.stringify(result.interview.questions, null, 2) +

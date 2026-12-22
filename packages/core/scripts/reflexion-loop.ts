@@ -26,7 +26,11 @@ import {
   estimatedCostNote,
   unknownCostNote,
 } from '../src/lib/ai/reflexion/pricing';
-import { limitFlag, wholeFlag } from '../src/lib/ai/reflexion/limits';
+import {
+  limitFlag,
+  limitReachedText,
+  wholeFlag,
+} from '../src/lib/ai/reflexion/limits';
 import { runnerFromEnv } from '../src/lib/ai/reflexion/providers-env';
 import { Answers, ReflexionStateV2 } from '../src/lib/ai/reflexion/schema';
 import { FileStateStore } from '../src/lib/ai/reflexion/state-store';
@@ -411,18 +415,27 @@ async function main(): Promise<number> {
     );
     console.log('-'.repeat(56));
   }
-  console.log(`Scores per revision : ${JSON.stringify(result.scores)}`);
-  console.log(
-    `Final score         : ${result.finalScore}/10  passed=${result.finalPassed}`
-  );
+  // A session that stopped before its first call has no scores or verdict of
+  // its own: say what stopped it instead.
+  const before = result.limitReachedBefore;
+  if (before) {
+    console.log(limitReachedText(before, 'command'));
+  } else {
+    console.log(`Scores per revision : ${JSON.stringify(result.scores)}`);
+    console.log(
+      `Final score         : ${result.finalScore}/10  passed=${result.finalPassed}`
+    );
+  }
   console.log(`Revisions used      : ${result.revisionsUsed}/${maxRevisions}`);
   const costNote = unknownCostNote(result.usage);
   if (costNote) console.log(costNote);
   const estimateNote = estimatedCostNote(result.usage);
   if (estimateNote) console.log(estimateNote);
   console.log('-'.repeat(56));
-  console.log('ADJUDICATOR VERDICT:\n' + result.verdict);
-  console.log('-'.repeat(56));
+  if (!before) {
+    console.log('ADJUDICATOR VERDICT:\n' + result.verdict);
+    console.log('-'.repeat(56));
+  }
   console.log(`Artifacts written to: ${path.resolve(outDir)}`);
   console.log(
     `  plan.md · critique.json${result.scores.length >= 2 ? ' · diminishing-returns.svg' : ''}${exitCode === 2 ? ' · interview.md' : ''}${exitCode === 0 ? ' · ide-prompt.md' : ''}`

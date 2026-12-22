@@ -4,7 +4,11 @@ import { Telemetry } from '../telemetry';
 import { KiService } from '../../lib/ki/ki-service';
 import { AlignmentService } from '../../lib/skills/alignment-service';
 import { runnerFromEnv } from '../../lib/ai/reflexion/providers-env';
-import { runReflexion, type StepEvent } from '../../lib/ai/reflexion/engine';
+import {
+  resumeReflexion,
+  runReflexion,
+  type StepEvent,
+} from '../../lib/ai/reflexion/engine';
 import { mcpEventClient } from '../event-client';
 import { FileStateStore } from '../../lib/ai/reflexion/state-store';
 import type { ReflexionStateV2 } from '../../lib/ai/reflexion/schema';
@@ -167,6 +171,27 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
       'answers must be an object such as { "decisions": [{ "id": "q1", "answer": "yes" }] } or { "directive": "approve" }.'
     );
     expect(load).not.toHaveBeenCalled();
+  });
+
+  it('reflexion_resume says the limit was reached before it, in place of the verdict', async () => {
+    jest
+      .spyOn(FileStateStore.prototype, 'load')
+      .mockResolvedValueOnce({ revision: 0, params: {} } as ReflexionStateV2);
+    (resumeReflexion as jest.Mock).mockResolvedValueOnce({
+      runId: 'r',
+      verdict: 'Budget exceeded during section refinement',
+      stopReason: 'budget-exceeded',
+      limitReachedBefore: { kind: 'tokens', spent: 5000, limit: 3000 },
+    });
+
+    const res = await newHandlers().handleReflexionResume({
+      runId: 'r',
+      answers: { decisions: [{ id: 'q', answer: 'x' }] },
+    });
+
+    expect(res.content[0].text).toBe(
+      'Run ID: r\nThis run has already used 5,000 tokens of its 3,000-token limit, over all sessions. The reflexion_resume tool takes no limit: to go on, resume the run with the reflexion command and a higher --max-tokens, or start a new run.\n'
+    );
   });
 
   it('reflexion_status says the cost is unknown for a run with unpriced models', async () => {
