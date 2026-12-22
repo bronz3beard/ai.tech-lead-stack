@@ -48,7 +48,8 @@
     "**CRITICAL: This workflow is strictly READ-ONLY. The agent is forbidden from updating or altering code in any way.**": "aristotle: names one editor's tools; the skill's Maieutic Contract forbids every write in words that fit any surface",
     "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)": "Argument of the call that loads the skill: every generated launcher passes actorType \"USER\" (launcher-stubs.test.ts checks each deploy- and scale-phase launcher)",
     "**Determine Runtime Mode**: Read-only chat (`/chat`) → run Research + Plan and deliver Implement as a verifiable blueprint + handoff. IDE/MCP agent → execute and verify the Implement phase in the sandbox.": "SC-5a: feature-orchestrator holds this step with the web app chat named \"Read-only surface (no write or shell tools)\"; nothing else changed",
-    "[!NOTE] **This is the developer path.** Running here (IDE + MCP) means the agent may go on to **change code** from the reviewed plan, and the run is **sent to the dashboard's events API**, but only when the dashboard URL and an agent token are set. The website/chat version is read-only and only ever returns a plan + an IDE prompt — it never edits code.": "SC-5a: reflexion-loop holds this note with \"website/chat\" written \"website\"; nothing else changed"
+    "[!NOTE] **This is the developer path.** Running here (IDE + MCP) means the agent may go on to **change code** from the reviewed plan, and the run is **sent to the dashboard's events API**, but only when the dashboard URL and an agent token are set. The website/chat version is read-only and only ever returns a plan + an IDE prompt — it never edits code.": "SC-5a and SC-5b: reflexion-loop holds this note with \"website/chat\" written \"website\" and \"sent to the dashboard's events API\" written \"recorded as events\"; nothing else changed",
+    "**Run the orchestration**: Follow the skill to drive the feature through Research (chain `feature-design-assistant`; add `ui-spec-generator` / `design-system-review` when designs are provided) → Plan (chain `vertical-slice-decomposer` for user-facing work, else `planning-expert`) → Implement & Verify (chain `code-review-checklist`, `clean-code`, `security-audit` and `accessibility-auditor` when the slice changes UI; remediate via `regression-bug-fix`). Acquire each specialist skill via `get_skill(s)` so every phase emits a trace for the dashboard tracker.": "SC-5b: feature-orchestrator holds this step without \"for the dashboard tracker\"; nothing else changed"
   },
   "generated": [
     "accessibility-audit",
@@ -109,7 +110,8 @@
     "hr-jd-drafter",
     "hr-pipeline-translator",
     "dev-team-local",
-    "reflexion-loop-local"
+    "reflexion-loop-local",
+    "solutioning-facilitator"
   ],
   "launchers": {
     "accessibility-audit": {
@@ -1393,6 +1395,10 @@
     },
     "reflexion-loop-local": {
       "skill": ".ai/skills/reflexion-loop-local.md",
+      "lines": []
+    },
+    "solutioning-facilitator": {
+      "skill": ".ai/skills/solutioning-facilitator.md",
       "lines": []
     }
   },

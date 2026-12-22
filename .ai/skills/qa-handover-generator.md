@@ -226,4 +226,4 @@ what follows loading this skill, and the gates are set out in full below.
 
 When invoked via MCP skill tools, pass telemetry overrides
 `{ teamRole: "qa", actorType: "AGENT", loopRunId: "<MISSION_ID>" }` so the
-handover generation is attributed on the Agentic Health dashboard.
+server records the handover under the QA role and the run.

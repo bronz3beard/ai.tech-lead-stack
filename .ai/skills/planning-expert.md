@@ -94,9 +94,9 @@ Continue
 <!-- -->
 
 > [!CAUTION] **RUNTIME MODE (DETERMINE FIRST — NON-NEGOTIABLE)** This is **one
-> skill**, identical across a read-only surface, the IDE/MCP agent, and the e2b
-> feature-discovery sandbox. It adapts; it is never forked per environment.
-> State the mode once, then proceed — never fake the boundary.
+> skill**, identical on a read-only surface and in the IDE/MCP agent. It adapts;
+> it is never forked per environment. State the mode once, then proceed — never
+> fake the boundary.
 >
 > - **Read-only surface (no write or shell tools):** write/exec tools are
 >   forbidden; only `get_skill`, `list_skills`, `read_file` exist. Produce the
@@ -107,13 +107,12 @@ Continue
 >   the live `git diff` check (below) as part of the handoff. Never claim a file
 >   was changed or a PR was created here. **This update does NOT block the chat
 >   workflow — the pause is a conversational hand-off, not an execution.**
-> - **IDE / MCP agent + e2b sandbox (feature-discovery / `feature-orchestrator`
->   implement phase):** write/exec exist. Run the read-only discovery and the
->   **live `git diff` enforcement** yourself; the PR boundary is a real stage
->   gate — hand off to `pr-automator` for the draft PR and wait for the user's
->   branch before resuming. When invoked under `feature-orchestrator`, the
->   boundary is a Phase-3 checkpoint; the orchestrator must not auto-advance
->   past it.
+> - **IDE / MCP agent (including the `feature-orchestrator` implement phase):**
+>   write/exec exist. Run the read-only discovery and the **live `git diff`
+>   enforcement** yourself; the PR boundary is a real stage gate — hand off to
+>   `pr-automator` for the draft PR and wait for the user's branch before
+>   resuming. When invoked under `feature-orchestrator`, the boundary is a
+>   Phase-3 checkpoint; the orchestrator must not auto-advance past it.
 
 ## Run order
 
@@ -266,8 +265,8 @@ backend-first, and state those assumptions back.)
   split instead. A batch boundary MUST land on a deployable seam — never split
   one task across two batches.
 - **Enforce against reality, not the estimate (execution contexts only):** in
-  the IDE/MCP agent or e2b sandbox, before opening each new task re-run the same
-  diff `pr-automator` uses, with mechanical files excluded, and compare to the
+  the IDE/MCP agent, before opening each new task re-run the same diff
+  `pr-automator` uses, with mechanical files excluded, and compare to the
   ceiling:
 
   ```bash

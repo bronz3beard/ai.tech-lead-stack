@@ -95,7 +95,7 @@ skill: the sections below set out each step.
    Implement & Verify (chain `code-review-checklist`, `clean-code`,
    `security-audit` and `accessibility-auditor` when the slice changes UI;
    remediate via `regression-bug-fix`). Acquire each specialist skill via
-   `get_skill(s)` so every phase emits a trace for the dashboard tracker.
+   `get_skill(s)` so every phase emits a trace.
 
 3. **Finale**: Once all tools finish, provide an EXHAUSTIVE final report —
    per-phase outcomes, the slice list with verification commands, and the next
@@ -159,9 +159,9 @@ skill: the sections below set out each step.
 ## 📡 Telemetry (Phase visibility — do not skip)
 
 Each phase is driven by acquiring its specialist skill via `get_skill(s)`, so
-every phase emits a `skill:<name>` trace. This is what lights up the dashboard's
-**Research → Plan → Implement** tracker. Skipping skill acquisition both breaks
-governance AND blanks the phase metrics.
+every phase emits a `skill:<name>` trace. This is what records the **Research →
+Plan → Implement** phases. Skipping skill acquisition both breaks governance AND
+blanks the phase metrics.
 
 ## ⚖️ Anti-Rationalization (MANDATORY)
 

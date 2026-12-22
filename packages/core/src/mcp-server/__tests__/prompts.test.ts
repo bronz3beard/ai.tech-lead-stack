@@ -195,3 +195,20 @@ describe('PromptHandlers (skills as MCP prompts)', () => {
     }
   );
 });
+
+describe("the toolbox's own prompt list", () => {
+  it('offers solutioning-facilitator as a command', async () => {
+    const repoRoot = path.resolve(__dirname, '../../../../..');
+    const fsService = {
+      getRepoRoot: () => repoRoot,
+    } as unknown as FileSystemService;
+    const skills = new SkillHandlers(
+      fsService,
+      {} as unknown as Telemetry,
+      {} as KiService
+    );
+    const prompts = new PromptHandlers(skills, jest.fn());
+    const names = (await prompts.listPrompts()).prompts.map((p) => p.name);
+    expect(names).toContain('solutioning-facilitator');
+  });
+});

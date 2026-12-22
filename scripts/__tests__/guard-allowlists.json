@@ -9,29 +9,8 @@
     ".ai/pm-skills/pm-newsletter-generator.md": {
       "dashboard": "permanent: \"Dashboard Overhaul\" is an example of a product theme, not the web app"
     },
-    ".ai/skills/dev-team-orchestrator.md": {
-      "dashboard": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/skills/feature-orchestrator.md": {
-      "dashboard": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/skills/planning-expert-quick.md": {
-      "e2b": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/skills/planning-expert.md": {
-      "e2b": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/skills/qa-handover-generator.md": {
-      "dashboard": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/skills/reflexion-loop.md": {
-      "dashboard": "until SC-5: web-app text leaves the skills"
-    },
     ".ai/skills/security-audit.md": {
       "curl": "permanent: names `curl | bash` as a threat to look for"
-    },
-    ".ai/skills/solutioning-facilitator.md": {
-      "Agent Chat": "until SC-5: web-app text leaves the skills"
     },
     ".ai/skills/weekly-leadership-report.md": {
       "/api/": "permanent: names the `src/app/api/` folder of the user's project"

@@ -5,6 +5,7 @@ exports[`Workflow Posture read-only workflows snapshots the read-only set to a c
   "aristotle",
   "ask",
   "project-status",
+  "solutioning-facilitator",
 ]
 `;
 

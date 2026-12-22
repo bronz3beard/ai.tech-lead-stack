@@ -340,8 +340,7 @@ records it. Instruct agents to pass telemetry overrides to correctly tag team
 role actions:
 
 Pass `{ teamRole: "<ROLE>", loopRunId: "<MISSION_ID>", actorType: "AGENT" }`
-when invoking skills to ensure the activity is correctly attributed on the
-Agentic Health dashboard.
+when invoking skills so the server records each action under its role and run.
 
 ### Hooks (Ownership Gates)
 

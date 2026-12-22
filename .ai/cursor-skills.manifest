@@ -83,6 +83,7 @@ workflow-roadmap-delivery-forecast|.agents/workflows/roadmap-delivery-forecast.m
 workflow-security-audit|.agents/workflows/security-audit.md
 workflow-show-it-deep|.agents/workflows/show-it-deep.md
 workflow-show-it|.agents/workflows/show-it.md
+workflow-solutioning-facilitator|.agents/workflows/solutioning-facilitator.md
 workflow-standup-daily-summary|.agents/workflows/standup-daily-summary.md
 workflow-strategy-target-evaluation|.agents/workflows/strategy-target-evaluation.md
 workflow-style-logic-exporter|.agents/workflows/style-logic-exporter.md

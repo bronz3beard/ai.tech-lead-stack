@@ -2,7 +2,7 @@
 
 [← Back to the README](../README.md)
 
-There are 59 workflows available across three domains. `--ide claude-code`
+There are 60 workflows available across three domains. `--ide claude-code`
 installs all three by default (narrow it with `--domains`). The Cursor and
 Continue adapters still cover `.agents/workflows/` only, so for those clients
 the `pm-` and `hr-` suites must be copy-pasted or registered manually.
@@ -54,6 +54,7 @@ description in its frontmatter; the generator rewrites the rest, and
 | **security-audit**                      | Security Audit                                                                              |
 | **show-it**                             | Explain the codebase visually with diagrams, terminal mocks, and static visuals.            |
 | **show-it-deep**                        | Interactive, explorable diagrams via archify (installed separately). IDE only.              |
+| **solutioning-facilitator**             | Live, multi-role solutioning session on a user story, with a running decision ledger.       |
 | **standup-daily-summary**               | Daily Standup Report                                                                        |
 | **strategy-target-evaluation**          | Product Strategy Audit                                                                      |
 | **style-logic-exporter**                | Export Tailwind v3.4 design tokens to Figma                                                 |
@@ -66,9 +67,8 @@ description in its frontmatter; the generator rewrites the rest, and
 
 Story, slicing, planning and build form one chain. Each step hands the next one
 a typed artefact, and the generated skill graph (`.ai/skills.graph.json`)
-records who emits and who consumes each type. The story step is the skill
-`solutioning-facilitator`, which has no workflow of its own; the diagram names
-the workflow for every other step.
+records who emits and who consumes each type. The story step is the workflow
+`solutioning-facilitator`; the diagram names the workflow for every other step.
 
 ```mermaid
 flowchart LR
