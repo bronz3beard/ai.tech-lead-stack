@@ -65,6 +65,7 @@ import { fromGit, fromGitHub, typeOf, workingDays } from './slice-baseline.mjs';
 import {
   MAX_WEEKS,
   MIN_WEEKS_TO_SIMULATE,
+  checkSeed,
   isCounts,
   simulate,
 } from './forecast/simulate.mjs';
@@ -111,6 +112,9 @@ export const GROWTH = 1.5;
 // Our choice: under this many matched items the output says "too few to rely
 // on" and gives no durations.
 export const MIN_MATCHED = 9;
+// Our choice: no feature is more than this many items. A larger number is a
+// typing mistake, and the simulation would only answer "later than 10 years".
+export const MAX_SCOPE = 10000;
 export const MATCH_NOTE =
   'Which past items are similar is a judgment of the person or agent who chose them.';
 // Our choice: --history reads one year of merged changes.
@@ -297,12 +301,20 @@ function dateLines({ weekly, features, start, seed }) {
 }
 
 function checkFeatures(features) {
+  const names = new Set();
   for (const { name, low, high } of features) {
     const whole = Number.isInteger(low) && Number.isInteger(high);
-    if (!name || !whole || low < 0 || low > high)
+    if (!name?.trim() || !whole || low < 0 || low > high)
       throw new Error(
         `scope "${name}" must be whole numbers with 0 <= low <= high`
       );
+    if (high > MAX_SCOPE)
+      throw new Error(
+        `scope "${name}" is above the limit of ${MAX_SCOPE} items`
+      );
+    if (names.has(name))
+      throw new Error(`the feature "${name}" is given twice`);
+    names.add(name);
   }
 }
 
@@ -356,7 +368,10 @@ function paceLines({ reason, label, work, then, now }) {
 /** One line per feature about the past items that were matched to it. */
 export function matchLines({ matches, items }) {
   if (!matches.length) return [];
-  const byId = new Map(items.map((item) => [item.id, item]));
+  // An item without an id cannot be matched.
+  const byId = new Map(
+    items.filter((item) => item.id).map((item) => [item.id, item])
+  );
   const lines = matches.map(({ name, ids }) => {
     const found = ids.map((id, i) => {
       if (ids.indexOf(id) !== i)
@@ -460,8 +475,9 @@ export function baselineOf({ items, weekly, firstWeek, work, cutoff }) {
   const lastDay = firstWeek + weekly.length * WEEK_MS - DAY_MS;
   const cutoffWeekOf = (day) => {
     if (day === undefined) return undefined;
-    const week = Math.floor((parseDay(day) - firstWeek) / WEEK_MS);
-    if (week < 0 || week > weekly.length)
+    const at = parseDay(day);
+    const week = Math.floor((at - firstWeek) / WEEK_MS);
+    if (at < firstWeek || at > lastDay)
       throw new Error(
         `--cutoff is outside the history: ${dayText(firstWeek)} to ${dayText(lastDay)}`
       );
@@ -501,28 +517,50 @@ const TEXT_FLAGS = {
   '--cutoff': 'cutoff',
 };
 
+// Every flag takes one value: the next argument, which is never a flag.
+const VALUE_FLAGS = [
+  ...REPEATED,
+  ...Object.keys(TEXT_FLAGS),
+  '--weekly',
+  '--growth',
+  '--seed',
+  '--done-column',
+  '--baseline-work',
+];
+
 export function parseArgs(argv) {
   const opts = { features: [], matches: [] };
   for (let i = 0; i < argv.length; i += 2) {
     const [flag, value = ''] = [argv[i], argv[i + 1]];
     if (!REPEATED.includes(flag) && argv.indexOf(flag) !== i)
       throw new Error(`given twice: ${flag}`);
+    if (VALUE_FLAGS.includes(flag) && (!value || value.startsWith('--')))
+      throw new Error(`${flag} needs a value`);
     if (flag === '--weekly') {
       if (!/^\d+(,\d+)*$/.test(value))
         throw new Error('--weekly needs whole numbers, such as 4,6,5,7,3');
       opts.weekly = value.split(',').map(Number);
     } else if (flag === '--scope') {
       const [, name, low, high] = /^(.+):(\d+)-(\d+)$/.exec(value) ?? [];
-      if (!name)
+      if (!name?.trim())
         throw new Error('--scope needs name:low-high, such as login:8-12');
       opts.features.push({ name, low: Number(low), high: Number(high) });
     } else if (flag === '--match') {
-      const [, name, ids] = /^(.+):([^:]+)$/.exec(value) ?? [];
-      if (!name)
+      const [, name, list = ''] = /^(.+):([^:]+)$/.exec(value) ?? [];
+      const ids = list.split(',');
+      if (!name?.trim() || ids.includes(''))
         throw new Error('--match needs name:id,id, such as login:A-1,A-7');
-      opts.matches.push({ name, ids: ids.split(',') });
-    } else if (flag === '--slice-set') opts.features.push({ sliceSet: value });
-    else if (flag === '--growth') {
+      if (opts.matches.some((match) => match.name === name))
+        throw new Error(`--match ${name} is given twice`);
+      opts.matches.push({ name, ids });
+    } else if (flag === '--slice-set') {
+      const file = path.resolve(value);
+      if (opts.features.some((feature) => feature.sliceSet === file))
+        throw new Error(
+          `the slice-set file ${path.basename(file)} is given twice`
+        );
+      opts.features.push({ sliceSet: file });
+    } else if (flag === '--growth') {
       opts.growth = Number(value);
       if (!/^\d(\.\d+)?$/.test(value) || opts.growth < 1 || opts.growth > 2)
         throw new Error('--growth needs a number from 1 to 2');
@@ -530,10 +568,13 @@ export function parseArgs(argv) {
       if (!/^\d+$/.test(value))
         throw new Error('--seed needs a whole number, 0 or more');
       opts.seed = Number(value);
+      checkSeed(opts.seed);
     } else if (TEXT_FLAGS[flag]) opts[TEXT_FLAGS[flag]] = value;
     else if (flag === '--done-column') opts.doneColumn = value;
-    else if (flag === '--baseline-work') opts.work = value;
-    else throw new Error(`unknown argument: ${flag}`);
+    else if (flag === '--baseline-work') {
+      opts.work = value.trim();
+      if (!opts.work) throw new Error('--baseline-work needs a name');
+    } else throw new Error(`unknown argument: ${flag}`);
   }
   const sources = ['weekly', 'items', 'history'].filter((name) => opts[name]);
   if (!sources.length)
@@ -650,6 +691,14 @@ export function main(argv) {
         ? fromSliceSet({ file: feature.sliceSet, growth })
         : feature
     );
+    checkFeatures(features);
+    const names = features.map((feature) => feature.name);
+    const stray = opts.matches.find(({ name }) => !names.includes(name));
+    // Before any scope is known a match may be reported for any name.
+    if (names.length && stray)
+      throw new Error(
+        `--match ${stray.name}: no feature has that name (${names.join(', ')})`
+      );
     const history = historyFor({ weekly, ...opts });
     process.stdout.write(report({ ...history, features, start, seed }));
     return 0;

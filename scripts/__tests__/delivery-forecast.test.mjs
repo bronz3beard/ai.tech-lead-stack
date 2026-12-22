@@ -251,7 +251,7 @@ describe('report: the fixed sentences, word for word', () => {
   });
 
   it('says so when the work runs past the limit of weeks', () => {
-    const huge = [{ name: 'login', low: 10 ** 9, high: 10 ** 9 }];
+    const huge = [{ name: 'login', low: df.MAX_SCOPE, high: df.MAX_SCOPE }];
     const late = `later than ${MAX_WEEKS} weeks`;
     has(text(THIN, huge), `| login | ${late} | ${late} | ${late} |`);
     has(text(STEADY, huge), `| All features | ${late} | ${late} | ${late} |`);
@@ -271,8 +271,18 @@ describe('report: the fixed sentences, word for word', () => {
       { name: 'x', low: 5, high: 4 },
       { name: 'x', low: 1.5, high: 4 },
       { name: '', low: 1, high: 4 },
+      { name: '  ', low: 1, high: 4 },
     ])
       assert.throws(() => text(STEADY, [bad]), /scope .* low <= high/);
+    const over = { name: 'x', low: 1, high: df.MAX_SCOPE + 1 };
+    assert.throws(
+      () => text(STEADY, [over]),
+      /scope "x" is above the limit of 10000 items/
+    );
+    assert.throws(
+      () => text(STEADY, [login, { ...login }]),
+      /the feature "login" is given twice/
+    );
   });
 });
 
@@ -871,4 +881,99 @@ describe('command line: merged history of a repository', () => {
       assert.deepStrictEqual([status, stdout], [df.EXIT_USAGE, '']);
       assert.ok(stderr.includes(message), stderr);
     });
+});
+
+describe('command line: every argument is checked before anything runs', () => {
+  const script = fileURLToPath(
+    new URL('../delivery-forecast.mjs', import.meta.url)
+  );
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'delivery-forecast-args-'));
+  after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const items = path.join(dir, 'items.csv');
+  // 20 whole weeks from Monday 2026-06-01, 2 items a week; one has no id.
+  const rows = Array.from({ length: 40 }, (_, n) => {
+    const done = new Date(Date.UTC(2026, 5, 2 + 7 * Math.floor(n / 2)));
+    return `${n ? `A-${n}` : ''},feat: item ${n},${done.toISOString().slice(0, 10)},ana`;
+  });
+  fs.writeFileSync(items, ['id,title,done,assignees', ...rows].join('\n'));
+  const set = path.join(dir, 'login.md');
+  fs.writeFileSync(set, '# Slice set: login\n\n# Slice 1\n');
+  const run = (args) =>
+    spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
+  const W = ['--weekly', '4,6,5,7,3'];
+  const base = ['--items', items, '--as-of', '2026-10-19'];
+  const scoped = [...base, '--start', '2026-10-19', '--scope', 'login:1-2'];
+
+  for (const [name, args, message] of [
+    ['a flag in place of a value', [...W, '--items'], '--items needs a value'],
+    [
+      'a flag that eats the next flag',
+      [...base, '--baseline-work', '--cutoff', '2026-08-03'],
+      '--baseline-work needs a value',
+    ],
+    ['an empty value', [...W, '--start', ''], '--start needs a value'],
+    [
+      'a baseline name of spaces',
+      [...base, '--baseline-work', '  '],
+      '--baseline-work needs a name',
+    ],
+    ['a seed with no scope', [...W, '--seed', '99999999999'], 'seed must be'],
+    [
+      'a match that ends in a comma',
+      [...base, '--match', 'login:A-1,'],
+      '--match needs name:id,id',
+    ],
+    [
+      'a match name given twice',
+      [...base, '--match', 'login:A-1', '--match', 'login:A-2'],
+      '--match login is given twice',
+    ],
+    [
+      'a match that is not a feature',
+      [...scoped, '--match', 'billing:A-1'],
+      '--match billing: no feature has that name (login)',
+    ],
+    [
+      'a scope name of spaces',
+      [...W, '--start', '2026-10-19', '--scope', ' :1-2'],
+      '--scope needs name:low-high',
+    ],
+    [
+      'a feature given twice',
+      [...scoped, '--scope', 'login:3-4'],
+      'the feature "login" is given twice',
+    ],
+    [
+      'a slice-set file given twice',
+      [...W, '--start', '2026-10-19', '--slice-set', set, '--slice-set', set],
+      'the slice-set file login.md is given twice',
+    ],
+    [
+      'a scope above the limit',
+      [...W, '--start', '2026-10-19', '--scope', 'login:1-10001'],
+      'scope "login" is above the limit of 10000 items',
+    ],
+    [
+      'a cutoff on the day after the history',
+      [...base, '--cutoff', '2026-10-19'],
+      '--cutoff is outside the history: 2026-06-01 to 2026-10-18',
+    ],
+  ])
+    it(`exits 2 for ${name}`, () => {
+      const { status, stdout, stderr } = run(args);
+      assert.deepStrictEqual([status, stdout], [df.EXIT_USAGE, ''], stderr);
+      assert.ok(stderr.includes(message), stderr);
+    });
+
+  it('matches no item that has no id', () => {
+    const { status, stderr } = run([...base, '--match', 'login:,A-1']);
+    assert.strictEqual(status, df.EXIT_USAGE);
+    assert.ok(stderr.includes('--match needs name:id,id'), stderr);
+  });
+
+  it('reports a match before any scope is known', () => {
+    const { status, stdout } = run([...base, '--match', 'login:A-1,A-2']);
+    assert.strictEqual(status, 0);
+    assert.match(stdout, /^- login: based on 2 similar completed items/m);
+  });
 });
