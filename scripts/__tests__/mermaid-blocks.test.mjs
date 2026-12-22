@@ -24,10 +24,10 @@ function markdownFiles(dir = root) {
 }
 
 // An opening fence: what is before it (indent, also of a list, and `>` of a
-// quote), its marks, and `mermaid` with or without more after it.
-const OPEN = /^((?:[ \t]*>)*[ \t]*)(`{3,}|~{3,})[ \t]*mermaid(?:[ \t].*)?$/;
+// quote), its marks, and `mermaid` in any case, with or without more after it.
+const OPEN = /^((?:[ \t]*>)*[ \t]*)(`{3,}|~{3,})[ \t]*mermaid(?:[ \t].*)?$/i;
 // Any row that looks like one: the blocks found must be as many.
-const LOOSE = /^[ \t>]*(?:`{3,}|~{3,})[ \t]*mermaid\b/gm;
+const LOOSE = /^[ \t>]*(?:`{3,}|~{3,})[ \t]*mermaid\b/gim;
 
 const rowsOf = (text) => text.replace(/\r\n?/g, '\n').split('\n');
 
@@ -126,6 +126,15 @@ describe('mermaid blocks', () => {
       { line: 10, source: 'flowchart LR\nC["two  spaces"]' },
     ]);
     assert.strictEqual(looseCount(text), 3);
+  });
+
+  it('finds a fence whatever the case of its language name', () => {
+    const text = ['```Mermaid', 'flowchart TD', '```', '~~~MERMAID', '~~~'];
+    assert.deepStrictEqual(mermaidBlocks(text.join('\n')), [
+      { line: 1, source: 'flowchart TD' },
+      { line: 4, source: '' },
+    ]);
+    assert.strictEqual(looseCount(text.join('\n')), 2);
   });
 
   it('tells a diagram that parses from one that does not', async () => {
