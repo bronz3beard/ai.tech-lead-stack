@@ -8,7 +8,7 @@ description:
   reviews git commit history, strictly maps changes to the project's PR
   template, automatically applies repository labels, pushes the branch to remote
   if unpushed, and creates the draft PR via the gh CLI.
-cost: ~6650 tokens
+cost: ~6150 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Ship & Communicate
@@ -81,6 +81,39 @@ in which handing over the command is acceptable.
 > **Methodology Alignment**: This skill adheres to the four core pillars:
 > **G-Stack Ethos**, **MinimumCD**, **Agent Skills**, and **Modern Web
 > Guidance**.
+
+## Arguments
+
+- runCodeReview: "`<boolean>`" Set to `true` if the user provided flags like
+  `--code-review` or explicitly asked for a code review in their command.
+  Defaults to `false`.
+
+## Run order
+
+The whole run in short, in order, once this skill is loaded. Its three phases
+are a short form of the "Step-by-Step Workflow" below, which sets out each step.
+
+1. **Phase 1: Environment & Template Discovery**:
+   - Identify base branch (e.g. from prompt `base branch: <name>` or `main`).
+   - Discover host project's PR template (`.github/pull_request_template.md` or
+     variants). Retain its exact headings and sections.
+   - Sync branch to remote if unpushed: `git push -u origin <HEAD_BRANCH>`.
+
+2. **Phase 2: Review Commit History & Semantic Extraction**:
+   - Run `git log <base>...HEAD --pretty=format:"%h %s"` to review all commits
+     on the branch.
+   - Formulate semantic change lists (`- add:`, `- update:`, `- fix:`,
+     `- refactor:`, `- delete:`) matching the real commit work.
+
+3. **Phase 3: Populate Template, Match Labels, & Create Draft PR**:
+   - Map user-provided inputs (`section` / `module`, `sprint`, testing / release
+     readiness status) into template fields.
+   - If user requests no evidence, activate the **Evidence Skip Fast-Path**
+     immediately.
+   - Match available repository labels (`gh label list`) based on branch,
+     commits, and diff.
+   - Execute `gh pr create --draft` non-interactively with `--body-file` and
+     return the resulting PR URL to the user.
 
 ## 🔐 Git Command Policy — what you run, and the one line you never cross
 

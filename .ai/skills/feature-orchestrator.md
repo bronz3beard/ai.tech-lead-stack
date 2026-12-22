@@ -8,7 +8,7 @@ description: >
   implementation blueprint in read-only chat, and executes + verifies the
   implement phase in an IDE/MCP agent. Use from the feature-discovery chat to
   drive a change end-to-end in the sandbox app.
-cost: ~2050 tokens
+cost: ~2450 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Orchestrators
@@ -77,6 +77,28 @@ verifies the implement phase in an IDE/MCP agent.
 >   Execute Phase 3 in the sandbox and capture hard verification evidence.
 > - **Never fake the boundary:** do not claim files were changed in chat. State
 >   the mode you are in once, then proceed.
+
+## Run order
+
+The whole run in short, in order, once this skill is loaded. "The skill" is this
+skill: the sections below set out each step.
+
+1. **Determine Runtime Mode**: Read-only chat (`/chat`) → run Research + Plan
+   and deliver Implement as a verifiable blueprint + handoff. IDE/MCP agent →
+   execute and verify the Implement phase in the sandbox.
+
+2. **Run the orchestration**: Follow the skill to drive the feature through
+   Research (chain `feature-design-assistant`; add `ui-spec-generator` /
+   `design-system-review` when designs are provided) → Plan (chain
+   `vertical-slice-decomposer` for user-facing work, else `planning-expert`) →
+   Implement & Verify (chain `code-review-checklist`, `clean-code`,
+   `security-audit` and `accessibility-auditor` when the slice changes UI;
+   remediate via `regression-bug-fix`). Acquire each specialist skill via
+   `get_skill(s)` so every phase emits a trace for the dashboard tracker.
+
+3. **Finale**: Once all tools finish, provide an EXHAUSTIVE final report —
+   per-phase outcomes, the slice list with verification commands, and the next
+   action. Do NOT exit without a text finale report.
 
 ## Phase 0: Skill Acquisition & Discovery (MANDATORY)
 
