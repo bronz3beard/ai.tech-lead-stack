@@ -160,13 +160,20 @@ export function parseHandOver({ text: content, format, doneColumn = 'done' }) {
       throw fail('no done date; the hand-over holds finished items only');
     const done = date('done', doneKey);
     const started = text(record.started) ? date('started', 'started') : null;
-    if (started > done) throw fail('started is after done');
+    if (started !== null && started > done) throw fail('started is after done');
+    // A JSON id may be a number or null; anything else that is not text would
+    // be "[object Object]".
+    const idType = record.id === null ? 'undefined' : typeof record.id;
+    if (!['string', 'number', 'undefined'].includes(idType))
+      throw fail('id is not text');
     const id = text(record.id);
     if (id && ids.has(id)) throw fail(`id "${id}" is used twice`);
     ids.add(id);
-    const assignees = Array.isArray(record.assignees)
-      ? record.assignees
-      : text(record.assignees).split(';');
+    const named = record.assignees ?? '';
+    const list = Array.isArray(named) ? named : [named];
+    if (list.some((name) => typeof name !== 'string'))
+      throw fail('assignees are not text');
+    const assignees = Array.isArray(named) ? named : named.split(';');
     const title = record.title ?? '';
     if (typeof title !== 'string') throw fail('title is not text');
     return {

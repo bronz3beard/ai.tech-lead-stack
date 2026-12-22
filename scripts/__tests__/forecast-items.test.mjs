@@ -14,6 +14,11 @@ const json = (value, more) =>
 const day = (text) => Date.parse(`${text}T00:00:00Z`);
 
 describe('parseHandOver: the hand-over of finished items', () => {
+  it('takes a JSON id that is a number as its text, and null as none', () => {
+    assert.strictEqual(json([{ id: 12, done: '2026-10-05' }])[0].id, '12');
+    assert.strictEqual(json([{ id: null, done: '2026-10-05' }])[0].id, '');
+  });
+
   it('opens a quote only at the start of a field', () => {
     const [item] = csv('title,done\n"","2026-10-05"\r\n');
     assert.deepStrictEqual([item.title, item.done], ['', day('2026-10-05')]);
@@ -218,6 +223,21 @@ describe('parseHandOver: the hand-over of finished items', () => {
       'a JSON title that is not text',
       () => json([{ title: { name: 'x' }, done: '2026-10-05' }]),
       /^Error: row 1: title is not text$/,
+    ],
+    [
+      'a JSON id that is not text or a number',
+      () => json([{ id: { key: 'A-1' }, done: '2026-10-05' }]),
+      /^Error: row 1: id is not text$/,
+    ],
+    [
+      'JSON assignees that are not text',
+      () => json([{ assignees: [{ name: 'ana' }], done: '2026-10-05' }]),
+      /^Error: row 1: assignees are not text$/,
+    ],
+    [
+      'JSON assignees that are neither a list nor text',
+      () => json([{ assignees: 7, done: '2026-10-05' }]),
+      /^Error: row 1: assignees are not text$/,
     ],
     [
       'JSON that is not a list',
