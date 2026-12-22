@@ -41,6 +41,43 @@ describe('tech-lead-stack tool <name>', () => {
     assert.ok(!run.stdout.includes('PASS'), run.stdout);
   });
 
+  it('never runs a script of the project that installed it from npm', () => {
+    // From npm, two folders above the package is the user's project.
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-tool-npm-'));
+    const pkg = path.join(dir, 'node_modules/tech-lead-stack');
+    for (const file of ['cli/tool.ts', 'install/rtk-run.mjs'].concat([
+      'install/version.mjs',
+      'install/copies.mjs',
+    ])) {
+      fs.mkdirSync(path.dirname(path.join(pkg, 'src', file)), {
+        recursive: true,
+      });
+      fs.copyFileSync(
+        path.join(root, 'packages/core/src', file),
+        path.join(pkg, 'src', file)
+      );
+    }
+    const manifest = { name: 'tech-lead-stack', version: '9.9.9' };
+    fs.writeFileSync(path.join(pkg, 'package.json'), JSON.stringify(manifest));
+    fs.mkdirSync(path.join(dir, 'scripts'));
+    fs.writeFileSync(
+      path.join(dir, 'scripts/check-story.mjs'),
+      "console.log('the project script ran');\n"
+    );
+    const entry = path.join(dir, 'run.mts');
+    fs.writeFileSync(
+      entry,
+      `import { runTool } from ${JSON.stringify(path.join(pkg, 'src/cli/tool.ts'))};\n` +
+        "process.exitCode = await runTool({ args: ['check-story'] });\n"
+    );
+    const run = spawnSync(tsx, [entry], { encoding: 'utf8' });
+    fs.rmSync(dir, { recursive: true });
+    assert.deepStrictEqual(
+      [run.status, run.stdout, run.stderr],
+      [2, '', 'This install has no scripts/check-story.mjs.\n']
+    );
+  });
+
   it('names the tools when the name is missing or not shipped', () => {
     for (const args of [['tool'], ['tool', 'visual-verifier']]) {
       const run = cli(args);

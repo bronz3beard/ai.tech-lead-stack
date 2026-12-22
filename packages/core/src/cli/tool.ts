@@ -12,15 +12,16 @@ import { packageRoot } from '../install/version.mjs';
 
 /**
  * `scripts/<file>` of this package and nowhere else. From npm the scripts
- * are in the package root. In a clone the package is `packages/core`, and the
- * scripts are in the repository root, two folders up. No other folder is
- * looked at, so a file of that name above the package is never run.
+ * are in the package root, and two folders up is the user's project. In a
+ * clone the package is `packages/core`, and the scripts are in the repository
+ * root, two folders up; only then is that folder looked at.
  */
 async function findScript(file: string): Promise<string | null> {
   const root = await packageRoot();
-  const candidates = [root, path.resolve(root, '../..')].map((dir) =>
-    path.join(dir, 'scripts', file)
-  );
+  const parent = path.basename(path.dirname(root));
+  const clone = parent === 'packages' && path.basename(root) === 'core';
+  const folders = clone ? [root, path.resolve(root, '../..')] : [root];
+  const candidates = folders.map((dir) => path.join(dir, 'scripts', file));
   return candidates.find((candidate) => existsSync(candidate)) ?? null;
 }
 
