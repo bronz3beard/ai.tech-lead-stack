@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-21T15:00:51.699Z",
+  "generatedAt": "2026-12-21T15:06:47.522Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -177,7 +177,7 @@
       "fetchName": "dev-team-orchestrator",
       "skill": "dev-team-orchestrator",
       "cost": "~4100 tokens",
-      "costTokens": 4106,
+      "costTokens": 4179,
       "domain": "eng",
       "domainKey": "eng",
       "description": "[DEV-TEAM · FULL · MCP] The flagship orchestration workflow for an agentic dev team",
@@ -211,7 +211,7 @@
       "fetchName": "dev-team-sub-max",
       "skill": "dev-team-sub-max",
       "cost": "~5450 tokens",
-      "costTokens": 5484,
+      "costTokens": 5556,
       "domain": "eng",
       "domainKey": "eng",
       "description": "[DEV-TEAM · SUB-MAX · NO API KEYS · CROSS-MODEL VERIFY] Subscription-tier ($100/mo) dev team orchestrator workflow (up to 2 lanes, reflexion-loop-sub-max, cross-model verify, visual fidelity gate)",

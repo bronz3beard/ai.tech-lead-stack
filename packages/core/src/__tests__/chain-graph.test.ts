@@ -60,6 +60,13 @@ function flow(type: string) {
   return found && { emittedBy: found.emittedBy, consumedBy: found.consumedBy };
 }
 
+const FORECAST = 'roadmap-delivery-forecast';
+const XL_OFFER =
+  `**Roadmap offer (XL only):** when the task names a roadmap or several ` +
+  `features, offer \`${FORECAST}\` before planning, when \`list_skills\` ` +
+  `shows it. It is an offer, never a requirement: carry on when the user ` +
+  `declines or the skill is not listed.`;
+
 describe('chain graph', () => {
   it('solutioning-facilitator: emits the story as a spec', () => {
     expect(node('solutioning-facilitator').emits).toEqual(['spec']);
@@ -85,6 +92,22 @@ describe('chain graph', () => {
       expect(targets).not.toContain(SLICER);
     });
   });
+
+  describe.each(['dev-team-orchestrator', 'dev-team-sub-max'])(
+    '%s:',
+    (name) => {
+      it('offers the roadmap forecast at XL, and never requires it', () => {
+        const to = (type: string) =>
+          graph.edges
+            .filter((e) => e.from === name && e.type === type)
+            .map((e) => e.to);
+        expect(to('suggests')).toContain(FORECAST);
+        expect(to('requires')).not.toContain(FORECAST);
+        const text = fs.readFileSync(skillFile(name), 'utf-8');
+        expect(text.replace(/\s+/g, ' ')).toContain(XL_OFFER);
+      });
+    }
+  );
 
   describe.each(BUILDERS)('%s:', (name) => {
     it('consumes a plan and emits a diff', () => {

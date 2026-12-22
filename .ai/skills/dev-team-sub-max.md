@@ -33,6 +33,7 @@ suggests:
     dev-team-sub-pro,
     reflexion-loop-sub-max,
     reflexion-loop,
+    roadmap-delivery-forecast,
     visual-verifier,
     retro,
   ]
@@ -247,6 +248,11 @@ code policy.)_
 > `tier-policy.ts`). XL requires a Tech-Lead confirmation gate in
 > `.dev-team/inbox.md` stating expected turn cost (~60 turns across lanes)
 > before worktree creation.
+
+**Roadmap offer (XL only):** when the task names a roadmap or several features,
+offer `roadmap-delivery-forecast` before planning, when `list_skills` shows it.
+It is an offer, never a requirement: carry on when the user declines or the
+skill is not listed.
 
 **Approved plan reuse:** A plan is approved when the task names its file and
 that run's state says so: `.loop-out/<runId>/state.json` `status` is `PASSED` or

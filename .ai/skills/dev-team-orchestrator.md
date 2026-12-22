@@ -30,6 +30,7 @@ suggests:
     dev-team-sub-pro,
     feature-design-assistant,
     planning-expert,
+    roadmap-delivery-forecast,
     security-audit,
     vertical-slice-decomposer,
     visual-verifier,
@@ -177,6 +178,11 @@ Total score → size → crew preset:
 | M    | 4–5   | Planner + Developer + Reviewer                | 1–2            | plan gate + review gate              |
 | L    | 6–8   | PM-analyst + Planner + Dev ×N + Reviewer + QA | 2–3            | reflexion-hardened plan recommended  |
 | XL   | 9–10  | Full L crew                                   | 3+             | `reflexion-loop` plan gate mandatory |
+
+**Roadmap offer (XL only):** when the task names a roadmap or several features,
+offer `roadmap-delivery-forecast` before planning, when `list_skills` shows it.
+It is an offer, never a requirement: carry on when the user declines or the
+skill is not listed.
 
 **Approved plan reuse:** A plan is approved when the task names its file and
 that run's state says so: `.loop-out/<runId>/state.json` `status` is `PASSED` or
