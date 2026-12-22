@@ -275,10 +275,8 @@ describe('chain contract', () => {
     });
 
     it('delivers one slice-set, rendered from the template and checked', () => {
-      for (const term of ['vertical-slice-template', 'check-slice']) {
+      for (const term of ['vertical-slice-template', 'check-slice'])
         expect(skill()).toContain(term);
-        expect(readWorkflow('vertical-slice')).toContain(term);
-      }
       expect(skill()).toContain('slice-set not checked');
     });
 
@@ -317,10 +315,12 @@ describe('chain contract', () => {
       expect(readSkill(name).body).toMatch(/carr(y|ies|ied) forward/i);
     });
 
-    it('workflow hands plan.md forward to the build step', () => {
-      const text = readWorkflow(name);
-      expect(text).toMatch(/hand `[^`]*plan\.md` forward to the build step/);
-      expect(text).not.toContain(SLICER);
+    // The launcher is generated and holds no steps; its skill hands off.
+    it('skill hands plan.md forward to the build step', () => {
+      expect(readSkill(name).body).toMatch(
+        /hand `[^`]*plan\.md` forward to the build step/
+      );
+      expect(readWorkflow(name)).not.toContain(SLICER);
     });
   });
 
