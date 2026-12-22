@@ -95,6 +95,13 @@ export const UsageSnapshotSchema = z.object({
       })
     )
     .optional(),
+  /**
+   * What all sessions of the run spent so far, this one included. Saved only
+   * while a cost or token limit is in force; the limit is checked against it.
+   */
+  allSessions: z
+    .object({ totalTokens: z.number(), costUsd: z.number() })
+    .optional(),
   perPhase: z.array(
     z.object({ phase: z.string(), tokens: z.number(), costUsd: z.number() })
   ),

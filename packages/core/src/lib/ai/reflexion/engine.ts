@@ -190,12 +190,44 @@ export type StepEvent =
   | { phase: 'resume'; recommendation: string }
   | { phase: 'escalate'; from: string; to: string };
 
-function checkBudget(runner: ReflexionRunner, cfg: ReflexionConfig): boolean {
-  if (!cfg.budget) return true;
+/**
+ * What the sessions of a run before this one spent. A runner counts one
+ * session only, so this is kept per runner and read once, from the saved
+ * state. A state saved before this was recorded has none: the count is 0.
+ */
+const earlierSpending = new WeakMap<
+  ReflexionRunner,
+  { totalTokens: number; costUsd: number }
+>();
+function noteEarlierSpending(
+  runner: ReflexionRunner,
+  saved?: ReflexionStateV2
+) {
+  if (earlierSpending.has(runner)) return;
+  const all = saved?.usage?.allSessions ?? { totalTokens: 0, costUsd: 0 };
+  earlierSpending.set(runner, all);
+}
+
+/** What the whole run spent so far; none when no cost or token limit is in force. */
+function runSpending(runner: ReflexionRunner, cfg: ReflexionConfig) {
+  if (!cfg.budget?.maxCostUsd && !cfg.budget?.maxTotalTokens) return undefined;
+  const earlier = earlierSpending.get(runner);
   const usage = runner.getUsage();
-  if (cfg.budget.maxTotalTokens && usage.tokens > cfg.budget.maxTotalTokens)
+  return {
+    totalTokens: (earlier?.totalTokens ?? 0) + usage.tokens,
+    costUsd: (earlier?.costUsd ?? 0) + usage.costUsd,
+  };
+}
+
+function checkBudget(runner: ReflexionRunner, cfg: ReflexionConfig): boolean {
+  const spent = runSpending(runner, cfg);
+  if (!spent || !cfg.budget) return true;
+  if (
+    cfg.budget.maxTotalTokens &&
+    spent.totalTokens > cfg.budget.maxTotalTokens
+  )
     return false;
-  if (cfg.budget.maxCostUsd && usage.costUsd > cfg.budget.maxCostUsd)
+  if (cfg.budget.maxCostUsd && spent.costUsd > cfg.budget.maxCostUsd)
     return false;
   return true;
 }
@@ -263,6 +295,7 @@ export async function runReflexion(
   existingState?: ReflexionStateV2
 ): Promise<ReflexionResult> {
   carryLimits(cfg, existingState?.params);
+  noteEarlierSpending(runner, existingState);
   assertCostLimitUsable(cfg.budget, runner);
   const startTime = Date.now();
   const runId = existingState?.runId || cfg.runId || newRunId();
@@ -734,6 +767,7 @@ export async function resumeReflexion(
   // an answer may lower these, never pass them.
   const passed = { ...cfg.budget };
   carryLimits(cfg, state.params);
+  noteEarlierSpending(runner, state);
   assertCostLimitUsable(cfg.budget, runner);
   const startTime = Date.now();
   onStep?.({ phase: 'resume', recommendation: answers.directive || 'refine' });

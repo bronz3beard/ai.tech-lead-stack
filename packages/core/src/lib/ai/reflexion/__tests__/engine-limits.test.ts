@@ -287,3 +287,42 @@ describe('a limit set when the run starts', () => {
     });
   });
 });
+
+describe('spending is counted across all sessions of a run', () => {
+  // Session 1 spent $2.50 and 2500 tokens. In this session every call costs
+  // $1 and 1000 tokens, so the first call passes a limit of $3 or 3000 tokens.
+  const before = { totalTokens: 2500, costUsd: 2.5 };
+  const session2 = (
+    budget: ReflexionConfig['budget'],
+    saved: Partial<ReflexionStateV2['params']>,
+    usage: object = { allSessions: before }
+  ) => {
+    const { runner, called } = meteredRunner();
+    const { stateStore } = store();
+    const state = parked(saved);
+    Object.assign(state.usage, usage);
+    const cfg = { brief: 'b', mode: 'interview' as const, stateStore, budget };
+    const run = resumeReflexion(runner, state, answers({ plan: 'x' }), cfg);
+    return { run, called };
+  };
+
+  it.each([
+    ['the command resumes with $3', { maxCostUsd: 3 }, { maxCostUsd: 3 }],
+    [
+      'reflexion_resume resumes a run saved with $3',
+      undefined,
+      { maxCostUsd: 3 },
+    ],
+    ['the command resumes with 3000 tokens', { maxTotalTokens: 3000 }, {}],
+    [
+      'reflexion_resume resumes a run saved with 3000 tokens',
+      undefined,
+      { maxTotalTokens: 3000 },
+    ],
+  ])('stops after one more call when %s', async (_, budget, saved) => {
+    const { run, called } = session2(budget, saved);
+
+    expect((await run).stopReason).toBe('budget-exceeded');
+    expect(called()).toEqual(['generate']);
+  });
+});
