@@ -83,6 +83,51 @@ const FAMILY_FALLBACK: Array<[RegExp, string]> = [
 ];
 
 /**
+ * How the local plan loop prices a model: its listed price, or a range drawn
+ * from similar listed models. The cost limit counts `high`.
+ */
+export interface PriceEstimate {
+  basis: 'exact' | 'same-model' | 'family' | 'size-class';
+  /** The listed model, or the size class, the price is taken from. */
+  from: string;
+  low: ModelPrice;
+  high: ModelPrice;
+}
+export type NoEstimate = { reason: 'router' | 'variant' | 'no-size-word' };
+
+/** A router picks the model itself; a variant is the same model at another price. */
+const NO_ESTIMATE: Array<[NoEstimate['reason'], string[]]> = [
+  ['router', ['auto', 'router']],
+  ['variant', ['fast', 'batch', 'priority']],
+];
+
+/** Whole name parts: `promax-x` holds neither `pro` nor `max`. */
+const partsOf = (id: string) => id.toLowerCase().split(/[^a-z0-9]+/);
+
+/**
+ * A price for a model of the local plan loop, from the table alone (read at
+ * call time), or the reason there is none. The web app does not use this.
+ */
+export function estimatePrice(modelId: string): PriceEstimate | NoEstimate {
+  const listed = Object.keys(PRICE_PER_MTOK);
+  const at = (from: string, basis: PriceEstimate['basis']) => {
+    const price = PRICE_PER_MTOK[from];
+    return { basis, from, low: price, high: price };
+  };
+  if (listed.includes(modelId)) return at(modelId, 'exact');
+  // The same model: no vendor before it, no `:tag`, `-latest` or date after it.
+  const name = modelId.trim().toLowerCase().replace(/^.*\//, '');
+  const dated = /(-latest|-\d{8}|-\d{4}-\d{2}-\d{2})+$/;
+  const bare = name.replace(/:[^:]*$/, '').replace(dated, '');
+  const same = listed.find((id) => id.toLowerCase() === bare);
+  if (same) return at(same, 'same-model');
+  const words = partsOf(bare);
+  const none = NO_ESTIMATE.find(([, w]) => words.some((x) => w.includes(x)));
+  if (none) return { reason: none[0] };
+  return { reason: 'no-size-word' };
+}
+
+/**
  * A cost limit can only be kept when every model has a price. Throws, before
  * any model is called, when a limit is set and `unpriced` names a model.
  */
