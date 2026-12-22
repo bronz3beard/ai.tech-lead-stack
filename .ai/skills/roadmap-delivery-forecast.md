@@ -7,7 +7,7 @@ description: >
   50%, 85% and 95%. A script does every calculation from the team's own finished
   work. Needs no optional pack. Writes only under
   .ai/output/roadmap-delivery-forecast/.
-cost: ~7200 tokens
+cost: ~7500 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Orchestrators
@@ -106,8 +106,10 @@ missing.
   it names with the `get_skills` tool and its four fields: `skillName`,
   `projectName`, `model`, `agent`. Never open a file under `.ai/skills/`.
 - **Other skills are optional.** Call `list_skills` once. A skill that is listed
-  is loaded with `get_skills`. A skill that is not listed, or does not load, has
-  a fallback in its step. No optional pack (PM, HR, design) is ever required.
+  is loaded with `get_skills`. A skill that is not listed, does not load, or
+  stops before it delivers its result, has a fallback in its step: tell the user
+  what happened, then use the fallback. No optional pack (PM, HR, design) is
+  ever required.
 - **The list never names a skill of an optional pack**, installed or not. Step 5
   asks for the one pack skill it can use with `get_skills` and reads the answer.
 - **Stack, for step 2 only:** when the roadmap changes an existing codebase,
@@ -144,10 +146,10 @@ missing.
   <!-- slm-gate:verbatim-end -->
   - **Yes, and `feature-design-assistant` is listed:** load it with `get_skills`
     and run it on the roadmap. Its result goes into the review document.
-  - **No, or it is not listed:** write the architecture section of the review
-    document yourself, in short form. Mark every line of it `inferred`, and say
-    at the top of the document that the architecture was inferred and needs a
-    review.
+  - **No, it is not listed, or it stops:** write the architecture section of the
+    review document yourself, in short form. Mark every line of it `inferred`,
+    and say at the top of the document that the architecture was inferred and
+    needs a review.
   - Never load or run the design-to-architecture skill without this answer.
 
 - **Not vague:** go to step 2 with the features as given.
@@ -198,7 +200,8 @@ has:
 | A board URL (ClickUp or any other kanban board) | **the agent** reads the board with a tool it has and writes the hand-over file; with no such tool it asks the user for an export                  | `--items <file> --as-of <day>`                |
 | Weekly numbers the user pastes                  | the user                                                                                                                                          | `--weekly 4,6,5,7,3`                          |
 
-The tool itself never calls a tracker and never opens a URL.
+The tool never reads a tracker board. With `--history` it asks GitHub for merged
+pull requests through `gh`; that is its only network call.
 
 `--as-of` is the last day of the history, counted in: the day the hand-over was
 written. The tool takes no date from the clock.
@@ -253,6 +256,11 @@ Where the done date is on a board:
   85th percentile of the weekly counts.
 - **Under 5 whole weeks** it prints `NO_VELOCITY` and gives no forecast. Say so
   and ask for more history.
+- **When there is no history at all, or under 5 whole weeks and no more to
+  give,** tell the user: "There is too little finished work to measure, so no
+  velocity, no pace and no dates can be worked out." Offer two ways on: stop
+  after step 2, or go on to steps 5 and 6 for the stories and slices alone. The
+  report then has no forecast, and says why.
 - With `--history`, when GitHub has more than 1000 merged pull requests in the
   52 weeks, the tool stops and asks for `--items` or `--weekly`.
 
@@ -277,8 +285,9 @@ Use the first that applies:
    `./.ai/rtk-run run ai-impact-baseline --detect-only` (in the tech-lead-stack
    checkout: `node scripts/ai-impact-baseline.mjs --detect-only`). On
    `detected`, show the user the commit and its date, and pass the day as
-   `--cutoff <YYYY-MM-DD>`. On `cutoff_unknown`, ask the user for the day. A day
-   the user gives always wins.
+   `--cutoff <YYYY-MM-DD>`. On `cutoff_unknown` or `no_repo`, ask the user for
+   the day. When the user does not know it, pass no `--cutoff`: the baseline is
+   then the slowest period. A day the user gives always wins.
 2. **Else the team's slowest sustained period.** With no `--cutoff` the tool
    takes the 8 weeks in a row with the lowest typical count, the earliest on a
    tie, and says "against our slowest period". It needs 16 whole weeks of
@@ -289,6 +298,11 @@ weeks after it belong to neither period when enough weeks are left, and the
 current period is the latest weeks, of the same length. Each side needs 5 whole
 weeks. `--cutoff` goes with `--items` or `--history`. Pasted weekly numbers have
 no items and no people, so they have no baseline and no pace.
+
+When the tool rejects the day (its error starts
+`--cutoff is outside the history:` and gives the first and the last day), tell
+the user that the day lies outside the history that was given, and run again
+without `--cutoff`.
 
 ### Name the work the baseline covered
 
@@ -379,6 +393,10 @@ One story for each approved feature, in the story template.
   the template, still write the story, and print the missing-section warning of
   `user-story-template`, word for word, once for each missing section. The user
   then knows that the output needs a review.
+- **What goes into a missing section.** Write `None` only where the template
+  offers `None` and the input says that there is nothing. Otherwise the gap goes
+  into `## Open questions`, with an owner, and the section points to that
+  question. Never fill a section with a guess.
 - **Open questions stay in the story.** A story with one does not pass the
   check. List it in the report as "not ready", and offer
   `solutioning-facilitator` when it is listed.
@@ -391,10 +409,10 @@ One story for each approved feature, in the story template.
   story, one story at a time. It delivers one slice-set file for a story and
   checks it with `check-slice`. Save each as `slices/<file name>.md`. Its first
   line, `# Slice set: <title>`, is the name the tool gives the feature.
-- **Not sliced:** when the user skips this step, the slicer is not listed, or a
-  story is not ready, ask the user for a low and a high number of items for that
-  feature. It goes to the tool as `--scope`, and the report calls it "stated,
-  not sliced".
+- **Not sliced:** when the user skips this step, the slicer is not listed or
+  stops, or a story is not ready, ask the user for a low and a high number of
+  items for that feature. It goes to the tool as `--scope`, and the report calls
+  it "stated, not sliced".
 
 ## Step 7: The date forecast
 
@@ -443,6 +461,9 @@ How the dates are worked out:
   Features are finished in roadmap order, one after the other. A date is a whole
   number of weeks after the start day.
 - The tool writes nothing. Keep its output, unchanged, for the report.
+- **The tool stops with an error (exit code 2):** show the user the error line,
+  correct the input that it names, and run again. Never work a number out by
+  hand, and never report a date from a run that failed.
 
 ## Step 8: The report
 
@@ -450,7 +471,9 @@ Write `forecast.md`, fit to hand to a client: plain words, every number
 explained, and nothing the tool did not print.
 
 1. **Summary.** What was forecast, from which history, the 85% date for all
-   features, and the fixed sentence about the dates.
+   features (under 10 whole weeks: the latest date, marked "low confidence:
+   under 10 weeks"; under 5: no forecast), and the fixed sentence about the
+   dates.
 2. **The tool's output**, unchanged, with its seed and its two fixed sentences
    about the pace.
 3. **What the numbers mean.** Keep the tool's own explaining lines, and add one
@@ -492,7 +515,7 @@ Say so when the user expects one of these; never make it up.
 | "Velocity doubled, so the pace is 100%."                 | Pace compares two named periods. It is never worked out from velocity. Run the tool with a baseline. |
 | "The roadmap is vague; I will design it myself."         | Ask the question of step 1 first, and wait for the answer.                                           |
 | "The PM pack is not installed, so there are no stories." | Write them from `user-story-template`. No optional pack is required.                                 |
-| "The board has a web address; the tool can fetch it."    | The tool never calls a tracker. The agent writes the hand-over file, or the user exports one.        |
+| "The board has a web address; the tool can fetch it."    | The tool never reads a board. The agent writes the hand-over file, or the user exports one.          |
 | "I can work the dates out myself."                       | Give the command and say "forecast not computed".                                                    |
 | "Nobody named the baseline work; I will leave it out."   | Then the tool shows no pace. Name it from the titles, marked "(inferred)", and ask.                  |
 

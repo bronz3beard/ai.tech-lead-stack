@@ -104,8 +104,9 @@ The skill asks where your history of finished work is:
 | A board URL (ClickUp or any kanban)            | the agent reads the board with a tool it has and writes the hand-over file  |
 | Weekly numbers you paste                       | you                                                                         |
 
-The tool never calls a tracker and never opens a URL. When the agent has no tool
-that can read your board, it asks you for an export.
+The tool never reads a tracker board. With `--history` it asks GitHub for merged
+pull requests through `gh`; that is its only network call. When the agent has no
+tool that can read your board, it asks you for an export.
 
 Under 5 whole weeks of history there is no velocity and no forecast. The tool
 prints `NO_VELOCITY` and the skill asks for more history.

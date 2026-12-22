@@ -213,7 +213,7 @@ describe('roadmap-delivery-forecast: velocity and pace, as the script works', ()
         "a tracker's export is not the hand-over format",
         'shows the user that file before using it',
         'matches column names without regard to letter case',
-        'The tool itself never calls a tracker and never opens a URL.',
+        'The tool never reads a tracker board. With `--history` it asks GitHub for merged pull requests through `gh`; that is its only network call.',
         ...COLUMNS.map((column) => `| \`${column}\``),
         '`date_done`',
         'confirm on your board',
@@ -382,6 +382,94 @@ describe('roadmap-delivery-forecast: stories, slices, dates and the report', () 
     );
   });
 
+  it('has a rule for every point where a tool stops, worded after the tool', (t) => {
+    const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-no-repo-'));
+    t.after(() => fs.rmSync(empty, { recursive: true, force: true }));
+    const node = (script, args) =>
+      spawnSync(process.execPath, [`${root}scripts/${script}`, ...args], {
+        cwd: empty,
+        encoding: 'utf8',
+      });
+    const items = `${root}scripts/__tests__/fixtures/forecast-example-items.csv`;
+    const history = ['--items', items, '--as-of', '2026-11-16'];
+
+    // No repository: the day agent-assisted work began cannot be detected.
+    const detect = node('ai-impact-baseline.mjs', ['--detect-only']);
+    const { status } = JSON.parse(detect.stdout);
+    assert.strictEqual(status, 'no_repo');
+    holds(
+      skill(),
+      [
+        `On \`cutoff_unknown\` or \`${status}\`, ask the user for the day.`,
+        'When the user does not know it, pass no `--cutoff`: the baseline is then the slowest period.',
+      ],
+      'step 4 on a day that is not found'
+    );
+
+    // A cutoff outside the history is an error of the tool.
+    const outside = node('delivery-forecast.mjs', [
+      ...history,
+      '--cutoff',
+      '2025-01-01',
+    ]);
+    assert.strictEqual(outside.status, df.EXIT_USAGE);
+    const [said] = /^--cutoff is outside the history/.exec(outside.stderr);
+    holds(
+      skill(),
+      [`its error starts \`${said}:\``, 'run again without `--cutoff`'],
+      'step 4 on a rejected day'
+    );
+    holds(
+      skill(),
+      [
+        `**The tool stops with an error (exit code ${outside.status}):**`,
+        'Never work a number out by hand',
+      ],
+      'step 7 on an error'
+    );
+
+    // Under 5 whole weeks: no velocity, so no pace and no dates.
+    const short = node('delivery-forecast.mjs', ['--weekly', '4,6,5,7']);
+    assert.strictEqual(short.status, 0);
+    assert.ok(short.stdout.includes(df.NO_VELOCITY));
+    holds(
+      skill(),
+      [
+        `no history at all, or under ${MIN_SAMPLE} whole weeks and no more to give`,
+        'no velocity, no pace and no dates can be worked out',
+        'stop after step 2, or go on to steps 5 and 6',
+      ],
+      'step 3 on too little history'
+    );
+
+    // Under 10 whole weeks there is no 85% column.
+    const few = node('delivery-forecast.mjs', [
+      ...['--weekly', '4,6,5,7,3,5'],
+      ...['--scope', 'a:8-12', '--start', '2026-11-16'],
+    ]);
+    assert.ok(few.stdout.includes('| Feature | Earliest | Likely | Latest |'));
+    assert.ok(!few.stdout.includes('| 85% |'), 'an 85% date under 10 weeks');
+    holds(
+      skill(),
+      [
+        `under ${MIN_WEEKS_TO_SIMULATE} whole weeks: the latest date, marked "${df.LOW_CONFIDENCE}"; under ${MIN_SAMPLE}: no forecast`,
+      ],
+      'step 8, the summary'
+    );
+
+    // A loaded skill that stops, and a section the input lacks.
+    holds(
+      skill(),
+      [
+        'or stops before it delivers its result',
+        'the slicer is not listed or stops',
+        'Write `None` only where the template offers `None` and the input says that there is nothing.',
+        'goes into `## Open questions`, with an owner',
+      ],
+      'the fallbacks'
+    );
+  });
+
   it('says what the tool does not do, and separates practice from our own', () => {
     holds(
       skill(),
@@ -452,7 +540,7 @@ describe('roadmap-delivery-forecast: the guide', () => {
         df.COMPARE_NOTICE,
         df.FORECAST_NOTICE,
         ...COLUMNS.map((column) => `| \`${column}\``),
-        'The tool never calls a tracker and never opens a URL.',
+        'The tool never reads a tracker board. With `--history` it asks GitHub for merged pull requests through `gh`; that is its only network call.',
         `${MIN_TYPE_OVERLAP * 100}%`,
         `${MAX_CONTRIBUTOR_CHANGE * 100}% of the larger team`,
         `${MAX_NEW_SHARE * 100}% of the current contributors`,
