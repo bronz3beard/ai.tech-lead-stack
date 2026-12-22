@@ -16,6 +16,7 @@ import {
   lstat,
   mkdir,
   open,
+  realpath,
   rename,
   rm,
   writeFile,
@@ -171,21 +172,28 @@ export async function removeTlsFile({ root, file }) {
   await rm(target, { force: true });
 }
 
+const lstatOrNull = (at) => lstat(at).catch(() => null);
+const realOrNull = (at) => realpath(at).catch(() => null);
+const sameEntry = (a, b) => !!a && !!b && a.ino === b.ino && a.dev === b.dev;
+
 /** `file` relative to `<root>/.tls`, or `undefined` when it is not inside it.
- * Where the file system ignores case, `.TLS` names the same entry as `.tls`,
- * so a first folder that differs only in case counts when it is that entry. */
+ * Decided on disk, not by spelling: walking up from `file`, a folder that is
+ * the project's `.tls` entry itself (another case, or a path through a link to
+ * the project, names the same entry), or the project folder followed by
+ * `.tls`, puts `file` inside. */
 async function inTlsFolder(root, file) {
-  const rel = path.relative(path.resolve(root), path.resolve(file));
-  const [first, ...rest] = rel.split(path.sep);
-  if (path.isAbsolute(rel) || !rest.length || first.toLowerCase() !== '.tls')
-    return undefined;
-  if (first !== '.tls') {
-    const [a, b] = await Promise.all(
-      [first, '.tls'].map((n) => lstat(path.join(root, n)).catch(() => null))
-    );
-    if (!a || !b || a.ino !== b.ino || a.dev !== b.dev) return undefined;
+  const tlsEntry = await lstatOrNull(path.join(root, '.tls'));
+  const realRoot = await realOrNull(root);
+  let at = path.resolve(file);
+  while (path.dirname(at) !== at) {
+    at = path.dirname(at);
+    const rest = path.relative(at, path.resolve(file));
+    if (sameEntry(await lstatOrNull(at), tlsEntry)) return rest;
+    const [first, ...below] = rest.split(path.sep);
+    if (first === '.tls' && below.length && realRoot === (await realOrNull(at)))
+      return path.join(...below);
   }
-  return path.join(...rest);
+  return undefined;
 }
 
 /**
@@ -197,6 +205,16 @@ async function inTlsFolder(root, file) {
  * @returns {Promise<string>} `<dir>/<name>`
  */
 export async function writeOutputFile({ root, dir, name, data }) {
+  if (
+    !name ||
+    name === '.' ||
+    name === '..' ||
+    name.includes('/') ||
+    name.includes(path.sep)
+  )
+    throw new Error(
+      `"${name}" is not a file name: it may not be empty, hold a / or be . or ..`
+    );
   const file = path.join(dir, name);
   const inTls = await inTlsFolder(root, file);
   if (inTls !== undefined) {

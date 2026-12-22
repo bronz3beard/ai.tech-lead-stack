@@ -127,6 +127,38 @@ describe('writeOutputFile', () => {
     rmSync(base, { recursive: true, force: true });
   });
 
+  it('finds .tls through another path to the project, and refuses its link', async () => {
+    const { base, root, victim } = setUp();
+    symlinkSync(victim, path.join(root, '.tls'));
+    const alias = path.join(base, 'alias');
+    symlinkSync(root, alias);
+    for (const [r, d] of [
+      [alias, path.join(root, '.tls', 'x')],
+      [root, path.join(alias, '.tls', 'x')],
+    ])
+      await expect(
+        writeOutputFile({ root: r, dir: d, name: 'r.json', data: 'x' })
+      ).rejects.toThrow('.tls is a link or a file, not a folder');
+    expect(readdirSync(victim)).toEqual([]);
+    rmSync(base, { recursive: true, force: true });
+  });
+
+  it('refuses a name that is not one file name, and writes nothing', async () => {
+    const { base, root, victim } = setUp();
+    const dir = path.join(root, 'reports');
+    for (const name of ['../../victim/v.txt', 'a/b.json', '..', '.', ''])
+      await expect(
+        writeOutputFile({ root, dir, name, data: 'x' })
+      ).rejects.toThrow(
+        new Error(
+          `"${name}" is not a file name: it may not be empty, hold a / or be . or ..`
+        )
+      );
+    expect(readdirSync(victim)).toEqual([]);
+    expect(existsSync(dir)).toBe(false);
+    rmSync(base, { recursive: true, force: true });
+  });
+
   it('treats .TLS as .tls where the file system ignores case', async () => {
     const { base, root, victim } = setUp();
     symlinkSync(victim, path.join(root, '.tls'));
