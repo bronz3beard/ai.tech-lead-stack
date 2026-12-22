@@ -1,5 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {
   MIN_SAMPLE,
   buildDeltas,
@@ -14,6 +17,7 @@ import {
   percentile,
   prAiSignals,
   prStats,
+  prepareOutDir,
   relativeDelta,
   renderMarkdown,
   splitWindows,
@@ -497,5 +501,24 @@ describe('helpers', () => {
     );
     assert.throws(() => parseArgs(['--window-days', '0']), /positive integer/);
     assert.throws(() => parseArgs(['--bogus']), /Unknown argument/);
+  });
+});
+
+describe('prepareOutDir', () => {
+  it('is the dated folder under .tls/output, ignored by .tls/.gitignore', () => {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'impact-out-'));
+    const now = '2026-12-21T09:00:00Z';
+    assert.strictEqual(
+      prepareOutDir(repo, now),
+      path.join(repo, '.tls/output/ai-impact-baseline/2026-12-21')
+    );
+    const ignore = path.join(repo, '.tls/.gitignore');
+    assert.strictEqual(fs.readFileSync(ignore, 'utf8'), '*\n');
+    // An ignore file that is already there is kept.
+    fs.writeFileSync(ignore, '*\n!keep.md\n');
+    prepareOutDir(repo, now);
+    assert.strictEqual(fs.readFileSync(ignore, 'utf8'), '*\n!keep.md\n');
+    assert.ok(!fs.existsSync(path.join(repo, '.gitignore')));
+    fs.rmSync(repo, { recursive: true, force: true });
   });
 });

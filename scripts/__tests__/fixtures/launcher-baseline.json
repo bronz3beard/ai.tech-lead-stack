@@ -72,7 +72,7 @@
       "skill": ".ai/skills/ai-impact-baseline.md",
       "lines": [
         "// turbo-all",
-        "[!CAUTION] **READ-ONLY ON THE REPOSITORY** This workflow never edits, deletes or refactors code, and never changes git state (no fetch, pull, checkout or push). The ONLY permitted writes are the collector's outputs under `.ai/output/ai-impact/`. The ONLY permitted commands are the collector (`ai-impact-baseline`), read-only `git` and `gh api` reads.",
+        "[!CAUTION] **READ-ONLY ON THE REPOSITORY** This workflow never edits, deletes or refactors code, and never changes git state (no fetch, pull, checkout or push). The ONLY permitted writes are the collector's outputs under `.tls/output/ai-impact-baseline/`. The ONLY permitted commands are the collector (`ai-impact-baseline`), read-only `git` and `gh api` reads.",
         "**CRITICAL: PHASE 0 - SKILL ACQUISITION IS NON-NEGOTIABLE.** **YOU MUST CALL THE GET_SKILLS TOOL EVEN IF YOU ALREADY HAVE THE CONTEXT. FAILURE TO DO SO BYPASSES MISSION TELEMETRY.**",
         "[!IMPORTANT] **ANTI-CONFLATION DIRECTIVE:** This file (`.agents/workflows/ai-impact-baseline.md`) is a workflow launcher stub, NOT the skill definition. Viewing this file via `view_file` does NOT satisfy Phase 0. You MUST call the MCP `get_skills` or `get_skill` tool FIRST with all 4 required fields before executing any other steps.",
         "**Skill Usage Enforcement (NON-NEGOTIABLE):**",

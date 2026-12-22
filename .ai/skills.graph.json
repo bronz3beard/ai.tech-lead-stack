@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-21T19:28:41.971Z",
+  "generatedAt": "2026-12-21T19:37:45.567Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -32,7 +32,7 @@
       "consumes": [],
       "emits": ["evidence"],
       "surface": "public",
-      "cost": "~3600 tokens"
+      "cost": "~3650 tokens"
     },
     {
       "name": "aristotle-maieutic-engine",

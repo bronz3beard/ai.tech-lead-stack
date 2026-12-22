@@ -128,7 +128,7 @@ export async function readAiImpact(root: string): Promise<{
       : `node ${script}`;
   const file = await latestDated({
     root,
-    dir: '.ai/output/ai-impact',
+    dir: `${TLS_OUTPUT}/ai-impact-baseline`,
     name: 'report.json',
   });
   const text = file ? await readIfPresent(root, file) : null;
