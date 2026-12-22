@@ -102,7 +102,8 @@ describe('forecast: weeks = ceil(units / (rate x pace)), dates in UTC', () => {
 describe('report: the fixed sentences, word for word', () => {
   const login = { name: 'login', low: 10, high: 10 };
   const billing = { name: 'billing', low: 5, high: 5 };
-  const job = { source: 'a test', start: '2026-12-21' };
+  const noBaseline = { reason: 'There are no items.' };
+  const job = { source: 'a test', start: '2026-12-21', baseline: noBaseline };
   const text = (weekly, features = [login], more = {}) =>
     report({ weekly, features, ...job, ...more });
   const has = (output, line) =>
@@ -202,6 +203,72 @@ describe('report: the fixed sentences, word for word', () => {
       { name: '', low: 1, high: 4 },
     ])
       assert.throws(() => text(STEADY, [bad]), /scope .* low <= high/);
+  });
+});
+
+describe('report: the pace, beside the forecast and never in it', () => {
+  const side = (count, more) => ({
+    weekly: Array(8).fill(count),
+    from: '2026-03-02',
+    to: '2026-04-26',
+    items: 8 * count,
+    types: { feat: 6, fix: 2 },
+    contributors: 4,
+    ...more,
+  });
+  const text = (baseline) =>
+    report({
+      weekly: STEADY,
+      source: 'a test',
+      features: [{ name: 'login', low: 10, high: 10 }],
+      start: '2026-12-21',
+      baseline,
+    });
+  const named = { label: 'our slowest period', work: 'the checkout rebuild' };
+  const has = (output, line) =>
+    assert.ok(output.split('\n').includes(line), `${line}\n---\n${output}`);
+
+  it('prints the pace with its range, the baseline and the work it covered', () => {
+    const output = text({ ...named, then: side(2), now: side(4) });
+    assert.ok(output.includes('Pace: 100% ('), 'report has no pace line');
+    for (const line of [
+      'Baseline (our slowest period): 2026-03-02 to 2026-04-26, 16 finished items.',
+      'Current: 2026-03-02 to 2026-04-26, 32 finished items.',
+      'Work the baseline covered: the checkout rebuild.',
+      'Pace: 100% (100% to 100%) against our slowest period. This percentage is an estimate. Work can be slower in practice.',
+      df.COMPARE_NOTICE,
+      'Work types then: feat 75%, fix 25%; now: feat 75%, fix 25%. Contributors then: 4; now: 4.',
+      df.PACE_NOT_USED,
+    ])
+      has(output, line);
+    assert.ok(!output.includes(df.NO_PACE));
+  });
+
+  it('gives the same dates with and without a pace', () => {
+    const dates = (output) => output.slice(output.indexOf('### Dates'));
+    const fast = text({ ...named, then: side(1), now: side(9) });
+    assert.strictEqual(dates(fast), dates(text({ reason: 'none' })));
+  });
+
+  it('marks windows that cannot be compared', () => {
+    const now = side(4, { types: { fix: 8 }, contributors: 9 });
+    const output = text({ ...named, then: side(2), now });
+    assert.match(output, /now: 9\. not comparable: shown, not used$/m);
+    assert.ok(output.includes('Pace: 100% ('));
+  });
+
+  it('shows no pace until the work of the baseline is named', () => {
+    const output = text({ label: named.label, then: side(2), now: side(4) });
+    has(output, df.UNNAMED_BASELINE);
+    assert.ok(!output.includes('Pace: 100%') && output.includes('Baseline ('));
+  });
+
+  it('says why there is no pace', () => {
+    const zero = text({ ...named, then: side(0), now: side(4) });
+    has(zero, 'Pace: not worked out: the baseline median is 0 items a week.');
+    const none = text({ reason: 'There are no items.' });
+    has(none, df.NO_PACE);
+    has(none, 'There are no items.');
   });
 });
 

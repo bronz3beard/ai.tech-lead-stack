@@ -25,6 +25,7 @@
 
 import { isMain } from './lib/is-main.mjs';
 import { MIN_SAMPLE, percentile, weekStart } from './ai-impact-baseline.mjs';
+import { comparability, pace } from './forecast/baseline.mjs';
 import { MIN_WEEKS_TO_SIMULATE, simulate } from './forecast/simulate.mjs';
 
 export const EXIT_USAGE = 2;
@@ -37,6 +38,10 @@ export const COMPARE_NOTICE =
   'This compares two periods. It does not show what caused the change.';
 export const NO_PACE =
   'Pace: not worked out. It needs a baseline window and a current window.';
+export const UNNAMED_BASELINE =
+  'Pace: not shown. The work the baseline covered is not named.';
+export const PACE_NOT_USED =
+  'The dates come from the weekly counts. The pace is not multiplied in.';
 export const FORECAST_NOTICE =
   'These dates are a forecast from past work. They are a range, not a commitment.';
 export const NO_VELOCITY = `NO_VELOCITY: fewer than ${MIN_SAMPLE} whole weeks of history, so there is no weekly rate and no forecast.`;
@@ -216,11 +221,34 @@ function checkFeatures(features) {
 }
 
 /**
+ * The pace beside the forecast. `baseline` is `{ reason }` when there is no
+ * baseline, else `{ label, work, then, now }`: each window has its `weekly`
+ * counts, `from`, `to`, `items`, `types` and `contributors`.
+ */
+function paceLines({ reason, label, work, then, now }) {
+  if (reason) return [NO_PACE, reason];
+  const window = (name, { from, to, items }) =>
+    `${name}: ${from} to ${to}, ${items} finished items.`;
+  const lines = [window(`Baseline (${label})`, then), window('Current', now)];
+  if (!work) return [...lines, UNNAMED_BASELINE];
+  lines.push(`Work the baseline covered: ${work}.`);
+  const result = pace({ baseline: then.weekly, current: now.weekly });
+  if (result.pct === null)
+    return [...lines, `Pace: not worked out: ${result.reason}.`];
+  const filled = PACE_NOTICE.replace('{n}', result.pct)
+    .replace('{low}', result.low)
+    .replace('{high}', result.high)
+    .replace('{baseline}', label);
+  const { statement } = comparability(then, now);
+  return [...lines, filled, COMPARE_NOTICE, statement, PACE_NOT_USED];
+}
+
+/**
  * The whole output as markdown. `weekly` is the finished items per whole
  * week; `features` is `{ name, low, high }` per feature, in roadmap order;
- * `noPace` says why there is no pace.
+ * `baseline` is what `paceLines` takes.
  */
-export function report({ weekly, source, features, start, seed, noPace }) {
+export function report({ weekly, source, features, start, seed, baseline }) {
   checkFeatures(features);
   const v = velocity(weekly);
   const rates = v
@@ -233,8 +261,9 @@ export function report({ weekly, source, features, start, seed, noPace }) {
     '',
     rates,
     '',
-    NO_PACE,
-    ...(noPace ? [noPace] : []),
+    '### Baseline and pace',
+    '',
+    ...paceLines(baseline),
     '',
     ...dateLines({ weekly, features, start, seed }),
     '',
@@ -283,7 +312,9 @@ export function main(argv) {
   try {
     const opts = parseArgs(argv);
     const source = 'pasted weekly numbers';
-    process.stdout.write(report({ ...opts, source, noPace: WEEKLY_ONLY }));
+    process.stdout.write(
+      report({ ...opts, source, baseline: { reason: WEEKLY_ONLY } })
+    );
     return 0;
   } catch (err) {
     const help = 'See the header of scripts/delivery-forecast.mjs for flags.';
