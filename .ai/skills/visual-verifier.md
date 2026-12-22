@@ -3,7 +3,7 @@ name: visual-verifier
 description: >
   Performs smoke testing, captures media evidence, and compares renders against
   the Figma design source for any web environment.
-cost: ~1600 tokens
+cost: ~1750 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Design & UI
@@ -47,8 +47,9 @@ is this skill's own: the sections below set out each step.
    earlier result); never infer the stack from files; if missing, say so and
    stop.
 
-2. Follow its workflow to capture before/after screenshots and upload evidence
-   of ecosystem parity.
+2. Follow its workflow to capture before/after screenshots of ecosystem parity
+   and, only when the project's rules allow an agent to push, publish them;
+   otherwise write the 'Screenshots pending' note.
 
 ## 🎯 Verification Gates
 
@@ -142,7 +143,7 @@ must compare, not just capture.
      and leaves images in `.ai/evidence/<feature-branch>/` for local
      drag-and-drop. When the push was skipped because an agent may not push
      here, write:
-     `> ⚠️ Screenshots pending — evidence capture skipped (an agent may not push here). Add before marking Ready for review.`
+     ``> ⚠️ Screenshots pending: not pushed (an agent may not push here); they are in `.ai/evidence/<feature-branch>/`. Add before marking Ready for review.``
 5. **Validation**:
    - **Path A**: Confirm "Smoke Test Passed" once visual parity is confirmed
      across all viewports and raw URLs verify successfully anonymously.

@@ -113,6 +113,29 @@ test('visual-verifier pushes screenshots only when an agent may push', () => {
     skill.includes('**Path B (Private Repo / No Push / Push Not Allowed)**'),
     'Path B does not cover a project where an agent may not push'
   );
+  // Its first steps and its launcher say the same, and the note says that the
+  // screenshots exist and where.
+  const step =
+    "Follow its workflow to capture before/after screenshots of ecosystem parity and, only when the project's rules allow an agent to push, publish them; otherwise write the 'Screenshots pending' note.";
+  const launcher = fs
+    .readFileSync(
+      path.join(root, '.agents/workflows/verify-changes.md'),
+      'utf8'
+    )
+    .replace(/\s+/g, ' ');
+  for (const [name, text] of [
+    ['visual-verifier', skill],
+    ['verify-changes', launcher],
+  ]) {
+    assert.ok(text.includes(step), `${name} lacks "${step}"`);
+    assert.ok(!text.includes('upload evidence'), `${name} uploads always`);
+  }
+  assert.ok(
+    skill.includes(
+      'Screenshots pending: not pushed (an agent may not push here); they are in `.ai/evidence/<feature-branch>/`. Add before marking Ready for review.'
+    ),
+    'the note of visual-verifier says the capture was skipped'
+  );
 });
 
 // The launcher passes runCodeReview: a step of the skill must act on it.
