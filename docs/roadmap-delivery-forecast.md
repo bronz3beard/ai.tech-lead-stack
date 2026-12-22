@@ -69,6 +69,7 @@ flowchart TD
   S3 --> S4["4 Pace from a baseline"]
   S4 --> S5["5 User stories"]
   S5 --> S6["6 Slices"]
+  S5 -- "not sliced: a stated range" --> S7
   S6 -- "scope of each feature" --> S7["7 Date forecast"]
   S3 -- "weekly counts" --> S7
   S7 --> S8["8 Report: forecast.md"]
@@ -145,7 +146,7 @@ and asks you to confirm it.
 flowchart TD
   H["Finished items with a done date and assignees"] --> W["Counts per whole week"]
   W --> C{"Is the day agent-assisted work began known?"}
-  C -- "yes" --> B1["Baseline: up to 8 weeks before that day; the 2 weeks after it count for neither period"]
+  C -- "yes" --> B1["Baseline: up to 8 weeks before that day; the 2 weeks after it count for neither period when at least 5 whole weeks are left after them"]
   C -- "no" --> B2["Baseline: the slowest 8 weeks in a row"]
   B1 --> CUR["Current period: the latest weeks, same length"]
   B2 --> CUR
@@ -166,8 +167,10 @@ of that rule:
 - more than 50% of the current contributors were not in the baseline.
 
 The pace is then shown, not used. The tool counts contributors. It prints no
-name. A name is one person in any letter case and with extra spaces: "Ana" and "
-ana " are one.
+name.
+
+"Ana" and "ana" are one person: letter case and spaces before or after a name do
+not count.
 
 ### Steps 5 and 6: Stories and slices
 
@@ -335,7 +338,8 @@ node scripts/delivery-forecast.mjs \
 ```
 
 In a project that has the toolbox installed, the same command starts with
-`./.ai/rtk-run run delivery-forecast`.
+`./.ai/rtk-run run delivery-forecast`, and `--items` names your own hand-over
+file: the example file is in the toolbox clone only.
 
 ```text
 ## Delivery forecast

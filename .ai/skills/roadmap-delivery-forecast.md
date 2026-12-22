@@ -31,7 +31,6 @@ suggests:
   [
     ai-impact-baseline,
     feature-design-assistant,
-    planning-expert,
     product-strategist,
     solutioning-facilitator,
     vertical-slice-decomposer,
@@ -267,10 +266,9 @@ Where the done date is on a board:
   items fall outside the counted weeks.
 - **Three weekly rates:** low, typical and high. They are the 15th, 50th and
   85th percentile of the weekly counts.
-- **Under 5 whole weeks** it prints `NO_VELOCITY` and gives no forecast. Say so
-  and ask for more history.
-- **When there is no history at all, or under 5 whole weeks and no more to
-  give,** tell the user: "There is too little finished work to measure, so no
+- **Under 5 whole weeks**, or no history at all, it prints `NO_VELOCITY` and
+  gives no forecast. Ask the user for more history. When there is no more to
+  give, tell the user: "There is too little finished work to measure, so no
   velocity, no pace and no dates can be worked out." Offer two ways on: stop
   after step 2, or go on to steps 5 and 6 for the stories and slices alone. The
   report then has no forecast, and says why.

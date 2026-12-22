@@ -72,6 +72,10 @@ describe('roadmap-delivery-forecast: the skill', () => {
       'frontmatter'
     );
     assert.ok(!/^requires:/m.test(front), 'the skill requires another skill');
+    // Every suggested skill is offered by a step.
+    const [, list] = /^suggests:\s*\[([^\]]*)\]/m.exec(front);
+    for (const name of list.split(',').map((n) => n.trim()))
+      assert.ok(skill().includes(`\`${name}\``), `no step offers ${name}`);
   });
 
   it('runs the eight steps in the order the owner gave', () => {
@@ -482,7 +486,8 @@ describe('roadmap-delivery-forecast: stories, slices, dates and the report', () 
     );
     const phase0 = skill().indexOf('`verify_mission_alignment`');
     const firstRun = skill().search(/\.\/\.ai\/rtk-run run [a-z]/);
-    assert.ok(phase0 < firstRun, 'alignment comes after the first tool run');
+    assert.ok(phase0 >= 0 && firstRun >= 0, 'the call or the run is missing');
+    assert.ok(phase0 < firstRun, 'the first tool run comes before alignment');
   });
 
   it('writes a linked project files into the project, not into the shared clone', (t) => {
@@ -574,7 +579,8 @@ describe('roadmap-delivery-forecast: stories, slices, dates and the report', () 
     holds(
       skill(),
       [
-        `no history at all, or under ${MIN_SAMPLE} whole weeks and no more to give`,
+        `Under ${MIN_SAMPLE} whole weeks**, or no history at all`,
+        'When there is no more to give',
         'no velocity, no pace and no dates can be worked out',
         'stop after step 2, or go on to steps 5 and 6',
       ],
@@ -687,7 +693,11 @@ describe('roadmap-delivery-forecast: the guide', () => {
       guide()
     );
     const gap = `the ${CUTOFF_GAP_WEEKS} weeks after it count for neither period`;
-    holds(pace, [gap], 'diagram 2');
+    holds(
+      flat(pace),
+      [`${gap} when at least ${MIN_SAMPLE} whole weeks are left after them`],
+      'diagram 2'
+    );
     holds(flat(guide()), [`${gap}, when at least`], 'the guide');
   });
 
@@ -706,6 +716,7 @@ describe('roadmap-delivery-forecast: the guide', () => {
     ])
       assert.ok(to(from).includes(next), `no edge ${from} to ${next}`);
     assert.deepStrictEqual(to('D'), ['S3'], 'step 2 leads to more than step 3');
+    assert.ok(to('S5').includes('S7'), 'no path skips step 6');
   });
 
   it('names a sliced feature by its slice-set title, also in --match', () => {
@@ -827,6 +838,32 @@ describe('roadmap-delivery-forecast: the guide', () => {
       flat(guide()),
       [`That is about ${times} times as many items in a typical week.`],
       'the reading of the pace'
+    );
+  });
+
+  it('keeps a quoted name on one line and says where the example file is', () => {
+    assert.ok(
+      guide()
+        .split('\n')
+        .some((line) => line.includes('"Ana" and "ana" are one person')),
+      'the quoted names are split across lines'
+    );
+    holds(
+      flat(guide()),
+      ['the example file is in the toolbox clone only'],
+      'the worked example'
+    );
+    // Step 3 of the skill has one rule for too little history, as the guide.
+    const text = read(`.ai/skills/${NAME}.md`);
+    const step3 = text.slice(
+      text.indexOf('## Step 3'),
+      text.indexOf('## Step 4')
+    );
+    const under = step3.match(/^- \*\*(Under 5|When there is no history)/gm);
+    assert.deepStrictEqual(
+      under,
+      ['- **Under 5'],
+      'two rules for under 5 weeks'
     );
   });
 
