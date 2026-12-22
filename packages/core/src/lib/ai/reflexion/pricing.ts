@@ -93,6 +93,8 @@ export interface PriceEstimate {
   low: ModelPrice;
   high: ModelPrice;
 }
+/** A model the local plan loop priced by estimate, as a run's usage lists it. */
+export type EstimatedModel = PriceEstimate & { id: string };
 export type NoEstimate = { reason: 'router' | 'variant' | 'no-size-word' };
 
 /** A router picks the model itself; a variant is the same model at another price. */

@@ -27,6 +27,7 @@ import { nextModelUp, shouldEscalate } from '../routing-policy';
 import { pruneStackContext } from '../context-pruning';
 import { providerOf } from '../model-registry';
 import { assertCostLimitUsable } from './pricing';
+import type { EstimatedModel } from './pricing';
 
 /**
  * The Reflexion loop itself — pure orchestration, no I/O and no SDK imports.
@@ -55,6 +56,8 @@ export interface ReflexionRunner {
     estimatedCacheSavingsUsd?: number;
     /** Models with no known price. Their calls are not in costUsd: that part of the cost is unknown, not 0. */
     unpricedModels?: string[];
+    /** Local runner only: models counted at the high end of an estimated price. */
+    estimatedModels?: EstimatedModel[];
   };
   /** The resolved model ids, for display/telemetry. */
   models: { creator: string; critic: string; adjudicator: string };

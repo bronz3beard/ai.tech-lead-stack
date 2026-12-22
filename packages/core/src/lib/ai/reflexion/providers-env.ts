@@ -27,7 +27,8 @@ import {
 import { assertCanCritique } from '../model-capabilities';
 import type { ReflexionRunner } from './engine';
 import { ladderForSlot, nextModelUp } from '../routing-policy';
-import { PRICE_PER_MTOK } from './pricing';
+import { estimatePrice, PRICE_PER_MTOK } from './pricing';
+import type { EstimatedModel, ModelPrice } from './pricing';
 import { CritiqueSchema, InterviewSchema } from './schema';
 
 /**
@@ -89,6 +90,7 @@ export function buildRunner(
     fallbackCriticId,
     fallbackAdjudicator,
     listUnpriced,
+    priceOf = (modelId) => PRICE_PER_MTOK[modelId],
   }: {
     fallbackCriticId?: string;
     /** The adjudicator's own spare, or null for none. */
@@ -99,6 +101,8 @@ export function buildRunner(
      * none: it counts and reports exactly as it always did.
      */
     listUnpriced?: boolean;
+    /** The price to count a call at. The web runner passes none: listed prices only. */
+    priceOf?: (modelId: string) => ModelPrice | undefined;
   } = {}
 ): ReflexionRunner {
   const spareCriticId = fallbackCriticId ?? MODELS.GEMINI_FALLBACK_CRITIC;
@@ -134,7 +138,7 @@ export function buildRunner(
 
     // The local runner counts these for every model: only the cost can be
     // unknown. The web runner counts them for priced models only, as before.
-    const pricing = PRICE_PER_MTOK[modelId];
+    const pricing = priceOf(modelId);
     if (pricing || listUnpriced) {
       accumulatedPromptTokens += rawInputTokens;
       accumulatedCompletionTokens += outputTokens;
@@ -548,6 +552,16 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
   const fallbackPlanner = spareFor(planner.id, taken);
   const fallbackAdjudicator = spareFor(adjudicator.id, [fallbackPlanner?.id]);
 
+  // A model with no listed price is counted at the high end of its estimate,
+  // when similar listed models give one. Not a model on your own computer.
+  const estimated = new Map<string, EstimatedModel>();
+  const priceOf = (id: string) => {
+    const found = isLocalModel(id) ? undefined : estimatePrice(id);
+    if (!found || !('high' in found)) return undefined;
+    if (found.basis !== 'exact') estimated.set(id, { id, ...found });
+    return found.high;
+  };
+
   const runner = buildRunner(
     planner.model,
     auditor.model,
@@ -564,6 +578,7 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
       fallbackCriticId: fallbackCritic?.id,
       fallbackAdjudicator: fallbackAdjudicator ?? null,
       listUnpriced: true,
+      priceOf,
     }
   );
 
@@ -571,7 +586,7 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
   // does. Every model it built can be called: the roles and all their spares.
   runner.unpricedRoleModels = () =>
     [...new Set([...Object.values(runner.models), ...built.keys()])].filter(
-      (id) => !isLocalModel(id) && !PRICE_PER_MTOK[id]
+      (id) => !isLocalModel(id) && !('high' in estimatePrice(id))
     );
 
   // A model on your own computer costs nothing: its cost is not unknown. Done
@@ -580,7 +595,11 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
   runner.getUsage = () => {
     const usage = usageOf();
     const unpriced = usage.unpricedModels?.filter((id) => !isLocalModel(id));
-    return { ...usage, unpricedModels: unpriced };
+    return {
+      ...usage,
+      unpricedModels: unpriced,
+      estimatedModels: [...estimated.values()],
+    };
   };
 
   // Moving the planner up must not undo the rules above: it goes to the first

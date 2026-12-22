@@ -10,6 +10,7 @@ import {
 import { createModel } from '../../model-registry';
 import { nextModelUp } from '../../routing-policy';
 import { resumeReflexion, runReflexion } from '../engine';
+import { estimatePrice } from '../pricing';
 import { runnerFromEnv } from '../providers-env';
 import { runnerFromUser } from '../providers-user';
 import type { ReflexionStateV2 } from '../schema';
@@ -355,6 +356,59 @@ describe('vendor/model roles', () => {
         ...counted,
         costUsd: 0.00012,
         ...noCache,
+      });
+    });
+
+    it('estimates the price of a similar model, and counts the high end', async () => {
+      process.env.MODEL_PLANNER = 'mistral/mistral-mini'; // a small model
+      const id = 'mistral/mistral-mini';
+      const estimate = estimatePrice(id);
+      if (!('high' in estimate)) throw new Error('no estimate');
+      const { inputUsdPerMTok: input, outputUsdPerMTok: output } =
+        estimate.high;
+      const runner = runnerFromEnv();
+      reply();
+
+      await runner.generate('prompt', 'system');
+
+      expect(estimate.basis).toBe('size-class');
+      expect(runner.unpricedRoleModels?.()).toEqual([]);
+      expect(runner.getUsage()).toMatchObject({
+        costUsd: Number(((5 * input + 5 * output) / 1_000_000).toFixed(6)),
+        promptTokens: 5,
+        unpricedModels: [],
+        estimatedModels: [{ id, ...estimate }],
+      });
+    });
+
+    it('starts a run with a cost limit and an estimated model; the high end stops it', async () => {
+      process.env.MODEL_PLANNER = 'mistral/mistral-mini';
+      reply();
+
+      // One planner call: $0.00009 at the high end, $0.0000225 at the low end.
+      const budget = { maxCostUsd: 0.00005 };
+      const res = await runReflexion(runnerFromEnv(), { brief: 't', budget });
+
+      expect(res.stopReason).toBe('budget-exceeded');
+      expect(generateText).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not estimate a model on your own computer, or one priced exactly', async () => {
+      process.env.LOCAL_MODEL_ENDPOINT = 'http://localhost:11434/v1';
+      process.env.LOCAL_MODEL_NAME = 'phi-4-mini'; // "mini" is a size word
+      process.env.MODEL_PLANNER = 'phi-4-mini';
+      process.env.GEMINI_API_KEY = 'gemini-test-key';
+      jest.spyOn(console, 'warn').mockImplementation(() => {});
+      const runner = runnerFromEnv();
+      reply();
+
+      await runner.generate('prompt', 'system');
+      await runner.critique('prompt', 'system'); // claude-haiku-4-5
+
+      expect(runner.getUsage()).toMatchObject({
+        costUsd: 0.00003,
+        unpricedModels: [],
+        estimatedModels: [],
       });
     });
 
