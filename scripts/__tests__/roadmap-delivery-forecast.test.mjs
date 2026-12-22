@@ -210,6 +210,9 @@ describe('roadmap-delivery-forecast: velocity and pace, as the script works', ()
       [
         'A board URL (ClickUp or any other kanban board)',
         '**the agent** reads the board with a tool it has and writes the hand-over file',
+        "a tracker's export is not the hand-over format",
+        'shows the user that file before using it',
+        'matches column names without regard to letter case',
         'The tool itself never calls a tracker and never opens a URL.',
         ...COLUMNS.map((column) => `| \`${column}\``),
         '`date_done`',

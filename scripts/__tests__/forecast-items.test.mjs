@@ -1,6 +1,11 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
-import { COLUMNS, parseItems } from '../forecast/items.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { COLUMNS, parseHandOver, parseItems } from '../forecast/items.mjs';
 
 const csv = (text, more) => parseItems({ text, format: 'csv', ...more });
 const json = (value, more) =>
@@ -68,6 +73,74 @@ describe('parseItems: the hand-over of finished items', () => {
     assert.throws(
       () => csv(text),
       /no "done" column \(found: id, Date closed\): name it with --done-column/
+    );
+  });
+
+  it('matches column names without regard to letter case', () => {
+    const lower = csv(
+      'id,title,type,started,done,assignees\nA-1,Pay,feat,2026-10-01,2026-10-05,ana;ben\n'
+    );
+    const mixed = csv(
+      'ID,Title,TYPE, Started ,Done,Assignees\nA-1,Pay,feat,2026-10-01,2026-10-05,ana;ben\n'
+    );
+    assert.deepStrictEqual(mixed, lower);
+    assert.deepStrictEqual(lower[0].assignees, ['ana', 'ben']);
+    const named = csv('Date Done\n2026-10-05\n', { doneColumn: 'date done' });
+    assert.strictEqual(named[0].done, day('2026-10-05'));
+    const [item] = json([
+      { ID: 'A-1', Done: '2026-10-05', Assignees: ['ana'] },
+    ]);
+    assert.deepStrictEqual([item.id, item.assignees], ['A-1', ['ana']]);
+    assert.throws(
+      () => csv('done,Done\n2026-10-05,2026-10-06\n'),
+      /the columns "done" and "Done" differ only in letter case/
+    );
+    assert.throws(
+      () => json([{ done: '2026-10-05' }, { done: '2026-10-05', DONE: '' }]),
+      /row 2: the columns "done" and "DONE" differ only in letter case/
+    );
+  });
+
+  it('names a column it does not read when it looks like a known one', () => {
+    const notes = (text, more) =>
+      parseHandOver({ text, format: 'csv', ...more }).notes;
+    assert.deepStrictEqual(
+      notes(
+        'Assignee,Start Date,done,Points,Status\nana,2026-10-01,2026-10-05,3,x\n'
+      ),
+      [
+        'The column "Assignee" is not read: it looks like "assignees". Rename it if it holds that.',
+        'The column "Start Date" is not read: it looks like "started". Rename it if it holds that.',
+      ]
+    );
+    assert.deepStrictEqual(
+      notes(`${COLUMNS.join(',')}\n,,,,2026-10-05,\n`),
+      []
+    );
+    // The named done column is read, so it is not reported.
+    assert.deepStrictEqual(
+      notes('Date Done\n2026-10-05\n', { doneColumn: 'Date Done' }),
+      []
+    );
+  });
+
+  it('prints that note in the output of the tool', (t) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-items-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const file = path.join(dir, 'items.csv');
+    fs.writeFileSync(file, 'ID,Done,Assignee\nA-1,2026-10-05,ana\n');
+    const tool = fileURLToPath(
+      new URL('../delivery-forecast.mjs', import.meta.url)
+    );
+    const run = spawnSync(
+      process.execPath,
+      [tool, '--items', file, '--as-of', '2026-10-11'],
+      { encoding: 'utf8' }
+    );
+    assert.strictEqual(run.status, 0, run.stderr);
+    assert.match(
+      run.stdout,
+      /\nThe column "Assignee" is not read: it looks like "assignees"\. Rename it if it holds that\.\n/
     );
   });
 

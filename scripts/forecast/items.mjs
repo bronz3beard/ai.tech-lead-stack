@@ -3,12 +3,55 @@
  * @description The hand-over format of delivery-forecast: one row per
  * finished item, as CSV or JSON, with the columns `id, title, type, started,
  * done, assignees`. Only `done` is required; other columns are ignored.
+ * Column names match without regard to letter case. A column that is not
+ * read but looks like a known one is named in a note.
  * Dates are `YYYY-MM-DD` or an ISO date and time with its zone. Several
  * assignees are separated by `;`.
  * Pure functions; nothing is read or written here.
  */
 
 export const COLUMNS = ['id', 'title', 'type', 'started', 'done', 'assignees'];
+// Our choice: a column that is not read looks like a known one when its name,
+// in lower case, holds one of these.
+const LOOKS_LIKE = {
+  assign: 'assignees',
+  start: 'started',
+  done: 'done',
+  title: 'title',
+  type: 'type',
+};
+const lower = (name) => name.trim().toLowerCase();
+
+/** The record with its column names in lower case; two that collide fail. */
+function lowerNames(record, fail) {
+  const out = {};
+  const seen = new Map();
+  for (const [name, value] of Object.entries(record)) {
+    const key = lower(name);
+    if (seen.has(key))
+      throw fail(
+        `the columns "${seen.get(key)}" and "${name}" differ only in letter case`
+      );
+    seen.set(key, name);
+    out[key] = value;
+  }
+  return out;
+}
+
+/** One note per column that is not read and looks like a known one. */
+function lookAlikeNotes(names, doneColumn) {
+  const read = new Set([...COLUMNS.filter((c) => c !== 'done'), doneColumn]);
+  return names
+    .filter((name) => !read.has(lower(name)))
+    .flatMap((name) => {
+      const stem = Object.keys(LOOKS_LIKE).find((s) => lower(name).includes(s));
+      return stem
+        ? [
+            `The column "${name.trim()}" is not read: it looks like "${LOOKS_LIKE[stem]}". Rename it if it holds that.`,
+          ]
+        : [];
+    });
+}
 
 /**
  * Rows of fields from CSV text (RFC 4180: quotes, doubled quotes, CRLF). A
@@ -84,20 +127,27 @@ const text = (value) => String(value ?? '').trim();
  * null). `format` is `csv` or `json`; `doneColumn` names the column of the
  * done date when a tracker export calls it something else.
  */
-export function parseItems({ text: content, format, doneColumn = 'done' }) {
+export const parseItems = (input) => parseHandOver(input).items;
+
+/** `{ items, notes }`: the items of `parseItems`, and the look-alike notes. */
+export function parseHandOver({ text: content, format, doneColumn = 'done' }) {
   if (format !== 'csv' && format !== 'json')
     throw new Error('the hand-over file must end in .csv or .json');
   const records = format === 'csv' ? csvRecords(content) : jsonRecords(content);
   if (!records.length) throw new Error('the hand-over file has no items');
   const columns = Object.keys(records[0] ?? {});
-  if (format === 'csv' && !columns.includes(doneColumn))
+  const doneKey = lower(doneColumn);
+  if (format === 'csv' && !columns.map(lower).includes(doneKey))
     throw new Error(
       `no "${doneColumn}" column (found: ${columns.join(', ')}): name it with --done-column`
     );
+  const names = new Set();
   const ids = new Set();
-  return records.map((record, i) => {
+  const items = records.map((given, i) => {
     const fail = (message) => new Error(`row ${i + 1}: ${message}`);
-    if (!record || typeof record !== 'object') throw fail('not an item');
+    if (!given || typeof given !== 'object') throw fail('not an item');
+    for (const name of Object.keys(given)) names.add(name);
+    const record = lowerNames(given, fail);
     const date = (name, column) => {
       const ms = dateMs(text(record[column]));
       if (Number.isNaN(ms))
@@ -106,9 +156,9 @@ export function parseItems({ text: content, format, doneColumn = 'done' }) {
         );
       return ms;
     };
-    if (!text(record[doneColumn]))
+    if (!text(record[doneKey]))
       throw fail('no done date; the hand-over holds finished items only');
-    const done = date('done', doneColumn);
+    const done = date('done', doneKey);
     const started = text(record.started) ? date('started', 'started') : null;
     if (started > done) throw fail('started is after done');
     const id = text(record.id);
@@ -128,4 +178,5 @@ export function parseItems({ text: content, format, doneColumn = 'done' }) {
       assignees: assignees.map(text).filter(Boolean),
     };
   });
+  return { items, notes: lookAlikeNotes([...names], doneKey) };
 }

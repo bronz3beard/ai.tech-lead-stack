@@ -97,12 +97,12 @@ then the features. Nothing later is built on a section you have not approved.
 
 The skill asks where your history of finished work is:
 
-| Source                              | Who prepares it                                                            |
-| :---------------------------------- | :------------------------------------------------------------------------- |
-| The merged history of a repository  | the tool reads the merged pull requests of the last 52 weeks               |
-| A hand-over file from your tracker  | you export it                                                              |
-| A board URL (ClickUp or any kanban) | the agent reads the board with a tool it has and writes the hand-over file |
-| Weekly numbers you paste            | you                                                                        |
+| Source                                         | Who prepares it                                                             |
+| :--------------------------------------------- | :-------------------------------------------------------------------------- |
+| The merged history of a repository             | the tool reads the merged pull requests of the last 52 weeks                |
+| A hand-over file, or an export of your tracker | the agent turns an export into the hand-over file and shows it to you first |
+| A board URL (ClickUp or any kanban)            | the agent reads the board with a tool it has and writes the hand-over file  |
+| Weekly numbers you paste                       | you                                                                         |
 
 The tool never calls a tracker and never opens a URL. When the agent has no tool
 that can read your board, it asks you for an export.
@@ -272,6 +272,14 @@ One row per finished item, as `.csv` or as `.json` (a list of objects).
 A date is `YYYY-MM-DD`, or an ISO date and time with its zone. Only finished
 items go in. When your export calls the done date something else, pass
 `--done-column <name>`.
+
+An export of a tracker is not this format. It has its own column names, and
+dates such as "Monday, June 1st 2026", which the tool refuses. The agent writes
+the hand-over file from the export and shows you the file before it uses it.
+
+The tool matches column names without regard to letter case: `Assignees` is
+`assignees`. A column that it does not read but that looks like a known one,
+such as `Assignee` or `Start Date`, is named in a line under `Source:`.
 
 ```csv
 id,title,type,done,assignees,started

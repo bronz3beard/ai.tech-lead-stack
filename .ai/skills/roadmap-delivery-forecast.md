@@ -7,7 +7,7 @@ description: >
   50%, 85% and 95%. A script does every calculation from the team's own finished
   work. Needs no optional pack. Writes only under
   .ai/output/roadmap-delivery-forecast/.
-cost: ~7000 tokens
+cost: ~7200 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Orchestrators
@@ -191,12 +191,12 @@ It is measured, never estimated.
 Ask where the history of finished work is, and use the first source the user
 has:
 
-| Source                                          | Who makes the input                                                                                                              | Flags of the tool                             |
-| :---------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------- |
-| The merged history of a repository              | the tool reads the merged pull requests of the last 52 weeks: GitHub through `gh` first, else git merge commits                  | `--history <repository folder> --as-of <day>` |
-| A tracker hand-over file                        | the user exports it                                                                                                              | `--items <file> --as-of <day>`                |
-| A board URL (ClickUp or any other kanban board) | **the agent** reads the board with a tool it has and writes the hand-over file; with no such tool it asks the user for an export | `--items <file> --as-of <day>`                |
-| Weekly numbers the user pastes                  | the user                                                                                                                         | `--weekly 4,6,5,7,3`                          |
+| Source                                          | Who makes the input                                                                                                                               | Flags of the tool                             |
+| :---------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------ | :-------------------------------------------- |
+| The merged history of a repository              | the tool reads the merged pull requests of the last 52 weeks: GitHub through `gh` first, else git merge commits                                   | `--history <repository folder> --as-of <day>` |
+| A hand-over file, or a tracker's own export     | a tracker's export is not the hand-over format: **the agent** turns it into the hand-over file below and shows the user that file before using it | `--items <file> --as-of <day>`                |
+| A board URL (ClickUp or any other kanban board) | **the agent** reads the board with a tool it has and writes the hand-over file; with no such tool it asks the user for an export                  | `--items <file> --as-of <day>`                |
+| Weekly numbers the user pastes                  | the user                                                                                                                                          | `--weekly 4,6,5,7,3`                          |
 
 The tool itself never calls a tracker and never opens a URL.
 
@@ -221,6 +221,17 @@ A date is `YYYY-MM-DD`, or an ISO date and time with its zone. Only finished
 items go in. When an export calls the done date something else, pass
 `--done-column <name>`. In CSV a field with a comma, a quote or a line break
 goes in double quotes.
+
+**From an export or a board.** A tracker writes its own column names and dates
+such as "Monday, June 1st 2026", which the tool refuses. The agent writes the
+hand-over file from it: the column names above, every date as `YYYY-MM-DD`,
+finished items only. Show the user the file, and say which columns were left
+out, before using it.
+
+The tool matches column names without regard to letter case: `Assignees` is
+`assignees`. A column it does not read but that looks like a known one, such as
+`Assignee` or `Start Date`, is named in a line under `Source:`. Rename it when
+it holds that data, and run again.
 
 Where the done date is on a board:
 

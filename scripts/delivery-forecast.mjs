@@ -61,7 +61,7 @@ import {
   pace,
   windows,
 } from './forecast/baseline.mjs';
-import { parseItems } from './forecast/items.mjs';
+import { parseHandOver } from './forecast/items.mjs';
 import { SET_TITLE, splitSet } from './slice/set.mjs';
 import {
   NO_DEV,
@@ -678,9 +678,9 @@ function fromItems({ items: file, doneColumn, ...opts }) {
     throw new Error(`cannot read the hand-over file: ${name}`);
   }
   const format = path.extname(file).slice(1).toLowerCase();
-  const items = parseItems({ text, format, doneColumn });
+  const { items, notes } = parseHandOver({ text, format, doneColumn });
   const where = `hand-over file ${name}`;
-  return dated({ ...opts, items, where, noun: 'finished items' });
+  return { ...dated({ ...opts, items, where, noun: 'finished items' }), notes };
 }
 
 /** The merged changes of a repository, up to the as-of day, as items. */
