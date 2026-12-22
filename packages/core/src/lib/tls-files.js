@@ -38,7 +38,7 @@ async function realFolder(dir) {
  * @param {string} root the project folder
  * @returns {Promise<string>} the `.tls` folder
  */
-export async function ensureTlsFolder(root) {
+async function ensureTlsFolder(root) {
   const tls = path.join(root, '.tls');
   await realFolder(tls);
   try {
