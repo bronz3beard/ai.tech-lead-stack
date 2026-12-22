@@ -362,9 +362,9 @@ in your editor ended, as counts, never the conversation.
 
 The same skills are also MCP prompts. When you pick one from your editor's slash
 menu (`/tls:<skill>` in Claude Code), the editor sends `prompts/get`, which the
-model cannot send. The server returns the launcher steps and the skill together,
-and records the run as started by you. A skill the agent loads with `get_skills`
-is recorded as started by the agent.
+model cannot send. The server returns the skill (the command's launcher only
+says to load it, so it is left out), and records the run as started by you. A
+skill the agent loads with `get_skills` is recorded as started by the agent.
 
 ```mermaid
 flowchart LR

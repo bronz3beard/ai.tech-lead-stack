@@ -7,6 +7,7 @@ import * as os from 'os';
 import * as path from 'path';
 import type { KiService } from '../../lib/ki/ki-service';
 import type { FileSystemService } from '../../lib/skills/fs-service';
+import { renderLauncher } from '../../lib/skills/launcher-stub';
 import { PromptHandlers } from '../handlers/prompts';
 import { SkillHandlers } from '../handlers/skills';
 import type { Telemetry } from '../telemetry';
@@ -53,7 +54,10 @@ describe('PromptHandlers (skills as MCP prompts)', () => {
     );
     await fs.writeFile(
       path.join(root, '.agents/workflows/plan.md'),
-      '---\nname: plan\n---\n\n2. **Phase 1**: call discover_stack once.\n'
+      renderLauncher({
+        frontmatter: '---\nname: plan\n---\n',
+        skill: 'planning-expert',
+      })
     );
     // The project package the editor's root points at.
     await fs.mkdir(path.join(root, 'app'));
@@ -83,7 +87,7 @@ describe('PromptHandlers (skills as MCP prompts)', () => {
       {} as KiService
     );
     evaluateHooks = jest.fn().mockResolvedValue({ allowed: true });
-    prompts = new PromptHandlers(fsService, skills, evaluateHooks);
+    prompts = new PromptHandlers(skills, evaluateHooks);
   });
 
   afterEach(() => fs.rm(root, { recursive: true, force: true }));
@@ -126,7 +130,7 @@ describe('PromptHandlers (skills as MCP prompts)', () => {
     expect(findProjectRoot).not.toHaveBeenCalled();
   });
 
-  it('returns the launcher steps, the skill and the context, and says Phase 0 is done', async () => {
+  it('returns the skill and the context, and says Phase 0 is done', async () => {
     const result = await prompts.getPrompt({
       name: 'plan',
       context: 'ticket ABC-1',
@@ -137,10 +141,10 @@ describe('PromptHandlers (skills as MCP prompts)', () => {
     expect(text).toContain(
       'Do\nnot call get_skills or get_skill for "planning-expert"'
     );
-    expect(text).toContain(
-      '## Launcher: plan\n\n2. **Phase 1**: call discover_stack once.'
-    );
-    expect(text).not.toContain('name: plan');
+    // The launcher only says to load the skill, which is done: leaving it in
+    // would tell the agent to call get_skills next to "do not call get_skills".
+    expect(text).not.toContain('## Launcher');
+    expect(text).not.toContain('with the `get_skills` tool');
     expect(text).toContain(
       '## Skill: planning-expert\n\n# planning-expert skill body'
     );
