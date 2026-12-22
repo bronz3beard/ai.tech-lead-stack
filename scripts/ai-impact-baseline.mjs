@@ -26,13 +26,14 @@
  *     [--out-dir <path>] [--no-github] [--detect-only] [--now <iso>]
  *     [--pr-cap <n>] [--run-cap <n>]
  *
- * Exit codes: 0 ok · 2 usage · 20 cutoff unknown (ask the user for a date or
+ * Exit codes: 0 ok · 2 usage, or the report cannot be written (`status:
+ * write_failed`, the plain reason in `reason`) · 20 cutoff unknown (ask the user for a date or
  * range) · 30 not a git repository or no commits.
  */
 
 import { execFileSync, spawnSync } from 'child_process';
-import fs from 'fs';
 import path from 'path';
+import { writeOutputFile } from '../packages/core/src/lib/tls-files.js';
 import { isMain } from './lib/is-main.mjs';
 
 const log = (...args) => process.stderr.write(args.join(' ') + '\n');
@@ -941,22 +942,27 @@ const emit = (manifest) =>
 
 /**
  * The default output folder, `<repo>/.tls/output/ai-impact-baseline/<day>`,
- * never under `.ai` (a linked project shares that with others). Git ignores
- * `.tls/` through `.tls/.gitignore`, holding `*`, created here when missing; an
- * existing one is kept and the project's `.gitignore` is never touched.
+ * never under `.ai` (a linked project shares that with others).
  */
-export function prepareOutDir(repoDir, now) {
-  const tls = path.join(repoDir, '.tls');
-  fs.mkdirSync(tls, { recursive: true });
-  try {
-    fs.writeFileSync(path.join(tls, '.gitignore'), '*\n', { flag: 'wx' });
-  } catch (e) {
-    if (e.code !== 'EEXIST') throw e;
-  }
-  return path.join(tls, 'output', 'ai-impact-baseline', dayOf(now));
+export function defaultOutDir(repoDir, now) {
+  return path.join(repoDir, '.tls', 'output', 'ai-impact-baseline', dayOf(now));
 }
 
-export function main(argv) {
+/**
+ * Writes `report.json` and `report.md` into `outDir`; returns their paths. In
+ * `.tls` they go through the shared writer, which never follows a link in the
+ * project and makes `.tls/.gitignore` (holding `*`) when it is missing.
+ */
+export async function writeReport({ repoDir, outDir, json, markdown }) {
+  const write = (name, data) =>
+    writeOutputFile({ root: repoDir, dir: outDir, name, data });
+  return {
+    json: await write('report.json', json),
+    markdown: await write('report.md', markdown),
+  };
+}
+
+export async function main(argv) {
   let opts;
   try {
     opts = parseArgs(argv);
@@ -1098,17 +1104,25 @@ export function main(argv) {
     series: { weekly: weeklySeries(commits, windows, prs ?? []) },
   };
 
-  const outDir = opts.outDir ?? prepareOutDir(opts.repoDir, opts.now);
-  fs.mkdirSync(outDir, { recursive: true });
-  const jsonPath = path.join(outDir, 'report.json');
-  const mdPath = path.join(outDir, 'report.md');
-  fs.writeFileSync(jsonPath, JSON.stringify(report, null, 2) + '\n');
-  fs.writeFileSync(mdPath, renderMarkdown(report));
+  const outDir = opts.outDir ?? defaultOutDir(opts.repoDir, opts.now);
+  let files;
+  try {
+    files = await writeReport({
+      repoDir: opts.repoDir,
+      outDir,
+      json: JSON.stringify(report, null, 2) + '\n',
+      markdown: renderMarkdown(report),
+    });
+  } catch (e) {
+    // A refused `.tls`, or an output folder it cannot write: one plain reason.
+    emit({ status: 'write_failed', reason: e.message });
+    return EXIT_USAGE;
+  }
 
   emit({
     status: 'ok',
     outDir,
-    files: { json: jsonPath, markdown: mdPath },
+    files,
     cutoff: { start: cutoff.start, end: cutoff.end, source: cutoff.source },
     windowDays: windows.days,
     sufficient,
@@ -1128,5 +1142,5 @@ export function main(argv) {
 }
 
 if (isMain(import.meta.url)) {
-  process.exit(main(process.argv.slice(2)));
+  main(process.argv.slice(2)).then((code) => process.exit(code));
 }

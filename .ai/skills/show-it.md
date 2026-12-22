@@ -53,7 +53,9 @@ static HTML page or an annotated screenshot, but **only** under
 > `.tls/output/show-it/` or a missing `.tls/.gitignore`?"_ If **yes or unsure →
 > don't.** Return an inline visual instead. The folder is in the project's root
 > folder, never under `.ai`. If `.tls/.gitignore` is missing, create it holding
-> the one line `*`; never change the project's own `.gitignore`.
+> the one line `*`; never change the project's own `.gitignore`. If `.tls`, or a
+> folder or file in that path, is a link, save nothing: tell the user to remove
+> or rename it (a link can point at any file).
 
 ## Run order
 

@@ -11,6 +11,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { chromium, devices } from 'playwright';
+import { writeOutputFile } from '../packages/core/src/lib/tls-files.js';
 import { isMain } from './lib/is-main.mjs';
 
 // Redirect console.log and console.warn to stderr
@@ -243,10 +244,8 @@ function hashFile(filePath) {
 /**
  * The screenshot folder: `--out-dir <dir>` as given, else
  * `<root>/.tls/output/visual-verifier/<branch>`, never under `.ai` (in a
- * linked project that is a toolbox clone other projects share). Git ignores
- * `.tls/` through `.tls/.gitignore`, holding `*`, created here when missing;
- * an existing one is kept and the project's `.gitignore` is never touched.
- * Takes `--out-dir` and its value out of `args`.
+ * linked project that is a toolbox clone other projects share). Makes
+ * nothing: `saveShot` writes. Takes `--out-dir` and its value out of `args`.
  */
 export function outputDirOf(
   args,
@@ -254,14 +253,17 @@ export function outputDirOf(
 ) {
   const at = args.indexOf('--out-dir');
   if (at !== -1 && args[at + 1]) return args.splice(at, 2)[1];
-  const tls = path.join(root, '.tls');
-  fs.mkdirSync(tls, { recursive: true });
-  try {
-    fs.writeFileSync(path.join(tls, '.gitignore'), '*\n', { flag: 'wx' });
-  } catch (e) {
-    if (e.code !== 'EEXIST') throw e;
-  }
-  return path.join(tls, 'output', 'visual-verifier', branch);
+  return path.join(root, '.tls', 'output', 'visual-verifier', branch);
+}
+
+/**
+ * Saves one full-page screenshot as `<dir>/<name>` and returns its path. In
+ * `.tls` it goes through the shared writer, which never follows a link in the
+ * project and makes `.tls/.gitignore` (holding `*`) when it is missing.
+ */
+export async function saveShot({ page, root, dir, name }) {
+  const data = await page.screenshot({ fullPage: true });
+  return writeOutputFile({ root, dir, name, data });
 }
 
 async function main() {
@@ -311,13 +313,12 @@ async function main() {
   let successShots = 0;
   let anyAuthWall = false;
   let anyUnreachable = false;
+  let firstError = null;
 
   for (let i = 0; i < targetUrls.length; i++) {
     const url = targetUrls[i];
     const urlSlug = targetUrls.length > 1 ? `target-${i + 1}` : '';
     const targetDir = urlSlug ? path.join(outputDir, urlSlug) : outputDir;
-
-    fs.mkdirSync(targetDir, { recursive: true });
 
     const configs = [
       { name: 'desktop', width: 1920, height: 1080 },
@@ -374,9 +375,12 @@ async function main() {
           shotStatus = 'rejected_blank';
         } else {
           // Capture
-          const fileName = `${config.name}.png`;
-          const filePath = path.join(targetDir, fileName);
-          await page.screenshot({ path: filePath, fullPage: true });
+          const filePath = await saveShot({
+            page,
+            root: '.',
+            dir: targetDir,
+            name: `${config.name}.png`,
+          });
           shotPath = filePath;
           shotStatus = 'captured';
 
@@ -387,6 +391,7 @@ async function main() {
         }
       } catch (e) {
         console.error(`Failed to capture ${url} on ${config.name}:`, e.message);
+        firstError ??= e.message;
       } finally {
         await context.close();
       }
@@ -412,30 +417,42 @@ async function main() {
 
   await browser.close();
 
-  if (totalViewports > 0 && successShots === totalViewports) {
-    manifest.status = 'ok';
-    process.stdout.write(JSON.stringify(manifest, null, 2) + '\n');
-    process.exit(0);
-  } else if (successShots > 0) {
-    manifest.status = 'partial';
-    process.stdout.write(JSON.stringify(manifest, null, 2) + '\n');
-    process.exit(10);
-  } else {
-    manifest.status = 'blocked';
-    if (anyAuthWall) {
-      manifest.reason = auth.mode !== 'none' ? 'auth_wall' : 'no_auth_supplied';
-      process.stdout.write(JSON.stringify(manifest, null, 2) + '\n');
-      process.exit(20);
-    } else if (anyUnreachable) {
-      manifest.reason = 'target_unreachable';
-      process.stdout.write(JSON.stringify(manifest, null, 2) + '\n');
-      process.exit(40);
-    } else {
-      manifest.status = 'failed';
-      process.stdout.write(JSON.stringify(manifest, null, 2) + '\n');
-      process.exit(1);
-    }
+  const { code, ...result } = outcome({
+    total: totalViewports,
+    captured: successShots,
+    anyAuthWall,
+    anyUnreachable,
+    authMode: auth.mode,
+    firstError,
+  });
+  Object.assign(manifest, result);
+  process.stdout.write(JSON.stringify(manifest, null, 2) + '\n');
+  process.exit(code);
+}
+
+/**
+ * The run's status, reason and exit code: 0 ok, 10 partial, 20 auth wall, 40
+ * unreachable, 1 failed. A failed run names the error that stopped its first
+ * capture (a refused `.tls`, for example) as the reason.
+ */
+export function outcome({
+  total,
+  captured,
+  anyAuthWall,
+  anyUnreachable,
+  authMode,
+  firstError,
+}) {
+  if (total > 0 && captured === total)
+    return { status: 'ok', reason: null, code: 0 };
+  if (captured > 0) return { status: 'partial', reason: null, code: 10 };
+  if (anyAuthWall) {
+    const reason = authMode !== 'none' ? 'auth_wall' : 'no_auth_supplied';
+    return { status: 'blocked', reason, code: 20 };
   }
+  if (anyUnreachable)
+    return { status: 'blocked', reason: 'target_unreachable', code: 40 };
+  return { status: 'failed', reason: firstError, code: 1 };
 }
 
 // Ensure this file runs when executed directly

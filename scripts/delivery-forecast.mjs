@@ -177,7 +177,7 @@ export const OURS = `Our own construction: ${[
   `the three comparability rules and their limits (${[MIN_TYPE_OVERLAP, MAX_CONTRIBUTOR_CHANGE, MAX_NEW_SHARE].map(pct).join(', ')})`,
   `the three dates for ${MIN_SAMPLE} to ${MIN_WEEKS_TO_SIMULATE - 1} weeks (under ${MIN_SAMPLE} weeks no forecast)`,
   `the growth factor of ${GROWTH} on sliced work`,
-  `the ${CUTOFF_GAP_WEEKS} weeks after a cutoff that count for neither period`,
+  `the ${CUTOFF_GAP_WEEKS} weeks after a cutoff that count for neither period, when at least ${MIN_SAMPLE} whole weeks are left after them`,
   `the low, typical and high rates at the ${nth(RATES.low)}, ${nth(RATES.typical)} and ${nth(RATES.high)} percentiles`,
   `${MIN_MATCHED} matched items with a start date before their working days are printed`,
 ].join('; ')}.`;
