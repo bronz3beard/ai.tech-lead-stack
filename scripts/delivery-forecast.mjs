@@ -450,7 +450,7 @@ export function report(input) {
       ? ' 1 more item falls outside these weeks and is not counted.'
       : ` ${outside} more items fall outside these weeks and are not counted.`;
   const weeks =
-    `${weekly.length} whole weeks` +
+    (weekly.length === 1 ? '1 whole week' : `${weekly.length} whole weeks`) +
     (span ? ` from ${span.from} to ${span.to}` : '');
   checkFeatures(features);
   const v = velocity(weekly);
@@ -737,7 +737,9 @@ function fromHistory({ history: repoDir, asOf, ...opts }) {
   const nameless = items.filter((item) => !item.assignees.length).length;
   const notes = nameless
     ? [
-        `${nameless} merged changes name no author; they count for no contributor.`,
+        nameless === 1
+          ? '1 merged change names no author; it counts for no contributor.'
+          : `${nameless} merged changes name no author; they count for no contributor.`,
       ]
     : [];
   if (!items.length)

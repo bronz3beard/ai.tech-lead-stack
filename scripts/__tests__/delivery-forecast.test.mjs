@@ -244,6 +244,18 @@ describe('report: the fixed sentences, word for word', () => {
     assert.ok(!text([4, 6]).includes('Low, typical and high are'));
   });
 
+  it('writes one week in the singular', () => {
+    const one = report({
+      weekly: [3],
+      source: 'a test',
+      features: [],
+      start: '2026-12-21',
+      baseline: noBaseline,
+      span: { from: '2026-10-05', to: '2026-10-11' },
+    });
+    assert.match(one, /, 1 whole week from 2026-10-05 to 2026-10-11\./, one);
+  });
+
   it('says where the dates draw from only when it prints dates', () => {
     for (const [why, output] of [
       ['no scope', text(STEADY, [])],
@@ -1049,6 +1061,15 @@ describe('command line: merged history of a repository', () => {
     );
     assert.ok(lines.includes(df.NO_ASSIGNEES), stdout);
     assert.ok(!run(base).stdout.includes('name no author'));
+    // One such change is written in the singular.
+    fs.writeFileSync(path.join(bin, 'one'), merges[0]);
+    const one = run(base, 'one', { FAKE_AUTHOR: '' }).stdout;
+    assert.ok(
+      one.includes(
+        '1 merged change names no author; it counts for no contributor.'
+      ),
+      one
+    );
   });
 
   it('leaves out what was merged after the as-of day', () => {
