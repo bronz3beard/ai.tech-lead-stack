@@ -193,8 +193,43 @@ export interface UnpricedRole {
   sameKey: boolean;
 }
 
-/** The lines a refused cost limit adds: why, who, and what to do instead. */
-export function costLimitHelp(models: UnpricedRole[]): string {
+/** Where a run's cost limit was set. */
+export type CostLimitSource = 'flag' | 'env' | 'tool' | 'answer';
+
+/** Per source: where the limit comes from, how to drop it, how to limit tokens instead. */
+const LIMIT_HOW: Record<CostLimitSource | 'unknown', string[]> = {
+  flag: [
+    'comes from --max-cost-usd on the command',
+    'leave out --max-cost-usd, and unset REFLEXION_MAX_COST_USD if it is set',
+    'do the same and add --max-tokens 200000.',
+  ],
+  env: [
+    'comes from REFLEXION_MAX_COST_USD in the environment the command runs in',
+    'unset REFLEXION_MAX_COST_USD',
+    'do the same and add --max-tokens 200000 to the command.\nIn the GitHub issue runner only a model with a price works: the runner always sets this limit and passes no token limit.',
+  ],
+  tool: [
+    'comes from budget.maxCostUsd in the reflexion_loop call',
+    'call reflexion_loop without budget.maxCostUsd',
+    'call it with budget.maxTotalTokens, for example 200000, and without budget.maxCostUsd.',
+  ],
+  answer: [
+    'comes from your maxCostUsd answer on resume',
+    'resume again without the maxCostUsd answer',
+    'resume again without it and, on the command, add --max-tokens 200000.',
+  ],
+  unknown: [
+    'is --max-cost-usd or REFLEXION_MAX_COST_USD on the command, budget.maxCostUsd in the reflexion_loop tool, or a maxCostUsd answer on resume',
+    'leave that one out',
+    'also use --max-tokens 200000 on the command, or budget.maxTotalTokens in the tool.',
+  ],
+};
+
+/** The lines a refused cost limit adds: why, who, and how to do something else. */
+export function costLimitHelp(
+  models: UnpricedRole[],
+  from?: CostLimitSource
+): string {
   const lines = models.flatMap((m) => [
     `Why: ${m.id} has no listed price and no similar listed model to estimate one from: ${NO_ESTIMATE_WHY[m.reason]}.`,
     `Who: ${m.id} is ${m.job} of this run, ${m.chosenBy}.`,
@@ -202,9 +237,13 @@ export function costLimitHelp(models: UnpricedRole[]): string {
       ? `Instead: use a model with a listed price on ${m.sameKey ? 'the same key' : 'your other keys'}: ${m.instead.join(', ')}.`
       : 'Instead: no other model with a listed price is on the keys you have set up.',
   ]);
-  const last =
-    'Or run without a cost limit (--max-cost-usd on the command, budget.maxCostUsd in the reflexion_loop tool, a maxCostUsd answer on resume), or limit tokens instead (--max-tokens on the command, budget.maxTotalTokens in the tool).';
-  return [...lines, last].join('\n');
+  const [source, remove, tokens] = LIMIT_HOW[from ?? 'unknown'];
+  return [
+    ...lines,
+    `The cost limit ${source}.`,
+    `To run without a cost limit: ${remove}.`,
+    `To limit tokens instead: ${tokens}`,
+  ].join('\n');
 }
 
 /**

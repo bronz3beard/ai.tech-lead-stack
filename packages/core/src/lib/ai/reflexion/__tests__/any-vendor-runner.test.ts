@@ -294,7 +294,9 @@ describe('vendor/model roles', () => {
             'Why: mistral/x has no listed price and no similar listed model to estimate one from: its name has no size word such as "mini", "sonnet" or "ultra".',
             'Who: mistral/x is the planner of this run, chosen by MODEL_PLANNER.',
             'Instead: use a model with a listed price on your other keys: claude-sonnet-4-6, claude-opus-4-6, claude-opus-5-5.',
-            'Or run without a cost limit (--max-cost-usd on the command, budget.maxCostUsd in the reflexion_loop tool, a maxCostUsd answer on resume), or limit tokens instead (--max-tokens on the command, budget.maxTotalTokens in the tool).',
+            'The cost limit is --max-cost-usd or REFLEXION_MAX_COST_USD on the command, budget.maxCostUsd in the reflexion_loop tool, or a maxCostUsd answer on resume.',
+            'To run without a cost limit: leave that one out.',
+            'To limit tokens instead: also use --max-tokens 200000 on the command, or budget.maxTotalTokens in the tool.',
           ].join('\n')
         )
       );

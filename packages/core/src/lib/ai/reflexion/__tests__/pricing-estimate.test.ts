@@ -60,6 +60,41 @@ describe('estimatePrice', () => {
     );
   });
 
+  it.each([
+    [
+      'flag',
+      'The cost limit comes from --max-cost-usd on the command.',
+      'To run without a cost limit: leave out --max-cost-usd, and unset REFLEXION_MAX_COST_USD if it is set.',
+      'To limit tokens instead: do the same and add --max-tokens 200000.',
+    ],
+    [
+      'env',
+      'The cost limit comes from REFLEXION_MAX_COST_USD in the environment the command runs in.',
+      'To run without a cost limit: unset REFLEXION_MAX_COST_USD.',
+      'To limit tokens instead: do the same and add --max-tokens 200000 to the command.\nIn the GitHub issue runner only a model with a price works: the runner always sets this limit and passes no token limit.',
+    ],
+    [
+      'tool',
+      'The cost limit comes from budget.maxCostUsd in the reflexion_loop call.',
+      'To run without a cost limit: call reflexion_loop without budget.maxCostUsd.',
+      'To limit tokens instead: call it with budget.maxTotalTokens, for example 200000, and without budget.maxCostUsd.',
+    ],
+    [
+      'answer',
+      'The cost limit comes from your maxCostUsd answer on resume.',
+      'To run without a cost limit: resume again without the maxCostUsd answer.',
+      'To limit tokens instead: resume again without it and, on the command, add --max-tokens 200000.',
+    ],
+    [
+      undefined,
+      'The cost limit is --max-cost-usd or REFLEXION_MAX_COST_USD on the command, budget.maxCostUsd in the reflexion_loop tool, or a maxCostUsd answer on resume.',
+      'To run without a cost limit: leave that one out.',
+      'To limit tokens instead: also use --max-tokens 200000 on the command, or budget.maxTotalTokens in the tool.',
+    ],
+  ] as const)('says how to change a limit set by %s', (from, ...lines) => {
+    expect(costLimitHelp([], from)).toBe(lines.join('\n'));
+  });
+
   it('writes the estimate note: which models, on what basis, at what price', () => {
     const high = { inputUsdPerMTok: 3, outputUsdPerMTok: 15 };
     const opus = 'claude-opus-5-5, claude-opus-4-6';
