@@ -37,6 +37,9 @@ describe('estimatePrice', () => {
     ['claude-opus-5-5-fast', 'variant'], // not the listed claude-opus-5-5
     ['gpt-7-mini-batch', 'variant'],
     ['acme/sonnet-priority', 'variant'],
+    ['gpt-7-mini-image', 'variant'],
+    ['acme/mini-tts', 'variant'],
+    ['gpt-7-audio-mini', 'variant'],
   ])('%s has no estimate: %s', (id, reason) => {
     expect(estimatePrice(id)).toEqual({ reason });
   });
@@ -52,7 +55,7 @@ describe('estimatePrice', () => {
       'Why: openrouter/auto has no listed price and no similar listed model to estimate one from: it is a router that picks a model itself, so its price changes from call to call.'
     );
     expect(text).toContain(
-      'estimate one from: it is a "fast", "batch" or "priority" variant, which is not sold at the price of the listed model.'
+      'estimate one from: its name has "fast", "batch", "priority", "image", "tts" or "audio" in it, and such a model is often sold at a different price from the same name without that word.'
     );
     expect(text).toContain(
       'Who: x/pro-fast is the critic of this run, the default.'

@@ -291,7 +291,7 @@ describe('vendor/model roles', () => {
         new Error(
           [
             'The cost limit cannot be kept: no price is known for mistral/x.',
-            'Why: mistral/x has no listed price and no similar listed model to estimate one from: its name has no size word such as "mini", "pro" or "ultra".',
+            'Why: mistral/x has no listed price and no similar listed model to estimate one from: its name has no size word such as "mini", "sonnet" or "ultra".',
             'Who: mistral/x is the planner of this run, chosen by MODEL_PLANNER.',
             'Instead: use a model with a listed price on your other keys: claude-sonnet-4-6, claude-opus-4-6, claude-opus-5-5.',
             'Or run without a cost limit (--max-cost-usd on the command, budget.maxCostUsd in the reflexion_loop tool, a maxCostUsd answer on resume), or limit tokens instead (--max-tokens on the command, budget.maxTotalTokens in the tool).',

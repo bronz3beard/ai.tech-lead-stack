@@ -59,18 +59,21 @@ OpenAI-compatible API, written as `vendor/model`. How to set one up is in
   it) gets the listed price. Another model of a listed family
   (`claude-opus-...`, `gemini-...-pro`) gets a range from that family. A model
   whose name holds a size word gets a range from the listed models of that size:
-  small is `haiku`, `flash`, `mini`, `nano` or `lite`; mid is `sonnet` or `pro`;
-  large is `opus`, `ultra` or `max`. A range runs from the lowest listed price
-  in the group to 3 times the highest. The recorded cost and a cost limit count
-  the high end, so a limit can stop a run early but cannot let it overspend; the
-  real cost is likely lower. The run's result, its saved state, the command's
-  summary and `reflexion_status` say which models were estimated, on what basis
-  and in what range.
+  small is `haiku`, `flash`, `mini`, `nano` or `lite`; mid is `sonnet`; large is
+  `opus`, `ultra` or `max`. `pro` is not a size word: some vendors' "pro" models
+  cost many times a mid model. A range runs from the lowest listed price in the
+  group to 3 times the highest. The recorded cost and a cost limit count the
+  high end, so a limit is more likely to stop a run early than late; the real
+  cost is likely lower. The limit is checked after each call, so the last call
+  can pass it. The run's result, its saved state, the command's summary and
+  `reflexion_status` say which models were estimated, on what basis and in what
+  range.
 - **No estimate.** Three kinds of model get none: a router that picks the model
-  itself (`auto`, `openrouter/auto`), a `fast`, `batch` or `priority` variant,
-  and a name with no size word. The loop warns once that the model's cost is
-  unknown and leaves its calls out of the cost total; it never counts them as
-  $0. A cost limit cannot see that spending, so a run with a cost limit
+  itself (`auto`, `openrouter/auto`), a name with `fast`, `batch`, `priority`,
+  `image`, `tts` or `audio` in it (such a model is often sold at a different
+  price), and a name with no size word. The loop warns once that the model's
+  cost is unknown and leaves its calls out of the cost total; it never counts
+  them as $0. A cost limit cannot see that spending, so a run with a cost limit
   (`--max-cost-usd` or `REFLEXION_MAX_COST_USD` on the command, or
   `budget.maxCostUsd` in the `reflexion_loop` tool) is refused at the start when
   its planner, critic, adjudicator or one of their spare models (see below) has

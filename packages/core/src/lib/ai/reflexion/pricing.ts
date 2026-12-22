@@ -97,10 +97,10 @@ export interface PriceEstimate {
 export type EstimatedModel = PriceEstimate & { id: string };
 export type NoEstimate = { reason: 'router' | 'variant' | 'no-size-word' };
 
-/** A router picks the model itself; a variant is the same model at another price. */
+/** A router picks the model itself; a variant word often means another price. */
 const NO_ESTIMATE: Array<[NoEstimate['reason'], string[]]> = [
   ['router', ['auto', 'router']],
-  ['variant', ['fast', 'batch', 'priority']],
+  ['variant', ['fast', 'batch', 'priority', 'image', 'tts', 'audio']],
 ];
 
 /** Whole name parts: `promax-x` holds neither `pro` nor `max`. */
@@ -116,7 +116,8 @@ export const ESTIMATE_HIGH_FACTOR = 3;
 /** Name parts that put a model in a size class. The larger class is tried first. */
 const SIZE_WORDS: Record<string, string[]> = {
   large: ['opus', 'ultra', 'max'],
-  mid: ['sonnet', 'pro'],
+  // Not `pro`: other vendors' "pro" models cost many times a mid model.
+  mid: ['sonnet'],
   small: ['haiku', 'flash', 'mini', 'nano', 'lite'],
 };
 
@@ -124,7 +125,10 @@ const SIZE_WORDS: Record<string, string[]> = {
 function rangeOf(ids: string[]): Pick<PriceEstimate, 'low' | 'high'> {
   const side = (pick: (...n: number[]) => number, times: number) => {
     const of = (rate: (p: ModelPrice) => number) =>
-      times * pick(...ids.map((id) => rate(PRICE_PER_MTOK[id])));
+      // Rounded: 3 x 0.2 must be stored as 0.6, not 0.6000000000000001.
+      Number(
+        (times * pick(...ids.map((id) => rate(PRICE_PER_MTOK[id])))).toFixed(6)
+      );
     const cache = (p: ModelPrice, r?: number) => r ?? p.inputUsdPerMTok;
     return {
       inputUsdPerMTok: of((p) => p.inputUsdPerMTok),
@@ -173,11 +177,12 @@ export function estimatePrice(modelId: string): PriceEstimate | NoEstimate {
 
 /** Why a model has no estimate, in plain words. */
 const NO_ESTIMATE_WHY: Record<NoEstimate['reason'], string> = {
-  'no-size-word': 'its name has no size word such as "mini", "pro" or "ultra"',
+  'no-size-word':
+    'its name has no size word such as "mini", "sonnet" or "ultra"',
   router:
     'it is a router that picks a model itself, so its price changes from call to call',
   variant:
-    'it is a "fast", "batch" or "priority" variant, which is not sold at the price of the listed model',
+    'its name has "fast", "batch", "priority", "image", "tts" or "audio" in it, and such a model is often sold at a different price from the same name without that word',
 };
 
 /** One model a cost limit cannot be kept for, as the local runner describes it. */

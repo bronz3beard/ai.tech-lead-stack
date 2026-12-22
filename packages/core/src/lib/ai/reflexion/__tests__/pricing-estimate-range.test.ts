@@ -29,10 +29,11 @@ describe('estimatePrice, from similar listed models', () => {
     ['gemini-2.5-pro', 'family gemini-3.1-pro-preview 3/12/0.5/3 9/36/1.5/9'],
     // Another vendor: every listed model with a word of the same size.
     ['gpt-7-mini', 'size-class small 0.75/3.75/0.1/0.75 3/15/0.5625/3.75'],
-    ['xai/grok-5-pro', 'size-class mid 2/10/0.2/2.5 9/36/1.5/9'],
+    // Rounded: 3 x 0.2 is 0.6, not 0.6000000000000001.
+    ['xai/grok-5-sonnet', 'size-class mid 2/10/0.2/2.5 6/30/0.6/7.5'],
     ['acme/big-ultra-latest', 'size-class large 4/20/0.2/5 15/75/1.5/18.75'],
     // Two size words: the larger class, so the limit is the careful one.
-    ['acme/pro-mini', 'size-class mid 2/10/0.2/2.5 9/36/1.5/9'],
+    ['acme/sonnet-mini', 'size-class mid 2/10/0.2/2.5 6/30/0.6/7.5'],
   ])('%s: %s', (id, expected) => {
     const got = estimatePrice(id);
     const [low, high] = 'low' in got ? [got.low, got.high].map(rates) : [];
@@ -43,7 +44,9 @@ describe('estimatePrice, from similar listed models', () => {
   });
 
   it.each([
-    'promax-x', // neither "pro" nor "max" is a whole name part
+    'ultramax-x', // neither "ultra" nor "max" is a whole name part
+    'o1-pro', // "pro" is no size word: such models cost far more
+    'gpt-5-pro',
     'minimax/abab7', // the vendor's name is not the model's
     'mistral/mistral-large', // "large" names no listed model
   ])('%s has no size word, so no estimate', (id) => {
