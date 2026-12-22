@@ -29,6 +29,7 @@ import { resolveModelClass } from '../src/lib/eval-harness/model-class';
 import { assertTableIdsInLadder } from '../src/lib/eval-harness/required-controls';
 import {
   assertTlsFolder,
+  readTlsFile,
   removeTlsFile,
   writeTlsFile,
 } from '../src/lib/tls-files';
@@ -265,7 +266,7 @@ async function writePassPrompt(root: string, id: string, mode: string) {
 async function writePassWrap(root: string, id: string, mode: string) {
   const { graph, dir } = await passesOf(root, 'pass-wrap', mode);
   const answerFile = path.join(dir, `${slugFor(id)}.answer.txt`);
-  const answer = await readIfThere(answerFile);
+  const answer = await orExit2('pass-wrap', readPass(root, answerFile));
   if (answer === undefined) fail(2, `pass-wrap: no answer file ${answerFile}`);
   let text = '';
   try {
@@ -280,12 +281,10 @@ async function writePassWrap(root: string, id: string, mode: string) {
   process.stdout.write(`pass: ${file}\n`);
 }
 
-/** A file's text, or `undefined` when it does not exist. */
-const readIfThere = (file: string) =>
-  readFile(file, 'utf8').catch((error: NodeJS.ErrnoException) => {
-    if (error.code === 'ENOENT') return undefined;
-    throw error;
-  });
+/** The text of `file`, an absolute path in the checked `passes/` folder, or
+ * `undefined` when it does not exist; refused unless it is a plain file. */
+const readPass = (root: string, file: string) =>
+  readTlsFile({ root, file: path.relative(path.join(root, '.tls'), file) });
 
 /** Validates the pass files with the one-retry rule; on success rewrites
  * `report.md` with the merged passes. Exit 1 while a pass is failing. */
@@ -302,20 +301,24 @@ async function mergeCommand(root: string, mode: string, kinds: Kinds) {
   const attemptsFile = path.join(dir, 'attempts.json');
   let saved: unknown = {};
   try {
-    saved = JSON.parse((await readIfThere(attemptsFile)) ?? '{}');
-  } catch (error) {
-    fail(2, `merge: invalid ${attemptsFile}: ${(error as Error).message}`);
+    saved = JSON.parse(
+      (await orExit2('merge', readPass(root, attemptsFile))) ?? '{}'
+    );
+  } catch {
+    fail(2, `merge: invalid ${attemptsFile}: not JSON`);
   }
   const attempts = z
     .record(z.string(), z.number().int().positive())
     .safeParse(saved);
   if (!attempts.success) fail(2, `merge: invalid ${attemptsFile}`);
-  const files = await Promise.all(
-    names.map(async (name) => ({
-      name,
-      text: await readFile(path.join(dir, name), 'utf8'),
-    }))
-  );
+  const files = [];
+  for (const name of names) {
+    const file = path.join(dir, name);
+    const text = await orExit2('merge', readPass(root, file));
+    if (text === undefined)
+      fail(2, `merge: ${file} went away; run merge again`);
+    files.push({ name, text });
+  }
   const r = mergePasses({ graph, files, attempts: attempts.data });
   for (const name of r.dropped)
     await orExit2('merge', removePass(root, dir, name));
