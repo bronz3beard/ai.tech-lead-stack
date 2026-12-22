@@ -3,7 +3,7 @@
 import { after, it } from 'node:test';
 import assert from 'node:assert';
 import { spawnSync } from 'node:child_process';
-import { chmod, mkdir, mkdtemp, readlink, rm, stat, symlink } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readlink, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -142,3 +142,30 @@ it('init in a terminal says once that the settings file cannot be created', asyn
   assert.strictEqual(r.stdout.split('✗ Settings file:').length - 1, 1, r.stdout);
   assert.doesNotMatch(r.stdout, /Optional extras/);
 });
+
+// ~/.tech-lead-stack is a file, not a folder: no settings file or lock can be
+// in it. Each program says so in one line, with no stack trace.
+const FILE_HOME = await mkdtemp(path.join(os.tmpdir(), 'settings-notdir-'));
+after(() => rm(FILE_HOME, { recursive: true, force: true }));
+const NOT_DIR = path.join(FILE_HOME, '.tech-lead-stack');
+await writeFile(NOT_DIR, 'x');
+const cliIn = (home, args) =>
+  spawnSync(process.execPath, ['--import', 'tsx', 'src/cli/main.ts', ...args],
+    { cwd: CORE, env: envFor(home), encoding: 'utf8', input: '' });
+
+it('doctor says the settings folder is a file, and goes on', () => {
+  const r = cliIn(FILE_HOME, ['doctor']);
+  noTrace(r);
+  assert.ok(r.stdout.includes(`✗ Settings file: ${NOT_DIR}/.env cannot be created: ${NOT_DIR} is a file, not a folder\n    → Move or rename that file, then run: npx -y tech-lead-stack@latest init`), r.stdout + r.stderr);
+  assert.match(r.stdout, /Node\.js/);
+});
+
+for (const args of [['--dry-run', '--yes'], ['--yes']]) {
+  it(`init ${args.join(' ')} stops in one line when the settings folder is a file`, () => {
+    const r = cliIn(FILE_HOME, ['init', '--no-rtk', '--no-project', ...args]);
+    noTrace(r);
+    assert.strictEqual(r.status, 1, r.stdout + r.stderr);
+    assert.strictEqual(r.stderr, `${NOT_DIR} is a file, not a folder. The toolbox keeps your settings file and install record in that folder: move or rename that file, then run init again.\n`);
+    assert.strictEqual(r.stdout, '');
+  });
+}

@@ -239,6 +239,13 @@ export async function runInit({
     );
     return 1;
   }
+  const folder = path.dirname(SETTINGS_FILE);
+  if (fs.existsSync(folder) && !fs.statSync(folder).isDirectory()) {
+    console.error(
+      `${folder} is a file, not a folder. The toolbox keeps your settings file and install record in that folder: move or rename that file, then run init again.`
+    );
+    return 1;
+  }
 
   const editors = readEditors();
   if (options.editors !== 'auto') {

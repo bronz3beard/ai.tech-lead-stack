@@ -64,6 +64,9 @@ async function rtkVersion(): Promise<string | null> {
 
 function settingsFile() {
   const file = path.join(os.homedir(), '.tech-lead-stack', '.env');
+  const folder = path.dirname(file);
+  if (fs.existsSync(folder) && !fs.statSync(folder).isDirectory())
+    return { path: file, exists: false, othersCanRead: false, folder };
   if (!fs.existsSync(file))
     return { path: file, exists: false, othersCanRead: false };
   // Windows has no Unix permission bits to check.
