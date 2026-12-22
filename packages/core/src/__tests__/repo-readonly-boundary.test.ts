@@ -80,7 +80,7 @@ describe('Repository Readonly Boundary E2E Sequence', () => {
     }
   });
 
-  it('runs a full realistic sequence and asserts .ai/.mission-alignment.json is the ONLY change under clientRoot', async () => {
+  it('runs a full realistic sequence and asserts .tls/mission-alignment.json is the ONLY change under clientRoot', async () => {
     const fsService = new FileSystemService(repoRoot, fakeClientRepo.root);
     const telemetry = new Telemetry();
     jest
@@ -181,23 +181,24 @@ describe('Repository Readonly Boundary E2E Sequence', () => {
     // Snapshot clientRoot after the WHOLE sequence
     const afterTree = snapshotTree(fakeClientRepo.root);
 
-    // Assert assertNoRepoWrites with allow: ['.ai/.mission-alignment.json']
+    // Assert assertNoRepoWrites with allow: the record and its ignore file
     assertNoRepoWrites(beforeTree, afterTree, {
-      allow: ['.ai/.mission-alignment.json'],
+      allow: ['.tls/mission-alignment.json', '.tls/.gitignore'],
     });
 
     // Explicit verification that .git markers are completely untouched
     expect(afterTree.get('.git/HEAD')).toEqual(beforeTree.get('.git/HEAD'));
     expect(afterTree.get('.git/config')).toEqual(beforeTree.get('.git/config'));
 
-    // Assert write spy shows ZERO writes under clientRoot except .ai/.mission-alignment.json
+    // Assert write spy shows ZERO writes under clientRoot except under .tls
     const clientWrites = fsSpy.writes.filter((w) =>
       w.path.startsWith(fakeClientRepo.root)
     );
     for (const write of clientWrites) {
       const isAlignmentPath =
-        write.path.endsWith(`${path.sep}.ai`) ||
-        write.path.includes(path.join('.ai', '.mission-alignment.json'));
+        write.path.endsWith(`${path.sep}.tls`) ||
+        write.path.endsWith(path.join('.tls', 'mission-alignment.json')) ||
+        write.path.endsWith(path.join('.tls', '.gitignore'));
       expect(isAlignmentPath).toBe(true);
     }
   });

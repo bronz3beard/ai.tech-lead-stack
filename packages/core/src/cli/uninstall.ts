@@ -16,6 +16,7 @@ import {
 import { waitForLock } from '../install/lock.mjs';
 import { readEditors } from './editor-config.js';
 import { removeServer, serverIn, setServer } from './editor-write.js';
+import { folderIsFile, folderIsFileSaid } from './settings-file.js';
 import {
   type UninstallChange,
   describeUninstall,
@@ -48,6 +49,12 @@ export async function runUninstall({
   args: string[];
 }): Promise<number> {
   const apply = args.includes('--apply');
+  // The install record and the refresh lock live in that folder too.
+  const fileFolder = folderIsFile(SETTINGS_FILE);
+  if (fileFolder) {
+    console.error(folderIsFileSaid(fileFolder, 'uninstall'));
+    return 1;
+  }
   const changes = planUninstall(readEditors());
   const manifest = readManifest();
   const files = removeOwned({ manifest, apply: false });
@@ -65,9 +72,10 @@ export async function runUninstall({
   if (toApply.length === 0 && files.removed.length === 0) {
     console.log('  Nothing that init installed was found.');
   }
-  console.log(
-    `  · kept: your settings file ${SETTINGS_FILE} (delete it yourself if you no longer need the keys in it)`
-  );
+  if (fs.existsSync(SETTINGS_FILE))
+    console.log(
+      `  · kept: your settings file ${SETTINGS_FILE} (delete it yourself if you no longer need the keys in it)`
+    );
   console.log('  · kept: RTK, a separate tool other things may use');
 
   if (!apply) {

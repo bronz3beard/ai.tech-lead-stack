@@ -3,7 +3,7 @@ name: weekly-leadership-report
 description: >
   Extracts technical progress from Git history and ClickUp sprints using browser
   automation to synthesize high-fidelity leadership reports.
-cost: ~2400 tokens
+cost: ~2750 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Ship & Communicate
@@ -37,6 +37,31 @@ verifies the generation phase in an IDE/MCP agent.
 > **Methodology Alignment**: This skill strictly adheres to the four core
 > pillars: **G-Stack Ethos**, **MinimumCD**, **Agent Skills**, and **Modern Web
 > Guidance**.
+
+## Run order
+
+The whole run in short, in order, once this skill is loaded. "Phase 2" and
+"Phase 3" here are the data gathering and the synthesis of "Phase 1: Action"
+below, and "the `weekly-leadership-report` skill" is this skill: the sections
+below set out each step. Phase 0 below comes first.
+
+1. **Phase 2: Data Extraction (Holistic)**:
+   - **DO NOT** output any plans and **DO NOT** use subagents. You must directly
+     gather the data yourself.
+   - Use the `mcp_chrome-devtools-mcp_navigate_page` and
+     `mcp_chrome-devtools-mcp_take_screenshot` (or related MCP tools) to view
+     the provided ClickUp URLs using the user's existing authenticated browser
+     session.
+   - Run `git log origin/main --since="7 days ago" --oneline` to see the entire
+     team's merged work.
+   - Run `git tag --sort=-creatordate` to identify version spans.
+
+2. **Phase 3: Synthesis**:
+   - Follow the instructions in the `weekly-leadership-report` skill.
+   - Categorize work into DEVS, QA, and DESIGN sections.
+   - **DO NOT** output any planning steps or subagent tasks. Only output the
+     final result.
+   - **FORCE OUTPUT INTO A MARKDOWN CODE BLOCK** for easy copy-pasting.
 
 ## Inputs
 

@@ -10,8 +10,8 @@ export const LoopParamsSchema = z.object({
   passThreshold: z.number().default(8),
   maxRevisions: z.number().default(3),
   maxStructuralRepairs: z.number().default(1),
-  maxCostUsd: z.number().optional(),
-  maxTotalTokens: z.number().optional(),
+  maxCostUsd: z.number().positive().optional(),
+  maxTotalTokens: z.number().positive().optional(),
   focus: z.array(z.string()).optional(),
   autoEscalate: z.boolean().default(false).optional(),
   maxStackChars: z.number().default(20000).optional(),
@@ -69,12 +69,42 @@ export const AnswersSchema = z.object({
 });
 export type Answers = z.infer<typeof AnswersSchema>;
 
+const PriceSchema = z.object({
+  inputUsdPerMTok: z.number(),
+  outputUsdPerMTok: z.number(),
+  cachedInputUsdPerMTok: z.number().optional(),
+  cacheWriteUsdPerMTok: z.number().optional(),
+});
+
 export const UsageSnapshotSchema = z.object({
   totalTokens: z.number(),
   costUsd: z.number(),
   cachedReadTokens: z.number().optional(),
   cacheWriteTokens: z.number().optional(),
   estimatedCacheSavingsUsd: z.number().optional(),
+  /** Models with no known price: costUsd leaves their calls out. */
+  unpricedModels: z.array(z.string()).optional(),
+  /** Models counted in costUsd at the high end of an estimated price range. */
+  estimatedModels: z
+    .array(
+      z.object({
+        id: z.string(),
+        basis: z.enum(['exact', 'same-model', 'family', 'size-class']),
+        from: z.string(),
+        high: PriceSchema,
+      })
+    )
+    .optional(),
+  /**
+   * What all sessions of the run spent so far, this one included. Saved only
+   * while a cost or token limit is in force; the limit is checked against it.
+   */
+  allSessions: z
+    .object({
+      totalTokens: z.number().nonnegative(),
+      costUsd: z.number().nonnegative(),
+    })
+    .optional(),
   perPhase: z.array(
     z.object({ phase: z.string(), tokens: z.number(), costUsd: z.number() })
   ),

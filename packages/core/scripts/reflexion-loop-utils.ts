@@ -1,3 +1,4 @@
+import { limitFlag } from '../src/lib/ai/reflexion/limits';
 import { Answers } from '../src/lib/ai/reflexion/schema';
 
 export function parseYamlAnswers(text: string): Answers {
@@ -47,6 +48,26 @@ export function parseYamlAnswers(text: string): Answers {
   if (currentDecision) result.decisions.push(currentDecision);
 
   return result as Answers;
+}
+
+/**
+ * The cost limit of a run: `--max-cost-usd` when given, else
+ * REFLEXION_MAX_COST_USD. `--tier local` has none. Throws for a flag or a
+ * setting that is not a plain number above 0.
+ */
+export function costLimitFrom(from: {
+  flag?: string;
+  env?: string;
+  tier?: string;
+  /** True when the GitHub issue runner set the limit. */
+  byRunner?: boolean;
+}): number | undefined {
+  // Read first, so a value that cannot be read is an error for every tier.
+  const flag = limitFlag('--max-cost-usd', from.flag);
+  const setting = from.env?.trim() || undefined;
+  const name = `${from.byRunner ? 'runner ' : ''}REFLEXION_MAX_COST_USD`;
+  const env = limitFlag(name, setting);
+  return from.tier === 'local' ? undefined : (flag ?? env);
 }
 
 export function formatInterviewMd(runId: string, questions: any[]): string {

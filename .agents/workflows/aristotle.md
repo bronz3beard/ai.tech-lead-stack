@@ -39,4 +39,6 @@ modes:
    - model: "<YOUR_MODEL_NAME>"
    - agent: "<YOUR_AGENT_NAME>"
 
-2. Follow its workflow, starting at its own Phase 0: ask before you answer, at most three questions per turn, and give the direct answer as soon as the user asks for it. **CRITICAL: This workflow is strictly READ-ONLY. The agent is forbidden from updating or altering code in any way.**
+2. Follow its workflow, starting at its own Phase 0: ask before you answer, at most three questions per turn, and give the direct answer as soon as the user asks for it.
+
+**CRITICAL: This workflow is strictly READ-ONLY. The agent is forbidden from updating or altering code in any way.**

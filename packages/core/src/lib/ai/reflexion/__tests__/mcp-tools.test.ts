@@ -98,6 +98,18 @@ describe('MCP Handlers Extension', () => {
     expect((res as any).content[0].text).toContain('Verdict: Success');
   });
 
+  it("handleReflexionResume passes the call's run id, not one in the answers", async () => {
+    (resumeReflexion as jest.Mock).mockClear();
+
+    await handlers.handleReflexionResume({
+      runId: 'mcp-run',
+      answers: { runId: 'other-run', decisions: [] },
+    });
+
+    const answers = (resumeReflexion as jest.Mock).mock.calls[0][2];
+    expect(answers.runId).toBe('mcp-run');
+  });
+
   it('handleReflexionLoop keeps the project in the state file', async () => {
     (FileStateStore as unknown as jest.Mock).mockClear();
 

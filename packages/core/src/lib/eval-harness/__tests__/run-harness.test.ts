@@ -102,10 +102,25 @@ describe('writeOutput', () => {
       text: JSON.stringify(graph),
     });
     expect(path.relative(root, file)).toBe(
-      '.ai/output/eval-harness/2026-12-14/graph.json'
+      '.tls/output/eval-harness/2026-12-14/graph.json'
     );
     expect(JSON.parse(await readFile(file, 'utf8'))).toEqual(graph);
     expect(await readdir(path.dirname(file))).toEqual(['graph.json']);
+    // Git ignores the folder through its own ignore file, not the project's.
+    expect(await readFile(path.join(root, '.tls/.gitignore'), 'utf8')).toBe(
+      '*\n'
+    );
+  });
+
+  it('keeps an ignore file that is already there', async () => {
+    const own = await mkdtemp(path.join(os.tmpdir(), 'eh-own-'));
+    await mkdir(path.join(own, '.tls'));
+    await writeFile(path.join(own, '.tls/.gitignore'), '*\n!keep.md\n');
+    await writeOutput({ root: own, now, name: 'report.md', text: '# r\n' });
+    expect(await readFile(path.join(own, '.tls/.gitignore'), 'utf8')).toBe(
+      '*\n!keep.md\n'
+    );
+    await rm(own, { recursive: true, force: true });
   });
 });
 
@@ -119,19 +134,19 @@ describe('readLatestGraph', () => {
     });
     const write = (date: string, generatedAt: string) =>
       put(
-        `.ai/output/eval-harness/${date}/graph.json`,
+        `.tls/output/eval-harness/${date}/graph.json`,
         JSON.stringify({ ...graph, generatedAt })
       );
     await write('2026-12-13', '2026-12-13T00:00:00.000Z');
     await write('2026-12-15', '2026-12-15T00:00:00.000Z');
-    await mkdir(path.join(root, '.ai/output/eval-harness/notes'));
+    await mkdir(path.join(root, '.tls/output/eval-harness/notes'));
     expect((await readLatestGraph(root)).generatedAt).toBe(
       '2026-12-15T00:00:00.000Z'
     );
   });
 
   it('skips a newer dated folder that has no graph.json', async () => {
-    await put('.ai/output/eval-harness/2026-12-16/report.md', '# partial\n');
+    await put('.tls/output/eval-harness/2026-12-16/report.md', '# partial\n');
     expect((await readLatestGraph(root)).generatedAt).toBe(
       '2026-12-15T00:00:00.000Z'
     );
@@ -139,7 +154,7 @@ describe('readLatestGraph', () => {
 
   it('says to run first when there is no graph', async () => {
     await expect(readLatestGraph(path.join(root, 'src'))).rejects.toThrow(
-      'no graph.json under .ai/output/eval-harness; run `eval-harness run` first'
+      'no graph.json under .tls/output/eval-harness; run `eval-harness run` first'
     );
   });
 });

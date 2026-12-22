@@ -34,7 +34,7 @@ describe('readFindingsSources', () => {
   };
   beforeAll(async () => {
     root = await mkdtemp(path.join(os.tmpdir(), 'eh-src-'));
-    const out = '.ai/output';
+    const out = '.tls/output';
     await put(
       `${out}/security-audit/2026-12-01/findings.json`,
       file('security-audit', [finding('security-audit', 'old')])
@@ -62,20 +62,20 @@ describe('readFindingsSources', () => {
       [
         'security-audit',
         'ok',
-        '.ai/output/security-audit/2026-12-13/findings.json',
+        '.tls/output/security-audit/2026-12-13/findings.json',
         null,
       ],
       ['technical-debt-auditor', 'not-run', null, '/tls:audit-tech-debt'],
       [
         'clean-code',
         'invalid',
-        '.ai/output/clean-code/2026-12-13/findings.json',
+        '.tls/output/clean-code/2026-12-13/findings.json',
         null,
       ],
       [
         'product-strategist',
         'invalid',
-        '.ai/output/product-strategist/2026-12-13/findings.json',
+        '.tls/output/product-strategist/2026-12-13/findings.json',
         null,
       ],
     ]);
@@ -113,7 +113,7 @@ describe('readAiImpact', () => {
     root = await mkdtemp(path.join(os.tmpdir(), 'eh-impact-'));
   });
   afterAll(() => rm(root, { recursive: true, force: true }));
-  const report = '.ai/output/ai-impact/2026-12-13/report.json';
+  const report = '.tls/output/ai-impact-baseline/2026-12-13/report.json';
 
   it('is not-run, with the runner command, when there is no report', async () => {
     expect(await readAiImpact(root)).toEqual({

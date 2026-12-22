@@ -240,15 +240,33 @@ function hashFile(filePath) {
 // -----------------------------------------------------------------------------
 // Main execution
 // -----------------------------------------------------------------------------
+/**
+ * The screenshot folder: `--out-dir <dir>` as given, else
+ * `<root>/.tls/output/visual-verifier/<branch>`, never under `.ai` (in a
+ * linked project that is a toolbox clone other projects share). Git ignores
+ * `.tls/` through `.tls/.gitignore`, holding `*`, created here when missing;
+ * an existing one is kept and the project's `.gitignore` is never touched.
+ * Takes `--out-dir` and its value out of `args`.
+ */
+export function outputDirOf(
+  args,
+  { root = '.', branch = getFeatureBranch() } = {}
+) {
+  const at = args.indexOf('--out-dir');
+  if (at !== -1 && args[at + 1]) return args.splice(at, 2)[1];
+  const tls = path.join(root, '.tls');
+  fs.mkdirSync(tls, { recursive: true });
+  try {
+    fs.writeFileSync(path.join(tls, '.gitignore'), '*\n', { flag: 'wx' });
+  } catch (e) {
+    if (e.code !== 'EEXIST') throw e;
+  }
+  return path.join(tls, 'output', 'visual-verifier', branch);
+}
+
 async function main() {
   const args = process.argv.slice(2);
-  let outDirIdx = args.indexOf('--out-dir');
-  let outputDir = `.ai/evidence/${getFeatureBranch()}`;
-
-  if (outDirIdx !== -1 && args[outDirIdx + 1]) {
-    outputDir = args[outDirIdx + 1];
-    args.splice(outDirIdx, 2);
-  }
+  const outputDir = outputDirOf(args);
 
   const targetUrls = args.filter((a) => !a.startsWith('--'));
   if (targetUrls.length === 0) {

@@ -39,7 +39,9 @@ export const TARGET_FILES = 24;
 export const CEILING_FILES = 45;
 export const OPEN_LIMIT = 3;
 const DEFAULT_WINDOW_DAYS = 180;
-const SEARCH_CAP = 1000; // GitHub search returns at most 1000 results.
+export const SEARCH_CAP = 1000; // GitHub search returns at most 1000 results.
+// The developer of a change whose author is not known.
+export const NO_DEV = { github: 'ghost', git: 'unknown' };
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SAMPLE_HOUR_UTC = 14;
 
@@ -174,6 +176,7 @@ export function renderMarkdown(report) {
 const PR_QUERY = `
 query MergedPullRequests($q: String!, $cursor: String) {
   search(query: $q, type: ISSUE, first: 100, after: $cursor) {
+    issueCount
     pageInfo { hasNextPage endCursor }
     nodes {
       ... on PullRequest {
@@ -200,7 +203,9 @@ export function parseGitHubPrs(nodes) {
         p.commits?.nodes?.[0]?.commit?.authoredDate
       );
       return {
-        dev: p.author?.login ?? 'ghost',
+        id: `#${p.number}`,
+        title: p.title,
+        dev: p.author?.login ?? NO_DEV.github,
         type: typeOf(p.title),
         files: p.changedFiles ?? 0,
         start: Number.isFinite(firstCommit)
@@ -211,7 +216,12 @@ export function parseGitHubPrs(nodes) {
     });
 }
 
-function fromGitHub({ repoDir, since, disabled }) {
+/**
+ * Merged work PRs from `since` to `until` as `{ changes, capped }`, or null
+ * when GitHub cannot be asked. `capped` is true when GitHub had more results
+ * than it listed, so the list is cut short.
+ */
+export function fromGitHub({ repoDir, since, until, disabled }) {
   const gh = githubAvailability(repoDir, disabled);
   if (!gh.ok) {
     log(`GitHub unavailable (${gh.reason}); using git merge commits.`);
@@ -219,17 +229,13 @@ function fromGitHub({ repoDir, since, disabled }) {
   }
   try {
     const { owner, repo } = gh.origin;
-    const day = new Date(since).toISOString().slice(0, 10);
+    const day = (ms) => new Date(ms).toISOString().slice(0, 10);
     const { nodes, capped } = ghSearchAll({
       query: PR_QUERY,
-      q: `repo:${owner}/${repo} is:pr is:merged merged:>=${day}`,
+      q: `repo:${owner}/${repo} is:pr is:merged merged:${day(since)}..${day(until)}`,
       cap: SEARCH_CAP,
     });
-    if (capped)
-      log(
-        `GitHub search stops at ${SEARCH_CAP} PRs; use a shorter --window-days.`
-      );
-    return parseGitHubPrs(nodes);
+    return { changes: parseGitHubPrs(nodes), capped };
   } catch (err) {
     log(
       `GitHub query failed (${String(err.message).split('\n')[0]}); using git.`
@@ -272,7 +278,8 @@ const git = (repoDir, args) =>
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 
-function fromGit({ repoDir, since }) {
+/** Merge commits since `since` as changes; none when git has no history. */
+export function fromGit({ repoDir, since }) {
   try {
     const raw = git(repoDir, [
       'log',
@@ -302,7 +309,9 @@ function fromGit({ repoDir, since }) {
           .filter(Boolean).length;
         const start = Date.parse(firstAt);
         return {
-          dev: dev || 'unknown',
+          id: m.sha,
+          title: m.title,
+          dev: dev || NO_DEV.git,
           type: typeOf(m.title),
           files,
           start: Number.isFinite(start) ? Math.min(start, m.end) : m.end,
@@ -364,10 +373,15 @@ export function main(argv) {
   const github = fromGitHub({
     repoDir: opts.repoDir,
     since,
+    until: opts.now,
     disabled: !opts.github,
   });
+  if (github?.capped)
+    log(
+      `GitHub search stops at ${SEARCH_CAP} PRs; use a shorter --window-days.`
+    );
   const report = buildReport({
-    items: github ?? fromGit({ repoDir: opts.repoDir, since }),
+    items: github?.changes ?? fromGit({ repoDir: opts.repoDir, since }),
     since,
     now: opts.now,
     source: github ? 'GitHub merged PRs' : 'git merge commits',

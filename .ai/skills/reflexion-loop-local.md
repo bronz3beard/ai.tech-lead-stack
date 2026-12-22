@@ -15,7 +15,7 @@ minModelClass: small
 consumes: [spec, slice-set]
 emits: [plan]
 suggests: [retro]
-cost: ~400 tokens
+cost: ~450 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Plan & Harden

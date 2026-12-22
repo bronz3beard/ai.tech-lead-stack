@@ -1,0 +1,93 @@
+id,title,type,done,assignees,started
+W0-0,Basket 0.0,fix,2026-06-02,ana;ben,2026-06-01
+W0-1,Pay by card 0.1,feat,2026-06-03,ana,2026-06-01
+W0-2,Refunds 0.2,feat,2026-06-04,ana;ben,2026-06-01
+W0-3,Order mail 0.3,fix,2026-06-05,ana,2026-06-01
+W1-0,Pay by card 1.0,fix,2026-06-09,ana;ben,2026-06-08
+W1-1,Refunds 1.1,feat,2026-06-10,ana,2026-06-08
+W1-2,Order mail 1.2,feat,2026-06-11,ana;ben,2026-06-08
+W1-3,Search 1.3,fix,2026-06-12,ana,2026-06-08
+W1-4,Stock sync 1.4,feat,2026-06-09,ana;ben,2026-06-08
+W1-5,Basket 1.5,feat,2026-06-10,ana,2026-06-08
+W2-0,Refunds 2.0,fix,2026-06-16,ana;ben,2026-06-13
+W2-1,Order mail 2.1,feat,2026-06-17,ana,2026-06-13
+W2-2,Search 2.2,feat,2026-06-18,ana;ben,2026-06-17
+W2-3,Stock sync 2.3,fix,2026-06-19,ana,2026-06-17
+W3-0,Order mail 3.0,fix,2026-06-23,ana;ben,2026-06-20
+W3-1,Search 3.1,feat,2026-06-24,ana,2026-06-20
+W3-2,Stock sync 3.2,feat,2026-06-25,ana;ben,2026-06-24
+W3-3,Basket 3.3,fix,2026-06-26,ana,2026-06-24
+W3-4,Pay by card 3.4,feat,2026-06-23,ana;ben,2026-06-20
+W3-5,Refunds 3.5,feat,2026-06-24,ana,2026-06-20
+W4-0,Search 4.0,fix,2026-06-30,ana;ben,2026-06-29
+W4-1,Stock sync 4.1,feat,2026-07-01,ana,2026-06-29
+W4-2,Basket 4.2,feat,2026-07-02,ana;ben,2026-06-29
+W4-3,Pay by card 4.3,fix,2026-07-03,ana,2026-06-29
+W5-0,Stock sync 5.0,fix,2026-07-07,ana;ben,2026-07-06
+W5-1,Basket 5.1,feat,2026-07-08,ana,2026-07-06
+W5-2,Pay by card 5.2,feat,2026-07-09,ana;ben,2026-07-06
+W5-3,Refunds 5.3,fix,2026-07-10,ana,2026-07-06
+W5-4,Order mail 5.4,feat,2026-07-07,ana;ben,2026-07-06
+W5-5,Search 5.5,feat,2026-07-08,ana,2026-07-06
+W6-0,Basket 6.0,fix,2026-07-14,ana;ben,2026-07-11
+W6-1,Pay by card 6.1,feat,2026-07-15,ana,2026-07-11
+W6-2,Refunds 6.2,feat,2026-07-16,ana;ben,2026-07-15
+W6-3,Order mail 6.3,fix,2026-07-17,ana,2026-07-15
+W7-0,Pay by card 7.0,fix,2026-07-21,ana;ben,2026-07-18
+W7-1,Refunds 7.1,feat,2026-07-22,ana,2026-07-18
+W7-2,Order mail 7.2,feat,2026-07-23,ana;ben,2026-07-22
+W7-3,Search 7.3,fix,2026-07-24,ana,2026-07-22
+W7-4,Stock sync 7.4,feat,2026-07-21,ana;ben,2026-07-18
+W7-5,Basket 7.5,feat,2026-07-22,ana,2026-07-18
+W8-0,Refunds 8.0,fix,2026-07-28,ana;ben,2026-07-27
+W9-0,Order mail 9.0,fix,2026-08-04,ana;ben,2026-08-02
+W9-1,Search 9.1,feat,2026-08-05,ana,2026-08-02
+W10-0,Search 10.0,fix,2026-08-11,ana;ben,2026-08-07
+W11-0,Stock sync 11.0,fix,2026-08-18,ana;ben,2026-08-17
+W11-1,Basket 11.1,feat,2026-08-19,ana,2026-08-17
+W12-0,Basket 12.0,fix,2026-08-25,ana;ben,2026-08-22
+W13-0,Pay by card 13.0,fix,2026-09-01,ana;ben,2026-08-28
+W13-1,Refunds 13.1,feat,2026-09-02,ana,2026-09-01
+W14-0,Refunds 14.0,fix,2026-09-08,ana;ben,2026-09-06
+W15-0,Order mail 15.0,fix,2026-09-15,ana;ben,2026-09-12
+W15-1,Search 15.1,feat,2026-09-16,ana,2026-09-12
+W16-0,Search 16.0,fix,2026-09-22,ana;ben,2026-09-21
+W16-1,Stock sync 16.1,feat,2026-09-23,ana,2026-09-21
+W16-2,Basket 16.2,feat,2026-09-24,ana;ben,2026-09-21
+W16-3,Pay by card 16.3,fix,2026-09-25,ana,2026-09-21
+W17-0,Stock sync 17.0,fix,2026-09-29,ana;ben,2026-09-28
+W17-1,Basket 17.1,feat,2026-09-30,ana,2026-09-28
+W17-2,Pay by card 17.2,feat,2026-10-01,ana;ben,2026-09-28
+W17-3,Refunds 17.3,fix,2026-10-02,ana,2026-09-28
+W17-4,Order mail 17.4,feat,2026-09-29,ana;ben,2026-09-28
+W17-5,Search 17.5,feat,2026-09-30,ana,2026-09-28
+W18-0,Basket 18.0,fix,2026-10-06,ana;ben,2026-10-03
+W18-1,Pay by card 18.1,feat,2026-10-07,ana,2026-10-03
+W18-2,Refunds 18.2,feat,2026-10-08,ana;ben,2026-10-07
+W18-3,Order mail 18.3,fix,2026-10-09,ana,2026-10-07
+W19-0,Pay by card 19.0,fix,2026-10-13,ana;ben,2026-10-10
+W19-1,Refunds 19.1,feat,2026-10-14,ana,2026-10-10
+W19-2,Order mail 19.2,feat,2026-10-15,ana;ben,2026-10-14
+W19-3,Search 19.3,fix,2026-10-16,ana,2026-10-14
+W19-4,Stock sync 19.4,feat,2026-10-13,ana;ben,2026-10-10
+W19-5,Basket 19.5,feat,2026-10-14,ana,2026-10-10
+W20-0,Refunds 20.0,fix,2026-10-20,ana;ben,2026-10-19
+W20-1,Order mail 20.1,feat,2026-10-21,ana,2026-10-19
+W20-2,Search 20.2,feat,2026-10-22,ana;ben,2026-10-19
+W20-3,Stock sync 20.3,fix,2026-10-23,ana,2026-10-19
+W21-0,Order mail 21.0,fix,2026-10-27,ana;ben,2026-10-26
+W21-1,Search 21.1,feat,2026-10-28,ana,2026-10-26
+W21-2,Stock sync 21.2,feat,2026-10-29,ana;ben,2026-10-26
+W21-3,Basket 21.3,fix,2026-10-30,ana,2026-10-26
+W21-4,Pay by card 21.4,feat,2026-10-27,ana;ben,2026-10-26
+W21-5,Refunds 21.5,feat,2026-10-28,ana,2026-10-26
+W22-0,Search 22.0,fix,2026-11-03,ana;ben,2026-10-31
+W22-1,Stock sync 22.1,feat,2026-11-04,ana,2026-10-31
+W22-2,Basket 22.2,feat,2026-11-05,ana;ben,2026-11-04
+W22-3,Pay by card 22.3,fix,2026-11-06,ana,2026-11-04
+W23-0,Stock sync 23.0,fix,2026-11-10,ana;ben,2026-11-07
+W23-1,Basket 23.1,feat,2026-11-11,ana,2026-11-07
+W23-2,Pay by card 23.2,feat,2026-11-12,ana;ben,2026-11-11
+W23-3,Refunds 23.3,fix,2026-11-13,ana,2026-11-11
+W23-4,Order mail 23.4,feat,2026-11-10,ana;ben,2026-11-07
+W23-5,Search 23.5,feat,2026-11-11,ana,2026-11-07

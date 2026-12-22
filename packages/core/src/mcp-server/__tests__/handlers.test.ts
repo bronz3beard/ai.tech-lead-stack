@@ -4,8 +4,14 @@ import { Telemetry } from '../telemetry';
 import { KiService } from '../../lib/ki/ki-service';
 import { AlignmentService } from '../../lib/skills/alignment-service';
 import { runnerFromEnv } from '../../lib/ai/reflexion/providers-env';
-import { runReflexion, type StepEvent } from '../../lib/ai/reflexion/engine';
+import {
+  resumeReflexion,
+  runReflexion,
+  type StepEvent,
+} from '../../lib/ai/reflexion/engine';
 import { mcpEventClient } from '../event-client';
+import { FileStateStore } from '../../lib/ai/reflexion/state-store';
+import type { ReflexionStateV2 } from '../../lib/ai/reflexion/schema';
 
 jest.mock('../telemetry');
 jest.mock('../../lib/skills/fs-service');
@@ -75,6 +81,164 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
     expect(runnerFromEnv).toHaveBeenCalledWith();
     const callResult = (runnerFromEnv as jest.Mock).mock.results[0].value;
     expect(callResult.models.creator).toBe('claude-opus-4-6');
+  });
+
+  it('refuses a cost limit when a model has no price, and starts nothing', async () => {
+    process.env.MODEL_PLANNER = 'mistral/x';
+    process.env.MISTRAL_BASE_URL = 'http://mistral.example/v1';
+    process.env.MISTRAL_API_KEY = 'test-key';
+
+    const res = await newHandlers().handleReflexionLoop({
+      brief: 'Implement a new feature in the codebase',
+      budget: { maxCostUsd: 1 },
+    });
+
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toContain('no price is known for mistral/x');
+    expect(res.content[0].text).toContain(
+      'To run without a cost limit: call reflexion_loop without budget.maxCostUsd.'
+    );
+    expect(runReflexion).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      { maxCostUsd: 0 },
+      'budget.maxCostUsd must be a number above 0, for example 3. It is 0.',
+    ],
+    [
+      { maxCostUsd: 'abc' },
+      'budget.maxCostUsd must be a number above 0, for example 3. It is "abc".',
+    ],
+    [{ maxCostUsd: -1 }, 'budget.maxCostUsd must be a number above 0'],
+    [
+      { maxTotalTokens: 1.5 },
+      'budget.maxTotalTokens must be a whole number above 0, for example 200000. It is 1.5.',
+    ],
+    [
+      { maxWallClockMs: 0 },
+      'budget.maxWallClockMs must be a whole number above 0, for example 600000. It is 0.',
+    ],
+    ['3', 'budget must be an object such as { "maxCostUsd": 3 }. It is "3".'],
+    [
+      { maxCostUSD: 3, maxTotalTokens: 9 },
+      'budget.maxCostUSD is not a limit this tool knows. Use maxCostUsd, maxTotalTokens or maxWallClockMs.',
+    ],
+  ])('refuses the budget %j before any call or save', async (budget, text) => {
+    const save = jest.spyOn(FileStateStore.prototype, 'save');
+
+    const res = await newHandlers().handleReflexionLoop({ brief: 'b', budget });
+
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toContain(text);
+    expect(res.content[0].text).toContain(
+      'Fix it, or leave it out to run without that limit.'
+    );
+    expect(runReflexion).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('refuses a REFLEXION_MAX_WALLCLOCK_MS it cannot read on the local tier', async () => {
+    process.env.REFLEXION_MAX_WALLCLOCK_MS = '10m';
+
+    const res = await newHandlers().handleReflexionLoop({
+      brief: 'b',
+      tier: 'local',
+    });
+
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toContain(
+      'REFLEXION_MAX_WALLCLOCK_MS must be a whole number above 0, for example 600000. It is "10m".'
+    );
+    expect(runReflexion).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a string', '{"directive":"approve"}'],
+    ['a list', []],
+    ['decisions that are not a list', { decisions: 'q1: yes' }],
+    ['a directive it does not know', { directive: 'go' }],
+  ])('reflexion_resume refuses answers that are %s', async (_, answers) => {
+    const load = jest.spyOn(FileStateStore.prototype, 'load');
+
+    const res = await newHandlers().handleReflexionResume({
+      runId: 'r',
+      answers,
+    });
+
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toContain(
+      'answers must be an object such as { "decisions": [{ "id": "q1", "answer": "yes" }] } or { "directive": "approve" }.'
+    );
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it('reflexion_resume says the limit was reached before it, in place of the verdict', async () => {
+    jest
+      .spyOn(FileStateStore.prototype, 'load')
+      .mockResolvedValueOnce({ revision: 0, params: {} } as ReflexionStateV2);
+    (resumeReflexion as jest.Mock).mockResolvedValueOnce({
+      runId: 'r',
+      verdict: 'Budget exceeded during section refinement',
+      stopReason: 'budget-exceeded',
+      limitReachedBefore: { kind: 'tokens', spent: 5000, limit: 3000 },
+    });
+
+    const res = await newHandlers().handleReflexionResume({
+      runId: 'r',
+      answers: { decisions: [{ id: 'q', answer: 'x' }] },
+    });
+
+    expect(res.content[0].text).toBe(
+      'Run ID: r\nThis run has already used 5,000 tokens of its 3,000-token limit, over all sessions. The reflexion_resume tool takes no limit: to go on, resume the run with the reflexion command and a higher --max-tokens, or start a new run.\n'
+    );
+  });
+
+  it('reflexion_status says the cost is unknown for a run with unpriced models', async () => {
+    const usage = { totalTokens: 9, costUsd: 0, unpricedModels: ['mistral/x'] };
+    const state = { runId: 'r', phase: 'CRITIQUE', revision: 0, critiques: [] };
+    jest.spyOn(FileStateStore.prototype, 'load').mockResolvedValueOnce({
+      ...state,
+      usage,
+    } as unknown as ReflexionStateV2);
+
+    const res = await newHandlers().handleReflexionStatus({ runId: 'r' });
+
+    expect(res.content[0].text).toContain(
+      'Cost unknown: no price is known for mistral/x.'
+    );
+  });
+
+  it('reflexion_status gives the spending of all sessions when it was recorded', async () => {
+    const allSessions = { totalTokens: 3500, costUsd: 3.5 };
+    const state = { runId: 'r', phase: 'CRITIQUE', revision: 0, critiques: [] };
+    jest.spyOn(FileStateStore.prototype, 'load').mockResolvedValueOnce({
+      ...state,
+      usage: { totalTokens: 1000, costUsd: 1, allSessions },
+    } as unknown as ReflexionStateV2);
+
+    const res = await newHandlers().handleReflexionStatus({ runId: 'r' });
+
+    expect(res.content[0].text).toBe(
+      'Run ID: r\nPhase: CRITIQUE\nRevision: 0\nLast Score: N/A\nSpent over all sessions of this run: $3.50 and 3,500 tokens.'
+    );
+  });
+
+  it('reflexion_status says which costs were estimated', async () => {
+    const rate = { inputUsdPerMTok: 5, outputUsdPerMTok: 25 };
+    const model = { basis: 'same-model', from: 'claude-opus-4-6' };
+    const estimatedModels = [{ id: 'acme/o', ...model, high: rate }];
+    const state = { runId: 'r', phase: 'CRITIQUE', revision: 0, critiques: [] };
+    jest.spyOn(FileStateStore.prototype, 'load').mockResolvedValueOnce({
+      ...state,
+      usage: { totalTokens: 9, costUsd: 0.1, estimatedModels },
+    } as unknown as ReflexionStateV2);
+
+    const res = await newHandlers().handleReflexionStatus({ runId: 'r' });
+
+    expect(res.content[0].text).toContain(
+      '\nCost estimated: these models are not in the price list under the name used. acme/o was counted at the listed price of claude-opus-4-6.'
+    );
   });
 
   it('labels each step with the project name it was given', async () => {

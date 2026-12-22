@@ -32,10 +32,6 @@
       "/chat": "until SC-8a: launchers become generated stubs",
       "Chat UI": "until SC-8a: launchers become generated stubs"
     },
-    ".ai/maintainer/workflows/competitive-analysis.md": {
-      "/chat": "until SC-17: a maintainer file, moved unchanged in SC-4b-2",
-      "Chat UI": "until SC-17: a maintainer file, moved unchanged in SC-4b-2"
-    },
     ".agents/workflows/design-requirements-to-architecture.md": {
       "/chat": "until SC-8a: launchers become generated stubs",
       "Chat UI": "until SC-8a: launchers become generated stubs"
@@ -115,7 +111,8 @@
     },
     ".agents/workflows/reflexion-loop.md": {
       "/chat": "until SC-8a: launchers become generated stubs",
-      "Chat UI": "until SC-8a: launchers become generated stubs"
+      "Chat UI": "until SC-8a: launchers become generated stubs",
+      "dashboard": "until SC-8a: launchers become generated stubs"
     },
     ".agents/workflows/regression-bug-fix.md": {
       "/chat": "until SC-8a: launchers become generated stubs",
@@ -147,8 +144,7 @@
     },
     ".agents/workflows/ui-spec-generator.md": {
       "/chat": "until SC-8a: launchers become generated stubs",
-      "Chat UI": "until SC-8a: launchers become generated stubs",
-      "Agent Chat": "until SC-8a: launchers become generated stubs"
+      "Chat UI": "until SC-8a: launchers become generated stubs"
     },
     ".agents/workflows/verify-changes.md": {
       "/chat": "until SC-8a: launchers become generated stubs",
@@ -217,11 +213,6 @@
     ".ai/skills/codebase-onboarding-intelligence.md": {
       "/chat": "until SC-5: web-app text leaves the skills",
       "Chat UI": "until SC-5: web-app text leaves the skills"
-    },
-    ".ai/maintainer/skills/competitive-analysis.md": {
-      "/chat": "until SC-17: a maintainer file, moved unchanged in SC-4b-2",
-      "Chat UI": "until SC-17: a maintainer file, moved unchanged in SC-4b-2",
-      "e2b": "until SC-17: a maintainer file, moved unchanged in SC-4b-2"
     },
     ".ai/skills/daily-standup.md": {
       "/chat": "until SC-5: web-app text leaves the skills",
@@ -376,10 +367,6 @@
     },
     ".agents/pm-workflows/pm-task-specifier.md": {
       "model: \"Gemini\"": "until SC-8a: generated launchers take the model from the running agent"
-    },
-    ".agents/workflows/style-logic-exporter.md": {
-      "gilly": "until SC-8b: the example path is reworded when the launcher text moves",
-      "/Users/": "until SC-8b: the example path is reworded when the launcher text moves"
     },
     ".ai/control-ladder.json": {
       "bronz3beard": "permanent: frozen record, rule C6; retiring and re-proposing a rung is the owner's decision"
