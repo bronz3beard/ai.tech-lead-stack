@@ -131,9 +131,9 @@ See [Running the stack behind an upstream MCP proxy](../mcp-proxy-setup.md).
 
 Reload Claude Code, then type `/tls:` in the chat. The picker lists every skill,
 for example `/tls:ask`, `/tls:plan`, or `/tls:vertical-slice` (marked `(MCP)`
-when they come from the server as prompts). Each command carries its workflow's
-full instructions, so every downstream gate behaves exactly as it does in other
-clients; a prompt also carries the skill, so Phase 0 is already done. Anything
+when they come from the server as prompts). Each command is a short stub that
+loads the skill with `get_skills`, so every gate is the skill's own, as in other
+clients; a prompt carries the skill itself, so Phase 0 is already done. Anything
 you type after the command name is passed through as extra context.
 
 ```text

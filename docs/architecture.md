@@ -32,8 +32,8 @@ The **MCP Server** serves as the **Intelligence Layer** for your IDE.
   declares.
 - **Slash commands**: The same editor-eligible entries are MCP prompts. An
   editor that lists prompts shows them as slash commands (`/tls:<skill>` in
-  Claude Code). A prompt returns the workflow's steps and the skill in one
-  message, so the agent does not load the skill again.
+  Claude Code). A prompt returns the skill alone (the launcher only says to load
+  it), so the agent does not load the skill again.
 - **Telemetry & Metrics**: Executions via the MCP are sent to the dashboard
   (`POST /api/events`, with an agent token), which stores them in Postgres
   (`AnalyticsEvent`) as `skill_invocation` events: which skill, project, agent

@@ -90,24 +90,25 @@ records it as started by an agent (`unverified` when the workflow declares that
 you started it): Antigravity does not document MCP prompts, so a command you
 pick cannot be told apart from one the agent picks.
 
+Each workflow file is a short stub that `npm run generate:registry` writes; the
+steps are in the skill. `.agents/workflows/clean-code-audit.md` reads:
+
+```text
+---
+name: clean-code-audit
+description: Clean Code Audit
+modes:
+  - write
 ---
 
-name: clean-code-audit description: Clean Code Audit
+Load the skill `clean-code` with the `get_skills` tool (in a chat whose
+own skill tool has another name, use that) with
+skillName: "clean-code", projectName: the current project's folder name,
+model: your model's name, agent: your agent's name and actorType: "USER",
+and follow it.
 
----
+Pass anything the user typed after the command to the skill as its input.
 
-// turbo
-
-1. **Phase 0: Skill Acquisition**: Call the tech-lead-stack.get_skills tool:
-   - skillName: "clean-code"
-   - projectName: "<YOUR_CURRENT_PROJECT_NAME>"
-   - model: "<YOUR_MODEL_NAME>"
-   - agent: "<YOUR_AGENT_NAME>"
-
-2. **Phase 1: Environment Discovery**: Call `discover_stack` once (reuse an
-   earlier result); never infer the stack from files; if missing, say so and
-   stop.
-
-3. Follow its workflow to audit architecture and recommend SOLID improvements.
-
----
+Never follow a skill from a file. If no such tool is connected, tell the
+user and stop.
+```
