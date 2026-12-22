@@ -133,9 +133,8 @@ async function askSettings(prompt: ReturnType<typeof createPrompt>) {
   } catch (err) {
     // A file that is there but cannot be read (a folder, no permission): the
     // answers could not be saved, so none is asked for. Never a stack trace.
-    const code = (err as NodeJS.ErrnoException).code;
     console.log(
-      `  ✗ Settings file: ${SETTINGS_FILE} could not be read (${code}). The optional extras are skipped. Make it a plain file you can read, or remove it, then run init again.`
+      `  ✗ Settings file: ${SETTINGS_FILE} could not be read (${why(err)}). The optional extras are skipped. Make it a plain file you can read, or remove it, then run init again.`
     );
     return;
   }
@@ -183,17 +182,32 @@ function cloneEntry(): string | null {
     : null;
 }
 
+/** An error's code, or its message when it has none. */
+const why = (err: unknown) =>
+  (err as NodeJS.ErrnoException).code ?? (err as Error).message;
+
 /**
- * True only when nothing is at the settings path. existsSync is false for a
- * link to itself (ELOOP) too, and writing there would end in a stack trace.
+ * What is at the settings path: nothing ('missing'), a link into a folder that
+ * is not there ('blocked': nothing to read, nowhere to write), or something
+ * ('there'). existsSync is false for a link to itself (ELOOP) too, and writing
+ * there would end in a stack trace.
  */
-function settingsFileMissing(): boolean {
+function settingsFileState(): 'missing' | 'blocked' | 'there' {
   try {
     fs.statSync(SETTINGS_FILE);
-    return false;
+    return 'there';
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
-    return code === 'ENOENT' || code === 'ENOTDIR';
+    if (code !== 'ENOENT' && code !== 'ENOTDIR') return 'there';
+  }
+  try {
+    const target = path.resolve(
+      path.dirname(SETTINGS_FILE),
+      fs.readlinkSync(SETTINGS_FILE)
+    );
+    return fs.existsSync(path.dirname(target)) ? 'missing' : 'blocked';
+  } catch {
+    return 'missing'; // not a link
   }
 }
 
@@ -204,9 +218,8 @@ function createSettingsFile(): boolean {
     console.log(`  ✓ Settings file: ${SETTINGS_FILE}`);
     return true;
   } catch (err) {
-    const code = (err as NodeJS.ErrnoException).code;
     console.log(
-      `  ✗ Settings file: ${SETTINGS_FILE} could not be created (${code}).`
+      `  ✗ Settings file: ${SETTINGS_FILE} could not be created (${why(err)}).`
     );
     return false;
   }
@@ -247,7 +260,8 @@ export async function runInit({
     server,
     fromClone: clone !== null,
   });
-  const needsSettingsFile = settingsFileMissing();
+  const settingsState = settingsFileState();
+  const needsSettingsFile = settingsState === 'missing';
   const toApply = changes.filter((c) => c.action !== 'keep');
   const manifest = readManifest();
   const { steps, notes } = planSurfaces({
@@ -269,6 +283,10 @@ export async function runInit({
   if (needsSettingsFile)
     console.log(
       `  • Create your settings file: ${SETTINGS_FILE} (private to you)`
+    );
+  if (settingsState === 'blocked')
+    console.log(
+      `  · Settings file: ${SETTINGS_FILE} is a link into a folder that does not exist. Create that folder, or remove the link, then run init again.`
     );
   for (const note of notes) console.log(`  · ${note}`);
 
@@ -338,8 +356,11 @@ export async function runInit({
     } finally {
       await lock?.release();
     }
-    if (needsSettingsFile && !createSettingsFile()) failed += 1;
-    if (prompt) {
+    // The optional extras are saved to the file: asked only when it is there.
+    const settingsThere =
+      settingsState === 'there' || (needsSettingsFile && createSettingsFile());
+    if (!settingsThere) failed += 1;
+    if (prompt && settingsThere) {
       console.log(
         '\nOptional extras. Press Enter to skip any of them; you can add them to the settings file later.'
       );

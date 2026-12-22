@@ -3,7 +3,7 @@
 import { after, it } from 'node:test';
 import assert from 'node:assert';
 import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, readlink, rm, stat, symlink } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readlink, rm, stat, symlink } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,10 +14,18 @@ after(() => rm(HOME, { recursive: true, force: true }));
 const FILE = path.join(HOME, '.tech-lead-stack', '.env');
 await mkdir(FILE, { recursive: true });
 const SAID = `The settings file ${FILE} could not be read (EISDIR).`;
+// An empty toolbox folder: the clone's own .env (real keys, a dashboard
+// address) is never read, so doctor makes no network call. --no-rtk: init
+// never downloads RTK.
+const ROOT = await mkdtemp(path.join(os.tmpdir(), 'settings-root-'));
+after(() => rm(ROOT, { recursive: true, force: true }));
+await mkdir(path.join(ROOT, '.ai', 'skills'), { recursive: true });
+await mkdir(path.join(ROOT, '.agents', 'workflows'), { recursive: true });
+const envFor = (home) => ({ PATH: process.env.PATH, HOME: home, TECH_LEAD_STACK_ROOT: ROOT });
 
 const run = (script, args = []) =>
   spawnSync(process.execPath, ['--import', 'tsx', script, ...args],
-    { cwd: CORE, env: { PATH: process.env.PATH, HOME }, encoding: 'utf8', input: '' });
+    { cwd: CORE, env: envFor(HOME), encoding: 'utf8', input: '' });
 const noTrace = (r) => assert.doesNotMatch(r.stderr + r.stdout, /\n\s+at .*\(|node:internal/);
 
 it('the MCP server says so in one line and does not start', () => {
@@ -46,14 +54,14 @@ it('doctor reports it as a failed check and goes on', () => {
 });
 
 it('init does not crash on it', () => {
-  const r = run('src/cli/main.ts', ['init', '--dry-run', '--yes']);
+  const r = run('src/cli/main.ts', ['init', '--dry-run', '--yes', '--no-rtk']);
   noTrace(r);
   assert.notStrictEqual(r.status, null);
 });
 
 // The throw-away HOME has no editor, so init changes nothing there either way.
 it('init --yes ends, leaves the folder as it is, and reports it', async () => {
-  const r = run('src/cli/main.ts', ['init', '--yes']);
+  const r = run('src/cli/main.ts', ['init', '--yes', '--no-rtk']);
   noTrace(r);
   assert.strictEqual(r.status, 0, r.stderr);
   assert.ok((await stat(FILE)).isDirectory());
@@ -64,8 +72,8 @@ it('init --yes ends, leaves the folder as it is, and reports it', async () => {
 // The test has no terminal, so the child is told stdin is one.
 it('init in a terminal skips its questions in one line', () => {
   const tty = ['--import', 'data:text/javascript,process.stdin.isTTY=true'];
-  const r = spawnSync(process.execPath, ['--import', 'tsx', ...tty, 'src/cli/main.ts', 'init'],
-    { cwd: CORE, env: { PATH: process.env.PATH, HOME }, encoding: 'utf8', input: '' });
+  const r = spawnSync(process.execPath, ['--import', 'tsx', ...tty, 'src/cli/main.ts', 'init', '--no-rtk'],
+    { cwd: CORE, env: envFor(HOME), encoding: 'utf8', input: '' });
   noTrace(r);
   assert.strictEqual(r.status, 0, r.stderr);
   assert.ok(r.stdout.includes(`  ✗ Settings file: ${FILE} could not be read (EISDIR). The optional extras are skipped. Make it a plain file you can read, or remove it, then run init again.`), r.stdout);
@@ -78,8 +86,8 @@ const LOOP = path.join(LOOP_HOME, '.tech-lead-stack', '.env');
 await mkdir(path.dirname(LOOP));
 await symlink('.env', LOOP);
 const initIn = (home, args) =>
-  spawnSync(process.execPath, ['--import', 'tsx', 'src/cli/main.ts', 'init', ...args],
-    { cwd: CORE, env: { PATH: process.env.PATH, HOME: home }, encoding: 'utf8', input: '' });
+  spawnSync(process.execPath, ['--import', 'tsx', 'src/cli/main.ts', 'init', '--no-rtk', ...args],
+    { cwd: CORE, env: envFor(home), encoding: 'utf8', input: '' });
 
 it('init --dry-run does not offer to create a settings file that is a link loop', () => {
   const r = initIn(LOOP_HOME, ['--dry-run', '--yes']);
@@ -96,15 +104,41 @@ it('init --yes leaves a link loop as it is and reports it in one line', async ()
   assert.match(r.stdout, new RegExp(`✗ Settings file: ${LOOP} could not be read \\(ELOOP\\)`));
 });
 
-it('init --yes says in one line when the settings file cannot be created', async () => {
-  const home = await mkdtemp(path.join(os.tmpdir(), 'settings-blocked-'));
-  after(() => rm(home, { recursive: true, force: true }));
-  // A link into a folder that is not there: nothing to read, nowhere to write.
-  const file = path.join(home, '.tech-lead-stack', '.env');
-  await mkdir(path.dirname(file));
-  await symlink('missing/.env', file);
-  const r = initIn(home, ['--yes']);
+// A link into a folder that is not there: nothing to read, nowhere to write.
+// The plan says so instead of offering to create it.
+const BLOCKED_HOME = await mkdtemp(path.join(os.tmpdir(), 'settings-blocked-'));
+after(() => rm(BLOCKED_HOME, { recursive: true, force: true }));
+const BLOCKED = path.join(BLOCKED_HOME, '.tech-lead-stack', '.env');
+await mkdir(path.dirname(BLOCKED));
+await symlink('missing/.env', BLOCKED);
+const BLOCKED_SAID = `  · Settings file: ${BLOCKED} is a link into a folder that does not exist. Create that folder, or remove the link, then run init again.`;
+
+for (const args of [['--dry-run', '--yes'], ['--yes']]) {
+  it(`init ${args.join(' ')} says a link into a missing folder cannot be written, in one line`, () => {
+    const r = initIn(BLOCKED_HOME, [...args, '--no-project']);
+    noTrace(r);
+    assert.strictEqual(r.status, args.includes('--dry-run') ? 0 : 1, r.stderr);
+    assert.doesNotMatch(r.stdout, /Create your settings file|could not be created/);
+    assert.ok(r.stdout.includes(BLOCKED_SAID), r.stdout);
+  });
+}
+
+// A folder you cannot write to: the file cannot be created, said once. In a
+// terminal no optional extra is asked for, as there is no file to save it to.
+it('init in a terminal says once that the settings file cannot be created', async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'settings-readonly-'));
+  const folder = path.join(home, '.tech-lead-stack');
+  after(async () => {
+    await chmod(folder, 0o700);
+    await rm(home, { recursive: true, force: true });
+  });
+  await mkdir(folder, { mode: 0o500 });
+  const tty = ['--import', 'data:text/javascript,process.stdin.isTTY=true'];
+  const r = spawnSync(process.execPath, ['--import', 'tsx', ...tty, 'src/cli/main.ts', 'init', '--no-rtk', '--no-project'],
+    { cwd: CORE, env: envFor(home), encoding: 'utf8', input: '\n' });
   noTrace(r);
   assert.strictEqual(r.status, 1, r.stderr);
-  assert.ok(r.stdout.includes(`  ✗ Settings file: ${file} could not be created (ENOENT).`), r.stdout);
+  assert.ok(r.stdout.includes(`  ✗ Settings file: ${path.join(folder, '.env')} could not be created (EACCES).`), r.stdout);
+  assert.strictEqual(r.stdout.split('✗ Settings file:').length - 1, 1, r.stdout);
+  assert.doesNotMatch(r.stdout, /Optional extras/);
 });
