@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-22T12:36:29.911Z",
+  "generatedAt": "2026-12-22T13:26:31.134Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -24,7 +24,7 @@
       "fetchName": "ai-impact-baseline",
       "skill": "ai-impact-baseline",
       "cost": "~3700 tokens",
-      "costTokens": 3654,
+      "costTokens": 3666,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Compare engineering metrics before and after AI entered the codebase, and explain the deltas visually.",

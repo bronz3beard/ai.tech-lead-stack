@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -556,6 +557,53 @@ describe('defaultOutDir and writeReport', () => {
     );
     assert.deepStrictEqual(fs.readdirSync(elsewhere), []);
     fs.rmSync(repo, { recursive: true, force: true });
+  });
+});
+
+// The script end to end, with a stand-in `git` that prints two commits.
+describe('the script when it may not write its report', () => {
+  it('exits 2 with the plain reason in the manifest, not a stack trace', () => {
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), 'impact-cli-'));
+    const [repo, bin, elsewhere] = ['repo', 'bin', 'elsewhere'].map((d) => {
+      fs.mkdirSync(path.join(base, d));
+      return path.join(base, d);
+    });
+    const log = path.join(base, 'log.txt');
+    fs.writeFileSync(
+      log,
+      gitRecord({ date: '2026-01-01T10:00:00+00:00' }) +
+        gitRecord({ sha: 'b'.repeat(40), date: '2026-03-01T10:00:00+00:00' })
+    );
+    const git = path.join(bin, 'git');
+    fs.writeFileSync(
+      git,
+      `#!/bin/sh\n[ "$1" = log ] && exec cat '${log}'\nexit 1\n`
+    );
+    fs.chmodSync(git, 0o755);
+    fs.symlinkSync(elsewhere, path.join(repo, '.tls'));
+    const script = new URL('../ai-impact-baseline.mjs', import.meta.url);
+    const r = spawnSync(
+      process.execPath,
+      [
+        script.pathname,
+        '--repo-dir',
+        repo,
+        '--cutoff',
+        '2026-02-01',
+        '--no-github',
+        '--now',
+        '2026-03-02T00:00:00Z',
+      ],
+      { encoding: 'utf8', env: { PATH: `${bin}:${process.env.PATH}` } }
+    );
+    assert.strictEqual(r.status, 2, r.stderr);
+    assert.deepStrictEqual(JSON.parse(r.stdout), {
+      status: 'write_failed',
+      reason: `${path.join(repo, '.tls')} is a link or a file, not a folder: remove or rename it, then try again`,
+    });
+    assert.doesNotMatch(r.stderr, /\n\s+at /, 'a stack trace');
+    assert.deepStrictEqual(fs.readdirSync(elsewhere), []);
+    fs.rmSync(base, { recursive: true, force: true });
   });
 });
 

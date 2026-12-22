@@ -26,7 +26,8 @@
  *     [--out-dir <path>] [--no-github] [--detect-only] [--now <iso>]
  *     [--pr-cap <n>] [--run-cap <n>]
  *
- * Exit codes: 0 ok · 2 usage · 20 cutoff unknown (ask the user for a date or
+ * Exit codes: 0 ok · 2 usage, or the report cannot be written (`status:
+ * write_failed`, the plain reason in `reason`) · 20 cutoff unknown (ask the user for a date or
  * range) · 30 not a git repository or no commits.
  */
 
@@ -1104,12 +1105,19 @@ export async function main(argv) {
   };
 
   const outDir = opts.outDir ?? defaultOutDir(opts.repoDir, opts.now);
-  const files = await writeReport({
-    repoDir: opts.repoDir,
-    outDir,
-    json: JSON.stringify(report, null, 2) + '\n',
-    markdown: renderMarkdown(report),
-  });
+  let files;
+  try {
+    files = await writeReport({
+      repoDir: opts.repoDir,
+      outDir,
+      json: JSON.stringify(report, null, 2) + '\n',
+      markdown: renderMarkdown(report),
+    });
+  } catch (e) {
+    // A refused `.tls`, or an output folder it cannot write: one plain reason.
+    emit({ status: 'write_failed', reason: e.message });
+    return EXIT_USAGE;
+  }
 
   emit({
     status: 'ok',
