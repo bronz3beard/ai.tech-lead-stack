@@ -39,10 +39,15 @@ if unset):
   The runner passes it to the reflexion command, which stops the run when the
   recorded cost passes it. A value that is not a number above 0 stops the
   command with an error. The runner always sets a limit (`3` when the variable
-  is unset) and passes no token limit. So a run whose planner, critic,
-  adjudicator or spare model has no listed or estimated price is refused at the
-  start, before any model is called. The reason and the model to change are
-  posted as a comment on the issue, and are in the Actions log. The workflow
+  is unset) and passes no token limit. It passes the limit again on every
+  `/reflexion` reply, so the variable's value at that time applies: raise the
+  variable to raise the limit of a run that is waiting for answers. An answer to
+  a limit question can lower the cost limit for the session it is given in. It
+  cannot go above the runner's limit, and on the next reply the runner's limit
+  applies again. The limit cannot be removed here. So a run whose planner,
+  critic, adjudicator or spare model has no listed or estimated price is refused
+  at the start, before any model is called. The reason and the model to change
+  are posted as a comment on the issue, and are in the Actions log. The workflow
   passes no model setting, so this only happens after you add one (for example
   `MODEL_PLANNER`) to the workflow's `env` block. The only way out is a model
   with a price: set that setting to one of the models the log lists, or remove

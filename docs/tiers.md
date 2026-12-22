@@ -88,22 +88,34 @@ OpenAI-compatible API, written as `vendor/model`. How to set one up is in
     editor's MCP settings, from the `.env` of the toolbox folder or from
     `~/.tech-lead-stack/.env`; restart the server after a change. You can also
     remove the setting, and the role then uses its default model.
-  - **Run without a cost limit.** On the command, leave out `--max-cost-usd` and
-    unset `REFLEXION_MAX_COST_USD`. In the tool, call `reflexion_loop` without
-    `budget.maxCostUsd`. On resume, leave out the `maxCostUsd` answer.
-  - **Limit tokens instead.** Do the same, and add `--max-tokens 200000` to the
-    command or `budget.maxTotalTokens` to the tool call.
+  - **Run without a cost limit.** For a new run: on the command, leave out
+    `--max-cost-usd` and unset `REFLEXION_MAX_COST_USD`; in the tool, call
+    `reflexion_loop` without `budget.maxCostUsd`. A run that already has a saved
+    cost limit keeps it (see below): start a new run without one.
+  - **Limit tokens instead.** Start the run with `--max-tokens 200000` on the
+    command or `budget.maxTotalTokens` in the tool call, and no cost limit.
 
   A model on your own computer (`LOCAL_MODEL_NAME`) counts as free and is never
   estimated. A limit you set in an answer when you resume a run is checked the
   same way, before anything else happens. A cost or token limit belongs to the
   run: it is saved with the run and holds for every later model call, in this
-  session and after each later resume. When a resume passes another limit, the
-  lower of the two applies. An answer to a limit question replaces the saved
-  limit. Spending is counted per session: each resume starts its count at 0.
-  Without a limit the run goes ahead, and its result, its saved state, the
-  command's summary and `reflexion_status` all name the models whose cost is
-  unknown. Their tokens are still counted.
+  session and after each later resume. These rules apply to each kind of limit
+  (cost, tokens) on its own:
+  - A resume that passes no limit gets the saved one.
+  - A limit you pass on resume (`--max-cost-usd`, `REFLEXION_MAX_COST_USD`,
+    `--max-tokens`) replaces the saved one, higher or lower. That is how you
+    raise a limit. The `reflexion_resume` tool takes no limit, so there the
+    saved one stays.
+  - An answer to a limit question sets that kind of limit only. It cannot go
+    above a limit passed on the same resume: the lower of the two applies.
+  - Nothing removes a saved limit. To run without one, start a new run.
+  - A limit that cannot be read (`abc`, `0`, `1e3`, a flag with nothing after
+    it) stops the command with an error. It never means "no limit".
+
+  Spending is counted per session: each resume starts its count at 0. Without a
+  limit the run goes ahead, and its result, its saved state, the command's
+  summary and `reflexion_status` all name the models whose cost is unknown.
+  Their tokens are still counted.
 
 **Spare models.** When a model's API fails outright (a bad key, no quota left,
 an outage), the loop tries once more with a spare model and marks the run as
