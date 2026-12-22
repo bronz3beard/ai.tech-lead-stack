@@ -119,7 +119,7 @@ Technical debt auditing, onboarding, and repo intelligence.
 | **`knowledge-manager`**       | Manage project-specific knowledge items to maintain persistent context and architectural memory.                                                                                                                   | read-only, write, mcp | ~850 tokens            |
 | **`mission-control`**         | High-integrity pre-flight diagnostic to verify environment, tools, and skill dependencies.                                                                                                                         | read-only, write, mcp | ~1050 tokens           |
 | **`operational-boundaries`**  | Global behavioral guardrails to prevent agent deviation and context hijacking, and the token-efficiency gates.                                                                                                     | read-only, mcp        | ~1600 tokens           |
-| **`user-story-template`**     | The fixed, tracker-neutral template of a user story and its ten completeness rules. The facilitator renders the story from it, the slicer checks a story against it, and the check-story script applies the rules. | read-only             | ~900 tokens            |
+| **`user-story-template`**     | The fixed, tracker-neutral template of a user story and its ten completeness rules. The facilitator renders the story from it, the slicer checks a story against it, and the check-story script applies the rules. | read-only             | ~1050 tokens           |
 | **`vertical-slice-template`** | The fixed template of one vertical slice and the layout of a slice-set file. The slicer renders every slice from it and the check-slice script compares every slice against it.                                    | read-only             | ~1900 tokens           |
 
 <!-- SKILLS_TABLE:END -->
@@ -159,6 +159,13 @@ says "story not checked by the script"), lists the gaps and sends the story to
 the facilitator. If the human chooses to slice anyway, the slice-set carries an
 accuracy warning: each gap is a line under `## Grounding gaps`, and every
 slice's `Source material:` says it was sliced from an incomplete story.
+
+**One warning for a missing section.** Content that lacks a section of the
+template does not stop a skill that can still do its work. The skill prints one
+fixed sentence for each missing section, and the reader knows the output needs a
+review. The sentence is defined once, in `user-story-template` under
+`## Missing-section warning`; the slicer and every other skill name that section
+and do not reword it.
 
 ## Slice-set format and check
 

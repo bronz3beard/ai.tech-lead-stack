@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-21T13:44:03.604Z",
+  "generatedAt": "2026-12-21T14:16:12.341Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -992,8 +992,8 @@
       "name": "user-story-template",
       "fetchName": "user-story-template",
       "skill": "user-story-template",
-      "cost": "~900 tokens",
-      "costTokens": 924,
+      "cost": "~1050 tokens",
+      "costTokens": 1063,
       "domain": "eng",
       "domainKey": "eng",
       "description": "The fixed, tracker-neutral template of a user story and its ten completeness rules. The facilitator renders the story from it, the slicer checks a story against it, and the check-story script applies the rules.",
@@ -1027,7 +1027,7 @@
       "fetchName": "vertical-slice-decomposer",
       "skill": "vertical-slice-decomposer",
       "cost": "~6250 tokens",
-      "costTokens": 6268,
+      "costTokens": 6302,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Decompose user stories into one checked slice-set of vertical slices",

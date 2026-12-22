@@ -37,6 +37,10 @@ const FACILITATOR = 'solutioning-facilitator';
 const STORY_TEMPLATE = 'user-story-template';
 const STORY_CHECK = 'check-story';
 const PM_STORY_SKILLS = ['pm-story-augmenter', 'pm-task-specifier'];
+/** The one warning for given content that lacks a template section. */
+const MISSING_SECTION_WARNING =
+  'Warning: the input has no `<section>` section, which the story template requires. Review this output before you rely on it.';
+const SKILL_FOLDERS = ['skills', 'pm-skills', 'hr-skills'];
 /** The file that holds the discovery records, beside the plan. */
 const DISCOVERIES = 'discoveries.md';
 const RECORD_FIELDS = [
@@ -166,8 +170,28 @@ describe('chain contract', () => {
     });
   });
 
+  describe('story template:', () => {
+    it('defines the missing-section warning, and no other skill repeats it', () => {
+      const holders = SKILL_FOLDERS.flatMap((folder) =>
+        fs
+          .readdirSync(path.join(REPO_ROOT, '.ai', folder))
+          .filter((file) =>
+            readFlat('.ai', folder, file).includes(MISSING_SECTION_WARNING)
+          )
+          .map((file) => `${folder}/${file}`)
+      );
+      expect(holders).toEqual([`skills/${STORY_TEMPLATE}.md`]);
+    });
+  });
+
   describe('slicer:', () => {
     const skill = () => readFlat('.ai', 'skills', `${SLICER}.md`);
+
+    it('prints the missing-section warning of the story template', () => {
+      expect(readSkill(SLICER).body).toMatch(
+        /missing-section warning of `user-story-template`/
+      );
+    });
 
     it('amends a slice for an accepted discovery record', () => {
       expect(skill()).toMatch(/accepted discovery record/i);

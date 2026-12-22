@@ -198,8 +198,10 @@ unmounted repositories.
   story source.)
 - **If the user chooses to continue anyway:** bring the story into the template
   if it is not in it, get the user's explicit confirmation of that text, then
-  slice with an **accuracy warning**. Each gap the check lists becomes a
-  Grounding gap, numbered after the set's other gaps
+  slice with an **accuracy warning**. For every template section the given story
+  did not have, print the missing-section warning of `user-story-template`, word
+  for word. Each gap the check lists becomes a Grounding gap, numbered after the
+  set's other gaps
   (``- **G<n>** `story: <section or rule>`: accuracy warning: <the gap>``), and
   every slice's `Source material:` ends with
   `accuracy warning: sliced from an incomplete story (<the G ids>)`.

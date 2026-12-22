@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-21T13:44:03.592Z",
+  "generatedAt": "2026-12-21T14:16:12.333Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -687,7 +687,7 @@
       "consumes": [],
       "emits": [],
       "surface": "internal",
-      "cost": "~900 tokens"
+      "cost": "~1050 tokens"
     },
     {
       "name": "vertical-slice-decomposer",
