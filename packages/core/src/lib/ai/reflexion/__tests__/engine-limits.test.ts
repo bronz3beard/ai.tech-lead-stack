@@ -4,7 +4,12 @@ import {
   resumeReflexion,
   runReflexion,
 } from '../engine';
-import { Answers, LoopParamsSchema, ReflexionStateV2 } from '../schema';
+import {
+  Answers,
+  LoopParamsSchema,
+  ReflexionStateV2,
+  UsageSnapshotSchema,
+} from '../schema';
 
 const critique = {
   passed: true,
@@ -17,12 +22,18 @@ const critique = {
 };
 const CALLS = ['generate', 'critique', 'adjudicate', 'interview'] as const;
 
-/** A runner whose every model call costs $1 and 1000 tokens. */
-function meteredRunner(spent = 0) {
-  const usage = () => ({ tokens: spent * 1000, costUsd: spent });
+/**
+ * A runner whose every model call costs `price` ($1 unless given) and 1000
+ * tokens. The cost is added up call by call, as a real runner does.
+ */
+function meteredRunner(spent = 0, price = 1) {
+  let cost = 0;
+  for (let i = 0; i < spent; i++) cost += price;
+  const usage = () => ({ tokens: spent * 1000, costUsd: cost });
   const call = <T>(reply: T) =>
     jest.fn(async () => {
       spent += 1;
+      cost += price;
       return reply;
     });
   const runner = {
@@ -347,6 +358,37 @@ describe('spending is counted across all sessions of a run', () => {
 
     expect((await run).stopReason).toBe('budget-exceeded');
     expect(called()).toEqual(calls);
+  });
+
+  // Ten calls of $0.10 add up to 0.9999999999999999 in floating point. The
+  // tenth call still reaches a $1 limit: no eleventh call starts.
+  it.each([
+    ['in one session', 9, 0],
+    ['across sessions', 0, 9],
+  ])('stops after the tenth $0.10 call %s', async (_, now, earlier) => {
+    const { runner, called } = meteredRunner(now, 0.1);
+    let costUsd = 0;
+    for (let i = 0; i < earlier; i++) costUsd += 0.1;
+    const state = parked({ maxCostUsd: 1 });
+    state.usage.allSessions = { totalTokens: 0, costUsd };
+    const cfg = { brief: 'b', mode: 'interview' as const };
+
+    const res = await resumeReflexion(
+      runner,
+      state,
+      answers({ plan: 'x' }),
+      cfg
+    );
+
+    expect(res.stopReason).toBe('budget-exceeded');
+    expect(called()).toEqual(['generate']);
+  });
+
+  it('refuses a saved spending below 0, which would raise the limit', () => {
+    const allSessions = { totalTokens: 0, costUsd: -100 };
+    const usage = { ...parked().usage, allSessions };
+
+    expect(UsageSnapshotSchema.safeParse(usage).success).toBe(false);
   });
 
   it('starts from 0 for a state saved before spending was recorded', async () => {

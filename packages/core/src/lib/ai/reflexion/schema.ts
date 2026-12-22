@@ -100,7 +100,10 @@ export const UsageSnapshotSchema = z.object({
    * while a cost or token limit is in force; the limit is checked against it.
    */
   allSessions: z
-    .object({ totalTokens: z.number(), costUsd: z.number() })
+    .object({
+      totalTokens: z.number().nonnegative(),
+      costUsd: z.number().nonnegative(),
+    })
     .optional(),
   perPhase: z.array(
     z.object({ phase: z.string(), tokens: z.number(), costUsd: z.number() })
