@@ -6,6 +6,23 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import * as df from '../delivery-forecast.mjs';
+import { MIN_SAMPLE } from '../ai-impact-baseline.mjs';
+import { SEARCH_CAP } from '../slice-baseline.mjs';
+import {
+  BEFORE_AI,
+  CUTOFF_GAP_WEEKS,
+  MAX_CONTRIBUTOR_CHANGE,
+  MAX_NEW_SHARE,
+  MIN_TYPE_OVERLAP,
+  NO_UPPER_LIMIT,
+  RANGE_HIGH,
+  RANGE_LOW,
+  RESAMPLES,
+  SLOWEST,
+  SLOWEST_WINDOW_WEEKS,
+} from '../forecast/baseline.mjs';
+import { COLUMNS } from '../forecast/items.mjs';
 
 const NAME = 'roadmap-delivery-forecast';
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -22,6 +39,7 @@ const inOrder = (places, what) => {
   const sorted = [...places].sort((a, b) => a - b);
   assert.deepStrictEqual(places, sorted, `${what}: out of order`);
 };
+const nth = (share) => `${Math.round(share * 100)}th`;
 const STEPS = [
   'Roadmap in',
   'Review document',
@@ -130,5 +148,101 @@ describe('roadmap-delivery-forecast: the skill', () => {
     holds(skill(), [line], 'the skill');
     const old = /get_skill`|Chat UI/.test(launcher);
     assert.ok(!old, 'the launcher names get_skill or the web app');
+  });
+});
+
+describe('roadmap-delivery-forecast: velocity and pace, as the script works', () => {
+  it('holds the three fixed sentences of the script, word for word', () => {
+    const [, zone] =
+      /### Fixed sentences[\s\S]*?```text\n([\s\S]*?)```/.exec(
+        read(`.ai/skills/${NAME}.md`)
+      ) ?? [];
+    const pace = zone?.split('\n').includes(df.PACE_NOTICE);
+    assert.ok(pace, 'skill does not hold the pace notice');
+    assert.deepStrictEqual(zone.trim().split('\n'), [
+      df.PACE_NOTICE,
+      df.COMPARE_NOTICE,
+      df.FORECAST_NOTICE,
+    ]);
+    // The owner's wording: the script may not move away from it either.
+    assert.deepStrictEqual(
+      [df.PACE_NOTICE, df.COMPARE_NOTICE, df.FORECAST_NOTICE],
+      [
+        'Pace: {n}% ({low}% to {high}%) against {baseline}. This percentage is an estimate. Work can be slower in practice.',
+        'This compares two periods. It does not show what caused the change.',
+        'These dates are a forecast from past work. They are a range, not a commitment.',
+      ]
+    );
+    holds(
+      skill(),
+      [`"${BEFORE_AI}" or "${SLOWEST}"`, `"${NO_UPPER_LIMIT}"`, df.MATCH_NOTE],
+      'the skill'
+    );
+  });
+
+  it('names only flags that the script takes', () => {
+    const named = new Set(skill().match(/--[a-z][a-z-]+/g));
+    named.delete('--detect-only'); // a flag of the ai-impact-baseline tool
+    for (const flag of named) {
+      let message = '';
+      try {
+        df.parseArgs([flag, 'x']);
+      } catch (err) {
+        ({ message } = err);
+      }
+      assert.ok(!message.startsWith('unknown argument'), `${flag}: ${message}`);
+    }
+    holds(
+      skill(),
+      ['--history', '--items', '--weekly', '--as-of', '--done-column'],
+      'step 3'
+    );
+    holds(skill(), ['--cutoff', '--baseline-work', '--match'], 'step 4');
+  });
+
+  it('takes velocity from four sources; only the agent reads a board', () => {
+    holds(
+      skill(),
+      [
+        'A board URL (ClickUp or any other kanban board)',
+        '**the agent** reads the board with a tool it has and writes the hand-over file',
+        'The tool itself never calls a tracker and never opens a URL.',
+        ...COLUMNS.map((column) => `| \`${column}\``),
+        '`date_done`',
+        'confirm on your board',
+        `Under ${MIN_SAMPLE} whole weeks`,
+        `more than ${SEARCH_CAP} merged pull requests`,
+      ],
+      'step 3'
+    );
+  });
+
+  it('never works pace out from velocity, and names the baseline work', () => {
+    const many = RESAMPLES.toLocaleString('en-US');
+    const pct = (share) => `${Math.round(share * 100)}%`;
+    holds(
+      skill(),
+      [
+        'It is never worked out from velocity',
+        'The period before agent-assisted work.',
+        "Else the team's slowest sustained period.",
+        'Different technical work is often not comparable',
+        '`ai-impact-baseline` tool',
+        'The forecast tool does not find that day itself.',
+        df.UNNAMED_BASELINE,
+        '"(inferred)"',
+        `the ${SLOWEST_WINDOW_WEEKS} weeks in a row`,
+        `needs ${2 * SLOWEST_WINDOW_WEEKS} whole weeks`,
+        `the first ${CUTOFF_GAP_WEEKS} weeks after it belong to neither period`,
+        `the ${nth(RANGE_LOW)} to the ${nth(RANGE_HIGH)} percentile`,
+        `${many} seeded resamples`,
+        `overlap under ${pct(MIN_TYPE_OVERLAP)}`,
+        `more than ${pct(MAX_CONTRIBUTOR_CHANGE)} of the larger team`,
+        `more than ${pct(MAX_NEW_SHARE)} of the current contributors were not in the baseline`,
+        `From ${df.MIN_MATCHED} items on`,
+        'The tool does not turn them into scope, and they do not change the dates.',
+      ],
+      'step 4'
+    );
   });
 });

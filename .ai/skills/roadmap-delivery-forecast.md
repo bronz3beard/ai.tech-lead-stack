@@ -7,7 +7,7 @@ description: >
   50%, 85% and 95%. A script does every calculation from the team's own finished
   work. Needs no optional pack. Writes only under
   .ai/output/roadmap-delivery-forecast/.
-cost: ~2450 tokens
+cost: ~4750 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Orchestrators
@@ -180,6 +180,167 @@ Its sections, in this order:
   on a section the user has not approved.
 - **Not a strategy audit.** Whether these are the right features is a question
   for `product-strategist`. Offer it when the user asks, and when it is listed.
+
+## Step 3: Velocity
+
+**Velocity** is a count: the finished items per whole week, for a named period.
+It is measured, never estimated.
+
+Ask where the history of finished work is, and use the first source the user
+has:
+
+| Source                                          | Who makes the input                                                                                                              | Flags of the tool                             |
+| :---------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------- |
+| The merged history of a repository              | the tool reads the merged pull requests of the last 52 weeks: GitHub through `gh` first, else git merge commits                  | `--history <repository folder> --as-of <day>` |
+| A tracker hand-over file                        | the user exports it                                                                                                              | `--items <file> --as-of <day>`                |
+| A board URL (ClickUp or any other kanban board) | **the agent** reads the board with a tool it has and writes the hand-over file; with no such tool it asks the user for an export | `--items <file> --as-of <day>`                |
+| Weekly numbers the user pastes                  | the user                                                                                                                         | `--weekly 4,6,5,7,3`                          |
+
+The tool itself never calls a tracker and never opens a URL.
+
+`--as-of` is the last day of the history, counted in: the day the hand-over was
+written. The tool takes no date from the clock.
+
+### The hand-over file
+
+One row per finished item, as `.csv` or as `.json` (a list of objects). Save it
+as `items.csv` or `items.json`.
+
+| Column      | Needed  | Holds                                                                              |
+| :---------- | :------ | :--------------------------------------------------------------------------------- |
+| `id`        | no      | the item's id, never twice; needed to match past items in step 4                   |
+| `title`     | no      | used to name the work the baseline covered                                         |
+| `type`      | no      | such as `feat` or `fix`; when empty the tool reads it from a title like `fix: ...` |
+| `started`   | no      | the day work began; used for how long matched items took                           |
+| `done`      | **yes** | the day the item was finished                                                      |
+| `assignees` | no      | who did it: separated by `;` in CSV, a list in JSON; without it there is no pace   |
+
+A date is `YYYY-MM-DD`, or an ISO date and time with its zone. Only finished
+items go in. When an export calls the done date something else, pass
+`--done-column <name>`. In CSV a field with a comma, a quote or a line break
+goes in double quotes.
+
+Where the done date is on a board:
+
+| Tracker | Done date                                                                   |
+| :------ | :-------------------------------------------------------------------------- |
+| ClickUp | `date_done` (ask for closed items too)                                      |
+| Linear  | `completedAt`                                                               |
+| Trello  | the day the card moved to the done list                                     |
+| Jira    | the resolution date; confirm on your board                                  |
+| GitHub  | `closedAt` of an issue, `mergedAt` of a pull request; confirm on your board |
+
+### What the tool works out
+
+- **Whole weeks only**, Monday to Sunday in UTC, from the first item to the
+  as-of day. A week in which nothing finished counts as 0. A first or last week
+  that the history only partly covers is left out, and the output says how many
+  items fall outside the counted weeks.
+- **Three weekly rates:** low, typical and high. They are the 15th, 50th and
+  85th percentile of the weekly counts.
+- **Under 5 whole weeks** it prints `NO_VELOCITY` and gives no forecast. Say so
+  and ask for more history.
+- With `--history`, when GitHub has more than 1000 merged pull requests in the
+  52 weeks, the tool stops and asks for `--items` or `--weekly`.
+
+**The unit question.** Ask the user: "Is one finished item in this history about
+as much work as one slice?" The forecast takes that as true. When the answer is
+no, do not forecast from slice counts: ask the user for the range of each
+feature in items of the history, and pass it with `--scope` in step 7.
+
+## Step 4: Pace from a baseline
+
+**Pace** is a comparison: how much the typical week changed between a **baseline
+period** and the **current period**. It needs two periods. It is never worked
+out from velocity, and the tool does not multiply it into the dates: it is shown
+beside the forecast.
+
+### The baseline
+
+Use the first that applies:
+
+1. **The period before agent-assisted work.** The forecast tool does not find
+   that day itself. Get it from the `ai-impact-baseline` tool:
+   `./.ai/rtk-run run ai-impact-baseline --detect-only` (in the tech-lead-stack
+   checkout: `node scripts/ai-impact-baseline.mjs --detect-only`). On
+   `detected`, show the user the commit and its date, and pass the day as
+   `--cutoff <YYYY-MM-DD>`. On `cutoff_unknown`, ask the user for the day. A day
+   the user gives always wins.
+2. **Else the team's slowest sustained period.** With no `--cutoff` the tool
+   takes the 8 weeks in a row with the lowest typical count, the earliest on a
+   tie, and says "against our slowest period". It needs 16 whole weeks of
+   history.
+
+With `--cutoff`, the baseline is up to 8 weeks before that day, the first 2
+weeks after it belong to neither period when enough weeks are left, and the
+current period is the latest weeks, of the same length. Each side needs 5 whole
+weeks. `--cutoff` goes with `--items` or `--history`. Pasted weekly numbers have
+no items and no people, so they have no baseline and no pace.
+
+### Name the work the baseline covered
+
+Different technical work is often not comparable, so a pace means little without
+the work it is measured against. The tool prints the baseline's dates and its
+number of items, and shows the pace only when that work is named:
+
+1. Run the tool without `--baseline-work`. It prints "Pace: not shown. The work
+   the baseline covered is not named." and up to 10 titles from the baseline.
+2. Name the features or the project from those titles and ask the user to
+   confirm. Until the user confirms, end the name with "(inferred)".
+3. Run again with `--baseline-work "<the name>"`.
+
+### What the tool prints
+
+- **The pace:** the typical (median) week now, divided by the typical week then,
+  minus 1, as a percentage. 0% means no change; 100% means twice as many. It
+  prints both medians.
+- **Its range:** the 5th to the 95th percentile of that percentage over 10,000
+  seeded resamples of both periods, so it holds 90% of them.
+- **Always:** the work types and the number of contributors of both periods.
+- **"Not comparable"**, before the pace, with the figures of each rule that
+  failed: the work types overlap under 60%; the team's size changed by more than
+  50% of the larger team; or more than 50% of the current contributors were not
+  in the baseline. The pace is then shown, not used. No name is printed.
+- **No pace, with the reason**, when the numbers were pasted, the history is too
+  short, a period has no finished item, the items name no assignees, or the
+  baseline's typical week is 0.
+
+### Fixed sentences
+
+The tool prints these. Copy them into the report word for word; never reword
+them.
+
+<!-- slm-gate:verbatim-start -->
+
+```text
+Pace: {n}% ({low}% to {high}%) against {baseline}. This percentage is an estimate. Work can be slower in practice.
+This compares two periods. It does not show what caused the change.
+These dates are a forecast from past work. They are a range, not a commitment.
+```
+
+<!-- slm-gate:verbatim-end -->
+
+`{baseline}` is "the period before agent-assisted work" or "our slowest period".
+Never write "against typical". Where the range has no upper end the tool writes
+"no upper limit" in place of the high percentage.
+
+### Past items that match a feature
+
+The agent may look for finished items that are like a roadmap feature, by type
+and size, and report how long they took.
+
+- Propose the ids for each feature and ask the user to confirm them. Pass
+  `--match <feature>:<id,id,...>`, once per feature. With `--history` an id is
+  `#<pull request number>` from GitHub, or the merge commit's hash from git.
+- The tool checks that every id is a finished item. It prints how many items
+  matched and their dates. From 9 items on it also prints their working days
+  from start to done: typical (the median) and slow end (the 85th percentile).
+  Under 9 it prints "too few to rely on".
+- It adds: "Which past items are similar is a judgment of the person or agent
+  who chose them."
+- Matched items are a reference beside the forecast. The tool does not turn them
+  into scope, and they do not change the dates.
+- Once step 7 gives a scope, every `--match` name must be the name of a feature.
 
 ## Operational Constraints
 
