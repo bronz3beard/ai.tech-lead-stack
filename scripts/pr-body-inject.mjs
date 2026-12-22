@@ -5,14 +5,14 @@
  */
 
 import fs from 'fs';
-import path from 'path';
+import { writeTlsFile } from '../packages/core/src/lib/tls-files.js';
 
 const originalLog = console.log;
 console.log = (...args) => process.stderr.write(args.join(' ') + '\n');
 console.warn = (...args) => process.stderr.write(args.join(' ') + '\n');
 console.error = (...args) => process.stderr.write(args.join(' ') + '\n');
 
-function main() {
+async function main() {
   const templatePath = process.argv[2];
   const manifestPath = process.argv[3];
   const verifyPayloadPath = process.argv[4];
@@ -130,9 +130,14 @@ function main() {
     }
   }
 
-  const outPath = '.ai/tmp/pr-body.md';
-  fs.mkdirSync(path.dirname(outPath), { recursive: true });
-  fs.writeFileSync(outPath, body, 'utf8');
+  // In the project, never under `.ai` (a link into the shared toolbox clone),
+  // through the writer that never follows a link in the project.
+  const outPath = '.tls/output/pr-automator/pr-body.md';
+  await writeTlsFile({
+    root: '.',
+    file: 'output/pr-automator/pr-body.md',
+    data: body,
+  });
 
   console.log(`✅ Injected PR body written to ${outPath}`);
 
@@ -148,4 +153,7 @@ function main() {
   );
 }
 
-main();
+main().catch((error) => {
+  console.error(error.message);
+  process.exit(1);
+});

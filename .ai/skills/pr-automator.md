@@ -228,7 +228,7 @@ Do **not** convert the error into a "here's the command, you run it" handoff.
 | :------------------------------------------- | :------------------------------------------------------------------------------------------------------------------ |
 | `could not add label: 'X' not found`         | Only pass labels confirmed by `gh label list`. Drop the unknown label (or omit `--label` entirely) and retry.       |
 | assignee could not be added                  | Drop `--assignee` and retry. The PR opening matters more than self-assignment.                                      |
-| `unknown flag: --body-file`                  | Use the fallback: `--body "$(cat .ai/tmp/pr-body.md)"`.                                                             |
+| `unknown flag: --body-file`                  | Use the fallback: `--body "$(cat .tls/output/pr-automator/pr-body.md)"`.                                            |
 | body file not found / bad path               | `mkdir -p .github`, rewrite the body to `.github/.pr_body_temp.md`, retry.                                          |
 | gh drops into an interactive prompt / editor | You omitted a flag. Provide **all** of `--base`, `--head`, `--title`, and a body flag so it runs non-interactively. |
 

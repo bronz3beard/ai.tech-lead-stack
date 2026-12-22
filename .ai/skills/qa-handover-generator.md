@@ -95,8 +95,10 @@ what follows loading this skill, and the gates are set out in full below.
    `clickup_create_document_page` and confirm headings/table/checkboxes/code
    render correctly. Otherwise write the rendered content to
    `.tls/output/qa-handover-generator/<feature>-handover.md` in the project (if
-   `.tls/.gitignore` is missing, create it holding the one line `*`). Never
-   create in ClickUp without an explicit destination.
+   `.tls/.gitignore` is missing, create it holding the one line `*`). If `.tls`,
+   or a folder or file in that path, is a link, save nothing: tell the user to
+   remove or rename it (a link can point at any file). Never create in ClickUp
+   without an explicit destination.
 
 6. **Telemetry**: Pass overrides
    `{ teamRole: "qa", actorType: "AGENT", loopRunId: "<MISSION_ID>" }` on MCP

@@ -164,6 +164,27 @@ test('run --now twice writes byte-identical graph.json and report.md', () => {
   assert.doesNotMatch(String(bytes[1]), /<!-- model:/);
 });
 
+for (const kind of ['a link', 'a file']) {
+  test(`run with .tls as ${kind} exits 2 with one plain line`, () => {
+    const own = fs.mkdtempSync(path.join(os.tmpdir(), 'eh-tls-'));
+    fs.copyFileSync(path.join(target, 'chat.ts'), path.join(own, 'chat.ts'));
+    const victim = path.join(own, 'victim');
+    fs.mkdirSync(victim);
+    const tls = path.join(own, '.tls');
+    if (kind === 'a link') fs.symlinkSync(victim, tls);
+    else fs.writeFileSync(tls, 'not a folder');
+    const r = run('run', '--root', own, '--now', NOW);
+    assert.equal(r.status, 2, r.stderr);
+    assert.equal(
+      r.stderr.trim().split('\n').at(-1),
+      `run: ${tls} is a link or a file, not a folder: remove or rename it, then try again`
+    );
+    assert.equal(r.stdout, '');
+    assert.deepEqual(fs.readdirSync(victim), []);
+    fs.rmSync(own, { recursive: true, force: true });
+  });
+}
+
 for (const [name, args, message] of [
   ['an unknown run flag', ['run', '--nope'], /usage: eval-harness/],
   ['a bad --now', ['run', '--now', 'yesterday'], /--now: /],
@@ -370,14 +391,18 @@ for (const [name, cls, message] of [
   });
 }
 
-test('merge with an unreadable attempts.json exits 2', () => {
+test('merge with an attempts.json that is a folder exits 2', () => {
   const { file, body } = freshPass();
   fs.writeFileSync(file, JSON.stringify(body));
-  fs.mkdirSync(path.join(passesDir, 'attempts.json'));
+  const attempts = path.join(passesDir, 'attempts.json');
+  fs.mkdirSync(attempts);
   const r = merge();
-  fs.rmSync(path.join(passesDir, 'attempts.json'), { recursive: true });
+  fs.rmSync(attempts, { recursive: true });
   assert.equal(r.status, 2, r.stderr);
-  assert.match(r.stderr, /merge: invalid .*attempts\.json/);
+  assert.match(
+    r.stderr,
+    /^merge: .*attempts\.json is not a plain file \(a link or a folder, for example\)/m
+  );
 });
 
 // E3b2.3: `pass-wrap` turns a model's raw answer into a pass file.
@@ -400,9 +425,129 @@ test('pass-prompt and pass-wrap put back a missing .tls/.gitignore', () => {
   run('pass-prompt', ID, '--root', target, '--model-class', 'large');
   assert.equal(fs.readFileSync(ignore, 'utf8'), '*\n', 'pass-prompt');
   fs.rmSync(ignore);
-  fs.writeFileSync(file.replace(/\.json$/, '.answer.txt'), '{"failureMode": "W."}\n');
+  fs.writeFileSync(
+    file.replace(/\.json$/, '.answer.txt'),
+    '{"failureMode": "W."}\n'
+  );
   run('pass-wrap', ID, '--root', target, '--model-class', 'large');
   assert.equal(fs.readFileSync(ignore, 'utf8'), '*\n', 'pass-wrap');
+});
+
+test('pass-prompt replaces a link at its file instead of writing through it', () => {
+  freshPass();
+  const prompt = fs
+    .readdirSync(passesDir)
+    .find((n) => n.endsWith('.prompt.txt'));
+  const file = path.join(passesDir, prompt);
+  const victim = path.join(
+    fs.mkdtempSync(path.join(os.tmpdir(), 'eh-victim-')),
+    'victim.txt'
+  );
+  fs.writeFileSync(victim, 'keep me');
+  fs.rmSync(file);
+  fs.symlinkSync(victim, file);
+  const r = run('pass-prompt', ID, '--root', target, '--model-class', 'large');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(fs.readFileSync(victim, 'utf8'), 'keep me');
+  assert.equal(fs.lstatSync(file).isSymbolicLink(), false);
+  fs.rmSync(path.dirname(victim), { recursive: true, force: true });
+});
+
+// The victim folder holds a pass, an answer and an attempts file with text of
+// its own, and is closed: any read through the link fails with
+// EACCES (or would show that text), so only the folder check passes this test.
+const SECRET = 'SECRET-IN-VICTIM';
+for (const command of ['merge', 'pass-prompt', 'pass-wrap']) {
+  test(`${command} reads and deletes nothing through a linked passes folder (exit 2)`, () => {
+    freshPass();
+    const victim = fs.mkdtempSync(path.join(os.tmpdir(), 'eh-victim-'));
+    const slug = fs
+      .readdirSync(passesDir)
+      .find((n) => n.endsWith('.prompt.txt'))
+      .replace(/\.prompt\.txt$/, '');
+    const files = {
+      'attempts.json': '{"v.json":1}',
+      'v.json': SECRET,
+      [`${slug}.answer.txt`]: SECRET,
+    };
+    for (const [name, text] of Object.entries(files))
+      fs.writeFileSync(path.join(victim, name), text);
+    fs.chmodSync(victim, 0o000);
+    fs.rmSync(passesDir, { recursive: true });
+    fs.symlinkSync(victim, passesDir);
+    const args = command === 'merge' ? [] : [ID];
+    const r = run(command, ...args, '--root', target, '--model-class', 'large');
+    fs.rmSync(passesDir);
+    fs.chmodSync(victim, 0o700);
+    assert.equal(r.status, 2, r.stderr);
+    assert.equal(
+      r.stderr.split('\n')[1],
+      `${command}: ${passesDir} is a link or a file, not a folder: remove or rename it, then try again`
+    );
+    assert.ok(!`${r.stdout}${r.stderr}`.includes(SECRET), 'victim text shown');
+    assert.deepEqual(fs.readdirSync(victim).sort(), Object.keys(files).sort());
+    fs.rmSync(victim, { recursive: true, force: true });
+  });
+}
+
+// Files in passes/ are read only when they are plain files, and no message
+// shows a file's text.
+const notAFile = (file) =>
+  `${file} is not a plain file (a link or a folder, for example): remove or rename it, then try again`;
+/** A file outside the project holding a secret. */
+function secretFile() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'eh-secret-'));
+  after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(dir, 'secret.txt'), SECRET);
+  return path.join(dir, 'secret.txt');
+}
+
+test('pass-wrap copies nothing from an answer file that is a link (exit 2)', () => {
+  const { file } = freshPass();
+  const answer = file.replace(/\.json$/, '.answer.txt');
+  fs.symlinkSync(secretFile(), answer);
+  const r = run('pass-wrap', ID, '--root', target, '--model-class', 'large');
+  assert.equal(r.status, 2, r.stderr);
+  assert.equal(r.stderr.split('\n')[1], `pass-wrap: ${notAFile(answer)}`);
+  assert.ok(!fs.existsSync(file), 'a pass file was written');
+  assert.ok(!`${r.stdout}${r.stderr}`.includes(SECRET), 'secret shown');
+});
+
+for (const [name, make] of [
+  ['a link to a secret', (at) => fs.symlinkSync(secretFile(), at)],
+  ['a dangling link', (at) => fs.symlinkSync('/nonexistent/zz', at)],
+  ['a folder', (at) => fs.mkdirSync(at)],
+]) {
+  test(`merge with ${name} named like a pass file exits 2 with one plain line`, () => {
+    freshPass();
+    const odd = path.join(passesDir, 'aaa.json');
+    make(odd);
+    const r = merge();
+    assert.equal(r.status, 2, r.stderr);
+    assert.equal(r.stderr.split('\n')[1], `merge: ${notAFile(odd)}`);
+    assert.ok(!`${r.stdout}${r.stderr}`.includes(SECRET), 'secret shown');
+  });
+}
+
+test('merge names an attempts.json that is not JSON without showing its text', () => {
+  const { file, body } = freshPass();
+  fs.writeFileSync(file, JSON.stringify(body));
+  const attempts = path.join(passesDir, 'attempts.json');
+  fs.writeFileSync(attempts, SECRET);
+  const r = merge();
+  fs.rmSync(attempts);
+  assert.equal(r.status, 2, r.stderr);
+  assert.equal(r.stderr.split('\n')[1], `merge: invalid ${attempts}: not JSON`);
+  assert.ok(!`${r.stdout}${r.stderr}`.includes(SECRET), 'text shown');
+});
+
+test('merge names a pass file that is not JSON without showing its text', () => {
+  const { file } = freshPass();
+  fs.writeFileSync(file, SECRET);
+  const r = merge();
+  assert.equal(r.status, 1, r.stderr);
+  assert.match(r.stderr, /: not JSON$/m);
+  assert.ok(!`${r.stdout}${r.stderr}`.includes(SECRET), 'text shown');
 });
 
 test('pass-wrap without an answer file exits 2', () => {

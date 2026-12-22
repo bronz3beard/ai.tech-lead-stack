@@ -640,7 +640,7 @@ describe('roadmap-delivery-forecast: stories, slices, dates and the report', () 
     holds(
       df.OURS,
       [
-        `the ${CUTOFF_GAP_WEEKS} weeks after a cutoff that count for neither period`,
+        `the ${CUTOFF_GAP_WEEKS} weeks after a cutoff that count for neither period, when at least ${MIN_SAMPLE} whole weeks are left after them`,
         `the growth factor of ${df.GROWTH} on sliced work`,
         'the low, typical and high rates at the 15th, 50th and 85th percentiles',
         `the three dates for ${MIN_SAMPLE} to ${MIN_WEEKS_TO_SIMULATE - 1} weeks (under ${MIN_SAMPLE} weeks no forecast)`,
