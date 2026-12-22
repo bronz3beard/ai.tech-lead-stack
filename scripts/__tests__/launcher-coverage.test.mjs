@@ -144,6 +144,13 @@ test('a repeated line and a changed order are named', () => {
   assert.deepEqual(drift(['One.', 'Two.', 'Two.']), [moved]);
 });
 
+// Every launcher is now a generated stub, so no line may wait to be moved:
+// a line still listed would be lost.
+test('nothing is left to move and every launcher is generated', () => {
+  assert.deepEqual(Object.values(baseline.notYetMoved).flat(), []);
+  assert.deepEqual(baseline.generated, Object.keys(baseline.launchers));
+});
+
 // SC-8a adds a launcher's name to "generated" when it turns it into a stub.
 test('every hand-written launcher has exactly its baseline lines', () => {
   const problems = driftProblems(baseline);

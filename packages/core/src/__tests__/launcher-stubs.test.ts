@@ -1,0 +1,55 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import matter from 'gray-matter';
+
+import { FileSystemService } from '../lib/skills/fs-service';
+import { renderLauncher } from '../lib/skills/launcher-stub';
+
+// Launchers are written by `npm run generate:registry` and hold no skill text.
+const repoRoot = path.resolve(__dirname, '../../../..');
+const read = (rel: string) => fs.readFileSync(path.join(repoRoot, rel), 'utf8');
+const launchers = ['workflows', 'pm-workflows', 'hr-workflows'].flatMap((dir) =>
+  fs
+    .readdirSync(path.join(repoRoot, '.agents', dir))
+    .map((file) => `.agents/${dir}/${file}`)
+);
+const skillOf = (text: string) => /skillName: "([^"]+)"/.exec(text)?.[1] ?? '';
+
+describe('generated launchers', () => {
+  it('every launcher matches the generated launcher', () => {
+    const differ = launchers.filter((file) => {
+      const text = read(file);
+      const frontmatter = /^---\n[\s\S]*?\n---\n/.exec(text)?.[0] ?? '';
+      return text !== renderLauncher({ frontmatter, skill: skillOf(text) });
+    });
+    expect(
+      differ.map(
+        (f) => `${path.basename(f)} does not match the generated launcher`
+      )
+    ).toEqual([]);
+    for (const name of ['dev-team-local', 'reflexion-loop-local'])
+      expect(skillOf(read(`.agents/workflows/${name}.md`))).toBe(name);
+  });
+
+  // A person typed the command; without actorType USER the server holds a
+  // deploy- or scale-phase skill until the user approves it.
+  it('every deploy- or scale-phase launcher passes actorType "USER"', () => {
+    const { entries } = JSON.parse(read('.ai/agent-surfaces.json'));
+    const gated = entries.filter(
+      (e: { workflowPath: string | null; skillPath: string }) =>
+        e.workflowPath &&
+        ['deploy', 'scale'].includes(matter(read(e.skillPath)).data.phase)
+    );
+    expect(gated.length).toBeGreaterThanOrEqual(10);
+    for (const { workflowPath } of gated)
+      expect(read(workflowPath)).toContain('actorType: "USER"');
+  });
+
+  // As the web app's chat reads it (apps/dashboard/src/app/api/chat/utils.ts).
+  it('the live chat reads the stub, which names the skill and the fallback', async () => {
+    const service = new FileSystemService(repoRoot, null);
+    const text = (await service.readSkill('code-review', 'workflow'))?.content;
+    expect(text).toContain('Load the skill `code-review-checklist` with the');
+    expect(text).toContain('own skill tool has another name, use that');
+  });
+});

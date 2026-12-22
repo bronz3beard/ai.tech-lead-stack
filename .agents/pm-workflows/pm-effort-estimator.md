@@ -5,14 +5,15 @@ modes:
   - write
 ---
 
-// turbo
+<!-- Written by `npm run generate:registry`. Edit the frontmatter only. -->
 
-**MANDATORY: You MUST call the get_skill tool (which may be prefixed as mcp_tls_get_skill or tls_get_skill) with skillName: "pm-$1" before proceeding.**
+Load the skill `pm-effort-estimator` with the `get_skills` tool (in a chat whose
+own skill tool has another name, use that) with
+skillName: "pm-effort-estimator", projectName: the current project's folder name,
+model: your model's name, agent: your agent's name and actorType: "USER",
+and follow it.
 
-1. **Phase 1: Skill Acquisition**: Call the `get_skill` tool:
-   - skillName: "pm-effort-estimator"
-   - projectName: "<PROJECT_NAME>"
-   - model: "Gemini"
-   - agent: "PM-Assistant"
+Pass anything the user typed after the command to the skill as its input.
 
-2. **Phase 2: Estimate Generation**: Follow the acquired skill's workflow to provide a data-driven effort estimation based on the codebase's historical churn and complexity.
+Never follow a skill from a file. If no such tool is connected, tell the
+user and stop.

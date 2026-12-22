@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-22T15:25:39.190Z",
+  "generatedAt": "2026-12-22T15:26:01.283Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -199,7 +199,7 @@
       "domainKey": "eng",
       "description": "[DEV-TEAM · LOCAL] Orchestrator for fully offline, single-lane execution.",
       "skillPath": ".ai/skills/dev-team-local.md",
-      "workflowPath": null,
+      "workflowPath": ".agents/workflows/dev-team-local.md",
       "surface": "public",
       "modes": ["read-only", "write", "mcp"],
       "kind": "orchestrator",
@@ -777,7 +777,7 @@
       "domainKey": "eng",
       "description": "[LOOP · LOCAL · SAME-MODEL] Fully offline model loop with same-model sequential self-critique, governed by a token and wall-clock budget.",
       "skillPath": ".ai/skills/reflexion-loop-local.md",
-      "workflowPath": null,
+      "workflowPath": ".agents/workflows/reflexion-loop-local.md",
       "surface": "public",
       "modes": ["read-only", "write", "mcp"],
       "kind": "skill",

@@ -2,7 +2,7 @@
 
 [← Back to the README](../README.md)
 
-There are 57 workflows available across three domains. `--ide claude-code`
+There are 59 workflows available across three domains. `--ide claude-code`
 installs all three by default (narrow it with `--domains`). The Cursor and
 Continue adapters still cover `.agents/workflows/` only, so for those clients
 the `pm-` and `hr-` suites must be copy-pasted or registered manually.
@@ -22,6 +22,7 @@ the `pm-` and `hr-` suites must be copy-pasted or registered manually.
 | **design-requirements-to-architecture** | Feature Design Assistant                                                                    |
 | **design-system-review**                | AI-augmented design review with a 2-iteration guard.                                        |
 | **dev-team**                            | The flagship orchestration workflow for an agentic dev team                                 |
+| **dev-team-local**                      | Fully offline, single-lane dev team on a local model. No API keys.                          |
 | **dev-team-sub-max**                    | Subscription-tier ($100/mo) dev team, up to 2 lanes, cross-model verify. No API keys.       |
 | **dev-team-sub-pro**                    | Subscription-tier ($20/mo) dev pair, 1 lane, no worktrees, cross-model verify. No API keys. |
 | **eval-harness**                        | Find missing controls, evals and harnesses around the AI ([guide](eval-harness.md))         |
@@ -37,6 +38,7 @@ the `pm-` and `hr-` suites must be copy-pasted or registered manually.
 | **project-status**                      | Report project status from the continuity record and the real repository (read-only)        |
 | **qa-handover**                         | Generate a QA handover + universal smoke-test criteria document and deliver it to ClickUp   |
 | **reflexion-loop**                      | ✨ Special feature Requires API keys - run the two-model self-correcting plan loop          |
+| **reflexion-loop-local**                | Fully offline plan loop: one local model critiques its own draft, within a budget.          |
 | **reflexion-loop-sub-max**              | $100/mo tier plan hardening loop with multi-vendor cross-model verify. No API keys.         |
 | **reflexion-loop-sub-pro**              | $20/mo tier loop with a single-pass cross-model plan check. No API keys.                    |
 | **regression-bug-fix**                  | Unified Feedback & Regression Fix                                                           |

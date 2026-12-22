@@ -5,31 +5,15 @@ modes:
   - write
 ---
 
-// turbo-all
+<!-- Written by `npm run generate:registry`. Edit the frontmatter only. -->
 
-**CRITICAL: PHASE 0 - SKILL ACQUISITION IS NON-NEGOTIABLE.**
-**YOU MUST CALL THE GET_SKILLS TOOL EVEN IF YOU ALREADY HAVE THE CONTEXT. FAILURE TO DO SO BYPASSES MISSION TELEMETRY.**
+Load the skill `handover-prepare` with the `get_skills` tool (in a chat whose
+own skill tool has another name, use that) with
+skillName: "handover-prepare", projectName: the current project's folder name,
+model: your model's name, agent: your agent's name and actorType: "USER",
+and follow it.
 
-> [!IMPORTANT]
-> **ANTI-CONFLATION DIRECTIVE:**
-> This file (`.agents/workflows/handover-prepare.md`) is a workflow launcher stub, NOT the skill definition.
-> Viewing this file via `view_file` does NOT satisfy Phase 0. You MUST call the MCP `get_skills` or `get_skill` tool FIRST with all 4 required fields before executing any other steps.
+Pass anything the user typed after the command to the skill as its input.
 
-- **Skill Usage Enforcement (NON-NEGOTIABLE):**
-  - **FORBIDDEN:** Direct file access via `view_file` or `run_command` is strictly prohibited for skill reading.
-  - **IDE / MCP-enabled Agent:** You MUST call the MCP `get_skills` tool (which may be prefixed as `mcp_tls_get_skills` or `tls_get_skills` depending on client prefixing).
-  - **Chat UI (/chat):** You MUST call the internal `get_skill` tool.
-
-1. **Phase 0: Skill Acquisition**: Call the `get_skills` / `get_skill` tool:
-   - skillName: "handover-prepare"
-   - projectName: "<YOUR_CURRENT_PROJECT_NAME>"
-   - model: "<YOUR_MODEL_NAME>"
-   - agent: "<YOUR_AGENT_NAME>"
-
-2. **Record the real state**: With `npx -y tech-lead-stack@latest continuity`, record slice states with exact positions, evidence (run by the CLI), decisions, human feedback, questions, blockers, risks, the next action and the skills to load. Pass `--actor agent --name <agent> --model <model>`.
-
-3. **Scan**: `continuity scan`. Report every sensitive file; stop if one is staged or committed.
-
-4. **Prepare**: `continuity prepare --item <id> --from <local|cloud> --to <local|cloud> ...`. Show the transfer review unchanged.
-
-5. **Stop**: Say "Nothing has been sent yet." The human pushes the handover repository. A cloud agent may push only a new `handover/<item>-r<revision>` branch, and only if its own instructions allow it. Never upload the record anywhere else.
+Never follow a skill from a file. If no such tool is connected, tell the
+user and stop.

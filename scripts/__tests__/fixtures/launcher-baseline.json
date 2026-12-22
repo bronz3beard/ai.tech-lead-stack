@@ -45,9 +45,70 @@
     "`multi_replace_file_content`": "aristotle: names one editor's tools; the skill's Maieutic Contract forbids every write in words that fit any surface",
     "`run_command` (except for purely read-only commands like `git log`, `cat`, etc., with no side-effects)": "aristotle: names one editor's tools; the skill's Maieutic Contract forbids every write in words that fit any surface",
     "`browser_subagent` (except for purely read-only viewing of web app without clicking mutating actions)": "aristotle: names one editor's tools; the skill's Maieutic Contract forbids every write in words that fit any surface",
-    "**CRITICAL: This workflow is strictly READ-ONLY. The agent is forbidden from updating or altering code in any way.**": "aristotle: names one editor's tools; the skill's Maieutic Contract forbids every write in words that fit any surface"
+    "**CRITICAL: This workflow is strictly READ-ONLY. The agent is forbidden from updating or altering code in any way.**": "aristotle: names one editor's tools; the skill's Maieutic Contract forbids every write in words that fit any surface",
+    "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)": "Argument of the call that loads the skill: every generated launcher passes actorType \"USER\" (launcher-stubs.test.ts checks each deploy- and scale-phase launcher)"
   },
-  "generated": [],
+  "generated": [
+    "accessibility-audit",
+    "ai-impact-baseline",
+    "aristotle",
+    "ask",
+    "audit-tech-debt",
+    "changelog",
+    "clean-code-audit",
+    "code-review",
+    "design-requirements-to-architecture",
+    "design-system-review",
+    "dev-team-sub-max",
+    "dev-team-sub-pro",
+    "dev-team",
+    "eval-harness",
+    "feature-orchestrator",
+    "handover-prepare",
+    "handover-resume",
+    "init",
+    "onboard-dev",
+    "plan-quick",
+    "plan",
+    "pr-automator",
+    "project-resume",
+    "project-status",
+    "qa-handover",
+    "reflexion-loop-sub-max",
+    "reflexion-loop-sub-pro",
+    "reflexion-loop",
+    "regression-bug-fix",
+    "retro",
+    "roadmap-delivery-forecast",
+    "security-audit",
+    "show-it-deep",
+    "show-it",
+    "standup-daily-summary",
+    "strategy-target-evaluation",
+    "style-logic-exporter",
+    "ui-spec-generator",
+    "verify-changes",
+    "vertical-slice",
+    "weekly-leadership-report",
+    "pm-action-item-mapper",
+    "pm-backlog-auditor",
+    "pm-context-summarizer",
+    "pm-effort-estimator",
+    "pm-newsletter-generator",
+    "pm-progress-translator",
+    "pm-risk-detector",
+    "pm-story-augmenter",
+    "pm-task-specifier",
+    "hr-ad-distributor",
+    "hr-candidate-sourcer",
+    "hr-endorsement-synthesizer",
+    "hr-intake-specifier",
+    "hr-interview-auditor",
+    "hr-jd-drafter",
+    "hr-pipeline-translator",
+    "dev-team-local",
+    "reflexion-loop-local"
+  ],
   "launchers": {
     "accessibility-audit": {
       "skill": ".ai/skills/accessibility-auditor.md",
@@ -1323,26 +1384,15 @@
         "agent: \"HR-Assistant\"",
         "**Phase 2: Update Translation**: Follow the acquired skill's workflow to translate recent ATS pipeline movement into a clear, client-facing recruitment status update."
       ]
+    },
+    "dev-team-local": {
+      "skill": ".ai/skills/dev-team-local.md",
+      "lines": []
+    },
+    "reflexion-loop-local": {
+      "skill": ".ai/skills/reflexion-loop-local.md",
+      "lines": []
     }
   },
-  "notYetMoved": {
-    "ai-impact-baseline": [
-      "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)"
-    ],
-    "changelog": [
-      "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)"
-    ],
-    "pr-automator": [
-      "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)"
-    ],
-    "qa-handover": [
-      "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)"
-    ],
-    "standup-daily-summary": [
-      "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)"
-    ],
-    "weekly-leadership-report": [
-      "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)"
-    ]
-  }
+  "notYetMoved": {}
 }

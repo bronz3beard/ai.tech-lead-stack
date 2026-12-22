@@ -10,6 +10,7 @@ import {
   frontmatterSchema,
   type SkillFrontmatter,
 } from '../src/lib/skills/frontmatter-schema';
+import { renderLauncher } from '../src/lib/skills/launcher-stub';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -689,6 +690,36 @@ function buildAgentSurfaces(): { entries: SurfaceEntry[]; errors: string[] } {
   return { entries, errors };
 }
 
+/**
+ * Each launcher as `renderLauncher` writes it from the launcher's own
+ * frontmatter and the skill it names. Returns the launchers that differ, and
+ * rewrites them when `write` is set. A launcher with no frontmatter or no known
+ * skill is left to buildAgentSurfaces, which refuses it.
+ */
+function syncLaunchers(write: boolean): string[] {
+  const slugOf = new Map<string, string>();
+  for (const domain of DOMAINS)
+    for (const skill of readDomainSkills(domain.skills))
+      if (!slugOf.has(skill.name)) slugOf.set(skill.name, skill.slug);
+  const known = new Set(slugOf.keys());
+  const stale: string[] = [];
+  for (const domain of DOMAINS) {
+    const dir = path.join(rootDir, domain.workflows);
+    if (!fs.existsSync(dir)) continue;
+    for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.md'))) {
+      const current = fs.readFileSync(path.join(dir, file), 'utf8');
+      const frontmatter = /^---\n[\s\S]*?\n---\n/.exec(current)?.[0];
+      const { skill } = resolveWorkflowSkill(current, known);
+      if (!frontmatter || !skill) continue;
+      const next = renderLauncher({ frontmatter, skill: slugOf.get(skill)! });
+      if (next === current) continue;
+      stale.push(file);
+      if (write) fs.writeFileSync(path.join(dir, file), next);
+    }
+  }
+  return stale;
+}
+
 async function main() {
   const isCheck = process.argv.includes('--check');
   let outputDest = '';
@@ -749,6 +780,14 @@ async function main() {
     ) + '\n';
 
   if (isCheck) {
+    const handEdited = syncLaunchers(false);
+    if (handEdited.length > 0) {
+      for (const file of handEdited)
+        console.error(`${file} does not match the generated launcher.`);
+      console.error('Run npm run generate:registry to rewrite the launchers.');
+      process.exit(1);
+    }
+
     // A declared `cost:` that has drifted from the file it describes is worse
     // than no estimate: callers budget against it. 25% is wide enough to
     // survive ordinary edits and narrow enough to catch a stale number.
@@ -852,6 +891,7 @@ async function main() {
       console.log('Registry check passed.');
     }
   } else {
+    syncLaunchers(true);
     fs.writeFileSync(manifestFile, newManifest);
     fs.writeFileSync(skillsDocFile, newSkillsDoc);
     fs.writeFileSync(graphFile, newGraphJson);

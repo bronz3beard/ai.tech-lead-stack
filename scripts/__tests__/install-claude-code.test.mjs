@@ -99,18 +99,12 @@ describe('install.sh --ide claude-code --mcp-name (command files)', () => {
     }
   });
 
-  test('preserves workflow instructions rather than replacing them with a stub', () => {
-    // ask.md is workflow-backed and carries a distinctive read-only directive.
+  test('carries the generated launcher, with the tool name this install registers', () => {
+    // Launchers hold no skill text: the command loads the skill through MCP.
     const body = fs.readFileSync(path.join(commandsDir(), 'ask.md'), 'utf8');
-    assert.ok(
-      body.includes('READ-ONLY ADVISORY ORACLE'),
-      'expected the workflow body to be carried through verbatim',
-    );
-    assert.ok(body.includes('mcp__my-gate__get_skill'));
-    // The stack comes from the tool, never from reading manifests.
-    assert.ok(body.includes('mcp__my-gate__discover_stack'));
-    assert.ok(!body.includes('reading root configuration files'));
-    assert.ok(body.includes('(reuse an earlier result)'));
+    assert.ok(body.includes('Load the skill `ask` with the `mcp__my-gate__get_skills` tool'));
+    assert.ok(body.includes('skillName: "ask"'));
+    assert.ok(!body.includes('READ-ONLY ADVISORY ORACLE'), 'the command carries skill text');
   });
 
   test('is idempotent across repeated runs', () => {
@@ -151,7 +145,7 @@ describe('install.sh --ide claude-code --mcp-name (command files)', () => {
     runInstaller();
 
     assert.ok(
-      fs.readFileSync(ask, 'utf8').includes('READ-ONLY ADVISORY ORACLE'),
+      fs.readFileSync(ask, 'utf8').includes('skillName: "ask"'),
       'the generated command is back in place',
     );
     const backups = path.join(scratchHome, '.tech-lead-stack/backup');
