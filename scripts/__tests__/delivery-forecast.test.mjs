@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as df from '../delivery-forecast.mjs';
+import { MAX_WEEKS, MIN_WEEKS_TO_SIMULATE } from '../forecast/simulate.mjs';
 
 const { forecast, report, velocity, weeklyCounts } = df;
 
@@ -34,6 +35,18 @@ describe('weeklyCounts', () => {
     const weeks = counts('2026-10-19', '2027-01-11', times);
     assert.strictEqual(weeks.join(''), '100000000010');
   });
+
+  it('rejects a window that is not two numbers of milliseconds', () => {
+    for (const window of [
+      { since: 0, now: NaN },
+      { since: '2026-10-05', now: at('2026-10-26') },
+      { since: 0 },
+    ])
+      assert.throws(
+        () => weeklyCounts(done, window),
+        /since and now must be numbers \(milliseconds\)/
+      );
+  });
 });
 
 describe('velocity: low, typical and high rate, or null under 5 weeks', () => {
@@ -49,25 +62,28 @@ describe('velocity: low, typical and high rate, or null under 5 weeks', () => {
       const text = v && `${v.weeks} weeks: ${v.low} ${v.typical} ${v.high}`;
       assert.strictEqual(text, expected);
     });
+
+  for (const samples of [[4, NaN, 5, 7, 3], [4, -1, 5, 7, 3], [1.5], 'x'])
+    it(`rejects ${JSON.stringify(samples)}`, () =>
+      assert.throws(
+        () => velocity(samples),
+        /weekly counts must be whole numbers, 0 or more/
+      ));
 });
 
-describe('forecast: weeks = ceil(units / (rate x pace)), dates in UTC', () => {
+describe('forecast: weeks = ceil(units / rate), dates in UTC', () => {
   const rates = { low: 3.6, typical: 5, high: 6.4 };
   const slow = { low: 0, typical: 2, high: 4 };
   const never = { low: 0, typical: 0, high: 0 };
-  const dates = ({
-    units = 4,
-    start = '2026-12-21',
-    pacePct = 100,
-    v = rates,
-  }) =>
-    Object.values(forecast({ units, start, pacePct, velocity: v }))
+  const dates = ({ units = 4, start = '2026-12-21', v = rates }) =>
+    Object.values(forecast({ units, start, velocity: v }))
       .map((d) => `${d.weeks} ${d.date}`)
       .join(', ');
   for (const [input, expected] of [
     // Over a year end.
     [{ units: 12 }, '2 2027-01-04, 3 2027-01-11, 4 2027-01-18'],
-    [{ units: 12, pacePct: 56 }, '4 2027-01-18, 5 2027-01-25, 6 2027-02-01'],
+    // Past MAX_WEEKS there is no date: one week more than the limit is given.
+    [{ units: 10 ** 9 }, '521 null, 521 null, 521 null'],
     // Over a clock change (2026-10-25 and 2027-03-28 in Europe): 7-day weeks.
     [
       { units: 5, start: '2026-10-19' },
@@ -88,8 +104,6 @@ describe('forecast: weeks = ceil(units / (rate x pace)), dates in UTC', () => {
   for (const [input, message] of [
     [{ units: -1 }, /units must be a whole number, 0 or more: -1/],
     [{ units: 1.5 }, /units must be a whole number/],
-    [{ pacePct: 0 }, /pace must be a whole number above 0: 0/],
-    [{ pacePct: 55.5 }, /pace must be/],
     [{ start: '2026-02-30' }, /not a date \(YYYY-MM-DD\): 2026-02-30/],
     [{ start: '21/12/2026' }, /not a date/],
     [{ start: 20261221 }, /not a date/],
@@ -97,6 +111,14 @@ describe('forecast: weeks = ceil(units / (rate x pace)), dates in UTC', () => {
   ])
     it(`rejects ${JSON.stringify(input)}`, () =>
       assert.throws(() => dates(input), message));
+
+  it('has no pace: nothing is multiplied into the rates', () => {
+    const paced = { units: 12, start: '2026-12-21', velocity: rates };
+    assert.deepStrictEqual(
+      forecast({ ...paced, pacePct: 50 }),
+      forecast(paced)
+    );
+  });
 });
 
 describe('report: the fixed sentences, word for word', () => {
@@ -185,6 +207,33 @@ describe('report: the fixed sentences, word for word', () => {
       '| login | 2026-12-28 (1 week) | 2027-01-11 (3 weeks) | 2027-01-25 (5 weeks) |',
     ])
       has(output, line);
+  });
+
+  it('simulates from 10 weeks, uses the three rates from 5 to 9, gives nothing under 5', () => {
+    const method = (weeks) =>
+      /^Method: (\w+)/m.exec(text(Array(weeks).fill(5)))?.[1] ?? 'none';
+    assert.deepStrictEqual([4, 5, 9, 10].map(method), [
+      'none',
+      'three',
+      'three',
+      'simulation',
+    ]);
+    assert.strictEqual(MIN_WEEKS_TO_SIMULATE, 10);
+  });
+
+  it('states the order of the features and how the scope is drawn', () => {
+    for (const line of [
+      '- The features are finished in roadmap order, one after the other.',
+      '- The scope of each feature is drawn evenly between its low and its high.',
+    ])
+      has(text(STEADY), line);
+  });
+
+  it('says so when the work runs past the limit of weeks', () => {
+    const huge = [{ name: 'login', low: 10 ** 9, high: 10 ** 9 }];
+    const late = `later than ${MAX_WEEKS} weeks`;
+    has(text(THIN, huge), `| login | ${late} | ${late} | ${late} |`);
+    has(text(STEADY, huge), `| All features | ${late} | ${late} | ${late} |`);
   });
 
   it('says why there is no date', () => {
@@ -305,6 +354,9 @@ describe('command line', () => {
     ['--nope', 'unknown argument: --nope'],
     ['', 'give the finished items per week: --weekly'],
     ['--weekly 4,x,5', '--weekly needs whole numbers'],
+    [`${W} --weekly 1,2,3`, 'given twice: --weekly'],
+    [`${W} --scope a:1-2 ${START} ${START}`, 'given twice: --start'],
+    [`${W} --seed 1 --seed 2`, 'given twice: --seed'],
     [`${W} --pace 100`, 'unknown argument: --pace'],
     [`${W} --units 12`, 'unknown argument: --units'],
     [`${W} --scope login:12 ${START}`, '--scope needs name:low-high'],

@@ -26,7 +26,12 @@
 import { isMain } from './lib/is-main.mjs';
 import { MIN_SAMPLE, percentile, weekStart } from './ai-impact-baseline.mjs';
 import { comparability, pace } from './forecast/baseline.mjs';
-import { MIN_WEEKS_TO_SIMULATE, simulate } from './forecast/simulate.mjs';
+import {
+  MAX_WEEKS,
+  MIN_WEEKS_TO_SIMULATE,
+  isCounts,
+  simulate,
+} from './forecast/simulate.mjs';
 
 export const EXIT_USAGE = 2;
 
@@ -62,7 +67,8 @@ export const OURS = `Our own construction: the slowest-period baseline, the pace
 export const ASSUMPTIONS = [
   'The coming weeks look like the past weeks: the same team, on the same kind of work.',
   'One item of scope is as much work as one finished item in the history.',
-  'The features are finished in the order given, one after the other.',
+  'The features are finished in roadmap order, one after the other.',
+  'The scope of each feature is drawn evenly between its low and its high.',
 ];
 
 /**
@@ -70,6 +76,8 @@ export const ASSUMPTIONS = [
  * A week in which nothing finished counts as 0; part weeks are left out.
  */
 export function weeklyCounts(doneTimes, { since, now }) {
+  if (![since, now].every((ms) => typeof ms === 'number' && isFinite(ms)))
+    throw new Error('since and now must be numbers (milliseconds)');
   const monday = Date.parse(weekStart(since));
   const counts = [];
   for (
@@ -85,6 +93,8 @@ export function weeklyCounts(doneTimes, { since, now }) {
 
 /** Low, typical and high weekly rate, or null under MIN_SAMPLE weeks. */
 export function velocity(samples) {
+  if (!isCounts(samples))
+    throw new Error('weekly counts must be whole numbers, 0 or more');
   if (samples.length < MIN_SAMPLE) return null;
   return {
     weeks: samples.length,
@@ -107,23 +117,24 @@ export function parseDay(text) {
 /**
  * Three dates for `units` of work from `start`: earliest at the high rate,
  * likely at the typical rate, latest at the low rate. A rate of 0 never
- * finishes, so that date is null. There is no "today" here: `start` is given.
+ * finishes, so that date is null. Past MAX_WEEKS the weeks are MAX_WEEKS + 1
+ * and there is no date. There is no "today" here: `start` is given. No pace
+ * is taken: the rates are used as measured.
  */
-export function forecast({ units, start, velocity: v, pacePct = 100 }) {
+export function forecast({ units, start, velocity: v }) {
   if (!v)
     throw new Error('no velocity: a forecast needs the three weekly rates');
   if (!Number.isInteger(units) || units < 0)
     throw new Error(`units must be a whole number, 0 or more: ${units}`);
-  if (!Number.isInteger(pacePct) || pacePct < 1)
-    throw new Error(`pace must be a whole number above 0: ${pacePct}`);
   const from = parseDay(start);
   const at = (rate) => {
     // Whole numbers only (rates have two decimals), so 18 / 3.6 is exactly 5.
-    const perWeek = Math.round(rate * 100) * pacePct;
-    if (units > 0 && perWeek === 0) return { weeks: null, date: null };
-    const weeks = units === 0 ? 0 : Math.ceil((units * 10000) / perWeek);
-    const date = dayText(from + weeks * WEEK_MS);
-    return { weeks, date };
+    const perWeek = Math.round(rate * 100);
+    if (units === 0) return { weeks: 0, date: dayText(from) };
+    if (perWeek === 0) return { weeks: null, date: null };
+    const weeks = Math.min(Math.ceil((units * 100) / perWeek), MAX_WEEKS + 1);
+    if (weeks > MAX_WEEKS) return { weeks, date: null };
+    return { weeks, date: dayText(from + weeks * WEEK_MS) };
   };
   return { earliest: at(v.high), likely: at(v.typical), latest: at(v.low) };
 }
@@ -186,6 +197,7 @@ function dateLines({ weekly, features, start, seed }) {
       ? threeRateRows({ weekly, features, start })
       : simulatedRows({ weekly, features, seed });
   const cell = (weeks, i) => {
+    if (weeks > MAX_WEEKS) return `later than ${MAX_WEEKS} weeks`;
     if (weeks !== null)
       return `${dayText(from + weeks * WEEK_MS)} (${weeksText(weeks)})`;
     return columns[i] === 'Latest'
@@ -285,6 +297,8 @@ export function parseArgs(argv) {
   const opts = { features: [] };
   for (let i = 0; i < argv.length; i += 2) {
     const [flag, value = ''] = [argv[i], argv[i + 1]];
+    if (flag !== '--scope' && argv.indexOf(flag) !== i)
+      throw new Error(`given twice: ${flag}`);
     if (flag === '--weekly') {
       if (!/^\d+(,\d+)*$/.test(value))
         throw new Error('--weekly needs whole numbers, such as 4,6,5,7,3');

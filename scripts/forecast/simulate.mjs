@@ -10,6 +10,9 @@
 export const TRIALS = 10000;
 // Our choice: under this many whole weeks the history is too thin to simulate.
 export const MIN_WEEKS_TO_SIMULATE = 10;
+// Our choice: ten years. A trial stops one week past it, so a result above
+// MAX_WEEKS means "later than MAX_WEEKS weeks", not a number of weeks.
+export const MAX_WEEKS = 520;
 const UINT32 = 0xffffffff;
 
 /** FNV-1a, 32 bit: a small, well-known hash. Returns an unsigned integer. */
@@ -46,6 +49,16 @@ export const seedOf = (inputs) =>
 
 const whole = (n, min = 0) => Number.isInteger(n) && n >= min;
 
+/** True for a list of whole numbers, 0 or more: finished items per week. */
+export const isCounts = (value) =>
+  Array.isArray(value) && value.every((n) => whole(n));
+
+/** Throws unless `seed` is a whole number that fits 32 bits. */
+export function checkSeed(seed) {
+  if (!whole(seed) || seed > UINT32)
+    throw new Error(`seed must be a whole number from 0 to ${UINT32}`);
+}
+
 /** The value at or below which `p` of the sorted trials fall (nearest rank). */
 const rank = (ascending, p) =>
   ascending[Math.max(0, Math.ceil(p * ascending.length) - 1)];
@@ -63,14 +76,15 @@ const summary = (weeks) => {
  * Weeks until each feature, and the whole set, is done. `scopes` is one
  * `{ low, high }` item count per feature, in roadmap order: the team is taken
  * to finish them in that order. Each trial draws every scope, then draws past
- * weeks with replacement until all of it is done.
+ * weeks with replacement until all of it is done, or MAX_WEEKS is passed.
  */
 export function simulate({ weekly, scopes, trials = TRIALS, seed }) {
-  if (!weekly.length || !weekly.every((n) => whole(n)) || !weekly.some(Boolean))
+  if (!isCounts(weekly) || !weekly.some(Boolean))
     throw new Error(
       'weekly counts must be whole numbers, 0 or more, with one above 0'
     );
-  if (!scopes.length) throw new Error('give at least one scope');
+  if (!Array.isArray(scopes) || !scopes.length)
+    throw new Error('give at least one scope');
   scopes.forEach(({ low, high }, i) => {
     if (!whole(low) || !whole(high) || low > high)
       throw new Error(
@@ -80,8 +94,7 @@ export function simulate({ weekly, scopes, trials = TRIALS, seed }) {
   if (!whole(trials, 1))
     throw new Error('trials must be a whole number above 0');
   const used = seed ?? seedOf({ weekly, scopes, trials });
-  if (!whole(used) || used > UINT32)
-    throw new Error(`seed must be a whole number from 0 to ${UINT32}`);
+  checkSeed(used);
   const random = mulberry32(used);
   const pick = (n) => Math.floor(random() * n);
   const perFeature = scopes.map(() => []);
@@ -93,7 +106,7 @@ export function simulate({ weekly, scopes, trials = TRIALS, seed }) {
     let done = 0;
     let week = 0;
     targets.forEach((needed, i) => {
-      while (done < needed) {
+      while (done < needed && week <= MAX_WEEKS) {
         done += weekly[pick(weekly.length)];
         week += 1;
       }

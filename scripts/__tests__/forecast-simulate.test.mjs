@@ -1,6 +1,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
-import { fnv1a, mulberry32, seedOf, simulate } from '../forecast/simulate.mjs';
+import {
+  MAX_WEEKS,
+  fnv1a,
+  mulberry32,
+  seedOf,
+  simulate,
+} from '../forecast/simulate.mjs';
 
 describe('the seeded generator', () => {
   it('fnv1a matches the published 32-bit FNV-1a test values', () => {
@@ -79,7 +85,17 @@ describe('simulate: weeks to finish, at the 50th, 85th and 95th percentile', () 
     );
   });
 
+  it('stops a trial one week past MAX_WEEKS', () => {
+    const weekly = [...Array(99).fill(0), 1];
+    const { total } = simulate({ weekly, scopes: [{ low: 300, high: 300 }] });
+    assert.strictEqual(MAX_WEEKS, 520);
+    assert.deepStrictEqual(total, { p50: 521, p85: 521, p95: 521 });
+  });
+
   for (const [input, message] of [
+    [{ weekly: undefined }, /weekly counts must be whole numbers/],
+    [{ weekly: '5,5' }, /weekly counts must be whole numbers/],
+    [{ scopes: undefined }, /give at least one scope/],
     [
       { weekly: [] },
       /weekly counts must be whole numbers, 0 or more, with one above 0/,
