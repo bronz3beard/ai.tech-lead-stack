@@ -112,11 +112,25 @@ describe('any vendor (local runs only)', () => {
   );
 
   it.each([
-    ['gemini/2.5-pro', 'with no vendor before it, for example claude-sonnet'],
-    ['anthropic/sonnet-5-5', 'with no vendor before it, for example claude-'],
-    ['anthropic/claude-sonnet-5-5', 'prefix: "claude-sonnet-5-5".'],
-  ])('for %s suggests only an id that then works', (id, says) => {
-    expect(() => slotForModel(id, { anyVendor: true })).toThrow(says);
+    ['gemini/2.5-pro', undefined],
+    ['anthropic/sonnet-5-5', undefined],
+    ['anthropic/claude/sonnet', undefined], // `claude/sonnet` is refused too
+    ['anthropic/claude-sonnet-5-5', 'claude-sonnet-5-5'],
+  ])('for %s suggests only an id that then works', (id, suggested) => {
+    const local = { anyVendor: true };
+    let message = '';
+    try {
+      slotForModel(id, local);
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    const offered = /prefix: "(.*)"\.$/.exec(message)?.[1];
+
+    if (offered) expect(() => slotForModel(offered, local)).not.toThrow();
+    expect(offered).toBe(suggested);
+    expect(message).toContain(
+      offered ? 'already knows the vendor' : 'with no vendor before it, for'
+    );
   });
 
   it.each(['mistral/', '/x', '1abc/x', 'my.vendor/x', 'mistral//x'])(

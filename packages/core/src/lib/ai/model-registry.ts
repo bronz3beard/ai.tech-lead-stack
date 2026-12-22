@@ -115,8 +115,13 @@ export function vendorModel(
   // Checked before the known prefixes: `gemini/x` would pass as a Google id.
   if (match && RESERVED_VENDOR.test(match[1])) {
     // The rest is offered only when it works alone: `gemini/2.5-pro` is not `2.5-pro`.
-    const works =
-      isLocalModel(match[2]) || PREFIX_RULES.some(([re]) => re.test(match[2]));
+    const works = (() => {
+      try {
+        return !vendorModel(match[2], opts) && !!providerOf(match[2], opts);
+      } catch {
+        return false;
+      }
+    })();
     throw new Error(
       `model-registry: the toolbox already knows the vendor in "${modelId}". ` +
         (works
