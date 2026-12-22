@@ -78,7 +78,7 @@ defect-library/report.json
 
 packages/*/dist/
 
-# Local code-search index (Ollama embeddings) built by `npm run index:build`
+# Local code index for repo_map/code_search, built on demand (it also ignores itself)
 .tls-index/
 
 # Leftovers from a patch that did not apply cleanly

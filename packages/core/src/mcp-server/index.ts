@@ -70,6 +70,7 @@ import { AlignmentService } from '../lib/skills/alignment-service.js';
 import { FileSystemService } from '../lib/skills/fs-service.js';
 import { Handlers } from './handlers.js';
 import { serveMode } from './serve-mode.js';
+import { lastGoodRoots } from './client-roots.js';
 import { setClientRoots, setMcpClient, Telemetry } from './telemetry.js';
 
 // Initialize Services
@@ -134,11 +135,12 @@ server.oninitialized = () => {
 
 /**
  * The project folders the editor names (MCP roots). Empty when the editor has
- * no roots or doesn't answer in time. A prompt, which carries no project
+ * no roots; when it doesn't answer in time, the last answer from the past
+ * minute (client-roots.ts), else empty. A prompt, which carries no project
  * argument, uses the first (the skill handler otherwise falls back to the
  * folder the server runs in); telemetry reads the branch only from a single one.
  */
-async function clientRoots(): Promise<string[]> {
+const clientRoots = lastGoodRoots(async () => {
   if (!server.getClientCapabilities()?.roots) return [];
   try {
     const { roots } = await server.listRoots(undefined, { timeout: 2000 });
@@ -146,10 +148,11 @@ async function clientRoots(): Promise<string[]> {
       .filter((r) => r.uri.startsWith('file://'))
       .map((r) => path.resolve(fileURLToPath(r.uri)));
   } catch {
-    return [];
+    return null; // no answer: the last good one stands in for a while
   }
-}
+});
 setClientRoots(clientRoots);
+handlers.setClientRoots(clientRoots);
 
 /**
  * Asks the person in their editor (MCP elicitation, form mode) for `ask-user`
