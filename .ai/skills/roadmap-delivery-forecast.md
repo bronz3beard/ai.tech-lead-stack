@@ -8,7 +8,7 @@ description: >
   work. Needs no optional pack. Writes only under
   .ai/output/roadmap-delivery-forecast/, or in a linked project under a folder
   the user names.
-cost: ~7800 tokens
+cost: ~7850 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Orchestrators
@@ -344,7 +344,8 @@ number of items, and shows the pace only when that work is named:
 - **"Not comparable"**, before the pace, with the figures of each rule that
   failed: the work types overlap under 60%; the team's size changed by more than
   50% of the larger team; or more than 50% of the current contributors were not
-  in the baseline. The pace is then shown, not used. No name is printed.
+  in the baseline. The pace is then shown, not used. No name is printed. A name
+  is one person in any letter case and with extra spaces.
 - **No pace, with the reason**, when the numbers were pasted, the history is too
   short, a period has no finished item, the items name no assignees, or the
   baseline's typical week is 0.

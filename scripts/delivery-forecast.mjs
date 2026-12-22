@@ -60,6 +60,7 @@ import {
   SLOWEST,
   comparability,
   pace,
+  nameKey,
   windows,
 } from './forecast/baseline.mjs';
 import { parseHandOver } from './forecast/items.mjs';
@@ -538,7 +539,9 @@ function baselineOf({ items, weekly, firstWeek, work, cutoff }) {
     const [from, to] = [start, end].map((week) => firstWeek + week * WEEK_MS);
     const inside = items.filter((item) => item.done >= from && item.done < to);
     const types = Object.groupBy(inside, (i) => i.type || typeOf(i.title));
-    const names = [...new Set(inside.flatMap((item) => item.assignees))];
+    const names = [
+      ...new Set(inside.flatMap((item) => item.assignees).map(nameKey)),
+    ];
     return {
       weekly: weekly.slice(start, end),
       from: dayText(from),

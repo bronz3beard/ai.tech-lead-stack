@@ -641,6 +641,23 @@ describe('command line: a hand-over file of finished items', () => {
     assert.ok(!run(base).stdout.includes('### Matched past items'));
   });
 
+  it('counts one person once, however the name is written', () => {
+    // The same two people, written one way in the baseline and other ways now.
+    const renamed = rows.map((row) => {
+      const cells = row.split(',');
+      const week = Number(cells[0].slice(1, cells[0].indexOf('-')));
+      cells[4] = week < 16 ? 'Ana;Ben' : 'ana; BEN ;Ａｎａ;ben  ';
+      return cells.join(',');
+    });
+    const named = file('names.csv', [header, ...renamed].join('\n'));
+    const { stdout } = run([
+      ...['--items', named, '--as-of', '2026-11-16'],
+      ...['--baseline-work', 'the checkout rebuild'],
+    ]);
+    assert.match(stdout, /Contributors then: 2; now: 2\./, stdout);
+    assert.doesNotMatch(stdout, /were not in the baseline/);
+  });
+
   it('gives a slow end that at least 85 of every 100 matched items took or less', () => {
     // Ten matched items, done on Tuesdays, that took 0.1 to 1 working day: an
     // interpolated 85th percentile falls between two of them, and only 8 of

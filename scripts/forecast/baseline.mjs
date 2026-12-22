@@ -143,6 +143,14 @@ const mixText = (mix) =>
     .join(', ') || 'none';
 
 /**
+ * One person's name as it is compared and counted: Unicode compatibility
+ * forms folded (NFKC), spaces trimmed and runs of space made one, lower
+ * case. "Ana", " ana " and "Ａｎａ" are one person.
+ */
+export const nameKey = (name) =>
+  name.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+
+/**
  * Can the two windows be compared? Each side is `{ types: { feat: 6, ... },
  * contributors: 4, names: [...] }`; without `names` on both sides the rule
  * about new people is left out. No name is ever printed. The statement is printed always. `warning` is null
@@ -169,9 +177,9 @@ export function comparability(then, now) {
   const change = (many - few) / many;
   // Who, not only how many: a team of the same size can be other people.
   const known = then.names && now.names;
-  const fresh = known
-    ? now.names.filter((name) => !then.names.includes(name)).length
-    : 0;
+  const before = new Set(known ? then.names.map(nameKey) : []);
+  const current = [...new Set(known ? now.names.map(nameKey) : [])];
+  const fresh = current.filter((key) => !before.has(key)).length;
   const overlapPct = Math.round(overlap * 100);
   const pct = (share) => `${Math.round(share * 100)}%`;
   const failed = [
@@ -180,8 +188,8 @@ export function comparability(then, now) {
     change > MAX_CONTRIBUTOR_CHANGE &&
       `contributors ${then.contributors} to ${now.contributors}, a change of ${pct(change)} of the larger team (rule: ${pct(MAX_CONTRIBUTOR_CHANGE)} or less)`,
     known &&
-      fresh / now.names.length > MAX_NEW_SHARE &&
-      `${fresh} of ${now.names.length} current contributors were not in the baseline (rule: ${pct(MAX_NEW_SHARE)} or fewer)`,
+      fresh / current.length > MAX_NEW_SHARE &&
+      `${fresh} of ${current.length} current contributors were not in the baseline (rule: ${pct(MAX_NEW_SHARE)} or fewer)`,
   ].filter(Boolean);
   const comparable = failed.length === 0;
   const statement =

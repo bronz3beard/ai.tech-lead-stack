@@ -166,7 +166,8 @@ of that rule:
 - more than 50% of the current contributors were not in the baseline.
 
 The pace is then shown, not used. The tool counts contributors. It prints no
-name.
+name. A name is one person in any letter case and with extra spaces: "Ana" and "
+ana " are one.
 
 ### Steps 5 and 6: Stories and slices
 
