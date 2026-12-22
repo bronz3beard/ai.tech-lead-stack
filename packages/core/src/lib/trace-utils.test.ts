@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import {
   isSkillTrace,
   isActiveSkill,
@@ -17,8 +17,8 @@ describe('name normalization (property-based)', () => {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');
 
-  it('matches the legacy normalization for any non-blank input', () => {
-    fc.assert(
+  it('matches the legacy normalization for any non-blank input', async () => {
+    await fc.assert(
       fc.property(fc.string(), (name) => {
         fc.pre(name.trim() !== '');
         expect(normalizeSkillName(name)).toBe(legacySkillName(name));
@@ -26,8 +26,8 @@ describe('name normalization (property-based)', () => {
     );
   });
 
-  it('always yields a kebab-case slug', () => {
-    fc.assert(
+  it('always yields a kebab-case slug', async () => {
+    await fc.assert(
       fc.property(fc.string(), (name) => {
         expect(normalizeSkillName(name)).toMatch(/^([a-z0-9]+(-[a-z0-9]+)*)?$/);
         expect(normalizeProjectName(name)).toMatch(
