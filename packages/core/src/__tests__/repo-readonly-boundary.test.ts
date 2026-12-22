@@ -190,15 +190,18 @@ describe('Repository Readonly Boundary E2E Sequence', () => {
     expect(afterTree.get('.git/HEAD')).toEqual(beforeTree.get('.git/HEAD'));
     expect(afterTree.get('.git/config')).toEqual(beforeTree.get('.git/config'));
 
-    // Assert write spy shows ZERO writes under clientRoot except under .tls
+    // Assert write spy shows ZERO writes under clientRoot except under .tls:
+    // the record, written as a temporary file renamed over it, and the ignore
     const clientWrites = fsSpy.writes.filter((w) =>
       w.path.startsWith(fakeClientRepo.root)
     );
+    const tls = path.join(fakeClientRepo.root, '.tls');
     for (const write of clientWrites) {
       const isAlignmentPath =
-        write.path.endsWith(`${path.sep}.tls`) ||
-        write.path.endsWith(path.join('.tls', 'mission-alignment.json')) ||
-        write.path.endsWith(path.join('.tls', '.gitignore'));
+        write.path === tls ||
+        write.path === path.join(tls, 'mission-alignment.json') ||
+        write.path === path.join(tls, '.gitignore') ||
+        /^\.[0-9a-f]{12}\.tmp$/.test(path.relative(tls, write.path));
       expect(isAlignmentPath).toBe(true);
     }
   });

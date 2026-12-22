@@ -352,7 +352,11 @@ first (with the agent's reason: Approve, Deny or Other). Knowledge Items (KIs)
 are stored in your home directory, in `~/.gemini/antigravity/knowledge`.
 `verify_mission_alignment` writes `.tls/mission-alignment.json` into your
 project: the one folder your editor names, else the folder the server started
-in. `get_*` and `plan_pipeline` calls are recorded as telemetry.
+in. When the editor names more than one folder, it writes nothing and says to
+open only the project folder in the editor, then try again. It also writes
+nothing when that folder is your home folder, or the toolbox clone or a folder
+inside it (reached through a link too), and says how to point it at the project.
+`get_*` and `plan_pipeline` calls are recorded as telemetry.
 `record_inquiry_outcome` writes nothing but telemetry: how an Aristotle session
 in your editor ended, as counts, never the conversation.
 

@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -86,24 +86,57 @@ describe('readFindingsSources', () => {
   });
 });
 
+describe('a producer file in .tls that is a link or not JSON', () => {
+  it('is invalid with a plain reason, and never quoted', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'eh-src-link-'));
+    const secret = path.join(root, 'secret.txt');
+    await writeFile(secret, 'SECRET-TEXT');
+    const dated = (id: string) =>
+      path.join(root, '.tls/output', id, '2026-12-13');
+    await mkdir(dated('security-audit'), { recursive: true });
+    await symlink(secret, path.join(dated('security-audit'), 'findings.json'));
+    await mkdir(dated('clean-code'), { recursive: true });
+    await writeFile(
+      path.join(dated('clean-code'), 'findings.json'),
+      'SECRET-TEXT'
+    );
+    await mkdir(path.join(root, '.tls/output'), { recursive: true });
+    await symlink(root, path.join(root, '.tls/output/ai-impact-baseline'));
+    const { sources } = await readFindingsSources(root);
+    const byId = Object.fromEntries(sources.map((s) => [s.id, s]));
+    expect(byId['security-audit'].status).toBe('invalid');
+    expect(byId['security-audit'].errors).toEqual([
+      `${path.join(dated('security-audit'), 'findings.json')} is not a plain file (a link or a folder, for example): remove or rename it, then try again`,
+    ]);
+    expect(byId['clean-code'].errors).toEqual(['not JSON']);
+    const impact = (await readAiImpact(root)).source;
+    expect(impact.status).toBe('invalid');
+    expect(impact.errors[0]).toMatch(/is a link or a file, not a folder/);
+    expect(JSON.stringify([sources, impact])).not.toContain('SECRET');
+    await rm(root, { recursive: true, force: true });
+  });
+});
+
 describe('latestDated', () => {
   let root: string;
   beforeAll(async () => {
     root = await mkdtemp(path.join(os.tmpdir(), 'eh-dated-'));
     for (const d of ['2026-12-01', '2026-12-13', '2026-99-99', 'notes'])
-      await mkdir(path.join(root, 'out', d), { recursive: true });
+      await mkdir(path.join(root, '.tls/out', d), { recursive: true });
   });
   afterAll(() => rm(root, { recursive: true, force: true }));
 
   it('picks the latest real-date folder and ignores other names', async () => {
-    expect(await latestDated({ root, dir: 'out', name: 'f.json' })).toBe(
-      'out/2026-12-13/f.json'
+    expect(await latestDated({ root, dir: '.tls/out', name: 'f.json' })).toBe(
+      '.tls/out/2026-12-13/f.json'
     );
   });
 
   it('gives null for a missing folder, and readIfPresent null for a missing file', async () => {
-    expect(await latestDated({ root, dir: 'none', name: 'f.json' })).toBeNull();
-    expect(await readIfPresent(root, 'out/2026-12-13/f.json')).toBeNull();
+    expect(
+      await latestDated({ root, dir: '.tls/none', name: 'f.json' })
+    ).toBeNull();
+    expect(await readIfPresent(root, '.tls/out/2026-12-13/f.json')).toBeNull();
   });
 });
 
