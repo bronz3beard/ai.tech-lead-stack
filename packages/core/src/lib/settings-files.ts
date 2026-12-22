@@ -26,7 +26,7 @@ export async function loadSettingsFiles(repoRoot: string): Promise<void> {
       );
     });
     for (const [name, value] of Object.entries(dotenv.parse(text))) {
-      if (!(name in process.env)) process.env[name] = value;
+      if (!Object.hasOwn(process.env, name)) process.env[name] = value;
     }
   }
 }

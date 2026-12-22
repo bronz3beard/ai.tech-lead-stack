@@ -15,6 +15,7 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
+import { fileURLToPath } from 'url';
 
 import {
   resumeReflexion,
@@ -118,7 +119,10 @@ async function main(): Promise<number> {
   // The same settings files as the MCP server. Not in the GitHub issue
   // runner: there every setting comes from the workflow, and only from it.
   if (process.env.REFLEXION_COST_LIMIT_FROM !== 'runner') {
-    await loadSettingsFiles(findRepoRoot());
+    // From this file's folder, never from the folder the command is started
+    // in: that is the user's project, and its .env belongs to their app.
+    const here = path.dirname(fileURLToPath(import.meta.url));
+    await loadSettingsFiles(findRepoRoot(here));
   }
   const resumeArg = arg('--resume');
   const answersArg = arg('--answers');

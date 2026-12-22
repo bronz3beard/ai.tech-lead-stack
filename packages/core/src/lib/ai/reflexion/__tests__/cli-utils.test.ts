@@ -57,9 +57,6 @@ describe('the cost limit of a run of the command', () => {
     expect(() => limitFlag('REFLEXION_MAX_WALLCLOCK_MS', '10m')).toThrow(
       'REFLEXION_MAX_WALLCLOCK_MS must be a whole number above 0, for example 600000. It is "10m". Fix it, or remove it to run without that limit.'
     );
-    expect(read('reflexion-loop.ts')).toContain(
-      "limitFlag('REFLEXION_MAX_WALLCLOCK_MS', wallClockSetting)"
-    );
   });
 
   it.each(['abc', '0', '-1', 'Infinity', '0x10', '1e3'])(

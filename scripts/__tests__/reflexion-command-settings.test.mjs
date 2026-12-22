@@ -82,3 +82,30 @@ it('says that a stop you asked for is a stop, not an error', async () => {
   assert.ok(run.stderr.includes('[reflexion] stopped: the answers asked to stop this run (directive: stop). This is not an error.'), run.stderr);
   assert.doesNotMatch(run.stderr, /\[reflexion\] error:/);
 });
+
+// The settings files are the toolbox's own, wherever the command is started.
+// A project the toolbox is linked into looks like a toolbox folder, and a
+// plain project once fell back to three folders up: neither .env is read.
+for (const linked of [true, false]) {
+  it(`reads no .env of the ${linked ? 'linked' : 'plain'} project it is started in, through the real wrapper`, async () => {
+    const top = await mkdtemp(path.join(TMP, 'project-'));
+    const project = path.join(top, 'a', 'b', 'project');
+    await mkdir(path.join(project, '.ai', linked ? 'skills' : 'x'), { recursive: true });
+    await mkdir(path.join(project, '.agents', linked ? 'workflows' : 'x'), { recursive: true });
+    const poison = 'REFLEXION_MAX_COST_USD=poisoned\n';
+    await Promise.all([project, top].map((dir) => writeFile(path.join(dir, '.env'), poison)));
+    const wrapper = path.join(CORE, '..', '..', 'scripts', 'reflexion-loop.sh');
+    // --max-tokens abc ends the run with an error before any model is called.
+    const env = { PATH: process.env.PATH, HOME: path.join(top, 'home') };
+    const run = spawnSync('bash', [wrapper, 't', '--max-tokens', 'abc'], { cwd: project, env, encoding: 'utf8' });
+    assert.strictEqual(run.status, 4, run.stderr);
+    assert.doesNotMatch(run.stderr, /poisoned/);
+    assert.match(run.stderr, /--max-tokens must be a whole number above 0/);
+  });
+}
+
+it('refuses a REFLEXION_MAX_WALLCLOCK_MS it cannot read on the local tier', async () => {
+  const run = await command({ env: { ...keys, REFLEXION_MAX_WALLCLOCK_MS: '10m' }, args: ['--tier', 'local'] });
+  assert.strictEqual(run.status, 4, run.stderr);
+  assert.match(run.stderr, /REFLEXION_MAX_WALLCLOCK_MS must be a whole number above 0, for example 600000\. It is "10m"\./);
+});
