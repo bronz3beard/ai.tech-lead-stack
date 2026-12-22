@@ -59,10 +59,13 @@ const files = (dir) =>
       return /\.(md|mjs|ts|json|sh)$/.test(entry.name) ? [rel] : [];
     });
 
+// The upgrade note names them as `<clone>/...`, to be deleted: not a use.
+const uses = (file) => read(file).replace(/<clone>\/\.ai\/\S+/g, '');
+
 test('no skill, launcher, doc or script names an output folder under .ai', () => {
   const named = [...SCANNED.flatMap(files), 'README.md', 'ONBOARDING.md']
     .filter((file) => !SKIPPED.test(file))
-    .filter((file) => OLD.some((old) => read(file).includes(old)));
+    .filter((file) => OLD.some((old) => uses(file).includes(old)));
   assert.deepEqual(named, []);
 });
 
@@ -79,4 +82,12 @@ test('the toolbox tracks no file under .ai/output or .ai/evidence', () => {
     .split('\n')
     .filter((file) => file && fs.existsSync(new URL(file, root)));
   assert.deepEqual(kept, []);
+});
+
+// Users of an older version are told the old data in their clone can go.
+test('the install guide says the old folders in a clone can be deleted', () => {
+  const text = flat(read('docs/install-and-uninstall.md'));
+  for (const old of [...OLD, '.ai/.mission-alignment.json'])
+    assert.ok(text.includes(`<clone>/${old}`), `the guide lacks ${old}`);
+  assert.ok(text.includes('can be deleted'), 'the guide does not say so');
 });

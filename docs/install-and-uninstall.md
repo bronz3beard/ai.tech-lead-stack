@@ -69,6 +69,20 @@ Some entries in `rtk.tools` name a skill instead of a command (for example
 does not run them: it names the skill to load with the MCP `get_skill` tool and
 exits 1.
 
+## What the toolbox keeps in your project: `.tls/`
+
+Skills and stack tools save their files in your project, under
+`.tls/output/<skill>/`, and the mission alignment record is
+`.tls/mission-alignment.json`. Nothing goes under `.ai`: in a linked project
+`.ai` is a link into the one toolbox clone, which every linked project shares.
+`.tls/.gitignore` holds `*`, so git ignores the folder; your project's own
+`.gitignore` is never changed.
+
+**After upgrading from an earlier version.** Earlier versions wrote these files
+into the clone. Nothing reads them any more, and they can be deleted:
+`<clone>/.ai/output`, `<clone>/.ai/evidence` and
+`<clone>/.ai/.mission-alignment.json`.
+
 ## Command reference
 
 **Installing**
