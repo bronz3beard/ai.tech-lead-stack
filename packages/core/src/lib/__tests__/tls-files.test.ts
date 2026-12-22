@@ -13,6 +13,7 @@ import path from 'node:path';
 
 import {
   assertTlsFolder,
+  readTlsFile,
   removeTlsFile,
   writeOutputFile,
   writeTlsFile,
@@ -136,6 +137,53 @@ describe('writeOutputFile', () => {
       ).rejects.toThrow('is a link or a file, not a folder');
       expect(readdirSync(victim)).toEqual([]);
     }
+    rmSync(base, { recursive: true, force: true });
+  });
+});
+
+describe('readTlsFile', () => {
+  /** A project with `.tls/p/`, and a victim file beside it holding a secret. */
+  function setUp() {
+    const base = mkdtempSync(path.join(os.tmpdir(), 'tls-files-'));
+    const root = path.join(base, 'project');
+    const victim = path.join(base, 'victim');
+    mkdirSync(path.join(root, '.tls', 'p'), { recursive: true });
+    mkdirSync(victim);
+    writeFileSync(path.join(victim, 'secret.txt'), 'SECRET');
+    return { base, root, victim };
+  }
+  const notAFile = (file: string) =>
+    `${file} is not a plain file (a link or a folder, for example): remove or rename it, then try again`;
+
+  it('reads a plain file, and gives undefined for a missing one', async () => {
+    const { base, root } = setUp();
+    writeFileSync(path.join(root, '.tls', 'p', 'a.json'), '{}');
+    await expect(readTlsFile({ root, file: 'p/a.json' })).resolves.toBe('{}');
+    await expect(readTlsFile({ root, file: 'p/b.json' })).resolves.toBe(
+      undefined
+    );
+    rmSync(base, { recursive: true, force: true });
+  });
+
+  it('refuses a link, a dangling link and a folder in the file place', async () => {
+    const { base, root, victim } = setUp();
+    const at = (name: string) => path.join(root, '.tls', 'p', name);
+    symlinkSync(path.join(victim, 'secret.txt'), at('link.txt'));
+    symlinkSync(path.join(victim, 'gone.txt'), at('dangling.txt'));
+    mkdirSync(at('folder.json'));
+    for (const name of ['link.txt', 'dangling.txt', 'folder.json'])
+      await expect(readTlsFile({ root, file: `p/${name}` })).rejects.toThrow(
+        new Error(notAFile(at(name)))
+      );
+    rmSync(base, { recursive: true, force: true });
+  });
+
+  it('reads nothing through a linked folder', async () => {
+    const { base, root, victim } = setUp();
+    symlinkSync(victim, path.join(root, '.tls', 'q'));
+    await expect(readTlsFile({ root, file: 'q/secret.txt' })).rejects.toThrow(
+      'is a link or a file, not a folder'
+    );
     rmSync(base, { recursive: true, force: true });
   });
 });

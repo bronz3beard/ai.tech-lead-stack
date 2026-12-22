@@ -1,17 +1,25 @@
 /**
- * The one way the toolbox writes a file it keeps in a project, under
- * `<root>/.tls/`. The project is the agent's repository, so anything in it can
+ * The one way the toolbox writes, reads and deletes a file it keeps in a
+ * project, under `<root>/.tls/`. The project is the agent's repository, so anything in it can
  * be a link (a cloned repo can commit `.tls/x -> ~/.bashrc`). Nothing here
  * follows one: `.tls` and each folder below it must be a real folder, and a file is written as a new
  * temporary file renamed over its target, which replaces a link instead of
- * writing through it. Git ignores `.tls/` through `.tls/.gitignore`, holding
+ * writing through it; a file is read only when it is a plain file. Git ignores `.tls/` through `.tls/.gitignore`, holding
  * `*`, made when missing; the project's own `.gitignore` is never touched.
  *
  * Plain JavaScript with JSDoc types, so the MCP server, its Jest tests and the
  * stack tool scripts (`scripts/*.mjs`) share it. Async only: the server calls it.
  */
 import { randomBytes } from 'node:crypto';
-import { lstat, mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import {
+  constants,
+  lstat,
+  mkdir,
+  open,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import path from 'node:path';
 
 /** `dir` without following a link: `undefined` when it is missing; throws
@@ -111,6 +119,44 @@ export async function assertTlsFolder({ root, dir }) {
   for (const part of ['', ...inside.split(path.sep).filter(Boolean)]) {
     at = path.join(at, part);
     if (!(await folderStat(at))) return;
+  }
+}
+
+const notAFile = (file) =>
+  new Error(
+    `${file} is not a plain file (a link or a folder, for example): remove or rename it, then try again`
+  );
+
+/**
+ * Reads `<root>/.tls/<file>` as text, never through a link: each folder from
+ * `.tls` down must be a real folder and the file a plain file. `undefined`
+ * when it is missing.
+ * @param {{ root: string, file: string }} options
+ * @returns {Promise<string | undefined>}
+ */
+export async function readTlsFile({ root, file }) {
+  const target = path.join(root, '.tls', file);
+  await assertTlsFolder({ root, dir: path.dirname(target) });
+  const stat = await lstat(target).catch((error) => {
+    if (error.code === 'ENOENT') return undefined;
+    throw error;
+  });
+  if (!stat) return undefined;
+  if (!stat.isFile()) throw notAFile(target);
+  // No-follow: a link swapped in after the check is refused, not followed.
+  const flags =
+    constants.O_RDONLY |
+    (constants.O_NOFOLLOW ?? 0) |
+    (constants.O_NONBLOCK ?? 0);
+  const handle = await open(target, flags).catch((error) => {
+    throw error.code === 'ELOOP' ? notAFile(target) : error;
+  });
+  try {
+    const opened = await handle.stat();
+    if (!opened.isFile() || opened.ino !== stat.ino) throw notAFile(target);
+    return await handle.readFile('utf8');
+  } finally {
+    await handle.close();
   }
 }
 
