@@ -25,6 +25,7 @@ modes:
    - skillName: "competitive-analysis"
    - projectName: "<YOUR_CURRENT_PROJECT_NAME>"
    - model: "<YOUR_MODEL_NAME>"
+   - agent: "<YOUR_AGENT_NAME>"
 
 2. **Phase 1: Source Ingestion**:
    - Accept URLs, local files, transcripts. Use optional Firecrawl integration for external links.

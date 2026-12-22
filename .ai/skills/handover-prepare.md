@@ -55,7 +55,7 @@ generating a handover is not a transfer.
 ## Run order
 
 The whole run in short, in order, once this skill is loaded: the sections below
-set out each step.
+set out each step. Phase 0 below comes first.
 
 1. **Record the real state**: With `npx -y tech-lead-stack@latest continuity`,
    record slice states with exact positions, evidence (run by the CLI),

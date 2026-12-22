@@ -54,7 +54,7 @@ policies:
 
 The whole run in short, in order, once this skill is loaded. "This workflow" and
 "the `eval-harness` skill" both mean this skill: the sections below set out each
-step.
+step. Phase 0 below comes first.
 
 > [!CAUTION] **READ-ONLY ON THE REPOSITORY** This workflow never edits, deletes
 > or refactors code, never writes tests or evals, and never changes git state or

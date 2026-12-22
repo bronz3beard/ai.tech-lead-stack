@@ -41,6 +41,7 @@ through a symlink, or is not ignored by git.
 
 The whole run in short, in order, once this skill is loaded. "This workflow" and
 "the `retro` skill" both mean this skill: the sections below set out each step.
+Phase 0 below comes first.
 
 > [!CAUTION] **READ-ONLY ON THE REPOSITORY** This workflow never edits, deletes
 > or refactors code, and never changes git state. The ONLY permitted writes are

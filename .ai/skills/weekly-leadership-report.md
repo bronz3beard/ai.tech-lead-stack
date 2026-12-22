@@ -43,7 +43,7 @@ verifies the generation phase in an IDE/MCP agent.
 The whole run in short, in order, once this skill is loaded. "Phase 2" and
 "Phase 3" here are the data gathering and the synthesis of "Phase 1: Action"
 below, and "the `weekly-leadership-report` skill" is this skill: the sections
-below set out each step.
+below set out each step. Phase 0 below comes first.
 
 1. **Phase 2: Data Extraction (Holistic)**:
    - **DO NOT** output any plans and **DO NOT** use subagents. You must directly

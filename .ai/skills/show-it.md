@@ -5,7 +5,7 @@ description: >
   diagram, terminal mock, annotated screenshot, or tiny static HTML page instead
   of prose, choosing the cheapest visual that carries the idea. Never edits
   source; may write only under .ai/output/visuals/.
-cost: ~2650 tokens
+cost: ~2700 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Discover & Define
@@ -58,7 +58,7 @@ static HTML page or an annotated screenshot, but **only** under
 The whole run in short, in order, once this skill is loaded. "This workflow" is
 this skill. "Phase 1: Environment Discovery" is the stack check of Phase 0
 below, and "its workflow" is this skill's own: the sections below set out each
-step.
+step. Elsewhere in this skill, "Phase 1" means "Phase 1: Contextual Analysis".
 
 > [!CAUTION] **CRITICAL: VISUAL-ONLY WORKFLOW & SKILL** This workflow never
 > edits, deletes, or refactors code, and never touches git or packages. The ONLY

@@ -8,7 +8,7 @@ description:
   reviews git commit history, strictly maps changes to the project's PR
   template, automatically applies repository labels, pushes the branch to remote
   if unpushed, and creates the draft PR via the gh CLI.
-cost: ~6150 tokens
+cost: ~6200 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Ship & Communicate
@@ -87,6 +87,8 @@ in which handing over the command is acceptable.
 - runCodeReview: "`<boolean>`" Set to `true` if the user provided flags like
   `--code-review` or explicitly asked for a code review in their command.
   Defaults to `false`.
+
+No step of this skill acts on it yet, so a `--code-review` flag changes nothing.
 
 ## Run order
 
