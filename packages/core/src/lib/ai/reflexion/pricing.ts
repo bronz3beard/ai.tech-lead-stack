@@ -83,14 +83,13 @@ const FAMILY_FALLBACK: Array<[RegExp, string]> = [
 ];
 
 /**
- * How the local plan loop prices a model: its listed price, or a range drawn
- * from similar listed models. The cost limit counts `high`.
+ * How the local plan loop prices a model: its listed price, or a high figure
+ * drawn from similar listed models. The cost and the cost limit count `high`.
  */
 export interface PriceEstimate {
   basis: 'exact' | 'same-model' | 'family' | 'size-class';
-  /** The listed model, or the size class, the price is taken from. */
+  /** The listed model or models, or the size class, the price is taken from. */
   from: string;
-  low: ModelPrice;
   high: ModelPrice;
 }
 /** A model the local plan loop priced by estimate, as a run's usage lists it. */
@@ -107,8 +106,7 @@ const NO_ESTIMATE: Array<[NoEstimate['reason'], string[]]> = [
 const partsOf = (id: string) => id.toLowerCase().split(/[^a-z0-9]+/);
 
 /**
- * An estimate's high end is this many times the highest listed price it is
- * drawn from: listed prices inside one size class, and across versions of one
+ * An estimate is this many times the highest listed price it is drawn from: listed prices inside one size class, and across versions of one
  * model, differ by up to about that much.
  */
 export const ESTIMATE_HIGH_FACTOR = 3;
@@ -121,23 +119,20 @@ const SIZE_WORDS: Record<string, string[]> = {
   small: ['haiku', 'flash', 'mini', 'nano', 'lite'],
 };
 
-/** The lowest listed rate of `ids`, and `ESTIMATE_HIGH_FACTOR` x the highest. */
-function rangeOf(ids: string[]): Pick<PriceEstimate, 'low' | 'high'> {
-  const side = (pick: (...n: number[]) => number, times: number) => {
-    const of = (rate: (p: ModelPrice) => number) =>
-      // Rounded: 3 x 0.2 must be stored as 0.6, not 0.6000000000000001.
-      Number(
-        (times * pick(...ids.map((id) => rate(PRICE_PER_MTOK[id])))).toFixed(6)
-      );
-    const cache = (p: ModelPrice, r?: number) => r ?? p.inputUsdPerMTok;
-    return {
-      inputUsdPerMTok: of((p) => p.inputUsdPerMTok),
-      outputUsdPerMTok: of((p) => p.outputUsdPerMTok),
-      cachedInputUsdPerMTok: of((p) => cache(p, p.cachedInputUsdPerMTok)),
-      cacheWriteUsdPerMTok: of((p) => cache(p, p.cacheWriteUsdPerMTok)),
-    };
+/** `ESTIMATE_HIGH_FACTOR` x the highest listed rate of `ids`, per kind of token. */
+function highOf(ids: string[]): ModelPrice {
+  const of = (rate: (p: ModelPrice) => number) => {
+    const highest = Math.max(...ids.map((id) => rate(PRICE_PER_MTOK[id])));
+    // Rounded: 3 x 0.2 must be stored as 0.6, not 0.6000000000000001.
+    return Number((ESTIMATE_HIGH_FACTOR * highest).toFixed(6));
   };
-  return { low: side(Math.min, 1), high: side(Math.max, ESTIMATE_HIGH_FACTOR) };
+  const cache = (p: ModelPrice, r?: number) => r ?? p.inputUsdPerMTok;
+  return {
+    inputUsdPerMTok: of((p) => p.inputUsdPerMTok),
+    outputUsdPerMTok: of((p) => p.outputUsdPerMTok),
+    cachedInputUsdPerMTok: of((p) => cache(p, p.cachedInputUsdPerMTok)),
+    cacheWriteUsdPerMTok: of((p) => cache(p, p.cacheWriteUsdPerMTok)),
+  };
 }
 
 /**
@@ -148,7 +143,7 @@ export function estimatePrice(modelId: string): PriceEstimate | NoEstimate {
   const listed = Object.keys(PRICE_PER_MTOK);
   const at = (from: string, basis: PriceEstimate['basis']) => {
     const price = PRICE_PER_MTOK[from];
-    return { basis, from, low: price, high: price };
+    return { basis, from, high: price };
   };
   if (listed.includes(modelId)) return at(modelId, 'exact');
   // The same model: no vendor before it, no `:tag`, `-latest` or date after it.
@@ -163,13 +158,13 @@ export function estimatePrice(modelId: string): PriceEstimate | NoEstimate {
   const family = FAMILY_FALLBACK.find(([re]) => re.test(bare));
   if (family) {
     const group = listed.filter((id) => family[0].test(id));
-    return { basis: 'family', from: family[1], ...rangeOf(group) };
+    return { basis: 'family', from: group.join(', '), high: highOf(group) };
   }
   for (const [from, size] of Object.entries(SIZE_WORDS)) {
     const has = (id: string) => partsOf(id).some((w) => size.includes(w));
     const group = listed.filter(has);
     if (has(bare) && group.length) {
-      return { basis: 'size-class', from, ...rangeOf(group) };
+      return { basis: 'size-class', from, high: highOf(group) };
     }
   }
   return { reason: 'no-size-word' };
@@ -245,27 +240,22 @@ export function unknownCostNote(usage?: {
 }
 
 /**
- * The line shown beside a run's cost when some models were counted at an
- * estimated price: which models, on what basis, the range, and that the high
- * end was counted. Undefined when none was.
+ * The line shown beside a run's cost when some models were not priced from
+ * their exact entry: which models, on what basis, and at what price.
+ * Undefined when none was.
  */
 export function estimatedCostNote(usage?: {
   estimatedModels?: EstimatedModel[];
 }): string | undefined {
   if (!usage?.estimatedModels?.length) return undefined;
-  const usd = (low: number, high: number) =>
-    `$${low.toFixed(2)} to $${high.toFixed(2)}`;
-  const lines = usage.estimatedModels.map(({ id, basis, from, low, high }) => {
+  const lines = usage.estimatedModels.map(({ id, basis, from, high }) => {
     if (basis === 'same-model' || basis === 'exact') {
       return `${id} was counted at the listed price of ${from}.`;
     }
-    const like =
-      basis === 'family'
-        ? `${from}, a listed model of the same family`
-        : `a listed model of the ${from} size class`;
-    return `${id} was counted like ${like}: ${usd(low.inputUsdPerMTok, high.inputUsdPerMTok)} per million input tokens, ${usd(low.outputUsdPerMTok, high.outputUsdPerMTok)} per million output tokens.`;
+    const like = basis === 'family' ? from : `models of the ${from} size class`;
+    return `${id} was counted like the listed ${like}, at up to $${high.inputUsdPerMTok.toFixed(2)} per million input tokens and $${high.outputUsdPerMTok.toFixed(2)} per million output tokens (${ESTIMATE_HIGH_FACTOR} times the highest listed price in that group).`;
   });
-  return `Cost estimated: these models have no listed price. ${lines.join(' ')} The recorded cost and any cost limit use the high end of each range, so the real cost is likely lower.`;
+  return `Cost estimated: these models are not in the price list under the name used. ${lines.join(' ')} The recorded cost and any cost limit use these prices, so the real cost is likely lower.`;
 }
 
 export function priceFor(

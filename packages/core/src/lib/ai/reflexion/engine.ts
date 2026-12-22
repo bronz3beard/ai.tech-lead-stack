@@ -321,7 +321,10 @@ export async function runReflexion(
           estimatedCacheSavingsUsd: usage.estimatedCacheSavingsUsd,
           ...costLists({
             unpricedModels: usage.unpricedModels && [...new Set(unpriced)],
-            estimatedModels: usage.estimatedModels && [...estimated.values()],
+            // Kept from earlier sessions too; no key when there is none.
+            estimatedModels: estimated.size
+              ? [...estimated.values()]
+              : undefined,
           }),
           perPhase: [],
         },

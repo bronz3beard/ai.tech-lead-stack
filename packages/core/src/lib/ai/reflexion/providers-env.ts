@@ -640,7 +640,8 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
     return {
       ...usage,
       unpricedModels: unpriced,
-      estimatedModels: [...estimated.values()],
+      // No empty list: a run with listed prices only is as it was before.
+      ...(estimated.size > 0 && { estimatedModels: [...estimated.values()] }),
     };
   };
 

@@ -19,12 +19,7 @@ describe('estimatePrice', () => {
   ])('%s: %s, the listed price of %s', (id, basis, from) => {
     const listed = PRICE_PER_MTOK[from];
 
-    expect(estimatePrice(id)).toEqual({
-      basis,
-      from,
-      low: listed,
-      high: listed,
-    });
+    expect(estimatePrice(id)).toEqual({ basis, from, high: listed });
   });
 
   it.each([
@@ -65,35 +60,21 @@ describe('estimatePrice', () => {
     );
   });
 
-  it('writes the estimate note: which models, on what basis, the range, the high end', () => {
-    const rate = (input: number, output: number) => ({
-      inputUsdPerMTok: input,
-      outputUsdPerMTok: output,
-    });
-    const range = { low: rate(0.75, 3.75), high: rate(3, 15) };
-    const listed = { low: rate(5, 25), high: rate(5, 25) };
+  it('writes the estimate note: which models, on what basis, at what price', () => {
+    const high = { inputUsdPerMTok: 3, outputUsdPerMTok: 15 };
+    const opus = 'claude-opus-5-5, claude-opus-4-6';
     const estimatedModels = [
-      { id: 'acme/x-mini', basis: 'size-class', from: 'small', ...range },
-      {
-        id: 'claude-opus-7',
-        basis: 'family',
-        from: 'claude-opus-5-5',
-        ...range,
-      },
-      {
-        id: 'acme/claude-opus-4-6',
-        basis: 'same-model',
-        from: 'claude-opus-4-6',
-        ...listed,
-      },
+      { id: 'acme/x-mini', basis: 'size-class', from: 'small', high },
+      { id: 'claude-opus-7', basis: 'family', from: opus, high },
+      { id: 'acme/o', basis: 'same-model', from: 'claude-opus-4-6', high },
     ] as const;
 
     expect(estimatedCostNote({ estimatedModels: [...estimatedModels] })).toBe(
-      'Cost estimated: these models have no listed price. ' +
-        'acme/x-mini was counted like a listed model of the small size class: $0.75 to $3.00 per million input tokens, $3.75 to $15.00 per million output tokens. ' +
-        'claude-opus-7 was counted like claude-opus-5-5, a listed model of the same family: $0.75 to $3.00 per million input tokens, $3.75 to $15.00 per million output tokens. ' +
-        'acme/claude-opus-4-6 was counted at the listed price of claude-opus-4-6. ' +
-        'The recorded cost and any cost limit use the high end of each range, so the real cost is likely lower.'
+      'Cost estimated: these models are not in the price list under the name used. ' +
+        'acme/x-mini was counted like the listed models of the small size class, at up to $3.00 per million input tokens and $15.00 per million output tokens (3 times the highest listed price in that group). ' +
+        'claude-opus-7 was counted like the listed claude-opus-5-5, claude-opus-4-6, at up to $3.00 per million input tokens and $15.00 per million output tokens (3 times the highest listed price in that group). ' +
+        'acme/o was counted at the listed price of claude-opus-4-6. ' +
+        'The recorded cost and any cost limit use these prices, so the real cost is likely lower.'
     );
     expect(estimatedCostNote({ estimatedModels: [] })).toBeUndefined();
     expect(estimatedCostNote({})).toBeUndefined();

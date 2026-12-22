@@ -57,17 +57,17 @@ OpenAI-compatible API, written as `vendor/model`. How to set one up is in
   model the loop works out a price from that list, in this order. The same model
   under another name (a vendor before it, or a date, `-latest` or a `:tag` after
   it) gets the listed price. Another model of a listed family
-  (`claude-opus-...`, `gemini-...-pro`) gets a range from that family. A model
-  whose name holds a size word gets a range from the listed models of that size:
-  small is `haiku`, `flash`, `mini`, `nano` or `lite`; mid is `sonnet`; large is
-  `opus`, `ultra` or `max`. `pro` is not a size word: some vendors' "pro" models
-  cost many times a mid model. A range runs from the lowest listed price in the
-  group to 3 times the highest. The recorded cost and a cost limit count the
-  high end, so a limit is more likely to stop a run early than late; the real
-  cost is likely lower. The limit is checked after each call, so the last call
-  can pass it. The run's result, its saved state, the command's summary and
-  `reflexion_status` say which models were estimated, on what basis and in what
-  range.
+  (`claude-opus-...`, `gemini-...-pro`) is priced from the listed models of that
+  family. A model whose name holds a size word is priced from the listed models
+  of that size: small is `haiku`, `flash`, `mini`, `nano` or `lite`; mid is
+  `sonnet`; large is `opus`, `ultra` or `max`. `pro` is not a size word: some
+  vendors' "pro" models cost many times a mid model. Such a model is counted at
+  3 times the highest listed price in its group, for each kind of token. The
+  recorded cost and a cost limit use that price, so a limit is more likely to
+  stop a run early than late; the real cost is likely lower. The limit is
+  checked after each call, so the last call can pass it. The run's result, its
+  saved state, the command's summary and `reflexion_status` say which models
+  were estimated, on what basis and at what price.
 - **No estimate.** Three kinds of model get none: a router that picks the model
   itself (`auto`, `openrouter/auto`), a name with `fast`, `batch`, `priority`,
   `image`, `tts` or `audio` in it (such a model is often sold at a different

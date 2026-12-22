@@ -22,25 +22,26 @@ describe('estimatePrice, from similar listed models', () => {
     PRICE_PER_MTOK['gpt-6.1-sol'] = price(2, 10);
   });
 
-  // Low: the lowest listed rate of the group (here both Opus models). High:
-  // 3 x the highest. A model with no cache rate counts at its input rate.
+  // 3 x the highest listed rate of the group (here both Opus models). A model
+  // with no cache rate counts at its input rate.
   it.each([
-    ['claude-opus-7', 'family claude-opus-5-5 4/20/0.2/5 15/75/1.5/18.75'],
-    ['gemini-2.5-pro', 'family gemini-3.1-pro-preview 3/12/0.5/3 9/36/1.5/9'],
+    [
+      'claude-opus-7',
+      'family claude-opus-5-5, claude-opus-4-6 15/75/1.5/18.75',
+    ],
+    ['gemini-2.5-pro', 'family gemini-3.1-pro-preview 9/36/1.5/9'],
     // Another vendor: every listed model with a word of the same size.
-    ['gpt-7-mini', 'size-class small 0.75/3.75/0.1/0.75 3/15/0.5625/3.75'],
+    ['gpt-7-mini', 'size-class small 3/15/0.5625/3.75'],
     // Rounded: 3 x 0.2 is 0.6, not 0.6000000000000001.
-    ['xai/grok-5-sonnet', 'size-class mid 2/10/0.2/2.5 6/30/0.6/7.5'],
-    ['acme/big-ultra-latest', 'size-class large 4/20/0.2/5 15/75/1.5/18.75'],
+    ['xai/grok-5-sonnet', 'size-class mid 6/30/0.6/7.5'],
+    ['acme/big-ultra-latest', 'size-class large 15/75/1.5/18.75'],
     // Two size words: the larger class, so the limit is the careful one.
-    ['acme/sonnet-mini', 'size-class mid 2/10/0.2/2.5 6/30/0.6/7.5'],
+    ['acme/sonnet-mini', 'size-class mid 6/30/0.6/7.5'],
   ])('%s: %s', (id, expected) => {
     const got = estimatePrice(id);
-    const [low, high] = 'low' in got ? [got.low, got.high].map(rates) : [];
+    const high = 'high' in got && rates(got.high);
 
-    expect('low' in got && `${got.basis} ${got.from} ${low} ${high}`).toBe(
-      expected
-    );
+    expect('high' in got && `${got.basis} ${got.from} ${high}`).toBe(expected);
   });
 
   it.each([

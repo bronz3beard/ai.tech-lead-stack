@@ -91,7 +91,6 @@ export const UsageSnapshotSchema = z.object({
         id: z.string(),
         basis: z.enum(['exact', 'same-model', 'family', 'size-class']),
         from: z.string(),
-        low: PriceSchema,
         high: PriceSchema,
       })
     )

@@ -107,7 +107,7 @@ describe('engine v2', () => {
     it('carries the estimated models into the result and the saved state, across a resume', async () => {
       const rate = { inputUsdPerMTok: 1, outputUsdPerMTok: 5 };
       const model = (id: string, from: string) =>
-        ({ id, basis: 'family', from, low: rate, high: rate }) as const;
+        ({ id, basis: 'family', from, high: rate }) as const;
       const estimatedModels = [model('a', 'now'), model('b', 'now')];
       const usage = { tokens: 10, costUsd: 0, estimatedModels };
       const none = undefined;
@@ -135,6 +135,19 @@ describe('engine v2', () => {
         model('c', 'before'),
         model('a', 'now'),
       ]);
+      // A later session that called no estimated model keeps the list.
+      const quiet = createMockRunner();
+      const state = {
+        critiques: [],
+        usage: saved,
+      } as unknown as ReflexionStateV2;
+      await runReflexion(
+        quiet,
+        { brief: 't', stateStore: { save, load: jest.fn() } },
+        undefined,
+        state
+      );
+      expect(save.mock.lastCall[0].usage.estimatedModels).toHaveLength(3);
     });
 
     it('runs when there is no cost limit', async () => {

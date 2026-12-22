@@ -427,11 +427,10 @@ describe('vendor/model roles', () => {
       await runner.generate('prompt', 'system');
       await runner.critique('prompt', 'system'); // claude-haiku-4-5
 
-      expect(runner.getUsage()).toMatchObject({
-        costUsd: 0.00003,
-        unpricedModels: [],
-        estimatedModels: [],
-      });
+      const usage = runner.getUsage();
+      expect(usage).toMatchObject({ costUsd: 0.00003, unpricedModels: [] });
+      // No empty list: a run with listed prices only is as it was before.
+      expect(usage).not.toHaveProperty('estimatedModels');
     });
 
     it('counts a model on your own computer as free', async () => {
