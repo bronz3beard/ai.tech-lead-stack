@@ -250,14 +250,17 @@ describe('roadmap-delivery-forecast: velocity and pace, as the script works', ()
 });
 
 describe('roadmap-delivery-forecast: stories, slices, dates and the report', () => {
-  it('takes stories from the PM skill when it is listed, else from the template', () => {
+  // What get_skills really answers for a pack skill is tested with the real
+  // handler in packages/core/src/mcp-server/__tests__/pack-skill.test.ts.
+  it('asks get_skills for the PM skill, else writes stories from the template', () => {
     const check = skill().includes('run check-story <story file>');
     assert.ok(check, 'skill does not name check-story');
     holds(
       skill(),
       [
-        '`pm-story-augmenter` is in the `list_skills` result',
-        'load `user-story-template` with `get_skills`',
+        'Ask for `pm-story-augmenter` with `get_skills`',
+        'The PM pack is not installed. The stories were written from `user-story-template` alone.',
+        'Load `user-story-template` with `get_skills`',
         'This path needs no optional pack.',
         'story not checked by the script',
         'the missing-section warning of `user-story-template`',

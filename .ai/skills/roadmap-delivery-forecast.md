@@ -7,7 +7,7 @@ description: >
   50%, 85% and 95%. A script does every calculation from the team's own finished
   work. Needs no optional pack. Writes only under
   .ai/output/roadmap-delivery-forecast/.
-cost: ~6600 tokens
+cost: ~6750 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Orchestrators
@@ -108,6 +108,8 @@ missing.
 - **Other skills are optional.** Call `list_skills` once. A skill that is listed
   is loaded with `get_skills`. A skill that is not listed, or does not load, has
   a fallback in its step. No optional pack (PM, HR, design) is ever required.
+- **The list never names a skill of an optional pack**, installed or not. Step 5
+  asks for the one pack skill it can use with `get_skills` and reads the answer.
 - **Stack, for step 2 only:** when the roadmap changes an existing codebase,
   call `discover_stack` once (reuse an earlier result); never infer the stack
   from files. When the tool is missing or there is no codebase yet, say so and
@@ -346,10 +348,16 @@ and size, and report how long they took.
 
 One story for each approved feature, in the story template.
 
-- **The PM pack is installed** (`pm-story-augmenter` is in the `list_skills`
-  result): load it with `get_skills` and let it write each story.
-- **No PM pack:** load `user-story-template` with `get_skills` and write each
-  story from it yourself. This path needs no optional pack.
+- **Ask for `pm-story-augmenter` with `get_skills`** and its four fields. It is
+  a skill of the optional PM pack, so `list_skills` cannot show whether it is
+  there.
+- **It loads:** the PM pack is installed. Let it write each story.
+- **The answer is an error** (it starts
+  `Error: Skill file "pm-story-augmenter" not found`): the PM pack is not
+  installed. Load `user-story-template` with `get_skills` and write each story
+  from it yourself. Say in the report: "The PM pack is not installed. The
+  stories were written from `user-story-template` alone." This path needs no
+  optional pack.
 - **Check every story:** `./.ai/rtk-run run check-story <story file>` (in the
   tech-lead-stack checkout: `node scripts/check-story.mjs <story file>`). Report
   `PASS` only from its output. In read-only chat, apply the template's ten rules
