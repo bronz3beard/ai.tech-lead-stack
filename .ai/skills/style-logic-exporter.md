@@ -52,7 +52,6 @@ the extraction phase in an IDE/MCP agent.
   - **IDE / MCP-enabled Agent:** You MUST call the MCP `get_skills` tool (which
     may be prefixed as `mcp_tls_get_skills` or `tls_get_skills` depending on
     client prefixing).
-  - **Chat UI (/chat):** You MUST call the internal `get_skill` tool.
 
 - **Stack:** call `discover_stack` once (reuse an earlier result); never infer
   it from files; if missing, say so and stop.

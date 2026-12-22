@@ -27,6 +27,15 @@ policies:
 > transition before framing it. Follow **MinimumCD** by celebrating the
 > completion of small, verifiable pipeline milestones.
 
+## Run order
+
+The whole run in short, once this skill is loaded. The command loads this skill,
+so "the acquired skill" is this one: the sections below set out its workflow.
+
+**Phase 2: Update Translation**: Follow the acquired skill's workflow to
+translate recent ATS pipeline movement into a clear, client-facing recruitment
+status update.
+
 ## 🎯 Verification Gates (Clarity & Impact)
 
 ### Phase 0: ATS Discovery (MANDATORY)

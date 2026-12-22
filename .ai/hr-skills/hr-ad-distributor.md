@@ -4,7 +4,7 @@ description:
   Publish and manage job advertisements across external platforms and the
   internal ATS. Focuses on cross-channel listing parity and verified live
   postings.
-cost: ~500 tokens
+cost: ~600 tokens
 modes: [read-only, mcp]
 surface: public
 phase: deploy
@@ -27,6 +27,15 @@ policies:
 > Discovery**. The agent must map the approved JD to existing live listings
 > before posting to prevent duplicates. Follow **MinimumCD** by treating each
 > channel as an incremental, independently verifiable publish.
+
+## Run order
+
+The whole run in short, once this skill is loaded. The command loads this skill,
+so "the acquired skill" is this one: the sections below set out its workflow.
+
+**Phase 2: Distribution**: Follow the acquired skill's workflow to prepare a
+parity-checked distribution manifest for the approved JD across LinkedIn and
+Ashby.
 
 ## 🎯 Verification Gates (Listing Parity)
 

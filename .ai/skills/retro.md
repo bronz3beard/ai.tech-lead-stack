@@ -56,7 +56,7 @@ Phase 0 below comes first.
 ## Phase 0: Skill acquisition and inputs (MANDATORY)
 
 - Call the MCP `get_skills` tool with `{ skillName, projectName, model, agent }`
-  (it may be prefixed `mcp_tls_get_skills`); in `/chat` call `get_skill`.
+  (it may be prefixed `mcp_tls_get_skills`).
 - You need the run kind (`loop-out`, `dev-team` or `plan`) and the run path. If
   either is missing, or the path does not exist, stop and name what is missing.
 - For a `plan` run, also ask for the git ref the work started from. Without it

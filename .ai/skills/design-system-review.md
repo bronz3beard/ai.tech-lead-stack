@@ -161,7 +161,6 @@ token state. Run `accessibility-auditor` in parallel for WCAG coverage._
   - **IDE / MCP-enabled Agent:** You MUST call the MCP `get_skills` tool (which
     may be prefixed as `mcp_tls_get_skills` or `tls_get_skills` depending on
     client prefixing).
-  - **Chat UI (/chat):** You MUST call the internal `get_skill` tool.
 
 - **Stack:** call `discover_stack` once (reuse an earlier result); never infer
   it from files; if missing, say so and stop.
@@ -238,9 +237,9 @@ Before doing ANY analysis:
 
 ### Gate 2: Shadcn/Radix Primitive Alignment
 
-- **Positive (Pass):** Component uses the appropriate `@gilly-ui` primitive
-  (Button, Dialog, Select, etc.) as its base. Radix accessibility attributes
-  (`aria-*`, `data-state`, keyboard handlers) are present.
+- **Positive (Pass):** Component uses the appropriate primitive of the project's
+  UI library (Button, Dialog, Select, etc.) as its base. Radix accessibility
+  attributes (`aria-*`, `data-state`, keyboard handlers) are present.
 - **Negative (Fail):** Custom HTML elements used where a Shadcn primitive
   exists; missing focus management or keyboard navigation.
 - **Action on Fail:** Identify the correct primitive and provide a migration

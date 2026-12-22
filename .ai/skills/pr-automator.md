@@ -239,7 +239,6 @@ Do **not** convert the error into a "here's the command, you run it" handoff.
 - **Skill usage enforcement:**
   - **IDE / MCP-enabled agent:** call the MCP `get_skills` tool (may be prefixed
     `mcp_tls_get_skills` or `tls_get_skills` depending on client prefixing).
-  - **Chat UI (/chat):** call the internal `get_skill` tool.
 - **Stack:** call `discover_stack` once (reuse an earlier result); never infer
   it from files; if missing, say so and stop.
 - **Action:** find the PR templates and label schemas in `.github/`, `.gitlab/`
@@ -440,8 +439,8 @@ If the user instructed not to collect evidence:
    - **Branch / commit type:** `feat:` / `feature/` $\rightarrow$ `enhancement`;
      `fix:` / `bug/` $\rightarrow$ `bug`.
    - **Touched paths:** `tests/`, `*.spec.*` $\rightarrow$ `tests`; `app/`,
-     `components/` $\rightarrow$ UI label (e.g. `gilly-ui` or generic UI);
-     `api/`, `actions/` $\rightarrow$ `api-integration`.
+     `components/` $\rightarrow$ UI label (e.g. `ui`); `api/`, `actions/`
+     $\rightarrow$ `api-integration`.
    - **Refactoring:** `refactor:` $\rightarrow$ `refactor`.
    - **Diff size:** Check line changes for `size S`, `size M`, `size L`.
 3. Intersect inferred labels with available repository labels to ensure only

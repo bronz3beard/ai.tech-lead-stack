@@ -3,7 +3,7 @@ name: pm-backlog-auditor
 description:
   Validate project backlog for logical consistency and feasibility. Detects
   circular dependencies and missing technical prerequisites.
-cost: ~450 tokens
+cost: ~500 tokens
 modes: [read-only, mcp]
 surface: public
 phase: maintain
@@ -25,6 +25,14 @@ policies:
 > **Tech-Stack Discovery**. The agent must map backlog items to the current
 > codebase state to verify feasibility. Follow **MinimumCD** by ensuring tasks
 > are ordered in small, sequential logic blocks.
+
+## Run order
+
+The whole run in short, once this skill is loaded. The command loads this skill,
+so "the acquired skill" is this one: the sections below set out its workflow.
+
+**Phase 2: Logic Audit**: Follow the acquired skill's workflow to validate the
+backlog for consistency, feasibility, and technical logic.
 
 ## 🎯 Verification Gates (Feasibility & Flow)
 

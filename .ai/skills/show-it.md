@@ -99,7 +99,6 @@ step. Elsewhere in this skill, "Phase 1" means "Phase 1: Contextual Analysis".
 - **Skill acquisition (NON-NEGOTIABLE):** load skills through the broker only.
   - **IDE / MCP-enabled agent:** call the MCP `get_skills` tool (may be prefixed
     `mcp_tls_get_skills` or `tls_get_skills`).
-  - **Chat UI (/chat):** call the internal `get_skill` tool.
   - Reading `.ai/skills/` or `.agents/workflows/` directly bypasses telemetry
     and is forbidden. This applies to **skill files only**.
 - **Stack:** call `discover_stack` once (reuse an earlier result); never infer

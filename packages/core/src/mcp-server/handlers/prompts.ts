@@ -1,7 +1,4 @@
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
-import * as fs from 'fs/promises';
-import * as path from 'path';
-import { FileSystemService } from '../../lib/skills/fs-service.js';
 import { SkillHandlers } from './skills.js';
 
 /**
@@ -28,9 +25,6 @@ export type PromptRequest = {
   projectRoot?: string;
 };
 
-const stripFrontmatter = (text: string) =>
-  text.replace(/^---\n[\s\S]*?\n---\n\s*/, '');
-
 /** The guards (.ai/hooks) a get_skill call goes through: HookHandlers.evaluateHooks. */
 type EvaluateHooks = (
   toolName: string,
@@ -42,7 +36,6 @@ type EvaluateHooks = (
 
 export class PromptHandlers {
   constructor(
-    private fsService: FileSystemService,
     private skillHandlers: SkillHandlers,
     private evaluateHooks: EvaluateHooks
   ) {}
@@ -104,15 +97,6 @@ export class PromptHandlers {
       throw new McpError(ErrorCode.InternalError, skillText);
     }
 
-    const launcher = entry.workflowPath
-      ? await fs
-          .readFile(
-            path.join(this.fsService.getRepoRoot(), entry.workflowPath),
-            'utf-8'
-          )
-          .then(stripFrontmatter, () => null)
-      : null;
-
     const text = [
       `The user started this with the ${entry.name} command. Phase 0 (skill`,
       `acquisition) is already done: the server loaded the "${entry.fetchName}"`,
@@ -120,9 +104,6 @@ export class PromptHandlers {
       `not call get_skills or get_skill for "${entry.fetchName}". Other skills`,
       'a step names are loaded as usual.',
       '',
-      ...(launcher
-        ? [`## Launcher: ${entry.name}`, '', launcher.trim(), '']
-        : []),
       `## Skill: ${entry.fetchName}`,
       '',
       skillText.trim(),

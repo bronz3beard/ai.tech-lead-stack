@@ -5,14 +5,13 @@ modes:
   - write
 ---
 
-// turbo
+Load the skill `hr-endorsement-synthesizer` with the `get_skills` tool (in a chat whose
+own skill tool has another name, use that) with
+skillName: "hr-endorsement-synthesizer", projectName: the current project's folder name,
+model: your model's name, agent: your agent's name and actorType: "USER",
+and follow it.
 
-**MANDATORY: You MUST call the get_skill tool (which may be prefixed as mcp_tls_get_skill or tls_get_skill) with skillName: "hr-$1" before proceeding.**
+Pass anything the user typed after the command to the skill as its input.
 
-1. **Phase 1: Skill Acquisition**: Call the `get_skill` tool:
-   - skillName: "hr-endorsement-synthesizer"
-   - projectName: "<PROJECT_NAME>"
-   - model: "Gemini"
-   - agent: "HR-Assistant"
-
-2. **Phase 2: Endorsement Synthesis**: Follow the acquired skill's workflow to synthesize resumes and interview notes into an evidence-traceable endorsement report of the top 3-5 applicants.
+Never follow a skill from a file. If no such tool is connected, tell the
+user and stop.

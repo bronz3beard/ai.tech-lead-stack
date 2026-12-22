@@ -41,12 +41,11 @@ policies:
 ## Runtime modes
 
 Advisory in every context. In an IDE/MCP agent with a shell it **runs the
-collector**, reads the JSON it writes, and renders the comparison visually. In
-read-only chat (the web app's `/chat`, or any surface without a shell) it hands
-the user the exact command, then renders whatever `report.json` or `report.md`
-they paste back. It never edits source, never touches git state, and the only
-files it creates are the collector's outputs under
-`.tls/output/ai-impact-baseline/`.
+collector**, reads the JSON it writes, and renders the comparison visually. In a
+surface without a shell it hands the user the exact command, then renders
+whatever `report.json` or `report.md` they paste back. It never edits source,
+never touches git state, and the only files it creates are the collector's
+outputs under `.tls/output/ai-impact-baseline/`.
 
 > [!IMPORTANT] **Correlation, not causation.** Before/after is a self-selected
 > comparison. Team size, holidays, product phase, hiring and process changes all
@@ -117,7 +116,6 @@ out each step.
   - **IDE / MCP-enabled Agent:** You MUST call the MCP `get_skills` tool (which
     may be prefixed as `mcp_tls_get_skills` or `tls_get_skills` depending on
     client prefixing).
-  - **Chat UI (/chat):** You MUST call the internal `get_skill` tool.
 - Load `show-it` the same way before Phase 5; it owns the visual contract.
 - **Action:** confirm the target is a git checkout (`git rev-parse --git-dir`),
   note the default branch, and read `git remote get-url origin` to learn the

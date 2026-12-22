@@ -3,7 +3,7 @@ name: pm-context-summarizer
 description:
   Summarize recent technical progress and blockers for non-technical briefings.
   Extracts business value from developer commit logs.
-cost: ~550 tokens
+cost: ~600 tokens
 modes: [read-only, mcp]
 surface: public
 phase: build
@@ -28,6 +28,15 @@ policies:
 > Discovery**. The agent must understand the "Product Architecture" to correctly
 > categorize technical changes into high-level value categories. Follow
 > **MinimumCD** by highlighting atomic delivery wins.
+
+## Run order
+
+The whole run in short, once this skill is loaded. The command loads this skill,
+so "the acquired skill" is this one: the sections below set out its workflow.
+
+**Phase 2: Context Synthesis**: Follow the acquired skill's workflow to
+summarize recent git activity and blockers into a non-technical meeting
+briefing.
 
 ## 🎯 Verification Gates (Value Extraction)
 

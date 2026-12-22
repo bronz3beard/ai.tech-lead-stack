@@ -220,7 +220,7 @@ shows a note naming these editors and why (see
 [Reading the usage dashboard](#reading-the-usage-dashboard)).
 
 The MCP server serves every editor-eligible skill as a prompt. A prompt returns
-the launcher's steps and the skill together, and tells the agent the skill is
+the skill alone (the launcher only says to load it), and tells the agent it is
 already loaded, so it does not call `get_skills` for it again. If the agent
 loads it anyway, the dashboard does not store that load: a `get_skills` call for
 the same skill by the same user, up to 30 seconds after the prompt was stored,
@@ -266,7 +266,7 @@ sequenceDiagram
   Editor->>TLS: prompts/get "plan" (to the prompts-only tls entry when a gateway is used)
   TLS->>Dash: event, mcpMethod prompts/get
   Note over Dash: invokedBy user
-  TLS-->>Editor: launcher steps + skill
+  TLS-->>Editor: the skill
   Editor->>Gate: tools/call get_skills (another skill the agent chose)
   Gate->>TLS: tools/call get_skills
   TLS->>Dash: event, mcpMethod tools/call

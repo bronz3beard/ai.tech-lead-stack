@@ -3,7 +3,7 @@ name: hr-interview-auditor
 description:
   Evaluate applicants against the requisition scorecard with evidence-backed
   ratings. Focuses on rubric coverage, evidence capture, and bias control.
-cost: ~500 tokens
+cost: ~600 tokens
 modes: [read-only, mcp]
 surface: public
 phase: review
@@ -27,6 +27,15 @@ policies:
 > Discovery**. The agent must review the resume and the JD scorecard before the
 > conversation. Follow **MinimumCD** by grounding each competency rating in the
 > smallest verifiable piece of behavioural evidence.
+
+## Run order
+
+The whole run in short, once this skill is loaded. The command loads this skill,
+so "the acquired skill" is this one: the sections below set out its workflow.
+
+**Phase 2: Interview Evaluation**: Follow the acquired skill's workflow to
+evaluate the applicant against the requisition scorecard and capture
+evidence-backed interview notes.
 
 ## 🎯 Verification Gates (Rubric Integrity)
 

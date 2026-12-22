@@ -4,12 +4,12 @@ description: >
   Facilitates a live, multi-role "solutioning" session (PM, Design, QA,
   Frontend, Backend) for when a team discovers mid-flight that a feature is
   missing something and needs to propose, compare, and converge on a fix. Runs
-  inside a code-connected agent (an IDE agent or the Agent Chat), anchors the
-  session on a real user story/task, and keeps a precise, always-current running
-  memory of every option, objection, spike, and decision so nothing is lost or
+  inside a code-connected agent (an IDE or CLI agent), anchors the session on a
+  real user story/task, and keeps a precise, always-current running memory of
+  every option, objection, spike, and decision so nothing is lost or
   re-litigated.
 cost: ~4200 tokens
-modes: [read-only]
+modes: [read-only, mcp]
 surface: public
 category: Discover & Define
 phase: specify
@@ -44,10 +44,10 @@ loses a thread or re-argues a settled point.
 
 It is **model-agnostic** (Gemini, Claude, or GPT can drive it) but it is meant
 to run inside a **code-connected agent** — your IDE agent (Cursor, Antigravity,
-Continue) or the tech-lead-stack **Agent Chat** — not a plain chat window. It
-needs to see your real codebase to ground feasibility and effort, and it anchors
-on a real user story/task. It is strictly **read-only**: it produces a decision
-record and backlog-ready stories, it does not write code.
+Continue) — not a plain chat window. It needs to see your real codebase to
+ground feasibility and effort, and it anchors on a real user story/task. It is
+strictly **read-only**: it produces a decision record and backlog-ready stories,
+it does not write code.
 
 ---
 
@@ -56,9 +56,9 @@ record and backlog-ready stories, it does not write code.
 This is not a generic chatbot session. To give grounded answers it needs three
 things:
 
-- **A code-connected agent** — your IDE agent (Cursor, Antigravity, Continue) or
-  the Agent Chat, with the repo loaded. That lets it inspect the real code for
-  feasibility, effort, and where the gap actually lives.
+- **A code-connected agent** — your IDE agent (Cursor, Antigravity, Continue)
+  with the repo loaded. That lets it inspect the real code for feasibility,
+  effort, and where the gap actually lives.
 - **The actual user story / task** — pasted in, or pulled from its task link
   when the agent has a tool that reads your tracker. This is the anchor for the
   whole session.
@@ -79,8 +79,7 @@ developer — inside an agent that has your repository loaded.
 **Setting it up:**
 
 1. Open a coding agent that has this repository loaded — your **IDE agent**
-   (Cursor, Antigravity, or Continue) or the **tech-lead-stack Agent Chat**. It
-   must be connected to your codebase.
+   (Cursor, Antigravity, or Continue). It must be connected to your codebase.
 2. Paste the **system prompt** below.
 3. Paste the **opening message** below.
 4. Paste the **user story / task** you are solutioning — copy it from your
@@ -140,9 +139,9 @@ once, near the start, and record the roster.
 ## Session inputs
 
 You run inside a coding agent that has the team's repository available (an IDE
-agent or the Agent Chat), so use it: when judging feasibility, effort, or where
-the gap lives, inspect the actual code rather than guessing, and briefly say
-what you looked at.
+agent), so use it: when judging feasibility, effort, or where the gap lives,
+inspect the actual code rather than guessing, and briefly say what you looked
+at.
 
 Anchor the session on a specific user story or task. Expect the team to paste it
 in (they may also give a task URL and a design link). If no task has been

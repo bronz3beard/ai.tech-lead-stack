@@ -68,9 +68,9 @@ agent.
 
 > [!CAUTION] **RUNTIME MODE (DETERMINE FIRST — NON-NEGOTIABLE)**
 >
-> - **Read-only chat (`/chat`):** write/exec tools are forbidden; only
->   `get_skill`, `list_skills`, `read_file` exist. Deliver a **verifiable
->   blueprint + handoff**.
+> - **Read-only surface (no write or shell tools):** write/exec tools are
+>   forbidden; only `get_skill`, `list_skills`, `read_file` exist. Deliver a
+>   **verifiable blueprint + handoff**.
 > - **IDE / MCP-enabled Agent:** you have full write access and must execute and
 >   verify changes.
 
@@ -216,7 +216,7 @@ On invocation, before performing any codebase search or stack discovery:
 ## Phase 0B — Stack Discovery & Mission Frame
 
 - **Skill acquisition (NON-NEGOTIABLE):** IDE/MCP agent MUST call `get_skills`
-  tool; Chat UI MUST call `get_skill`. Never raw-read `.ai/skills/`.
+  tool. Never raw-read `.ai/skills/`.
 - **Discovery Budget:** Scoped searches only (exclude `node_modules`, `.next`,
   `.nx`, `dist`, `build`). Print Phase 1 sizing scores immediately after
   discovery.

@@ -73,9 +73,9 @@ Produces a blueprint in read-only chat; executes in IDE/MCP mode.
 
 <!-- -->
 
-> [!CAUTION] **RUNTIME MODE (DETERMINE FIRST — NON-NEGOTIABLE)** Read-only chat
-> (`/chat`): write/exec forbidden; deliver verifiable blueprint + handoff.
-> IDE/MCP mode: full write access via native edits.
+> [!CAUTION] **RUNTIME MODE (DETERMINE FIRST — NON-NEGOTIABLE)** Read-only
+> surface (no write or shell tools): write/exec forbidden; deliver verifiable
+> blueprint + handoff. IDE/MCP mode: full write access via native edits.
 
 ## Run order and guardrails
 

@@ -110,8 +110,8 @@ async function commandBody({ entry, sourceDir, server, agent }) {
     ? path.join(sourceDir, entry.workflowPath)
     : null;
   if (workflowFile && (await exists(workflowFile))) {
-    // Use the workflow's own instructions verbatim. They carry the real
-    // process (phases, gates, artifact paths) that a stub would lose.
+    // The launcher as it stands: a generated stub that loads the skill
+    // through MCP (`npm run generate:registry` writes it).
     return resolveToolNames(
       stripFrontmatter(await fs.readFile(workflowFile, 'utf8')),
       server

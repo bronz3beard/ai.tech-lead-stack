@@ -45,9 +45,74 @@
     "`multi_replace_file_content`": "aristotle: names one editor's tools; the skill's Maieutic Contract forbids every write in words that fit any surface",
     "`run_command` (except for purely read-only commands like `git log`, `cat`, etc., with no side-effects)": "aristotle: names one editor's tools; the skill's Maieutic Contract forbids every write in words that fit any surface",
     "`browser_subagent` (except for purely read-only viewing of web app without clicking mutating actions)": "aristotle: names one editor's tools; the skill's Maieutic Contract forbids every write in words that fit any surface",
-    "**CRITICAL: This workflow is strictly READ-ONLY. The agent is forbidden from updating or altering code in any way.**": "aristotle: names one editor's tools; the skill's Maieutic Contract forbids every write in words that fit any surface"
+    "**CRITICAL: This workflow is strictly READ-ONLY. The agent is forbidden from updating or altering code in any way.**": "aristotle: names one editor's tools; the skill's Maieutic Contract forbids every write in words that fit any surface",
+    "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)": "Argument of the call that loads the skill: every generated launcher passes actorType \"USER\" (launcher-stubs.test.ts checks each deploy- and scale-phase launcher)",
+    "**Determine Runtime Mode**: Read-only chat (`/chat`) → run Research + Plan and deliver Implement as a verifiable blueprint + handoff. IDE/MCP agent → execute and verify the Implement phase in the sandbox.": "SC-5a: feature-orchestrator holds this step with the web app chat named \"Read-only surface (no write or shell tools)\"; nothing else changed",
+    "[!NOTE] **This is the developer path.** Running here (IDE + MCP) means the agent may go on to **change code** from the reviewed plan, and the run is **sent to the dashboard's events API**, but only when the dashboard URL and an agent token are set. The website/chat version is read-only and only ever returns a plan + an IDE prompt — it never edits code.": "SC-5a and SC-5b: reflexion-loop holds this note with \"website/chat\" written \"website\" and \"sent to the dashboard's events API\" written \"recorded as events\"; nothing else changed",
+    "**Run the orchestration**: Follow the skill to drive the feature through Research (chain `feature-design-assistant`; add `ui-spec-generator` / `design-system-review` when designs are provided) → Plan (chain `vertical-slice-decomposer` for user-facing work, else `planning-expert`) → Implement & Verify (chain `code-review-checklist`, `clean-code`, `security-audit` and `accessibility-auditor` when the slice changes UI; remediate via `regression-bug-fix`). Acquire each specialist skill via `get_skill(s)` so every phase emits a trace for the dashboard tracker.": "SC-5b: feature-orchestrator holds this step without \"for the dashboard tracker\"; nothing else changed"
   },
-  "generated": [],
+  "generated": [
+    "accessibility-audit",
+    "ai-impact-baseline",
+    "aristotle",
+    "ask",
+    "audit-tech-debt",
+    "changelog",
+    "clean-code-audit",
+    "code-review",
+    "design-requirements-to-architecture",
+    "design-system-review",
+    "dev-team-sub-max",
+    "dev-team-sub-pro",
+    "dev-team",
+    "eval-harness",
+    "feature-orchestrator",
+    "handover-prepare",
+    "handover-resume",
+    "init",
+    "onboard-dev",
+    "plan-quick",
+    "plan",
+    "pr-automator",
+    "project-resume",
+    "project-status",
+    "qa-handover",
+    "reflexion-loop-sub-max",
+    "reflexion-loop-sub-pro",
+    "reflexion-loop",
+    "regression-bug-fix",
+    "retro",
+    "roadmap-delivery-forecast",
+    "security-audit",
+    "show-it-deep",
+    "show-it",
+    "standup-daily-summary",
+    "strategy-target-evaluation",
+    "style-logic-exporter",
+    "ui-spec-generator",
+    "verify-changes",
+    "vertical-slice",
+    "weekly-leadership-report",
+    "pm-action-item-mapper",
+    "pm-backlog-auditor",
+    "pm-context-summarizer",
+    "pm-effort-estimator",
+    "pm-newsletter-generator",
+    "pm-progress-translator",
+    "pm-risk-detector",
+    "pm-story-augmenter",
+    "pm-task-specifier",
+    "hr-ad-distributor",
+    "hr-candidate-sourcer",
+    "hr-endorsement-synthesizer",
+    "hr-intake-specifier",
+    "hr-interview-auditor",
+    "hr-jd-drafter",
+    "hr-pipeline-translator",
+    "dev-team-local",
+    "reflexion-loop-local",
+    "solutioning-facilitator"
+  ],
   "launchers": {
     "accessibility-audit": {
       "skill": ".ai/skills/accessibility-auditor.md",
@@ -1323,74 +1388,19 @@
         "agent: \"HR-Assistant\"",
         "**Phase 2: Update Translation**: Follow the acquired skill's workflow to translate recent ATS pipeline movement into a clear, client-facing recruitment status update."
       ]
+    },
+    "dev-team-local": {
+      "skill": ".ai/skills/dev-team-local.md",
+      "lines": []
+    },
+    "reflexion-loop-local": {
+      "skill": ".ai/skills/reflexion-loop-local.md",
+      "lines": []
+    },
+    "solutioning-facilitator": {
+      "skill": ".ai/skills/solutioning-facilitator.md",
+      "lines": []
     }
   },
-  "notYetMoved": {
-    "ai-impact-baseline": [
-      "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)"
-    ],
-    "changelog": [
-      "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)"
-    ],
-    "pr-automator": [
-      "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)"
-    ],
-    "qa-handover": [
-      "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)"
-    ],
-    "standup-daily-summary": [
-      "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)"
-    ],
-    "weekly-leadership-report": [
-      "actorType: \"USER\" (a person started this command; without it this deploy- or scale-phase skill is refused)"
-    ],
-    "pm-action-item-mapper": [
-      "**Phase 2: Item Mapping**: Follow the acquired skill's workflow to translate meeting decisions into actionable technical tasks linked to specific parts of the codebase."
-    ],
-    "pm-backlog-auditor": [
-      "**Phase 2: Logic Audit**: Follow the acquired skill's workflow to validate the backlog for consistency, feasibility, and technical logic."
-    ],
-    "pm-context-summarizer": [
-      "**Phase 2: Context Synthesis**: Follow the acquired skill's workflow to summarize recent git activity and blockers into a non-technical meeting briefing."
-    ],
-    "pm-effort-estimator": [
-      "**Phase 2: Estimate Generation**: Follow the acquired skill's workflow to provide a data-driven effort estimation based on the codebase's historical churn and complexity."
-    ],
-    "pm-newsletter-generator": [
-      "**Phase 2: Newsletter Generation**: Follow the acquired skill's workflow to synthesize git history into a product-focused newsletter."
-    ],
-    "pm-progress-translator": [
-      "**Phase 2: Update Translation**: Follow the acquired skill's workflow to translate technical achievements into user-centric updates for clients or stakeholders."
-    ],
-    "pm-risk-detector": [
-      "**Phase 2: Risk Audit**: Follow the acquired skill's workflow to identify technical risks and bottlenecks threatening the upcoming milestone."
-    ],
-    "pm-story-augmenter": [
-      "**Phase 2: Story Polish**: Follow the acquired skill's workflow to enhance the user story with technical depth, edge cases, and technical acceptance criteria."
-    ],
-    "pm-task-specifier": [
-      "**Phase 2: Spec Drafting**: Follow the acquired skill's workflow to generate high-fidelity technical specifications for new features."
-    ],
-    "hr-ad-distributor": [
-      "**Phase 2: Distribution**: Follow the acquired skill's workflow to prepare a parity-checked distribution manifest for the approved JD across LinkedIn and Ashby."
-    ],
-    "hr-candidate-sourcer": [
-      "**Phase 2: Sourcing**: Follow the acquired skill's workflow to produce a compliance-checked, match-scored sourcing longlist of passive candidates."
-    ],
-    "hr-endorsement-synthesizer": [
-      "**Phase 2: Endorsement Synthesis**: Follow the acquired skill's workflow to synthesize resumes and interview notes into an evidence-traceable endorsement report of the top 3-5 applicants."
-    ],
-    "hr-intake-specifier": [
-      "**Phase 2: Intake Drafting**: Follow the acquired skill's workflow to translate the client kickoff call into a complete, deduplicated requisition intake brief."
-    ],
-    "hr-interview-auditor": [
-      "**Phase 2: Interview Evaluation**: Follow the acquired skill's workflow to evaluate the applicant against the requisition scorecard and capture evidence-backed interview notes."
-    ],
-    "hr-jd-drafter": [
-      "**Phase 2: JD Drafting**: Follow the acquired skill's workflow to produce a finalized, inclusive, market-ready Job Description from the intake brief or client-provided draft."
-    ],
-    "hr-pipeline-translator": [
-      "**Phase 2: Update Translation**: Follow the acquired skill's workflow to translate recent ATS pipeline movement into a clear, client-facing recruitment status update."
-    ]
-  }
+  "notYetMoved": {}
 }

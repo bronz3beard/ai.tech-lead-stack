@@ -4,7 +4,7 @@ description:
   Synthesize resumes and raw interviewer notes into an evidence-traceable client
   shortlist of the top 3-5 applicants. Focuses on source fidelity, ranking
   integrity, and a Gemini-driven synthesis pass.
-cost: ~760 tokens
+cost: ~850 tokens
 modes: [read-only, mcp]
 surface: public
 phase: build
@@ -29,6 +29,15 @@ policies:
 > before synthesizing. Follow **MinimumCD** by grounding every endorsement claim
 > in the smallest verifiable unit of evidence.
 
+## Run order
+
+The whole run in short, once this skill is loaded. The command loads this skill,
+so "the acquired skill" is this one: the sections below set out its workflow.
+
+**Phase 2: Endorsement Synthesis**: Follow the acquired skill's workflow to
+synthesize resumes and interview notes into an evidence-traceable endorsement
+report of the top 3-5 applicants.
+
 ## 🎯 Verification Gates (Evidence & Ranking Integrity)
 
 ### Phase 0: ATS Discovery (MANDATORY)
@@ -36,7 +45,6 @@ policies:
 - **Skill Usage Enforcement (NON-NEGOTIABLE):**
   - **FORBIDDEN:** Drafting an endorsement without interview evidence is prohibited.
   - **IDE / MCP-enabled Agent:** You MUST call the MCP `get_skills` tool (which may be prefixed as `mcp_tls_get_skills` or `tls_get_skills` depending on client prefixing).
-  - **Chat UI (/chat):** You MUST call the internal `get_skill` tool.
 
 - **Action:** Identify the interviewed candidates, their resumes, and their raw
   interview notes.

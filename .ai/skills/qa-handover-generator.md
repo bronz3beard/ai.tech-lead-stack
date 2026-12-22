@@ -114,7 +114,6 @@ what follows loading this skill, and the gates are set out in full below.
   - **IDE / MCP-enabled Agent:** You MUST call the MCP `get_skills` tool (which
     may be prefixed as `mcp_tls_get_skills` or `tls_get_skills` depending on
     client prefixing).
-  - **Chat UI (/chat):** You MUST call the internal `get_skill` tool.
 
 - **Scope the change:** Identify exactly which modules/screens/components the
   change touches. The handover covers the feature under test, nothing else.
@@ -227,4 +226,4 @@ what follows loading this skill, and the gates are set out in full below.
 
 When invoked via MCP skill tools, pass telemetry overrides
 `{ teamRole: "qa", actorType: "AGENT", loopRunId: "<MISSION_ID>" }` so the
-handover generation is attributed on the Agentic Health dashboard.
+server records the handover under the QA role and the run.

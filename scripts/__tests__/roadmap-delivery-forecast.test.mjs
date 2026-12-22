@@ -146,14 +146,14 @@ describe('roadmap-delivery-forecast: the skill', () => {
       );
   });
 
-  it('has a launcher that loads it and holds the run-order line', () => {
+  // The launcher is generated: it loads the skill, which holds the run order.
+  it('has a launcher that loads it, and the skill holds the run-order line', () => {
     const launcher = flat(read(`.agents/workflows/${NAME}.md`));
-    const line = /\*\*Run the eight steps in order\*\*: .*velocity\./.exec(
-      launcher
-    )?.[0];
-    assert.ok(line, 'the launcher has no run-order line');
     holds(launcher, [`skillName: "${NAME}"`], 'the launcher');
-    holds(skill(), [line], 'the skill');
+    assert.ok(
+      /\*\*Run the eight steps in order\*\*: .*velocity\./.test(flat(skill())),
+      'the skill has no run-order line'
+    );
     const old = /get_skill`|Chat UI/.test(launcher);
     assert.ok(!old, 'the launcher names get_skill or the web app');
   });
@@ -471,7 +471,9 @@ describe('roadmap-delivery-forecast: stories, slices, dates and the report', () 
     const recorded = spawnSync(tsx, [script], { encoding: 'utf8' });
     assert.strictEqual(recorded.status, 0, recorded.stderr);
     assert.ok(fs.existsSync(path.join(project, '.tls/mission-alignment.json')));
-    assert.ok(!fs.existsSync(path.join(toolbox, '.ai/.mission-alignment.json')));
+    assert.ok(
+      !fs.existsSync(path.join(toolbox, '.ai/.mission-alignment.json'))
+    );
 
     const run = spawnSync('bash', ['-c', command], {
       cwd: project,

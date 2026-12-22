@@ -3,7 +3,7 @@ name: hr-intake-specifier
 description:
   Draft high-fidelity requisition intake briefs from new-client kickoff calls.
   Focuses on requirement completeness, role viability, and account context.
-cost: ~600 tokens
+cost: ~700 tokens
 modes: [read-only, mcp]
 surface: public
 phase: specify
@@ -27,6 +27,14 @@ policies:
 > Discovery**. The agent must audit the client account and existing requisitions
 > before capturing a single new requirement. Follow **MinimumCD** by defining the
 > "Minimum Viable Requisition" needed to open the search.
+
+## Run order
+
+The whole run in short, once this skill is loaded. The command loads this skill,
+so "the acquired skill" is this one: the sections below set out its workflow.
+
+**Phase 2: Intake Drafting**: Follow the acquired skill's workflow to translate
+the client kickoff call into a complete, deduplicated requisition intake brief.
 
 ## 🎯 Verification Gates (Requirement Integrity)
 

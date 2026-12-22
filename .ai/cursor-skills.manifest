@@ -57,6 +57,7 @@ workflow-clean-code-audit|.agents/workflows/clean-code-audit.md
 workflow-code-review|.agents/workflows/code-review.md
 workflow-design-requirements-to-architecture|.agents/workflows/design-requirements-to-architecture.md
 workflow-design-system-review|.agents/workflows/design-system-review.md
+workflow-dev-team-local|.agents/workflows/dev-team-local.md
 workflow-dev-team-sub-max|.agents/workflows/dev-team-sub-max.md
 workflow-dev-team-sub-pro|.agents/workflows/dev-team-sub-pro.md
 workflow-dev-team|.agents/workflows/dev-team.md
@@ -72,6 +73,7 @@ workflow-pr-automator|.agents/workflows/pr-automator.md
 workflow-project-resume|.agents/workflows/project-resume.md
 workflow-project-status|.agents/workflows/project-status.md
 workflow-qa-handover|.agents/workflows/qa-handover.md
+workflow-reflexion-loop-local|.agents/workflows/reflexion-loop-local.md
 workflow-reflexion-loop-sub-max|.agents/workflows/reflexion-loop-sub-max.md
 workflow-reflexion-loop-sub-pro|.agents/workflows/reflexion-loop-sub-pro.md
 workflow-reflexion-loop|.agents/workflows/reflexion-loop.md
@@ -81,6 +83,7 @@ workflow-roadmap-delivery-forecast|.agents/workflows/roadmap-delivery-forecast.m
 workflow-security-audit|.agents/workflows/security-audit.md
 workflow-show-it-deep|.agents/workflows/show-it-deep.md
 workflow-show-it|.agents/workflows/show-it.md
+workflow-solutioning-facilitator|.agents/workflows/solutioning-facilitator.md
 workflow-standup-daily-summary|.agents/workflows/standup-daily-summary.md
 workflow-strategy-target-evaluation|.agents/workflows/strategy-target-evaluation.md
 workflow-style-logic-exporter|.agents/workflows/style-logic-exporter.md

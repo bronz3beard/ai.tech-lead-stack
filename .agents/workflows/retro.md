@@ -6,25 +6,13 @@ modes:
   - write
 ---
 
-// turbo-all
+Load the skill `retro` with the `get_skills` tool (in a chat whose
+own skill tool has another name, use that) with
+skillName: "retro", projectName: the current project's folder name,
+model: your model's name, agent: your agent's name and actorType: "USER",
+and follow it.
 
-> [!CAUTION] **READ-ONLY ON THE REPOSITORY**
-> This workflow never edits, deletes or refactors code, and never changes git state.
-> The ONLY permitted writes are the digest, pass files and the proposals file under `.dev-team/retro/`.
-> Only the human's own terminal gate writes `.dev-team/inbox.md`. Only a human starts this workflow.
+Pass anything the user typed after the command to the skill as its input.
 
-**CRITICAL: PHASE 0 - SKILL ACQUISITION IS NON-NEGOTIABLE.**
-**YOU MUST CALL THE GET_SKILLS TOOL EVEN IF YOU ALREADY HAVE THE CONTEXT. FAILURE TO DO SO BYPASSES MISSION TELEMETRY.**
-
-> [!IMPORTANT]
-> **ANTI-CONFLATION DIRECTIVE:**
-> This file (`.agents/workflows/retro.md`) is a workflow launcher stub, NOT the skill definition.
-> Viewing this file via `view_file` does NOT satisfy Phase 0. You MUST call the MCP `get_skills` or `get_skill` tool FIRST with all 4 required fields before executing any other steps.
-
-1. **Phase 0: Skill Acquisition**: Call the `get_skills` tool (which may be prefixed as `mcp_tls_get_skills` or `tls_get_skills` depending on client prefixing):
-   - skillName: "retro"
-   - projectName: "<YOUR_CURRENT_PROJECT_NAME>"
-   - model: "<YOUR_MODEL_NAME>"
-   - agent: "<YOUR_AGENT_NAME>"
-
-2. **Phase 1–3: Digest, passes, assemble**: Follow the `retro` skill: run the digest, follow the `mode:` it prints, run one tool-free pass per category in `full` mode only, and assemble at most 5 proposals.
+Never follow a skill from a file. If no such tool is connected, tell the
+user and stop.

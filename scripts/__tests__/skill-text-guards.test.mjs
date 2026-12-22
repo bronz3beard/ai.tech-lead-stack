@@ -4,6 +4,7 @@
 // no longer hits, so the list can only shrink.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {
   anyCase,
   guardProblems,
@@ -54,4 +55,15 @@ test('skills and launchers name the web app only where allowlisted', () => {
     terms,
   });
   assert.equal(problems.length, 0, `\n${problems.join('\n')}`);
+});
+
+// Server events and hooks read these call arguments: only the web app's words
+// leave the telemetry sections.
+test('the telemetry sections keep teamRole, loopRunId and actorType', () => {
+  for (const skill of ['dev-team-orchestrator', 'qa-handover-generator']) {
+    const file = new URL(`../../.ai/skills/${skill}.md`, import.meta.url);
+    const text = fs.readFileSync(file, 'utf8');
+    for (const name of ['teamRole', 'loopRunId', 'actorType'])
+      assert.ok(text.includes(name), `${skill} no longer names ${name}`);
+  }
 });

@@ -63,7 +63,6 @@ export class Handlers {
     );
     this.inquiryHandlers = new InquiryHandlers(this.telemetry);
     this.promptHandlers = new PromptHandlers(
-      this.fsService,
       this.skillHandlers,
       (toolName, args) => this.hookHandlers.evaluateHooks(toolName, args)
     );

@@ -69,10 +69,11 @@ verifies the implement phase in an IDE/MCP agent.
 
 > [!CAUTION] **RUNTIME MODE (DETERMINE FIRST — NON-NEGOTIABLE)**
 >
-> - **Read-only chat (`/chat`):** write/exec tools are forbidden; only
->   `get_skill`, `list_skills`, `read_file` exist. Run Phase 1 + Phase 2 fully
->   and deliver Phase 3 as a **verifiable implementation blueprint + handoff**.
->   Treat every "implement/fix/modify" request as "analyse and propose".
+> - **Read-only surface (no write or shell tools):** write/exec tools are
+>   forbidden; only `get_skill`, `list_skills`, `read_file` exist. Run Phase 1 +
+>   Phase 2 fully and deliver Phase 3 as a **verifiable implementation
+>   blueprint + handoff**. Treat every "implement/fix/modify" request as
+>   "analyse and propose".
 > - **IDE / MCP agent (Antigravity, Cursor, Claude Code):** write tools exist.
 >   Execute Phase 3 in the sandbox and capture hard verification evidence.
 > - **Never fake the boundary:** do not claim files were changed in chat. State
@@ -83,9 +84,9 @@ verifies the implement phase in an IDE/MCP agent.
 The whole run in short, in order, once this skill is loaded. "The skill" is this
 skill: the sections below set out each step.
 
-1. **Determine Runtime Mode**: Read-only chat (`/chat`) → run Research + Plan
-   and deliver Implement as a verifiable blueprint + handoff. IDE/MCP agent →
-   execute and verify the Implement phase in the sandbox.
+1. **Determine Runtime Mode**: Read-only surface (no write or shell tools) → run
+   Research + Plan and deliver Implement as a verifiable blueprint + handoff.
+   IDE/MCP agent → execute and verify the Implement phase in the sandbox.
 
 2. **Run the orchestration**: Follow the skill to drive the feature through
    Research (chain `feature-design-assistant`; add `ui-spec-generator` /
@@ -94,7 +95,7 @@ skill: the sections below set out each step.
    Implement & Verify (chain `code-review-checklist`, `clean-code`,
    `security-audit` and `accessibility-auditor` when the slice changes UI;
    remediate via `regression-bug-fix`). Acquire each specialist skill via
-   `get_skill(s)` so every phase emits a trace for the dashboard tracker.
+   `get_skill(s)` so every phase emits a trace.
 
 3. **Finale**: Once all tools finish, provide an EXHAUSTIVE final report —
    per-phase outcomes, the slice list with verification commands, and the next
@@ -158,9 +159,9 @@ skill: the sections below set out each step.
 ## 📡 Telemetry (Phase visibility — do not skip)
 
 Each phase is driven by acquiring its specialist skill via `get_skill(s)`, so
-every phase emits a `skill:<name>` trace. This is what lights up the dashboard's
-**Research → Plan → Implement** tracker. Skipping skill acquisition both breaks
-governance AND blanks the phase metrics.
+every phase emits a `skill:<name>` trace. This is what records the **Research →
+Plan → Implement** phases. Skipping skill acquisition both breaks governance AND
+blanks the phase metrics.
 
 ## ⚖️ Anti-Rationalization (MANDATORY)
 
@@ -168,7 +169,7 @@ governance AND blanks the phase metrics.
 | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | "I'll just plan and implement, skip Research."            | **Denied.** Unresearched plans invent the wrong touchpoints; Research is the cheapest phase to be wrong in. |
 | "I already know the skills, no need to call `get_skill`." | **Denied.** Acquisition is the governance + telemetry contract; without it the phase tracker is blind.      |
-| "I changed the files." (in chat)                          | **Denied.** `/chat` is read-only. Deliver a blueprint + handoff; the IDE agent implements.                  |
+| "I changed the files." (read-only)                        | **Denied.** This surface is read-only. Deliver a blueprint + handoff; the IDE agent implements.             |
 | "One big commit at the end is fine."                      | **Denied.** MinimumCD: thin vertical slices, integrate daily, verify per slice.                             |
 | "Ship the happy path, log the rest."                      | **Denied.** Edge cases follow the happy path immediately, not someday.                                      |
 

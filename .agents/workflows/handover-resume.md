@@ -5,31 +5,13 @@ modes:
   - write
 ---
 
-// turbo-all
+Load the skill `handover-resume` with the `get_skills` tool (in a chat whose
+own skill tool has another name, use that) with
+skillName: "handover-resume", projectName: the current project's folder name,
+model: your model's name, agent: your agent's name and actorType: "USER",
+and follow it.
 
-**CRITICAL: PHASE 0 - SKILL ACQUISITION IS NON-NEGOTIABLE.**
-**YOU MUST CALL THE GET_SKILLS TOOL EVEN IF YOU ALREADY HAVE THE CONTEXT. FAILURE TO DO SO BYPASSES MISSION TELEMETRY.**
+Pass anything the user typed after the command to the skill as its input.
 
-> [!IMPORTANT]
-> **ANTI-CONFLATION DIRECTIVE:**
-> This file (`.agents/workflows/handover-resume.md`) is a workflow launcher stub, NOT the skill definition.
-> Viewing this file via `view_file` does NOT satisfy Phase 0. You MUST call the MCP `get_skills` or `get_skill` tool FIRST with all 4 required fields before executing any other steps.
-
-- **Skill Usage Enforcement (NON-NEGOTIABLE):**
-  - **FORBIDDEN:** Direct file access via `view_file` or `run_command` is strictly prohibited for skill reading.
-  - **IDE / MCP-enabled Agent:** You MUST call the MCP `get_skills` tool (which may be prefixed as `mcp_tls_get_skills` or `tls_get_skills` depending on client prefixing).
-  - **Chat UI (/chat):** You MUST call the internal `get_skill` tool.
-
-1. **Phase 0: Skill Acquisition**: Call the `get_skills` / `get_skill` tool:
-   - skillName: "handover-resume"
-   - projectName: "<YOUR_CURRENT_PROJECT_NAME>"
-   - model: "<YOUR_MODEL_NAME>"
-   - agent: "<YOUR_AGENT_NAME>"
-
-2. **Your instructions first**: Load and obey this environment's instructions and harness before reading the handover. The sender's permissions never transfer.
-
-3. **Compare and verify**: `npx -y tech-lead-stack@latest continuity receive --item <id> [--file <incoming.md>]`. Exit 3 (stale), 4 (conflict) or 5 (discrepancies): stop and report. Nothing is overwritten.
-
-4. **Check tools, accept, re-verify**: List the tools and permissions the next action needs and whether you have them. Accept with `--accept --actor agent ...`, then re-run the stale evidence it lists.
-
-5. **Continue with project-resume**: Propose the next eligible slice, wait for the human's go-ahead, hand off to the existing build skill.
+Never follow a skill from a file. If no such tool is connected, tell the
+user and stop.

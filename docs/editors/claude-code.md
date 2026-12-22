@@ -50,9 +50,9 @@ it, and the model cannot. So a skill started this way is recorded as started by
 you (`invokedBy: user`). A skill the agent loads with `get_skills` is recorded
 as started by an agent, and a command file's claim that you started it is
 recorded as `unverified` (see "Who started the work" in
-[docs/web-app.md](../web-app.md)). The prompt hands the agent the launcher's
-steps and the skill itself, and tells it skill acquisition (Phase 0) is already
-done.
+[docs/web-app.md](../web-app.md)). The prompt hands the agent the skill itself
+(the command's launcher only says to load it, so it is left out), and tells it
+skill acquisition (Phase 0) is already done.
 
 `init` sets this up:
 
@@ -131,9 +131,9 @@ See [Running the stack behind an upstream MCP proxy](../mcp-proxy-setup.md).
 
 Reload Claude Code, then type `/tls:` in the chat. The picker lists every skill,
 for example `/tls:ask`, `/tls:plan`, or `/tls:vertical-slice` (marked `(MCP)`
-when they come from the server as prompts). Each command carries its workflow's
-full instructions, so every downstream gate behaves exactly as it does in other
-clients; a prompt also carries the skill, so Phase 0 is already done. Anything
+when they come from the server as prompts). Each command is a short stub that
+loads the skill with `get_skills`, so every gate is the skill's own, as in other
+clients; a prompt carries the skill itself, so Phase 0 is already done. Anything
 you type after the command name is passed through as extra context.
 
 ```text

@@ -93,5 +93,5 @@
   "javascript.suggest.classMemberSnippets.enabled": true,
   "javascript.preferences.jsxAttributeCompletionStyle": "braces",
   "editor.stickyScroll.enabled": true,
-  "cSpell.words": ["Colour", "gilly", "Gilly", "sanitise"]
+  "cSpell.words": ["Colour", "sanitise"]
 }

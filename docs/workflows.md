@@ -2,10 +2,17 @@
 
 [← Back to the README](../README.md)
 
-There are 57 workflows available across three domains. `--ide claude-code`
+There are 60 workflows available across three domains. `--ide claude-code`
 installs all three by default (narrow it with `--domains`). The Cursor and
 Continue adapters still cover `.agents/workflows/` only, so for those clients
 the `pm-` and `hr-` suites must be copy-pasted or registered manually.
+
+Each workflow file (a launcher) is a short stub that `npm run generate:registry`
+writes: it tells the agent to load the skill with the `get_skills` tool and
+follow it, and to stop if that tool is not connected. The steps live in the
+skill, so every editor runs the same text. Change a launcher's name or
+description in its frontmatter; the generator rewrites the rest, and
+`npm run generate:registry -- --check` fails on a launcher edited by hand.
 
 ## Engineering (`.agents/workflows/`)
 
@@ -22,6 +29,7 @@ the `pm-` and `hr-` suites must be copy-pasted or registered manually.
 | **design-requirements-to-architecture** | Feature Design Assistant                                                                    |
 | **design-system-review**                | AI-augmented design review with a 2-iteration guard.                                        |
 | **dev-team**                            | The flagship orchestration workflow for an agentic dev team                                 |
+| **dev-team-local**                      | Fully offline, single-lane dev team on a local model. No API keys.                          |
 | **dev-team-sub-max**                    | Subscription-tier ($100/mo) dev team, up to 2 lanes, cross-model verify. No API keys.       |
 | **dev-team-sub-pro**                    | Subscription-tier ($20/mo) dev pair, 1 lane, no worktrees, cross-model verify. No API keys. |
 | **eval-harness**                        | Find missing controls, evals and harnesses around the AI ([guide](eval-harness.md))         |
@@ -37,6 +45,7 @@ the `pm-` and `hr-` suites must be copy-pasted or registered manually.
 | **project-status**                      | Report project status from the continuity record and the real repository (read-only)        |
 | **qa-handover**                         | Generate a QA handover + universal smoke-test criteria document and deliver it to ClickUp   |
 | **reflexion-loop**                      | ✨ Special feature Requires API keys - run the two-model self-correcting plan loop          |
+| **reflexion-loop-local**                | Fully offline plan loop: one local model critiques its own draft, within a budget.          |
 | **reflexion-loop-sub-max**              | $100/mo tier plan hardening loop with multi-vendor cross-model verify. No API keys.         |
 | **reflexion-loop-sub-pro**              | $20/mo tier loop with a single-pass cross-model plan check. No API keys.                    |
 | **regression-bug-fix**                  | Unified Feedback & Regression Fix                                                           |
@@ -45,6 +54,7 @@ the `pm-` and `hr-` suites must be copy-pasted or registered manually.
 | **security-audit**                      | Security Audit                                                                              |
 | **show-it**                             | Explain the codebase visually with diagrams, terminal mocks, and static visuals.            |
 | **show-it-deep**                        | Interactive, explorable diagrams via archify (installed separately). IDE only.              |
+| **solutioning-facilitator**             | Live, multi-role solutioning session on a user story, with a running decision ledger.       |
 | **standup-daily-summary**               | Daily Standup Report                                                                        |
 | **strategy-target-evaluation**          | Product Strategy Audit                                                                      |
 | **style-logic-exporter**                | Export Tailwind v3.4 design tokens to Figma                                                 |
@@ -57,9 +67,8 @@ the `pm-` and `hr-` suites must be copy-pasted or registered manually.
 
 Story, slicing, planning and build form one chain. Each step hands the next one
 a typed artefact, and the generated skill graph (`.ai/skills.graph.json`)
-records who emits and who consumes each type. The story step is the skill
-`solutioning-facilitator`, which has no workflow of its own; the diagram names
-the workflow for every other step.
+records who emits and who consumes each type. The story step is the workflow
+`solutioning-facilitator`; the diagram names the workflow for every other step.
 
 ```mermaid
 flowchart LR

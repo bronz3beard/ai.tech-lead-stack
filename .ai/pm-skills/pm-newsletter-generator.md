@@ -3,7 +3,7 @@ name: pm-newsletter-generator
 description:
   Generate product-focused updates and highlights from recent code changes. Uses
   Conventional Commits to track feature narrative.
-cost: ~500 tokens
+cost: ~550 tokens
 modes: [read-only, mcp]
 surface: public
 phase: deploy
@@ -27,6 +27,14 @@ policies:
 > **Tech-Stack Discovery**. The agent must map "The Churn" to "The Narrative" by
 > identifying themes in the Conventional Commit history. Follow **MinimumCD** by
 > highlighting the incremental delivery of value.
+
+## Run order
+
+The whole run in short, once this skill is loaded. The command loads this skill,
+so "the acquired skill" is this one: the sections below set out its workflow.
+
+**Phase 2: Newsletter Generation**: Follow the acquired skill's workflow to
+synthesize git history into a product-focused newsletter.
 
 ## 🎯 Verification Gates (Theme Discovery)
 

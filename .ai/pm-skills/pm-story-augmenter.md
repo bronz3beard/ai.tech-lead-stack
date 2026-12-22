@@ -3,7 +3,7 @@ name: pm-story-augmenter
 description:
   Enhance user stories with technical depth and edge-case detection. Bridges the
   gap between product vision and technical feasibility.
-cost: ~1200 tokens
+cost: ~1300 tokens
 modes: [read-only, mcp]
 surface: public
 phase: specify
@@ -36,6 +36,14 @@ policies:
 > Follow **MinimumCD** by identifying the smallest verifiable logic gaps in a
 > requirement.
 
+## Run order
+
+The whole run in short, once this skill is loaded. The command loads this skill,
+so "the acquired skill" is this one: the sections below set out its workflow.
+
+**Phase 2: Story Polish**: Follow the acquired skill's workflow to enhance the
+user story with technical depth, edge cases, and technical acceptance criteria.
+
 ## 🎯 Verification Gates (Product-Logic Alignment)
 
 ### Phase 0: Tech-Stack Discovery (MANDATORY)
@@ -45,7 +53,6 @@ policies:
   - **IDE / MCP-enabled Agent:** You MUST call the MCP `get_skills` tool (which
     may be prefixed as `mcp_tls_get_skills` or `tls_get_skills` depending on
     client prefixing).
-  - **Chat UI (/chat):** You MUST call the internal `get_skill` tool.
 
 - **Action:** Identify existing modules that overlap with the story scope.
 - **Target Files:** Inspect `package.json`, `prisma/schema.prisma`, or core

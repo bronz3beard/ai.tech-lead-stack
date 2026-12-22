@@ -56,6 +56,18 @@ describe('renderSurface', () => {
     );
   });
 
+  test('a rendered Claude command holds no HTML comment', async () => {
+    const files = await render({
+      id: 'claude-code-commands',
+      domains: ['eng', 'pm', 'hr'],
+    });
+    const commented = files.filter((f) => f.content.includes('<!--'));
+    assert.deepEqual(
+      commented.map((f) => path.basename(f.to)),
+      []
+    );
+  });
+
   test('respects the recorded domains', async () => {
     const files = await render({
       id: 'claude-code-commands',

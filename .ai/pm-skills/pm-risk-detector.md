@@ -3,7 +3,7 @@ name: pm-risk-detector
 description:
   Identify technical risks and bottlenecks that could impact upcoming deadlines.
   Focuses on "Architectural Drift" and "God Object" detection.
-cost: ~500 tokens
+cost: ~550 tokens
 modes: [read-only, mcp]
 surface: public
 phase: review
@@ -28,6 +28,14 @@ policies:
 > **Tech-Stack Discovery**. The agent must identify the "Critical Path" modules
 > before flagging bottlenecks. Follow **MinimumCD** by detecting early friction
 > in small changes.
+
+## Run order
+
+The whole run in short, once this skill is loaded. The command loads this skill,
+so "the acquired skill" is this one: the sections below set out its workflow.
+
+**Phase 2: Risk Audit**: Follow the acquired skill's workflow to identify
+technical risks and bottlenecks threatening the upcoming milestone.
 
 ## 🎯 Verification Gates (Milestone Health)
 

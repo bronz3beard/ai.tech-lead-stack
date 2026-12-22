@@ -19,10 +19,7 @@ const WRITERS = ['show-it', 'show-it-deep'];
 
 for (const skill of WRITERS)
   test(`${skill} writes under .tls/output/${skill}/ only, with its ignore file`, () => {
-    for (const file of [
-      `.ai/skills/${skill}.md`,
-      `.agents/workflows/${skill}.md`,
-    ]) {
+    for (const file of [`.ai/skills/${skill}.md`]) {
       const text = read(file);
       assert.ok(!text.includes('.ai/output'), `${file} names .ai/output`);
       assert.ok(text.includes(`.tls/output/${skill}/`), `${file}: no folder`);

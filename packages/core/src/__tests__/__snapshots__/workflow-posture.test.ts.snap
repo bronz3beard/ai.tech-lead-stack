@@ -5,6 +5,7 @@ exports[`Workflow Posture read-only workflows snapshots the read-only set to a c
   "aristotle",
   "ask",
   "project-status",
+  "solutioning-facilitator",
 ]
 `;
 
@@ -19,6 +20,7 @@ exports[`Workflow Posture write-capable workflows snapshots the write-capable se
   "design-requirements-to-architecture",
   "design-system-review",
   "dev-team",
+  "dev-team-local",
   "dev-team-sub-max",
   "dev-team-sub-pro",
   "eval-harness",
@@ -49,6 +51,7 @@ exports[`Workflow Posture write-capable workflows snapshots the write-capable se
   "project-resume",
   "qa-handover",
   "reflexion-loop",
+  "reflexion-loop-local",
   "reflexion-loop-sub-max",
   "reflexion-loop-sub-pro",
   "regression-bug-fix",

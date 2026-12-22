@@ -131,7 +131,6 @@ below set out each step.
 - **Skill acquisition (NON-NEGOTIABLE):** load skills through the broker only.
   - **IDE / MCP-enabled agent:** call the MCP `get_skills` tool (may be prefixed
     `mcp_tls_get_skills` or `tls_get_skills`).
-  - **Chat UI (/chat):** call the internal `get_skill` tool.
   - Reading `.ai/skills/` or `.agents/workflows/` directly bypasses telemetry
     and is forbidden. archify's own `SKILL.md` is a third-party tool's
     instructions, not a stack skill, and is read from disk in Phase 4.

@@ -3,7 +3,7 @@ name: hr-candidate-sourcer
 description:
   Source passive candidates and enrich the pipeline with match-scored prospects.
   Bridges the gap between the JD requirement set and the live talent market.
-cost: ~800 tokens
+cost: ~750 tokens
 modes: [read-only, mcp]
 surface: public
 phase: build
@@ -28,6 +28,14 @@ policies:
 > existing candidate pool before searching. Follow **MinimumCD** by identifying
 > the smallest set of high-signal profiles that move the search forward.
 
+## Run order
+
+The whole run in short, once this skill is loaded. The command loads this skill,
+so "the acquired skill" is this one: the sections below set out its workflow.
+
+**Phase 2: Sourcing**: Follow the acquired skill's workflow to produce a
+compliance-checked, match-scored sourcing longlist of passive candidates.
+
 ## 🎯 Verification Gates (Match & Compliance)
 
 ### Phase 0: ATS Discovery (MANDATORY)
@@ -35,7 +43,6 @@ policies:
 - **Skill Usage Enforcement (NON-NEGOTIABLE):**
   - **FORBIDDEN:** Direct sourcing without requisition context is prohibited.
   - **IDE / MCP-enabled Agent:** You MUST call the MCP `get_skills` tool (which may be prefixed as `mcp_tls_get_skills` or `tls_get_skills` depending on client prefixing).
-  - **Chat UI (/chat):** You MUST call the internal `get_skill` tool.
 
 - **Action:** Identify the JD must-haves and enumerate candidates already in the
   Ashby pipeline for this requisition.

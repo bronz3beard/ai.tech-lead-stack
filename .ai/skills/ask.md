@@ -129,7 +129,6 @@ sections below set out each step.
   broker, never by reading skill files directly.
   - **IDE / MCP-enabled agent:** call the MCP `get_skills` tool (may be prefixed
     `mcp_tls_get_skills` or `tls_get_skills`).
-  - **Chat UI (/chat):** call the internal `get_skill` tool.
   - Reading `.ai/skills/` or `.agents/workflows/` via `view_file`/`grep_search`
     (including with `IsSkillFile: true`) is a boundary violation — it bypasses
     telemetry. This restriction is about **skill files only**.
