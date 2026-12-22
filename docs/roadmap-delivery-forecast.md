@@ -67,7 +67,7 @@ flowchart TD
   A --> D
   D --> S3["3 Velocity: finished items a week"]
   S3 --> S4["4 Pace from a baseline"]
-  D --> S5["5 User stories"]
+  S4 --> S5["5 User stories"]
   S5 --> S6["6 Slices"]
   S6 -- "scope of each feature" --> S7["7 Date forecast"]
   S3 -- "weekly counts" --> S7
@@ -124,7 +124,11 @@ skill asks you for the range of each feature in items of your history.
 The baseline is the first of these that applies:
 
 1. **The period before agent-assisted work.** The forecast tool does not find
-   that day itself. It comes from the `ai-impact-baseline` tool or from you.
+   that day itself. It comes from the `ai-impact-baseline` tool or from you. The
+   baseline is up to 8 weeks before that day. The current period is the latest
+   weeks, as many as the baseline has. The team changes how it works around that
+   day, so the 2 weeks after it count for neither period, when at least 5 whole
+   weeks are left after them.
 2. **Your slowest sustained period:** the 8 weeks in a row with the lowest
    typical count. This needs 16 whole weeks of history. The tool then adds:
    "Measured against the slowest period, the pace is higher than against an
@@ -141,7 +145,7 @@ and asks you to confirm it.
 flowchart TD
   H["Finished items with a done date and assignees"] --> W["Counts per whole week"]
   W --> C{"Is the day agent-assisted work began known?"}
-  C -- "yes" --> B1["Baseline: up to 8 weeks before that day"]
+  C -- "yes" --> B1["Baseline: up to 8 weeks before that day; the 2 weeks after it count for neither period"]
   C -- "no" --> B2["Baseline: the slowest 8 weeks in a row"]
   B1 --> CUR["Current period: the latest weeks, same length"]
   B2 --> CUR

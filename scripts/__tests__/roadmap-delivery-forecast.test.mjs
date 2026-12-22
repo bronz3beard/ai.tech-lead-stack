@@ -671,6 +671,45 @@ describe('roadmap-delivery-forecast: the guide', () => {
     holds(text, [`(n% to ${NO_UPPER_LIMIT})`], 'the guide on the range');
   });
 
+  it('says that the weeks right after a cutoff count for neither period', () => {
+    const run = spawnSync(
+      process.execPath,
+      [
+        `${root}scripts/delivery-forecast.mjs`,
+        ...EXAMPLE.slice(0, 4),
+        ...['--cutoff', '2026-09-21'],
+      ],
+      { cwd: root, encoding: 'utf8' }
+    );
+    const [, end] = /^Baseline \(.*\): \S+ to (\S+),/m.exec(run.stdout);
+    const [, start] = /^Current: (\S+) to/m.exec(run.stdout);
+    const days = (Date.parse(start) - Date.parse(end)) / 864e5 - 1;
+    assert.strictEqual(days, CUTOFF_GAP_WEEKS * 7, run.stdout);
+    const [, pace] = /### Diagram 2[^`]*```mermaid\n([\s\S]*?)```/.exec(
+      guide()
+    );
+    const gap = `the ${CUTOFF_GAP_WEEKS} weeks after it count for neither period`;
+    holds(pace, [gap], 'diagram 2');
+    holds(flat(guide()), [`${gap}, when at least`], 'the guide');
+  });
+
+  it('draws the steps of diagram 1 in the order they run', () => {
+    const [, chain] = /### Diagram 1[^`]*```mermaid\n([\s\S]*?)```/.exec(
+      guide()
+    );
+    const edges = [...chain.matchAll(/(\w+)(?:\["[^"]*"\])? -[^>]*-> (\w+)/g)];
+    const to = (from) => edges.filter((e) => e[1] === from).map((e) => e[2]);
+    for (const [from, next] of [
+      ['S3', 'S4'],
+      ['S4', 'S5'],
+      ['S5', 'S6'],
+      ['S6', 'S7'],
+      ['S7', 'S8'],
+    ])
+      assert.ok(to(from).includes(next), `no edge ${from} to ${next}`);
+    assert.deepStrictEqual(to('D'), ['S3'], 'step 2 leads to more than step 3');
+  });
+
   it('names a sliced feature by its slice-set title, also in --match', () => {
     const set = 'scripts/__tests__/fixtures/slice-set-valid.md';
     const [, title] = /^# Slice set: (.+)\n/.exec(read(set));
