@@ -19,7 +19,7 @@ describe('AlignmentService - Readonly & Controlled Write Compliance', () => {
     fakeClientRepo.cleanup();
   });
 
-  it('allows ONLY .ai/.mission-alignment.json creation under clientRoot upon recordAlignment', async () => {
+  it('allows ONLY .tls/mission-alignment.json and .tls/.gitignore under clientRoot upon recordAlignment', async () => {
     const alignmentService = new AlignmentService(fakeClientRepo.root);
 
     const beforeTree = snapshotTree(fakeClientRepo.root);
@@ -32,9 +32,9 @@ describe('AlignmentService - Readonly & Controlled Write Compliance', () => {
 
     const afterTree = snapshotTree(fakeClientRepo.root);
 
-    // The ONLY change allowed under clientRoot is creation of .ai/.mission-alignment.json
+    // The ONLY changes allowed under clientRoot: the record and its ignore file
     assertNoRepoWrites(beforeTree, afterTree, {
-      allow: ['.ai/.mission-alignment.json'],
+      allow: ['.tls/mission-alignment.json', '.tls/.gitignore'],
     });
 
     // Explicitly verify no files under src/ were modified or created
@@ -45,9 +45,10 @@ describe('AlignmentService - Readonly & Controlled Write Compliance', () => {
       fs.readFileSync(path.join(fakeClientRepo.root, 'src/index.ts'), 'utf-8')
     ).toBe('// Fake client source code\nexport const run = () => "client";\n');
 
-    // Verify .ai directory contains ONLY .mission-alignment.json
-    const aiEntries = fs.readdirSync(path.join(fakeClientRepo.root, '.ai'));
-    expect(aiEntries).toEqual(['.mission-alignment.json']);
+    // Verify .tls holds ONLY the record and its ignore file, and .ai nothing
+    const tlsEntries = fs.readdirSync(path.join(fakeClientRepo.root, '.tls'));
+    expect(tlsEntries.sort()).toEqual(['.gitignore', 'mission-alignment.json']);
+    expect(fs.existsSync(path.join(fakeClientRepo.root, '.ai'))).toBe(false);
   });
 
   it('verifies re-recording is idempotent and makes no other path changes', async () => {
@@ -61,9 +62,9 @@ describe('AlignmentService - Readonly & Controlled Write Compliance', () => {
     await alignmentService.recordAlignment('test-agent', 'fake-client-app');
     const secondTree = snapshotTree(fakeClientRepo.root);
 
-    // Idempotence check: only .ai/.mission-alignment.json (timestamp update) changed; no new paths
+    // Idempotence check: only .tls/mission-alignment.json (timestamp update) changed; no new paths
     assertNoRepoWrites(firstTree, secondTree, {
-      allow: ['.ai/.mission-alignment.json'],
+      allow: ['.tls/mission-alignment.json'],
     });
 
     const diffKeys = [];

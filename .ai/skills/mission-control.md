@@ -54,8 +54,8 @@ this skill's own: the sections below set out each step.
 
 ### Gate 1: Mission Alignment (The Key)
 
-- **Positive (GO):** Found `.ai/.mission-alignment.json` file with a valid
-  timestamp and agent signature.
+- **Positive (GO):** Found `.tls/mission-alignment.json` in the project with a
+  valid timestamp and agent signature.
 - **Negative (ABORT):** Missing or expired alignment token.
 - **Action:** MANDATORY call to MCP tool `verify_mission_alignment`. Block all
   `rtk` CLI tools until resolved (`rtk-run.sh` refuses `run <tool>`; `list` and

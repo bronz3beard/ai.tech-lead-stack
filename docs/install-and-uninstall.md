@@ -61,7 +61,7 @@ Neither holds a path from your machine, so there is nothing to add to your
 
 `./.ai/rtk-run list` and `./.ai/rtk-run run --help` work in any linked project.
 `./.ai/rtk-run run <tool>` first needs mission alignment: the
-`.ai/.mission-alignment.json` an agent writes when it calls
+`.tls/mission-alignment.json` an agent writes in the project when it calls
 `verify_mission_alignment`. Until then it says so and exits 1.
 
 Some entries in `rtk.tools` name a skill instead of a command (for example

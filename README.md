@@ -350,7 +350,7 @@ checks the hook rules in `.ai/hooks` and can refuse the call. When an agent
 starts a deploy or scale skill on its own, the server asks you in your editor
 first (with the agent's reason: Approve, Deny or Other). Knowledge Items (KIs)
 are stored in your home directory, in `~/.gemini/antigravity/knowledge`.
-`verify_mission_alignment` writes `.ai/.mission-alignment.json` into your
+`verify_mission_alignment` writes `.tls/mission-alignment.json` into your
 project: the one folder your editor names, else the folder the server started
 in. `get_*` and `plan_pipeline` calls are recorded as telemetry.
 `record_inquiry_outcome` writes nothing but telemetry: how an Aristotle session
@@ -379,7 +379,7 @@ flowchart LR
   mcp -.->|"agent starts a deploy or scale skill:<br/>asks you (Approve · Deny · Other)"| you
   mcp -->|"reads skills, graph, policies"| toolbox
   mcp -.->|"reads, if a client project is found"| project
-  mcp -->|"writes .mission-alignment.json"| project
+  mcp -->|"writes .tls/mission-alignment.json"| project
   mcp -->|"reads and writes KIs"| kis
   mcp -->|"prompts, get_*, plan_pipeline<br/>and record_inquiry_outcome<br/>record events"| telemetry
 

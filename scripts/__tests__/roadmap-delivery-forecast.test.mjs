@@ -404,7 +404,8 @@ describe('roadmap-delivery-forecast: stories, slices, dates and the report', () 
     fs.mkdirSync(path.join(dir, out, 'slices'), { recursive: true });
     fs.mkdirSync(path.join(dir, '.ai'));
     fs.symlinkSync(`${root}.ai/rtk-run`, path.join(dir, '.ai/rtk-run'));
-    fs.writeFileSync(path.join(dir, '.ai/.mission-alignment.json'), '{}\n');
+    fs.mkdirSync(path.join(dir, '.tls'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '.tls/mission-alignment.json'), '{}\n');
     fs.copyFileSync(
       `${root}scripts/__tests__/fixtures/forecast-example-items.csv`,
       path.join(dir, out, 'items.csv')
@@ -456,11 +457,11 @@ describe('roadmap-delivery-forecast: stories, slices, dates and the report', () 
     assert.strictEqual(refused.status, 1, 'the runner did not refuse');
     assert.match(String(refused.stdout), /verify_mission_alignment/);
 
-    // The MCP server records alignment under its own root, the toolbox clone.
+    // The MCP server records alignment in the project, not in the clone.
     const record = [
       `import { AlignmentService } from '${root}packages/core/src/lib/skills/alignment-service.ts';`,
       `import { AlignmentHandlers } from '${root}packages/core/src/mcp-server/handlers/alignment.ts';`,
-      `const handlers = new AlignmentHandlers(new AlignmentService(${JSON.stringify(toolbox)}));`,
+      `const handlers = new AlignmentHandlers(new AlignmentService(${JSON.stringify(project)}));`,
       `const answer = await handlers.handleVerifyMissionAlignment({ agent: 'a', projectName: 'p' });`,
       'process.exit(answer.isError ? 1 : 0);',
     ].join('\n');
@@ -469,6 +470,8 @@ describe('roadmap-delivery-forecast: stories, slices, dates and the report', () 
     const tsx = path.join(root, 'packages/core/node_modules/.bin/tsx');
     const recorded = spawnSync(tsx, [script], { encoding: 'utf8' });
     assert.strictEqual(recorded.status, 0, recorded.stderr);
+    assert.ok(fs.existsSync(path.join(project, '.tls/mission-alignment.json')));
+    assert.ok(!fs.existsSync(path.join(toolbox, '.ai/.mission-alignment.json')));
 
     const run = spawnSync('bash', ['-c', command], {
       cwd: project,
@@ -492,7 +495,8 @@ describe('roadmap-delivery-forecast: stories, slices, dates and the report', () 
 
   it('writes a linked project files into the project, not into the shared clone', (t) => {
     const { project, toolbox, env } = linkedProject(t);
-    fs.writeFileSync(path.join(toolbox, '.ai/.mission-alignment.json'), '{}\n');
+    fs.mkdirSync(path.join(project, '.tls'), { recursive: true });
+    fs.writeFileSync(path.join(project, '.tls/mission-alignment.json'), '{}\n');
     const scope = '.tls/output/roadmap-delivery-forecast';
     // The files the step-7 block names are in the project, not in the clone
     // that every linked project shares.

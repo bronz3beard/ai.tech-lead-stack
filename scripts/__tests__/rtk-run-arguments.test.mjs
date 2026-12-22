@@ -23,8 +23,8 @@ const HARD = [
 const project = (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-run-args-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  fs.mkdirSync(path.join(dir, '.ai'));
-  fs.writeFileSync(path.join(dir, '.ai', '.mission-alignment.json'), '{}\n');
+  fs.mkdirSync(path.join(dir, '.tls'));
+  fs.writeFileSync(path.join(dir, '.tls', 'mission-alignment.json'), '{}\n');
   fs.writeFileSync(
     path.join(dir, 'print-args.js'),
     'console.log(JSON.stringify(process.argv.slice(2)));\n'

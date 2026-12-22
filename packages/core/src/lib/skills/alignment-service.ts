@@ -1,6 +1,12 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
 
+import { ensureTlsIgnore } from '../tls-ignore';
+
+// In the project, never under `.ai`: in a linked project `.ai` is a link into
+// the toolbox clone, which every linked project shares.
+const ALIGNMENT_FILE = path.join('.tls', 'mission-alignment.json');
+
 export interface AlignmentState {
   agent: string;
   projectName: string;
@@ -35,8 +41,9 @@ export class AlignmentService {
   }
 
   /**
-   * Records a successful mission alignment for an agent.
-   * Creates a hidden file in the .ai directory as a compliance token.
+   * Records a successful mission alignment for an agent: the compliance
+   * token `.tls/mission-alignment.json` in the project, which the tool
+   * runner reads.
    */
   async recordAlignment(agent: string, projectName: string): Promise<string> {
     const state: AlignmentState = {
@@ -47,10 +54,9 @@ export class AlignmentService {
     };
 
     try {
-      const aiDir = path.join(await this.root(), '.ai');
-      const alignmentFile = path.join(aiDir, '.mission-alignment.json');
-      // Ensure .ai directory exists
-      await fs.mkdir(aiDir, { recursive: true });
+      const root = await this.root();
+      const alignmentFile = path.join(root, ALIGNMENT_FILE);
+      await ensureTlsIgnore(root);
       await fs.writeFile(
         alignmentFile,
         JSON.stringify(state, null, 2),
@@ -69,11 +75,7 @@ export class AlignmentService {
    */
   async getAlignmentState(): Promise<AlignmentState | null> {
     try {
-      const alignmentFile = path.join(
-        await this.root(),
-        '.ai',
-        '.mission-alignment.json'
-      );
+      const alignmentFile = path.join(await this.root(), ALIGNMENT_FILE);
       const data = await fs.readFile(alignmentFile, 'utf-8');
       return JSON.parse(data) as AlignmentState;
     } catch {

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-21T21:43:28.619Z",
+  "generatedAt": "2026-12-21T21:51:45.843Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -432,7 +432,7 @@
       "fetchName": "mission-control",
       "skill": "mission-control",
       "cost": "~1050 tokens",
-      "costTokens": 1026,
+      "costTokens": 1028,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Master Setup",

@@ -222,7 +222,7 @@ test('verify_mission_alignment records in the project, not in the toolbox', asyn
     fs.mkdtempSync(path.join(os.tmpdir(), 'tls-stdio-align-'))
   );
   t.after(() => fs.rmSync(project, { recursive: true, force: true }));
-  const inToolbox = path.join(repoRoot, '.ai', '.mission-alignment.json');
+  const inToolbox = path.join(repoRoot, '.tls', 'mission-alignment.json');
   const before = fs.existsSync(inToolbox) && fs.statSync(inToolbox).mtimeMs;
   const { request, initialize, pollution } = startServer(
     t,
@@ -235,8 +235,10 @@ test('verify_mission_alignment records in the project, not in the toolbox', asyn
     arguments: { agent: 'a', projectName: 'p' },
   });
   assert.notEqual(answer.isError, true, answer.content?.[0]?.text);
-  const record = path.join(project, '.ai', '.mission-alignment.json');
+  const record = path.join(project, '.tls', 'mission-alignment.json');
   assert.equal(JSON.parse(fs.readFileSync(record, 'utf8')).agent, 'a');
+  const ignore = path.join(project, '.tls', '.gitignore');
+  assert.equal(fs.readFileSync(ignore, 'utf8'), '*\n');
   const after = fs.existsSync(inToolbox) && fs.statSync(inToolbox).mtimeMs;
   assert.equal(after, before, 'the toolbox got the record');
   assert.deepEqual(pollution(), [], 'non-JSON-RPC output reached stdout');

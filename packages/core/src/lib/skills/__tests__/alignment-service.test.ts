@@ -27,10 +27,10 @@ describe('AlignmentService', () => {
     it('should successfully record mission alignment', async () => {
       const agent = 'test-agent';
       const projectName = 'test-project';
-      const expectedAiDir = path.join(mockProjectRoot, '.ai');
+      const expectedTlsDir = path.join(mockProjectRoot, '.tls');
       const expectedAlignmentFile = path.join(
-        expectedAiDir,
-        '.mission-alignment.json'
+        expectedTlsDir,
+        'mission-alignment.json'
       );
 
       const expectedState: AlignmentState = {
@@ -42,7 +42,14 @@ describe('AlignmentService', () => {
 
       const result = await alignmentService.recordAlignment(agent, projectName);
 
-      expect(fs.mkdir).toHaveBeenCalledWith(expectedAiDir, { recursive: true });
+      expect(fs.mkdir).toHaveBeenCalledWith(expectedTlsDir, {
+        recursive: true,
+      });
+      expect(fs.writeFile).toHaveBeenCalledWith(
+        path.join(expectedTlsDir, '.gitignore'),
+        '*\n',
+        { flag: 'wx' }
+      );
       expect(fs.writeFile).toHaveBeenCalledWith(
         expectedAlignmentFile,
         JSON.stringify(expectedState, null, 2),
@@ -67,7 +74,7 @@ describe('AlignmentService', () => {
     it('finds the project at call time, and writes nothing when it is not known', async () => {
       const found = new AlignmentService(async () => '/the/project');
       await found.recordAlignment('agent', 'project');
-      expect(fs.mkdir).toHaveBeenCalledWith(path.join('/the/project', '.ai'), {
+      expect(fs.mkdir).toHaveBeenCalledWith(path.join('/the/project', '.tls'), {
         recursive: true,
       });
       jest.clearAllMocks();
@@ -106,8 +113,8 @@ describe('AlignmentService', () => {
 
       const expectedAlignmentFile = path.join(
         mockProjectRoot,
-        '.ai',
-        '.mission-alignment.json'
+        '.tls',
+        'mission-alignment.json'
       );
       expect(fs.readFile).toHaveBeenCalledWith(expectedAlignmentFile, 'utf-8');
       expect(result).toEqual(expectedState);
