@@ -112,7 +112,7 @@ const COLUMNS_MEANING =
 const THREE_RATES_MEANING =
   'Earliest is the least work at the high rate, likely the middle of the range at the typical rate, latest the most work at the low rate.';
 // Of the working days of matched items: the median and this percentile, by
-// nearest rank, so the slow end is the days of one matched item.
+// nearest rank, so the slow end is the days of one matched item, rounded up.
 const SLOW_END = 0.85;
 const SLOW_END_MEANING = `Typical is the median of those working days; slow end is the ${nth(SLOW_END)} percentile: at least ${Math.round(SLOW_END * 100)} of every 100 matched items took that long or less.`;
 export const NO_PACE =
@@ -421,7 +421,11 @@ function matchLines({ matches, items }) {
       [...days].sort((a, b) => a - b),
       SLOW_END
     );
-    return `${head}. Working days from start to done: typical ${percentile(days, 0.5)}, slow end ${Number(slow.toFixed(2))} (${days.length} items with a start date).`;
+    // Rounded up to 2 decimals, so no item at or under the slow end is lost.
+    // The 1e-9 keeps an exact value such as 0.07 (7.000000000000001 when
+    // multiplied) from rising a step.
+    const up = Math.ceil(slow * 100 - 1e-9) / 100;
+    return `${head}. Working days from start to done: typical ${percentile(days, 0.5)}, slow end ${up} (${days.length} items with a start date).`;
   });
   const timed = lines.some((line) => line.includes('slow end'));
   return [

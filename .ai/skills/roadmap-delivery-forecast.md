@@ -382,8 +382,8 @@ and size, and report how long they took.
 - The tool checks that every id is a finished item. It prints how many items
   matched and their dates. From 9 items on it also prints their working days
   from start to done: typical (the median) and slow end (the 85th percentile,
-  the days of one matched item: at least 85 of every 100 matched items took that
-  long or less). Under 9 it prints "too few to rely on".
+  the days of one matched item rounded up: at least 85 of every 100 matched
+  items took that long or less). Under 9 it prints "too few to rely on".
 - It adds: "Which past items are similar is a judgment of the person or agent
   who chose them."
 - Matched items are a reference beside the forecast. The tool does not turn them

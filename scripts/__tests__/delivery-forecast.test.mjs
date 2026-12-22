@@ -696,6 +696,22 @@ describe('command line: a hand-over file of finished items', () => {
     assert.ok(stdout.split('\n').includes(meaning), stdout);
   });
 
+  it('rounds the slow end up, so the rounding loses no item', () => {
+    // Ten matched items of 1 to 8, 20.5 and 23 hours: the 9th is 0.8542 days,
+    // which two decimals round down to 0.85, under that item.
+    const hours = [1, 2, 3, 4, 5, 6, 7, 8, 20.5, 23];
+    const ten = rows.slice(1, 11).map((row, k) => {
+      const done = Date.parse(row.split(',')[3]);
+      return `${row},${new Date(done - hours[k] * 36e5).toISOString()}`;
+    });
+    const timed = file('hours.csv', [`${header},started`, ...ten].join('\n'));
+    const ids = ten.map((row) => row.split(',')[0]).join(',');
+    const { stdout } = run([
+      ...['--items', timed, '--as-of', '2026-11-16', '--match', `a:${ids}`],
+    ]);
+    assert.match(stdout, /slow end 0\.86 \(/, stdout);
+  });
+
   it('counts the as-of day as the last day of the history', () => {
     const source = (name, asOf) =>
       run(['--items', name, '--as-of', asOf]).stdout.split('\n')[2];
