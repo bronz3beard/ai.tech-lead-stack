@@ -424,7 +424,7 @@ describe('engine v2', () => {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       intentPhase: 'plan',
-      projectName: 'gilly',
+      projectName: 'my-project',
     };
     await runReflexion(
       runner,
@@ -435,7 +435,7 @@ describe('engine v2', () => {
     const saved = mockStore.save.mock.calls.map(([s]: [ReflexionStateV2]) => s);
     expect(saved.length).toBeGreaterThan(0);
     for (const s of saved) {
-      expect(s.projectName).toBe('gilly');
+      expect(s.projectName).toBe('my-project');
       expect(s.intentPhase).toBe('plan');
     }
   });

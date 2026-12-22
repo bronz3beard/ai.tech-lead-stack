@@ -1,7 +1,7 @@
 ---
 name: planning-expert
 description: >
-  The complete Planning Expert Zenith. Orchestrates deep pattern discovery,
+  The complete planning-expert skill. Orchestrates deep pattern discovery,
   vertical slicing, and safe incremental delivery. Now PR-batch aware — it
   ingests vertical slices handed off from `vertical-slice-decomposer` (the
   `/plan` target) as well as freeform slices a developer writes by hand, aims
@@ -48,7 +48,7 @@ policies:
   - chain-contract
 ---
 
-# Planning Expert (The Sovereign Zenith)
+# Planning Expert
 
 ## Runtime modes
 

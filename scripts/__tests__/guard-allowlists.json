@@ -20,9 +20,6 @@
     ".ai/control-ladder.json": {
       "bronz3beard": "permanent: frozen record, rule C6; retiring and re-proposing a rung is the owner's decision"
     },
-    ".ai/skills/design-system-review.md": {
-      "gilly": "until SC-6: outside names leave the toolbox"
-    },
     ".ai/skills/dev-team-orchestrator.md": {
       "bronz3beard": "until SC-7a-1: friction reports go to the user's repo"
     },
@@ -31,9 +28,6 @@
     },
     ".ai/skills/handover-resume.md": {
       "bronz3beard": "until SC-7a-2: no links into the maintainer's repo"
-    },
-    ".ai/skills/pr-automator.md": {
-      "gilly": "until SC-6: outside names leave the toolbox"
     },
     ".ai/skills/project-status.md": {
       "bronz3beard": "until SC-7a-2: no links into the maintainer's repo"
@@ -52,9 +46,6 @@
     },
     ".github/workflows/reflexion-issue-runner.yml": {
       "bronz3beard": "until SC-7d: the default becomes the repository owner"
-    },
-    ".vscode/settings.json": {
-      "gilly": "until SC-6: outside names leave the toolbox"
     },
     "CONTRIBUTING.md": {
       "bronz3beard": "until split S17: the repo is renamed"
@@ -131,12 +122,6 @@
     "packages/core/src/install/rtk-run.mjs": {
       "bronz3beard": "until SC-7a-2: no links into the maintainer's repo"
     },
-    "packages/core/src/lib/ai/reflexion/__tests__/engine.test.ts": {
-      "gilly": "until SC-6: outside names leave the toolbox"
-    },
-    "packages/core/src/lib/ai/reflexion/__tests__/mcp-tools.test.ts": {
-      "gilly": "until SC-6: outside names leave the toolbox"
-    },
     "packages/core/src/lib/control-ladder/__tests__/ladder-change.test.ts": {
       "bronz3beard": "permanent: validates the frozen control-ladder record"
     },
@@ -162,10 +147,6 @@
     },
     "scripts/check-agent-setup.mjs": {
       "bronz3beard": "until split S17: maintainer file keeps the repo slug"
-    },
-    "scripts/export-tokens.ts": {
-      "gilly": "until SC-6: outside names leave the toolbox",
-      "/Users/": "until SC-6: outside names leave the toolbox"
     }
   },
   "docs-terms": {

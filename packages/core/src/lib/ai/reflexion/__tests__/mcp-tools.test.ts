@@ -32,7 +32,7 @@ jest.mock('../state-store', () => {
         params: { maxRevisions: 3, maxStructuralRepairs: 1, passThreshold: 8 },
         runId: 'mcp-run',
         // Saved by reflexion_loop when the run started.
-        projectName: 'gilly',
+        projectName: 'my-project',
       }),
       save: jest.fn().mockResolvedValue(undefined),
     })),
@@ -115,13 +115,13 @@ describe('MCP Handlers Extension', () => {
 
     await handlers.handleReflexionLoop({
       brief: 'test brief',
-      projectName: 'gilly',
+      projectName: 'my-project',
     });
 
     const store = (FileStateStore as unknown as jest.Mock).mock.results[0]
       .value;
     expect(store.save).toHaveBeenCalledWith(
-      expect.objectContaining({ projectName: 'gilly' })
+      expect.objectContaining({ projectName: 'my-project' })
     );
   });
 
@@ -147,7 +147,7 @@ describe('MCP Handlers Extension', () => {
       expect.objectContaining({
         params: expect.objectContaining({
           loopRunId: 'mcp-run',
-          projectName: 'gilly',
+          projectName: 'my-project',
         }),
       })
     );

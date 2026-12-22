@@ -439,8 +439,8 @@ If the user instructed not to collect evidence:
    - **Branch / commit type:** `feat:` / `feature/` $\rightarrow$ `enhancement`;
      `fix:` / `bug/` $\rightarrow$ `bug`.
    - **Touched paths:** `tests/`, `*.spec.*` $\rightarrow$ `tests`; `app/`,
-     `components/` $\rightarrow$ UI label (e.g. `gilly-ui` or generic UI);
-     `api/`, `actions/` $\rightarrow$ `api-integration`.
+     `components/` $\rightarrow$ UI label (e.g. `ui`); `api/`, `actions/`
+     $\rightarrow$ `api-integration`.
    - **Refactoring:** `refactor:` $\rightarrow$ `refactor`.
    - **Diff size:** Check line changes for `size S`, `size M`, `size L`.
 3. Intersect inferred labels with available repository labels to ensure only
