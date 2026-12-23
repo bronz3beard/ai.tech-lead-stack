@@ -16,7 +16,27 @@ const routes = fs
   .readdirSync(APP, { recursive: true, encoding: 'utf8' })
   .filter((file) => /(^|\/)(page\.tsx|route\.ts)$/.test(file))
   .filter((file) => !file.startsWith('(lab)/'))
-  .map((file) => ({ file, url: `/${path.dirname(file)}`.replace(/^\/\.$/, '/') }));
+  .map((file) => ({
+    file,
+    url: `/${path.dirname(file)}`.replace(/^\/\.$/, '/'),
+  }));
+
+/**
+ * The code behind a route. A thin route file only re-exports from `@/legacy/`,
+ * so the file it names is read too.
+ */
+const codeOf = (file: string) => {
+  const code = fs.readFileSync(path.join(APP, file), 'utf8');
+  const target = code.match(/from '@\/(legacy\/[\w-]+)'/)?.[1];
+  const ext = path.extname(file);
+  return target
+    ? code + fs.readFileSync(path.join(APP, '..', target + ext), 'utf8')
+    : code;
+};
+
+/** Imports that mean a page reads the database or the session. */
+const READS_DATA =
+  /(from\s+|import\(\s*)['"]((@\/|(\.\.\/)+)(lib\/(db|access|auth|request-caller|metrics(\/[^'"]+)?)|legacy\/[^'"]+)|@zenithfoundry\/tech-lead-stack\/db)['"]/;
 
 const isLab = (url: string) => LAB_PATHS.some((pattern) => pattern.test(url));
 const pages = routes.filter((r) => r.file.endsWith('page.tsx'));
@@ -43,7 +63,7 @@ describe('every route says who may open it', () => {
   it('lists every API that checks its own caller, and each one does', () => {
     const wrong = apis.filter(({ file, url }) => {
       if (isLab(url)) return false;
-      const code = fs.readFileSync(path.join(APP, file), 'utf8');
+      const code = codeOf(file);
       if (isUnder(url, '/api/v1')) return !/\bresolveCaller\(/.test(code);
       return (
         !SELF_AUTH_APIS.includes(url) ||
@@ -51,6 +71,35 @@ describe('every route says who may open it', () => {
       );
     });
     expect(wrong).toEqual([]);
+  });
+
+  // Otherwise `next build` renders the page, and so queries the database. Next
+  // ignores a re-exported `dynamic`, so the literal must be in the page file.
+  it('declares every page that reads data as dynamic', () => {
+    const readers = pages
+      .map((page) => ({
+        ...page,
+        code: fs.readFileSync(path.join(APP, page.file), 'utf8'),
+      }))
+      .filter(({ code }) => READS_DATA.test(code));
+    expect(readers.map((r) => r.url)).toEqual(
+      expect.arrayContaining(['/', '/me', '/settings'])
+    );
+    const missing = readers.filter(
+      ({ code }) => !/^export const dynamic = 'force-dynamic';$/m.test(code)
+    );
+    expect(missing.map((r) => r.url)).toEqual([]);
+  });
+
+  it.each([
+    `from "@/lib/db"`,
+    `await import('@/lib/auth')`,
+    `from '../../lib/access'`,
+    `from '@/lib/metrics'`,
+    `from '@/legacy/home-page'`,
+    `from '@zenithfoundry/tech-lead-stack/db'`,
+  ])('counts %s as reading data', (code) => {
+    expect(READS_DATA.test(code)).toBe(true);
   });
 
   it('names no API that is gone', () => {

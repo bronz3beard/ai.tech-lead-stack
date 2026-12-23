@@ -11,7 +11,7 @@ copy-paste IDE prompt; only the IDE/MCP surface edits code.
 | :------------ | :----------------------------------------------------- |
 | `/signin`     | Sign in (GitHub, or email and password)                |
 | `/register`   | Email sign-up for PM, designer or QA                   |
-| `/dashboard`  | Usage, spend and agentic health metrics                |
+| `/me`         | Usage, spend and agentic health metrics                |
 | `/onboarding` | Onboarding interface for new devs                      |
 | `/settings`   | API keys, agent tokens and Agent routing configuration |
 
@@ -104,10 +104,12 @@ serverless host such as Vercel. Whichever you pick:
    ```
 
    On Vercel, a production build does this itself: the dashboard's `build`
-   script first runs `scripts/migrate-on-deploy.mjs`, which applies pending
-   migrations when `VERCEL_ENV` is `production` and fails the build if they
-   fail, so Vercel keeps serving the last good deploy. Preview builds never
-   migrate, so an unmerged branch cannot change the production database.
+   script first runs
+   [`scripts/migrate-on-deploy.mjs`](../scripts/migrate-on-deploy.mjs), which
+   applies pending migrations when `VERCEL_ENV` is `production` and fails the
+   build if they fail, so Vercel keeps serving the last good deploy. Preview
+   builds never migrate, so an unmerged branch cannot change the production
+   database.
 
 4. **Build and start:**
 
@@ -224,8 +226,8 @@ turns that into `invokedBy`:
 
 `unverified` is never counted as `user`. It comes from editors that do not show
 MCP prompts as slash commands, so their `/tls:` command is a file that asks the
-agent to call `get_skills`. When runs in view are `unverified`, `/dashboard`
-shows a note naming these editors and why (see
+agent to call `get_skills`. When runs in view are `unverified`, `/me` shows a
+note naming these editors and why (see
 [Reading the usage dashboard](#reading-the-usage-dashboard)).
 
 The MCP server serves every editor-eligible skill as a prompt. A prompt returns
@@ -288,9 +290,9 @@ they still arrive as its own user and token, and `apiTokenId` finds them.
 
 ### Reading the usage dashboard
 
-`/dashboard` (signed in) and the public home page count every event in view, in
-the database; no card is computed from a sample of loaded rows. Each card states
-its period, "All time" or the dates you picked; the activity timeline covers the
+`/me` (signed in) and the public home page count every event in view, in the
+database; no card is computed from a sample of loaded rows. Each card states its
+period, "All time" or the dates you picked; the activity timeline covers the
 last 90 days unless you pick dates.
 
 **Only rows the server stamped count.** The server sets `origin` (`web` or
@@ -333,13 +335,13 @@ divides by those calls: a skill load stores the skill file's size, which is not
 a token count.
 
 **Filters.** A bar above the cards narrows the tiles, charts, tables and spend
-on `/dashboard`, and the totals on the home page. Each filter is a URL
-parameter, so a filtered view can be shared and reloaded; an invalid value is
-ignored and the other filters still apply. Agentic Health is not filtered, but
-it follows the picked dates (or timeframe) and project like every other card.
-Its rates read only the rows the reflexion engine wrote, and its runs table
-shows only the runs started in the picked project (runs from before the project
-was recorded show only under All Projects).
+on `/me`, and the totals on the home page. Each filter is a URL parameter, so a
+filtered view can be shared and reloaded; an invalid value is ignored and the
+other filters still apply. Agentic Health is not filtered, but it follows the
+picked dates (or timeframe) and project like every other card. Its rates read
+only the rows the reflexion engine wrote, and its runs table shows only the runs
+started in the picked project (runs from before the project was recorded show
+only under All Projects).
 
 | Filter     | Parameter   | Values                                                           | Column      |
 | ---------- | ----------- | ---------------------------------------------------------------- | ----------- |
@@ -351,24 +353,27 @@ was recorded show only under All Projects).
 
 **Who started it.** The "Started by a Person" tile is the share of skill loads a
 person started (picked the slash command, or used this web app) ÷ (person +
-agent), from `invokedBy`, in `apps/dashboard/src/lib/started-by.ts`. Unverified
-starts never count as a person's, and rows with no record of who started them
-(web rows from before 2026-12-17) are left out; the caption counts both.
+agent), from `invokedBy`, in
+[`apps/dashboard/src/legacy/lib/started-by.ts`](../apps/dashboard/src/legacy/lib/started-by.ts).
+Unverified starts never count as a person's, and rows with no record of who
+started them (web rows from before 2026-12-17) are left out; the caption counts
+both.
 
-**Who ran it.** One rule, in `apps/dashboard/src/lib/actor.ts`, classifies every
-row for the "Run by" filter: `HUMAN` is a person, `AGENT` an agent, anything
-else "not recorded". Every web row is `HUMAN`, every agent-token row `AGENT`
-(the agent does the work even when you started it), so "Run by" is the same
-split as "Came from"; "Started by" is the one that says whether you or the agent
-started it.
+**Who ran it.** One rule, in
+[`apps/dashboard/src/legacy/lib/actor.ts`](../apps/dashboard/src/legacy/lib/actor.ts),
+classifies every row for the "Run by" filter: `HUMAN` is a person, `AGENT` an
+agent, anything else "not recorded". Every web row is `HUMAN`, every agent-token
+row `AGENT` (the agent does the work even when you started it), so "Run by" is
+the same split as "Came from"; "Started by" is the one that says whether you or
+the agent started it.
 
 **Events outside your projects.** Every view counts only events in a project. An
 event with no project named none (the Aristotle page, which has no project by
 design as it serves any subject; a chat with no project picked) or named a
 project its user cannot access, which the server keeps in `claimedProjectName`.
-Below the filters, `/dashboard` says how many such events are in view and what
-they cost, with a link to `?outside=1`. That view shows only those events in
-every card, plus a table grouped by claimed project, origin and domain.
+Below the filters, `/me` says how many such events are in view and what they
+cost, with a link to `?outside=1`. That view shows only those events in every
+card, plus a table grouped by claimed project, origin and domain.
 
 **Unverified runs.** When runs in view are `unverified`, a note names the
 editors that cannot prove you picked the command (the `unverified or agent` rows
@@ -425,7 +430,8 @@ page uses each user's own preferred model and the API key they saved in
 
 ### Page setting
 
-Optional, and read by the web app's server. `.env.example` explains it in full.
+Optional, and read by the web app's server. [`.env.example`](../.env.example)
+explains it in full.
 
 | Setting                | What it does                                                                                                                              |
 | :--------------------- | :---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -450,10 +456,10 @@ After a reply, the user can mark the session **I worked it out**, **I needed the
 answer** or **Not solved**. The sidebar's "Skill health" panel turns those
 verdicts and the rule checks into rates, and counts sessions on a cloud and on a
 local model. Admins see every user's sessions; everyone else sees their own.
-Admins also get an **Aristotle** panel on `/dashboard`: the same rates split by
-web page or editor and by cloud or local model, how often editors loaded the
-skill, how many replies the page rewrote before sending, the rules broken most
-often, and how often the audit below agrees with the users.
+Admins also get an **Aristotle** panel on `/me`: the same rates split by web
+page or editor and by cloud or local model, how often editors loaded the skill,
+how many replies the page rewrote before sending, the rules broken most often,
+and how often the audit below agrees with the users.
 
 The verdict is the user's own report of how the session went. Treat it as a
 measure of satisfaction: studies of AI tutors find that what people say they
@@ -462,29 +468,31 @@ learned does not track what a test shows they learned.
 A reply is stored even if the browser is closed while it is being written; it is
 there when the session is reopened.
 
-The rule check (`packages/core/src/lib/aristotle/turn-analysis.ts`) is plain
-code, not a model call. It flags a reply that asks more than three questions,
-lists more than seven references or one without a type tag, writes a link that
-neither the user nor a search supplied, has a code block of 40 lines or more,
-leaves a heading empty, answers "just tell me" with more questions, or asks
-questions only for a fifth turn in a row. A numbered or bulleted item counts as
-one question however many question marks it holds, because the skill's own
-template gives a clarifying turn up to three numbered questions. A reference is
-never a question, even when its title ends in a question mark, and neither is
+The rule check
+([`packages/core/src/lib/aristotle/turn-analysis.ts`](../packages/core/src/lib/aristotle/turn-analysis.ts))
+is plain code, not a model call. It flags a reply that asks more than three
+questions, lists more than seven references or one without a type tag, writes a
+link that neither the user nor a search supplied, has a code block of 40 lines
+or more, leaves a heading empty, answers "just tell me" with more questions, or
+asks questions only for a fifth turn in a row. A numbered or bulleted item
+counts as one question however many question marks it holds, because the skill's
+own template gives a clarifying turn up to three numbered questions. A reference
+is never a question, even when its title ends in a question mark, and neither is
 anything inside a code block. A reply counts as "questions only" when it asks
 more than it states: a short answer that ends in one question, such as a
 definition or "yes, that is right", is an answer.
 
 The counter is tested against replies that real models wrote
-(`packages/core/src/lib/aristotle/__tests__/fixtures/real-replies.json`), each
-with its questions counted by reading it, not by running the counter. When you
-see the counter get a reply wrong, add that reply and its count there before
+([`packages/core/src/lib/aristotle/__tests__/fixtures/real-replies.json`](../packages/core/src/lib/aristotle/__tests__/fixtures/real-replies.json)),
+each with its questions counted by reading it, not by running the counter. When
+you see the counter get a reply wrong, add that reply and its count there before
 changing the rule.
 
 ### Holding replies to the rules
 
 Telling a model a rule does not guarantee it. So the page checks every reply
-before the user sees it (`packages/core/src/lib/aristotle/enforce.ts`):
+before the user sees it
+([`packages/core/src/lib/aristotle/enforce.ts`](../packages/core/src/lib/aristotle/enforce.ts)):
 
 1. The model writes the reply in full and the rule check runs on it.
 2. If it breaks a rule, the model is told which and asked once to write it

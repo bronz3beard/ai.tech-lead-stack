@@ -27,7 +27,7 @@ describe('proxy on the site’s own paths', () => {
     process.env = env;
   });
 
-  it.each(['/me', '/settings', '/dashboard', '/settings/tokens'])(
+  it.each(['/me', '/settings', '/settings/tokens'])(
     'sends a signed-out visitor on %s to sign in',
     async (path) => {
       const url = new URL(getRedirectUrl(await run(path)) ?? '');
@@ -35,6 +35,11 @@ describe('proxy on the site’s own paths', () => {
       expect(url.searchParams.get('callbackUrl')).toBe(path);
     }
   );
+
+  it('sends /dashboard to /me and keeps the filters', async () => {
+    const url = getRedirectUrl(await run('/dashboard?project=alpha&view=me'));
+    expect(url).toBe(`${ORIGIN}/me?project=alpha&view=me`);
+  });
 
   // /metrics starts with "/me": a prefix check without the segment boundary
   // would ask for sign-in here.

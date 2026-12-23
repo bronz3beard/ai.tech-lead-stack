@@ -626,7 +626,7 @@ flowchart LR
   ingest["Events API<br/>api/events"]
   telemetry["Telemetry service<br/>telemetry-service.ts"]
   db[("Postgres")]
-  metrics["Metrics dashboard<br/>dashboard/page.tsx"]
+  metrics["Metrics dashboard<br/>/me"]
 
   webchat -->|"records events"| telemetry
   webreflex -->|"records events"| telemetry
@@ -638,8 +638,8 @@ flowchart LR
 
   click telemetry "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/packages/core/src/lib/telemetry-service.ts"
   click client "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/packages/core/src/mcp-server/event-client.ts"
-  click ingest "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/apps/dashboard/src/app/api/events/route.ts"
-  click metrics "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/apps/dashboard/src/app/dashboard/page.tsx"
+  click ingest "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/apps/dashboard/src/legacy/events-route.ts"
+  click metrics "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/apps/dashboard/src/legacy/dashboard-page.tsx"
 
   classDef app fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
   classDef coreNode fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d

@@ -5,6 +5,8 @@ import { redirect } from 'next/navigation';
 import { getSettingsProjects } from './actions';
 import { listApiTokens } from './api-token-actions';
 
+export const dynamic = 'force-dynamic';
+
 export default async function SettingsPage() {
   const session = await getServerSession(authOptions);
 

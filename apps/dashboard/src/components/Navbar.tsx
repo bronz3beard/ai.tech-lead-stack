@@ -2,6 +2,7 @@
 
 import { cn } from '@/lib/utils';
 import {
+  FlaskConical,
   Globe,
   LayoutDashboard,
   LogIn,
@@ -17,43 +18,26 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 
-import {
-  NavigationMenu,
-  NavigationMenuContent,
-  NavigationMenuItem,
-  NavigationMenuLink,
-  NavigationMenuList,
-  NavigationMenuTrigger,
-} from '@/components/ui/navigation-menu';
-
-export type NavItem = {
+type NavItem = {
   name: string;
   href: string;
-  icon?: React.ElementType;
-  description?: string;
-  protected?: boolean;
+  icon: React.ElementType;
+  signedIn?: boolean;
 };
 
-export type NavGroup = {
-  title: string;
-  items: NavItem[];
-};
-
-const navigationGroups: NavGroup[] = [
-  {
-    title: 'Platform',
-    items: [
-      { name: 'Global Dashboard', href: '/', icon: Globe, description: 'View the global system overview.' },
-      { name: 'How it Works', href: '/onboarding', icon: Sparkles, description: 'Learn about the platform features.' },
-    ],
-  },
-  {
-    title: 'Workspace',
-    items: [
-      { name: 'User Dashboard', href: '/dashboard', icon: LayoutDashboard, protected: true, description: 'Your personal workspace and metrics.' },
-    ],
-  },
+const NAV_ITEMS: NavItem[] = [
+  { name: 'Global', href: '/', icon: Globe },
+  { name: 'Mine', href: '/me', icon: LayoutDashboard, signedIn: true },
+  { name: 'How it Works', href: '/onboarding', icon: Sparkles },
+  { name: 'Settings', href: '/settings', icon: Settings, signedIn: true },
 ];
+
+const LAB_ITEM: NavItem = {
+  name: 'Lab',
+  href: '/lab',
+  icon: FlaskConical,
+  signedIn: true,
+};
 
 function avatarFallbackLetter(name?: string | null, email?: string | null) {
   const c = name?.trim()?.[0] ?? email?.trim()?.[0];
@@ -83,7 +67,7 @@ function DesktopUserMenu({
   return (
     <div className="flex items-center space-x-4">
       <div className="flex items-center space-x-3 mr-2">
-        <span className="text-sm font-medium text-foreground hidden md:inline">
+        <span className="text-sm font-medium text-foreground hidden lg:inline">
           {session?.user?.name}
         </span>
         {session?.user?.image ? (
@@ -106,13 +90,6 @@ function DesktopUserMenu({
           </div>
         )}
       </div>
-      <Link
-        href="/settings"
-        className="text-muted-foreground hover:text-foreground p-2 rounded-md"
-        title="Settings"
-      >
-        <Settings className="w-5 h-5" />
-      </Link>
       <button
         onClick={() => signOut({ callbackUrl: '/' })}
         className="text-muted-foreground hover:text-foreground p-2 rounded-md"
@@ -197,7 +174,8 @@ function MobileUserMenu({
   );
 }
 
-export function Navbar() {
+/** The layout passes `labEnabled`: this runs in the browser, which has no `LAB`. */
+export function Navbar({ labEnabled }: { labEnabled: boolean }) {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { data: session, status } = useSession();
@@ -209,12 +187,9 @@ export function Navbar() {
     return null;
   }
 
-  const filteredGroups = navigationGroups
-    .map((group) => ({
-      ...group,
-      items: group.items.filter((item) => !item.protected || isAuthenticated),
-    }))
-    .filter((group) => group.items.length > 0);
+  const items = [...NAV_ITEMS, ...(labEnabled ? [LAB_ITEM] : [])].filter(
+    (item) => !item.signedIn || isAuthenticated
+  );
 
   return (
     <nav className="bg-card border-b border-border">
@@ -226,58 +201,41 @@ export function Navbar() {
                 <span className="text-blue-500">Inter</span>link
               </Link>
             </div>
-            <div className="hidden sm:ml-6 sm:flex sm:items-center">
-              <NavigationMenu>
-                <NavigationMenuList>
-                  {filteredGroups.map((group) => (
-                    <NavigationMenuItem key={group.title}>
-                      <NavigationMenuTrigger className="bg-transparent hover:bg-muted/50 data-[state=open]:bg-muted/50">
-                        {group.title}
-                      </NavigationMenuTrigger>
-                      <NavigationMenuContent>
-                        <ul className="grid w-[400px] gap-3 p-4 md:w-[500px] md:grid-cols-2 lg:w-[600px]">
-                          {group.items.map((item) => (
-                            <li key={item.name}>
-                              <NavigationMenuLink
-                                render={
-                                  <Link
-                                    href={item.href}
-                                    className={cn(
-                                      'block select-none space-y-1 rounded-md p-3 leading-none no-underline outline-none transition-colors hover:bg-muted focus:bg-muted',
-                                      activeLink(item.href) && 'bg-muted'
-                                    )}
-                                  />
-                                }
-                              >
-                                <div className="flex items-center text-sm font-medium leading-none">
-                                  {item.icon && <item.icon className="mr-2 h-4 w-4" />}
-                                  {item.name}
-                                </div>
-                                {item.description && (
-                                  <p className="line-clamp-2 text-sm leading-snug text-muted-foreground mt-2">
-                                    {item.description}
-                                  </p>
-                                )}
-                              </NavigationMenuLink>
-                            </li>
-                          ))}
-                        </ul>
-                      </NavigationMenuContent>
-                    </NavigationMenuItem>
-                  ))}
-                </NavigationMenuList>
-              </NavigationMenu>
+            <div className="hidden md:ml-6 md:flex md:items-center">
+              <ul aria-label="Pages" className="flex items-center gap-1">
+                {items.map((item) => (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      aria-current={activeLink(item.href) ? 'page' : undefined}
+                      className={cn(
+                        'flex items-center whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-muted/50 hover:text-foreground',
+                        activeLink(item.href)
+                          ? 'bg-muted/50 text-foreground'
+                          : 'text-muted-foreground'
+                      )}
+                    >
+                      <item.icon
+                        className="mr-2 hidden h-4 w-4 lg:block"
+                        aria-hidden="true"
+                      />
+                      {item.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
-          <div className="hidden sm:ml-6 sm:flex sm:items-center space-x-4">
+          <div className="hidden md:ml-6 md:flex md:items-center space-x-4">
             <DesktopUserMenu
               session={session}
               isAuthenticated={isAuthenticated}
             />
           </div>
-          <div className="-mr-2 flex items-center sm:hidden">
+          <div className="-mr-2 flex items-center md:hidden">
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              aria-expanded={mobileMenuOpen}
               className="inline-flex items-center justify-center p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-card-foreground/10 focus:outline-none"
             >
               <span className="sr-only">Open main menu</span>
@@ -293,32 +251,26 @@ export function Navbar() {
 
       {/* Mobile menu */}
       {mobileMenuOpen && (
-        <div className="sm:hidden bg-card border-b border-border animate-in slide-in-from-top duration-200">
+        <div className="md:hidden bg-card border-b border-border animate-in slide-in-from-top duration-200">
           <div className="pt-2 pb-3 space-y-1">
-            {filteredGroups.map((group) => (
-              <div key={group.title} className="mb-4 last:mb-0">
-                <div className="px-4 py-2 text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-                  {group.title}
+            {items.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setMobileMenuOpen(false)}
+                aria-current={activeLink(item.href) ? 'page' : undefined}
+                className={cn(
+                  'block pl-3 pr-4 py-2 border-l-4 text-base font-medium',
+                  activeLink(item.href)
+                    ? 'bg-blue-500/10 border-blue-500 text-foreground'
+                    : 'border-transparent text-muted-foreground hover:bg-muted/10 hover:border-muted hover:text-foreground'
+                )}
+              >
+                <div className="flex items-center">
+                  <item.icon className="w-5 h-5 mr-3" aria-hidden="true" />
+                  {item.name}
                 </div>
-                {group.items.map((item) => (
-                  <Link
-                    key={item.name}
-                    href={item.href}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={cn(
-                      'block pl-3 pr-4 py-2 border-l-4 text-base font-medium',
-                      activeLink(item.href)
-                        ? 'bg-blue-500/10 border-blue-500 text-foreground'
-                        : 'border-transparent text-muted-foreground hover:bg-muted/10 hover:border-muted hover:text-foreground'
-                    )}
-                  >
-                    <div className="flex items-center">
-                      {item.icon && <item.icon className="w-5 h-5 mr-3" />}
-                      {item.name}
-                    </div>
-                  </Link>
-                ))}
-              </div>
+              </Link>
             ))}
           </div>
           <div className="pt-4 pb-3 border-t border-border">

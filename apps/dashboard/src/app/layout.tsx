@@ -10,6 +10,7 @@ import "./globals.css";
 import { Navbar } from "@/components/Navbar";
 import { Providers } from "@/components/Providers";
 import { ToastProvider } from "@/components/providers/toast-provider";
+import { labEnabled } from "@/lab-flag";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -38,7 +39,7 @@ export default function RootLayout({
     >
       <body className="h-dvh flex flex-col overflow-hidden">
         <Providers>
-          <Navbar />
+          <Navbar labEnabled={labEnabled()} />
           <main className="flex-1 min-h-0 relative overflow-y-auto">
             {children}
           </main>

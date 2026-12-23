@@ -5,11 +5,7 @@
  */
 
 /** Pages the proxy sends signed-out visitors away from. */
-export const SIGNED_IN_PATHS: readonly string[] = [
-  '/me',
-  '/settings',
-  '/dashboard',
-];
+export const SIGNED_IN_PATHS: readonly string[] = ['/me', '/settings'];
 
 /** Pages anyone may open. */
 export const PUBLIC_PATHS: readonly string[] = [

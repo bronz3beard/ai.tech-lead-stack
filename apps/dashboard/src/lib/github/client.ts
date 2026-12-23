@@ -1,6 +1,6 @@
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 import { z } from 'zod';
-import type { PullRequestRecord } from '../ai-impact';
+import type { PullRequestRecord } from '@/legacy/lib/ai-impact';
 import { stackContextFrom } from '@zenithfoundry/tech-lead-stack/stack/context';
 
 /** Merged PRs, fetched page by page; GitHub's search caps a query at 1,000 results. */
