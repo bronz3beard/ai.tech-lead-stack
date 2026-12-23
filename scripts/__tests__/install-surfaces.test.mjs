@@ -183,7 +183,7 @@ describe('renderSurface', () => {
     );
   });
 
-  test('copies Continue prompts byte for byte, re-rooted at home', async () => {
+  test('copies Continue prompts, re-rooted at home, with the menu line as description', async () => {
     // No packs named: the Developer pack only.
     const prompts = await render({ id: 'continue-prompts' });
     assert.equal(
@@ -191,10 +191,47 @@ describe('renderSurface', () => {
       eligible(['developer']).filter((e) => e.workflowPath).length
     );
     const ask = prompts.find((f) => f.to.endsWith('/ask.prompt'));
-    assert.deepEqual(
-      ask.content,
-      fs.readFileSync(path.join(repoRoot, '.agents', 'workflows', 'ask.md'))
+    const launcher = fs.readFileSync(
+      path.join(repoRoot, '.agents', 'workflows', 'ask.md'),
+      'utf8'
     );
+    const entry = eligible(['developer']).find((e) => e.name === 'ask');
+    // Only the frontmatter description changes; the rest is the launcher.
+    assert.equal(
+      `${ask.content}`,
+      launcher.replace(
+        /^description: .*$/m,
+        `description: "${menuLine(entry)}"`
+      )
+    );
+  });
+
+  test('Cursor skills and Continue prompts describe each command by its menu line', async () => {
+    const entries = eligible(ALL_PACKS).filter((e) => e.workflowPath);
+    for (const id of ['cursor-skills', 'continue-prompts']) {
+      const files = await render({ id, packs: ALL_PACKS });
+      for (const e of entries) {
+        const file = files.find((f) =>
+          id === 'cursor-skills'
+            ? f.to.endsWith(`/${e.name}/SKILL.md`)
+            : f.to.endsWith(`/${path.basename(e.workflowPath, '.md')}.prompt`)
+        );
+        assert.ok(file, `${id}: no file for ${e.name}`);
+        const head = `${file.content}`.split('\n---\n')[0];
+        assert.match(
+          head,
+          new RegExp(`^description: "${escape(menuLine(e))}"$`, 'm'),
+          `${id}: ${e.name}`
+        );
+        // A folded description leaves none of its lines behind.
+        assert.equal(head.match(/^description:/gm).length, 1, e.name);
+        assert.doesNotMatch(
+          head,
+          /^description: .*\n[ \t]/m,
+          `${id}: ${e.name}`
+        );
+      }
+    }
   });
 
   test('Cursor skills and Continue prompts follow the packs', async () => {

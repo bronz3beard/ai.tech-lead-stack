@@ -73,7 +73,7 @@ function stripFrontmatter(text) {
 }
 
 /** Quote for a YAML double-quoted scalar: real descriptions start with "[". */
-function yamlQuote(value) {
+export function yamlQuote(value) {
   return `"${String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 }
 
