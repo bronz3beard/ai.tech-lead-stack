@@ -19,12 +19,6 @@ import path from 'node:path';
 import { renderCommands } from './ide-commands.mjs';
 import { globalTargets } from './targets.mjs';
 
-const exists = (file) =>
-  fs.access(file).then(
-    () => true,
-    () => false
-  );
-
 /** The folder of install target `id` under `home`. */
 export function targetDir(id, home = os.homedir()) {
   const target = globalTargets.find((t) => t.id === id);
@@ -32,25 +26,21 @@ export function targetDir(id, home = os.homedir()) {
   return path.join(home, path.relative(os.homedir(), target.path));
 }
 
-/** Cursor skills: one SKILL.md per line of .ai/cursor-skills.manifest. */
+/**
+ * Cursor skills: one stub SKILL.md per engineering command in
+ * .ai/agent-surfaces.json. The stub is the command's launcher, which holds no
+ * skill text: it tells the agent to load the skill with get_skills.
+ */
 export async function cursorSkillPairs({ root, home = os.homedir() }) {
-  const manifest = await fs.readFile(
-    path.join(root, '.ai', 'cursor-skills.manifest'),
-    'utf8'
-  );
+  const index = path.join(root, '.ai', 'agent-surfaces.json');
+  const { entries } = JSON.parse(await fs.readFile(index, 'utf8'));
   const dir = targetDir('cursor-skills', home);
-  const pairs = [];
-  for (const line of manifest.split('\n').map((l) => l.trim())) {
-    if (!line || line.startsWith('#')) continue;
-    const [skill, rel] = line.split('|').map((part) => part.trim());
-    if (skill && rel && (await exists(path.join(root, rel)))) {
-      pairs.push({
-        from: path.join(root, rel),
-        to: path.join(dir, skill, 'SKILL.md'),
-      });
-    }
-  }
-  return pairs;
+  return entries
+    .filter((e) => e.ideEligible && e.domainKey === 'eng' && e.workflowPath)
+    .map((e) => ({
+      from: path.join(root, e.workflowPath),
+      to: path.join(dir, e.name, 'SKILL.md'),
+    }));
 }
 
 /** Continue prompts: each engineering workflow as a .prompt file. */
