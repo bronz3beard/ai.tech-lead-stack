@@ -2,7 +2,12 @@ import { CallToolResult } from '@modelcontextprotocol/sdk/types';
 import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
-import { KiService, MAX_LIST_LIMIT } from 'knowledge-items';
+import {
+  KiError,
+  KiService,
+  MAX_LIST_LIMIT,
+  type KnowledgeItem,
+} from 'knowledge-items';
 import { z } from 'zod';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
 import { agentRepoRoot } from '../git-context.js';
@@ -12,6 +17,21 @@ const listArgs = z.object({
   limit: z.number().int().min(1).max(MAX_LIST_LIMIT).optional(),
   offset: z.number().int().min(0).optional(),
 });
+
+/**
+ * A failed item tool's text. Never the store's path, which holds the user's
+ * name: the package's `withoutPath` wording, and `~` for the home folder.
+ */
+function failed(what: string, error: unknown): CallToolResult {
+  const message =
+    error instanceof KiError
+      ? (error.withoutPath ?? error.message)
+      : error instanceof Error
+        ? error.message
+        : String(error);
+  const text = `Failed to ${what}: ${message.split(os.homedir()).join('~')}`;
+  return { content: [{ type: 'text', text }], isError: true };
+}
 
 export class KnowledgeHandlers {
   private kiService: KiService;
@@ -75,16 +95,8 @@ export class KnowledgeHandlers {
           text: `Listed ${items.length} of ${total} items; call again with offset ${nextOffset} for more.`,
         });
       return { content };
-    } catch (error: any) {
-      return {
-        content: [
-          {
-            type: 'text',
-            text: `Failed to list Knowledge Items: ${error.message}`,
-          },
-        ],
-        isError: true,
-      };
+    } catch (error) {
+      return failed('list knowledge items', error);
     }
   }
 
@@ -109,25 +121,26 @@ export class KnowledgeHandlers {
           },
         ],
       };
-    } catch (error: any) {
-      return {
-        content: [
-          {
-            type: 'text',
-            text: `Failed to approve Knowledge Item: ${error.message}`,
-          },
-        ],
-        isError: true,
-      };
+    } catch (error) {
+      // Includes the package's refusal of an item whose files do not match
+      // its contentHash: nobody can tell what would be approved.
+      return failed('approve knowledge item', error);
     }
   }
 
   /**
    * Logic for the 'read_knowledge_item' tool.
    */
-  async handleReadKnowledgeItem(args: Record<string, unknown>) {
+  async handleReadKnowledgeItem(
+    args: Record<string, unknown>
+  ): Promise<CallToolResult> {
     const slug = args.slug as string;
-    const item = await this.kiService.readKnowledgeItem(slug);
+    let item: KnowledgeItem | null;
+    try {
+      item = await this.kiService.readKnowledgeItem(slug);
+    } catch (error) {
+      return failed('read knowledge item', error);
+    }
 
     if (!item) {
       return {
@@ -162,7 +175,9 @@ export class KnowledgeHandlers {
   /**
    * Logic for the 'create_knowledge_item' tool.
    */
-  async handleCreateKnowledgeItem(args: Record<string, unknown>) {
+  async handleCreateKnowledgeItem(
+    args: Record<string, unknown>
+  ): Promise<CallToolResult> {
     const slug = args.slug as string;
     const summary = args.summary as string;
     const artifacts = args.artifacts as { name: string; content: string }[];
@@ -172,14 +187,19 @@ export class KnowledgeHandlers {
       (args.projectName as string | undefined) ||
       (await this.defaultProjectName());
 
-    const item = await this.kiService.upsertKnowledgeItem({
-      slug,
-      summary,
-      artifacts,
-      references,
-      tags,
-      projectName,
-    });
+    let item: KnowledgeItem;
+    try {
+      item = await this.kiService.upsertKnowledgeItem({
+        slug,
+        summary,
+        artifacts,
+        references,
+        tags,
+        projectName,
+      });
+    } catch (error) {
+      return failed('save knowledge item', error);
+    }
 
     return {
       content: [

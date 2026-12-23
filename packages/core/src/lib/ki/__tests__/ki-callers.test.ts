@@ -14,6 +14,12 @@ const filesUnder = (dir: string): string[] =>
     ? (fs.readdirSync(dir, { recursive: true }) as string[])
     : [];
 
+/** A tool result's text blocks, joined. */
+const textOf = (result: { content: unknown[] }): string =>
+  (result.content as { type: string; text?: string }[])
+    .map((c) => c.text ?? '')
+    .join('\n');
+
 describe('the knowledge-item tools write only to KI_HOME (W1, W2, W3)', () => {
   const repoRoot = path.resolve(__dirname, '../../../../../..');
   let fakeHome: string;
@@ -110,9 +116,7 @@ describe('the knowledge-item tools write only to KI_HOME (W1, W2, W3)', () => {
         artifacts: [{ name: 'n.md', content: slug }],
       });
     const text = async (args: Record<string, unknown>) =>
-      (await handlers.handleListKnowledgeItems(args)).content
-        .map((c) => (c.type === 'text' ? c.text : ''))
-        .join('\n');
+      textOf(await handlers.handleListKnowledgeItems(args));
     const first = await text({ limit: 2 });
     expect(first).toMatch(/note-a[\s\S]*note-b/);
     expect(first).not.toContain('note-c');
@@ -157,16 +161,40 @@ describe('the knowledge-item tools write only to KI_HOME (W1, W2, W3)', () => {
       expect(
         errSpy.mock.calls.filter((c) => /KI_HOME/.test(String(c[0])))
       ).toHaveLength(1);
-      await expect(
-        handlers.handleCreateKnowledgeItem({
-          slug: 'any-note',
-          summary: 's',
-          artifacts: [],
-        })
-      ).rejects.toThrow('KI_HOME must be an absolute path');
+      const created = await handlers.handleCreateKnowledgeItem({
+        slug: 'any-note',
+        summary: 's',
+        artifacts: [],
+      });
+      expect(created.isError).toBe(true);
+      expect(textOf(created)).toContain('KI_HOME must be an absolute path');
+      expect(textOf(created)).not.toContain('relative/store');
     } finally {
       errSpy.mockRestore();
       delete process.env.KI_HOME;
+    }
+  });
+
+  it('no item tool shows the store path (it holds the user name)', async () => {
+    process.env.KI_HOME = path.join(fakeHome, 'a-file');
+    fs.writeFileSync(process.env.KI_HOME, 'not a folder');
+    const results = [
+      await handlers.handleListKnowledgeItems({}),
+      await handlers.handleReadKnowledgeItem({ slug: 'any-note' }),
+      await handlers.handleApproveKnowledgeItem({
+        slug: 'any-note',
+        status: 'draft',
+      }),
+      await handlers.handleCreateKnowledgeItem({
+        slug: 'any-note',
+        summary: 's',
+        artifacts: [],
+      }),
+    ];
+    for (const result of results) {
+      expect(result.isError).toBe(true);
+      expect(textOf(result)).toContain('store folder (KI_HOME)');
+      expect(textOf(result)).not.toContain(fakeHome);
     }
   });
 });
