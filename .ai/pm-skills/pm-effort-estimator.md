@@ -9,6 +9,8 @@ description:
 cost: ~700 tokens
 modes: [read-only, mcp]
 surface: public
+category: Product managers
+audience: [pm]
 phase: plan
 kind: skill
 domain: product

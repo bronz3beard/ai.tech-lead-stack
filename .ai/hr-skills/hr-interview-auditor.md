@@ -9,6 +9,8 @@ description:
 cost: ~600 tokens
 modes: [read-only, mcp]
 surface: public
+category: Recruiting
+audience: [hr]
 phase: review
 kind: skill
 domain: hiring

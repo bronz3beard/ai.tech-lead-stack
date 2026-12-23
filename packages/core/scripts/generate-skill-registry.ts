@@ -11,6 +11,7 @@ import {
   type SkillFrontmatter,
 } from '../src/lib/skills/frontmatter-schema';
 import { renderLauncher } from '../src/lib/skills/launcher-stub';
+import { missingPublicFields } from '../src/lib/skills/required-fields';
 import { stripGuard, withGuard } from '../src/lib/skills/skill-guard';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -548,7 +549,7 @@ function readDomainSkills({ skills: dir, pack }: (typeof DOMAINS)[number]) {
           .replace(/\s+/g, ' '),
         surface: String(data.surface ?? 'public'),
         audience: Array.isArray(data.audience) ? data.audience.map(String) : [],
-        category: data.category ? String(data.category) : null,
+        category: data.category == null ? null : String(data.category),
         pack: String(data.pack ?? pack),
         modes: Array.isArray(data.modes) ? data.modes.map(String) : [],
         kind: String(data.kind ?? 'skill'),
@@ -764,6 +765,17 @@ async function main() {
   const newGraphJson = JSON.stringify(graphObj, null, 2) + '\n';
 
   const newTable = generateReadmeTable(skills);
+
+  const missing = DOMAINS.flatMap((domain) =>
+    readDomainSkills(domain).flatMap((skill) =>
+      missingPublicFields({ ...skill, file: `${skill.slug}.md` })
+    )
+  );
+  if (missing.length > 0) {
+    for (const line of missing)
+      console.error(`generate-skill-registry: ${line}`);
+    process.exit(1);
+  }
 
   const { entries: surfaceEntries, errors: surfaceErrors } =
     buildAgentSurfaces();

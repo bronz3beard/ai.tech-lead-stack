@@ -35,7 +35,7 @@ export const ownershipApproveEnum = z.enum(['human', 'ai', 'none']);
 export const ownershipEscalateEnum = z.enum(['human', 'ai', 'none']);
 export const targetsEnum = z.enum(['local', 'subscription', 'api']);
 export const minModelClassEnum = z.enum(['small', 'mid', 'large']);
-/** Who a skill is for; "everyone" is written as the five roles. */
+/** Who a skill is for; "everyone" is written as the five roles before `hr`. */
 export const audienceEnum = z.enum([
   'developer',
   'pm',
