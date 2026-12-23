@@ -610,9 +610,21 @@ export function runnerFromEnv(
       adjudicator: 'adjudicator',
     };
     const inUse = Object.entries(runner.models);
+    // A model the tier's separation rule refuses for this job is never offered.
+    const allowedFor = (job: string | undefined, id: string) => {
+      if (job !== 'creator' && job !== 'critic') return true;
+      const creator = job === 'creator' ? id : runner.models.creator;
+      const critic = job === 'critic' ? id : runner.models.critic;
+      try {
+        validateDistinctModels(creator, critic, tier, opts);
+        return true;
+      } catch {
+        return false;
+      }
+    };
     // Removing a role's setting is a way out only when what then runs can be
     // built with the keys present, has a price, and is not the other of the
-    // planner and critic pair (those two must differ).
+    // planner and critic pair (those two must differ, by the tier's rule).
     // An older setting that takes over is checked the same way; when it
     // fails, it must be removed too and the message says why.
     type Role = 'planner' | 'auditor' | 'adjudicator';
@@ -627,6 +639,9 @@ export function runnerFromEnv(
       } catch {
         return 'cannot be used with the keys present';
       }
+      const job = role === 'planner' ? 'creator' : 'critic';
+      if (role !== 'adjudicator' && !allowedFor(job, id))
+        return `is from the vendor of the model the ${role === 'planner' ? 'critic' : 'planner'} uses, and the ${tier} tier needs two vendors`;
       // The critic's model must give a structured review: the start refuses
       // one that cannot, so removing a setting for it does not help.
       if (role === 'auditor') {
@@ -676,7 +691,10 @@ export function runnerFromEnv(
         setting: envSettingFor(toResponsibility(owner as 'creator')),
       };
       const priced = [...new Set(spares)].filter(
-        (other) => PRICE_PER_MTOK[other] && !inUse.some(([, m]) => m === other)
+        (other) =>
+          PRICE_PER_MTOK[other] &&
+          !inUse.some(([, m]) => m === other) &&
+          allowedFor(job, other)
       );
       const sameKey = priced.filter((other) => keyOf(other) === keyOf(id));
       const found = estimatePrice(id);

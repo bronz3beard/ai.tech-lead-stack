@@ -107,11 +107,13 @@ OpenAI-compatible API, written as `vendor/model`. How to set one up is in
     the role's default model and the key it needs, or the older setting that
     takes over (for example `REFLEXION_CREATOR_MODEL` after `MODEL_PLANNER`).
     Each model that would then run is checked: it has a price, its key is there,
-    and it is not the model the other of planner and critic uses. A critic's
-    model must also be able to review (give the structured review a critic must;
-    a `vendor/model` needs `<VENDOR>_CAN_CRITIQUE=1`). When an older setting
-    fails a check, the message says which and why, and names all the settings to
-    remove together. When the default model fails too, it offers no removal.
+    and it is not the model the other of planner and critic uses (on `byo`, nor
+    from its vendor). A model the message offers in place of yours passes the
+    same vendor check. A critic's model must also be able to review (give the
+    structured review a critic must; a `vendor/model` needs
+    `<VENDOR>_CAN_CRITIQUE=1`). When an older setting fails a check, the message
+    says which and why, and names all the settings to remove together. When the
+    default model fails too, it offers no removal.
   - **Run without a cost limit.** For a new run: on the command, leave out
     `--max-cost-usd` and unset `REFLEXION_MAX_COST_USD`; in the tool, call
     `reflexion_loop` without `budget.maxCostUsd`. A run that already has a saved

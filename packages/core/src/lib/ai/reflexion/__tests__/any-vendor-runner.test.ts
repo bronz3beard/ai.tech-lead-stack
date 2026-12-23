@@ -347,6 +347,21 @@ describe('vendor/model roles', () => {
       );
     });
 
+    // On byo the critic is a Claude model, so no Claude model is offered as
+    // the planner; removing the setting brings the default Gemini planner.
+    it('offers no model from the vendor of the other of planner and critic', () => {
+      process.env.GEMINI_API_KEY = 'k';
+      const text = runnerFromEnv().costLimitHelp?.({ from: 'flag' }) ?? '';
+
+      expect(text).not.toContain('MODEL_PLANNER=claude');
+      expect(text).toContain(
+        'To change the model: no other model with a listed price is on the keys this run uses.'
+      );
+      expect(text).toContain(
+        'Or remove MODEL_PLANNER: that role then uses its default gemini-3.8-flash (needs GEMINI_API_KEY).'
+      );
+    });
+
     // Removing the setting is offered only when it works, and says what then runs.
     it.each([
       [

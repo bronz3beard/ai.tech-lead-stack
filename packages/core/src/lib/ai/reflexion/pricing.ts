@@ -299,22 +299,26 @@ function changeModelLines(m: UnpricedRole, where: string): string[] {
     return [
       `To change the model: no setting of this run chose ${m.id}, so use one of the two ways below.`,
     ];
-  if (!m.instead.length)
-    return [
-      `To change the model: no other model with a listed price is on the keys this run uses. Add a key for a vendor with listed models, then set ${m.setting} to one of them ${where}.`,
-    ];
   const then = m.afterRemoval;
   const settings = [m.setting, ...(then?.remove ?? [])].join(' and ');
   const remove = then?.takenOverBy
     ? `${then.takenOverBy} then takes over, which is set to ${then.model}.`
     : `that role then uses its default ${then?.model} (needs ${then?.key}).`;
-  return [
-    `To change the model: set ${m.setting}=${m.instead[0]} ${where}.`,
-    `Models with a listed price on ${m.sameKey ? 'the same key' : 'your other keys'}: ${m.instead.join(', ')}.`,
+  const removal = [
     ...(then?.model ? [`Or remove ${settings}: ${remove}`] : []),
     ...(then?.blocked
       ? [`Removing ${m.setting} alone does not help: ${then.blocked}.`]
       : []),
+  ];
+  if (!m.instead.length)
+    return [
+      `To change the model: no other model with a listed price is on the keys this run uses. Add a key for a vendor with listed models, then set ${m.setting} to one of them ${where}.`,
+      ...removal,
+    ];
+  return [
+    `To change the model: set ${m.setting}=${m.instead[0]} ${where}.`,
+    `Models with a listed price on ${m.sameKey ? 'the same key' : 'your other keys'}: ${m.instead.join(', ')}.`,
+    ...removal,
   ];
 }
 
