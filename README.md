@@ -912,6 +912,7 @@ bash /path/to/tech-lead-stack/scripts/cleanup.sh .
 | [Available skills](docs/skills.md)                             | Every skill by lifecycle phase, with its estimated context footprint. Generated from the skill files.       |
 | [Workflow catalogue](docs/workflows.md)                        | All engineering, product management and HR workflows.                                                       |
 | [The web app](docs/web-app.md)                                 | The hosted dashboard and its routes.                                                                        |
+| [Usage metrics](docs/usage-metrics.md)                         | Counting the skills you use at three levels, each off until you turn it on.                                 |
 | [The Aristotle skill](.ai/skills/aristotle-maieutic-engine.md) | The Socratic tutor for any subject: its rules, hint ladder and templates. "Maieutic" is said "may-YOO-tik". |
 | [Which skills fit your local model](docs/local-model-fit.md)   | What each skill's `minModelClass` floor means, which skills need a bigger model, and how to change a floor. |
 | [Aristotle on a local model](docs/aristotle-local-models.md)   | Which local model runs Aristotle best: the scores, how they were measured, how to repeat it.                |

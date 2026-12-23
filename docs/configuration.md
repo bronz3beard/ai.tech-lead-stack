@@ -164,6 +164,9 @@ stderr and never slows the reply.
   Over 5 MB the log moves to `usage.1.jsonl` (replacing an older one) and a new
   one starts.
 
+The log is the first of three levels of usage metrics, each its own choice:
+[Usage metrics](usage-metrics.md).
+
 ## Handovers and resuming work
 
 - `TLS_HANDOVER_STORE`: (Optional) The absolute path of your local clone of the
