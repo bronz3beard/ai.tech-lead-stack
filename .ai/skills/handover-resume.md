@@ -102,9 +102,9 @@ set out each step.
 
 - **Cloud, from a local agent:** clone or pull the handover repository (the
   human grants access) and set `TLS_HANDOVER_STORE` to it. A cloud checkout
-  usually has no `/tls:` commands and no `.ai/skills`; read this skill through
-  the tech-lead-stack MCP server if you have it, otherwise from
-  `https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/.ai/skills/handover-resume.md`.
+  usually has no `/tls:` commands and no `.ai/skills`; load this skill with
+  `get_skills` from the tech-lead-stack MCP server. Without that server, stop
+  and say so.
 - Every write refuses while the store clone is behind its remote (exit 3): pull
   it first.
 - Make sure the project's branch named in the record is fetched and checked out

@@ -2,17 +2,11 @@
 
 <!-- ECOSYSTEM-LINK:START -->
 
-> [!NOTE] **Related project — **SML Gate** (`small-language-model-gate`, CLI
-> `slm-gate`) — a local AI routing and pre-processing layer that uses a small,
-> free local model via Ollama to intercept, compress, and answer easy or
-> repetitive prompts before they reach your paid subscription or API cloud
-> model, cutting token spend and protecting your monthly quota. Its `mcp-gate`
-> layer can sit in front of this stack's MCP server (`TLS_ADAPTER=on` +
-> `DOWNSTREAM_MCP` pointing at `dist/mcp-server.mjs`) to condense tool and skill
-> payloads before they hit your editor's context window.**
->
-> <a href="https://github.com/zenithfoundry/sml-gate" target="_blank" rel="noopener noreferrer">Explore
-> SML Gate on GitHub →</a>
+> [!NOTE] **Running behind an MCP gateway.** An MCP gateway (a proxy between
+> your editor and this stack's MCP server, for example one that answers easy
+> prompts with a small local model) can condense tool and skill payloads before
+> they reach your editor's context window. See
+> [the gateway guide](docs/mcp-proxy-setup.md) to set one up.
 
 <!-- ECOSYSTEM-LINK:END -->
 
@@ -126,9 +120,10 @@ the GitHub CLI auth check:
 /path/to/tech-lead-stack/install.sh --link . --ide claude-code --ide-only
 ```
 
-Running the stack behind a gateway (such as `slm-gate`)? Register the gateway
-first, then run the installer: it detects the gateway and names the commands
-after it, so you do not need `--mcp-name`. See
+Running the stack behind a gateway? Add the entry that
+`tech-lead-stack mcp-entry` prints to your gateway, then run
+`tech-lead-stack init --behind-gateway`: it never edits the gateway, and adds a
+slash-commands entry if the gateway does not pass MCP prompts. See
 [Running the stack behind an upstream MCP proxy](docs/mcp-proxy-setup.md), and
 the [Claude Code Setup](docs/editors/claude-code.md#claude-code-setup) section
 for the full reference, including exactly which files are written outside your

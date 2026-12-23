@@ -5,6 +5,7 @@ exports[`Skill Posture read-only skills snapshots the read-only set to a committ
   "aristotle-maieutic-engine",
   "ask",
   "daily-standup",
+  "handovers-guide",
   "operational-boundaries",
   "pm-action-item-mapper",
   "pm-backlog-auditor",

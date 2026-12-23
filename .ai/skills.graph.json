@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-22T15:27:11.178Z",
+  "generatedAt": "2026-12-23T00:57:22.770Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -303,6 +303,22 @@
       "emits": [],
       "surface": "public",
       "cost": "~1800 tokens"
+    },
+    {
+      "name": "handovers-guide",
+      "phase": "maintain",
+      "kind": "policy",
+      "domain": "eng",
+      "ownership": {
+        "drive": "human-ai",
+        "approve": "human"
+      },
+      "targets": ["local", "api", "subscription"],
+      "minModelClass": "small",
+      "consumes": [],
+      "emits": [],
+      "surface": "internal",
+      "cost": "~3300 tokens"
     },
     {
       "name": "knowledge-manager",

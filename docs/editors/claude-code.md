@@ -20,16 +20,16 @@ to your app repository: the two locations below, plus its install record
 | Path                      | What it holds                                                                                                                                                                       | Safe to delete?                                              |
 | :------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------- |
 | `~/.claude/commands/tls/` | One generated `.md` file per skill, kept current automatically (see below). Not written when Claude Code reaches the server as `tls`; `init` then removes it.                       | Yes. Re-run the installer to restore.                        |
-| `~/.claude.json`          | Your Claude Code config. The installer adds the `tls` key under `mcpServers`; run from a clone, it also points a gateway's `DOWNSTREAM_MCP` at that clone. Nothing else is touched. | **No.** This file also holds your account and session state. |
+| `~/.claude.json`          | Your Claude Code config. The installer adds the `tls` key under `mcpServers`, and never edits a gateway's entry, not even that gateway's `DOWNSTREAM_MCP`. Nothing else is touched. | **No.** This file also holds your account and session state. |
 
 ### Keeping `/tls:` current
 
 The installer records what it wrote in `~/.tech-lead-stack/installed.json`. Each
-time the MCP server starts (every Claude Code session, also behind a gateway
-such as slm-gate), it brings those commands up to its own release: new skills
-are added, changed ones updated, removed ones deleted. A clone install refreshes
-from the checkout, so a `git pull` is enough; an npm install refreshes when npx
-fetches a new release. New commands show up from the **next** session.
+time the MCP server starts (every Claude Code session, also behind a gateway),
+it brings those commands up to its own release: new skills are added, changed
+ones updated, removed ones deleted. A clone install refreshes from the checkout,
+so a `git pull` is enough; an npm install refreshes when npx fetches a new
+release. New commands show up from the **next** session.
 
 - A command you edited is never overwritten by the automatic refresh; re-running
   the installer replaces it and saves your copy in `~/.tech-lead-stack/backup/`.
@@ -59,14 +59,15 @@ skill acquisition (Phase 0) is already done.
 - A direct entry still named `tech-lead-stack` is renamed `tls`, with its
   settings kept.
 - Run from a clone (`node <clone>/packages/core/dist/mcp-server.mjs init`, or
-  `install.sh`), it registers that clone and moves entries that start the
-  toolbox from npm onto it, including a gateway's `DOWNSTREAM_MCP`, keeping
-  their other settings. Run with `npx`, it registers the npm package and never
+  `install.sh`), it registers that clone and moves its own entries that start
+  the toolbox from npm onto it, keeping their other settings; a gateway's entry
+  is left as it is. Run with `npx`, it registers the npm package and never
   replaces a clone.
-- Behind a gateway such as slm-gate, which serves only tools and under its own
-  name, `init` adds a second entry named `tls` that serves only the prompts
-  (`TLS_SERVE=prompts`). It starts the same toolbox the gateway starts and lists
-  no tools, so the gateway keeps serving every tool exactly as before. See
+- Behind a gateway that serves only tools, under its own name, `init` (with
+  `--behind-gateway`, or when the gateway already starts the toolbox) adds a
+  second entry named `tls` that serves only the prompts (`TLS_SERVE=prompts`).
+  It starts the same toolbox the gateway starts and lists no tools, so the
+  gateway keeps serving every tool exactly as before. See
   [docs/mcp-proxy-setup.md](../mcp-proxy-setup.md#slash-commands-beside-a-gateway).
 - Once Claude Code reaches the server as `tls`, `init` writes no
   `~/.claude/commands/tls/` files and removes the ones an earlier install wrote,

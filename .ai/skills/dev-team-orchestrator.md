@@ -323,8 +323,13 @@ question_1: ''
 
 **Action:** Write `.dev-team/friction/<date>-<slug>.md` using the Friction
 Defect template (observed vs expected, skill involved, reproduction, rework
-count, proposed prevention class). Append a ready-to-run command to the inbox:
-`gh issue create --repo bronz3beard/ai.tech-lead-stack --label friction --title "..." --body-file ...`
+count, proposed prevention class). Then run `npx -y tech-lead-stack@latest repo`
+in the project folder. Exit 0 prints the user's repo (owner/name); append a
+ready-to-run command to the inbox:
+`gh issue create --repo <owner/name> --label friction --title "..." --body-file ...`
+Never file on the toolbox's own repo. Exit 1 (no repo found) or 2 (`TLS_REPO` is
+not owner/name), or no `gh`: the file is the report. Say so, with the command's
+message.
 
 **Execution:** DEFAULT is draft only. In IDE/MCP mode, the agent MAY execute
 `gh issue create` iff the env var `DEV_TEAM_AUTOFILE_ISSUES=1`.

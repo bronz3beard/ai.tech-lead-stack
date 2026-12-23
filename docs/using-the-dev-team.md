@@ -421,7 +421,10 @@ This is the self-improvement mechanism. The team files a friction defect when:
 When triggered, it writes `.dev-team/friction/<date>-<slug>.md` documenting what
 happened (observed vs expected, which skill, how to reproduce, rework count, and
 a proposed prevention class), and it drafts a ready-to-run `gh issue create`
-command into the inbox.
+command into the inbox. The issue goes to your repository: `TLS_REPO` in the
+project's `.env`, else `TLS_REPO` in your settings, else the project's git
+`origin` (see [configuration](configuration.md#your-repository)). With no
+repository, or without the GitHub CLI (`gh`), the friction file is the report.
 
 **By default it only drafts — it does not file the issue.** The issue is only
 auto-filed if you have set the environment variable

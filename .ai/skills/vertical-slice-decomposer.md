@@ -228,12 +228,12 @@ unmounted repositories.
 
 Build BEFORE slicing; reprint with the Ledger every turn.
 
-<!-- slm-gate:verbatim-start -->
+<!-- verbatim-start -->
 
 | #   | Requirement/touchpoint | Exact string(s) verbatim | Source (story line / Figma node) |
 | --- | ---------------------- | ------------------------ | -------------------------------- |
 
-<!-- slm-gate:verbatim-end -->
+<!-- verbatim-end -->
 
 - **Rule:** every distinct touchpoint, copy string, enum value, URL, and
   truth-table row from the input becomes one row, numbered `R1`, `R2`, and so

@@ -23,6 +23,10 @@ export const SETTINGS_TEMPLATE = `# Tech-Lead Stack settings. Every editor on th
 # Two-model reflexion loop: needs both keys.
 # ANTHROPIC_API_KEY=""
 # GEMINI_API_KEY=""
+
+# The repository skills file issues on (owner/name). A TLS_REPO in a project's
+# .env wins; with neither, the project's git origin is used.
+# TLS_REPO=""
 `;
 
 /**

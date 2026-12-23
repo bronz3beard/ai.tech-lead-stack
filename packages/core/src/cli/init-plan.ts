@@ -7,18 +7,19 @@
  *   1. An editor whose config can't be read is left alone.
  *   2. An editor that already reaches the toolbox (directly or through a
  *      gateway) is left alone; a clone setup is never replaced with npx.
- *      Run from a clone, init moves entries that start the toolbox from npm
- *      onto that clone (their env is kept), so one copy serves everything.
- *   3. If the editor has a gateway with nothing behind it yet (slm-gate, or
- *      any server with an empty DOWNSTREAM_MCP), the toolbox goes behind it,
- *      so the tools are not listed twice.
+ *      Run from a clone, init moves its own entries that start the toolbox
+ *      from npm onto that clone (their env is kept); a gateway's is left.
+ *   3. With --behind-gateway, init writes no tools entry: the user puts the
+ *      entry `mcp-entry` prints behind their gateway. tls never edits a
+ *      gateway and knows none by name.
  *   4. Otherwise the toolbox is added as its own server.
  *
  * In editors that show MCP prompts as slash commands (PROMPT_COMMAND_EDITORS),
  * the skills come as prompts from an entry named "tls": a prompt proves the
  * user picked it. An entry still named "tech-lead-stack" is renamed, and one
  * behind a gateway gets a prompts-only "tls" entry beside it (TLS_SERVE=prompts),
- * so the gateway keeps serving the tools unchanged.
+ * so the gateway keeps serving the tools unchanged. With --behind-gateway that
+ * entry is added only when the gateway does not pass MCP prompts.
  */
 import path from 'node:path';
 
@@ -57,10 +58,8 @@ export type EditorChange =
   | {
       action: 'behind-gateway';
       target: EditorState;
-      gateway: string;
-      env: Record<string, string>;
       /** A prompts-only entry for the slash commands, beside the gateway. */
-      prompts?: { name: string; server: ServerEntry };
+      prompts: { name: string; server: ServerEntry };
     }
   | { action: 'rename'; target: EditorState; from: string; to: string }
   | {
@@ -95,8 +94,8 @@ export type EditorChange =
 export interface PlanOptions {
   /** Editor names from --ide, or 'auto' for every installed editor. */
   editors: string[] | 'auto';
-  /** A gateway server name from --gateway, 'auto', or 'none'. */
-  gateway: string;
+  /** --behind-gateway, with the answer to "Does your gateway pass MCP prompts?" */
+  behindGateway: { passesPrompts: boolean } | null;
   server: ServerSpec;
   /** init runs from a clone, and `server` starts that clone. */
   fromClone: boolean;
@@ -130,42 +129,6 @@ type Server = {
   env?: Record<string, unknown>;
 };
 
-const looksLikeSlmGate = (server: Server) =>
-  /slm-gate|mcp-gate/.test(JSON.stringify([server.command, server.args]));
-
-/** Gateways in a config with nothing behind them yet. */
-export function freeGateways(config: unknown): string[] {
-  const servers = (config as { mcpServers?: Record<string, Server> } | null)
-    ?.mcpServers;
-  if (!servers || typeof servers !== 'object') return [];
-  return Object.entries(servers)
-    .filter(([, server]) => {
-      const downstream = server?.env?.DOWNSTREAM_MCP;
-      return (
-        downstream === '' ||
-        (downstream === undefined && looksLikeSlmGate(server))
-      );
-    })
-    .map(([name]) => name);
-}
-
-function gatewayEnv(config: unknown, gateway: string, server: ServerSpec) {
-  const entry = (config as { mcpServers: Record<string, Server> }).mcpServers[
-    gateway
-  ];
-  return {
-    DOWNSTREAM_MCP: JSON.stringify(server),
-    // slm-gate's switch for this toolbox's payloads.
-    ...(looksLikeSlmGate(entry) ? { TLS_ADAPTER: 'on' } : {}),
-  };
-}
-
-/** With 'auto', only an unambiguous single gateway is used. */
-function pickGateway(free: string[], wanted: string): string | undefined {
-  if (wanted === 'auto') return free.length === 1 ? free[0] : undefined;
-  return free.includes(wanted) ? wanted : undefined;
-}
-
 const promptsOnly = (spec: ServerEntry): ServerEntry => ({
   ...spec,
   env: { ...(spec.env as object | undefined), TLS_SERVE: 'prompts' },
@@ -181,24 +144,6 @@ function promptsBeside(gateway: Server | undefined): ServerEntry | null {
   } catch {
     return null;
   }
-}
-
-/** An entry that starts the toolbox from npm, started from the clone; env kept. */
-function onClone(
-  entry: Server,
-  via: 'direct' | 'gateway',
-  clone: ServerSpec
-): ServerEntry {
-  if (via === 'direct') return { ...entry, ...clone };
-  // findToolboxEntries marks a gateway 'npm' only when DOWNSTREAM_MCP parses.
-  const downstream = JSON.parse(String(entry.env?.DOWNSTREAM_MCP)) as object;
-  return {
-    ...entry,
-    env: {
-      ...entry.env,
-      DOWNSTREAM_MCP: JSON.stringify({ ...downstream, ...clone }),
-    },
-  };
 }
 
 function planOne(target: EditorState, options: PlanOptions): EditorChange {
@@ -225,8 +170,9 @@ function planOne(target: EditorState, options: PlanOptions): EditorChange {
       reason: `already connected ${first.via === 'gateway' ? `through "${first.name}"` : `as "${first.name}"`}`,
       connectedAs: first.name,
     };
+    // Only init's own entries; a gateway's DOWNSTREAM_MCP is never rewritten.
     const fromNpm = options.fromClone
-      ? existing.filter((e) => e.from === 'npm')
+      ? existing.filter((e) => e.from === 'npm' && e.via === 'direct')
       : [];
     if (fromNpm.length > 0) {
       const served =
@@ -240,7 +186,7 @@ function planOne(target: EditorState, options: PlanOptions): EditorChange {
         clone: options.server.args.join(' '),
         servers: fromNpm.map((e) => ({
           name: e.name,
-          server: onClone(servers[e.name], e.via, options.server),
+          server: { ...servers[e.name], ...options.server },
         })),
         ...(addPrompts
           ? {
@@ -276,24 +222,21 @@ function planOne(target: EditorState, options: PlanOptions): EditorChange {
       : keep;
   }
 
-  if (options.gateway !== 'none') {
-    const chosen = pickGateway(freeGateways(config), options.gateway);
-    if (chosen) {
-      return {
-        action: 'behind-gateway',
-        target,
-        gateway: chosen,
-        env: gatewayEnv(config, chosen, options.server),
-        ...(promptEditor && nameFree
-          ? {
-              prompts: {
-                name: SERVER_NAME,
-                server: promptsOnly({ ...options.server }),
-              },
-            }
-          : {}),
-      };
-    }
+  if (options.behindGateway) {
+    return promptEditor && nameFree && !options.behindGateway.passesPrompts
+      ? {
+          action: 'behind-gateway',
+          target,
+          prompts: {
+            name: SERVER_NAME,
+            server: promptsOnly({ ...options.server }),
+          },
+        }
+      : {
+          action: 'keep',
+          target,
+          reason: 'you put the toolbox behind your gateway',
+        };
   }
   if (!nameFree) {
     return {
@@ -323,12 +266,7 @@ export function describeChange(change: EditorChange): string {
     case 'add':
       return `${label}: add the toolbox (${change.target.path})`;
     case 'behind-gateway':
-      return (
-        `${label}: put the toolbox behind your "${change.gateway}" gateway, so its tools are not listed twice` +
-        (change.prompts
-          ? `, and add a "${change.prompts.name}" entry that serves only the slash commands`
-          : '')
-      );
+      return `${label}: add a "${change.prompts.name}" entry that serves only the slash commands; you put the toolbox behind your gateway`;
     case 'rename':
       return `${label}: rename the toolbox entry "${change.from}" to "${change.to}", so its slash commands are /${change.to}:<skill> and are recorded as yours`;
     case 'prompts-entry':
@@ -357,9 +295,8 @@ export function servesPromptCommands(change: EditorChange): boolean {
       return PROMPT_COMMAND_EDITORS.has(change.target.editor);
     case 'rename':
     case 'prompts-entry':
-      return true;
     case 'behind-gateway':
-      return Boolean(change.prompts);
+      return true;
     case 'use-clone':
       return change.promptCommands;
     case 'keep':
@@ -377,7 +314,6 @@ export function commandServer(changes: EditorChange[]): string | null {
   const change = changes.find((c) => c.target.editor === 'claude-code');
   if (!change || servesPromptCommands(change)) return null;
   if (change.action === 'add') return change.name;
-  if (change.action === 'behind-gateway') return change.gateway;
   return change.action === 'keep' || change.action === 'use-clone'
     ? (change.connectedAs ?? null)
     : null;

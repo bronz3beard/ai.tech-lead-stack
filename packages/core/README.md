@@ -16,16 +16,16 @@ npx -y tech-lead-stack@latest init
 
 It finds the editors on this computer (Claude Code, Claude Desktop, Cursor,
 Continue, Cline, Gemini), shows what it will change, and asks once. It adds the
-toolbox to each editor, or puts it behind a gateway such as slm-gate if you
-already use one, so no tool is listed twice. It never replaces a connection you
-already have; an entry still named `tech-lead-stack` in Claude Code is renamed
-`tls`. It also installs:
+toolbox to each editor; with `--behind-gateway` it leaves the tools to your
+gateway instead (below), so no tool is listed twice. It never replaces a
+connection you already have; an entry still named `tech-lead-stack` in Claude
+Code is renamed `tls`. It also installs:
 
 - Claude Code's `/tls:*` slash commands. The server serves every skill as an MCP
   prompt, and Claude Code lists them after the entry's name, `tls`. Behind a
-  gateway, `init` adds a second `tls` entry that serves only these commands
-  (`TLS_SERVE=prompts`), so the gateway keeps serving every tool. A command you
-  pick this way is recorded as started by you;
+  gateway that does not pass MCP prompts, `init` adds a second `tls` entry that
+  serves only these commands (`TLS_SERVE=prompts`), so the gateway keeps serving
+  every tool. A command you pick this way is recorded as started by you;
 - Cursor skills and Continue prompts;
 - the workflow files, into the project you run it from (Antigravity and Gemini
   read them there);
@@ -78,23 +78,21 @@ Add this to the client's MCP server configuration:
 
 Then ask your agent to list the available skills.
 
-### Behind a gateway such as slm-gate
+### Behind a gateway
 
 If your editor already talks to a gateway, let the gateway start this server
-instead of registering it a second time. For slm-gate, add these two values to
-the `env` block of your existing `slm-gate` entry, then restart your editor:
+instead of registering it a second time. Print the entry to give it, and add it
+to your gateway the way its own guide says:
 
-```json
-"TLS_ADAPTER": "on",
-"DOWNSTREAM_MCP": "{\"command\":\"npx\",\"args\":[\"-y\",\"tech-lead-stack@2\"]}"
+```bash
+npx -y tech-lead-stack@latest mcp-entry
 ```
 
-`@2` pins the current major version; `init` writes the right one for you.
-
-The tools then appear under the gateway's name, such as
-`mcp__slm-gate__list_skills`. For the slash commands, also add a `tls` entry
-that runs the same command with `"env": { "TLS_SERVE": "prompts" }`; it serves
-only the commands. See
+Then run `npx -y tech-lead-stack@latest init --behind-gateway`. It writes no
+tools entry and never edits the gateway; if your gateway does not pass MCP
+prompts, it adds a `tls` entry that serves only the slash commands
+(`TLS_SERVE=prompts`). The tools appear under the gateway's name, such as
+`mcp__my-gate__list_skills`. See
 [Running the stack behind an upstream MCP proxy](https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/mcp-proxy-setup.md#without-a-clone-start-the-stack-with-npx).
 
 ## Check your setup

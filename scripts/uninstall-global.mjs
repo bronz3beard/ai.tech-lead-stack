@@ -48,6 +48,8 @@ if (!sourceDir) {
 
 const actions = [];
 const record = (label, detail) => actions.push({ label, detail });
+/** Something found and deliberately left alone, such as the user's gateway. */
+const keep = (label, detail) => actions.push({ label, detail, kept: true });
 
 /** Back up a file once per run before the first destructive edit. */
 function backup(file) {
@@ -80,36 +82,22 @@ function cleanMcpEntry(target) {
   );
   if (ours.length === 0) return;
 
-  // A gateway (such as slm-gate) that only starts this checkout through
-  // DOWNSTREAM_MCP is the user's own server: keep it, and remove just the
-  // settings that point here.
-  const isGateway = (name) => {
-    const { DOWNSTREAM_MCP: downstream, ...env } = servers[name].env ?? {};
-    const rest = { ...servers[name], env };
-    return (
-      String(downstream ?? '').includes(sourceDir) &&
-      !JSON.stringify(rest).includes(sourceDir)
+  // A gateway that starts this checkout through DOWNSTREAM_MCP is the user's
+  // own server, even when its other settings also name the checkout: it is
+  // never edited. Say which setting to delete by hand.
+  const isGateway = (name) =>
+    String(servers[name].env?.DOWNSTREAM_MCP ?? '').includes(sourceDir);
+  const removed = ours.filter((name) => !isGateway(name));
+  for (const name of ours.filter(isGateway))
+    keep(
+      target.label,
+      `${name} (a gateway, left as is: to detach the toolbox, delete DOWNSTREAM_MCP from it by hand) in ${target.path}`
     );
-  };
-  record(
-    target.label,
-    ours
-      .map((name) =>
-        isGateway(name) ? `${name} (gateway kept, toolbox detached)` : name
-      )
-      .join(', ') + ` in ${target.path}`
-  );
-  if (!apply) return;
-
+  if (removed.length > 0)
+    record(target.label, `${removed.join(', ')} in ${target.path}`);
+  if (!apply || removed.length === 0) return;
   backup(target.path);
-  for (const name of ours) {
-    if (isGateway(name)) {
-      delete servers[name].env.DOWNSTREAM_MCP;
-      delete servers[name].env.TLS_ADAPTER;
-    } else {
-      delete servers[name];
-    }
-  }
+  for (const name of removed) delete servers[name];
   // Only our keys are touched; account and session state in the same file survive.
   replaceKeepingMode(target.path, `${JSON.stringify(config, null, 2)}\n`);
 }
@@ -232,7 +220,11 @@ if (args.json) {
 } else {
   const verb = apply ? 'Removed' : 'Would remove';
   for (const a of actions)
-    console.log(`   ${apply ? '🗑️ ' : '•'} ${verb}: ${a.label} — ${a.detail}`);
+    console.log(
+      a.kept
+        ? `   • ${apply ? 'Kept' : 'Would keep'}: ${a.label} — ${a.detail}`
+        : `   ${apply ? '🗑️ ' : '•'} ${verb}: ${a.label} — ${a.detail}`
+    );
 }
 
 process.exit(0);

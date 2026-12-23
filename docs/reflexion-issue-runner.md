@@ -55,7 +55,8 @@ if unset):
 - `REFLEXION_MAX_REVISIONS` (Default: `3`): a whole number from 0 to 10. Any
   other value stops the command with an error.
 - `REFLEXION_AUTHORIZED_ACTORS` (comma-separated GitHub logins that may start
-  the runner besides owners, members and collaborators; default: `bronz3beard`)
+  the runner besides owners, members and collaborators; default: the
+  repository's owner)
 
 ## Security Model
 

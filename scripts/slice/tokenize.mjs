@@ -22,7 +22,7 @@ const FENCE = /^\s*```/;
 export const PROMPT_HEADING = '## Technical prompt';
 /** The template sits in a text fence between these two markers. */
 const VERBATIM =
-  /<!-- slm-gate:verbatim-start -->\s*(`{3,})text\n([\s\S]*?)\n\1\s*<!-- slm-gate:verbatim-end -->/;
+  /<!-- verbatim-start -->\s*(`{3,})text\n([\s\S]*?)\n\1\s*<!-- verbatim-end -->/;
 
 /**
  * One structural line of a slice or of the template.

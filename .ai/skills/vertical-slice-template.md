@@ -50,7 +50,7 @@ order. A frontend-only slice leaves out the `### Backend` block and the
 slice with no unconfirmed contract point writes the one word `None` under
 `## Unconfirmed contract points`, with no `Confirmer:` line.
 
-<!-- slm-gate:verbatim-start -->
+<!-- verbatim-start -->
 
 ````text
 # [SLICE {n}/{N}] {Imperative title naming the user-facing flow}
@@ -212,7 +212,7 @@ Done when: every acceptance criterion passes and validation is green. Stop there
 ```
 ````
 
-<!-- slm-gate:verbatim-end -->
+<!-- verbatim-end -->
 
 ## Pairing rule
 

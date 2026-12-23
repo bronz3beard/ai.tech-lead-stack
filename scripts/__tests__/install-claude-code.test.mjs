@@ -284,22 +284,18 @@ describe('install.sh --ide claude-code (set up by init)', () => {
     }
   });
 
-  test("moves a gateway's npm toolbox onto this clone and adds the prompts entry beside it", () => {
+  test("leaves a gateway's npm toolbox as it is and adds the prompts entry beside it", () => {
+    const downstream = { command: 'npx', args: ['-y', 'tech-lead-stack@latest'], env: {} };
     const gateway = {
       command: 'node',
       args: ['/elsewhere/index.js'],
-      env: {
-        TLS_ADAPTER: 'on',
-        DOWNSTREAM_MCP: JSON.stringify({ command: 'npx', args: ['-y', 'tech-lead-stack@latest'], env: {} }),
-      },
+      env: { TLS_ADAPTER: 'on', DOWNSTREAM_MCP: JSON.stringify(downstream) },
     };
     const { home, servers } = installInto({ mcpServers: { 'slm-gate': gateway } });
     try {
-      assert.deepEqual(servers['slm-gate'], {
-        ...gateway,
-        env: { ...gateway.env, DOWNSTREAM_MCP: JSON.stringify({ ...cloneServer, env: {} }) },
-      });
-      assert.deepEqual(servers.tls, promptsOnly(cloneServer));
+      // tls never edits a gateway (D-15); the prompts entry starts what it starts.
+      assert.deepEqual(servers['slm-gate'], gateway);
+      assert.deepEqual(servers.tls, promptsOnly(downstream));
     } finally {
       fs.rmSync(home, { recursive: true, force: true });
     }

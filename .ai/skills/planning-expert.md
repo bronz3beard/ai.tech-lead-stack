@@ -313,7 +313,7 @@ Deliver the plan as one Markdown document with these four headings, in this
 order. The reflexion loops and `validatePlanContract` check the same format, so
 a plan from this skill is hardened or built without being rewritten.
 
-<!-- slm-gate:verbatim-start -->
+<!-- verbatim-start -->
 
 ```text
 ## Phase 0 - Stack Diagnosis
@@ -322,7 +322,7 @@ a plan from this skill is hardened or built without being rewritten.
 ## Risks & Verification
 ```
 
-<!-- slm-gate:verbatim-end -->
+<!-- verbatim-end -->
 
 - **Phase 0 - Stack Diagnosis:** what Phase 0 found: the stack, the conventions,
   the flag infra and the evidence you re-checked.

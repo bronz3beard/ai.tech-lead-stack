@@ -194,3 +194,33 @@ test('code-review only reports', () => {
   );
   assert.ok(!automator.includes('no PR of its own'), 'the override is left');
 });
+
+// D-12: a friction report goes to the user's repo, or stays a local file.
+test("dev-team-orchestrator files friction reports on the user's repo", () => {
+  const skill = fs
+    .readFileSync(
+      path.join(root, '.ai/skills/dev-team-orchestrator.md'),
+      'utf8'
+    )
+    .replace(/\s+/g, ' ');
+  for (const rule of [
+    // R-7: the step calls the one resolver instead of repeating its order.
+    'Then run `npx -y tech-lead-stack@latest repo` in the project folder.',
+    '`gh issue create --repo <owner/name> --label friction',
+    'Exit 1 (no repo found) or 2 (`TLS_REPO` is not owner/name), or no `gh`: the file is the report.',
+  ])
+    assert.ok(skill.includes(rule), `dev-team-orchestrator lacks "${rule}"`);
+});
+
+// R-8: skill text never names a vendor for its own reasoning.
+test('hr-endorsement-synthesizer says "the model", not a vendor', () => {
+  const text = fs.readFileSync(
+    path.join(root, '.ai/hr-skills/hr-endorsement-synthesizer.md'),
+    'utf8'
+  );
+  for (const vendor of ['Gemini', 'Claude', 'GPT', 'OpenAI'])
+    assert.ok(
+      !text.includes(vendor),
+      `hr-endorsement-synthesizer names "${vendor}"`
+    );
+});

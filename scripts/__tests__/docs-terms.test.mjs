@@ -40,8 +40,8 @@ const terms = {
   get_skill: /get_skill(?!s)/,
   // The file is `dummy-skill.md`; the skills table shows `Dummy Skill`.
   'dummy-skill': /dummy[- ]skill/i,
-  // Also written `SLM-Gate` and `SLM Gate`.
-  'slm-gate': /slm[- ]gate/i,
+  // Also written `SLM-Gate`, `SLM Gate`, `SML Gate`, `small-language-model-gate`.
+  'slm-gate': /slm[-_ ]?gate|sml gate|small-language-model-gate|mcp-gate/i,
   '--domains': '--domains',
   ...Object.fromEntries(ANY_CASE_TERMS.map((term) => [term, anyCase(term)])),
 };
@@ -50,6 +50,8 @@ test('an outdated term is caught in any case', () => {
   for (const sample of [
     'SLM-Gate',
     'SLM Gate',
+    'SML Gate',
+    'small-language-model-gate',
     ...ANY_CASE_TERMS.map((term) => term.toUpperCase()),
   ])
     assert.equal(

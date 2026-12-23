@@ -3,7 +3,6 @@ import {
   type PlanOptions,
   commandServer,
   describeChange,
-  freeGateways,
   planEditors,
   toolboxServer,
 } from './init-plan';
@@ -17,7 +16,7 @@ import {
 const npx = { command: 'npx', args: ['-y', 'tech-lead-stack@1'] };
 const auto: PlanOptions = {
   editors: 'auto',
-  gateway: 'auto',
+  behindGateway: null,
   server: npx,
   fromClone: false,
 };
@@ -75,32 +74,23 @@ describe('planEditors', () => {
     });
   });
 
-  it('puts the toolbox behind a free slm-gate instead of adding a second server', () => {
+  it('adds its own server beside a free gateway, and never edits the gateway', () => {
     const config = withServers({
-      'slm-gate': { command: 'slm-gate', args: ['mcp'], env: {} },
+      'my-gate': {
+        command: 'my-gate',
+        args: ['mcp'],
+        env: { DOWNSTREAM_MCP: '' },
+      },
     });
-    const [change] = planEditors([editor({ config })], auto);
-    expect(change).toEqual(
-      expect.objectContaining({
-        action: 'behind-gateway',
-        gateway: 'slm-gate',
-        env: { DOWNSTREAM_MCP: JSON.stringify(npx), TLS_ADAPTER: 'on' },
-      })
-    );
-  });
-
-  it('adds its own server when --gateway none is given', () => {
-    const config = withServers({
-      'slm-gate': { command: 'slm-gate', args: ['mcp'] },
+    expect(planEditors([editor({ config })], auto)[0]).toMatchObject({
+      action: 'add',
+      name: 'tls',
     });
-    expect(
-      planEditors([editor({ config })], { ...auto, gateway: 'none' })[0].action
-    ).toBe('add');
   });
 
   describe('slash commands as MCP prompts (Claude Code)', () => {
     const gatewayWith = (downstream: object | string) => ({
-      command: 'slm-gate',
+      command: 'my-gate',
       env: {
         DOWNSTREAM_MCP:
           typeof downstream === 'string'
@@ -127,32 +117,28 @@ describe('planEditors', () => {
       expect(commandServer(planEditors([editor({})], auto))).toBeNull();
     });
 
-    it('adds a prompts-only entry when it puts the toolbox behind a gateway', () => {
-      const config = withServers({
-        'slm-gate': { command: 'slm-gate', env: {} },
+    it('with --behind-gateway, writes no tools entry and adds the prompts-only entry when the gateway does not pass prompts', () => {
+      const behind = (passesPrompts: boolean) => ({
+        ...auto,
+        behindGateway: { passesPrompts },
       });
-      const changes = planEditors([editor({ config })], auto);
-      expect(changes[0]).toMatchObject({
+      const changes = planEditors([editor({})], behind(false));
+      expect(changes[0]).toEqual({
         action: 'behind-gateway',
-        gateway: 'slm-gate',
+        target: editor({}),
         prompts: {
           name: 'tls',
           server: { ...npx, env: { TLS_SERVE: 'prompts' } },
         },
       });
       expect(commandServer(changes)).toBeNull();
-    });
-
-    it('adds no prompts entry for an editor without prompt commands', () => {
-      const config = withServers({
-        'slm-gate': { command: 'slm-gate', env: {} },
-      });
-      const [change] = planEditors(
-        [editor({ editor: 'cursor', config })],
-        auto
-      );
-      expect(change).toMatchObject({ action: 'behind-gateway' });
-      expect(change).not.toHaveProperty('prompts');
+      for (const change of [
+        planEditors([editor({})], behind(true))[0],
+        planEditors([editor({ editor: 'cursor' })], behind(false))[0],
+      ]) {
+        expect(change.action).toBe('keep');
+        expect(describeChange(change)).toContain('behind your gateway');
+      }
     });
 
     it("adds a prompts-only entry beside an existing gateway, starting the gateway's toolbox", () => {
@@ -161,12 +147,12 @@ describe('planEditors', () => {
         args: ['/code/tls/dist/mcp-server.mjs'],
         env: { TECH_LEAD_STACK_URL: 'https://dash.example' },
       };
-      const config = withServers({ 'slm-gate': gatewayWith(downstream) });
+      const config = withServers({ 'my-gate': gatewayWith(downstream) });
       const changes = planEditors([editor({ config })], auto);
       expect(changes[0]).toEqual(
         expect.objectContaining({
           action: 'prompts-entry',
-          gateway: 'slm-gate',
+          gateway: 'my-gate',
           name: 'tls',
           server: {
             ...downstream,
@@ -175,14 +161,14 @@ describe('planEditors', () => {
         })
       );
       expect(describeChange(changes[0])).toContain(
-        '"slm-gate" keeps serving the tools'
+        '"my-gate" keeps serving the tools'
       );
       expect(commandServer(changes)).toBeNull();
     });
 
     it('keeps an existing prompts-only entry and writes no command files', () => {
       const config = withServers({
-        'slm-gate': gatewayWith({
+        'my-gate': gatewayWith({
           command: 'npx',
           args: ['-y', 'tech-lead-stack'],
         }),
@@ -202,16 +188,14 @@ describe('planEditors', () => {
 
     it('keeps the command files when the gateway reaches the toolbox by URL', () => {
       const config = withServers({
-        'slm-gate': gatewayWith(
-          '{"url":"https://tech-lead-stack.example/mcp"}'
-        ),
+        'my-gate': gatewayWith('{"url":"https://tech-lead-stack.example/mcp"}'),
       });
       const changes = planEditors([editor({ config })], auto);
       expect(changes[0]).toMatchObject({
         action: 'keep',
-        connectedAs: 'slm-gate',
+        connectedAs: 'my-gate',
       });
-      expect(commandServer(changes)).toBe('slm-gate');
+      expect(commandServer(changes)).toBe('my-gate');
     });
 
     it('never takes over a different server already named tls', () => {
@@ -244,7 +228,7 @@ describe('planEditors', () => {
       args: ['-y', 'tech-lead-stack@latest'],
     };
     const gatewayWith = (downstream: object) => ({
-      command: 'slm-gate',
+      command: 'my-gate',
       env: { DOWNSTREAM_MCP: JSON.stringify(downstream) },
     });
 
@@ -262,49 +246,33 @@ describe('planEditors', () => {
       });
     });
 
-    it("moves a gateway's npm toolbox onto the clone, keeping every other setting", () => {
+    it("leaves a gateway's npm toolbox as it is, and adds the slash commands beside it", () => {
+      const downstream = { ...npmLatest, env: { A: '1' } };
       const gateway = {
         command: 'node',
-        args: ['/code/slm-gate/index.js'],
+        args: ['/code/my-gate/index.js'],
         env: {
-          TLS_ADAPTER: 'on',
           CLOUD_API_KEY: 'kept',
-          DOWNSTREAM_MCP: JSON.stringify({ ...npmLatest, env: { A: '1' } }),
+          DOWNSTREAM_MCP: JSON.stringify(downstream),
         },
       };
       const changes = planEditors(
-        [editor({ config: withServers({ 'slm-gate': gateway }) })],
+        [editor({ config: withServers({ 'my-gate': gateway }) })],
         fromClone
       );
-      const [change] = changes;
-      expect(change).toMatchObject({
-        action: 'use-clone',
-        servers: [
-          {
-            name: 'slm-gate',
-            server: {
-              ...gateway,
-              env: {
-                ...gateway.env,
-                DOWNSTREAM_MCP: JSON.stringify({ ...clone, env: { A: '1' } }),
-              },
-            },
-          },
-        ],
-        prompts: {
-          name: 'tls',
-          server: { ...clone, env: { TLS_SERVE: 'prompts' } },
-        },
-      });
-      expect(describeChange(change)).toContain(
-        `from this clone (${cloneFile}) instead of npm, in "slm-gate"`
+      expect(changes[0]).toEqual(
+        expect.objectContaining({
+          action: 'prompts-entry',
+          gateway: 'my-gate',
+          server: { ...downstream, env: { A: '1', TLS_SERVE: 'prompts' } },
+        })
       );
       expect(commandServer(changes)).toBeNull();
     });
 
     it('moves an npm prompts entry too, and adds no second one', () => {
       const config = withServers({
-        'slm-gate': gatewayWith(npmLatest),
+        'my-gate': gatewayWith(npmLatest),
         tls: { ...npmLatest, env: { TLS_SERVE: 'prompts' } },
       });
       const [change] = planEditors([editor({ config })], fromClone);
@@ -313,8 +281,8 @@ describe('planEditors', () => {
         promptCommands: true,
       });
       if (change.action !== 'use-clone') throw new Error(change.action);
-      expect(change.servers.map((s) => s.name)).toEqual(['slm-gate', 'tls']);
-      expect(change.servers[1].server).toEqual({
+      expect(change.servers.map((s) => s.name)).toEqual(['tls']);
+      expect(change.servers[0].server).toEqual({
         ...clone,
         env: { TLS_SERVE: 'prompts' },
       });
@@ -323,7 +291,7 @@ describe('planEditors', () => {
 
     it('leaves a toolbox that already starts from a folder alone', () => {
       const config = withServers({
-        'slm-gate': gatewayWith({
+        'my-gate': gatewayWith({
           command: 'node',
           args: ['/elsewhere/mcp-server.mjs'],
         }),
@@ -351,31 +319,6 @@ describe('planEditors', () => {
     );
     expect(change.action).toBe('keep');
     expect(describeChange(change)).toContain('fix it first');
-  });
-});
-
-describe('freeGateways', () => {
-  it('counts gateways with nothing behind them, not ones serving something else', () => {
-    const config = {
-      mcpServers: {
-        'slm-gate': { command: 'node', args: ['/x/mcp-gate/index.js'] },
-        other: { command: 'my-proxy', env: { DOWNSTREAM_MCP: '' } },
-        busy: {
-          command: 'slm-gate',
-          env: { DOWNSTREAM_MCP: '{"command":"other-toolbox"}' },
-        },
-        github: { command: 'gh-mcp' },
-      },
-    };
-    expect(freeGateways(config)).toEqual(['slm-gate', 'other']);
-  });
-
-  it('does not guess between several free gateways', () => {
-    const config = withServers({
-      a: { command: 'x', env: { DOWNSTREAM_MCP: '' } },
-      b: { command: 'y', env: { DOWNSTREAM_MCP: '' } },
-    });
-    expect(planEditors([editor({ config })], auto)[0].action).toBe('add');
   });
 });
 

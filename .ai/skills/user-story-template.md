@@ -33,7 +33,7 @@ minModelClass: small
 Fill every `{placeholder}`. Keep every heading, in this order. Where a
 placeholder offers `None`, a section with nothing to say holds that one word.
 
-<!-- slm-gate:verbatim-start -->
+<!-- verbatim-start -->
 
 ```text
 # Story: {title}
@@ -93,7 +93,7 @@ As a {actor}, I want {action}, so that {benefit}.
 {None | - what this story does not change}
 ```
 
-<!-- slm-gate:verbatim-end -->
+<!-- verbatim-end -->
 
 Repeat `### Rule n` for every business rule, each with its examples (Example
 Mapping: a rule, its examples, and the questions nobody could answer). Number
@@ -128,13 +128,13 @@ this template still does its work. It prints this sentence once for each missing
 section, with the section's heading as the template writes it, for example
 `## Business rules`, in place of `<section>`:
 
-<!-- slm-gate:verbatim-start -->
+<!-- verbatim-start -->
 
 ```text
 Warning: the input has no `<section>` section, which the story template requires. Review this output before you rely on it.
 ```
 
-<!-- slm-gate:verbatim-end -->
+<!-- verbatim-end -->
 
 This is the only wording. Other skills name this section; they do not repeat or
 reword the sentence.

@@ -3,7 +3,7 @@ name: hr-endorsement-synthesizer
 description:
   Synthesize resumes and raw interviewer notes into an evidence-traceable client
   shortlist of the top 3-5 applicants. Focuses on source fidelity, ranking
-  integrity, and a Gemini-driven synthesis pass.
+  integrity, and a synthesis pass by the model.
 cost: ~850 tokens
 modes: [read-only, mcp]
 surface: public
@@ -76,9 +76,9 @@ report of the top 3-5 applicants.
 
 - Assemble the resume, raw interviewer notes, and scorecard for each candidate.
 
-### 2. Constrained Synthesis (Gemini)
+### 2. Constrained Synthesis (the model)
 
-- Prompt Gemini to summarise **only** from the bundle, tagging each output
+- Prompt the model to summarise **only** from the bundle, tagging each output
   sentence to its source; strike untagged claims. The recruiter approves the
   final ranking before the report ships.
 
@@ -86,5 +86,5 @@ report of the top 3-5 applicants.
 
 - **Deliver**: An "Endorsement Report" naming the top 3-5 applicants, each claim
   tagged to its source.
-- **Ethos**: The model drafts, the recruiter decides. Gemini synthesises; it
+- **Ethos**: The model drafts, the recruiter decides. The model synthesises; it
   never adjudicates fact.

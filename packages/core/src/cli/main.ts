@@ -17,9 +17,12 @@ const USAGE = `Usage: tech-lead-stack [command]
                    --yes            accept the recommended choices, no questions
                    --dry-run        only show what would change
                    --ide <list>     only these editors, e.g. cursor,claude-code
-                   --gateway <name> put the toolbox behind this gateway, or none
+                   --behind-gateway write no tools entry: you put the
+                                    toolbox behind your gateway yourself
                    --no-rtk         leave RTK alone
                    --no-project     don't copy workflows into this project
+  mcp-entry      Print the MCP server entry that starts the toolbox, to put
+                 behind your gateway. Add --json for the entry alone.
   doctor         Check your setup. Read-only. Add --json for AI assistants.
   uninstall      Undo what init did. Shows what it would remove; add --apply
                  to remove it. Your settings file and RTK are kept.
@@ -27,6 +30,9 @@ const USAGE = `Usage: tech-lead-stack [command]
                  kept in your private handover repository. Reads the project
                  repository only and never pushes. "continuity help" lists
                  its commands.
+  repo           Print your project's repository (owner/name): TLS_REPO in
+                 the project's .env, then in your settings, then git origin.
+                 Exit 1 when none is found, 2 when TLS_REPO is not owner/name.
   tool <name>    Run a script that a skill needs, with the arguments after its
                  name: ai-impact-baseline, check-slice, check-story,
                  delivery-forecast or slice-baseline.
@@ -43,6 +49,11 @@ switch (command) {
   case 'init': {
     const { runInit } = await import('./init.js');
     process.exitCode = await runInit({ args, version: await packageVersion() });
+    break;
+  }
+  case 'mcp-entry': {
+    const { runMcpEntry } = await import('./mcp-entry.js');
+    process.exitCode = runMcpEntry({ args, version: await packageVersion() });
     break;
   }
   case 'uninstall': {
@@ -72,6 +83,18 @@ switch (command) {
       env: process.env,
       cwd: process.cwd(),
     });
+    break;
+  }
+  case 'repo': {
+    // Loads ~/.tech-lead-stack/.env, where your TLS_REPO setting may live.
+    const { settingsError } = await import('../mcp-server/config.js');
+    if (settingsError) {
+      console.error(settingsError);
+      process.exitCode = 1;
+      break;
+    }
+    const { runRepo } = await import('./repo.js');
+    process.exitCode = await runRepo({ env: process.env, cwd: process.cwd() });
     break;
   }
   case 'tool': {

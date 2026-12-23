@@ -19,7 +19,7 @@ Options:
                      `tech-lead-stack init` from this checkout, the same rules
                      either way: a "tls" server whose MCP prompts are the
                      /tls:<skill> slash commands (recorded as yours), placed
-                     beside a gateway such as slm-gate when one is registered.
+                     beside a gateway when one already starts the toolbox.
                      With it, Claude Code instead gets slash command files that
                      call mcp__<name>__<tool>, for a proxy you set up by hand.
   --domains <list>   Comma-separated skill domains to expose: eng,pm,hr
@@ -385,8 +385,8 @@ setup_claude_code_commands() {
 
 setup_claude_code_mcp() {
     # Already reaching this checkout under any name? Leave it alone. The whole
-    # server object is scanned, not just .args: a gate such as slm-gate reaches
-    # the stack through an env var (DOWNSTREAM_MCP), and registering a second
+    # server object is scanned, not just .args: a gateway may reach the stack
+    # through an env var (DOWNSTREAM_MCP), and registering a second
     # server would duplicate every tool.
     if [[ -f "$CLAUDE_CONFIG_FILE" ]]; then
         local existing
