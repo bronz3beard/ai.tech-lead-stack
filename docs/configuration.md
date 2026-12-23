@@ -40,6 +40,18 @@ routing).
   in a project linked with `install.sh --link`. When no toolbox folder is found,
   the program says so once on stderr and reads only the environment and
   `~/.tech-lead-stack/.env`.
+- **The model for each role, local runs only.** Each takes a model id from any
+  vendor you have a key for (or `vendor/model`, below); an unset one uses the
+  built-in default.
+  - `MODEL_PLANNER`: writes the plan, the drafting side of the reflexion loop.
+    Older names: `REFLEXION_CREATOR_MODEL`, `REQUIREMENTS_DEVELOPMENT_MODEL`.
+  - `MODEL_AUDITOR`: grades each draft, the critic of the loop. It must be a
+    different model from the planner, so the writer never grades its own work.
+    Older names: `REFLEXION_CRITIC_MODEL`, `CODE_AUDIT_MODEL`.
+  - `MODEL_ADJUDICATOR`: gives the final verdict on the loop's last draft. Older
+    name: `REFLEXION_ADJUDICATOR_MODEL`.
+  - `MODEL_IMPLEMENTER`: the model that writes code. No local command reads it
+    yet.
 - **Any other vendor, local runs only.** For a vendor with an OpenAI-compatible
   API, write the model as `vendor/model`, for example
   `MODEL_PLANNER="mistral/mistral-large-latest"`. The vendor name in capitals

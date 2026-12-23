@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-22T21:47:06.150Z",
+  "generatedAt": "2026-12-22T22:09:29.034Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -364,7 +364,7 @@
       "fetchName": "hr-endorsement-synthesizer",
       "skill": "hr-endorsement-synthesizer",
       "cost": "~850 tokens",
-      "costTokens": 832,
+      "costTokens": 834,
       "domain": "hiring",
       "domainKey": "hr",
       "description": "Evidence-Traceable Endorsement Synthesizer",

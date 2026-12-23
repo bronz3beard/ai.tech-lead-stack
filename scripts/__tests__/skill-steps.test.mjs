@@ -210,3 +210,16 @@ test("dev-team-orchestrator files friction reports on the user's repo", () => {
   ])
     assert.ok(skill.includes(rule), `dev-team-orchestrator lacks "${rule}"`);
 });
+
+// R-8: skill text never names a vendor for its own reasoning.
+test('hr-endorsement-synthesizer says "the model", not a vendor', () => {
+  const text = fs.readFileSync(
+    path.join(root, '.ai/hr-skills/hr-endorsement-synthesizer.md'),
+    'utf8'
+  );
+  for (const vendor of ['Gemini', 'Claude', 'GPT', 'OpenAI'])
+    assert.ok(
+      !text.includes(vendor),
+      `hr-endorsement-synthesizer names "${vendor}"`
+    );
+});
