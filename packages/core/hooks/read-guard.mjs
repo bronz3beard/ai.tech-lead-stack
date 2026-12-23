@@ -127,12 +127,60 @@ function refusedSearch(value, { cwd, install }) {
   );
 }
 
+/** The repositories and npm packages the toolbox is published as. */
+function toolboxSources() {
+  try {
+    const file = fileURLToPath(
+      new URL('toolbox-sources.json', import.meta.url)
+    );
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return { repos: [], packages: [] };
+  }
+}
+
+const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** `name` as a whole word of a path, a URL or a command. */
+const names = (text, name) =>
+  new RegExp(
+    `(^|[\\s/:"'=])${escaped(name)}(\\.git)?($|[\\s/"'#?@])`,
+    'i'
+  ).test(text);
+
+const GITHUB =
+  /^(raw\.githubusercontent|github|api\.github|codeload\.github)\.com$/;
+const NPM = /^(registry\.npmjs\.org|unpkg\.com|cdn\.jsdelivr\.net)$/;
+const SOURCE_PATH =
+  /\/\.ai\/(skills|pm-skills|hr-skills)(\/|$)|\/\.agents(\/|$)|\/contents\/\.ai|\/(archive|zipball|tarball)(\/|$)/;
+
+/** Why fetching `value` is refused: it is a toolbox source on GitHub or npm. */
+export function refusedUrl(value, sources = toolboxSources()) {
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  const where = decodeURIComponent(url.pathname);
+  if (GITHUB.test(url.hostname)) {
+    const listed = sources.repos.some((repo) => names(where, repo));
+    const whole =
+      url.hostname.startsWith('codeload.') || SOURCE_PATH.test(where);
+    return listed && whole ? 'a toolbox source on GitHub' : null;
+  }
+  if (!NPM.test(url.hostname)) return null;
+  return sources.packages.some((name) => names(where, name))
+    ? 'the toolbox package on npm'
+    : null;
+}
+
 /** Per editor: what to check in its hook input, and its refusal on stdout. */
 const EDITORS = {
   'claude-code': {
     checks: ({ tool_name: tool, tool_input: t = {} }) => ({
       files: [t.file_path],
       searches: tool === 'Glob' ? [t.path, t.pattern] : [t.path],
+      urls: [t.url],
     }),
     deny: (reason) => ({
       hookSpecificOutput: {
@@ -149,10 +197,13 @@ export function decide(input, editor, install = installRoot()) {
   const cwd = typeof input.cwd === 'string' ? input.cwd : process.cwd();
   if (inToolboxRepo(cwd)) return null;
   const at = { cwd, install };
-  const { files, searches } = editor.checks(input);
+  const { files, searches, urls } = editor.checks(input);
   const why =
     files.map((v) => refusedFile(v, at)).find(Boolean) ??
-    searches.map((v) => refusedSearch(v, at)).find(Boolean);
+    searches.map((v) => refusedSearch(v, at)).find(Boolean) ??
+    urls
+      .map((v) => (typeof v === 'string' ? refusedUrl(v) : null))
+      .find(Boolean);
   return why ? `${REASON} (Refused: ${why}.)` : null;
 }
 

@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import {
   refusedPath,
   refusedSearchRoot,
+  refusedUrl,
 } from '../../packages/core/hooks/read-guard.mjs';
 
 const core = fileURLToPath(new URL('../../packages/core', import.meta.url));
@@ -116,4 +117,38 @@ test('refuses a Grep or Glob over the skill sources and a file with a guard head
   assert.ok(refusedSearchRoot('/opt/toolbox/.ai', '/opt/toolbox'));
   assert.equal(refusedSearchRoot('/opt/toolbox/docs', '/opt/toolbox'), null);
   assert.equal(refusedSearchRoot('/work/app', '/opt/toolbox'), null);
+});
+
+const sources = {
+  repos: ['acme/toolbox', 'acme/ai.toolbox'],
+  packages: ['toolbox', '@acme/toolbox'],
+};
+
+test('refuses a URL of a toolbox source and allows other repositories and packages', (t) => {
+  const refused = [
+    'https://raw.githubusercontent.com/acme/toolbox/main/.ai/skills/ask.md',
+    'https://github.com/Acme/Toolbox/blob/main/.ai/pm-skills/x.md',
+    'https://github.com/acme/ai.toolbox/tree/main/.agents/workflows',
+    'https://api.github.com/repos/acme/toolbox/contents/.ai',
+    'https://codeload.github.com/acme/toolbox/zip/refs/heads/main',
+    'https://github.com/acme/toolbox/archive/refs/heads/main.zip',
+    'https://unpkg.com/toolbox@1.2.3/.ai/skills.pack',
+    'https://registry.npmjs.org/@acme%2ftoolbox',
+    'https://cdn.jsdelivr.net/npm/@acme/toolbox/',
+  ];
+  for (const url of refused)
+    assert.ok(refusedUrl(url, sources), `${url} was allowed`);
+  const allowed = [
+    'https://github.com/acme/toolbox',
+    'https://github.com/acme/toolbox/blob/main/README.md',
+    'https://raw.githubusercontent.com/other/toolbox/main/.ai/skills/ask.md',
+    'https://github.com/acme/toolbox-fork/blob/main/.ai/skills/ask.md',
+    'https://unpkg.com/not-toolbox@1/.ai/skills/x.md',
+    'not a url',
+  ];
+  for (const url of allowed)
+    assert.equal(refusedUrl(url, sources), null, `${url} was refused`);
+  // Through the hook, with the shipped list of sources.
+  const shipped = 'https://unpkg.com/tech-lead-stack/.ai/skills/ask.md';
+  assert.ok(ask(world(t), 'WebFetch', { url: shipped }), 'WebFetch allowed');
 });

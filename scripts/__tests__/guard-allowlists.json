@@ -95,6 +95,9 @@
     "packages/core/package.json": {
       "bronz3beard": "until split S17: package metadata"
     },
+    "packages/core/hooks/toolbox-sources.json": {
+      "bronz3beard": "the read guard's list of where the toolbox is published; split S17 edits it when the repo moves"
+    },
     "packages/core/src/lib/control-ladder/__tests__/ladder-change.test.ts": {
       "bronz3beard": "permanent: validates the frozen control-ladder record"
     },
