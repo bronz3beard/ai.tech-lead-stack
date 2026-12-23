@@ -168,6 +168,34 @@ export async function throughLink(file) {
   return false;
 }
 
+const within = (file, root) => {
+  const rel = path.relative(root, file);
+  return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
+};
+
+/**
+ * True when `file` is, by its real path, a file of the toolbox at `root`.
+ * `init` run inside a clone once recorded the clone's own launchers as
+ * copies; they are the source, never ours to remove.
+ */
+export function inToolboxSync(file, root) {
+  try {
+    return within(fs.realpathSync(file), fs.realpathSync(root));
+  } catch {
+    return false;
+  }
+}
+
+/** The async twin, for the refresh. */
+export async function inToolbox(file, root) {
+  try {
+    const real = fs.promises.realpath;
+    return within(await real(file), await real(root));
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Who a destination file belongs to:
  *   'free'   — nothing there yet;
@@ -248,12 +276,16 @@ function pruneEmptyParents(file) {
 /**
  * Removes every recorded file that is still exactly as init wrote it.
  * Previews when `apply` is false. Returns what was (or would be) removed and
- * what was kept because it changed.
+ * what was kept: a file that changed, or a file of the toolbox at `root`.
  */
-export function removeOwned({ manifest, apply }) {
+export function removeOwned({ manifest, apply, root }) {
   const removed = [];
   const kept = [];
   for (const file of Object.keys(manifest.files)) {
+    if (root && inToolboxSync(file, root)) {
+      kept.push(file);
+      continue;
+    }
     const owner = ownership(file, manifest);
     if (owner === 'free') continue;
     if (owner === 'theirs') {

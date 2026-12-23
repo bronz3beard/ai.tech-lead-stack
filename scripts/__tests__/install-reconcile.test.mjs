@@ -403,6 +403,22 @@ describe('project launcher copies (the project-workflows surface)', () => {
     assert.equal(surface, null, 'the toolbox was taken for a project');
   });
 
+  test('a recorded file of the toolbox is released, never removed', async () => {
+    // An older record: the clone's own launcher in a surface, no longer wanted.
+    fs.writeFileSync(workflow('gone'), 'old launcher');
+    record.files = { [workflow('gone')]: hashOf('old launcher') };
+    record.surfaces = [
+      { id: 'project-workflows', projects: [], files: [workflow('gone')] },
+    ];
+    const { summary } = await run({ surfaces: record.surfaces });
+    assert.ok(
+      fs.existsSync(workflow('gone')),
+      'the refresh removed the toolbox’s own launcher'
+    );
+    assert.deepEqual(summary.removed, []);
+    assert.deepEqual(record.files, {});
+  });
+
   test('there is no surface without a project', async () => {
     assert.equal(await projectSurface({ record: { files: {} } }), null);
   });

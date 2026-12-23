@@ -24,7 +24,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { hashOf, sourceOf, throughLink } from './copies.mjs';
+import { hashOf, inToolbox, sourceOf, throughLink } from './copies.mjs';
 import { renderSurface } from './surfaces.mjs';
 
 /**
@@ -53,9 +53,12 @@ const sameState = (state, expect) =>
 const recordedFiles = (record, surfaceId) =>
   (record.surfaces ?? []).find((s) => s.id === surfaceId)?.files ?? [];
 
-async function planRemoval({ record, surfaceId, to, actions }) {
+async function planRemoval({ record, surfaceId, to, actions, root }) {
   const state = await inspect(to);
-  if (state.kind === 'file' && state.hash === record.files[to]) {
+  if (await inToolbox(to, root)) {
+    // A file of the toolbox itself that an older record lists: the source.
+    actions.push({ op: 'release', surfaceId, to, reason: 'the toolbox’s own' });
+  } else if (state.kind === 'file' && state.hash === record.files[to]) {
     actions.push({ op: 'remove', surfaceId, to, expect: state.hash });
   } else if (state.kind === 'missing') {
     actions.push({ op: 'forget', surfaceId, to });
@@ -103,14 +106,14 @@ export async function planReconcile({ record, surfaces, root, home, signal }) {
     }
     for (const to of recordedFiles(record, surface.id)) {
       if (!wanted.has(to)) {
-        await planRemoval({ record, surfaceId: surface.id, to, actions });
+        await planRemoval({ record, surfaceId: surface.id, to, actions, root });
       }
     }
   }
   for (const dropped of record.surfaces ?? []) {
     if (selected.has(dropped.id)) continue;
     for (const to of dropped.files ?? []) {
-      await planRemoval({ record, surfaceId: dropped.id, to, actions });
+      await planRemoval({ record, surfaceId: dropped.id, to, actions, root });
     }
   }
   return { surfaces, actions };

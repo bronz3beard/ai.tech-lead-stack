@@ -152,6 +152,32 @@ describe('a project folder that is a link (to a clone)', () => {
   });
 });
 
+describe('files of the toolbox itself in the record', () => {
+  // `init` run inside the clone once recorded the clone's own launchers as
+  // copies. They are the source: uninstall must never remove them.
+  test('uninstall keeps them, by any path, and still removes real copies', () => {
+    const clone = path.join(dir, 'clone');
+    const launcher = path.join(clone, '.agents', 'workflows', 'ask.md');
+    fs.mkdirSync(path.dirname(launcher), { recursive: true });
+    fs.writeFileSync(launcher, 'v1');
+    fs.symlinkSync(clone, path.join(dir, 'alias'));
+    const viaAlias = path.join(dir, 'alias', '.agents', 'workflows', 'ask.md');
+    manifest.files[launcher] = hashOf('v1');
+    manifest.files[viaAlias] = hashOf('v1');
+    copyOwned({ from: source(), to: dest(), manifest });
+
+    const result = removeOwned({ manifest, apply: true, root: clone });
+    assert.ok(
+      fs.existsSync(launcher),
+      'uninstall removed the toolbox’s own launcher'
+    );
+    assert.deepEqual(result, {
+      removed: [dest()],
+      kept: [launcher, viaAlias],
+    });
+  });
+});
+
 describe('the install record', () => {
   const recordFile = () => path.join(dir, 'state', 'installed.json');
 

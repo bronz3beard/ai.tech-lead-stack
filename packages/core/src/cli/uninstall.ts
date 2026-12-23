@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import {
   MANIFEST_FILE,
@@ -21,6 +22,7 @@ import {
   removeGuardHome,
 } from '../install/editors/index.mjs';
 import { waitForLock } from '../install/lock.mjs';
+import { findRepoRoot } from '../lib/skills/repo-root.js';
 import { readEditors } from './editor-config.js';
 import { removeServer } from './editor-write.js';
 import { folderIsFile, folderIsFileSaid } from './settings-file.js';
@@ -33,6 +35,10 @@ import {
 } from './uninstall-plan.js';
 
 const SETTINGS_FILE = path.join(os.homedir(), '.tech-lead-stack', '.env');
+// The toolbox this program runs from. A recorded file inside it is the
+// toolbox's own (an `init` run inside a clone once recorded its launchers),
+// and is kept. Found without loading the settings files.
+const toolboxRoot = findRepoRoot(path.dirname(fileURLToPath(import.meta.url)));
 
 async function applyChange(change: UninstallChange): Promise<void> {
   const { target } = change;
@@ -55,7 +61,7 @@ export async function runUninstall({
   }
   const changes = planUninstall(readEditors());
   const manifest = readManifest();
-  const files = removeOwned({ manifest, apply: false });
+  const files = removeOwned({ manifest, apply: false, root: toolboxRoot });
   const toApply = changes.filter((c) => c.action === 'remove-server');
   const hooks = planHookRemoval(hookEditorFacts());
 
@@ -113,7 +119,11 @@ export async function runUninstall({
       ),
   });
   try {
-    removeOwned({ manifest: readManifest(), apply: true });
+    removeOwned({
+      manifest: readManifest(),
+      apply: true,
+      root: toolboxRoot,
+    });
     fs.rmSync(MANIFEST_FILE, { force: true });
     fs.rmSync(upgradeNoteFile(), { force: true });
   } finally {
