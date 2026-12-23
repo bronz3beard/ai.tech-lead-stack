@@ -110,6 +110,11 @@ it does not recognise is allowed; it is a second check, not the only one.
 both copies. `toolbox-sources.json` is the one file to edit when the repository
 or the package is renamed.
 
+Editors run the guard from a fixed place, `~/.tech-lead-stack/hooks/`, so an
+upgrade that moves the package does not break their settings. The server's
+refresh at start copies the two files there when they differ from the running
+release (`packages/core/src/install/guard-home.mjs`).
+
 ### Why Go Through the MCP?
 
 - **Customization**: Teams can add project-only skills without modifying the

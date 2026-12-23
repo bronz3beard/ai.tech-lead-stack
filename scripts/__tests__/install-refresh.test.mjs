@@ -90,6 +90,14 @@ describe('refreshInstalledSurfaces', () => {
     assert.deepEqual(logged, []);
   });
 
+  test('keeps the read guard in its home current, with nothing else to do', async () => {
+    await refresh();
+    const guard = path.join(home, '.tech-lead-stack/hooks/read-guard.mjs');
+    fs.writeFileSync(guard, '// the release before\n');
+    assert.equal((await refresh()).status, 'up-to-date');
+    assert.match(fs.readFileSync(guard, 'utf8'), /The read guard/);
+  });
+
   test('is turned off by TLS_AUTO_REFRESH=0', async () => {
     const result = await refresh({ env: { TLS_AUTO_REFRESH: '0' } });
     assert.equal(result.status, 'disabled');

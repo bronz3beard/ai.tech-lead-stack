@@ -27,6 +27,7 @@ import {
   saveManifest,
   sourceOf,
 } from './copies.mjs';
+import { copyReadGuard } from './guard-home.mjs';
 import { LOCK_FILE, tryAcquireLock } from './lock.mjs';
 import { applyReconcile, planHasWork, planReconcile } from './reconcile.mjs';
 import { targetDir } from './surfaces.mjs';
@@ -151,6 +152,12 @@ export async function refreshInstalledSurfaces({
     let record = await loadManifest(recordFile);
     const stillBlocked = await blockedBy({ record, root, version });
     if (stillBlocked) return { status: stillBlocked };
+
+    // The read guard's home copy follows the release, whatever the surfaces
+    // need. A failure is said and never stops the refresh.
+    await copyReadGuard({ home }).catch((e) =>
+      say(`[tls] read guard not copied: ${messageOf(e)}`)
+    );
 
     let adopted = null;
     if (!record.surfaces) {

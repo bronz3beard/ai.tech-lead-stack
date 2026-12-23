@@ -189,6 +189,7 @@ describe('the refresh path never blocks the event loop', () => {
     'surfaces.mjs',
     'reconcile.mjs',
     'refresh.mjs',
+    'guard-home.mjs',
     'lock.mjs',
     'version.mjs',
   ];
