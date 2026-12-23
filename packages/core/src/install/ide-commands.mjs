@@ -77,6 +77,16 @@ function yamlQuote(value) {
   return `"${String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 }
 
+/**
+ * A skill's `/` menu line (R-4): `<category> · <summary>`, or the summary
+ * alone for a skill with no category. A copy of `menuLine` in
+ * lib/skills/menu-line.ts, which the MCP prompts use: this file is plain
+ * JavaScript the server runs at start, so neither can import the other.
+ */
+export function menuLine({ category, summary }) {
+  return category ? `${category} · ${summary}` : summary;
+}
+
 const ARGUMENTS_BLOCK = [
   '',
   '---',
@@ -158,8 +168,8 @@ export async function renderCommands({
       skipped.push(`${entry.name} (missing ${entry.workflowPath})`);
       continue;
     }
-    const description = entry.description?.trim()
-      ? entry.description.trim()
+    const description = entry.summary
+      ? menuLine(entry)
       : `Run the tech-lead-stack ${entry.skill} skill`;
     const content = [
       '---',

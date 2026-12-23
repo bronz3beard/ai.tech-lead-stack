@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { menuLine } from '../../packages/core/src/install/ide-commands.mjs';
 import {
   renderSurface,
   selectSurfaces,
@@ -21,6 +22,7 @@ const render = (surface, signal) =>
   renderSurface({ surface, root: repoRoot, home, signal });
 
 const ALL_PACKS = ['developer', 'design', 'pm', 'hr'];
+const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const eligible = (packs) =>
   JSON.parse(
     fs.readFileSync(path.join(repoRoot, '.ai', 'agent-surfaces.json'), 'utf8')
@@ -67,6 +69,32 @@ describe('renderSurface', () => {
       commented.map((f) => path.basename(f.to)),
       []
     );
+  });
+
+  test("a Claude command's description is its menu line: <category> · <summary>", async () => {
+    assert.equal(
+      menuLine({
+        category: 'Planning',
+        summary: 'A short plan for small jobs',
+      }),
+      'Planning · A short plan for small jobs'
+    );
+    const files = await render({
+      id: 'claude-code-commands',
+      packs: ALL_PACKS,
+    });
+    for (const e of eligible(ALL_PACKS)) {
+      const file = files.find((f) => path.basename(f.to) === `${e.name}.md`);
+      const line = e.category ? `${e.category} · ${e.summary}` : e.summary;
+      assert.ok(
+        line.length <= 80,
+        `${e.name}: "${line}" is over 80 characters`
+      );
+      assert.match(
+        file.content,
+        new RegExp(`^description: "${escape(line)}"$`, 'm')
+      );
+    }
   });
 
   test('respects the recorded packs', async () => {
