@@ -323,6 +323,7 @@ async function main(): Promise<number> {
         budget,
         focusPillars: focus,
         stateStore,
+        tier,
       },
       (e) => {
         if (e.phase === 'scored' && e.critique) {

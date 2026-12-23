@@ -294,6 +294,7 @@ export class ReflexionHandlers {
           mode: mode as any,
           budget,
           stateStore,
+          tier,
         },
         (e) => {
           if ('revision' in e) revisionCounter = e.revision;

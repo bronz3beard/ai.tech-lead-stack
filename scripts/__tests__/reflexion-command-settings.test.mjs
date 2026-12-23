@@ -203,3 +203,34 @@ it('refuses a REFLEXION_MAX_WALLCLOCK_MS it cannot read on the local tier', asyn
   assert.strictEqual(run.status, 4, run.stderr);
   assert.match(run.stderr, /REFLEXION_MAX_WALLCLOCK_MS must be a whole number above 0, for example 600000\. It is "10m"\./);
 });
+
+// The tier reaches the engine: a sub-pro run rewrites the plan once, its
+// tier's limit, not the --max default of 3. The models are a local server that
+// answers in the chat completions format and counts the planner's calls.
+it('a sub-pro run stops after the one rewrite its tier allows', async () => {
+  const asked = [];
+  const server = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (chunk) => (body += chunk));
+    req.on('end', () => {
+      const { model } = JSON.parse(body);
+      asked.push(model);
+      const content = model === 'critic' ? JSON.stringify(CRITIQUE) : '# Plan';
+      const choices = [{ index: 0, message: { role: 'assistant', content }, finish_reason: 'stop' }];
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ id: 'c', object: 'chat.completion',
+        created: 0, model, choices, usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } }));
+    });
+  });
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  after(() => server.close());
+  const dir = await mkdtemp(path.join(TMP, 'tier-'));
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const env = { PATH: process.env.PATH, HOME: dir, TECH_LEAD_STACK_ROOT: dir, MODEL_PLANNER: 'mistral/planner',
+    MODEL_AUDITOR: 'acme/critic', MODEL_ADJUDICATOR: 'mistral/judge', ACME_CAN_CRITIQUE: '1',
+    MISTRAL_API_KEY: KEY, MISTRAL_BASE_URL: url, ACME_API_KEY: KEY, ACME_BASE_URL: url };
+  const args = ['--import', 'tsx', 'scripts/reflexion-loop.ts', 't', '--repo', dir, '--out', path.join(dir, 'out'), '--auto', '--tier', 'sub-pro'];
+  const run = await new Promise((done) => execFile(process.execPath, args, { cwd: CORE, env },
+    (error, stdout, stderr) => done({ status: error ? error.code : 0, stdout, stderr })));
+  const passes = asked.filter((model) => model === 'planner').length - 1;
+  assert.strictEqual(passes, 1, `sub-pro run made ${passes} passes, expected 1\n${run.stderr}`);
+});

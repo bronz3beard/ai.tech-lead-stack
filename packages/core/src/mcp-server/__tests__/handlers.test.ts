@@ -153,6 +153,17 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
     expect(runReflexion).not.toHaveBeenCalled();
   });
 
+  it('hands the local tier to the engine, which caps the passes by it', async () => {
+    await newHandlers().handleReflexionLoop({ brief: 'b', tier: 'local' });
+
+    expect(runReflexion).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ tier: 'local' }),
+      expect.any(Function),
+      expect.any(Object)
+    );
+  });
+
   // The subscription tiers run in the editor, with no API keys.
   it.each([
     ['sub-pro', 'Use the /tls:reflexion-loop-sub-pro command instead.'],
