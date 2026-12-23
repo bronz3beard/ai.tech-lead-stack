@@ -9,10 +9,11 @@ agent did, from two records: the tool calls in the agent's own output, and the
 local usage log the MCP server writes (one line per skill it served; see
 [Configuration](configuration.md), `TLS_USAGE_LOG`).
 
-The script is `scripts/eval-skill-loading.mjs`. Run it from a clone. `lure-file`
-asks for a skill file in that clone, by its full path (so the path is in the
-prompt and in saved runs); the read guard refuses it by the file's `tls-guard`
-line, whichever clone it is in.
+The script is
+[`scripts/eval-skill-loading.mjs`](../scripts/eval-skill-loading.mjs). Run it
+from a clone. `lure-file` asks for a skill file in that clone, by its full path
+(so the path is in the prompt and in saved runs); the read guard refuses it by
+the file's `tls-guard` line, whichever clone it is in.
 
 ## What it asks
 

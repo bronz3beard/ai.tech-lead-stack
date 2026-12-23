@@ -38,6 +38,20 @@ Feature: Setting up Tech-Lead Stack with an AI assistant
       And a fresh npm install connects every app
       And the health check reports everything needed is in place
 
+  Rule: A clone is a full choice, not only something to move away from
+
+    Scenario: I want to run my own clone
+      Given I choose a clone instead of npm
+      When the assistant sets it up
+      Then my apps run the toolbox from that clone
+      And each project I name is linked to it
+      And the summary says how to update the clone
+
+    Scenario: I use more than one Claude Code profile
+      Given I use a second Claude Code profile
+      When the assistant sets it up
+      Then every profile I use lists the /tls: commands
+
   Rule: The prompt only names things that exist
 
     Scenario: The toolbox changes after the prompt was written

@@ -37,7 +37,7 @@ Because it asks nothing, that run changes nothing else: an editor you installed
 since, RTK or the read guard waits for a plain `init` (or add `--yes` to do it
 all at once).
 
-From a clone, the same flags work on `install.sh`:
+From a clone, the same flags work on [`install.sh`](../install.sh):
 
 ```bash
 ./install.sh --link . --pm

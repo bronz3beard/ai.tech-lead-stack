@@ -205,10 +205,10 @@ up while it runs on Gemini.
 To choose the right tier for your environment, distinguish between these two
 independent axes:
 
-| Axis                     | Description                                                                                                                                                             |
-| :----------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **HARNESS INDEPENDENCE** | Does the skill run under any agent? `reflexion-loop` does NOT, because `packages/core/scripts/reflexion-loop.ts` calls model endpoints directly, bypassing the harness. |
-| **MODEL SEPARATION**     | Do the writer and the auditor differ? `reflexion-loop` guarantees it in code; the subscription tiers get it from the harness instead.                                   |
+| Axis                     | Description                                                                                                                                                                                                           |
+| :----------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **HARNESS INDEPENDENCE** | Does the skill run under any agent? `reflexion-loop` does NOT, because [`packages/core/scripts/reflexion-loop.ts`](../packages/core/scripts/reflexion-loop.ts) calls model endpoints directly, bypassing the harness. |
+| **MODEL SEPARATION**     | Do the writer and the auditor differ? `reflexion-loop` guarantees it in code; the subscription tiers get it from the harness instead.                                                                                 |
 
 Subscription tiers obtain model separation FROM THE HARNESS rather than from
 direct API calls. Where the harness offers models from more than one vendor, L0

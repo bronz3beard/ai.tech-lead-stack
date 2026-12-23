@@ -64,9 +64,10 @@ test('an outdated term is caught in any case', () => {
     );
 });
 
-// The spring clean ends (SC-17c) with one exception: the web app's own guide,
-// which the split plan rewrites (S1, S18). A new doc entry needs a plan step.
-test('the allowlist holds only the web app guide', () => {
+// The spring clean ends (SC-17c) with two exceptions: the web app's own guide,
+// which the split plan rewrites (S1, S18), and the gateway guide, whose examples
+// use a real gateway. A new doc entry needs the owner's word or a plan step.
+test('the allowlist holds only the web app and gateway guides', () => {
   const allowlists = JSON.parse(
     fs.readFileSync(
       path.join(root, 'scripts/__tests__/guard-allowlists.json'),
@@ -75,8 +76,8 @@ test('the allowlist holds only the web app guide', () => {
   );
   assert.deepEqual(
     Object.keys(allowlists['docs-terms']),
-    ['docs/web-app.md'],
-    'docs-terms: only docs/web-app.md may be allowlisted'
+    ['docs/mcp-proxy-setup.md', 'docs/web-app.md'],
+    'docs-terms: only the gateway and web app guides may be allowlisted'
   );
 });
 

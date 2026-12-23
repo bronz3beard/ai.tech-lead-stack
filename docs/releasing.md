@@ -6,17 +6,17 @@ a tag by hand:
 1. [release-please](https://github.com/googleapis/release-please) reads the
    commit messages on `main` and keeps a **release pull request** open, titled
    like `chore(main): release 1.1.0`. It holds the next version in
-   `packages/core/package.json` and its `CHANGELOG.md` entry, and updates both
-   as more work lands.
+   [`packages/core/package.json`](../packages/core/package.json) and its
+   `CHANGELOG.md` entry, and updates both as more work lands.
 2. Merging that pull request creates the tag `v1.1.0` and its GitHub Release.
 3. The tag starts the [Release workflow](../.github/workflows/release.yml),
    which attaches the build files to that release and stages the npm package
    [`tech-lead-stack`](https://www.npmjs.com/package/tech-lead-stack).
 4. The npm version goes live only when you approve it on npm, with 2FA.
 
-The npm package is built from `packages/core`, which is called
-`@zenithfoundry/tech-lead-stack` inside this repository. Only the published
-package uses the name `tech-lead-stack`
+The npm package is built from [`packages/core`](../packages/core), which is
+called `@zenithfoundry/tech-lead-stack` inside this repository. Only the
+published package uses the name `tech-lead-stack`
 ([scripts/stage-npm-package.mjs](../scripts/stage-npm-package.mjs) sets it).
 
 ## How commit messages become the changelog
@@ -123,8 +123,9 @@ to npm under the `next` tag.
 
 Open the **Actions** tab and follow the **Release** run. It:
 
-1. checks the tag is a valid version, matches `packages/core/package.json`,
-   points at a commit on `main`, and has changelog notes,
+1. checks the tag is a valid version, matches
+   [`packages/core/package.json`](../packages/core/package.json), points at a
+   commit on `main`, and has changelog notes,
 2. runs the full CI checks on the tagged commit,
 3. builds a source archive, an SBOM (a list of every dependency, in SPDX format)
    and the npm package, and checks that the package installs and starts,

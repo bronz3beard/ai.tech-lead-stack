@@ -124,9 +124,9 @@ Running the stack behind a gateway? Add the entry that
 `tech-lead-stack mcp-entry` prints to your gateway, then run
 `tech-lead-stack init --behind-gateway`: it never edits the gateway, and adds a
 slash-commands entry if the gateway does not pass MCP prompts. See
-[Running the stack behind an upstream MCP proxy](docs/mcp-proxy-setup.md), and
-the [Claude Code Setup](docs/editors/claude-code.md#claude-code-setup) section
-for the full reference, including exactly which files are written outside your
+[Use the toolbox behind a gateway](docs/mcp-proxy-setup.md), and the
+[Claude Code Setup](docs/editors/claude-code.md#claude-code-setup) section for
+the full reference, including exactly which files are written outside your
 project.
 
 #### Cline
@@ -175,12 +175,12 @@ lead-clean --global --apply   # actually remove it, all platforms at once
 
 Cleanup is project-only by default because one editor setup serves every project
 you have linked. See the README section
-[Install, Link & Uninstall](docs/install-and-uninstall.md#install-link--uninstall) for the full
-reference.
+[Install, Link & Uninstall](docs/install-and-uninstall.md#install-link--uninstall)
+for the full reference.
 
 **Updating an Existing Installation:** If you are pulling new updates for the
-`tech-lead-stack`, you don't need to re-run `install.sh` across your projects.
-Just update the MCP server bundle by running the following in the
+`tech-lead-stack`, you don't need to re-run [`install.sh`](install.sh) across
+your projects. Just update the MCP server bundle by running the following in the
 `tech-lead-stack` root directory:
 
 ```bash

@@ -6,9 +6,9 @@ The same skills should be runnable in three quite different setups: on a private
 model on a developer's own machine (privacy, no per-use cost), on a paid chat
 subscription (no API keys, capped usage), and on a pay-per-use API (full power,
 cross-vendor). The stack already models the last two as "tiers" in
-`packages/core/src/lib/ai/tier-policy.ts` (`byo`, `sub-max`, `sub-pro`). This
-decision adds **`local`** as a first-class tier and defines how skills and the
-reflexion loop behave across all four.
+[`packages/core/src/lib/ai/tier-policy.ts`](../../packages/core/src/lib/ai/tier-policy.ts)
+(`byo`, `sub-max`, `sub-pro`). This decision adds **`local`** as a first-class
+tier and defines how skills and the reflexion loop behave across all four.
 
 ## Decision
 
@@ -29,17 +29,18 @@ reflexion loop behave across all four.
 These are the only files that need to change to add the tier; each was confirmed
 against the current code:
 
-- `packages/core/src/lib/ai/model-registry.ts` - `createModel(modelId, apiKey)`
-  already builds provider clients (`createAnthropic` /
-  `createGoogleGenerativeAI` / `createOpenAI`). Add a `local` branch that
-  returns
+- [`packages/core/src/lib/ai/model-registry.ts`](../../packages/core/src/lib/ai/model-registry.ts) -
+  `createModel(modelId, apiKey)` already builds provider clients
+  (`createAnthropic` / `createGoogleGenerativeAI` / `createOpenAI`). Add a
+  `local` branch that returns
   `createOpenAI({ baseURL: LOCAL_MODEL_ENDPOINT, apiKey: 'local' })(modelId)`.
   (Ollama and most local runners expose an OpenAI-compatible `/v1` endpoint, so
   no new SDK is needed.)
-- `packages/core/src/lib/ai/tier-policy.ts` - add `'local'` to the `Tier` type
-  and a frozen `TIER_POLICY.local` entry (single lane, `maxTaskSize: 'M'`,
-  token/wall-clock ceilings, `escalateTo: 'sub-pro'`).
-- `packages/core/src/lib/ai/orchestrator.ts` -
+- [`packages/core/src/lib/ai/tier-policy.ts`](../../packages/core/src/lib/ai/tier-policy.ts) -
+  add `'local'` to the `Tier` type and a frozen `TIER_POLICY.local` entry
+  (single lane, `maxTaskSize: 'M'`, token/wall-clock ceilings,
+  `escalateTo: 'sub-pro'`).
+- [`packages/core/src/lib/ai/orchestrator.ts`](../../packages/core/src/lib/ai/orchestrator.ts) -
   `validateDistinctModels(creator, auditor, tier)` currently throws when the
   creator and auditor are the same model. Add a `local` exemption: allow the
   same model but require two sequential passes with different prompts

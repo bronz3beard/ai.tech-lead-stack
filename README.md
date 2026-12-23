@@ -54,7 +54,8 @@ Live Web App:
 ### How it fits together
 
 There are two ways in: the web dashboard and your IDE's coding agent. Both use
-the same shared core (`packages/core`). Both can also change code:
+the same shared core ([`packages/core`](packages/core)). Both can also change
+code:
 
 - The **web app** mostly reads your linked GitHub repo, but a few routes commit
   to its `feat/*` and `discovery/*` branches or trigger its GitHub Actions
@@ -110,10 +111,11 @@ flowchart LR
 
 #### Web app flow
 
-Everything the dashboard (`apps/dashboard`) does. You sign in with GitHub, and
-routes that touch GitHub use your GitHub token on the project's linked repo.
-Model calls use only the API keys you saved in Settings and the model you
-picked. No server setting replaces your key or model or redirects the call.
+Everything the dashboard ([`apps/dashboard`](apps/dashboard)) does. You sign in
+with GitHub, and routes that touch GitHub use your GitHub token on the project's
+linked repo. Model calls use only the API keys you saved in Settings and the
+model you picked. No server setting replaces your key or model or redirects the
+call.
 
 ##### 1. Chat and feature discovery
 
@@ -493,8 +495,8 @@ an agent never pulls secrets into its context:
 
 - anything outside the project after following links;
 - `.git` and `.tls-index` (any case);
-- `.env*` (any case), except the templates `.env.example`, `.env.sample` and
-  `.env.template`, which hold no secrets by convention;
+- `.env*` (any case), except the templates [`.env.example`](.env.example),
+  `.env.sample` and `.env.template`, which hold no secrets by convention;
 - the key and credential names above;
 - files git ignores or `.tls-index-ignore` lists, even env templates.
 
@@ -742,9 +744,11 @@ mean: [Choosing a tier](docs/tiers.md).
 
 ## Requirements
 
-- **RTK (Runtime Toolkit)**: `init` and `install.sh` install the release the
-  toolbox is tested with, after checking the installer's hash (pinned in
-  `packages/core/src/install/rtk-pin.mjs`). `init --no-rtk` leaves RTK alone.
+- **RTK (Runtime Toolkit)**: `init` and [`install.sh`](install.sh) install the
+  release the toolbox is tested with, after checking the installer's hash
+  (pinned in
+  [`packages/core/src/install/rtk-pin.mjs`](packages/core/src/install/rtk-pin.mjs)).
+  `init --no-rtk` leaves RTK alone.
 - **GitHub CLI (gh)**: Required for automated PR management.
 - **Browsers (Playwright)**: `npx playwright install chromium`
 - **System**: Access to your local Chrome User Data Directory.
@@ -756,10 +760,11 @@ mean: [Choosing a tier](docs/tiers.md).
 
 There's a prompt you can paste into any AI coding assistant (Claude Code,
 Cursor, Gemini, Codex, or a plain chat window). It checks your computer, asks
-how technical you are and what you want help with, sets everything up from the
-npm package, and ends with a short "start here" summary. If something you need
-is missing, it stops, tells you how to get it, and carries on when you're ready.
-Keys never go through the chat.
+how technical you are and what you want help with, sets everything up from npm
+or from your own clone (for every Claude Code profile you use), and ends with a
+short "start here" summary. If something you need is missing, it stops, tells
+you how to get it, and carries on when you're ready. Keys never go through the
+chat.
 
 **[Get the prompt](docs/agent-setup.md)**, paste it into your assistant, and
 answer its questions. Afterwards, keep asking it about the skills, the dev team,
@@ -856,8 +861,8 @@ linked from a clone alone
 
 - Set up your editor: see
   [Supported Editors & Agents](#supported-editors--agents) below.
-- Connect the MCP server directly, through `install.sh`, or behind a gateway:
-  [Running the MCP server](docs/running-the-mcp-server.md).
+- Connect the MCP server directly, through [`install.sh`](install.sh), or behind
+  a gateway: [Running the MCP server](docs/running-the-mcp-server.md).
 - Choose models per role, or run fully offline:
   [Configuration](docs/configuration.md).
 - Every install flag, and how to remove everything again:
@@ -931,16 +936,16 @@ bash /path/to/tech-lead-stack/scripts/cleanup.sh .
 
 **Getting set up**
 
-| Document                                                             | What it covers                                                                                         |
-| :------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------- |
-| [Set this up with an AI assistant](docs/agent-setup.md)              | A prompt that checks your computer, interviews you, sets everything up, and answers questions.         |
-| [Switch Tech-Lead Stack to npm](docs/switch-to-npm.md)               | Moving from a downloaded folder: remove the old setup, keep your settings if you like, install fresh.  |
-| [Choosing a tier](docs/tiers.md)                                     | The tier decision guide, current platform facts, and the L0–L3 model isolation levels.                 |
-| [Running the MCP server](docs/running-the-mcp-server.md)             | The three ways to connect: direct, `install.sh`, or through a proxy. Building the standalone artifact. |
-| [Configuration](docs/configuration.md)                               | Model routing per role, the offline local tier, the usage log, `KI_HOME` and `TLS_REPO`.               |
-| [Install, Link & Uninstall](docs/install-and-uninstall.md)           | Every installer flag, what each platform gets, and how to remove it all.                               |
-| [Packs](docs/packs.md)                                               | The Developer pack everyone gets, the three optional packs, the command for each, and upgrades.        |
-| [Using the stack in other projects](docs/using-in-other-projects.md) | What the project link holds, and why a chat with no MCP server cannot run the skills.                  |
+| Document                                                             | What it covers                                                                                                       |
+| :------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------- |
+| [Set this up with an AI assistant](docs/agent-setup.md)              | A prompt that checks your computer, interviews you, sets everything up, and answers questions.                       |
+| [Switch Tech-Lead Stack to npm](docs/switch-to-npm.md)               | Moving from a downloaded folder: remove the old setup, keep your settings if you like, install fresh.                |
+| [Choosing a tier](docs/tiers.md)                                     | The tier decision guide, current platform facts, and the L0–L3 model isolation levels.                               |
+| [Running the MCP server](docs/running-the-mcp-server.md)             | The three ways to connect: direct, [`install.sh`](install.sh), or through a proxy. Building the standalone artifact. |
+| [Configuration](docs/configuration.md)                               | Model routing per role, the offline local tier, the usage log, `KI_HOME` and `TLS_REPO`.                             |
+| [Install, Link & Uninstall](docs/install-and-uninstall.md)           | Every installer flag, what each platform gets, and how to remove it all.                                             |
+| [Packs](docs/packs.md)                                               | The Developer pack everyone gets, the three optional packs, the command for each, and upgrades.                      |
+| [Using the stack in other projects](docs/using-in-other-projects.md) | What the project link holds, and why a chat with no MCP server cannot run the skills.                                |
 
 **Editor setup:** [Antigravity](docs/editors/antigravity.md) ·
 [Claude Code](docs/editors/claude-code.md) · [Cline](docs/editors/cline.md) ·
@@ -972,19 +977,19 @@ bash /path/to/tech-lead-stack/scripts/cleanup.sh .
 
 **Guides, designs and decisions**
 
-| Document                                                                                                                       | Purpose                                                                 |
-| :----------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------- |
-| [`docs/using-the-dev-team.md`](./docs/using-the-dev-team.md)                                                                   | Guide to operating the dev-team orchestrator.                           |
-| [`docs/skill-readiness.md`](./docs/skill-readiness.md)                                                                         | Status of skill readiness.                                              |
-| [`docs/mcp-proxy-setup.md`](./docs/mcp-proxy-setup.md)                                                                         | Running the stack behind an upstream MCP proxy, whatever gateway it is. |
-| [`docs/reflexion-issue-runner.md`](./docs/reflexion-issue-runner.md)                                                           | Running reflexion as a GitHub issue loop.                               |
-| [`docs/releasing.md`](./docs/releasing.md)                                                                                     | How to cut a release and approve the npm version.                       |
-| [`docs/skill-loading-eval.md`](./docs/skill-loading-eval.md)                                                                   | Checks that agents load skills from the server, not from files.         |
-| [`docs/designs/2026-07-08-agentic-dev-team-design.md`](./docs/designs/2026-07-08-agentic-dev-team-design.md)                   | Design doc for the dev team orchestrator.                               |
-| [`docs/designs/2026-07-08-reflexion-loop-v2-interview-gate.md`](./docs/designs/2026-07-08-reflexion-loop-v2-interview-gate.md) | Design doc for the reflexion loop.                                      |
-| [`docs/decisions/0001-packaging.md`](./docs/decisions/0001-packaging.md)                                                       | ADR 0001: Packaging and Dependencies.                                   |
-| [`docs/decisions/0002-lifecycle-paradigm.md`](./docs/decisions/0002-lifecycle-paradigm.md)                                     | ADR 0002: 9-Phase Lifecycle Paradigm.                                   |
-| [`docs/decisions/0003-execution-targets.md`](./docs/decisions/0003-execution-targets.md)                                       | ADR 0003: Agent Execution Targets.                                      |
+| Document                                                                                                                       | Purpose                                                         |
+| :----------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------- |
+| [`docs/using-the-dev-team.md`](./docs/using-the-dev-team.md)                                                                   | Guide to operating the dev-team orchestrator.                   |
+| [`docs/skill-readiness.md`](./docs/skill-readiness.md)                                                                         | Status of skill readiness.                                      |
+| [`docs/mcp-proxy-setup.md`](./docs/mcp-proxy-setup.md)                                                                         | Use the toolbox behind a gateway, with worked examples.         |
+| [`docs/reflexion-issue-runner.md`](./docs/reflexion-issue-runner.md)                                                           | Running reflexion as a GitHub issue loop.                       |
+| [`docs/releasing.md`](./docs/releasing.md)                                                                                     | How to cut a release and approve the npm version.               |
+| [`docs/skill-loading-eval.md`](./docs/skill-loading-eval.md)                                                                   | Checks that agents load skills from the server, not from files. |
+| [`docs/designs/2026-07-08-agentic-dev-team-design.md`](./docs/designs/2026-07-08-agentic-dev-team-design.md)                   | Design doc for the dev team orchestrator.                       |
+| [`docs/designs/2026-07-08-reflexion-loop-v2-interview-gate.md`](./docs/designs/2026-07-08-reflexion-loop-v2-interview-gate.md) | Design doc for the reflexion loop.                              |
+| [`docs/decisions/0001-packaging.md`](./docs/decisions/0001-packaging.md)                                                       | ADR 0001: Packaging and Dependencies.                           |
+| [`docs/decisions/0002-lifecycle-paradigm.md`](./docs/decisions/0002-lifecycle-paradigm.md)                                     | ADR 0002: 9-Phase Lifecycle Paradigm.                           |
+| [`docs/decisions/0003-execution-targets.md`](./docs/decisions/0003-execution-targets.md)                                       | ADR 0003: Agent Execution Targets.                              |
 
 ## Peripherals & Sibling Apps
 

@@ -3,10 +3,10 @@
 [← Back to the README](../README.md)
 
 You set up Tech-Lead Stack by downloading its code into a folder and running
-`install.sh`. It now installs from npm, and your coding apps always start the
-newest version. These steps remove the old setup, then an AI assistant walks you
-through a fresh one. If you like, step 6 brings your API keys and other settings
-over from the old folder first.
+[`install.sh`](../install.sh). It now installs from npm, and your coding apps
+always start the newest version. These steps remove the old setup, then an AI
+assistant walks you through a fresh one. If you like, step 6 brings your API
+keys and other settings over from the old folder first.
 
 ## Before you start
 
@@ -14,10 +14,10 @@ over from the old folder first.
 - You need Node.js 26 or later. `node -v` shows yours; if it is older, install
   the current version from [nodejs.org](https://nodejs.org) first.
 - Know which folder you downloaded Tech-Lead Stack into: the one with
-  `install.sh` in it. Not sure? In Claude Code, `claude mcp get tech-lead-stack`
-  shows it (use your gateway's name instead of `tech-lead-stack` if you use a
-  gateway). It is the part in front of `/dist/mcp-server.mjs`, or the part after
-  `--prefix`.
+  [`install.sh`](../install.sh) in it. Not sure? In Claude Code,
+  `claude mcp get tech-lead-stack` shows it (use your gateway's name instead of
+  `tech-lead-stack` if you use a gateway). It is the part in front of
+  `/dist/mcp-server.mjs`, or the part after `--prefix`.
 - Decide whether to start clean or keep your old settings (your Anthropic and
   Gemini API keys, for example). Starting clean? Have them ready to enter again.
   Keeping them? Step 6 copies them over.

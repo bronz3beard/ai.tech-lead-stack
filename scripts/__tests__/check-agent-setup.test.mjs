@@ -70,6 +70,24 @@ describe('check-agent-setup', () => {
     assert.match(problems, /files that do not exist: docs\/tier-guide.md/);
   });
 
+  test('catches a clone file or install.sh option that does not exist', () => {
+    const changed = prompt
+      .replaceAll('dist/mcp-server.mjs', 'dist/server.mjs')
+      .replace('`--link`, `--ide`.', '`--link`, `--quiet`.');
+    const problems = findProblems(changed, facts).join('\n');
+    assert.match(
+      problems,
+      /Clone files that do not exist: packages\/core\/dist\/server.mjs/
+    );
+    assert.match(problems, /install.sh options that do not exist: --quiet/);
+  });
+
+  test('covers a clone install and more than one Claude Code profile', () => {
+    assert.match(prompt, /^CLONE:/m);
+    assert.match(prompt, /^PROFILES /m);
+    assert.match(prompt, /CLAUDE_CONFIG_DIR=/);
+  });
+
   test('the switch guide matches the code, and invented steps are caught', () => {
     const guide = fs.readFileSync(
       path.join(repoRoot, 'docs/switch-to-npm.md'),

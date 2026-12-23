@@ -30,6 +30,7 @@ const LABELS = [
   'uninstall options',
   'usage options',
   'cleanup.sh options',
+  'install.sh options',
   'App names for --ide',
   'Settings',
   'Toolbox tools',
@@ -74,6 +75,9 @@ export function gatherFacts() {
         /const USAGE = `([\s\S]*?)`;/
       )?.[1] ?? '',
     cleanupUsage: read('scripts/cleanup.sh'),
+    installScript: read('install.sh'),
+    installUsage:
+      read('install.sh').match(/<<'USAGE'\n([\s\S]*?)\nUSAGE/)?.[1] ?? '',
     editors: [
       ...new Set(globalTargets.filter((t) => t.editor).map((t) => t.editor)),
       ...hooksOnlyNames,
@@ -150,6 +154,26 @@ export function findProblems(prompt, facts) {
   report(
     'cleanup.sh options that do not exist',
     allowed['cleanup.sh options'].filter((o) => !facts.cleanupUsage.includes(o))
+  );
+
+  report(
+    'install.sh options that do not exist',
+    allowed['install.sh options'].filter(
+      (o) => !new RegExp(`${o}(?![a-z-])`).test(facts.installUsage)
+    )
+  );
+  // Files the prompt runs from a clone. The built server is not in git, so
+  // install.sh, which starts it from the same path, stands in for it.
+  const cloneFiles = [
+    ...new Set([...prompt.matchAll(/"<folder>\/([^"\s]+)"/g)].map((m) => m[1])),
+  ];
+  if (cloneFiles.length === 0)
+    problems.push('The prompt runs nothing from a clone.');
+  report(
+    'Clone files that do not exist',
+    cloneFiles.filter(
+      (f) => !facts.fileExists(f) && !facts.installScript.includes(`/${f}"`)
+    )
   );
 
   report(

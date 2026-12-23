@@ -19,7 +19,8 @@ resolve its id.
   `approvedBy` and `approvedAt`; a retired one records `retiredBy`, `retiredAt`
   and `reason`.
 
-The schema is `packages/core/src/lib/control-ladder/control-ladder-schema.ts`.
+The schema is
+[`packages/core/src/lib/control-ladder/control-ladder-schema.ts`](../packages/core/src/lib/control-ladder/control-ladder-schema.ts).
 Read the file through `readLadderFile` in `ladder-file.ts`, which validates it.
 
 ## How a rung changes

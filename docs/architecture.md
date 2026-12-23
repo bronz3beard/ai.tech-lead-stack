@@ -77,7 +77,8 @@ and the skill graph (`.ai/skills.graph.json`) do prefer the project's copy.
 
 The server holds the toolbox's skills as one list in memory,
 `{ name, folder, sha256, text }` per skill, and serves every `get_skills` call
-from it (`packages/core/src/lib/skills/skill-pack.ts`).
+from it
+([`packages/core/src/lib/skills/skill-pack.ts`](../packages/core/src/lib/skills/skill-pack.ts)).
 
 - **npm:** the list is decoded once from `.ai/skills.pack`. Line 1 of that file
   is a plain notice, line 2 is `sha256:<hex>` of the decoded content, and the
@@ -95,16 +96,17 @@ skill is loaded and counted, never read from a file.
 ### The Read Guard
 
 An editor that can run a command before each tool call gets one more check:
-`packages/core/hooks/read-guard.mjs`, a single script with no dependencies. It
-reads the editor's description of the call on stdin and answers "Use get_skills"
-when the call would hand out skill text another way:
+[`packages/core/hooks/read-guard.mjs`](../packages/core/hooks/read-guard.mjs), a
+single script with no dependencies. It reads the editor's description of the
+call on stdin and answers "Use get_skills" when the call would hand out skill
+text another way:
 
 | What is refused                                 | How it is recognised                                                                                                                 |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | A read or search of the toolbox's skill folders | The clone named in `~/.tech-lead-stack/installed.json`, folders `.ai/skills`, `.ai/pm-skills`, `.ai/hr-skills`                       |
 | The pack, and older npm copies                  | Any file named `skills.pack`, in any case; any path under `node_modules/tech-lead-stack/.ai/` (also with the `@zenithfoundry` scope) |
 | A copy or a fresh clone anywhere                | The first 600 bytes hold a `# tls-guard:` line                                                                                       |
-| A fetch of a skill from GitHub or npm           | The repositories and packages listed in `packages/core/hooks/toolbox-sources.json`                                                   |
+| A fetch of a skill from GitHub or npm           | The repositories and packages listed in [`packages/core/hooks/toolbox-sources.json`](../packages/core/hooks/toolbox-sources.json)    |
 | A shell command that does any of these          | Best effort, by the command's text: paths, `git clone`, `gh api`, `npm pack` and the like                                            |
 
 It never refuses a project's own `.ai/skills`, and it allows everything when the
@@ -112,9 +114,10 @@ working folder is inside a toolbox repo (a `package.json` named
 `tech-lead-stack-workspace` beside `.ai/skills` and `.agents/workflows`), so
 maintainers can edit skills. A call it does not recognise is allowed; it is a
 second check, not the only one. `read_region` applies the same path rules inside
-the server (`packages/core/src/lib/skills/skill-source-paths.ts`); one fixture
-file tests both copies. `toolbox-sources.json` is the one file to edit when the
-repository or the package is renamed.
+the server
+([`packages/core/src/lib/skills/skill-source-paths.ts`](../packages/core/src/lib/skills/skill-source-paths.ts));
+one fixture file tests both copies. `toolbox-sources.json` is the one file to
+edit when the repository or the package is renamed.
 
 **The shell rule is a speed bump, not a wall.** A shell can name a file in more
 ways than rules on a command's text can follow: a variable set earlier, a
@@ -130,7 +133,8 @@ what agents really do.
 Editors run the guard from a fixed place, `~/.tech-lead-stack/hooks/`, so an
 upgrade that moves the package does not break their settings. The server's
 refresh at start copies the two files there when they differ from the running
-release (`packages/core/src/install/guard-home.mjs`).
+release
+([`packages/core/src/install/guard-home.mjs`](../packages/core/src/install/guard-home.mjs)).
 
 ### Why Go Through the MCP?
 

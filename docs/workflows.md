@@ -4,9 +4,9 @@
 
 There are 60 workflows available across four [packs](packs.md). An install gives
 you the Developer pack; `--design`, `--pm` and `--hr` (on `init` or
-`install.sh`) add the design, product manager and recruiting workflows. In
-Cursor, the `pm-` and `hr-` suites must still be copy-pasted or registered
-manually.
+[`install.sh`](../install.sh)) add the design, product manager and recruiting
+workflows. In Cursor, the `pm-` and `hr-` suites must still be copy-pasted or
+registered manually.
 
 Each workflow file (a launcher) is a short stub that `npm run generate:registry`
 writes: it tells the agent to load the skill with the `get_skills` tool and
