@@ -65,6 +65,11 @@ names this problem and the command that fixes it.
 Not confirmed yet: whether the Cursor CLI reads `hooks.json` as the app does.
 Until it is, treat the CLI as unguarded.
 
+The `preToolUse` hook is set for `Read` only. We found no list of other tool
+names in Cursor's hooks documentation to set it for, so a search of a folder by
+Cursor's own tools does not reach the guard. Shell commands do, through
+`beforeShellExecution`.
+
 ## Step 4: Configure the MCP Server in Cursor
 
 Cursor requires the MCP server to execute tools (like `rtk`).

@@ -169,7 +169,8 @@ test('Antigravity: registered; writes exactly its one named hook, and remove tak
     'tls-read-guard': {
       PreToolUse: [
         {
-          matcher: 'read_file|view_file|run_command|call_mcp_tool',
+          matcher:
+            'read_file|run_command|call_mcp_tool|read_resource|mcp_.*|view_file|grep_search|find_by_name|list_dir|read_url_content',
           hooks: [{ type: 'command', command, timeout: 30 }],
         },
       ],

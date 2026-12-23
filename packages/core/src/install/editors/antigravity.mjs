@@ -9,7 +9,14 @@ import path from 'node:path';
 import { updateJsonFile } from '../mcp-json.mjs';
 
 const NAME = 'tls-read-guard';
-const MATCHER = 'read_file|view_file|run_command|call_mcp_tool';
+// read_file, run_command, call_mcp_tool, read_resource and mcp_<server>_<tool>
+// are named in Antigravity's hooks documentation. The others are not: they
+// are set in case it sends them. None is confirmed by a recorded run.
+const MATCHER = [
+  ...['read_file', 'run_command', 'call_mcp_tool', 'read_resource', 'mcp_.*'],
+  ...['view_file', 'grep_search', 'find_by_name', 'list_dir'],
+  'read_url_content',
+].join('|');
 
 const file = () => path.join(os.homedir(), '.gemini', 'config', 'hooks.json');
 

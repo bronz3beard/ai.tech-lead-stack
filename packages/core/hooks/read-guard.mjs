@@ -301,16 +301,25 @@ const EDITORS = {
     }),
     allow: { permission: 'allow' },
   },
-  // PreToolUse sends `toolCall: { name, args }`. A call of another MCP server's
-  // tool is checked by the text values of its arguments, as files. A refusal
-  // must exit 0 with deny JSON: any other exit lets the call through.
+  // PreToolUse sends `toolCall: { name, args }`. The argument names differ by
+  // tool and few are documented, so every text value (and those inside
+  // `Arguments`, an MCP call's own) is checked as a file, a search root and a
+  // URL; a command with a `Cwd` is judged as run from there. A refusal must
+  // exit 0 with deny JSON: any other exit lets the call through.
   antigravity: {
-    checks: ({ toolCall: { args: a = {} } = {} }) => ({
-      files: [a.Path, a.AbsolutePath, ...valuesOf(a.Arguments)],
-      searches: [],
-      urls: [a.Url],
-      commands: [a.CommandLine],
-    }),
+    checks: ({ toolCall: { args: a = {} } = {} }) => {
+      const shell = typeof a.CommandLine === 'string';
+      const all = [...valuesOf(a), ...valuesOf(a.Arguments)]
+        .filter((v) => typeof v === 'string' && v !== a.CommandLine)
+        .map((v) => v.replace(/^file:\/\//, ''));
+      const from = shell && typeof a.Cwd === 'string' ? `cd ${a.Cwd} && ` : '';
+      return {
+        files: all,
+        searches: shell ? [] : all,
+        urls: all,
+        commands: [shell ? from + a.CommandLine : null],
+      };
+    },
     deny: (reason) => ({ decision: 'deny', reason }),
     allow: {},
   },

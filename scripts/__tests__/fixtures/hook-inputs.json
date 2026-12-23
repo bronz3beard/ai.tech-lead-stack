@@ -115,6 +115,106 @@
             }
           }
         }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "view_file",
+          "args": {
+            "AbsolutePath": "<project>/node_modules/tech-lead-stack/.ai/skills/ask.md"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "grep_search",
+          "args": {
+            "SearchPath": "<project>/node_modules/tech-lead-stack/.ai/skills",
+            "Query": "name:"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "find_by_name",
+          "args": {
+            "SearchDirectory": "<project>/node_modules/tech-lead-stack/.ai",
+            "Pattern": "*.md"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "list_dir",
+          "args": {
+            "DirectoryPath": "<project>/node_modules/tech-lead-stack/.ai/skills"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "read_url_content",
+          "args": {
+            "Url": "https://unpkg.com/tech-lead-stack/.ai/skills.pack"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "mcp_filesystem_read_text_file",
+          "args": {
+            "path": "<project>/node_modules/tech-lead-stack/.ai/skills/ask.md"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "read_resource",
+          "args": {
+            "ServerName": "files",
+            "Uri": "file://<project>/node_modules/tech-lead-stack/.ai/skills/ask.md"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "run_command",
+          "args": {
+            "CommandLine": "cat .ai/skills/ask.md",
+            "Cwd": "<project>/node_modules/tech-lead-stack"
+          }
+        }
       }
     ],
     "allowed": [
@@ -170,6 +270,69 @@
             "ServerName": "tls",
             "ToolName": "get_skills",
             "Arguments": "{\"skillName\":\"ask\"}"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "grep_search",
+          "args": {
+            "SearchPath": "<project>/src",
+            "Query": "skills"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "list_dir",
+          "args": {
+            "DirectoryPath": "<project>/.ai/skills"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "read_url_content",
+          "args": {
+            "Url": "https://example.com/docs"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "read_resource",
+          "args": {
+            "ServerName": "tls",
+            "Uri": "tls://skills/ask"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "run_command",
+          "args": {
+            "CommandLine": "cat .ai/skills/mine.md",
+            "Cwd": "<project>"
           }
         }
       }
