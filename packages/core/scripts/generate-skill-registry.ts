@@ -494,7 +494,6 @@ type SurfaceEntry = {
   domain: string;
   domainKey: string;
   description: string;
-  skillPath: string;
   workflowPath: string | null;
   surface: string;
   modes: string[];
@@ -536,7 +535,6 @@ function readDomainSkills(dir: string) {
         costTokens: Math.ceil(
           Buffer.byteLength(stripGuard(raw.toString('utf8'))) / 4
         ),
-        relPath: `${dir}/${file}`,
       };
     });
 }
@@ -619,7 +617,6 @@ function buildAgentSurfaces(): { entries: SurfaceEntry[]; errors: string[] } {
         description: String(data.description ?? meta.description)
           .trim()
           .replace(/\s+/g, ' '),
-        skillPath: meta.relPath,
         workflowPath: relPath,
         surface: meta.surface,
         modes: meta.modes,
@@ -644,7 +641,6 @@ function buildAgentSurfaces(): { entries: SurfaceEntry[]; errors: string[] } {
         domain: skill.domain || domain.key,
         domainKey: domain.key,
         description: skill.description,
-        skillPath: skill.relPath,
         workflowPath: null,
         surface: skill.surface,
         modes: skill.modes,

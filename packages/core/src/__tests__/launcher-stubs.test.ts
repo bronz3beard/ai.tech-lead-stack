@@ -35,10 +35,16 @@ describe('generated launchers', () => {
   // deploy- or scale-phase skill until the user approves it.
   it('every deploy- or scale-phase launcher passes actorType "USER"', () => {
     const { entries } = JSON.parse(read('.ai/agent-surfaces.json'));
+    const folder = (key: string) =>
+      ({ pm: 'pm-skills', hr: 'hr-skills' })[key] ?? 'skills';
+    const phaseOf = (e: { domainKey: string; fetchName: string }) =>
+      matter(read(`.ai/${folder(e.domainKey)}/${e.fetchName}.md`)).data.phase;
     const gated = entries.filter(
-      (e: { workflowPath: string | null; skillPath: string }) =>
-        e.workflowPath &&
-        ['deploy', 'scale'].includes(matter(read(e.skillPath)).data.phase)
+      (e: {
+        workflowPath: string | null;
+        domainKey: string;
+        fetchName: string;
+      }) => e.workflowPath && ['deploy', 'scale'].includes(phaseOf(e))
     );
     expect(gated.length).toBeGreaterThanOrEqual(10);
     for (const { workflowPath } of gated)

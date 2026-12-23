@@ -26,7 +26,6 @@ type SurfaceEntry = {
   domain: string;
   domainKey: string;
   description: string;
-  skillPath: string;
   workflowPath: string | null;
   surface: string;
   modes: string[];
@@ -34,6 +33,11 @@ type SurfaceEntry = {
   mcpCallable: boolean;
   ideEligible: boolean;
 };
+
+const FOLDERS: Record<string, string> = { pm: 'pm-skills', hr: 'hr-skills' };
+/** The source of an entry's skill: its domain's folder, named by fetchName. */
+const skillFile = (e: SurfaceEntry) =>
+  `.ai/${FOLDERS[e.domainKey] ?? 'skills'}/${e.fetchName}.md`;
 
 /**
  * Builds the real handlers against the real repo. Only telemetry and KI
@@ -96,11 +100,12 @@ describe('agent surface index', () => {
     expect(invalid).toEqual([]);
   });
 
-  it('gives every entry the filename get_skills resolves by', () => {
-    const wrong = entries
-      .filter((e) => e.fetchName !== path.basename(e.skillPath, '.md'))
-      .map((e) => `${e.name}: fetchName ${e.fetchName}, file ${e.skillPath}`);
-    expect(wrong).toEqual([]);
+  // The index is copied to users' machines; a path would point an agent at
+  // a file to read in place of get_skills.
+  it('carries no path to a skill source', () => {
+    const withPath = entries.filter((e) => 'skillPath' in e).map((e) => e.name);
+    if (withPath.length > 0)
+      throw new Error(`agent-surfaces.json holds skillPath: ${withPath[0]}`);
   });
 
   it('uses fetch names that are safe as filenames and slash commands', () => {
@@ -132,8 +137,8 @@ describe('agent surface index', () => {
 
   it('resolves every entry to a skill file that exists on disk', () => {
     const missing = entries
-      .filter((e) => !fs.existsSync(path.join(repoRoot, e.skillPath)))
-      .map((e) => `${e.name} -> ${e.skillPath}`);
+      .filter((e) => !fs.existsSync(path.join(repoRoot, skillFile(e))))
+      .map((e) => `${e.name} -> ${skillFile(e)}`);
     expect(missing).toEqual([]);
   });
 
@@ -141,7 +146,7 @@ describe('agent surface index', () => {
     const mismatched: string[] = [];
     for (const entry of entries) {
       const { data } = matter(
-        fs.readFileSync(path.join(repoRoot, entry.skillPath), 'utf8')
+        fs.readFileSync(path.join(repoRoot, skillFile(entry)), 'utf8')
       );
       if (data.name !== entry.skill) {
         mismatched.push(
