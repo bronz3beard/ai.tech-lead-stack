@@ -24,14 +24,26 @@ const ours = (entry) =>
   Boolean(entry?.hooks?.some((h) => String(h.command).includes(MARK)));
 const without = (list = [], drop) => list.filter((item) => !drop(item));
 
-/** `config` without the guard: its hook entry and its deny rules, nothing else. */
-function cleaned(config) {
+// The pack rules that were the user's own before the guard came, by settings
+// file, kept in the file `notes` names so that remove leaves them in place.
+const noted = (notes) =>
+  notes && fs.existsSync(notes)
+    ? JSON.parse(fs.readFileSync(notes, 'utf8'))
+    : {};
+const guarded = (config) => (config.hooks?.PreToolUse ?? []).some(ours);
+
+/**
+ * `config` without the guard: its hook entry and its deny rules, nothing else.
+ * `keep` names the deny rules that are the user's own.
+ */
+function cleaned(config, keep = []) {
   const next = structuredClone(config);
   if (next.hooks?.PreToolUse)
     next.hooks.PreToolUse = without(next.hooks.PreToolUse, ours);
   if (next.permissions?.deny)
-    next.permissions.deny = without(next.permissions.deny, (rule) =>
-      DENY.includes(rule)
+    next.permissions.deny = without(
+      next.permissions.deny,
+      (rule) => DENY.includes(rule) && !keep.includes(rule)
     );
   if (next.hooks?.PreToolUse?.length === 0) delete next.hooks.PreToolUse;
   if (next.permissions?.deny?.length === 0) delete next.permissions.deny;
@@ -60,9 +72,17 @@ export const claudeCode = {
     return mine.some((e) => e.hooks.some((h) => h.command === command));
   },
   /** Writes the entry and the rules; true when the file changed (a .bak is kept). */
-  install({ command }) {
+  install({ command, notes }) {
     return updateJsonFile(file(), (config) => {
-      const base = cleaned(config);
+      const before = noted(notes);
+      const had = config.permissions?.deny ?? [];
+      // With the guard already there, a rule is ours unless noted otherwise.
+      const keep = guarded(config)
+        ? (before[file()] ?? [])
+        : DENY.filter((rule) => had.includes(rule));
+      if (notes)
+        fs.writeFileSync(notes, JSON.stringify({ ...before, [file()]: keep }));
+      const base = cleaned(config, keep);
       const entry = { matcher: MATCHER, hooks: [{ type: 'command', command }] };
       const hooks = base.hooks ?? {};
       const permissions = base.permissions ?? {};
@@ -71,12 +91,17 @@ export const claudeCode = {
         hooks: { ...hooks, PreToolUse: [...(hooks.PreToolUse ?? []), entry] },
         permissions: {
           ...permissions,
-          deny: [...(permissions.deny ?? []), ...DENY],
+          deny: [
+            ...(permissions.deny ?? []),
+            ...without(DENY, (rule) => keep.includes(rule)),
+          ],
         },
       };
     });
   },
-  remove() {
-    return fs.existsSync(file()) && updateJsonFile(file(), cleaned);
+  remove({ notes } = {}) {
+    const keep = noted(notes)[file()] ?? [];
+    const clean = (config) => cleaned(config, keep);
+    return fs.existsSync(file()) && updateJsonFile(file(), clean);
   },
 };

@@ -112,6 +112,18 @@ function home(t) {
   };
 }
 
+test("Claude Code: a deny rule for the pack that was the user's own stays after remove", (t) => {
+  const mine = 'Read(**/skills.pack)';
+  const { file, read } = profile(t, { permissions: { deny: [mine] } });
+  const notes = path.join(path.dirname(file), 'own-rules.json');
+  claudeCode.install({ command: COMMAND, notes });
+  claudeCode.install({ command: `${COMMAND} `, notes }); // an update, later
+  const both = [mine, 'Read(//**/skills.pack)'];
+  assert.deepEqual(read().permissions.deny.sort(), both.sort());
+  claudeCode.remove({ notes });
+  assert.deepEqual(read(), { permissions: { deny: [mine] } });
+});
+
 test('Cursor: writes exactly its two entries, and remove takes exactly those out', (t) => {
   const own = { command: './mine.sh', matcher: 'Shell' };
   const before = { version: 1, hooks: { preToolUse: [own], stop: [own] } };

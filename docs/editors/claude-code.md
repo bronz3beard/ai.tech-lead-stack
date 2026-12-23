@@ -52,9 +52,10 @@ things to Claude Code's `settings.json`, after showing them and asking:
 
 The file as it was is kept beside it as `settings.json.bak`, and `init` prints
 that path (also with `--yes`). `uninstall --apply` takes out exactly these
-entries and deletes the script. `doctor` says when the script is missing or out
-of date, or when the `node` it was set up with is gone; running `init` again
-fixes each.
+entries and deletes the script. A deny rule for the pack that you had written
+yourself before `init` is noted as yours and stays. `doctor` says when the
+script is missing or out of date, or when the `node` it was set up with is gone;
+running `init` again fixes each.
 
 **More than one profile.** Claude Code keeps its settings in the folder
 `CLAUDE_CONFIG_DIR` names, or in `~/.claude` when that is not set. `init` edits

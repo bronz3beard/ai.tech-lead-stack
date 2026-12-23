@@ -15,6 +15,7 @@ import {
 } from '../install/copies.mjs';
 import {
   adapterFor,
+  guardNotes,
   hookEditorFacts,
   removeGuardHome,
 } from '../install/editors/index.mjs';
@@ -92,7 +93,7 @@ export async function runUninstall({
   }
   for (const hook of hooks) {
     try {
-      adapterFor(hook.editor)?.remove();
+      adapterFor(hook.editor)?.remove({ notes: guardNotes() });
     } catch (err) {
       failed += 1;
       console.log(`  ✗ ${hook.label}: ${(err as Error).message}`);

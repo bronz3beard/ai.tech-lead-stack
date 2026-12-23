@@ -35,6 +35,10 @@ export const hookAdapters = [claudeCode, cursor, antigravity, gemini, codex];
 export const adapterFor = (editor) =>
   hookAdapters.find((a) => a.editor === editor);
 
+/** Where an adapter notes what was the user's own, so `remove` leaves it. */
+export const guardNotes = (home = os.homedir()) =>
+  path.join(guardHome(home), 'own-rules.json');
+
 /** What an editor's hook entry runs: this node, and the guard in its home. */
 export const guardCommand = (editor, home = os.homedir()) =>
   `"${process.execPath}" "${path.join(guardHome(home), 'read-guard.mjs')}" --editor ${editor}`;
@@ -99,7 +103,8 @@ export async function installHooks(editor, home = os.homedir()) {
   if (failed) throw new Error(`the read guard's test call failed (${failed})`);
   const adapter = adapterFor(editor);
   const had = fs.existsSync(adapter.file());
-  const changed = adapter.install({ command: guardCommand(editor, home) });
+  const command = guardCommand(editor, home);
+  const changed = adapter.install({ command, notes: guardNotes(home) });
   const files = [...new Set([...usedIn(home), adapter.file()])];
   fs.writeFileSync(usedInFile(home), `${files.join('\n')}\n`);
   return changed && had ? `${adapter.file()}.bak` : null;
