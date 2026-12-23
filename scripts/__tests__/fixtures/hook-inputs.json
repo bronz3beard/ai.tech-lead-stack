@@ -265,5 +265,27 @@
         }
       }
     ]
+  },
+  "codex": {
+    "deny": "\"permissionDecision\":\"deny\".*Use get_skills",
+    "allow": "",
+    "refused": {
+      "session_id": "s1",
+      "hook_event_name": "PreToolUse",
+      "cwd": "<project>",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "cat node_modules/tech-lead-stack/.ai/skills/ask.md"
+      }
+    },
+    "allowed": {
+      "session_id": "s1",
+      "hook_event_name": "PreToolUse",
+      "cwd": "<project>",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "ls -la"
+      }
+    }
   }
 }

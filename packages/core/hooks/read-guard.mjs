@@ -281,6 +281,8 @@ const EDITORS = {
     allow: { decision: 'allow' },
   },
 };
+// Codex sends a Bash call as Claude Code does, and takes the same answer.
+EDITORS.codex = EDITORS['claude-code'];
 
 /** The refusal reason for one hook input, or null to allow it. */
 export function decide(input, editor, install = installRoot()) {

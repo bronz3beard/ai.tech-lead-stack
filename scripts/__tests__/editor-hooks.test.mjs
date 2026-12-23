@@ -204,3 +204,12 @@ test('Gemini CLI: registered; writes exactly its BeforeTool entry, and remove ta
     matcher: 'read_file|read_many_files|run_shell_command|mcp_.*',
   });
 });
+
+test('Codex: registered; writes exactly its PreToolUse entry for Bash, and remove takes it out', (t) => {
+  registered('codex');
+  matcherHookTest(t, adapterFor('codex'), {
+    rel: '.codex/hooks.json',
+    event: 'PreToolUse',
+    matcher: 'Bash',
+  });
+});

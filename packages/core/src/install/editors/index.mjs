@@ -14,6 +14,7 @@ import { copyReadGuard, guardHome } from '../guard-home.mjs';
 import { packageRoot } from '../version.mjs';
 import { antigravity } from './antigravity.mjs';
 import { claudeCode } from './claude-code.mjs';
+import { codex } from './codex.mjs';
 import { cursor } from './cursor.mjs';
 import { gemini } from './gemini.mjs';
 
@@ -30,7 +31,7 @@ export const hooksOnlyEditors = [
 ];
 export const hooksOnlyNames = hooksOnlyEditors.map((e) => e.editor);
 
-export const hookAdapters = [claudeCode, cursor, antigravity, gemini];
+export const hookAdapters = [claudeCode, cursor, antigravity, gemini, codex];
 export const adapterFor = (editor) =>
   hookAdapters.find((a) => a.editor === editor);
 
