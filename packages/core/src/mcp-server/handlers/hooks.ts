@@ -1,6 +1,6 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
-import { KiService } from '../../lib/ki/ki-service.js';
+import { KiHomeError, KiService } from '../../lib/ki/ki-service.js';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
 import {
   approvalQuestion,
@@ -34,6 +34,19 @@ export class HookHandlers {
 
   setAskUser(askUser: AskUser) {
     this.askUser = askUser;
+  }
+
+  /** Items are optional: a bad `KI_HOME` reads as "no item", with one line. */
+  private async readOptionalKi(slug: string) {
+    try {
+      return await this.kiService.readKnowledgeItem(slug);
+    } catch (error) {
+      if (!(error instanceof KiHomeError)) throw error;
+      console.error(
+        `[tls] knowledge items: ${error.message} The hook check treats "${slug}" as missing.`
+      );
+      return null;
+    }
   }
 
   /**
@@ -144,7 +157,7 @@ export class HookHandlers {
         ) {
           // satisfied via direct entry
         } else {
-          const ki = await this.kiService.readKnowledgeItem(cond.requireKi);
+          const ki = await this.readOptionalKi(cond.requireKi);
           if (cond.requireKiStatus) {
             if (!ki || ki.metadata.approval?.status !== cond.requireKiStatus) {
               triggered = true;
@@ -167,7 +180,7 @@ export class HookHandlers {
           if ((type === 'slice-set' || type === 'atomic-batches') && args.slice)
             continue;
 
-          const ki = await this.kiService.readKnowledgeItem(type);
+          const ki = await this.readOptionalKi(type);
           if (
             ki &&
             (!ki.metadata.approval ||

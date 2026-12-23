@@ -103,4 +103,31 @@ describe('the knowledge-item tools write only to KI_HOME (W1, W2, W3)', () => {
     });
     expect(meta('global-note').projectName).toBeUndefined();
   });
+
+  it('a bad KI_HOME: get_skills still loads the skill; the item tools fail clearly', async () => {
+    process.env.KI_HOME = 'relative/store';
+    const errSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const skill = (await handlers.handleGetSkill('get_skills', {
+        skillName: 'ask',
+        projectName: 'demo-app',
+        story: 'As a user I can sign in.',
+      })) as { isError?: boolean; content: { text: string }[] };
+      if (skill.isError)
+        throw new Error(`get_skills failed: ${skill.content[0].text}`);
+      expect(
+        errSpy.mock.calls.filter((c) => /KI_HOME/.test(String(c[0])))
+      ).toHaveLength(1);
+      await expect(
+        handlers.handleCreateKnowledgeItem({
+          slug: 'any-note',
+          summary: 's',
+          artifacts: [],
+        })
+      ).rejects.toThrow('KI_HOME must be an absolute path');
+    } finally {
+      errSpy.mockRestore();
+      delete process.env.KI_HOME;
+    }
+  });
 });

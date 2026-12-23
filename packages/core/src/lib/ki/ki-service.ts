@@ -5,6 +5,9 @@ import * as path from 'path';
 import * as os from 'os';
 import { KiMetadata, KnowledgeItem, UpsertKiInput } from './ki-types';
 
+/** A `KI_HOME` that cannot be used; callers that only read may go on without items. */
+export class KiHomeError extends Error {}
+
 /**
  * @desc The knowledge-item store folder: `KI_HOME` when set (an absolute
  * path), else `~/.knowledge-items`. The one place it is resolved.
@@ -13,7 +16,7 @@ export function resolveKiHome(): string {
   const fromEnv = process.env.KI_HOME;
   if (!fromEnv) return path.join(os.homedir(), '.knowledge-items');
   if (!path.isAbsolute(fromEnv)) {
-    throw new Error(
+    throw new KiHomeError(
       'KI_HOME must be an absolute path. Set it to a full path, or unset it to use ~/.knowledge-items.'
     );
   }
