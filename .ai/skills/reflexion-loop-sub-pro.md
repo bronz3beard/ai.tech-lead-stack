@@ -141,7 +141,7 @@ The check is in `reflexion-loop-core`.
 ## Single-Pass Mechanics & Quota Discipline
 
 _(Note: The limits below are generated/derived — see `TIER_POLICY['sub-pro']` in
-`src/lib/ai/tier-policy.ts` for the authoritative code policy.)_
+`packages/core/src/lib/ai/tier-policy.ts` for the authoritative code policy.)_
 
 - **Deltas:** 1 critique pass, max 1 revision, pass threshold 7/10, budget 5
   turns (`[turn N/5 | model: <active-model>]`), plan <= 400 words / <= 8 tasks.

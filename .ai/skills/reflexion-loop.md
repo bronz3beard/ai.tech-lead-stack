@@ -97,7 +97,7 @@ The other sections set out each step.
    ```
 
    (Equivalent:
-   `npx tsx scripts/reflexion-loop.ts "<BRIEF TEXT>" --repo . --max 3 --threshold 8`.)
+   `npx tsx packages/core/scripts/reflexion-loop.ts "<BRIEF TEXT>" --repo . --max 3 --threshold 8`.)
    The engine reads the repo for Phase-0 diagnosis, then loops Gemini (writer) ↔
    Claude (critic) until it passes or caps, and Claude writes the final verdict.
 

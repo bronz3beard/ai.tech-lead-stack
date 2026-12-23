@@ -108,5 +108,5 @@ agent.
 
 | Practice          | Pillar(s)    | Our Status | Our Artifact Path        | Cost | Verdict |
 | ----------------- | ------------ | ---------- | ------------------------ | ---- | ------- |
-| "Big bang merges" | MinimumCD    | N/A        | `.ai/skills/planning.md` | -    | decline |
-| "Diff verify"     | Agent Skills | Gap        | `.ai/skills/verify.md`   | M    | adopt   |
+| "Big bang merges" | MinimumCD    | N/A        | `.ai/skills/planning-expert.md` | -    | decline |
+| "Diff verify"     | Agent Skills | Gap        | `.ai/skills/visual-verifier.md` | M    | adopt   |

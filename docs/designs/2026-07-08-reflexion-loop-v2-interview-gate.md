@@ -1,14 +1,8 @@
 # Reflexion Loop v2 (Interview Gate) - Architecture Design
 
 > Expands **WS-2** of `2026-07-08-agentic-dev-team-design.md` to spec level.
-> Implemented by **PROMPT 2** in `2026-07-08-jules-prompts.md`. Depends on WS-1
-> (actor telemetry). Consumed by WS-4 (dev-team plan gate), WS-6 (dashboard),
-> WS-7 (cloud runner).
-
-> [!NOTE] **Paths predate the monorepo split** (`a41ded5`, 2026-09-01) and are
-> left as written. `src/lib/*`, `src/mcp-server/*`, `prisma/*` and
-> `scripts/reflexion-loop.ts` now live under `packages/core/`; `src/app/*` lives
-> under `apps/dashboard/src/`. See the companion design doc for the full map.
+> Depends on WS-1 (actor telemetry). Consumed by WS-4 (dev-team plan gate), WS-6
+> (dashboard), WS-7 (cloud runner).
 
 ## 🎯 Verification Gates Context
 
@@ -26,9 +20,9 @@ halts deterministically at `maxCostUsd`/`maxTotalTokens` with state persisted;
 (e) you answer an interview from a phone (WS-7 comment) and the loop finishes
 without you at a keyboard. **3. Scope/Timeline:** Medium (~25h, one Jules
 session + your review). **4. Architectural Layers:** Engine
-(`src/lib/ai/reflexion/` — pure, transport-agnostic), State (StateStore port:
-file / Prisma / Actions artifact), Surfaces (CLI · MCP · Next.js routes · WS-7
-runner), Telemetry (WS-1 `AnalyticsEvent` columns).
+(`packages/core/src/lib/ai/reflexion/` — pure, transport-agnostic), State
+(StateStore port: file / Prisma / Actions artifact), Surfaces (CLI · MCP ·
+Next.js routes · WS-7 runner), Telemetry (WS-1 `AnalyticsEvent` columns).
 
 ---
 
@@ -60,8 +54,8 @@ same shape that already keeps the v1 loop agent-agnostic.
 
 #### 1. The Data Model
 
-All schemas live in `src/lib/ai/reflexion/schema.ts` (Zod is the single source
-of truth; types are `z.infer` exports).
+All schemas live in `packages/core/src/lib/ai/reflexion/schema.ts` (Zod is the
+single source of truth; types are `z.infer` exports).
 
 - **`ReflexionStateV2`** —
   `{ version: 2, runId (uuid), brief, phase, plan, critiques: Critique[], revision, params: LoopParams, usage: { totalTokens, costUsd, perPhase[] }, interview?: Interview, stopReason?, createdAt, updatedAt }`.
@@ -163,18 +157,18 @@ which is exactly what WS-6's "human touchpoints per run" counts.
 
 #### 3. The Interface
 
-- **CLI** (`scripts/reflexion-loop.ts`, `rtk run reflexion-loop`): flags
-  `--auto` (never park; approve on pass, stop on max-revisions), `--interactive`
-  (answer questions inline on TTY), `--resume <runId|dir>`,
+- **CLI** (`packages/core/scripts/reflexion-loop.ts`, `rtk run reflexion-loop`):
+  flags `--auto` (never park; approve on pass, stop on max-revisions),
+  `--interactive` (answer questions inline on TTY), `--resume <runId|dir>`,
   `--answers <file.yaml>`, `--max-cost-usd`, `--max-tokens`, `--focus`. **Exit
   codes:** `0` approved/passed · `2` parked awaiting answers · `3` budget/user
   stop · `4` contract violation/error. Artifacts in `.reflexion-out/`:
   `state.json`, `plan.md`, `critique.json`, `interview.md` (human-readable
   questions + a fenced `yaml` answers template to fill in), `ide-prompt.md` on
   approval.
-- **MCP** (`src/mcp-server/index.ts`): existing `reflexion_loop` gains
-  `params`/`auto`; new `reflexion_resume { runId, answers }`. This is the IDE
-  surface — Antigravity, Cursor, and Continue/VS Code all consume it
+- **MCP** (`packages/core/src/mcp-server/index.ts`): existing `reflexion_loop`
+  gains `params`/`auto`; new `reflexion_resume { runId, answers }`. This is the
+  IDE surface — Antigravity, Cursor, and Continue/VS Code all consume it
   identically; nothing in the engine knows which agent called.
 - **Web UI** (read-only posture): `POST /api/orchestrator/reflexion` starts a
   run against `DbStateStore`; `POST /api/orchestrator/reflexion/resume` submits
@@ -227,14 +221,17 @@ which is exactly what WS-6's "human touchpoints per run" counts.
 
 ### Filing/Testing Strategy
 
-- **New Files:** `src/lib/ai/reflexion/{state-store.ts,interview.ts}`,
-  `src/app/api/orchestrator/reflexion/resume/route.ts`,
-  `prisma/migrations/*_add_reflexion_run/`,
-  `src/lib/ai/reflexion/__tests__/{router,state-store,interview,resume}.test.ts`.
+- **New Files:**
+  `packages/core/src/lib/ai/reflexion/{state-store,db-state-store}.ts`,
+  `apps/dashboard/src/app/api/orchestrator/reflexion/resume/route.ts`,
+  `packages/core/prisma/migrations/*_add_reflexion_run/`,
+  `packages/core/src/lib/ai/reflexion/__tests__/{state-store,db-state-store,engine-resume}.test.ts`.
 - **Modified:** `engine.ts`, `schema.ts`, `prompts.ts`, `providers-*.ts`,
-  `scripts/reflexion-loop.ts`, `src/mcp-server/index.ts`,
-  `src/app/reflexion/ReflexionClient.tsx`, `prisma/schema.prisma`,
-  `.ai/skills/reflexion-loop.md` (document v2 flags + modes).
+  `packages/core/scripts/reflexion-loop.ts`,
+  `packages/core/src/mcp-server/index.ts`,
+  `apps/dashboard/src/app/reflexion/ReflexionClient.tsx`,
+  `packages/core/prisma/schema.prisma`, `.ai/skills/reflexion-loop.md` (document
+  v2 flags + modes).
 - **Testing:** `pnpm check-types && pnpm test && pnpm validate:skills` pasted as
   evidence; kill/resume drill in CI.
 

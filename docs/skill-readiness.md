@@ -5,10 +5,11 @@
 > has never worked with this codebase before, and an AI agent encountering these
 > files for the first time.
 >
-> Since December 2026 there is no `.ai/cursor-skills.manifest`: Cursor skills
-> are stubs written from `.ai/agent-surfaces.json` (see
-> [the Cursor guide](editors/cursor.md)). What this record says about the
-> manifest describes the repository as it was in July 2026.
+> The sections on how things work describe the toolbox as it is now. Only the
+> "before this PR" passages are history. The Cursor manifest they mention
+> (`.ai/cursor-skills.manifest`) was removed in December 2026: Cursor skills are
+> now stubs written from `.ai/agent-surfaces.json` (see
+> [the Cursor guide](editors/cursor.md)).
 
 ---
 
@@ -23,7 +24,7 @@
 7. [The skill template update](#7-the-skill-template-update)
 8. [Who this affects and how](#8-who-this-affects-and-how)
 9. [The one known limitation](#9-the-one-known-limitation)
-10. [How to add a new skill after this PR](#10-how-to-add-a-new-skill-after-this-pr)
+10. [How to add a new skill](#10-how-to-add-a-new-skill)
 
 ---
 
@@ -110,11 +111,11 @@ This field classifies whether the skill is intended for end users and general
 agents (`public`), or whether it is support infrastructure consumed by other
 skills or internal tooling (`internal`).
 
-The practical consequence: the `generate-skill-registry` script (see below) only
-places `public` skills in the Cursor manifest and in the main README skill
-table. `internal` skills appear in a separate smaller table at the bottom of the
-README. This means Cursor's skill picker stays clean — it shows the skills a
-developer would invoke deliberately, not the plumbing.
+The practical consequence: the `generate-skill-registry` script (see below)
+places `public` skills in the main table of `docs/skills.md`, and `internal`
+skills in a separate smaller table below it. An editor's command list follows
+the eligibility rule in section 4, so it shows the skills a developer would
+invoke deliberately, not the plumbing.
 
 The internal skills are: `knowledge-manager`, `mission-control`,
 `operational-boundaries`, `user-story-template`, and `vertical-slice-template`.
@@ -184,37 +185,32 @@ if the skill already had them.
 `npm run generate:registry`
 
 This is the most important piece of infrastructure for keeping documentation
-accurate. It eliminates the class of problem where the manifest, the README
-table, and the actual skill files disagree with each other.
+accurate. It eliminates the class of problem where the skills table, the surface
+index, and the actual skill files disagree with each other.
 
 ### What it does
 
 The script reads every `.md` file in `.ai/skills/`, parses the YAML frontmatter
 using `gray-matter`, validates it against the shared Zod schema in
 `packages/core/src/lib/skills/frontmatter-schema.ts` (the one the dashboard's
-skill form also uses), and then generates five outputs. The schema is strict: an
+skill form also uses), and then generates four outputs. The schema is strict: an
 unknown key or a missing `minModelClass` fails the run.
 
-**1. `.ai/cursor-skills.manifest`** — regenerated completely from frontmatter.
-Only skills with `surface: public` are written to the skills section. All
-workflow files from `.agents/workflows/` are included below them with the
-`workflow-` prefix convention. The header comments are preserved.
-
-**2. The skills table** — the script finds the `<!-- SKILLS_TABLE:START -->` and
+**1. The skills table** — the script finds the `<!-- SKILLS_TABLE:START -->` and
 `<!-- SKILLS_TABLE:END -->` markers in `docs/skills.md` and replaces everything
 between them with a freshly generated table. The table now has a Modes column.
 Public skills get the full five-column table (Skill, Description, How it works,
 Use Case, Modes, Est. Context Footprint). Internal skills get a smaller table
 underneath with four columns (no How it works or Use Case).
 
-**3. `.ai/skills.graph.json`** — the dependency graph consumed by the web app,
+**2. `.ai/skills.graph.json`** — the dependency graph consumed by the web app,
 containing one node per skill with its phase, kind, ownership, targets, and the
 `requires` / `suggests` edges between skills.
 
-**4. `.ai/agent-surfaces.json`** — the agent-agnostic surface index that every
+**3. `.ai/agent-surfaces.json`** — the agent-agnostic surface index that every
 installer adapter reads. See the next section.
 
-**5. `.github/badges/agent-surfaces.json`** — a Shields.io endpoint file holding
+**4. `.github/badges/agent-surfaces.json`** — a Shields.io endpoint file holding
 the number of surface entries. The README's "agent surfaces" badge reads it from
 `main`, and `--check` fails if it has drifted from the index.
 
@@ -271,11 +267,11 @@ Before this PR, both the manifest and the README table were maintained by hand.
 Every time a new skill was added, a developer had to remember to update two
 separate files in two different formats. Both routinely drifted.
 
-After this PR, neither file is hand-edited. They are **generated artifacts**.
-The source of truth is the skill frontmatter. Running `generate:registry` is the
-only correct way to update them. The validator enforces this — it will fail if
-the committed manifest or skills table does not match what the generator would
-produce from the current frontmatter.
+Now neither the skills table nor the index is hand-edited. They are **generated
+artifacts**. The source of truth is the skill frontmatter. Running
+`generate:registry` is the only correct way to update them. The validator
+enforces this — it will fail if the committed skills table or index does not
+match what the generator would produce from the current frontmatter.
 
 ### The idempotence guarantee
 
@@ -298,7 +294,7 @@ in the PR and pasted the output.
 pnpm run generate:registry --check
 ```
 
-In check mode, the script generates the manifest and skills table in memory and
+In check mode, the script generates the skills table and index in memory and
 compares them to the committed versions. If they differ, it exits non-zero with
 an error message. This is called automatically by `validate-skills.sh` at the
 end of every validation run, making registry drift a CI failure rather than
@@ -321,8 +317,8 @@ checks all of the above plus:
 - `surface` presence and validity: must be present; must be exactly `public` or
   `internal`
 - Registry drift: calls `generate-skill-registry.ts --check` at the end; if the
-  committed manifest or skills table would be changed by re-running the
-  generator, the validator fails
+  committed skills table or index would be changed by re-running the generator,
+  the validator fails
 
 The validator outputs GitHub Actions error annotation format
 (`::error file=...::`) so failures show up as inline annotations in CI rather
@@ -431,10 +427,9 @@ access) without having to parse the full skill body.
 
 **You, adding a new skill in the future:** You now have a one-command workflow:
 add the skill, fill in the frontmatter correctly, write the body, run
-`npm run generate:registry`, commit everything including the regenerated
-manifest and README. Run `npm run validate:skills` to confirm. The validator
-will catch format errors before CI does. See the next section for the exact
-steps.
+`npm run generate:registry`, commit everything including the regenerated skills
+table and index. Run `npm run validate:skills` to confirm. The validator will
+catch format errors before CI does. See the next section for the exact steps.
 
 ---
 
@@ -449,26 +444,35 @@ old README table but are not represented in any frontmatter field.
 `useCase:` fields, and the generator prefers them, falling back to
 `originalRows` only when a field is absent. New public skills set both fields in
 frontmatter (see step 2 below) and never touch `originalRows`. If either field
-is missing, the generated README row shows `-` in that column; the manifest and
-Modes column are unaffected.
+is missing, the generated row in `docs/skills.md` shows `-` in that column; the
+Modes column is unaffected.
 
 ---
 
-## 10. How to add a new skill after this PR
+## 10. How to add a new skill
 
 1. Copy `templates/SKILL_TEMPLATE.md` to `.ai/skills/your-skill-name.md`
 
-2. Fill in the frontmatter:
+2. Fill in the frontmatter. The template lists every field with its allowed
+   values. These are the ones a skill needs:
 
    ```yaml
    ---
    name: your-skill-name
    description: One clear sentence describing what the skill does.
-   cost: ~N tokens # estimate: count the approximate tokens in the skill body
+   cost: ~10 tokens # estimate: count the approximate tokens in the skill body
    modes: [read-only] # add write if it edits files; add mcp if it calls MCP tools
    surface: public # or internal if it is support infrastructure
-   how: One sentence for the README "How it works" column. # public skills
-   useCase: One sentence for the README "Use Case" column. # public skills
+   phase: build # an orchestrator sets `spans` (a list of phases) instead
+   kind: skill # skill | orchestrator | policy | report
+   domain: eng # eng | product | hiring | shared
+   ownership:
+     drive: human # human | ai | human-ai
+     approve: none # human | ai | none
+   targets: [local, subscription, api]
+   minModelClass: mid # small | mid | large
+   how: One sentence for the "How it works" column. # public skills
+   useCase: One sentence for the "Use Case" column. # public skills
    ---
    ```
 
@@ -488,7 +492,6 @@ Modes column are unaffected.
    ```
 
    This will catch missing fields, wrong formats, and any drift between the
-   frontmatter and the committed manifest/skills table.
+   frontmatter and the committed skills table and index.
 
-6. Commit the skill file, the regenerated manifest, and the regenerated README
-   table in one atomic commit.
+6. Commit the skill file and every regenerated file in one atomic commit.
