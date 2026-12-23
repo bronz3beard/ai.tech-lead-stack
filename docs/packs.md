@@ -33,6 +33,10 @@ adds the pack and asks you nothing:
 npx -y tech-lead-stack@latest init --hr
 ```
 
+Because it asks nothing, that run changes nothing else: an editor you installed
+since, RTK or the read guard waits for a plain `init` (or add `--yes` to do it
+all at once).
+
 From a clone, the same flags work on `install.sh`:
 
 ```bash

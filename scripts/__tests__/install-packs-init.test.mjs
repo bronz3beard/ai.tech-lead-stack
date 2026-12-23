@@ -37,7 +37,7 @@ function setup(t) {
         'utf8'
       )
     ).packs;
-  return { cli, packs };
+  return { cli, packs, home };
 }
 
 test('a first init installs Developer, plus the packs its flags name', (t) => {
@@ -68,6 +68,27 @@ test('init --hr on an install adds the pack and asks nothing', (t) => {
   // A plain init keeps what is installed.
   assert.equal(cli('--yes').status, 0);
   assert.deepEqual(packs(), ['developer', 'design', 'hr']);
+});
+
+test('init --pm on an install sets up nothing else without --yes', (t) => {
+  const { cli, packs, home } = setup(t);
+  fs.mkdirSync(path.join(home, '.claude'));
+  assert.equal(cli('--yes').status, 0);
+  // Cursor is installed afterwards: a plain init would now connect it.
+  fs.mkdirSync(path.join(home, '.cursor'));
+  const run = cli('--pm');
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(packs(), ['developer', 'pm']);
+  assert.ok(
+    !fs.existsSync(path.join(home, '.cursor', 'mcp.json')),
+    'init --pm connected an editor without asking'
+  );
+  assert.match(
+    run.stdout,
+    /only adds the pack\. Other setup changes .* wait for a normal `init`/
+  );
+  assert.equal(cli('--yes', '--pm').status, 0);
+  assert.ok(fs.existsSync(path.join(home, '.cursor', 'mcp.json')));
 });
 
 test('project workflow copies follow the packs', (t) => {

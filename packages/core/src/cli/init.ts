@@ -314,22 +314,36 @@ export async function runInit({
   });
   const settingsState = settingsFileState();
   const needsSettingsFile = settingsState === 'missing';
-  const toApply = changes.filter((c) => c.action !== 'keep');
   const hooks = planHooks(hookEditorFacts(), options.editors);
-  const hooksToApply = hooks.filter((h) => h.adapter && !h.current);
   const manifest = readManifest();
   // A pack flag on a machine that is set up adds the pack and asks nothing.
   const adding = options.packs.length > 0 && manifest.version !== null;
+  // Because it asks nothing, it also sets up nothing else unless --yes says
+  // so: a newly found editor, RTK and its hook, and the read guard wait for a
+  // normal init.
+  const packOnly = adding && !options.yes;
+  const pending = changes.filter((c) => c.action !== 'keep');
+  const toApply = packOnly ? [] : pending;
+  const pendingHooks = hooks.filter((h) => h.adapter && !h.current);
+  const hooksToApply = packOnly ? [] : pendingHooks;
   const packs = packsWith(manifest, options.packs);
   const packsChanged = packs.length !== packsOf(manifest).length;
-  const { steps, notes } = planSurfaces({
-    changes,
-    root: repoRoot,
-    projectDir: options.project ? projectDirOf(process.cwd()) : null,
-    manifest,
-    rtk: options.rtk,
-    packs,
-  });
+  const planFor = (only: boolean) =>
+    planSurfaces({
+      changes: only ? changes.filter((c) => c.action === 'keep') : changes,
+      root: repoRoot,
+      projectDir: options.project ? projectDirOf(process.cwd()) : null,
+      manifest,
+      rtk: options.rtk && !only,
+      packs,
+    });
+  const { steps, notes } = planFor(packOnly);
+  const waiting = packOnly
+    ? pending.length +
+      pendingHooks.length +
+      planFor(false).steps.length -
+      steps.length
+    : 0;
 
   console.log(`Tech-Lead Stack setup (v${version})\n`);
   if (changes.length + hooks.length === 0) {
@@ -337,8 +351,10 @@ export async function runInit({
       'No supported editor found. Install one (Claude Code, Cursor, Continue, Gemini, Cline or Claude Desktop), then run this again.'
     );
   }
-  for (const change of changes) console.log(`  • ${describeChange(change)}`);
-  for (const hook of hooks) console.log(`  • ${describeHooks(hook)}`);
+  for (const change of packOnly ? [] : changes)
+    console.log(`  • ${describeChange(change)}`);
+  for (const hook of packOnly ? [] : hooks)
+    console.log(`  • ${describeHooks(hook)}`);
   for (const step of steps) console.log(`  • ${step.describe}`);
   console.log(`  • Packs: ${packs.map((p) => PACK_LABELS[p]).join(', ')}`);
   if (needsSettingsFile)
@@ -354,6 +370,10 @@ export async function runInit({
       '  • Turn on the local usage log: one line per skill you use, kept only on this computer'
     );
   for (const note of notes) console.log(`  · ${note}`);
+  if (waiting > 0)
+    console.log(
+      '  · This run only adds the pack. Other setup changes (a new editor, RTK, the read guard) wait for a normal `init`.'
+    );
 
   if (options.dryRun) {
     console.log('\nDry run: nothing was changed.');
@@ -403,13 +423,25 @@ export async function runInit({
     }
     // The same lock as the refresh the MCP server runs at start, so this run
     // and a session starting meanwhile never write the same files at once.
+    // A first init always leaves its record, so a later `init --pm` knows
+    // this machine is set up.
+    const recordOnly = steps.length === 0 && !packsChanged;
     const lock =
-      steps.length > 0 || packsChanged
+      !recordOnly || manifest.version === null
         ? await waitForLock({
             onWait: () =>
               console.log(
                 '  … waiting for another tech-lead-stack process to finish updating editor files'
               ),
+          }).catch((err: unknown) => {
+            // Only the record was to be written: say so and go on (the
+            // settings file line below names the folder that is not writable).
+            if (!recordOnly) throw err;
+            failed += 1;
+            console.log(
+              `  ✗ Install record: could not be written (${why(err)})`
+            );
+            return null;
           })
         : null;
     try {
@@ -427,6 +459,11 @@ export async function runInit({
         writeManifest({
           ...manifest,
           version,
+          // "Nothing selected" for a record with no files; a record from
+          // init <= 2.1.0 keeps null, which the refresh takes over.
+          surfaces:
+            manifest.surfaces ??
+            (Object.keys(manifest.files).length === 0 ? [] : null),
           packs: packsWith(manifest, options.packs),
         });
       else if (lock) {
