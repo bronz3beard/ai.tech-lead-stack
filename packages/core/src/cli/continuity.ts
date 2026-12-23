@@ -181,7 +181,7 @@ function itemContext(ctx: Context): ItemContext {
   const storeDir = ctx.values.store ?? ctx.env.TLS_HANDOVER_STORE;
   if (!storeDir) {
     throw new ContinuityError(
-      'no handover store: pass --store <path> or set TLS_HANDOVER_STORE to your local clone of the handover repository (guide: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/handovers.md)',
+      'no handover store: pass --store <path> or set TLS_HANDOVER_STORE to your local clone of the handover repository (setup: the handovers-guide skill, which an agent loads with get_skills)',
       EXIT.usage
     );
   }

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-22T21:38:19.574Z",
+  "generatedAt": "2026-12-22T21:47:06.150Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -279,7 +279,7 @@
       "fetchName": "handover-prepare",
       "skill": "handover-prepare",
       "cost": "~1900 tokens",
-      "costTokens": 1895,
+      "costTokens": 1892,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Prepare a handover to another local or cloud agent in your private handover repository; sends nothing",
@@ -296,7 +296,7 @@
       "fetchName": "handover-resume",
       "skill": "handover-resume",
       "cost": "~1800 tokens",
-      "costTokens": 1771,
+      "costTokens": 1753,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Receive a handover from another local or cloud agent, verify it against the repository, then resume",
@@ -307,6 +307,23 @@
       "kind": "skill",
       "mcpCallable": true,
       "ideEligible": true
+    },
+    {
+      "name": "handovers-guide",
+      "fetchName": "handovers-guide",
+      "skill": "handovers-guide",
+      "cost": "~3300 tokens",
+      "costTokens": 3277,
+      "domain": "eng",
+      "domainKey": "eng",
+      "description": "How handovers work: the private handover repository, its one-time setup, the local-to-cloud and cloud-to-local flows, slice states, what the checks catch, and the commands only the human runs.",
+      "skillPath": ".ai/skills/handovers-guide.md",
+      "workflowPath": null,
+      "surface": "internal",
+      "modes": ["read-only", "mcp"],
+      "kind": "policy",
+      "mcpCallable": true,
+      "ideEligible": false
     },
     {
       "name": "hr-ad-distributor",
@@ -721,7 +738,7 @@
       "fetchName": "project-status",
       "skill": "project-status",
       "cost": "~1700 tokens",
-      "costTokens": 1675,
+      "costTokens": 1664,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Report project status from the continuity record and the real repository",

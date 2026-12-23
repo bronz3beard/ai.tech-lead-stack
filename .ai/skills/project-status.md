@@ -95,9 +95,8 @@ skill: the sections below set out each step.
 
 ### Phase 1: Read the record against the code
 
-Run in the project's repository (see
-[the handovers guide](https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/handovers.md)
-for setup):
+Run in the project's repository (for setup, load the internal `handovers-guide`
+skill with `get_skills`):
 
 ```bash
 npx -y tech-lead-stack@latest continuity status --item <id> --json

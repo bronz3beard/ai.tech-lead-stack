@@ -11,8 +11,7 @@ import path from 'node:path';
 
 import { writeOwned } from './copies.mjs';
 
-export const SWITCH_DOC =
-  'https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/switch-to-npm.md#run-stack-tools-from-a-clone';
+export const SWITCH_DOC = 'docs/switch-to-npm.md#run-stack-tools-from-a-clone';
 
 // The stack tools that the npm package can run, and the script of each in the
 // package's scripts/ folder (scripts/stage-npm-package.mjs copies them there).
@@ -39,7 +38,7 @@ if [ "$1" = run ]; then
       ;;
   esac
 fi
-echo "rtk-run: this tool needs a cloned stack (it is not in the npm package): ${SWITCH_DOC}" >&2
+echo "rtk-run: this tool needs a cloned stack (it is not in the npm package); see ${SWITCH_DOC} in the toolbox repository" >&2
 exit 2
 `;
 

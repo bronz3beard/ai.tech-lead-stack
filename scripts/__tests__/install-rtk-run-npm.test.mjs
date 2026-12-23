@@ -45,7 +45,7 @@ test('the npm .ai/rtk-run is executable, fails clearly for a tool that is not sh
   assert.equal(result.stdout, '');
   assert.equal(
     result.stderr,
-    `rtk-run: this tool needs a cloned stack (it is not in the npm package): ${SWITCH_DOC}\n`
+    `rtk-run: this tool needs a cloned stack (it is not in the npm package); see ${SWITCH_DOC} in the toolbox repository\n`
   );
   const other = spawnSync('./.ai/rtk-run', ['run', 'visual-verifier'], {
     cwd: project,
@@ -85,7 +85,7 @@ test('the npm .ai/rtk-run is executable, fails clearly for a tool that is not sh
 });
 
 test('the link in its message names a heading of the switch guide', () => {
-  const [file, anchor] = SWITCH_DOC.split('/blob/main/')[1].split('#');
+  const [file, anchor] = SWITCH_DOC.split('#');
   const slugs = fs
     .readFileSync(path.join(repoRoot, file), 'utf8')
     .match(/^#+ .+$/gm)

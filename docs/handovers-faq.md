@@ -78,8 +78,8 @@ pass `--project`.
 2. You push the code it needs in the project repository, then commit and push
    the record in `tls-handovers`.
 3. You start the cloud agent with the prompt in the
-   [guide](handovers.md#local-agent--cloud-agent). It clones both repositories
-   and runs the handover-resume steps.
+   [guide](../.ai/skills/handovers-guide.md#local-agent--cloud-agent). It clones
+   both repositories and runs the handover-resume steps.
 
 **Cloud to local**
 

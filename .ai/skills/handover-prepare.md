@@ -103,9 +103,9 @@ set out each step. Phase 0 below comes first.
 
 1. Load and obey this environment's instructions. `verify_mission_alignment`,
    then `get_skill` for this skill with the 4-tuple.
-2. The store must be set up (`TLS_HANDOVER_STORE`, see
-   [the handovers guide](https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/handovers.md)).
-   If not, stop and point the human to the guide.
+2. The store must be set up (`TLS_HANDOVER_STORE`): load the internal
+   `handovers-guide` skill with `get_skills`. If it is not set up, stop and give
+   the human that guide's one-time setup steps.
 
 ### Phase 1: Bring the record up to date
 

@@ -20,15 +20,6 @@
     ".ai/control-ladder.json": {
       "bronz3beard": "permanent: frozen record, rule C6; retiring and re-proposing a rung is the owner's decision"
     },
-    ".ai/skills/handover-prepare.md": {
-      "bronz3beard": "until SC-7a-2: no links into the maintainer's repo"
-    },
-    ".ai/skills/handover-resume.md": {
-      "bronz3beard": "until SC-7a-2: no links into the maintainer's repo"
-    },
-    ".ai/skills/project-status.md": {
-      "bronz3beard": "until SC-7a-2: no links into the maintainer's repo"
-    },
     ".github/CODEOWNERS": {
       "bronz3beard": "until split S17: maintainer file keeps the repo slug"
     },
@@ -86,9 +77,6 @@
     "docs/eval-harness.md": {
       "bronz3beard": "until split S17: clone command or issue link, repo not yet renamed"
     },
-    "docs/handovers.md": {
-      "bronz3beard": "until SC-7a-2: no links into the maintainer's repo"
-    },
     "docs/reflexion-issue-runner.md": {
       "bronz3beard": "until SC-7d: the default becomes the repository owner"
     },
@@ -112,12 +100,6 @@
     },
     "packages/core/package.json": {
       "bronz3beard": "until split S17: package metadata"
-    },
-    "packages/core/src/cli/continuity.ts": {
-      "bronz3beard": "until SC-7a-2: no links into the maintainer's repo"
-    },
-    "packages/core/src/install/rtk-run.mjs": {
-      "bronz3beard": "until SC-7a-2: no links into the maintainer's repo"
     },
     "packages/core/src/lib/control-ladder/__tests__/ladder-change.test.ts": {
       "bronz3beard": "permanent: validates the frozen control-ladder record"
