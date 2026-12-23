@@ -142,15 +142,13 @@
     },
     "docs/agent-setup.md": {
       "get_skill": "until SC-9a and SC-9b: the tool is get_skills",
-      "slm-gate": "until SC-7c-3d: the toolbox names no gateway",
       "reflexion_loop_sub": "until SC-10a: one loop tool"
     },
     "docs/architecture.md": {
       "get_skill": "until SC-9a and SC-9b: the tool is get_skills"
     },
     "docs/editors/claude-code.md": {
-      "--domains": "until SC-13d: the pack flags replace it",
-      "slm-gate": "until SC-7c-3d: the toolbox names no gateway"
+      "--domains": "until SC-13d: the pack flags replace it"
     },
     "docs/editors/cline.md": {
       "get_skill": "until SC-9a and SC-9b: the tool is get_skills"
@@ -168,15 +166,9 @@
     "docs/methodology.md": {
       "get_skill": "until SC-9a and SC-9b: the tool is get_skills"
     },
-    "docs/running-the-mcp-server.md": {
-      "slm-gate": "until SC-7c-3d: the toolbox names no gateway"
-    },
     "docs/skill-readiness.md": {
       "get_skill": "until SC-9a and SC-9b: the tool is get_skills",
       "antigravity/knowledge": "until SC-18a-1c: items live in the new store"
-    },
-    "docs/switch-to-npm.md": {
-      "slm-gate": "until SC-7c-3d: the toolbox names no gateway"
     },
     "docs/web-app.md": {
       "get_skill": "permanent: the web app's own guide, split plan S1 and S18",

@@ -15,17 +15,17 @@ over from the old folder first.
   the current version from [nodejs.org](https://nodejs.org) first.
 - Know which folder you downloaded Tech-Lead Stack into: the one with
   `install.sh` in it. Not sure? In Claude Code, `claude mcp get tech-lead-stack`
-  shows it (use `slm-gate` instead of `tech-lead-stack` if you use slm-gate). It
-  is the part in front of `/dist/mcp-server.mjs`, or the part after `--prefix`.
+  shows it (use your gateway's name instead of `tech-lead-stack` if you use a
+  gateway). It is the part in front of `/dist/mcp-server.mjs`, or the part after
+  `--prefix`.
 - Decide whether to start clean or keep your old settings (your Anthropic and
   Gemini API keys, for example). Starting clean? Have them ready to enter again.
   Keeping them? Step 6 copies them over.
 - Usage metrics no longer use the web app's database address. They need the web
   app's address and an agent token with **Send usage events** (web app:
   **Settings → Agent Tokens**). Create the token before step 7.
-- Moving slm-gate to npm as well? Do that first, with
-  [its guide](https://github.com/zenithfoundry/slm-gate/blob/main/docs/install-from-npm.md#switching-from-a-git-checkout),
-  then come back here.
+- Moving a gateway to npm as well? Do that first, with its own guide, then come
+  back here.
 
 ## 1. Quit your coding apps
 
@@ -91,9 +91,9 @@ bash "$OLD/scripts/cleanup.sh" --global --apply
 
 This removes the old connections from each app, the old `/tls:` commands in
 Claude Code, the old Cursor skills and Continue prompts, and the `rtk` shortcut
-the old installer added to your shell. A gateway such as slm-gate stays: only
-its link to the old folder is removed. Each file it edits is backed up next to
-itself as `.bak` first.
+the old installer added to your shell. A gateway stays as it is: the output says
+what to delete from it by hand (its `DOWNSTREAM_MCP`). Each file it edits is
+backed up next to itself as `.bak` first.
 
 ## 6. Optional: bring your old settings over
 
@@ -142,7 +142,8 @@ of your projects. Copy the prompt from
 The assistant checks your computer, asks what you want help with, and runs the
 fresh install for you:
 
-- it connects each of your apps, behind slm-gate if you use it;
+- it connects each of your apps, or leaves the tools to your gateway if you use
+  one;
 - it sets up the `/tls:` commands (in Claude Code the toolbox serves them
   itself, as an entry named `tls`), Cursor skills, Continue prompts, the
   project's workflow files and its `.ai/rtk-run`, and RTK;

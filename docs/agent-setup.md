@@ -48,7 +48,7 @@ Run these and tell me, in a short plain list, what they show:
 - node -v
 - npx -y tech-lead-stack@latest doctor --json
 Doctor only reads; it changes nothing. From its checks, report: my Node.js version, which of my apps are connected
-and how (directly, through a gateway such as slm-gate, or "from a downloaded folder"), which features are on, whether
+and how (directly, through a gateway, or "from a downloaded folder"), which features are on, whether
 usage metrics are on (doctor asks the web app whether my agent token works, and records nothing), and whether RTK is
 installed. Then ask me to confirm or correct the list.
 
@@ -64,7 +64,7 @@ One question at a time:
   and project management, hiring, or several of these.)
 - Which AI plan or keys do you have? (A $20-a-month plan, a $100-a-month plan, Anthropic and Gemini API keys, or a model
   running on your own computer.) Use the TIERS in FACTS to tell me which tier fits and what it gives me.
-- Do you use a gateway in front of your apps, such as slm-gate? (Doctor may already have told you.)
+- Do you use a gateway (an MCP proxy) in front of your apps? (Doctor may already have told you.)
 - Do you want usage metrics? They need the web app running somewhere, its address, and an agent token from it.
 
 STEP 5 - SET IT UP
@@ -72,7 +72,7 @@ STEP 5 - SET IT UP
    (or read the path from the app's MCP settings). Then, in each project that was linked to it, run
    bash "<folder>/scripts/cleanup.sh" to unlink it. From the last of those projects (never from my home folder), run
    bash "<folder>/scripts/cleanup.sh" --global to preview removing the old setup from my apps, show me the result, and
-   after my yes run it again with --apply. It keeps a gateway such as slm-gate and backs up each file it edits.
+   after my yes run it again with --apply. It leaves a gateway as it is and backs up each file it edits.
    Then ask whether I want to start clean or keep my old settings (API keys and the like). To keep them, follow
    step 6 of the switch guide (in FACTS): copy the old settings file with cp -pn, then delete any line in it that still
    points to the old folder. Never show me the file's contents. The switch guide has every step if I want to read it.
@@ -174,10 +174,10 @@ Usage metrics: every skill and tool use is sent to the web app named by TECH_LEA
 TECH_LEAD_API_KEY; the web app records who sent it, and whether I or an agent started it, and shows it on /dashboard.
 Without both nothing is recorded, the server says so once, and everything else still works. Doctor checks both without
 recording anything. Never print the token or paste it into the chat.
-Gateways: a gateway such as slm-gate sits between your apps and the toolbox (slm-gate uses a small local model to shrink
-what's sent to your paid model). init puts the toolbox behind a gateway it finds, so its tools are listed once, under the
-gateway's name. In Claude Code it also adds an entry named tls that serves only the slash commands, so they keep
-working; the gateway still serves every tool.
+Gateways: a gateway (an MCP proxy) sits between your apps and the toolbox. init never edits a gateway. With
+--behind-gateway it writes no tools entry and prints the entry I add to my gateway myself, so the tools are listed once,
+under the gateway's name. If my gateway does not pass MCP prompts, in Claude Code it adds an entry named tls that serves
+only the slash commands, so they keep working; the gateway still serves every tool.
 RTK: shortens the command output your assistant reads, which saves tokens. init installs a checked, tested version and
 turns it on for Claude Code.
 Settings: one file, ~/.tech-lead-stack/.env, used by every app. A value in an app's own MCP settings wins over it.
@@ -224,10 +224,10 @@ Before you rely on the setup, check these yourself:
 2. **Doctor agrees.** Run `npx -y tech-lead-stack@latest doctor`. The last line
    should read "Everything needed is in place", and every app you use should say
    "connected".
-3. **Nothing was listed twice.** If you use a gateway such as slm-gate, each app
-   should say "connected through gateway", not both "directly" and "through
-   gateway". In Claude Code, "slash commands from "tls"" after it is expected:
-   that entry serves only the commands.
+3. **Nothing was listed twice.** If you use a gateway, each app should say
+   "connected through gateway", not both "directly" and "through gateway". In
+   Claude Code, "slash commands from "tls"" after it is expected: that entry
+   serves only the commands.
 4. **Old setups are gone.** No app should say "from a downloaded folder" unless
    you meant to keep that setup.
 5. **It really works.** Restart one app and use one skill, for example
@@ -245,7 +245,7 @@ Add this to your project's `AGENTS.md` (or `CLAUDE.md`, `.cursorrules`,
   `npx -y tech-lead-stack@latest doctor`; refresh it with
   `npx -y tech-lead-stack@latest init`.
 - Settings live in `~/.tech-lead-stack/.env`. Never ask for keys in chat.
-- Our tier: <local | sub-pro | sub-max | byo>. Gateway: <none | slm-gate | ...>.
+- Our tier: <local | sub-pro | sub-max | byo>. Gateway: <none | its name>.
 - Handovers (if used): records live in our private handover repository
   (`TLS_HANDOVER_STORE`), never in this project. Start a session with
   `/tls:project-resume`; hand work over with `/tls:handover-prepare`.
@@ -256,7 +256,7 @@ Add this to your project's `AGENTS.md` (or `CLAUDE.md`, `.cursorrules`,
 Not yet validated. Each release should run this prompt in at least three
 assistants (for example Claude Code, Cursor, and a chat window with no command
 access) as three people: someone new to the terminal, a developer, and an
-existing slm-gate user moving from a downloaded folder. Record the date, the
+existing gateway user moving from a downloaded folder. Record the date, the
 version, and what each run got wrong here; each rule in the prompt should trace
 back to a mistake seen in a run.
 
