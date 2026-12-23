@@ -87,6 +87,29 @@ and either `.ai/skills` or `.ai/skills.pack`. The pack is not secrecy (the
 skills are open source): it leaves the server as the only readable copy, so a
 skill is loaded and counted, never read from a file.
 
+### The Read Guard
+
+An editor that can run a command before each tool call gets one more check:
+`packages/core/hooks/read-guard.mjs`, a single script with no dependencies. It
+reads the editor's description of the call on stdin and answers "Use get_skills"
+when the call would hand out skill text another way:
+
+| What is refused                                 | How it is recognised                                                                                                    |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| A read or search of the toolbox's skill folders | The clone named in `~/.tech-lead-stack/installed.json`, folders `.ai/skills`, `.ai/pm-skills`, `.ai/hr-skills`          |
+| The pack, and older npm copies                  | Any file named `skills.pack`; any path under `node_modules/tech-lead-stack/.ai/` (also with the `@zenithfoundry` scope) |
+| A copy or a fresh clone anywhere                | The first 600 bytes hold a `# tls-guard:` line                                                                          |
+| A fetch of a skill from GitHub or npm           | The repositories and packages listed in `packages/core/hooks/toolbox-sources.json`                                      |
+| A shell command that does any of these          | Best effort, by the command's text: paths, `git clone`, `gh api`, `npm pack` and the like                               |
+
+It never refuses a project's own `.ai/skills`, and it allows everything when the
+working folder is inside a toolbox repo, so maintainers can edit skills. A call
+it does not recognise is allowed; it is a second check, not the only one.
+`read_region` applies the same path rules inside the server
+(`packages/core/src/lib/skills/skill-source-paths.ts`); one fixture file tests
+both copies. `toolbox-sources.json` is the one file to edit when the repository
+or the package is renamed.
+
 ### Why Go Through the MCP?
 
 - **Customization**: Teams can add project-only skills without modifying the

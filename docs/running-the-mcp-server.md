@@ -134,5 +134,7 @@ one-line loader for it.
 **Where it reads skills from.** Started from a clone, the server reads the skill
 sources under `.ai/` and serves an edit without a restart. The npm package
 carries no skill file: `scripts/stage-npm-package.mjs` packs them into one file,
-`.ai/skills.pack`, which only the server decodes, in memory. See
+`.ai/skills.pack`, which only the server decodes, in memory. Editors that
+support it also run the read guard (`packages/core/hooks/read-guard.mjs`), which
+refuses a direct read of a skill and answers "Use get_skills". See
 [Where the toolbox's skills are read from](architecture.md#where-the-toolboxs-skills-are-read-from).
