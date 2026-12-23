@@ -114,6 +114,44 @@ describe('removeOwned', () => {
   });
 });
 
+describe('a project folder that is a link (to a clone)', () => {
+  for (const linked of ['.agents', path.join('.agents', 'workflows'), '.ai']) {
+    test(`uninstall removes nothing through a linked ${linked}`, () => {
+      const clone = path.join(dir, 'clone');
+      const project = path.join(dir, 'project');
+      const rel =
+        linked === '.ai'
+          ? path.join('.ai', 'rtk-run')
+          : path.join('.agents', 'workflows', 'ask.md');
+      fs.mkdirSync(path.dirname(path.join(clone, rel)), { recursive: true });
+      fs.writeFileSync(path.join(clone, rel), 'v1');
+      fs.mkdirSync(path.dirname(path.join(project, linked)), {
+        recursive: true,
+      });
+      fs.symlinkSync(path.join(clone, linked), path.join(project, linked));
+      const copy = path.join(project, rel);
+      manifest.files[copy] = hashOf('v1');
+
+      const result = removeOwned({ manifest, apply: true });
+      assert.ok(
+        fs.existsSync(path.join(clone, rel)),
+        'uninstall removed the clone’s file through a linked folder'
+      );
+      assert.equal(ownership(copy, manifest), 'theirs');
+      assert.deepEqual(result, { removed: [], kept: [copy] });
+    });
+  }
+
+  test('a linked folder above a home file changes nothing', () => {
+    // ~/.claude as a link into a dotfiles folder is the user's own layout.
+    fs.mkdirSync(path.join(dir, 'dotfiles'));
+    fs.symlinkSync(path.join(dir, 'dotfiles'), path.join(dir, '.claude'));
+    const file = path.join(dir, '.claude', 'commands', 'tls', 'ask.md');
+    copyOwned({ from: source(), to: file, manifest });
+    assert.equal(ownership(file, manifest), 'ours');
+  });
+});
+
 describe('the install record', () => {
   const recordFile = () => path.join(dir, 'state', 'installed.json');
 

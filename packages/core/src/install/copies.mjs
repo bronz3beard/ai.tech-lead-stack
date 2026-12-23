@@ -138,6 +138,12 @@ function projectFoldersOf(file) {
 const isLink = (stat) => Boolean(stat?.isSymbolicLink());
 
 /** True when `file` is reached through a linked project folder. */
+export const throughLinkSync = (file) =>
+  projectFoldersOf(file).some((dir) =>
+    isLink(fs.lstatSync(dir, { throwIfNoEntry: false }))
+  );
+
+/** The async twin, for the refresh. */
 export async function throughLink(file) {
   for (const dir of projectFoldersOf(file))
     if (isLink(await fs.promises.lstat(dir).catch(() => null))) return true;
@@ -148,9 +154,11 @@ export async function throughLink(file) {
  * Who a destination file belongs to:
  *   'free'   — nothing there yet;
  *   'ours'   — written by init and unchanged since;
- *   'theirs' — a symlink, or a file init did not write or someone edited.
+ *   'theirs' — a symlink, a file init did not write or someone edited, or
+ *              anything reached through a linked project folder.
  */
 export function ownership(file, manifest) {
+  if (throughLinkSync(file)) return 'theirs';
   let stat;
   try {
     stat = fs.lstatSync(file);
