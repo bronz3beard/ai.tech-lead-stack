@@ -20,6 +20,14 @@ export const SETTINGS_TEMPLATE = `# Tech-Lead Stack settings. Every editor on th
 # TECH_LEAD_STACK_URL=""
 # TECH_LEAD_API_KEY=""
 
+# Local usage log: one line per skill you use, kept only on this computer, in
+# ~/.tech-lead-stack/usage.jsonl. Off unless TLS_USAGE_LOG is 1. Set
+# TLS_USAGE_LOG_PROJECT to 1 to add the project's name to each line, and
+# TLS_USAGE_LOG_FILE to keep the log in another file.
+# TLS_USAGE_LOG=""
+# TLS_USAGE_LOG_PROJECT=""
+# TLS_USAGE_LOG_FILE=""
+
 # Two-model reflexion loop: needs both keys.
 # ANTHROPIC_API_KEY=""
 # GEMINI_API_KEY=""
@@ -82,6 +90,13 @@ export const SETTING_QUESTIONS = [
     schema: z
       .string()
       .regex(/^[^\s"]{20,}$/, 'That does not look like an API key.'),
+  },
+  {
+    name: 'TLS_USAGE_LOG',
+    question:
+      'Local usage log: type 1 to keep a list of the skills you use, on this computer only, or press Enter to skip',
+    secret: false,
+    schema: z.string().regex(/^1$/, 'Type 1 to turn it on.'),
   },
 ] as const;
 

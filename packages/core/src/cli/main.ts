@@ -21,11 +21,15 @@ const USAGE = `Usage: tech-lead-stack [command]
                                     toolbox behind your gateway yourself
                    --no-rtk         leave RTK alone
                    --no-project     don't copy workflows into this project
+                   --usage-log      keep a list of the skills you use, on
+                                    this computer only
   mcp-entry      Print the MCP server entry that starts the toolbox, to put
                  behind your gateway. Add --json for the entry alone.
   doctor         Check your setup. Read-only. Add --json for AI assistants.
   uninstall      Undo what init did. Shows what it would remove; add --apply
                  to remove it. Your settings file and RTK are kept.
+  usage          Sum up the local usage log: totals, the most-used skills and
+                 the ones never used. Add --days <n> for the last n days only.
   continuity     Handover and resume records for the project in this folder,
                  kept in your private handover repository. Reads the project
                  repository only and never pushes. "continuity help" lists
@@ -95,6 +99,22 @@ switch (command) {
     }
     const { runRepo } = await import('./repo.js');
     process.exitCode = await runRepo({ env: process.env, cwd: process.cwd() });
+    break;
+  }
+  case 'usage': {
+    // Loads ~/.tech-lead-stack/.env, where TLS_USAGE_LOG_FILE may be set.
+    const { repoRoot, settingsError } = await import('../mcp-server/config.js');
+    if (settingsError) {
+      console.error(settingsError);
+      process.exitCode = 1;
+      break;
+    }
+    const { runUsage } = await import('./usage.js');
+    process.exitCode = await runUsage({
+      args,
+      env: process.env,
+      root: repoRoot,
+    });
     break;
   }
   case 'tool': {

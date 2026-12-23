@@ -5,6 +5,7 @@ import { KiService } from '../../lib/ki/ki-service.js';
 import type { McpMethod } from '../../lib/ingest-event.js';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
 import { isSkillTrace } from '../../lib/trace-utils.js';
+import { recordUsage, type SkillUse } from '../../lib/usage-log.js';
 import { Telemetry } from '../telemetry.js';
 
 /**
@@ -167,6 +168,14 @@ export class SkillHandlers {
     args: Record<string, unknown>,
     via: SkillLoadVia = {}
   ) {
+    const started = Date.now();
+    // Not awaited: the local usage log (off by default) never delays the reply.
+    const logUse = (use: Pick<SkillUse, 'skill' | 'outcome' | 'project'>) =>
+      void recordUsage({
+        ...use,
+        method: via.mcpMethod ?? 'tools/call',
+        durationMs: Date.now() - started,
+      });
     const rawSkillName =
       (args.skillName as string | undefined) ||
       (args.name as string | undefined) ||
@@ -375,6 +384,12 @@ export class SkillHandlers {
             async () => fileContent,
             overrides
           );
+      if (!shouldSkipAnalytics)
+        logUse({
+          skill: resolvedName,
+          outcome: 'loaded',
+          project: actualProjectName,
+        });
 
       return {
         content: [{ type: 'text', text: resolutionNotice + trackedContent }],
@@ -391,6 +406,14 @@ export class SkillHandlers {
     const hint = known
       ? `"${safeSkillName}" is a workflow launcher name; call get_skills with "${known.fetchName}" instead.`
       : 'Use list_skills to see available skills.';
+    // The name is the agent's own text: keep it only when it looks like a
+    // skill name, so a sentence, path or token never lands in the log.
+    logUse({
+      skill: /^[a-z0-9-]{1,64}$/.test(safeSkillName)
+        ? safeSkillName
+        : '(unknown)',
+      outcome: 'not-found',
+    });
 
     return {
       content: [

@@ -26,8 +26,10 @@ function scratch(prefix) {
 
 /** Recreate the project-side artifacts a full install leaves behind. */
 function seedProject(target) {
-  fs.symlinkSync(path.join(repoRoot, '.ai'), path.join(target, '.ai'));
-  fs.symlinkSync(path.join(repoRoot, '.agents'), path.join(target, '.agents'));
+  execFileSync('bash', [
+    path.join(repoRoot, 'scripts/link-project.sh'),
+    target,
+  ]);
   fs.symlinkSync(
     path.join(repoRoot, '.ai/agents.md'),
     path.join(target, 'AGENTS.md')
@@ -131,7 +133,9 @@ describe('cleanup.sh project scope', () => {
       fs.mkdirSync(path.join(target, '.ai'));
       fs.writeFileSync(path.join(target, '.ai/mine.md'), 'local content');
 
-      runClean(target, home);
+      const out = runClean(target, home);
+
+      assert.match(out, /keeping \.ai \(a real folder, not our symlink\)/);
 
       assert.ok(
         fs.existsSync(path.join(target, '.ai/mine.md')),

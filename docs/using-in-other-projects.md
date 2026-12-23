@@ -4,22 +4,21 @@
 
 ## 3. Usage Options
 
-### Option A: The "Context Injection" (Universal)
+### Option A: A chat with no MCP server
 
-If using a web-based agent (Claude.ai, ChatGPT) or starting a fresh session
-without workspace access:
+An agent uses a skill only by loading it through the toolbox's MCP server (the
+`get_skills` tool); that is also how its use is counted. A chat that cannot
+connect the server cannot run the skills, and pointing it at the skill files
+does not work: the skills tell an agent to stop when the server is missing.
 
-> "Analyze the skills in /path/to/lead-stack/.ai/skills/. You are now a Tech
-> Lead Agent equipped with these workflows. Use `rtk run <tool>` for all tool
-> executions."
+### Option B: The project link (Antigravity, Claude Code, Cline, Continue, Cursor, Gemini)
 
-### Option B: The Symlink (Antigravity, Claude Code, Cline, Continue, Cursor, Gemini)
+`install.sh --link` links `AGENTS.md`, the stack tools (`.ai/rtk-run`), the
+rules (`.ai/policies`, `.ai/hooks`) and the command stubs (`.agents`) into your
+project, never the skill files. Prompt the agent in your workspace:
 
-Since lead-init has already linked the instructions to your project, simply
-prompt the agent in your workspace:
-
-"Read the instructions in .ai/agents.md and follow the planning-expert workflow
-for this ticket."
+"Read AGENTS.md, then load the planning-expert skill with get_skills for this
+ticket."
 
 **Cursor:** use `install.sh --link . --ide cursor` (or the `lead-init-cursor`
 alias from the [README](../README.md)) so the same skills appear under your user

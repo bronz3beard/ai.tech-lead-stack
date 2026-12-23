@@ -807,11 +807,12 @@ lead-init
 
 ```
 
-It links `.ai` and `.agents` into the project, and `AGENTS.md` unless the
-project already has one. Agents run stack tools there with
-`./.ai/rtk-run run <tool>`; `./.ai/rtk-run list` shows them. In a project set up
-only with `npx tech-lead-stack init`, `./.ai/rtk-run` runs the five tools the
-npm package ships and explains that the others need a clone; init leaves a `.ai`
+It links `.ai/rtk-run`, `.ai/policies`, `.ai/hooks` and `.agents` into the
+project (never a skill folder), and `AGENTS.md` unless the project already has
+one. Agents run stack tools there with `./.ai/rtk-run run <tool>`;
+`./.ai/rtk-run list` shows them. In a project set up only with
+`npx tech-lead-stack init`, `./.ai/rtk-run` runs the five tools the npm package
+ships and explains that the others need a clone; init leaves a `.ai/rtk-run`
 linked from a clone alone
 ([details](docs/install-and-uninstall.md#running-stack-tools-airtk-run)).
 
@@ -850,10 +851,10 @@ Full detail lives in
 [Install, Link & Uninstall](docs/install-and-uninstall.md#install-link--uninstall).
 This is the short version.
 
-**Unlink one project.** The default. Removes the `.ai` (and with it
-`./.ai/rtk-run`), `.agents`, `AGENTS.md` and `.rtk` symlinks, `rtk.json`, and
-the copied pull request template. Your editor setup keeps working for every
-other project you have linked.
+**Unlink one project.** The default. Removes the `.ai/rtk-run`, `.ai/policies`,
+`.ai/hooks` (or an earlier install's `.ai`), `.agents`, `AGENTS.md` and `.rtk`
+symlinks, `rtk.json`, and the copied pull request template. Your editor setup
+keeps working for every other project you have linked.
 
 ```bash
 lead-clean                    # the current directory
@@ -897,7 +898,7 @@ bash /path/to/tech-lead-stack/scripts/cleanup.sh .
 | [Running the MCP server](docs/running-the-mcp-server.md)             | The three ways to connect: direct, `install.sh`, or through a proxy. Building the standalone artifact. |
 | [Configuration](docs/configuration.md)                               | Model routing per role, and the fully offline local execution tier.                                    |
 | [Install, Link & Uninstall](docs/install-and-uninstall.md)           | Every installer flag, what each platform gets, and how to remove it all.                               |
-| [Using the stack in other projects](docs/using-in-other-projects.md) | Context injection for web agents, and the symlink route for IDE agents.                                |
+| [Using the stack in other projects](docs/using-in-other-projects.md) | What the project link holds, and why a chat with no MCP server cannot run the skills.                  |
 
 **Editor setup:** [Antigravity](docs/editors/antigravity.md) ·
 [Claude Code](docs/editors/claude-code.md) · [Cline](docs/editors/cline.md) ·
@@ -911,6 +912,7 @@ bash /path/to/tech-lead-stack/scripts/cleanup.sh .
 | [Available skills](docs/skills.md)                             | Every skill by lifecycle phase, with its estimated context footprint. Generated from the skill files.       |
 | [Workflow catalogue](docs/workflows.md)                        | All engineering, product management and HR workflows.                                                       |
 | [The web app](docs/web-app.md)                                 | The hosted dashboard and its routes.                                                                        |
+| [Usage metrics](docs/usage-metrics.md)                         | Counting the skills you use at three levels, each off until you turn it on.                                 |
 | [The Aristotle skill](.ai/skills/aristotle-maieutic-engine.md) | The Socratic tutor for any subject: its rules, hint ladder and templates. "Maieutic" is said "may-YOO-tik". |
 | [Which skills fit your local model](docs/local-model-fit.md)   | What each skill's `minModelClass` floor means, which skills need a bigger model, and how to change a floor. |
 | [Aristotle on a local model](docs/aristotle-local-models.md)   | Which local model runs Aristotle best: the scores, how they were measured, how to repeat it.                |

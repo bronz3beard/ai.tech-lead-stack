@@ -87,6 +87,8 @@ echo "🧹 Cleaning project: $TARGET_DIR"
 while IFS=$'\037' read -r kind rel source label; do
     [[ -z "$kind" ]] && continue
     file_path="$TARGET_DIR/$rel"
+    # Inside a linked folder (an older install's .ai link): the link is the target.
+    [[ -L "$(dirname "$file_path")" ]] && continue
 
     case "$kind" in
         symlink)
@@ -95,8 +97,9 @@ while IFS=$'\037' read -r kind rel source label; do
                 [[ "$APPLY" == true ]] && rm "$file_path"
                 record_removed "$label"
             elif [[ -e "$file_path" ]]; then
-                echo "   - keeping $label (a real file, not our symlink)"
-                record_kept "$label (real file, left alone)"
+                real=file; [[ -d "$file_path" ]] && real=folder
+                echo "   - keeping $label (a real $real, not our symlink)"
+                record_kept "$label (real $real, left alone)"
             fi
             ;;
         copy)

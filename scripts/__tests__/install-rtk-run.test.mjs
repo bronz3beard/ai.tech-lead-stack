@@ -7,8 +7,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // Skills tell agents to run stack tools with ./.ai/rtk-run (an agent's shell
-// has no `rtk` alias). install.sh links a project's .ai to the stack's .ai, so
-// the one committed wrapper must reach the stack's scripts/rtk-run.sh.
+// has no `rtk` alias). install.sh links a project's .ai/rtk-run to the stack's
+// (older installs linked all of .ai), so the one committed wrapper must reach
+// the stack's scripts/rtk-run.sh.
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const wrapper = path.join(repoRoot, '.ai/rtk-run');
 const scratch = (t, prefix) => {
@@ -60,9 +61,14 @@ test('lead-clean removes it with the .ai link and keeps the stack copy', (t) => 
   const home = scratch(t, 'tls-home-');
   fs.symlinkSync(path.join(repoRoot, '.ai'), path.join(project, '.ai'));
   assert.ok(fs.existsSync(path.join(project, '.ai/rtk-run')));
-  execFileSync('bash', [path.join(repoRoot, 'scripts/cleanup.sh'), project], {
-    env: { ...process.env, HOME: home },
-  });
+  const clean = (...args) =>
+    execFileSync('bash', [path.join(repoRoot, 'scripts/cleanup.sh'), project, ...args], {
+      env: { ...process.env, HOME: home },
+      encoding: 'utf8',
+    });
+  // The files seen through an older install's .ai link are not the user's.
+  assert.doesNotMatch(clean('--dry-run'), /keeping \.ai\//);
+  clean();
   assert.ok(!fs.existsSync(path.join(project, '.ai/rtk-run')));
   assert.ok(fs.existsSync(wrapper));
 });
