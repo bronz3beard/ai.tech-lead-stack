@@ -87,7 +87,7 @@ const ARGUMENTS_BLOCK = [
   '',
 ].join('\n');
 
-async function readEntries(sourceDir) {
+export async function readEntries(sourceDir) {
   const surfacesFile = path.join(sourceDir, '.ai/agent-surfaces.json');
   if (!(await exists(surfacesFile))) {
     throw new Error(`surface index not found at ${surfacesFile}`);

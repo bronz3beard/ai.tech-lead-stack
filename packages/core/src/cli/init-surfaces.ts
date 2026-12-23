@@ -25,7 +25,7 @@ import {
 import { RTK_VERSION } from '../install/rtk-pin.mjs';
 import { rtkRunPath, writeRtkRunStub } from '../install/rtk-run.mjs';
 import { packageVersion } from '../install/version.mjs';
-import { selectSurfaces } from '../install/surfaces.mjs';
+import { packLaunchers, selectSurfaces } from '../install/surfaces.mjs';
 import {
   type EditorChange,
   commandServer,
@@ -104,20 +104,22 @@ function describeInstall(summary: InstallSummary, backupDir: string | null) {
   return parts.join(', ');
 }
 
-const markdownIn = (dir: string) =>
-  fs.existsSync(dir)
-    ? fs.readdirSync(dir).filter((f) => f.endsWith('.md'))
-    : [];
-
-const WORKFLOW_DIRS = ['workflows', 'pm-workflows', 'hr-workflows'];
-
-function projectWorkflowPairs(root: string, projectDir: string) {
-  return WORKFLOW_DIRS.flatMap((dir) =>
-    markdownIn(path.join(root, '.agents', dir)).map((file) => ({
-      from: path.join(root, '.agents', dir, file),
-      to: path.join(projectDir, '.agents', dir, file),
-    }))
-  );
+/** The launchers of the installed packs, copied into the project's .agents. */
+async function projectWorkflowPairs({
+  root,
+  projectDir,
+  packs,
+}: {
+  root: string;
+  projectDir: string;
+  packs: string[];
+}): Promise<{ from: string; to: string }[]> {
+  const launchers: { dir: string; file: string; from: string }[] =
+    await packLaunchers({ root, packs });
+  return launchers.map(({ dir, file, from }) => ({
+    from,
+    to: path.join(projectDir, '.agents', dir, file),
+  }));
 }
 
 function isSymlink(file: string): boolean {
@@ -286,7 +288,10 @@ export function planSurfaces({
         label: 'Project workflows',
         describe: `This project: copy the workflows into ${agentsDir} (Antigravity and Gemini read them there)`,
         apply: async () =>
-          copyAll(projectWorkflowPairs(root, projectDir), manifest),
+          copyAll(
+            await projectWorkflowPairs({ root, projectDir, packs }),
+            manifest
+          ),
       });
     }
     // lstat, not existsSync: a dangling link from a moved clone is still a link.

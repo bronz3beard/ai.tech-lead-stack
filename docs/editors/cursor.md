@@ -39,6 +39,10 @@ the MCP server with `get_skills`. It holds no skill text, so the skill always
 comes from the server and its use is recorded. Running `install.sh` again
 replaces the links to skill files that older versions made.
 
+`tech-lead-stack init` writes the stubs of your [packs](../packs.md): the
+Developer pack, and the commands of each pack you add with `init --design`,
+`--pm` or `--hr`.
+
 **How your usage is recorded.** Cursor reads these files itself, and the agent
 then loads the skill with `get_skills`, so the dashboard records it as started
 by an agent (`unverified` when the workflow declares that you started it).

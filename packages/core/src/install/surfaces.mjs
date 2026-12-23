@@ -17,8 +17,14 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { PACKS } from './copies.mjs';
-import { renderCommands } from './ide-commands.mjs';
+import { readEntries, renderCommands } from './ide-commands.mjs';
 import { globalTargets } from './targets.mjs';
+
+const exists = (file) =>
+  fs.access(file).then(
+    () => true,
+    () => false
+  );
 
 /** The folder of install target `id` under `home`. */
 export function targetDir(id, home = os.homedir()) {
@@ -28,34 +34,76 @@ export function targetDir(id, home = os.homedir()) {
 }
 
 /**
- * Cursor skills: one stub SKILL.md per engineering command in
+ * The pack of every launcher file the registry knows, by its path from the
+ * root. A root with no registry gives an empty map, and each launcher then
+ * follows its folder.
+ */
+async function registryPacks(root) {
+  const packs = new Map();
+  if (!(await exists(path.join(root, '.ai', 'agent-surfaces.json'))))
+    return packs;
+  for (const entry of await readEntries(root)) {
+    if (entry.workflowPath) packs.set(entry.workflowPath, entry.pack);
+  }
+  return packs;
+}
+
+const LAUNCHER_FOLDERS = {
+  workflows: 'developer',
+  'pm-workflows': 'pm',
+  'hr-workflows': 'hr',
+};
+
+/**
+ * The launchers of `packs`, as [{ dir, file, from }]. A launcher's pack is
+ * that of the skill it loads (the registry says); a launcher the registry does
+ * not know follows its folder.
+ */
+export async function packLaunchers({ root, packs }) {
+  const known = await registryPacks(root);
+  const launchers = [];
+  for (const [dir, folderPack] of Object.entries(LAUNCHER_FOLDERS)) {
+    const folder = path.join(root, '.agents', dir);
+    const files = await fs.readdir(folder).catch(() => []);
+    for (const file of files.filter((f) => f.endsWith('.md')).sort()) {
+      const pack = known.get(`.agents/${dir}/${file}`) ?? folderPack;
+      if (packs.includes(pack))
+        launchers.push({ dir, file, from: path.join(folder, file) });
+    }
+  }
+  return launchers;
+}
+
+/**
+ * Cursor skills: one stub SKILL.md per command of `packs` in
  * .ai/agent-surfaces.json. The stub is the command's launcher, which holds no
  * skill text: it tells the agent to load the skill with get_skills.
  */
-export async function cursorSkillPairs({ root, home = os.homedir() }) {
+export async function cursorSkillPairs({
+  root,
+  home = os.homedir(),
+  packs = PACKS,
+}) {
   const index = path.join(root, '.ai', 'agent-surfaces.json');
   const { entries } = JSON.parse(await fs.readFile(index, 'utf8'));
   const dir = targetDir('cursor-skills', home);
   return entries
-    .filter((e) => e.ideEligible && e.domainKey === 'eng' && e.workflowPath)
+    .filter((e) => e.ideEligible && packs.includes(e.pack) && e.workflowPath)
     .map((e) => ({
       from: path.join(root, e.workflowPath),
       to: path.join(dir, e.name, 'SKILL.md'),
     }));
 }
 
-/** Continue prompts: each engineering workflow as a .prompt file. */
-export async function continuePromptPairs({ root, home = os.homedir() }) {
-  const workflows = path.join(root, '.agents', 'workflows');
-  let files = [];
-  try {
-    files = (await fs.readdir(workflows)).filter((f) => f.endsWith('.md'));
-  } catch {
-    files = [];
-  }
+/** Continue prompts: each launcher of `packs` as a .prompt file. */
+export async function continuePromptPairs({
+  root,
+  home = os.homedir(),
+  packs = PACKS,
+}) {
   const dir = targetDir('continue-prompts', home);
-  return files.map((file) => ({
-    from: path.join(workflows, file),
+  return (await packLaunchers({ root, packs })).map(({ file, from }) => ({
+    from,
     to: path.join(dir, file.replace(/\.md$/, '.prompt')),
   }));
 }
@@ -90,13 +138,23 @@ export const SURFACES = {
   },
   'cursor-skills': {
     editor: 'cursor',
-    render: async ({ root, home, signal }) =>
-      readPairs(await cursorSkillPairs({ root, home }), signal),
+    render: async ({ root, home, options, signal }) =>
+      readPairs(
+        await cursorSkillPairs({ root, home, packs: options.packs ?? PACKS }),
+        signal
+      ),
   },
   'continue-prompts': {
     editor: 'continue',
-    render: async ({ root, home, signal }) =>
-      readPairs(await continuePromptPairs({ root, home }), signal),
+    render: async ({ root, home, options, signal }) =>
+      readPairs(
+        await continuePromptPairs({
+          root,
+          home,
+          packs: options.packs ?? PACKS,
+        }),
+        signal
+      ),
   },
 };
 

@@ -34,6 +34,10 @@ The installer safely merges `tech-lead-stack` into the `mcpServers` list in your
 global `~/.continue/config.yaml` and symlinks each `.agents/workflows/*.md` into
 `~/.continue/prompts/` as a `.prompt` file.
 
+`tech-lead-stack init` copies the launchers of your [packs](../packs.md): the
+Developer pack, plus the design, product manager and recruiting launchers once
+you add those packs (`init --design`, `--pm`, `--hr`).
+
 You can verify this by checking your config and the prompts folder:
 
 ```bash

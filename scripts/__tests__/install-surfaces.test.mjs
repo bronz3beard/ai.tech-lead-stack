@@ -104,7 +104,10 @@ describe('renderSurface', () => {
   });
 
   test('writes Cursor skills as stubs: one per engineering command, with no skill text', async () => {
-    const cursor = await render({ id: 'cursor-skills' });
+    const cursor = await render({
+      id: 'cursor-skills',
+      packs: ['developer', 'design'],
+    });
     const dir = path.join(home, '.cursor', 'skills');
     for (const { to, content } of cursor) {
       const rel = path.join('~/.cursor/skills', path.relative(dir, to));
@@ -126,15 +129,53 @@ describe('renderSurface', () => {
   });
 
   test('copies Continue prompts byte for byte, re-rooted at home', async () => {
-    const workflows = fs
-      .readdirSync(path.join(repoRoot, '.agents', 'workflows'))
-      .filter((f) => f.endsWith('.md'));
     const prompts = await render({ id: 'continue-prompts' });
-    assert.equal(prompts.length, workflows.length);
+    assert.equal(
+      prompts.length,
+      eligible(ALL_PACKS).filter((e) => e.workflowPath).length
+    );
     const ask = prompts.find((f) => f.to.endsWith('/ask.prompt'));
     assert.deepEqual(
       ask.content,
       fs.readFileSync(path.join(repoRoot, '.agents', 'workflows', 'ask.md'))
+    );
+  });
+
+  test('Cursor skills and Continue prompts follow the packs', async () => {
+    const names = async (id, packs) =>
+      (await render({ id, packs })).map((f) =>
+        path.relative(home, f.to).split(path.sep).slice(2).join('/')
+      );
+    const developer = ['developer'];
+    const prompts = await names('continue-prompts', developer);
+    assert.ok(prompts.includes('ask.prompt'));
+    assert.ok(
+      !prompts.includes('ui-spec-generator.prompt'),
+      '~/.continue/prompts has ui-spec-generator with packs [developer]'
+    );
+    assert.ok(
+      !prompts.includes('pm-story-augmenter.prompt'),
+      '~/.continue/prompts has pm-story-augmenter with packs [developer]'
+    );
+    assert.ok(
+      (await names('continue-prompts', ['developer', 'pm'])).includes(
+        'pm-story-augmenter.prompt'
+      ),
+      '~/.continue/prompts lacks pm-story-augmenter with packs [developer, pm]'
+    );
+
+    const skills = await names('cursor-skills', developer);
+    assert.ok(skills.includes('ask/SKILL.md'));
+    assert.deepEqual(
+      skills.filter((s) =>
+        /ui-spec-generator|style-logic|design-system/.test(s)
+      ),
+      [],
+      '~/.cursor/skills has design skills with packs [developer]'
+    );
+    assert.equal(
+      (await names('cursor-skills', ['developer', 'design'])).length,
+      skills.length + eligible(['design']).length
     );
   });
 

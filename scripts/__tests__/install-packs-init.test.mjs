@@ -20,16 +20,16 @@ const blanked = Object.fromEntries(
 function setup(t) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-packs-home-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
-  const cli = (...args) =>
-    spawnSync(
-      process.execPath,
-      [bundle, 'init', '--no-rtk', '--no-project', ...args],
-      {
-        cwd: home,
-        encoding: 'utf8',
-        env: { ...process.env, ...blanked, HOME: home },
-      }
-    );
+  // A last argument of { cwd, project: true } runs init inside that project.
+  const cli = (...args) => {
+    const where = typeof args.at(-1) === 'object' ? args.pop() : {};
+    const flags = where.project ? ['--no-rtk'] : ['--no-rtk', '--no-project'];
+    return spawnSync(process.execPath, [bundle, 'init', ...flags, ...args], {
+      cwd: where.cwd ?? home,
+      encoding: 'utf8',
+      env: { ...process.env, ...blanked, HOME: home },
+    });
+  };
   const packs = () =>
     JSON.parse(
       fs.readFileSync(
@@ -62,6 +62,31 @@ test('init --hr on an install adds the pack and asks nothing', (t) => {
   // A plain init keeps what is installed.
   assert.equal(cli('--yes').status, 0);
   assert.deepEqual(packs(), ['developer', 'design', 'hr']);
+});
+
+test('project workflow copies follow the packs', (t) => {
+  const { cli } = setup(t);
+  const project = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-packs-project-'));
+  t.after(() => fs.rmSync(project, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(project, '.git'));
+  const init = (...args) => {
+    const run = cli(...args, { cwd: project, project: true });
+    assert.equal(run.status, 0, run.stderr);
+  };
+  const copied = (rel) => fs.existsSync(path.join(project, '.agents', rel));
+
+  init('--yes');
+  assert.ok(copied('workflows/ask.md'));
+  assert.ok(
+    !copied('workflows/ui-spec-generator.md'),
+    'project copy of ui-spec-generator.md with packs [developer]'
+  );
+  assert.ok(!copied('pm-workflows'), 'project copy of pm-workflows');
+
+  init('--pm', '--design');
+  assert.ok(copied('pm-workflows/pm-story-augmenter.md'));
+  assert.ok(copied('workflows/ui-spec-generator.md'));
+  assert.ok(!copied('hr-workflows'));
 });
 
 test('--dry-run records nothing, and a first init still asks', (t) => {
