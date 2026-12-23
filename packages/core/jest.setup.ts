@@ -10,6 +10,8 @@ Object.assign(global, { TextDecoder, TextEncoder, TransformStream });
 jest.mock('./src/lib/install-record', () => ({
   ...jest.requireActual('./src/lib/install-record'),
   readInstalledPacks: jest.fn(async () => ['developer']),
+  // No upgrade note either; a test sets one the same way.
+  takeUpgradeNote: jest.fn(async () => null),
 }));
 
 afterAll(async () => {

@@ -27,6 +27,7 @@ import {
   packsOf,
   saveManifest,
   sourceOf,
+  upgradeNoteFile,
 } from './copies.mjs';
 import { copyReadGuard } from './guard-home.mjs';
 import { LOCK_FILE, tryAcquireLock } from './lock.mjs';
@@ -250,6 +251,7 @@ export async function refreshInstalledSurfaces({
       // Nothing to write, but keep an adoption and the packs so neither is
       // worked out again at each start.
       if (adopted || upgrading) await saveIfOurs(lock, recordFile, record);
+      if (upgrading) await writeUpgradeNote({ recordFile });
       return { status: 'up-to-date' };
     }
 
@@ -268,6 +270,7 @@ export async function refreshInstalledSurfaces({
       version: error ? record.version : version,
       lastRefresh: lastRefresh({ version, summary, error }),
     });
+    if (upgrading && saved) await writeUpgradeNote({ recordFile, summary });
     const failure = error ?? (saved ? null : 'lost the lock; record not saved');
     say(
       `[tls] ${failure ? 'partly refreshed' : 'refreshed'} editor files to ${version}: ` +
@@ -302,6 +305,20 @@ function lastRefresh({ version, summary, error = null }) {
     kept: summary?.kept.map((k) => k.to) ?? [],
     error,
   };
+}
+
+/** What the move to the Developer pack removed and kept, for the user. */
+async function writeUpgradeNote({ recordFile, summary }) {
+  const file = upgradeNoteFile(recordFile);
+  const note = {
+    at: new Date().toISOString(),
+    removed: summary?.removed ?? [],
+    kept: summary?.kept.map((k) => k.to) ?? [],
+    shownAt: null,
+  };
+  const temp = `${file}.${process.pid}.tmp`;
+  await fs.writeFile(temp, `${JSON.stringify(note, null, 2)}\n`);
+  await fs.rename(temp, file);
 }
 
 async function saveIfOurs(lock, recordFile, record) {

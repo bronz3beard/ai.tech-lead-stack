@@ -226,6 +226,12 @@ installer after an update:
   edit are removed, and a file you edited is kept and listed by doctor. Run
   `init --design`, `--pm` or `--hr` to have a pack again. With
   `TLS_AUTO_REFRESH=0` nothing is removed and doctor says the change is pending.
+- You are told about that change once: the first time an assistant loads or
+  lists skills afterwards, its answer ends with a note that says what was
+  removed, what was kept, the command for each pack, and to run
+  `tech-lead-stack init` once to add the read guard (a hook that stops an
+  assistant from reading skill files on disk). `doctor` shows the same until
+  then. The note is `~/.tech-lead-stack/upgrade-note.json`.
 - A clone install refreshes from the checkout, so keep that folder.
 - An older clone install left links in `~/.cursor/skills` that point at skill
   files in the checkout. The next session start replaces them with the current

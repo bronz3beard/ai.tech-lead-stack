@@ -3,12 +3,21 @@ import matter from 'gray-matter';
 import * as path from 'path';
 import { KiService } from '../../lib/ki/ki-service.js';
 import type { McpMethod } from '../../lib/ingest-event.js';
-import { readInstalledPacks } from '../../lib/install-record.js';
+import {
+  readInstalledPacks,
+  takeUpgradeNote,
+} from '../../lib/install-record.js';
 import { packEnum } from '../../lib/skills/frontmatter-schema.js';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
 import { isSkillTrace } from '../../lib/trace-utils.js';
 import { recordUsage, type SkillUse } from '../../lib/usage-log.js';
 import { Telemetry } from '../telemetry.js';
+
+/** The note an upgrade left for the user, added to one answer and no more. */
+async function upgradeSuffix(): Promise<string> {
+  const note = await takeUpgradeNote();
+  return note ? `\n\n${note}` : '';
+}
 
 /**
  * One row of `.ai/agent-surfaces.json`. `name` is the workflow launcher name a
@@ -122,7 +131,7 @@ export class SkillHandlers {
         content: [
           {
             type: 'text',
-            text: `Available skills (packs: ${packs.join(', ')}):\n${listed.join('\n')}${more}`,
+            text: `Available skills (packs: ${packs.join(', ')}):\n${listed.join('\n')}${more}${await upgradeSuffix()}`,
           },
         ],
         isError: false,
@@ -172,7 +181,7 @@ export class SkillHandlers {
       content: [
         {
           type: 'text',
-          text: `Available skills:\n${formattedSkills.join('\n')}`,
+          text: `Available skills:\n${formattedSkills.join('\n')}${await upgradeSuffix()}`,
         },
       ],
       isError: false,
@@ -400,7 +409,12 @@ export class SkillHandlers {
         });
 
       return {
-        content: [{ type: 'text', text: resolutionNotice + trackedContent }],
+        content: [
+          {
+            type: 'text',
+            text: resolutionNotice + trackedContent + (await upgradeSuffix()),
+          },
+        ],
         isError: false,
       };
     }

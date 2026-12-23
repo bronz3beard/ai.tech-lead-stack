@@ -20,6 +20,13 @@ export const MANIFEST_FILE = path.join(
   'installed.json'
 );
 
+/**
+ * The note the refresh leaves beside the record when it moves an install to
+ * the Developer pack. lib/install-record.ts reads it and shows it once.
+ */
+export const upgradeNoteFile = (recordFile = MANIFEST_FILE) =>
+  path.join(path.dirname(recordFile), 'upgrade-note.json');
+
 /** The install groups, as skill frontmatter names them (`pack:`). */
 export const PACKS = ['developer', 'design', 'pm', 'hr'];
 

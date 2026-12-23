@@ -12,6 +12,7 @@ import {
   MANIFEST_FILE,
   readManifest,
   removeOwned,
+  upgradeNoteFile,
 } from '../install/copies.mjs';
 import {
   adapterFor,
@@ -114,6 +115,7 @@ export async function runUninstall({
   try {
     removeOwned({ manifest: readManifest(), apply: true });
     fs.rmSync(MANIFEST_FILE, { force: true });
+    fs.rmSync(upgradeNoteFile(), { force: true });
   } finally {
     await lock.release();
   }

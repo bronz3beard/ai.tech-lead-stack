@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { tsImport } from 'tsx/esm/api';
 
 import {
   hashOf,
@@ -388,6 +389,44 @@ describe('moving an install to the Developer pack plus its chosen packs', () => 
       'ask.md',
       'pm-story-augmenter.md',
     ]);
+  });
+
+  test('leaves a note that the user is shown once', async () => {
+    await installedWith(null);
+    fs.appendFileSync(command('pm-story-augmenter'), '\nmy own note\n');
+    await refresh();
+    const noteFile = path.join(path.dirname(recordFile), 'upgrade-note.json');
+    const note = JSON.parse(fs.readFileSync(noteFile, 'utf8'));
+    assert.deepEqual(note.removed, [command('hr-brief')]);
+    assert.deepEqual(note.kept, [command('pm-story-augmenter')]);
+
+    const { takeUpgradeNote } = await tsImport(
+      '../../packages/core/src/lib/install-record.ts',
+      import.meta.url
+    );
+    const text = await takeUpgradeNote(noteFile);
+    assert.match(text, /now the Developer pack/);
+    assert.match(text, /1 file .* removed/);
+    assert.match(text, /`tech-lead-stack init --pm`/);
+    assert.ok(text.includes(command('pm-story-augmenter')));
+    assert.match(text, /`tech-lead-stack init` once to add the read guard/);
+    assert.equal(
+      await takeUpgradeNote(noteFile),
+      null,
+      'upgrade note shown twice'
+    );
+    assert.equal(
+      typeof JSON.parse(fs.readFileSync(noteFile)).shownAt,
+      'string'
+    );
+  });
+
+  test('an install that already names its packs gets no note', async () => {
+    await installedWith(['developer']);
+    await refresh();
+    assert.ok(
+      !fs.existsSync(path.join(path.dirname(recordFile), 'upgrade-note.json'))
+    );
   });
 
   test('a command the user edited is kept and named', async () => {

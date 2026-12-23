@@ -3,6 +3,7 @@ import {
   checkAnyEditor,
   checkCopies,
   checkProjectLink,
+  checkUpgradeNote,
   checkMetrics,
   checkEditor,
   checkFeatures,
@@ -326,6 +327,22 @@ describe('checkProjectLink (a project .ai folder linked to the toolbox)', () => 
     expect(check?.status).toBe('warn');
     expect(check?.title).toContain('/clones/tls/.ai');
     expect(check?.fix).toMatch(/install\.sh --link/);
+  });
+});
+
+describe('checkUpgradeNote (the move to the Developer pack, until it is shown)', () => {
+  it('says nothing without a note, or once the note was shown', () => {
+    expect(checkUpgradeNote(null)).toBeNull();
+  });
+
+  it('says what was removed and kept, and how to add a pack', () => {
+    const check = checkUpgradeNote({
+      removed: ['/h/a.md', '/h/b.md'],
+      kept: ['/h/c.md'],
+    });
+    expect(check?.status).toBe('info');
+    expect(check?.title).toMatch(/Developer pack.*2 files removed.*1 kept/);
+    expect(check?.fix).toMatch(/--design.*--pm.*--hr/);
   });
 });
 

@@ -3,6 +3,7 @@
  * and process access so they can be tested with plain values. doctor.ts
  * gathers the facts and passes them in.
  */
+import type { UpgradeNote } from '../lib/install-record.js';
 
 export type CheckStatus = 'ok' | 'info' | 'warn' | 'fail';
 
@@ -276,6 +277,22 @@ export function checkProjectLink(target: string | null): Check | null {
     status: 'warn',
     title: `This project's .ai folder is a link to the toolbox (${target}), so skill files can be read from here without get_skills`,
     fix: "From this project, run that clone's installer again: <clone>/install.sh --link . (it replaces the link with a folder that holds only what the project needs)",
+  };
+}
+
+/** The move to the Developer pack, until the server has shown its note. */
+export function checkUpgradeNote(note: UpgradeNote | null): Check | null {
+  if (!note) return null;
+  const removed = note.removed.length;
+  return {
+    id: 'upgrade-note',
+    status: 'info',
+    title:
+      `This install is now the Developer pack: ${removed} file${removed === 1 ? '' : 's'} removed` +
+      (note.kept.length > 0
+        ? `, ${note.kept.length} kept because you changed them (${note.kept.join(', ')})`
+        : ''),
+    fix: `Design, product-manager and recruiting skills are optional packs: ${INIT} --design, --pm or --hr. Run ${INIT} once to add the read guard.`,
   };
 }
 

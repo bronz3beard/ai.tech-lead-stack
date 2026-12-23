@@ -4,7 +4,7 @@
 import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
-import { readInstalledPacks } from '../../lib/install-record';
+import { readInstalledPacks, takeUpgradeNote } from '../../lib/install-record';
 import { KiService } from '../../lib/ki/ki-service';
 import { AlignmentService } from '../../lib/skills/alignment-service';
 import { FileSystemService } from '../../lib/skills/fs-service';
@@ -91,6 +91,21 @@ describe('a pack skill: listed with its pack, asked for with get_skills', () => 
       /^- pm-story-augmenter .* · Product managers · pm pack · for pm/m
     );
     expect(text).toMatch(/\nMore in packs: `init --design` \/ `--hr`$/);
+  });
+
+  it('the note an upgrade left is added to the first answer of each tool', async () => {
+    jest.mocked(takeUpgradeNote).mockResolvedValueOnce('UPGRADE NOTE');
+    const listed = (await serverAt(clone).handleListSkills()).content[0].text;
+    expect(listed).toMatch(/\n\nUPGRADE NOTE$/);
+    const again = (await serverAt(clone).handleListSkills()).content[0].text;
+    expect(again).not.toContain('UPGRADE NOTE');
+
+    jest.mocked(takeUpgradeNote).mockResolvedValueOnce('UPGRADE NOTE');
+    const res = await serverAt(clone).handleGetSkill('get_skills', {
+      skillName: 'ask',
+      ...FOUR,
+    });
+    expect(res.content[0].text).toMatch(/\n\nUPGRADE NOTE$/);
   });
 
   it('get_skills returns it where the pack is', async () => {
