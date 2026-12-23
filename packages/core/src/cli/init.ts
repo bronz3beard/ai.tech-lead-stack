@@ -266,6 +266,12 @@ export async function runInit({
     );
     return 2;
   }
+  if (args.includes('--domains')) {
+    // install.sh still reads it for one release; init never took it, and
+    // ignoring it would install other packs than the ones asked for.
+    console.error('--domains was replaced by --design, --pm and --hr.');
+    return 2;
+  }
   const options = parseArgs(args);
   if (process.platform === 'win32') {
     console.error(

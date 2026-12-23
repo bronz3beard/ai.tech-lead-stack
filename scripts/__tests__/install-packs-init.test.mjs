@@ -91,6 +91,14 @@ test('init --pm on an install sets up nothing else without --yes', (t) => {
   assert.ok(fs.existsSync(path.join(home, '.cursor', 'mcp.json')));
 });
 
+test('--domains is refused with the flags that replaced it', (t) => {
+  const { cli, packs } = setup(t);
+  const run = cli('--yes', '--domains', 'eng,pm');
+  assert.equal(run.status, 2, '--domains was silently ignored');
+  assert.match(run.stderr, /--domains was replaced by --design, --pm and --hr/);
+  assert.throws(packs, /ENOENT/);
+});
+
 test('project workflow copies follow the packs', (t) => {
   const { cli } = setup(t);
   const project = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-packs-project-'));
