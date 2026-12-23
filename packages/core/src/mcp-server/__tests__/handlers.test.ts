@@ -70,7 +70,8 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
     );
 
   it('takes models and keys from the environment, with no user or project', async () => {
-    process.env.MODEL_PLANNER = 'claude-opus-4-6';
+    // Not a Claude model: byo needs the planner and the Claude critic from two vendors.
+    process.env.MODEL_PLANNER = 'gemini-3.7-flash';
 
     const res = await newHandlers().handleReflexionLoop({
       brief: 'Implement a new feature in the codebase',
@@ -78,9 +79,9 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
     });
 
     expect(res.isError).toBeFalsy();
-    expect(runnerFromEnv).toHaveBeenCalledWith();
+    expect(runnerFromEnv).toHaveBeenCalledWith({}, { tier: 'byo' });
     const callResult = (runnerFromEnv as jest.Mock).mock.results[0].value;
-    expect(callResult.models.creator).toBe('claude-opus-4-6');
+    expect(callResult.models.creator).toBe('gemini-3.7-flash');
   });
 
   it('refuses a cost limit when a model has no price, and starts nothing', async () => {
@@ -198,6 +199,22 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
       'answers must be an object such as { "decisions": [{ "id": "q1", "answer": "yes" }] } or { "directive": "approve" }.'
     );
     expect(load).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the tier the run started on', 'local', 'local'],
+    ['byo for a run saved with no tier', undefined, 'byo'],
+  ])('reflexion_resume builds the runner for %s', async (_, saved, tier) => {
+    jest
+      .spyOn(FileStateStore.prototype, 'load')
+      .mockResolvedValueOnce({ params: {}, tier: saved } as ReflexionStateV2);
+
+    await newHandlers().handleReflexionResume({
+      runId: 'r',
+      answers: { directive: 'approve' },
+    });
+
+    expect(runnerFromEnv).toHaveBeenCalledWith({}, { tier });
   });
 
   it('reflexion_resume says the limit was reached before it, in place of the verdict', async () => {

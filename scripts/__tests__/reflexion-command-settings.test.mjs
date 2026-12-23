@@ -95,8 +95,8 @@ it('says the limit was reached before this resume, in place of the scores', asyn
     interview: { runId: 'r', revision: 0, recommendation: 'refine-plan', questions: [question] } };
   await writeFile(path.join(out, 'state.json'), JSON.stringify(state));
   await writeFile(path.join(out, 'answers.yaml'), 'runId: "r"\ndecisions:\n  - id: "q"\n    answer: "x"\n');
-  const models = { MODEL_PLANNER: 'claude-opus-4-6', MODEL_AUDITOR: 'claude-sonnet-4-6', MODEL_ADJUDICATOR: 'claude-sonnet-4-6' };
-  const env = { ANTHROPIC_API_KEY: KEY, ANTHROPIC_BASE_URL: 'http://127.0.0.1:9', ...models };
+  const models = { MODEL_PLANNER: 'claude-opus-4-6', MODEL_AUDITOR: 'gpt-6.1-sol', MODEL_ADJUDICATOR: 'claude-sonnet-4-6' };
+  const env = { ANTHROPIC_API_KEY: KEY, ANTHROPIC_BASE_URL: 'http://127.0.0.1:9', OPENAI_API_KEY: KEY, OPENAI_BASE_URL: 'http://127.0.0.1:9', ...models };
   const run = await command({ env, args: ['--resume', out, '--answers', path.join(out, 'answers.yaml')] });
   assert.strictEqual(run.status, 3, run.stderr);
   assert.ok(run.stdout.includes('This run has already spent $4.00 of its $3.00 limit, over all sessions. Pass a higher --max-cost-usd to go on.'), run.stdout);
@@ -114,8 +114,8 @@ it('says the cost is unknown when an earlier session used a model with no price'
     interview: { runId: 'r', revision: 0, recommendation: 'refine-plan', questions: [question] } };
   await writeFile(path.join(out, 'state.json'), JSON.stringify(state));
   await writeFile(path.join(out, 'answers.yaml'), 'runId: "r"\ndecisions:\n  - id: "q"\n    answer: "x"\n');
-  const models = { MODEL_PLANNER: 'claude-opus-4-6', MODEL_AUDITOR: 'claude-sonnet-4-6', MODEL_ADJUDICATOR: 'claude-sonnet-4-6' };
-  const env = { ANTHROPIC_API_KEY: KEY, ANTHROPIC_BASE_URL: 'http://127.0.0.1:9', ...models };
+  const models = { MODEL_PLANNER: 'claude-opus-4-6', MODEL_AUDITOR: 'gpt-6.1-sol', MODEL_ADJUDICATOR: 'claude-sonnet-4-6' };
+  const env = { ANTHROPIC_API_KEY: KEY, ANTHROPIC_BASE_URL: 'http://127.0.0.1:9', OPENAI_API_KEY: KEY, OPENAI_BASE_URL: 'http://127.0.0.1:9', ...models };
   const run = await command({ env, args: ['--resume', out, '--answers', path.join(out, 'answers.yaml')] });
   assert.strictEqual(run.status, 3, run.stderr);
   assert.ok(run.stdout.includes('This run has already used 2,000 tokens of its 1,000-token limit'), run.stdout);
@@ -137,9 +137,10 @@ async function savedRun({ ref, spent }) {
     interview: { runId: 'r', revision: 0, recommendation: 'refine-plan', questions: [question] } };
   await writeFile(path.join(out, 'state.json'), JSON.stringify(state));
   const answers = path.join(out, 'answers.yaml');
-  const models = { MODEL_PLANNER: 'claude-opus-4-6', MODEL_AUDITOR: 'claude-sonnet-4-6', MODEL_ADJUDICATOR: 'claude-sonnet-4-6' };
+  const models = { MODEL_PLANNER: 'claude-opus-4-6', MODEL_AUDITOR: 'gpt-6.1-sol', MODEL_ADJUDICATOR: 'claude-sonnet-4-6' };
   const env = { PATH: process.env.PATH, HOME: out, TECH_LEAD_STACK_ROOT: out, ANTHROPIC_API_KEY: KEY,
-    ANTHROPIC_BASE_URL: `http://127.0.0.1:${server.address().port}`, ...models };
+    ANTHROPIC_BASE_URL: `http://127.0.0.1:${server.address().port}`, OPENAI_API_KEY: KEY,
+    OPENAI_BASE_URL: `http://127.0.0.1:${server.address().port}`, ...models };
   const guard = 'data:text/javascript,const f=globalThis.fetch;globalThis.fetch=(u,o)=>' +
     '{const h=new URL(u.url??String(u)).hostname;if(h!=="127.0.0.1")throw new Error("blocked "+h);return f(u,o)}';
   const resume = async (answer, more = []) => {

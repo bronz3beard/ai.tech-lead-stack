@@ -172,6 +172,8 @@ export const ReflexionStateV2Schema = z.object({
    * in ReflexionRun.projectId instead.
    */
   projectName: z.string().optional(),
+  /** The tier the run started on (editor toolbox), so a resume keeps its separation rule. */
+  tier: z.enum(['byo', 'sub-max', 'sub-pro', 'local']).optional(),
 });
 export type ReflexionStateV2 = z.infer<typeof ReflexionStateV2Schema>;
 

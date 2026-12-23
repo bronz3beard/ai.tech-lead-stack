@@ -106,6 +106,23 @@ describe('vendor/model roles', () => {
     expect(() => assertCanCritique('mistral/x')).toThrow(UNKNOWN);
   });
 
+  // The separation rule counts vendors: `mistral/x` and `groq/y` are two.
+  it('byo needs the planner and the critic from two vendors', () => {
+    Object.assign(process.env, {
+      MISTRAL_CAN_CRITIQUE: '1',
+      GROQ_CAN_CRITIQUE: '1',
+      GROQ_BASE_URL: 'http://groq.example/v1',
+      GROQ_API_KEY: 'groq-test-key',
+    });
+    process.env.MODEL_AUDITOR = 'groq/y';
+    expect(runnerFromEnv({}, { tier: 'byo' }).models.critic).toBe('groq/y');
+
+    process.env.MODEL_AUDITOR = 'mistral/y';
+    expect(() => runnerFromEnv({}, { tier: 'byo' })).toThrow(
+      'The Creator model (mistral/x, provider: mistral) and the Auditor model (mistral/y, provider: mistral) must be from distinct AI vendors under the byo tier'
+    );
+  });
+
   it('takes spare models from the configured ones: no Gemini id when the env names none', () => {
     process.env.MODEL_AUDITOR = 'claude-sonnet-5-5';
     // Keys alone name no model, so they must not bring a model in.
@@ -187,6 +204,10 @@ describe('vendor/model roles', () => {
     expect(builtIds().filter((id) => /gemini/.test(id))).toEqual([]);
     expect(builtIds()).toContain('claude-haiku-4-5');
   });
+
+  // Some cases pair two Anthropic models, which byo refuses: they run on
+  // sub-pro, whose rule is two models. byo's own rule has its tests.
+  const twoModels = { tier: 'sub-pro' } as const;
 
   describe('a cost limit', () => {
     const critique = { passed: false, score: 3, actionableFix: 'x' };
@@ -305,7 +326,7 @@ describe('vendor/model roles', () => {
     );
 
     it('says why, who and what to do instead when it refuses a cost limit', async () => {
-      const run = runReflexion(runnerFromEnv(), {
+      const run = runReflexion(runnerFromEnv({}, twoModels), {
         brief: 't',
         budget: { ...budget, costLimitFrom: 'flag' },
       });
@@ -368,7 +389,10 @@ describe('vendor/model roles', () => {
     ])('says what removing the setting does when %s', async (...row) => {
       const [, env, line, alone] = row;
       Object.assign(process.env, env);
-      const text = await runReflexion(runnerFromEnv(), { brief: 't', budget })
+      const text = await runReflexion(runnerFromEnv({}, twoModels), {
+        brief: 't',
+        budget,
+      })
         .then(() => '')
         .catch((error: Error) => error.message);
 
@@ -381,7 +405,7 @@ describe('vendor/model roles', () => {
       if (!line) return;
       const named = line.split(':')[0].match(/[A-Z][A-Z_]+/g) ?? [];
       named.forEach((name) => delete process.env[name]);
-      expect(runnerFromEnv().unpricedRoleModels?.()).toEqual([]);
+      expect(runnerFromEnv({}, twoModels).unpricedRoleModels?.()).toEqual([]);
     });
 
     // The older critic setting names a model the user has not accepted as a
@@ -396,7 +420,8 @@ describe('vendor/model roles', () => {
         ACME_BASE_URL: 'http://acme.example/v1',
         ACME_API_KEY: 'acme-test-key',
       });
-      const text = runnerFromEnv().costLimitHelp?.({ from: 'flag' }) ?? '';
+      const text =
+        runnerFromEnv({}, twoModels).costLimitHelp?.({ from: 'flag' }) ?? '';
       const said = (start: string) =>
         text.split('\n').find((l) => l.startsWith(start));
 
@@ -409,7 +434,7 @@ describe('vendor/model roles', () => {
       expect(named).toEqual(['MODEL_AUDITOR', 'REFLEXION_CRITIC_MODEL']);
       // Following the advice works.
       named?.forEach((name) => delete process.env[name]);
-      expect(runnerFromEnv().unpricedRoleModels?.()).toEqual([]);
+      expect(runnerFromEnv({}, twoModels).unpricedRoleModels?.()).toEqual([]);
     });
 
     it('gives advice that works for a spare model no setting chose', async () => {
@@ -421,7 +446,7 @@ describe('vendor/model roles', () => {
         MODEL_ADJUDICATOR: 'gpt-7-mini',
         OPENAI_API_KEY: 'k',
       });
-      const runner = runnerFromEnv();
+      const runner = runnerFromEnv({}, twoModels);
       const unpriced = runner.unpricedRoleModels?.();
       const text = runner.costLimitHelp?.({ from: 'runner' });
       PRICE_PER_MTOK['gpt-6.1-sol'] = listed;
@@ -443,7 +468,7 @@ describe('vendor/model roles', () => {
       process.env.GEMINI_API_KEY = 'gemini-test-key';
       process.env.OPENAI_API_KEY = 'openai-test-key';
       jest.spyOn(console, 'warn').mockImplementation(() => {});
-      const runner = runnerFromEnv();
+      const runner = runnerFromEnv({}, twoModels);
 
       expect(runner.unpricedRoleModels?.()).toEqual(['o1-preview']);
       await expect(
@@ -609,7 +634,7 @@ describe('vendor/model roles', () => {
       process.env.LOCAL_MODEL_ENDPOINT = 'http://localhost:11434/v1';
       process.env.LOCAL_MODEL_NAME = 'qwen3:8b';
       jest.spyOn(console, 'warn').mockImplementation(() => {});
-      const runner = runnerFromEnv();
+      const runner = runnerFromEnv({}, twoModels);
       for (const step of steps) {
         const next = nextModelUp(runner.models.creator);
         if (step === 'E' && next) runner.escalatePlanner?.(next);
@@ -661,7 +686,7 @@ describe('vendor/model roles', () => {
       );
       expect(stayed).toBe(roles.startsWith(planner));
       const up = nextModelUp(roles.split(' ')[0]) ?? '';
-      const target = runnerFromEnv().escalationTarget?.(up);
+      const target = runnerFromEnv({}, twoModels).escalationTarget?.(up);
       expect(target).toBe(roles.startsWith(planner) ? undefined : planner);
     });
 

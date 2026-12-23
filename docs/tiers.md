@@ -53,6 +53,14 @@ The API-key loop (`byo`) also takes a model from any vendor with an
 OpenAI-compatible API, written as `vendor/model`. How to set one up is in
 [Configuration](configuration.md).
 
+- **Two vendors.** The `byo` loop (and `sub-max`) needs the planner and the
+  critic from two vendors, so the writer is never graded by its own vendor. The
+  vendor of a `vendor/model` id is the name before the `/`: `mistral/x` and
+  `groq/y` are two vendors, `mistral/x` and `mistral/y` are one. A run whose
+  planner and critic share a vendor is refused at the start. A `sub-pro` run
+  (from the command, `--tier sub-pro`) or a `local` run needs two different
+  models only.
+
 - **As the critic.** The critic must return its review in a fixed structure. The
   toolbox cannot tell whether a model it does not know does that reliably, so it
   refuses such a model as the critic until you set `<PROVIDER>_CAN_CRITIQUE=1`
@@ -87,7 +95,7 @@ OpenAI-compatible API, written as `vendor/model`. How to set one up is in
   and the setting that chose it, and says where the limit came from. Then it
   says how to do one of three things:
   - **Change the model.** Set the setting the message names to a model with a
-    listed price, for example `MODEL_PLANNER=claude-sonnet-4-6`. The message
+    listed price, for example `MODEL_PLANNER=gemini-3.8-flash`. The message
     lists the models you can use on the keys this run uses. The command and the
     tools read the setting from the same three places, and the first place that
     names it wins: the environment (for the command, the one it is started from;

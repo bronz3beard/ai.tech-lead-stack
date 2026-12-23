@@ -1,4 +1,4 @@
-import { User } from '@prisma/client';
+import type { User } from '@prisma/client';
 
 import { resolveModelId } from './model-resolver';
 import { providerOf, vendorOf, type ModelOptions } from './model-registry';

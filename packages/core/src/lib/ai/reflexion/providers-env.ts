@@ -30,6 +30,8 @@ import {
   type ResolveCtx,
 } from '../model-resolver';
 import { assertCanCritique } from '../model-capabilities';
+import { validateDistinctModels } from '../orchestrator';
+import type { Tier } from '../tier-policy';
 import type { ReflexionRunner } from './engine';
 import { ladderForSlot, nextModelUp } from '../routing-policy';
 import { costLimitHelp, estimatePrice, PRICE_PER_MTOK } from './pricing';
@@ -480,8 +482,12 @@ export function buildRunner(
  *
  * The reflexion loop uses planner (creator), auditor (critic) and adjudicator;
  * the `implementer` responsibility is used by the sandbox/write path, not here.
+ * The tier's separation rule applies to the planner and the critic.
  */
-export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
+export function runnerFromEnv(
+  base: ResolveCtx = {},
+  { tier }: { tier: Tier } = { tier: 'byo' }
+): ReflexionRunner {
   // Local runs accept `vendor/model` ids; the web app's runner never sets this.
   const opts = { anyVendor: true };
   const ctx: ResolveCtx = { ...base, ...opts };
@@ -490,6 +496,7 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
   const adjudicator = buildRoleModel(toResponsibility('adjudicator'), ctx);
 
   assertDistinct(planner.id, auditor.id);
+  validateDistinctModels(planner.id, auditor.id, tier, opts);
 
   // Spare models, used only when a model's API fails outright. They come from
   // the user's own setup: the role models and the other known models on the

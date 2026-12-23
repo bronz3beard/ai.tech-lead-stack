@@ -190,7 +190,7 @@ async function main(): Promise<number> {
   }
 
   const stateStore = new FileStateStore(outDir);
-  const runner = runnerFromEnv();
+  const runner = runnerFromEnv({}, { tier: tier ?? 'byo' });
   console.error(
     `[reflexion] creator=${runner.models.creator} critic=${runner.models.critic}`
   );
