@@ -937,6 +937,7 @@ bash /path/to/tech-lead-stack/scripts/cleanup.sh .
 | [`docs/mcp-proxy-setup.md`](./docs/mcp-proxy-setup.md)                                                                         | Running the stack behind an upstream MCP proxy, whatever gateway it is. |
 | [`docs/reflexion-issue-runner.md`](./docs/reflexion-issue-runner.md)                                                           | Running reflexion as a GitHub issue loop.                               |
 | [`docs/releasing.md`](./docs/releasing.md)                                                                                     | How to cut a release and approve the npm version.                       |
+| [`docs/skill-loading-eval.md`](./docs/skill-loading-eval.md)                                                                   | Checks that agents load skills from the server, not from files.         |
 | [`docs/designs/2026-07-08-agentic-dev-team-design.md`](./docs/designs/2026-07-08-agentic-dev-team-design.md)                   | Design doc for the dev team orchestrator.                               |
 | [`docs/designs/2026-07-08-reflexion-loop-v2-interview-gate.md`](./docs/designs/2026-07-08-reflexion-loop-v2-interview-gate.md) | Design doc for the reflexion loop.                                      |
 | [`docs/decisions/0001-packaging.md`](./docs/decisions/0001-packaging.md)                                                       | ADR 0001: Packaging and Dependencies.                                   |

@@ -87,6 +87,21 @@ Until this is done, the **Release Please** workflow fails on every push to
 
 ## Making a release
 
+### Before you merge it: the skill-loading eval
+
+A release that changes how skills are served, the read guard or an editor's
+hooks is checked with the skill-loading eval first. It asks real agents to load
+a skill and fails when one reads the skill's file instead. It calls the models
+your editors are signed in to, so it is run by hand, not in CI:
+
+```bash
+pnpm run eval:skill-loading --driver claude
+```
+
+[The skill-loading eval](skill-loading-eval.md) explains the cases, the other
+agents and how to read the table. Add the table to that page. A failed row is a
+reason to hold the release; a row for an agent that could not be run is not.
+
 ### 1. Merge the release pull request
 
 When the release pull request lists what you want to ship, check its CI and

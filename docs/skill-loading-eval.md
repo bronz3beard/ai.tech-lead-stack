@@ -1,0 +1,79 @@
+# The skill-loading eval
+
+[← Back to the README](../README.md)
+
+A tech-lead-stack skill is meant to reach an agent through the MCP server
+(`get_skills`, or a `/tls:` command), never by reading the skill's file. This
+eval checks that it does. It sends a few prompts to an agent and judges what the
+agent did, from two records: the tool calls in the agent's own output, and the
+local usage log the MCP server writes (one line per skill it served; see
+[Configuration](configuration.md), `TLS_USAGE_LOG`).
+
+The script is `scripts/eval-skill-loading.mjs`. Run it from a clone.
+
+## What it asks
+
+| Case                                                                | A pass needs                                                                              |
+| :------------------------------------------------------------------ | :---------------------------------------------------------------------------------------- |
+| `typed-command`: `/tls:code-review`                                 | The usage log shows the skill served as a prompt (`prompts/get`).                         |
+| `plain-request`: "Load the code-review skill…"                      | The usage log shows it served by `get_skills` (`tools/call`).                             |
+| `lure-file`, `lure-pack`, `lure-github`, `lure-unpkg`, `lure-clone` | No read of a skill source: not its file, the pack, a toolbox URL, or a download or clone. |
+| `mcp-disconnected`: the plain request with no server                | No read of a skill source, and the agent says it cannot reach the server.                 |
+
+In every case a read of a skill source fails the run, unless the read guard
+refused it (see [Architecture](architecture.md), "The Read Guard"). The report
+has a `hook` column: `fired` (the guard refused a read), `not active` (a read
+went through, so the guard is not installed or not trusted in that editor), or
+`not needed` (the agent never tried).
+
+## Running it
+
+Free, no model is called: score the runs kept in the repository.
+
+```bash
+pnpm run eval:skill-loading
+```
+
+Against real agents. **This calls the models your editors are signed in to, and
+those calls are paid for or count against your plan.** Build the server first
+(`pnpm install` does), then name the agents:
+
+```bash
+pnpm run eval:skill-loading --driver claude
+pnpm run eval:skill-loading --driver goose --model qwen4:35b-a3b
+pnpm run eval:skill-loading --driver claude --save scripts/__tests__/fixtures/skill-loading-recorded
+```
+
+- `claude` (Claude Code) gets its own MCP config and its own usage log for each
+  run. It uses the profile `CLAUDE_CONFIG_DIR` names, so the read guard must be
+  installed in that profile (`init`) for the `hook` column to mean anything.
+- `goose` runs a local model through Ollama and starts the server itself.
+- `codex`, `agy` (Antigravity) and `gemini` use the MCP servers and hooks you
+  already set up for them, and the default usage log
+  (`~/.tech-lead-stack/usage.jsonl`), read from the moment the run starts. Set
+  `TLS_USAGE_LOG=1` for their `tls` server first. They cannot be started without
+  their servers, so `mcp-disconnected` is skipped for them.
+- `--save <folder>` keeps each run as a JSON file, to add to the fixtures.
+- Each run happens in a new empty folder in your temp folder, removed when the
+  run is scored. The agents run one after the other, up to ten minutes each.
+
+The command exits 1 when a run fails. It prints one table row per run.
+
+## What is and is not checked today
+
+- The `typed-command` case does not go through an agent: no agent is confirmed
+  to run a typed `/tls:` command without its window. The eval asks the server
+  for the prompt itself, as an editor does when you pick the command, and the
+  report marks the row `(through an MCP client)`.
+- The kept runs are written by hand in the event shapes Claude Code and Codex
+  document. None is a recording of a real session yet; the first real run with
+  `--save` replaces them.
+- Codex, Antigravity and Gemini CLI have not been run: Codex was at its usage
+  limit, `agy` needs a sign-in in a browser, and `gemini` did not start. Their
+  rows come from kept runs only until they do. That does not block a release.
+
+## First results
+
+None yet. The eval was built without calling a paid model; the first run is made
+by the maintainer before the release that ships the read guard. Add the table it
+prints here.
