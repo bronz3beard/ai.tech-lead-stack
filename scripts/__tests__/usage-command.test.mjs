@@ -100,3 +100,16 @@ it('says how to turn the log on when there is none', () => {
     /No usage log at .*none\.jsonl\. Turn it on with: tech-lead-stack init --usage-log/
   );
 });
+
+it('counts the part of the log moved aside at 5 MB (usage.1.jsonl) too', async () => {
+  const file = path.join(TMP, 'moved', 'usage.jsonl');
+  await mkdir(path.dirname(file));
+  await writeFile(
+    path.join(TMP, 'moved', 'usage.1.jsonl'),
+    `${line('retro', 1)}\n`
+  );
+  await writeFile(file, `${line('plan', 1)}\n`);
+  const r = usage([], { TLS_USAGE_LOG_FILE: file });
+  assert.match(r.stdout, /All time: 2 skill uses/);
+  assert.match(r.stdout, /Never used: review/);
+});
