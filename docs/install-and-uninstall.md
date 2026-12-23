@@ -9,10 +9,10 @@ is the part that applies to all of them.
 
 `install.sh` writes to two places, and they have different lifetimes:
 
-| Half             | Where                                                                                                                                                       | Lifetime                                    | Removed by                    |
-| :--------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------ | :---------------------------- |
-| **Project link** | Inside the repo you point at: `.ai` (with `./.ai/rtk-run`), `.agents`, `AGENTS.md` symlinks, the copied PR template, and `rtk init`'s `.rtk` and `rtk.json` | Per project                                 | `lead-clean` (default)        |
-| **Editor setup** | Your home directory: MCP registrations, generated slash commands, symlinked skills and prompts, shell alias                                                 | Per machine, shared by every linked project | `lead-clean --global --apply` |
+| Half             | Where                                                                                                                                                                     | Lifetime                                    | Removed by                    |
+| :--------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------ | :---------------------------- |
+| **Project link** | Inside the repo you point at: `.ai/rtk-run`, `.ai/policies`, `.ai/hooks`, `.agents`, `AGENTS.md` symlinks, the copied PR template, and `rtk init`'s `.rtk` and `rtk.json` | Per project                                 | `lead-clean` (default)        |
+| **Editor setup** | Your home directory: MCP registrations, generated slash commands, symlinked skills and prompts, shell alias                                                               | Per machine, shared by every linked project | `lead-clean --global --apply` |
 
 This split is why cleanup is project-only by default. One editor setup serves
 every project you link, so unlinking one project must never unregister the rest.
@@ -33,12 +33,16 @@ into the target repo. Nothing is created inside the project.
 If a real `AGENTS.md` already exists in your project, the installer leaves it
 alone rather than replacing it with a symlink.
 
-When it links a project (every mode but `--ide-only`), `.ai` and `.agents` must
-be free for the links. If either is already a real folder or file in the project
-(npm `init`'s files, or your own), the installer stops before changing anything,
-names it, and asks you to move out what you want to keep and remove it. Linking
-over a real folder would nest the link inside it (`.ai/.ai`, `.agents/.agents`);
-over a file, it would delete the file.
+When it links a project (every mode but `--ide-only`), it links only what runs
+from the project: `.ai/rtk-run`, `.ai/policies`, `.ai/hooks` and `.agents`. It
+never links a skill folder, because an agent loads skills only through the MCP
+server. Your own files in `.ai`, your own `.ai/skills` included, are left alone.
+A link of the whole `.ai` folder from an earlier install is replaced. If one of
+those four names is already a real folder or file in the project (npm `init`'s
+files, or your own), the installer stops before changing anything, names it, and
+asks you to move out what you want to keep and remove it. Linking over a real
+folder would nest the link inside it (`.agents/.agents`); over a file, it would
+delete the file.
 
 The target folder must already exist. A path that does not (a typo, for example)
 stops the installer with `Target folder does not exist` before it changes
@@ -51,10 +55,10 @@ Skills and workflows run stack tools with `./.ai/rtk-run list` and
 alias the installer adds to `~/.zshrc` and `~/.bashrc`. What that file is
 depends on how the project was set up:
 
-| Install                                                           | `./.ai/rtk-run` in the project                                                                                                                                                                                                                                                                                      | Removed by                                        |
-| :---------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------ |
-| `install.sh --link`                                               | The stack's own tracked `.ai/rtk-run`, reached through the `.ai` link. It runs `scripts/rtk-run.sh` in your checkout, with every argument you pass.                                                                                                                                                                 | `lead-clean`, with the `.ai` link                 |
-| `tech-lead-stack init` (npm), in a project without a linked `.ai` | A short script that runs the five tools the npm package ships through `npx -y tech-lead-stack@<major> tool`, the same major version as the MCP server; for any other tool it prints a link and exits 2 ([how to switch](switch-to-npm.md#run-stack-tools-from-a-clone)). A `.ai` linked from a clone is left alone. | `npx -y tech-lead-stack@latest uninstall --apply` |
+| Install                                                            | `./.ai/rtk-run` in the project                                                                                                                                                                                                                                                                                              | Removed by                                        |
+| :----------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------ |
+| `install.sh --link`                                                | A link to the stack's own tracked `.ai/rtk-run`. It runs `scripts/rtk-run.sh` in your checkout, with every argument you pass.                                                                                                                                                                                               | `lead-clean`                                      |
+| `tech-lead-stack init` (npm), in a project not linked from a clone | A short script that runs the five tools the npm package ships through `npx -y tech-lead-stack@<major> tool`, the same major version as the MCP server; for any other tool it prints a link and exits 2 ([how to switch](switch-to-npm.md#run-stack-tools-from-a-clone)). A `.ai/rtk-run` linked from a clone is left alone. | `npx -y tech-lead-stack@latest uninstall --apply` |
 
 Neither holds a path from your machine, so there is nothing to add to your
 `.gitignore`. `--ide-only` and `init --no-project` create neither.
@@ -78,10 +82,10 @@ exits 1.
 
 Skills and stack tools save their files in your project, under
 `.tls/output/<skill>/`, and the mission alignment record is
-`.tls/mission-alignment.json`. Nothing goes under `.ai`: in a linked project
-`.ai` is a link into the one toolbox clone, which every linked project shares.
-`.tls/.gitignore` holds `*`, so git ignores the folder; your project's own
-`.gitignore` is never changed.
+`.tls/mission-alignment.json`. Nothing goes under `.ai`: in a linked project its
+tools and rules are links into the one toolbox clone, which every linked project
+shares. `.tls/.gitignore` holds `*`, so git ignores the folder; your project's
+own `.gitignore` is never changed.
 
 The MCP server and the stack tool scripts never write or delete through a link
 in `.tls`, and eval-harness reads its files there only when they are plain

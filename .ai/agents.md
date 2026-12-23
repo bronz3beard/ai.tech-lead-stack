@@ -43,9 +43,9 @@ change — including your own — as unverified until proven otherwise.
     `main` or any existing branch, and never merge.
   - If you're unsure which of these you are, default to the stricter rule:
     do not stage, commit, or push anything.
-- **Discovery:** use `get_skills`/`get_skill` MCP tools to read `.ai/skills/`
-  when available — this is what makes usage tracking work. No MCP access?
-  Read the files in `.ai/skills/` directly; same content, just untracked.
+- **Discovery:** load a skill only with the `get_skills`/`get_skill` MCP
+  tools — this is what makes usage tracking work. Never follow a skill from
+  its file. No MCP access? Tell the user to connect the MCP server, and stop.
 - **Execution:** prefer `rtk run <tool_name>` over raw shell commands when
   `rtk` is installed and Phase 0 alignment is complete. If `rtk` isn't
   available in your environment, run the underlying command directly —
