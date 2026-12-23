@@ -17,7 +17,8 @@ description: >
 cost: ~5700 tokens
 modes: [read-only, mcp]
 surface: public
-category: Discover & Define
+category: Everyday engineering
+audience: [developer, pm, designer, qa, admin]
 how:
   'Phase 0 diagnosis, a Socratic question loop, a hint ladder, gapped
   pseudocode, ranked references, and a teach-back verification gate.'

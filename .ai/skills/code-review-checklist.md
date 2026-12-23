@@ -9,7 +9,8 @@ description: >
 cost: ~1300 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Review & Verify
+category: Everyday engineering
+audience: [developer, qa]
 how:
   'Analyzes local diffs against 4 gates (Spec, SOLID, A11y, Evidence), ensuring
   zero `any` types and compliance.'

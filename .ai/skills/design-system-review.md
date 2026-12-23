@@ -10,7 +10,9 @@ description: >
 cost: ~4850 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Design & UI
+category: Design and UI
+audience: [developer, designer, qa]
+pack: design
 phase: review
 kind: skill
 domain: eng

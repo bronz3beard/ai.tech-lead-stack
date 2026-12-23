@@ -12,7 +12,8 @@ description: >
 cost: ~1650 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Maintain & Improve
+category: Everyday engineering
+audience: [developer, admin]
 phase: maintain
 kind: skill
 domain: eng

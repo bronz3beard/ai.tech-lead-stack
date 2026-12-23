@@ -12,7 +12,8 @@ description: >
 cost: ~4200 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Orchestrators
+category: Building with a team of agents
+audience: [developer]
 how:
   'Single-lane Builder/Checker model contract, compressed Findings Ledger, Mode
   B consolidate-and-park, and mandatory three-state end-state disclosure'

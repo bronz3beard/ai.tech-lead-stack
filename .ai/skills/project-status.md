@@ -14,7 +14,8 @@ description: >
 cost: ~1700 tokens
 modes: [read-only, mcp]
 surface: public
-category: Continuity
+category: Picking up work again
+audience: [developer, pm, designer, qa, admin]
 how:
   'Runs "tech-lead-stack continuity status --json" against the project, then
   cross-checks ClickUp and .dev-team lane files and reports every claim with its

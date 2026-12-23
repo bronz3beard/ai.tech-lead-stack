@@ -11,6 +11,8 @@ capabilities: [filesystem_access, rtk_execution, shell_access]
 cost: ~1050 tokens
 modes: [read-only, write, mcp]
 surface: internal
+category: Setup
+audience: [developer, pm, designer, qa, admin]
 kind: orchestrator
 domain: eng
 spans: [intent, specify, plan, build, maintain, review, deploy]

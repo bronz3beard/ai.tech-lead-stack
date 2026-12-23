@@ -14,7 +14,8 @@ description: >
 cost: ~1800 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Continuity
+category: Picking up work again
+audience: [developer]
 how:
   'Runs "continuity receive" to compare and verify the handover, re-runs stale
   evidence, checks tool access, accepts the record, then continues with

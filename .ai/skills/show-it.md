@@ -11,7 +11,8 @@ description: >
 cost: ~2800 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Discover & Define
+category: Everyday engineering
+audience: [developer, pm, designer, qa, admin]
 how:
   'Phase 0 discovery, then picks the cheapest visual format the current surface
   can render.'

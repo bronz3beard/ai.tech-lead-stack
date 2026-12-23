@@ -10,7 +10,8 @@ description: >
 cost: ~2400 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Plan & Harden
+category: Planning
+audience: [developer]
 how:
   'Single-pass Generator/Critic model contract, Mode B consolidate-and-park, and
   mandatory three-state end-state disclosure'

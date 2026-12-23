@@ -13,7 +13,8 @@ description: >
 cost: ~8100 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Orchestrators
+category: Planning
+audience: [pm, developer]
 how:
   'Runs eight steps with a stop for the user after each result, loads the
   design, story and slicing skills only when they are listed, and runs the

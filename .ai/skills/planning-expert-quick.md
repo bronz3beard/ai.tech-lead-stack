@@ -14,7 +14,8 @@ description: >
 cost: ~2450 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Plan & Harden
+category: Planning
+audience: [pm, developer]
 how:
   'Anchors tech stack followed by a condensed W/W/H blueprint and rapid
   execution cycle.'

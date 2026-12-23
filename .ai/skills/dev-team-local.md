@@ -26,7 +26,8 @@ suggests: [retro]
 cost: ~550 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Orchestrators
+category: Building with a team of agents
+audience: [developer]
 policies:
   - four-pillars
   - chain-contract

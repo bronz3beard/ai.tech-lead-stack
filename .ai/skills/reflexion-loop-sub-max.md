@@ -12,7 +12,8 @@ description: >
 cost: ~3100 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Plan & Harden
+category: Planning
+audience: [developer]
 how:
   'Multi-vendor model contract, Findings Ledger, and context-firewalled critic
   isolation'

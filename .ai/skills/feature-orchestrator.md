@@ -14,7 +14,8 @@ description: >
 cost: ~2500 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Orchestrators
+category: Building with a team of agents
+audience: [pm, developer]
 how:
   'Chains specialist skills (design assistant, planning expert/decomposer, the
   four audits) into a governed, runtime-aware loop.'

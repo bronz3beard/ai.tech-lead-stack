@@ -10,7 +10,8 @@ capabilities: [filesystem_access, shell_access]
 cost: ~1150 tokens
 modes: [read-only, mcp]
 surface: public
-category: Ship & Communicate
+category: Everyday engineering
+audience: [developer, pm, qa]
 how:
   'Categorizes commits, assess blockers, and generates a rolling report using a
   professional standup template.'

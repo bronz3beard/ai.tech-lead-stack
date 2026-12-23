@@ -10,7 +10,8 @@ description: >
 cost: ~1350 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Discover & Define
+category: Reports and product
+audience: [developer, pm]
 how:
   'Scans metrics and positioning to ensure current implementation work maps to
   high-ROI customer goals.'

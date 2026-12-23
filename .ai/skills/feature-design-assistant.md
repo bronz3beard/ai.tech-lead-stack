@@ -9,7 +9,8 @@ description: >
 cost: ~1450 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Discover & Define
+category: Planning
+audience: [pm, designer, developer]
 how:
   'Discovers existing patterns and generates technical specs before the first
   line of code is written.'

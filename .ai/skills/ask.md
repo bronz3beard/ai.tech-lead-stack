@@ -13,7 +13,8 @@ description: >
 cost: ~3150 tokens
 modes: [read-only, mcp]
 surface: public
-category: Discover & Define
+category: Everyday engineering
+audience: [developer, pm, designer, qa, admin]
 how:
   'Diagnostic research via Phase 0 discovery, followed by high-density technical
   advice and snippets.'

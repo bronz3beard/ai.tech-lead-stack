@@ -8,7 +8,9 @@ description: >
 cost: ~1800 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Design & UI
+category: Design and UI
+audience: [developer, designer]
+pack: design
 how:
   'Scans style sheets and theme configurations to extract variables, colors, and
   typography metrics.'

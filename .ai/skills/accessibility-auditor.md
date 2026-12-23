@@ -10,7 +10,8 @@ description: >
 cost: ~1150 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Review & Verify
+category: Everyday engineering
+audience: [developer, designer, qa]
 how:
   'Static analysis via `grep`, visual scrutiny of CSS, and read-only runtime DOM
   inspection.'

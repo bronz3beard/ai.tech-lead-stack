@@ -13,7 +13,8 @@ description: >
 cost: ~3150 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Discover & Define
+category: Everyday engineering
+audience: [developer]
 how:
   'Phase 0 discovery, a cost check against show-it, then drives archify to build
   and verify one interactive HTML diagram.'

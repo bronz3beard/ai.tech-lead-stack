@@ -14,7 +14,8 @@ description: >
 cost: ~1900 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Continuity
+category: Picking up work again
+audience: [developer]
 how:
   'Records the current state with the continuity CLI, runs its sensitive-file
   scan, then "continuity prepare" writes the handover and prints the transfer

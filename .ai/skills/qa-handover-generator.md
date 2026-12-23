@@ -14,7 +14,8 @@ description: >
 cost: ~2750 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Ship & Communicate
+category: Reports and product
+audience: [qa, developer]
 how:
   'Performs Phase 0 G-Stack discovery of state architecture, maps components to
   server-driven vs client-side patterns, and renders ClickUp markup via the
