@@ -105,10 +105,13 @@ const PROJECT_LAUNCHER = new RegExp(
  * out from the recorded files each time, so copies written before this
  * surface existed are covered; `add` names a project to copy into now.
  * A project whose .agents is a link is left out: that folder is a clone's,
- * and nothing is written or removed through the link.
- * @param {{ record: { files: Record<string, string> }, add?: string[] }} options
+ * and nothing is written or removed through the link. So is the toolbox
+ * itself (`root`, by any path to it): its launchers are the source.
+ * @param {{ record: { files: Record<string, string> }, add?: string[], root?: string }} options
  */
-export async function projectSurface({ record, add = [] }) {
+export async function projectSurface({ record, add = [], root }) {
+  const real = (dir) => fs.realpath(dir).catch(() => dir);
+  const toolbox = root ? await real(root) : null;
   const byProject = new Map(add.map((project) => [project, []]));
   for (const file of Object.keys(record.files)) {
     const project = file.match(PROJECT_LAUNCHER)?.[1];
@@ -119,7 +122,8 @@ export async function projectSurface({ record, add = [] }) {
     const agents = await fs
       .lstat(path.join(project, '.agents'))
       .catch(() => null);
-    if (agents?.isSymbolicLink()) byProject.delete(project);
+    if (agents?.isSymbolicLink() || (await real(project)) === toolbox)
+      byProject.delete(project);
   }
   if (byProject.size === 0) return null;
   return {

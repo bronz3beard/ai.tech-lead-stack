@@ -391,6 +391,18 @@ describe('project launcher copies (the project-workflows surface)', () => {
     assert.deepEqual(record.files, {});
   });
 
+  test('the toolbox itself is never a project, by any path to it', async () => {
+    // `init` run inside the clone once recorded the clone's own launchers.
+    const alias = path.join(path.dirname(root), 'alias');
+    fs.symlinkSync(root, alias);
+    record.files = {
+      [workflow('a')]: hashOf('a v1'),
+      [path.join(alias, '.agents', 'workflows', 'b.md')]: hashOf('b v1'),
+    };
+    const surface = await projectSurface({ record, add: [root], root });
+    assert.equal(surface, null, 'the toolbox was taken for a project');
+  });
+
   test('there is no surface without a project', async () => {
     assert.equal(await projectSurface({ record: { files: {} } }), null);
   });

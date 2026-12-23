@@ -97,6 +97,14 @@ function describeInstall(summary: InstallSummary, backupDir: string | null) {
   return parts.join(', ');
 }
 
+function sameFolder(a: string, b: string): boolean {
+  try {
+    return fs.realpathSync(a) === fs.realpathSync(b);
+  } catch {
+    return false;
+  }
+}
+
 function isSymlink(file: string): boolean {
   try {
     return fs.lstatSync(file).isSymbolicLink();
@@ -228,8 +236,13 @@ export function planSurfaces({
   // so copies of skills that no longer ship, or of a pack this install does
   // not have, are removed with the rest.
   const agentsDir = projectDir ? path.join(projectDir, '.agents') : null;
-  const copyInto = agentsDir !== null && !isSymlink(agentsDir);
-  if (agentsDir && copyInto) {
+  const isToolbox = projectDir !== null && sameFolder(projectDir, root);
+  const copyInto = agentsDir !== null && !isSymlink(agentsDir) && !isToolbox;
+  if (isToolbox) {
+    notes.push(
+      'This folder is the toolbox itself: its workflows are the source, so nothing is copied here.'
+    );
+  } else if (agentsDir && copyInto) {
     wanted.push(
       `This project: copy the workflows into ${agentsDir} (Antigravity and Gemini read them there)`
     );
@@ -252,6 +265,7 @@ export function planSurfaces({
         const project: Surface | null = await projectSurface({
           record: manifest,
           add: copyInto && projectDir ? [projectDir] : [],
+          root,
         });
         const recorded = [
           ...(manifest.surfaces ?? []).filter((s) => s.id !== project?.id),

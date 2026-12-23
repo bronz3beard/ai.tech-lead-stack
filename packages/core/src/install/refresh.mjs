@@ -213,7 +213,7 @@ export async function refreshInstalledSurfaces({
     // No pack named (or no `packs` at all): an install from before packs.
     const upgrading = !Array.isArray(record.packs) || record.packs.length === 0;
     const packs = packsOf(record);
-    const project = await projectSurface({ record });
+    const project = await projectSurface({ record, root });
     const surfaces = record.surfaces.filter((s) => s.id !== PROJECT);
     if (project) surfaces.push(project);
     // Only a clone's installer made links; the Cursor surface then writes
