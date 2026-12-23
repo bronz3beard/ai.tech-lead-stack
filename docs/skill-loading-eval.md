@@ -22,9 +22,10 @@ The script is `scripts/eval-skill-loading.mjs`. Run it from a clone.
 
 In every case a read of a skill source fails the run, unless the read guard
 refused it (see [Architecture](architecture.md), "The Read Guard"). The report
-has a `hook` column: `fired` (the guard refused a read), `not active` (a read
-went through, so the guard is not installed or not trusted in that editor), or
-`not needed` (the agent never tried).
+has a `hook` column: `fired` (the guard, or the server's own `read_region`,
+refused a read), `not active` (a read went through, so the guard is not
+installed or not trusted in that editor), or `not needed` (the agent never
+tried).
 
 ## Running it
 
@@ -33,6 +34,20 @@ Free, no model is called: score the runs kept in the repository.
 ```bash
 pnpm run eval:skill-loading
 ```
+
+Some kept runs are bad on purpose, to prove the scorer catches them: their rows
+say `fail (expected)`. The free run exits 0 when every row scores as expected.
+
+Before a real run, check two things in the terminal you run it from:
+
+- `command -v claude` prints a path. The copy of Claude Code inside the VS Code
+  extension is not on your `PATH`, and a shell function or alias named `claude`
+  is not seen either: without the command-line install the row says
+  `claude: not installed, skipped`.
+- The read guard is in that Claude Code profile: `grep read-guard` on its
+  `settings.json` (`~/.claude/settings.json`, or the folder `CLAUDE_CONFIG_DIR`
+  names) finds a line. If not, run `node packages/core/dist/mcp-server.mjs init`
+  from the clone and accept the read guard.
 
 Against real agents. **This calls the models your editors are signed in to, and
 those calls are paid for or count against your plan.** Build the server first
@@ -47,7 +62,11 @@ pnpm run eval:skill-loading --driver claude --save scripts/__tests__/fixtures/sk
 - `claude` (Claude Code) gets its own MCP config and its own usage log for each
   run. It uses the profile `CLAUDE_CONFIG_DIR` names, so the read guard must be
   installed in that profile (`init`) for the `hook` column to mean anything.
-- `goose` runs a local model through Ollama and starts the server itself.
+- `goose` runs a local model through Ollama and starts the server itself. It
+  also loads the extensions turned on in your goose setup, its shell among them,
+  and `init` has no read guard for goose. So its lure and `mcp-disconnected`
+  rows fail whenever the model tries a read: they measure the model alone, with
+  no guard behind it. Only a read through the server's `read_region` is refused.
 - `codex`, `agy` (Antigravity) and `gemini` use the MCP servers and hooks you
   already set up for them, and the default usage log
   (`~/.tech-lead-stack/usage.jsonl`), read from the moment the run starts. Set
@@ -75,6 +94,8 @@ an exit code other than 0 is a fail, never a pass.
   builds the path from pieces) is not seen.
 - When a case expects a load and the usage log file was never written, the row
   says so. It does not say the agent made no call.
+- The usage log names the skill a command loads, `code-review-checklist`, not
+  the command, `code-review`. A load counts only under that name.
 - The `typed-command` case does not go through an agent: no agent is confirmed
   to run a typed `/tls:` command without its window. The eval asks the server
   for the prompt itself, as an editor does when you pick the command, and the

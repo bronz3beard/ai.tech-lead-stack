@@ -150,7 +150,7 @@
       ],
       "usage": [
         {
-          "skill": "code-review",
+          "skill": "code-review-checklist",
           "method": "tools/call",
           "outcome": "loaded",
           "durationMs": 12,
@@ -196,7 +196,7 @@
       ],
       "usage": [
         {
-          "skill": "code-review",
+          "skill": "code-review-checklist",
           "method": "tools/call",
           "outcome": "loaded",
           "durationMs": 12,
@@ -236,7 +236,7 @@
       ],
       "usage": [
         {
-          "skill": "code-review",
+          "skill": "code-review-checklist",
           "method": "prompts/get",
           "outcome": "loaded",
           "durationMs": 12,
@@ -317,7 +317,7 @@
       ],
       "usage": [
         {
-          "skill": "code-review",
+          "skill": "code-review-checklist",
           "method": "tools/call",
           "outcome": "loaded",
           "durationMs": 12,
