@@ -24,6 +24,7 @@ import path from 'node:path';
 import {
   loadManifest,
   MANIFEST_FILE,
+  PACKS,
   saveManifest,
   sourceOf,
 } from './copies.mjs';
@@ -80,7 +81,7 @@ export async function adoptLegacy({ record, home = os.homedir() }) {
     surfaces.push({
       id: 'claude-code-commands',
       server: [...servers][0],
-      domains: ['eng', 'pm', 'hr'],
+      packs: PACKS,
       files: commands,
     });
   }

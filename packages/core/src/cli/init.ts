@@ -328,6 +328,7 @@ export async function runInit({
     projectDir: options.project ? projectDirOf(process.cwd()) : null,
     manifest,
     rtk: options.rtk,
+    packs,
   });
 
   console.log(`Tech-Lead Stack setup (v${version})\n`);

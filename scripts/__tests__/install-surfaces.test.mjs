@@ -20,22 +20,23 @@ const home = path.join(os.tmpdir(), 'tls-surfaces-home');
 const render = (surface, signal) =>
   renderSurface({ surface, root: repoRoot, home, signal });
 
-const eligible = (domains) =>
+const ALL_PACKS = ['developer', 'design', 'pm', 'hr'];
+const eligible = (packs) =>
   JSON.parse(
     fs.readFileSync(path.join(repoRoot, '.ai', 'agent-surfaces.json'), 'utf8')
-  ).entries.filter((e) => e.ideEligible && domains.includes(e.domainKey));
+  ).entries.filter((e) => e.ideEligible && packs.includes(e.pack));
 
 describe('renderSurface', () => {
   test('renders one Claude command per eligible skill, under the given home', async () => {
     const files = await render({
       id: 'claude-code-commands',
       server: 'slm-gate',
-      domains: ['eng', 'pm', 'hr'],
+      packs: ALL_PACKS,
     });
     const names = files.map((f) => path.basename(f.to)).sort();
     assert.deepEqual(
       names,
-      eligible(['eng', 'pm', 'hr'])
+      eligible(ALL_PACKS)
         .map((e) => `${e.name}.md`)
         .sort()
     );
@@ -59,7 +60,7 @@ describe('renderSurface', () => {
   test('a rendered Claude command holds no HTML comment', async () => {
     const files = await render({
       id: 'claude-code-commands',
-      domains: ['eng', 'pm', 'hr'],
+      packs: ALL_PACKS,
     });
     const commented = files.filter((f) => f.content.includes('<!--'));
     assert.deepEqual(
@@ -68,13 +69,26 @@ describe('renderSurface', () => {
     );
   });
 
-  test('respects the recorded domains', async () => {
-    const files = await render({
-      id: 'claude-code-commands',
-      server: 'tech-lead-stack',
-      domains: ['eng'],
-    });
-    assert.equal(files.length, eligible(['eng']).length);
+  test('respects the recorded packs', async () => {
+    const commands = async (packs) =>
+      (await render({ id: 'claude-code-commands', packs })).map((f) =>
+        path.basename(f.to)
+      );
+    const developer = await commands(['developer']);
+    assert.equal(developer.length, eligible(['developer']).length);
+    // The design skills live in .ai/skills beside the Developer ones: only
+    // their `pack: design` keeps them out.
+    assert.ok(
+      !developer.includes('ui-spec-generator.md'),
+      'claude-code commands for [developer] contain ui-spec-generator'
+    );
+    assert.deepEqual(
+      developer.filter((n) => /^(pm|hr)-/.test(n)),
+      []
+    );
+    const withDesign = await commands(['developer', 'design']);
+    assert.ok(withDesign.includes('ui-spec-generator.md'));
+    assert.equal(withDesign.length, developer.length + 3);
   });
 
   test('is deterministic: same input, same bytes', async () => {
@@ -83,7 +97,7 @@ describe('renderSurface', () => {
       'cursor-skills',
       'continue-prompts',
     ]) {
-      const surface = { id, server: 'slm-gate', domains: ['eng', 'pm', 'hr'] };
+      const surface = { id, server: 'slm-gate', packs: ALL_PACKS };
       const [a, b] = [await render(surface), await render(surface)];
       assert.deepEqual(a, b, id);
     }
@@ -104,7 +118,8 @@ describe('renderSurface', () => {
     }
     assert.deepEqual(
       cursor.map((f) => path.relative(dir, f.to)).sort(),
-      eligible(['eng'])
+      // The engineering commands: the Developer and Design packs.
+      eligible(['developer', 'design'])
         .map((e) => path.join(e.name, 'SKILL.md'))
         .sort()
     );
@@ -139,6 +154,8 @@ describe('selectSurfaces', () => {
   const claude = {
     id: 'claude-code-commands',
     server: 'slm-gate',
+    packs: ['developer', 'pm'],
+    // Written by a version from before packs; dropped when carried over.
     domains: ['eng', 'pm', 'hr'],
     files: ['/x/ask.md'],
   };
@@ -155,7 +172,7 @@ describe('selectSurfaces', () => {
       {
         id: 'claude-code-commands',
         server: 'slm-gate',
-        domains: ['eng', 'pm', 'hr'],
+        packs: ['developer', 'pm'],
       },
     ]);
   });

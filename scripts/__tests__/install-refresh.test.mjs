@@ -213,6 +213,7 @@ describe('adopting an install made by init <= 2.1.0', () => {
     skill: name,
     ideEligible: true,
     domainKey,
+    pack: domainKey === 'eng' ? 'developer' : domainKey,
     description: name,
   });
 
@@ -256,7 +257,12 @@ describe('adopting an install made by init <= 2.1.0', () => {
     const record = await loadManifest(recordFile);
     assert.deepEqual(record.source, { kind: 'npm' });
     assert.equal(record.surfaces[0].server, 'slm-gate');
-    assert.deepEqual(record.surfaces[0].domains, ['eng', 'pm', 'hr']);
+    assert.deepEqual(record.surfaces[0].packs, [
+      'developer',
+      'design',
+      'pm',
+      'hr',
+    ]);
     assert.match(logged.join('\n'), /took over the install made by 1\.1\.0/);
   });
 

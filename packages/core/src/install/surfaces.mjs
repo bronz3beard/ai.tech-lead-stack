@@ -16,6 +16,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
+import { PACKS } from './copies.mjs';
 import { renderCommands } from './ide-commands.mjs';
 import { globalTargets } from './targets.mjs';
 
@@ -76,7 +77,8 @@ export const SURFACES = {
       const { files } = await renderCommands({
         sourceDir: root,
         server: options.server,
-        domains: options.domains,
+        // A surface recorded before packs existed was written with every skill.
+        packs: options.packs ?? PACKS,
         signal,
       });
       const dir = targetDir('claude-code-commands', home);
@@ -103,7 +105,8 @@ export const SURFACES = {
  * this run, plus recorded ones whose editor this run did not look at, so
  * `init --ide cursor` never drops the Claude Code commands. A recorded
  * surface is dropped only when its editor was evaluated and not chosen.
- * Recorded file lists are not carried over (reconcile rebuilds them).
+ * Recorded file lists are not carried over (reconcile rebuilds them), nor is
+ * `domains`, the field `packs` replaced.
  */
 export function selectSurfaces({ chosen, recorded, evaluatedEditors }) {
   const chosenIds = new Set(chosen.map((s) => s.id));
@@ -114,7 +117,13 @@ export function selectSurfaces({ chosen, recorded, evaluatedEditors }) {
         !chosenIds.has(s.id) &&
         !evaluatedEditors.includes(SURFACES[s.id].editor)
     )
-    .map(({ files, ...options }) => options);
+    .map((surface) =>
+      Object.fromEntries(
+        Object.entries(surface).filter(
+          ([key]) => key !== 'files' && key !== 'domains'
+        )
+      )
+    );
   return [...chosen, ...kept];
 }
 

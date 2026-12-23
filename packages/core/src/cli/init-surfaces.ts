@@ -40,7 +40,7 @@ import { versionAtLeast } from './doctor-checks.js';
 type Surface = {
   id: string;
   server?: string;
-  domains?: string[];
+  packs?: string[];
   files?: string[];
 };
 
@@ -206,12 +206,15 @@ export function planSurfaces({
   projectDir,
   manifest,
   rtk,
+  packs,
 }: {
   changes: EditorChange[];
   root: string;
   projectDir: string | null;
   manifest: Manifest;
   rtk: boolean;
+  /** The packs this install ends up with (recorded ones plus this run's). */
+  packs: string[];
 }): { steps: Step[]; notes: string[] } {
   const steps: Step[] = [];
   const notes: string[] = [];
@@ -223,11 +226,7 @@ export function planSurfaces({
   const wanted: string[] = [];
   const server = commandServer(changes);
   if (server) {
-    chosen.push({
-      id: 'claude-code-commands',
-      server,
-      domains: ['eng', 'pm', 'hr'],
-    });
+    chosen.push({ id: 'claude-code-commands', server });
     wanted.push(
       `Claude Code: the /tls:* commands, calling the toolbox through "${server}"`
     );
@@ -257,11 +256,14 @@ export function planSurfaces({
         // Selected here, not when planning: init re-reads the record under the
         // lock just before this runs, and another install may have recorded a
         // surface meanwhile that must not be treated as dropped.
-        const surfaces: Surface[] = selectSurfaces({
+        // Every surface gets this run's packs, also one carried over from an
+        // editor this run did not look at: `init --pm` adds the pack everywhere.
+        const selected: Surface[] = selectSurfaces({
           chosen,
           recorded: manifest.surfaces,
           evaluatedEditors,
         });
+        const surfaces = selected.map((s) => ({ ...s, packs }));
         const result = await installSurfaces({
           record: manifest,
           surfaces,
