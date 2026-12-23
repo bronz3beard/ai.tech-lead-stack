@@ -2,17 +2,11 @@
 
 <!-- ECOSYSTEM-LINK:START -->
 
-> [!NOTE] **Related project — **SML Gate** (`small-language-model-gate`) — a
-> local AI routing and pre-processing layer that uses a small,
-> free local model via Ollama to intercept, compress, and answer easy or
-> repetitive prompts before they reach your paid subscription or API cloud
-> model, cutting token spend and protecting your monthly quota. Its `mcp-gate`
-> layer can sit in front of this stack's MCP server, like any gateway (see
-> [the gateway guide](docs/mcp-proxy-setup.md)), to condense tool and skill
-> payloads before they hit your editor's context window.**
->
-> <a href="https://github.com/zenithfoundry/sml-gate" target="_blank" rel="noopener noreferrer">Explore
-> SML Gate on GitHub →</a>
+> [!NOTE] **Running behind an MCP gateway.** An MCP gateway (a proxy between
+> your editor and this stack's MCP server, for example one that answers easy
+> prompts with a small local model) can condense tool and skill payloads before
+> they reach your editor's context window. See
+> [the gateway guide](docs/mcp-proxy-setup.md) to set one up.
 
 <!-- ECOSYSTEM-LINK:END -->
 

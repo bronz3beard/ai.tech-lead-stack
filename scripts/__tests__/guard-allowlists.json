@@ -131,8 +131,7 @@
     },
     "README.md": {
       "get_skill": "until SC-9a and SC-9b: the tool is get_skills",
-      "antigravity/knowledge": "until SC-18a-1c: items live in the new store",
-      "slm-gate": "permanent: links to the sibling project (the related-project note and Peripherals & Sibling Apps), not toolbox setup"
+      "antigravity/knowledge": "until SC-18a-1c: items live in the new store"
     },
     "docs/agent-setup.md": {
       "get_skill": "until SC-9a and SC-9b: the tool is get_skills",
