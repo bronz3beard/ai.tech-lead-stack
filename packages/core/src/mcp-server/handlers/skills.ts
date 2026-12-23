@@ -21,6 +21,8 @@ export type SurfaceEntry = {
   cost: string;
   costTokens: number;
   modes: string[];
+  /** The install group (`developer`, `design`, `pm`, `hr`). */
+  pack: string;
   description?: string;
   workflowPath?: string;
   ideEligible?: boolean;

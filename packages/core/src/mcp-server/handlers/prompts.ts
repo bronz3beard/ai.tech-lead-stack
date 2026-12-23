@@ -1,4 +1,5 @@
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
+import { readInstalledPacks } from '../../lib/install-record.js';
 import { SkillHandlers } from './skills.js';
 
 /**
@@ -40,9 +41,20 @@ export class PromptHandlers {
     private evaluateHooks: EvaluateHooks
   ) {}
 
+  /**
+   * The commands of the packs installed on this computer. With no install
+   * record (a clone where `init` never ran) that is the Developer pack;
+   * `get_skills` still loads any skill by name.
+   */
   private async eligible() {
-    const index = await this.skillHandlers.loadSurfaceIndex();
-    return (index ?? []).filter((e) => e.ideEligible);
+    const [index, packs] = await Promise.all([
+      this.skillHandlers.loadSurfaceIndex(),
+      readInstalledPacks(),
+    ]);
+    const installed: string[] = packs;
+    return (index ?? []).filter(
+      (e) => e.ideEligible && installed.includes(e.pack)
+    );
   }
 
   async listPrompts() {

@@ -5,6 +5,7 @@ import { ErrorCode } from '@modelcontextprotocol/sdk/types.js';
 import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
+import { readInstalledPacks } from '../../lib/install-record';
 import type { KiService } from '../../lib/ki/ki-service';
 import type { FileSystemService } from '../../lib/skills/fs-service';
 import { renderLauncher } from '../../lib/skills/launcher-stub';
@@ -20,12 +21,21 @@ const SURFACES = {
       skill: 'planning-expert',
       description: 'Implementation & Bug Planning',
       workflowPath: '.agents/workflows/plan.md',
+      pack: 'developer',
       ideEligible: true,
     },
     {
       name: 'dev-team-local',
       fetchName: 'dev-team-local',
       skill: 'dev-team-local',
+      pack: 'developer',
+      ideEligible: true,
+    },
+    {
+      name: 'pm-story-augmenter',
+      fetchName: 'pm-story-augmenter',
+      skill: 'pm-story-augmenter',
+      pack: 'pm',
       ideEligible: true,
     },
     {
@@ -104,6 +114,19 @@ describe('PromptHandlers (skills as MCP prompts)', () => {
       ],
     });
     expect(listed[1].description).toBe('Run the dev-team-local skill');
+  });
+
+  it('offers only the commands of the installed packs', async () => {
+    const names = async () =>
+      (await prompts.listPrompts()).prompts.map((p) => p.name);
+    // Developer only (no install record, or one with no other pack).
+    expect(await names()).not.toContain('pm-story-augmenter');
+    await expect(
+      prompts.getPrompt({ name: 'pm-story-augmenter' })
+    ).rejects.toMatchObject({ code: ErrorCode.InvalidParams });
+
+    jest.mocked(readInstalledPacks).mockResolvedValueOnce(['developer', 'pm']);
+    expect(await names()).toContain('pm-story-augmenter');
   });
 
   it('records the load as a prompt the user picked, with the editor as the agent', async () => {

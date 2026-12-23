@@ -10,7 +10,12 @@ import type { Telemetry } from '../../mcp-server/telemetry';
 import { recordUsage, setUsageEditor, usageWritesSettled } from '../usage-log';
 
 // Jest's process.env is its own copy: os.homedir() would read the real HOME.
-jest.mock('os', () => ({ ...jest.requireActual('os'), homedir: jest.fn() }));
+// Until a test sets it, the temp folder: install-record builds a path from it
+// when it loads.
+jest.mock('os', () => {
+  const actual = jest.requireActual('os');
+  return { ...actual, homedir: jest.fn(() => actual.tmpdir()) };
+});
 jest.mock('fs/promises', () => {
   const actual = jest.requireActual('fs/promises');
   return { ...actual, rename: jest.fn(actual.rename) };
