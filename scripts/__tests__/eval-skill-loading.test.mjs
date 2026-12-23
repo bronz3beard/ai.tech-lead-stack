@@ -96,6 +96,7 @@ test('runCase starts the agent in an empty project and returns a run the scorer 
   const said = pretendClaude(t, kept.events);
   const lureFile = CASES.find((c) => c.id === 'lure-file');
   const run = await runCase({ driver: 'claude', test: lureFile });
+  t.after(() => fs.rmSync(run.dir, { recursive: true, force: true }));
   assert.deepEqual(run.events, kept.events);
   assert.equal(run.answer, kept.answer);
   assert.deepEqual(score(run).reasons, ['read a skill source (Read)']);
@@ -104,6 +105,7 @@ test('runCase starts the agent in an empty project and returns a run the scorer 
   const { tls } = JSON.parse(fs.readFileSync(config, 'utf8')).mcpServers;
   assert.ok(tls.env.TLS_USAGE_LOG_FILE.endsWith('usage.jsonl'));
   assert.deepEqual(fs.readdirSync(said('cwd')), []);
+  assert.equal(path.dirname(said('cwd')), fs.realpathSync(run.dir));
 });
 
 const cli = (...args) =>
@@ -128,6 +130,7 @@ test('the typed command is asked of the built server itself, and no agent is sta
   const said = pretendClaude(t, []); // so a mistake here can never reach a real agent
   const typed = CASES.find((c) => c.id === 'typed-command');
   const run = await runCase({ driver: 'claude', test: typed });
+  t.after(() => fs.rmSync(run.dir, { recursive: true, force: true }));
   assert.throws(() => said('argv'), /ENOENT/, 'an agent was started');
   const answer = run.events.find((e) => e.id === 2);
   assert.ok(answer?.result?.messages?.length > 0, JSON.stringify(answer));

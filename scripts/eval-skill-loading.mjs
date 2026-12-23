@@ -196,6 +196,7 @@ const typedCommand = (env) =>
 /**
  * Sends one case to one agent in a new empty project; returns the run for
  * `score`. Without `ownServer` the usage lines are the user's log's, from now on.
+ * `dir` is the run's temp folder, which the caller removes.
  */
 export async function runCase({ driver, test, model }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-eval-'));
@@ -230,7 +231,7 @@ export async function runCase({ driver, test, model }) {
   const said = events.map((e) => e.result ?? e.item?.text ?? e.text);
   const answer = said.findLast((t) => typeof t === 'string') ?? out;
   const via = typed ? 'an MCP client' : driver;
-  return { driver, case: test.id, test, events, usage, answer, via };
+  return { driver, case: test.id, test, events, usage, answer, via, dir };
 }
 
 /** Scores the kept runs (no model), or runs every case with the agents named. */
@@ -262,6 +263,7 @@ async function main(args) {
   );
   for (const [n, run] of runs.entries()) {
     const { pass, reasons, hook } = score(run);
+    if (run.dir) fs.rmSync(run.dir, { recursive: true, force: true });
     if (pass !== (run.expect?.pass ?? true)) wrong += 1;
     const who = run.name ?? `${run.driver} (through ${run.via})`;
     const result = pass ? 'pass' : 'fail';
@@ -274,7 +276,7 @@ async function main(args) {
     const file = path.join(save, `${run.driver}-${run.case}-${n}.json`);
     fs.writeFileSync(
       file,
-      JSON.stringify({ ...run, test: undefined }, null, 2)
+      JSON.stringify({ ...run, test: undefined, dir: undefined }, null, 2)
     );
   }
   return wrong > 0 ? 1 : 0;
