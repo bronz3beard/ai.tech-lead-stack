@@ -133,7 +133,7 @@ export async function copyOldKnowledgeItems({
   await removeStaleTemps(store);
   for (const root of roots) {
     const rootReal = await fs.realpath(root).catch(missing);
-    if (!rootReal || rootReal === storeReal) continue; // missing, or the adapter's link
+    if (!rootReal || rootReal === storeReal) continue; // missing, or a link to the store
     for (const entry of await fs.readdir(root, { withFileTypes: true })) {
       // Plain files (knowledge.lock), links and non-slug names stay behind.
       if (!entry.isDirectory() || !isKiSlug(entry.name)) continue;

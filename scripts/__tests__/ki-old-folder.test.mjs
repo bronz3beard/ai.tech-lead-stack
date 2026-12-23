@@ -1,9 +1,10 @@
 // Knowledge items live in one store, KI_HOME (default ~/.knowledge-items).
 // Antigravity's own folders (~/.gemini/antigravity*/knowledge) may be named in
-// code only by the copy's list of old roots and by the Antigravity adapter, so
-// nothing else reads or writes items there. The test fails for a hit that
-// guard-allowlists.json does not list, and for a listed entry that no longer
-// hits.
+// code only by the copy's list of old roots (read only) and by doctor, which
+// reads those editors' MCP settings, so nothing else reads or writes items
+// there. There is no adapter that links them (owner decision 2026-12-22).
+// The test fails for a hit that guard-allowlists.json does not list, and for
+// a listed entry that no longer hits.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -29,7 +30,7 @@ test("a path into Antigravity's knowledge folder is caught however it is written
     assert.ok(termsIn(sample, TERMS).length > 0, `not caught: ${sample}`);
 });
 
-test("only the copy and the adapter name Antigravity's knowledge folders", () => {
+test("only the copy and doctor name Antigravity's folders", () => {
   const files = repoFiles([
     'packages/core/src',
     'packages/core/scripts',
