@@ -297,8 +297,8 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
     });
   });
 
-  describe('get_skill and plan_pipeline', () => {
-    it('appends graph footer to get_skill', async () => {
+  describe('get_skills and plan_pipeline', () => {
+    it('appends graph footer to get_skills', async () => {
       const mockFsService = new FileSystemService(
         'root'
       ) as jest.Mocked<FileSystemService>;
@@ -342,7 +342,7 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
         mockAlignmentService,
         mockKiService
       );
-      const res = await handlers.handleGetSkill('get_test_skill', {
+      const res = await handlers.handleGetSkill('get_skills', {
         skillName: 'test-skill',
       });
 
@@ -385,7 +385,7 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
         mockAlignmentService,
         mockKiService
       );
-      const res = await handlers.handleGetSkill('get_test_skill', {
+      const res = await handlers.handleGetSkill('get_skills', {
         skillName: 'test-skill',
       });
 
@@ -602,7 +602,7 @@ describe('Handlers.evaluateHooks', () => {
       mockKiService
     );
 
-    const result = await handlers.evaluateHooks('get_skill', {
+    const result = await handlers.evaluateHooks('get_skills', {
       skillName: 'deploy-skill',
       actorType: 'AGENT',
     });
@@ -633,7 +633,7 @@ describe('Handlers.evaluateHooks', () => {
       mockKiService
     );
 
-    const result = await handlers.evaluateHooks('get_skill', {
+    const result = await handlers.evaluateHooks('get_skills', {
       skillName: 'deploy-skill',
       actorType: 'USER',
     });

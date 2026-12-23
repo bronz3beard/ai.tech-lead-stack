@@ -30,7 +30,7 @@ describe('MCP Server - skills-readonly', () => {
     fakeClientRepo.cleanup();
   });
 
-  it('verifies list_skills, get_skills, and get_skill are strictly read-only and read from repoRoot', async () => {
+  it('verifies list_skills and get_skills are strictly read-only and read from repoRoot', async () => {
     const fsService = new FileSystemService(repoRoot, fakeClientRepo.root);
     const telemetry = new Telemetry();
     jest
@@ -74,8 +74,8 @@ describe('MCP Server - skills-readonly', () => {
     expect(getSkillsText).not.toContain('DECOY ASK SKILL IN CLIENT ROOT');
     expect(getSkillsText).toContain('Codebase Consultant');
 
-    // 3. Invoke get_skill with a valid skill ('ask')
-    const getSkillRes = await handlers.handleGetSkill('get_skill', {
+    // 3. Invoke get_skills with a valid skill ('ask')
+    const getSkillRes = await handlers.handleGetSkill('get_skills', {
       skillName: 'ask',
     });
     expect(getSkillRes.isError).toBe(false);
@@ -84,7 +84,7 @@ describe('MCP Server - skills-readonly', () => {
     expect(getSkillText).toContain('modes: [read-only, mcp]');
 
     // 4. Cover an unknown skill ID (errors, still zero writes)
-    const unknownRes = await handlers.handleGetSkill('get_skill', {
+    const unknownRes = await handlers.handleGetSkill('get_skills', {
       skillName: 'nonexistent-unknown-skill-xyz',
     });
     expect(unknownRes.isError).toBe(true);

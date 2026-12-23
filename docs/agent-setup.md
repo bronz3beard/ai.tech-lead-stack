@@ -208,7 +208,7 @@ App names for --ide: `claude-code`, `claude-desktop`, `cursor`, `continue`, `gem
 Settings: `TECH_LEAD_STACK_URL`, `TECH_LEAD_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`, `OPENAI_API_KEY`,
 `LOCAL_MODEL_ENDPOINT`, `LOCAL_MODEL_NAME`, `LOCAL_MODEL_CLASS`, `DOWNSTREAM_MCP`, `TLS_SERVE`,
 `NEXT_PUBLIC_CHAT_HTML_PREVIEW`, `TLS_HANDOVER_STORE`, `TLS_USAGE_LOG`, `TLS_USAGE_LOG_PROJECT`, `TLS_USAGE_LOG_FILE`.
-Toolbox tools: `list_skills`, `get_skills`, `get_skill`, `verify_mission_alignment`, `list_knowledge_items`,
+Toolbox tools: `list_skills`, `get_skills`, `verify_mission_alignment`, `list_knowledge_items`,
 `read_knowledge_item`, `create_knowledge_item`, `approve_knowledge_item`, `plan_pipeline`, `record_inquiry_outcome`,
 `reflexion_loop`,
 `reflexion_loop_sub_max`, `reflexion_loop_sub_pro`, `reflexion_resume`, `reflexion_status`, `repo_map`, `discover_stack`,

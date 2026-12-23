@@ -130,7 +130,6 @@
       "antigravity/knowledge": "until SC-18a-1c: items live in the new store"
     },
     "docs/agent-setup.md": {
-      "get_skill": "until SC-9b: the ALLOWED list names every registered tool",
       "reflexion_loop_sub": "until SC-10a: one loop tool"
     },
     "docs/editors/claude-code.md": {

@@ -25,7 +25,7 @@ export type PromptRequest = {
   projectRoot?: string;
 };
 
-/** The guards (.ai/hooks) a get_skill call goes through: HookHandlers.evaluateHooks. */
+/** The guards (.ai/hooks) a get_skills call goes through: HookHandlers.evaluateHooks. */
 type EvaluateHooks = (
   toolName: string,
   args: Record<string, unknown>
@@ -63,10 +63,10 @@ export class PromptHandlers {
       );
     }
 
-    // The same guards as get_skill. The actor is USER because the user picked
+    // The same guards as get_skills. The actor is USER because the user picked
     // the prompt (the server knows it; no argument says so), so guards against
     // agents pass, and the spec and review gates still apply.
-    const hook = await this.evaluateHooks('get_skill', {
+    const hook = await this.evaluateHooks('get_skills', {
       skillName: entry.fetchName,
       actorType: 'USER',
     });
@@ -88,7 +88,7 @@ export class PromptHandlers {
     }
 
     const loaded = await this.skillHandlers.handleGetSkill(
-      'get_skill',
+      'get_skills',
       { skillName: entry.fetchName, agent: request.client },
       { mcpMethod: 'prompts/get', projectRoot: request.projectRoot }
     );
@@ -101,8 +101,8 @@ export class PromptHandlers {
       `The user started this with the ${entry.name} command. Phase 0 (skill`,
       `acquisition) is already done: the server loaded the "${entry.fetchName}"`,
       'skill below and recorded the run when the user picked the command. Do',
-      `not call get_skills or get_skill for "${entry.fetchName}". Other skills`,
-      'a step names are loaded as usual.',
+      `not call get_skills for "${entry.fetchName}". Other skills a step names`,
+      'are loaded as usual.',
       '',
       `## Skill: ${entry.fetchName}`,
       '',

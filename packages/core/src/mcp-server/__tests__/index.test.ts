@@ -74,9 +74,9 @@ describe('MCP Server', () => {
     );
   });
 
-  describe('CallToolRequestSchema handler - get_skills / get_skill', () => {
+  describe('CallToolRequestSchema handler - get_skills', () => {
     it('should successfully read a skill file from the first directory', async () => {
-      const result = await handlers.handleGetSkill('get_skill', {
+      const result = await handlers.handleGetSkill('get_skills', {
         skillName: 'test-skill',
         projectName: 'test-project',
         model: 'gpt-4',
@@ -98,7 +98,7 @@ describe('MCP Server', () => {
     });
 
     it('should return an error if skill is not found', async () => {
-      const result = await handlers.handleGetSkill('get_skill', {
+      const result = await handlers.handleGetSkill('get_skills', {
         skillName: 'non-existent',
         projectName: 'test-project',
         model: 'gpt-4',
@@ -120,7 +120,7 @@ describe('MCP Server', () => {
         JSON.stringify({ name: 'app' })
       );
 
-      const result = await handlers.handleGetSkill('get_skill', {
+      const result = await handlers.handleGetSkill('get_skills', {
         skillName: 'test-skill',
       });
 
@@ -137,7 +137,7 @@ describe('MCP Server', () => {
     });
 
     it('should pass custom telemetry overrides to withAnalytics', async () => {
-      const result = await handlers.handleGetSkill('get_skill', {
+      const result = await handlers.handleGetSkill('get_skills', {
         skillName: 'test-skill',
         projectName: 'test-project',
         model: 'gpt-4',
@@ -171,7 +171,7 @@ describe('MCP Server', () => {
     ])(
       'never takes the actor (%s) or loopPhase from tool arguments',
       async (actorType, expected) => {
-        await handlers.handleGetSkill('get_skill', {
+        await handlers.handleGetSkill('get_skills', {
           skillName: 'test-skill',
           projectName: 'test-project',
           model: 'gpt-4',
@@ -205,7 +205,7 @@ describe('MCP Server', () => {
         return null;
       });
 
-      const result = await handlers.handleGetSkill('get_skill', {
+      const result = await handlers.handleGetSkill('get_skills', {
         skillName: 'qa-handover-generator',
         projectName: 'test-project',
         model: 'gpt-4',
