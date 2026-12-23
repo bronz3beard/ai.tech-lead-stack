@@ -11,6 +11,11 @@ import readline from 'node:readline/promises';
 import { Writable } from 'node:stream';
 
 import { readManifest, writeManifest } from '../install/copies.mjs';
+import {
+  adapterFor,
+  hookEditorFacts,
+  hooksOnlyNames,
+} from '../install/editors/index.mjs';
 import { waitForLock } from '../install/lock.mjs';
 import { repoRoot } from '../mcp-server/config.js';
 import { readEditors } from './editor-config.js';
@@ -20,8 +25,10 @@ import { planSurfaces, projectDirOf } from './init-surfaces.js';
 import {
   type EditorChange,
   describeChange,
+  describeHooks,
   editorNames,
   planEditors,
+  planHooks,
   toolboxServer,
 } from './init-plan.js';
 import {
@@ -254,13 +261,12 @@ export async function runInit({
   }
 
   const editors = readEditors();
+  const names = editorNames(editors, hooksOnlyNames);
   if (options.editors !== 'auto') {
-    const unknown = options.editors.filter(
-      (e) => !editorNames(editors).includes(e)
-    );
+    const unknown = options.editors.filter((e) => !names.includes(e));
     if (unknown.length > 0) {
       console.error(
-        `Unknown editor "${unknown.join('", "')}". Choose from: ${editorNames(editors).join(', ')}`
+        `Unknown editor "${unknown.join('", "')}". Choose from: ${names.join(', ')}`
       );
       return 2;
     }
@@ -290,6 +296,8 @@ export async function runInit({
   const settingsState = settingsFileState();
   const needsSettingsFile = settingsState === 'missing';
   const toApply = changes.filter((c) => c.action !== 'keep');
+  const hooks = planHooks(hookEditorFacts(), options.editors);
+  const hooksToApply = hooks.filter((h) => h.adapter && !h.present);
   const manifest = readManifest();
   const { steps, notes } = planSurfaces({
     changes,
@@ -300,12 +308,13 @@ export async function runInit({
   });
 
   console.log(`Tech-Lead Stack setup (v${version})\n`);
-  if (changes.length === 0) {
+  if (changes.length + hooks.length === 0) {
     console.log(
       'No supported editor found. Install one (Claude Code, Cursor, Continue, Gemini, Cline or Claude Desktop), then run this again.'
     );
   }
   for (const change of changes) console.log(`  • ${describeChange(change)}`);
+  for (const hook of hooks) console.log(`  • ${describeHooks(hook)}`);
   for (const step of steps) console.log(`  • ${step.describe}`);
   if (needsSettingsFile)
     console.log(
@@ -337,7 +346,8 @@ export async function runInit({
   try {
     if (
       prompt &&
-      (toApply.length > 0 || steps.length > 0 || needsSettingsFile)
+      (toApply.length + hooksToApply.length + steps.length > 0 ||
+        needsSettingsFile)
     ) {
       const answer = await prompt.ask('\nMake these changes? [Y/n]');
       if (/^n/i.test(answer)) {
@@ -354,6 +364,15 @@ export async function runInit({
       } catch (err) {
         failed += 1;
         console.log(`  ✗ ${change.target.label}: ${(err as Error).message}`);
+      }
+    }
+    for (const hook of hooksToApply) {
+      try {
+        adapterFor(hook.editor).install();
+        console.log(`  ✓ ${hook.label}: read guard`);
+      } catch (err) {
+        failed += 1;
+        console.log(`  ✗ ${hook.label}: ${(err as Error).message}`);
       }
     }
     // The same lock as the refresh the MCP server runs at start, so this run
