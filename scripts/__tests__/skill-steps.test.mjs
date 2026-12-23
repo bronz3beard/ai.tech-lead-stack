@@ -194,3 +194,19 @@ test('code-review only reports', () => {
   );
   assert.ok(!automator.includes('no PR of its own'), 'the override is left');
 });
+
+// D-12: a friction report goes to the user's repo, or stays a local file.
+test("dev-team-orchestrator files friction reports on the user's repo", () => {
+  const skill = fs
+    .readFileSync(
+      path.join(root, '.ai/skills/dev-team-orchestrator.md'),
+      'utf8'
+    )
+    .replace(/\s+/g, ' ');
+  for (const rule of [
+    "`TLS_REPO` in the project's `.env`, then `TLS_REPO` in the user's settings, then `git remote get-url origin`.",
+    '`gh issue create --repo <owner/name> --label friction',
+    'With no repo found, or no `gh`, the file is the report',
+  ])
+    assert.ok(skill.includes(rule), `dev-team-orchestrator lacks "${rule}"`);
+});

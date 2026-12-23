@@ -20,9 +20,6 @@
     ".ai/control-ladder.json": {
       "bronz3beard": "permanent: frozen record, rule C6; retiring and re-proposing a rung is the owner's decision"
     },
-    ".ai/skills/dev-team-orchestrator.md": {
-      "bronz3beard": "until SC-7a-1: friction reports go to the user's repo"
-    },
     ".ai/skills/handover-prepare.md": {
       "bronz3beard": "until SC-7a-2: no links into the maintainer's repo"
     },

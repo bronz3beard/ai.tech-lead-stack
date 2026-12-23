@@ -323,8 +323,12 @@ question_1: ''
 
 **Action:** Write `.dev-team/friction/<date>-<slug>.md` using the Friction
 Defect template (observed vs expected, skill involved, reproduction, rework
-count, proposed prevention class). Append a ready-to-run command to the inbox:
-`gh issue create --repo bronz3beard/ai.tech-lead-stack --label friction --title "..." --body-file ...`
+count, proposed prevention class). Then find the user's repo, in this order:
+`TLS_REPO` in the project's `.env`, then `TLS_REPO` in the user's settings, then
+`git remote get-url origin`. Append a ready-to-run command to the inbox:
+`gh issue create --repo <owner/name> --label friction --title "..." --body-file ...`
+Never file on the toolbox's own repo. With no repo found, or no `gh`, the file
+is the report: say so, and suggest setting `TLS_REPO=owner/name`.
 
 **Execution:** DEFAULT is draft only. In IDE/MCP mode, the agent MAY execute
 `gh issue create` iff the env var `DEV_TEAM_AUTOFILE_ISSUES=1`.

@@ -148,6 +148,16 @@ keys.
   [Handovers and resuming work](handovers.md); why and when to use it:
   [questions and answers](handovers-faq.md).
 
+## Your repository
+
+- `TLS_REPO`: (Optional) The GitHub repository that skills file issues on, such
+  as the dev team's friction reports, written `owner/name` (or `host/owner/name`
+  for a host other than github.com). The toolbox looks in this order: `TLS_REPO`
+  in the project's own `.env`, then `TLS_REPO` in your settings
+  (`~/.tech-lead-stack/.env`, or your clone's `.env`), then the project's git
+  `origin` remote. With none of them, the agent asks you. It never uses the
+  toolbox's own repository.
+
 ## Web App Settings
 
 - `NEXT_PUBLIC_CHAT_HTML_PREVIEW`: (Optional, off unless set to `"true"`) Adds a
