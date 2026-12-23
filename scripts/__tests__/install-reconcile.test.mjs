@@ -90,6 +90,26 @@ describe('planReconcile + applyReconcile', () => {
     assert.ok(!(prompt('b') in record.files));
   });
 
+  test('a folder left empty by a removal goes too; one with another file stays', async () => {
+    await run({ mode: 'install' });
+    fs.rmSync(workflow('a'));
+    fs.rmSync(workflow('b'));
+    await run();
+    assert.ok(
+      !fs.existsSync(path.dirname(prompt('a'))),
+      'an empty folder was left after the removal'
+    );
+
+    fs.writeFileSync(workflow('a'), 'a v1');
+    await run({ mode: 'install' });
+    fs.writeFileSync(prompt('mine'), 'my own prompt');
+    fs.rmSync(workflow('a'));
+    await run();
+    assert.deepEqual(fs.readdirSync(path.dirname(prompt('a'))), [
+      'mine.prompt',
+    ]);
+  });
+
   test('keeps a removed skill the user edited, and stops managing it', async () => {
     await run({ mode: 'install' });
     fs.writeFileSync(prompt('b'), 'my notes');

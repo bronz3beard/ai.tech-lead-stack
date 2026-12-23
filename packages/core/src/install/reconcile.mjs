@@ -265,8 +265,12 @@ export async function applyReconcile({
       } else if (op === 'conflict' || op === 'keep') {
         summary.kept.push({ to, reason: action.reason ?? 'changed by you' });
       } else if (op === 'remove') {
-        if (await removeIf(action)) summary.removed.push(to);
-        else summary.kept.push({ to, reason: 'changed while removing' });
+        if (await removeIf(action)) {
+          summary.removed.push(to);
+          // The file's own folder, when that left it empty (rmdir refuses a
+          // folder that still holds anything).
+          await fs.rmdir(path.dirname(to)).catch(() => {});
+        } else summary.kept.push({ to, reason: 'changed while removing' });
         disown(surfaceId, to);
       } else if (op === 'forget' || op === 'release') {
         if (op === 'release') summary.kept.push({ to, reason: action.reason });
