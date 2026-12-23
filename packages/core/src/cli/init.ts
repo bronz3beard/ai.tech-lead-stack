@@ -210,6 +210,12 @@ export async function runInit({
   args: string[];
   version: string;
 }): Promise<number> {
+  if (args.some((a) => a === '--gateway' || a.startsWith('--gateway='))) {
+    console.error(
+      '`--gateway` was replaced by `--behind-gateway` (see docs/mcp-proxy-setup.md).'
+    );
+    return 2;
+  }
   const options = parseArgs(args);
   if (process.platform === 'win32') {
     console.error(
