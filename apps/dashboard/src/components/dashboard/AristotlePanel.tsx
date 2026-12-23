@@ -8,7 +8,6 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import type { AristotleMetricsReport } from '@/lib/aristotle/metrics-loader';
-import Link from 'next/link';
 
 /** A rate with nothing behind it yet is shown as a dash, never as 0%. */
 function percent(value: number | null): string {
@@ -96,10 +95,7 @@ export function AristotlePanel({ report }: { report: AristotleMetricsReport }) {
           by the filters above. Verdicts are what users said about their own
           session: a measure of satisfaction, not of what they learned. The
           Aristotle page has no project, so its model calls and spend are
-          counted only under Events outside your projects.{' '}
-          <Link href="/skills/aristotle" className="text-indigo-400 underline">
-            Open Aristotle
-          </Link>
+          counted only under Events outside your projects.
         </p>
       </CardHeader>
       <CardContent className="space-y-4">

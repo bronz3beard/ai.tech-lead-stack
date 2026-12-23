@@ -1,5 +1,4 @@
 import {
-  ArrowRight,
   BookOpen,
   CheckCircle2,
   Hammer,
@@ -10,7 +9,6 @@ import {
   Target,
   Zap,
 } from 'lucide-react';
-import Link from 'next/link';
 
 export default function OnboardingPage() {
   return (
@@ -184,15 +182,6 @@ export default function OnboardingPage() {
                       </li>
                     ))}
                   </ul>
-                  <div className="pt-2">
-                    <Link
-                      href="/feature-development/discovery"
-                      className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-400 hover:text-emerald-300 transition-colors"
-                    >
-                      Start a Discovery Session
-                      <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-                    </Link>
-                  </div>
                 </div>
               </div>
             </div>
@@ -227,15 +216,6 @@ export default function OnboardingPage() {
                       </li>
                     ))}
                   </ul>
-                  <div className="pt-2">
-                    <Link
-                      href="/feature-development/in-progress"
-                      className="inline-flex items-center gap-2 text-sm font-semibold text-amber-400 hover:text-amber-300 transition-colors"
-                    >
-                      View Active Features
-                      <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-                    </Link>
-                  </div>
                 </div>
               </div>
             </div>
@@ -423,39 +403,6 @@ export default function OnboardingPage() {
               </p>
             </div>
           </div>
-        </section>
-
-        {/* Section 5: Next Steps */}
-        <section className="text-center space-y-8">
-          <h2 className="text-3xl font-bold text-white">
-            Ready to dive deeper?
-          </h2>
-          <p className="text-xl text-slate-400">
-            Explore our comprehensive directory of specialized skills tailored
-            for Product Managers, Designers, and Engineers.
-          </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Link
-              href="/skills/roles"
-              className="inline-flex items-center gap-2 px-8 py-4 bg-slate-800 hover:bg-slate-700 text-white rounded-xl font-bold text-lg transition-all group"
-            >
-              <BookOpen className="w-5 h-5" />
-              Explore Skills by Role
-              <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-            </Link>
-            <Link
-              href="/feature-development/discovery"
-              className="inline-flex items-center gap-2 px-8 py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-lg transition-all group"
-            >
-              <Search className="w-5 h-5" />
-              Start Feature Discovery
-              <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-            </Link>
-          </div>
-          <p className="text-sm text-slate-500 pt-4">
-            Find out exactly which skills can help you excel in your specific
-            role.
-          </p>
         </section>
       </div>
 

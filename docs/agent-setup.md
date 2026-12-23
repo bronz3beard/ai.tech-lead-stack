@@ -131,8 +131,9 @@ asks nothing. Commands like /tls:pm-progress-translator and /tls:hr-jd-drafter a
 each command reads "<category> · <summary>", for example "Planning · A full, step-by-step implementation plan".
 Thinking a problem through: /tls:aristotle asks me questions so I work the answer out myself, and gives the direct
 answer as soon as I say "just tell me". It never changes code. The web app has the same skill as its own page,
-/skills/aristotle, which also keeps my past sessions. At the end of a session in an editor it may ask me how it went
-and record my answer with the record_inquiry_outcome tool: that stores counts for the dashboard, never what I wrote.
+/skills/aristotle, which also keeps my past sessions (it is a lab page, see "Web app" below). At the end of a session in
+an editor it may ask me how it went and record my answer with the record_inquiry_outcome tool: that stores counts for
+the dashboard, never what I wrote.
 The dev team: you act as the tech lead. You hand it a goal and the standards it must meet; a team of AI roles sizes
 itself to the job, plans, builds and reviews in stages, and stops to ask you only at set checkpoints. You review and
 merge; it never pushes code. Pick the one for your tier: /tls:dev-team-sub-pro, /tls:dev-team-sub-max, /tls:dev-team,
@@ -155,9 +156,11 @@ than that; for example /tls:aristotle needs mid, /tls:ask works on small. None o
 switch my app to the local model: I pick the model inside the app, and the web app doesn't use them at all. The model
 must be downloaded and its server running first. Never download a model for me (they are many gigabytes): tell me the
 command, ollama pull <name>, and wait. Doctor shows "Offline tier (local): ready" once the first two lines are set.
-Web app: runs on your own computer or wherever you choose to host it. Pages: /chat (ask questions; read-only, returns
-a plan and a prompt to paste into your app), /dashboard (usage metrics), /reflexion, /settings (API keys and which
-model does which job), /skills/aristotle (think a problem through with questions), /onboarding, /design-review.
+Web app: runs on your own computer or wherever you choose to host it. Pages: /dashboard (usage metrics), /settings (API
+keys and which model does which job), /onboarding. Lab pages answer 404 unless the web app runs with LAB=on in the .env
+at the top of its repository folder (restart it after); they are off on the public site: /chat (ask questions;
+read-only, returns a plan and a prompt to paste into your app), /reflexion, /skills/aristotle (think a problem through
+with questions), /design-review.
 Web chat preview (optional, off by default, NOT needed for setup): NEXT_PUBLIC_CHAT_HTML_PREVIEW="true" adds a Preview
 button to web-page code in /chat, such as the charts /tls:show-it makes, so I can see the page instead of only its code.
 The page is shown in a locked box: it can't run programs, reach the internet, or see the rest of the web app. Bring it

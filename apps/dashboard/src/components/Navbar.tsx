@@ -2,19 +2,13 @@
 
 import { cn } from '@/lib/utils';
 import {
-  BookOpen,
   Globe,
-  Hammer,
   LayoutDashboard,
-  Lightbulb,
   LogIn,
   LogOut,
   Menu,
-  MessageSquare,
-  RefreshCw,
   Settings,
   Sparkles,
-  Users,
   X,
 } from 'lucide-react';
 import { signOut, useSession } from 'next-auth/react';
@@ -57,24 +51,6 @@ const navigationGroups: NavGroup[] = [
     title: 'Workspace',
     items: [
       { name: 'User Dashboard', href: '/dashboard', icon: LayoutDashboard, protected: true, description: 'Your personal workspace and metrics.' },
-      { name: 'Agent Chat', href: '/chat', icon: MessageSquare, protected: true, description: 'Interact with AI agents directly.' },
-    ],
-  },
-  {
-    title: 'Development',
-    items: [
-      { name: 'Feature Discovery', href: '/feature-development/discovery', icon: Sparkles, protected: true, description: 'Discover new features.' },
-      { name: 'In-Progress Features', href: '/feature-development/in-progress', icon: LayoutDashboard, protected: true, description: 'Track ongoing development.' },
-      { name: 'Reflexion Loop ✨', href: '/reflexion', icon: RefreshCw, protected: true, description: 'Review and improve processes.' },
-    ],
-  },
-  {
-    title: 'Skills',
-    items: [
-      { name: 'Interlink Skills', href: '/skills/roles', icon: BookOpen, description: 'Explore available interlink skills.' },
-      { name: 'Forge Skill', href: '/skills/new', icon: Hammer, protected: true, description: 'Create and forge new skills.' },
-      { name: 'Solutioning', href: '/skills/solutioning', icon: Users, description: 'Facilitate a live, multi-role solutioning session.' },
-      { name: 'Aristotle', href: '/skills/aristotle', icon: Lightbulb, protected: true, description: 'Think a problem through with questions before code.' },
     ],
   },
 ];
