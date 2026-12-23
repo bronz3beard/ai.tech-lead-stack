@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: pm-progress-translator). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: pm-progress-translator
+summary: Client update from technical work
 description:
   Translate complex technical achievements into clear client updates. Bridges
   the gap between dev velocity and stakeholder value.

@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: hr-ad-distributor). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: hr-ad-distributor
+summary: Posts the job ad to LinkedIn and Ashby
 description:
   Publish and manage job advertisements across external platforms and the
   internal ATS. Focuses on cross-channel listing parity and verified live

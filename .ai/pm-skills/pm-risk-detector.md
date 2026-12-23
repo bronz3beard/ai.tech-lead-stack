@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: pm-risk-detector). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: pm-risk-detector
+summary: Finds technical risks to a deadline
 description:
   Identify technical risks and bottlenecks that could impact upcoming deadlines.
   Focuses on "Architectural Drift" and "God Object" detection.

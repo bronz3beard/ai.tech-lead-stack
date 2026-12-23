@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: pm-action-item-mapper). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: pm-action-item-mapper
+summary: Turns meeting notes into technical tasks
 description:
   Translate meeting notes into actionable technical tasks linked to code.
   Ensures full traceability from product intent to technical footprint.

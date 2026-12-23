@@ -11,6 +11,7 @@ import {
   type SkillFrontmatter,
 } from '../src/lib/skills/frontmatter-schema';
 import { renderLauncher } from '../src/lib/skills/launcher-stub';
+import { menuLineProblems } from '../src/lib/skills/menu-line';
 import { missingPublicFields } from '../src/lib/skills/required-fields';
 import { stripGuard, withGuard } from '../src/lib/skills/skill-guard';
 
@@ -520,6 +521,8 @@ type SurfaceEntry = {
   surface: string;
   modes: string[];
   kind: string;
+  /** The one line the `/` menu shows (frontmatter `summary`); null when not set. */
+  summary: string | null;
   mcpCallable: boolean;
   ideEligible: boolean;
 };
@@ -555,6 +558,7 @@ function readDomainSkills({ skills: dir, pack }: (typeof DOMAINS)[number]) {
         kind: String(data.kind ?? 'skill'),
         domain: String(data.domain ?? ''),
         cost: String(data.cost ?? '').trim(),
+        summary: data.summary ? String(data.summary).trim() : null,
         // Measured, not declared: the drift gate below compares the two so a
         // stale hand-authored estimate cannot silently mislead callers.
         costTokens: Math.ceil(
@@ -649,6 +653,7 @@ function buildAgentSurfaces(): { entries: SurfaceEntry[]; errors: string[] } {
         surface: meta.surface,
         modes: meta.modes,
         kind: meta.kind,
+        summary: meta.summary,
         mcpCallable: meta.modes.includes('mcp'),
         ideEligible: true,
       });
@@ -676,6 +681,7 @@ function buildAgentSurfaces(): { entries: SurfaceEntry[]; errors: string[] } {
         surface: skill.surface,
         modes: skill.modes,
         kind: skill.kind,
+        summary: skill.summary,
         mcpCallable,
         ideEligible: skill.surface === 'public' && mcpCallable,
       });
@@ -782,6 +788,15 @@ async function main() {
   if (surfaceErrors.length > 0) {
     console.error('Agent surface index is invalid:');
     for (const err of surfaceErrors) console.error(`  - ${err}`);
+    process.exit(1);
+  }
+  const menuProblems = surfaceEntries.flatMap((e) =>
+    menuLineProblems(e).map(
+      (problem) => `generate-skill-registry: ${e.fetchName}.md: ${problem}`
+    )
+  );
+  if (menuProblems.length > 0) {
+    for (const problem of menuProblems) console.error(problem);
     process.exit(1);
   }
   const newSurfacesJson =

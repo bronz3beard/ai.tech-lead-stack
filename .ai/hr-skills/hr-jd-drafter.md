@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: hr-jd-drafter). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: hr-jd-drafter
+summary: An inclusive job description
 description:
   Transform intake notes or a client-provided draft into a finalized,
   market-ready Job Description. Focuses on requirement fidelity and inclusive,

@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: hr-interview-auditor). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: hr-interview-auditor
+summary: Scores candidates against the role's scorecard
 description:
   Evaluate applicants against the requisition scorecard with evidence-backed
   ratings. Focuses on rubric coverage, evidence capture, and bias control.

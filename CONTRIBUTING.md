@@ -86,7 +86,8 @@ npm run format:check && npm run lint
   `design`, `pm` or `hr`; left out, it follows the skill's folder).
 - A skill's `summary:` is the one line the `/` menu shows after its category, at
   most 80 characters. Its `description:` is the long text for `list_skills` and
-  the docs.
+  the docs. Every skill the menu shows (public, or named by a launcher) needs a
+  summary; `npm run generate:registry` refuses one without.
 
 ## Releases
 

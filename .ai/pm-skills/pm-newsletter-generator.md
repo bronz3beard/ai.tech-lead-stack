@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: pm-newsletter-generator). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: pm-newsletter-generator
+summary: Product highlights from recent code
 description:
   Generate product-focused updates and highlights from recent code changes. Uses
   Conventional Commits to track feature narrative.

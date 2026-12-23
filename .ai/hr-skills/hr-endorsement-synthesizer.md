@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: hr-endorsement-synthesizer). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: hr-endorsement-synthesizer
+summary: A top 3 to 5 shortlist with evidence
 description:
   Synthesize resumes and raw interviewer notes into an evidence-traceable client
   shortlist of the top 3-5 applicants. Focuses on source fidelity, ranking
