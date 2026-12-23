@@ -137,6 +137,18 @@ describe('the knowledge-item tools write only to KI_HOME (W1, W2, W3)', () => {
     expect(meta('db-choice').projectName).toBe('demo-app');
   });
 
+  it('a client root with no package.json takes the nearest one above it', async () => {
+    const sub = path.join(client.root, 'docs');
+    fs.mkdirSync(sub);
+    handlers.setClientRoots(async () => [sub]);
+    await handlers.handleCreateKnowledgeItem({
+      slug: 'docs-note',
+      summary: 'In a subfolder',
+      artifacts: [{ name: 'n.md', content: 'x' }],
+    });
+    expect(meta('docs-note').projectName).toBe('demo-app');
+  });
+
   it('gives no project when the client root is the home folder', async () => {
     handlers.setClientRoots(async () => [fakeHome]);
     await handlers.handleCreateKnowledgeItem({

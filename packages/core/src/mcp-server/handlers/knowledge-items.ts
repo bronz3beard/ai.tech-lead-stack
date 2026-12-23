@@ -1,8 +1,7 @@
 import { CallToolResult } from '@modelcontextprotocol/sdk/types';
-import * as fs from 'fs/promises';
 import * as os from 'os';
-import * as path from 'path';
 import {
+  deriveProjectName,
   KiError,
   KiService,
   MAX_LIST_LIMIT,
@@ -52,23 +51,15 @@ export class KnowledgeHandlers {
   /**
    * The project an item is tagged with when the caller gives none: the one
    * folder the editor names (MCP roots), else the project above the folder the
-   * server runs in; its package.json name, else its folder name. No tag for
-   * the home folder itself, so a user name never lands in an item.
+   * server runs in, named by the package's `deriveProjectName` (the nearest
+   * package.json name, else the folder name). No tag for the home folder
+   * itself, so a user name never lands in an item.
    */
   private async defaultProjectName(): Promise<string | undefined> {
     const root =
       agentRepoRoot(await this.clientRoots()) ??
       (await this.fsService.findProjectRoot(process.cwd()));
-    if (!root || path.resolve(root) === path.resolve(os.homedir())) return;
-    try {
-      const pkg = JSON.parse(
-        await fs.readFile(path.join(root, 'package.json'), 'utf-8')
-      );
-      if (typeof pkg.name === 'string' && pkg.name) return pkg.name;
-    } catch {
-      // No readable package.json: the folder name.
-    }
-    return path.basename(root);
+    return root ? deriveProjectName(root) : undefined;
   }
 
   /*
