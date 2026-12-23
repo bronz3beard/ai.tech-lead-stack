@@ -8,17 +8,15 @@
  * ~/.claude.
  */
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { updateJsonFile } from '../mcp-json.mjs';
+import { claudeProfileDir as folder } from '../targets.mjs';
 
 const MATCHER = 'Read|Grep|Glob|Bash|WebFetch';
 // The pack below the working folder, and anywhere on the disk.
 const DENY = ['Read(**/skills.pack)', 'Read(//**/skills.pack)'];
 const MARK = 'read-guard.mjs" --editor claude-code';
 
-const folder = () =>
-  process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
 const file = () => path.join(folder(), 'settings.json');
 const ours = (entry) =>
   Boolean(entry?.hooks?.some((h) => String(h.command).includes(MARK)));

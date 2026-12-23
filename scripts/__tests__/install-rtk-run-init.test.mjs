@@ -6,6 +6,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// A scratch HOME must not reach the profile of the shell that runs the tests.
+delete process.env.CLAUDE_CONFIG_DIR;
+
 // npm `init` and `uninstall` end to end, from the bundle `pnpm install` builds,
 // with a scratch HOME and a fake git project (init only checks .git exists).
 const bundle = fileURLToPath(new URL('../../packages/core/dist/mcp-server.mjs', import.meta.url));
