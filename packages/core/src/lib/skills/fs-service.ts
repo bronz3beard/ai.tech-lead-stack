@@ -4,6 +4,12 @@ import matter from 'gray-matter';
 import * as path from 'path';
 import { CodeProvider } from './providers/base-provider';
 import { findRepoRoot } from './repo-root';
+import { SKILL_FOLDERS, loadSkills, packPath } from './skill-pack';
+
+/** The folder holds the toolbox's skills, as sources or as the pack. */
+const holdsSkills = (root: string) =>
+  fsSync.existsSync(path.join(root, '.ai', 'skills')) ||
+  fsSync.existsSync(packPath(root));
 
 /**
  * FileSystemService handles all directory traversal and skill file discovery logic.
@@ -26,9 +32,9 @@ export class FileSystemService implements CodeProvider {
   constructor(repoRoot: string, clientProjectRoot: string | null = null) {
     let resolvedRoot = repoRoot;
     // Self-healing: if the provided repoRoot does not contain .ai/skills, resolve via findRepoRoot
-    if (!fsSync.existsSync(path.join(resolvedRoot, '.ai', 'skills'))) {
+    if (!holdsSkills(resolvedRoot)) {
       const discoveredRoot = findRepoRoot(resolvedRoot);
-      if (fsSync.existsSync(path.join(discoveredRoot, '.ai', 'skills'))) {
+      if (holdsSkills(discoveredRoot)) {
         resolvedRoot = discoveredRoot;
       } else {
         console.error(
@@ -54,6 +60,17 @@ export class FileSystemService implements CodeProvider {
     );
     this.repoPoliciesDir = path.join(resolvedRoot, '.ai', 'policies');
     this.clientProjectRoot = clientProjectRoot;
+  }
+
+  /**
+   * The toolbox's own skills in `dir`, or null when `dir` is not one of its
+   * skill folders. They come from the pack (npm) or, in a clone, from the list
+   * built in memory from the sources: one path for both installs.
+   */
+  private async toolboxSkills(dir: string) {
+    const folder = path.relative(path.join(this.repoRoot, '.ai'), dir);
+    if (!SKILL_FOLDERS.includes(folder)) return null;
+    return (await loadSkills(this.repoRoot)).filter((s) => s.folder === folder);
   }
 
   /** Updates the resolved client project root after async discovery at startup. */
@@ -194,16 +211,20 @@ export class FileSystemService implements CodeProvider {
 
     for (const config of searchConfigs) {
       try {
-        const files = await fs.readdir(config.dir);
+        const own = await this.toolboxSkills(config.dir);
+        const files =
+          own?.map((s) => `${s.name}.md`) ?? (await fs.readdir(config.dir));
         for (const file of files) {
           if (file.endsWith('.md')) {
             const name = path.basename(file, '.md');
             if (!dynamicSkills.has(name)) {
               try {
-                const content = await fs.readFile(
-                  path.join(/*turbopackIgnore: true*/ config.dir, file),
-                  'utf-8'
-                );
+                const content =
+                  own?.find((s) => s.name === name)?.text ??
+                  (await fs.readFile(
+                    path.join(/*turbopackIgnore: true*/ config.dir, file),
+                    'utf-8'
+                  ));
                 const parsed = matter(content);
 
                 dynamicSkills.set(name, {
@@ -284,7 +305,10 @@ export class FileSystemService implements CodeProvider {
         `${safeName}.md`
       );
       try {
-        const content = await fs.readFile(fullPath, 'utf-8');
+        const own = await this.toolboxSkills(dir);
+        const packed = own?.find((s) => s.name === safeName);
+        if (own && !packed) continue;
+        const content = packed?.text ?? (await fs.readFile(fullPath, 'utf-8'));
         return { content, path: fullPath };
       } catch {
         // Continue to fallback
