@@ -22,6 +22,24 @@ const folder = () =>
 const file = () => path.join(folder(), 'settings.json');
 const ours = (entry) =>
   Boolean(entry?.hooks?.some((h) => String(h.command).includes(MARK)));
+const without = (list = [], drop) => list.filter((item) => !drop(item));
+
+/** `config` without the guard: its hook entry and its deny rules, nothing else. */
+function cleaned(config) {
+  const next = structuredClone(config);
+  if (next.hooks?.PreToolUse)
+    next.hooks.PreToolUse = without(next.hooks.PreToolUse, ours);
+  if (next.permissions?.deny)
+    next.permissions.deny = without(next.permissions.deny, (rule) =>
+      DENY.includes(rule)
+    );
+  if (next.hooks?.PreToolUse?.length === 0) delete next.hooks.PreToolUse;
+  if (next.permissions?.deny?.length === 0) delete next.permissions.deny;
+  for (const key of ['hooks', 'permissions'])
+    if (next[key] && Object.keys(next[key]).length === 0) delete next[key];
+  return next;
+}
+
 export const claudeCode = {
   editor: 'claude-code',
   label: 'Claude Code',
@@ -44,16 +62,21 @@ export const claudeCode = {
   /** Writes the entry and the rules; true when the file changed (a .bak is kept). */
   install({ command }) {
     return updateJsonFile(file(), (config) => {
-      const kept = (config.hooks?.PreToolUse ?? []).filter((e) => !ours(e));
-      const rules = (config.permissions?.deny ?? []).filter(
-        (rule) => !DENY.includes(rule)
-      );
+      const base = cleaned(config);
       const entry = { matcher: MATCHER, hooks: [{ type: 'command', command }] };
+      const hooks = base.hooks ?? {};
+      const permissions = base.permissions ?? {};
       return {
-        ...config,
-        hooks: { ...config.hooks, PreToolUse: [...kept, entry] },
-        permissions: { ...config.permissions, deny: [...rules, ...DENY] },
+        ...base,
+        hooks: { ...hooks, PreToolUse: [...(hooks.PreToolUse ?? []), entry] },
+        permissions: {
+          ...permissions,
+          deny: [...(permissions.deny ?? []), ...DENY],
+        },
       };
     });
+  },
+  remove() {
+    return fs.existsSync(file()) && updateJsonFile(file(), cleaned);
   },
 };

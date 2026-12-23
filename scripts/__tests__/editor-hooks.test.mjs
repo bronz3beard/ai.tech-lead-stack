@@ -1,5 +1,5 @@
 // The editors' read-guard adapters (packages/core/src/install/editors/):
-// each writes exactly its entries.
+// each writes exactly its entries and takes exactly those out again.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -25,7 +25,7 @@ function profile(t, settings) {
   return { file, read: () => JSON.parse(fs.readFileSync(file, 'utf8')) };
 }
 
-test('Claude Code: writes exactly its entries, once, and says what is there', (t) => {
+test('Claude Code: writes exactly its entries, and remove takes exactly those out', (t) => {
   const own = {
     matcher: 'Bash',
     hooks: [{ type: 'command', command: 'mine' }],
@@ -69,4 +69,22 @@ test('Claude Code: writes exactly its entries, once, and says what is there', (t
   assert.equal(claudeCode.present(moved), false);
   claudeCode.install({ command: moved });
   assert.equal(read().hooks.PreToolUse.length, 2);
+
+  assert.equal(claudeCode.remove(), true);
+  assert.deepEqual(read(), before);
+});
+
+test('Claude Code: a profile with no settings file gets one, and remove leaves it empty', (t) => {
+  const { file, read } = profile(t);
+  assert.equal(claudeCode.remove(), false);
+  claudeCode.install({ command: COMMAND });
+  assert.equal(read().hooks.PreToolUse.length, 1);
+  claudeCode.remove();
+  assert.deepEqual(read(), {});
+  fs.writeFileSync(file, 'not json');
+  assert.equal(claudeCode.present(), false);
+  assert.throws(
+    () => claudeCode.install({ command: COMMAND }),
+    /not valid JSON/
+  );
 });
