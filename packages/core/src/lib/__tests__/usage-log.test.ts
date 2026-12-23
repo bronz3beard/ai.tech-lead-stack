@@ -59,6 +59,28 @@ describe('the local usage log', () => {
     expect((await lines(file)).map((l) => l.project)).toEqual([undefined, 'p']);
   });
 
+  it('keeps a project name only when it looks like one', async () => {
+    const file = path.join(home, 'names.jsonl');
+    const env = { ...on, TLS_USAGE_LOG_FILE: file, TLS_USAGE_LOG_PROJECT: '1' };
+    const names = [
+      'my-app',
+      '@team/web.v2',
+      '/Users/you/secret',
+      'a b',
+      'x'.repeat(65),
+    ];
+    for (const project of names) {
+      await recordUsage({ ...use, durationMs: 1, project }, env);
+    }
+    expect((await lines(file)).map((l) => l.project)).toEqual([
+      'my-app',
+      '@team/web.v2',
+      '(unknown)',
+      '(unknown)',
+      '(unknown)',
+    ]);
+  });
+
   it('over 5 MB moves the log to usage.1.jsonl once, and ignores a log another server moved', async () => {
     const file = path.join(home, 'usage.jsonl');
     const full = 'x'.repeat(5 * 1024 * 1024 + 1);

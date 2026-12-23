@@ -51,6 +51,10 @@ export const usageLogFileOf = (env: NodeJS.ProcessEnv) =>
   env.TLS_USAGE_LOG_FILE ||
   path.join(os.homedir(), '.tech-lead-stack', 'usage.jsonl');
 
+// A project name is the agent's own text: keep a package or folder name
+// (npm scopes included, up to 64 characters), never a path or a sentence.
+const PROJECT_NAME = /^(?=.{1,64}$)(?:@[A-Za-z0-9._-]+\/)?[A-Za-z0-9._-]+$/;
+
 /** Appends one line. Never throws and never needs awaiting: a failure goes to stderr. */
 export function recordUsage(use: SkillUse, env = process.env): Promise<void> {
   if (env.TLS_USAGE_LOG !== '1') return Promise.resolve();
@@ -60,7 +64,9 @@ export function recordUsage(use: SkillUse, env = process.env): Promise<void> {
     ...rest,
     time: new Date().toISOString(),
     ...(editor ? { editor } : {}),
-    ...(env.TLS_USAGE_LOG_PROJECT === '1' && project ? { project } : {}),
+    ...(env.TLS_USAGE_LOG_PROJECT === '1' && project
+      ? { project: PROJECT_NAME.test(project) ? project : '(unknown)' }
+      : {}),
   });
   queue = queue
     .then(() => append(file, `${line}\n`))
