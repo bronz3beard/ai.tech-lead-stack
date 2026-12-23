@@ -239,7 +239,7 @@ describe('cleanup.sh --global', () => {
     }
   });
 
-  test('keeps a gateway that fronts the checkout and detaches only the toolbox', () => {
+  test('leaves a gateway that fronts the checkout exactly as it is, and says what to delete', () => {
     const target = scratch('tls-target-gateway-');
     const home = scratch('tls-home-gateway-');
     try {
@@ -265,19 +265,12 @@ describe('cleanup.sh --global', () => {
         })
       );
       fs.chmodSync(configPath, 0o600);
+      const before = fs.readFileSync(configPath, 'utf8');
 
-      runClean(target, home, ['--global', '--apply']);
+      const out = runClean(target, home, ['--global', '--apply']);
 
-      const gate = JSON.parse(fs.readFileSync(configPath, 'utf8')).mcpServers[
-        'slm-gate'
-      ];
-      assert.ok(gate, 'the gateway itself was deleted');
-      // It holds keys in env blocks (#269): it stays private to its owner.
-      if (process.platform !== 'win32') {
-        assert.equal((fs.statSync(configPath).mode & 0o777).toString(8), '600');
-      }
-      assert.deepEqual(gate.env, { OLLAMA_MODEL: 'qwen' });
-      assert.deepEqual(gate.args, ['mcp']);
+      assert.equal(fs.readFileSync(configPath, 'utf8'), before);
+      assert.match(out, /delete DOWNSTREAM_MCP from it by hand/);
     } finally {
       fs.rmSync(target, { recursive: true, force: true });
       fs.rmSync(home, { recursive: true, force: true });

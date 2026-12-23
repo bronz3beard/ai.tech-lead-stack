@@ -180,6 +180,10 @@ export function findToolboxEntries(config: unknown): ToolboxEntry[] {
   return entries;
 }
 
+/** What to do by hand to stop a gateway starting the toolbox: tls never edits it. */
+export const detachByHand = (gateway: string) =>
+  `To detach the toolbox, delete DOWNSTREAM_MCP from "${gateway}" by hand.`;
+
 export type EditorConfig =
   | { state: 'missing' }
   | { state: 'unreadable' }
@@ -241,7 +245,10 @@ export function checkEditor(
     status: 'ok',
     title:
       `${label}: connected ${describe(entries[0])}${suffix}` +
-      (prompts ? `; slash commands from "${prompts.name}"` : ''),
+      (prompts ? `; slash commands from "${prompts.name}"` : '') +
+      (entries[0].via === 'gateway'
+        ? `. ${detachByHand(entries[0].name)}`
+        : ''),
   };
 }
 

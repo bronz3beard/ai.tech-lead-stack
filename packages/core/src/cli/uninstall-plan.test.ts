@@ -1,6 +1,6 @@
 import { startsNpxPackage } from './doctor-checks';
 import type { EditorState } from './init-plan';
-import { planUninstall, withoutToolbox } from './uninstall-plan';
+import { planUninstall } from './uninstall-plan';
 
 function editor(mcpServers: object): EditorState {
   return {
@@ -26,16 +26,13 @@ describe('planUninstall', () => {
     ]);
   });
 
-  it('detaches the toolbox from a gateway without removing the gateway', () => {
+  it('leaves a gateway that starts the toolbox as it is', () => {
     const gateway = {
-      command: 'slm-gate',
-      env: { DOWNSTREAM_MCP: JSON.stringify(npx), TLS_ADAPTER: 'on' },
+      command: 'my-gate',
+      env: { DOWNSTREAM_MCP: JSON.stringify(npx) },
     };
-    expect(planUninstall([editor({ 'slm-gate': gateway })])).toEqual([
-      expect.objectContaining({
-        action: 'detach-gateway',
-        gateway: 'slm-gate',
-      }),
+    expect(planUninstall([editor({ 'my-gate': gateway })])).toEqual([
+      expect.objectContaining({ action: 'leave-gateway', name: 'my-gate' }),
     ]);
   });
 
@@ -81,15 +78,5 @@ describe('helpers', () => {
     expect(
       startsNpxPackage({ command: 'node', args: ['tech-lead-stack'] })
     ).toBe(false);
-  });
-
-  it("keeps the gateway's own settings", () => {
-    expect(
-      withoutToolbox({
-        DOWNSTREAM_MCP: '{}',
-        TLS_ADAPTER: 'on',
-        OLLAMA_MODEL: 'qwen',
-      })
-    ).toEqual({ OLLAMA_MODEL: 'qwen' });
   });
 });

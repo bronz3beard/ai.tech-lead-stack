@@ -80,9 +80,8 @@ function cleanMcpEntry(target) {
   );
   if (ours.length === 0) return;
 
-  // A gateway (such as slm-gate) that only starts this checkout through
-  // DOWNSTREAM_MCP is the user's own server: keep it, and remove just the
-  // settings that point here.
+  // A gateway that only starts this checkout through DOWNSTREAM_MCP is the
+  // user's own server: it is never edited. Say which setting to delete by hand.
   const isGateway = (name) => {
     const { DOWNSTREAM_MCP: downstream, ...env } = servers[name].env ?? {};
     const rest = { ...servers[name], env };
@@ -95,21 +94,18 @@ function cleanMcpEntry(target) {
     target.label,
     ours
       .map((name) =>
-        isGateway(name) ? `${name} (gateway kept, toolbox detached)` : name
+        isGateway(name)
+          ? `${name} (a gateway, left as is: to detach the toolbox, delete DOWNSTREAM_MCP from it by hand)`
+          : name
       )
       .join(', ') + ` in ${target.path}`
   );
   if (!apply) return;
 
+  const removed = ours.filter((name) => !isGateway(name));
+  if (removed.length === 0) return;
   backup(target.path);
-  for (const name of ours) {
-    if (isGateway(name)) {
-      delete servers[name].env.DOWNSTREAM_MCP;
-      delete servers[name].env.TLS_ADAPTER;
-    } else {
-      delete servers[name];
-    }
-  }
+  for (const name of removed) delete servers[name];
   // Only our keys are touched; account and session state in the same file survive.
   replaceKeepingMode(target.path, `${JSON.stringify(config, null, 2)}\n`);
 }

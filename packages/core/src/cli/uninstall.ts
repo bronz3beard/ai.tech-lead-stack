@@ -1,7 +1,7 @@
 /**
  * `tech-lead-stack uninstall`: undoes what `init` did. It previews by default;
  * `--apply` makes the changes. Only what init added is touched: npx server
- * entries, the gateway settings init set, and copied files nobody changed.
+ * entries and copied files nobody changed. A gateway's entry is never edited.
  * Your settings file (it may hold keys) and RTK (a separate tool) stay.
  */
 import fs from 'node:fs';
@@ -15,13 +15,12 @@ import {
 } from '../install/copies.mjs';
 import { waitForLock } from '../install/lock.mjs';
 import { readEditors } from './editor-config.js';
-import { removeServer, serverIn, setServer } from './editor-write.js';
+import { removeServer } from './editor-write.js';
 import { folderIsFile, folderIsFileSaid } from './settings-file.js';
 import {
   type UninstallChange,
   describeUninstall,
   planUninstall,
-  withoutToolbox,
 } from './uninstall-plan.js';
 
 const SETTINGS_FILE = path.join(os.homedir(), '.tech-lead-stack', '.env');
@@ -30,16 +29,6 @@ async function applyChange(change: UninstallChange): Promise<void> {
   const { target } = change;
   if (change.action === 'remove-server') {
     await removeServer({ target, name: change.name });
-  } else if (change.action === 'detach-gateway') {
-    const gateway = serverIn(target, change.gateway);
-    await setServer({
-      target,
-      name: change.gateway,
-      server: {
-        ...gateway,
-        env: withoutToolbox(gateway.env as Record<string, unknown>),
-      },
-    });
   }
 }
 
@@ -58,7 +47,7 @@ export async function runUninstall({
   const changes = planUninstall(readEditors());
   const manifest = readManifest();
   const files = removeOwned({ manifest, apply: false });
-  const toApply = changes.filter((c) => c.action !== 'leave-clone');
+  const toApply = changes.filter((c) => c.action === 'remove-server');
 
   console.log(apply ? 'Removing Tech-Lead Stack:\n' : 'This would remove:\n');
   for (const change of changes) console.log(`  • ${describeUninstall(change)}`);
