@@ -62,3 +62,26 @@ test('the staged package holds skills.pack and no skill file', (t) => {
   assert.equal(lines.length, 1, run.stderr);
   assert.match(lines[0], /skills\.pack does not match its hash/);
 });
+
+test('the staged check-story and check-slice find their template with no skill file', (t) => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'stage-checks-'));
+  t.after(() => fs.rmSync(out, { recursive: true, force: true }));
+  const staged = node([path.join(root, 'scripts/stage-npm-package.mjs'), out]);
+  assert.equal(staged.status, 0, staged.stderr);
+  assert.ok(
+    !fs.existsSync(path.join(out, '.ai/skills')),
+    'skill files shipped'
+  );
+  const valid = path.join(
+    root,
+    'scripts/__tests__/fixtures/slice-set-valid.md'
+  );
+  const slice = node([path.join(out, 'scripts/check-slice.mjs'), valid]);
+  assert.equal(slice.status, 0, slice.stdout + slice.stderr);
+  // A story with nothing in it: the gaps are listed, so the template was read.
+  const story = path.join(out, 'story.md');
+  fs.writeFileSync(story, '# A story\n');
+  const gaps = node([path.join(out, 'scripts/check-story.mjs'), story]);
+  assert.equal(gaps.status, 1, gaps.stdout + gaps.stderr);
+  assert.doesNotMatch(gaps.stdout + gaps.stderr, /ENOENT/);
+});

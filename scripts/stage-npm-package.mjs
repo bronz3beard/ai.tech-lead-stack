@@ -51,6 +51,7 @@ export const SHIPPED_SCRIPTS = [
   'check-slice.mjs',
   'slice',
   'lib/is-main.mjs',
+  'lib/skill-text.mjs',
 ];
 
 // Files outside scripts/ that a shipped script imports, kept at the same path
