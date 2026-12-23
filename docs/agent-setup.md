@@ -198,7 +198,7 @@ Guides:
 
 ALLOWED
 Commands: `npx -y tech-lead-stack@latest init`, `npx -y tech-lead-stack@latest doctor`, `npx -y tech-lead-stack@latest uninstall`,
-`npx -y tech-lead-stack@latest continuity`, `npx -y tech-lead-stack@latest tool`, `npx -y tech-lead-stack@latest repo`,
+`npx -y tech-lead-stack@latest continuity`, `npx -y tech-lead-stack@latest tool`, `npx -y tech-lead-stack@latest repo`, `npx -y tech-lead-stack@latest usage`,
 `npx -y tech-lead-stack@latest mcp-entry`, `node -v`, `bash "<folder>/scripts/cleanup.sh"`, `cp -pn "<folder>/.env" ~/.tech-lead-stack/.env`,
 `grep -n "<folder>" ~/.tech-lead-stack/.env`, `ollama list`, `ollama pull <name>` (the second only for me to run).
 init options: `--yes`, `--dry-run`, `--ide`, `--behind-gateway`, `--no-rtk`, `--usage-log`, `--no-project`. doctor options: `--json`.

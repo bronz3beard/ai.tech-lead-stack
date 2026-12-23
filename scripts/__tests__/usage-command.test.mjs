@@ -1,0 +1,90 @@
+// `tech-lead-stack usage` sums up the local usage log: totals and the most-used
+// skills.
+import { after, it } from 'node:test';
+import assert from 'node:assert';
+import { spawnSync } from 'node:child_process';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const CORE = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+  '..',
+  'packages',
+  'core'
+);
+const TMP = await mkdtemp(path.join(os.tmpdir(), 'usage-command-'));
+after(() => rm(TMP, { recursive: true, force: true }));
+// A toolbox with three skills, so the clone's own .env and log are never read.
+const ROOT = path.join(TMP, 'root');
+await mkdir(path.join(ROOT, '.ai', 'skills'), { recursive: true });
+await mkdir(path.join(ROOT, '.agents', 'workflows'), { recursive: true });
+const entries = ['plan', 'review', 'retro'].map((s) => ({
+  name: s,
+  fetchName: s,
+}));
+await writeFile(
+  path.join(ROOT, '.ai', 'agent-surfaces.json'),
+  JSON.stringify({ entries })
+);
+const LOG = path.join(TMP, 'usage.jsonl');
+const ago = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
+const line = (skill, days, outcome = 'loaded') =>
+  JSON.stringify({
+    skill,
+    time: ago(days),
+    method: 'tools/call',
+    outcome,
+    durationMs: 3,
+  });
+await writeFile(
+  LOG,
+  [
+    line('plan', 1),
+    line('plan', 2),
+    line('review', 40),
+    line('nope', 1, 'not-found'),
+    'not json',
+  ].join('\n') + '\n'
+);
+
+const usage = (args, env = {}) =>
+  spawnSync(
+    process.execPath,
+    ['--import', 'tsx', 'src/cli/main.ts', 'usage', ...args],
+    {
+      cwd: CORE,
+      env: {
+        PATH: process.env.PATH,
+        HOME: TMP,
+        TECH_LEAD_STACK_ROOT: ROOT,
+        TLS_USAGE_LOG_FILE: LOG,
+        ...env,
+      },
+      encoding: 'utf8',
+    }
+  );
+
+it('sums up the whole log: totals and the most used', () => {
+  const r = usage([]);
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.match(
+    r.stdout,
+    /All time: 4 skill uses \(3 loaded, 1 not found\), 1 line skipped/
+  );
+  assert.match(
+    r.stdout,
+    /Most used:\n {2}2 {2}plan\n {2}1 {2}review\n {2}1 {2}nope/
+  );
+});
+
+it('says how to turn the log on when there is none', () => {
+  const r = usage([], { TLS_USAGE_LOG_FILE: path.join(TMP, 'none.jsonl') });
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.match(
+    r.stdout,
+    /No usage log at .*none\.jsonl\. Turn it on with: tech-lead-stack init --usage-log/
+  );
+});
