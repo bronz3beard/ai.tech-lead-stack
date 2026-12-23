@@ -4,6 +4,11 @@
 > on 2026-07-13 as `f735334`. It is written for two audiences: a developer who
 > has never worked with this codebase before, and an AI agent encountering these
 > files for the first time.
+>
+> Since December 2026 there is no `.ai/cursor-skills.manifest`: Cursor skills
+> are stubs written from `.ai/agent-surfaces.json` (see
+> [the Cursor guide](editors/cursor.md)). What this record says about the
+> manifest describes the repository as it was in July 2026.
 
 ---
 

@@ -16,7 +16,6 @@ import {
 const GENERATED = [
   '.ai/agent-surfaces.json',
   '.ai/skills.graph.json',
-  '.ai/cursor-skills.manifest',
 ];
 const TERMS = ['curl', '/api/', 'localhost:3000', '/chat', 'e2b'];
 // Names of the web app and its settings, however they are capitalised.

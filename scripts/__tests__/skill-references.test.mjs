@@ -1,7 +1,7 @@
 // Every place that names a skill must name one that exists: `requires` and
 // `suggests` in skill frontmatter, `rtk.tools` in package.json, the `skillName`
-// a launcher or a skill loads, and .ai/cursor-skills.manifest. Skill and
-// launcher text must not name a skill that was removed either.
+// a launcher or a skill loads. Skill and launcher text must not name a skill
+// that was removed either.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -77,14 +77,15 @@ test('every skill reference resolves to an existing skill', () => {
         problems.push(`skill-references: ${file} names removed skill ${name}`);
   }
 
-  const manifest = '.ai/cursor-skills.manifest';
-  for (const line of read(manifest).split('\n')) {
-    const target = line.startsWith('#') ? undefined : line.split('|')[1];
-    if (target && !fs.existsSync(path.join(root, target)))
-      problems.push(
-        `skill-references: ${manifest} names unknown skill ${path.basename(target, '.md')}`
-      );
-  }
-
   assert.equal(problems.length, 0, `\n${problems.join('\n')}`);
+});
+
+// Cursor skills are stubs rendered from .ai/agent-surfaces.json. A list of
+// skill source paths would be a way to reach skill text without loading it.
+test('there is no Cursor manifest of skill source paths', () => {
+  const manifest = '.ai/cursor-skills.manifest';
+  assert.ok(
+    !fs.existsSync(path.join(root, manifest)),
+    `${manifest} is still in the repository`
+  );
 });

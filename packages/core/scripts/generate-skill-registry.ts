@@ -18,8 +18,6 @@ const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '../../../');
 
 const skillsDir = path.join(rootDir, '.ai/skills');
-const workflowsDir = path.join(rootDir, '.agents/workflows');
-const manifestFile = path.join(rootDir, '.ai/cursor-skills.manifest');
 const skillsDocFile = path.join(rootDir, 'docs/skills.md');
 // Shields.io endpoint badge: the README reads this file from `main`, so the
 // "agent surfaces" count can never drift from the generated index.
@@ -62,29 +60,6 @@ function parseSkills(): Skill[] {
     }
   }
   return skills.sort((a, b) => a.name.localeCompare(b.name));
-}
-
-function generateManifest(skills: Skill[]): string {
-  let manifest = `# Cursor global skills: skill_directory|path relative to tech-lead-stack repo root\n`;
-  manifest += `# Lines starting with # are ignored. skill_directory becomes ~/.cursor/skills/<dir>/SKILL.md -> symlink target.\n\n`;
-  manifest += `# Core skills (.ai/skills)\n`;
-
-  const publicSkills = skills.filter((s) => s.surface === 'public');
-  for (const skill of publicSkills) {
-    manifest += `${skill.name}|.ai/skills/${skill.name}.md\n`;
-  }
-
-  manifest += `\n# Antigravity-style workflows (.agents/workflows) — distinct names to avoid clashing with skills\n`;
-  const workflows = fs
-    .readdirSync(workflowsDir)
-    .filter((f: string) => f.endsWith('.md'))
-    .sort();
-  for (const file of workflows) {
-    const name = `workflow-${file.replace('.md', '')}`;
-    manifest += `${name}|.agents/workflows/${file}\n`;
-  }
-
-  return manifest;
 }
 
 function buildGraph(skills: Skill[]) {
@@ -762,7 +737,6 @@ async function main() {
   const graphObj = buildGraph(skills);
   const newGraphJson = JSON.stringify(graphObj, null, 2) + '\n';
 
-  const newManifest = generateManifest(skills);
   const newTable = generateReadmeTable(skills);
 
   const { entries: surfaceEntries, errors: surfaceErrors } =
@@ -846,7 +820,6 @@ async function main() {
     }
 
     if (outputDest) {
-      fs.writeFileSync(`${outputDest}/manifest.tmp`, newManifest);
       fs.writeFileSync(`${outputDest}/skills-doc.tmp`, newSkillsDoc);
       fs.writeFileSync(`${outputDest}/skills.graph.json.tmp`, newGraphJson);
       fs.writeFileSync(
@@ -858,11 +831,6 @@ async function main() {
         newSurfacesBadgeJson
       );
     } else {
-      const currentManifest = fs.readFileSync(manifestFile, 'utf8');
-      if (currentManifest !== newManifest) {
-        console.error('Manifest is out of date.');
-        process.exit(1);
-      }
       if (fs.readFileSync(skillsDocFile, 'utf8') !== newSkillsDoc) {
         console.error('docs/skills.md skills table is out of date.');
         process.exit(1);
@@ -924,7 +892,6 @@ async function main() {
   } else {
     syncGuards(true);
     syncLaunchers(true);
-    fs.writeFileSync(manifestFile, newManifest);
     fs.writeFileSync(skillsDocFile, newSkillsDoc);
     fs.writeFileSync(graphFile, newGraphJson);
     fs.writeFileSync(surfacesFile, newSurfacesJson);

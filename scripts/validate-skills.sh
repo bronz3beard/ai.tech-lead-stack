@@ -36,7 +36,7 @@ fi
 
 echo "🔍 Checking registry drift..."
 if ! ./node_modules/.bin/tsx packages/core/scripts/generate-skill-registry.ts --check; then
-  echo "::error::Skill registry (manifest or README) is out of sync. Please run 'npm run generate:registry'"
+  echo "::error::Skill registry is out of sync. Please run 'npm run generate:registry'"
   echo "Error: Skill registry drift detected."
   EXIT_CODE=1
 fi

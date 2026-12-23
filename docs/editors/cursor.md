@@ -24,18 +24,20 @@ current working directory.
 _Note: This will also output a JSON snippet for MCP configuration. Keep this
 handy for Step 4._
 
-## Step 3: Verify Symlinked Skills
+## Step 3: Verify the Skills
 
-The `install.sh` script will automatically symlink the skills into your global
+The `install.sh` script writes one small file per command into your global
 `~/.cursor/skills/` directory. You can verify this by running:
 
 ```bash
 ls -la ~/.cursor/skills/
 ```
 
-You should see one folder per skill and workflow, each with a `SKILL.md` symlink
-to a file in the `tech-lead-stack` repo's `.ai/skills/` or `.agents/workflows/`
-(the list is `.ai/cursor-skills.manifest`).
+You should see one folder per command (`ask`, `code-review`, …), each with a
+`SKILL.md`. That file is a short stub: it tells the agent to load the skill from
+the MCP server with `get_skills`. It holds no skill text, so the skill always
+comes from the server and its use is recorded. Running `install.sh` again
+replaces the links to skill files that older versions made.
 
 **How your usage is recorded.** Cursor reads these files itself, and the agent
 then loads the skill with `get_skills`, so the dashboard records it as started
