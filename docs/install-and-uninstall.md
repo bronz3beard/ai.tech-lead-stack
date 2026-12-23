@@ -37,12 +37,12 @@ When it links a project (every mode but `--ide-only`), it links only what runs
 from the project: `.ai/rtk-run`, `.ai/policies`, `.ai/hooks` and `.agents`. It
 never links a skill folder, because an agent loads skills only through the MCP
 server. Your own files in `.ai`, your own `.ai/skills` included, are left alone.
-A link of the whole `.ai` folder from an earlier install is replaced. If one of
-those four names is already a real folder or file in the project (npm `init`'s
-files, or your own), the installer stops before changing anything, names it, and
-asks you to move out what you want to keep and remove it. Linking over a real
-folder would nest the link inside it (`.agents/.agents`); over a file, it would
-delete the file.
+A link of the whole `.ai` folder from an earlier install of this clone is
+replaced. If one of those names (or `.ai`) is a link to anywhere else, or one of
+the four is already a real folder or file in the project (npm `init`'s files, or
+your own), the installer stops before changing anything, names it, and asks you
+to move it away or remove it. Linking over a real folder would nest the link
+inside it (`.agents/.agents`); over a file, it would delete the file.
 
 The target folder must already exist. A path that does not (a typo, for example)
 stops the installer with `Target folder does not exist` before it changes
