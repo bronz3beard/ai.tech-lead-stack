@@ -20,6 +20,7 @@ const fixture = JSON.parse(
     'utf8'
   )
 );
+const GUARD = '---\n# tls-guard: STOP.\nname: ask\n---\nbody\n';
 
 test('the path rules match the fixture shared with skill-source-paths.ts', () => {
   const places = { '<install>': '/opt/toolbox', '<project>': '/work/app' };
@@ -33,7 +34,7 @@ test('the path rules match the fixture shared with skill-source-paths.ts', () =>
     );
 });
 
-/** A home and a project that holds its own skill and an old npm copy. */
+/** A home with a clone install recorded, that clone, and a project. */
 function world(t) {
   const top = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'guard-')));
   t.after(() => fs.rmSync(top, { recursive: true, force: true }));
@@ -42,9 +43,19 @@ function world(t) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, text);
   };
+  const install = at('install');
+  write(
+    at('home/.tech-lead-stack/installed.json'),
+    JSON.stringify({ source: { kind: 'clone', root: install } })
+  );
+  write(path.join(install, '.ai/skills/ask.md'), GUARD);
+  write(
+    path.join(install, 'package.json'),
+    '{"name":"tech-lead-stack-workspace"}'
+  );
   write(at('project/.ai/skills/mine.md'), '# my own skill\n');
   write(at('project/node_modules/tech-lead-stack/.ai/skills/ask.md'), 'old\n');
-  return { at, project: at('project') };
+  return { at, install, project: at('project') };
 }
 
 /** Runs the hook as Claude Code does; returns the refusal reason or null. */
@@ -73,4 +84,15 @@ test('refuses a Read of the pack and of an old npm copy; allows a project file a
   assert.ok(ask(w, 'Read', { file_path: w.at('x/skills.pack') }), 'pack read');
   assert.equal(ask(w, 'Read', { file_path: '.ai/skills/mine.md' }), null);
   assert.equal(ask(w, 'Bash', { command: 'ls' }), null);
+});
+
+test('refuses input that is not JSON', (t) => {
+  assert.match(ask(world(t), '', 'not json'), /could not be read/);
+});
+
+test('refuses a Read of a skill source in the install, but not from inside a toolbox repo', (t) => {
+  const w = world(t);
+  const source = path.join(w.install, '.ai/skills/ask.md');
+  assert.ok(ask(w, 'Read', { file_path: source }), 'a skill source was read');
+  assert.equal(ask(w, 'Read', { file_path: source }, w.install), null);
 });

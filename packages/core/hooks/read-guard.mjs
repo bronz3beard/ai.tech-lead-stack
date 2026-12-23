@@ -28,6 +28,7 @@ const REASON =
 const SKILL_FOLDERS = ['skills', 'pm-skills', 'hr-skills'];
 const OLD_NPM_COPY =
   /node_modules\/(@zenithfoundry\/)?tech-lead-stack\/\.ai(\/|$)/;
+const WORKSPACE = 'tech-lead-stack-workspace';
 
 const posixOf = (file) => file.split(path.sep).join('/');
 
@@ -50,10 +51,39 @@ export function refusedPath(file, install) {
   return inSkills ? 'a skill source in the toolbox install' : null;
 }
 
+/** The clone the toolbox is installed from, or null (npm, or no install). */
+function installRoot() {
+  try {
+    const record = path.join(os.homedir(), '.tech-lead-stack/installed.json');
+    const { source } = JSON.parse(fs.readFileSync(record, 'utf8'));
+    return source?.kind === 'clone' ? source.root : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The working folder is inside a toolbox repo: a maintainer's checkout. */
+function inToolboxRepo(cwd) {
+  for (let dir = cwd; ; dir = path.dirname(dir)) {
+    try {
+      const pkg = fs.readFileSync(path.join(dir, 'package.json'), 'utf8');
+      if (JSON.parse(pkg).name === WORKSPACE) return true;
+    } catch {
+      // no package.json here, or not JSON: look further up
+    }
+    if (dir === path.dirname(dir)) return false;
+  }
+}
+
 /** A path-like value as a real absolute path; a glob counts up to its first wildcard. */
 function resolved(value, cwd) {
   const literal = value.split(/[*?[{]/)[0].replace(/^~(?=\/|$)/, os.homedir());
-  return path.resolve(cwd, literal);
+  const file = path.resolve(cwd, literal);
+  try {
+    return fs.realpathSync(file); // a project's link into the install counts
+  } catch {
+    return file; // not there: judged by its name
+  }
 }
 
 /** Why reading the file `value` names is refused, or null. */
@@ -79,8 +109,9 @@ const EDITORS = {
 };
 
 /** The refusal reason for one hook input, or null to allow it. */
-export function decide(input, editor, install = null) {
+export function decide(input, editor, install = installRoot()) {
   const cwd = typeof input.cwd === 'string' ? input.cwd : process.cwd();
+  if (inToolboxRepo(cwd)) return null;
   const at = { cwd, install };
   const { files } = editor.checks(input);
   const why = files.map((v) => refusedFile(v, at)).find(Boolean);
@@ -89,7 +120,17 @@ export function decide(input, editor, install = null) {
 
 function main() {
   const editor = EDITORS[process.argv[process.argv.indexOf('--editor') + 1]];
-  const reason = decide(JSON.parse(fs.readFileSync(0, 'utf8')), editor);
+  if (!editor) {
+    const known = Object.keys(EDITORS).join(', ');
+    console.error(`read-guard: --editor must be one of: ${known}`);
+    process.exit(2);
+  }
+  let reason;
+  try {
+    reason = decide(JSON.parse(fs.readFileSync(0, 'utf8')), editor);
+  } catch {
+    reason = `${REASON} (The hook input could not be read.)`;
+  }
   if (reason) process.stdout.write(`${JSON.stringify(editor.deny(reason))}\n`);
 }
 
