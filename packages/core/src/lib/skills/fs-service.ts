@@ -4,6 +4,7 @@ import matter from 'gray-matter';
 import * as path from 'path';
 import { CodeProvider } from './providers/base-provider';
 import { findRepoRoot } from './repo-root';
+import { stripGuard } from './skill-guard';
 import { SKILL_FOLDERS, loadSkills, packPath } from './skill-pack';
 
 /** The folder holds the toolbox's skills, as sources or as the pack. */
@@ -308,7 +309,8 @@ export class FileSystemService implements CodeProvider {
         const own = await this.toolboxSkills(dir);
         const packed = own?.find((s) => s.name === safeName);
         if (own && !packed) continue;
-        const content = packed?.text ?? (await fs.readFile(fullPath, 'utf-8'));
+        const content =
+          packed?.text ?? stripGuard(await fs.readFile(fullPath, 'utf-8'));
         return { content, path: fullPath };
       } catch {
         // Continue to fallback

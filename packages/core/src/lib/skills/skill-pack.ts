@@ -12,6 +12,7 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import { promisify } from 'util';
 import { gunzip, gzip } from 'zlib';
+import { stripGuard } from './skill-guard';
 
 export const PACK_NOTICE =
   'Packed tech-lead-stack skills. Not readable. Load a skill with the MCP tool get_skills.';
@@ -52,7 +53,10 @@ export async function decodePack(pack: string): Promise<PackedSkill[]> {
 
 const sources = new Map<string, { mtimeMs: number; skill: PackedSkill }>();
 
-/** The skills in a clone's source folders, re-read only when a file changed. */
+/**
+ * The skills in a clone's source folders, without their guard lines, re-read
+ * only when a file changed.
+ */
 export async function readSources(root: string): Promise<PackedSkill[]> {
   const perFolder = SKILL_FOLDERS.map(async (folder) => {
     const dir = path.join(root, '.ai', folder);
@@ -64,7 +68,7 @@ export async function readSources(root: string): Promise<PackedSkill[]> {
         const { mtimeMs } = await fs.stat(full);
         const cached = sources.get(full);
         if (cached?.mtimeMs === mtimeMs) return cached.skill;
-        const text = await fs.readFile(full, 'utf8');
+        const text = stripGuard(await fs.readFile(full, 'utf8'));
         const name = path.basename(file, '.md');
         const skill = { name, folder, sha256: sha256(text), text };
         sources.set(full, { mtimeMs, skill });

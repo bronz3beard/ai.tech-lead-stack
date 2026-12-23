@@ -25,6 +25,7 @@ import matter from 'gray-matter';
 import path from 'path';
 
 import { prisma } from '../src/lib/prisma';
+import { stripGuard } from '../src/lib/skills/skill-guard';
 import { normalizeSkillName } from '../src/lib/trace-utils';
 
 const SKILL_DIRS = ['.ai/skills', '.ai/pm-skills'];
@@ -70,7 +71,7 @@ function loadDeclared(): Declared[] {
     for (const f of fs.readdirSync(dir)) {
       if (!f.endsWith('.md')) continue;
       const file = path.join(dir, f);
-      const parsed = matter(fs.readFileSync(file, 'utf-8'));
+      const parsed = matter(stripGuard(fs.readFileSync(file, 'utf-8')));
       const raw = (parsed.data.name as string) || f.replace(/\.md$/, '');
       const costStr = String(parsed.data.cost ?? '');
       const m = costStr.match(/~\s*([0-9]+)\s+tokens/);

@@ -2,7 +2,17 @@
  * @jest-environment node
  */
 import matter from 'gray-matter';
+import { KiService } from '../../ki/ki-service';
+import { Handlers } from '../../../mcp-server/handlers';
+import { Telemetry } from '../../../mcp-server/telemetry';
+import { AlignmentService } from '../alignment-service';
+import { FileSystemService } from '../fs-service';
+import { findRepoRoot } from '../repo-root';
 import { stripGuard, withGuard } from '../skill-guard';
+import { readSources } from '../skill-pack';
+
+const clone = findRepoRoot(__dirname);
+jest.setTimeout(30_000);
 
 describe('the tls-guard lines', () => {
   const source = '---\nname: ask\ncost: ~100 tokens\n---\n# Ask\n';
@@ -23,5 +33,29 @@ describe('the tls-guard lines', () => {
       guarded
     );
     expect(withGuard(`${source}# tls-guard: extra\n`, 'ask')).toBe(guarded);
+  });
+
+  it('are in every skill source, and in nothing the server serves', async () => {
+    const service = new FileSystemService(clone);
+    const telemetry = new Telemetry();
+    jest
+      .spyOn(telemetry, 'withAnalytics')
+      .mockImplementation(async (_s, _p, _m, _a, _c, fn) => fn());
+    const handlers = new Handlers(
+      service,
+      telemetry,
+      new AlignmentService(clone),
+      new KiService()
+    );
+    const served = [
+      ...(await readSources(clone)).map((s) => s.text),
+      (await service.readSkill('ask'))?.content,
+      (await handlers.handleGetSkill('get_skills', { skillName: 'ask' }))
+        .content[0].text,
+      (await handlers.handleListSkills()).content[0].text,
+      JSON.stringify(await handlers.handleGetPrompt({ name: 'ask' })),
+    ];
+    const leaks = served.filter((text) => String(text).includes('tls-guard'));
+    expect(`served text contains tls-guard: ${leaks.length}`).toMatch(/: 0$/);
   });
 });

@@ -1,6 +1,7 @@
 import { Octokit } from 'octokit';
 import { z } from 'zod';
 
+import { stripGuard } from '../skill-guard';
 import { CodeProvider } from './base-provider';
 
 const gitTreeSchema = z.object({
@@ -93,7 +94,7 @@ export class GitHubCodeProvider implements CodeProvider {
     const fullPath = `${baseDir}/${safeName}.md`;
 
     try {
-      const content = await this.readFile(fullPath);
+      const content = stripGuard(await this.readFile(fullPath));
       return {
         content,
         path: `github://${this.owner}/${this.repo}/${fullPath}`,
