@@ -3,6 +3,8 @@ import matter from 'gray-matter';
 import * as path from 'path';
 import { KiService } from '../../lib/ki/ki-service.js';
 import type { McpMethod } from '../../lib/ingest-event.js';
+import { readInstalledPacks } from '../../lib/install-record.js';
+import { packEnum } from '../../lib/skills/frontmatter-schema.js';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
 import { isSkillTrace } from '../../lib/trace-utils.js';
 import { recordUsage, type SkillUse } from '../../lib/usage-log.js';
@@ -23,6 +25,10 @@ export type SurfaceEntry = {
   modes: string[];
   /** The install group (`developer`, `design`, `pm`, `hr`). */
   pack: string;
+  category?: string | null;
+  audience?: string[];
+  /** One line for menus and lists; in the registry once skills carry it. */
+  summary?: string;
   description?: string;
   workflowPath?: string;
   ideEligible?: boolean;
@@ -81,38 +87,49 @@ export class SkillHandlers {
    * Logic for the 'list_skills' tool.
    */
   async handleListSkills() {
-    const searchDirs = this.fsService.getSearchDirs();
-
     // Prefer the surface index: a raw directory scan advertises workflow
     // launcher file names, which get_skills cannot fetch. The index knows the
     // fetchable name for each, so nothing listed here is unfetchable.
     const index = await this.loadSurfaceIndex();
     if (index) {
+      // Only the packs installed on this computer are listed; get_skills
+      // still loads any skill by name.
+      const packs: string[] = await readInstalledPacks();
       const listed = index
         .filter(
-          (e) =>
-            !isSkillTrace(undefined, e.fetchName) &&
-            !e.fetchName.startsWith('pm-') &&
-            !e.name.startsWith('pm-')
+          (e) => !isSkillTrace(undefined, e.fetchName) && packs.includes(e.pack)
         )
         .map((e) => {
           const modes =
             e.modes?.length > 0 ? ` [modes: ${e.modes.join(', ')}]` : '';
           const alias = e.name !== e.fetchName ? `  (also: ${e.name})` : '';
-          return `- ${e.fetchName}${modes} [cost: ~${e.costTokens} tokens]${alias}`;
+          const about = [
+            e.category,
+            `${e.pack} pack`,
+            e.audience?.length ? `for ${e.audience.join(', ')}` : null,
+            e.summary,
+          ].filter(Boolean);
+          return `- ${e.fetchName}${modes} [cost: ~${e.costTokens} tokens]${alias} · ${about.join(' · ')}`;
         })
         .sort();
+      const missing = packEnum.options
+        .filter((pack) => !packs.includes(pack))
+        .map((pack, i) => `\`${i === 0 ? 'init ' : ''}--${pack}\``);
+      const more =
+        missing.length > 0 ? `\nMore in packs: ${missing.join(' / ')}` : '';
 
       return {
         content: [
           {
             type: 'text',
-            text: `Available skills (found in ${searchDirs.join(', ')}):\n${listed.join('\n')}`,
+            text: `Available skills (packs: ${packs.join(', ')}):\n${listed.join('\n')}${more}`,
           },
         ],
         isError: false,
       };
     }
+
+    const searchDirs = this.fsService.getSearchDirs();
 
     const allSkills = new Set<string>();
 
@@ -155,7 +172,7 @@ export class SkillHandlers {
       content: [
         {
           type: 'text',
-          text: `Available skills (found in ${searchDirs.join(', ')}):\n${formattedSkills.join('\n')}`,
+          text: `Available skills:\n${formattedSkills.join('\n')}`,
         },
       ],
       isError: false,
