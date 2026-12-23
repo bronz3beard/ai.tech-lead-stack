@@ -92,6 +92,15 @@ it('--days counts only the last days', () => {
   assert.strictEqual(usage(['--days', 'x']).status, 2);
 });
 
+it('takes --days=<n> too, and stops on any other argument', () => {
+  assert.match(usage(['--days=30']).stdout, /Last 30 days: 3 skill uses/);
+  for (const args of [['--bogus'], ['--days', '0x10'], ['--days=1.5']]) {
+    const r = usage(args);
+    assert.strictEqual(r.status, 2, `${args}: ${r.stdout}`);
+    assert.match(r.stderr, /Usage: tech-lead-stack usage \[--days <n>\]/);
+  }
+});
+
 it('says how to turn the log on when there is none', () => {
   const r = usage([], { TLS_USAGE_LOG_FILE: path.join(TMP, 'none.jsonl') });
   assert.strictEqual(r.status, 0, r.stderr);

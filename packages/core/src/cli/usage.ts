@@ -45,11 +45,18 @@ export async function runUsage({
   env: NodeJS.ProcessEnv;
   root: string;
 }): Promise<number> {
-  const at = args.indexOf('--days');
-  const days = at >= 0 ? Number(args[at + 1]) : null;
-  if (days !== null && !(Number.isInteger(days) && days > 0)) {
+  // Only `--days <n>` or `--days=<n>`; anything else stops with the usage.
+  const [first = '', second] = args;
+  const value =
+    args.length === 2 && first === '--days'
+      ? second
+      : args.length === 1 && first.startsWith('--days=')
+        ? first.slice('--days='.length)
+        : undefined;
+  const days = value === undefined ? null : Number(value);
+  if ((args.length > 0 && !/^\d+$/.test(value ?? '')) || days === 0) {
     console.error(
-      '--days takes a whole number of days, for example --days 30.'
+      'Usage: tech-lead-stack usage [--days <n>]\n--days takes a whole number of days, for example --days 30.'
     );
     return 2;
   }
