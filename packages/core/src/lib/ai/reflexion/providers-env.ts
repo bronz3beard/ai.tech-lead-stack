@@ -553,7 +553,11 @@ export function runnerFromEnv(
     }
     return undefined;
   };
-  const canCritique = (id: string) => assertCanCritique(id, opts);
+  // A spare keeps the tier's rule with the other of planner and critic.
+  const canCritique = (id: string) => {
+    assertCanCritique(id, opts);
+    validateDistinctModels(planner.id, id, tier, opts);
+  };
   let fallbackCritic = spareFor(auditor.id, [], canCritique);
 
   // Capability guard: Ensure the selected auditor supports structured output.
@@ -577,7 +581,9 @@ export function runnerFromEnv(
 
   // The spare planner is never a spare grader, and never the adjudicator.
   const taken = [fallbackCritic?.id, adjudicator.id];
-  const fallbackPlanner = spareFor(planner.id, taken);
+  const fallbackPlanner = spareFor(planner.id, taken, (id) =>
+    validateDistinctModels(id, auditor.id, tier, opts)
+  );
   const fallbackAdjudicator = spareFor(adjudicator.id, [fallbackPlanner?.id]);
 
   // A model with no listed price is counted at the high end of its estimate,
@@ -662,7 +668,7 @@ export function runnerFromEnv(
       // one that cannot, so removing a setting for it does not help.
       if (role === 'auditor') {
         try {
-          canCritique(id);
+          assertCanCritique(id, opts);
         } catch {
           return 'cannot review: it may not return the structured review a critic must give';
         }

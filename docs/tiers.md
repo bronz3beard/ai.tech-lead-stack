@@ -181,18 +181,21 @@ degraded. Spares come only from your own setup: the planner, critic and
 adjudicator models you chose, and the other models the toolbox knows on those
 same keys. A spare always uses a different key from the model that failed and is
 never the planner or the critic of that run; the planner's spare is never the
-adjudicator either. A key in your `.env` that no chosen model uses is never
-called. A model on your own computer (`LOCAL_MODEL_NAME`) brings no other models
-with it. If nothing fits, there is no spare and the failure is reported. These
-rules can leave a model with no spare where earlier versions had one, for
-example when all your models are on one key or the only other model is already
-another role's spare. With automatic escalation, the planner skips a model that
-is the critic, the adjudicator or a spare of the run and moves to the next one
-above it. It never moves back to a model that failed in the same start or resume
-of the run; a resumed run starts on your configured planner model again. When no
-such model is higher, the planner stays where it is: in the default setup
-(Gemini planner, Claude critic) the only higher Gemini model is the critic's
-spare, so the planner is not moved up while it runs on Gemini.
+adjudicator either. A spare for the planner or the critic keeps the tier's rule
+with the other one: on `byo` and `sub-max` it is never from the other one's
+vendor, so with two vendors only, those two have no spare. A key in your `.env`
+that no chosen model uses is never called. A model on your own computer
+(`LOCAL_MODEL_NAME`) brings no other models with it. If nothing fits, there is
+no spare and the failure is reported. These rules can leave a model with no
+spare where earlier versions had one, for example when all your models are on
+one key or the only other model is already another role's spare. With automatic
+escalation, the planner skips a model that is the critic, the adjudicator or a
+spare of the run and moves to the next one above it. It never moves back to a
+model that failed in the same start or resume of the run; a resumed run starts
+on your configured planner model again. When no such model is higher, the
+planner stays where it is: in the default setup (Gemini planner, Claude critic)
+the only higher Gemini model is the critic's spare, so the planner is not moved
+up while it runs on Gemini.
 
 ## Architecture: Harness Independence vs. Model Separation
 

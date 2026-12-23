@@ -129,7 +129,8 @@ describe('vendor/model roles', () => {
     process.env.GEMINI_API_KEY = 'gemini-test-key';
     process.env.OPENAI_API_KEY = 'openai-test-key';
 
-    runnerFromEnv();
+    // sub-pro: byo would refuse a spare planner of the auditor's vendor.
+    runnerFromEnv({}, { tier: 'sub-pro' });
 
     expect(builtIds().filter((id) => /gemini|gpt/.test(id))).toEqual([]);
     // The spare planner is on the auditor's key, and is not the auditor.
@@ -143,12 +144,14 @@ describe('vendor/model roles', () => {
 
     runnerFromEnv();
 
+    // On byo with two vendors, the planner and the critic have no spare:
+    // every other model is from the other one's vendor. The Gemini spare is
+    // the adjudicator's.
     expect(builtIds()).toEqual([
       MODELS.GEMINI,
       MODELS.CLAUDE,
       MODELS.CLAUDE,
       MODELS.GEMINI_FALLBACK_CRITIC,
-      'claude-haiku-4-5',
     ]);
   });
 
@@ -169,8 +172,9 @@ describe('vendor/model roles', () => {
       expect(calledIds()[1]).not.toMatch(/^gpt/);
     });
 
+    // sub-pro: on byo the spares here would be of the other role's vendor.
     it('survives a planner failure followed by a critic failure', async () => {
-      const runner = runnerFromEnv();
+      const runner = runnerFromEnv({}, { tier: 'sub-pro' });
       failThenAnswer();
       await runner.generate('prompt', 'system');
       failThenAnswer();
@@ -182,7 +186,7 @@ describe('vendor/model roles', () => {
     it('does not retry on the critic it swapped in for one that cannot review', async () => {
       process.env.MODEL_AUDITOR = 'o1-preview';
       jest.spyOn(console, 'warn').mockImplementation(() => {});
-      const runner = runnerFromEnv();
+      const runner = runnerFromEnv({}, { tier: 'sub-pro' });
       failThenAnswer();
 
       await runner.critique('prompt', 'system');
@@ -199,10 +203,53 @@ describe('vendor/model roles', () => {
     process.env.MODEL_AUDITOR = MODELS.CLAUDE;
     process.env.GEMINI_API_KEY = 'gemini-test-key';
 
-    runnerFromEnv();
+    // sub-pro: byo would refuse a spare planner of the auditor's vendor.
+    runnerFromEnv({}, { tier: 'sub-pro' });
 
     expect(builtIds().filter((id) => /gemini/.test(id))).toEqual([]);
     expect(builtIds()).toContain('claude-haiku-4-5');
+  });
+
+  describe("byo's two-vendor rule binds the spare models", () => {
+    beforeEach(() => {
+      process.env.OPENAI_API_KEY = 'openai-test-key';
+      process.env.GEMINI_API_KEY = 'gemini-test-key';
+    });
+    const byo = { tier: 'byo' } as const;
+    /** The models called after the first, failed call. */
+    const retries = () => calledIds().slice(1);
+
+    it("never replaces a failed critic with a model of the planner's vendor", async () => {
+      process.env.MODEL_PLANNER = MODELS.CLAUDE;
+      process.env.MODEL_AUDITOR = MODELS.OPENAI;
+      const runner = runnerFromEnv({}, byo);
+      failThenAnswer();
+
+      await runner.critique('prompt', 'system').catch(() => undefined);
+
+      expect(retries().filter((id) => id.startsWith('claude'))).toEqual([]);
+    });
+
+    it("never replaces a failed planner with a model of the critic's vendor", async () => {
+      process.env.MODEL_PLANNER = MODELS.OPENAI;
+      process.env.MODEL_AUDITOR = MODELS.CLAUDE;
+      const runner = runnerFromEnv({}, byo);
+      failThenAnswer();
+
+      await runner.generate('prompt', 'system').catch(() => undefined);
+
+      expect(retries().filter((id) => id.startsWith('claude'))).toEqual([]);
+    });
+
+    it("never swaps in a critic of the planner's vendor for one that cannot review", () => {
+      process.env.MODEL_PLANNER = MODELS.CLAUDE;
+      process.env.MODEL_AUDITOR = 'o1-preview';
+      jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+      expect(() => runnerFromEnv({}, byo)).toThrow(
+        'Model "o1-preview" cannot be used as a critic'
+      );
+    });
   });
 
   // Some cases pair two Anthropic models, which byo refuses: they run on
