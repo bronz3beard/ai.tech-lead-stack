@@ -259,8 +259,9 @@ export async function refreshInstalledSurfaces({
     if (!planHasWork({ plan, record, mode: 'refresh' })) {
       // Nothing to write, but keep an adoption and the packs so neither is
       // worked out again at each start.
+      if (upgrading) record = { ...record, pendingNote: noteOf() };
       if (adopted || upgrading) await saveIfOurs(lock, recordFile, record);
-      if (upgrading) await writeUpgradeNote({ recordFile, say });
+      await deliverNote({ lock, recordFile, record, say });
       return { status: 'up-to-date' };
     }
 
@@ -274,13 +275,14 @@ export async function refreshInstalledSurfaces({
     const { summary, error } = result;
     // Saved even after an error: every file that landed is recorded, so the
     // next start finishes the job instead of taking them for user edits.
-    const saved = await saveIfOurs(lock, recordFile, {
+    const next = {
       ...result.record,
       version: error ? record.version : version,
       lastRefresh: lastRefresh({ version, summary, error }),
-    });
-    if (upgrading && saved)
-      await writeUpgradeNote({ recordFile, summary, say });
+      pendingNote: upgrading ? noteOf(summary) : record.pendingNote,
+    };
+    const saved = await saveIfOurs(lock, recordFile, next);
+    if (saved) await deliverNote({ lock, recordFile, record: next, say });
     const failure = error ?? (saved ? null : 'lost the lock; record not saved');
     say(
       `[tls] ${failure ? 'partly refreshed' : 'refreshed'} editor files to ${version}: ` +
@@ -317,30 +319,32 @@ function lastRefresh({ version, summary, error = null }) {
   };
 }
 
-/**
- * What the move to the Developer pack removed and kept, for the user. The
- * refresh itself is done by now, so a note that cannot be written is logged
- * and never fails it.
- */
-async function writeUpgradeNote({ recordFile, summary, say }) {
-  try {
-    await saveUpgradeNote({ recordFile, summary });
-  } catch (e) {
-    say(`[tls] upgrade note not written: ${messageOf(e)}`);
-  }
-}
+/** What the move to the Developer pack removed and kept, for the user. */
+const noteOf = (summary) => ({
+  at: new Date().toISOString(),
+  removed: summary?.removed ?? [],
+  kept: summary?.kept.map((k) => k.to) ?? [],
+});
 
-async function saveUpgradeNote({ recordFile, summary }) {
+/**
+ * Writes the record's pending note to its file, then takes it off the record.
+ * The record carries it until then, so a write that fails (logged, never
+ * thrown: the refresh itself is done) is tried again at the next start.
+ */
+async function deliverNote({ lock, recordFile, record, say }) {
+  if (!record.pendingNote) return;
   const file = upgradeNoteFile(recordFile);
-  const note = {
-    at: new Date().toISOString(),
-    removed: summary?.removed ?? [],
-    kept: summary?.kept.map((k) => k.to) ?? [],
-    shownAt: null,
-  };
   const temp = `${file}.${process.pid}.tmp`;
-  await fs.writeFile(temp, `${JSON.stringify(note, null, 2)}\n`);
-  await fs.rename(temp, file);
+  const note = { ...record.pendingNote, shownAt: null };
+  try {
+    await fs.writeFile(temp, `${JSON.stringify(note, null, 2)}\n`);
+    await fs.rename(temp, file);
+  } catch (e) {
+    await fs.rm(temp, { force: true }).catch(() => {});
+    say(`[tls] upgrade note not written yet: ${messageOf(e)}`);
+    return;
+  }
+  await saveIfOurs(lock, recordFile, { ...record, pendingNote: null });
 }
 
 async function saveIfOurs(lock, recordFile, record) {

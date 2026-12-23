@@ -168,6 +168,7 @@ describe('the install record', () => {
       surfaces: null,
       lastRefresh: null,
       packs: null,
+      pendingNote: null,
     });
   });
 
@@ -215,6 +216,7 @@ describe('the install record', () => {
       surfaces: [],
       lastRefresh: null,
       packs: ['developer'],
+      pendingNote: null,
     };
     writeManifest(record, recordFile());
     assert.deepEqual(readManifest(recordFile()), record);

@@ -60,7 +60,8 @@ export const hashOf = (content) =>
  * legacy shape apart from "nothing selected" (an empty array). `packs` is null
  * for a record written before packs existed; read it through `packsOf`. It
  * is kept as found: a value that is not a list means a damaged record, which
- * the refresh leaves alone.
+ * the refresh leaves alone. `pendingNote` is the upgrade note the refresh
+ * still has to write to its file (refresh.mjs).
  */
 export function parseManifest(text) {
   try {
@@ -72,6 +73,7 @@ export function parseManifest(text) {
       surfaces: Array.isArray(parsed.surfaces) ? parsed.surfaces : null,
       lastRefresh: parsed.lastRefresh ?? null,
       packs: parsed.packs ?? null,
+      pendingNote: parsed.pendingNote ?? null,
     };
   } catch {
     return {
@@ -81,6 +83,7 @@ export function parseManifest(text) {
       surfaces: null,
       lastRefresh: null,
       packs: null,
+      pendingNote: null,
     };
   }
 }

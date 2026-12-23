@@ -427,7 +427,27 @@ describe('moving an install to the Developer pack plus its chosen packs', () => 
     fs.mkdirSync(path.join(path.dirname(recordFile), 'upgrade-note.json'));
     const result = await refresh();
     assert.equal(result.status, 'refreshed', 'refresh failed with its note');
-    assert.match(logged.join('\n'), /upgrade note not written/);
+    assert.match(logged.join('\n'), /upgrade note not written yet/);
+
+    // It is tried again at each start until it is there; no temp file stays.
+    const folder = path.dirname(recordFile);
+    const noteFile = path.join(folder, 'upgrade-note.json');
+    assert.deepEqual(
+      fs.readdirSync(folder).filter((f) => f.endsWith('.tmp')),
+      [],
+      'a temp file was left behind'
+    );
+    fs.rmdirSync(noteFile);
+    assert.equal((await refresh()).status, 'up-to-date');
+    assert.ok(
+      fs.statSync(noteFile, { throwIfNoEntry: false })?.isFile(),
+      'the note was not written at the next start'
+    );
+    assert.deepEqual(JSON.parse(fs.readFileSync(noteFile)).removed, [
+      command('hr-brief'),
+      command('pm-story-augmenter'),
+    ]);
+    assert.equal((await loadManifest(recordFile)).pendingNote, null);
   });
 
   test('an install that already names its packs gets no note', async () => {
