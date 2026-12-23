@@ -14,6 +14,22 @@ import path from 'node:path';
 const home = os.homedir();
 const isMac = process.platform === 'darwin';
 
+/**
+ * The Claude Code profile in use: the folder CLAUDE_CONFIG_DIR names, else
+ * ~/.claude. Read at each call, so a changed environment is followed.
+ */
+export const claudeProfileDir = () =>
+  process.env.CLAUDE_CONFIG_DIR || path.join(home, '.claude');
+
+/**
+ * The file a profile keeps its MCP servers in. The default profile's is beside
+ * its folder (~/.claude.json); one named by CLAUDE_CONFIG_DIR has it inside.
+ */
+export const claudeConfigFile = () =>
+  process.env.CLAUDE_CONFIG_DIR
+    ? path.join(process.env.CLAUDE_CONFIG_DIR, '.claude.json')
+    : path.join(home, '.claude.json');
+
 /** VS Code-family roots that may host a Cline install. */
 const vscodeVariants = ['Code', 'Code - Insiders', 'VSCodium', 'Cursor'];
 const vscodeBase = isMac
@@ -40,6 +56,8 @@ const vscodeBase = isMac
  */
 export const globalTargets = [
   {
+    // One folder whatever the profile: the record and the refresh name it, and
+    // profiles that want these files link their own `commands` folder to it.
     id: 'claude-code-commands',
     label: 'Claude Code slash commands',
     kind: 'directory',
@@ -50,8 +68,8 @@ export const globalTargets = [
     label: 'Claude Code MCP registration',
     kind: 'mcp-entry',
     editor: 'claude-code',
-    path: path.join(home, '.claude.json'),
-    installedIf: path.join(home, '.claude'),
+    path: claudeConfigFile(),
+    installedIf: claudeProfileDir(),
   },
   {
     id: 'claude-desktop-mcp',

@@ -69,7 +69,9 @@ running `init` again fixes each.
 **More than one profile.** Claude Code keeps its settings in the folder
 `CLAUDE_CONFIG_DIR` names, or in `~/.claude` when that is not set. `init` edits
 one folder per run, so run it once per profile, with `CLAUDE_CONFIG_DIR` set to
-that profile's folder each time. The same goes for `uninstall`. The guard's own
+that profile's folder each time. The same goes for `uninstall`. A profile's MCP
+servers are in `.claude.json` inside that folder (the default profile's file is
+`~/.claude.json`), so the `tls` server is added per profile too. The guard's own
 folder, `~/.tech-lead-stack/hooks/`, is shared by every profile: `uninstall`
 keeps it while any profile's settings file still runs it, and says which.
 
@@ -114,6 +116,12 @@ skill acquisition (Phase 0) is already done.
   `~/.claude/commands/tls/` files and removes the ones an earlier install wrote,
   so no command is listed twice. If `tls` cannot be used (a gateway reached by
   URL, or another server already named `tls`), the command files stay.
+- Profiles can share those command files, by linking their `commands` folder (or
+  `commands/tls`) to the one in `~/.claude`. The files then stay until every
+  such profile has the `tls` server, and `init` prints which profile to run it
+  for next. It looks at `~/.claude`, at folders beside it whose name starts with
+  `.claude`, and at every profile whose read guard `init` set up. `uninstall`
+  does not wait: it removes the shared files for every profile.
 
 > [!IMPORTANT] `~/.claude.json` is a live file that Claude Code rewrites while
 > it runs. The installer prefers the `claude` CLI

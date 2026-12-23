@@ -6,6 +6,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// A scratch HOME must not reach the profile of the shell that runs the tests.
+delete process.env.CLAUDE_CONFIG_DIR;
+
 // `init --design/--pm/--hr` end to end, from the bundle `pnpm mcp:build`
 // writes, with a scratch HOME and no terminal (so nothing can be asked).
 const bundle = fileURLToPath(

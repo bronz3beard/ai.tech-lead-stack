@@ -80,7 +80,7 @@ export function smokeGuard({ node, script, editor = 'claude-code' }) {
 // Every settings file an entry was written to, one path per line, kept in the
 // guard's home: profiles (CLAUDE_CONFIG_DIR) are folders nothing else lists.
 const usedInFile = (home) => path.join(guardHome(home), 'used-in');
-const usedIn = (home) =>
+export const usedIn = (home) =>
   fs.existsSync(usedInFile(home))
     ? fs.readFileSync(usedInFile(home), 'utf8').split('\n').filter(Boolean)
     : [];
