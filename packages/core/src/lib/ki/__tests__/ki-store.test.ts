@@ -103,6 +103,32 @@ describe('the knowledge-item store (KI_HOME)', () => {
     );
   });
 
+  it('never reads or writes through a linked artifact', async () => {
+    const store = new KiService(resolveKiHome());
+    await store.upsertKnowledgeItem({
+      slug: 'linked',
+      summary: 's',
+      artifacts: [{ name: 'a.md', content: 'one' }],
+    });
+    const secret = path.join(fakeHome, 'secret.txt');
+    fs.writeFileSync(secret, 'private');
+    fs.symlinkSync(
+      secret,
+      path.join(resolveKiHome(), 'linked', 'artifacts', 'b.md')
+    );
+    await expect(store.readKnowledgeItem('linked')).rejects.toThrow(
+      'linked/artifacts/b.md is not a plain file'
+    );
+    await expect(
+      store.upsertKnowledgeItem({
+        slug: 'linked',
+        summary: 's',
+        artifacts: [{ name: 'b.md', content: 'overwritten' }],
+      })
+    ).rejects.toThrow('linked/artifacts/b.md is not a plain file');
+    expect(fs.readFileSync(secret, 'utf-8')).toBe('private');
+  });
+
   it('works with no store folder: a list is empty and creates nothing', async () => {
     const store = new KiService(resolveKiHome());
     await expect(store.listKnowledgeItems()).resolves.toEqual([]);

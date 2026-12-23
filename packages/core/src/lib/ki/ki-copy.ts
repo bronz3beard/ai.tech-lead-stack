@@ -14,6 +14,8 @@ export interface KiCopyResult {
   copied: number;
   /** Copied items with no `projectName` or `updatedAt` (copied as they are). */
   incomplete: number;
+  /** Links and other entries that are not plain files or folders, left behind. */
+  skipped: number;
   /** Slugs in an old folder and the store with different contents; both kept. */
   differ: string[];
 }
@@ -34,6 +36,7 @@ const updatedAt = (dir: string): Promise<number> =>
 async function sameTree(a: string, b: string): Promise<boolean> {
   const names = async (dir: string) =>
     (await fs.readdir(dir, { withFileTypes: true }))
+      .filter((e) => e.isFile() || e.isDirectory()) // as the copy does
       .map((e) => `${e.isDirectory() ? 'd' : 'f'}:${e.name}`)
       .sort();
   const [left, right] = await Promise.all([names(a), names(b)]);
@@ -59,7 +62,12 @@ export async function copyOldKnowledgeItems({
   roots = oldKiRoots(),
   store = resolveKiHome(),
 }: { roots?: string[]; store?: string } = {}): Promise<KiCopyResult> {
-  const result: KiCopyResult = { copied: 0, incomplete: 0, differ: [] };
+  const result: KiCopyResult = {
+    copied: 0,
+    incomplete: 0,
+    skipped: 0,
+    differ: [],
+  };
   const storeReal = await fs.realpath(store).catch(missing);
   for (const root of roots) {
     const rootReal = await fs.realpath(root).catch(missing);
@@ -79,7 +87,16 @@ export async function copyOldKnowledgeItems({
       }
       const temp = path.join(store, `.copy-${randomBytes(6).toString('hex')}`);
       await fs.mkdir(store, { recursive: true });
-      await fs.cp(from, temp, { recursive: true });
+      // Only plain files and folders: a link could point at any file.
+      await fs.cp(from, temp, {
+        recursive: true,
+        filter: async (source) => {
+          const entry = await fs.lstat(source);
+          if (entry.isFile() || entry.isDirectory()) return true;
+          result.skipped += 1;
+          return false;
+        },
+      });
       const placed = await fs.rename(temp, to).then(
         () => true,
         (error: NodeJS.ErrnoException) => {
@@ -105,8 +122,11 @@ export async function copyOldKnowledgeItems({
   result.differ = [...new Set(result.differ)].sort();
   if (result.copied || result.differ.length) {
     const differ = result.differ.length ? `: ${result.differ.join(', ')}` : '';
+    const skipped = result.skipped
+      ? `; ${result.skipped} links or special files left behind`
+      : '';
     console.error(
-      `[tls] knowledge items: copied ${result.copied} from Antigravity's folders into ${store} (${result.incomplete} without projectName or updatedAt); ${result.differ.length} in both places with different contents${differ}`
+      `[tls] knowledge items: copied ${result.copied} from Antigravity's folders into ${store} (${result.incomplete} without projectName or updatedAt)${skipped}; ${result.differ.length} in both places with different contents${differ}`
     );
   }
   return result;

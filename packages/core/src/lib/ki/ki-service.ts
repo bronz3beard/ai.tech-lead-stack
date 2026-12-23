@@ -1,3 +1,4 @@
+import type { Dirent } from 'fs';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import * as os from 'os';
@@ -35,6 +36,17 @@ function assertArtifactName(name: string): void {
     `Not a valid artifact name: ${JSON.stringify(name)}. Use a plain file name such as notes.md.`
   );
 }
+
+/** A link (or folder) where an artifact should be: it could point at any file. */
+const notPlainFile = (o: { slug: string; name: string; action: string }) =>
+  new Error(
+    `${o.slug}/artifacts/${o.name} is not a plain file (a link or a folder), so the item was not ${o.action}. Knowledge items hold plain files only; remove it first.`
+  );
+
+const missing = (error: NodeJS.ErrnoException) => {
+  if (error.code === 'ENOENT') return undefined;
+  throw error;
+};
 
 /** An item's metadata.json as an object; never silently replaced. */
 function metadataObject(raw: string, slug: string): Partial<KiMetadata> {
@@ -123,26 +135,29 @@ export class KiService {
     const metadataPath = path.join(kiPath, 'metadata.json');
     const artifactsDir = path.join(kiPath, 'artifacts');
 
+    let metadata: KiMetadata;
+    let files: Dirent[];
     try {
-      const metadataRaw = await fs.readFile(metadataPath, 'utf-8');
-      const metadata: KiMetadata = JSON.parse(metadataRaw);
+      metadata = JSON.parse(await fs.readFile(metadataPath, 'utf-8'));
+      files = await fs.readdir(artifactsDir, { withFileTypes: true });
+    } catch (error) {
+      console.error(`Failed to read knowledge item ${slug}:`, error);
+      return null;
+    }
+    const notPlain = files.find((file) => !file.isFile());
+    if (notPlain)
+      throw notPlainFile({ slug, name: notPlain.name, action: 'read' });
 
-      const artifactFiles = await fs.readdir(artifactsDir);
+    try {
       const artifacts: { name: string; content: string }[] = [];
-
-      for (const file of artifactFiles) {
+      for (const file of files) {
         const content = await fs.readFile(
-          path.join(artifactsDir, file),
+          path.join(artifactsDir, file.name),
           'utf-8'
         );
-        artifacts.push({ name: file, content });
+        artifacts.push({ name: file.name, content });
       }
-
-      return {
-        slug,
-        metadata,
-        artifacts,
-      };
+      return { slug, metadata, artifacts };
     } catch (error) {
       console.error(`Failed to read knowledge item ${slug}:`, error);
       return null;
@@ -166,6 +181,13 @@ export class KiService {
         throw error;
       });
     const existing = raw === undefined ? {} : metadataObject(raw, input.slug);
+    for (const { name } of input.artifacts) {
+      const entry = await fs
+        .lstat(path.join(artifactsDir, name))
+        .catch(missing);
+      if (entry && !entry.isFile())
+        throw notPlainFile({ slug: input.slug, name, action: 'changed' });
+    }
     await fs.mkdir(artifactsDir, { recursive: true });
 
     const now = new Date().toISOString();

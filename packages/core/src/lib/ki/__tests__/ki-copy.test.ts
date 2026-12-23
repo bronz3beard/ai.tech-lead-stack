@@ -101,6 +101,7 @@ describe('old knowledge items reach the store (KI_HOME)', () => {
     expect(result).toEqual({
       copied: 3,
       incomplete: 1,
+      skipped: 0,
       differ: ['both-places'],
     });
     expect(
@@ -134,6 +135,7 @@ describe('old knowledge items reach the store (KI_HOME)', () => {
     expect(again).toEqual({
       copied: 0,
       incomplete: 0,
+      skipped: 0,
       differ: ['both-places'],
     });
   });
@@ -142,7 +144,12 @@ describe('old knowledge items reach the store (KI_HOME)', () => {
     fs.rmSync(path.join(fakeHome, '.gemini'), { recursive: true });
     fs.rmSync(resolveKiHome(), { recursive: true });
     const result = await copyOldKnowledgeItems();
-    expect(result).toEqual({ copied: 0, incomplete: 0, differ: [] });
+    expect(result).toEqual({
+      copied: 0,
+      incomplete: 0,
+      skipped: 0,
+      differ: [],
+    });
     expect(fs.existsSync(resolveKiHome())).toBe(false);
     expect(errSpy).not.toHaveBeenCalled();
   });
@@ -153,5 +160,21 @@ describe('old knowledge items reach the store (KI_HOME)', () => {
     fs.symlinkSync(resolveKiHome(), root);
     const result = await copyOldKnowledgeItems();
     expect(result.differ).toEqual([]);
+  });
+
+  it('leaves a link inside an item behind, and counts it', async () => {
+    const secret = path.join(fakeHome, 'secret.txt');
+    fs.writeFileSync(secret, 'private');
+    const arts = path.join(old('antigravity'), 'app-item', 'artifacts');
+    fs.symlinkSync(secret, path.join(arts, 'linked.md'));
+    const result = await copyOldKnowledgeItems();
+    const copied = path.join(resolveKiHome(), 'app-item', 'artifacts');
+    const link = path.join(copied, 'linked.md');
+    if (fs.lstatSync(link, { throwIfNoEntry: false }))
+      throw new Error('a link inside an item was copied into the store');
+    expect(fs.readFileSync(path.join(copied, 'a.md'), 'utf-8')).toBe(
+      'app-item'
+    );
+    expect(result.skipped).toBe(1);
   });
 });
