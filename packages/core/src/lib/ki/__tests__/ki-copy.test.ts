@@ -177,4 +177,40 @@ describe('old knowledge items reach the store (KI_HOME)', () => {
     );
     expect(result.skipped).toBe(1);
   });
+
+  it('one unreadable item is skipped with a line; the rest are copied', async () => {
+    const locked = path.join(
+      old('antigravity'),
+      'app-item',
+      'artifacts',
+      'a.md'
+    );
+    fs.chmodSync(locked, 0o000);
+    try {
+      const result = await copyOldKnowledgeItems();
+      expect(result.copied).toBe(2); // no-project and ide-item
+      const home = resolveKiHome();
+      const temps = fs.readdirSync(home).filter((n) => n.startsWith('.copy-'));
+      if (temps.length) throw new Error(`temp folder left: ${temps}`);
+      expect(fs.existsSync(path.join(home, 'app-item'))).toBe(false);
+      expect(
+        errSpy.mock.calls.some((c) => /could not copy app-item/.test(c[0]))
+      ).toBe(true);
+    } finally {
+      fs.chmodSync(locked, 0o644);
+    }
+  });
+
+  it('removes a temp folder an earlier run left, but not a fresh one', async () => {
+    const home = resolveKiHome();
+    const stale = path.join(home, '.copy-stale');
+    const fresh = path.join(home, '.copy-fresh');
+    fs.mkdirSync(stale);
+    fs.mkdirSync(fresh);
+    const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
+    fs.utimesSync(stale, hourAgo, hourAgo);
+    await copyOldKnowledgeItems();
+    expect(fs.existsSync(stale)).toBe(false);
+    expect(fs.existsSync(fresh)).toBe(true);
+  });
 });

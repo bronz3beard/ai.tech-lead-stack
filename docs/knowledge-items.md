@@ -97,6 +97,11 @@ copies each item folder from them that the store does not have yet:
 
 - the old folders are only read, never changed; plain files such as
   `knowledge.lock` stay behind;
+- links inside an item stay behind and are counted: a link could point at any
+  file, so the store holds plain files only (tls refuses to read or write an
+  artifact that is a link);
+- an item that cannot be read is named in one line and skipped; the others are
+  still copied, and the next start tries it again;
 - an item with missing fields is copied as it is and counted;
 - an item already in the store is never overwritten. When Antigravity's copy is
   newer and different, `doctor` names its slug: compare the two and keep the one

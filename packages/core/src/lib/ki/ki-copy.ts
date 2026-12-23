@@ -51,12 +51,73 @@ async function sameTree(a: string, b: string): Promise<boolean> {
   return true;
 }
 
+/** A temp folder older than this was left by a run that stopped. */
+const STALE_TEMP_MS = 10 * 60 * 1000;
+
+/** Removes `.copy-*` folders an earlier run left; a fresh one may be in use. */
+async function removeStaleTemps(store: string): Promise<void> {
+  const names = (await fs.readdir(store).catch(missing)) ?? [];
+  for (const name of names.filter((n) => n.startsWith('.copy-'))) {
+    const temp = path.join(store, name);
+    const entry = await fs.lstat(temp).catch(missing);
+    if (entry && Date.now() - entry.mtimeMs > STALE_TEMP_MS)
+      await fs.rm(temp, { recursive: true, force: true });
+  }
+}
+
+/** Copies one item folder in through a temp folder; the temp never stays. */
+async function copyItem(o: {
+  from: string;
+  to: string;
+  store: string;
+  result: KiCopyResult;
+}): Promise<void> {
+  const { from, to, store, result } = o;
+  if (await fs.stat(to).catch(missing)) {
+    // The store's copy is as new or newer (updated since the copy):
+    // nothing to tell. Otherwise name it when the contents differ.
+    const [oldAt, storeAt] = await Promise.all([from, to].map(updatedAt));
+    if (!(storeAt >= oldAt) && !(await sameTree(from, to)))
+      result.differ.push(path.basename(to));
+    return;
+  }
+  const temp = path.join(store, `.copy-${randomBytes(6).toString('hex')}`);
+  await fs.mkdir(store, { recursive: true });
+  try {
+    // Only plain files and folders: a link could point at any file.
+    await fs.cp(from, temp, {
+      recursive: true,
+      filter: async (source) => {
+        const entry = await fs.lstat(source);
+        if (entry.isFile() || entry.isDirectory()) return true;
+        result.skipped += 1;
+        return false;
+      },
+    });
+    await fs.rename(temp, to);
+  } catch (error) {
+    await fs.rm(temp, { recursive: true, force: true });
+    // The slug appeared meanwhile (EPERM is how Windows says so).
+    const code = (error as NodeJS.ErrnoException).code ?? '';
+    if (['ENOTEMPTY', 'EEXIST', 'EPERM'].includes(code)) return; // another copy won
+    throw error;
+  }
+  result.copied += 1;
+  const meta = await fs
+    .readFile(path.join(to, 'metadata.json'), 'utf-8')
+    .then((raw): unknown => JSON.parse(raw))
+    .catch(() => undefined);
+  const fields = (meta ?? {}) as Record<string, unknown>;
+  if (!fields.projectName || !fields.updatedAt) result.incomplete += 1;
+}
+
 /**
  * @desc Copies item folders from Antigravity's old folders into the store
  * (at server start and in `doctor`). The old folders are never changed and no
  * item is overwritten: each copy goes to a temp folder in the store and is
  * renamed into place; a rename onto an existing slug fails and is skipped, so
- * two servers starting at once never overwrite each other.
+ * two servers starting at once never overwrite each other. An item that
+ * cannot be copied is named on stderr and skipped; the rest still copy.
  */
 export async function copyOldKnowledgeItems({
   roots = oldKiRoots(),
@@ -69,6 +130,7 @@ export async function copyOldKnowledgeItems({
     differ: [],
   };
   const storeReal = await fs.realpath(store).catch(missing);
+  await removeStaleTemps(store);
   for (const root of roots) {
     const rootReal = await fs.realpath(root).catch(missing);
     if (!rootReal || rootReal === storeReal) continue; // missing, or the adapter's link
@@ -77,46 +139,11 @@ export async function copyOldKnowledgeItems({
       if (!entry.isDirectory() || !isKiSlug(entry.name)) continue;
       const from = path.join(root, entry.name);
       const to = path.join(store, entry.name);
-      if (await fs.stat(to).catch(missing)) {
-        // The store's copy is as new or newer (updated since the copy):
-        // nothing to tell. Otherwise name it when the contents differ.
-        const [oldAt, storeAt] = await Promise.all([from, to].map(updatedAt));
-        if (!(storeAt >= oldAt) && !(await sameTree(from, to)))
-          result.differ.push(entry.name);
-        continue;
-      }
-      const temp = path.join(store, `.copy-${randomBytes(6).toString('hex')}`);
-      await fs.mkdir(store, { recursive: true });
-      // Only plain files and folders: a link could point at any file.
-      await fs.cp(from, temp, {
-        recursive: true,
-        filter: async (source) => {
-          const entry = await fs.lstat(source);
-          if (entry.isFile() || entry.isDirectory()) return true;
-          result.skipped += 1;
-          return false;
-        },
-      });
-      const placed = await fs.rename(temp, to).then(
-        () => true,
-        (error: NodeJS.ErrnoException) => {
-          // The slug appeared meanwhile (EPERM is how Windows says so).
-          if (['ENOTEMPTY', 'EEXIST', 'EPERM'].includes(error.code ?? ''))
-            return false;
-          throw error;
-        }
+      await copyItem({ from, to, store, result }).catch((error: Error) =>
+        console.error(
+          `[tls] knowledge items: could not copy ${entry.name} from ${root}, skipped: ${error.message}`
+        )
       );
-      if (!placed) {
-        await fs.rm(temp, { recursive: true, force: true }); // another copy won
-        continue;
-      }
-      result.copied += 1;
-      const meta = await fs
-        .readFile(path.join(to, 'metadata.json'), 'utf-8')
-        .then((raw): unknown => JSON.parse(raw))
-        .catch(() => undefined);
-      const fields = (meta ?? {}) as Record<string, unknown>;
-      if (!fields.projectName || !fields.updatedAt) result.incomplete += 1;
     }
   }
   result.differ = [...new Set(result.differ)].sort();
