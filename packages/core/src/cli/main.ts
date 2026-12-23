@@ -20,6 +20,8 @@ const USAGE = `Usage: tech-lead-stack [command]
                    --gateway <name> put the toolbox behind this gateway, or none
                    --no-rtk         leave RTK alone
                    --no-project     don't copy workflows into this project
+  mcp-entry      Print the MCP server entry that starts the toolbox, to put
+                 behind your gateway. Add --json for the entry alone.
   doctor         Check your setup. Read-only. Add --json for AI assistants.
   uninstall      Undo what init did. Shows what it would remove; add --apply
                  to remove it. Your settings file and RTK are kept.
@@ -43,6 +45,11 @@ switch (command) {
   case 'init': {
     const { runInit } = await import('./init.js');
     process.exitCode = await runInit({ args, version: await packageVersion() });
+    break;
+  }
+  case 'mcp-entry': {
+    const { runMcpEntry } = await import('./mcp-entry.js');
+    process.exitCode = runMcpEntry({ args, version: await packageVersion() });
     break;
   }
   case 'uninstall': {

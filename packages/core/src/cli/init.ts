@@ -14,6 +14,7 @@ import { readManifest, writeManifest } from '../install/copies.mjs';
 import { waitForLock } from '../install/lock.mjs';
 import { repoRoot } from '../mcp-server/config.js';
 import { readEditors } from './editor-config.js';
+import { cloneEntry } from './mcp-entry.js';
 import { removeServer, serverIn, setServer } from './editor-write.js';
 import { planSurfaces, projectDirOf } from './init-surfaces.js';
 import {
@@ -165,23 +166,6 @@ async function askSettings(prompt: ReturnType<typeof createPrompt>) {
       `  Saved to ${SETTINGS_FILE}: ${Object.keys(answers).join(', ')}`
     );
   }
-}
-
-/**
- * The built server of the clone init runs from, or null under npm/npx: a git
- * checkout holds .git, a published package does not.
- */
-function cloneEntry(): string | null {
-  const entry = path.join(
-    repoRoot,
-    'packages',
-    'core',
-    'dist',
-    'mcp-server.mjs'
-  );
-  return fs.existsSync(path.join(repoRoot, '.git')) && fs.existsSync(entry)
-    ? entry
-    : null;
 }
 
 /** An error's code, or its message when it has none. */
