@@ -3,12 +3,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { tsImport } from 'tsx/esm/api';
 
 import {
   copyOwned,
   hashOf,
   loadManifest,
   ownership,
+  packsOf,
   readManifest,
   removeOwned,
   saveManifest,
@@ -80,7 +82,10 @@ describe('writeOwned', () => {
   test('adopts an identical file and sets its mode', () => {
     const to = path.join(dir, 'run');
     fs.writeFileSync(to, 'same', { mode: 0o644 });
-    assert.equal(writeOwned({ to, content: 'same', manifest, mode: 0o755 }), 'same');
+    assert.equal(
+      writeOwned({ to, content: 'same', manifest, mode: 0o755 }),
+      'same'
+    );
     assert.equal(fs.statSync(to).mode & 0o777, 0o755);
   });
 
@@ -124,7 +129,33 @@ describe('the install record', () => {
       source: null,
       surfaces: null,
       lastRefresh: null,
+      packs: null,
     });
+  });
+
+  test('keeps the installed packs across a load and a save', async () => {
+    const packs = ['developer', 'pm'];
+    await saveManifest({ version: '3.0.0', files: {}, packs }, recordFile());
+    await saveManifest(await loadManifest(recordFile()), recordFile());
+    assert.deepEqual(
+      JSON.parse(fs.readFileSync(recordFile(), 'utf8')).packs,
+      packs,
+      'installed.json lost "packs" after save'
+    );
+  });
+
+  test('the TS reader sees the packs the install code saved', async () => {
+    const { readInstalledPacks } = await tsImport(
+      '../../packages/core/src/lib/install-record.ts',
+      import.meta.url
+    );
+    assert.deepEqual(await readInstalledPacks(recordFile()), ['developer']);
+    await saveManifest({ files: {}, packs: ['hr', 'nope'] }, recordFile());
+    assert.deepEqual(await readInstalledPacks(recordFile()), [
+      'developer',
+      'hr',
+    ]);
+    assert.deepEqual(packsOf({ packs: ['hr', 'nope'] }), ['developer', 'hr']);
   });
 
   test('reads a missing or corrupt record as empty', () => {
@@ -141,6 +172,7 @@ describe('the install record', () => {
       source: { kind: 'npm' },
       surfaces: [],
       lastRefresh: null,
+      packs: ['developer'],
     };
     writeManifest(record, recordFile());
     assert.deepEqual(readManifest(recordFile()), record);

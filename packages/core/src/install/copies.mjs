@@ -20,13 +20,25 @@ export const MANIFEST_FILE = path.join(
   'installed.json'
 );
 
+/** The install groups, as skill frontmatter names them (`pack:`). */
+export const PACKS = ['developer', 'design', 'pm', 'hr'];
+
+/**
+ * The packs a record installed, in PACKS order. Developer is always one of
+ * them; a record from before packs existed, and any name this version does
+ * not know, count for nothing more.
+ */
+export const packsOf = (record) =>
+  PACKS.filter((p) => p === 'developer' || (record?.packs ?? []).includes(p));
+
 export const hashOf = (content) =>
   crypto.createHash('sha256').update(content).digest('hex');
 
 /**
  * The record with every key present. `source` and `surfaces` stay null for a
  * record written before they existed (init <= 2.1.0): the refresh tells that
- * legacy shape apart from "nothing selected" (an empty array).
+ * legacy shape apart from "nothing selected" (an empty array). `packs` is null
+ * for a record written before packs existed; read it through `packsOf`.
  */
 export function parseManifest(text) {
   try {
@@ -37,6 +49,7 @@ export function parseManifest(text) {
       source: parsed.source ?? null,
       surfaces: Array.isArray(parsed.surfaces) ? parsed.surfaces : null,
       lastRefresh: parsed.lastRefresh ?? null,
+      packs: Array.isArray(parsed.packs) ? parsed.packs : null,
     };
   } catch {
     return {
@@ -45,6 +58,7 @@ export function parseManifest(text) {
       source: null,
       surfaces: null,
       lastRefresh: null,
+      packs: null,
     };
   }
 }
