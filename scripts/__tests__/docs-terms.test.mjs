@@ -5,7 +5,10 @@
 // doc's entries.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
+  root,
   anyCase,
   guardProblems,
   repoFiles,
@@ -59,6 +62,22 @@ test('an outdated term is caught in any case', () => {
       1,
       `docs-terms: "${sample}" is not caught`
     );
+});
+
+// The spring clean ends (SC-17c) with one exception: the web app's own guide,
+// which the split plan rewrites (S1, S18). A new doc entry needs a plan step.
+test('the allowlist holds only the web app guide', () => {
+  const allowlists = JSON.parse(
+    fs.readFileSync(
+      path.join(root, 'scripts/__tests__/guard-allowlists.json'),
+      'utf8'
+    )
+  );
+  assert.deepEqual(
+    Object.keys(allowlists['docs-terms']),
+    ['docs/web-app.md'],
+    'docs-terms: only docs/web-app.md may be allowlisted'
+  );
 });
 
 test('docs use an outdated term only where allowlisted', () => {
