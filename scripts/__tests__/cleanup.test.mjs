@@ -26,8 +26,10 @@ function scratch(prefix) {
 
 /** Recreate the project-side artifacts a full install leaves behind. */
 function seedProject(target) {
-  fs.symlinkSync(path.join(repoRoot, '.ai'), path.join(target, '.ai'));
-  fs.symlinkSync(path.join(repoRoot, '.agents'), path.join(target, '.agents'));
+  execFileSync('bash', [
+    path.join(repoRoot, 'scripts/link-project.sh'),
+    target,
+  ]);
   fs.symlinkSync(
     path.join(repoRoot, '.ai/agents.md'),
     path.join(target, 'AGENTS.md')

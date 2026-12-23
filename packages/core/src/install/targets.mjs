@@ -151,7 +151,22 @@ export const globalTargets = [
  *   'rtk'      — created by `rtk init`.
  */
 export const projectTargets = [
+  // An older install linked the whole .ai folder.
   { id: 'ai', label: '.ai', kind: 'symlink', path: '.ai' },
+  // scripts/link-project.sh: what runs from the project, inside its own .ai.
+  {
+    id: 'ai-rtk-run',
+    label: '.ai/rtk-run',
+    kind: 'symlink',
+    path: '.ai/rtk-run',
+  },
+  {
+    id: 'ai-policies',
+    label: '.ai/policies',
+    kind: 'symlink',
+    path: '.ai/policies',
+  },
+  { id: 'ai-hooks', label: '.ai/hooks', kind: 'symlink', path: '.ai/hooks' },
   { id: 'agents', label: '.agents', kind: 'symlink', path: '.agents' },
   { id: 'agents-md', label: 'AGENTS.md', kind: 'symlink', path: 'AGENTS.md' },
   { id: 'rtk-dir', label: '.rtk', kind: 'symlink', path: '.rtk' },
@@ -166,7 +181,7 @@ export const projectTargets = [
 ];
 
 /** Directories that should be removed only once they are empty. */
-export const pruneIfEmpty = ['.github/workflows', '.github'];
+export const pruneIfEmpty = ['.github/workflows', '.github', '.ai'];
 
 /** The alias line install.sh appends to shell rc files. */
 export function aliasLine(sourceDir) {

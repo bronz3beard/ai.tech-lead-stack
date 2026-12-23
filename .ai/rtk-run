@@ -5,8 +5,8 @@
 #   ./.ai/rtk-run run <tool> [args...]
 #
 # Skills call this file because an agent's shell does not load the `rtk` alias
-# install.sh adds to ~/.zshrc. install.sh links a project's .ai to the stack's
-# .ai, so this one file serves the stack and every linked project. It finds its
+# install.sh adds to ~/.zshrc. install.sh links a project's .ai/rtk-run to this
+# file, so it serves the stack and every linked project. It finds its
 # real location through any symlinks, then hands every argument to the stack's
 # scripts/rtk-run.sh.
 

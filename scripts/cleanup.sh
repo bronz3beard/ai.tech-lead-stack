@@ -87,6 +87,8 @@ echo "🧹 Cleaning project: $TARGET_DIR"
 while IFS=$'\037' read -r kind rel source label; do
     [[ -z "$kind" ]] && continue
     file_path="$TARGET_DIR/$rel"
+    # Inside a linked folder (an older install's .ai link): the link is the target.
+    [[ -L "$(dirname "$file_path")" ]] && continue
 
     case "$kind" in
         symlink)

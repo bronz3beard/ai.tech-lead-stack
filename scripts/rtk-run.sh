@@ -24,8 +24,8 @@ STACK_PKG="$SCRIPT_DIR/../package.json"
 
 # --- Compliance Check (Phase 0 Verification) ---
 # Enforce mission alignment before allowing tool execution to ensure telemetry integrity.
-# It is the project's own: in a linked project .ai is a link into the toolbox
-# clone, which every linked project shares.
+# It is the project's own: in a linked project .ai/rtk-run is a link into the
+# toolbox clone, which every linked project shares (older installs linked all of .ai).
 CHECK_FILE=".tls/mission-alignment.json"
 # Listing tools and reading help run no tool, so they work before alignment.
 NEEDS_ALIGNMENT=true
