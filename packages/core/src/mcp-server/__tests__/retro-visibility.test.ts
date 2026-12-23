@@ -2,7 +2,7 @@
 import * as path from 'path';
 import { SkillHandlers } from '../handlers/skills';
 import type { FileSystemService } from '../../lib/skills/fs-service';
-import type { KiService } from '../../lib/ki/ki-service';
+import type { KiService } from 'knowledge-items';
 import type { Telemetry } from '../telemetry';
 
 const REPO_ROOT = path.resolve(__dirname, '../../../../..');

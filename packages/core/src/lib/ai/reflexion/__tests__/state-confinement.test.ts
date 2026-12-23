@@ -13,7 +13,7 @@ import { Handlers } from '../../../../mcp-server/handlers';
 import { FileSystemService } from '../../../skills/fs-service';
 import { Telemetry } from '../../../../mcp-server/telemetry';
 import { AlignmentService } from '../../../skills/alignment-service';
-import { KiService } from '../../../ki/ki-service';
+import { KiService } from 'knowledge-items';
 import { Answers } from '../schema';
 
 // Mock telemetry & prisma to prevent any side effects or network calls

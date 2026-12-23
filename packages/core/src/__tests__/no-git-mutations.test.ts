@@ -9,7 +9,7 @@ import { Handlers } from '../mcp-server/handlers';
 import { FileSystemService } from '../lib/skills/fs-service';
 import { Telemetry } from '../mcp-server/telemetry';
 import { AlignmentService } from '../lib/skills/alignment-service';
-import { KiService } from '../lib/ki/ki-service';
+import { KiService } from 'knowledge-items';
 import {
   runReflexion,
   resumeReflexion,

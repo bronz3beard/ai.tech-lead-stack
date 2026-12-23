@@ -1,7 +1,7 @@
 import { Handlers } from '../handlers';
 import { FileSystemService } from '../../lib/skills/fs-service';
 import { Telemetry } from '../telemetry';
-import { KiService } from '../../lib/ki/ki-service';
+import { KiService } from 'knowledge-items';
 import { AlignmentService } from '../../lib/skills/alignment-service';
 import { runnerFromEnv } from '../../lib/ai/reflexion/providers-env';
 import {
@@ -15,7 +15,7 @@ import type { ReflexionStateV2 } from '../../lib/ai/reflexion/schema';
 
 jest.mock('../telemetry');
 jest.mock('../../lib/skills/fs-service');
-jest.mock('../../lib/ki/ki-service');
+jest.mock('knowledge-items');
 jest.mock('../../lib/skills/alignment-service');
 jest.mock('../event-client', () => ({
   mcpEventClient: { send: jest.fn().mockResolvedValue(true) },

@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 import matter from 'gray-matter';
-import { KiService } from '../../ki/ki-service';
+import { KiService } from 'knowledge-items';
 import { Handlers } from '../../../mcp-server/handlers';
 import { Telemetry } from '../../../mcp-server/telemetry';
 import { AlignmentService } from '../alignment-service';

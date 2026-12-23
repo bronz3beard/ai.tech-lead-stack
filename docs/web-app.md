@@ -26,7 +26,7 @@ copy-paste IDE prompt; only the IDE/MCP surface edits code.
 
 ## Run it on your own machine
 
-You need Node.js 22.5 or later, pnpm (`corepack enable` turns it on), and a
+You need Node.js 26 or later, pnpm (`corepack enable` turns it on), and a
 Postgres database. The steps below use Docker for the database; any Postgres
 works if you change `DATABASE_URL`.
 

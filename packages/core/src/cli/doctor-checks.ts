@@ -26,7 +26,8 @@ export const KNOWN_SETTINGS = [
   'TECH_LEAD_API_KEY',
 ] as const;
 
-const MIN_NODE = [22, 5] as const;
+// knowledge-items, which the server loads, needs Node 26.
+const MIN_NODE = [26, 0] as const;
 // @latest, not a pinned major: init then registers the right `@<major>` itself,
 // and a pinned one here (it was @1) runs an outdated init after each major.
 const INIT = 'npx -y tech-lead-stack@latest init';
@@ -43,7 +44,7 @@ export function checkNode(version: string): Check {
     : {
         id: 'node',
         status: 'fail',
-        title: `Node.js ${version} is too old; version 22.5 or later is needed`,
+        title: `Node.js ${version} is too old; version 26 or later is needed`,
         fix: 'Install the current LTS from https://nodejs.org, then run this again.',
       };
 }
@@ -612,7 +613,7 @@ export function checkKnowledgeItems(s: KnowledgeCopyState): Check | null {
     return {
       id,
       status: 'ok',
-      title: `Knowledge items: copied ${s.copied} from Antigravity's folders into ${s.store} (${s.incomplete} without projectName or updatedAt)`,
+      title: `Knowledge items: copied ${s.copied} from Antigravity's folders into ${s.store} (${s.incomplete} incomplete, copied as they are)`,
     };
   return null;
 }

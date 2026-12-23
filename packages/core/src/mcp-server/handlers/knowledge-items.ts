@@ -1,10 +1,36 @@
 import { CallToolResult } from '@modelcontextprotocol/sdk/types';
-import * as fs from 'fs/promises';
 import * as os from 'os';
-import * as path from 'path';
-import { KiService } from '../../lib/ki/ki-service.js';
+import {
+  deriveProjectName,
+  KiError,
+  KiService,
+  MAX_LIST_LIMIT,
+  type KnowledgeItem,
+} from 'knowledge-items';
+import { z } from 'zod';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
 import { agentRepoRoot } from '../git-context.js';
+
+const listArgs = z.object({
+  projectName: z.string().optional(),
+  limit: z.number().int().min(1).max(MAX_LIST_LIMIT).optional(),
+  offset: z.number().int().min(0).optional(),
+});
+
+/**
+ * A failed item tool's text. Never the store's path, which holds the user's
+ * name: the package's `withoutPath` wording, and `~` for the home folder.
+ */
+function failed(what: string, error: unknown): CallToolResult {
+  const message =
+    error instanceof KiError
+      ? (error.withoutPath ?? error.message)
+      : error instanceof Error
+        ? error.message
+        : String(error);
+  const text = `Failed to ${what}: ${message.split(os.homedir()).join('~')}`;
+  return { content: [{ type: 'text', text }], isError: true };
+}
 
 export class KnowledgeHandlers {
   private kiService: KiService;
@@ -25,23 +51,15 @@ export class KnowledgeHandlers {
   /**
    * The project an item is tagged with when the caller gives none: the one
    * folder the editor names (MCP roots), else the project above the folder the
-   * server runs in; its package.json name, else its folder name. No tag for
-   * the home folder itself, so a user name never lands in an item.
+   * server runs in, named by the package's `deriveProjectName` (the nearest
+   * package.json name, else the folder name). No tag for the home folder
+   * itself, so a user name never lands in an item.
    */
   private async defaultProjectName(): Promise<string | undefined> {
     const root =
       agentRepoRoot(await this.clientRoots()) ??
       (await this.fsService.findProjectRoot(process.cwd()));
-    if (!root || path.resolve(root) === path.resolve(os.homedir())) return;
-    try {
-      const pkg = JSON.parse(
-        await fs.readFile(path.join(root, 'package.json'), 'utf-8')
-      );
-      if (typeof pkg.name === 'string' && pkg.name) return pkg.name;
-    } catch {
-      // No readable package.json: the folder name.
-    }
-    return path.basename(root);
+    return root ? deriveProjectName(root) : undefined;
   }
 
   /*
@@ -50,28 +68,26 @@ export class KnowledgeHandlers {
   async handleListKnowledgeItems(
     args: Record<string, unknown>
   ): Promise<CallToolResult> {
-    try {
-      const projectName =
-        typeof args.projectName === 'string' ? args.projectName : undefined;
-      const items = await this.kiService.listKnowledgeItems(projectName);
+    const parsed = listArgs.safeParse(args);
+    if (!parsed.success)
       return {
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify(items, null, 2),
-          },
-        ],
-      };
-    } catch (error: any) {
-      return {
-        content: [
-          {
-            type: 'text',
-            text: `Failed to list Knowledge Items: ${error.message}`,
-          },
-        ],
+        content: [{ type: 'text', text: z.prettifyError(parsed.error) }],
         isError: true,
       };
+    try {
+      const { items, total, nextOffset } =
+        await this.kiService.listKnowledgeItemsReport(parsed.data);
+      const content: CallToolResult['content'] = [
+        { type: 'text', text: JSON.stringify(items, null, 2) },
+      ];
+      if (nextOffset !== null)
+        content.push({
+          type: 'text',
+          text: `Listed ${items.length} of ${total} items; call again with offset ${nextOffset} for more.`,
+        });
+      return { content };
+    } catch (error) {
+      return failed('list knowledge items', error);
     }
   }
 
@@ -96,25 +112,37 @@ export class KnowledgeHandlers {
           },
         ],
       };
-    } catch (error: any) {
-      return {
-        content: [
-          {
-            type: 'text',
-            text: `Failed to approve Knowledge Item: ${error.message}`,
-          },
-        ],
-        isError: true,
-      };
+    } catch (error) {
+      // The package refuses an item whose files do not match its contentHash.
+      // Its last sentence names its own command line, which tls users lack.
+      const slug = String(args.slug);
+      const item = await this.kiService
+        .readKnowledgeItem(slug)
+        .catch(() => null);
+      if (error instanceof KiError && item?.integrity === 'mismatch')
+        return failed(
+          'approve knowledge item',
+          new Error(
+            `"${slug}" was not changed: its summary or artifacts do not match its contentHash, so nobody can tell what would be approved. Read it, check the text, save it again with create_knowledge_item (same slug), then approve.`
+          )
+        );
+      return failed('approve knowledge item', error);
     }
   }
 
   /**
    * Logic for the 'read_knowledge_item' tool.
    */
-  async handleReadKnowledgeItem(args: Record<string, unknown>) {
+  async handleReadKnowledgeItem(
+    args: Record<string, unknown>
+  ): Promise<CallToolResult> {
     const slug = args.slug as string;
-    const item = await this.kiService.readKnowledgeItem(slug);
+    let item: KnowledgeItem | null;
+    try {
+      item = await this.kiService.readKnowledgeItem(slug);
+    } catch (error) {
+      return failed('read knowledge item', error);
+    }
 
     if (!item) {
       return {
@@ -130,6 +158,8 @@ export class KnowledgeHandlers {
     text += `Project: ${item.metadata.projectName || 'global'}\n`;
     text += `Created: ${item.metadata.createdAt}\n`;
     text += `Updated: ${item.metadata.updatedAt}\n\n`;
+    if (item.integrity === 'mismatch')
+      text += `Warning: its summary or artifacts do not match its contentHash: they were changed outside the tools, or an update was cut short. It is not approved; have a person check it.\n\n`;
 
     if (item.metadata.references?.length) {
       text += `## References\n${item.metadata.references.map((r) => `- ${r}`).join('\n')}\n\n`;
@@ -149,7 +179,9 @@ export class KnowledgeHandlers {
   /**
    * Logic for the 'create_knowledge_item' tool.
    */
-  async handleCreateKnowledgeItem(args: Record<string, unknown>) {
+  async handleCreateKnowledgeItem(
+    args: Record<string, unknown>
+  ): Promise<CallToolResult> {
     const slug = args.slug as string;
     const summary = args.summary as string;
     const artifacts = args.artifacts as { name: string; content: string }[];
@@ -159,14 +191,19 @@ export class KnowledgeHandlers {
       (args.projectName as string | undefined) ||
       (await this.defaultProjectName());
 
-    const item = await this.kiService.upsertKnowledgeItem({
-      slug,
-      summary,
-      artifacts,
-      references,
-      tags,
-      projectName,
-    });
+    let item: KnowledgeItem;
+    try {
+      item = await this.kiService.upsertKnowledgeItem({
+        slug,
+        summary,
+        artifacts,
+        references,
+        tags,
+        projectName,
+      });
+    } catch (error) {
+      return failed('save knowledge item', error);
+    }
 
     return {
       content: [

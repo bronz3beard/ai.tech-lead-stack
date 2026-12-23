@@ -1,7 +1,7 @@
 import * as fs from 'fs/promises';
 import matter from 'gray-matter';
 import * as path from 'path';
-import { KiHomeError, KiService } from '../../lib/ki/ki-service.js';
+import { KiError, KiService } from 'knowledge-items';
 import type { McpMethod } from '../../lib/ingest-event.js';
 import {
   readInstalledPacks,
@@ -280,7 +280,8 @@ export class SkillHandlers {
         }
       }
 
-      // Items are optional: a bad KI_HOME skips saving, with one line.
+      // Items are optional: a store that refuses the save (a bad KI_HOME, a
+      // damaged item) skips saving, with one line.
       try {
         if (args.story) {
           await this.kiService.upsertKnowledgeItem({
@@ -310,7 +311,7 @@ export class SkillHandlers {
           });
         }
       } catch (error) {
-        if (!(error instanceof KiHomeError)) throw error;
+        if (!(error instanceof KiError)) throw error;
         console.error(
           `[tls] knowledge items: ${error.message} The story or slice was used but not saved as an item.`
         );

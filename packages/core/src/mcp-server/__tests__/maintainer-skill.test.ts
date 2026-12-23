@@ -4,7 +4,7 @@
 import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
-import { KiService } from '../../lib/ki/ki-service';
+import { KiService } from 'knowledge-items';
 import { AlignmentService } from '../../lib/skills/alignment-service';
 import { FileSystemService } from '../../lib/skills/fs-service';
 import { Handlers } from '../handlers';

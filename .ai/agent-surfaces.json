@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-23T02:48:23.536Z",
+  "generatedAt": "2026-12-23T14:50:59.428Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -567,7 +567,7 @@
       "fetchName": "knowledge-manager",
       "skill": "knowledge-manager",
       "cost": "~850 tokens",
-      "costTokens": 894,
+      "costTokens": 912,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Manage project-specific knowledge items to maintain persistent context and architectural memory.",

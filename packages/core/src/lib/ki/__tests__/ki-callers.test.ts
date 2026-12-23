@@ -6,13 +6,19 @@ import { Handlers } from '../../../mcp-server/handlers';
 import { Telemetry } from '../../../mcp-server/telemetry';
 import { AlignmentService } from '../../skills/alignment-service';
 import { FileSystemService } from '../../skills/fs-service';
-import { KiService } from '../ki-service';
+import { KiService } from 'knowledge-items';
 
 /** Every path under `dir`, relative to it (empty when it is missing). */
 const filesUnder = (dir: string): string[] =>
   fs.existsSync(dir)
     ? (fs.readdirSync(dir, { recursive: true }) as string[])
     : [];
+
+/** A tool result's text blocks, joined. */
+const textOf = (result: { content: unknown[] }): string =>
+  (result.content as { type: string; text?: string }[])
+    .map((c) => c.text ?? '')
+    .join('\n');
 
 describe('the knowledge-item tools write only to KI_HOME (W1, W2, W3)', () => {
   const repoRoot = path.resolve(__dirname, '../../../../../..');
@@ -85,6 +91,43 @@ describe('the knowledge-item tools write only to KI_HOME (W1, W2, W3)', () => {
     expect(filesUnder(path.join(fakeHome, '.gemini'))).toEqual([]);
   });
 
+  it('a change to an approved item makes it a draft again', async () => {
+    const note = { slug: 'auth-notes', summary: 'How sign-in works' };
+    const artifacts = [{ name: 'notes.md', content: 'x' }];
+    await handlers.handleCreateKnowledgeItem({ ...note, artifacts });
+    await handlers.handleApproveKnowledgeItem({
+      slug: 'auth-notes',
+      status: 'human-approved',
+    });
+    await handlers.handleCreateKnowledgeItem({ ...note, artifacts });
+    expect(meta('auth-notes').approval.status).toBe('human-approved');
+    await handlers.handleCreateKnowledgeItem({
+      ...note,
+      artifacts: [{ name: 'notes.md', content: 'changed' }],
+    });
+    expect(meta('auth-notes').approval.status).toBe('draft');
+  });
+
+  it('list_knowledge_items pages, and says when there are more', async () => {
+    for (const slug of ['note-a', 'note-b', 'note-c'])
+      await handlers.handleCreateKnowledgeItem({
+        slug,
+        summary: slug,
+        artifacts: [{ name: 'n.md', content: slug }],
+      });
+    const text = async (args: Record<string, unknown>) =>
+      textOf(await handlers.handleListKnowledgeItems(args));
+    const first = await text({ limit: 2 });
+    expect(first).toMatch(/note-a[\s\S]*note-b/);
+    expect(first).not.toContain('note-c');
+    expect(first).toContain('2 of 3 items; call again with offset 2');
+    const last = await text({ limit: 2, offset: 2 });
+    expect(last).toContain('note-c');
+    expect(last).not.toContain('call again');
+    const bad = await handlers.handleListKnowledgeItems({ limit: 0 });
+    expect(bad.isError).toBe(true);
+  });
+
   it('create_knowledge_item names the project from the client root', async () => {
     await handlers.handleCreateKnowledgeItem({
       slug: 'db-choice',
@@ -92,6 +135,18 @@ describe('the knowledge-item tools write only to KI_HOME (W1, W2, W3)', () => {
       artifacts: [{ name: 'why.md', content: 'x' }],
     });
     expect(meta('db-choice').projectName).toBe('demo-app');
+  });
+
+  it('a client root with no package.json takes the nearest one above it', async () => {
+    const sub = path.join(client.root, 'docs');
+    fs.mkdirSync(sub);
+    handlers.setClientRoots(async () => [sub]);
+    await handlers.handleCreateKnowledgeItem({
+      slug: 'docs-note',
+      summary: 'In a subfolder',
+      artifacts: [{ name: 'n.md', content: 'x' }],
+    });
+    expect(meta('docs-note').projectName).toBe('demo-app');
   });
 
   it('gives no project when the client root is the home folder', async () => {
@@ -118,16 +173,87 @@ describe('the knowledge-item tools write only to KI_HOME (W1, W2, W3)', () => {
       expect(
         errSpy.mock.calls.filter((c) => /KI_HOME/.test(String(c[0])))
       ).toHaveLength(1);
-      await expect(
-        handlers.handleCreateKnowledgeItem({
-          slug: 'any-note',
-          summary: 's',
-          artifacts: [],
-        })
-      ).rejects.toThrow('KI_HOME must be an absolute path');
+      const created = await handlers.handleCreateKnowledgeItem({
+        slug: 'any-note',
+        summary: 's',
+        artifacts: [],
+      });
+      expect(created.isError).toBe(true);
+      expect(textOf(created)).toContain('KI_HOME must be an absolute path');
+      expect(textOf(created)).not.toContain('relative/store');
     } finally {
       errSpy.mockRestore();
       delete process.env.KI_HOME;
     }
+  });
+
+  it('a damaged feature-spec item: get_skills with a story still loads, one line', async () => {
+    fs.mkdirSync(path.join(store(), 'feature-spec'), { recursive: true });
+    fs.writeFileSync(
+      path.join(store(), 'feature-spec', 'metadata.json'),
+      '{ not json'
+    );
+    const errSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const skill = (await handlers.handleGetSkill('get_skills', {
+        skillName: 'ask',
+        projectName: 'demo-app',
+        story: 'As a user I can sign in.',
+      })) as { isError?: boolean; content: { text: string }[] };
+      expect(skill.isError).toBeFalsy();
+      const lines = errSpy.mock.calls.filter((c) =>
+        /knowledge items/.test(String(c[0]))
+      );
+      expect(lines).toHaveLength(1);
+    } finally {
+      errSpy.mockRestore();
+    }
+  });
+
+  it('no item tool shows the store path (it holds the user name)', async () => {
+    process.env.KI_HOME = path.join(fakeHome, 'a-file');
+    fs.writeFileSync(process.env.KI_HOME, 'not a folder');
+    const results = [
+      await handlers.handleListKnowledgeItems({}),
+      await handlers.handleReadKnowledgeItem({ slug: 'any-note' }),
+      await handlers.handleApproveKnowledgeItem({
+        slug: 'any-note',
+        status: 'draft',
+      }),
+      await handlers.handleCreateKnowledgeItem({
+        slug: 'any-note',
+        summary: 's',
+        artifacts: [],
+      }),
+    ];
+    for (const result of results) {
+      expect(result.isError).toBe(true);
+      expect(textOf(result)).toContain('store folder (KI_HOME)');
+      expect(textOf(result)).not.toContain(fakeHome);
+    }
+  });
+
+  it('an item changed by hand: read warns, approve refuses plainly', async () => {
+    await handlers.handleCreateKnowledgeItem({
+      slug: 'auth-notes',
+      summary: 'How sign-in works',
+      artifacts: [{ name: 'notes.md', content: 'x' }],
+    });
+    const file = path.join(store(), 'auth-notes', 'artifacts', 'notes.md');
+    fs.writeFileSync(file, 'changed by hand');
+    const read = await handlers.handleReadKnowledgeItem({ slug: 'auth-notes' });
+    expect(textOf(read)).toContain('changed by hand');
+    expect(textOf(read)).toContain('do not match its contentHash');
+    const approved = await handlers.handleApproveKnowledgeItem({
+      slug: 'auth-notes',
+      status: 'human-approved',
+    });
+    expect(approved.isError).toBe(true);
+    expect(textOf(approved)).toContain('do not match its contentHash');
+    expect(textOf(approved)).toContain(
+      'Read it, check the text, save it again with create_knowledge_item (same slug), then approve.'
+    );
+    expect(textOf(approved)).not.toContain('validate command');
+    expect(meta('auth-notes').approval).toBeUndefined();
   });
 });

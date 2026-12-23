@@ -2,7 +2,7 @@ import fs from 'fs';
 import fsp from 'fs/promises';
 import os from 'os';
 import path from 'path';
-import { KiService, resolveKiHome } from '../ki-service';
+import { KiService, resolveKiHome } from 'knowledge-items';
 
 describe('the knowledge-item store (KI_HOME)', () => {
   let fakeHome: string;
@@ -34,7 +34,7 @@ describe('the knowledge-item store (KI_HOME)', () => {
   });
 
   it('an update keeps fields it was not asked to change', async () => {
-    const store = new KiService(resolveKiHome());
+    const store = new KiService({ home: resolveKiHome() });
     await store.upsertKnowledgeItem({
       slug: 'auth-notes',
       summary: 'First',
@@ -64,8 +64,8 @@ describe('the knowledge-item store (KI_HOME)', () => {
   it.each(['../x', 'Bad_Slug', '', 'a/b'])(
     'refuses the slug %j with a plain message',
     async (slug) => {
-      const store = new KiService(resolveKiHome());
-      const message = /Not a valid knowledge item slug/;
+      const store = new KiService({ home: resolveKiHome() });
+      const message = /Not a valid slug/;
       await expect(
         store.upsertKnowledgeItem({ slug, summary: 's', artifacts: [] })
       ).rejects.toThrow(message);
@@ -76,7 +76,7 @@ describe('the knowledge-item store (KI_HOME)', () => {
   );
 
   it('refuses an artifact name with a folder part', async () => {
-    const store = new KiService(resolveKiHome());
+    const store = new KiService({ home: resolveKiHome() });
     await expect(
       store.upsertKnowledgeItem({
         slug: 'ok-slug',
@@ -91,28 +91,30 @@ describe('the knowledge-item store (KI_HOME)', () => {
     const dir = path.join(resolveKiHome(), 'broken-item');
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'metadata.json'), '{ not json');
-    const store = new KiService(resolveKiHome());
+    const store = new KiService({ home: resolveKiHome() });
     await expect(
       store.upsertKnowledgeItem({
         slug: 'broken-item',
         summary: 's',
         artifacts: [],
       })
-    ).rejects.toThrow('broken-item/metadata.json is not a JSON object');
+    ).rejects.toThrow('metadata.json of "broken-item" is not valid JSON');
     expect(fs.readFileSync(path.join(dir, 'metadata.json'), 'utf-8')).toBe(
       '{ not json'
     );
   });
 
   it('an approval never replaces a metadata.json that is not an object', async () => {
-    const store = new KiService(resolveKiHome());
+    const store = new KiService({ home: resolveKiHome() });
     for (const raw of ['[1]', 'null']) {
       const dir = path.join(resolveKiHome(), 'odd-item');
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(path.join(dir, 'metadata.json'), raw);
       await expect(
         store.setApproval('odd-item', 'human-approved', 'owner')
-      ).rejects.toThrow('odd-item/metadata.json is not a JSON object');
+      ).rejects.toThrow(
+        'metadata.json of "odd-item" does not hold a JSON object'
+      );
       expect(fs.readFileSync(path.join(dir, 'metadata.json'), 'utf-8')).toBe(
         raw
       );
@@ -120,7 +122,7 @@ describe('the knowledge-item store (KI_HOME)', () => {
   });
 
   it('a write that fails halfway leaves the old metadata.json whole', async () => {
-    const store = new KiService(resolveKiHome());
+    const store = new KiService({ home: resolveKiHome() });
     await store.upsertKnowledgeItem({
       slug: 'safe-item',
       summary: 'First',
@@ -144,10 +146,10 @@ describe('the knowledge-item store (KI_HOME)', () => {
           summary: 'Second',
           artifacts: [],
         })
-      ).rejects.toThrow('no space left');
+      ).rejects.toThrow('the disk is full');
       await expect(
         store.setApproval('safe-item', 'human-approved', 'owner')
-      ).rejects.toThrow('no space left');
+      ).rejects.toThrow('the disk is full');
     } finally {
       spy.mockRestore();
     }
@@ -157,8 +159,8 @@ describe('the knowledge-item store (KI_HOME)', () => {
     expect(fs.readdirSync(dir).sort()).toEqual(['artifacts', 'metadata.json']);
   });
 
-  it('never reads or writes through a linked artifact', async () => {
-    const store = new KiService(resolveKiHome());
+  it('never reads or writes through a linked artifact (a read leaves it out)', async () => {
+    const store = new KiService({ home: resolveKiHome() });
     await store.upsertKnowledgeItem({
       slug: 'linked',
       summary: 's',
@@ -170,28 +172,38 @@ describe('the knowledge-item store (KI_HOME)', () => {
       secret,
       path.join(resolveKiHome(), 'linked', 'artifacts', 'b.md')
     );
-    await expect(store.readKnowledgeItem('linked')).rejects.toThrow(
-      'linked/artifacts/b.md is not a plain file'
-    );
+    const read = await store.readKnowledgeItem('linked');
+    expect(read?.artifacts.map((a) => a.name)).toEqual(['a.md']);
     await expect(
       store.upsertKnowledgeItem({
         slug: 'linked',
         summary: 's',
         artifacts: [{ name: 'b.md', content: 'overwritten' }],
       })
-    ).rejects.toThrow('linked/artifacts/b.md is not a plain file');
+    ).rejects.toThrow('artifacts/b.md in "linked" is not a regular file');
     expect(fs.readFileSync(secret, 'utf-8')).toBe('private');
   });
 
-  it('a missing item reads as null without a line on stderr', async () => {
+  it('a missing item reads as null, a damaged one is marked, never a stderr line', async () => {
     const errSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
     try {
-      const store = new KiService(resolveKiHome());
+      const store = new KiService({ home: resolveKiHome() });
       await expect(store.readKnowledgeItem('plan')).resolves.toBeNull();
-      fs.mkdirSync(path.join(resolveKiHome(), 'no-artifacts'), {
+      fs.mkdirSync(path.join(resolveKiHome(), 'no-metadata'), {
         recursive: true,
       });
-      await expect(store.readKnowledgeItem('no-artifacts')).resolves.toBeNull();
+      await expect(store.readKnowledgeItem('no-metadata')).rejects.toThrow(
+        'Knowledge item "no-metadata" has no metadata.json'
+      );
+      await store.upsertKnowledgeItem({
+        slug: 'hand-edited',
+        summary: 's',
+        artifacts: [{ name: 'a.md', content: 'one' }],
+      });
+      const file = path.join(resolveKiHome(), 'hand-edited/artifacts/a.md');
+      fs.writeFileSync(file, 'changed by hand');
+      const damaged = await store.readKnowledgeItem('hand-edited');
+      expect(damaged?.integrity).toBe('mismatch');
       expect(errSpy).not.toHaveBeenCalled();
     } finally {
       errSpy.mockRestore();
@@ -199,7 +211,7 @@ describe('the knowledge-item store (KI_HOME)', () => {
   });
 
   it('works with no store folder: a list is empty and creates nothing', async () => {
-    const store = new KiService(resolveKiHome());
+    const store = new KiService({ home: resolveKiHome() });
     await expect(store.listKnowledgeItems()).resolves.toEqual([]);
     expect(fs.existsSync(resolveKiHome())).toBe(false);
   });

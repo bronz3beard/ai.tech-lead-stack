@@ -11,7 +11,7 @@ over from the old folder first.
 ## Before you start
 
 - Open **Terminal**, and do every step in that same window.
-- You need Node.js 22.5 or later. `node -v` shows yours; if it is older, install
+- You need Node.js 26 or later. `node -v` shows yours; if it is older, install
   the current version from [nodejs.org](https://nodejs.org) first.
 - Know which folder you downloaded Tech-Lead Stack into: the one with
   `install.sh` in it. Not sure? In Claude Code, `claude mcp get tech-lead-stack`

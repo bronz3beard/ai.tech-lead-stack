@@ -5,6 +5,14 @@ can read it: a decision and its reason, a finding, a hand-off. An agent writes
 it, or you do. The next session, in any editor and with any model, can list the
 summaries and read the items that matter to its task.
 
+tls keeps no store code of its own: it uses the `knowledge-items` package,
+version 1.0.0, from npm
+([npmjs.com/package/knowledge-items](https://www.npmjs.com/package/knowledge-items);
+source at
+[github.com/bronz3beard/knowledge-items](https://github.com/bronz3beard/knowledge-items)).
+It also has a command line and its own MCP server. Its README is the full guide;
+this page is what tls adds.
+
 ## You do not need any
 
 Knowledge items are optional. With no store folder and no items, every tool and
@@ -31,58 +39,39 @@ digit, and is at most 100 characters (`^[a-z0-9][a-z0-9-]{0,99}$`). Any other
 slug is refused.
 
 Items are global. The project is an optional tag, filled from your editor's
-project folder (its `package.json` name, else the folder name) when the agent
-gives none, and left off for the home folder itself. What holds for one project
-only belongs in that project's `AGENTS.md`. Never put a secret in an item: items
-are plain files that every connected agent can read.
+project folder (the nearest `package.json` name, else the folder name) when the
+agent gives none, and left off for the home folder itself. What holds for one
+project only belongs in that project's `AGENTS.md`. Never put a secret in an
+item: items are plain files that every connected agent can read.
 
 ## Adding, reading and approving
 
-| Tool                     | What it does                                             |
-| ------------------------ | -------------------------------------------------------- |
-| `list_knowledge_items`   | Slugs and summaries; filter by `projectName`.            |
-| `read_knowledge_item`    | One item's metadata and artifacts.                       |
-| `create_knowledge_item`  | Adds an item, or updates one with the same slug.         |
-| `approve_knowledge_item` | Sets the label: `draft`, `human-approved` or `rejected`. |
+| Tool                     | What it does                                                      |
+| ------------------------ | ----------------------------------------------------------------- |
+| `list_knowledge_items`   | Slugs and summaries, 50 a page; `limit`, `offset`, `projectName`. |
+| `read_knowledge_item`    | One item's metadata and artifacts.                                |
+| `create_knowledge_item`  | Adds an item, or updates one with the same slug.                  |
+| `approve_knowledge_item` | Sets the label: `draft`, `human-approved` or `rejected`.          |
 
 Add or change items only with `create_knowledge_item`; never write the files by
 hand. An update keeps every field it is not asked to change (so a field another
-tool added, such as `decision`, stays). Read an item before you approve it:
-approval is a label, not a lock, and an update keeps it. Some hook rules in
-`.ai/hooks` ask for an approved item before a skill runs. To delete an item,
-delete its folder.
+tool added, such as `decision`, stays). Read an item before you approve it: an
+approval is for the text that was approved. An update that changes the summary
+or an artifact makes the item a draft again. An item whose files were changed by
+hand reads with a warning, counts as not approved, and cannot be approved until
+it is saved again with `create_knowledge_item`. Some hook rules in `.ai/hooks`
+ask for an approved item before a skill runs. To delete an item, delete its
+folder.
 
 ## Format, version 1
 
-`metadata.json` is one JSON object. Fields not listed are allowed and kept.
-
-```json
-{
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Knowledge item metadata, format v1",
-  "type": "object",
-  "required": ["summary", "createdAt", "updatedAt"],
-  "additionalProperties": true,
-  "properties": {
-    "summary": { "type": "string" },
-    "createdAt": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T" },
-    "updatedAt": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T" },
-    "projectName": { "type": "string" },
-    "references": { "type": "array", "items": { "type": "string" } },
-    "tags": { "type": "array", "items": { "type": "string" } },
-    "decision": {},
-    "approval": {
-      "type": "object",
-      "required": ["status"],
-      "properties": {
-        "status": { "enum": ["draft", "human-approved", "rejected"] },
-        "by": { "type": "string", "minLength": 1 },
-        "timestamp": { "type": "string" }
-      }
-    }
-  }
-}
-```
+`metadata.json` is one JSON object: `summary`, `createdAt` and `updatedAt` are
+required; `projectName`, `references`, `tags`, `approval`, `contentHash` and
+`supersedes` are optional; any other field is allowed and kept. The package's
+[`spec/format-v1.md`](https://github.com/bronz3beard/knowledge-items/blob/v1.0.0/spec/format-v1.md)
+and
+[`spec/metadata.schema.json`](https://github.com/bronz3beard/knowledge-items/blob/v1.0.0/spec/metadata.schema.json)
+are the format's one source.
 
 Artifacts are the files in `artifacts/`. A reader that is strict (a local-model
 orchestrator, say) may pass over an item without `projectName` or `updatedAt`,
@@ -98,22 +87,28 @@ copies each item folder from them that the store does not have yet:
 - the old folders are only read, never changed; plain files such as
   `knowledge.lock` stay behind;
 - links inside an item stay behind and are counted: a link could point at any
-  file, so the store holds plain files only (tls refuses to read or write an
-  artifact that is a link);
-- an item that cannot be read is named in one line and skipped; the others are
-  still copied, and the next start tries it again;
+  file, so the store holds plain files only (a read leaves out an artifact that
+  is a link, and a write to one is refused);
+- an item that cannot be read is counted as skipped; the others are still
+  copied, and the next start tries it again;
 - an item with missing fields is copied as it is and counted;
 - an item already in the store is never overwritten. When Antigravity's copy is
-  newer and different, `doctor` names its slug: compare the two and keep the one
-  you want in the store.
+  newer than the store's, or as old, and different, `doctor` names its slug:
+  compare the two and keep the one you want in the store. An item you changed in
+  the store after it was copied is not named.
+
+The copy itself is the package's; tls passes it these three folders and prints
+one `[tls] knowledge-items: ...` line on stderr when it copied an item or found
+one that differs.
 
 ## Editors without tls
 
-The same four tools come from the standalone `knowledge-items` MCP server, for a
-client that does not run tls. It reads and writes the same folder. Register it
-as a stdio server: command `node`, argument
-`/path/to/knowledge-items/dist/mcp-server.js`, and optionally the environment
-`KI_HOME=/path/to/your/store`. Its own README gives the command for each editor.
+The same tools come from the package's own MCP server, for a client that does
+not run tls. It reads and writes the same folder. Register it as a stdio server:
+command `node`, argument `/path/to/knowledge-items/dist/mcp-server.js`, and
+optionally the environment `KI_HOME=/path/to/your/store`. It offers
+`approve_knowledge_item` only when started with `--allow-approve`; tls's own
+approve tool has no such switch. Its README gives the command for each editor.
 
 `tech-lead-stack doctor` names Codex, Gemini CLI and Antigravity (the app, the
 IDE and `agy`) when they are on your computer with neither entry, with the

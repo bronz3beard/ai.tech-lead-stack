@@ -6,7 +6,7 @@ skills and workflows for developers and tech leads, served to any MCP-capable
 editor or agent. Optional packs add skills for design, product managers and
 recruiting. The skills are bundled; nothing else needs to be cloned.
 
-Requires Node.js 22.5 or later.
+Requires Node.js 26 or later.
 
 ## Set it up
 

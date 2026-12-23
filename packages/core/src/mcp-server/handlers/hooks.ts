@@ -1,6 +1,6 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
-import { KiHomeError, KiService } from '../../lib/ki/ki-service.js';
+import { KiError, KiService, type KnowledgeItem } from 'knowledge-items';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
 import {
   approvalQuestion,
@@ -24,6 +24,13 @@ function refusal(body: Record<string, unknown>) {
   };
 }
 
+/**
+ * An item's approval label. A human approval its content has outgrown (the
+ * package's `approvalStale`) counts as a draft: it is not approved.
+ */
+const approvalStatus = (ki: KnowledgeItem) =>
+  ki.approvalStale ? 'draft' : ki.metadata.approval?.status;
+
 export class HookHandlers {
   constructor(
     private fsService: FileSystemService,
@@ -36,12 +43,15 @@ export class HookHandlers {
     this.askUser = askUser;
   }
 
-  /** Items are optional: a bad `KI_HOME` reads as "no item", with one line. */
+  /**
+   * Items are optional: a bad `KI_HOME`, or any other item the store refuses
+   * to read (a `KiError`), reads as "no item", with one line.
+   */
   private async readOptionalKi(slug: string) {
     try {
       return await this.kiService.readKnowledgeItem(slug);
     } catch (error) {
-      if (!(error instanceof KiHomeError)) throw error;
+      if (!(error instanceof KiError)) throw error;
       console.error(
         `[tls] knowledge items: ${error.message} The hook check treats "${slug}" as missing.`
       );
@@ -159,7 +169,7 @@ export class HookHandlers {
         } else {
           const ki = await this.readOptionalKi(cond.requireKi);
           if (cond.requireKiStatus) {
-            if (!ki || ki.metadata.approval?.status !== cond.requireKiStatus) {
+            if (!ki || approvalStatus(ki) !== cond.requireKiStatus) {
               triggered = true;
             }
           } else if (!ki) {
@@ -181,11 +191,7 @@ export class HookHandlers {
             continue;
 
           const ki = await this.readOptionalKi(type);
-          if (
-            ki &&
-            (!ki.metadata.approval ||
-              ki.metadata.approval.status !== 'human-approved')
-          ) {
+          if (ki && approvalStatus(ki) !== 'human-approved') {
             triggered = true;
             break;
           }

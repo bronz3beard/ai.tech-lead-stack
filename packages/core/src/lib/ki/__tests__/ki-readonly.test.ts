@@ -11,7 +11,7 @@ import { Handlers } from '../../../mcp-server/handlers';
 import { Telemetry } from '../../../mcp-server/telemetry';
 import { AlignmentService } from '../../skills/alignment-service';
 import { FileSystemService } from '../../skills/fs-service';
-import { KiService } from '../ki-service';
+import { KiService } from 'knowledge-items';
 
 describe('KiService & create_knowledge_item Readonly Confinement', () => {
   const repoRoot = path.resolve(__dirname, '../../../../../..');
@@ -82,7 +82,9 @@ describe('KiService & create_knowledge_item Readonly Confinement', () => {
         artifacts: [{ name: 'notes.md', content: 'MCP notes' }],
       });
       expect(toolRes.isError).toBe(false);
-      expect(toolRes.content[0].text).toContain('mcp-ki-2');
+      expect((toolRes.content[0] as { text: string }).text).toContain(
+        'mcp-ki-2'
+      );
 
       const expectedKiBase = path.join(fakeHomeDir, '.knowledge-items');
 

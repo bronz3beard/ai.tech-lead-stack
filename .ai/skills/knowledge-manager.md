@@ -77,8 +77,9 @@ edits.
 
 ### `list_knowledge_items`
 
-Lists slugs and summaries of all available KIs. Always start here if you suspect
-relevant context exists.
+Lists slugs and summaries, 50 a page; when the result says there are more, call
+it again with the `offset` it names. Always start here if you suspect relevant
+context exists.
 
 ### `read_knowledge_item`
 

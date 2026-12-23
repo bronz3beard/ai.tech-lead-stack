@@ -139,7 +139,7 @@ Then ask the client to list the tech-lead-stack skills. The tools appear as
 ### Without a clone: start the stack with npx
 
 Nothing needs cloning or building: the published `tech-lead-stack` package
-starts the server straight from npm. You need Node.js 22.5 or later (`node -v`).
+starts the server straight from npm. You need Node.js 26 or later (`node -v`).
 Run Steps 1 and 3 with `npx -y tech-lead-stack@latest` in place of
 `node …/mcp-server.mjs`. The entry pins the current major version (for example
 `tech-lead-stack@2`), so updates within it arrive by themselves.
