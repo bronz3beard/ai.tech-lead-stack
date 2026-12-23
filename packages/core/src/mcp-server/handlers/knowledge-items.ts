@@ -113,8 +113,19 @@ export class KnowledgeHandlers {
         ],
       };
     } catch (error) {
-      // Includes the package's refusal of an item whose files do not match
-      // its contentHash: nobody can tell what would be approved.
+      // The package refuses an item whose files do not match its contentHash.
+      // Its last sentence names its own command line, which tls users lack.
+      const slug = String(args.slug);
+      const item = await this.kiService
+        .readKnowledgeItem(slug)
+        .catch(() => null);
+      if (error instanceof KiError && item?.integrity === 'mismatch')
+        return failed(
+          'approve knowledge item',
+          new Error(
+            `"${slug}" was not changed: its summary or artifacts do not match its contentHash, so nobody can tell what would be approved. Read it, check the text, save it again with create_knowledge_item (same slug), then approve.`
+          )
+        );
       return failed('approve knowledge item', error);
     }
   }

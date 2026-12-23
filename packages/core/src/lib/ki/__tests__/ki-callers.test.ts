@@ -250,6 +250,10 @@ describe('the knowledge-item tools write only to KI_HOME (W1, W2, W3)', () => {
     });
     expect(approved.isError).toBe(true);
     expect(textOf(approved)).toContain('do not match its contentHash');
+    expect(textOf(approved)).toContain(
+      'Read it, check the text, save it again with create_knowledge_item (same slug), then approve.'
+    );
+    expect(textOf(approved)).not.toContain('validate command');
     expect(meta('auth-notes').approval).toBeUndefined();
   });
 });
