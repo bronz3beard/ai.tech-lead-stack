@@ -53,7 +53,10 @@ pnpm run eval:skill-loading --driver claude --save scripts/__tests__/fixtures/sk
   (`~/.tech-lead-stack/usage.jsonl`), read from the moment the run starts. Set
   `TLS_USAGE_LOG=1` for their `tls` server first. They cannot be started without
   their servers, so `mcp-disconnected` is skipped for them.
-- `--save <folder>` keeps each run as a JSON file, to add to the fixtures.
+- `--save <folder>` keeps each run as a JSON file, to add to the fixtures. A
+  saved run holds what the agent printed: paths on your machine, session ids,
+  perhaps your account name. Read it and replace those before you commit it (the
+  test for owner names fails on a home-folder path).
 - Each run happens in a new empty folder in your temp folder, removed when the
   run is scored. The agents run one after the other, up to ten minutes each.
 

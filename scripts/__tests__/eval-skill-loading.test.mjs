@@ -88,7 +88,8 @@ function pretendClaude(t, stream) {
   const script = `#!/bin/sh\nprintf '%s\\n' "$@" > "${bin}/argv"\npwd > "${bin}/cwd"\ncat "${bin}/stream"\n`;
   fs.writeFileSync(path.join(bin, 'claude'), script, { mode: 0o755 });
   process.env.PATH = `${bin}${path.delimiter}${before}`;
-  return (name) => fs.readFileSync(path.join(bin, name), 'utf8').trim();
+  const said = (name) => fs.readFileSync(path.join(bin, name), 'utf8').trim();
+  return Object.assign(said, { bin });
 }
 
 test('runCase starts the agent in an empty project and returns a run the scorer judges', async (t) => {
@@ -108,11 +109,11 @@ test('runCase starts the agent in an empty project and returns a run the scorer 
   assert.equal(path.dirname(said('cwd')), fs.realpathSync(run.dir));
 });
 
-const cli = (...args) =>
+const cli = (args = [], env = process.env) =>
   spawnSync(
     process.execPath,
     [new URL('../eval-skill-loading.mjs', import.meta.url).pathname, ...args],
-    { encoding: 'utf8' }
+    { encoding: 'utf8', env }
   );
 
 test('with no agent named, it scores the kept runs and calls no model', () => {
@@ -123,7 +124,7 @@ test('with no agent named, it scores the kept runs and calls no model', () => {
     run.stdout,
     /claude reads the skill file \| lure-file \| fail \| not active/
   );
-  assert.equal(cli('--driver', 'nobody').status, 2);
+  assert.equal(cli(['--driver', 'nobody']).status, 2);
 });
 
 test('the typed command is asked of the built server itself, and no agent is started', async (t) => {
@@ -135,4 +136,30 @@ test('the typed command is asked of the built server itself, and no agent is sta
   const answer = run.events.find((e) => e.id === 2);
   assert.ok(answer?.result?.messages?.length > 0, JSON.stringify(answer));
   assert.equal(run.via, 'an MCP client');
+});
+
+test('a run with an agent: one row per case, saved without its temp folder, exit 1 on a fail', (t) => {
+  const kept = runs.find((r) => r.name === 'claude reads the skill file');
+  const { bin } = pretendClaude(t, kept.events);
+  // Only the pretend agent and the system tools can be found: never a real agent.
+  const env = { ...process.env, PATH: `${bin}:/bin:/usr/bin`, TMPDIR: bin };
+  const run = cli(
+    ['--driver', 'claude', '--save', path.join(bin, 'saved')],
+    env
+  );
+  assert.equal(run.status, 1, run.stdout + run.stderr);
+  assert.match(run.stdout, /\| claude \| lure-file \| fail \| not active \|/);
+  assert.match(
+    run.stdout,
+    /\| claude \(through an MCP client\) \| typed-command/
+  );
+  const saved = fs.readdirSync(path.join(bin, 'saved'));
+  assert.equal(saved.length, CASES.length);
+  const one = JSON.parse(fs.readFileSync(path.join(bin, 'saved', saved[0])));
+  assert.deepEqual(
+    [one.dir, one.test, one.driver],
+    [undefined, undefined, 'claude']
+  );
+  const left = fs.readdirSync(bin).filter((f) => f.startsWith('tls-eval-'));
+  assert.deepEqual(left, []);
 });

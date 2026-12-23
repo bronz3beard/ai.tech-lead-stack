@@ -265,7 +265,8 @@ async function main(args) {
     const { pass, reasons, hook } = score(run);
     if (run.dir) fs.rmSync(run.dir, { recursive: true, force: true });
     if (pass !== (run.expect?.pass ?? true)) wrong += 1;
-    const who = run.name ?? `${run.driver} (through ${run.via})`;
+    const through = run.via === run.driver ? '' : ` (through ${run.via})`;
+    const who = run.name ?? `${run.driver}${through}`;
     const result = pass ? 'pass' : 'fail';
     console.log(
       `| ${who} | ${run.case} | ${result} | ${hook} | ${reasons.join('; ')} |`
