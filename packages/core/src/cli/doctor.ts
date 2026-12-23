@@ -131,6 +131,7 @@ async function editorFilesState(running: string): Promise<EditorFilesState> {
     installed: record.version,
     running,
     recorded: Array.isArray(record.surfaces),
+    packsRecorded: record.packs !== null,
     adoption,
     autoRefresh: process.env.TLS_AUTO_REFRESH !== '0',
     lastRefresh: record.lastRefresh,

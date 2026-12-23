@@ -24,7 +24,7 @@ import path from 'node:path';
 import {
   loadManifest,
   MANIFEST_FILE,
-  PACKS,
+  packsOf,
   saveManifest,
   sourceOf,
 } from './copies.mjs';
@@ -44,9 +44,9 @@ const SERVER_IN_COMMAND = /mcp__([A-Za-z0-9_-]+)__get_skill/;
 /**
  * Works out what an install made by `init` 1.1.0–2.1.0 chose, from its record
  * alone (those records have files but no surfaces). Every release in that
- * range wrote all three command domains through one server and never passed
- * `domains` (release tags v1.1.0–v2.1.0), so the evidence must show exactly
- * that: one server named in the recorded commands, and pm-* and hr-* files.
+ * range wrote its commands through one server, so the evidence must show
+ * exactly one server named in the recorded commands. Which commands it wrote
+ * does not matter: the refresh renders the Developer pack for it.
  * Returns { surfaces } or { reason } when it cannot be sure (then nothing is
  * touched and doctor says to run init once).
  */
@@ -71,17 +71,9 @@ export async function adoptLegacy({ record, home = os.homedir() }) {
           : 'no server name found in the commands',
       };
     }
-    const names = commands.map((f) => path.basename(f));
-    if (
-      !names.some((n) => n.startsWith('pm-')) ||
-      !names.some((n) => n.startsWith('hr-'))
-    ) {
-      return { reason: 'the recorded commands do not cover every domain' };
-    }
     surfaces.push({
       id: 'claude-code-commands',
       server: [...servers][0],
-      packs: PACKS,
       files: commands,
     });
   }
@@ -91,6 +83,13 @@ export async function adoptLegacy({ record, home = os.homedir() }) {
   }
   if (surfaces.length === 0) return { reason: 'no editor files are recorded' };
   return { surfaces };
+}
+
+/** `surface` set to render `packs`, without `domains`, the field packs replaced. */
+function forPacks(surface, packs) {
+  const next = { ...surface, packs };
+  delete next.domains;
+  return next;
 }
 
 /** Which guard stops a refresh for `record`, or null when it may run. */
@@ -174,6 +173,18 @@ export async function refreshInstalledSurfaces({
       };
     }
 
+    // Every surface is rendered for the record's packs (Developer only when
+    // it names none), never for what the surface itself recorded. A record
+    // from before packs existed therefore loses its unedited design, PM and
+    // recruiting files here; `init --design`, `--pm` or `--hr` adds them back.
+    const upgrading = record.packs === null;
+    const packs = packsOf(record);
+    record = {
+      ...record,
+      packs,
+      surfaces: record.surfaces.map((s) => forPacks(s, packs)),
+    };
+
     const budget = AbortSignal.timeout(budgetMs);
     const signal = stop ? AbortSignal.any([budget, stop]) : budget;
     let plan;
@@ -196,8 +207,9 @@ export async function refreshInstalledSurfaces({
       throw e;
     }
     if (!planHasWork({ plan, record, mode: 'refresh' })) {
-      // Nothing to write, but keep an adoption so it is not redone each start.
-      if (adopted) await saveIfOurs(lock, recordFile, record);
+      // Nothing to write, but keep an adoption and the packs so neither is
+      // worked out again at each start.
+      if (adopted || upgrading) await saveIfOurs(lock, recordFile, record);
       return { status: 'up-to-date' };
     }
 

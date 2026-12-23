@@ -108,6 +108,9 @@ export async function continuePromptPairs({
   }));
 }
 
+/** What a surface renders when its options name no packs. */
+const DEVELOPER_ONLY = ['developer'];
+
 async function readPairs(pairs, signal) {
   const files = [];
   for (const { from, to } of pairs) {
@@ -125,8 +128,7 @@ export const SURFACES = {
       const { files } = await renderCommands({
         sourceDir: root,
         server: options.server,
-        // A surface recorded before packs existed was written with every skill.
-        packs: options.packs ?? PACKS,
+        packs: options.packs ?? DEVELOPER_ONLY,
         signal,
       });
       const dir = targetDir('claude-code-commands', home);
@@ -140,7 +142,11 @@ export const SURFACES = {
     editor: 'cursor',
     render: async ({ root, home, options, signal }) =>
       readPairs(
-        await cursorSkillPairs({ root, home, packs: options.packs ?? PACKS }),
+        await cursorSkillPairs({
+          root,
+          home,
+          packs: options.packs ?? DEVELOPER_ONLY,
+        }),
         signal
       ),
   },
@@ -151,7 +157,7 @@ export const SURFACES = {
         await continuePromptPairs({
           root,
           home,
-          packs: options.packs ?? PACKS,
+          packs: options.packs ?? DEVELOPER_ONLY,
         }),
         signal
       ),

@@ -320,6 +320,7 @@ describe('checkCopies (editor files and their automatic refresh)', () => {
     installed: '2.2.0',
     running: '2.2.0',
     recorded: true,
+    packsRecorded: true,
     adoption: null,
     autoRefresh: true,
     lastRefresh: { at: '2026-10-09T10:00:00Z', error: null, kept: [] },
@@ -399,6 +400,20 @@ describe('checkCopies (editor files and their automatic refresh)', () => {
     });
     expect(stale?.status).toBe('warn');
     expect(stale?.fix).toMatch(/init/);
+  });
+
+  it('says the move to the Developer pack is pending while refresh is off', () => {
+    const check = checkCopies({
+      ...kept,
+      autoRefresh: false,
+      packsRecorded: false,
+    });
+    expect(check?.status).toBe('warn');
+    expect(check?.title).toMatch(/Developer pack is pending/);
+    expect(check?.fix).toMatch(/init.*--pm/);
+    expect(checkCopies({ ...kept, packsRecorded: false })?.title).toMatch(
+      /kept current automatically/
+    );
   });
 });
 

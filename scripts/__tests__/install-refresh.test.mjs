@@ -223,7 +223,7 @@ describe('adopting an install made by init <= 2.1.0', () => {
       JSON.stringify({
         entries: [
           entry('ask', 'eng'),
-          entry('pm-plan', 'pm'),
+          entry('pm-story-augmenter', 'pm'),
           entry('hr-brief', 'hr'),
           entry('show-it', 'eng'),
         ],
@@ -249,7 +249,7 @@ describe('adopting an install made by init <= 2.1.0', () => {
   });
 
   test('takes it over with the server named in its commands and adds new skills', async () => {
-    await legacyInstall({ names: ['ask', 'pm-plan', 'hr-brief'] });
+    await legacyInstall({ names: ['ask', 'pm-story-augmenter', 'hr-brief'] });
     const result = await refresh();
     assert.equal(result.status, 'refreshed');
     const showIt = fs.readFileSync(path.join(commands, 'show-it.md'), 'utf8');
@@ -257,30 +257,32 @@ describe('adopting an install made by init <= 2.1.0', () => {
     const record = await loadManifest(recordFile);
     assert.deepEqual(record.source, { kind: 'npm' });
     assert.equal(record.surfaces[0].server, 'slm-gate');
-    assert.deepEqual(record.surfaces[0].packs, [
-      'developer',
-      'design',
-      'pm',
-      'hr',
-    ]);
+    assert.deepEqual(record.packs, ['developer']);
+    assert.deepEqual(record.surfaces[0].packs, ['developer']);
+    assert.deepEqual(fs.readdirSync(commands).sort(), ['ask.md', 'show-it.md']);
     assert.match(logged.join('\n'), /took over the install made by 1\.1\.0/);
+  });
+
+  test('takes over an install that has no PM or recruiting commands', async () => {
+    await legacyInstall({ names: ['ask'] });
+    assert.equal((await refresh()).status, 'refreshed');
+    assert.deepEqual(fs.readdirSync(commands).sort(), ['ask.md', 'show-it.md']);
   });
 
   for (const [name, setup, reason] of [
     [
       'no server named',
-      { names: ['ask', 'pm-plan', 'hr-brief'], server: () => '' },
+      { names: ['ask', 'pm-story-augmenter', 'hr-brief'], server: () => '' },
       /no server/,
     ],
     [
       'two different servers',
       {
-        names: ['ask', 'pm-plan', 'hr-brief'],
+        names: ['ask', 'pm-story-augmenter', 'hr-brief'],
         server: (n) => (n === 'ask' ? 'a' : 'b'),
       },
       /2 different servers/,
     ],
-    ['no pm/hr commands', { names: ['ask'] }, /every domain/],
   ]) {
     test(`is left alone when unsure: ${name}`, async () => {
       await legacyInstall(setup);
@@ -298,12 +300,105 @@ describe('adopting an install made by init <= 2.1.0', () => {
   }
 
   test('adoptLegacy reads only: it reports surfaces without writing', async () => {
-    await legacyInstall({ names: ['ask', 'pm-plan', 'hr-brief'] });
+    await legacyInstall({ names: ['ask', 'pm-story-augmenter', 'hr-brief'] });
     const record = await loadManifest(recordFile);
     const before = fs.statSync(recordFile).mtimeMs;
     const { surfaces } = await adoptLegacy({ record, home });
     assert.equal(surfaces[0].id, 'claude-code-commands');
     assert.equal(surfaces[0].files.length, 3);
     assert.equal(fs.statSync(recordFile).mtimeMs, before);
+  });
+});
+
+// What `init` 2.2.0 and later recorded before packs existed: surfaces with
+// `domains`, and every PM and recruiting command on disk.
+describe('moving an install to the Developer pack plus its chosen packs', () => {
+  let commands;
+  const command = (name) => path.join(commands, `${name}.md`);
+
+  async function installedWith(packs) {
+    fs.mkdirSync(path.join(root, '.ai'), { recursive: true });
+    const entry = (name, pack) => ({
+      name,
+      skill: name,
+      ideEligible: true,
+      pack,
+      description: name,
+    });
+    fs.writeFileSync(
+      path.join(root, '.ai', 'agent-surfaces.json'),
+      JSON.stringify({
+        entries: [
+          entry('ask', 'developer'),
+          entry('pm-story-augmenter', 'pm'),
+          entry('hr-brief', 'hr'),
+        ],
+      })
+    );
+    const { record } = await installSurfaces({
+      record: await loadManifest(recordFile),
+      surfaces: [
+        {
+          id: 'claude-code-commands',
+          server: 'tls',
+          packs: ['developer', 'pm', 'hr'],
+        },
+      ],
+      root,
+      home,
+    });
+    const surfaces = record.surfaces.map((s) => ({
+      id: s.id,
+      server: s.server,
+      domains: ['eng', 'pm', 'hr'],
+      files: s.files,
+    }));
+    await saveManifest(
+      { ...record, version: '2.1.5', surfaces, ...(packs ? { packs } : {}) },
+      recordFile
+    );
+  }
+
+  beforeEach(() => {
+    fs.rmSync(recordFile, { force: true });
+    fs.rmSync(path.join(home, '.continue'), { recursive: true, force: true });
+    commands = path.join(home, '.claude', 'commands', 'tls');
+  });
+
+  test('a record with domains and no packs ends with Developer commands only', async () => {
+    await installedWith(null);
+    const result = await refresh();
+    assert.ok(
+      !fs.existsSync(command('pm-story-augmenter')),
+      'pm-story-augmenter.md still present after refresh'
+    );
+    assert.equal(result.status, 'refreshed');
+    assert.deepEqual(fs.readdirSync(commands), ['ask.md']);
+    const record = await loadManifest(recordFile);
+    assert.deepEqual(record.packs, ['developer']);
+    assert.deepEqual(record.surfaces[0].packs, ['developer']);
+    assert.equal(record.surfaces[0].domains, undefined);
+    assert.equal((await refresh()).status, 'up-to-date');
+  });
+
+  test('a pack the record names is kept', async () => {
+    await installedWith(['developer', 'pm']);
+    await refresh();
+    assert.deepEqual(fs.readdirSync(commands).sort(), [
+      'ask.md',
+      'pm-story-augmenter.md',
+    ]);
+  });
+
+  test('a command the user edited is kept and named', async () => {
+    await installedWith(null);
+    fs.appendFileSync(command('pm-story-augmenter'), '\nmy own note\n');
+    const result = await refresh();
+    assert.equal(result.status, 'refreshed');
+    assert.ok(fs.existsSync(command('pm-story-augmenter')));
+    assert.ok(!fs.existsSync(command('hr-brief')));
+    const record = await loadManifest(recordFile);
+    assert.deepEqual(record.lastRefresh.kept, [command('pm-story-augmenter')]);
+    assert.match(logged.join('\n'), /1 removed, 1 left alone/);
   });
 });

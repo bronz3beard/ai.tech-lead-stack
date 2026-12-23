@@ -221,6 +221,11 @@ installer after an update:
   replaces it and keeps your copy in `~/.tech-lead-stack/backup/<date>-…/`.
 - Installs made by `init` 1.1.0–2.1.0 are taken over automatically on the first
   session start; doctor says if one cannot be, and `init` fixes it.
+- An install made before [packs](packs.md) existed becomes the Developer pack at
+  that first start: product manager, recruiting and design files you did not
+  edit are removed, and a file you edited is kept and listed by doctor. Run
+  `init --design`, `--pm` or `--hr` to have a pack again. With
+  `TLS_AUTO_REFRESH=0` nothing is removed and doctor says the change is pending.
 - A clone install refreshes from the checkout, so keep that folder.
 - `TLS_AUTO_REFRESH=0` in the server's environment turns the refresh off.
 - Project workflow copies (`<project>/.agents/`) are not refreshed

@@ -129,10 +129,11 @@ describe('renderSurface', () => {
   });
 
   test('copies Continue prompts byte for byte, re-rooted at home', async () => {
+    // No packs named: the Developer pack only.
     const prompts = await render({ id: 'continue-prompts' });
     assert.equal(
       prompts.length,
-      eligible(ALL_PACKS).filter((e) => e.workflowPath).length
+      eligible(['developer']).filter((e) => e.workflowPath).length
     );
     const ask = prompts.find((f) => f.to.endsWith('/ask.prompt'));
     assert.deepEqual(

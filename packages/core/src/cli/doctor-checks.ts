@@ -270,6 +270,8 @@ export interface EditorFilesState {
   running: string;
   /** The record lists surfaces (written by an install that records them). */
   recorded: boolean;
+  /** The record names its packs; one from before packs existed does not. */
+  packsRecorded: boolean;
   /** For an older record without surfaces: can the refresh take it over? */
   adoption: { ok: true } | { ok: false; reason: string } | null;
   /** TLS_AUTO_REFRESH is not "0". */
@@ -287,6 +289,15 @@ export function checkCopies(s: EditorFilesState): Check | null {
   if (!s.installed && !s.recorded) return null;
   const id = 'copies';
   const current = s.installed === s.running;
+  if (!s.autoRefresh && !s.packsRecorded) {
+    return {
+      id,
+      status: 'warn',
+      title:
+        'Editor files: the move to the Developer pack is pending, because automatic refresh is off (TLS_AUTO_REFRESH=0)',
+      fix: `Apply it with: ${INIT} (add --design, --pm or --hr for the packs you use)`,
+    };
+  }
   if (!s.autoRefresh) {
     return {
       id,
