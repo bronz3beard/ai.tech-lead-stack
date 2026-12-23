@@ -42,7 +42,9 @@ function inInstall(file, install) {
 /** Why `file` (absolute) is refused by its path alone, or null. */
 export function refusedPath(file, install) {
   const posix = posixOf(file);
-  if (path.basename(posix) === 'skills.pack') return 'the skill pack';
+  // Any case: a Mac's or a Windows disk finds SKILLS.PACK as the same file.
+  if (path.basename(posix).toLowerCase() === 'skills.pack')
+    return 'the skill pack';
   if (OLD_NPM_COPY.test(posix)) return 'an older npm copy of the toolbox';
   const rel = inInstall(file, install);
   const inSkills = SKILL_FOLDERS.some(
@@ -195,7 +197,7 @@ const RECURSIVE = [
   'rsync',
 ];
 // The pack by name, or by the start of its name before a wildcard.
-const PACK = /skills\.p(ack(?![\w.])|[ack]{0,3}[*?[])/;
+const PACK = /skills\.p(ack(?![\w.])|[ack]{0,3}[*?[])/i;
 // A variable or a command substitution, then a path into a skill folder:
 // where it leads cannot be read from the text, so it is refused.
 const INDIRECT =
@@ -373,11 +375,15 @@ function main() {
     console.error(`read-guard: --editor must be one of: ${known}`);
     process.exit(2);
   }
-  let reason;
+  // Both failures refuse: a guard that lets a call through when it cannot
+  // read or check it guards nothing.
+  let reason = `${REASON} (The hook input could not be read.)`;
   try {
-    reason = decide(JSON.parse(fs.readFileSync(0, 'utf8')), editor);
+    const input = JSON.parse(fs.readFileSync(0, 'utf8'));
+    reason = `${REASON} (The guard could not check this call.)`;
+    reason = decide(input, editor);
   } catch {
-    reason = `${REASON} (The hook input could not be read.)`;
+    // `reason` says which step failed
   }
   const answer = reason ? editor.deny(reason) : editor.allow;
   if (answer) process.stdout.write(`${JSON.stringify(answer)}\n`);

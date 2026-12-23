@@ -19,7 +19,8 @@ export function refusedPath(
   install: string | null
 ): string | null {
   const posix = file.split(path.sep).join('/');
-  if (path.basename(posix) === 'skills.pack') return 'the skill pack';
+  if (path.basename(posix).toLowerCase() === 'skills.pack')
+    return 'the skill pack';
   if (OLD_NPM_COPY.test(posix)) return 'an older npm copy of the toolbox';
   if (!install) return null;
   const rel = path.relative(install, file).split(path.sep).join('/');

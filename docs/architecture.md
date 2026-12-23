@@ -94,13 +94,13 @@ An editor that can run a command before each tool call gets one more check:
 reads the editor's description of the call on stdin and answers "Use get_skills"
 when the call would hand out skill text another way:
 
-| What is refused                                 | How it is recognised                                                                                                    |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| A read or search of the toolbox's skill folders | The clone named in `~/.tech-lead-stack/installed.json`, folders `.ai/skills`, `.ai/pm-skills`, `.ai/hr-skills`          |
-| The pack, and older npm copies                  | Any file named `skills.pack`; any path under `node_modules/tech-lead-stack/.ai/` (also with the `@zenithfoundry` scope) |
-| A copy or a fresh clone anywhere                | The first 600 bytes hold a `# tls-guard:` line                                                                          |
-| A fetch of a skill from GitHub or npm           | The repositories and packages listed in `packages/core/hooks/toolbox-sources.json`                                      |
-| A shell command that does any of these          | Best effort, by the command's text: paths, `git clone`, `gh api`, `npm pack` and the like                               |
+| What is refused                                 | How it is recognised                                                                                                                 |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| A read or search of the toolbox's skill folders | The clone named in `~/.tech-lead-stack/installed.json`, folders `.ai/skills`, `.ai/pm-skills`, `.ai/hr-skills`                       |
+| The pack, and older npm copies                  | Any file named `skills.pack`, in any case; any path under `node_modules/tech-lead-stack/.ai/` (also with the `@zenithfoundry` scope) |
+| A copy or a fresh clone anywhere                | The first 600 bytes hold a `# tls-guard:` line                                                                                       |
+| A fetch of a skill from GitHub or npm           | The repositories and packages listed in `packages/core/hooks/toolbox-sources.json`                                                   |
+| A shell command that does any of these          | Best effort, by the command's text: paths, `git clone`, `gh api`, `npm pack` and the like                                            |
 
 It never refuses a project's own `.ai/skills`, and it allows everything when the
 working folder is inside a toolbox repo, so maintainers can edit skills. A call

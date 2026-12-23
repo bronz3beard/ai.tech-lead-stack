@@ -92,8 +92,20 @@ test('refuses a Read of the pack and of an old npm copy; allows a project file a
   assert.equal(ask(w, 'Bash', { command: 'ls' }), null);
 });
 
-test('refuses input that is not JSON', (t) => {
-  assert.match(ask(world(t), '', 'not json'), /could not be read/);
+test('refuses input that is not JSON, and says so apart from a call it could not check', (t) => {
+  const w = world(t);
+  assert.match(ask(w, '', 'not json'), /hook input could not be read/);
+  const call = { tool_name: 'Read', tool_input: null, cwd: w.project };
+  const odd = JSON.stringify(call);
+  assert.match(ask(w, '', odd), /guard could not check this call/);
+});
+
+test('the pack is refused however its name is cased', (t) => {
+  const w = world(t);
+  for (const name of ['SKILLS.PACK', 'Skills.Pack'])
+    assert.ok(ask(w, 'Read', { file_path: w.at('x', name) }), name);
+  assert.ok(ask(w, 'Bash', { command: 'gunzip < x/SKILLS.PACK' }), 'Bash');
+  assert.ok(refusedPath('/x/Skills.pack', null));
 });
 
 test('refuses a Read of a skill source in the install, but not from inside a toolbox repo', (t) => {

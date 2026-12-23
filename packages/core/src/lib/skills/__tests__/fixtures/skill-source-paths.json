@@ -1,6 +1,8 @@
 {
   "about": "Path rules for the toolbox's skill sources, shared by packages/core/hooks/read-guard.mjs and src/lib/skills/skill-source-paths.ts. <install> is the clone the toolbox runs from, <project> the user's project, <home> the home folder.",
   "cases": [
+    { "path": "<home>/x/SKILLS.PACK", "refused": true },
+    { "path": "<project>/Skills.Pack", "refused": true },
     { "path": "<install>/.ai/skills/ask.md", "refused": true },
     {
       "path": "<install>/.ai/pm-skills/pm-story-augmenter.md",
