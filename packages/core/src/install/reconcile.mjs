@@ -24,11 +24,16 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { hashOf, sourceOf } from './copies.mjs';
+import { hashOf, sourceOf, throughLink } from './copies.mjs';
 import { renderSurface } from './surfaces.mjs';
 
-/** What is at `file`: missing, a regular file (with its hash), or other. */
+/**
+ * What is at `file`: missing, a regular file (with its hash), or other.
+ * A file reached through a linked project folder is "other": it is never
+ * written, replaced or removed (every action checks through here).
+ */
 async function inspect(file) {
+  if (await throughLink(file)) return { kind: 'other' };
   let stat;
   try {
     stat = await fs.lstat(file);

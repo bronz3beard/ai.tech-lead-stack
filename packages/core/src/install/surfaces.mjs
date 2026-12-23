@@ -16,7 +16,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { PACKS } from './copies.mjs';
+import { PACKS, throughLink } from './copies.mjs';
 import { readEntries, renderCommands } from './ide-commands.mjs';
 import { globalTargets } from './targets.mjs';
 
@@ -112,7 +112,7 @@ export async function projectSurface({ record, add = [] }) {
   const byProject = new Map(add.map((project) => [project, []]));
   for (const file of Object.keys(record.files)) {
     const project = file.match(PROJECT_LAUNCHER)?.[1];
-    if (project)
+    if (project && !(await throughLink(file)))
       byProject.set(project, [...(byProject.get(project) ?? []), file]);
   }
   for (const project of [...byProject.keys()]) {

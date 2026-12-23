@@ -452,6 +452,31 @@ describe('moving an install to the Developer pack plus its chosen packs', () => 
 });
 
 describe('project launcher copies at a refresh', () => {
+  // A project that links one launcher folder to a clone: the recorded copy
+  // path now reaches the clone's own file.
+  for (const linked of ['.agents', path.join('.agents', 'pm-workflows')]) {
+    test(`nothing is removed through a linked ${linked}`, async () => {
+      const cloneFile = path.join(root, '.agents', 'pm-workflows', 'pm-x.md');
+      fs.mkdirSync(path.dirname(cloneFile), { recursive: true });
+      fs.writeFileSync(cloneFile, 'pm v1');
+      const project = path.join(home, 'project');
+      fs.mkdirSync(path.dirname(path.join(project, linked)), {
+        recursive: true,
+      });
+      fs.symlinkSync(path.join(root, linked), path.join(project, linked));
+      const copy = path.join(project, '.agents', 'pm-workflows', 'pm-x.md');
+      const record = await loadManifest(recordFile);
+      record.files[copy] = hashOf('pm v1');
+      await saveManifest(record, recordFile);
+
+      await refresh();
+      assert.ok(
+        fs.existsSync(cloneFile),
+        'the clone’s launcher was removed through a linked folder'
+      );
+    });
+  }
+
   test('are pruned, and nothing is written into the project', async () => {
     const copy = (name) =>
       path.join(home, 'project', '.agents', 'workflows', `${name}.md`);

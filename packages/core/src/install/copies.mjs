@@ -118,6 +118,33 @@ export async function saveManifest(manifest, file = MANIFEST_FILE) {
 }
 
 /**
+ * The folders of a project file that must be real folders: from the
+ * project's `.agents` or `.ai` down to the file's own folder. When one of
+ * them is a link, the path reaches someone else's file (a clone's launcher,
+ * say), which is never ours to change or remove. A file outside a project
+ * (under ~/.claude, ~/.cursor, ~/.continue) has none: a link above it is the
+ * user's own layout.
+ */
+function projectFoldersOf(file) {
+  const parts = file.split(path.sep);
+  const top = Math.max(parts.lastIndexOf('.agents'), parts.lastIndexOf('.ai'));
+  if (top < 0) return [];
+  const folders = [];
+  for (let end = top + 1; end < parts.length; end += 1)
+    folders.push(parts.slice(0, end).join(path.sep));
+  return folders;
+}
+
+const isLink = (stat) => Boolean(stat?.isSymbolicLink());
+
+/** True when `file` is reached through a linked project folder. */
+export async function throughLink(file) {
+  for (const dir of projectFoldersOf(file))
+    if (isLink(await fs.promises.lstat(dir).catch(() => null))) return true;
+  return false;
+}
+
+/**
  * Who a destination file belongs to:
  *   'free'   — nothing there yet;
  *   'ours'   — written by init and unchanged since;
