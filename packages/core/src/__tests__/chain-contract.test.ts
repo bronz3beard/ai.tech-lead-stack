@@ -32,11 +32,11 @@ const BUILDERS = [
 ];
 /** A core skill holds the text its tiers share; each tier loads it first. */
 const CORES: Record<string, string[]> = {
+  /** dev-team-local keeps its one shared section inline, to stay small. */
   'dev-team-core': [
     'dev-team-orchestrator',
     'dev-team-sub-max',
     'dev-team-sub-pro',
-    'dev-team-local',
   ],
   /** The byo and local loops share none of this text, so they do not load it. */
   'reflexion-loop-core': ['reflexion-loop-sub-max', 'reflexion-loop-sub-pro'],
@@ -181,6 +181,28 @@ describe('chain contract', () => {
       );
       const next = all.slice(at + 1).find((p) => !p.startsWith('Tiers:'));
       expect(next).toMatch(/^(- \*\*STATE 1|The FIRST line)/);
+    });
+  });
+
+  describe('dev-team-local:', () => {
+    /** One `## ` section of a skill, heading included. */
+    const section = (name: string, heading: string) =>
+      paragraphs(name)
+        .join('\n\n')
+        .split(/(?=^## )/m)
+        .find((s) => s.startsWith(`## ${heading}`))
+        ?.trim();
+
+    it('keeps the Code Modification Convention word for word as in dev-team-core', () => {
+      const own = section('dev-team-local', 'Code Modification Convention');
+      expect(own).toBeDefined();
+      expect(own).toBe(
+        section('dev-team-core', 'Code Modification Convention')
+      );
+    });
+
+    it('does not load dev-team-core', () => {
+      expect(paragraphs('dev-team-local')[0]).not.toContain('dev-team-core');
     });
   });
 

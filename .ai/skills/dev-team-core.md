@@ -7,7 +7,7 @@ description: >
   The rules the dev-team tiers share. Each tier skill loads it first with
   get_skills; it is never run on its own.
 internal: true
-cost: ~700 tokens
+cost: ~750 tokens
 modes: [read-only, write, mcp]
 surface: internal
 phase: build
@@ -16,16 +16,17 @@ domain: eng
 ownership:
   drive: human-ai
   approve: human
-targets: [local, api, subscription]
+targets: [api, subscription]
 minModelClass: small
 ---
 
 # Dev Team Core
 
 The rules below are shared by the dev-team tiers (`dev-team-orchestrator`,
-`dev-team-sub-max`, `dev-team-sub-pro`, `dev-team-local`). Each tier skill loads
-this skill as its first step and keeps only what differs. A section that names
-tiers applies to those tiers only.
+`dev-team-sub-max`, `dev-team-sub-pro`). Each loads this skill as its first step
+and keeps only what differs. A section that names tiers applies to those tiers
+only. `dev-team-local` does not load it: to stay small for local models, it
+keeps its own copy of the Code Modification Convention, word for word.
 
 ## Code Modification Convention
 

@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-23T02:07:34.125Z",
+  "generatedAt": "2026-12-23T02:07:53.663Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -171,12 +171,12 @@
         "drive": "human-ai",
         "approve": "human"
       },
-      "targets": ["local", "api", "subscription"],
+      "targets": ["api", "subscription"],
       "minModelClass": "small",
       "consumes": [],
       "emits": [],
       "surface": "internal",
-      "cost": "~700 tokens"
+      "cost": "~750 tokens"
     },
     {
       "name": "dev-team-local",
@@ -192,7 +192,7 @@
       "consumes": ["plan"],
       "emits": ["diff"],
       "surface": "public",
-      "cost": "~500 tokens"
+      "cost": "~550 tokens"
     },
     {
       "name": "dev-team-orchestrator",

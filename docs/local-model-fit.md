@@ -85,7 +85,7 @@ Consequences on that machine:
 ## The floors that ship today
 
 Counted on 2026-12-22 from `.ai/skills.graph.json`, which lists the 51 skills in
-`.ai/skills`: **30 `small`, 14 `mid` and 7 `large`**. Seven of the 51 are not
+`.ai/skills`: **30 `small`, 14 `mid` and 7 `large`**. Eight of the 51 are not
 local at all ([listed below](#skills-that-are-not-local)). The `pm-*` and `hr-*`
 skills are not in that graph, so `plan_pipeline` never filters them. Their
 frontmatter says `small`.
@@ -152,11 +152,11 @@ jq -r '.nodes[] | "\(.minModelClass)\t\(.name)\t\(.targets|join(","))"' .ai/skil
 These carry no `local` in `targets`, so no model size makes them local. Use the
 local counterpart instead.
 
-| Skill                                                                     | Why it is not local                                                 | Use instead            |
-| :------------------------------------------------------------------------ | :------------------------------------------------------------------ | :--------------------- |
-| `reflexion-loop`                                                          | Needs two vendors' API keys (`GEMINI_API_KEY`, `ANTHROPIC_API_KEY`) | `reflexion-loop-local` |
-| `reflexion-loop-sub-max`, `reflexion-loop-sub-pro`, `reflexion-loop-core` | Verify with a second vendor on a subscription                       | `reflexion-loop-local` |
-| `dev-team-orchestrator`, `dev-team-sub-max`, `dev-team-sub-pro`           | Need the API loop, a second vendor or git worktree lanes            | `dev-team-local`       |
+| Skill                                                                            | Why it is not local                                                 | Use instead            |
+| :------------------------------------------------------------------------------- | :------------------------------------------------------------------ | :--------------------- |
+| `reflexion-loop`                                                                 | Needs two vendors' API keys (`GEMINI_API_KEY`, `ANTHROPIC_API_KEY`) | `reflexion-loop-local` |
+| `reflexion-loop-sub-max`, `reflexion-loop-sub-pro`, `reflexion-loop-core`        | Verify with a second vendor on a subscription                       | `reflexion-loop-local` |
+| `dev-team-orchestrator`, `dev-team-sub-max`, `dev-team-sub-pro`, `dev-team-core` | Need the API loop, a second vendor or git worktree lanes            | `dev-team-local`       |
 
 ## How to change a floor
 

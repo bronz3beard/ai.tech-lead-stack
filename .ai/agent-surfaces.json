@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-23T02:07:34.137Z",
+  "generatedAt": "2026-12-23T02:07:53.674Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -182,8 +182,8 @@
       "name": "dev-team-core",
       "fetchName": "dev-team-core",
       "skill": "dev-team-core",
-      "cost": "~700 tokens",
-      "costTokens": 717,
+      "cost": "~750 tokens",
+      "costTokens": 743,
       "domain": "eng",
       "domainKey": "eng",
       "description": "The rules the dev-team tiers share. Each tier skill loads it first with get_skills; it is never run on its own.",
@@ -198,8 +198,8 @@
       "name": "dev-team-local",
       "fetchName": "dev-team-local",
       "skill": "dev-team-local",
-      "cost": "~500 tokens",
-      "costTokens": 501,
+      "cost": "~550 tokens",
+      "costTokens": 543,
       "domain": "eng",
       "domainKey": "eng",
       "description": "[DEV-TEAM · LOCAL] Orchestrator for fully offline, single-lane execution.",
