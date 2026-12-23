@@ -1,0 +1,40 @@
+{
+  "about": "Path rules for the toolbox's skill sources, shared by packages/core/hooks/read-guard.mjs and src/lib/skills/skill-source-paths.ts. <install> is the clone the toolbox runs from, <project> the user's project, <home> the home folder.",
+  "cases": [
+    { "path": "<install>/.ai/skills/ask.md", "refused": true },
+    {
+      "path": "<install>/.ai/pm-skills/pm-story-augmenter.md",
+      "refused": true
+    },
+    { "path": "<install>/.ai/hr-skills", "refused": true },
+    { "path": "<install>/.ai", "refused": false },
+    { "path": "<install>", "refused": false },
+    { "path": "<install>/README.md", "refused": false },
+    { "path": "<install>/.ai/policies/tdd.md", "refused": false },
+    { "path": "<install>/.ai/skills.graph.json", "refused": false },
+    { "path": "<install>-fork/.ai/skills/ask.md", "refused": false },
+    { "path": "<project>/.ai/skills/mine.md", "refused": false },
+    { "path": "<project>/docs/skills.pack.md", "refused": false },
+    {
+      "path": "<project>/node_modules/tech-lead-stack/.ai/skills.pack",
+      "refused": true
+    },
+    { "path": "<home>/Downloads/skills.pack", "refused": true },
+    {
+      "path": "<home>/.npm/_npx/ab12/node_modules/tech-lead-stack/.ai/skills/ask.md",
+      "refused": true
+    },
+    {
+      "path": "<project>/node_modules/@zenithfoundry/tech-lead-stack/.ai/hr-skills/hr-jd-drafter.md",
+      "refused": true
+    },
+    {
+      "path": "<project>/node_modules/tech-lead-stack/dist/mcp-server.mjs",
+      "refused": false
+    },
+    {
+      "path": "<project>/node_modules/not-tech-lead-stack/.ai/skills/x.md",
+      "refused": false
+    }
+  ]
+}
