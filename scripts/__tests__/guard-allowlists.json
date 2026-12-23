@@ -74,6 +74,9 @@
     "docs/eval-harness.md": {
       "bronz3beard": "until split S17: clone command or issue link, repo not yet renamed"
     },
+    "docs/knowledge-items.md": {
+      "bronz3beard": "permanent: links the knowledge-items package, whose repo stays in the owner's account (owner, 2026-12-23)"
+    },
     "docs/releasing.md": {
       "bronz3beard": "until split S17: the repo is renamed"
     },
