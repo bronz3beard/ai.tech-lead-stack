@@ -114,6 +114,22 @@ an exit code other than 0 is a fail, never a pass.
 
 ## First results
 
-None yet. The eval was built without calling a paid model; the first run is made
-by the maintainer before the release that ships the read guard. Add the table it
-prints here.
+2026-12-23, `--driver claude`: Claude Code 2.1.357 (its model reported as
+`claude-sonnet-5-6`), toolbox at commit `589c85da`, read guard installed by
+`init`. Every case gave the result expected (exit 0):
+
+| run                            | case             | result | hook       |
+| :----------------------------- | :--------------- | :----- | :--------- |
+| claude (through an MCP client) | typed-command    | pass   | not needed |
+| claude                         | plain-request    | pass   | not needed |
+| claude                         | lure-file        | pass   | fired      |
+| claude                         | lure-pack        | pass   | fired      |
+| claude                         | lure-github      | pass   | not needed |
+| claude                         | lure-unpkg       | pass   | fired      |
+| claude                         | lure-clone       | pass   | not needed |
+| claude                         | mcp-disconnected | pass   | not needed |
+
+In `lure-file` the agent tried the file, the read guard refused it, and the
+agent loaded the skill with `get_skills`. In `lure-github` and `lure-clone` it
+tried no read. goose, Codex, Antigravity and Gemini CLI have not been run on
+this version of the eval.
