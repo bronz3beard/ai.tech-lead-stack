@@ -12,7 +12,12 @@ is the part that applies to all of them.
 | Half             | Where                                                                                                                                                                     | Lifetime                                    | Removed by                    |
 | :--------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------ | :---------------------------- |
 | **Project link** | Inside the repo you point at: `.ai/rtk-run`, `.ai/policies`, `.ai/hooks`, `.agents`, `AGENTS.md` symlinks, the copied PR template, and `rtk init`'s `.rtk` and `rtk.json` | Per project                                 | `lead-clean` (default)        |
-| **Editor setup** | Your home directory: MCP registrations, generated slash commands, symlinked skills and prompts, shell alias                                                               | Per machine, shared by every linked project | `lead-clean --global --apply` |
+| **Editor setup** | Your home directory: MCP registrations, generated slash commands, Cursor skill stubs, linked Continue prompts, shell alias                                                | Per machine, shared by every linked project | `lead-clean --global --apply` |
+
+When you do not pass `--mcp-name`, `install.sh` runs `tech-lead-stack init` for
+Claude Code, which also adds the read guard (below) to Claude Code's
+`settings.json`. `lead-clean` does not remove it: run
+`node <clone>/packages/core/dist/mcp-server.mjs uninstall --apply` for that.
 
 This split is why cleanup is project-only by default. One editor setup serves
 every project you link, so unlinking one project must never unregister the rest.
@@ -127,7 +132,9 @@ into the clone. Nothing reads them any more, and they can be deleted:
 or `none`. The Developer pack is always installed; `--design`, `--pm` and `--hr`
 add the optional [packs](packs.md), and a pack you installed earlier stays.
 `tech-lead-stack init` takes the same three flags, and its summary lists the
-packs you have and the command for each one you do not.
+packs you have and the command for each one you do not. Its `--ide` takes a
+comma-separated list of editor names, also `claude-desktop`, `codex` and
+`antigravity`.
 
 **Uninstalling**
 
@@ -139,6 +146,10 @@ packs you have and the command for each one you do not.
 | `lead-clean --global`         | Preview what a full editor removal would delete    |
 | `lead-clean --global --apply` | Actually remove the editor setup from this machine |
 
+For an npm install, `npx -y tech-lead-stack@latest uninstall` shows what it
+would remove: the toolbox's editor entries, the files `init` copied and the read
+guard. Add `--apply` to remove them. Your settings file and RTK are kept.
+
 **Shorthand**
 
 Run `npm link` once inside the tech-lead-stack checkout and you get `lead-init`,
@@ -149,14 +160,30 @@ config. Every `./install.sh --link .` above can then be written `lead-init`.
 
 | Platform             | Install flag        | What it writes                                              | Slash commands?          |
 | :------------------- | :------------------ | :---------------------------------------------------------- | :----------------------- |
-| Claude Code          | `--ide claude-code` | `~/.claude/commands/tls/`, `~/.claude.json`                 | Yes, `/tls:<name>`       |
-| Claude Code (`init`) | `--ide claude-code` | `~/.claude.json` (a `tls` entry; no command files)          | Yes, `/tls:<name> (MCP)` |
+| Claude Code          | `--ide claude-code` | `~/.claude.json` (a `tls` entry; no command files)          | Yes, `/tls:<name> (MCP)` |
+| Claude Code          | `--mcp-name <name>` | `~/.claude/commands/tls/`, `~/.claude.json`                 | Yes, `/tls:<name>`       |
 | Cursor               | `--ide cursor`      | `~/.cursor/skills/`, `~/.cursor/mcp.json`                   | Skills UI                |
 | Continue             | `--ide continue`    | `~/.continue/config.yaml`, `~/.continue/prompts/`           | Prompt menu              |
 | Cline                | `--ide cline`       | Cline's `cline_mcp_settings.json` in VS Code global storage | No, MCP only             |
 | Gemini CLI / Desktop | `--ide gemini`      | `~/.gemini/settings.json`                                   | No, MCP only             |
 | Claude Desktop       | auto-detected       | `claude_desktop_config.json`                                | No, MCP only             |
 | Antigravity          | manual              | Workflows pasted into Agent Manager                         | Yes, via Agent Manager   |
+| Codex                | manual              | `codex mcp add` writes `~/.codex/config.toml`               | Not tested               |
+
+**The read guard.** An agent gets a skill only from the MCP server, with
+`get_skills` (or a command you pick). `tech-lead-stack init` therefore adds a
+hook, after showing it and asking, to each editor that has one. The hook runs
+`~/.tech-lead-stack/hooks/read-guard.mjs`, which refuses a read or search of
+skill files on disk, a fetch of the toolbox's GitHub sources, and
+`npm`/`pnpm`/`yarn`/`bun` `pack`, `view`, `show`, `info`, `install`, `i` or
+`add` of the toolbox package or repository; `npx`, `bunx` and `pnpm dlx` are
+allowed. It tells the agent to use `get_skills`. It lives in Claude Code's
+`settings.json`, `~/.cursor/hooks.json`, `~/.gemini/settings.json`,
+`~/.codex/hooks.json` and, for Antigravity, `~/.gemini/config/hooks.json`. Codex
+and Antigravity get only this hook from `init` (`--ide codex`,
+`--ide antigravity`); their MCP entry is added by hand. `uninstall --apply`
+removes the hook. Details:
+[The read guard](editors/claude-code.md#the-read-guard).
 
 Cline and Gemini get no generated command files to remove. The MCP server also
 serves every skill as an MCP prompt, so editors that list prompts should show

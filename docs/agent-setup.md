@@ -80,7 +80,9 @@ STEP 5 - SET IT UP
    options that fit my answers: --behind-gateway if I want the toolbox behind my gateway (then run
    npx -y tech-lead-stack@latest mcp-entry and help me add the entry it prints to my gateway, the way the gateway's own
    guide says), --no-rtk if I don't want RTK,
-   --ide <names> to limit it to some apps. After my yes, run the same command with --yes instead of --dry-run.
+   --ide <names> to limit it to some apps, --pm if I want product and project management help, --hr for hiring, --design
+   for design and UI work (see PACKS in FACTS), and --usage-log if I want a list of the skills I use, kept on my computer.
+   After my yes, run the same command with --yes instead of --dry-run.
 3. Keys and metrics: if my tier needs keys, or I want metrics, tell me which lines to fill in my settings file
    (see RULES) and wait for "done". Metrics need TECH_LEAD_STACK_URL (my web app's address) and TECH_LEAD_API_KEY
    (an agent token with "Send usage events" from the web app's Settings → Agent Tokens).
@@ -116,6 +118,17 @@ Skills: each skill is a written, step-by-step playbook. In Claude Code they're c
 so a command I pick is recorded as started by me: type /tls: and pick one, for example /tls:plan, /tls:plan-quick, /tls:ask, /tls:aristotle, /tls:code-review, /tls:vertical-slice, /tls:onboard-dev,
 /tls:standup-daily-summary, /tls:pm-progress-translator, /tls:hr-jd-drafter. In other apps, ask for the skill by name
 ("use the tech-lead-stack plan skill"); the app fetches it with the get_skills tool.
+Skills come only from the toolbox: the get_skills tool or a command. init adds a read guard, a hook in Claude Code,
+Cursor, Gemini, Codex and Antigravity that refuses a read or search of skill files on disk, a fetch of the toolbox's
+GitHub sources, and npm/pnpm/yarn/bun pack, view, show, info, install, i or add of the toolbox package or repository;
+npx, bunx and pnpm dlx are allowed. It tells the assistant to use get_skills. That refusal is expected; never work
+around it. The guard is tested in the toolbox's own scripts but not yet confirmed in a real session on any app; Cursor's
+hook covers reads and shell commands, and Codex's covers shell commands only.
+PACKS: everyone gets the Developer pack (engineering, planning, the dev team, handovers, reports). Three more are
+optional: init --design (design and UI), init --pm (the pm- skills for product managers) and init --hr (the hr- skills
+for recruiting). The flags combine. On a computer that is already set up, init --pm (for example) adds that pack and
+asks nothing. Commands like /tls:pm-progress-translator and /tls:hr-jd-drafter appear only with their pack. In the menu
+each command reads "<category> · <summary>", for example "Planning · A full, step-by-step implementation plan".
 Thinking a problem through: /tls:aristotle asks me questions so I work the answer out myself, and gives the direct
 answer as soon as I say "just tell me". It never changes code. The web app has the same skill as its own page,
 /skills/aristotle, which also keeps my past sessions. At the end of a session in an editor it may ask me how it went
@@ -172,10 +185,20 @@ path of my local clone of it. The command behind them is npx -y tech-lead-stack@
 its subcommands); it only reads my project and never pushes. Bring this up only if I ask about handovers, switching
 agents or resuming work. Never create, clone or push that repository for me: show me the commands in the handovers guide
 and let me run them.
-Usage metrics: every skill and tool use is sent to the web app named by TECH_LEAD_STACK_URL, with the agent token in
-TECH_LEAD_API_KEY; the web app records who sent it, and whether I or an agent started it, and shows it on /dashboard.
+Local usage log (optional, off by default): with TLS_USAGE_LOG="1" in my settings file (init --usage-log sets it), each
+skill I use adds one line to ~/.tech-lead-stack/usage.jsonl: the skill's name, the time, how it started, my app's name.
+It never holds my prompts or keys and never leaves my computer. npx -y tech-lead-stack@latest usage sums it up (--days
+<n> for the last n days only).
+Usage metrics: each skill I use, plan_pipeline, record_inquiry_outcome and each step of a reflexion_loop run are sent to
+the web app named by TECH_LEAD_STACK_URL, with the agent token in TECH_LEAD_API_KEY; the web app records who sent it,
+and whether I or an agent started it, and shows it on /dashboard.
 Without both nothing is recorded, the server says so once, and everything else still works. Doctor checks both without
 recording anything. Never print the token or paste it into the chat.
+Knowledge items (optional): short notes an assistant saves with create_knowledge_item and reads back in later sessions,
+in any app. One folder holds them for every project: KI_HOME, default ~/.knowledge-items. With none, everything works.
+My repository: skills that file issues (such as the dev team's friction reports) use TLS_REPO (owner/name) from the
+project's .env, then from my settings file, then the project's git origin. npx -y tech-lead-stack@latest repo, run in the
+project folder, prints the one it finds.
 Gateways: a gateway (an MCP proxy) sits between your apps and the toolbox. init never edits a gateway. With
 --behind-gateway it writes no tools entry and prints the entry I add to my gateway myself, so the tools are listed once,
 under the gateway's name. If my gateway does not pass MCP prompts, in Claude Code it adds an entry named tls that serves
@@ -207,7 +230,8 @@ uninstall options: `--apply`. usage options: `--days`. cleanup.sh options: `--gl
 App names for --ide: `claude-code`, `claude-desktop`, `cursor`, `continue`, `gemini`, `cline`, `codex`, `antigravity`.
 Settings: `TECH_LEAD_STACK_URL`, `TECH_LEAD_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`, `OPENAI_API_KEY`,
 `LOCAL_MODEL_ENDPOINT`, `LOCAL_MODEL_NAME`, `LOCAL_MODEL_CLASS`, `DOWNSTREAM_MCP`, `TLS_SERVE`,
-`NEXT_PUBLIC_CHAT_HTML_PREVIEW`, `TLS_HANDOVER_STORE`, `TLS_USAGE_LOG`, `TLS_USAGE_LOG_PROJECT`, `TLS_USAGE_LOG_FILE`.
+`NEXT_PUBLIC_CHAT_HTML_PREVIEW`, `TLS_HANDOVER_STORE`, `TLS_USAGE_LOG`, `TLS_USAGE_LOG_PROJECT`, `TLS_USAGE_LOG_FILE`,
+`KI_HOME`, `TLS_REPO`.
 Toolbox tools: `list_skills`, `get_skills`, `verify_mission_alignment`, `list_knowledge_items`,
 `read_knowledge_item`, `create_knowledge_item`, `approve_knowledge_item`, `plan_pipeline`, `record_inquiry_outcome`,
 `reflexion_loop`, `reflexion_resume`, `reflexion_status`, `repo_map`, `discover_stack`,

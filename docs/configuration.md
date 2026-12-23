@@ -145,8 +145,8 @@ way: `/tls:ask` or `/tls:aristotle` in Claude Code, or by asking for the skill
 by name in other apps.
 
 Apart from the Aristotle page described above, the web app does not read these
-settings. Its pages use the API keys saved in `/settings`, or the server's own
-keys.
+settings. Its pages use the API keys saved in `/settings` (see the first section
+above).
 
 ## Local usage log
 
@@ -178,6 +178,17 @@ The log is the first of three levels of usage metrics, each its own choice:
   agent sets it to wherever it cloned the handover repository. Setup and rules:
   [Handovers and resuming work](handovers.md); why and when to use it:
   [questions and answers](handovers-faq.md).
+
+## Knowledge items
+
+- `KI_HOME`: (Optional) The folder that holds your knowledge items: short notes
+  (a decision, a finding, a hand-off) that agents save with
+  `create_knowledge_item` and read back in later sessions. One folder serves
+  every project on this computer. Default `~/.knowledge-items`. It must be an
+  absolute path; a relative one is refused with a message. Nothing needs
+  knowledge items: with no folder and no items, everything works. Set it where
+  you keep your other settings (`~/.tech-lead-stack/.env`, or your clone's
+  `.env`). Guide: [Knowledge items](knowledge-items.md).
 
 ## Your repository
 

@@ -2,9 +2,9 @@
 
 The MCP server for the
 [Tech-Lead Stack](https://github.com/bronz3beard/ai.tech-lead-stack): agent
-skills and workflows for tech leads, product managers and HR, served to any
-MCP-capable editor or agent. The skills are bundled; nothing else needs to be
-cloned.
+skills and workflows for developers and tech leads, served to any MCP-capable
+editor or agent. Optional packs add skills for design, product managers and
+recruiting. The skills are bundled; nothing else needs to be cloned.
 
 Requires Node.js 22.5 or later.
 
@@ -30,7 +30,20 @@ Code is renamed `tls`. It also installs:
 - the workflow files, into the project you run it from (Antigravity and Gemini
   read them there);
 - RTK, which cuts the tokens your assistant spends reading command output. It is
-  a checked download of a tested version, turned on for Claude Code.
+  a checked download of a tested version, turned on for Claude Code;
+- the read guard, a hook in Claude Code, Cursor, Gemini, Codex and Antigravity.
+  An agent gets a skill only from this server, with the `get_skills` tool. The
+  guard refuses a read or search of skill files on disk, a fetch of the
+  toolbox's GitHub sources, and `npm`/`pnpm`/`yarn`/`bun` `pack`, `view`,
+  `show`, `info`, `install`, `i` or `add` of the toolbox package or repository;
+  `npx`, `bunx` and `pnpm dlx` are allowed. It tells the agent to use
+  `get_skills`. Tested in this repository's scripts; not yet confirmed in a real
+  session on any editor. Cursor's hook covers `Read` and shell commands, and
+  Codex's covers shell commands only.
+
+Everyone gets the Developer pack. `--design`, `--pm` and `--hr` add the design,
+product manager and recruiting packs. On a computer that is already set up,
+`init --pm` (for example) adds that pack and asks nothing else.
 
 Then it creates your settings file and, if you like, asks for your dashboard's
 address and an agent token (for usage metrics) and API keys. Tokens and keys are
@@ -38,13 +51,15 @@ not shown as you type.
 
 `--dry-run` only shows the plan. `--yes` accepts the recommended choices without
 questions, for AI assistants and scripts. `--no-rtk` and `--no-project` skip
-those parts. Restart your editors afterwards. The copied files then stay current
-by themselves: each time the server starts on a new release, it updates them
-(new commands appear from the next session). Any you edited are left alone;
-`TLS_AUTO_REFRESH=0` turns this off.
+those parts. `--usage-log` turns on the local usage log (below). Restart your
+editors afterwards. The copied files then stay current by themselves: each time
+the server starts on a new release, it updates them (new commands appear from
+the next session). Any you edited are left alone; `TLS_AUTO_REFRESH=0` turns
+this off.
 
 To remove it all: `npx -y tech-lead-stack@latest uninstall` shows what it would
-remove, and `--apply` removes it. Your settings file and RTK are kept.
+remove, and `--apply` removes it, the read guard included. Your settings file
+and RTK are kept.
 
 The toolbox keeps your settings file and install record in the folder
 `~/.tech-lead-stack`. If a file has that name, `init` and `uninstall` stop and
@@ -115,12 +130,22 @@ The server never reads the `.env` of the project you have open; that file
 belongs to your app.
 
 Tools that call models themselves, such as the reflexion loops, need the
-matching API keys (for example `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`). See
+matching API keys (for example `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`).
+
+Knowledge items, the notes agents save with `create_knowledge_item` and read in
+later sessions, live in one folder for every project: `KI_HOME`, default
+`~/.knowledge-items`. They are optional; with none, everything works. See
 [Configuration](https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/configuration.md).
 
 ## Usage metrics
 
-Run the web app
+The simplest is the local usage log. Set `TLS_USAGE_LOG="1"` in your settings
+file (or run `init --usage-log`): each skill you use adds one line to
+`~/.tech-lead-stack/usage.jsonl`, and nothing leaves your computer.
+`npx -y tech-lead-stack@latest usage` sums it up; add `--days 7` for the last
+week.
+
+To see usage in the web app, run it
 ([on your own machine](https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/web-app.md#run-it-on-your-own-machine)
 or hosted), create an agent token with **Send usage events** under Settings →
 Agent Tokens, and add both to `~/.tech-lead-stack/.env`:
@@ -130,8 +155,22 @@ TECH_LEAD_STACK_URL="https://<your dashboard>"   # http only for localhost
 TECH_LEAD_API_KEY="tls_..."
 ```
 
-Every skill and tool call is then sent to the web app, which records who sent
-it. Without both, nothing is recorded and everything else works.
+Each skill you use is then sent to the web app, which records who sent it, and
+so are `plan_pipeline`, `record_inquiry_outcome` and each step of a
+`reflexion_loop` run. Without both settings, nothing is sent and everything else
+works.
+
+## Other commands
+
+- `repo`: prints your project's repository (`owner/name`), the one skills file
+  issues on: `TLS_REPO` in the project's `.env`, then in your settings file,
+  then the project's git `origin`.
+- `mcp-entry`: prints the server entry to give a gateway.
+- `continuity`: handover and resume records, kept in your own private handover
+  repository (`TLS_HANDOVER_STORE`).
+- `tool <name>`: runs a script that a skill needs.
+
+`npx -y tech-lead-stack@latest help` lists them all.
 
 ## Verify the package
 

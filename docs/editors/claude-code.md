@@ -44,8 +44,17 @@ A skill is meant to reach an agent through the MCP server (`get_skills`, or a
 things to Claude Code's `settings.json`, after showing them and asking:
 
 - one `PreToolUse` hook for `Read`, `Grep`, `Glob`, `Bash` and `WebFetch`. It
-  runs `~/.tech-lead-stack/hooks/read-guard.mjs`, which refuses a read of a
-  skill file of the installed toolbox and allows everything else;
+  runs `~/.tech-lead-stack/hooks/read-guard.mjs`. It refuses two things. (1)
+  Reading or searching the installed toolbox's skill files or `skills.pack` on
+  disk. (2) Fetching the toolbox: a `WebFetch` or `curl` of its GitHub or npm
+  sources, `git clone`, or `npm`/`pnpm`/`yarn`/`bun` `pack`, `view`, `show`,
+  `info`, `install`, `i` or `add` of the `tech-lead-stack` package. `npx`,
+  `bunx` and `pnpm dlx` stay allowed, so `npx -y tech-lead-stack@latest init`
+  works. It allows everything else, and allows everything inside a toolbox
+  checkout (a `package.json` named `tech-lead-stack-workspace` beside
+  `.ai/skills` and `.agents/workflows`). Tested in this repository's scripts;
+  not yet confirmed in a real session on any editor. Cursor's hook covers `Read`
+  and shell commands, and Codex's covers shell commands only;
 - two `Read` deny rules that name the skill pack (`skills.pack`) only. Nothing
   names a clone of this repository, so you can still read and edit the skills
   there.
@@ -192,6 +201,10 @@ A skill is offered to Claude Code when **either** of these is true:
    `.agents/pm-workflows/`, or `.agents/hr-workflows/`.
 2. It is `surface: public` **and** its `modes` include `mcp`.
 
+The skill must also belong to one of your [packs](../packs.md): the Developer
+pack, plus `--design`, `--pm` or `--hr` if you added them. `get_skills` still
+loads any skill by name.
+
 This is the same agent-agnostic rule every installer adapter uses, read from
 `.ai/agent-surfaces.json`. It means `surface: internal` skills stay out of your
 command picker unless a workflow deliberately exposes them, and skills that
@@ -208,4 +221,6 @@ claude mcp remove tech-lead-stack --scope user  # an older install
 ```
 
 `npx -y tech-lead-stack@latest uninstall --apply` removes every entry that
-starts the toolbox, whatever its name, including a prompts-only `tls` entry.
+starts the toolbox, whatever its name, including a prompts-only `tls` entry. It
+also takes out the read guard. The `rm` and `claude mcp remove` lines above
+leave the guard in `settings.json`.
