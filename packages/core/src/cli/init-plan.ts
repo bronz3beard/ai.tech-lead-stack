@@ -7,11 +7,12 @@
  *   1. An editor whose config can't be read is left alone.
  *   2. An editor that already reaches the toolbox (directly or through a
  *      gateway) is left alone; a clone setup is never replaced with npx.
- *      Run from a clone, init moves entries that start the toolbox from npm
- *      onto that clone (their env is kept), so one copy serves everything.
- *   3. If the editor has a gateway with nothing behind it yet (slm-gate, or
- *      any server with an empty DOWNSTREAM_MCP), the toolbox goes behind it,
- *      so the tools are not listed twice.
+ *      Run from a clone, init moves its own entries that start the toolbox
+ *      from npm onto that clone (their env is kept); a gateway's is left.
+ *   3. If the editor has a gateway with nothing behind it yet (a server with
+ *      an empty DOWNSTREAM_MCP), the toolbox goes behind it, so the tools are
+ *      not listed twice. A gateway that already starts something is never
+ *      edited; tls knows no gateway by name.
  *   4. Otherwise the toolbox is added as its own server.
  *
  * In editors that show MCP prompts as slash commands (PROMPT_COMMAND_EDITORS),
@@ -130,34 +131,14 @@ type Server = {
   env?: Record<string, unknown>;
 };
 
-const looksLikeSlmGate = (server: Server) =>
-  /slm-gate|mcp-gate/.test(JSON.stringify([server.command, server.args]));
-
 /** Gateways in a config with nothing behind them yet. */
 export function freeGateways(config: unknown): string[] {
   const servers = (config as { mcpServers?: Record<string, Server> } | null)
     ?.mcpServers;
   if (!servers || typeof servers !== 'object') return [];
   return Object.entries(servers)
-    .filter(([, server]) => {
-      const downstream = server?.env?.DOWNSTREAM_MCP;
-      return (
-        downstream === '' ||
-        (downstream === undefined && looksLikeSlmGate(server))
-      );
-    })
+    .filter(([, server]) => server?.env?.DOWNSTREAM_MCP === '')
     .map(([name]) => name);
-}
-
-function gatewayEnv(config: unknown, gateway: string, server: ServerSpec) {
-  const entry = (config as { mcpServers: Record<string, Server> }).mcpServers[
-    gateway
-  ];
-  return {
-    DOWNSTREAM_MCP: JSON.stringify(server),
-    // slm-gate's switch for this toolbox's payloads.
-    ...(looksLikeSlmGate(entry) ? { TLS_ADAPTER: 'on' } : {}),
-  };
 }
 
 /** With 'auto', only an unambiguous single gateway is used. */
@@ -181,24 +162,6 @@ function promptsBeside(gateway: Server | undefined): ServerEntry | null {
   } catch {
     return null;
   }
-}
-
-/** An entry that starts the toolbox from npm, started from the clone; env kept. */
-function onClone(
-  entry: Server,
-  via: 'direct' | 'gateway',
-  clone: ServerSpec
-): ServerEntry {
-  if (via === 'direct') return { ...entry, ...clone };
-  // findToolboxEntries marks a gateway 'npm' only when DOWNSTREAM_MCP parses.
-  const downstream = JSON.parse(String(entry.env?.DOWNSTREAM_MCP)) as object;
-  return {
-    ...entry,
-    env: {
-      ...entry.env,
-      DOWNSTREAM_MCP: JSON.stringify({ ...downstream, ...clone }),
-    },
-  };
 }
 
 function planOne(target: EditorState, options: PlanOptions): EditorChange {
@@ -225,8 +188,9 @@ function planOne(target: EditorState, options: PlanOptions): EditorChange {
       reason: `already connected ${first.via === 'gateway' ? `through "${first.name}"` : `as "${first.name}"`}`,
       connectedAs: first.name,
     };
+    // Only init's own entries; a gateway's DOWNSTREAM_MCP is never rewritten.
     const fromNpm = options.fromClone
-      ? existing.filter((e) => e.from === 'npm')
+      ? existing.filter((e) => e.from === 'npm' && e.via === 'direct')
       : [];
     if (fromNpm.length > 0) {
       const served =
@@ -240,7 +204,7 @@ function planOne(target: EditorState, options: PlanOptions): EditorChange {
         clone: options.server.args.join(' '),
         servers: fromNpm.map((e) => ({
           name: e.name,
-          server: onClone(servers[e.name], e.via, options.server),
+          server: { ...servers[e.name], ...options.server },
         })),
         ...(addPrompts
           ? {
@@ -283,7 +247,7 @@ function planOne(target: EditorState, options: PlanOptions): EditorChange {
         action: 'behind-gateway',
         target,
         gateway: chosen,
-        env: gatewayEnv(config, chosen, options.server),
+        env: { DOWNSTREAM_MCP: JSON.stringify(options.server) },
         ...(promptEditor && nameFree
           ? {
               prompts: {

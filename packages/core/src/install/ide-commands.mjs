@@ -10,7 +10,7 @@
  * stack registers itself under. The two differ whenever a proxy fronts the
  * stack: the gateway is what the client has registered, and the stack's tools
  * are re-exported under the gateway's name, so the correct value is the
- * gateway's (e.g. `slm-gate`, giving `mcp__slm-gate__get_skills`). Any proxy
+ * gateway's (e.g. `my-gate`, giving `mcp__my-gate__get_skills`). Any proxy
  * behaves this way; nothing here is specific to one.
  *
  * Async throughout: the MCP server re-renders these at start (install/refresh.mjs)
