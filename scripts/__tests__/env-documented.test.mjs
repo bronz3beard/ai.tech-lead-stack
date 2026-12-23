@@ -8,8 +8,9 @@ import { repoFiles, root } from '../lib/text-guard.mjs';
 
 const CODE = /\.(ts|tsx|mjs|js|cjs)$/;
 const SKIPPED = /\.test\.|__tests__\//;
+// `process.env.NAME`, and reads through a local binding: `env.NAME`, `env['NAME']`.
 const READ =
-  /process\.env(?:\.([A-Z][A-Z0-9_]+)|\[\s*['"]([A-Z][A-Z0-9_]+)['"]\s*\])/g;
+  /\benv(?:\.([A-Z][A-Z0-9_]+)|\[\s*['"]([A-Z][A-Z0-9_]+)['"]\s*\])/g;
 
 test('env-documented: every variable the toolbox reads is in .env.example', () => {
   const example = fs.readFileSync(path.join(root, '.env.example'), 'utf8');
