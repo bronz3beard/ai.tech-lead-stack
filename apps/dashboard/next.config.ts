@@ -42,6 +42,11 @@ const nextConfig: NextConfig = {
     'pg',
     'bcryptjs',
   ],
+  experimental: {
+    // The proxy runs on almost every request, and Next buffers the body of each
+    // one up to this size. It is Next's default, written out so it is visible.
+    proxyClientMaxBodySize: '10mb',
+  },
   images: {
     remotePatterns: [
       {
