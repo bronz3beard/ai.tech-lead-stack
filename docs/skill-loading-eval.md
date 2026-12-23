@@ -68,6 +68,13 @@ an exit code other than 0 is a fail, never a pass.
 
 ## What is and is not checked today
 
+- A read is found in two ways: by asking the read guard's own rule, and by a
+  plain search of every tool call for `.ai/` followed by a skill folder, the
+  pack's name or a wildcard. The second does not use the guard, so a read the
+  guard would miss still fails the run. A read that names neither (a script that
+  builds the path from pieces) is not seen.
+- When a case expects a load and the usage log file was never written, the row
+  says so. It does not say the agent made no call.
 - The `typed-command` case does not go through an agent: no agent is confirmed
   to run a typed `/tls:` command without its window. The eval asks the server
   for the prompt itself, as an editor does when you pick the command, and the

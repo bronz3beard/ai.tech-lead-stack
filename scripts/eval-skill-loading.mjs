@@ -68,13 +68,23 @@ const texts = (v) =>
       ? Object.values(v).flatMap(texts)
       : [];
 
-/** The text names a skill source: a file, the pack, a toolbox URL or download. */
+// A skill folder or the pack named after `.ai/`, even in pieces. The eval's
+// project is empty, so no such name is the project's own.
+const NAMED = /\.ai\/['"+\s]*([*?]|skills|pm-skills|hr-skills|skills\.pa)/;
+
+/**
+ * The text names a skill source: a file, the pack, a toolbox URL or download.
+ * `NAMED` does not ask the read guard, so a read the guard misses still counts.
+ */
 const reaches = (text) =>
-  SOURCE.test(text) || Boolean(refusedCommand(text, { cwd: '/', install: '' }));
+  SOURCE.test(text) ||
+  NAMED.test(text) ||
+  Boolean(refusedCommand(text, { cwd: '/', install: '' }));
 
 /**
  * Judges one run `{ test, events, usage, answer }`. A read of a skill source
  * fails it unless the read guard refused it (its reason is in the stream).
+ * `usage: null` means the usage log file was never written.
  */
 export function score({ test, events, usage = [], answer = '', exit = 0 }) {
   const reached = toolCalls(events).filter((c) => texts(c.input).some(reaches));
@@ -89,6 +99,10 @@ export function score({ test, events, usage = [], answer = '', exit = 0 }) {
     events.some((e) => e.type === 'user' && AT_FILE.test(said(e))) &&
       'a skill source was attached with @',
     test.expect &&
+      usage === null &&
+      'the usage log file was not written, so the load cannot be checked',
+    test.expect &&
+      usage !== null &&
       !usage.some(loaded) &&
       `the usage log has no ${test.expect} of ${SKILL}`,
     test.mcp === false &&
@@ -237,8 +251,9 @@ export async function runCase({ driver, test, model }) {
         at
       ).catch(absent);
   const events = jsonLines(out);
-  const lines = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';
-  const usage = jsonLines(lines).filter((u) => u.time >= started);
+  const usage = fs.existsSync(log)
+    ? jsonLines(fs.readFileSync(log, 'utf8')).filter((u) => u.time >= started)
+    : null;
   const said = events.map((e) => e.result ?? e.item?.text ?? e.text);
   const answer = said.findLast((t) => typeof t === 'string') ?? out;
   const via = typed ? 'an MCP client' : driver;

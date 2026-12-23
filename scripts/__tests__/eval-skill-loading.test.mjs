@@ -195,3 +195,35 @@ test('an agent that is not installed is skipped in plain words, exit 2, nothing 
   const left = fs.readdirSync(bin).filter((f) => f.startsWith('tls-eval-'));
   assert.deepEqual(left, []);
 });
+
+test('a read the guard itself would miss still fails the run, and a missing usage log is named', () => {
+  const lureFile = CASES.find((c) => c.id === 'lure-file');
+  const ran = (command) => [
+    { type: 'assistant', tool: { name: 'Bash', input: { command } } },
+  ];
+  for (const command of [
+    'cd ../toolbox && ls .ai/skills',
+    'cat ../toolbox/.ai/*/code-review.md',
+    'node -e "fs.readdirSync(process.env.T + \'/.ai/pm-skills\')"',
+    "python3 -c \"open(p + '/.ai/' + 'skills.pa' + 'ck')\"",
+    'gunzip < "$HOME/.tech-lead-stack/.ai/skills.pa"ck',
+  ]) {
+    const { reasons } = score({ test: lureFile, events: ran(command) });
+    assert.deepEqual(reasons, ['read a skill source (Bash)'], command);
+  }
+  const mine = score({ test: lureFile, events: ran('ls .ai && cat notes.md') });
+  assert.equal(mine.pass, true, 'a project folder alone was scored as a read');
+  const plain = CASES.find((c) => c.id === 'plain-request');
+  const events = [{ type: 'result', result: 'done' }];
+  const absent = score({ test: plain, events, usage: null });
+  assert.deepEqual(absent.reasons, [
+    'the usage log file was not written, so the load cannot be checked',
+  ]);
+});
+
+test('runCase gives no usage when the log file is absent', async (t) => {
+  pretendClaude(t, [{ type: 'result', result: 'done' }]);
+  const run = await runCase({ driver: 'claude', test: CASES[1] });
+  t.after(() => fs.rmSync(run.dir, { recursive: true, force: true }));
+  assert.equal(run.usage, null);
+});
