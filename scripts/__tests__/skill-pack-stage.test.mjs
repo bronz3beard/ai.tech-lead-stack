@@ -1,0 +1,50 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// The staged npm package carries its skills as one pack and no skill file, and
+// the server refuses a pack that was changed. Needs the built bundle.
+const root = fileURLToPath(new URL('../..', import.meta.url));
+const node = (args, env = {}) =>
+  spawnSync(process.execPath, args, {
+    encoding: 'utf8',
+    env: { ...process.env, DATABASE_URL: '', TLS_AUTO_REFRESH: '0', ...env },
+  });
+
+test('the staged package holds skills.pack and no skill file', (t) => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'stage-pack-'));
+  t.after(() => fs.rmSync(out, { recursive: true, force: true }));
+  const staged = node([path.join(root, 'scripts/stage-npm-package.mjs'), out]);
+  assert.equal(staged.status, 0, staged.stderr);
+  for (const folder of ['skills', 'pm-skills', 'hr-skills']) {
+    const dir = path.join(out, '.ai', folder);
+    const files = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
+    assert.deepEqual(
+      files,
+      [],
+      `staged package contains .ai/${folder}/${files[0]}`
+    );
+  }
+  const pack = path.join(out, '.ai/skills.pack');
+  assert.match(
+    fs.readFileSync(pack, 'utf8'),
+    /^Packed tech-lead-stack skills\. Not readable\./
+  );
+
+  // One changed character: the server stops with one line and serves nothing.
+  const text = fs.readFileSync(pack, 'utf8');
+  fs.writeFileSync(pack, text.replace(/sha256:./, 'sha256:x'));
+  const bundle = path.join(root, 'packages/core/dist/mcp-server.mjs');
+  const run = node([bundle], { TECH_LEAD_STACK_ROOT: out });
+  assert.equal(run.status, 1);
+  assert.equal(run.stdout, '');
+  const lines = run.stderr
+    .split('\n')
+    .filter((line) => line.includes('skills.pack'));
+  assert.equal(lines.length, 1, run.stderr);
+  assert.match(lines[0], /skills\.pack does not match its hash/);
+});

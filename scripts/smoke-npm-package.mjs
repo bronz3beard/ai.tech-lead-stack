@@ -63,6 +63,13 @@ async function smoke(tarball) {
   npm('init', '-y');
   npm('install', '--no-audit', '--no-fund', path.resolve(tarball));
 
+  const shipped = path.join(dir, 'node_modules/tech-lead-stack/.ai');
+  const readable = fs
+    .readdirSync(shipped, { recursive: true })
+    .filter((file) => /^(pm-|hr-)?skills\//.test(file));
+  if (readable.length > 0 || !fs.existsSync(path.join(shipped, 'skills.pack')))
+    throw new Error(`The package ships readable skills: ${readable[0]}`);
+
   // A clean environment: no database, no model keys, no pointer back to a checkout.
   const env = Object.fromEntries(
     Object.entries(process.env).filter(
