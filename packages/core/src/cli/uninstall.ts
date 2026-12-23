@@ -88,7 +88,7 @@ export async function runUninstall({
   }
   for (const hook of hooks) {
     try {
-      adapterFor(hook.editor).remove();
+      adapterFor(hook.editor)?.remove();
     } catch (err) {
       failed += 1;
       console.log(`  ✗ ${hook.label}: ${(err as Error).message}`);

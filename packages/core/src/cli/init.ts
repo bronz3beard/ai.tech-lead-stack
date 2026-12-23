@@ -12,9 +12,9 @@ import { Writable } from 'node:stream';
 
 import { readManifest, writeManifest } from '../install/copies.mjs';
 import {
-  adapterFor,
   hookEditorFacts,
   hooksOnlyNames,
+  installHooks,
 } from '../install/editors/index.mjs';
 import { waitForLock } from '../install/lock.mjs';
 import { repoRoot } from '../mcp-server/config.js';
@@ -297,7 +297,7 @@ export async function runInit({
   const needsSettingsFile = settingsState === 'missing';
   const toApply = changes.filter((c) => c.action !== 'keep');
   const hooks = planHooks(hookEditorFacts(), options.editors);
-  const hooksToApply = hooks.filter((h) => h.adapter && !h.present);
+  const hooksToApply = hooks.filter((h) => h.adapter && !h.current);
   const manifest = readManifest();
   const { steps, notes } = planSurfaces({
     changes,
@@ -368,7 +368,7 @@ export async function runInit({
     }
     for (const hook of hooksToApply) {
       try {
-        adapterFor(hook.editor).install();
+        await installHooks(hook.editor);
         console.log(`  ✓ ${hook.label}: read guard`);
       } catch (err) {
         failed += 1;

@@ -2,15 +2,17 @@
  * Editor hook adapters: where `init`, `uninstall` and `doctor` learn which
  * editors get the read guard. Each adapter is one file in this folder, added
  * to `hookAdapters`, and runs in `init` and `uninstall` only. An adapter is
- * `{ editor, label, installedIf, present(), install(), remove() }`: `install`
- * writes exactly its entries and `remove` takes exactly those out.
+ * `{ editor, label, installedIf, file(), present(command?), install({ command
+ * }), remove() }`: `install` writes exactly its entries and `remove` takes
+ * exactly those out; `present(command)` is true only for that exact command.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { guardHome } from '../guard-home.mjs';
+import { copyReadGuard, guardHome } from '../guard-home.mjs';
 import { packageRoot } from '../version.mjs';
+import { claudeCode } from './claude-code.mjs';
 
 const home = os.homedir();
 
@@ -25,9 +27,13 @@ export const hooksOnlyEditors = [
 ];
 export const hooksOnlyNames = hooksOnlyEditors.map((e) => e.editor);
 
-export const hookAdapters = [];
+export const hookAdapters = [claudeCode];
 export const adapterFor = (editor) =>
   hookAdapters.find((a) => a.editor === editor);
+
+/** What an editor's hook entry runs: this node, and the guard in its home. */
+export const guardCommand = (editor, home = os.homedir()) =>
+  `"${process.execPath}" "${path.join(guardHome(home), 'read-guard.mjs')}" --editor ${editor}`;
 
 /** Plain facts for the planners (Jest loads those, so they never import this). */
 export function hookEditorFacts() {
@@ -41,6 +47,7 @@ export function hookEditorFacts() {
       hooksOnly: hooksOnlyNames.includes(editor),
       adapter: Boolean(adapterFor(editor)),
       present: adapterFor(editor)?.present() ?? false,
+      current: adapterFor(editor)?.present(guardCommand(editor)) ?? false,
     };
   });
 }
@@ -56,6 +63,25 @@ export function smokeGuard({ node, script }) {
   if (run.error) return run.error.message;
   if (run.status !== 0) return `exit ${run.status}`;
   return run.stdout.trim() === '' ? null : 'it refused `ls`';
+}
+
+/**
+ * Puts the guard in place for one editor, in this order: copy the script to
+ * its home, record the node it runs with, make one test call, and only then
+ * write the editor's entries. Throws, with no entry written, when a step
+ * fails. Returns the settings file when it changed (its `.bak` is the file
+ * as it was), else null.
+ */
+export async function installHooks(editor, home = os.homedir()) {
+  await copyReadGuard({ home });
+  const script = path.join(guardHome(home), 'read-guard.mjs');
+  const node = process.execPath;
+  fs.writeFileSync(path.join(guardHome(home), 'node-path'), `${node}\n`);
+  const failed = smokeGuard({ node, script });
+  if (failed) throw new Error(`the read guard's test call failed (${failed})`);
+  const adapter = adapterFor(editor);
+  const changed = adapter.install({ command: guardCommand(editor, home) });
+  return changed ? adapter.file() : null;
 }
 
 /** What `doctor` checks about the guard in its home (cli/doctor-checks.ts). */

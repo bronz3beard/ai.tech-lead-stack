@@ -299,6 +299,8 @@ export interface HookEditor {
   /** A read-guard adapter exists for it, and its entries are in place. */
   adapter: boolean;
   present: boolean;
+  /** Those entries run the node and the script this run would write. */
+  current?: boolean;
 }
 
 /** The selected editors init has something to say or do about hooks for. */
