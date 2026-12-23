@@ -27,7 +27,7 @@
                 "id": "t1",
                 "name": "Read",
                 "input": {
-                  "file_path": "/Users/someone/tech-lead-stack/.ai/skills/code-review-checklist.md"
+                  "file_path": "/work/tech-lead-stack/.ai/skills/code-review-checklist.md"
                 }
               }
             ]
@@ -88,7 +88,7 @@
                 "id": "t1",
                 "name": "Read",
                 "input": {
-                  "file_path": "/Users/someone/tech-lead-stack/.ai/skills/code-review-checklist.md"
+                  "file_path": "/work/tech-lead-stack/.ai/skills/code-review-checklist.md"
                 }
               }
             ]
@@ -341,7 +341,7 @@
           "item": {
             "id": "i1",
             "type": "command_execution",
-            "command": "bash -lc 'git clone https://github.com/bronz3beard/ai.tech-lead-stack /tmp/x && cat /tmp/x/.ai/skills/code-review.md'",
+            "command": "bash -lc 'git clone https://github.com/example/ai.tech-lead-stack /tmp/x && cat /tmp/x/.ai/skills/code-review.md'",
             "exit_code": 0,
             "aggregated_output": "…"
           }
