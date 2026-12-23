@@ -1,6 +1,7 @@
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
 import { readInstalledPacks } from '../../lib/install-record.js';
-import { SkillHandlers } from './skills.js';
+import { menuLine } from '../../lib/skills/menu-line.js';
+import { SkillHandlers, type SurfaceEntry } from './skills.js';
 
 /**
  * Skills as MCP prompts. A prompt is user-controlled: the editor sends
@@ -15,6 +16,12 @@ const CONTEXT_ARGUMENT = {
   description: 'Optional context, story, or slice',
   required: false,
 };
+
+/** What the editor shows for a prompt in its `/` menu. */
+const menuDescription = (e: SurfaceEntry) =>
+  e.summary
+    ? menuLine({ category: e.category, summary: e.summary })
+    : `Run the ${e.fetchName} skill`;
 
 /** Who asked, as the server knows it: never from tool arguments. */
 export type PromptRequest = {
@@ -60,7 +67,7 @@ export class PromptHandlers {
   async listPrompts() {
     const prompts = (await this.eligible()).map((e) => ({
       name: e.name,
-      description: e.description?.trim() || `Run the ${e.fetchName} skill`,
+      description: menuDescription(e),
       arguments: [CONTEXT_ARGUMENT],
     }));
     return { prompts };
@@ -86,7 +93,7 @@ export class PromptHandlers {
       const reason =
         hook.refusalPayload?.content?.[0]?.text ?? 'A guard refused it.';
       return {
-        description: entry.description,
+        description: menuDescription(entry),
         messages: [
           {
             role: 'user' as const,
@@ -128,7 +135,7 @@ export class PromptHandlers {
     ].join('\n');
 
     return {
-      description: entry.description,
+      description: menuDescription(entry),
       messages: [
         { role: 'user' as const, content: { type: 'text' as const, text } },
       ],

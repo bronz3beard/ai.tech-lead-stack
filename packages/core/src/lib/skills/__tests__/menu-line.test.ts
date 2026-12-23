@@ -1,4 +1,18 @@
-import { menuLineProblems } from '../menu-line';
+import { menuLine, menuLineProblems } from '../menu-line';
+
+describe('menuLine', () => {
+  it('is the category, a middle dot and the summary', () => {
+    expect(
+      menuLine({ category: 'Planning', summary: 'A short plan for small jobs' })
+    ).toBe('Planning · A short plan for small jobs');
+  });
+
+  it('is the summary alone for a skill with no category', () => {
+    expect(menuLine({ category: null, summary: 'Sets up the toolbox' })).toBe(
+      'Sets up the toolbox'
+    );
+  });
+});
 
 describe('menuLineProblems', () => {
   it('requires a summary on a public skill', () => {
@@ -35,5 +49,18 @@ describe('menuLineProblems', () => {
         summary: 'A short plan for small jobs',
       })
     ).toEqual([]);
+  });
+
+  it('refuses a menu line over 80 characters', () => {
+    expect(
+      menuLineProblems({
+        surface: 'public',
+        ideEligible: true,
+        category: 'Building with a team of agents',
+        summary: 'You manage a team of agents that builds a feature end to end',
+      })
+    ).toEqual([
+      'menu line "Building with a team of agents · You manage a team of agents that builds a feature end to end" is over 80 characters',
+    ]);
   });
 });

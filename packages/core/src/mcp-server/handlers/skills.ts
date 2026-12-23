@@ -34,13 +34,13 @@ export type SurfaceEntry = {
   modes: string[];
   /** The install group (`developer`, `design`, `pm`, `hr`). */
   pack: string;
-  category?: string | null;
   audience?: string[];
-  /** One line for menus and lists; in the registry once skills carry it. */
-  summary?: string;
   description?: string;
   workflowPath?: string;
   ideEligible?: boolean;
+  /** The `/` menu heading and line (R-4); see lib/skills/menu-line.ts. */
+  category?: string | null;
+  summary?: string | null;
 };
 
 /**
