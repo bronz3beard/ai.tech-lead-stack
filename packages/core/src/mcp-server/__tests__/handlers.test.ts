@@ -70,7 +70,8 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
     );
 
   it('takes models and keys from the environment, with no user or project', async () => {
-    process.env.MODEL_PLANNER = 'claude-opus-4-6';
+    // Not a Claude model: byo needs the planner and the Claude critic from two vendors.
+    process.env.MODEL_PLANNER = 'gemini-3.7-flash';
 
     const res = await newHandlers().handleReflexionLoop({
       brief: 'Implement a new feature in the codebase',
@@ -78,9 +79,9 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
     });
 
     expect(res.isError).toBeFalsy();
-    expect(runnerFromEnv).toHaveBeenCalledWith();
+    expect(runnerFromEnv).toHaveBeenCalledWith({}, { tier: 'byo' });
     const callResult = (runnerFromEnv as jest.Mock).mock.results[0].value;
-    expect(callResult.models.creator).toBe('claude-opus-4-6');
+    expect(callResult.models.creator).toBe('gemini-3.7-flash');
   });
 
   it('refuses a cost limit when a model has no price, and starts nothing', async () => {
@@ -153,6 +154,36 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
     expect(runReflexion).not.toHaveBeenCalled();
   });
 
+  it('hands the local tier to the engine, which caps the passes by it', async () => {
+    process.env.LOCAL_MODEL_ENDPOINT = 'http://localhost:11434/v1';
+    process.env.LOCAL_MODEL_NAME = 'qwen3:8b';
+
+    await newHandlers().handleReflexionLoop({ brief: 'b', tier: 'local' });
+
+    expect(runReflexion).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ tier: 'local' }),
+      expect.any(Function),
+      expect.any(Object)
+    );
+  });
+
+  // The subscription tiers run in the editor, with no API keys.
+  it.each([
+    ['sub-pro', 'Use the /tls:reflexion-loop-sub-pro command instead.'],
+    ['sub-max', 'Use the /tls:reflexion-loop-sub-max command instead.'],
+    ['pro', 'tier must be "byo" or "local". It is "pro".'],
+  ])('refuses the tier %s before any call or save', async (tier, text) => {
+    const save = jest.spyOn(FileStateStore.prototype, 'save');
+
+    const res = await newHandlers().handleReflexionLoop({ brief: 'b', tier });
+
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toContain(text);
+    expect(runReflexion).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['a string', '{"directive":"approve"}'],
     ['a list', []],
@@ -171,6 +202,22 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
       'answers must be an object such as { "decisions": [{ "id": "q1", "answer": "yes" }] } or { "directive": "approve" }.'
     );
     expect(load).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the tier the run started on', 'local', 'local'],
+    ['byo for a run saved with no tier', undefined, 'byo'],
+  ])('reflexion_resume builds the runner for %s', async (_, saved, tier) => {
+    jest
+      .spyOn(FileStateStore.prototype, 'load')
+      .mockResolvedValueOnce({ params: {}, tier: saved } as ReflexionStateV2);
+
+    await newHandlers().handleReflexionResume({
+      runId: 'r',
+      answers: { directive: 'approve' },
+    });
+
+    expect(runnerFromEnv).toHaveBeenCalledWith({}, { tier });
   });
 
   it('reflexion_resume says the limit was reached before it, in place of the verdict', async () => {
@@ -280,10 +327,10 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
         mockKiService
       );
 
-      // A sub-pro task with a Risk-2 signal
+      // A local task with a Risk-2 signal
       const res = await handlers.handleReflexionLoop({
         brief: 'Implement a new feature',
-        tier: 'sub-pro',
+        tier: 'local',
         sizeScore: 2,
         riskSignals: ['auth migration'],
       });
@@ -292,7 +339,7 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
 
       const parsedContent = JSON.parse(res.content[0].text);
       expect(parsedContent.refused).toBe(true);
-      expect(parsedContent.escalateTo).toBe('sub-max');
+      expect(parsedContent.escalateTo).toBe('sub-pro');
       expect(parsedContent.reason).toContain('risk level 2');
     });
   });

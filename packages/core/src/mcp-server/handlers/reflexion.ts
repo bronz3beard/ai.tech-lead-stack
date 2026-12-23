@@ -20,10 +20,21 @@ import { FileStateStore } from '../../lib/ai/reflexion/state-store.js';
 import {
   assessTask,
   enforceTier,
-  type Tier,
+  TierSchema,
 } from '../../lib/ai/tier-policy.js';
 import { reflexionStepTelemetry } from '../../lib/ai/reflexion/step-telemetry.js';
 import { mcpEventClient } from '../event-client.js';
+
+/** The tiers reflexion_loop runs. The subscription tiers run in the editor, with no API keys. */
+const LoopTierSchema = TierSchema.extract(['byo', 'local']).optional();
+
+/** Why reflexion_loop does not run this tier, with what to do instead. */
+function tierRefusal(tier: unknown): string {
+  if (tier === 'sub-pro' || tier === 'sub-max') {
+    return `Error: the ${tier} tier runs in your editor on your subscription, with no API keys, so this tool does not run it. Use the /tls:reflexion-loop-${tier} command instead.`;
+  }
+  return `Error: tier must be "byo" or "local". It is ${JSON.stringify(tier)}.`;
+}
 
 /** What reflexion_resume takes: the run id is its own argument, and a directive needs no decisions. */
 const ResumeAnswersSchema = AnswersSchema.extend({
@@ -66,13 +77,16 @@ export class ReflexionHandlers {
         throw new Error('Run state not found in ' + outDir);
       }
 
-      const runner = runnerFromEnv();
+      // A run saved before the tier was kept is a byo run.
+      const tier = state.tier ?? 'byo';
+      const runner = runnerFromEnv({}, { tier });
       const cfg = {
         brief: state.brief,
         maxRevisions: state.params.maxRevisions,
         passThreshold: state.params.passThreshold,
         mode: 'interview' as const,
         stateStore,
+        tier,
       };
 
       let revisionCounter = state.revision;
@@ -186,7 +200,12 @@ export class ReflexionHandlers {
     const passThreshold = args.passThreshold ?? 8;
     const stack = args.stack ?? '';
     const mode = args.mode || 'interview';
-    const tier = args.tier as Tier | undefined;
+    const tierArg = LoopTierSchema.safeParse(args.tier);
+    if (!tierArg.success) {
+      const text = tierRefusal(args.tier);
+      return { content: [{ type: 'text', text }], isError: true };
+    }
+    const tier = tierArg.data;
     // A limit that cannot be read is an error, before any call or save.
     let budget: ReturnType<typeof toolBudget>;
     try {
@@ -235,7 +254,7 @@ export class ReflexionHandlers {
     }
 
     try {
-      const runner = runnerFromEnv();
+      const runner = runnerFromEnv({}, { tier: tier ?? 'byo' });
       // Checked here too: the run below is not awaited, so its error is not returned.
       assertCostLimitUsable({ ...budget, costLimitFrom: 'tool' }, runner);
       const projectName =
@@ -265,6 +284,8 @@ export class ReflexionHandlers {
         intentPhase: args.intentPhase as string | undefined,
         // Kept in the state file, so reflexion_resume sends its events for this project too.
         projectName,
+        // Kept so reflexion_resume builds the runner under the same tier.
+        tier,
       };
 
       await stateStore.save(initialState);
@@ -281,10 +302,11 @@ export class ReflexionHandlers {
           mode: mode as any,
           budget,
           stateStore,
+          tier,
         },
         (e) => {
           if ('revision' in e) revisionCounter = e.revision;
-          // The run was started by a tool call (reflexion_loop*), never a prompt.
+          // The run was started by a tool call (reflexion_loop), never a prompt.
           void mcpEventClient.send({
             mcpMethod: 'tools/call',
             params: reflexionStepTelemetry({

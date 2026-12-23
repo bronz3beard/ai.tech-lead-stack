@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-23T00:57:22.770Z",
+  "generatedAt": "2026-12-23T02:07:53.663Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -163,6 +163,22 @@
       "cost": "~4850 tokens"
     },
     {
+      "name": "dev-team-core",
+      "phase": "build",
+      "kind": "policy",
+      "domain": "eng",
+      "ownership": {
+        "drive": "human-ai",
+        "approve": "human"
+      },
+      "targets": ["api", "subscription"],
+      "minModelClass": "small",
+      "consumes": [],
+      "emits": [],
+      "surface": "internal",
+      "cost": "~750 tokens"
+    },
+    {
       "name": "dev-team-local",
       "phase": "build",
       "kind": "orchestrator",
@@ -191,7 +207,7 @@
       "consumes": ["plan"],
       "emits": ["diff"],
       "surface": "public",
-      "cost": "~4200 tokens"
+      "cost": "~4000 tokens"
     },
     {
       "name": "dev-team-sub-max",
@@ -206,7 +222,7 @@
       "consumes": ["plan"],
       "emits": ["diff"],
       "surface": "public",
-      "cost": "~5600 tokens"
+      "cost": "~5150 tokens"
     },
     {
       "name": "dev-team-sub-pro",
@@ -221,7 +237,7 @@
       "consumes": ["plan"],
       "emits": ["diff"],
       "surface": "public",
-      "cost": "~4650 tokens"
+      "cost": "~4200 tokens"
     },
     {
       "name": "eval-harness",
@@ -498,6 +514,22 @@
       "cost": "~2150 tokens"
     },
     {
+      "name": "reflexion-loop-core",
+      "phase": "plan",
+      "kind": "policy",
+      "domain": "eng",
+      "ownership": {
+        "drive": "human-ai",
+        "approve": "human"
+      },
+      "targets": ["api", "subscription"],
+      "minModelClass": "small",
+      "consumes": [],
+      "emits": [],
+      "surface": "internal",
+      "cost": "~550 tokens"
+    },
+    {
       "name": "reflexion-loop-local",
       "phase": "plan",
       "kind": "skill",
@@ -527,7 +559,7 @@
       "consumes": ["spec", "slice-set"],
       "emits": ["plan"],
       "surface": "public",
-      "cost": "~3400 tokens"
+      "cost": "~3100 tokens"
     },
     {
       "name": "reflexion-loop-sub-pro",
@@ -543,7 +575,7 @@
       "consumes": ["spec", "slice-set"],
       "emits": ["plan"],
       "surface": "public",
-      "cost": "~2700 tokens"
+      "cost": "~2400 tokens"
     },
     {
       "name": "regression-bug-fix",

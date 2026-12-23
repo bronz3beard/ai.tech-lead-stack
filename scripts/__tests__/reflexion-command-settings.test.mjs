@@ -74,6 +74,12 @@ for (const [flag, value, range] of [['--max', 'abc', '0 to 10'], ['--max', '11',
   });
 }
 
+it('refuses an unknown --tier, naming the four tiers', async () => {
+  const run = await command({ env: keys, args: ['--tier', 'nope'] });
+  assert.strictEqual(run.status, 4, run.stderr);
+  assert.ok(run.stderr.includes('[reflexion] error: --tier must be one of byo, local, sub-pro, sub-max. It is "nope".'), run.stderr);
+});
+
 it('says that a stop you asked for is a stop, not an error', async () => {
   const out = await mkdtemp(path.join(TMP, 'stop-'));
   await writeFile(path.join(out, 'state.json'), JSON.stringify(STATE));
@@ -95,8 +101,8 @@ it('says the limit was reached before this resume, in place of the scores', asyn
     interview: { runId: 'r', revision: 0, recommendation: 'refine-plan', questions: [question] } };
   await writeFile(path.join(out, 'state.json'), JSON.stringify(state));
   await writeFile(path.join(out, 'answers.yaml'), 'runId: "r"\ndecisions:\n  - id: "q"\n    answer: "x"\n');
-  const models = { MODEL_PLANNER: 'claude-opus-4-6', MODEL_AUDITOR: 'claude-sonnet-4-6', MODEL_ADJUDICATOR: 'claude-sonnet-4-6' };
-  const env = { ANTHROPIC_API_KEY: KEY, ANTHROPIC_BASE_URL: 'http://127.0.0.1:9', ...models };
+  const models = { MODEL_PLANNER: 'claude-opus-4-6', MODEL_AUDITOR: 'gpt-6.1-sol', MODEL_ADJUDICATOR: 'claude-sonnet-4-6' };
+  const env = { ANTHROPIC_API_KEY: KEY, ANTHROPIC_BASE_URL: 'http://127.0.0.1:9', OPENAI_API_KEY: KEY, OPENAI_BASE_URL: 'http://127.0.0.1:9', ...models };
   const run = await command({ env, args: ['--resume', out, '--answers', path.join(out, 'answers.yaml')] });
   assert.strictEqual(run.status, 3, run.stderr);
   assert.ok(run.stdout.includes('This run has already spent $4.00 of its $3.00 limit, over all sessions. Pass a higher --max-cost-usd to go on.'), run.stdout);
@@ -114,8 +120,8 @@ it('says the cost is unknown when an earlier session used a model with no price'
     interview: { runId: 'r', revision: 0, recommendation: 'refine-plan', questions: [question] } };
   await writeFile(path.join(out, 'state.json'), JSON.stringify(state));
   await writeFile(path.join(out, 'answers.yaml'), 'runId: "r"\ndecisions:\n  - id: "q"\n    answer: "x"\n');
-  const models = { MODEL_PLANNER: 'claude-opus-4-6', MODEL_AUDITOR: 'claude-sonnet-4-6', MODEL_ADJUDICATOR: 'claude-sonnet-4-6' };
-  const env = { ANTHROPIC_API_KEY: KEY, ANTHROPIC_BASE_URL: 'http://127.0.0.1:9', ...models };
+  const models = { MODEL_PLANNER: 'claude-opus-4-6', MODEL_AUDITOR: 'gpt-6.1-sol', MODEL_ADJUDICATOR: 'claude-sonnet-4-6' };
+  const env = { ANTHROPIC_API_KEY: KEY, ANTHROPIC_BASE_URL: 'http://127.0.0.1:9', OPENAI_API_KEY: KEY, OPENAI_BASE_URL: 'http://127.0.0.1:9', ...models };
   const run = await command({ env, args: ['--resume', out, '--answers', path.join(out, 'answers.yaml')] });
   assert.strictEqual(run.status, 3, run.stderr);
   assert.ok(run.stdout.includes('This run has already used 2,000 tokens of its 1,000-token limit'), run.stdout);
@@ -137,9 +143,10 @@ async function savedRun({ ref, spent }) {
     interview: { runId: 'r', revision: 0, recommendation: 'refine-plan', questions: [question] } };
   await writeFile(path.join(out, 'state.json'), JSON.stringify(state));
   const answers = path.join(out, 'answers.yaml');
-  const models = { MODEL_PLANNER: 'claude-opus-4-6', MODEL_AUDITOR: 'claude-sonnet-4-6', MODEL_ADJUDICATOR: 'claude-sonnet-4-6' };
+  const models = { MODEL_PLANNER: 'claude-opus-4-6', MODEL_AUDITOR: 'gpt-6.1-sol', MODEL_ADJUDICATOR: 'claude-sonnet-4-6' };
   const env = { PATH: process.env.PATH, HOME: out, TECH_LEAD_STACK_ROOT: out, ANTHROPIC_API_KEY: KEY,
-    ANTHROPIC_BASE_URL: `http://127.0.0.1:${server.address().port}`, ...models };
+    ANTHROPIC_BASE_URL: `http://127.0.0.1:${server.address().port}`, OPENAI_API_KEY: KEY,
+    OPENAI_BASE_URL: `http://127.0.0.1:${server.address().port}`, ...models };
   const guard = 'data:text/javascript,const f=globalThis.fetch;globalThis.fetch=(u,o)=>' +
     '{const h=new URL(u.url??String(u)).hostname;if(h!=="127.0.0.1")throw new Error("blocked "+h);return f(u,o)}';
   const resume = async (answer, more = []) => {
@@ -202,4 +209,35 @@ it('refuses a REFLEXION_MAX_WALLCLOCK_MS it cannot read on the local tier', asyn
   const run = await command({ env: { ...keys, REFLEXION_MAX_WALLCLOCK_MS: '10m' }, args: ['--tier', 'local'] });
   assert.strictEqual(run.status, 4, run.stderr);
   assert.match(run.stderr, /REFLEXION_MAX_WALLCLOCK_MS must be a whole number above 0, for example 600000\. It is "10m"\./);
+});
+
+// The tier reaches the engine: a sub-pro run rewrites the plan once, its
+// tier's limit, not the --max default of 3. The models are a local server that
+// answers in the chat completions format and counts the planner's calls.
+it('a sub-pro run stops after the one rewrite its tier allows', async () => {
+  const asked = [];
+  const server = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (chunk) => (body += chunk));
+    req.on('end', () => {
+      const { model } = JSON.parse(body);
+      asked.push(model);
+      const content = model === 'critic' ? JSON.stringify(CRITIQUE) : '# Plan';
+      const choices = [{ index: 0, message: { role: 'assistant', content }, finish_reason: 'stop' }];
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ id: 'c', object: 'chat.completion',
+        created: 0, model, choices, usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } }));
+    });
+  });
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  after(() => server.close());
+  const dir = await mkdtemp(path.join(TMP, 'tier-'));
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const env = { PATH: process.env.PATH, HOME: dir, TECH_LEAD_STACK_ROOT: dir, MODEL_PLANNER: 'mistral/planner',
+    MODEL_AUDITOR: 'acme/critic', MODEL_ADJUDICATOR: 'mistral/judge', ACME_CAN_CRITIQUE: '1',
+    MISTRAL_API_KEY: KEY, MISTRAL_BASE_URL: url, ACME_API_KEY: KEY, ACME_BASE_URL: url };
+  const args = ['--import', 'tsx', 'scripts/reflexion-loop.ts', 't', '--repo', dir, '--out', path.join(dir, 'out'), '--auto', '--tier', 'sub-pro'];
+  const run = await new Promise((done) => execFile(process.execPath, args, { cwd: CORE, env },
+    (error, stdout, stderr) => done({ status: error ? error.code : 0, stdout, stderr })));
+  const passes = asked.filter((model) => model === 'planner').length - 1;
+  assert.strictEqual(passes, 1, `sub-pro run made ${passes} passes, expected 1\n${run.stderr}`);
 });

@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { TierSchema } from '../tier-policy';
+
 /**
  * The critic's structured grade of one draft plan, scored against the Four
  * Pillars. Five sub-scores force the model to grade each pillar separately
@@ -172,6 +174,8 @@ export const ReflexionStateV2Schema = z.object({
    * in ReflexionRun.projectId instead.
    */
   projectName: z.string().optional(),
+  /** The tier the run started on (editor toolbox), so a resume keeps its separation rule. */
+  tier: TierSchema.optional(),
 });
 export type ReflexionStateV2 = z.infer<typeof ReflexionStateV2Schema>;
 

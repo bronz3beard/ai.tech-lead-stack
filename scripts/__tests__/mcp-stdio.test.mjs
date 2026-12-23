@@ -155,6 +155,12 @@ test('the MCP server answers over stdio and writes nothing but JSON-RPC to stdou
     /Unknown tool: get_ask/
   );
 
+  // One loop tool: the subscription tiers run in the editor, not through it.
+  const subLoop = names.find((name) => name.startsWith('reflexion_loop_sub'));
+  assert.equal(subLoop, undefined, `tool list contains ${subLoop}`);
+  const loop = tools.find((tool) => tool.name === 'reflexion_loop');
+  assert.deepEqual(loop.inputSchema.properties.tier?.enum, ['byo', 'local']);
+
   const listed = await request('tools/call', { name: 'list_skills', arguments: {} });
   assert.notEqual(listed.isError, true, 'list_skills returned an error');
   assert.match(

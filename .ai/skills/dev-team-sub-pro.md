@@ -9,7 +9,7 @@ description: >
   worktrees, enforcing turn budgets, builder/checker roles, cross-vendor model
   isolation, Mode B quota handling, and tier-ceiling enforcement without
   requiring API keys.
-cost: ~4650 tokens
+cost: ~4200 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Orchestrators
@@ -47,6 +47,10 @@ policies:
 
 # Dev Team Orchestrator — Sub-Pro Tier ($20/mo)
 
+**First step:** load `dev-team-core` with `get_skills` (the same fields as this
+skill). It holds the rules every dev-team tier shares; this skill holds what
+differs.
+
 > Tier siblings: dev-team-orchestrator (API keys, dual-model) · dev-team-sub-max
 > ($100 tier) · dev-team-sub-pro ($20 tier). See the tier table in the README.
 >
@@ -69,12 +73,6 @@ policies:
 ## Runtime modes
 
 Produces a blueprint in read-only chat; executes in IDE/MCP mode.
-
-> [!IMPORTANT] **Anti-Micromanagement Litmus** Personas receive goals + gates,
-> never line-by-line instructions. The human appears only at gates. We advise;
-> the User Tech-Lead decides.
-
-<!-- -->
 
 > [!CAUTION] **RUNTIME MODE (DETERMINE FIRST — NON-NEGOTIABLE)** Read-only
 > surface (no write or shell tools): write/exec forbidden; deliver verifiable
@@ -305,33 +303,7 @@ every skill call.
 
 ## Three Mandatory End-State Disclosures (FULL — VERY FIRST LINE OF OUTPUT)
 
-The FIRST line of final output MUST emit exactly one of these three end states:
-
-- **STATE 1 — Separation Held (Auditor finished on a different model):**
-
-  ```text
-  Model separation held: written by <model-a>, audited by <model-b>.
-  ```
-
-- **STATE 2 — Separation Lost (Auditor FINISHED, but on the writer's model):**
-
-  ```text
-  MODEL SEPARATION LOST: <writer-model> wrote this work and also audited it.
-  <exhausted-model> hit its usage limit at <phase/step>, so the audit fell back to the same model that produced the work. This audit was not independent.
-  ```
-
-- **STATE 3 — Audit Incomplete (Run stopped before auditor finished):**
-
-  ```text
-  AUDIT NOT COMPLETED: the run stopped at <phase/step> before the audit finished.
-  <exhausted-model> hit an account-wide usage limit, so no model was available to continue. The work below is UNREVIEWED, not approved. Quota resets <window>.
-  ```
-
-### Selection Rule
-
-State 2 REQUIRES that an audit RAN TO COMPLETION on the writer's model. If the
-audit did not complete, State 3 applies — NEVER State 2. An unfinished audit is
-not a weak audit, it is an absent one.
+The three end states and their selection rule are in `dev-team-core`.
 
 Emit Provenance Table
 (`| Phase | Role | Model | Isolation | Reason for swap | Effect on the claim |`)
@@ -350,20 +322,3 @@ beneath disclosure line.
 | "The audit passed anyway, so the notice would just worry them."               | A pass from the author is not a pass; the notice IS the finding. Emit disclosure line as line 1.                 |
 | "The model swap was handled automatically, so it's an implementation detail." | Handling it seamlessly is why developer cannot see it, which is exactly why it must be stated.                   |
 | "It is already recorded in the provenance table below."                       | A table row is not a disclosure; the first line is.                                                              |
-
-### Hooks (Ownership Gates)
-
-Before advancing to the next phase or gate, you MUST consult `.ai/hooks/`. If a
-guard is triggered and requires human approval (`require-human-approve`), you
-MUST append the question to the human inbox (`.dev-team/inbox.md`) rather than
-proceeding.
-
-## Code Modification Convention
-
-**REQUIREMENT:** When modifying files, you MUST use the `apply_patch` tool with
-minimal SEARCH/REPLACE blocks instead of rewriting whole files.
-
-- Never emit a full-file rewrite.
-- Never restate unchanged code.
-- **Rule:** Include only the lines that change plus minimal surrounding anchor
-  context.

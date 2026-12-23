@@ -522,17 +522,18 @@ flowchart LR
 ##### 8. Reflexion from the IDE
 
 `reflexion_loop` starts a run in the background and returns a run id straight
-away. Its `_sub_max` and `_sub_pro` variants only change the tier check. It
-never reads the database: the API keys and models come from your local settings
-(`~/.tech-lead-stack/.env` or the editor's MCP config), with `MODEL_PLANNER` and
-the other `MODEL_*` variables choosing the models. The keys and models you save
-in the web app are for the web app only. Progress is saved to
-`.reflexion-out/state.json`, or to your OS temp directory when the server runs
-inside another project. The state file keeps the `projectName` the run started
-with. Poll `reflexion_status` for the result, and use `reflexion_resume` to
-continue a paused run with the same local settings and project. Each step is
-sent to the dashboard as telemetry, and your coding agent applies the final
-plan.
+away. Its `tier` is `byo` (your API keys, the default) or `local` (a model on
+your own computer). The subscription tiers run in your editor instead: the tool
+refuses them and names the command to use. It never reads the database: the API
+keys and models come from your local settings (`~/.tech-lead-stack/.env` or the
+editor's MCP config), with `MODEL_PLANNER` and the other `MODEL_*` variables
+choosing the models. The keys and models you save in the web app are for the web
+app only. Progress is saved to `.reflexion-out/state.json`, or to your OS temp
+directory when the server runs inside another project. The state file keeps the
+`projectName` the run started with. Poll `reflexion_status` for the result, and
+use `reflexion_resume` to continue a paused run with the same local settings and
+project. Each step is sent to the dashboard as telemetry, and your coding agent
+applies the final plan.
 
 ```mermaid
 flowchart LR
@@ -706,6 +707,9 @@ flowchart LR
 | **$100-a-month subscription**    | `reflexion-loop-sub-max` | `dev-team-sub-max`      | Max 2 parallel lanes, git worktrees, L0–L3 cross-vendor verify, 60 turn budget.               |
 | **$20-a-month subscription**     | `reflexion-loop-sub-pro` | `dev-team-sub-pro`      | Single-lane pair (no worktrees), L0–L3 cross-vendor verify, 20 turn budget, capped at M size. |
 | **A model on your own computer** | `reflexion-loop-local`   | `dev-team-local`        | Fully offline, single lane, same-model self-critique, capped at M size.                       |
+
+The `reflexion_loop` MCP tool runs the first and last rows (`tier: "byo"` or
+`"local"`). The subscription loops run in your editor, as their commands.
 
 How to decide, the current platform facts, and what the L0–L3 isolation levels
 mean: [Choosing a tier](docs/tiers.md).

@@ -480,6 +480,7 @@ export async function runReflexion(
         // Set when the run started; kept so resume records the same phase and project.
         intentPhase: existingState?.intentPhase,
         projectName: existingState?.projectName,
+        tier: cfg.tier ?? existingState?.tier,
       });
     }
   };

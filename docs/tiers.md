@@ -10,10 +10,12 @@ There are four tiers. The name in brackets is the one the code, telemetry and
 - **no keys, no subscription, own computer (`local`)** ->
   `reflexion-loop-local` + `dev-team-local`; a model running on your machine
   (for example Ollama), fully offline; one lane, ceiling M, Risk-2 refused, and
-  a time and token budget. Needs `LOCAL_MODEL_ENDPOINT` and `LOCAL_MODEL_NAME`;
-  set `LOCAL_MODEL_CLASS` too, so skills that need a bigger model are left out
-  (see [Configuration](configuration.md#local-execution-tier) for a worked
-  Ollama example). The skill floors are estimates you should tune:
+  a time and token budget. Needs `LOCAL_MODEL_ENDPOINT` and `LOCAL_MODEL_NAME`:
+  that one model plans, critiques and adjudicates (the `MODEL_*` settings are
+  not read on this tier, and a run without the two is refused). Set
+  `LOCAL_MODEL_CLASS` too, so skills that need a bigger model are left out (see
+  [Configuration](configuration.md#local-execution-tier) for a worked Ollama
+  example). The skill floors are estimates you should tune:
   [Which skills fit your local model](local-model-fit.md).
 - **no keys + $20/mo (`sub-pro`)** -> `reflexion-loop-sub-pro` +
   `dev-team-sub-pro`; ceiling M; Risk-2 refused at intake and escalated if
@@ -23,6 +25,17 @@ There are four tiers. The name in brackets is the one the code, telemetry and
 - **API keys (`byo`, bring your own)** -> `reflexion-loop` +
   `dev-team-orchestrator`; needs `ANTHROPIC_API_KEY` and `GEMINI_API_KEY`; no
   size ceiling
+
+The `reflexion_loop` MCP tool takes `tier: "byo"` (the default) or
+`tier: "local"`. The subscription tiers run in your editor with no API keys, so
+the tool refuses them and names the command to use:
+`/tls:reflexion-loop-sub-pro` or `/tls:reflexion-loop-sub-max`.
+
+The two subscription loop skills share their environment check and their three
+end-state disclosures. That text lives in one internal skill,
+`reflexion-loop-core`, which each of them loads with `get_skills` as its first
+step. The `byo` and `local` loops share none of it and do not load it. The
+dev-team tiers, except `dev-team-local`, do the same with `dev-team-core`.
 
 > [!NOTE] **Platform facts (as of August 2026)** — verify current pricing and
 > quotas with the vendor.
@@ -47,6 +60,14 @@ There are four tiers. The name in brackets is the one the code, telemetry and
 The API-key loop (`byo`) also takes a model from any vendor with an
 OpenAI-compatible API, written as `vendor/model`. How to set one up is in
 [Configuration](configuration.md).
+
+- **Two vendors.** The `byo` loop (and `sub-max`) needs the planner and the
+  critic from two vendors, so the writer is never graded by its own vendor. The
+  vendor of a `vendor/model` id is the name before the `/`: `mistral/x` and
+  `groq/y` are two vendors, `mistral/x` and `mistral/y` are one. A run whose
+  planner and critic share a vendor is refused at the start. A `sub-pro` run
+  (from the command, `--tier sub-pro`) needs two different models only. A
+  `local` run uses one model for every role (see the tier list above).
 
 - **As the critic.** The critic must return its review in a fixed structure. The
   toolbox cannot tell whether a model it does not know does that reliably, so it
@@ -82,7 +103,7 @@ OpenAI-compatible API, written as `vendor/model`. How to set one up is in
   and the setting that chose it, and says where the limit came from. Then it
   says how to do one of three things:
   - **Change the model.** Set the setting the message names to a model with a
-    listed price, for example `MODEL_PLANNER=claude-sonnet-4-6`. The message
+    listed price, for example `MODEL_PLANNER=gemini-3.8-flash`. The message
     lists the models you can use on the keys this run uses. The command and the
     tools read the setting from the same three places, and the first place that
     names it wins: the environment (for the command, the one it is started from;
@@ -94,11 +115,13 @@ OpenAI-compatible API, written as `vendor/model`. How to set one up is in
     the role's default model and the key it needs, or the older setting that
     takes over (for example `REFLEXION_CREATOR_MODEL` after `MODEL_PLANNER`).
     Each model that would then run is checked: it has a price, its key is there,
-    and it is not the model the other of planner and critic uses. A critic's
-    model must also be able to review (give the structured review a critic must;
-    a `vendor/model` needs `<VENDOR>_CAN_CRITIQUE=1`). When an older setting
-    fails a check, the message says which and why, and names all the settings to
-    remove together. When the default model fails too, it offers no removal.
+    and it is not the model the other of planner and critic uses (on `byo`, nor
+    from its vendor). A model the message offers in place of yours passes the
+    same vendor check. A critic's model must also be able to review (give the
+    structured review a critic must; a `vendor/model` needs
+    `<VENDOR>_CAN_CRITIQUE=1`). When an older setting fails a check, the message
+    says which and why, and names all the settings to remove together. When the
+    default model fails too, it offers no removal.
   - **Run without a cost limit.** For a new run: on the command, leave out
     `--max-cost-usd` and unset `REFLEXION_MAX_COST_USD`; in the tool, call
     `reflexion_loop` without `budget.maxCostUsd`. A run that already has a saved
@@ -158,18 +181,21 @@ degraded. Spares come only from your own setup: the planner, critic and
 adjudicator models you chose, and the other models the toolbox knows on those
 same keys. A spare always uses a different key from the model that failed and is
 never the planner or the critic of that run; the planner's spare is never the
-adjudicator either. A key in your `.env` that no chosen model uses is never
-called. A model on your own computer (`LOCAL_MODEL_NAME`) brings no other models
-with it. If nothing fits, there is no spare and the failure is reported. These
-rules can leave a model with no spare where earlier versions had one, for
-example when all your models are on one key or the only other model is already
-another role's spare. With automatic escalation, the planner skips a model that
-is the critic, the adjudicator or a spare of the run and moves to the next one
-above it. It never moves back to a model that failed in the same start or resume
-of the run; a resumed run starts on your configured planner model again. When no
-such model is higher, the planner stays where it is: in the default setup
-(Gemini planner, Claude critic) the only higher Gemini model is the critic's
-spare, so the planner is not moved up while it runs on Gemini.
+adjudicator either. A spare for the planner or the critic keeps the tier's rule
+with the other one: on `byo` and `sub-max` it is never from the other one's
+vendor, so with two vendors only, those two have no spare. A key in your `.env`
+that no chosen model uses is never called. A model on your own computer
+(`LOCAL_MODEL_NAME`) brings no other models with it. If nothing fits, there is
+no spare and the failure is reported. These rules can leave a model with no
+spare where earlier versions had one, for example when all your models are on
+one key or the only other model is already another role's spare. With automatic
+escalation, the planner skips a model that is the critic, the adjudicator or a
+spare of the run and moves to the next one above it. It never moves back to a
+model that failed in the same start or resume of the run; a resumed run starts
+on your configured planner model again. When no such model is higher, the
+planner stays where it is: in the default setup (Gemini planner, Claude critic)
+the only higher Gemini model is the critic's spare, so the planner is not moved
+up while it runs on Gemini.
 
 ## Architecture: Harness Independence vs. Model Separation
 

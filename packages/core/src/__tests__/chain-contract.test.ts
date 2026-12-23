@@ -30,6 +30,17 @@ const BUILDERS = [
   'dev-team-local',
   'regression-bug-fix',
 ];
+/** A core skill holds the text its tiers share; each tier loads it first. */
+const CORES: Record<string, string[]> = {
+  /** dev-team-local keeps its one shared section inline, to stay small. */
+  'dev-team-core': [
+    'dev-team-orchestrator',
+    'dev-team-sub-max',
+    'dev-team-sub-pro',
+  ],
+  /** The byo and local loops share none of this text, so they do not load it. */
+  'reflexion-loop-core': ['reflexion-loop-sub-max', 'reflexion-loop-sub-pro'],
+};
 
 const SLICER = 'vertical-slice-decomposer';
 const FACILITATOR = 'solutioning-facilitator';
@@ -89,10 +100,34 @@ function flat(text: string): string {
   return text.replace(/\s*\n\s*(>\s*)?/g, ' ');
 }
 
+/** A tier skill's rules include the core it loads first. */
 function readSkill(name: string): { policies: unknown; body: string } {
   const file = path.join(REPO_ROOT, '.ai', 'skills', `${name}.md`);
   const parsed = matter(fs.readFileSync(file, 'utf-8'));
-  return { policies: parsed.data.policies, body: flat(parsed.content) };
+  const core = Object.keys(CORES).find((c) => CORES[c].includes(name));
+  const coreText = core
+    ? matter(
+        fs.readFileSync(
+          path.join(REPO_ROOT, '.ai', 'skills', `${core}.md`),
+          'utf-8'
+        )
+      ).content
+    : '';
+  return {
+    policies: parsed.data.policies,
+    body: flat(`${parsed.content}\n${coreText}`),
+  };
+}
+
+/** A skill's paragraphs after its title, each on one line. */
+function paragraphs(name: string): string[] {
+  const file = path.join(REPO_ROOT, '.ai', 'skills', `${name}.md`);
+  const content: string = matter(fs.readFileSync(file, 'utf-8')).content;
+  const afterTitle = content.split(/^# .*$/m)[1] ?? '';
+  return afterTitle
+    .split(/\n\s*\n/)
+    .map((p) => flat(p).trim())
+    .filter(Boolean);
 }
 
 /** A whole file on one line: a skill with its frontmatter, or a workflow. */
@@ -108,6 +143,66 @@ describe('chain contract', () => {
   describe.each([...PLANNERS, ...LOOPS, ...BUILDERS])('%s:', (name) => {
     it('injects chain-contract', () => {
       expect(readSkill(name).policies).toContain(POLICY);
+    });
+  });
+
+  describe.each(Object.entries(CORES))('%s:', (core, tiers) => {
+    it('is an internal policy, never run on its own', () => {
+      const file = path.join(REPO_ROOT, '.ai', 'skills', `${core}.md`);
+      expect(matter(fs.readFileSync(file, 'utf-8')).data).toMatchObject({
+        kind: 'policy',
+        surface: 'internal',
+        internal: true,
+      });
+    });
+
+    it('is loaded first by each tier', () => {
+      const late = tiers.filter(
+        (tier) =>
+          !paragraphs(tier)[0]?.includes(`load \`${core}\` with \`get_skills\``)
+      );
+      expect(late.map((tier) => `${tier} does not load ${core} first`)).toEqual(
+        []
+      );
+    });
+
+    it.each(tiers)('%s keeps none of its text', (tier) => {
+      const shared = paragraphs(core).filter(
+        (p) => !p.startsWith('#') && !p.startsWith('Tiers:')
+      );
+      expect(paragraphs(tier).filter((p) => shared.includes(p))).toEqual([]);
+    });
+
+    // A verbatim move adds no words: the tiers kept their own lead-ins.
+    it('opens the end states with the moved text, no lead-in of its own', () => {
+      const all = paragraphs(core);
+      const at = all.findIndex((p) =>
+        p.startsWith('## Three Mandatory End-State Disclosures')
+      );
+      const next = all.slice(at + 1).find((p) => !p.startsWith('Tiers:'));
+      expect(next).toMatch(/^(- \*\*STATE 1|The FIRST line)/);
+    });
+  });
+
+  describe('dev-team-local:', () => {
+    /** One `## ` section of a skill, heading included. */
+    const section = (name: string, heading: string) =>
+      paragraphs(name)
+        .join('\n\n')
+        .split(/(?=^## )/m)
+        .find((s) => s.startsWith(`## ${heading}`))
+        ?.trim();
+
+    it('keeps the Code Modification Convention word for word as in dev-team-core', () => {
+      const own = section('dev-team-local', 'Code Modification Convention');
+      expect(own).toBeDefined();
+      expect(own).toBe(
+        section('dev-team-core', 'Code Modification Convention')
+      );
+    });
+
+    it('does not load dev-team-core', () => {
+      expect(paragraphs('dev-team-local')[0]).not.toContain('dev-team-core');
     });
   });
 

@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
-export type Tier = 'byo' | 'sub-max' | 'sub-pro' | 'local';
+/** The four tiers: the one list every check of a tier reads. */
+export const TierSchema = z.enum(['byo', 'local', 'sub-pro', 'sub-max']);
+export type Tier = z.infer<typeof TierSchema>;
 export type TaskSize = 'XS' | 'S' | 'M' | 'L' | 'XL';
 export type RiskLevel = 0 | 1 | 2;
 

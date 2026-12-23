@@ -80,9 +80,11 @@ export function gatherFacts() {
     ],
     envExample: read('.env.example'),
     tiers: [
-      ...(tierSource.match(/export type Tier = ([^;]+);/)?.[1] ?? '').matchAll(
-        /'([a-z-]+)'/g
-      ),
+      ...(
+        tierSource.match(
+          /export const TierSchema = z\.enum\(\[([^\]]+)\]\)/
+        )?.[1] ?? ''
+      ).matchAll(/'([a-z-]+)'/g),
     ].map((m) => m[1]),
     commands: surfaces.filter((e) => e.ideEligible).map((e) => e.name),
     pageExists: (page) =>

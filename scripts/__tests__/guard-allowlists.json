@@ -129,9 +129,6 @@
     "README.md": {
       "antigravity/knowledge": "until SC-18a-1c: items live in the new store"
     },
-    "docs/agent-setup.md": {
-      "reflexion_loop_sub": "until SC-10a: one loop tool"
-    },
     "docs/editors/claude-code.md": {
       "--domains": "until SC-13d: the pack flags replace it"
     },

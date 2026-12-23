@@ -1,7 +1,7 @@
-import { User } from '@prisma/client';
+import type { User } from '@prisma/client';
 
 import { resolveModelId } from './model-resolver';
-import { providerOf } from './model-registry';
+import { providerOf, vendorOf, type ModelOptions } from './model-registry';
 import { TIER_POLICY, type Tier } from './tier-policy';
 
 export interface OrchestratorModels {
@@ -35,10 +35,15 @@ export function getOrchestratorModels(
   };
 }
 
+/**
+ * `anyVendor` is passed by local runs only: a `vendor/model` id is then its own
+ * vendor (`vendorOf`). Without it, as on the web app, such an id is unknown.
+ */
 export function validateDistinctModels(
   creator: string,
   auditor: string,
-  tier: Tier
+  tier: Tier,
+  { anyVendor }: Pick<ModelOptions, 'anyVendor'> = {}
 ): void {
   if (TIER_POLICY[tier].isolation !== 'same-model' && creator === auditor) {
     throw new Error(
@@ -47,8 +52,9 @@ export function validateDistinctModels(
   }
 
   if (TIER_POLICY[tier].isolation === 'distinct-vendor') {
-    const creatorVendor = providerOf(creator);
-    const auditorVendor = providerOf(auditor);
+    const vendor = anyVendor ? vendorOf : providerOf;
+    const creatorVendor = vendor(creator);
+    const auditorVendor = vendor(auditor);
     if (creatorVendor === auditorVendor) {
       throw new Error(
         `Orchestration Validation Failed: The Creator model (${creator}, provider: ${creatorVendor}) and the Auditor model (${auditor}, provider: ${auditorVendor}) must be from distinct AI vendors under the ${tier} tier to ensure objective code review.`

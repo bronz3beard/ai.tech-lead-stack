@@ -30,6 +30,8 @@ import {
   type ResolveCtx,
 } from '../model-resolver';
 import { assertCanCritique } from '../model-capabilities';
+import { validateDistinctModels } from '../orchestrator';
+import type { Tier } from '../tier-policy';
 import type { ReflexionRunner } from './engine';
 import { ladderForSlot, nextModelUp } from '../routing-policy';
 import { costLimitHelp, estimatePrice, PRICE_PER_MTOK } from './pricing';
@@ -473,6 +475,32 @@ export function buildRunner(
   };
 }
 
+function isHttpAddress(value: string): boolean {
+  try {
+    return ['http:', 'https:'].includes(new URL(value).protocol);
+  } catch {
+    return false;
+  }
+}
+
+/** The local tier's one model: LOCAL_MODEL_NAME at LOCAL_MODEL_ENDPOINT. */
+function localRole(): { id: string; model: LanguageModel } {
+  const id = process.env.LOCAL_MODEL_NAME;
+  const endpoint = process.env.LOCAL_MODEL_ENDPOINT?.trim();
+  if (!endpoint || !id?.trim()) {
+    throw new Error(
+      'The local tier runs on the model on your own computer: set LOCAL_MODEL_ENDPOINT and LOCAL_MODEL_NAME in the environment, in the .env of the toolbox folder or in ~/.tech-lead-stack/.env.'
+    );
+  }
+  if (!isHttpAddress(endpoint)) {
+    throw new Error(
+      `LOCAL_MODEL_ENDPOINT must be an http(s) address such as http://localhost:11434/v1. It is "${endpoint}".`
+    );
+  }
+  // It needs no API key: createModel sends a placeholder.
+  return { id, model: createModel(id, '', { anyVendor: true }) };
+}
+
 /**
  * CLI / MCP mode: keys + model ids come from the environment (and, when supplied,
  * per-project routing). Any responsibility can be any model — the SDK is chosen
@@ -480,16 +508,25 @@ export function buildRunner(
  *
  * The reflexion loop uses planner (creator), auditor (critic) and adjudicator;
  * the `implementer` responsibility is used by the sandbox/write path, not here.
+ * The tier's separation rule applies to the planner and the critic.
  */
-export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
+export function runnerFromEnv(
+  base: ResolveCtx = {},
+  { tier }: { tier: Tier } = { tier: 'byo' }
+): ReflexionRunner {
   // Local runs accept `vendor/model` ids; the web app's runner never sets this.
   const opts = { anyVendor: true };
   const ctx: ResolveCtx = { ...base, ...opts };
-  const planner = buildRoleModel(toResponsibility('creator'), ctx);
-  let auditor = buildRoleModel(toResponsibility('critic'), ctx);
-  const adjudicator = buildRoleModel(toResponsibility('adjudicator'), ctx);
+  // The local tier runs every role on the one model on your own computer; its
+  // rule (`same-model`) lets that model plan and critique.
+  const local = tier === 'local' ? localRole() : undefined;
+  const planner = local ?? buildRoleModel(toResponsibility('creator'), ctx);
+  let auditor = local ?? buildRoleModel(toResponsibility('critic'), ctx);
+  const adjudicator =
+    local ?? buildRoleModel(toResponsibility('adjudicator'), ctx);
 
-  assertDistinct(planner.id, auditor.id);
+  if (!local) assertDistinct(planner.id, auditor.id);
+  validateDistinctModels(planner.id, auditor.id, tier, opts);
 
   // Spare models, used only when a model's API fails outright. They come from
   // the user's own setup: the role models and the other known models on the
@@ -530,7 +567,11 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
     }
     return undefined;
   };
-  const canCritique = (id: string) => assertCanCritique(id, opts);
+  // A spare keeps the tier's rule with the other of planner and critic.
+  const canCritique = (id: string) => {
+    assertCanCritique(id, opts);
+    validateDistinctModels(planner.id, id, tier, opts);
+  };
   let fallbackCritic = spareFor(auditor.id, [], canCritique);
 
   // Capability guard: Ensure the selected auditor supports structured output.
@@ -554,7 +595,9 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
 
   // The spare planner is never a spare grader, and never the adjudicator.
   const taken = [fallbackCritic?.id, adjudicator.id];
-  const fallbackPlanner = spareFor(planner.id, taken);
+  const fallbackPlanner = spareFor(planner.id, taken, (id) =>
+    validateDistinctModels(id, auditor.id, tier, opts)
+  );
   const fallbackAdjudicator = spareFor(adjudicator.id, [fallbackPlanner?.id]);
 
   // A model with no listed price is counted at the high end of its estimate,
@@ -603,9 +646,21 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
       adjudicator: 'adjudicator',
     };
     const inUse = Object.entries(runner.models);
+    // A model the tier's separation rule refuses for this job is never offered.
+    const allowedFor = (job: string | undefined, id: string) => {
+      if (job !== 'creator' && job !== 'critic') return true;
+      const creator = job === 'creator' ? id : runner.models.creator;
+      const critic = job === 'critic' ? id : runner.models.critic;
+      try {
+        validateDistinctModels(creator, critic, tier, opts);
+        return true;
+      } catch {
+        return false;
+      }
+    };
     // Removing a role's setting is a way out only when what then runs can be
     // built with the keys present, has a price, and is not the other of the
-    // planner and critic pair (those two must differ).
+    // planner and critic pair (those two must differ, by the tier's rule).
     // An older setting that takes over is checked the same way; when it
     // fails, it must be removed too and the message says why.
     type Role = 'planner' | 'auditor' | 'adjudicator';
@@ -620,11 +675,14 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
       } catch {
         return 'cannot be used with the keys present';
       }
+      const job = role === 'planner' ? 'creator' : 'critic';
+      if (role !== 'adjudicator' && !allowedFor(job, id))
+        return `is from the vendor of the model the ${role === 'planner' ? 'critic' : 'planner'} uses, and the ${tier} tier needs two vendors`;
       // The critic's model must give a structured review: the start refuses
       // one that cannot, so removing a setting for it does not help.
       if (role === 'auditor') {
         try {
-          canCritique(id);
+          assertCanCritique(id, opts);
         } catch {
           return 'cannot review: it may not return the structured review a critic must give';
         }
@@ -669,7 +727,10 @@ export function runnerFromEnv(base: ResolveCtx = {}): ReflexionRunner {
         setting: envSettingFor(toResponsibility(owner as 'creator')),
       };
       const priced = [...new Set(spares)].filter(
-        (other) => PRICE_PER_MTOK[other] && !inUse.some(([, m]) => m === other)
+        (other) =>
+          PRICE_PER_MTOK[other] &&
+          !inUse.some(([, m]) => m === other) &&
+          allowedFor(job, other)
       );
       const sameKey = priced.filter((other) => keyOf(other) === keyOf(id));
       const found = estimatePrice(id);

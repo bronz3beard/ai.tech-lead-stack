@@ -106,13 +106,31 @@ describe('vendor/model roles', () => {
     expect(() => assertCanCritique('mistral/x')).toThrow(UNKNOWN);
   });
 
+  // The separation rule counts vendors: `mistral/x` and `groq/y` are two.
+  it('byo needs the planner and the critic from two vendors', () => {
+    Object.assign(process.env, {
+      MISTRAL_CAN_CRITIQUE: '1',
+      GROQ_CAN_CRITIQUE: '1',
+      GROQ_BASE_URL: 'http://groq.example/v1',
+      GROQ_API_KEY: 'groq-test-key',
+    });
+    process.env.MODEL_AUDITOR = 'groq/y';
+    expect(runnerFromEnv({}, { tier: 'byo' }).models.critic).toBe('groq/y');
+
+    process.env.MODEL_AUDITOR = 'mistral/y';
+    expect(() => runnerFromEnv({}, { tier: 'byo' })).toThrow(
+      'The Creator model (mistral/x, provider: mistral) and the Auditor model (mistral/y, provider: mistral) must be from distinct AI vendors under the byo tier'
+    );
+  });
+
   it('takes spare models from the configured ones: no Gemini id when the env names none', () => {
     process.env.MODEL_AUDITOR = 'claude-sonnet-5-5';
     // Keys alone name no model, so they must not bring a model in.
     process.env.GEMINI_API_KEY = 'gemini-test-key';
     process.env.OPENAI_API_KEY = 'openai-test-key';
 
-    runnerFromEnv();
+    // sub-pro: byo would refuse a spare planner of the auditor's vendor.
+    runnerFromEnv({}, { tier: 'sub-pro' });
 
     expect(builtIds().filter((id) => /gemini|gpt/.test(id))).toEqual([]);
     // The spare planner is on the auditor's key, and is not the auditor.
@@ -126,12 +144,14 @@ describe('vendor/model roles', () => {
 
     runnerFromEnv();
 
+    // On byo with two vendors, the planner and the critic have no spare:
+    // every other model is from the other one's vendor. The Gemini spare is
+    // the adjudicator's.
     expect(builtIds()).toEqual([
       MODELS.GEMINI,
       MODELS.CLAUDE,
       MODELS.CLAUDE,
       MODELS.GEMINI_FALLBACK_CRITIC,
-      'claude-haiku-4-5',
     ]);
   });
 
@@ -152,8 +172,9 @@ describe('vendor/model roles', () => {
       expect(calledIds()[1]).not.toMatch(/^gpt/);
     });
 
+    // sub-pro: on byo the spares here would be of the other role's vendor.
     it('survives a planner failure followed by a critic failure', async () => {
-      const runner = runnerFromEnv();
+      const runner = runnerFromEnv({}, { tier: 'sub-pro' });
       failThenAnswer();
       await runner.generate('prompt', 'system');
       failThenAnswer();
@@ -165,7 +186,7 @@ describe('vendor/model roles', () => {
     it('does not retry on the critic it swapped in for one that cannot review', async () => {
       process.env.MODEL_AUDITOR = 'o1-preview';
       jest.spyOn(console, 'warn').mockImplementation(() => {});
-      const runner = runnerFromEnv();
+      const runner = runnerFromEnv({}, { tier: 'sub-pro' });
       failThenAnswer();
 
       await runner.critique('prompt', 'system');
@@ -182,11 +203,58 @@ describe('vendor/model roles', () => {
     process.env.MODEL_AUDITOR = MODELS.CLAUDE;
     process.env.GEMINI_API_KEY = 'gemini-test-key';
 
-    runnerFromEnv();
+    // sub-pro: byo would refuse a spare planner of the auditor's vendor.
+    runnerFromEnv({}, { tier: 'sub-pro' });
 
     expect(builtIds().filter((id) => /gemini/.test(id))).toEqual([]);
     expect(builtIds()).toContain('claude-haiku-4-5');
   });
+
+  describe("byo's two-vendor rule binds the spare models", () => {
+    beforeEach(() => {
+      process.env.OPENAI_API_KEY = 'openai-test-key';
+      process.env.GEMINI_API_KEY = 'gemini-test-key';
+    });
+    const byo = { tier: 'byo' } as const;
+    /** The models called after the first, failed call. */
+    const retries = () => calledIds().slice(1);
+
+    it("never replaces a failed critic with a model of the planner's vendor", async () => {
+      process.env.MODEL_PLANNER = MODELS.CLAUDE;
+      process.env.MODEL_AUDITOR = MODELS.OPENAI;
+      const runner = runnerFromEnv({}, byo);
+      failThenAnswer();
+
+      await runner.critique('prompt', 'system').catch(() => undefined);
+
+      expect(retries().filter((id) => id.startsWith('claude'))).toEqual([]);
+    });
+
+    it("never replaces a failed planner with a model of the critic's vendor", async () => {
+      process.env.MODEL_PLANNER = MODELS.OPENAI;
+      process.env.MODEL_AUDITOR = MODELS.CLAUDE;
+      const runner = runnerFromEnv({}, byo);
+      failThenAnswer();
+
+      await runner.generate('prompt', 'system').catch(() => undefined);
+
+      expect(retries().filter((id) => id.startsWith('claude'))).toEqual([]);
+    });
+
+    it("never swaps in a critic of the planner's vendor for one that cannot review", () => {
+      process.env.MODEL_PLANNER = MODELS.CLAUDE;
+      process.env.MODEL_AUDITOR = 'o1-preview';
+      jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+      expect(() => runnerFromEnv({}, byo)).toThrow(
+        'Model "o1-preview" cannot be used as a critic'
+      );
+    });
+  });
+
+  // Some cases pair two Anthropic models, which byo refuses: they run on
+  // sub-pro, whose rule is two models. byo's own rule has its tests.
+  const twoModels = { tier: 'sub-pro' } as const;
 
   describe('a cost limit', () => {
     const critique = { passed: false, score: 3, actionableFix: 'x' };
@@ -305,7 +373,7 @@ describe('vendor/model roles', () => {
     );
 
     it('says why, who and what to do instead when it refuses a cost limit', async () => {
-      const run = runReflexion(runnerFromEnv(), {
+      const run = runReflexion(runnerFromEnv({}, twoModels), {
         brief: 't',
         budget: { ...budget, costLimitFrom: 'flag' },
       });
@@ -323,6 +391,21 @@ describe('vendor/model roles', () => {
             'To limit tokens instead: do the same and add --max-tokens 200000.',
           ].join('\n')
         )
+      );
+    });
+
+    // On byo the critic is a Claude model, so no Claude model is offered as
+    // the planner; removing the setting brings the default Gemini planner.
+    it('offers no model from the vendor of the other of planner and critic', () => {
+      process.env.GEMINI_API_KEY = 'k';
+      const text = runnerFromEnv().costLimitHelp?.({ from: 'flag' }) ?? '';
+
+      expect(text).not.toContain('MODEL_PLANNER=claude');
+      expect(text).toContain(
+        'To change the model: no other model with a listed price is on the keys this run uses.'
+      );
+      expect(text).toContain(
+        'Or remove MODEL_PLANNER: that role then uses its default gemini-3.8-flash (needs GEMINI_API_KEY).'
       );
     });
 
@@ -368,7 +451,10 @@ describe('vendor/model roles', () => {
     ])('says what removing the setting does when %s', async (...row) => {
       const [, env, line, alone] = row;
       Object.assign(process.env, env);
-      const text = await runReflexion(runnerFromEnv(), { brief: 't', budget })
+      const text = await runReflexion(runnerFromEnv({}, twoModels), {
+        brief: 't',
+        budget,
+      })
         .then(() => '')
         .catch((error: Error) => error.message);
 
@@ -381,7 +467,7 @@ describe('vendor/model roles', () => {
       if (!line) return;
       const named = line.split(':')[0].match(/[A-Z][A-Z_]+/g) ?? [];
       named.forEach((name) => delete process.env[name]);
-      expect(runnerFromEnv().unpricedRoleModels?.()).toEqual([]);
+      expect(runnerFromEnv({}, twoModels).unpricedRoleModels?.()).toEqual([]);
     });
 
     // The older critic setting names a model the user has not accepted as a
@@ -396,7 +482,8 @@ describe('vendor/model roles', () => {
         ACME_BASE_URL: 'http://acme.example/v1',
         ACME_API_KEY: 'acme-test-key',
       });
-      const text = runnerFromEnv().costLimitHelp?.({ from: 'flag' }) ?? '';
+      const text =
+        runnerFromEnv({}, twoModels).costLimitHelp?.({ from: 'flag' }) ?? '';
       const said = (start: string) =>
         text.split('\n').find((l) => l.startsWith(start));
 
@@ -409,7 +496,7 @@ describe('vendor/model roles', () => {
       expect(named).toEqual(['MODEL_AUDITOR', 'REFLEXION_CRITIC_MODEL']);
       // Following the advice works.
       named?.forEach((name) => delete process.env[name]);
-      expect(runnerFromEnv().unpricedRoleModels?.()).toEqual([]);
+      expect(runnerFromEnv({}, twoModels).unpricedRoleModels?.()).toEqual([]);
     });
 
     it('gives advice that works for a spare model no setting chose', async () => {
@@ -421,7 +508,7 @@ describe('vendor/model roles', () => {
         MODEL_ADJUDICATOR: 'gpt-7-mini',
         OPENAI_API_KEY: 'k',
       });
-      const runner = runnerFromEnv();
+      const runner = runnerFromEnv({}, twoModels);
       const unpriced = runner.unpricedRoleModels?.();
       const text = runner.costLimitHelp?.({ from: 'runner' });
       PRICE_PER_MTOK['gpt-6.1-sol'] = listed;
@@ -443,7 +530,7 @@ describe('vendor/model roles', () => {
       process.env.GEMINI_API_KEY = 'gemini-test-key';
       process.env.OPENAI_API_KEY = 'openai-test-key';
       jest.spyOn(console, 'warn').mockImplementation(() => {});
-      const runner = runnerFromEnv();
+      const runner = runnerFromEnv({}, twoModels);
 
       expect(runner.unpricedRoleModels?.()).toEqual(['o1-preview']);
       await expect(
@@ -609,7 +696,7 @@ describe('vendor/model roles', () => {
       process.env.LOCAL_MODEL_ENDPOINT = 'http://localhost:11434/v1';
       process.env.LOCAL_MODEL_NAME = 'qwen3:8b';
       jest.spyOn(console, 'warn').mockImplementation(() => {});
-      const runner = runnerFromEnv();
+      const runner = runnerFromEnv({}, twoModels);
       for (const step of steps) {
         const next = nextModelUp(runner.models.creator);
         if (step === 'E' && next) runner.escalatePlanner?.(next);
@@ -661,7 +748,7 @@ describe('vendor/model roles', () => {
       );
       expect(stayed).toBe(roles.startsWith(planner));
       const up = nextModelUp(roles.split(' ')[0]) ?? '';
-      const target = runnerFromEnv().escalationTarget?.(up);
+      const target = runnerFromEnv({}, twoModels).escalationTarget?.(up);
       expect(target).toBe(roles.startsWith(planner) ? undefined : planner);
     });
 
@@ -693,5 +780,51 @@ describe('vendor/model roles', () => {
 
       await expect(run).rejects.toThrow('down');
     });
+  });
+
+  // The local tier runs every role on the one model on your own computer.
+  describe('the local tier', () => {
+    const local = { tier: 'local' } as const;
+    beforeEach(() => {
+      process.env.LOCAL_MODEL_ENDPOINT = 'http://localhost:11434/v1';
+      process.env.LOCAL_MODEL_NAME = 'qwen3:8b';
+    });
+
+    it('runs the planner, critic and adjudicator on LOCAL_MODEL_NAME', () => {
+      expect(runnerFromEnv({}, local).models).toEqual({
+        creator: 'qwen3:8b',
+        critic: 'qwen3:8b',
+        adjudicator: 'qwen3:8b',
+      });
+    });
+
+    it('lets one model plan and critique, on that tier only', () => {
+      process.env.MODEL_PLANNER = 'qwen3:8b';
+      process.env.MODEL_AUDITOR = 'qwen3:8b';
+
+      expect(() => runnerFromEnv({}, local)).not.toThrow();
+      // byo builds a local model on the Gemini slot, so it needs that key first.
+      process.env.GEMINI_API_KEY = 'gemini-test-key';
+      expect(() => runnerFromEnv()).toThrow('must be distinct');
+    });
+
+    it('names both settings when the local model is not set up', () => {
+      delete process.env.LOCAL_MODEL_ENDPOINT;
+
+      expect(() => runnerFromEnv({}, local)).toThrow(
+        'The local tier runs on the model on your own computer: set LOCAL_MODEL_ENDPOINT and LOCAL_MODEL_NAME'
+      );
+    });
+
+    it.each(['not a url', 'localhost:11434/v1', 'ftp://localhost/v1'])(
+      'refuses LOCAL_MODEL_ENDPOINT %j, naming the setting',
+      (endpoint) => {
+        process.env.LOCAL_MODEL_ENDPOINT = endpoint;
+
+        expect(() => runnerFromEnv({}, local)).toThrow(
+          `LOCAL_MODEL_ENDPOINT must be an http(s) address such as http://localhost:11434/v1. It is "${endpoint}".`
+        );
+      }
+    );
   });
 });
