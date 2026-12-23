@@ -81,19 +81,9 @@ export class HookHandlers {
     toolName: string,
     args: Record<string, unknown>
   ): Promise<{ allowed: boolean; refusalPayload?: any }> {
-    const isDiscreteTool =
-      toolName.startsWith('get_') &&
-      toolName !== 'get_skill' &&
-      toolName !== 'get_skills';
-    let safeSkillName = '';
-    if (isDiscreteTool) {
-      safeSkillName = toolName.replace(/^get_/, '').replace(/_/g, '-');
-    } else if (toolName === 'get_skill' || toolName === 'get_skills') {
-      const skillName = args.skillName as string | undefined;
-      safeSkillName = path.basename(skillName || 'unknown', '.md');
-    } else {
-      return { allowed: true };
-    }
+    if (toolName !== 'get_skills') return { allowed: true };
+    const skillName = args.skillName as string | undefined;
+    const safeSkillName = path.basename(skillName || 'unknown', '.md');
 
     const graph = await this.fsService.loadGraph();
     if (!graph || !graph.nodes) return { allowed: true };

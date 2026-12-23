@@ -270,7 +270,7 @@ flowchart LR
 | What                                                                                | Source                                                                                            |
 | :---------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------ |
 | The local-model guide says to turn on **Use Compact Prompt** (Settings → Features). | from official docs: [Cline, Local models](https://docs.cline.bot/running-models-locally/overview) |
-| Use Compact Prompt turns MCP off, so `get_skill` and `get_skills` cannot be called. | community report, untested here                                                                   |
+| Use Compact Prompt turns MCP off, so `get_skills` cannot be called.                 | community report, untested here                                                                   |
 | Cline's Ollama support is experimental.                                             | community report, untested here                                                                   |
 
 The first two pull against each other. If the agent cannot see the toolbox's

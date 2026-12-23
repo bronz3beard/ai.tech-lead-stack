@@ -69,7 +69,7 @@ describe('hook guards on the generated skill graph', () => {
       };
     };
     const call = (hooks: HookHandlers, extra: Record<string, unknown> = {}) =>
-      hooks.evaluateHooks('get_skill', {
+      hooks.evaluateHooks('get_skills', {
         skillName: 'pr-automator',
         actorType: 'AGENT',
         reason: REASON,
@@ -106,7 +106,7 @@ describe('hook guards on the generated skill graph', () => {
 
       expect(
         (
-          await hooks.evaluateHooks('get_skill', {
+          await hooks.evaluateHooks('get_skills', {
             skillName: 'ai-impact-baseline',
             reason: REASON,
           })
@@ -202,7 +202,7 @@ describe('hook guards on the generated skill graph', () => {
     'allows the deploy-phase skill %s to a person with no review on record',
     async (skillName) => {
       const result = await hooksWithoutKnowledgeItems().evaluateHooks(
-        'get_skill',
+        'get_skills',
         {
           skillName,
           actorType: 'USER',
@@ -236,7 +236,7 @@ describe('hook guards on the generated skill graph', () => {
     ).toMatchObject({ phase: 'plan' });
 
     const result = await hooksWithoutKnowledgeItems().evaluateHooks(
-      'get_skill',
+      'get_skills',
       {
         skillName: 'planning-expert',
         actorType: 'AGENT',

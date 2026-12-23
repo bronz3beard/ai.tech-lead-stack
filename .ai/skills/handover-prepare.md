@@ -105,7 +105,7 @@ set out each step. Phase 0 below comes first.
 ### Phase 0: Instructions and skill acquisition (MANDATORY)
 
 1. Load and obey this environment's instructions. `verify_mission_alignment`,
-   then `get_skill` for this skill with the 4-tuple.
+   then `get_skills` for this skill with the 4-tuple.
 2. The store must be set up (`TLS_HANDOVER_STORE`): load the internal
    `handovers-guide` skill with `get_skills`. If it is not set up, stop and give
    the human that guide's one-time setup steps.

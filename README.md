@@ -345,18 +345,18 @@ it somewhere else.
 
 Skills, workflows, policies and the skill graph are read from the toolbox
 checkout. If the server finds a client project above its working directory, it
-also reads that project's `.ai` overrides. Before any `get_*` call, the server
-checks the hook rules in `.ai/hooks` and can refuse the call. When an agent
-starts a deploy or scale skill on its own, the server asks you in your editor
-first (with the agent's reason: Approve, Deny or Other). Knowledge Items (KIs)
-are stored in your home directory, in `~/.gemini/antigravity/knowledge`.
+also reads that project's `.ai` overrides. Before any `get_skills` call, the
+server checks the hook rules in `.ai/hooks` and can refuse the call. When an
+agent starts a deploy or scale skill on its own, the server asks you in your
+editor first (with the agent's reason: Approve, Deny or Other). Knowledge Items
+(KIs) are stored in your home directory, in `~/.gemini/antigravity/knowledge`.
 `verify_mission_alignment` writes `.tls/mission-alignment.json` into your
 project: the one folder your editor names, else the folder the server started
 in. When the editor names more than one folder, it writes nothing and says to
 open only the project folder in the editor, then try again. It also writes
 nothing when that folder is your home folder, or the toolbox clone or a folder
 inside it (reached through a link too), and says how to point it at the project.
-`get_*` and `plan_pipeline` calls are recorded as telemetry.
+`get_skills` and `plan_pipeline` calls are recorded as telemetry.
 `record_inquiry_outcome` writes nothing but telemetry: how an Aristotle session
 in your editor ended, as counts, never the conversation.
 
@@ -379,13 +379,13 @@ flowchart LR
 
   agent -->|"skill, pipeline,<br/>KI and alignment tools"| mcp
   you -->|"pick a slash command<br/>(prompts/get)"| mcp
-  mcp -->|"get_* calls checked first,<br/>can refuse"| hooks
+  mcp -->|"get_skills calls checked first,<br/>can refuse"| hooks
   mcp -.->|"agent starts a deploy or scale skill:<br/>asks you (Approve · Deny · Other)"| you
   mcp -->|"reads skills, graph, policies"| toolbox
   mcp -.->|"reads, if a client project is found"| project
   mcp -->|"writes .tls/mission-alignment.json"| project
   mcp -->|"reads and writes KIs"| kis
-  mcp -->|"prompts, get_*, plan_pipeline<br/>and record_inquiry_outcome<br/>record events"| telemetry
+  mcp -->|"prompts, get_skills, plan_pipeline<br/>and record_inquiry_outcome<br/>record events"| telemetry
 
   click mcp "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/packages/core/src/mcp-server/index.ts"
 
@@ -600,7 +600,7 @@ work, domain and skill (see
 flowchart LR
   webchat["Web chat · Aristotle page · skill editor<br/>api/chat · api/skills/aristotle/chat<br/>api/skills/chat"]
   webreflex["Web reflexion<br/>and resume routes"]
-  mcpcalls["MCP prompts · get_* · plan_pipeline<br/>record_inquiry_outcome<br/>reflexion_loop · reflexion_resume"]
+  mcpcalls["MCP prompts · get_skills · plan_pipeline<br/>record_inquiry_outcome<br/>reflexion_loop · reflexion_resume"]
   client["Event client<br/>event-client.ts"]
   ingest["Events API<br/>api/events"]
   telemetry["Telemetry service<br/>telemetry-service.ts"]
@@ -843,7 +843,7 @@ linked from a clone alone
 Every row above is removed by the same command: `lead-clean --global --apply`.
 
 "Verified" means a real session invoked a skill through that client and the MCP
-`get_skill` call succeeded. Anything marked unverified is wired up and expected
+`get_skills` call succeeded. Anything marked unverified is wired up and expected
 to work, but has not been confirmed by hand. Reports welcome.
 
 ## 🧹 Resetting a Project

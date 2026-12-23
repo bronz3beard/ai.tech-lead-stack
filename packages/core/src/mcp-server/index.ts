@@ -127,7 +127,7 @@ const serveTools = serveMode(process.env.TLS_SERVE) === 'all';
 
 const server = new Server(
   {
-    name: 'tech-lead-stack-analytics',
+    name: 'tech-lead-stack',
     version: serverVersion,
   },
   {
@@ -268,17 +268,6 @@ const GET_SKILLS_TOOL: Tool = {
     },
     required: ['skillName', 'projectName', 'model', 'agent'],
   },
-};
-
-/**
- * Allows the system to read the instructions for a single, specific skill.
- * Used as the primary way for the AI to learn how to execute a specific workflow (like 'planning-expert').
- */
-const GET_SKILL_TOOL: Tool = {
-  ...GET_SKILLS_TOOL,
-  name: 'get_skill',
-  description:
-    "CORE EXECUTION: Reads a specific skill (e.g. 'planning-expert').",
 };
 
 /**
@@ -713,7 +702,6 @@ if (serveTools)
       tools: [
         LIST_SKILLS_TOOL,
         GET_SKILLS_TOOL,
-        GET_SKILL_TOOL,
         VERIFY_MISSION_ALIGNMENT_TOOL,
         LIST_KI_TOOL,
         READ_KI_TOOL,
@@ -751,12 +739,22 @@ if (serveTools)
       return await handlers.handleListSkills();
     }
 
-    if (
-      name === 'get_skills' ||
-      name === 'get_skill' ||
-      name.startsWith('get_')
-    ) {
+    if (name === 'get_skills') {
       return await handlers.handleGetSkill(name, args || {});
+    }
+
+    // The old name of get_skills. For one release it answers with an error
+    // that names the new one, so an old command file learns it; then delete.
+    if (name === 'get_skill') {
+      return {
+        content: [
+          {
+            type: 'text',
+            text: 'get_skill was renamed: call get_skills with the same arguments.',
+          },
+        ],
+        isError: true,
+      };
     }
 
     if (name === 'verify_mission_alignment') {

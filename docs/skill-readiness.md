@@ -86,7 +86,7 @@ non-negotiable. The other two are additive:
   project. A skill with only `read-only` and not `write` is purely advisory — it
   produces plans, blueprints, analyses, and advice, but never touches files.
 - `mcp` means the skill requires MCP tool calls — specifically tools like
-  `get_skill`, `list_skills`, `verify_mission_alignment`, or the Knowledge Item
+  `get_skills`, `list_skills`, `verify_mission_alignment`, or the Knowledge Item
   tools. A skill that only needs to read files and the agent's context does not
   need `mcp`. One that calls `create_knowledge_item` does.
 

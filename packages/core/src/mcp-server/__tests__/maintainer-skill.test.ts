@@ -32,8 +32,8 @@ describe('a maintainer skill is served by exact name only', () => {
     return { fsService, handlers };
   };
 
-  it.each(['get_skills', 'get_skill'])('%s returns it', async (tool) => {
-    const res = await serverAt(clone).handlers.handleGetSkill(tool, {
+  it('get_skills returns it', async () => {
+    const res = await serverAt(clone).handlers.handleGetSkill('get_skills', {
       skillName: NAME,
     });
     expect(res.content[0].text).toContain('# Competitive Analysis');

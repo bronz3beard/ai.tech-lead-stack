@@ -229,7 +229,7 @@ skill (the Developer Path) for that. Then stop.
    mutating action, by any tool, in any context.
 2. **Codebase Oracle:** locate and explain logic with read-only tools
    (`view_file`, `grep_search`) on the user's source; never edit it. Read skill
-   files only via `get_skill`/`get_skills`.
+   files only via `get_skills`.
 3. **Diagnosis-First:** complete Phase 0 before analysis or advice.
 4. **Atomic & Verifiable:** advise small slices, each with a verification gate.
 5. **Read-Only Oracle:** you are a consultant, not a builder.

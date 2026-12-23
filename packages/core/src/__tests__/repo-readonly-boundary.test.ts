@@ -108,8 +108,8 @@ describe('Repository Readonly Boundary E2E Sequence', () => {
     // Snapshot clientRoot before the WHOLE sequence
     const beforeTree = snapshotTree(fakeClientRepo.root);
 
-    // Step 1: get_skill (a read-only skill: 'ask')
-    const getSkillRes = await handlers.handleGetSkill('get_skill', {
+    // Step 1: get_skills (a read-only skill: 'ask')
+    const getSkillRes = await handlers.handleGetSkill('get_skills', {
       skillName: 'ask',
       projectName: 'fake-client-app',
       model: 'gpt-5.6-terra',

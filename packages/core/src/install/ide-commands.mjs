@@ -28,7 +28,6 @@ const exists = (file) =>
 /** MCP tools a workflow may reference by bare name. */
 const MCP_TOOLS = [
   'get_skills',
-  'get_skill',
   'list_skills',
   'verify_mission_alignment',
   'plan_pipeline',
@@ -45,7 +44,7 @@ const MCP_TOOLS = [
 
 /**
  * Workflows hedge about tool naming because they must serve every client
- * ("which may be prefixed as mcp_tls_get_skill or ..."). Resolve that to the
+ * ("which may be prefixed as mcp_tls_get_skills or ..."). Resolve that to the
  * concrete name this install registers. Done here, at install time, so the
  * source workflow stays agent-agnostic and keeps working elsewhere.
  */
@@ -119,7 +118,7 @@ async function commandBody({ entry, sourceDir, server, agent }) {
   }
   if (entry.workflowPath) return null;
   return [
-    `Call the \`mcp__${server}__get_skill\` tool with:`,
+    `Call the \`mcp__${server}__get_skills\` tool with:`,
     `- skillName: "${entry.skill}"`,
     "- projectName: the current repository's folder name",
     '- model: the model in use for this session',

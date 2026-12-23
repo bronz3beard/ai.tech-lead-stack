@@ -138,9 +138,7 @@ describe('PromptHandlers (skills as MCP prompts)', () => {
 
     const text = result.messages[0].content.text;
     expect(result.messages[0].role).toBe('user');
-    expect(text).toContain(
-      'Do\nnot call get_skills or get_skill for "planning-expert"'
-    );
+    expect(text).toContain('Do\nnot call get_skills for "planning-expert"');
     // The launcher only says to load the skill, which is done: leaving it in
     // would tell the agent to call get_skills next to "do not call get_skills".
     expect(text).not.toContain('## Launcher');
@@ -159,10 +157,10 @@ describe('PromptHandlers (skills as MCP prompts)', () => {
     expect(text).toContain('# dev-team-local skill body');
   });
 
-  it('goes through the same guards as get_skill, as the user who picked it', async () => {
+  it('goes through the same guards as get_skills, as the user who picked it', async () => {
     await prompts.getPrompt({ name: 'plan' });
 
-    expect(evaluateHooks).toHaveBeenCalledWith('get_skill', {
+    expect(evaluateHooks).toHaveBeenCalledWith('get_skills', {
       skillName: 'planning-expert',
       actorType: 'USER',
     });

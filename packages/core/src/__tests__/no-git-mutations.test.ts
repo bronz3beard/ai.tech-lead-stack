@@ -107,7 +107,7 @@ describe('No Git Mutations in Tech-Lead Stack Code Paths', () => {
 
     // 1. Skill load flows
     await handlers.handleListSkills();
-    await handlers.handleGetSkill('get_skill', { skillName: 'ask' });
+    await handlers.handleGetSkill('get_skills', { skillName: 'ask' });
 
     // 2. Alignment check flows
     await alignmentService.getAlignmentState();

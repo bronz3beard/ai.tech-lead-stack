@@ -106,7 +106,7 @@ function startServer(t, extraEnv, cwd = repoRoot) {
       capabilities: {},
       clientInfo: { name: 'mcp-stdio-test', version: '1' },
     });
-    assert.ok(init.serverInfo?.name, 'initialize returned no serverInfo');
+    assert.equal(init.serverInfo?.name, 'tech-lead-stack', 'the server name');
     assert.equal(
       init.serverInfo.version,
       packageVersion,
@@ -138,9 +138,22 @@ test('the MCP server answers over stdio and writes nothing but JSON-RPC to stdou
 
   const { tools } = await request('tools/list', {});
   const names = tools.map((tool) => tool.name);
-  for (const expected of ['list_skills', 'get_skills', 'get_skill', 'discover_stack']) {
+  for (const expected of ['list_skills', 'get_skills', 'discover_stack']) {
     assert.ok(names.includes(expected), `tools/list is missing ${expected}`);
   }
+  assert.ok(!names.includes('get_skill'), 'tool list contains get_skill');
+
+  // For one release, the old name answers with an error that names the new one.
+  const old = await request('tools/call', {
+    name: 'get_skill',
+    arguments: { skillName: 'ask' },
+  });
+  assert.equal(old.isError, true, 'get_skill did not return an error');
+  assert.match(old.content[0].text, /get_skills/);
+  await assert.rejects(
+    request('tools/call', { name: 'get_ask', arguments: {} }),
+    /Unknown tool: get_ask/
+  );
 
   const listed = await request('tools/call', { name: 'list_skills', arguments: {} });
   assert.notEqual(listed.isError, true, 'list_skills returned an error');

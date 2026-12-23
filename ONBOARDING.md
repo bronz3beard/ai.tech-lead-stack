@@ -132,7 +132,7 @@ project.
 #### Cline
 
 Cline is MCP-only, so there is no command picker. Register the server and ask
-the agent for `get_skill`:
+the agent for `get_skills`:
 
 ```bash
 /path/to/tech-lead-stack/install.sh --link . --ide cline

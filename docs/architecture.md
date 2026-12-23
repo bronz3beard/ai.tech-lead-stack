@@ -27,9 +27,9 @@ The **MCP Server** serves as the **Intelligence Layer** for your IDE.
 - **Skill Discovery**: Skills are not separate MCP tools. `list_skills` lists
   the entries of `.ai/agent-surfaces.json` (or a scan of the skill and workflow
   folders when that index is missing), leaving out `pm-` entries and skill
-  traces. `get_skill`/`get_skills` return a skill's content, plus a dependency
-  graph footer when the skill is in the graph and the text of the policies it
-  declares.
+  traces. `get_skills`, the one tool that loads a skill by name, returns its
+  content, plus a dependency graph footer when the skill is in the graph and the
+  text of the policies it declares.
 - **Slash commands**: The same editor-eligible entries are MCP prompts. An
   editor that lists prompts shows them as slash commands (`/tls:<skill>` in
   Claude Code). A prompt returns the skill alone (the launcher only says to load
@@ -63,7 +63,7 @@ through the **MCP Server**, which looks a skill up in this order:
     folder above the server's working directory whose `package.json` name does
     not contain `tech-lead-stack`.
 
-A project can add skills of its own, which `get_skill` finds by name (while
+A project can add skills of its own, which `get_skills` finds by name (while
 `.ai/agent-surfaces.json` exists, `list_skills` does not list them), but it
 cannot replace a toolbox skill of the same name. The policies (`.ai/policies`)
 and the skill graph (`.ai/skills.graph.json`) do prefer the project's copy.

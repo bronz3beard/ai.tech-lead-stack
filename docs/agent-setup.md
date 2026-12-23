@@ -115,7 +115,7 @@ FACTS
 Skills: each skill is a written, step-by-step playbook. In Claude Code they're commands served by the toolbox itself,
 so a command I pick is recorded as started by me: type /tls: and pick one, for example /tls:plan, /tls:plan-quick, /tls:ask, /tls:aristotle, /tls:code-review, /tls:vertical-slice, /tls:onboard-dev,
 /tls:standup-daily-summary, /tls:pm-progress-translator, /tls:hr-jd-drafter. In other apps, ask for the skill by name
-("use the tech-lead-stack plan skill"); the app fetches it with the get_skill tool.
+("use the tech-lead-stack plan skill"); the app fetches it with the get_skills tool.
 Thinking a problem through: /tls:aristotle asks me questions so I work the answer out myself, and gives the direct
 answer as soon as I say "just tell me". It never changes code. The web app has the same skill as its own page,
 /skills/aristotle, which also keeps my past sessions. At the end of a session in an editor it may ask me how it went
@@ -208,7 +208,7 @@ App names for --ide: `claude-code`, `claude-desktop`, `cursor`, `continue`, `gem
 Settings: `TECH_LEAD_STACK_URL`, `TECH_LEAD_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`, `OPENAI_API_KEY`,
 `LOCAL_MODEL_ENDPOINT`, `LOCAL_MODEL_NAME`, `LOCAL_MODEL_CLASS`, `DOWNSTREAM_MCP`, `TLS_SERVE`,
 `NEXT_PUBLIC_CHAT_HTML_PREVIEW`, `TLS_HANDOVER_STORE`, `TLS_USAGE_LOG`, `TLS_USAGE_LOG_PROJECT`, `TLS_USAGE_LOG_FILE`.
-Toolbox tools: `list_skills`, `get_skills`, `get_skill`, `verify_mission_alignment`, `list_knowledge_items`,
+Toolbox tools: `list_skills`, `get_skills`, `verify_mission_alignment`, `list_knowledge_items`,
 `read_knowledge_item`, `create_knowledge_item`, `approve_knowledge_item`, `plan_pipeline`, `record_inquiry_outcome`,
 `reflexion_loop`,
 `reflexion_loop_sub_max`, `reflexion_loop_sub_pro`, `reflexion_resume`, `reflexion_status`, `repo_map`, `discover_stack`,

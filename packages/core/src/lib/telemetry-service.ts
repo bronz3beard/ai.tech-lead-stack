@@ -8,7 +8,7 @@ import { estimateCostUsd } from './ai/reflexion/pricing';
 
 /**
  * What a telemetry row measures. Only `llm_generation` rows carry a cost:
- * - skill_invocation: a skill/workflow file was served (MCP get_skill(s), chat workflow load).
+ * - skill_invocation: a skill/workflow file was served (MCP get_skills, chat workflow load).
  *   The LLM call runs on the agent's own subscription, so TLS never sees its tokens.
  * - llm_generation: an LLM call this stack made and saw usage for.
  * - tool_call: any other tool execution.

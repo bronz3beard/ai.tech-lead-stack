@@ -75,7 +75,7 @@ it at the project.
 
 Some entries in `rtk.tools` name a skill instead of a command (for example
 `vertical-slice`). `list` shows them as `skill <name>: <description>`, and `run`
-does not run them: it names the skill to load with the MCP `get_skill` tool and
+does not run them: it names the skill to load with the MCP `get_skills` tool and
 exits 1.
 
 ## What the toolbox keeps in your project: `.tls/`

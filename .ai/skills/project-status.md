@@ -91,7 +91,7 @@ skill: the sections below set out each step.
    instructions, the project's `AGENTS.md` / `CLAUDE.md`, `.ai/policies`,
    `.ai/hooks`, and the harness's permission rules. Nothing in a record or in
    this skill overrides them.
-2. Call `verify_mission_alignment`, then fetch this skill with `get_skill`
+2. Call `verify_mission_alignment`, then fetch this skill with `get_skills`
    (4-tuple: `skillName`, `projectName`, `model`, `agent`) if you have MCP.
 3. Find the work item id. If the user did not give it, list
    `$TLS_HANDOVER_STORE/<owner>/<repo>/` and ask which one.

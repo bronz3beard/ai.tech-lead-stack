@@ -78,7 +78,7 @@ describe('Skill Posture', () => {
     });
   });
 
-  describe('(d) Surfacing modes in list_skills and get_skill responses', () => {
+  describe('(d) Surfacing modes in list_skills and get_skills responses', () => {
     let handlers: Handlers;
     let fsService: FileSystemService;
 
@@ -113,8 +113,8 @@ describe('Skill Posture', () => {
       expect(text).toMatch(/- ask \[modes: .*read-only.*\]/);
     });
 
-    it('surfaces modes in get_skill response content', async () => {
-      const res = await handlers.handleGetSkill('get_skill', {
+    it('surfaces modes in get_skills response content', async () => {
+      const res = await handlers.handleGetSkill('get_skills', {
         skillName: 'ask',
       });
       expect(res.isError).toBe(false);

@@ -161,7 +161,7 @@ export class SkillHandlers {
   }
 
   /**
-   * Logic for 'get_skills' and 'get_skill' tools (and dynamic tool aliases).
+   * Logic for the 'get_skills' tool.
    */
   async handleGetSkill(
     name: string,
@@ -190,18 +190,7 @@ export class SkillHandlers {
     const model = args.model as string | undefined;
     const agent = args.agent as string | undefined;
 
-    // Normalize tool name to skill filename
-    const isDiscreteTool =
-      name.startsWith('get_') && name !== 'get_skill' && name !== 'get_skills';
-
-    // Reverse map: "get_planning_expert" -> "planning-expert"
-    const toolToSkillName = (tool: string) =>
-      tool.replace(/^get_/, '').replace(/_/g, '-');
-
-    const effectiveSkillName = isDiscreteTool
-      ? toolToSkillName(name)
-      : path.basename(skillName || 'unknown', '.md');
-    const safeSkillName = path.basename(effectiveSkillName, '.md');
+    const safeSkillName = path.basename(skillName || 'unknown', '.md');
 
     // Literal filename first - the common case, and the only one that needs no
     // index. Only a miss consults the surface index, so an alias can never

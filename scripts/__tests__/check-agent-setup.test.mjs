@@ -28,7 +28,7 @@ describe('check-agent-setup', () => {
 
   test('reads every ALLOWED list', () => {
     const allowed = parseAllowed(prompt);
-    assert.ok(allowed['Toolbox tools'].includes('get_skill'));
+    assert.ok(allowed['Toolbox tools'].includes('get_skills'));
     assert.ok(allowed['init options'].includes('--dry-run'));
     assert.ok(allowed.Tiers.includes('byo'));
   });

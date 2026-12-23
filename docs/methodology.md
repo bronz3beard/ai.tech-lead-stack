@@ -96,7 +96,7 @@ writes down what the plan did not know. A discovery flows back to the plan, to
 the slice-set and, for a business rule, to the story. A Knowledge Item is an
 optional, machine-local mirror of such a file when the MCP server is connected;
 no step depends on one. The MCP server uses `plan_pipeline` and a graph-aware
-`get_skill` tool (which injects requires/suggests footers) to enforce this
+`get_skills` tool (which injects requires/suggests footers) to enforce this
 graph. The compiled `skills.graph.json` acts as the source of truth for these
 relationships; any undocumented drift is blocked in CI by the drift gate
 (`npm run generate:registry -- --check`).
@@ -134,7 +134,7 @@ has a `kind`:
 
 | kind               | Recorded by                                                               | Carries cost? |
 | ------------------ | ------------------------------------------------------------------------- | ------------- |
-| `skill_invocation` | MCP prompts and `get_skill(s)`, chat workflow/skill loads                 | No            |
+| `skill_invocation` | MCP prompts and `get_skills`, chat workflow/skill loads                   | No            |
 | `llm_generation`   | Web chat answers, reflexion phases with usage                             | Yes (`web`)   |
 | `tool_call`        | Skill-editor chat tools, MCP `plan_pipeline` and `record_inquiry_outcome` | No            |
 | `loop_step`        | Reflexion phase markers without usage                                     | No            |

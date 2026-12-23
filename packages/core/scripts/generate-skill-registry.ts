@@ -518,7 +518,7 @@ function readDomainSkills(dir: string) {
       const raw = fs.readFileSync(path.join(abs, file));
       const { data } = matter(raw.toString('utf8'));
       return {
-        // `name` is what get_skill expects; `slug` is the on-disk identifier and
+        // `name` is what get_skills expects; `slug` is the on-disk identifier and
         // the only safe basis for generating command files.
         name: String(data.name ?? file.replace(/\.md$/, '')),
         slug: file.replace(/\.md$/, ''),
