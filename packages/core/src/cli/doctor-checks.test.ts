@@ -75,8 +75,8 @@ describe('findToolboxEntries', () => {
   it('finds the toolbox behind a gateway and reports setting names, not values', () => {
     const config = {
       mcpServers: {
-        'slm-gate': {
-          command: 'slm-gate',
+        'my-gate': {
+          command: 'my-gate',
           args: ['mcp'],
           env: {
             ANTHROPIC_API_KEY: 'sk-secret',
@@ -91,7 +91,7 @@ describe('findToolboxEntries', () => {
     };
     const [entry] = findToolboxEntries(config);
     expect(entry).toEqual({
-      name: 'slm-gate',
+      name: 'my-gate',
       via: 'gateway',
       settings: ['ANTHROPIC_API_KEY', 'TECH_LEAD_STACK_URL'],
       from: 'npm',
@@ -124,7 +124,7 @@ describe('checkEditor', () => {
   });
 
   const gateway = {
-    command: 'slm-gate',
+    command: 'my-gate',
     env: {
       DOWNSTREAM_MCP: '{"command":"npx","args":["-y","tech-lead-stack"]}',
     },
@@ -138,7 +138,7 @@ describe('checkEditor', () => {
   it('does not count a prompts-only entry beside a gateway as a second connection', () => {
     const check = checkEditor(claude, {
       state: 'read',
-      config: { mcpServers: { 'slm-gate': gateway, tls: promptsEntry } },
+      config: { mcpServers: { 'my-gate': gateway, tls: promptsEntry } },
     });
     expect(check).toMatchObject({ status: 'ok' });
     expect(check?.title).toContain('slash commands from "tls"');
@@ -157,8 +157,8 @@ describe('checkEditor', () => {
     const config = {
       mcpServers: {
         'tech-lead-stack': { command: 'npx', args: ['-y', 'tech-lead-stack'] },
-        'slm-gate': {
-          command: 'slm-gate',
+        'my-gate': {
+          command: 'my-gate',
           env: {
             DOWNSTREAM_MCP: '{"command":"npx","args":["-y","tech-lead-stack"]}',
           },
