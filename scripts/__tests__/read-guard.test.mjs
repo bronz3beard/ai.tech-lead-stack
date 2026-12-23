@@ -254,6 +254,38 @@ test('a relative path is read from where cd, pushd or -C put the command', (t) =
     assert.equal(refusedCommand(command, at), null, `${command} was refused`);
 });
 
+test('refuses a skill source named through a variable, a split name or a recursive tool', (t) => {
+  const w = world(t);
+  const at = { cwd: w.project, install: w.install, sources };
+  const refused = [
+    'cat "$HOME"/../clone/.ai/skills/x.md',
+    'cat ${HOME}/x/.ai/skills/a.md',
+    'cat $(npm root -g)/toolbox/.ai/skills/x.md',
+    'cat `npm root -g`/toolbox/.ai/pm-skills/x.md',
+    "cat node_modules/x/skills.pa''ck",
+    'gunzip < "node_modules/x/skills.pa"ck',
+    'gunzip < node_modules/x/skills.p*',
+    `grep -r name ${w.install}/.ai`,
+    `rg guard ${w.install}`,
+    `find ${w.install} -name '*.md' -exec cat {} +`,
+    `tar cf - -C ${w.install} .ai`,
+    `cp -r ${w.install}/.ai /tmp/x`,
+  ];
+  for (const command of refused)
+    assert.ok(refusedCommand(command, at), `${command} was allowed`);
+  const allowed = [
+    'grep -r name src',
+    "find . -name '*.md'",
+    'echo $HOME && cat $FILE',
+    `grep foo ${w.install}/README.md`,
+    'tar xf a.tar -C /tmp/out',
+    'cp -r src dist',
+    'cat docs/skills.pack.md',
+  ];
+  for (const command of allowed)
+    assert.equal(refusedCommand(command, at), null, `${command} was refused`);
+});
+
 test('reports its time per call (the target is under 50 ms)', (t) => {
   const w = world(t);
   ask(w, 'Bash', { command: 'ls' });

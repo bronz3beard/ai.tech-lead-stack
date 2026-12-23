@@ -110,6 +110,17 @@ it does not recognise is allowed; it is a second check, not the only one.
 both copies. `toolbox-sources.json` is the one file to edit when the repository
 or the package is renamed.
 
+**The shell rule is a speed bump, not a wall.** A shell can name a file in more
+ways than rules on a command's text can follow: a variable set earlier, a
+script, an encoded path. The guard reads the command's words, follows `cd`,
+`pushd` and `-C`, refuses a skill folder named through a variable or a wildcard,
+and refuses the tools that read whole folders (`grep`, `find`, `tar`, `cp` and
+the like) when they point at the install. An agent that sets out to get round it
+still can. The other layers do the real work: the npm package holds only the
+pack, a linked project holds no skill files, every skill file in a clone starts
+with the guard lines, and the [skill-loading eval](skill-loading-eval.md) checks
+what agents really do.
+
 Editors run the guard from a fixed place, `~/.tech-lead-stack/hooks/`, so an
 upgrade that moves the package does not break their settings. The server's
 refresh at start copies the two files there when they differ from the running

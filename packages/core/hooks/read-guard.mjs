@@ -177,12 +177,29 @@ export function refusedUrl(value, sources = toolboxSources()) {
     : null;
 }
 
-const FRAGMENT = /\.ai\/(skills|pm-skills|hr-skills)/;
 const GIT_FETCH =
   /\bgit\b.*\b(clone|fetch|archive|submodule)\b|\bgh\s+(repo\s+clone|api)\b/;
 const MANAGERS = ['npm', 'pnpm', 'yarn', 'bun'];
 const DOWNLOADS = ['pack', 'view', 'show', 'info', 'install', 'i', 'add'];
 const JUMPS = ['cd', 'pushd', '-C']; // -C (git, tar, make) holds for its own part only
+// Tools that read a whole folder: their path words are judged as search roots.
+const RECURSIVE = [
+  'grep',
+  'rg',
+  'ag',
+  'find',
+  'fd',
+  'tar',
+  'zip',
+  'cp',
+  'rsync',
+];
+// The pack by name, or by the start of its name before a wildcard.
+const PACK = /skills\.p(ack(?![\w.])|[ack]{0,3}[*?[])/;
+// A variable or a command substitution, then a path into a skill folder:
+// where it leads cannot be read from the text, so it is refused.
+const INDIRECT =
+  /(\$\([^)]*\)|`[^`]*`|\$\{?\w+\}?)[^\s;|&]*\.ai\/(skills|pm-skills|hr-skills)/;
 const LIMIT = 8192; // the patterns below read no more of one command than this
 
 /** The words are a package manager's download of the toolbox: `npm pack <it>`. */
@@ -203,16 +220,22 @@ function downloadsToolbox(words, { packages, repos }) {
 export function refusedCommand(command, at) {
   const { cwd, install, sources = toolboxSources() } = at;
   if (typeof command !== 'string') return null;
-  if (/skills\.pack(?![\w.])/.test(command)) return 'the skill pack';
   const rest = command.slice(LIMIT);
-  if (FRAGMENT.test(rest) || sources.packages.some((n) => rest.includes(n)))
+  if (
+    /\.ai\/|skills\.p/.test(rest) ||
+    sources.packages.some((n) => rest.includes(n))
+  )
     return 'a very long command that names a skill source';
-  const text = command.slice(0, LIMIT);
+  // Without quotes and backslashes, so a name split by them is whole again.
+  const text = command.slice(0, LIMIT).replace(/['"\\]/g, '');
+  if (PACK.test(text)) return 'the skill pack';
+  if (INDIRECT.test(text)) return 'a skill folder named through a variable';
   // A download is judged inside one part of the command, so `npm install &&
   // npx tech-lead-stack init` is two harmless parts.
   let dir = cwd; // where a relative path starts: `cd` and `pushd` move it
   for (const part of text.split(/[;&|\n]+/)) {
-    const partWords = part.split(/[\s()<>"'`=]+/).filter(Boolean);
+    const partWords = part.split(/[\s()<>`=]+/).filter(Boolean);
+    const wide = partWords.some((w) => RECURSIVE.includes(w));
     const url = partWords
       .map((w) => (/^https?:\/\//.test(w) ? refusedUrl(w, sources) : null))
       .find(Boolean);
@@ -232,7 +255,7 @@ export function refusedCommand(command, at) {
       const why =
         refusedPath(file, install) ??
         (guarded ? GUARD_HEAD : null) ??
-        (/[*?[{]/.test(name) ? refusedSearchRoot(file, install) : null);
+        (wide || /[*?[{]/.test(name) ? refusedSearchRoot(file, install) : null);
       if (why) return why;
     }
     if (jump >= 0 && partWords[jump] !== '-C') dir = base;
