@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-23T01:58:05.412Z",
+  "generatedAt": "2026-12-23T01:58:52.562Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -247,7 +247,7 @@
       "fetchName": "feature-orchestrator",
       "skill": "feature-orchestrator",
       "cost": "~2500 tokens",
-      "costTokens": 2471,
+      "costTokens": 2456,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Three-Phase Feature Engine (Research -> Plan -> Implement)",

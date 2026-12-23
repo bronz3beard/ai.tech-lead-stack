@@ -7,6 +7,11 @@
 // Safe to run again after another branch edits the same files. It skips what
 // must wait for SC-9b, while the server still registers `get_skill`: the
 // ALLOWED tool list in docs/agent-setup.md, the server code and the tests.
+//
+// Scope, for the rename and for --check alike: every .md file under .ai and
+// .agents, plus the files in FILES. Nothing else is read, so a `get_skill`
+// elsewhere (code, tests, CHANGELOG, design records, apps/dashboard) is not
+// found by --check.
 import fs from 'node:fs';
 import path from 'node:path';
 import { isMain } from './lib/is-main.mjs';
@@ -25,6 +30,7 @@ const FILES = [
   'docs/local-model-fit.md',
   'docs/methodology.md',
   'docs/skill-readiness.md',
+  'docs/web-app.md',
   'install.sh',
   'scripts/rtk-run.sh',
   'packages/core/src/lib/telemetry-service.ts',

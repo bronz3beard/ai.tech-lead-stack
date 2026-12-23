@@ -106,9 +106,8 @@ skill: the sections below set out each step.
 
 ## Phase 0: Skill Acquisition & Discovery (MANDATORY)
 
-- **Skill enforcement (NON-NEGOTIABLE):** load skills with `get_skills` (in a
-  chat whose own skill tool has another name, use that). Never read
-  `.ai/skills/` via raw file access.
+- **Skill enforcement (NON-NEGOTIABLE):** load skills with `get_skills`. Never
+  read `.ai/skills/` via raw file access.
 - **Stack:** call `discover_stack` once (reuse an earlier result); never infer
   it from files; if missing, say so and stop. Read a manifest it lists, and the
   CI config, only to learn the framework and conventions before any advice.

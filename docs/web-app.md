@@ -573,7 +573,7 @@ essay, the seasons, a pricing decision, a history thesis), because the skill is
 for any subject and a model chosen on coding cases alone is chosen on coding.
 
 `--surface plain` leaves the page's note out, so the model gets exactly what
-`get_skill` serves to an editor or a local model. The eval gives the model no
+`get_skills` serves to an editor or a local model. The eval gives the model no
 tools on either surface, so `plain` measures a model that has to ask the user to
 paste what it cannot see.
 
