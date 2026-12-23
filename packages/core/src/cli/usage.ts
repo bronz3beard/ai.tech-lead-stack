@@ -83,6 +83,8 @@ export async function runUsage({
     }
     if (Date.parse(line.data.time) < since) continue;
     outcomes[line.data.outcome] += 1;
+    // A name that was asked for but not found is only counted in the totals.
+    if (line.data.outcome === 'not-found') continue;
     counts.set(line.data.skill, (counts.get(line.data.skill) ?? 0) + 1);
   }
   const period = days === null ? 'All time' : `Last ${days} days`;

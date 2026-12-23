@@ -76,7 +76,7 @@ it('sums up the whole log: totals, most used, never used', () => {
   );
   assert.match(
     r.stdout,
-    /Most used:\n {2}2 {2}plan\n {2}1 {2}review\n {2}1 {2}nope/
+    /Most used:\n {2}2 {2}plan\n {2}1 {2}review\nNever used/
   );
   assert.match(r.stdout, /Never used: retro/);
 });
