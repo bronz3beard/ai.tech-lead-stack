@@ -1,5 +1,5 @@
-// `tech-lead-stack usage` sums up the local usage log: totals and the most-used
-// skills.
+// `tech-lead-stack usage` sums up the local usage log: totals, the most-used
+// skills and the ones never used, over all time or the last --days.
 import { after, it } from 'node:test';
 import assert from 'node:assert';
 import { spawnSync } from 'node:child_process';
@@ -67,7 +67,7 @@ const usage = (args, env = {}) =>
     }
   );
 
-it('sums up the whole log: totals and the most used', () => {
+it('sums up the whole log: totals, most used, never used', () => {
   const r = usage([]);
   assert.strictEqual(r.status, 0, r.stderr);
   assert.match(
@@ -78,6 +78,18 @@ it('sums up the whole log: totals and the most used', () => {
     r.stdout,
     /Most used:\n {2}2 {2}plan\n {2}1 {2}review\n {2}1 {2}nope/
   );
+  assert.match(r.stdout, /Never used: retro/);
+});
+
+it('--days counts only the last days', () => {
+  const r = usage(['--days', '30']);
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.match(
+    r.stdout,
+    /Last 30 days: 3 skill uses \(2 loaded, 1 not found\)/
+  );
+  assert.match(r.stdout, /Never used: retro, review/);
+  assert.strictEqual(usage(['--days', 'x']).status, 2);
 });
 
 it('says how to turn the log on when there is none', () => {

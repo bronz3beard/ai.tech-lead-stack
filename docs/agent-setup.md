@@ -203,7 +203,7 @@ Commands: `npx -y tech-lead-stack@latest init`, `npx -y tech-lead-stack@latest d
 `grep -n "<folder>" ~/.tech-lead-stack/.env`, `ollama list`, `ollama pull <name>` (the second only for me to run).
 init options: `--yes`, `--dry-run`, `--ide`, `--behind-gateway`, `--no-rtk`, `--usage-log`, `--no-project`. doctor options: `--json`.
 mcp-entry options: `--json`.
-uninstall options: `--apply`. cleanup.sh options: `--global`, `--apply`.
+uninstall options: `--apply`. usage options: `--days`. cleanup.sh options: `--global`, `--apply`.
 App names for --ide: `claude-code`, `claude-desktop`, `cursor`, `continue`, `gemini`, `cline`.
 Settings: `TECH_LEAD_STACK_URL`, `TECH_LEAD_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`, `OPENAI_API_KEY`,
 `LOCAL_MODEL_ENDPOINT`, `LOCAL_MODEL_NAME`, `LOCAL_MODEL_CLASS`, `DOWNSTREAM_MCP`, `TLS_SERVE`,

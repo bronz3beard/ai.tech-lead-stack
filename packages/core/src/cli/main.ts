@@ -28,7 +28,8 @@ const USAGE = `Usage: tech-lead-stack [command]
   doctor         Check your setup. Read-only. Add --json for AI assistants.
   uninstall      Undo what init did. Shows what it would remove; add --apply
                  to remove it. Your settings file and RTK are kept.
-  usage          Sum up the local usage log: totals and the most-used skills.
+  usage          Sum up the local usage log: totals, the most-used skills and
+                 the ones never used. Add --days <n> for the last n days only.
   continuity     Handover and resume records for the project in this folder,
                  kept in your private handover repository. Reads the project
                  repository only and never pushes. "continuity help" lists
@@ -102,14 +103,18 @@ switch (command) {
   }
   case 'usage': {
     // Loads ~/.tech-lead-stack/.env, where TLS_USAGE_LOG_FILE may be set.
-    const { settingsError } = await import('../mcp-server/config.js');
+    const { repoRoot, settingsError } = await import('../mcp-server/config.js');
     if (settingsError) {
       console.error(settingsError);
       process.exitCode = 1;
       break;
     }
     const { runUsage } = await import('./usage.js');
-    process.exitCode = await runUsage({ env: process.env });
+    process.exitCode = await runUsage({
+      args,
+      env: process.env,
+      root: repoRoot,
+    });
     break;
   }
   case 'tool': {

@@ -27,6 +27,7 @@ const LABELS = [
   'init options',
   'doctor options',
   'uninstall options',
+  'usage options',
   'cleanup.sh options',
   'App names for --ide',
   'Settings',
@@ -126,6 +127,7 @@ export function findProblems(prompt, facts) {
     ...allowed['init options'],
     ...allowed['doctor options'],
     ...allowed['uninstall options'],
+    ...allowed['usage options'],
   ];
   report(
     'Options the tech-lead-stack command does not have',
