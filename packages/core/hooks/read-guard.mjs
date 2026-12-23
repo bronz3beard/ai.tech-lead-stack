@@ -98,9 +98,12 @@ function hasGuardHead(file) {
   }
 }
 
-/** A path-like value as a real absolute path; a glob counts up to its first wildcard. */
+/** A path-like value as a real absolute path; a glob counts as the folder its first wildcard is in. */
 function resolved(value, cwd) {
-  const literal = value.split(/[*?[{]/)[0].replace(/^~(?=\/|$)/, os.homedir());
+  const wild = value.search(/[*?[{]/);
+  const whole =
+    wild < 0 ? value : value.slice(0, value.lastIndexOf('/', wild) + 1);
+  const literal = (whole || '.').replace(/^~(?=\/|$)/, os.homedir());
   const file = path.resolve(cwd, literal);
   try {
     return fs.realpathSync(file); // a project's link into the install counts
@@ -179,6 +182,7 @@ const GIT_FETCH =
   /\bgit\b.*\b(clone|fetch|archive|submodule)\b|\bgh\s+(repo\s+clone|api)\b/;
 const MANAGERS = ['npm', 'pnpm', 'yarn', 'bun'];
 const DOWNLOADS = ['pack', 'view', 'show', 'info', 'install', 'i', 'add'];
+const JUMPS = ['cd', 'pushd', '-C']; // -C (git, tar, make) holds for its own part only
 const LIMIT = 8192; // the patterns below read no more of one command than this
 
 /** The words are a package manager's download of the toolbox: `npm pack <it>`. */
@@ -206,6 +210,7 @@ export function refusedCommand(command, at) {
   const text = command.slice(0, LIMIT);
   // A download is judged inside one part of the command, so `npm install &&
   // npx tech-lead-stack init` is two harmless parts.
+  let dir = cwd; // where a relative path starts: `cd` and `pushd` move it
   for (const part of text.split(/[;&|\n]+/)) {
     const partWords = part.split(/[\s()<>"'`=]+/).filter(Boolean);
     const url = partWords
@@ -216,21 +221,21 @@ export function refusedCommand(command, at) {
       return 'a download of the toolbox repository';
     if (downloadsToolbox(partWords, sources))
       return 'a download of the toolbox package';
-  }
-  const words = text.split(/[\s;|&()<>"'`=]+/).filter(Boolean);
-  const moved =
-    /(^|\s)(cd|-C)\s|HEAD:/.test(text) || (install && text.includes(install));
-  for (const word of words) {
-    if (!/[/.~]/.test(word) || /^https?:/.test(word)) continue;
-    const file = resolved(word.replace(/^[\w./-]*:(?!\/)/, ''), cwd);
-    const posix = posixOf(file);
-    const guarded = /\/\.ai\/.*\.md$/.test(posix) && hasGuardHead(file);
-    const why = refusedPath(file, install) ?? (guarded ? GUARD_HEAD : null);
-    if (why) return why;
-    const mine =
-      !path.relative(cwd, file).startsWith('..') && fs.existsSync(file);
-    if (moved && FRAGMENT.test(posix) && !mine)
-      return 'a skill folder reached from another folder';
+    const jump = partWords.findIndex((w) => JUMPS.includes(w));
+    const base = jump < 0 ? dir : resolved(partWords[jump + 1] ?? '.', dir);
+    for (const word of partWords) {
+      if (!/[/.~*]/.test(word) || /^https?:/.test(word)) continue;
+      const name = word.replace(/^[\w./-]*:(?!\/)/, ''); // HEAD:path
+      const file = resolved(name, base);
+      const guarded =
+        /\/\.ai\/.*\.md$/.test(posixOf(file)) && hasGuardHead(file);
+      const why =
+        refusedPath(file, install) ??
+        (guarded ? GUARD_HEAD : null) ??
+        (/[*?[{]/.test(name) ? refusedSearchRoot(file, install) : null);
+      if (why) return why;
+    }
+    if (jump >= 0 && partWords[jump] !== '-C') dir = base;
   }
   return null;
 }

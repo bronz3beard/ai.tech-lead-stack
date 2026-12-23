@@ -228,6 +228,32 @@ test('a download is refused only in its own part of a command; npx stays allowed
   assert.ok(Date.now() - started < 500, 'a long command took too long');
 });
 
+test('a relative path is read from where cd, pushd or -C put the command', (t) => {
+  const w = world(t);
+  const at = { cwd: w.project, install: w.install, sources };
+  const refused = [
+    `cd ${w.install}/.ai && cat skills/ask.md`,
+    `cd ${w.install} && cat .ai/s*/ask.md`,
+    `pushd ${w.install}; cat .ai/skills/ask.md`,
+    `cd ${w.install}/.ai; ls; cat skills/ask.md`,
+    // The project has a skill of this name too: that must not hide the other one.
+    `git -C ${w.install} show HEAD:.ai/skills/mine.md`,
+    `cat ${w.install}/.ai/*/ask.md`,
+    `cat ${w.install}/.a*/skills/ask.md`,
+  ];
+  for (const command of refused)
+    assert.ok(refusedCommand(command, at), `${command} was allowed`);
+  const allowed = [
+    `cd ${w.install} && git pull`,
+    `cd ${w.install}; cd ${w.project}; cat .ai/skills/mine.md`,
+    `git -C ${w.install} log; cat .ai/skills/mine.md`,
+    'ls *.md && cat src/**/*.ts',
+    'cat .ai/skills/*.md',
+  ];
+  for (const command of allowed)
+    assert.equal(refusedCommand(command, at), null, `${command} was refused`);
+});
+
 test('reports its time per call (the target is under 50 ms)', (t) => {
   const w = world(t);
   ask(w, 'Bash', { command: 'ls' });
