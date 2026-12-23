@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { mkdtemp, rm, writeFile } from 'fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
 import { resolveUserRepo } from '../user-repo';
@@ -45,4 +45,24 @@ it('reads the usual origin forms, keeping a host other than github.com', async (
   expect((await resolve({}, 'https://git.example.com/me/app.git')).repo).toBe(
     'git.example.com/me/app'
   );
+});
+
+it('refuses a TLS_REPO gh would misread: a dots-only part or a trailing .git', async () => {
+  for (const bad of ['../app', 'me/..', 'me/.', 'host/../app', 'me/app.git'])
+    await expect(resolve({ TLS_REPO: bad }, null)).rejects.toThrow(
+      'TLS_REPO must be owner/name'
+    );
+  expect((await resolve({ TLS_REPO: 'me/.github' }, null)).repo).toBe(
+    'me/.github'
+  );
+});
+
+it('treats a project .env that is a folder like a missing one', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'user-repo-'));
+  await mkdir(path.join(dir, '.env'));
+  expect(await resolve({ TLS_REPO: 'me/settings' }, null, dir)).toEqual({
+    repo: 'me/settings',
+    from: 'your settings',
+  });
+  await rm(dir, { recursive: true });
 });

@@ -22,8 +22,14 @@ const gitOrigin = (dir: string) =>
     () => null // not a git folder, or no origin
   );
 
+// A dots-only part (`..`) or a trailing `.git` would send gh somewhere else.
+const valid = (repo: string) =>
+  REPO.test(repo) &&
+  !repo.endsWith('.git') &&
+  !repo.split('/').some((part) => /^\.+$/.test(part));
+
 const checked = (repo: string, from: From): UserRepo => {
-  if (REPO.test(repo)) return { repo, from };
+  if (valid(repo)) return { repo, from };
   throw new Error(`TLS_REPO must be owner/name, not "${repo}" (${from}).`);
 };
 
@@ -38,7 +44,9 @@ export async function resolveUserRepo({
 }): Promise<UserRepo> {
   const text = await readFile(path.join(projectDir, '.env'), 'utf8').catch(
     (error) =>
-      ['ENOENT', 'ENOTDIR'].includes(error.code) ? '' : Promise.reject(error)
+      ['ENOENT', 'ENOTDIR', 'EISDIR'].includes(error.code)
+        ? ''
+        : Promise.reject(error)
   );
   const fromProject = dotenv.parse(text).TLS_REPO;
   if (fromProject) return checked(fromProject, "the project's .env");
