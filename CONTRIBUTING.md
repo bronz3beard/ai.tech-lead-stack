@@ -84,6 +84,9 @@ npm run format:check && npm run lint
   belongs to: `audience` (a list from `developer`, `pm`, `designer`, `qa`,
   `admin`, `hr`), `category` (its menu heading) and `pack` (`developer`,
   `design`, `pm` or `hr`; left out, it follows the skill's folder).
+- A skill's `summary:` is the one line the `/` menu shows after its category, at
+  most 80 characters. Its `description:` is the long text for `list_skills` and
+  the docs.
 
 ## Releases
 
