@@ -637,24 +637,10 @@ if [[ "$IDE_ONLY" == true ]]; then
     exit 0
 fi
 
-# Linking needs .ai and .agents free: `ln -nfs` over a real folder nests the
-# link inside it (.ai/.ai) and leaves the folder in place. A real folder there
-# is npm init's .ai/rtk-run stand-in or workflow copies, or the user's own
-# files, so stop before anything is installed or written.
-LINK_BLOCKED=false
-for _name in .ai .agents; do
-    _dest="$TARGET_DIR/$_name"
-    [[ -e "$_dest" && ! -L "$_dest" ]] || continue
-    # The stack linked into itself: safe_ln skips it.
-    [[ "$(realpath "$_dest")" == "$(realpath "$SOURCE_DIR/$_name")" ]] && continue
-    _kind="folder"; [[ -d "$_dest" ]] || _kind="file"
-    _what="stand-in"; [[ "$_name" == .agents ]] && _what="workflow copies"
-    echo "❌ $_dest is a real $_kind (npm init's $_what or your own files); move out any files you want to keep, remove it, then run install.sh again." >&2
-    _why="the link would land inside it ($_name/$_name)"; [[ "$_kind" == file ]] && _why="ln -f would delete the file"
-    echo "   Why: install.sh links $_name to $SOURCE_DIR/$_name; over a real $_kind, $_why. Nothing was changed." >&2
-    LINK_BLOCKED=true
-done
-[[ "$LINK_BLOCKED" == true ]] && exit 1
+# The project links must have free names: a real file or folder there is npm
+# init's stand-in or workflow copies, or the user's own files, so stop before
+# anything is installed or written.
+bash "$SOURCE_DIR/scripts/link-project.sh" --check "$TARGET_DIR" || exit 1
 
 echo "🚀 Initializing Tech-Lead Stack..."
 echo "   IDE mode: $IDE_MODE"
@@ -700,8 +686,7 @@ safe_ln() {
 }
 
 echo "🔗 Linking components..."
-safe_ln "$SOURCE_DIR/.ai" "$TARGET_DIR/.ai"
-safe_ln "$SOURCE_DIR/.agents" "$TARGET_DIR/.agents"
+bash "$SOURCE_DIR/scripts/link-project.sh" "$TARGET_DIR"
 
 # Root-level AGENTS.md so Jules, Cursor, Copilot etc. read it automatically.
 # Guard: never overwrite a real file — only create/refresh our own symlink.
