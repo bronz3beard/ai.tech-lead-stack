@@ -35,7 +35,7 @@ import {
 import { runnerFromEnv } from '../src/lib/ai/reflexion/providers-env';
 import { Answers, ReflexionStateV2 } from '../src/lib/ai/reflexion/schema';
 import { FileStateStore } from '../src/lib/ai/reflexion/state-store';
-import { assessTask, enforceTier, type Tier } from '../src/lib/ai/tier-policy';
+import { assessTask, enforceTier, TierSchema } from '../src/lib/ai/tier-policy';
 import { loadSettingsFiles } from '../src/lib/settings-files';
 import { stackContext } from '../src/lib/stack/context';
 import {
@@ -142,7 +142,14 @@ async function main(): Promise<number> {
   const maxRevisions = wholeFlag(revisions) ?? 3;
   const threshold = { name: '--threshold', value: limitArg('--threshold') };
   const passThreshold = wholeFlag({ ...threshold, min: 1, max: 10 }) ?? 8;
-  const tier = arg('--tier') as Tier | undefined;
+  const tierFlag = arg('--tier');
+  const tierParsed = TierSchema.optional().safeParse(tierFlag);
+  if (!tierParsed.success) {
+    throw new Error(
+      `--tier must be one of ${TierSchema.options.join(', ')}. It is "${tierFlag}".`
+    );
+  }
+  const tier = tierParsed.data;
   // The GitHub issue runner says that the limit is its own.
   const byRunner = process.env.REFLEXION_COST_LIMIT_FROM === 'runner';
   const maxCostUsd = costLimitFrom({

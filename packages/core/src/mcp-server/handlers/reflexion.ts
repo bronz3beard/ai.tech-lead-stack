@@ -1,5 +1,4 @@
 import { randomUUID } from 'crypto';
-import { z } from 'zod';
 import {
   resumeReflexion,
   runReflexion,
@@ -18,12 +17,16 @@ import {
 import { runnerFromEnv } from '../../lib/ai/reflexion/providers-env.js';
 import { AnswersSchema } from '../../lib/ai/reflexion/schema.js';
 import { FileStateStore } from '../../lib/ai/reflexion/state-store.js';
-import { assessTask, enforceTier } from '../../lib/ai/tier-policy.js';
+import {
+  assessTask,
+  enforceTier,
+  TierSchema,
+} from '../../lib/ai/tier-policy.js';
 import { reflexionStepTelemetry } from '../../lib/ai/reflexion/step-telemetry.js';
 import { mcpEventClient } from '../event-client.js';
 
 /** The tiers reflexion_loop runs. The subscription tiers run in the editor, with no API keys. */
-const LoopTierSchema = z.enum(['byo', 'local']).optional();
+const LoopTierSchema = TierSchema.extract(['byo', 'local']).optional();
 
 /** Why reflexion_loop does not run this tier, with what to do instead. */
 function tierRefusal(tier: unknown): string {

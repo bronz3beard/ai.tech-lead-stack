@@ -74,6 +74,12 @@ for (const [flag, value, range] of [['--max', 'abc', '0 to 10'], ['--max', '11',
   });
 }
 
+it('refuses an unknown --tier, naming the four tiers', async () => {
+  const run = await command({ env: keys, args: ['--tier', 'nope'] });
+  assert.strictEqual(run.status, 4, run.stderr);
+  assert.ok(run.stderr.includes('[reflexion] error: --tier must be one of byo, local, sub-pro, sub-max. It is "nope".'), run.stderr);
+});
+
 it('says that a stop you asked for is a stop, not an error', async () => {
   const out = await mkdtemp(path.join(TMP, 'stop-'));
   await writeFile(path.join(out, 'state.json'), JSON.stringify(STATE));
