@@ -45,6 +45,26 @@ by an agent (`unverified` when the workflow declares that you started it).
 Cursor does not list MCP prompts in its slash menu, so a skill you pick here
 cannot be told apart from one the agent picks.
 
+### The read guard
+
+A skill reaches the agent through the MCP server, never by reading its file.
+`init` (which `install.sh --ide cursor` runs) therefore adds two entries to
+`~/.cursor/hooks.json`, after showing them and asking: a `preToolUse` hook for
+`Read`, and a `beforeShellExecution` hook. Both run
+`~/.tech-lead-stack/hooks/read-guard.mjs`, which refuses a read of a skill file
+of the installed toolbox and allows everything else. Your own hooks in that file
+are left alone, the file as it was is kept as `hooks.json.bak`, and
+`uninstall --apply` takes out exactly these two entries.
+
+Both entries are set to block when the hook cannot run (`failClosed`), because a
+guard that fails open guards nothing. `init` writes them only after one test
+call of the guard passed. If the `node` they run with is later removed, Cursor
+blocks every file read and shell command until you run `init` again; `doctor`
+names this problem and the command that fixes it.
+
+Not confirmed yet: whether the Cursor CLI reads `hooks.json` as the app does.
+Until it is, treat the CLI as unguarded.
+
 ## Step 4: Configure the MCP Server in Cursor
 
 Cursor requires the MCP server to execute tools (like `rtk`).

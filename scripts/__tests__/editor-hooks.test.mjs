@@ -7,6 +7,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { claudeCode } from '../../packages/core/src/install/editors/claude-code.mjs';
 import { cursor } from '../../packages/core/src/install/editors/cursor.mjs';
+import {
+  adapterFor,
+  smokeGuard,
+} from '../../packages/core/src/install/editors/index.mjs';
 
 const COMMAND =
   '"/usr/bin/node" "/home/u/.tech-lead-stack/hooks/read-guard.mjs" --editor claude-code';
@@ -124,3 +128,17 @@ test('Cursor: writes exactly its two entries, and remove takes exactly those out
   assert.deepEqual(read(), before);
   assert.equal(cursor.present(), false);
 });
+
+/** An editor's adapter is in the registry, and the guard answers its test call. */
+function registered(editor) {
+  assert.ok(adapterFor(editor), `${editor} adapter is not registered`);
+  const script = new URL(
+    '../../packages/core/hooks/read-guard.mjs',
+    import.meta.url
+  );
+  const smoke = { node: process.execPath, script: script.pathname, editor };
+  assert.equal(smokeGuard(smoke), null);
+}
+
+test('Cursor: registered, and the test call init makes first is allowed', () =>
+  registered('cursor'));

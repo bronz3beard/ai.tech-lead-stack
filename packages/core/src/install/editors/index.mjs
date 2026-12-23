@@ -13,6 +13,7 @@ import path from 'node:path';
 import { copyReadGuard, guardHome } from '../guard-home.mjs';
 import { packageRoot } from '../version.mjs';
 import { claudeCode } from './claude-code.mjs';
+import { cursor } from './cursor.mjs';
 
 const home = os.homedir();
 
@@ -27,7 +28,7 @@ export const hooksOnlyEditors = [
 ];
 export const hooksOnlyNames = hooksOnlyEditors.map((e) => e.editor);
 
-export const hookAdapters = [claudeCode];
+export const hookAdapters = [claudeCode, cursor];
 export const adapterFor = (editor) =>
   hookAdapters.find((a) => a.editor === editor);
 
@@ -53,16 +54,16 @@ export function hookEditorFacts() {
 }
 
 /** Why one test call of the guard (an `ls`) fails, or null when it is allowed. */
-export function smokeGuard({ node, script }) {
+export function smokeGuard({ node, script, editor = 'claude-code' }) {
   const input = { tool_name: 'Bash', tool_input: { command: 'ls' } };
-  const run = spawnSync(node, [script, '--editor', 'claude-code'], {
+  const run = spawnSync(node, [script, '--editor', editor], {
     input: JSON.stringify({ ...input, cwd: os.tmpdir() }),
     encoding: 'utf8',
     timeout: 10_000,
   });
   if (run.error) return run.error.message;
   if (run.status !== 0) return `exit ${run.status}`;
-  return run.stdout.trim() === '' ? null : 'it refused `ls`';
+  return /deny/.test(run.stdout) ? 'it refused `ls`' : null;
 }
 
 /**
@@ -77,7 +78,7 @@ export async function installHooks(editor, home = os.homedir()) {
   const script = path.join(guardHome(home), 'read-guard.mjs');
   const node = process.execPath;
   fs.writeFileSync(path.join(guardHome(home), 'node-path'), `${node}\n`);
-  const failed = smokeGuard({ node, script });
+  const failed = smokeGuard({ node, script, editor });
   if (failed) throw new Error(`the read guard's test call failed (${failed})`);
   const adapter = adapterFor(editor);
   const had = fs.existsSync(adapter.file());
