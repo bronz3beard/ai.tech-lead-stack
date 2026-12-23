@@ -115,7 +115,7 @@ export class Telemetry implements ITelemetry {
       try {
         const { gitBranch, prNumber } = await resolveGitContext({
           env: process.env,
-          // TEMPORARY: process.cwd() is the slm-gate fallback; see agentRepoRoot.
+          // process.cwd(): the folder used when no root is named; see agentRepoRoot.
           root: agentRepoRoot(await roots, process.cwd()),
         });
         await mcpEventClient.send({

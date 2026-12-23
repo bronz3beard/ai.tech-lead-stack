@@ -151,13 +151,13 @@ missing.
 - **Too vague: ask first.** Ask this question, word for word, and wait for the
   answer:
 
-  <!-- slm-gate:verbatim-start -->
+  <!-- verbatim-start -->
 
   ```text
   Your roadmap is a high-level idea. May I use the design-to-architecture skill to turn it into an architecture first? You will get a document to review before anything is built on it.
   ```
 
-  <!-- slm-gate:verbatim-end -->
+  <!-- verbatim-end -->
   - **Yes, and `feature-design-assistant` is listed:** load it with `get_skills`
     and run it on the roadmap. Its result goes into the review document.
   - **No, it is not listed, or it stops:** write the architecture section of the
@@ -357,7 +357,7 @@ number of items, and shows the pace only when that work is named:
 The tool prints these. Copy them into the report word for word; never reword
 them.
 
-<!-- slm-gate:verbatim-start -->
+<!-- verbatim-start -->
 
 ```text
 Pace: {n}% ({low}% to {high}%) against {baseline}. This percentage is an estimate. Work can be slower in practice.
@@ -365,7 +365,7 @@ This compares two periods. It does not show what caused the change.
 These dates are a forecast from past work. They are a range, not a commitment.
 ```
 
-<!-- slm-gate:verbatim-end -->
+<!-- verbatim-end -->
 
 `{baseline}` is "the period before agent-assisted work" or "our slowest period".
 Never write "against typical". Where the range has no upper end the tool writes

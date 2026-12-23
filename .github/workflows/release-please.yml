@@ -1,4 +1,4 @@
-# Automated releases, as in slm-gate. release-please reads the Conventional
+# Automated releases. release-please reads the Conventional
 # Commits on main (feat:, fix:, docs: ...) and keeps a release pull request open
 # with the next SemVer version in packages/core/package.json and its
 # CHANGELOG.md entry (release-please-config.json). Merging that pull request

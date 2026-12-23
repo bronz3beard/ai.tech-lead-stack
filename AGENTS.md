@@ -39,7 +39,7 @@ Antigravity, or a web chat UI) and a tool call like `get_skills` or
 the tool name with the server's key — check for `mcp__tls__<tool>` (the key
 `init` registers), `mcp_tls_<tool>` or `tls_<tool>`,
 `mcp__tech-lead-stack__<tool>` (older installs), or a gateway's name such as
-`mcp__slm-gate__<tool>` in your
+`mcp__my-gate__<tool>` in your
 available tools list and call the resolved name. Not applicable if your
 environment doesn't connect to this MCP server.
 

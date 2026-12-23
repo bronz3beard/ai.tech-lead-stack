@@ -18,21 +18,18 @@ export function prNumberFromEnv(env: NodeJS.ProcessEnv): number | undefined {
  * The repository the agent works in: the one folder the editor names (MCP
  * roots). With several it is unknown: there is no telling which one.
  *
- * TEMPORARY FALLBACK, remove once slm-gate passes MCP roots to the toolbox
- * (tracked in the slm-gate roots pass-through work): with no folder named,
- * use `startFolder`, the folder the server was started in. slm-gate starts the
- * toolbox in the editor's workspace but does not forward roots, so without this
- * every event behind slm-gate would lose its branch. Git finds no branch when
- * that folder is not a repo (an app that starts servers in a non-repo folder),
- * so it never invents one. When removing it: drop `startFolder` here and in
- * telemetry.ts, and the tests marked TEMPORARY in git-context.test.ts.
+ * With no folder named, it is `startFolder`, the folder the server was
+ * started in. A gateway may start the toolbox in the editor's workspace
+ * without forwarding roots; without this, every event behind it would lose
+ * its branch. Git finds no branch when that folder is not a repo (an app that
+ * starts servers in a non-repo folder), so it never invents one.
  */
 export function agentRepoRoot(
   roots: string[],
   startFolder?: string
 ): string | undefined {
   if (roots.length === 1) return roots[0];
-  if (roots.length === 0) return startFolder; // TEMPORARY, see above.
+  if (roots.length === 0) return startFolder;
   return undefined;
 }
 

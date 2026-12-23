@@ -130,13 +130,10 @@
   },
   "docs-terms": {
     "AGENTS.md": {
-      "get_skill": "until SC-9a and SC-9b: the tool is get_skills",
-      "slm-gate": "until SC-7c-3d: the toolbox names no gateway"
+      "get_skill": "until SC-9a and SC-9b: the tool is get_skills"
     },
     "ONBOARDING.md": {
-      "get_skill": "until SC-9a and SC-9b: the tool is get_skills",
-      "slm-gate": "until SC-7c-3d: the toolbox names no gateway",
-      "TLS_ADAPTER": "until SC-7c-3d: the toolbox names no gateway"
+      "get_skill": "until SC-9a and SC-9b: the tool is get_skills"
     },
     "README.md": {
       "get_skill": "until SC-9a and SC-9b: the tool is get_skills",
@@ -147,7 +144,6 @@
     "docs/agent-setup.md": {
       "get_skill": "until SC-9a and SC-9b: the tool is get_skills",
       "slm-gate": "until SC-7c-3d: the toolbox names no gateway",
-      "TLS_ADAPTER": "until SC-7c-3d: the toolbox names no gateway",
       "reflexion_loop_sub": "until SC-10a: one loop tool"
     },
     "docs/architecture.md": {
