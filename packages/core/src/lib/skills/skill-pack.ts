@@ -8,6 +8,7 @@
  * every readable copy except the server.
  */
 import { createHash } from 'crypto';
+import * as fs from 'fs/promises';
 import * as path from 'path';
 import { promisify } from 'util';
 import { gunzip, gzip } from 'zlib';
@@ -47,4 +48,42 @@ export async function decodePack(pack: string): Promise<PackedSkill[]> {
       'skills.pack does not match its hash; install the package again'
     );
   return JSON.parse(json) as PackedSkill[];
+}
+
+const sources = new Map<string, { mtimeMs: number; skill: PackedSkill }>();
+
+/** The skills in a clone's source folders, re-read only when a file changed. */
+export async function readSources(root: string): Promise<PackedSkill[]> {
+  const perFolder = SKILL_FOLDERS.map(async (folder) => {
+    const dir = path.join(root, '.ai', folder);
+    const files = await fs.readdir(dir).catch(() => [] as string[]);
+    const skills = files.filter((file) => file.endsWith('.md')).sort();
+    return Promise.all(
+      skills.map(async (file) => {
+        const full = path.join(dir, file);
+        const { mtimeMs } = await fs.stat(full);
+        const cached = sources.get(full);
+        if (cached?.mtimeMs === mtimeMs) return cached.skill;
+        const text = await fs.readFile(full, 'utf8');
+        const name = path.basename(file, '.md');
+        const skill = { name, folder, sha256: sha256(text), text };
+        sources.set(full, { mtimeMs, skill });
+        return skill;
+      })
+    );
+  });
+  return (await Promise.all(perFolder)).flat();
+}
+
+const packs = new Map<string, Promise<PackedSkill[]>>();
+
+/** What the server serves from `root`: its pack (npm), else its sources (a clone). */
+export async function loadSkills(root: string): Promise<PackedSkill[]> {
+  const file = packPath(root);
+  if (!packs.has(file)) {
+    const pack = await fs.readFile(file, 'utf8').catch(() => null);
+    if (pack === null) return readSources(root);
+    packs.set(file, decodePack(pack));
+  }
+  return packs.get(file) as Promise<PackedSkill[]>;
 }
