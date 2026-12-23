@@ -17,7 +17,8 @@ const USAGE = `Usage: tech-lead-stack [command]
                    --yes            accept the recommended choices, no questions
                    --dry-run        only show what would change
                    --ide <list>     only these editors, e.g. cursor,claude-code
-                   --gateway <name> put the toolbox behind this gateway, or none
+                   --behind-gateway write no tools entry: you put the
+                                    toolbox behind your gateway yourself
                    --no-rtk         leave RTK alone
                    --no-project     don't copy workflows into this project
   mcp-entry      Print the MCP server entry that starts the toolbox, to put

@@ -14,7 +14,7 @@ import { readManifest, writeManifest } from '../install/copies.mjs';
 import { waitForLock } from '../install/lock.mjs';
 import { repoRoot } from '../mcp-server/config.js';
 import { readEditors } from './editor-config.js';
-import { cloneEntry } from './mcp-entry.js';
+import { cloneEntry, describeEntry } from './mcp-entry.js';
 import { removeServer, serverIn, setServer } from './editor-write.js';
 import { planSurfaces, projectDirOf } from './init-surfaces.js';
 import {
@@ -39,7 +39,7 @@ interface InitOptions {
   yes: boolean;
   dryRun: boolean;
   editors: string[] | 'auto';
-  gateway: string;
+  behindGateway: boolean;
   rtk: boolean;
   project: boolean;
 }
@@ -55,7 +55,7 @@ function parseArgs(args: string[]): InitOptions {
     dryRun: args.includes('--dry-run'),
     editors:
       ide && ide !== 'auto' ? ide.split(',').map((s) => s.trim()) : 'auto',
-    gateway: value('--gateway') ?? 'auto',
+    behindGateway: args.includes('--behind-gateway'),
     rtk: !args.includes('--no-rtk'),
     project: !args.includes('--no-project'),
   };
@@ -118,15 +118,7 @@ async function applyChange(change: EditorChange): Promise<void> {
     if (change.prompts) await setServer({ target, ...change.prompts });
     return;
   }
-  const gateway = serverIn(target, change.gateway);
-  await setServer({
-    target,
-    name: change.gateway,
-    server: { ...gateway, env: { ...(gateway.env as object), ...change.env } },
-  });
-  if (change.prompts) {
-    await setServer({ target, ...change.prompts });
-  }
+  await setServer({ target, ...change.prompts });
 }
 
 async function askSettings(prompt: ReturnType<typeof createPrompt>) {
@@ -246,8 +238,22 @@ export async function runInit({
 
   const clone = cloneEntry();
   const server = toolboxServer({ version, cloneEntry: clone });
+  // Without an answer (--yes, --dry-run), the commands still work: "No".
+  let passesPrompts = false;
+  if (options.behindGateway) {
+    console.log(`${describeEntry(server)}\n`);
+    if (process.stdin.isTTY && !options.yes && !options.dryRun) {
+      const question = createPrompt();
+      const answer = await question.ask(
+        'Does your gateway pass MCP prompts? [y/N]'
+      );
+      passesPrompts = /^y/i.test(answer);
+      question.close();
+    }
+  }
   const changes = planEditors(editors, {
     ...options,
+    behindGateway: options.behindGateway ? { passesPrompts } : null,
     server,
     fromClone: clone !== null,
   });

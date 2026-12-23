@@ -47,7 +47,7 @@ function written(change: EditorChange): string[] {
   if (change.action === 'rename') return [change.from, change.to];
   if (change.action === 'use-clone')
     return [...change.servers.map((s) => s.name), ...prompts];
-  if (change.action === 'behind-gateway') return [change.gateway, ...prompts];
+  if (change.action === 'behind-gateway') return prompts;
   return [change.name];
 }
 
@@ -64,11 +64,16 @@ it.each([
     '/code/tls/dist/mcp-server.mjs',
   ],
   ['with nothing behind it', emptyGatewayEntry, null],
+  [
+    'with an empty DOWNSTREAM_MCP',
+    { ...emptyGatewayEntry, env: { DOWNSTREAM_MCP: '' } },
+    null,
+  ],
 ])('init leaves a gateway entry %s as it is', (_, entry, cloneEntry) => {
   const server = toolboxServer({ version: '2.7.0', cloneEntry });
   const options = {
     editors: 'auto' as const,
-    gateway: 'auto',
+    behindGateway: null,
     server,
     fromClone: !!cloneEntry,
   };

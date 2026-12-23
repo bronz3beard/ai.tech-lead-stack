@@ -3,7 +3,6 @@ import {
   type PlanOptions,
   commandServer,
   describeChange,
-  freeGateways,
   planEditors,
   toolboxServer,
 } from './init-plan';
@@ -17,7 +16,7 @@ import {
 const npx = { command: 'npx', args: ['-y', 'tech-lead-stack@1'] };
 const auto: PlanOptions = {
   editors: 'auto',
-  gateway: 'auto',
+  behindGateway: null,
   server: npx,
   fromClone: false,
 };
@@ -75,7 +74,7 @@ describe('planEditors', () => {
     });
   });
 
-  it('puts the toolbox behind a free gateway instead of adding a second server', () => {
+  it('adds its own server beside a free gateway, and never edits the gateway', () => {
     const config = withServers({
       'my-gate': {
         command: 'my-gate',
@@ -83,27 +82,10 @@ describe('planEditors', () => {
         env: { DOWNSTREAM_MCP: '' },
       },
     });
-    const [change] = planEditors([editor({ config })], auto);
-    expect(change).toEqual(
-      expect.objectContaining({
-        action: 'behind-gateway',
-        gateway: 'my-gate',
-        env: { DOWNSTREAM_MCP: JSON.stringify(npx) },
-      })
-    );
-  });
-
-  it('adds its own server when --gateway none is given', () => {
-    const config = withServers({
-      'my-gate': {
-        command: 'my-gate',
-        args: ['mcp'],
-        env: { DOWNSTREAM_MCP: '' },
-      },
+    expect(planEditors([editor({ config })], auto)[0]).toMatchObject({
+      action: 'add',
+      name: 'tls',
     });
-    expect(
-      planEditors([editor({ config })], { ...auto, gateway: 'none' })[0].action
-    ).toBe('add');
   });
 
   describe('slash commands as MCP prompts (Claude Code)', () => {
@@ -135,32 +117,28 @@ describe('planEditors', () => {
       expect(commandServer(planEditors([editor({})], auto))).toBeNull();
     });
 
-    it('adds a prompts-only entry when it puts the toolbox behind a gateway', () => {
-      const config = withServers({
-        'my-gate': { command: 'my-gate', env: { DOWNSTREAM_MCP: '' } },
+    it('with --behind-gateway, writes no tools entry and adds the prompts-only entry when the gateway does not pass prompts', () => {
+      const behind = (passesPrompts: boolean) => ({
+        ...auto,
+        behindGateway: { passesPrompts },
       });
-      const changes = planEditors([editor({ config })], auto);
-      expect(changes[0]).toMatchObject({
+      const changes = planEditors([editor({})], behind(false));
+      expect(changes[0]).toEqual({
         action: 'behind-gateway',
-        gateway: 'my-gate',
+        target: editor({}),
         prompts: {
           name: 'tls',
           server: { ...npx, env: { TLS_SERVE: 'prompts' } },
         },
       });
       expect(commandServer(changes)).toBeNull();
-    });
-
-    it('adds no prompts entry for an editor without prompt commands', () => {
-      const config = withServers({
-        'my-gate': { command: 'my-gate', env: { DOWNSTREAM_MCP: '' } },
-      });
-      const [change] = planEditors(
-        [editor({ editor: 'cursor', config })],
-        auto
-      );
-      expect(change).toMatchObject({ action: 'behind-gateway' });
-      expect(change).not.toHaveProperty('prompts');
+      for (const change of [
+        planEditors([editor({})], behind(true))[0],
+        planEditors([editor({ editor: 'cursor' })], behind(false))[0],
+      ]) {
+        expect(change.action).toBe('keep');
+        expect(describeChange(change)).toContain('behind your gateway');
+      }
     });
 
     it("adds a prompts-only entry beside an existing gateway, starting the gateway's toolbox", () => {
@@ -341,31 +319,6 @@ describe('planEditors', () => {
     );
     expect(change.action).toBe('keep');
     expect(describeChange(change)).toContain('fix it first');
-  });
-});
-
-describe('freeGateways', () => {
-  it('counts gateways with an empty DOWNSTREAM_MCP only, never one by its name', () => {
-    const config = {
-      mcpServers: {
-        named: { command: 'node', args: ['/x/my-gate/index.js'] },
-        other: { command: 'my-proxy', env: { DOWNSTREAM_MCP: '' } },
-        busy: {
-          command: 'my-gate',
-          env: { DOWNSTREAM_MCP: '{"command":"other-toolbox"}' },
-        },
-        github: { command: 'gh-mcp' },
-      },
-    };
-    expect(freeGateways(config)).toEqual(['other']);
-  });
-
-  it('does not guess between several free gateways', () => {
-    const config = withServers({
-      a: { command: 'x', env: { DOWNSTREAM_MCP: '' } },
-      b: { command: 'y', env: { DOWNSTREAM_MCP: '' } },
-    });
-    expect(planEditors([editor({ config })], auto)[0].action).toBe('add');
   });
 });
 
