@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { claudeCode } from '../../packages/core/src/install/editors/claude-code.mjs';
+import { cursor } from '../../packages/core/src/install/editors/cursor.mjs';
 
 const COMMAND =
   '"/usr/bin/node" "/home/u/.tech-lead-stack/hooks/read-guard.mjs" --editor claude-code';
@@ -87,4 +88,39 @@ test('Claude Code: a profile with no settings file gets one, and remove leaves i
     () => claudeCode.install({ command: COMMAND }),
     /not valid JSON/
   );
+});
+
+/** A home for one test. Call the result to write an adapter's file and get its reader. */
+function home(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hooks-home-'));
+  const before = process.env.HOME;
+  process.env.HOME = dir;
+  t.after(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+    process.env.HOME = before;
+  });
+  return (adapter, config) => {
+    fs.mkdirSync(path.dirname(adapter.file()), { recursive: true });
+    fs.writeFileSync(adapter.file(), JSON.stringify(config));
+    return () => JSON.parse(fs.readFileSync(adapter.file(), 'utf8'));
+  };
+}
+
+test('Cursor: writes exactly its two entries, and remove takes exactly those out', (t) => {
+  const own = { command: './mine.sh', matcher: 'Shell' };
+  const before = { version: 1, hooks: { preToolUse: [own], stop: [own] } };
+  const read = home(t)(cursor, before);
+  const command = COMMAND.replace('claude-code', 'cursor');
+  assert.equal(cursor.install({ command }), true);
+  assert.deepEqual(read().hooks, {
+    preToolUse: [own, { command, matcher: 'Read', failClosed: true }],
+    stop: [own],
+    beforeShellExecution: [{ command, failClosed: true }],
+  });
+  assert.equal(cursor.present(command), true);
+  assert.equal(cursor.install({ command }), false);
+  assert.equal(cursor.present(command.replace('/usr/bin', '/opt')), false);
+  assert.equal(cursor.remove(), true);
+  assert.deepEqual(read(), before);
+  assert.equal(cursor.present(), false);
 });
