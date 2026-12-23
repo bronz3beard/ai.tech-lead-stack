@@ -11,7 +11,8 @@ set -euo pipefail
 check=false
 [[ "${1:-}" == --check ]] && { check=true; shift; }
 src=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
-dest=$1
+dest=${1:-}
+[[ -n "$dest" && -d "$dest" ]] || { echo "❌ ${dest:-(no path)} is not a folder: give the path of an existing project." >&2; exit 1; }
 names=(.ai/rtk-run .ai/policies .ai/hooks .agents)
 
 [[ "$(cd "$dest" && pwd -P)" == "$src" ]] && { echo "   - Skipping the toolbox clone itself"; exit 0; }

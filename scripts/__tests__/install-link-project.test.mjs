@@ -65,3 +65,11 @@ for (const name of ['.ai', '.agents']) {
     assert.deepEqual(fs.readdirSync(own), []);
   });
 }
+
+test('a project path that is not there stops it, creating nothing', (t) => {
+  const missing = path.join(tmp(t), 'no-such-project');
+  const result = run(missing);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /no-such-project is not a folder/);
+  assert.ok(!fs.existsSync(missing));
+});
