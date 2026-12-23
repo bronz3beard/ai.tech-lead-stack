@@ -26,6 +26,9 @@ type SurfaceEntry = {
   domain: string;
   domainKey: string;
   description: string;
+  audience: string[];
+  category: string | null;
+  pack: string;
   workflowPath: string | null;
   surface: string;
   modes: string[];
@@ -202,6 +205,39 @@ describe('agent surface index', () => {
       .filter((e) => !['eng', 'pm', 'hr'].includes(e.domainKey))
       .map((e) => `${e.name} -> ${e.domainKey}`);
     expect(unknown).toEqual([]);
+  });
+
+  it('gives every entry a pack, from its frontmatter or else its folder', () => {
+    const byFolder: Record<string, string> = {
+      '.ai/skills': 'developer',
+      '.ai/pm-skills': 'pm',
+      '.ai/hr-skills': 'hr',
+    };
+    const wrong: string[] = [];
+    for (const entry of entries) {
+      const { data } = matter(
+        fs.readFileSync(path.join(repoRoot, skillFile(entry)), 'utf8')
+      );
+      const expected = data.pack ?? byFolder[path.dirname(skillFile(entry))];
+      if (entry.pack !== expected)
+        wrong.push(`${entry.name}: pack ${entry.pack}, expected ${expected}`);
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it('copies audience and category from the skill file', () => {
+    const wrong: string[] = [];
+    for (const entry of entries) {
+      const { data } = matter(
+        fs.readFileSync(path.join(repoRoot, skillFile(entry)), 'utf8')
+      );
+      const same =
+        JSON.stringify(entry.audience) ===
+          JSON.stringify(data.audience ?? []) &&
+        entry.category === (data.category ?? null);
+      if (!same) wrong.push(entry.name);
+    }
+    expect(wrong).toEqual([]);
   });
 
   it('covers every workflow launcher in the repo', () => {

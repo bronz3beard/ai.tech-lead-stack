@@ -34,9 +34,24 @@ const surfacesFile = path.join(rootDir, '.ai/agent-surfaces.json');
  * Agent-agnostic: no client ever appears here, only source locations.
  */
 const DOMAINS = [
-  { key: 'eng', skills: '.ai/skills', workflows: '.agents/workflows' },
-  { key: 'pm', skills: '.ai/pm-skills', workflows: '.agents/pm-workflows' },
-  { key: 'hr', skills: '.ai/hr-skills', workflows: '.agents/hr-workflows' },
+  {
+    key: 'eng',
+    pack: 'developer',
+    skills: '.ai/skills',
+    workflows: '.agents/workflows',
+  },
+  {
+    key: 'pm',
+    pack: 'pm',
+    skills: '.ai/pm-skills',
+    workflows: '.agents/pm-workflows',
+  },
+  {
+    key: 'hr',
+    pack: 'hr',
+    skills: '.ai/hr-skills',
+    workflows: '.agents/hr-workflows',
+  },
 ] as const;
 
 type Skill = SkillFrontmatter;
@@ -494,6 +509,12 @@ type SurfaceEntry = {
   domain: string;
   domainKey: string;
   description: string;
+  /** Who the skill is for (frontmatter `audience`); empty when not set. */
+  audience: string[];
+  /** The menu heading (frontmatter `category`); null when not set. */
+  category: string | null;
+  /** The install group: frontmatter `pack`, or else the skill's folder. */
+  pack: string;
   workflowPath: string | null;
   surface: string;
   modes: string[];
@@ -507,7 +528,7 @@ type SurfaceEntry = {
  * the strict Zod gate already guards `.ai/skills`, and pm/hr skills only need
  * the handful of fields the surface index consumes.
  */
-function readDomainSkills(dir: string) {
+function readDomainSkills({ skills: dir, pack }: (typeof DOMAINS)[number]) {
   const abs = path.join(rootDir, dir);
   if (!fs.existsSync(abs)) return [];
   return fs
@@ -526,6 +547,9 @@ function readDomainSkills(dir: string) {
           .trim()
           .replace(/\s+/g, ' '),
         surface: String(data.surface ?? 'public'),
+        audience: Array.isArray(data.audience) ? data.audience.map(String) : [],
+        category: data.category ? String(data.category) : null,
+        pack: String(data.pack ?? pack),
         modes: Array.isArray(data.modes) ? data.modes.map(String) : [],
         kind: String(data.kind ?? 'skill'),
         domain: String(data.domain ?? ''),
@@ -574,7 +598,7 @@ function buildAgentSurfaces(): { entries: SurfaceEntry[]; errors: string[] } {
   // engineering skill, so the lookup is global while ownership stays per-domain.
   const byName = new Map<string, ReturnType<typeof readDomainSkills>[number]>();
   for (const domain of DOMAINS) {
-    for (const skill of readDomainSkills(domain.skills)) {
+    for (const skill of readDomainSkills(domain)) {
       if (!byName.has(skill.name)) byName.set(skill.name, skill);
     }
   }
@@ -617,6 +641,9 @@ function buildAgentSurfaces(): { entries: SurfaceEntry[]; errors: string[] } {
         description: String(data.description ?? meta.description)
           .trim()
           .replace(/\s+/g, ' '),
+        audience: meta.audience,
+        category: meta.category,
+        pack: meta.pack,
         workflowPath: relPath,
         surface: meta.surface,
         modes: meta.modes,
@@ -629,7 +656,7 @@ function buildAgentSurfaces(): { entries: SurfaceEntry[]; errors: string[] } {
 
   // Pass 2: skills that no workflow launches, offered on their own merits.
   for (const domain of DOMAINS) {
-    for (const skill of readDomainSkills(domain.skills)) {
+    for (const skill of readDomainSkills(domain)) {
       if (claimed.has(skill.name)) continue;
       const mcpCallable = skill.modes.includes('mcp');
       entries.push({
@@ -641,6 +668,9 @@ function buildAgentSurfaces(): { entries: SurfaceEntry[]; errors: string[] } {
         domain: skill.domain || domain.key,
         domainKey: domain.key,
         description: skill.description,
+        audience: skill.audience,
+        category: skill.category,
+        pack: skill.pack,
         workflowPath: null,
         surface: skill.surface,
         modes: skill.modes,
@@ -673,7 +703,7 @@ function buildAgentSurfaces(): { entries: SurfaceEntry[]; errors: string[] } {
 function syncLaunchers(write: boolean): string[] {
   const slugOf = new Map<string, string>();
   for (const domain of DOMAINS)
-    for (const skill of readDomainSkills(domain.skills))
+    for (const skill of readDomainSkills(domain))
       if (!slugOf.has(skill.name)) slugOf.set(skill.name, skill.slug);
   const known = new Set(slugOf.keys());
   const stale: string[] = [];

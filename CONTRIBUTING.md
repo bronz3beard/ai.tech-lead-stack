@@ -80,6 +80,10 @@ npm run format:check && npm run lint
   `npm run generate:registry -- --check` fails when one is missing or edited.
   The server strips them from everything it serves. Editing a skill file is fine
   when changing the skill is your task; leave the guard lines as they are.
+- A skill's frontmatter may name who it is for and which install group it
+  belongs to: `audience` (a list from `developer`, `pm`, `designer`, `qa`,
+  `admin`, `hr`), `category` (its menu heading) and `pack` (`developer`,
+  `design`, `pm` or `hr`; left out, it follows the skill's folder).
 
 ## Releases
 
