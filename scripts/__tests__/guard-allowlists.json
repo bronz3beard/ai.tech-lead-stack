@@ -173,10 +173,6 @@
     "docs/local-model-fit.md": {
       "get_skill": "until SC-9a and SC-9b: the tool is get_skills"
     },
-    "docs/mcp-proxy-setup.md": {
-      "slm-gate": "until SC-7c-3d: the toolbox names no gateway",
-      "TLS_ADAPTER": "until SC-7c-3d: the toolbox names no gateway"
-    },
     "docs/methodology.md": {
       "get_skill": "until SC-9a and SC-9b: the tool is get_skills"
     },
