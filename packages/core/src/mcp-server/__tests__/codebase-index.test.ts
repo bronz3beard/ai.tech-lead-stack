@@ -1063,6 +1063,8 @@ describe('read_region and apply_patch paths (M2)', () => {
       path.join(root, 'package.json'),
       '{"name":"tech-lead-stack-workspace"}'
     );
+    for (const folder of ['.ai/skills', '.agents/workflows'])
+      await mkdir(path.join(root, folder), { recursive: true });
     expect(text(await read('vendor/toolbox/.ai/skills/ask.md'))).toContain(
       'SKILL TEXT'
     );

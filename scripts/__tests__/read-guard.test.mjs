@@ -58,6 +58,7 @@ function world(t) {
     path.join(install, 'package.json'),
     '{"name":"tech-lead-stack-workspace"}'
   );
+  write(path.join(install, '.agents/workflows/ask.md'), 'launcher\n');
   write(at('project/.ai/skills/mine.md'), '# my own skill\n');
   write(at('tmp/clone/.ai/skills/ask.md'), GUARD);
   write(at('project/node_modules/tech-lead-stack/.ai/skills/ask.md'), 'old\n');
@@ -106,6 +107,16 @@ test('the pack is refused however its name is cased', (t) => {
     assert.ok(ask(w, 'Read', { file_path: w.at('x', name) }), name);
   assert.ok(ask(w, 'Bash', { command: 'gunzip < x/SKILLS.PACK' }), 'Bash');
   assert.ok(refusedPath('/x/Skills.pack', null));
+});
+
+test('a package.json with the toolbox name, planted in a project, does not switch the guard off', (t) => {
+  const w = world(t);
+  const planted = '{"name":"tech-lead-stack-workspace"}';
+  fs.writeFileSync(w.at('project/package.json'), planted);
+  const source = path.join(w.install, '.ai/skills/ask.md');
+  assert.ok(ask(w, 'Read', { file_path: source }), 'the planted name worked');
+  fs.rmSync(path.join(w.install, '.agents'), { recursive: true });
+  assert.ok(ask(w, 'Read', { file_path: source }, w.install), 'half a repo');
 });
 
 test('refuses a Read of a skill source in the install, but not from inside a toolbox repo', (t) => {

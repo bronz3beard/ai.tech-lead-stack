@@ -72,12 +72,17 @@ function installRoot() {
   }
 }
 
+// A toolbox repo has these beside its package.json. The name alone is not
+// enough: one line in a project's package.json would switch the guard off.
+const REPO_FOLDERS = ['.ai/skills', '.agents/workflows'];
+
 /** The working folder is inside a toolbox repo: a maintainer's checkout. */
 function inToolboxRepo(cwd) {
   for (let dir = cwd; ; dir = path.dirname(dir)) {
     try {
       const pkg = fs.readFileSync(path.join(dir, 'package.json'), 'utf8');
-      if (JSON.parse(pkg).name === WORKSPACE) return true;
+      const whole = REPO_FOLDERS.every((f) => fs.existsSync(path.join(dir, f)));
+      if (JSON.parse(pkg).name === WORKSPACE && whole) return true;
     } catch {
       // no package.json here, or not JSON: look further up
     }

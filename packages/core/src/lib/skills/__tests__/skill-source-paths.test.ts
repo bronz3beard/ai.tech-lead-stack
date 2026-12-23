@@ -32,6 +32,10 @@ describe('skill source paths', () => {
     ).toBeNull();
     const pkg = JSON.stringify({ name: 'tech-lead-stack-workspace' });
     await fs.writeFile(path.join(dir, 'package.json'), pkg);
+    // The name alone can be planted: a toolbox repo also has these folders.
+    expect(await skillSourceRefusal(input)).toMatch(/tls-guard/);
+    await fs.mkdir(path.join(dir, '.ai/skills'), { recursive: true });
+    await fs.mkdir(path.join(dir, '.agents/workflows'), { recursive: true });
     expect(await skillSourceRefusal(input)).toBeNull();
     await fs.rm(dir, { recursive: true, force: true });
   });

@@ -31,13 +31,26 @@ export function refusedPath(
   return inSkills ? 'a skill source in the toolbox install' : null;
 }
 
+// A toolbox repo has these beside its package.json. The name alone is not
+// enough: one line in a project's package.json would switch the refusal off.
+const REPO_FOLDERS = ['.ai/skills', '.agents/workflows'];
+const holdsAll = async (dir: string, folders: string[]): Promise<boolean> => {
+  const found = folders.map((f) =>
+    fs.stat(path.join(dir, f)).then(
+      () => true,
+      () => false
+    )
+  );
+  return (await Promise.all(found)).every(Boolean);
+};
+
 /** `dir` is inside a toolbox repo: a maintainer's checkout. */
 async function inToolboxRepo(dir: string): Promise<boolean> {
   const name = await fs
     .readFile(path.join(dir, 'package.json'), 'utf8')
     .then((text) => JSON.parse(text).name as unknown)
     .catch(() => undefined);
-  if (name === WORKSPACE) return true;
+  if (name === WORKSPACE && (await holdsAll(dir, REPO_FOLDERS))) return true;
   const parent = path.dirname(dir);
   return parent === dir ? false : inToolboxRepo(parent);
 }

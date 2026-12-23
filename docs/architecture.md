@@ -103,12 +103,13 @@ when the call would hand out skill text another way:
 | A shell command that does any of these          | Best effort, by the command's text: paths, `git clone`, `gh api`, `npm pack` and the like                                            |
 
 It never refuses a project's own `.ai/skills`, and it allows everything when the
-working folder is inside a toolbox repo, so maintainers can edit skills. A call
-it does not recognise is allowed; it is a second check, not the only one.
-`read_region` applies the same path rules inside the server
-(`packages/core/src/lib/skills/skill-source-paths.ts`); one fixture file tests
-both copies. `toolbox-sources.json` is the one file to edit when the repository
-or the package is renamed.
+working folder is inside a toolbox repo (a `package.json` named
+`tech-lead-stack-workspace` beside `.ai/skills` and `.agents/workflows`), so
+maintainers can edit skills. A call it does not recognise is allowed; it is a
+second check, not the only one. `read_region` applies the same path rules inside
+the server (`packages/core/src/lib/skills/skill-source-paths.ts`); one fixture
+file tests both copies. `toolbox-sources.json` is the one file to edit when the
+repository or the package is renamed.
 
 **The shell rule is a speed bump, not a wall.** A shell can name a file in more
 ways than rules on a command's text can follow: a variable set earlier, a
