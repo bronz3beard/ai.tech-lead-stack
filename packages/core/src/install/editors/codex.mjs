@@ -9,5 +9,5 @@ export const codex = matcherHook({
   editor: 'codex',
   label: 'Codex',
   at: { folder: '.codex', fileName: 'hooks.json' },
-  on: { event: 'PreToolUse', matcher: 'Bash' },
+  on: { event: 'PreToolUse', matcher: 'Bash', timeout: 30 }, // seconds
 });

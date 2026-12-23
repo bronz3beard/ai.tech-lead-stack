@@ -9,7 +9,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { updateJsonFile } from '../mcp-json.mjs';
 
-/** `at` is `{ folder, fileName }` under the home folder; `on` is `{ event, matcher }`. */
+/**
+ * `at` is `{ folder, fileName }` under the home folder; `on` is `{ event,
+ * matcher, timeout }`, the timeout in the editor's own unit.
+ */
 export function matcherHook({ editor, label, at, on }) {
   const mark = `read-guard.mjs" --editor ${editor}`;
   const file = () => path.join(os.homedir(), at.folder, at.fileName);
@@ -48,7 +51,7 @@ export function matcherHook({ editor, label, at, on }) {
     },
     /** Writes the entry; true when the file changed (a .bak is kept). */
     install({ command }) {
-      const hooks = [{ type: 'command', command, timeout: 30 }];
+      const hooks = [{ type: 'command', command, timeout: on.timeout }];
       return updateJsonFile(file(), (config) => {
         const base = cleaned(config);
         const list = [...(base.hooks?.[on.event] ?? [])];

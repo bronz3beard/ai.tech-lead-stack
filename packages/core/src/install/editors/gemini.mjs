@@ -12,5 +12,6 @@ export const gemini = matcherHook({
   on: {
     event: 'BeforeTool',
     matcher: 'read_file|read_many_files|run_shell_command|mcp_.*',
+    timeout: 30_000, // milliseconds (geminicli.com/docs/hooks/reference)
   },
 });

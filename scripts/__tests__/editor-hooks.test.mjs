@@ -171,14 +171,14 @@ test('Antigravity: registered; writes exactly its one named hook, and remove tak
 });
 
 /** A matcher-hook adapter writes exactly its entry, and remove takes it out. */
-function matcherHookTest(t, adapter, { rel, event, matcher }) {
+function matcherHookTest(t, adapter, { rel, event, matcher, timeout }) {
   const own = { matcher: 'x', hooks: [{ type: 'command', command: 'mine' }] };
   const before = { theme: 'dark', hooks: { [event]: [own], Other: [own] } };
   const read = home(t)(adapter, before);
   assert.ok(adapter.file().endsWith(rel), adapter.file());
   const command = COMMAND.replace('claude-code', adapter.editor);
   assert.equal(adapter.install({ command }), true);
-  const mine = { matcher, hooks: [{ type: 'command', command, timeout: 30 }] };
+  const mine = { matcher, hooks: [{ type: 'command', command, timeout }] };
   const hooks = { [event]: [own, mine], Other: [own] };
   assert.deepEqual(read(), { theme: 'dark', hooks });
   assert.equal(adapter.present(command), true);
@@ -190,7 +190,7 @@ function matcherHookTest(t, adapter, { rel, event, matcher }) {
 
 test('a matcher-hook adapter: writes exactly its entry, and remove takes it out', (t) => {
   const at = { folder: '.sample', fileName: 'hooks.json' };
-  const on = { event: 'PreToolUse', matcher: 'Bash' };
+  const on = { event: 'PreToolUse', matcher: 'Bash', timeout: 5 };
   const sample = matcherHook({ editor: 'sample', label: 'Sample', at, on });
   matcherHookTest(t, sample, { rel: '.sample/hooks.json', ...on });
   assert.ok(sample.installedIf.endsWith('.sample'));
@@ -202,6 +202,7 @@ test('Gemini CLI: registered; writes exactly its BeforeTool entry, and remove ta
     rel: '.gemini/settings.json',
     event: 'BeforeTool',
     matcher: 'read_file|read_many_files|run_shell_command|mcp_.*',
+    timeout: 30_000, // Gemini CLI counts in milliseconds
   });
 });
 
@@ -211,5 +212,6 @@ test('Codex: registered; writes exactly its PreToolUse entry for Bash, and remov
     rel: '.codex/hooks.json',
     event: 'PreToolUse',
     matcher: 'Bash',
+    timeout: 30, // Codex counts in seconds
   });
 });
