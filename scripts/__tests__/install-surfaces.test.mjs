@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { tsImport } from 'tsx/esm/api';
+
 import { menuLine } from '../../packages/core/src/install/ide-commands.mjs';
 import {
   renderSurface,
@@ -22,6 +24,12 @@ const render = (surface, signal) =>
   renderSurface({ surface, root: repoRoot, home, signal });
 
 const ALL_PACKS = ['developer', 'design', 'pm', 'hr'];
+// The MCP prompts' copy of menuLine (TS, which Jest loads; it cannot import
+// this .mjs, so the two copies are compared here).
+const { menuLine: tsMenuLine } = await tsImport(
+  '../../packages/core/src/lib/skills/menu-line.ts',
+  import.meta.url
+);
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const eligible = (packs) =>
   JSON.parse(
@@ -95,6 +103,25 @@ describe('renderSurface', () => {
         new RegExp(`^description: "${escape(line)}"$`, 'm')
       );
     }
+  });
+
+  test('menuLine shows the summary alone for a skill with no category', () => {
+    assert.equal(menuLine({ category: null, summary: 'x' }), 'x');
+    assert.equal(menuLine({ category: undefined, summary: 'x' }), 'x');
+  });
+
+  test('the command copy and the prompt copy of menuLine agree', () => {
+    const cases = [
+      { category: 'Planning', summary: 'A short plan for small jobs' },
+      { category: null, summary: 'Sets up the toolbox' },
+      { category: undefined, summary: 'Sets up the toolbox' },
+      // 80 characters in all: the longest line R-4 allows.
+      { category: 'Building with a team of agents', summary: 'x'.repeat(47) },
+    ];
+    for (const entry of cases) {
+      assert.equal(menuLine(entry), tsMenuLine(entry), JSON.stringify(entry));
+    }
+    assert.equal(menuLine(cases[3]).length, 80);
   });
 
   test('respects the recorded packs', async () => {

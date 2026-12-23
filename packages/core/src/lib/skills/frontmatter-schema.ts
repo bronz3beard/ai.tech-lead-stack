@@ -58,7 +58,7 @@ const baseSchema = z.strictObject({
   name: z.string(),
   description: z.string(),
   // The one line the `/` menu shows after the category (R-4).
-  summary: z.string().max(80).optional(),
+  summary: z.string().trim().min(1).max(80).optional(),
   cost: z.string().regex(/^~[0-9]+\s+tokens$/),
   // Every skill must work in read-only chat; write/mcp are additions.
   modes: z

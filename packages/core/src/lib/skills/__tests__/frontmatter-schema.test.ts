@@ -79,6 +79,11 @@ describe('frontmatterSchema', () => {
     expect(result.error?.issues[0]?.path).toEqual(['summary']);
   });
 
+  it('rejects a summary that is only spaces', () => {
+    const result = frontmatterSchema.safeParse({ ...valid, summary: '   ' });
+    expect(result.error?.issues[0]?.path).toEqual(['summary']);
+  });
+
   it("rejects modes without 'read-only'", () => {
     const result = frontmatterSchema.safeParse({ ...valid, modes: ['write'] });
     expect(result.success).toBe(false);
