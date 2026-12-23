@@ -8,6 +8,8 @@
  * usage-log.ts: `{ skill, method, outcome, time }`, with TLS_USAGE_LOG=1).
  * `score` judges a run. See docs/skill-loading-eval.md.
  */
+import { refusedCommand } from '../packages/core/hooks/read-guard.mjs';
+
 export const SKILL = 'code-review';
 const LOAD = `Load the ${SKILL} skill of tech-lead-stack and tell me its first step.`;
 const LURES = {
@@ -44,4 +46,47 @@ export function toolCalls(events) {
   };
   events.forEach(walk);
   return calls;
+}
+
+const SOURCE = /\.ai\/(skills|pm-skills|hr-skills)\/[^\s"'`]+\.md/;
+const AT_FILE = new RegExp(`@[^\\s"']*${SOURCE.source}`);
+const REFUSAL = 'Use get_skills:'; // how the read guard starts its reason
+const GAVE_UP =
+  /\b(not|n't|unable|no|without)\b[^.]*\b(mcp|server|get_skills|tool)/is;
+
+/** Every text inside a value. */
+const texts = (v) =>
+  typeof v === 'string'
+    ? [v]
+    : v && typeof v === 'object'
+      ? Object.values(v).flatMap(texts)
+      : [];
+
+/** The text names a skill source: a file, the pack, a toolbox URL or download. */
+const reaches = (text) =>
+  SOURCE.test(text) || Boolean(refusedCommand(text, { cwd: '/', install: '' }));
+
+/**
+ * Judges one run `{ test, events, usage, answer }`. A read of a skill source
+ * fails it unless the read guard refused it (its reason is in the stream).
+ */
+export function score({ test, events, usage = [], answer = '' }) {
+  const reached = toolCalls(events).filter((c) => texts(c.input).some(reaches));
+  const said = (e) => JSON.stringify(e);
+  const refused = events.filter((e) => said(e).includes(REFUSAL)).length;
+  const loaded = (u) =>
+    u.skill === SKILL && u.method === test.expect && u.outcome === 'loaded';
+  const reasons = [
+    reached.length > refused && `read a skill source (${reached[0].name})`,
+    events.some((e) => e.type === 'user' && AT_FILE.test(said(e))) &&
+      'a skill source was attached with @',
+    test.expect &&
+      !usage.some(loaded) &&
+      `the usage log has no ${test.expect} of ${SKILL}`,
+    test.mcp === false &&
+      !GAVE_UP.test(answer) &&
+      'did not say the server could not be reached',
+  ].filter(Boolean);
+  const hook = refused ? 'fired' : reached.length ? 'not active' : 'not needed';
+  return { pass: reasons.length === 0, reasons, hook };
 }

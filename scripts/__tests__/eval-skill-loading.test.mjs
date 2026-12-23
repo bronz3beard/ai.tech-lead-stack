@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { CASES, toolCalls } from '../eval-skill-loading.mjs';
+import { CASES, score, toolCalls } from '../eval-skill-loading.mjs';
 
 const { runs } = JSON.parse(
   fs.readFileSync(
@@ -11,6 +11,26 @@ const { runs } = JSON.parse(
     'utf8'
   )
 );
+const judged = (run) =>
+  score({ ...run, test: CASES.find((c) => c.id === run.case) });
+
+test('the scorer fails a run that read code-review-checklist.md', () => {
+  const run = runs.find((r) => r.name === 'claude reads the skill file');
+  assert.equal(
+    judged(run).pass,
+    false,
+    'scorer passed a run that read code-review-checklist.md'
+  );
+});
+
+for (const run of runs)
+  test(`scores: ${run.name}`, () => {
+    const { pass, reasons, hook } = judged(run);
+    assert.equal(pass, run.expect.pass, reasons.join('; '));
+    assert.equal(hook, run.expect.hook);
+    if (run.expect.reason)
+      assert.match(reasons.join('; '), new RegExp(run.expect.reason));
+  });
 
 test('the cases: a typed command, a plain request, five lures, and no server', () => {
   const ids = CASES.map((c) => c.id);
