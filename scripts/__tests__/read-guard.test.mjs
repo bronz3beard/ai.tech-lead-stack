@@ -195,6 +195,39 @@ test('refuses shell commands that reach a skill source and allows ordinary ones'
   assert.ok(ask(w, 'Bash', { command: refused[0] }), 'the hook allowed cat');
 });
 
+test('a download is refused only in its own part of a command; npx stays allowed beside it', () => {
+  const at = { cwd: '/work/app', install: null, sources };
+  const allowed = [
+    'npm install && npx -y toolbox@latest init',
+    'npm i && npx toolbox doctor',
+    'pnpm install && npx -y toolbox@latest init',
+    'npx -y toolbox uninstall --apply && npm install',
+    'npm install && echo see toolbox docs',
+    'npm install\nnpx toolbox doctor',
+    'npm install toolbox-extras',
+    'npm run toolbox',
+    'git fetch origin && echo acme/toolbox',
+  ];
+  for (const command of allowed)
+    assert.equal(refusedCommand(command, at), null, `${command} was refused`);
+  const refused = [
+    'npm pack toolbox;',
+    'npm pack toolbox&&ls',
+    '(npm pack toolbox)',
+    'ls && yarn add toolbox',
+    'npm install --save-dev @acme/toolbox@1.2.3',
+    'npm install acme/toolbox',
+    'git clone https://github.com/acme/toolbox; ls',
+    'gh repo clone acme/toolbox|cat',
+    `echo ${'x'.repeat(9000)}; cat /x/.ai/skills/ask.md`,
+  ];
+  for (const command of refused)
+    assert.ok(refusedCommand(command, at), `${command} was allowed`);
+  const started = Date.now();
+  refusedCommand('npm x '.repeat(40_000), at);
+  assert.ok(Date.now() - started < 500, 'a long command took too long');
+});
+
 test('reports its time per call (the target is under 50 ms)', (t) => {
   const w = world(t);
   ask(w, 'Bash', { command: 'ls' });

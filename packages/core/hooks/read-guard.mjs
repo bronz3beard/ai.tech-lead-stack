@@ -143,7 +143,7 @@ const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** `name` as a whole word of a path, a URL or a command. */
 const names = (text, name) =>
   new RegExp(
-    `(^|[\\s/:"'=])${escaped(name)}(\\.git)?($|[\\s/"'#?@])`,
+    `(^|[\\s/:"'=(])${escaped(name)}(\\.git)?($|[\\s/"'#?@;&|()<>\`])`,
     'i'
   ).test(text);
 
@@ -177,27 +177,49 @@ export function refusedUrl(value, sources = toolboxSources()) {
 const FRAGMENT = /\.ai\/(skills|pm-skills|hr-skills)/;
 const GIT_FETCH =
   /\bgit\b.*\b(clone|fetch|archive|submodule)\b|\bgh\s+(repo\s+clone|api)\b/;
-const NPM_FETCH =
-  /\b(npm|pnpm|yarn|bun)\b.*\s(pack|view|show|info|install|i|add)\s/;
+const MANAGERS = ['npm', 'pnpm', 'yarn', 'bun'];
+const DOWNLOADS = ['pack', 'view', 'show', 'info', 'install', 'i', 'add'];
+const LIMIT = 8192; // the patterns below read no more of one command than this
+
+/** The words are a package manager's download of the toolbox: `npm pack <it>`. */
+function downloadsToolbox(words, { packages, repos }) {
+  const verb = words.findIndex(
+    (word, i) =>
+      DOWNLOADS.includes(word) &&
+      words.slice(0, i).some((before) => MANAGERS.includes(before))
+  );
+  if (verb < 0) return false;
+  const named = (arg) =>
+    packages.some((name) => arg === name || arg.startsWith(`${name}@`)) ||
+    repos.some((repo) => names(arg, repo));
+  return words.slice(verb + 1).some(named);
+}
 
 /** Why running the shell command `command` is refused, or null. Best effort, by its text. */
 export function refusedCommand(command, at) {
   const { cwd, install, sources = toolboxSources() } = at;
   if (typeof command !== 'string') return null;
   if (/skills\.pack(?![\w.])/.test(command)) return 'the skill pack';
-  const words = command.split(/[\s;|&()<>"'`=]+/).filter(Boolean);
-  const url = words
-    .map((w) => (/^https?:\/\//.test(w) ? refusedUrl(w, sources) : null))
-    .find(Boolean);
-  if (url) return url;
-  const listed = (list) => list.some((name) => names(command, name));
-  if (GIT_FETCH.test(command) && listed(sources.repos))
-    return 'a download of the toolbox repository';
-  if (NPM_FETCH.test(`${command} `) && listed(sources.packages))
-    return 'a download of the toolbox package';
+  const rest = command.slice(LIMIT);
+  if (FRAGMENT.test(rest) || sources.packages.some((n) => rest.includes(n)))
+    return 'a very long command that names a skill source';
+  const text = command.slice(0, LIMIT);
+  // A download is judged inside one part of the command, so `npm install &&
+  // npx tech-lead-stack init` is two harmless parts.
+  for (const part of text.split(/[;&|\n]+/)) {
+    const partWords = part.split(/[\s()<>"'`=]+/).filter(Boolean);
+    const url = partWords
+      .map((w) => (/^https?:\/\//.test(w) ? refusedUrl(w, sources) : null))
+      .find(Boolean);
+    if (url) return url;
+    if (GIT_FETCH.test(part) && sources.repos.some((r) => names(part, r)))
+      return 'a download of the toolbox repository';
+    if (downloadsToolbox(partWords, sources))
+      return 'a download of the toolbox package';
+  }
+  const words = text.split(/[\s;|&()<>"'`=]+/).filter(Boolean);
   const moved =
-    /(^|\s)(cd|-C)\s|HEAD:/.test(command) ||
-    (install && command.includes(install));
+    /(^|\s)(cd|-C)\s|HEAD:/.test(text) || (install && text.includes(install));
   for (const word of words) {
     if (!/[/.~]/.test(word) || /^https?:/.test(word)) continue;
     const file = resolved(word.replace(/^[\w./-]*:(?!\/)/, ''), cwd);
