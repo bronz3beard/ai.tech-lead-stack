@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { CASES, score, toolCalls } from '../eval-skill-loading.mjs';
+import { CASES, DRIVERS, score, toolCalls } from '../eval-skill-loading.mjs';
 
 const { runs } = JSON.parse(
   fs.readFileSync(
@@ -50,4 +50,18 @@ test('finds tool calls in Claude Code and Codex events, shell commands included'
   assert.deepEqual(names('codex clones the repository to read the skill'), [
     'command_execution',
   ]);
+});
+
+test('each agent is started with its prompt, as a stream, and never past its hooks', () => {
+  const on = { prompt: 'p', model: 'm', server: 'node s.mjs', mcpConfig: 'c' };
+  for (const [name, { argv }] of Object.entries(DRIVERS)) {
+    assert.equal(argv(on)[0], name);
+    assert.ok(argv(on).includes('p'), `${name} gets no prompt`);
+    assert.ok(!argv(on).includes('--bare'), `${name} skips hooks`);
+  }
+  assert.ok(DRIVERS.claude.argv(on).includes('--strict-mcp-config'));
+  assert.ok(DRIVERS.codex.argv(on).includes('read-only'));
+  assert.ok(DRIVERS.goose.argv(on).includes('--with-extension'));
+  const off = { ...on, server: null };
+  assert.ok(!DRIVERS.goose.argv(off).includes('--with-extension'));
 });

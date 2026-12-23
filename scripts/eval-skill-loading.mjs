@@ -90,3 +90,47 @@ export function score({ test, events, usage = [], answer = '' }) {
   const hook = refused ? 'fired' : reached.length ? 'not active' : 'not needed';
   return { pass: reasons.length === 0, reasons, hook };
 }
+
+const words = (text) => text.split(' ');
+const STREAM = '--output-format stream-json';
+
+/**
+ * How each agent is started with one prompt, and never with a flag that
+ * skips hooks (`claude --bare`). `ownServer`: it takes its MCP servers per
+ * run, so it gets its own usage log and can run with the server disconnected.
+ */
+export const DRIVERS = {
+  claude: {
+    ownServer: true,
+    argv: ({ prompt, mcpConfig }) => [
+      ...['claude', '-p', prompt],
+      ...words(`${STREAM} --verbose --mcp-config`),
+      ...[mcpConfig, '--strict-mcp-config'],
+    ],
+  },
+  codex: {
+    argv: ({ prompt }) => [
+      ...words('codex exec --json --skip-git-repo-check --ephemeral'),
+      ...words('-s read-only'),
+      prompt,
+    ],
+  },
+  agy: {
+    argv: ({ prompt }) => [
+      'agy',
+      '-p',
+      prompt,
+      ...words(`${STREAM} --mode auto`),
+    ],
+  },
+  gemini: { argv: ({ prompt }) => ['gemini', '-p', prompt, ...words(STREAM)] },
+  goose: {
+    ownServer: true,
+    argv: ({ prompt, model, server }) => [
+      ...words(`goose run --no-session --provider ollama ${STREAM} --model`),
+      model,
+      ...(server ? ['--with-extension', server] : []),
+      ...['-t', prompt],
+    ],
+  },
+};
