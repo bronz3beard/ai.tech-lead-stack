@@ -368,8 +368,9 @@ export async function runInit({
     }
     for (const hook of hooksToApply) {
       try {
-        await installHooks(hook.editor);
-        console.log(`  ✓ ${hook.label}: read guard`);
+        const backup = await installHooks(hook.editor);
+        const kept = backup ? ` (your settings as they were: ${backup})` : '';
+        console.log(`  ✓ ${hook.label}: read guard${kept}`);
       } catch (err) {
         failed += 1;
         console.log(`  ✗ ${hook.label}: ${(err as Error).message}`);

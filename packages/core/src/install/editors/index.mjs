@@ -69,8 +69,8 @@ export function smokeGuard({ node, script }) {
  * Puts the guard in place for one editor, in this order: copy the script to
  * its home, record the node it runs with, make one test call, and only then
  * write the editor's entries. Throws, with no entry written, when a step
- * fails. Returns the settings file when it changed (its `.bak` is the file
- * as it was), else null.
+ * fails. Returns the path of the backup, the settings file as it was, or null
+ * when there was no file or nothing changed.
  */
 export async function installHooks(editor, home = os.homedir()) {
   await copyReadGuard({ home });
@@ -80,8 +80,15 @@ export async function installHooks(editor, home = os.homedir()) {
   const failed = smokeGuard({ node, script });
   if (failed) throw new Error(`the read guard's test call failed (${failed})`);
   const adapter = adapterFor(editor);
+  const had = fs.existsSync(adapter.file());
   const changed = adapter.install({ command: guardCommand(editor, home) });
-  return changed ? adapter.file() : null;
+  return changed && had ? `${adapter.file()}.bak` : null;
+}
+
+/** Deletes the guard's home, unless an editor's entry still runs the guard. */
+export function removeGuardHome(home = os.homedir()) {
+  if (hookAdapters.some((a) => a.present())) return;
+  fs.rmSync(guardHome(home), { recursive: true, force: true });
 }
 
 /** What `doctor` checks about the guard in its home (cli/doctor-checks.ts). */

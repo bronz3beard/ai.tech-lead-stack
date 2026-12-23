@@ -13,7 +13,11 @@ import {
   readManifest,
   removeOwned,
 } from '../install/copies.mjs';
-import { adapterFor, hookEditorFacts } from '../install/editors/index.mjs';
+import {
+  adapterFor,
+  hookEditorFacts,
+  removeGuardHome,
+} from '../install/editors/index.mjs';
 import { waitForLock } from '../install/lock.mjs';
 import { readEditors } from './editor-config.js';
 import { removeServer } from './editor-write.js';
@@ -94,6 +98,7 @@ export async function runUninstall({
       console.log(`  ✗ ${hook.label}: ${(err as Error).message}`);
     }
   }
+  removeGuardHome();
   // Under the refresh lock: a session refreshing right now would otherwise
   // save the record again after it is deleted, and rewrite the files.
   const lock = await waitForLock({

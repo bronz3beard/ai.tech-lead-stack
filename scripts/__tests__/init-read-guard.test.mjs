@@ -15,26 +15,38 @@ const bundle = fileURLToPath(
   new URL('../../packages/core/dist/mcp-server.mjs', import.meta.url)
 );
 
-/** Runs `init --ide claude-code --yes` in a new home, after `prepare(home)`. */
+/** A settings file with a hook and a rule of the user's own. */
+const before = JSON.stringify({
+  model: 'x',
+  hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ command: 'mine' }] }] },
+  permissions: { deny: ['Read(./.env)'] },
+});
+
+/**
+ * Runs `init --ide claude-code --yes` in a new home, after `prepare(home)`,
+ * which may return more environment (a profile's CLAUDE_CONFIG_DIR).
+ */
 function init(t, prepare = () => {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-guard-init-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   fs.mkdirSync(path.join(home, '.claude'));
-  prepare(home);
   const env = { ...process.env, HOME: home, DATABASE_URL: '', DIRECT_URL: '' };
   delete env.CLAUDE_CONFIG_DIR;
+  Object.assign(env, prepare(home));
+  const cli = (...args) =>
+    spawnSync(process.execPath, [bundle, ...args], {
+      cwd: home,
+      encoding: 'utf8',
+      env,
+    });
   const args = ['init', '--ide', 'claude-code', '--yes', '--no-rtk'];
-  const run = spawnSync(process.execPath, [bundle, ...args, '--no-project'], {
-    cwd: home,
-    encoding: 'utf8',
-    env,
-  });
+  const run = cli(...args, '--no-project');
   const settings = path.join(home, '.claude/settings.json');
   const entries = () =>
     fs.existsSync(settings)
       ? (JSON.parse(fs.readFileSync(settings, 'utf8')).hooks?.PreToolUse ?? [])
       : [];
-  return { home, run, entries };
+  return { home, run, entries, cli };
 }
 
 test('the Claude Code adapter is registered', () => {
@@ -78,4 +90,28 @@ test('the entry init wrote refuses a Read of the pack and allows ls, as the edit
   const { refused, allowed } = inputs['claude-code'];
   assert.match(answer(refused), /"permissionDecision":"deny".*Use get_skills/);
   assert.equal(answer(allowed), '');
+});
+
+test('init edits the profile CLAUDE_CONFIG_DIR names, and prints where the file as it was is kept', (t) => {
+  const { home, run, entries } = init(t, (home) => {
+    fs.mkdirSync(path.join(home, 'profile-b'));
+    fs.writeFileSync(path.join(home, 'profile-b/settings.json'), before);
+    return { CLAUDE_CONFIG_DIR: path.join(home, 'profile-b') };
+  });
+  const settings = path.join(home, 'profile-b/settings.json');
+  assert.deepEqual(entries(), [], 'init edited ~/.claude, not the profile');
+  assert.match(fs.readFileSync(settings, 'utf8'), /--editor claude-code/);
+  assert.ok(run.stdout.includes(`${settings}.bak`), run.stdout);
+  assert.equal(fs.readFileSync(`${settings}.bak`, 'utf8'), before);
+});
+
+test('uninstall takes out exactly what init added, and the guard with it', (t) => {
+  const { home, cli } = init(t, (home) => {
+    fs.writeFileSync(path.join(home, '.claude/settings.json'), before);
+  });
+  const run = cli('uninstall', '--apply');
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  const settings = fs.readFileSync(path.join(home, '.claude/settings.json'));
+  assert.deepEqual(JSON.parse(settings), JSON.parse(before));
+  assert.ok(!fs.existsSync(path.join(home, '.tech-lead-stack/hooks')));
 });
