@@ -172,6 +172,16 @@ describe('chain contract', () => {
       );
       expect(paragraphs(tier).filter((p) => shared.includes(p))).toEqual([]);
     });
+
+    // A verbatim move adds no words: the tiers kept their own lead-ins.
+    it('opens the end states with the moved text, no lead-in of its own', () => {
+      const all = paragraphs(core);
+      const at = all.findIndex((p) =>
+        p.startsWith('## Three Mandatory End-State Disclosures')
+      );
+      const next = all.slice(at + 1).find((p) => !p.startsWith('Tiers:'));
+      expect(next).toMatch(/^(- \*\*STATE 1|The FIRST line)/);
+    });
   });
 
   describe.each(PLANNERS)('%s:', (name) => {

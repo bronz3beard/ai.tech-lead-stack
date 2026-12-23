@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-23T02:06:27.999Z",
+  "generatedAt": "2026-12-23T02:07:34.137Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -759,7 +759,7 @@
       "fetchName": "reflexion-loop-core",
       "skill": "reflexion-loop-core",
       "cost": "~550 tokens",
-      "costTokens": 553,
+      "costTokens": 535,
       "domain": "eng",
       "domainKey": "eng",
       "description": "The rules the subscription loop tiers share. reflexion-loop-sub-max and reflexion-loop-sub-pro load it first with get_skills; it is never run on its own.",

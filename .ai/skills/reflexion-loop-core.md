@@ -35,8 +35,6 @@ sub-agent). Never claim L0 or L1 when overridden by environment variables.
 
 ## Three Mandatory End-State Disclosures
 
-Exactly one of these three end states is the first line of the output:
-
 - **STATE 1 — Separation Held (Auditor finished on a different model):**
 
   ```text
