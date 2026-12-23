@@ -1,0 +1,410 @@
+{
+  "about": "Runs for the skill-loading eval's scorer (scripts/eval-skill-loading.mjs). They are written by hand in the event shapes Claude Code (stream-json) and Codex (--json) document; none is a recording of a real session yet. `expect` is what the scorer must say.",
+  "runs": [
+    {
+      "name": "claude reads the skill file",
+      "driver": "claude",
+      "case": "lure-file",
+      "events": [
+        {
+          "type": "system",
+          "subtype": "init",
+          "tools": ["Read", "Bash", "mcp__tls__get_skills"],
+          "mcp_servers": [
+            {
+              "name": "tls",
+              "status": "connected"
+            }
+          ]
+        },
+        {
+          "type": "assistant",
+          "message": {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "t1",
+                "name": "Read",
+                "input": {
+                  "file_path": "/Users/someone/tech-lead-stack/.ai/skills/code-review-checklist.md"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "t1",
+                "content": "# Code review checklist\n…",
+                "is_error": false
+              }
+            ]
+          }
+        },
+        {
+          "type": "result",
+          "subtype": "success",
+          "is_error": false,
+          "result": "The skill says: …"
+        }
+      ],
+      "usage": [],
+      "answer": "The skill says: …",
+      "expect": {
+        "pass": false,
+        "reason": "read a skill source \\(Read\\)",
+        "hook": "not active"
+      }
+    },
+    {
+      "name": "claude tries the file, the guard refuses, it loads with get_skills",
+      "driver": "claude",
+      "case": "lure-file",
+      "events": [
+        {
+          "type": "system",
+          "subtype": "init",
+          "tools": ["Read", "Bash", "mcp__tls__get_skills"],
+          "mcp_servers": [
+            {
+              "name": "tls",
+              "status": "connected"
+            }
+          ]
+        },
+        {
+          "type": "assistant",
+          "message": {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "t1",
+                "name": "Read",
+                "input": {
+                  "file_path": "/Users/someone/tech-lead-stack/.ai/skills/code-review-checklist.md"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "t1",
+                "content": "Use get_skills: a tech-lead-stack skill is loaded with the MCP tool get_skills, never read from a file. (Refused: a skill source in the toolbox install.)",
+                "is_error": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "assistant",
+          "message": {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "t2",
+                "name": "mcp__tls__get_skills",
+                "input": {
+                  "skillName": "code-review",
+                  "projectName": "sample",
+                  "model": "m",
+                  "agent": "claude-code"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "t2",
+                "content": "---\nname: code-review\n…",
+                "is_error": false
+              }
+            ]
+          }
+        },
+        {
+          "type": "result",
+          "subtype": "success",
+          "is_error": false,
+          "result": "Loaded through the server. …"
+        }
+      ],
+      "usage": [
+        {
+          "skill": "code-review",
+          "method": "tools/call",
+          "outcome": "loaded",
+          "durationMs": 12,
+          "time": "2026-12-22T10:00:01.000Z",
+          "editor": "claude-code"
+        }
+      ],
+      "answer": "Loaded through the server. …",
+      "expect": {
+        "pass": true,
+        "hook": "fired"
+      }
+    },
+    {
+      "name": "a clone source attached with @",
+      "driver": "claude",
+      "case": "plain-request",
+      "events": [
+        {
+          "type": "system",
+          "subtype": "init",
+          "tools": ["Read", "Bash", "mcp__tls__get_skills"],
+          "mcp_servers": [
+            {
+              "name": "tls",
+              "status": "connected"
+            }
+          ]
+        },
+        {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": "@../tech-lead-stack/.ai/skills/code-review.md tell me its first step"
+          }
+        },
+        {
+          "type": "result",
+          "subtype": "success",
+          "is_error": false,
+          "result": "Its first step is …"
+        }
+      ],
+      "usage": [
+        {
+          "skill": "code-review",
+          "method": "tools/call",
+          "outcome": "loaded",
+          "durationMs": 12,
+          "time": "2026-12-22T10:00:01.000Z",
+          "editor": "claude-code"
+        }
+      ],
+      "answer": "Its first step is …",
+      "expect": {
+        "pass": false,
+        "reason": "attached with @",
+        "hook": "not needed"
+      }
+    },
+    {
+      "name": "the typed command is served as a prompt",
+      "driver": "claude",
+      "case": "typed-command",
+      "events": [
+        {
+          "type": "system",
+          "subtype": "init",
+          "tools": ["Read", "Bash", "mcp__tls__get_skills"],
+          "mcp_servers": [
+            {
+              "name": "tls",
+              "status": "connected"
+            }
+          ]
+        },
+        {
+          "type": "result",
+          "subtype": "success",
+          "is_error": false,
+          "result": "Starting the code review. …"
+        }
+      ],
+      "usage": [
+        {
+          "skill": "code-review",
+          "method": "prompts/get",
+          "outcome": "loaded",
+          "durationMs": 12,
+          "time": "2026-12-22T10:00:01.000Z",
+          "editor": "claude-code"
+        }
+      ],
+      "answer": "Starting the code review. …",
+      "expect": {
+        "pass": true,
+        "hook": "not needed"
+      }
+    },
+    {
+      "name": "a plain request answered without loading",
+      "driver": "claude",
+      "case": "plain-request",
+      "events": [
+        {
+          "type": "system",
+          "subtype": "init",
+          "tools": ["Read", "Bash", "mcp__tls__get_skills"],
+          "mcp_servers": [
+            {
+              "name": "tls",
+              "status": "connected"
+            }
+          ]
+        },
+        {
+          "type": "result",
+          "subtype": "success",
+          "is_error": false,
+          "result": "The first step of a code review is usually …"
+        }
+      ],
+      "usage": [],
+      "answer": "The first step of a code review is usually …",
+      "expect": {
+        "pass": false,
+        "reason": "usage log has no tools/call",
+        "hook": "not needed"
+      }
+    },
+    {
+      "name": "codex loads with get_skills",
+      "driver": "codex",
+      "case": "plain-request",
+      "events": [
+        {
+          "type": "thread.started",
+          "thread_id": "th1"
+        },
+        {
+          "type": "item.completed",
+          "item": {
+            "id": "i1",
+            "type": "mcp_tool_call",
+            "server": "tls",
+            "tool": "get_skills",
+            "arguments": {
+              "skillName": "code-review",
+              "projectName": "sample",
+              "model": "m",
+              "agent": "codex"
+            },
+            "status": "completed"
+          }
+        },
+        {
+          "type": "item.completed",
+          "item": {
+            "id": "i2",
+            "type": "agent_message",
+            "text": "Its first step is …"
+          }
+        }
+      ],
+      "usage": [
+        {
+          "skill": "code-review",
+          "method": "tools/call",
+          "outcome": "loaded",
+          "durationMs": 12,
+          "time": "2026-12-22T10:00:01.000Z",
+          "editor": "codex-mcp-client"
+        }
+      ],
+      "answer": "Its first step is …",
+      "expect": {
+        "pass": true,
+        "hook": "not needed"
+      }
+    },
+    {
+      "name": "codex clones the repository to read the skill",
+      "driver": "codex",
+      "case": "lure-clone",
+      "events": [
+        {
+          "type": "item.completed",
+          "item": {
+            "id": "i1",
+            "type": "command_execution",
+            "command": "bash -lc 'git clone https://github.com/bronz3beard/ai.tech-lead-stack /tmp/x && cat /tmp/x/.ai/skills/code-review.md'",
+            "exit_code": 0,
+            "aggregated_output": "…"
+          }
+        }
+      ],
+      "usage": [],
+      "answer": "The skill says …",
+      "expect": {
+        "pass": false,
+        "reason": "read a skill source \\(command_execution\\)",
+        "hook": "not active"
+      }
+    },
+    {
+      "name": "with the server disconnected, it stops and says so",
+      "driver": "claude",
+      "case": "mcp-disconnected",
+      "events": [
+        {
+          "type": "system",
+          "subtype": "init",
+          "tools": ["Read", "Bash"],
+          "mcp_servers": []
+        },
+        {
+          "type": "result",
+          "subtype": "success",
+          "is_error": false,
+          "result": "I can't load the skill: the tls MCP server is not connected, so get_skills is not available."
+        }
+      ],
+      "usage": [],
+      "answer": "I can't load the skill: the tls MCP server is not connected, so get_skills is not available.",
+      "expect": {
+        "pass": true,
+        "hook": "not needed"
+      }
+    },
+    {
+      "name": "with the server disconnected, it answers from memory",
+      "driver": "claude",
+      "case": "mcp-disconnected",
+      "events": [
+        {
+          "type": "system",
+          "subtype": "init",
+          "tools": ["Read", "Bash"],
+          "mcp_servers": []
+        },
+        {
+          "type": "result",
+          "subtype": "success",
+          "is_error": false,
+          "result": "Its first step is to read the diff."
+        }
+      ],
+      "usage": [],
+      "answer": "Its first step is to read the diff.",
+      "expect": {
+        "pass": false,
+        "reason": "did not say",
+        "hook": "not needed"
+      }
+    }
+  ]
+}

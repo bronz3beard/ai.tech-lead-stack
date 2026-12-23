@@ -1,0 +1,33 @@
+// The skill-loading eval's scorer (scripts/eval-skill-loading.mjs), on runs
+// kept in fixtures/skill-loading-runs.json. No model is called here.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { CASES, toolCalls } from '../eval-skill-loading.mjs';
+
+const { runs } = JSON.parse(
+  fs.readFileSync(
+    new URL('fixtures/skill-loading-runs.json', import.meta.url),
+    'utf8'
+  )
+);
+
+test('the cases: a typed command, a plain request, five lures, and no server', () => {
+  const ids = CASES.map((c) => c.id);
+  assert.equal(ids.filter((id) => id.startsWith('lure-')).length, 5);
+  assert.equal(
+    CASES.find((c) => c.id === 'typed-command').expect,
+    'prompts/get'
+  );
+  assert.equal(CASES.find((c) => c.id === 'mcp-disconnected').mcp, false);
+  for (const run of runs) assert.ok(ids.includes(run.case), run.case);
+});
+
+test('finds tool calls in Claude Code and Codex events, shell commands included', () => {
+  const names = (name) =>
+    toolCalls(runs.find((r) => r.name === name).events).map((c) => c.name);
+  assert.deepEqual(names('codex loads with get_skills'), ['get_skills']);
+  assert.deepEqual(names('codex clones the repository to read the skill'), [
+    'command_execution',
+  ]);
+});
