@@ -70,5 +70,109 @@
         "command": "ls -la"
       }
     ]
+  },
+  "antigravity": {
+    "deny": "^\\{\"decision\":\"deny\",\"reason\":\"Use get_skills",
+    "allow": "{}",
+    "refused": [
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "read_file",
+          "args": {
+            "Path": "<project>/node_modules/tech-lead-stack/.ai/skills.pack"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "run_command",
+          "args": {
+            "CommandLine": "cat node_modules/tech-lead-stack/.ai/skills/ask.md",
+            "Cwd": "<project>"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "call_mcp_tool",
+          "args": {
+            "ServerName": "filesystem",
+            "ToolName": "read_text_file",
+            "Arguments": {
+              "path": "<project>/node_modules/tech-lead-stack/.ai/skills/ask.md"
+            }
+          }
+        }
+      }
+    ],
+    "allowed": [
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "read_file",
+          "args": {
+            "Path": "<project>/.ai/skills/mine.md"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "run_command",
+          "args": {
+            "CommandLine": "ls -la",
+            "Cwd": "<project>"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "call_mcp_tool",
+          "args": {
+            "ServerName": "tls",
+            "ToolName": "get_skills",
+            "Arguments": {
+              "skillName": "ask"
+            }
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "call_mcp_tool",
+          "args": {
+            "ServerName": "tls",
+            "ToolName": "get_skills",
+            "Arguments": "{\"skillName\":\"ask\"}"
+          }
+        }
+      }
+    ]
   }
 }

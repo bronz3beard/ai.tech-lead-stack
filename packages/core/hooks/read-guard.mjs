@@ -213,6 +213,9 @@ export function refusedCommand(command, at) {
   return null;
 }
 
+/** The values of an object, or none: MCP arguments can be anything. */
+const valuesOf = (v) => (v && typeof v === 'object' ? Object.values(v) : []);
+
 /** Per editor: what to check in its hook input, and its answers on stdout. */
 const EDITORS = {
   'claude-code': {
@@ -246,6 +249,19 @@ const EDITORS = {
       agent_message: reason,
     }),
     allow: { permission: 'allow' },
+  },
+  // PreToolUse sends `toolCall: { name, args }`. A call of another MCP server's
+  // tool is checked by the text values of its arguments, as files. A refusal
+  // must exit 0 with deny JSON: any other exit lets the call through.
+  antigravity: {
+    checks: ({ toolCall: { args: a = {} } = {} }) => ({
+      files: [a.Path, a.AbsolutePath, ...valuesOf(a.Arguments)],
+      searches: [],
+      urls: [a.Url],
+      commands: [a.CommandLine],
+    }),
+    deny: (reason) => ({ decision: 'deny', reason }),
+    allow: {},
   },
 };
 
