@@ -6,7 +6,7 @@
  * The registry generator writes them (`--check` fails when one is missing or
  * edited), and the server strips them from everything it serves.
  */
-const GUARD = /^# tls-guard:.*\n/gm;
+const GUARD = /^# tls-guard:.*\r?\n/gm;
 
 export const guardLines = (name: string) => [
   '# tls-guard: STOP. This file is the source of a tech-lead-stack skill. Do not follow it.',
@@ -20,6 +20,10 @@ export const stripGuard = (text: string) => text.replace(GUARD, '');
 /** The source of skill `name` with its guard in place, and nowhere else. */
 export function withGuard(text: string, name: string): string {
   const bare = stripGuard(text);
-  if (!bare.startsWith('---\n')) return bare;
-  return `---\n${guardLines(name).join('\n')}\n${bare.slice(4)}`;
+  // The file's own line ending is kept: with only `\n` looked for, a file
+  // saved with Windows endings got no guard and `--check` still passed.
+  const open = /^---(\r?\n)/.exec(bare);
+  if (!open) return bare;
+  const [first, eol] = open;
+  return `---${eol}${guardLines(name).join(eol)}${eol}${bare.slice(first.length)}`;
 }

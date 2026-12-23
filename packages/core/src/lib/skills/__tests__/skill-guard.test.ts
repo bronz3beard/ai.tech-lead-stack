@@ -35,6 +35,15 @@ describe('the tls-guard lines', () => {
     expect(withGuard(`${source}# tls-guard: extra\n`, 'ask')).toBe(guarded);
   });
 
+  it('are written into a file with Windows line endings too', () => {
+    const windows = source.replace(/\n/g, '\r\n');
+    const guarded = withGuard(windows, 'ask');
+    expect(guarded.split('\r\n')[1]).toMatch(/^# tls-guard: STOP\./);
+    expect(guarded).not.toMatch(/[^\r]\n/);
+    expect(withGuard(guarded, 'ask')).toBe(guarded);
+    expect(stripGuard(guarded)).toBe(windows);
+  });
+
   it('are in every skill source, and in nothing the server serves', async () => {
     const service = new FileSystemService(clone);
     const telemetry = new Telemetry();
