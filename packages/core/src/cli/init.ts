@@ -13,6 +13,7 @@ import { Writable } from 'node:stream';
 import {
   PACKS,
   packsOf,
+  packsToSave,
   readManifest,
   writeManifest,
 } from '../install/copies.mjs';
@@ -470,7 +471,7 @@ export async function runInit({
           surfaces:
             manifest.surfaces ??
             (Object.keys(manifest.files).length === 0 ? [] : null),
-          packs: packsWith(manifest, options.packs),
+          packs: packsToSave(manifest, options.packs),
         });
       else if (lock) {
         failed += 1;

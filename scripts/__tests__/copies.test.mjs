@@ -194,6 +194,10 @@ describe('the install record', () => {
       'hr',
     ]);
     assert.deepEqual(packsOf({ packs: ['hr', 'nope'] }), ['developer', 'hr']);
+    // Not a list: no pack is read from it, and nothing is lost on reading.
+    assert.deepEqual(packsOf({ packs: 'pm' }), ['developer']);
+    fs.writeFileSync(recordFile(), JSON.stringify({ packs: 'pm' }));
+    assert.equal(readManifest(recordFile()).packs, 'pm');
   });
 
   test('reads a missing or corrupt record as empty', () => {

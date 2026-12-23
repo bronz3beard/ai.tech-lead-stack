@@ -33,6 +33,7 @@ import { fileURLToPath } from 'node:url';
 import {
   loadManifest,
   packsOf,
+  packsToSave,
   saveManifest,
 } from '../packages/core/src/install/copies.mjs';
 import { generateCommands } from '../packages/core/src/install/ide-commands.mjs';
@@ -89,7 +90,7 @@ async function installRecorded({ sourceDir, outDir, server, packs: added }) {
     await saveManifest({
       ...result.record,
       version: await packageVersion(),
-      packs,
+      packs: packsToSave(record, added),
     });
     if (result.error) throw new Error(result.error);
     if (result.backupDir) {

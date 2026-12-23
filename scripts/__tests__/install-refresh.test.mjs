@@ -438,6 +438,37 @@ describe('moving an install to the Developer pack plus its chosen packs', () => 
     );
   });
 
+  test('a packs entry that is not a list changes nothing, and says so', async () => {
+    await installedWith('pm');
+    const result = await refresh();
+    assert.deepEqual(
+      fs.readdirSync(commands).sort(),
+      ['ask.md', 'hr-brief.md', 'pm-story-augmenter.md'],
+      'a packs entry that is not a list removed files'
+    );
+    assert.equal(result.status, 'bad-packs');
+    assert.equal((await loadManifest(recordFile)).packs, 'pm');
+    assert.match(logged.join('\n'), /"packs" .* is not a list/);
+  });
+
+  test('a pack name this version does not know stays in the record', async () => {
+    await installedWith(['pm', 'legal']);
+    await refresh();
+    const record = await loadManifest(recordFile);
+    assert.deepEqual(record.packs, ['developer', 'pm', 'legal']);
+    assert.deepEqual(record.surfaces[0].packs, ['developer', 'pm']);
+  });
+
+  test('an empty packs list is an install from before packs: it gets the note', async () => {
+    await installedWith([]);
+    await refresh();
+    assert.ok(
+      fs.existsSync(path.join(path.dirname(recordFile), 'upgrade-note.json')),
+      'files were removed with no note'
+    );
+    assert.deepEqual((await loadManifest(recordFile)).packs, ['developer']);
+  });
+
   test('a command the user edited is kept and named', async () => {
     await installedWith(null);
     fs.appendFileSync(command('pm-story-augmenter'), '\nmy own note\n');

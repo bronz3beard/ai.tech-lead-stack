@@ -36,7 +36,20 @@ export const PACKS = ['developer', 'design', 'pm', 'hr'];
  * not know, count for nothing more.
  */
 export const packsOf = (record) =>
-  PACKS.filter((p) => p === 'developer' || (record?.packs ?? []).includes(p));
+  PACKS.filter((p) => p === 'developer' || namedPacks(record).includes(p));
+
+function namedPacks(record) {
+  return Array.isArray(record?.packs) ? record.packs : [];
+}
+
+/**
+ * The `packs` to save in a record: Developer, the names it already has, and
+ * `added`. A name this version does not know is kept as it is (a later
+ * version may have written it); only rendering filters, through `packsOf`.
+ */
+export const packsToSave = (record, added = []) => [
+  ...new Set(['developer', ...namedPacks(record), ...added]),
+];
 
 export const hashOf = (content) =>
   crypto.createHash('sha256').update(content).digest('hex');
@@ -45,7 +58,9 @@ export const hashOf = (content) =>
  * The record with every key present. `source` and `surfaces` stay null for a
  * record written before they existed (init <= 2.1.0): the refresh tells that
  * legacy shape apart from "nothing selected" (an empty array). `packs` is null
- * for a record written before packs existed; read it through `packsOf`.
+ * for a record written before packs existed; read it through `packsOf`. It
+ * is kept as found: a value that is not a list means a damaged record, which
+ * the refresh leaves alone.
  */
 export function parseManifest(text) {
   try {
@@ -56,7 +71,7 @@ export function parseManifest(text) {
       source: parsed.source ?? null,
       surfaces: Array.isArray(parsed.surfaces) ? parsed.surfaces : null,
       lastRefresh: parsed.lastRefresh ?? null,
-      packs: Array.isArray(parsed.packs) ? parsed.packs : null,
+      packs: parsed.packs ?? null,
     };
   } catch {
     return {

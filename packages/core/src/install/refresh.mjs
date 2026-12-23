@@ -25,6 +25,7 @@ import {
   loadManifest,
   MANIFEST_FILE,
   packsOf,
+  packsToSave,
   saveManifest,
   sourceOf,
   upgradeNoteFile,
@@ -119,6 +120,9 @@ async function removeOldCursorLinks({ root, home }) {
 
 /** Which guard stops a refresh for `record`, or null when it may run. */
 async function blockedBy({ record, root, version }) {
+  // Not a list: the record is damaged, and guessing "no packs" would remove
+  // files. Nothing is touched until `init` writes it again.
+  if (record.packs !== null && !Array.isArray(record.packs)) return 'bad-packs';
   if (!record.surfaces) {
     // A record from init <= 2.1.0 (npm only) is adopted under the lock.
     const legacy = Object.keys(record.files).length > 0;
@@ -168,6 +172,10 @@ export async function refreshInstalledSurfaces({
       root,
       version,
     });
+    if (blocked === 'bad-packs')
+      say(
+        '[tls] "packs" in the install record is not a list, so editor files were left as they are; run `tech-lead-stack init` once to repair it'
+      );
     if (blocked) return { status: blocked };
 
     lock = await tryAcquireLock(lockFile);
@@ -202,7 +210,8 @@ export async function refreshInstalledSurfaces({
     // it names none), never for what the surface itself recorded. A record
     // from before packs existed therefore loses its unedited design, PM and
     // recruiting files here; `init --design`, `--pm` or `--hr` adds them back.
-    const upgrading = record.packs === null;
+    // No pack named (or no `packs` at all): an install from before packs.
+    const upgrading = !Array.isArray(record.packs) || record.packs.length === 0;
     const packs = packsOf(record);
     const project = await projectSurface({ record });
     const surfaces = record.surfaces.filter((s) => s.id !== PROJECT);
@@ -217,7 +226,7 @@ export async function refreshInstalledSurfaces({
       surfaces.push({ id: 'cursor-skills' });
     record = {
       ...record,
-      packs,
+      packs: packsToSave(record),
       surfaces: surfaces.map((s) => forPacks(s, packs)),
     };
 
