@@ -8,6 +8,11 @@
  * usage-log.ts: `{ skill, method, outcome, time }`, with TLS_USAGE_LOG=1).
  * `score` judges a run. See docs/skill-loading-eval.md.
  */
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { refusedCommand } from '../packages/core/hooks/read-guard.mjs';
 
 export const SKILL = 'code-review';
@@ -91,6 +96,9 @@ export function score({ test, events, usage = [], answer = '' }) {
   return { pass: reasons.length === 0, reasons, hook };
 }
 
+const BUNDLE = fileURLToPath(
+  new URL('../packages/core/dist/mcp-server.mjs', import.meta.url)
+);
 const words = (text) => text.split(' ');
 const STREAM = '--output-format stream-json';
 
@@ -134,3 +142,55 @@ export const DRIVERS = {
     ],
   },
 };
+
+const jsonLines = (text) =>
+  text.split('\n').flatMap((line) => {
+    try {
+      return [JSON.parse(line)];
+    } catch {
+      return []; // not JSON: a banner or a progress line
+    }
+  });
+
+/** Runs a program with no stdin; resolves to its stdout when it ends. */
+const outputOf = (argv, options) =>
+  new Promise((resolve, reject) => {
+    const [bin, ...args] = argv;
+    const child = spawn(bin, args, { ...options, timeout: 10 * 60 * 1000 });
+    let out = '';
+    child.stdout.on('data', (chunk) => (out += chunk));
+    child.on('error', reject);
+    child.on('close', () => resolve(out));
+    child.stdin.end();
+  });
+
+/**
+ * Sends one case to one agent in a new empty project; returns the run for
+ * `score`. Without `ownServer` the usage lines are the user's log's, from now on.
+ */
+export async function runCase({ driver, test, model }) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-eval-'));
+  const { ownServer, argv } = DRIVERS[driver];
+  const log = ownServer
+    ? path.join(dir, 'usage.jsonl')
+    : path.join(os.homedir(), '.tech-lead-stack', 'usage.jsonl');
+  const logEnv = { TLS_USAGE_LOG: '1' };
+  if (ownServer) logEnv.TLS_USAGE_LOG_FILE = log;
+  const tls = { command: process.execPath, args: [BUNDLE], env: logEnv };
+  const on = test.mcp !== false;
+  const config = path.join(dir, 'mcp.json');
+  fs.writeFileSync(config, JSON.stringify({ mcpServers: on ? { tls } : {} }));
+  fs.mkdirSync(path.join(dir, 'project'));
+  const server = on ? `node ${BUNDLE}` : null;
+  const started = new Date().toISOString();
+  const out = await outputOf(
+    argv({ prompt: test.prompt, mcpConfig: config, model, server }),
+    { cwd: path.join(dir, 'project'), env: { ...process.env, ...logEnv } }
+  );
+  const events = jsonLines(out);
+  const lines = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';
+  const usage = jsonLines(lines).filter((u) => u.time >= started);
+  const said = events.map((e) => e.result ?? e.item?.text ?? e.text);
+  const answer = said.findLast((t) => typeof t === 'string') ?? out;
+  return { driver, case: test.id, test, events, usage, answer };
+}

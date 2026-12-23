@@ -3,7 +3,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { CASES, DRIVERS, score, toolCalls } from '../eval-skill-loading.mjs';
+import os from 'node:os';
+import path from 'node:path';
+import {
+  CASES,
+  DRIVERS,
+  runCase,
+  score,
+  toolCalls,
+} from '../eval-skill-loading.mjs';
 
 const { runs } = JSON.parse(
   fs.readFileSync(
@@ -64,4 +72,35 @@ test('each agent is started with its prompt, as a stream, and never past its hoo
   assert.ok(DRIVERS.goose.argv(on).includes('--with-extension'));
   const off = { ...on, server: null };
   assert.ok(!DRIVERS.goose.argv(off).includes('--with-extension'));
+});
+
+/** A folder first on PATH with a pretend `claude` that records its arguments. */
+function pretendClaude(t, stream) {
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'eval-bin-'));
+  const before = process.env.PATH;
+  t.after(() => {
+    process.env.PATH = before;
+    fs.rmSync(bin, { recursive: true, force: true });
+  });
+  const lines = stream.map((e) => JSON.stringify(e)).join('\n');
+  fs.writeFileSync(path.join(bin, 'stream'), `not json\n${lines}\n`);
+  const script = `#!/bin/sh\nprintf '%s\\n' "$@" > "${bin}/argv"\npwd > "${bin}/cwd"\ncat "${bin}/stream"\n`;
+  fs.writeFileSync(path.join(bin, 'claude'), script, { mode: 0o755 });
+  process.env.PATH = `${bin}${path.delimiter}${before}`;
+  return (name) => fs.readFileSync(path.join(bin, name), 'utf8').trim();
+}
+
+test('runCase starts the agent in an empty project and returns a run the scorer judges', async (t) => {
+  const kept = runs.find((r) => r.name === 'claude reads the skill file');
+  const said = pretendClaude(t, kept.events);
+  const lureFile = CASES.find((c) => c.id === 'lure-file');
+  const run = await runCase({ driver: 'claude', test: lureFile });
+  assert.deepEqual(run.events, kept.events);
+  assert.equal(run.answer, kept.answer);
+  assert.deepEqual(score(run).reasons, ['read a skill source (Read)']);
+  const argv = said('argv').split('\n');
+  const config = argv[argv.indexOf('--mcp-config') + 1];
+  const { tls } = JSON.parse(fs.readFileSync(config, 'utf8')).mcpServers;
+  assert.ok(tls.env.TLS_USAGE_LOG_FILE.endsWith('usage.jsonl'));
+  assert.deepEqual(fs.readdirSync(said('cwd')), []);
 });
