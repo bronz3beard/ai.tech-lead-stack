@@ -9,9 +9,10 @@ drafts in `.dev-team/inbox.md`; nothing else is stored.
 
 ![The retro flow: digest, passes, assemble, then your gate](images/retro-flow.svg)
 
-_Source: `.ai/skills/retro.md`, `scripts/retro-digest.mjs`,
-`packages/core/scripts/retro-validate.ts`,
-`packages/core/scripts/retro-gate.ts`._
+_Source: `.ai/skills/retro.md`,
+[`scripts/retro-digest.mjs`](../scripts/retro-digest.mjs),
+[`packages/core/scripts/retro-validate.ts`](../packages/core/scripts/retro-validate.ts),
+[`packages/core/scripts/retro-gate.ts`](../packages/core/scripts/retro-gate.ts)._
 
 ## Starting it
 
@@ -27,10 +28,11 @@ is no planned-vs-actual data, and plan quality has no signal.
 
 ## The digest and the two modes
 
-`scripts/retro-digest.mjs` reads the run and prints a deterministic JSON digest.
-It is plain Node: no model and no network (a test walks its imports and runs it
-under a network tripwire). Its rules also turn known patterns, such as a review
-that needed more than two rounds, into candidates without a model.
+[`scripts/retro-digest.mjs`](../scripts/retro-digest.mjs) reads the run and
+prints a deterministic JSON digest. It is plain Node: no model and no network (a
+test walks its imports and runs it under a network tripwire). Its rules also
+turn known patterns, such as a review that needed more than two rounds, into
+candidates without a model.
 
 The model class picks the mode, and the digest prints it on stderr:
 

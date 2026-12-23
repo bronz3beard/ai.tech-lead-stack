@@ -78,11 +78,13 @@ flowchart LR
 ```
 
 `run-harness.ts` runs the left side for `run`;
-`packages/core/scripts/eval-harness.ts` is the CLI. The library is
-`packages/core/src/lib/eval-harness/`. The stack table and walk live in the
-shared `packages/core/src/lib/stack/`, which the MCP `discover_stack` tool and
-`reflexion-loop` also use. The inventory and `graph.json` carry the stack and
-are at schema version 2.
+[`packages/core/scripts/eval-harness.ts`](../packages/core/scripts/eval-harness.ts)
+is the CLI. The library is
+[`packages/core/src/lib/eval-harness/`](../packages/core/src/lib/eval-harness).
+The stack table and walk live in the shared
+[`packages/core/src/lib/stack/`](../packages/core/src/lib/stack), which the MCP
+`discover_stack` tool and `reflexion-loop` also use. The inventory and
+`graph.json` carry the stack and are at schema version 2.
 
 ## Touchpoints
 
@@ -344,9 +346,10 @@ By locality: 89 dynamic, 4 cloud, 2 local. 20 have provider `unknown`.
 
 All gaps by rung: `LR7-context-budget` 84, `CL-EVAL` 72, `CL-TYPE` 36, `CL-GATE`
 24, `CL-JUDGE` 9, `LR7-retry` 9. The two local touchpoints (the embedding
-`fetch` in `codebase.ts` and in `packages/core/scripts/build-index.ts`) meet
-`LR7-schema-tools` and miss `CL-TYPE` and `LR7-context-budget`; `build-index.ts`
-also misses `CL-GATE`.
+`fetch` in `codebase.ts` and in
+[`packages/core/scripts/build-index.ts`](../packages/core/scripts/build-index.ts))
+meet `LR7-schema-tools` and miss `CL-TYPE` and `LR7-context-budget`;
+`build-index.ts` also misses `CL-GATE`.
 
 **Checks.** All five P15 checks are `not computed`: the judge's model id is not
 pinned in code (`aristotle-audit.ts`, `aristotle-eval.ts` twice,
@@ -378,9 +381,10 @@ names outside the fixed forms, per-file AI authorship, and P16–P18.
 - _Plan sizing has no checker_: **confirmed for plans, not for results**. The
   rule has moved (`planning-expert.md` now says at most 24 changed files per PR
   batch, 45 for wide-but-shallow work). No check runs on a plan before work
-  starts; the retro adapter `scripts/retro/adapters/plan.mjs` flags an overrun
-  only afterwards. A plan file is not an AI touchpoint, so this stays outside
-  eval-harness.
+  starts; the retro adapter
+  [`scripts/retro/adapters/plan.mjs`](../scripts/retro/adapters/plan.mjs) flags
+  an overrun only afterwards. A plan file is not an AI touchpoint, so this stays
+  outside eval-harness.
 - _Phase 0 is observable from `AnalyticsEvent` ordering_: **discarded**. Skill
   loads and some MCP tool calls are recorded, but not the agent host's file
   writes, so "`get_skills` before any write" cannot be ordered from it.

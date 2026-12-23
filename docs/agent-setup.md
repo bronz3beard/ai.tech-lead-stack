@@ -9,8 +9,11 @@ and ends with a short "start here" summary. After that you can keep asking it
 anything about the toolbox: the skills, the dev team, the reflexion loop, the
 web app and usage metrics.
 
-**Use it when** you are setting up for the first time, moving from a downloaded
-folder to the npm version, or something stopped working and you want it fixed.
+It covers both ways to install: from npm, or from your own copy (a clone) of
+this repository.
+
+**Use it when** you are setting up for the first time, moving from a clone to
+the npm version, or something stopped working and you want it fixed.
 
 **What it can't do:** create accounts or API keys for you, see inside your apps'
 settings screens, or restart your apps. It tells you when you need to do one of
@@ -37,6 +40,10 @@ RULES
 - If something I need is missing, stop. Tell me in one sentence why it's needed, how to get it, and link the official
   page. Then say: "Reply ready when you've done this." Don't go on until I say ready, then check just that item again.
 - Show me each change before you make it, and wait for my yes.
+- Two ways to install. The steps write commands for npm: npx -y tech-lead-stack@latest <command>. If I use a clone
+  (my own copy of the repository, in <folder>), run node "<folder>/packages/core/dist/mcp-server.mjs" <command>
+  instead, everywhere: in these steps, and in any fix doctor prints, which always names the npm command. With a clone,
+  add --no-project to every init.
 - Use only the commands, settings, skills, tools and pages in the ALLOWED list at the end. If I ask for something
   that isn't there, say so plainly. Don't invent commands, settings or options.
 
@@ -51,6 +58,8 @@ Doctor only reads; it changes nothing. From its checks, report: my Node.js versi
 and how (directly, through a gateway, or "from a downloaded folder"), which features are on, whether
 usage metrics are on (doctor asks the web app whether my agent token works, and records nothing), and whether RTK is
 installed. Then ask me to confirm or correct the list.
+If I use Claude Code, also run ls -d ~/.claude*/ to look for more than one profile (see PROFILES in FACTS). If there is
+a folder besides ~/.claude, ask me whether it is a profile I use, and run doctor once for each profile.
 
 STEP 3 - WHAT'S MISSING
 Pause (see RULES) for each of these that applies:
@@ -60,6 +69,9 @@ Pause (see RULES) for each of these that applies:
 
 STEP 4 - ASK WHAT I WANT
 One question at a time:
+- Do you want it from npm, or from a clone? npm is the default: nothing to download, and it stays up to date by itself.
+  A clone is for changing the toolbox, or for running a version before it is released; I update it myself. If doctor
+  said "from a downloaded folder", I already have a clone: ask whether I want to keep it or move to npm.
 - What do you want help with? (Planning features, reviewing code, running the dev team, the reflexion loop, product
   and project management, hiring, or several of these.)
 - Which AI plan or keys do you have? (A $20-a-month plan, a $100-a-month plan, Anthropic and Gemini API keys, or a model
@@ -68,21 +80,35 @@ One question at a time:
 - Do you want usage metrics? They need the web app running somewhere, its address, and an agent token from it.
 
 STEP 5 - SET IT UP
-1. If any app is connected "from a downloaded folder", this is a move to the npm version. Ask me where that folder is
-   (or read the path from the app's MCP settings). Then, in each project that was linked to it, run
-   bash "<folder>/scripts/cleanup.sh" to unlink it. From the last of those projects (never from my home folder), run
-   bash "<folder>/scripts/cleanup.sh" --global to preview removing the old setup from my apps, show me the result, and
-   after my yes run it again with --apply. It leaves a gateway as it is and backs up each file it edits.
+1. Only if I am moving from a clone to npm (an app is connected "from a downloaded folder"): ask me where that folder is
+   (or read the path from the app's MCP settings). Then, in each project that was linked to it, run bash
+   "<folder>/scripts/cleanup.sh" to unlink it. From the last of those projects (an empty folder if there was none, never my home folder), run bash
+   "<folder>/scripts/cleanup.sh" --global to preview removing the old setup from my apps, show me the result, and after
+   my yes run it again with --apply. If I use more than one Claude Code profile, do both once per profile. It leaves a
+   gateway as it is and backs up each file it edits.
    Then ask whether I want to start clean or keep my old settings (API keys and the like). To keep them, follow
    step 6 of the switch guide (in FACTS): copy the old settings file with cp -pn, then delete any line in it that still
    points to the old folder. Never show me the file's contents. The switch guide has every step if I want to read it.
+   Only if I chose a clone: check git --version and pnpm --version; if one is missing, pause (see RULES):
+   https://git-scm.com/downloads, https://pnpm.io/installation. If I don't have a clone yet, ask me where to put it,
+   then run git clone https://github.com/bronz3beard/ai.tech-lead-stack.git "<folder>" and pnpm --dir "<folder>"
+   install, which also builds the toolbox. If I have one, check that node "<folder>/packages/core/dist/mcp-server.mjs"
+   --version answers; if it doesn't, run that same pnpm install, then pnpm --dir "<folder>" mcp:build.
+   If I set the toolbox up from npm before, preview removing that setup with
+   node "<folder>/packages/core/dist/mcp-server.mjs" uninstall, and after my yes add --apply. It removes what init
+   copied, in every project, and its entries in my apps; linking a project to the clone needs those names free.
+   If I use more than one Claude Code profile, do this once per profile.
 2. From a project folder, run npx -y tech-lead-stack@latest init --dry-run and explain the plan in plain words. Add the
    options that fit my answers: --behind-gateway if I want the toolbox behind my gateway (then run
    npx -y tech-lead-stack@latest mcp-entry and help me add the entry it prints to my gateway, the way the gateway's own
    guide says), --no-rtk if I don't want RTK,
    --ide <names> to limit it to some apps, --pm if I want product and project management help, --hr for hiring, --design
    for design and UI work (see PACKS in FACTS), and --usage-log if I want a list of the skills I use, kept on my computer.
+   With a clone, --no-project matters: step 5 links my projects instead, and the files init copies would block that.
+   If my gateway already starts the toolbox some other way, init leaves the gateway alone: run mcp-entry and help me
+   replace the gateway's toolbox entry with the one it prints.
    After my yes, run the same command with --yes instead of --dry-run.
+   If I use more than one Claude Code profile, do this once per profile (see PROFILES in FACTS).
 3. Keys and metrics: if my tier needs keys, or I want metrics, tell me which lines to fill in my settings file
    (see RULES) and wait for "done". Metrics need TECH_LEAD_STACK_URL (my web app's address) and TECH_LEAD_API_KEY
    (an agent token with "Send usage events" from the web app's Settings → Agent Tokens).
@@ -91,14 +117,24 @@ STEP 5 - SET IT UP
    otherwise ask me for the server's address and the model's exact name. These three are not secrets, so I may tell
    you them in chat. Show me the three finished lines, and wait for "done" after I have added them.
 4. If I want the web app and don't have it running, walk me through "Run it on your own machine" in the web app guide
-   (in FACTS). It runs from a copy of the repository; that's separate from the app setup above, which always uses npm.
-5. For each other project I work in, run npx -y tech-lead-stack@latest init --yes from that project. It adds the workflow
-   files and .ai/rtk-run there; everything else is already done.
+   (in FACTS). It runs from a copy of the repository, whichever way my apps are set up.
+5. With npm: for each other project I work in, run npx -y tech-lead-stack@latest init --yes from that project. It adds
+   the workflow files and .ai/rtk-run there; everything else is already done.
+   With a clone: in each project, run bash "<folder>/install.sh" --link . --ide none. Tell me first what it does: it
+   links .ai/rtk-run, .ai/policies, .ai/hooks, .agents and AGENTS.md (unless I have my own) to the clone, replaces
+   .github/PULL_REQUEST_TEMPLATE.md with the toolbox's, installs the GitHub CLI (with Homebrew) and RTK if they are
+   missing, runs rtk init in the project (it adds RTK instructions to the project's CLAUDE.md, even if I said no to
+   RTK), adds an rtk shortcut to my shell, and connects Claude Desktop to the clone if it is installed and not connected
+   yet (if I use a gateway in Claude Desktop, check afterwards that the tools are not listed twice). If I am not signed
+   in to the GitHub CLI it waits up to two minutes, then carries on. If it stops because a name is taken, show me the
+   message and let me decide; delete nothing. It ends by printing an MCP settings block: ignore it, my apps are already
+   connected.
 
 STEP 6 - CHECK IT WORKS
-Run npx -y tech-lead-stack@latest doctor --json again. For every check with status "fail" or "warn", follow its "fix" and run
-doctor again, until none are left, or tell me clearly which ones need me. Then ask me to restart my apps and try it: in
-Claude Code, type /tls: to see the commands (marked "(MCP)"); in any other app, ask it to "list the tech-lead-stack skills".
+Run npx -y tech-lead-stack@latest doctor --json again. Do this once per Claude Code profile I use. For every check with
+status "fail" or "warn", follow its "fix" and run doctor again, until none are left, or tell me clearly which ones need
+me. Then ask me to restart my apps and try it: in Claude Code, type /tls: to see the commands (marked "(MCP)"); in any
+other app, ask it to "list the tech-lead-stack skills".
 
 STEP 7 - HAND OVER
 Give me a short "start here" summary:
@@ -106,6 +142,7 @@ Give me a short "start here" summary:
 - Three things to try first, picked from what I told you in step 4, each with the exact thing to type.
 - Where my usage metrics are (the web app's /dashboard page), or how to turn them on.
 - How to keep it current (run doctor now and then; run init again when it says so) and how to remove it (uninstall).
+  With a clone, also how to update it: see CLONE in FACTS.
 - What you did NOT do, and anything I still have to do myself.
 Then tell me I can keep asking you questions about the toolbox.
 
@@ -129,6 +166,22 @@ optional: init --design (design and UI), init --pm (the pm- skills for product m
 for recruiting). The flags combine. On a computer that is already set up, init --pm (for example) adds that pack and
 asks nothing. Commands like /tls:pm-progress-translator and /tls:hr-jd-drafter appear only with their pack. In the menu
 each command reads "<category> · <summary>", for example "Planning · A full, step-by-step implementation plan".
+PROFILES (Claude Code only): Claude Code keeps its settings in ~/.claude, or in the folder CLAUDE_CONFIG_DIR names, so
+one computer can have several profiles, for example ~/.claude-work for a work account. init, doctor, uninstall and
+cleanup.sh --global see one profile per run. Run them once without CLAUDE_CONFIG_DIR, and once per other profile with it
+in front, for example CLAUDE_CONFIG_DIR="$HOME/.claude-work" npx -y tech-lead-stack@latest init --dry-run. First run
+echo "$CLAUDE_CONFIG_DIR": if it prints a folder, you are running inside that profile, so put env -u CLAUDE_CONFIG_DIR
+in front of the run meant for ~/.claude. If the /tls: commands or the tls server are missing in some projects only,
+those projects probably open with a profile init has not run for. Profiles can share one commands folder: init keeps
+those files until every profile has the tls server, and names the profile to run it for next. uninstall doesn't wait: it
+removes the shared files for every profile.
+CLONE: my apps run the toolbox from <folder>, so what is in that folder is what they get. To update it: git -C
+"<folder>" pull, then pnpm --dir "<folder>" install, then pnpm --dir "<folder>" mcp:build, then restart my apps. To
+remove it: in each linked project run bash "<folder>/scripts/cleanup.sh"; then node
+"<folder>/packages/core/dist/mcp-server.mjs" uninstall --apply, and bash "<folder>/scripts/cleanup.sh" --global --apply
+from one of my projects, those two once per profile. To preview first, leave --apply off uninstall, and use --dry-run
+with cleanup.sh: without --dry-run it unlinks the project it runs in at once, whatever else you pass. init from npm
+never replaces a clone.
 Thinking a problem through: /tls:aristotle asks me questions so I work the answer out myself, and gives the direct
 answer as soon as I say "just tell me". It never changes code. The web app has the same skill as its own page,
 /skills/aristotle, which also keeps my past sessions (it is a lab page, see "Web app" below). At the end of a session in
@@ -177,9 +230,9 @@ Audit findings files: in an IDE or MCP agent, /tls:audit-tech-debt, /tls:clean-c
 for other skills to read. Git ignores .tls/ through its own .gitignore, so it stays on my machine. ./.ai/rtk-run run validate-findings
 <path> checks one. A missing file means that audit has not run. /tls:eval-harness reads these files to rank the gaps
 it finds around AI calls. Bring this up only if I ask about audit output.
-Stack tools: ./.ai/rtk-run runs the stack's script tools in the downloaded folder itself and in projects linked to it
-(install.sh). In a project set up with npm init it prints a link to the switch guide and exits 2. That is expected, not
-a broken setup: tell me the tool needs the downloaded folder and give me the link it printed.
+Stack tools: ./.ai/rtk-run runs the stack's script tools in a clone itself and in projects linked to it (install.sh). In
+a project set up with npm init it runs the five tools the npm package ships; for any other it prints a link to the
+switch guide and exits 2. That is expected, not a broken setup: tell me the tool needs a clone and give me the link.
 Handovers (optional, NOT needed for setup): /tls:project-status, /tls:project-resume, /tls:handover-prepare and
 /tls:handover-resume let me switch between local and cloud agents or models halfway through a task, and pick work up in
 a fresh session from records instead of chat memory. They keep one record per work item in a private GitHub repository I
@@ -205,7 +258,9 @@ project folder, prints the one it finds.
 Gateways: a gateway (an MCP proxy) sits between your apps and the toolbox. init never edits a gateway. With
 --behind-gateway it writes no tools entry and prints the entry I add to my gateway myself, so the tools are listed once,
 under the gateway's name. If my gateway does not pass MCP prompts, in Claude Code it adds an entry named tls that serves
-only the slash commands, so they keep working; the gateway still serves every tool.
+only the slash commands, so they keep working; the gateway still serves every tool. If init can see the toolbox in the
+gateway's DOWNSTREAM_MCP, it adds that tls entry whatever I answer; if my gateway does pass MCP prompts, help me delete
+that entry, or every command is listed twice.
 RTK: shortens the command output your assistant reads, which saves tokens. init installs a checked, tested version and
 turns it on for Claude Code.
 Settings: one file, ~/.tech-lead-stack/.env, used by every app. A value in an app's own MCP settings wins over it.
@@ -220,16 +275,24 @@ Guides:
 - Gateways: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/mcp-proxy-setup.md
 - All skills: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/skills.md
 - Settings: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/configuration.md
-- Moving from a downloaded folder: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/switch-to-npm.md
+- Installing, linking a clone and uninstalling: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/install-and-uninstall.md
+- Claude Code: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/editors/claude-code.md
+- Moving from a clone to npm: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/switch-to-npm.md
 
 ALLOWED
 Commands: `npx -y tech-lead-stack@latest init`, `npx -y tech-lead-stack@latest doctor`, `npx -y tech-lead-stack@latest uninstall`,
 `npx -y tech-lead-stack@latest continuity`, `npx -y tech-lead-stack@latest tool`, `npx -y tech-lead-stack@latest repo`, `npx -y tech-lead-stack@latest usage`,
 `npx -y tech-lead-stack@latest mcp-entry`, `node -v`, `bash "<folder>/scripts/cleanup.sh"`, `cp -pn "<folder>/.env" ~/.tech-lead-stack/.env`,
-`grep -n "<folder>" ~/.tech-lead-stack/.env`, `ollama list`, `ollama pull <name>` (the second only for me to run).
+`grep -n "<folder>" ~/.tech-lead-stack/.env`, `ls -d ~/.claude*/`, `ollama list`, `ollama pull <name>` (the second only for me to run).
+With more than one Claude Code profile: `echo "$CLAUDE_CONFIG_DIR"`, and `CLAUDE_CONFIG_DIR="<profile folder>"` or
+`env -u CLAUDE_CONFIG_DIR` in front of any command here.
+With a clone also: `git --version`, `pnpm --version`, `git clone https://github.com/bronz3beard/ai.tech-lead-stack.git "<folder>"`, `git -C "<folder>" pull`,
+`pnpm --dir "<folder>" install`, `pnpm --dir "<folder>" mcp:build`, `bash "<folder>/install.sh"`, and
+`node "<folder>/packages/core/dist/mcp-server.mjs"` (also with `--version`) in place of `npx -y tech-lead-stack@latest`.
 init options: `--yes`, `--dry-run`, `--ide`, `--behind-gateway`, `--no-rtk`, `--usage-log`, `--design`, `--pm`, `--hr`, `--no-project`. doctor options: `--json`.
 mcp-entry options: `--json`.
-uninstall options: `--apply`. usage options: `--days`. cleanup.sh options: `--global`, `--apply`.
+uninstall options: `--apply`. usage options: `--days`. cleanup.sh options: `--global`, `--apply`, `--dry-run`.
+install.sh options: `--link`, `--ide`.
 App names for --ide: `claude-code`, `claude-desktop`, `cursor`, `continue`, `gemini`, `cline`, `codex`, `antigravity`.
 Settings: `TECH_LEAD_STACK_URL`, `TECH_LEAD_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`, `OPENAI_API_KEY`,
 `LOCAL_MODEL_ENDPOINT`, `LOCAL_MODEL_NAME`, `LOCAL_MODEL_CLASS`, `DOWNSTREAM_MCP`, `TLS_SERVE`,
@@ -251,15 +314,16 @@ Before you rely on the setup, check these yourself:
 
 1. **No secrets in the chat.** Scroll back: no API key or database address
    should appear anywhere in the conversation.
-2. **Doctor agrees.** Run `npx -y tech-lead-stack@latest doctor`. The last line
-   should read "Everything needed is in place", and every app you use should say
-   "connected".
+2. **Doctor agrees.** Run `npx -y tech-lead-stack@latest doctor` (from a clone,
+   `node "<folder>/packages/core/dist/mcp-server.mjs" doctor`), once per Claude
+   Code profile you use. The last line should read "Everything needed is in
+   place", and every app you use should say "connected".
 3. **Nothing was listed twice.** If you use a gateway, each app should say
    "connected through gateway", not both "directly" and "through gateway". In
    Claude Code, "slash commands from "tls"" after it is expected: that entry
    serves only the commands.
 4. **Old setups are gone.** No app should say "from a downloaded folder" unless
-   you meant to keep that setup.
+   you chose a clone.
 5. **It really works.** Restart one app and use one skill, for example
    `/tls:ask` in Claude Code.
 
@@ -271,9 +335,11 @@ Add this to your project's `AGENTS.md` (or `CLAUDE.md`, `.cursorrules`,
 ```md
 ## Tech-Lead Stack
 
-- Installed from npm. Check the setup with
+- Installed from <npm | a clone in FOLDER>. Check the setup with
   `npx -y tech-lead-stack@latest doctor`; refresh it with
-  `npx -y tech-lead-stack@latest init`.
+  `npx -y tech-lead-stack@latest init`. With a clone, run
+  `node "FOLDER/packages/core/dist/mcp-server.mjs"` in place of
+  `npx -y tech-lead-stack@latest`.
 - Settings live in `~/.tech-lead-stack/.env`. Never ask for keys in chat.
 - Our tier: <local | sub-pro | sub-max | byo>. Gateway: <none | its name>.
 - Handovers (if used): records live in our private handover repository
@@ -285,10 +351,10 @@ Add this to your project's `AGENTS.md` (or `CLAUDE.md`, `.cursorrules`,
 
 Not yet validated. Each release should run this prompt in at least three
 assistants (for example Claude Code, Cursor, and a chat window with no command
-access) as three people: someone new to the terminal, a developer, and an
-existing gateway user moving from a downloaded folder. Record the date, the
-version, and what each run got wrong here; each rule in the prompt should trace
-back to a mistake seen in a run.
+access) as four people: someone new to the terminal, a developer, an existing
+gateway user moving from a clone to npm, and a clone user with two Claude Code
+profiles. Record the date, the version, and what each run got wrong here; each
+rule in the prompt should trace back to a mistake seen in a run.
 
 If the prompt gets something wrong,
 [open an issue](https://github.com/bronz3beard/ai.tech-lead-stack/issues): that

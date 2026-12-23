@@ -108,7 +108,7 @@ tools entry and never edits the gateway; if your gateway does not pass MCP
 prompts, it adds a `tls` entry that serves only the slash commands
 (`TLS_SERVE=prompts`). The tools appear under the gateway's name, such as
 `mcp__my-gate__list_skills`. See
-[Running the stack behind an upstream MCP proxy](https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/mcp-proxy-setup.md#without-a-clone-start-the-stack-with-npx).
+[Use the toolbox behind a gateway](https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/mcp-proxy-setup.md#without-a-clone-start-the-stack-with-npx).
 
 ## Check your setup
 

@@ -47,8 +47,8 @@ cd ~/tech-lead-stack
 
 ## Step 2: Run the Installer
 
-Run the `install.sh` script to set up dependencies and link the stack to your
-current working directory.
+Run the [`install.sh`](../../install.sh) script to set up dependencies and link
+the stack to your current working directory.
 
 ```bash
 ./install.sh --link .

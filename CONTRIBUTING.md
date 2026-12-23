@@ -89,6 +89,17 @@ npm run format:check && npm run lint
   the docs. Every skill the menu shows (public, or named by a launcher) needs a
   summary; `npm run generate:registry` refuses one without.
 
+## Docs
+
+- When a doc names a file of this repository, link it the first time each `##`
+  section names it: write the path as code, inside a relative link, as in
+  [`docs/ci.md`](docs/ci.md). After that, plain code is fine. CI checks this and
+  that every relative link leads to a file
+  ([`scripts/__tests__/docs-links.test.mjs`](scripts/__tests__/docs-links.test.mjs)).
+- Update the docs, the diagrams and the [AI setup prompt](docs/agent-setup.md)
+  in the same pull request as the code they describe. The prompt covers both
+  installs, npm and clone.
+
 ## Releases
 
 Maintainers publish releases by pushing a version tag. The steps are in

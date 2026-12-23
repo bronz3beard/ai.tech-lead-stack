@@ -43,16 +43,17 @@ feature, so this change adds no endpoint, schema migration or UI.
 
 ### Phase 1: Contextual Exploration
 
-- `install.sh` links each project's `.ai` to this toolbox's shared `.ai`, so
-  per-project state can never live under `.ai`: it would leak between projects.
-  Skill output showed this leak until it moved to `<project>/.tls/output/`
-  (friction, below).
+- [`install.sh`](../../install.sh) links each project's `.ai` to this toolbox's
+  shared `.ai`, so per-project state can never live under `.ai`: it would leak
+  between projects. Skill output showed this leak until it moved to
+  `<project>/.tls/output/` (friction, below).
 - Knowledge Items live in `~/.gemini/antigravity/knowledge`, the slm-gate ledger
   is per machine and keyed by conversation, and `.dev-team/` is gitignored. None
   of them reach a cloud agent, so none can be the store.
 - The npm package ships `dist`, `.ai` and `.agents`, not `scripts/`. A
   `scripts/*.mjs` tool would not reach `npx` users, so the deterministic core is
-  a subcommand of the existing CLI (`packages/core/src/cli/main.ts`).
+  a subcommand of the existing CLI
+  ([`packages/core/src/cli/main.ts`](../../packages/core/src/cli/main.ts)).
 - `vertical-slice-decomposer` already owns slicing and ClickUp output. The new
   skills record slices the human approved; they never create, size or re-slice.
 
@@ -110,9 +111,11 @@ objects, so unknown keys such as `permissions` are rejected outright.
 The questions in [Handovers: questions and answers](../handovers-faq.md) were
 checked against the code. Issues found and corrected in this change:
 
-1. **Release blocker.** `scripts/stage-npm-package.mjs` read the string `'from'`
-   (the `--from` option) as an import and failed staging. Its detector now
-   ignores `from`/`import` inside string literals; a test covers it.
+1. **Release blocker.**
+   [`scripts/stage-npm-package.mjs`](../../scripts/stage-npm-package.mjs) read
+   the string `'from'` (the `--from` option) as an import and failed staging.
+   Its detector now ignores `from`/`import` inside string literals; a test
+   covers it.
 2. **Harness bypass.** `evidence -- git push` would have pushed, unseen by
    prefix-based permission rules. Now refused, with a test proving the remote
    and the record are unchanged.
@@ -123,9 +126,9 @@ checked against the code. Issues found and corrected in this change:
 5. **Cloud agents.** The guide told users to type `/tls:handover-resume` in a
    cloud agent, where `/tls:` commands and `.ai/skills` are normally absent. The
    guide now gives a prompt that loads the skill over MCP or from GitHub.
-6. **Broken links.** Two skills and a CLI message linked to `docs/handovers.md`
-   relatively, which does not exist in a user's project or the npm package. They
-   now use the GitHub URL.
+6. **Broken links.** Two skills and a CLI message linked to
+   [`docs/handovers.md`](../handovers.md) relatively, which does not exist in a
+   user's project or the npm package. They now use the GitHub URL.
 
 ## Trade-offs and limits
 
@@ -143,10 +146,11 @@ checked against the code. Issues found and corrected in this change:
 
 ## Observed friction (not changed here)
 
-- `packages/core/src/mcp-server/handlers/hooks.ts` matched graph nodes by
-  `n.id`, but generated graph nodes carry `name`, so MCP-time hooks never
-  matched in production. Fixed in a separate pull request, together with the
-  `deploy-requires-review` hook, whose required status `passed` no KI can have.
+- [`packages/core/src/mcp-server/handlers/hooks.ts`](../../packages/core/src/mcp-server/handlers/hooks.ts)
+  matched graph nodes by `n.id`, but generated graph nodes carry `name`, so
+  MCP-time hooks never matched in production. Fixed in a separate pull request,
+  together with the `deploy-requires-review` hook, whose required status
+  `passed` no KI can have.
 - Skill output under the shared `.ai` held another project's plans because `.ai`
   is shared by link. Fixed: skills write under `<project>/.tls/output/<skill>/`,
   and `.tls/.gitignore` holds `*`.

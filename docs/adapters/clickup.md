@@ -23,8 +23,8 @@ node scripts/check-slice.mjs --json <slice-set file> \
 The first command prints the derived index of a valid slice-set and exits 1 on
 an invalid one, so an unchecked slice-set never reaches the adapter. The second
 prints a JSON array with one `{ name, description }` per slice. Each description
-is rendered by `scripts/clickup-format.ts`, the single ClickUp formatter in this
-repository.
+is rendered by [`scripts/clickup-format.ts`](../../scripts/clickup-format.ts),
+the single ClickUp formatter in this repository.
 
 ## Creating the tasks
 

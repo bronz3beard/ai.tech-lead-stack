@@ -7,9 +7,10 @@ This repository uses **GitHub Actions** to validate (items 1-4 run in
 
 1. **Skill Integrity**: Ensures all `.md` files in `.ai/skills/` have valid YAML
    frontmatter that matches the skill contract
-   (`packages/core/src/lib/skills/frontmatter-schema.ts`). Every skill must
-   declare `minModelClass`, and an unknown key fails, so client-specific fields
-   such as `model`, `tools` or `effort` cannot tie a skill to one client.
+   ([`packages/core/src/lib/skills/frontmatter-schema.ts`](../packages/core/src/lib/skills/frontmatter-schema.ts)).
+   Every skill must declare `minModelClass`, and an unknown key fails, so
+   client-specific fields such as `model`, `tools` or `effort` cannot tie a
+   skill to one client.
 2. **Markdown Linting**: Prevents malformed instructions that could confuse
    agents.
 3. **Formatting and generated files**: Prettier (`format:check`), the skill
@@ -21,13 +22,14 @@ This repository uses **GitHub Actions** to validate (items 1-4 run in
    does not state the merge order and the conflicts, or that names no issue: a
    closing keyword such as `Closes #12`, or a `## Related issues` item with an
    issue or `none` (`.github/workflows/pr-description.yml`,
-   `scripts/check-pr-merging.mjs`). Dependabot's pull requests and the release
-   pull request are let through, known by their author. The check runs the
-   script from `main`, not from the pull request, so a pull request cannot
-   change the check it must pass.
+   [`scripts/check-pr-merging.mjs`](../scripts/check-pr-merging.mjs)).
+   Dependabot's pull requests and the release pull request are let through,
+   known by their author. The check runs the script from `main`, not from the
+   pull request, so a pull request cannot change the check it must pass.
 
 Script permissions are checked by the pre-commit hook, not CI: lint-staged runs
-`scripts/validate-scripts.sh` on staged `scripts/*` files.
+[`scripts/validate-scripts.sh`](../scripts/validate-scripts.sh) on staged
+`scripts/*` files.
 
 Other workflows: `control-ladder.yml` (see
 [the control ladder](control-ladder.md)), `codeql.yml` and `scorecard.yml`
@@ -38,9 +40,11 @@ and `reflexion-issue-runner.yml`.
 ## Text guards
 
 `test:scripts` also runs guards that scan the repository's text. Each has an
-allowlist in `scripts/__tests__/guard-allowlists.json`: guard, file, term, then
-the reason. A guard fails when a file not on its list has a term, and when a
-listed file no longer has it: delete the entry when you clean the file.
+allowlist in
+[`scripts/__tests__/guard-allowlists.json`](../scripts/__tests__/guard-allowlists.json):
+guard, file, term, then the reason. A guard fails when a file not on its list
+has a term, and when a listed file no longer has it: delete the entry when you
+clean the file.
 
 - **`skill-text-guards`**: no hand-written file in `.ai/` or `.agents/` may
   point an agent at the web app (its address, API, chat or dashboard).
@@ -52,16 +56,17 @@ listed file no longer has it: delete the entry when you clean the file.
   skill or a gateway's name.
 
 `launcher-coverage` checks that no launcher instruction is lost:
-`scripts/__tests__/fixtures/launcher-baseline.json` records every launcher line,
-and each must be in the launcher's skill, on the boilerplate list (with a
-reason) or on "not yet moved", a list that can only shrink. A hand-written
-launcher must also have exactly the lines the baseline records: change a
-launcher and the test asks you to update the baseline and decide where the line
-goes; a repeated line or a changed order counts as a change. Launchers named
-under `generated` are stubs and are not compared, and a launcher can be named
-there only when none of its lines is still on "not yet moved".
-`node scripts/launcher-lines.mjs` prints the lines of today's hand-written
-launchers that no skill holds; it skips the stubs named under `generated`.
+[`scripts/__tests__/fixtures/launcher-baseline.json`](../scripts/__tests__/fixtures/launcher-baseline.json)
+records every launcher line, and each must be in the launcher's skill, on the
+boilerplate list (with a reason) or on "not yet moved", a list that can only
+shrink. A hand-written launcher must also have exactly the lines the baseline
+records: change a launcher and the test asks you to update the baseline and
+decide where the line goes; a repeated line or a changed order counts as a
+change. Launchers named under `generated` are stubs and are not compared, and a
+launcher can be named there only when none of its lines is still on "not yet
+moved". `node scripts/launcher-lines.mjs` prints the lines of today's
+hand-written launchers that no skill holds; it skips the stubs named under
+`generated`.
 
 ## Pro-Tip: The "Profile Locked" Error
 

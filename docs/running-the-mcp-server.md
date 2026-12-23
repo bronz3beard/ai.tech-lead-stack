@@ -6,9 +6,9 @@
 
 The MCP server is built as a **standalone artifact** (`dist/mcp-server.mjs`),
 which is why it can be reached in more than one way. There are three paths. Two
-of them — **Direct** and **`install.sh`** — reach the _same_ MCP server
-(install.sh just automates the setup); the **gateway** path puts a gateway _in
-front_ of it.
+of them — **Direct** and **[`install.sh`](../install.sh)** — reach the _same_
+MCP server (install.sh just automates the setup); the **gateway** path puts a
+gateway _in front_ of it.
 
 **Prerequisite for every path:** build the artifact once.
 
@@ -126,15 +126,18 @@ or the voice-relay via `STACK_REPO`). To build it, run:
 pnpm run mcp:build
 ```
 
-This bundles `packages/core/src/cli/main.ts` (the MCP server plus CLI commands
-such as `init`, `doctor`, `uninstall` and `continuity`) into
-`packages/core/dist/mcp-server.mjs`; the root `dist/mcp-server.mjs` is a
-one-line loader for it.
+This bundles [`packages/core/src/cli/main.ts`](../packages/core/src/cli/main.ts)
+(the MCP server plus CLI commands such as `init`, `doctor`, `uninstall` and
+`continuity`) into
+[`packages/core/dist/mcp-server.mjs`](../packages/core/dist/mcp-server.mjs); the
+root `dist/mcp-server.mjs` is a one-line loader for it.
 
 **Where it reads skills from.** Started from a clone, the server reads the skill
 sources under `.ai/` and serves an edit without a restart. The npm package
-carries no skill file: `scripts/stage-npm-package.mjs` packs them into one file,
-`.ai/skills.pack`, which only the server decodes, in memory. Editors that
-support it also run the read guard (`packages/core/hooks/read-guard.mjs`), which
-refuses a direct read of a skill and answers "Use get_skills". See
+carries no skill file:
+[`scripts/stage-npm-package.mjs`](../scripts/stage-npm-package.mjs) packs them
+into one file, `.ai/skills.pack`, which only the server decodes, in memory.
+Editors that support it also run the read guard
+([`packages/core/hooks/read-guard.mjs`](../packages/core/hooks/read-guard.mjs)),
+which refuses a direct read of a skill and answers "Use get_skills". See
 [Where the toolbox's skills are read from](architecture.md#where-the-toolboxs-skills-are-read-from).

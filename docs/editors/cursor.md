@@ -14,8 +14,8 @@ cd ~/tech-lead-stack
 
 ## Step 2: Run the Installer with Cursor Flag
 
-Run the `install.sh` script to set up dependencies and link the stack to your
-current working directory.
+Run the [`install.sh`](../../install.sh) script to set up dependencies and link
+the stack to your current working directory.
 
 ```bash
 ./install.sh --link . --ide cursor
@@ -26,8 +26,8 @@ handy for Step 4._
 
 ## Step 3: Verify the Skills
 
-The `install.sh` script writes one small file per command into your global
-`~/.cursor/skills/` directory. You can verify this by running:
+The [`install.sh`](../../install.sh) script writes one small file per command
+into your global `~/.cursor/skills/` directory. You can verify this by running:
 
 ```bash
 ls -la ~/.cursor/skills/

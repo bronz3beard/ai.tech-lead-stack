@@ -112,10 +112,10 @@ agents (`public`), or whether it is support infrastructure consumed by other
 skills or internal tooling (`internal`).
 
 The practical consequence: the `generate-skill-registry` script (see below)
-places `public` skills in the main table of `docs/skills.md`, and `internal`
-skills in a separate smaller table below it. An editor's command list follows
-the eligibility rule in section 4, so it shows the skills a developer would
-invoke deliberately, not the plumbing.
+places `public` skills in the main table of [`docs/skills.md`](skills.md), and
+`internal` skills in a separate smaller table below it. An editor's command list
+follows the eligibility rule in section 4, so it shows the skills a developer
+would invoke deliberately, not the plumbing.
 
 The internal skills are: `knowledge-manager`, `mission-control`,
 `operational-boundaries`, `user-story-template`, and `vertical-slice-template`.
@@ -181,8 +181,9 @@ if the skill already had them.
 
 ## 4. The generate-skill-registry script
 
-**File:** `packages/core/scripts/generate-skill-registry.ts` **Run with:**
-`npm run generate:registry`
+**File:**
+[`packages/core/scripts/generate-skill-registry.ts`](../packages/core/scripts/generate-skill-registry.ts)
+**Run with:** `npm run generate:registry`
 
 This is the most important piece of infrastructure for keeping documentation
 accurate. It eliminates the class of problem where the skills table, the surface
@@ -192,16 +193,17 @@ index, and the actual skill files disagree with each other.
 
 The script reads every `.md` file in `.ai/skills/`, parses the YAML frontmatter
 using `gray-matter`, validates it against the shared Zod schema in
-`packages/core/src/lib/skills/frontmatter-schema.ts` (the one the dashboard's
-skill form also uses), and then generates four outputs. The schema is strict: an
-unknown key or a missing `minModelClass` fails the run.
+[`packages/core/src/lib/skills/frontmatter-schema.ts`](../packages/core/src/lib/skills/frontmatter-schema.ts)
+(the one the dashboard's skill form also uses), and then generates four outputs.
+The schema is strict: an unknown key or a missing `minModelClass` fails the run.
 
 **1. The skills table** — the script finds the `<!-- SKILLS_TABLE:START -->` and
-`<!-- SKILLS_TABLE:END -->` markers in `docs/skills.md` and replaces everything
-between them with a freshly generated table. The table now has a Modes column.
-Public skills get the full five-column table (Skill, Description, How it works,
-Use Case, Modes, Est. Context Footprint). Internal skills get a smaller table
-underneath with four columns (no How it works or Use Case).
+`<!-- SKILLS_TABLE:END -->` markers in [`docs/skills.md`](skills.md) and
+replaces everything between them with a freshly generated table. The table now
+has a Modes column. Public skills get the full five-column table (Skill,
+Description, How it works, Use Case, Modes, Est. Context Footprint). Internal
+skills get a smaller table underneath with four columns (no How it works or Use
+Case).
 
 **2. `.ai/skills.graph.json`** — the dependency graph consumed by the web app,
 containing one node per skill with its phase, kind, ownership, targets, and the
@@ -253,12 +255,12 @@ empty or missing `skillName`, one pointing at a skill that was never written,
 and one skill exposed to IDEs without declaring `mcp`.
 
 **Consumers.** The Claude Code command generator
-(`packages/core/src/install/ide-commands.mjs`, used by
-`install.sh --ide claude-code` and `init`) reads it. The MCP server reads it
-too: `list_skills` lists its entries, `get_skills` resolves a command name to
-its skill, and every `ideEligible` entry is served as an MCP prompt (the slash
-commands editors such as Claude Code list as `/tls:<name> (MCP)`). It is the
-intended source for the Cursor and Continue adapters too, which still parse
+([`packages/core/src/install/ide-commands.mjs`](../packages/core/src/install/ide-commands.mjs),
+used by `install.sh --ide claude-code` and `init`) reads it. The MCP server
+reads it too: `list_skills` lists its entries, `get_skills` resolves a command
+name to its skill, and every `ideEligible` entry is served as an MCP prompt (the
+slash commands editors such as Claude Code list as `/tls:<name> (MCP)`). It is
+the intended source for the Cursor and Continue adapters too, which still parse
 their own inputs today.
 
 ### Why this approach
@@ -304,7 +306,8 @@ something you discover when an agent can't find a skill.
 
 ## 5. The validator upgrade
 
-**File:** `scripts/validate-skills.sh` **Run with:** `npm run validate:skills`
+**File:** [`scripts/validate-skills.sh`](../scripts/validate-skills.sh) **Run
+with:** `npm run validate:skills`
 
 The validator existed before this PR. It checked for a frontmatter start marker,
 a `name` field, a `description` field, and a `cost` field. After this PR it
@@ -325,11 +328,11 @@ The validator outputs GitHub Actions error annotation format
 than buried in log output.
 
 > [!NOTE] Since 2026-12 the per-field grep checks are gone. The validator runs
-> `packages/core/scripts/validate-skill-frontmatter.ts`, which checks each file
-> against the shared Zod schema in
-> `packages/core/src/lib/skills/frontmatter-schema.ts`: the same rules as above,
-> plus required `kind`, `domain`, `ownership`, `targets` and `minModelClass`,
-> and no unknown keys. The hand-written
+> [`packages/core/scripts/validate-skill-frontmatter.ts`](../packages/core/scripts/validate-skill-frontmatter.ts),
+> which checks each file against the shared Zod schema in
+> [`packages/core/src/lib/skills/frontmatter-schema.ts`](../packages/core/src/lib/skills/frontmatter-schema.ts):
+> the same rules as above, plus required `kind`, `domain`, `ownership`,
+> `targets` and `minModelClass`, and no unknown keys. The hand-written
 > `.ai/schemas/skill.frontmatter.schema.json` copy, which nothing read, was
 > removed. The Zod schema is the only definition.
 
@@ -387,7 +390,7 @@ reasoning for the estimate.
 
 ## 7. The skill template update
 
-**File:** `templates/SKILL_TEMPLATE.md`
+**File:** [`templates/SKILL_TEMPLATE.md`](../templates/SKILL_TEMPLATE.md)
 
 The template is what Jules (or a human) uses as the starting point when creating
 a new skill. Before this PR, a new skill created from the template would be
@@ -444,14 +447,15 @@ old README table but are not represented in any frontmatter field.
 `useCase:` fields, and the generator prefers them, falling back to
 `originalRows` only when a field is absent. New public skills set both fields in
 frontmatter (see step 2 below) and never touch `originalRows`. If either field
-is missing, the generated row in `docs/skills.md` shows `-` in that column; the
-Modes column is unaffected.
+is missing, the generated row in [`docs/skills.md`](skills.md) shows `-` in that
+column; the Modes column is unaffected.
 
 ---
 
 ## 10. How to add a new skill
 
-1. Copy `templates/SKILL_TEMPLATE.md` to `.ai/skills/your-skill-name.md`
+1. Copy [`templates/SKILL_TEMPLATE.md`](../templates/SKILL_TEMPLATE.md) to
+   `.ai/skills/your-skill-name.md`
 
 2. Fill in the frontmatter. The template lists every field with its allowed
    values. These are the ones a skill needs:

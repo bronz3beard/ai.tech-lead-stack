@@ -7,9 +7,9 @@ The MCP server serves every skill as an MCP prompt, so Claude Code lists each
 one as a slash command: `/tls:<skill> (MCP)`. That needs the server registered
 under the name `tls`, which `init` does (see
 [Slash commands from the server](#slash-commands-from-the-server-mcp-prompts)).
-The clone installer (`install.sh`) runs `init` from its checkout for Claude
-Code, so both give the same setup. Only `install.sh --mcp-name <name>` generates
-one command file per skill instead.
+The clone installer ([`install.sh`](../../install.sh)) runs `init` from its
+checkout for Claude Code, so both give the same setup. Only
+`install.sh --mcp-name <name>` generates one command file per skill instead.
 
 ## What gets installed, and where
 
@@ -102,10 +102,10 @@ skill acquisition (Phase 0) is already done.
 - A direct entry still named `tech-lead-stack` is renamed `tls`, with its
   settings kept.
 - Run from a clone (`node <clone>/packages/core/dist/mcp-server.mjs init`, or
-  `install.sh`), it registers that clone and moves its own entries that start
-  the toolbox from npm onto it, keeping their other settings; a gateway's entry
-  is left as it is. Run with `npx`, it registers the npm package and never
-  replaces a clone.
+  [`install.sh`](../../install.sh)), it registers that clone and moves its own
+  entries that start the toolbox from npm onto it, keeping their other settings;
+  a gateway's entry is left as it is. Run with `npx`, it registers the npm
+  package and never replaces a clone.
 - Behind a gateway that serves only tools, under its own name, `init` (with
   `--behind-gateway`, or when the gateway already starts the toolbox) adds a
   second entry named `tls` that serves only the prompts (`TLS_SERVE=prompts`).
@@ -144,11 +144,11 @@ cd tech-lead-stack
 ./install.sh --link . --ide claude-code
 ```
 
-**Already linked this project with a previous `install.sh` run?** You do not
-need to re-link anything. The Claude Code surface is entirely global, so one run
-from any directory enables it for every project you have linked, past and
-future. Use `--ide-only` to skip project linking, dependency installs, and the
-GitHub CLI auth check:
+**Already linked this project with a previous [`install.sh`](../../install.sh)
+run?** You do not need to re-link anything. The Claude Code surface is entirely
+global, so one run from any directory enables it for every project you have
+linked, past and future. Use `--ide-only` to skip project linking, dependency
+installs, and the GitHub CLI auth check:
 
 ```bash
 ./install.sh --link . --ide claude-code --ide-only
@@ -175,7 +175,7 @@ and every one should name the server your client lists:
 grep -rho "mcp__[a-z0-9-]*__" ~/.claude/commands/tls/ | sort | uniq -c
 ```
 
-See [Running the stack behind an upstream MCP proxy](../mcp-proxy-setup.md).
+See [Use the toolbox behind a gateway](../mcp-proxy-setup.md).
 
 ## Step 4: Use It
 
@@ -195,11 +195,11 @@ the command name is passed through as extra context.
 
 ## Options
 
-| Flag                       | Default | Why you would change it                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| :------------------------- | :------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--ide-only`               | off     | Configure the IDE surface and stop. No project files are written, no dependencies installed, no `gh auth` wait.                                                                                                                                                                                                                                                                                                                                                  |
-| `--mcp-name <name>`        | `tls`   | Instead of running `init`, register the MCP server under this name and generate command files that call `mcp__<name>__<tool>`. You rarely need this: `init` finds a gateway itself. Use it for a proxy `init` cannot see, or a second deliberately-named server. Runs started from command files are recorded as `unverified`, not yours. `MCP_SERVER_NAME=<name>` in the environment does the same thing. See [docs/mcp-proxy-setup.md](../mcp-proxy-setup.md). |
-| `--design`, `--pm`, `--hr` | off     | Also install that [pack](../packs.md): design and UI, product managers, recruiting. The Developer pack is always installed.                                                                                                                                                                                                                                                                                                                                      |
+| Flag                       | Default | Why you would change it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| :------------------------- | :------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--ide-only`               | off     | Configure the IDE surface and stop. No project files are written, no dependencies installed, no `gh auth` wait.                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `--mcp-name <name>`        | `tls`   | Instead of running `init`, register the MCP server under this name and generate command files that call `mcp__<name>__<tool>`. You rarely need this: `init` finds a gateway itself. Use it for a second, deliberately named server. Don't give it a gateway's name: it can replace the gateway's entry. Runs started from command files are recorded as `unverified`, not yours. `MCP_SERVER_NAME=<name>` in the environment does the same thing. For command files that call a gateway, see [The other way: command files](../mcp-proxy-setup.md#4-the-other-way-command-files). |
+| `--design`, `--pm`, `--hr` | off     | Also install that [pack](../packs.md): design and UI, product managers, recruiting. The Developer pack is always installed.                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 ## Which skills become commands
 

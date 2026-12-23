@@ -333,10 +333,10 @@ W0-1,Pay by card 0.1,feat,2026-06-03,ana,2026-06-01
 ## A worked example
 
 This is a real run of the tool. The input is the sample hand-over file
-`scripts/__tests__/fixtures/forecast-example-items.csv`: 92 finished items of a
-sample shop project, from June to November 2026. A test runs this command on
-every change and compares the output with the block below, so the numbers here
-are the tool's own.
+[`scripts/__tests__/fixtures/forecast-example-items.csv`](../scripts/__tests__/fixtures/forecast-example-items.csv):
+92 finished items of a sample shop project, from June to November 2026. A test
+runs this command on every change and compares the output with the block below,
+so the numbers here are the tool's own.
 
 ```bash
 node scripts/delivery-forecast.mjs \

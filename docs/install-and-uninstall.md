@@ -7,7 +7,8 @@ is the part that applies to all of them.
 
 ## The two halves of an install
 
-`install.sh` writes to two places, and they have different lifetimes:
+[`install.sh`](../install.sh) writes to two places, and they have different
+lifetimes:
 
 | Half             | Where                                                                                                                                                                     | Lifetime                                    | Removed by                    |
 | :--------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------ | :---------------------------- |
@@ -62,7 +63,7 @@ depends on how the project was set up:
 
 | Install                                                            | `./.ai/rtk-run` in the project                                                                                                                                                                                                                                                                                              | Removed by                                        |
 | :----------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------ |
-| `install.sh --link`                                                | A link to the stack's own tracked `.ai/rtk-run`. It runs `scripts/rtk-run.sh` in your checkout, with every argument you pass.                                                                                                                                                                                               | `lead-clean`                                      |
+| `install.sh --link`                                                | A link to the stack's own tracked `.ai/rtk-run`. It runs [`scripts/rtk-run.sh`](../scripts/rtk-run.sh) in your checkout, with every argument you pass.                                                                                                                                                                      | `lead-clean`                                      |
 | `tech-lead-stack init` (npm), in a project not linked from a clone | A short script that runs the five tools the npm package ships through `npx -y tech-lead-stack@<major> tool`, the same major version as the MCP server; for any other tool it prints a link and exits 2 ([how to switch](switch-to-npm.md#run-stack-tools-from-a-clone)). A `.ai/rtk-run` linked from a clone is left alone. | `npx -y tech-lead-stack@latest uninstall --apply` |
 
 Neither holds a path from your machine, so there is nothing to add to your
@@ -189,11 +190,11 @@ Cline and Gemini get no generated command files to remove. The MCP server also
 serves every skill as an MCP prompt, so editors that list prompts should show
 them from the server entry (Gemini CLI as `/<skill>`); this is not tested here.
 
-With `init` (and `install.sh`, which runs `init` for Claude Code), Claude Code
-gets its slash commands the same way: the server is registered as `tls` and
-Claude Code lists its prompts as `/tls:<skill> (MCP)`, so `init` writes no
-command files and removes the ones an earlier install wrote. Behind a gateway,
-`init` adds a prompts-only `tls` entry beside it (see
+With `init` (and [`install.sh`](../install.sh), which runs `init` for Claude
+Code), Claude Code gets its slash commands the same way: the server is
+registered as `tls` and Claude Code lists its prompts as `/tls:<skill> (MCP)`,
+so `init` writes no command files and removes the ones an earlier install wrote.
+Behind a gateway, `init` adds a prompts-only `tls` entry beside it (see
 [docs/mcp-proxy-setup.md](mcp-proxy-setup.md#slash-commands-beside-a-gateway)).
 Run from a clone, `init` registers that clone and moves entries that start the
 toolbox from npm onto it. Only `install.sh --mcp-name <name>` still writes
@@ -238,10 +239,10 @@ recorded in `~/.tech-lead-stack/installed.json`. Each time the MCP server
 starts, it brings them up to its own release, so you do not need to re-run the
 installer after an update:
 
-| Install                      | Refreshes from  | When                            |
-| :--------------------------- | :-------------- | :------------------------------ |
-| `tech-lead-stack init` (npm) | the npm package | the session after a new release |
-| `install.sh` (clone)         | your checkout   | the session after a `git pull`  |
+| Install                               | Refreshes from  | When                            |
+| :------------------------------------ | :-------------- | :------------------------------ |
+| `tech-lead-stack init` (npm)          | the npm package | the session after a new release |
+| [`install.sh`](../install.sh) (clone) | your checkout   | the session after a `git pull`  |
 
 - Only files the record says are tls's are touched. A file you edited is left
   alone (`npx tech-lead-stack doctor` lists it); re-running the installer
