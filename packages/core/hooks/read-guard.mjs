@@ -213,7 +213,7 @@ export function refusedCommand(command, at) {
   return null;
 }
 
-/** Per editor: what to check in its hook input, and its refusal on stdout. */
+/** Per editor: what to check in its hook input, and its answers on stdout. */
 const EDITORS = {
   'claude-code': {
     checks: ({ tool_name: tool, tool_input: t = {} }) => ({
@@ -229,6 +229,23 @@ const EDITORS = {
         permissionDecisionReason: reason,
       },
     }),
+  },
+  // preToolUse sends tool_name and tool_input (the field a Read names its file
+  // in is not documented, so each likely one is checked); beforeShellExecution
+  // sends `command`. Cursor blocks on empty output, so an allow is printed.
+  cursor: {
+    checks: ({ tool_input: t = {}, command }) => ({
+      files: [t.file_path, t.path, t.target_file],
+      searches: [],
+      urls: [t.url],
+      commands: [t.command, command],
+    }),
+    deny: (reason) => ({
+      permission: 'deny',
+      user_message: reason,
+      agent_message: reason,
+    }),
+    allow: { permission: 'allow' },
   },
 };
 
@@ -261,7 +278,8 @@ function main() {
   } catch {
     reason = `${REASON} (The hook input could not be read.)`;
   }
-  if (reason) process.stdout.write(`${JSON.stringify(editor.deny(reason))}\n`);
+  const answer = reason ? editor.deny(reason) : editor.allow;
+  if (answer) process.stdout.write(`${JSON.stringify(answer)}\n`);
 }
 
 const self = fileURLToPath(import.meta.url);

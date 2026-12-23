@@ -203,3 +203,25 @@ test('reports its time per call (the target is under 50 ms)', (t) => {
   const each = Number(process.hrtime.bigint() - start) / 1e7;
   t.diagnostic(`read-guard: ${each.toFixed(1)} ms per call`);
 });
+
+const editors = JSON.parse(
+  fs.readFileSync(new URL('fixtures/hook-inputs.json', import.meta.url), 'utf8')
+);
+for (const [editor, shape] of Object.entries(editors).slice(1))
+  test(`${editor}: refuses and allows its documented inputs, in its own output shape`, (t) => {
+    const w = world(t);
+    const answer = (input) => {
+      const stdin = JSON.stringify(input).replaceAll('<project>', w.project);
+      const run = spawnSync(process.execPath, [hook, '--editor', editor], {
+        input: stdin,
+        encoding: 'utf8',
+        env: { ...process.env, HOME: w.at('home') },
+      });
+      assert.equal(run.status, 0, run.stderr);
+      return run.stdout.trim();
+    };
+    for (const input of [shape.refused].flat())
+      assert.match(answer(input), new RegExp(shape.deny));
+    for (const input of [shape.allowed].flat())
+      assert.equal(answer(input), shape.allow);
+  });

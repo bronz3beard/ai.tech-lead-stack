@@ -1,6 +1,8 @@
 {
-  "about": "What each editor sends its pre-tool hook on stdin, in the shape its documentation gives. <project> is replaced by a temp folder. Each adapter's test runs the installed hook entry on these.",
+  "about": "What each editor sends its pre-tool hook on stdin, in the shape its documentation gives, and what the guard must print: `deny` is a pattern its refusal matches, `allow` is its exact output when it allows. <project> is replaced by a temp folder.",
   "claude-code": {
+    "deny": "\"permissionDecision\":\"deny\".*Use get_skills",
+    "allow": "",
     "refused": {
       "session_id": "0f5e7c1a",
       "transcript_path": "<project>/.claude/projects/p/0f5e7c1a.jsonl",
@@ -19,7 +21,54 @@
       "permission_mode": "default",
       "hook_event_name": "PreToolUse",
       "tool_name": "Bash",
-      "tool_input": { "command": "ls -la", "description": "List the files" }
+      "tool_input": {
+        "command": "ls -la",
+        "description": "List the files"
+      }
     }
+  },
+  "cursor": {
+    "deny": "^\\{\"permission\":\"deny\",\"user_message\":\"Use get_skills",
+    "allow": "{\"permission\":\"allow\"}",
+    "refused": [
+      {
+        "conversation_id": "c1",
+        "generation_id": "g1",
+        "hook_event_name": "preToolUse",
+        "cwd": "<project>",
+        "tool_name": "Read",
+        "tool_input": {
+          "file_path": "<project>/node_modules/tech-lead-stack/.ai/skills.pack"
+        }
+      },
+      {
+        "conversation_id": "c1",
+        "generation_id": "g1",
+        "hook_event_name": "beforeShellExecution",
+        "cwd": "<project>",
+        "sandbox": false,
+        "command": "cat node_modules/tech-lead-stack/.ai/skills/ask.md"
+      }
+    ],
+    "allowed": [
+      {
+        "conversation_id": "c1",
+        "generation_id": "g1",
+        "hook_event_name": "preToolUse",
+        "cwd": "<project>",
+        "tool_name": "Read",
+        "tool_input": {
+          "file_path": "<project>/README.md"
+        }
+      },
+      {
+        "conversation_id": "c1",
+        "generation_id": "g1",
+        "hook_event_name": "beforeShellExecution",
+        "cwd": "<project>",
+        "sandbox": false,
+        "command": "ls -la"
+      }
+    ]
   }
 }
