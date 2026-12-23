@@ -32,9 +32,6 @@
     ".github/workflows/evaluator-calibration.yml": {
       "bronz3beard": "until split S17: CI fork guard keeps the repo slug"
     },
-    ".github/workflows/reflexion-issue-runner.yml": {
-      "bronz3beard": "until SC-7d: the default becomes the repository owner"
-    },
     "CONTRIBUTING.md": {
       "bronz3beard": "until split S17: the repo is renamed"
     },
@@ -76,9 +73,6 @@
     },
     "docs/eval-harness.md": {
       "bronz3beard": "until split S17: clone command or issue link, repo not yet renamed"
-    },
-    "docs/reflexion-issue-runner.md": {
-      "bronz3beard": "until SC-7d: the default becomes the repository owner"
     },
     "docs/releasing.md": {
       "bronz3beard": "until split S17: the repo is renamed"

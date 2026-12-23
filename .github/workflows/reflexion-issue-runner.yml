@@ -32,7 +32,7 @@ jobs:
       - name: Check Authorization
         id: check_auth
         run: |
-          AUTHORIZED_ACTORS="${{ vars.REFLEXION_AUTHORIZED_ACTORS || 'bronz3beard' }}"
+          AUTHORIZED_ACTORS="${{ vars.REFLEXION_AUTHORIZED_ACTORS || github.repository_owner }}"
           ACTOR="${{ github.actor }}"
           EVENT_NAME="${{ github.event_name }}"
           COMMENT_ASSOC="${{ github.event.comment.author_association }}"
