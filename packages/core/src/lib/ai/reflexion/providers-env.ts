@@ -475,6 +475,18 @@ export function buildRunner(
   };
 }
 
+/** The local tier's one model: LOCAL_MODEL_NAME at LOCAL_MODEL_ENDPOINT. */
+function localRole(): { id: string; model: LanguageModel } {
+  const id = process.env.LOCAL_MODEL_NAME;
+  if (!process.env.LOCAL_MODEL_ENDPOINT?.trim() || !id?.trim()) {
+    throw new Error(
+      'The local tier runs on the model on your own computer: set LOCAL_MODEL_ENDPOINT and LOCAL_MODEL_NAME in the environment, in the .env of the toolbox folder or in ~/.tech-lead-stack/.env.'
+    );
+  }
+  // It needs no API key: createModel sends a placeholder.
+  return { id, model: createModel(id, '', { anyVendor: true }) };
+}
+
 /**
  * CLI / MCP mode: keys + model ids come from the environment (and, when supplied,
  * per-project routing). Any responsibility can be any model — the SDK is chosen
@@ -491,11 +503,15 @@ export function runnerFromEnv(
   // Local runs accept `vendor/model` ids; the web app's runner never sets this.
   const opts = { anyVendor: true };
   const ctx: ResolveCtx = { ...base, ...opts };
-  const planner = buildRoleModel(toResponsibility('creator'), ctx);
-  let auditor = buildRoleModel(toResponsibility('critic'), ctx);
-  const adjudicator = buildRoleModel(toResponsibility('adjudicator'), ctx);
+  // The local tier runs every role on the one model on your own computer; its
+  // rule (`same-model`) lets that model plan and critique.
+  const local = tier === 'local' ? localRole() : undefined;
+  const planner = local ?? buildRoleModel(toResponsibility('creator'), ctx);
+  let auditor = local ?? buildRoleModel(toResponsibility('critic'), ctx);
+  const adjudicator =
+    local ?? buildRoleModel(toResponsibility('adjudicator'), ctx);
 
-  assertDistinct(planner.id, auditor.id);
+  if (!local) assertDistinct(planner.id, auditor.id);
   validateDistinctModels(planner.id, auditor.id, tier, opts);
 
   // Spare models, used only when a model's API fails outright. They come from

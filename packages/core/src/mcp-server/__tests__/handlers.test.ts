@@ -155,6 +155,9 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
   });
 
   it('hands the local tier to the engine, which caps the passes by it', async () => {
+    process.env.LOCAL_MODEL_ENDPOINT = 'http://localhost:11434/v1';
+    process.env.LOCAL_MODEL_NAME = 'qwen3:8b';
+
     await newHandlers().handleReflexionLoop({ brief: 'b', tier: 'local' });
 
     expect(runReflexion).toHaveBeenCalledWith(

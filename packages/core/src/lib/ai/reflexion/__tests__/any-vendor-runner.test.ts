@@ -734,4 +734,39 @@ describe('vendor/model roles', () => {
       await expect(run).rejects.toThrow('down');
     });
   });
+
+  // The local tier runs every role on the one model on your own computer.
+  describe('the local tier', () => {
+    const local = { tier: 'local' } as const;
+    beforeEach(() => {
+      process.env.LOCAL_MODEL_ENDPOINT = 'http://localhost:11434/v1';
+      process.env.LOCAL_MODEL_NAME = 'qwen3:8b';
+    });
+
+    it('runs the planner, critic and adjudicator on LOCAL_MODEL_NAME', () => {
+      expect(runnerFromEnv({}, local).models).toEqual({
+        creator: 'qwen3:8b',
+        critic: 'qwen3:8b',
+        adjudicator: 'qwen3:8b',
+      });
+    });
+
+    it('lets one model plan and critique, on that tier only', () => {
+      process.env.MODEL_PLANNER = 'qwen3:8b';
+      process.env.MODEL_AUDITOR = 'qwen3:8b';
+
+      expect(() => runnerFromEnv({}, local)).not.toThrow();
+      // byo builds a local model on the Gemini slot, so it needs that key first.
+      process.env.GEMINI_API_KEY = 'gemini-test-key';
+      expect(() => runnerFromEnv()).toThrow('must be distinct');
+    });
+
+    it('names both settings when the local model is not set up', () => {
+      delete process.env.LOCAL_MODEL_ENDPOINT;
+
+      expect(() => runnerFromEnv({}, local)).toThrow(
+        'The local tier runs on the model on your own computer: set LOCAL_MODEL_ENDPOINT and LOCAL_MODEL_NAME'
+      );
+    });
+  });
 });

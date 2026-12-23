@@ -10,10 +10,12 @@ There are four tiers. The name in brackets is the one the code, telemetry and
 - **no keys, no subscription, own computer (`local`)** ->
   `reflexion-loop-local` + `dev-team-local`; a model running on your machine
   (for example Ollama), fully offline; one lane, ceiling M, Risk-2 refused, and
-  a time and token budget. Needs `LOCAL_MODEL_ENDPOINT` and `LOCAL_MODEL_NAME`;
-  set `LOCAL_MODEL_CLASS` too, so skills that need a bigger model are left out
-  (see [Configuration](configuration.md#local-execution-tier) for a worked
-  Ollama example). The skill floors are estimates you should tune:
+  a time and token budget. Needs `LOCAL_MODEL_ENDPOINT` and `LOCAL_MODEL_NAME`:
+  that one model plans, critiques and adjudicates (the `MODEL_*` settings are
+  not read on this tier, and a run without the two is refused). Set
+  `LOCAL_MODEL_CLASS` too, so skills that need a bigger model are left out (see
+  [Configuration](configuration.md#local-execution-tier) for a worked Ollama
+  example). The skill floors are estimates you should tune:
   [Which skills fit your local model](local-model-fit.md).
 - **no keys + $20/mo (`sub-pro`)** -> `reflexion-loop-sub-pro` +
   `dev-team-sub-pro`; ceiling M; Risk-2 refused at intake and escalated if
@@ -58,8 +60,8 @@ OpenAI-compatible API, written as `vendor/model`. How to set one up is in
   vendor of a `vendor/model` id is the name before the `/`: `mistral/x` and
   `groq/y` are two vendors, `mistral/x` and `mistral/y` are one. A run whose
   planner and critic share a vendor is refused at the start. A `sub-pro` run
-  (from the command, `--tier sub-pro`) or a `local` run needs two different
-  models only.
+  (from the command, `--tier sub-pro`) needs two different models only. A
+  `local` run uses one model for every role (see the tier list above).
 
 - **As the critic.** The critic must return its review in a fixed structure. The
   toolbox cannot tell whether a model it does not know does that reliably, so it
