@@ -17,7 +17,12 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { PACKS, throughLink } from './copies.mjs';
-import { readEntries, renderCommands } from './ide-commands.mjs';
+import {
+  menuLine,
+  readEntries,
+  renderCommands,
+  yamlQuote,
+} from './ide-commands.mjs';
 import { globalTargets } from './targets.mjs';
 
 const exists = (file) =>
@@ -34,19 +39,22 @@ export function targetDir(id, home = os.homedir()) {
 }
 
 /**
- * The pack of every launcher file the registry knows, by its path from the
- * root. A root with no registry gives an empty map, and each launcher then
- * follows its folder.
+ * The registry entry of every launcher file, by its path from the root. A
+ * root with no registry gives an empty map, and each launcher then follows its
+ * folder.
  */
-async function registryPacks(root) {
-  const packs = new Map();
+async function registryLaunchers(root) {
+  const known = new Map();
   if (!(await exists(path.join(root, '.ai', 'agent-surfaces.json'))))
-    return packs;
+    return known;
   for (const entry of await readEntries(root)) {
-    if (entry.workflowPath) packs.set(entry.workflowPath, entry.pack);
+    if (entry.workflowPath) known.set(entry.workflowPath, entry);
   }
-  return packs;
+  return known;
 }
+
+/** What a command's file says in the editor's menu: its menu line (R-4). */
+const menuDescription = (entry) => (entry?.summary ? menuLine(entry) : null);
 
 const LAUNCHER_FOLDERS = {
   workflows: 'developer',
@@ -55,20 +63,20 @@ const LAUNCHER_FOLDERS = {
 };
 
 /**
- * The launchers of `packs`, as [{ dir, file, from }]. A launcher's pack is
- * that of the skill it loads (the registry says); a launcher the registry does
- * not know follows its folder.
+ * The launchers of `packs`, as [{ dir, file, from, entry }]. A launcher's pack
+ * is that of the skill it loads (`entry`, from the registry); a launcher the
+ * registry does not know (`entry` null) follows its folder.
  */
 export async function packLaunchers({ root, packs }) {
-  const known = await registryPacks(root);
+  const known = await registryLaunchers(root);
   const launchers = [];
   for (const [dir, folderPack] of Object.entries(LAUNCHER_FOLDERS)) {
     const folder = path.join(root, '.agents', dir);
     const files = await fs.readdir(folder).catch(() => []);
     for (const file of files.filter((f) => f.endsWith('.md')).sort()) {
-      const pack = known.get(`.agents/${dir}/${file}`) ?? folderPack;
-      if (packs.includes(pack))
-        launchers.push({ dir, file, from: path.join(folder, file) });
+      const entry = known.get(`.agents/${dir}/${file}`) ?? null;
+      if (packs.includes(entry?.pack ?? folderPack))
+        launchers.push({ dir, file, from: path.join(folder, file), entry });
     }
   }
   return launchers;
@@ -92,6 +100,7 @@ export async function cursorSkillPairs({
     .map((e) => ({
       from: path.join(root, e.workflowPath),
       to: path.join(dir, e.name, 'SKILL.md'),
+      description: menuDescription(e),
     }));
 }
 
@@ -140,20 +149,44 @@ export async function continuePromptPairs({
   packs = PACKS,
 }) {
   const dir = targetDir('continue-prompts', home);
-  return (await packLaunchers({ root, packs })).map(({ file, from }) => ({
-    from,
-    to: path.join(dir, file.replace(/\.md$/, '.prompt')),
-  }));
+  return (await packLaunchers({ root, packs })).map(
+    ({ file, from, entry }) => ({
+      from,
+      to: path.join(dir, file.replace(/\.md$/, '.prompt')),
+      description: menuDescription(entry),
+    })
+  );
 }
 
 /** What a surface renders when its options name no packs. */
 const DEVELOPER_ONLY = ['developer'];
 
+/**
+ * A launcher's bytes with its frontmatter `description` (one line, or a folded
+ * block) replaced by `line`; the rest is left as it is.
+ */
+function withDescription(content, line) {
+  const text = content.toString('utf8');
+  const end = text.indexOf('\n---\n');
+  if (!text.startsWith('---\n') || end === -1) return content;
+  const head = text
+    .slice(0, end + 1)
+    .replace(
+      /^description:.*\n(?:[ \t]+.*\n)*/m,
+      `description: ${yamlQuote(line)}\n`
+    );
+  return Buffer.from(head + text.slice(end + 1));
+}
+
 async function readPairs(pairs, signal) {
   const files = [];
-  for (const { from, to } of pairs) {
+  for (const { from, to, description } of pairs) {
     signal?.throwIfAborted();
-    files.push({ to, content: await fs.readFile(from) });
+    const content = await fs.readFile(from);
+    files.push({
+      to,
+      content: description ? withDescription(content, description) : content,
+    });
   }
   return files;
 }

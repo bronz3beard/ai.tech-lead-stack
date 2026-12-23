@@ -20,6 +20,8 @@ const SURFACES = {
       fetchName: 'planning-expert',
       skill: 'planning-expert',
       description: 'Implementation & Bug Planning',
+      category: 'Planning',
+      summary: 'A full, step-by-step implementation plan',
       workflowPath: '.agents/workflows/plan.md',
       pack: 'developer',
       ideEligible: true,
@@ -108,7 +110,7 @@ describe('PromptHandlers (skills as MCP prompts)', () => {
     expect(listed.map((p) => p.name)).toEqual(['plan', 'dev-team-local']);
     expect(listed[0]).toEqual({
       name: 'plan',
-      description: 'Implementation & Bug Planning',
+      description: 'Planning · A full, step-by-step implementation plan',
       arguments: [
         { name: 'context', description: expect.any(String), required: false },
       ],
@@ -160,6 +162,9 @@ describe('PromptHandlers (skills as MCP prompts)', () => {
     });
 
     const text = result.messages[0].content.text;
+    expect(result.description).toBe(
+      'Planning · A full, step-by-step implementation plan'
+    );
     expect(result.messages[0].role).toBe('user');
     expect(text).toContain('Do\nnot call get_skills for "planning-expert"');
     // The launcher only says to load the skill, which is done: leaving it in

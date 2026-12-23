@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: product-strategist). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: product-strategist
+summary: Checks a roadmap against business goals
 description: >
   High-density product strategy and roadmap auditor. Use to validate market
   positioning, feature prioritization, and GTM strategy against business

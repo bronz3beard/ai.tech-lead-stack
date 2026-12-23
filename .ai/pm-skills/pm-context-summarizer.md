@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: pm-context-summarizer). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: pm-context-summarizer
+summary: A plain-English summary of recent work before a meeting
 description:
   Summarize recent technical progress and blockers for non-technical briefings.
   Extracts business value from developer commit logs.

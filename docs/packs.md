@@ -51,7 +51,10 @@ A plain `init` never removes a pack. Your packs are recorded in
 Your packs decide what you are offered, not what exists:
 
 - The `/` menu in your editor (slash commands and MCP prompts) shows the
-  commands of your packs only.
+  commands of your packs only. Each one reads `<category> · <summary>`, for
+  example `Planning · A full, step-by-step implementation plan` (the skill's
+  `category:` and `summary:`, 80 characters at most); Cursor skills and Continue
+  prompts carry the same line as their description.
 - `list_skills` lists the skills of your packs, and ends with the command that
   adds each pack you do not have.
 - The files `init` copies (Cursor skills, Continue prompts, the workflow files

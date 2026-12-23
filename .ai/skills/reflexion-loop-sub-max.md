@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: reflexion-loop-sub-max). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: reflexion-loop-sub-max
+summary: Plan-and-grade loop on $100-a-month subscriptions; no API keys
 description: >
   [LOOP · SUB-MAX · NO API KEYS · CROSS-MODEL VERIFY] $100/mo tier
   context-isolated plan hardening loop. Manages multi-vendor model isolation

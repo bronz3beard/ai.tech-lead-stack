@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: codebase-onboarding-intelligence). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: codebase-onboarding-intelligence
+summary: A ramp-up guide to a new repo
 description: >
   Exhaustive discovery auditor for developer onboarding. Extracts tech stack,
   environment setup, and implementation patterns.

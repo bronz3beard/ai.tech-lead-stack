@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: reflexion-loop). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: reflexion-loop
+summary: One model writes a plan, another grades it; needs two API keys
 description: >
   [LOOP · DUAL-MODEL · API KEYS] ✨ SPECIAL FEATURE (not agent-agnostic —
   requires API keys). A self-correcting generator–critic–adjudicator loop that

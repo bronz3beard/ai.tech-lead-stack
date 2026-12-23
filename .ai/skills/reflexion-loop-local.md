@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: reflexion-loop-local). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: reflexion-loop-local
+summary: Plan-and-grade loop, fully offline with one model
 description:
   '[LOOP · LOCAL · SAME-MODEL] Fully offline model loop with same-model
   sequential self-critique, governed by a token and wall-clock budget.'

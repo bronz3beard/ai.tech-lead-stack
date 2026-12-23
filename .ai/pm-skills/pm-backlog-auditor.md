@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: pm-backlog-auditor). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: pm-backlog-auditor
+summary: Checks the backlog makes sense
 description:
   Validate project backlog for logical consistency and feasibility. Detects
   circular dependencies and missing technical prerequisites.

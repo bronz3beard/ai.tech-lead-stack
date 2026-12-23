@@ -19,7 +19,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { removeContinueServers } from '../packages/core/src/install/continue-config.mjs';
+import { PACKS } from '../packages/core/src/install/copies.mjs';
 import { replaceKeepingMode } from '../packages/core/src/install/mcp-json.mjs';
+import { renderSurface } from '../packages/core/src/install/surfaces.mjs';
 import {
   globalTargets,
   aliasLine,
@@ -45,6 +47,19 @@ if (!sourceDir) {
   console.error('Error: --source <repo root> is required.');
   process.exit(1);
 }
+
+// The Cursor stubs this clone writes, by command name, for every pack: the
+// launcher with its menu line as description (install/surfaces.mjs). A clone
+// with no registry renders none; a stub from an older install, the launcher
+// as it is, is still recognised below.
+const cursorStubs = new Map(
+  (
+    await renderSurface({
+      surface: { id: 'cursor-skills', packs: PACKS },
+      root: sourceDir,
+    }).catch(() => [])
+  ).map((file) => [path.basename(path.dirname(file.to)), file.content])
+);
 
 const actions = [];
 const record = (label, detail) => actions.push({ label, detail });
@@ -147,13 +162,16 @@ function cleanGlobDir(target) {
         if (stat.isDirectory()) {
           const inner = path.join(entry, 'SKILL.md');
           if (!fs.existsSync(inner)) continue;
-          // An older install's link into this clone, or the stub install.sh
-          // writes now: a copy of the command's launcher.
-          const ours = fs.lstatSync(inner).isSymbolicLink()
-            ? fs.readlinkSync(inner).startsWith(sourceDir)
-            : fs
-                .readFileSync(inner)
-                .equals(
+          // An older install's link into this clone, the stub install.sh
+          // writes now, or an older stub: a copy of the command's launcher.
+          const bytes = fs.lstatSync(inner).isSymbolicLink()
+            ? null
+            : fs.readFileSync(inner);
+          const ours =
+            bytes === null
+              ? fs.readlinkSync(inner).startsWith(sourceDir)
+              : cursorStubs.get(name)?.equals(bytes) ||
+                bytes.equals(
                   fs.readFileSync(
                     path.join(sourceDir, '.agents', 'workflows', `${name}.md`)
                   )

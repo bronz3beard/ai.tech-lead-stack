@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: hr-candidate-sourcer). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: hr-candidate-sourcer
+summary: Finds and scores passive candidates
 description:
   Source passive candidates and enrich the pipeline with match-scored prospects.
   Bridges the gap between the JD requirement set and the live talent market.

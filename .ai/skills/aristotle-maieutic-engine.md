@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: aristotle-maieutic-engine). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: aristotle-maieutic-engine
+summary: Think a problem through with questions, on any subject
 description: >
   Socratic "midwife" advisor (maieutics, said "may-YOO-tiks") that helps a
   person discover the answer themselves, on any subject, code or not, through

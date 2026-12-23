@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: feature-design-assistant). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: feature-design-assistant
+summary: Turns a vague idea into a technical design
 description: >
   High-density discovery and architectural design engine. Use to translate vague
   ideas into methodology-compliant technical specifications.

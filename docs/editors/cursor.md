@@ -41,7 +41,8 @@ replaces the links to skill files that older versions made.
 
 `tech-lead-stack init` writes the stubs of your [packs](../packs.md): the
 Developer pack, and the commands of each pack you add with `init --design`,
-`--pm` or `--hr`.
+`--pm` or `--hr`. Each stub's description is the command's menu line,
+`<category> · <summary>`.
 
 **How your usage is recorded.** Cursor reads these files itself, and the agent
 then loads the skill with `get_skills`, so the dashboard records it as started

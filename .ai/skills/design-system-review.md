@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: design-system-review). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: design-system-review
+summary: Checks a component against the design system; takes a PR link
 description: >
   AI-augmented design review with a strict 2-iteration guard, sequential memory
   persistence, and KI creation. Enforces Shadcn/Radix token alignment, layout

@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: visual-verifier). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: visual-verifier
+summary: Screenshots and smoke-tests a change against the design
 description: >
   Performs smoke testing, captures media evidence, and compares renders against
   the Figma design source for any web environment.

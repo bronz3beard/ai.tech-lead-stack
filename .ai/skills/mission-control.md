@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: mission-control). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: mission-control
+summary: Sets up the toolbox and checks your environment
 internal: true
 description: >
   High-integrity pre-flight diagnostic to verify environment, tools, and skill

@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: hr-pipeline-translator). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: hr-pipeline-translator
+summary: Hiring status updates for the client
 description:
   Translate recruitment pipeline activity into clear client status updates.
   Bridges the gap between ATS movement and stakeholder-facing value.

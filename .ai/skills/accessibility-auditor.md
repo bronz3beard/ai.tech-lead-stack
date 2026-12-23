@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: accessibility-auditor). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: accessibility-auditor
+summary: Finds accessibility problems
 description: >
   Specialized audit for Web Accessibility (A11y). Scans for contrast issues,
   missing semantics, ARIA debt, and keyboard navigation barriers. Uses static

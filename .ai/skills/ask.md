@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: ask). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: ask
+summary: Answers questions about the code; never changes it
 description: >
   Expert technical advisor providing architectural insights and precise code
   snippets for MANUAL implementation. STRICTLY READ-ONLY / advisory: it

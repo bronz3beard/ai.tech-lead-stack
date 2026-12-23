@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: clean-code). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: clean-code
+summary: SOLID, KISS, DRY review of code
 description: >
   High-density architectural auditor. Enforces SOLID as the primary structural
   framework and pragmatic standards (KISS, DRY, YAGNI) for implementation.

@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: feature-orchestrator). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: feature-orchestrator
+summary: Research, then plan, then build one feature
 description: >
   The Three-Phase Engine. Orchestrates the full Research -> Plan -> Implement
   sequence for a single feature by chaining the specialist skills

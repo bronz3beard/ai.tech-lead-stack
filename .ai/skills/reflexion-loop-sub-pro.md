@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: reflexion-loop-sub-pro). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: reflexion-loop-sub-pro
+summary: Plan-and-grade loop on $20-a-month subscriptions; no API keys
 description: >
   [LOOP · SUB-PRO · NO API KEYS · CROSS-MODEL VERIFY] $20/mo tier
   context-isolated loop. Single-pass cross-model plan check enforcing Mode B

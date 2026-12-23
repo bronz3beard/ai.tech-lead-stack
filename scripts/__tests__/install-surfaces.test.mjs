@@ -5,6 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { tsImport } from 'tsx/esm/api';
+
+import { menuLine } from '../../packages/core/src/install/ide-commands.mjs';
 import {
   renderSurface,
   selectSurfaces,
@@ -21,6 +24,13 @@ const render = (surface, signal) =>
   renderSurface({ surface, root: repoRoot, home, signal });
 
 const ALL_PACKS = ['developer', 'design', 'pm', 'hr'];
+// The MCP prompts' copy of menuLine (TS, which Jest loads; it cannot import
+// this .mjs, so the two copies are compared here).
+const { menuLine: tsMenuLine } = await tsImport(
+  '../../packages/core/src/lib/skills/menu-line.ts',
+  import.meta.url
+);
+const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const eligible = (packs) =>
   JSON.parse(
     fs.readFileSync(path.join(repoRoot, '.ai', 'agent-surfaces.json'), 'utf8')
@@ -67,6 +77,51 @@ describe('renderSurface', () => {
       commented.map((f) => path.basename(f.to)),
       []
     );
+  });
+
+  test("a Claude command's description is its menu line: <category> · <summary>", async () => {
+    assert.equal(
+      menuLine({
+        category: 'Planning',
+        summary: 'A short plan for small jobs',
+      }),
+      'Planning · A short plan for small jobs'
+    );
+    const files = await render({
+      id: 'claude-code-commands',
+      packs: ALL_PACKS,
+    });
+    for (const e of eligible(ALL_PACKS)) {
+      const file = files.find((f) => path.basename(f.to) === `${e.name}.md`);
+      const line = e.category ? `${e.category} · ${e.summary}` : e.summary;
+      assert.ok(
+        line.length <= 80,
+        `${e.name}: "${line}" is over 80 characters`
+      );
+      assert.match(
+        file.content,
+        new RegExp(`^description: "${escape(line)}"$`, 'm')
+      );
+    }
+  });
+
+  test('menuLine shows the summary alone for a skill with no category', () => {
+    assert.equal(menuLine({ category: null, summary: 'x' }), 'x');
+    assert.equal(menuLine({ category: undefined, summary: 'x' }), 'x');
+  });
+
+  test('the command copy and the prompt copy of menuLine agree', () => {
+    const cases = [
+      { category: 'Planning', summary: 'A short plan for small jobs' },
+      { category: null, summary: 'Sets up the toolbox' },
+      { category: undefined, summary: 'Sets up the toolbox' },
+      // 80 characters in all: the longest line R-4 allows.
+      { category: 'Building with a team of agents', summary: 'x'.repeat(47) },
+    ];
+    for (const entry of cases) {
+      assert.equal(menuLine(entry), tsMenuLine(entry), JSON.stringify(entry));
+    }
+    assert.equal(menuLine(cases[3]).length, 80);
   });
 
   test('respects the recorded packs', async () => {
@@ -128,7 +183,7 @@ describe('renderSurface', () => {
     );
   });
 
-  test('copies Continue prompts byte for byte, re-rooted at home', async () => {
+  test('copies Continue prompts, re-rooted at home, with the menu line as description', async () => {
     // No packs named: the Developer pack only.
     const prompts = await render({ id: 'continue-prompts' });
     assert.equal(
@@ -136,10 +191,47 @@ describe('renderSurface', () => {
       eligible(['developer']).filter((e) => e.workflowPath).length
     );
     const ask = prompts.find((f) => f.to.endsWith('/ask.prompt'));
-    assert.deepEqual(
-      ask.content,
-      fs.readFileSync(path.join(repoRoot, '.agents', 'workflows', 'ask.md'))
+    const launcher = fs.readFileSync(
+      path.join(repoRoot, '.agents', 'workflows', 'ask.md'),
+      'utf8'
     );
+    const entry = eligible(['developer']).find((e) => e.name === 'ask');
+    // Only the frontmatter description changes; the rest is the launcher.
+    assert.equal(
+      `${ask.content}`,
+      launcher.replace(
+        /^description: .*$/m,
+        `description: "${menuLine(entry)}"`
+      )
+    );
+  });
+
+  test('Cursor skills and Continue prompts describe each command by its menu line', async () => {
+    const entries = eligible(ALL_PACKS).filter((e) => e.workflowPath);
+    for (const id of ['cursor-skills', 'continue-prompts']) {
+      const files = await render({ id, packs: ALL_PACKS });
+      for (const e of entries) {
+        const file = files.find((f) =>
+          id === 'cursor-skills'
+            ? f.to.endsWith(`/${e.name}/SKILL.md`)
+            : f.to.endsWith(`/${path.basename(e.workflowPath, '.md')}.prompt`)
+        );
+        assert.ok(file, `${id}: no file for ${e.name}`);
+        const head = `${file.content}`.split('\n---\n')[0];
+        assert.match(
+          head,
+          new RegExp(`^description: "${escape(menuLine(e))}"$`, 'm'),
+          `${id}: ${e.name}`
+        );
+        // A folded description leaves none of its lines behind.
+        assert.equal(head.match(/^description:/gm).length, 1, e.name);
+        assert.doesNotMatch(
+          head,
+          /^description: .*\n[ \t]/m,
+          `${id}: ${e.name}`
+        );
+      }
+    }
   });
 
   test('Cursor skills and Continue prompts follow the packs', async () => {

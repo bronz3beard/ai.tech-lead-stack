@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: vertical-slice-decomposer). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: vertical-slice-decomposer
+summary: Splits user stories into small shippable pieces
 description: >
   Decomposes one or more user stories — optionally with design screenshots or
   Figma URLs — into thin, independently deployable vertical slices (<=2 days)

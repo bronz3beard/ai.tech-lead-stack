@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: project-status). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: project-status
+summary: Where a project stands, from its records and the repo
 description: >
   Accurate project status from records and evidence, never from conversation
   memory. Reads the work item's continuity record in your private handover

@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: dev-team-local). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: dev-team-local
+summary: Fully offline, one lane, local models
 description:
   '[DEV-TEAM · LOCAL] Orchestrator for fully offline, single-lane execution.'
 phase: build

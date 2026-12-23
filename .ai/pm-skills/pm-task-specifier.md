@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: pm-task-specifier). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: pm-task-specifier
+summary: Drafts a technical spec for a new feature
 description:
   Draft high-fidelity technical specifications for new features. Focuses on data
   models, API contracts, and schema integrity.

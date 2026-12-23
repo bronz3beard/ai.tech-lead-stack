@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: changelog-generator). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: changelog-generator
+summary: Release notes from git history
 description: >
   High-density semantic changelog processor. Transforms Git history into
   user-facing release notes.

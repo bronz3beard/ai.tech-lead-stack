@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: qa-handover-generator). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: qa-handover-generator
+summary: A test handover document, sent to ClickUp
 description: >
   Produces a QA handover + universal smoke-test criteria document for a changed
   feature and delivers it to ClickUp. Splits behaviour by architecture/state

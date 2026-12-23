@@ -64,6 +64,26 @@ describe('frontmatterSchema', () => {
     expect(result.error?.issues[0]?.path[0]).toBe(key);
   });
 
+  it('accepts a one-line summary of at most 80 characters', () => {
+    const summary = 'A full, step-by-step implementation plan';
+    const result = frontmatterSchema.safeParse({ ...valid, summary });
+    expect(result.error?.issues[0]?.message).toBeUndefined();
+    expect(result.data?.summary).toBe(summary);
+  });
+
+  it('rejects a summary over 80 characters', () => {
+    const result = frontmatterSchema.safeParse({
+      ...valid,
+      summary: 'x'.repeat(81),
+    });
+    expect(result.error?.issues[0]?.path).toEqual(['summary']);
+  });
+
+  it('rejects a summary that is only spaces', () => {
+    const result = frontmatterSchema.safeParse({ ...valid, summary: '   ' });
+    expect(result.error?.issues[0]?.path).toEqual(['summary']);
+  });
+
   it("rejects modes without 'read-only'", () => {
     const result = frontmatterSchema.safeParse({ ...valid, modes: ['write'] });
     expect(result.success).toBe(false);

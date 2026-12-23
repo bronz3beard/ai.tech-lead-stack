@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: handover-resume). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: handover-resume
+summary: Takes a handover, checks it against the repo, carries on
 description: >
   Safely receive a handover from another agent or model and continue the work.
   Loads this environment's instructions first, compares the incoming record with

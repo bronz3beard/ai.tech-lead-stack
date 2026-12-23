@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: show-it). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: show-it
+summary: Explains code with a diagram, terminal mock or screenshot
 description: >
   Visual explainer for a codebase: answers "how does this work?" with a mermaid
   diagram, terminal mock, annotated screenshot, or tiny static HTML page instead

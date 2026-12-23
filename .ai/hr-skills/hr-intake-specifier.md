@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: hr-intake-specifier). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: hr-intake-specifier
+summary: A role brief from a client kickoff call
 description:
   Draft high-fidelity requisition intake briefs from new-client kickoff calls.
   Focuses on requirement completeness, role viability, and account context.

@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: dev-team-sub-pro). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: dev-team-sub-pro
+summary: '$20 subscription: one lane, builder and checker'
 description: >
   [DEV-TEAM · SUB-PRO · NO API KEYS · CROSS-MODEL VERIFY] Subscription-tier
   ($20/mo) dev pair orchestrator. Single-lane, branch-based execution without
