@@ -164,39 +164,15 @@ should_install_claude_code() {
 }
 
 setup_cursor_skills() {
-    local manifest="$SOURCE_DIR/.ai/cursor-skills.manifest"
-    if [[ ! -f "$manifest" ]]; then
-        echo "⚠️  Cursor skills manifest not found at $manifest — skipping."
-        return
+    # Stubs, not links: each SKILL.md tells the agent to load the skill with
+    # get_skills, and holds no skill text. The same renderer serves `init`.
+    echo "🎯 Installing Cursor skills under $HOME/.cursor/skills (stubs that load each skill with get_skills)..."
+    local count
+    if count=$(node "$SOURCE_DIR/scripts/install-cursor-skills.mjs" "$SOURCE_DIR"); then
+        echo "   📌 Wrote $count skill stub(s)."
+    else
+        echo "   ⚠️  Cursor skills were not written — see the error above."
     fi
-
-    mkdir -p "$HOME/.cursor/skills"
-
-    echo "🎯 Installing Cursor skills under $HOME/.cursor/skills (symlinks to this repo)..."
-    local line dir rel src dest_dir count=0
-    while IFS= read -r line || [[ -n "$line" ]]; do
-        [[ -z "${line//[[:space:]]/}" ]] && continue
-        [[ "$line" =~ ^[[:space:]]*# ]] && continue
-
-        dir=$(echo "$line" | cut -d'|' -f1 | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
-        rel=$(echo "$line" | cut -d'|' -f2 | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
-
-        [[ -z "$dir" || -z "$rel" ]] && continue
-
-        src="$SOURCE_DIR/$rel"
-        if [[ ! -f "$src" ]]; then
-            echo "   ⚠️  Missing source for Cursor skill '$dir': $src"
-            continue
-        fi
-
-        dest_dir="$HOME/.cursor/skills/$dir"
-        mkdir -p "$dest_dir"
-        ln -sfn "$src" "$dest_dir/SKILL.md"
-        echo "   ✅ $dir → $rel"
-        count=$((count + 1))
-    done < "$manifest"
-
-    echo "   📌 Linked $count skill(s). Re-run install if you move the tech-lead-stack repo."
 }
 
 setup_cursor_mcp_environment() {
@@ -586,7 +562,7 @@ run_ide_adapters() {
         setup_cursor_mcp_environment
     elif [[ "$IDE_MODE" == "auto" ]]; then
         echo ""
-        echo "💡 Skipping global Cursor skills (IDE mode auto; not in Cursor terminal). Use --ide cursor to install ~/.cursor/skills links."
+        echo "💡 Skipping global Cursor skills (IDE mode auto; not in Cursor terminal). Use --ide cursor to install the ~/.cursor/skills stubs."
     fi
 
     if should_install_continue; then
