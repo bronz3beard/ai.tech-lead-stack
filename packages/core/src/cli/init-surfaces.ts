@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { profilesUsingCommands } from '../install/claude-profiles.mjs';
 import { installSurfaces } from '../install/reconcile.mjs';
 import {
   enableForClaudeCode,
@@ -27,13 +28,14 @@ import { packageVersion } from '../install/version.mjs';
 import { projectSurface, selectSurfaces } from '../install/surfaces.mjs';
 import {
   type EditorChange,
+  SERVER_NAME,
   commandServer,
   npmPackage,
   servesPromptCommands,
   describeRtk,
   planRtk,
 } from './init-plan.js';
-import { versionAtLeast } from './doctor-checks.js';
+import { findToolboxEntries, versionAtLeast } from './doctor-checks.js';
 
 /** A recorded install output (see install/surfaces.mjs). */
 type Surface = {
@@ -220,9 +222,31 @@ export function planSurfaces({
       (c) => c.target.editor === 'claude-code' && servesPromptCommands(c)
     )
   ) {
-    wanted.push(
-      'Claude Code: slash commands come from the "tls" server as /tls:<skill> (MCP), so no command files (earlier ones are removed)'
+    // Profiles can share one command folder. The files go only when no other
+    // profile still runs its /tls:* commands from them.
+    const recorded = manifest.surfaces?.find(
+      (s) => s.id === 'claude-code-commands'
     );
+    const users = recorded?.server
+      ? profilesUsingCommands({
+          server: recorded.server,
+          isReplaced: (config: unknown) =>
+            findToolboxEntries(config).some((e) => e.name === SERVER_NAME),
+        })
+      : [];
+    if (recorded && users.length > 0) {
+      chosen.push({ id: recorded.id, server: recorded.server });
+      wanted.push(
+        'Claude Code: slash commands come from the "tls" server as /tls:<skill> (MCP); the earlier command files stay for now'
+      );
+      notes.push(
+        `Claude Code: another profile still uses the command files (${users.map((u) => u.dir).join(', ')}). Until it has the "tls" server too, this profile lists each command twice. Run this same init once more ${users.map((u) => u.howToRun).join(', and once ')}.`
+      );
+    } else {
+      wanted.push(
+        'Claude Code: slash commands come from the "tls" server as /tls:<skill> (MCP), so no command files (earlier ones are removed)'
+      );
+    }
   }
   if (setUp(changes, 'cursor')) {
     chosen.push({ id: 'cursor-skills' });

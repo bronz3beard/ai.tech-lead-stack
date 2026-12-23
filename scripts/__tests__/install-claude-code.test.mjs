@@ -6,6 +6,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// A scratch HOME must not reach the profile of the shell that runs the tests.
+delete process.env.CLAUDE_CONFIG_DIR;
+
 /**
  * Exercises install.sh --ide claude-code against a scratch HOME.
  *

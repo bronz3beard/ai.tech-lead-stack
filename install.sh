@@ -238,7 +238,7 @@ setup_continue() {
 # skills or workflows — those stay agent-agnostic and this adapter translates.
 
 CLAUDE_COMMANDS_DIR="$HOME/.claude/commands/tls"
-CLAUDE_CONFIG_FILE="$HOME/.claude.json"
+CLAUDE_CONFIG_FILE="${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json"
 
 # --- Run report --------------------------------------------------------------
 # Every adapter records what it did. Without this the output is a scroll of
