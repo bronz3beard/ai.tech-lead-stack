@@ -1,3 +1,4 @@
+import { randomBytes } from 'crypto';
 import type { Dirent } from 'fs';
 import * as fs from 'fs/promises';
 import * as path from 'path';
@@ -47,6 +48,21 @@ const missing = (error: NodeJS.ErrnoException) => {
   if (error.code === 'ENOENT') return undefined;
   throw error;
 };
+
+/**
+ * Writes an item's metadata.json whole or not at all: a temp file in the item
+ * folder, then a rename over the old file. Never follows a link there.
+ */
+async function writeMetadata(dir: string, metadata: object): Promise<void> {
+  const temp = path.join(dir, `.metadata-${randomBytes(6).toString('hex')}`);
+  try {
+    await fs.writeFile(temp, JSON.stringify(metadata, null, 2));
+    await fs.rename(temp, path.join(dir, 'metadata.json'));
+  } catch (error) {
+    await fs.rm(temp, { force: true });
+    throw error;
+  }
+}
 
 /** An item's metadata.json as an object; never silently replaced. */
 function metadataObject(raw: string, slug: string): Partial<KiMetadata> {
@@ -203,11 +219,7 @@ export class KiService {
     if (input.tags !== undefined) metadata.tags = input.tags;
     if (input.approval !== undefined) metadata.approval = input.approval;
 
-    // Write metadata
-    await fs.writeFile(
-      path.join(kiPath, 'metadata.json'),
-      JSON.stringify(metadata, null, 2)
-    );
+    await writeMetadata(kiPath, metadata);
 
     // Write artifacts
     for (const artifact of input.artifacts) {
@@ -232,7 +244,8 @@ export class KiService {
     status: 'draft' | 'human-approved' | 'rejected',
     by?: string
   ): Promise<void> {
-    const metadataPath = path.join(this.itemDir(slug), 'metadata.json');
+    const dir = this.itemDir(slug);
+    const metadataPath = path.join(dir, 'metadata.json');
 
     const existingRaw = await fs.readFile(metadataPath, 'utf-8');
     const existing = metadataObject(existingRaw, slug);
@@ -244,6 +257,6 @@ export class KiService {
     };
     existing.updatedAt = new Date().toISOString();
 
-    await fs.writeFile(metadataPath, JSON.stringify(existing, null, 2));
+    await writeMetadata(dir, existing);
   }
 }
