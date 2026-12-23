@@ -32,6 +32,21 @@ function assertSlug(slug: string): void {
   );
 }
 
+/** An item's metadata.json as an object; never silently replaced. */
+function metadataObject(raw: string, slug: string): Partial<KiMetadata> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    parsed = undefined;
+  }
+  if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed))
+    return parsed as Partial<KiMetadata>;
+  throw new Error(
+    `${slug}/metadata.json is not a JSON object, so the item was not changed. Fix or remove that file first.`
+  );
+}
+
 /**
  * @desc KiService handles all operations for Knowledge Items.
  */
@@ -139,33 +154,29 @@ export class KiService {
     const kiPath = this.itemDir(input.slug);
     const artifactsDir = path.join(kiPath, 'artifacts');
 
+    // Keep every field this call does not change (another writer's
+    // `decision`, say): an update merges into the existing metadata.
+    const raw = await fs
+      .readFile(path.join(kiPath, 'metadata.json'), 'utf-8')
+      .catch((error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return undefined; // a new item
+        throw error;
+      });
+    const existing = raw === undefined ? {} : metadataObject(raw, input.slug);
     await fs.mkdir(artifactsDir, { recursive: true });
 
-    // Check for existing metadata to preserve createdAt and approval
-    let createdAt = new Date().toISOString();
-    let existingApproval: KiMetadata['approval'] = undefined;
-    try {
-      const existingRaw = await fs.readFile(
-        path.join(kiPath, 'metadata.json'),
-        'utf-8'
-      );
-      const existing: KiMetadata = JSON.parse(existingRaw);
-      createdAt = existing.createdAt;
-      existingApproval = existing.approval;
-    } catch {
-      // New item
-    }
-
+    const now = new Date().toISOString();
     const metadata: KiMetadata = {
+      ...existing,
       summary: input.summary,
-      createdAt,
-      updatedAt: new Date().toISOString(),
-      projectName: input.projectName,
-      references: input.references,
-      tags: input.tags,
-      approval:
-        input.approval !== undefined ? input.approval : existingApproval,
+      createdAt: existing.createdAt ?? now,
+      updatedAt: now,
     };
+    if (input.projectName !== undefined)
+      metadata.projectName = input.projectName;
+    if (input.references !== undefined) metadata.references = input.references;
+    if (input.tags !== undefined) metadata.tags = input.tags;
+    if (input.approval !== undefined) metadata.approval = input.approval;
 
     // Write metadata
     await fs.writeFile(

@@ -32,6 +32,34 @@ describe('the knowledge-item store (KI_HOME)', () => {
     expect(() => resolveKiHome()).toThrow('KI_HOME must be an absolute path');
   });
 
+  it('an update keeps fields it was not asked to change', async () => {
+    const store = new KiService(resolveKiHome());
+    await store.upsertKnowledgeItem({
+      slug: 'auth-notes',
+      summary: 'First',
+      projectName: 'demo',
+      artifacts: [{ name: 'notes.md', content: 'one' }],
+    });
+    const metaPath = path.join(resolveKiHome(), 'auth-notes', 'metadata.json');
+    const decision = { choice: 'keep', by: 'owner' };
+    const onDisk = JSON.parse(fs.readFileSync(metaPath, 'utf-8'));
+    fs.writeFileSync(metaPath, JSON.stringify({ ...onDisk, decision }));
+
+    await store.upsertKnowledgeItem({
+      slug: 'auth-notes',
+      summary: 'Second',
+      artifacts: [{ name: 'notes.md', content: 'two' }],
+    });
+
+    const after = JSON.parse(fs.readFileSync(metaPath, 'utf-8'));
+    if (!('decision' in after)) {
+      throw new Error('metadata lost "decision" after upsert');
+    }
+    expect(after.decision).toEqual(decision);
+    expect(after.projectName).toBe('demo');
+    expect(after.summary).toBe('Second');
+  });
+
   it.each(['../x', 'Bad_Slug', '', 'a/b'])(
     'refuses the slug %j with a plain message',
     async (slug) => {
@@ -45,4 +73,21 @@ describe('the knowledge-item store (KI_HOME)', () => {
       expect(fs.existsSync(path.join(fakeHome, 'x'))).toBe(false);
     }
   );
+
+  it('never replaces a metadata.json it cannot read as an object', async () => {
+    const dir = path.join(resolveKiHome(), 'broken-item');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'metadata.json'), '{ not json');
+    const store = new KiService(resolveKiHome());
+    await expect(
+      store.upsertKnowledgeItem({
+        slug: 'broken-item',
+        summary: 's',
+        artifacts: [],
+      })
+    ).rejects.toThrow('broken-item/metadata.json is not a JSON object');
+    expect(fs.readFileSync(path.join(dir, 'metadata.json'), 'utf-8')).toBe(
+      '{ not json'
+    );
+  });
 });
