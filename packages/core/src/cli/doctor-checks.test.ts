@@ -144,13 +144,16 @@ describe('checkEditor', () => {
     expect(check?.title).toContain('slash commands from "tls"');
   });
 
-  it('warns when only the prompts-only entry is set up', () => {
+  it('warns when only the prompts-only entry is set up, pointing at the gateway', () => {
     const check = checkEditor(claude, {
       state: 'read',
       config: { mcpServers: { tls: promptsEntry } },
     });
     expect(check).toMatchObject({ status: 'warn' });
-    expect(check?.fix).toContain('init');
+    // `init --behind-gateway` wrote it: plain init would add a second tools entry.
+    expect(check?.fix).toContain('npx -y tech-lead-stack@latest mcp-entry');
+    expect(check?.fix).toContain('docs/mcp-proxy-setup.md');
+    expect(check?.fix).not.toMatch(/init(?! --behind-gateway)/);
   });
 
   it('warns when the toolbox is connected both directly and through a gateway', () => {

@@ -213,7 +213,8 @@ export function checkEditor(
       id,
       status: 'warn',
       title: `${label}: only the slash commands entry "${prompts.name}" is set up; the toolbox's tools are not`,
-      fix: `Run: ${INIT}`,
+      // `init --behind-gateway` wrote it; plain init would add a second tools entry.
+      fix: 'Your gateway serves the tools: add the entry that `npx -y tech-lead-stack@latest mcp-entry` prints to it (see docs/mcp-proxy-setup.md), then restart this editor.',
     };
   }
   if (entries.length === 0) {
