@@ -84,11 +84,11 @@ skills catalogue; generated registry files).
 
 ## 📦 Implementation Tasks
 
-| #   | Task                                           | Files                                                                                                                                                |
-| --- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Collector script with pure functions and tests | `scripts/ai-impact-baseline.mjs`, `scripts/__tests__/ai-impact-baseline.test.mjs`                                                                    |
-| 2   | Skill and workflow launcher                    | `.ai/skills/ai-impact-baseline.md`, `.agents/workflows/ai-impact-baseline.md`                                                                        |
-| 3   | Tool registration                              | `package.json` (`rtk.tools`)                                                                                                                         |
-| 4   | Dashboard: all roles, catalogue entry, tests   | `apps/dashboard/src/lib/workflow-roles.ts`, `apps/dashboard/src/app/skills/roles/data.ts`, `apps/dashboard/src/lib/__tests__/workflow-roles.test.ts` |
-| 5   | Docs and generated registry                    | `docs/workflows.md`, `README.md`, `npm run generate:registry` outputs                                                                                |
-| 6   | Posture snapshots                              | `packages/core/src/__tests__/__snapshots__/*.snap`                                                                                                   |
+| #   | Task                                           | Files                                                                                                                                                      |
+| --- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Collector script with pure functions and tests | `scripts/ai-impact-baseline.mjs`, `scripts/__tests__/ai-impact-baseline.test.mjs`                                                                          |
+| 2   | Skill and workflow launcher                    | `.ai/skills/ai-impact-baseline.md`, `.agents/workflows/ai-impact-baseline.md`                                                                              |
+| 3   | Tool registration                              | `package.json` (`rtk.tools`)                                                                                                                               |
+| 4   | Dashboard: all roles, catalogue entry, tests   | `apps/dashboard/src/lib/workflow-roles.ts`, `apps/dashboard/src/app/(lab)/skills/roles/data.ts`, `apps/dashboard/src/lib/__tests__/workflow-roles.test.ts` |
+| 5   | Docs and generated registry                    | `docs/workflows.md`, `README.md`, `npm run generate:registry` outputs                                                                                      |
+| 6   | Posture snapshots                              | `packages/core/src/__tests__/__snapshots__/*.snap`                                                                                                         |
