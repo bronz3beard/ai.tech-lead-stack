@@ -337,13 +337,26 @@ flowchart LR
 
 Everything your coding agent does through the MCP server, which runs on your
 machine. Every project path the server uses is relative to **the directory it
-was started in**. The default install starts it with `npm --prefix <toolbox>`,
-so that directory is the toolbox checkout unless your editor or a proxy starts
-it somewhere else.
+was started in**. `init` registers it as `npx -y tech-lead-stack@<major>`, or,
+run from a clone, as `node <clone>/packages/core/dist/mcp-server.mjs`. Your
+editor, or a gateway, decides which directory that command starts in.
 
 ##### 6. Skills, knowledge items and pipelines
 
-Skills, workflows, policies and the skill graph are read from the toolbox
+An agent gets a skill only from the server: `list_skills` lists the skills of
+your [packs](docs/packs.md), and `get_skills` loads one by name. The npm package
+carries the skills in one packed file, `.ai/skills.pack`; a clone reads its
+`.ai/skills`, `.ai/pm-skills` and `.ai/hr-skills` folders. The read guard that
+`init` adds to your editors refuses a read or search of skill files on disk, a
+fetch of the toolbox's GitHub sources, and `npm`/`pnpm`/`yarn`/`bun` `pack`,
+`view`, `show`, `info`, `install`, `i` or `add` of the toolbox package or
+repository; `npx`, `bunx` and `pnpm dlx` are allowed. It tells the agent to use
+`get_skills` (see [The read guard](docs/editors/claude-code.md#the-read-guard)).
+With `TLS_USAGE_LOG=1`, each skill loaded adds one line to the local usage log,
+`~/.tech-lead-stack/usage.jsonl`, which never leaves your computer
+([Local usage log](docs/configuration.md#local-usage-log)).
+
+Workflows, policies and the skill graph come from the toolbox package or its
 checkout. If the server finds a client project above its working directory, it
 also reads that project's `.ai` overrides. Before any `get_skills` call, the
 server checks the hook rules in `.ai/hooks` and can refuse the call. When an
@@ -375,12 +388,15 @@ flowchart LR
   you(("You, in the editor"))
   mcp["MCP server<br/>mcp-server/index.ts"]
   hooks[(".ai/hooks<br/>(working directory)")]
-  toolbox[("Toolbox files<br/>.ai/skills · policies · launcher stubs")]
+  toolbox[("Toolbox files<br/>skills.pack (npm) or .ai/*skills (clone)<br/>policies · launcher stubs")]
   project[("Project .ai overrides<br/>skills.graph.json · policies")]
   kis[("Knowledge items<br/>KI_HOME (~/.knowledge-items)")]
   telemetry["Telemetry<br/>(see close-up 9)"]
+  guard["Read guard<br/>editor hook from init"]
+  usagelog[("Local usage log<br/>~/.tech-lead-stack/usage.jsonl<br/>(TLS_USAGE_LOG=1)")]
 
   agent -->|"skill, pipeline,<br/>KI and alignment tools"| mcp
+  agent -.->|"reads a skill file or downloads<br/>the toolbox: refused, use get_skills"| guard
   you -->|"pick a slash command<br/>(prompts/get)"| mcp
   mcp -->|"get_skills calls checked first,<br/>can refuse"| hooks
   mcp -.->|"agent starts a deploy or scale skill:<br/>asks you (Approve · Deny · Other)"| you
@@ -389,6 +405,7 @@ flowchart LR
   mcp -->|"writes .tls/mission-alignment.json"| project
   mcp -->|"reads and writes KIs"| kis
   mcp -->|"prompts, get_skills, plan_pipeline<br/>and record_inquiry_outcome<br/>record events"| telemetry
+  mcp -.->|"one line per skill loaded"| usagelog
 
   click mcp "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/packages/core/src/mcp-server/index.ts"
 
@@ -396,8 +413,8 @@ flowchart LR
   classDef coreNode fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d
   classDef extNode fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
   class agent,you actor
-  class mcp,telemetry coreNode
-  class hooks,toolbox,project,kis extNode
+  class mcp,telemetry,guard coreNode
+  class hooks,toolbox,project,kis,usagelog extNode
 ```
 
 ##### 7. Code tools
@@ -680,6 +697,12 @@ flowchart LR
 
 ## Commands Quick Reference
 
+In Claude Code each command is `/tls:<name>`; in other editors, ask for the
+skill by name. Your editor's menu shows each one as `<category> · <summary>`
+(the summary alone when a skill has no category). These all come with the
+Developer pack; the product manager, recruiting and design commands come with
+their [packs](docs/packs.md).
+
 | What you're doing                 | Call this                    | Key principle                                                                    |
 | :-------------------------------- | :--------------------------- | :------------------------------------------------------------------------------- |
 | **Leading a multi-agent team**    | `/dev-team`                  | Orchestrates sub-agents safely in parallel.                                      |
@@ -719,8 +742,9 @@ mean: [Choosing a tier](docs/tiers.md).
 
 ## Requirements
 
-- **RTK (Runtime Toolkit)**:
-  `curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh | sh`
+- **RTK (Runtime Toolkit)**: `init` and `install.sh` install the release the
+  toolbox is tested with, after checking the installer's hash (pinned in
+  `packages/core/src/install/rtk-pin.mjs`). `init --no-rtk` leaves RTK alone.
 - **GitHub CLI (gh)**: Required for automated PR management.
 - **Browsers (Playwright)**: `npx playwright install chromium`
 - **System**: Access to your local Chrome User Data Directory.
@@ -768,6 +792,11 @@ Or let it set up every editor on this computer for you:
 ```bash
 npx -y tech-lead-stack@latest init
 ```
+
+That installs the Developer pack. Add `--design`, `--pm` or `--hr` for the
+design, product manager or recruiting pack, now or later
+([Packs](docs/packs.md)). Add `--usage-log` to keep a list of the skills you
+use, on this computer only; `tech-lead-stack usage` sums it up.
 
 Behind a gateway, add the entry that `tech-lead-stack mcp-entry` prints to your
 gateway, then run `init --behind-gateway`: it never edits the gateway, and adds
@@ -847,7 +876,10 @@ linked from a clone alone
 | Cursor               | `--ide cursor`      | ⚠️ Configured, unverified | Writes `~/.cursor/skills/` and `~/.cursor/mcp.json`; not yet smoke-tested end to end.                                                                                                                |
 | Gemini CLI / Desktop | `--ide gemini`      | ⚠️ Configured, unverified | MCP-only. Merges into `~/.gemini/settings.json`. Gemini CLI also lists MCP prompts; not tested here. See [Gemini Setup](docs/editors/gemini.md#gemini-cli--gemini-desktop-setup).                    |
 
-Every row above is removed by the same command: `lead-clean --global --apply`.
+A clone install is removed with `lead-clean --global --apply`, an npm install
+with `npx -y tech-lead-stack@latest uninstall --apply`. Only `uninstall` takes
+out the read guard; from a clone, run
+`node <clone>/packages/core/dist/mcp-server.mjs uninstall --apply` for that.
 
 "Verified" means a real session invoked a skill through that client and the MCP
 `get_skills` call succeeded. Anything marked unverified is wired up and expected
@@ -872,7 +904,8 @@ lead-clean --dry-run          # preview, delete nothing
 
 **Remove the editor setup from this machine.** Opt-in, and previews unless you
 add `--apply`. Covers every platform at once: Claude Code, Cursor, Continue,
-Cline, Gemini and Claude Desktop.
+Cline, Gemini and Claude Desktop. It leaves the read guard in place; the
+`uninstall` command above removes it.
 
 ```bash
 lead-clean --global           # show exactly what would go
@@ -904,7 +937,7 @@ bash /path/to/tech-lead-stack/scripts/cleanup.sh .
 | [Switch Tech-Lead Stack to npm](docs/switch-to-npm.md)               | Moving from a downloaded folder: remove the old setup, keep your settings if you like, install fresh.  |
 | [Choosing a tier](docs/tiers.md)                                     | The tier decision guide, current platform facts, and the L0–L3 model isolation levels.                 |
 | [Running the MCP server](docs/running-the-mcp-server.md)             | The three ways to connect: direct, `install.sh`, or through a proxy. Building the standalone artifact. |
-| [Configuration](docs/configuration.md)                               | Model routing per role, and the fully offline local execution tier.                                    |
+| [Configuration](docs/configuration.md)                               | Model routing per role, the offline local tier, the usage log, `KI_HOME` and `TLS_REPO`.               |
 | [Install, Link & Uninstall](docs/install-and-uninstall.md)           | Every installer flag, what each platform gets, and how to remove it all.                               |
 | [Packs](docs/packs.md)                                               | The Developer pack everyone gets, the three optional packs, the command for each, and upgrades.        |
 | [Using the stack in other projects](docs/using-in-other-projects.md) | What the project link holds, and why a chat with no MCP server cannot run the skills.                  |
@@ -923,6 +956,7 @@ bash /path/to/tech-lead-stack/scripts/cleanup.sh .
 | [Workflow catalogue](docs/workflows.md)                        | All engineering, product management and HR workflows.                                                       |
 | [The web app](docs/web-app.md)                                 | The hosted dashboard and its routes.                                                                        |
 | [Usage metrics](docs/usage-metrics.md)                         | Counting the skills you use at three levels, each off until you turn it on.                                 |
+| [Knowledge items](docs/knowledge-items.md)                     | Notes agents save and read back in later sessions, kept in one folder for every project (`KI_HOME`).        |
 | [The Aristotle skill](.ai/skills/aristotle-maieutic-engine.md) | The Socratic tutor for any subject: its rules, hint ladder and templates. "Maieutic" is said "may-YOO-tik". |
 | [Which skills fit your local model](docs/local-model-fit.md)   | What each skill's `minModelClass` floor means, which skills need a bigger model, and how to change a floor. |
 | [Aristotle on a local model](docs/aristotle-local-models.md)   | Which local model runs Aristotle best: the scores, how they were measured, how to repeat it.                |
@@ -957,14 +991,8 @@ bash /path/to/tech-lead-stack/scripts/cleanup.sh .
 These live in their own repositories:
 
 - **An MCP gateway**: any MCP proxy can sit in front of this stack's MCP server.
-  See [the gateway guide](docs/mcp-proxy-setup.md).
-- **[Voice Agent Relay](https://github.com/zenithfoundry/voice-agent-relay)**: A
-  local node service that parses spoken transcripts and executes them via
-  keyless agent CLIs (`agy`, `claude`, `codex`, `cursor-agent`).
-- **Voice Assistant App** (private repository, not publicly available): A mobile
-  client (iOS/Android) that acts as a hands-free voice interface for the Tech
-  Lead Stack. It connects to the local voice relay to execute codebase changes
-  via voice commands.
+  See [the gateway guide](docs/mcp-proxy-setup.md). The toolbox needs none, and
+  names none.
 
 ## Branching Strategy
 
