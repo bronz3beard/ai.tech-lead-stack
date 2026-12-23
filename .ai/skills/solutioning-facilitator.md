@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: solutioning-facilitator). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: solutioning-facilitator
+summary: Runs a team decision meeting with a running record
 description: >
   Facilitates a live, multi-role "solutioning" session (PM, Design, QA,
   Frontend, Backend) for when a team discovers mid-flight that a feature is

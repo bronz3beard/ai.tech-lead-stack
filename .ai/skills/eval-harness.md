@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: eval-harness). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: eval-harness
+summary: Finds AI calls with no tests, evals or guards around them
 description: >
   Finds where deterministic controls, evals and harnesses are missing around the
   AI in any codebase. A script first discovers the stack from file extensions

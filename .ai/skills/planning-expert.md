@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: planning-expert). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: planning-expert
+summary: A full, step-by-step implementation plan
 description: >
   The complete planning-expert skill. Orchestrates deep pattern discovery,
   vertical slicing, and safe incremental delivery. Now PR-batch aware — it

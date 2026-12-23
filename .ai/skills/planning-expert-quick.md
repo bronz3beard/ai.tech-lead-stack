@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: planning-expert-quick). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: planning-expert-quick
+summary: A short plan for small jobs
 description: >
   Ultra-lean strategic planning. Optimized for speed, token efficiency, and
   rapid MVC delivery. Now PR-batch aware — it ingests vertical slices handed off

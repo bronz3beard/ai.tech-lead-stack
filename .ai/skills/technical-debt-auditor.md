@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: technical-debt-auditor). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: technical-debt-auditor
+summary: Lists tech debt and how to pay it down
 description: >
   High-density structural and technical debt scanner. Produces quantified,
   prioritized remediation plans based on G-Stack and MinimumCD standards.

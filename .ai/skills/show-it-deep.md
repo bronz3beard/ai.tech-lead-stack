@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: show-it-deep). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: show-it-deep
+summary: Clickable diagrams; needs the separate archify tool
 description: >
   Interactive diagram explainer (architecture, workflow, sequence, data flow,
   lifecycle) built with archify, a free tool the user installs separately. Costs

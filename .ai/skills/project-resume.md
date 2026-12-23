@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: project-resume). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: project-resume
+summary: Restarts work after a new session or model switch
 description: >
   Restore a project after a new conversation, a model switch, a restart or an
   interruption, without relying on conversation memory. Rebuilds goal, approved

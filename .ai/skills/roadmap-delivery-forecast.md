@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: roadmap-delivery-forecast). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: roadmap-delivery-forecast
+summary: From a roadmap to user stories, slices and delivery dates
 description: >
   From a roadmap to a range of delivery dates. Takes a roadmap, even a vague
   idea, and turns it into one review document, a measured velocity, a pace

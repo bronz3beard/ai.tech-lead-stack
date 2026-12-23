@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: dev-team-sub-max). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: dev-team-sub-max
+summary: '$100 subscription: up to two lanes at once'
 description: >
   [DEV-TEAM · SUB-MAX · NO API KEYS · CROSS-MODEL VERIFY] Subscription-tier
   ($100/mo) dev team orchestrator. Runs up to 2 parallel lanes with git

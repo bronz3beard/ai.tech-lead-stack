@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: pr-automator). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: pr-automator
+summary: Opens a pull request with a full description
 description:
   Automates the creation of Pull Requests with full context. Use this skill
   whenever the user wants to open, draft, raise, or "PR" their current branch —

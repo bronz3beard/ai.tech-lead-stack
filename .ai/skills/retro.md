@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: retro). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: retro
+summary: Suggests improvements after a run; you approve each one
 description: >
   Retrospective on a finished run (dev-team, reflexion loop, plan or
   plan-quick). A script builds a deterministic digest; proposals are

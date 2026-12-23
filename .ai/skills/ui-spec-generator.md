@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: ui-spec-generator). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: ui-spec-generator
+summary: Builds a first, unstyled version of a screen from Shadcn parts
 description: >
   Architectural discovery engine for generating base skeleton UI components
   aligned with G-Stack modularity.

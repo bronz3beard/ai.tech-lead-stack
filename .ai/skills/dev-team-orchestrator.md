@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: dev-team-orchestrator). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: dev-team-orchestrator
+summary: You manage agents building a feature end to end
 description: >
   [DEV-TEAM · FULL · MCP] The flagship orchestration skill: an agent-agnostic
   "dev team" you manage as a technical product manager. Sizes the crew to the

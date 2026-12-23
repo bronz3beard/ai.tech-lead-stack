@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: security-audit). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: security-audit
+summary: Scans agent setups for prompt injection and data leaks
 description: >
   Cross-platform security scanner for AI Agent configurations to detect malware,
   prompt injection, and exfiltration.

@@ -3,6 +3,7 @@
 # tls-guard: Load it with the MCP tool get_skills (skillName: daily-standup). If MCP is not connected, tell the user and stop.
 # tls-guard: Edit this file only if your task is to change the skill itself.
 name: daily-standup
+summary: Standup report from your recent git work
 description: >
   Analyzes local git activity and task progress to generate a comprehensive
   2-day rolling standup report following a strict template.
