@@ -66,7 +66,7 @@ import { repoRoot, settingsError } from './config.js';
 import { refreshInstalledSurfaces } from '../install/refresh.mjs';
 import { packageVersion } from '../install/version.mjs';
 import { copyOldKnowledgeItems } from '../lib/ki/ki-copy.js';
-import { KiService } from 'knowledge-items';
+import { DEFAULT_LIST_LIMIT, KiService, MAX_LIST_LIMIT } from 'knowledge-items';
 import { AlignmentService } from '../lib/skills/alignment-service.js';
 import { FileSystemService } from '../lib/skills/fs-service.js';
 import { setUsageEditor } from '../lib/usage-log.js';
@@ -299,14 +299,24 @@ const VERIFY_MISSION_ALIGNMENT_TOOL: Tool = {
  */
 const LIST_KI_TOOL: Tool = {
   name: 'list_knowledge_items',
-  description:
-    'Lists the knowledge items in the store (KI_HOME, default ~/.knowledge-items).',
+  description: `Lists the knowledge items in the store (KI_HOME, default ~/.knowledge-items), ${DEFAULT_LIST_LIMIT} at a time; the result says when there are more.`,
   inputSchema: {
     type: 'object',
     properties: {
       projectName: {
         type: 'string',
         description: 'Optional: Filter by project name',
+      },
+      limit: {
+        type: 'integer',
+        minimum: 1,
+        maximum: MAX_LIST_LIMIT,
+        description: `Optional: the most items to return (default ${DEFAULT_LIST_LIMIT})`,
+      },
+      offset: {
+        type: 'integer',
+        minimum: 0,
+        description: 'Optional: items to pass over first, for the next page',
       },
     },
   },

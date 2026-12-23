@@ -102,6 +102,28 @@ describe('the knowledge-item tools write only to KI_HOME (W1, W2, W3)', () => {
     expect(meta('auth-notes').approval.status).toBe('draft');
   });
 
+  it('list_knowledge_items pages, and says when there are more', async () => {
+    for (const slug of ['note-a', 'note-b', 'note-c'])
+      await handlers.handleCreateKnowledgeItem({
+        slug,
+        summary: slug,
+        artifacts: [{ name: 'n.md', content: slug }],
+      });
+    const text = async (args: Record<string, unknown>) =>
+      (await handlers.handleListKnowledgeItems(args)).content
+        .map((c) => (c.type === 'text' ? c.text : ''))
+        .join('\n');
+    const first = await text({ limit: 2 });
+    expect(first).toMatch(/note-a[\s\S]*note-b/);
+    expect(first).not.toContain('note-c');
+    expect(first).toContain('2 of 3 items; call again with offset 2');
+    const last = await text({ limit: 2, offset: 2 });
+    expect(last).toContain('note-c');
+    expect(last).not.toContain('call again');
+    const bad = await handlers.handleListKnowledgeItems({ limit: 0 });
+    expect(bad.isError).toBe(true);
+  });
+
   it('create_knowledge_item names the project from the client root', async () => {
     await handlers.handleCreateKnowledgeItem({
       slug: 'db-choice',

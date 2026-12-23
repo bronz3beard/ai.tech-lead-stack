@@ -2,9 +2,16 @@ import { CallToolResult } from '@modelcontextprotocol/sdk/types';
 import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
-import { KiService } from 'knowledge-items';
+import { KiService, MAX_LIST_LIMIT } from 'knowledge-items';
+import { z } from 'zod';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
 import { agentRepoRoot } from '../git-context.js';
+
+const listArgs = z.object({
+  projectName: z.string().optional(),
+  limit: z.number().int().min(1).max(MAX_LIST_LIMIT).optional(),
+  offset: z.number().int().min(0).optional(),
+});
 
 export class KnowledgeHandlers {
   private kiService: KiService;
@@ -50,18 +57,24 @@ export class KnowledgeHandlers {
   async handleListKnowledgeItems(
     args: Record<string, unknown>
   ): Promise<CallToolResult> {
-    try {
-      const projectName =
-        typeof args.projectName === 'string' ? args.projectName : undefined;
-      const items = await this.kiService.listKnowledgeItems({ projectName });
+    const parsed = listArgs.safeParse(args);
+    if (!parsed.success)
       return {
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify(items, null, 2),
-          },
-        ],
+        content: [{ type: 'text', text: z.prettifyError(parsed.error) }],
+        isError: true,
       };
+    try {
+      const { items, total, nextOffset } =
+        await this.kiService.listKnowledgeItemsReport(parsed.data);
+      const content: CallToolResult['content'] = [
+        { type: 'text', text: JSON.stringify(items, null, 2) },
+      ];
+      if (nextOffset !== null)
+        content.push({
+          type: 'text',
+          text: `Listed ${items.length} of ${total} items; call again with offset ${nextOffset} for more.`,
+        });
+      return { content };
     } catch (error: any) {
       return {
         content: [
