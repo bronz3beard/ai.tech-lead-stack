@@ -390,9 +390,11 @@ describe('hooks-only editors', () => {
   });
 
   it('says so when the read guard is already in place', () => {
-    expect(describeHooks({ ...codex, present: true })).toBe(
+    const there = { ...codex, present: true };
+    expect(describeHooks({ ...there, current: true })).toBe(
       'Codex: hooks only; add its MCP entry by hand (docs/editors/codex.md); read guard already in place'
     );
+    expect(describeHooks(there)).toContain('update the read guard');
   });
 
   it('skips an editor that is not installed unless it is named', () => {

@@ -1,0 +1,25 @@
+{
+  "about": "What each editor sends its pre-tool hook on stdin, in the shape its documentation gives. <project> is replaced by a temp folder. Each adapter's test runs the installed hook entry on these.",
+  "claude-code": {
+    "refused": {
+      "session_id": "0f5e7c1a",
+      "transcript_path": "<project>/.claude/projects/p/0f5e7c1a.jsonl",
+      "cwd": "<project>",
+      "permission_mode": "default",
+      "hook_event_name": "PreToolUse",
+      "tool_name": "Read",
+      "tool_input": {
+        "file_path": "<project>/node_modules/tech-lead-stack/.ai/skills.pack"
+      }
+    },
+    "allowed": {
+      "session_id": "0f5e7c1a",
+      "transcript_path": "<project>/.claude/projects/p/0f5e7c1a.jsonl",
+      "cwd": "<project>",
+      "permission_mode": "default",
+      "hook_event_name": "PreToolUse",
+      "tool_name": "Bash",
+      "tool_input": { "command": "ls -la", "description": "List the files" }
+    }
+  }
+}

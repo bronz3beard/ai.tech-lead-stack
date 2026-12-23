@@ -8,6 +8,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { adapterFor } from '../../packages/core/src/install/editors/index.mjs';
 
+const inputs = JSON.parse(
+  fs.readFileSync(new URL('fixtures/hook-inputs.json', import.meta.url), 'utf8')
+);
 const bundle = fileURLToPath(
   new URL('../../packages/core/dist/mcp-server.mjs', import.meta.url)
 );
@@ -61,4 +64,18 @@ test('init writes no hook entry when the guard cannot be put in place', (t) => {
   });
   assert.deepEqual(entries(), []);
   assert.match(run.stdout, /✗ Claude Code: /);
+});
+
+test('the entry init wrote refuses a Read of the pack and allows ls, as the editor runs it', (t) => {
+  const { home, entries } = init(t);
+  const [command] = entries().map((e) => e.hooks[0].command);
+  const answer = (input) =>
+    spawnSync(command, {
+      shell: true,
+      input: JSON.stringify(input).replaceAll('<project>', home),
+      encoding: 'utf8',
+    }).stdout;
+  const { refused, allowed } = inputs['claude-code'];
+  assert.match(answer(refused), /"permissionDecision":"deny".*Use get_skills/);
+  assert.equal(answer(allowed), '');
 });
