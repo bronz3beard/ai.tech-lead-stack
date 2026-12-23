@@ -113,7 +113,7 @@ export function buildManifest({ corePackage, runtimeDependencies }) {
     engines: corePackage.engines,
     type: 'module',
     bin: { [PUBLISHED_NAME]: 'dist/mcp-server.mjs' },
-    files: ['dist', '.ai', '.agents', 'scripts', ...SHIPPED_IMPORTS],
+    files: ['dist', '.ai', '.agents', 'hooks', 'scripts', ...SHIPPED_IMPORTS],
     dependencies,
   };
 }
@@ -141,6 +141,10 @@ function stage(outDir) {
     ['scripts/build-skill-pack.ts', ROOT, path.join(outDir, '.ai/skills.pack')],
     { cwd: CORE, stdio: ['ignore', 'ignore', 'inherit'] }
   );
+  // The read guard: refresh copies it to ~/.tech-lead-stack/hooks.
+  fs.cpSync(path.join(CORE, 'hooks'), path.join(outDir, 'hooks'), {
+    recursive: true,
+  });
   for (const entry of SHIPPED_SCRIPTS) {
     const to = path.join(outDir, 'scripts', entry);
     fs.mkdirSync(path.dirname(to), { recursive: true });

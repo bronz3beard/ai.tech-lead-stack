@@ -35,6 +35,20 @@ test('the staged package holds skills.pack and no skill file', (t) => {
     /^Packed tech-lead-stack skills\. Not readable\./
   );
 
+  // The read guard and its list of sources ship as they are in the clone.
+  for (const file of ['read-guard.mjs', 'toolbox-sources.json']) {
+    const shipped = path.join(out, 'hooks', file);
+    assert.ok(fs.existsSync(shipped), `staged package lacks hooks/${file}`);
+    assert.equal(
+      fs.readFileSync(shipped, 'utf8'),
+      fs.readFileSync(path.join(root, 'packages/core/hooks', file), 'utf8')
+    );
+  }
+  const { files } = JSON.parse(
+    fs.readFileSync(path.join(out, 'package.json'), 'utf8')
+  );
+  assert.ok(files.includes('hooks'), 'package.json files leaves out hooks');
+
   // One changed character: the server stops with one line and serves nothing.
   const text = fs.readFileSync(pack, 'utf8');
   fs.writeFileSync(pack, text.replace(/sha256:./, 'sha256:x'));
