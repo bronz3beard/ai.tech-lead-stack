@@ -210,8 +210,7 @@ Settings: `TECH_LEAD_STACK_URL`, `TECH_LEAD_API_KEY`, `ANTHROPIC_API_KEY`, `GEMI
 `NEXT_PUBLIC_CHAT_HTML_PREVIEW`, `TLS_HANDOVER_STORE`, `TLS_USAGE_LOG`, `TLS_USAGE_LOG_PROJECT`, `TLS_USAGE_LOG_FILE`.
 Toolbox tools: `list_skills`, `get_skills`, `verify_mission_alignment`, `list_knowledge_items`,
 `read_knowledge_item`, `create_knowledge_item`, `approve_knowledge_item`, `plan_pipeline`, `record_inquiry_outcome`,
-`reflexion_loop`,
-`reflexion_loop_sub_max`, `reflexion_loop_sub_pro`, `reflexion_resume`, `reflexion_status`, `repo_map`, `discover_stack`,
+`reflexion_loop`, `reflexion_resume`, `reflexion_status`, `repo_map`, `discover_stack`,
 `code_search`, `read_region`, `apply_patch`.
 Tiers: `local`, `sub-pro`, `sub-max`, `byo`.
 Web app pages: `/chat`, `/dashboard`, `/reflexion`, `/settings`, `/skills/aristotle`, `/onboarding`, `/design-review`.

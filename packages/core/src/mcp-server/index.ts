@@ -504,6 +504,12 @@ const REFLEXION_LOOP_TOOL: Tool = {
         type: 'number',
         description: 'Critic score 0-10 needed to pass early (default 8).',
       },
+      tier: {
+        type: 'string',
+        enum: ['byo', 'local'],
+        description:
+          'Optional. "byo" (the default): your own API keys. "local": a model on your own computer (LOCAL_MODEL_ENDPOINT and LOCAL_MODEL_NAME), with a time and token budget. The subscription tiers run in your editor: use the /tls:reflexion-loop-sub-pro or /tls:reflexion-loop-sub-max command.',
+      },
       budget: {
         type: 'object',
         description:
@@ -535,26 +541,6 @@ const REFLEXION_LOOP_TOOL: Tool = {
     },
     required: ['brief'],
   },
-};
-
-/**
- * A version of the self-correction loop specifically configured for the $100/month subscription tier.
- * It hardens and tests the plan to ensure it meets strict quality standards.
- */
-const REFLEXION_LOOP_SUB_MAX_TOOL: Tool = {
-  ...REFLEXION_LOOP_TOOL,
-  name: 'reflexion_loop_sub_max',
-  description: '[DEV-TEAM · SUB-MAX] Plan hardening for $100/mo tier.',
-};
-
-/**
- * A version of the self-correction loop specifically configured for the $20/month subscription tier.
- * It hardens and tests the plan to ensure it meets strict quality standards.
- */
-const REFLEXION_LOOP_SUB_PRO_TOOL: Tool = {
-  ...REFLEXION_LOOP_TOOL,
-  name: 'reflexion_loop_sub_pro',
-  description: '[DEV-TEAM · SUB-PRO] Plan hardening for $20/mo tier.',
 };
 
 /**
@@ -710,8 +696,6 @@ if (serveTools)
         PLAN_PIPELINE_TOOL,
         RECORD_INQUIRY_OUTCOME_TOOL,
         REFLEXION_LOOP_TOOL,
-        REFLEXION_LOOP_SUB_MAX_TOOL,
-        REFLEXION_LOOP_SUB_PRO_TOOL,
         REFLEXION_RESUME_TOOL,
         REFLEXION_STATUS_TOOL,
         REPO_MAP_TOOL,
@@ -787,20 +771,6 @@ if (serveTools)
 
     if (name === 'reflexion_loop') {
       return await handlers.handleReflexionLoop(args || {});
-    }
-
-    if (name === 'reflexion_loop_sub_max') {
-      return await handlers.handleReflexionLoop({
-        ...(args || {}),
-        tier: 'sub-max',
-      });
-    }
-
-    if (name === 'reflexion_loop_sub_pro') {
-      return await handlers.handleReflexionLoop({
-        ...(args || {}),
-        tier: 'sub-pro',
-      });
     }
 
     if (name === 'reflexion_resume') {

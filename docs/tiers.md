@@ -24,6 +24,11 @@ There are four tiers. The name in brackets is the one the code, telemetry and
   `dev-team-orchestrator`; needs `ANTHROPIC_API_KEY` and `GEMINI_API_KEY`; no
   size ceiling
 
+The `reflexion_loop` MCP tool takes `tier: "byo"` (the default) or
+`tier: "local"`. The subscription tiers run in your editor with no API keys, so
+the tool refuses them and names the command to use:
+`/tls:reflexion-loop-sub-pro` or `/tls:reflexion-loop-sub-max`.
+
 > [!NOTE] **Platform facts (as of August 2026)** — verify current pricing and
 > quotas with the vendor.
 >

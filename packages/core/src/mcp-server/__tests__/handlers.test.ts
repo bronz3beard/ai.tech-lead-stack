@@ -153,6 +153,22 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
     expect(runReflexion).not.toHaveBeenCalled();
   });
 
+  // The subscription tiers run in the editor, with no API keys.
+  it.each([
+    ['sub-pro', 'Use the /tls:reflexion-loop-sub-pro command instead.'],
+    ['sub-max', 'Use the /tls:reflexion-loop-sub-max command instead.'],
+    ['pro', 'tier must be "byo" or "local". It is "pro".'],
+  ])('refuses the tier %s before any call or save', async (tier, text) => {
+    const save = jest.spyOn(FileStateStore.prototype, 'save');
+
+    const res = await newHandlers().handleReflexionLoop({ brief: 'b', tier });
+
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toContain(text);
+    expect(runReflexion).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['a string', '{"directive":"approve"}'],
     ['a list', []],
@@ -280,10 +296,10 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
         mockKiService
       );
 
-      // A sub-pro task with a Risk-2 signal
+      // A local task with a Risk-2 signal
       const res = await handlers.handleReflexionLoop({
         brief: 'Implement a new feature',
-        tier: 'sub-pro',
+        tier: 'local',
         sizeScore: 2,
         riskSignals: ['auth migration'],
       });
@@ -292,7 +308,7 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
 
       const parsedContent = JSON.parse(res.content[0].text);
       expect(parsedContent.refused).toBe(true);
-      expect(parsedContent.escalateTo).toBe('sub-max');
+      expect(parsedContent.escalateTo).toBe('sub-pro');
       expect(parsedContent.reason).toContain('risk level 2');
     });
   });

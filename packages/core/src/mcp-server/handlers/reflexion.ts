@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto';
+import { z } from 'zod';
 import {
   resumeReflexion,
   runReflexion,
@@ -17,13 +18,20 @@ import {
 import { runnerFromEnv } from '../../lib/ai/reflexion/providers-env.js';
 import { AnswersSchema } from '../../lib/ai/reflexion/schema.js';
 import { FileStateStore } from '../../lib/ai/reflexion/state-store.js';
-import {
-  assessTask,
-  enforceTier,
-  type Tier,
-} from '../../lib/ai/tier-policy.js';
+import { assessTask, enforceTier } from '../../lib/ai/tier-policy.js';
 import { reflexionStepTelemetry } from '../../lib/ai/reflexion/step-telemetry.js';
 import { mcpEventClient } from '../event-client.js';
+
+/** The tiers reflexion_loop runs. The subscription tiers run in the editor, with no API keys. */
+const LoopTierSchema = z.enum(['byo', 'local']).optional();
+
+/** Why reflexion_loop does not run this tier, with what to do instead. */
+function tierRefusal(tier: unknown): string {
+  if (tier === 'sub-pro' || tier === 'sub-max') {
+    return `Error: the ${tier} tier runs in your editor on your subscription, with no API keys, so this tool does not run it. Use the /tls:reflexion-loop-${tier} command instead.`;
+  }
+  return `Error: tier must be "byo" or "local". It is ${JSON.stringify(tier)}.`;
+}
 
 /** What reflexion_resume takes: the run id is its own argument, and a directive needs no decisions. */
 const ResumeAnswersSchema = AnswersSchema.extend({
@@ -186,7 +194,12 @@ export class ReflexionHandlers {
     const passThreshold = args.passThreshold ?? 8;
     const stack = args.stack ?? '';
     const mode = args.mode || 'interview';
-    const tier = args.tier as Tier | undefined;
+    const tierArg = LoopTierSchema.safeParse(args.tier);
+    if (!tierArg.success) {
+      const text = tierRefusal(args.tier);
+      return { content: [{ type: 'text', text }], isError: true };
+    }
+    const tier = tierArg.data;
     // A limit that cannot be read is an error, before any call or save.
     let budget: ReturnType<typeof toolBudget>;
     try {
@@ -284,7 +297,7 @@ export class ReflexionHandlers {
         },
         (e) => {
           if ('revision' in e) revisionCounter = e.revision;
-          // The run was started by a tool call (reflexion_loop*), never a prompt.
+          // The run was started by a tool call (reflexion_loop), never a prompt.
           void mcpEventClient.send({
             mcpMethod: 'tools/call',
             params: reflexionStepTelemetry({
