@@ -156,6 +156,8 @@ export class KnowledgeHandlers {
     text += `Project: ${item.metadata.projectName || 'global'}\n`;
     text += `Created: ${item.metadata.createdAt}\n`;
     text += `Updated: ${item.metadata.updatedAt}\n\n`;
+    if (item.integrity === 'mismatch')
+      text += `Warning: its summary or artifacts do not match its contentHash: they were changed outside the tools, or an update was cut short. It is not approved; have a person check it.\n\n`;
 
     if (item.metadata.references?.length) {
       text += `## References\n${item.metadata.references.map((r) => `- ${r}`).join('\n')}\n\n`;

@@ -197,4 +197,24 @@ describe('the knowledge-item tools write only to KI_HOME (W1, W2, W3)', () => {
       expect(textOf(result)).not.toContain(fakeHome);
     }
   });
+
+  it('an item changed by hand: read warns, approve refuses plainly', async () => {
+    await handlers.handleCreateKnowledgeItem({
+      slug: 'auth-notes',
+      summary: 'How sign-in works',
+      artifacts: [{ name: 'notes.md', content: 'x' }],
+    });
+    const file = path.join(store(), 'auth-notes', 'artifacts', 'notes.md');
+    fs.writeFileSync(file, 'changed by hand');
+    const read = await handlers.handleReadKnowledgeItem({ slug: 'auth-notes' });
+    expect(textOf(read)).toContain('changed by hand');
+    expect(textOf(read)).toContain('do not match its contentHash');
+    const approved = await handlers.handleApproveKnowledgeItem({
+      slug: 'auth-notes',
+      status: 'human-approved',
+    });
+    expect(approved.isError).toBe(true);
+    expect(textOf(approved)).toContain('do not match its contentHash');
+    expect(meta('auth-notes').approval).toBeUndefined();
+  });
 });
