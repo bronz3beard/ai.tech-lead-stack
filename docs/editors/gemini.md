@@ -20,4 +20,19 @@ you; one the agent fetches, as started by an agent.
 > configure or clean it. Register its workflows through Agent Manager by hand,
 > as described in [Antigravity Setup](antigravity.md).
 
+## The read guard
+
+`init --ide gemini` also adds one `BeforeTool` hook to
+`~/.gemini/settings.json`, after showing it and asking. It runs before Gemini
+CLI reads a file, runs a shell command or calls an MCP tool, and refuses a read
+of a skill file of the installed toolbox, so a skill is always loaded with
+`get_skills`. Your other settings and hooks are left alone, the file as it was
+is kept as `settings.json.bak`, and `uninstall --apply` takes the hook out
+again.
+
+Not tested on a real Gemini CLI yet: the hook's event name, its tool names and
+its answers are written from notes on Gemini CLI's hook format, not from a
+session. If Gemini CLI reports a problem with the hook, take it out with
+`uninstall --apply` and open an issue.
+
 Remove it with `lead-clean --global --apply`.

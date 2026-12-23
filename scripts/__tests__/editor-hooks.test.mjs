@@ -195,3 +195,12 @@ test('a matcher-hook adapter: writes exactly its entry, and remove takes it out'
   matcherHookTest(t, sample, { rel: '.sample/hooks.json', ...on });
   assert.ok(sample.installedIf.endsWith('.sample'));
 });
+
+test('Gemini CLI: registered; writes exactly its BeforeTool entry, and remove takes it out', (t) => {
+  registered('gemini');
+  matcherHookTest(t, adapterFor('gemini'), {
+    rel: '.gemini/settings.json',
+    event: 'BeforeTool',
+    matcher: 'read_file|read_many_files|run_shell_command|mcp_.*',
+  });
+});

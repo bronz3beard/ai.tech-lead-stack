@@ -15,6 +15,7 @@ import { packageRoot } from '../version.mjs';
 import { antigravity } from './antigravity.mjs';
 import { claudeCode } from './claude-code.mjs';
 import { cursor } from './cursor.mjs';
+import { gemini } from './gemini.mjs';
 
 const home = os.homedir();
 
@@ -29,7 +30,7 @@ export const hooksOnlyEditors = [
 ];
 export const hooksOnlyNames = hooksOnlyEditors.map((e) => e.editor);
 
-export const hookAdapters = [claudeCode, cursor, antigravity];
+export const hookAdapters = [claudeCode, cursor, antigravity, gemini];
 export const adapterFor = (editor) =>
   hookAdapters.find((a) => a.editor === editor);
 
