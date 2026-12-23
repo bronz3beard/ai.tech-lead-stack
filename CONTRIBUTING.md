@@ -30,8 +30,8 @@ For questions, use
 For anything larger than a small fix, open an issue or discussion first so we
 can agree on the approach before you spend time on it.
 
-You need Node.js 22.5 or later and pnpm (the version is pinned in
-`package.json`). Then:
+You need Node.js 26 or later and pnpm (the version is pinned in `package.json`).
+Then:
 
 ```bash
 pnpm install

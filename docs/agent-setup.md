@@ -54,7 +54,7 @@ installed. Then ask me to confirm or correct the list.
 
 STEP 3 - WHAT'S MISSING
 Pause (see RULES) for each of these that applies:
-- Node.js older than 22.5, or missing: https://nodejs.org (the LTS version).
+- Node.js older than 26, or missing: https://nodejs.org (the LTS version).
 - None of my apps found: Tech-Lead Stack works with Claude Code, Claude Desktop, Cursor, Continue, Cline and Gemini.
 - Windows outside WSL: https://learn.microsoft.com/windows/wsl/install
 

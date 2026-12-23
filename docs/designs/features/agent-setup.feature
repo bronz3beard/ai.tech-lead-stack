@@ -24,7 +24,7 @@ Feature: Setting up Tech-Lead Stack with an AI assistant
   Rule: A missing prerequisite pauses the setup until I am ready
 
     Scenario: Node.js is too old
-      Given my Node.js version is older than 22.5
+      Given my Node.js version is older than 26
       When the assistant looks around
       Then it explains why a newer Node.js is needed and links the official download
       And it resumes only after I say I am ready

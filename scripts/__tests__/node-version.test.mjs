@@ -29,3 +29,25 @@ test('every workflow sets up that Node major', () => {
   }
   assert.deepEqual(wrong, []);
 });
+
+test('no guide asks for an older Node', () => {
+  const docs = [
+    'CONTRIBUTING.md',
+    'docs/agent-setup.md',
+    'docs/designs/features/agent-setup.feature',
+    'docs/mcp-proxy-setup.md',
+    'docs/switch-to-npm.md',
+    'docs/web-app.md',
+    'packages/core/README.md',
+  ];
+  const old =
+    /Node\.js (?:2[0-5]|1\d)(?:\.\d+)? or later|older than (?:2[0-5]|1\d)\b/;
+  const stale = docs.filter((file) => old.test(read(file)));
+  assert.deepEqual(stale, []);
+  for (const file of docs)
+    assert.match(
+      read(file),
+      new RegExp(`(Node\\.js ${major} or later|older than ${major})`),
+      file
+    );
+});
