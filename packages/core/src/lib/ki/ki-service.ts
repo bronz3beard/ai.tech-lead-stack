@@ -32,6 +32,13 @@ function assertSlug(slug: string): void {
   );
 }
 
+function assertArtifactName(name: string): void {
+  if (name && name === path.basename(name) && name !== '..') return;
+  throw new Error(
+    `Not a valid artifact name: ${JSON.stringify(name)}. Use a plain file name such as notes.md.`
+  );
+}
+
 /** An item's metadata.json as an object; never silently replaced. */
 function metadataObject(raw: string, slug: string): Partial<KiMetadata> {
   let parsed: unknown;
@@ -53,17 +60,6 @@ function metadataObject(raw: string, slug: string): Partial<KiMetadata> {
 export class KiService {
   constructor(private readonly baseDir: string = antigravityKnowledge()) {}
 
-  /**
-   * @desc Ensures the base directory exists
-   */
-  private async ensureBaseDir() {
-    try {
-      await fs.mkdir(this.baseDir, { recursive: true });
-    } catch (error) {
-      console.error('Failed to create KI base directory:', error);
-    }
-  }
-
   /** The item's folder, after its slug is checked. */
   private itemDir(slug: string): string {
     assertSlug(slug);
@@ -76,7 +72,6 @@ export class KiService {
   async listKnowledgeItems(
     projectName?: string
   ): Promise<{ slug: string; summary: string; projectName?: string }[]> {
-    await this.ensureBaseDir();
     try {
       const entries = await fs.readdir(this.baseDir, { withFileTypes: true });
       const slugs = entries.filter((e) => e.isDirectory()).map((e) => e.name);
@@ -107,6 +102,8 @@ export class KiService {
 
       return results;
     } catch (error) {
+      // No store folder yet: knowledge items are optional.
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
       console.error('Failed to list knowledge items:', error);
       return [];
     }
@@ -150,8 +147,8 @@ export class KiService {
    * @desc Creates or updates a knowledge item
    */
   async upsertKnowledgeItem(input: UpsertKiInput): Promise<KnowledgeItem> {
-    await this.ensureBaseDir();
     const kiPath = this.itemDir(input.slug);
+    input.artifacts.forEach((artifact) => assertArtifactName(artifact.name));
     const artifactsDir = path.join(kiPath, 'artifacts');
 
     // Keep every field this call does not change (another writer's

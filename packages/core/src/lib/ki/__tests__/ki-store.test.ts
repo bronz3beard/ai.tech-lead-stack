@@ -74,6 +74,18 @@ describe('the knowledge-item store (KI_HOME)', () => {
     }
   );
 
+  it('refuses an artifact name with a folder part', async () => {
+    const store = new KiService(resolveKiHome());
+    await expect(
+      store.upsertKnowledgeItem({
+        slug: 'ok-slug',
+        summary: 's',
+        artifacts: [{ name: '../../escape.md', content: 'x' }],
+      })
+    ).rejects.toThrow('Not a valid artifact name');
+    expect(fs.existsSync(path.join(resolveKiHome(), 'escape.md'))).toBe(false);
+  });
+
   it('never replaces a metadata.json it cannot read as an object', async () => {
     const dir = path.join(resolveKiHome(), 'broken-item');
     fs.mkdirSync(dir, { recursive: true });
@@ -89,5 +101,11 @@ describe('the knowledge-item store (KI_HOME)', () => {
     expect(fs.readFileSync(path.join(dir, 'metadata.json'), 'utf-8')).toBe(
       '{ not json'
     );
+  });
+
+  it('works with no store folder: a list is empty and creates nothing', async () => {
+    const store = new KiService(resolveKiHome());
+    await expect(store.listKnowledgeItems()).resolves.toEqual([]);
+    expect(fs.existsSync(resolveKiHome())).toBe(false);
   });
 });
