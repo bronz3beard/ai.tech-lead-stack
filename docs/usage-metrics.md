@@ -25,7 +25,8 @@ whether it loaded, how long that took, and your editor's name. With
 
 The log is `~/.tech-lead-stack/usage.jsonl`, or the file `TLS_USAGE_LOG_FILE`
 names. Over 5 MB it moves to `usage.1.jsonl` (replacing an older one) and a new
-log starts.
+log starts. Two MCP servers moving it at the same moment can drop the older
+history.
 
 See what it holds with:
 

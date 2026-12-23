@@ -37,6 +37,8 @@ async function append(file: string, line: string) {
     () => 0
   );
   // Another server may have moved it a moment ago: then there is no file.
+  // Not locked across servers: two rotating at the same moment can move the
+  // fresh file over usage.1.jsonl and drop the older history (rare, accepted).
   if (size > MAX_BYTES)
     await rename(file, file.replace(/(\.jsonl)?$/, '.1$1')).catch((err) => {
       if (err?.code !== 'ENOENT') throw err;
