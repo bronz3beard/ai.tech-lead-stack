@@ -188,7 +188,7 @@ unmounted repositories.
 ## Phase 0.5: Story Completeness Gate
 
 - **Check the story** against the story template (`user-story-template`, fetched
-  with `get_skill`) before anything else.
+  with `get_skills`) before anything else.
   - **IDE or MCP session:** run the `check-story` tool,
     `./.ai/rtk-run run check-story <story file>` (in the tech-lead-stack
     checkout: `node scripts/check-story.mjs <story file>`) and paste its output.
@@ -336,7 +336,7 @@ MUST NOT begin implementation. Implementation is delegated only via the
 per-slice Technical prompt.
 
 1. **Fetch the template.** Acquire the internal skill `vertical-slice-template`
-   with `get_skill`. It is the single source of the slice template and of the
+   with `get_skills`. It is the single source of the slice template and of the
    slice-set layout. Never render a slice from memory.
 2. **Render every slice from it** (one slice = one block = <=2 days). Fill every
    placeholder, then mark the slice `emitted` in the Ledger. `Story:` takes the

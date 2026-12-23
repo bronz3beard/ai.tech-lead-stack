@@ -110,7 +110,7 @@ is this skill's own: the sections below set out each step.
 
 ### Phase 0: Rapid Discovery (MANDATORY)
 
-- **Skills:** Call `get_skill`.
+- **Skills:** Call `get_skills`.
 - **Stack:** call `discover_stack` once (reuse an earlier result); never infer
   it from files; if missing, say so and stop.
 - **Pattern Match:** Quickly identify core naming and folder conventions.

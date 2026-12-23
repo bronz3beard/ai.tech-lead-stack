@@ -73,8 +73,8 @@ verifies the implement phase in an IDE/MCP agent.
 > [!CAUTION] **RUNTIME MODE (DETERMINE FIRST — NON-NEGOTIABLE)**
 >
 > - **Read-only surface (no write or shell tools):** write/exec tools are
->   forbidden; only `get_skill`, `list_skills`, `read_file` exist. Run Phase 1 +
->   Phase 2 fully and deliver Phase 3 as a **verifiable implementation
+>   forbidden; only `get_skills`, `list_skills`, `read_file` exist. Run Phase
+>   1 + Phase 2 fully and deliver Phase 3 as a **verifiable implementation
 >   blueprint + handoff**. Treat every "implement/fix/modify" request as
 >   "analyse and propose".
 > - **IDE / MCP agent (Antigravity, Cursor, Claude Code):** write tools exist.
@@ -98,7 +98,7 @@ skill: the sections below set out each step.
    Implement & Verify (chain `code-review-checklist`, `clean-code`,
    `security-audit` and `accessibility-auditor` when the slice changes UI;
    remediate via `regression-bug-fix`). Acquire each specialist skill via
-   `get_skill(s)` so every phase emits a trace.
+   `get_skills` so every phase emits a trace.
 
 3. **Finale**: Once all tools finish, provide an EXHAUSTIVE final report —
    per-phase outcomes, the slice list with verification commands, and the next
@@ -106,8 +106,9 @@ skill: the sections below set out each step.
 
 ## Phase 0: Skill Acquisition & Discovery (MANDATORY)
 
-- **Skill enforcement (NON-NEGOTIABLE):** IDE/MCP agent MUST call `get_skills`;
-  Chat MUST call `get_skill`. Never read `.ai/skills/` via raw file access.
+- **Skill enforcement (NON-NEGOTIABLE):** load skills with `get_skills` (in a
+  chat whose own skill tool has another name, use that). Never read
+  `.ai/skills/` via raw file access.
 - **Stack:** call `discover_stack` once (reuse an earlier result); never infer
   it from files; if missing, say so and stop. Read a manifest it lists, and the
   CI config, only to learn the framework and conventions before any advice.
@@ -161,20 +162,20 @@ skill: the sections below set out each step.
 
 ## 📡 Telemetry (Phase visibility — do not skip)
 
-Each phase is driven by acquiring its specialist skill via `get_skill(s)`, so
+Each phase is driven by acquiring its specialist skill via `get_skills`, so
 every phase emits a `skill:<name>` trace. This is what records the **Research →
 Plan → Implement** phases. Skipping skill acquisition both breaks governance AND
 blanks the phase metrics.
 
 ## ⚖️ Anti-Rationalization (MANDATORY)
 
-| Excuse                                                    | Rebuttal                                                                                                    |
-| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| "I'll just plan and implement, skip Research."            | **Denied.** Unresearched plans invent the wrong touchpoints; Research is the cheapest phase to be wrong in. |
-| "I already know the skills, no need to call `get_skill`." | **Denied.** Acquisition is the governance + telemetry contract; without it the phase tracker is blind.      |
-| "I changed the files." (read-only)                        | **Denied.** This surface is read-only. Deliver a blueprint + handoff; the IDE agent implements.             |
-| "One big commit at the end is fine."                      | **Denied.** MinimumCD: thin vertical slices, integrate daily, verify per slice.                             |
-| "Ship the happy path, log the rest."                      | **Denied.** Edge cases follow the happy path immediately, not someday.                                      |
+| Excuse                                                     | Rebuttal                                                                                                    |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| "I'll just plan and implement, skip Research."             | **Denied.** Unresearched plans invent the wrong touchpoints; Research is the cheapest phase to be wrong in. |
+| "I already know the skills, no need to call `get_skills`." | **Denied.** Acquisition is the governance + telemetry contract; without it the phase tracker is blind.      |
+| "I changed the files." (read-only)                         | **Denied.** This surface is read-only. Deliver a blueprint + handoff; the IDE agent implements.             |
+| "One big commit at the end is fine."                       | **Denied.** MinimumCD: thin vertical slices, integrate daily, verify per slice.                             |
+| "Ship the happy path, log the rest."                       | **Denied.** Edge cases follow the happy path immediately, not someday.                                      |
 
 ## 🚩 Red Flags (STOP & Pivot)
 

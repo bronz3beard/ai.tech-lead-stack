@@ -47,14 +47,14 @@ test('run refuses a skill entry and names the skill to load', (t) => {
   const result = run(project(t), ['run', 'described']);
   assert.equal(result.status, 1, result.stdout + result.stderr);
   assert.match(result.stdout, /'described' is a skill, not a command/);
-  assert.match(result.stdout, /get_skill.*skill-one/);
+  assert.match(result.stdout, /get_skills tool.*skill-one/);
   assert.doesNotMatch(result.stdout + result.stderr, /syntax error/);
 });
 
 test('run refuses a skill entry that comes from the stack', (t) => {
   const result = run(project(t), ['run', 'vertical-slice']);
   assert.equal(result.status, 1, result.stdout + result.stderr);
-  assert.match(result.stdout, /get_skill.*vertical-slice-decomposer/);
+  assert.match(result.stdout, /get_skills tool.*vertical-slice-decomposer/);
 });
 
 test('run still runs a command entry', (t) => {

@@ -584,7 +584,7 @@ run_ide_adapters() {
     fi
 
     # Cline and Gemini are MCP-only: no slash commands, skills arrive via
-    # get_skill. Both take the standard mcpServers shape, so both are automatic.
+    # get_skills. Both take the standard mcpServers shape, so both are automatic.
     if should_install_cline; then
         echo ""
         echo "🔌 Configuring Cline MCP..."

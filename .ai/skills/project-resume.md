@@ -74,7 +74,7 @@ set out each step.
    slice, its exact position and the existing build skill that continues it.
    Wait for the human's go-ahead. Never invent a task, never reslice.
 
-4. **Hand off**: Load the build skill via `get_skill`; record progress with
+4. **Hand off**: Load the build skill via `get_skills`; record progress with
    `continuity transition` / `evidence` / `note` using `--actor agent`. Never
    stage, commit or push unless your own instructions allow it.
 
@@ -106,8 +106,8 @@ set out each step.
 
 1. Load and obey this environment's instructions (global, project `AGENTS.md` /
    `CLAUDE.md`, `.ai/policies`, `.ai/hooks`, harness permissions).
-2. `verify_mission_alignment`, then `get_skill` for this skill with the 4-tuple.
-   Read the project's stack files (`package.json` and friends).
+2. `verify_mission_alignment`, then `get_skills` for this skill with the
+   4-tuple. Read the project's stack files (`package.json` and friends).
 3. Confirm the store is current. If you cannot pull, ask the human to run
    `git -C "$TLS_HANDOVER_STORE" pull`.
 
@@ -162,7 +162,7 @@ Present, and wait for the human's go-ahead:
 
 ### Phase 5: Hand off and keep the record current
 
-Load the chosen build skill with `get_skill` (4-tuple). Its own gates and hooks
+Load the chosen build skill with `get_skills` (4-tuple). Its own gates and hooks
 apply. As work proceeds, record it:
 
 ```bash

@@ -117,7 +117,7 @@ if [[ "$1" == "run" ]]; then
 
     if [[ "$CMD" == SKILL:* ]]; then
         echo "ℹ️  '$TOOL_NAME' is a skill, not a command, so there is nothing to run."
-        echo "👉 Action: load it with the MCP get_skill tool (skillName: ${CMD#SKILL:})."
+        echo "👉 Action: load it with the MCP get_skills tool (skillName: ${CMD#SKILL:})."
         exit 1
     fi
 

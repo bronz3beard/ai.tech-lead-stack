@@ -10,7 +10,7 @@ Both read the same config file, so one install covers them.
 
 This merges an `mcpServers` entry into `~/.gemini/settings.json` and leaves your
 existing authentication block untouched. No command files are written: ask for a
-skill and the agent fetches it with `get_skill`. The MCP server also serves
+skill and the agent fetches it with `get_skills`. The MCP server also serves
 every skill as an MCP prompt, and Gemini CLI should list those as `/<skill>`
 commands (not tested here). A skill you pick that way is recorded as started by
 you; one the agent fetches, as started by an agent.

@@ -102,7 +102,7 @@ Continue
 > fake the boundary.
 >
 > - **Read-only surface (no write or shell tools):** write/exec tools are
->   forbidden; only `get_skill`, `list_skills`, `read_file` exist. Produce the
+>   forbidden; only `get_skills`, `list_skills`, `read_file` exist. Produce the
 >   **full plan + PR-batch blueprint** and deliver the boundary hand-off as
 >   **instructions** (recommend `pr-automator`, list the branch commands) for
 >   the user / IDE agent to run. You cannot run `git`, so enforce the file

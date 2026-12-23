@@ -259,7 +259,7 @@ Then offer to emit the take-away artifacts:
 - A Decision Record built from the DECISIONS section (what, why, who agreed),
   referencing the task.
 - A backlog-ready user story (INVEST) for the chosen option, written from the
-  story template. Fetch `user-story-template` with `get_skill`; never write the
+  story template. Fetch `user-story-template` with `get_skills`; never write the
   template from memory, and if you cannot fetch it, say so and ask the team to
   paste it. Fill every section from the ledger: the story line, the problem,
   every business rule with its examples, the open questions, the acceptance

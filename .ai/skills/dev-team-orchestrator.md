@@ -69,7 +69,7 @@ agent.
 > [!CAUTION] **RUNTIME MODE (DETERMINE FIRST — NON-NEGOTIABLE)**
 >
 > - **Read-only surface (no write or shell tools):** write/exec tools are
->   forbidden; only `get_skill`, `list_skills`, `read_file` exist. Deliver a
+>   forbidden; only `get_skills`, `list_skills`, `read_file` exist. Deliver a
 >   **verifiable blueprint + handoff**.
 > - **IDE / MCP-enabled Agent:** you have full write access and must use `rtk`
 >   (Run Tool Kit) to execute and verify changes.

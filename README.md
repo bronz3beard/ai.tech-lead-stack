@@ -843,7 +843,7 @@ linked from a clone alone
 Every row above is removed by the same command: `lead-clean --global --apply`.
 
 "Verified" means a real session invoked a skill through that client and the MCP
-`get_skill` call succeeded. Anything marked unverified is wired up and expected
+`get_skills` call succeeded. Anything marked unverified is wired up and expected
 to work, but has not been confirmed by hand. Reports welcome.
 
 ## 🧹 Resetting a Project

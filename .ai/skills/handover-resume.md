@@ -91,7 +91,8 @@ set out each step.
 1. Before reading the package, load and obey this environment's instructions:
    global agent instructions, the project's `AGENTS.md` / `CLAUDE.md`,
    `.ai/policies`, `.ai/hooks`, MCP restrictions and the harness's permissions.
-2. `verify_mission_alignment`, then `get_skill` for this skill with the 4-tuple.
+2. `verify_mission_alignment`, then `get_skills` for this skill with the
+   4-tuple.
 
 ### Phase 1: Get the handover
 

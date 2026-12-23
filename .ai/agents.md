@@ -43,8 +43,8 @@ change — including your own — as unverified until proven otherwise.
     `main` or any existing branch, and never merge.
   - If you're unsure which of these you are, default to the stricter rule:
     do not stage, commit, or push anything.
-- **Discovery:** load a skill only with the `get_skills`/`get_skill` MCP
-  tools — this is what makes usage tracking work. Never follow a skill from
+- **Discovery:** load a skill only with the `get_skills` MCP
+  tool — this is what makes usage tracking work. Never follow a skill from
   its file. No MCP access? Tell the user to connect the MCP server, and stop.
 - **Execution:** prefer `rtk run <tool_name>` over raw shell commands when
   `rtk` is installed and Phase 0 alignment is complete. If `rtk` isn't
@@ -67,7 +67,7 @@ change — including your own — as unverified until proven otherwise.
 
 ## Available
 
-**Skills** (read via `get_skill`, or directly from `.ai/skills/`):
+**Skills** (read via `get_skills`, or directly from `.ai/skills/`):
 
 - [planning-expert](.ai/skills/planning-expert.md) — task analysis and implementation design.
 - [ask](.ai/skills/ask.md) — expert technical advisory and Q&A.
