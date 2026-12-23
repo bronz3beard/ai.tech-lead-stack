@@ -75,3 +75,17 @@ test('every slug example in a skill follows the slug rule', () => {
     'slug examples must be lowercase letters, digits and hyphens'
   );
 });
+
+// An agent in any of these editors could write items only by hand without an
+// MCP entry, so doctor must name each folder the copy reads.
+test('doctor names every Antigravity folder the copy reads', () => {
+  const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+  const list = read('packages/core/src/lib/ki/ki-copy.ts').match(
+    /\[('antigravity[^\]]*)\]/
+  );
+  assert.ok(list, 'the copy no longer lists its folders as expected');
+  const surfaces = list[1].match(/antigravity[a-z-]*/g);
+  const doctor = read('packages/core/src/cli/doctor.ts');
+  const unnamed = surfaces.filter((s) => !doctor.includes(`'.gemini/${s}'`));
+  assert.deepEqual(unnamed, [], 'doctor does not name these folders');
+});

@@ -201,6 +201,13 @@ function knowledgeEditors(): KnowledgeEditor[] {
       add: 'in Antigravity, Settings → MCP, add a server named knowledge-items that runs node /path/to/knowledge-items/dist/mcp-server.js',
     },
     {
+      label: 'Antigravity IDE',
+      config: found('.gemini/antigravity-ide', () =>
+        jsonServers(path.join(home, '.gemini/antigravity-ide/mcp_config.json'))
+      ),
+      add: 'in the Antigravity IDE, Settings → MCP, add a server named knowledge-items that runs node /path/to/knowledge-items/dist/mcp-server.js',
+    },
+    {
       label: 'Antigravity CLI (agy)',
       config: found('.gemini/antigravity-cli', () =>
         jsonServers(path.join(home, '.gemini/antigravity-cli/mcp_config.json'))
