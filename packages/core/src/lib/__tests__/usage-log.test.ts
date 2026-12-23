@@ -3,7 +3,11 @@ import * as fsp from 'fs/promises';
 import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
-import { recordUsage } from '../usage-log';
+import type { KiService } from '../ki/ki-service';
+import type { FileSystemService } from '../skills/fs-service';
+import { SkillHandlers } from '../../mcp-server/handlers/skills';
+import type { Telemetry } from '../../mcp-server/telemetry';
+import { recordUsage, setUsageEditor, usageWritesSettled } from '../usage-log';
 
 // Jest's process.env is its own copy: os.homedir() would read the real HOME.
 jest.mock('os', () => ({ ...jest.requireActual('os'), homedir: jest.fn() }));
@@ -84,5 +88,49 @@ describe('the local usage log', () => {
     expect(said).toHaveBeenCalledWith(
       expect.stringMatching(/^\[tls\] usage log not written: /)
     );
+  });
+
+  it('records each skill load with its method and the editor, never its arguments', async () => {
+    const fsService = {
+      readSkill: async (name: string) =>
+        name === 'plan' ? { content: '# plan', path: 'plan.md' } : null,
+      readMaintainerSkill: async () => null,
+      loadGraph: async () => null,
+      findProjectRoot: async () => null,
+      getRepoRoot: () => home, // no surface index there: it says so on stderr
+    } as unknown as FileSystemService;
+    const telemetry = {
+      withAnalytics: (...a: unknown[]) => (a[5] as () => unknown)(),
+    } as unknown as Telemetry;
+    const skills = new SkillHandlers(fsService, telemetry, {} as KiService);
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    setUsageEditor('my-editor');
+    process.env.TLS_USAGE_LOG = '1';
+    try {
+      await skills.handleGetSkill('get_skills', {
+        skillName: 'plan',
+        model: 'secret-m',
+      });
+      await skills.handleGetSkill(
+        'get_skill',
+        { skillName: 'plan' },
+        { mcpMethod: 'prompts/get' }
+      );
+      await skills.handleGetSkill('get_skills', { skillName: 'nope' });
+      await usageWritesSettled();
+    } finally {
+      delete process.env.TLS_USAGE_LOG;
+    }
+    const written = await lines(
+      path.join(home, '.tech-lead-stack/usage.jsonl')
+    );
+    expect(
+      written.map((l) => [l.skill, l.method, l.outcome, l.editor])
+    ).toEqual([
+      ['plan', 'tools/call', 'loaded', 'my-editor'],
+      ['plan', 'prompts/get', 'loaded', 'my-editor'],
+      ['nope', 'tools/call', 'not-found', 'my-editor'],
+    ]);
+    expect(JSON.stringify(written)).not.toContain('secret-m');
   });
 });

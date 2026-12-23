@@ -68,6 +68,7 @@ import { packageVersion } from '../install/version.mjs';
 import { KiService } from '../lib/ki/ki-service.js';
 import { AlignmentService } from '../lib/skills/alignment-service.js';
 import { FileSystemService } from '../lib/skills/fs-service.js';
+import { setUsageEditor } from '../lib/usage-log.js';
 import { Handlers } from './handlers.js';
 import { serveMode } from './serve-mode.js';
 import { lastGoodRoots } from './client-roots.js';
@@ -139,6 +140,7 @@ const server = new Server(
 server.oninitialized = () => {
   const client = server.getClientVersion();
   if (client) setMcpClient(client);
+  setUsageEditor(client?.name);
 };
 
 /**
