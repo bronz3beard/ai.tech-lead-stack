@@ -64,4 +64,26 @@ describe('validateDistinctModels', () => {
       ).not.toThrow();
     });
   });
+
+  describe('anyVendor (local runs only)', () => {
+    const anyVendor = { anyVendor: true };
+
+    it('counts each vendor/model prefix as a vendor', () => {
+      expect(() =>
+        validateDistinctModels('mistral/x', 'groq/y', 'byo', anyVendor)
+      ).not.toThrow();
+      expect(() =>
+        validateDistinctModels('mistral/x', 'claude-opus-4-6', 'byo', anyVendor)
+      ).not.toThrow();
+      expect(() =>
+        validateDistinctModels('mistral/x', 'mistral/y', 'byo', anyVendor)
+      ).toThrow(/must be from distinct AI vendors under the byo tier/);
+    });
+
+    it('without it, a vendor/model id is unknown, as on the audit route today', () => {
+      expect(() =>
+        validateDistinctModels('mistral/x', 'groq/y', 'byo')
+      ).toThrow('cannot infer a provider for model id "mistral/x"');
+    });
+  });
 });

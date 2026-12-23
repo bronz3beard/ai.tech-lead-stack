@@ -145,6 +145,18 @@ export function vendorModel(
   );
 }
 
+/**
+ * Local runs only: the vendor a model comes from, for the rule that keeps the
+ * planner and the critic apart. The family for the four known ones, and the
+ * prefix for a `vendor/model` id, so `mistral/x` and `groq/y` are two vendors.
+ */
+export function vendorOf(modelId: string): string {
+  const opts = { anyVendor: true };
+  return (
+    vendorModel(modelId, opts)?.env.toLowerCase() ?? providerOf(modelId, opts)
+  );
+}
+
 export type ModelLocation = 'local' | 'cloud' | 'unknown';
 
 /**
