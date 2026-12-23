@@ -5,7 +5,8 @@
 # command stubs). Never a skill folder: skills load only through get_skills.
 # The rest of the project's .ai, its own skills included, is left alone; an
 # older install's link of the whole .ai is replaced. --check changes nothing:
-# it stops when a real file or folder holds one of those names.
+# it stops when a real file or folder, or a link that is not to this clone,
+# holds one of those names.
 set -euo pipefail
 check=false
 [[ "${1:-}" == --check ]] && { check=true; shift; }
@@ -18,11 +19,19 @@ names=(.ai/rtk-run .ai/policies .ai/hooks .agents)
 blocked=false
 for name in .ai "${names[@]}"; do
     path="$dest/$name"
-    [[ -e "$path" && ! -L "$path" ]] || continue
-    # A real .ai folder is the project's own: the links go inside it.
-    [[ "$name" == .ai && -d "$path" ]] && continue
     # Inside an older install's .ai link: that link is replaced.
     [[ "$name" == .ai/* && -L "$dest/.ai" ]] && continue
+    if [[ -L "$path" ]]; then
+        # This clone's own link (an older install's or this script's) is replaced.
+        [[ "$(realpath "$path" 2>/dev/null)" == "$(realpath "$src/$name")" ]] && continue
+        echo "❌ $path links to $(readlink "$path"), not to this clone; move it away if it is yours, then run install.sh again." >&2
+        echo "   Why: install.sh links $name to $src/$name and would replace your link. Nothing was changed." >&2
+        blocked=true
+        continue
+    fi
+    [[ -e "$path" ]] || continue
+    # A real .ai folder is the project's own: the links go inside it.
+    [[ "$name" == .ai && -d "$path" ]] && continue
     kind=folder; [[ -d "$path" ]] || kind=file
     what="stand-in"; [[ "$name" == .agents ]] && what="workflow copies"
     why="the link would land inside it ($name/${name##*/})"; [[ "$kind" == file ]] && why="ln -f would delete the file"
@@ -33,6 +42,7 @@ done
 [[ "$blocked" == true ]] && exit 1
 [[ "$check" == true ]] && exit 0
 
+# The guard above let through only this clone's own .ai link.
 [[ -L "$dest/.ai" ]] && rm "$dest/.ai"
 mkdir -p "$dest/.ai"
 for name in "${names[@]}"; do
