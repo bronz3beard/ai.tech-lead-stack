@@ -8,6 +8,7 @@ import path from 'node:path';
 import { claudeCode } from '../../packages/core/src/install/editors/claude-code.mjs';
 import { antigravity } from '../../packages/core/src/install/editors/antigravity.mjs';
 import { cursor } from '../../packages/core/src/install/editors/cursor.mjs';
+import { matcherHook } from '../../packages/core/src/install/editors/matcher-hook.mjs';
 import {
   adapterFor,
   smokeGuard,
@@ -167,4 +168,30 @@ test('Antigravity: registered; writes exactly its one named hook, and remove tak
   assert.equal(antigravity.present(command.replace('/usr/bin', '/opt')), false);
   assert.equal(antigravity.remove(), true);
   assert.deepEqual(read(), before);
+});
+
+/** A matcher-hook adapter writes exactly its entry, and remove takes it out. */
+function matcherHookTest(t, adapter, { rel, event, matcher }) {
+  const own = { matcher: 'x', hooks: [{ type: 'command', command: 'mine' }] };
+  const before = { theme: 'dark', hooks: { [event]: [own], Other: [own] } };
+  const read = home(t)(adapter, before);
+  assert.ok(adapter.file().endsWith(rel), adapter.file());
+  const command = COMMAND.replace('claude-code', adapter.editor);
+  assert.equal(adapter.install({ command }), true);
+  const mine = { matcher, hooks: [{ type: 'command', command, timeout: 30 }] };
+  const hooks = { [event]: [own, mine], Other: [own] };
+  assert.deepEqual(read(), { theme: 'dark', hooks });
+  assert.equal(adapter.present(command), true);
+  assert.equal(adapter.install({ command }), false);
+  assert.equal(adapter.present(command.replace('/usr/bin', '/opt')), false);
+  assert.equal(adapter.remove(), true);
+  assert.deepEqual(read(), before);
+}
+
+test('a matcher-hook adapter: writes exactly its entry, and remove takes it out', (t) => {
+  const at = { folder: '.sample', fileName: 'hooks.json' };
+  const on = { event: 'PreToolUse', matcher: 'Bash' };
+  const sample = matcherHook({ editor: 'sample', label: 'Sample', at, on });
+  matcherHookTest(t, sample, { rel: '.sample/hooks.json', ...on });
+  assert.ok(sample.installedIf.endsWith('.sample'));
 });
