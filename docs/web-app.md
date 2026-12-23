@@ -7,22 +7,31 @@ The repo provides a hosted web surface at
 **Note:** The website/chat surface is READ-ONLY and returns a plan plus a
 copy-paste IDE prompt; only the IDE/MCP surface edits code.
 
-| Route                              | Purpose                                                |
-| :--------------------------------- | :----------------------------------------------------- |
-| `/signin`                          | Sign in (GitHub, or email and password)                |
-| `/register`                        | Email sign-up for PM, designer or QA                   |
-| `/chat`                            | Read-only advisory interface                           |
-| `/dashboard`                       | Usage, spend and agentic health metrics                |
-| `/reflexion`                       | Web frontend for the Reflexion loop                    |
-| `/skills/roles`                    | Role definitions                                       |
-| `/skills/solutioning`              | Collaborative solutioning interface                    |
-| `/skills/aristotle`                | Socratic thinking partner                              |
-| `/skills/new`                      | New skill scaffolding                                  |
-| `/feature-development/discovery`   | Phase 0 Discovery interface                            |
-| `/feature-development/in-progress` | Implementation tracker                                 |
-| `/design-review`                   | Design system and PR review interface                  |
-| `/onboarding`                      | Onboarding interface for new devs                      |
-| `/settings`                        | API keys, agent tokens and Agent routing configuration |
+| Route         | Purpose                                                |
+| :------------ | :----------------------------------------------------- |
+| `/signin`     | Sign in (GitHub, or email and password)                |
+| `/register`   | Email sign-up for PM, designer or QA                   |
+| `/dashboard`  | Usage, spend and agentic health metrics                |
+| `/onboarding` | Onboarding interface for new devs                      |
+| `/settings`   | API keys, agent tokens and Agent routing configuration |
+
+**Lab pages** are off unless you set `LAB=on`, and answer 404 until then. They
+are off on the public site. With the lab on, `/lab` lists them:
+
+| Route                              | Purpose                               |
+| :--------------------------------- | :------------------------------------ |
+| `/chat`                            | Read-only advisory interface          |
+| `/reflexion`                       | Web frontend for the Reflexion loop   |
+| `/skills/roles`                    | Role definitions                      |
+| `/skills/solutioning`              | Collaborative solutioning interface   |
+| `/skills/aristotle`                | Socratic thinking partner             |
+| `/skills/new`                      | New skill scaffolding                 |
+| `/feature-development/discovery`   | Phase 0 Discovery interface           |
+| `/feature-development/in-progress` | Implementation tracker                |
+| `/design-review`                   | Design system and PR review interface |
+
+To turn them on, add `LAB=on` to `.env` and restart the app. On a hosting
+service, set it there and redeploy.
 
 ## Run it on your own machine
 
@@ -368,14 +377,14 @@ fails if the note and that table list different editors.
 
 ## Aristotle: the page for one skill
 
-`/skills/aristotle` is a chat page for signed-in users. It runs one skill, the
-Aristotle Maieutic Engine ("maieutic" is said "may-YOO-tik", /meɪˈjuːtɪk/: the
-Socratic art of drawing an answer out of someone with questions), on any
-subject, code or not: it asks one question at a time so you work the answer out
-yourself, answers a plain lookup directly, and gives the full answer when you
-say "just tell me". On this page it cannot read your code or change anything. It
-has no tools at all unless an administrator turns on web search (see
-[Page settings](#page-settings)).
+`/skills/aristotle` is a [lab page](#the-web-app) (it needs `LAB=on`) with a
+chat for signed-in users. It runs one skill, the Aristotle Maieutic Engine
+("maieutic" is said "may-YOO-tik", /meɪˈjuːtɪk/: the Socratic art of drawing an
+answer out of someone with questions), on any subject, code or not: it asks one
+question at a time so you work the answer out yourself, answers a plain lookup
+directly, and gives the full answer when you say "just tell me". On this page it
+cannot read your code or change anything. It has no tools at all unless an
+administrator turns on web search (see [Page settings](#page-settings)).
 
 ### The same skill everywhere
 
@@ -671,7 +680,8 @@ behaviour from before.
    pnpm web:dev
    ```
 
-4. To check it works, open `/chat` and ask for a visual web page, for example
+4. To check it works, open `/chat` (a lab page: it needs `LAB=on`) and ask for a
+   visual web page, for example
    `/show-it show a bar chart of the sizes of our five largest skills as an HTML page`.
    When the code appears, click **Preview**.
 
