@@ -1,6 +1,6 @@
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -156,28 +156,43 @@ describe('install.sh --ide claude-code --mcp-name (command files)', () => {
     );
   });
 
-  test('--domains narrows the generated set', () => {
-    const engHome = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-home-eng-'));
+  // Each run gets its own HOME: packs add up on one computer.
+  function commandsWith(...flags) {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-home-packs-'));
     try {
-      execFileSync(
+      const run = spawnSync(
         'bash',
-        [installer, '--link', targetDir, '--ide', 'claude-code', '--ide-only', '--mcp-name', 'my-gate', '--domains', 'eng'],
-        { env: { ...process.env, HOME: engHome }, encoding: 'utf8' },
+        [installer, '--link', targetDir, '--ide', 'claude-code', '--ide-only', '--mcp-name', 'my-gate', ...flags],
+        { env: { ...process.env, HOME: home }, encoding: 'utf8' },
       );
-      const engOnly = fs
-        .readdirSync(path.join(engHome, '.claude/commands/tls'))
-        .filter((f) => f.endsWith('.md'));
-
-      assert.ok(engOnly.length > 0);
-      assert.ok(engOnly.length < listCommands().length, 'eng-only set should be smaller');
-      assert.equal(
-        engOnly.filter((f) => f.startsWith('pm-') || f.startsWith('hr-')).length,
-        0,
-        'eng-only set must not contain pm or hr commands',
-      );
+      assert.equal(run.status, 0, `${flags.join(' ')} not recognised: ${run.stdout}${run.stderr}`);
+      const names = fs.readdirSync(path.join(home, '.claude/commands/tls'));
+      return { names, stderr: run.stderr };
     } finally {
-      fs.rmSync(engHome, { recursive: true, force: true });
+      fs.rmSync(home, { recursive: true, force: true });
     }
+  }
+  const ofPack = (names) => ({
+    pm: names.some((f) => f.startsWith('pm-')),
+    hr: names.some((f) => f.startsWith('hr-')),
+    design: names.includes('ui-spec-generator.md'),
+  });
+
+  test('installs the Developer pack only by default', () => {
+    const { names } = commandsWith();
+    assert.ok(names.includes('ask.md'));
+    assert.deepEqual(ofPack(names), { pm: false, hr: false, design: false });
+  });
+
+  test('--pm and --design add their packs', () => {
+    assert.deepEqual(ofPack(commandsWith('--pm').names), { pm: true, hr: false, design: false });
+    assert.deepEqual(ofPack(commandsWith('--design', '--hr').names), { pm: false, hr: true, design: true });
+  });
+
+  test('--domains is read as packs for one release, with a notice on stderr', () => {
+    const { names, stderr } = commandsWith('--domains', 'eng,pm');
+    assert.deepEqual(ofPack(names), { pm: true, hr: false, design: false });
+    assert.match(stderr, /--domains is replaced by --design, --pm and --hr/);
   });
 
   test('--mcp-name changes both the registration and the generated tool calls', () => {
@@ -256,12 +271,12 @@ describe('install.sh --ide claude-code (set up by init)', () => {
   };
   const promptsOnly = (spec) => ({ ...spec, env: { ...spec.env, TLS_SERVE: 'prompts' } });
 
-  function installInto(config) {
+  function installInto(config, flags = []) {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-home-init-'));
     if (config) fs.writeFileSync(path.join(home, '.claude.json'), JSON.stringify(config));
     execFileSync(
       'bash',
-      [installer, '--link', targetDir, '--ide', 'claude-code', '--ide-only'],
+      [installer, '--link', targetDir, '--ide', 'claude-code', '--ide-only', ...flags],
       { env: { ...process.env, HOME: home }, encoding: 'utf8' },
     );
     const servers = JSON.parse(fs.readFileSync(path.join(home, '.claude.json'), 'utf8')).mcpServers;
@@ -279,6 +294,16 @@ describe('install.sh --ide claude-code (set up by init)', () => {
       assert.deepEqual(servers, { tls: cloneServer });
       assert.ok(!fs.existsSync(path.join(home, '.claude/commands/tls')));
       assert.deepEqual(fs.readdirSync(targetDir), [], 'target dir was modified');
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  test('hands its pack flags to init, which records them', () => {
+    const { home } = installInto(null, ['--pm', '--hr']);
+    try {
+      const record = JSON.parse(fs.readFileSync(path.join(home, '.tech-lead-stack/installed.json'), 'utf8'));
+      assert.deepEqual(record.packs, ['developer', 'pm', 'hr']);
     } finally {
       fs.rmSync(home, { recursive: true, force: true });
     }

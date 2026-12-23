@@ -456,6 +456,14 @@ export async function runInit({
     const { collectChecks } = await import('./doctor.js');
     const { formatReport } = await import('./doctor-checks.js');
     console.log(formatReport(version, await collectChecks(version)));
+    const installed = packsWith(readManifest(), []);
+    const label = (p: string) => PACK_LABELS[p];
+    console.log(`\nPacks installed: ${installed.map(label).join(', ')}.`);
+    const missing = PACKS.filter((p: string) => !installed.includes(p));
+    if (missing.length > 0)
+      console.log(
+        `Add a pack: ${missing.map((p: string) => `${label(p)} with \`init --${p}\``).join(', ')}.`
+      );
     return failed > 0 ? 1 : 0;
   } finally {
     prompt?.close();

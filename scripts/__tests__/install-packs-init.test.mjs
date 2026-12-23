@@ -50,6 +50,12 @@ test('a first init installs Developer, plus the packs its flags name', (t) => {
     'init --pm did not record the pm pack'
   );
   assert.match(run.stdout, /Packs: Developer, Product managers/);
+  // The summary at the end: what is installed, and the command for the rest.
+  assert.match(run.stdout, /\nPacks installed: Developer, Product managers\./);
+  assert.match(
+    run.stdout,
+    /\nAdd a pack: Design and UI with `init --design`, Recruiting with `init --hr`\.\n/
+  );
 });
 
 test('init --hr on an install adds the pack and asks nothing', (t) => {

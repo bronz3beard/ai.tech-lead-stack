@@ -11,8 +11,7 @@
  *        [--packs developer,pm] [--source <repo root>] [--agent claude-code]
  *
  * --packs: the packs to write commands for (default: developer). With --record
- * they are added to the packs this computer already has. --domains eng,pm,hr
- * is still read, as packs, until install.sh takes pack flags.
+ * they are added to the packs this computer already has.
  *
  * --server is the name the CLIENT knows the MCP server by (a gateway's name
  * when one fronts the stack). install.sh passes its --mcp-name; when calling
@@ -104,20 +103,14 @@ async function installRecorded({ sourceDir, outDir, server, packs: added }) {
   }
 }
 
-const list = (value) =>
-  value
-    .split(',')
-    .map((d) => d.trim())
-    .filter(Boolean);
-// Before packs, the eng domain held the design skills too.
-const DOMAIN_PACKS = { eng: ['developer', 'design'], pm: ['pm'], hr: ['hr'] };
 const options = {
   sourceDir: args.source || repoRoot,
   outDir: args.out,
   server: args.server || 'tech-lead-stack',
-  packs: args.domains
-    ? list(args.domains).flatMap((d) => DOMAIN_PACKS[d] ?? [])
-    : list(args.packs || 'developer'),
+  packs: (args.packs || 'developer')
+    .split(',')
+    .map((d) => d.trim())
+    .filter(Boolean),
 };
 
 try {

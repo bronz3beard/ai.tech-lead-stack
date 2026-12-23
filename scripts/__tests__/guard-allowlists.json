@@ -129,20 +129,11 @@
     "README.md": {
       "antigravity/knowledge": "until SC-18a-1c: items live in the new store"
     },
-    "docs/editors/claude-code.md": {
-      "--domains": "until SC-13d: the pack flags replace it"
-    },
-    "docs/install-and-uninstall.md": {
-      "--domains": "until SC-13d: the pack flags replace it"
-    },
     "docs/skill-readiness.md": {
       "antigravity/knowledge": "until SC-18a-1c: items live in the new store"
     },
     "docs/web-app.md": {
       "slm-gate": "permanent: the web app's own guide, split plan S1 and S18"
-    },
-    "docs/workflows.md": {
-      "--domains": "until SC-13d: the pack flags replace it"
     }
   }
 }

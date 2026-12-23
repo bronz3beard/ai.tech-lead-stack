@@ -119,13 +119,15 @@ into the clone. Nothing reads them any more, and they can be deleted:
 | `./install.sh --link . --ide <mode>`      | Target one editor explicitly                      |
 | `./install.sh --link . --ide-only`        | Editor setup only, write nothing into the project |
 | `./install.sh --link . --mcp-name <name>` | Register under another name, with command files   |
-| `./install.sh --link . --domains eng`     | With `--mcp-name`: limit commands to some domains |
+| `./install.sh --link . --pm`              | Also install a pack: `--design`, `--pm`, `--hr`   |
 | `./install.sh --link /path/to/project`    | Link a project other than the current directory   |
 | `./install.sh --help`                     | Show all flags                                    |
 
 `--ide` accepts `auto`, `cursor`, `continue`, `claude-code`, `cline`, `gemini`,
-or `none`. `--domains` accepts any comma-separated mix of `eng`, `pm`, `hr`
-(default: all three).
+or `none`. The Developer pack is always installed; `--design`, `--pm` and `--hr`
+add the optional [packs](packs.md), and a pack you installed earlier stays.
+`tech-lead-stack init` takes the same three flags, and its summary lists the
+packs you have and the command for each one you do not.
 
 **Uninstalling**
 
