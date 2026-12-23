@@ -24,9 +24,10 @@ export function resolveKiHome(): string {
 
 /** A slug is a folder name: lowercase letters, digits and hyphens (LMO's rule). */
 const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
+export const isKiSlug = (name: string): boolean => SLUG.test(name);
 
 function assertSlug(slug: string): void {
-  if (SLUG.test(slug)) return;
+  if (isKiSlug(slug)) return;
   throw new Error(
     `Not a valid knowledge item slug: ${JSON.stringify(slug)}. Use lowercase letters, digits and hyphens, starting with a letter or digit, at most 100 characters.`
   );
@@ -74,7 +75,10 @@ export class KiService {
   ): Promise<{ slug: string; summary: string; projectName?: string }[]> {
     try {
       const entries = await fs.readdir(this.baseDir, { withFileTypes: true });
-      const slugs = entries.filter((e) => e.isDirectory()).map((e) => e.name);
+      // Only slug folders: a copy in progress sits in a `.copy-*` folder.
+      const slugs = entries
+        .filter((e) => e.isDirectory() && isKiSlug(e.name))
+        .map((e) => e.name);
 
       const results: { slug: string; summary: string; projectName?: string }[] =
         [];
