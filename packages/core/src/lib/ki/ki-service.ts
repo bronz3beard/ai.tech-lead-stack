@@ -235,7 +235,7 @@ export class KiService {
     const metadataPath = path.join(this.itemDir(slug), 'metadata.json');
 
     const existingRaw = await fs.readFile(metadataPath, 'utf-8');
-    const existing: KiMetadata = JSON.parse(existingRaw);
+    const existing = metadataObject(existingRaw, slug);
 
     existing.approval = {
       status,

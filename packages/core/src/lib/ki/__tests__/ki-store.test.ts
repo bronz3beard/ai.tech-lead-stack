@@ -103,6 +103,21 @@ describe('the knowledge-item store (KI_HOME)', () => {
     );
   });
 
+  it('an approval never replaces a metadata.json that is not an object', async () => {
+    const store = new KiService(resolveKiHome());
+    for (const raw of ['[1]', 'null']) {
+      const dir = path.join(resolveKiHome(), 'odd-item');
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'metadata.json'), raw);
+      await expect(
+        store.setApproval('odd-item', 'human-approved', 'owner')
+      ).rejects.toThrow('odd-item/metadata.json is not a JSON object');
+      expect(fs.readFileSync(path.join(dir, 'metadata.json'), 'utf-8')).toBe(
+        raw
+      );
+    }
+  });
+
   it('never reads or writes through a linked artifact', async () => {
     const store = new KiService(resolveKiHome());
     await store.upsertKnowledgeItem({
