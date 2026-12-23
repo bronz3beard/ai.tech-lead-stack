@@ -23,6 +23,10 @@ const USAGE = `Usage: tech-lead-stack [command]
                    --no-project     don't copy workflows into this project
                    --usage-log      keep a list of the skills you use, on
                                     this computer only
+                   --design --pm --hr  also install that pack (design and UI,
+                                    product managers, recruiting). On a
+                                    computer that is set up, each one adds its
+                                    pack and asks nothing.
   mcp-entry      Print the MCP server entry that starts the toolbox, to put
                  behind your gateway. Add --json for the entry alone.
   doctor         Check your setup. Read-only. Add --json for AI assistants.

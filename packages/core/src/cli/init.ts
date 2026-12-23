@@ -10,7 +10,12 @@ import path from 'node:path';
 import readline from 'node:readline/promises';
 import { Writable } from 'node:stream';
 
-import { readManifest, writeManifest } from '../install/copies.mjs';
+import {
+  PACKS,
+  packsOf,
+  readManifest,
+  writeManifest,
+} from '../install/copies.mjs';
 import {
   hookEditorFacts,
   hooksOnlyNames,
@@ -50,7 +55,20 @@ interface InitOptions {
   rtk: boolean;
   project: boolean;
   usageLog: boolean;
+  /** Packs named by --design, --pm and --hr. Developer needs no flag. */
+  packs: string[];
 }
+
+const PACK_LABELS: Record<string, string> = {
+  developer: 'Developer',
+  design: 'Design and UI',
+  pm: 'Product managers',
+  hr: 'Recruiting',
+};
+
+/** What is installed already, plus what this run's flags add. */
+const packsWith = (record: { packs?: unknown }, added: string[]): string[] =>
+  packsOf({ packs: [...packsOf(record), ...added] });
 
 function parseArgs(args: string[]): InitOptions {
   const value = (flag: string) => {
@@ -67,6 +85,7 @@ function parseArgs(args: string[]): InitOptions {
     rtk: !args.includes('--no-rtk'),
     project: !args.includes('--no-project'),
     usageLog: args.includes('--usage-log'),
+    packs: PACKS.filter((p) => p !== 'developer' && args.includes(`--${p}`)),
   };
 }
 
@@ -299,6 +318,10 @@ export async function runInit({
   const hooks = planHooks(hookEditorFacts(), options.editors);
   const hooksToApply = hooks.filter((h) => h.adapter && !h.current);
   const manifest = readManifest();
+  // A pack flag on a machine that is set up adds the pack and asks nothing.
+  const adding = options.packs.length > 0 && manifest.version !== null;
+  const packs = packsWith(manifest, options.packs);
+  const packsChanged = packs.length !== packsOf(manifest).length;
   const { steps, notes } = planSurfaces({
     changes,
     root: repoRoot,
@@ -316,6 +339,7 @@ export async function runInit({
   for (const change of changes) console.log(`  • ${describeChange(change)}`);
   for (const hook of hooks) console.log(`  • ${describeHooks(hook)}`);
   for (const step of steps) console.log(`  • ${step.describe}`);
+  console.log(`  • Packs: ${packs.map((p) => PACK_LABELS[p]).join(', ')}`);
   if (needsSettingsFile)
     console.log(
       `  • Create your settings file: ${SETTINGS_FILE} (private to you)`
@@ -335,8 +359,8 @@ export async function runInit({
     return 0;
   }
 
-  const interactive = process.stdin.isTTY && !options.yes;
-  if (!options.yes && !process.stdin.isTTY) {
+  const interactive = process.stdin.isTTY && !options.yes && !adding;
+  if (!options.yes && !adding && !process.stdin.isTTY) {
     console.error(
       '\nThis needs answers from you. Run it in a terminal, or add --yes to accept the recommended choices.'
     );
@@ -379,7 +403,7 @@ export async function runInit({
     // The same lock as the refresh the MCP server runs at start, so this run
     // and a session starting meanwhile never write the same files at once.
     const lock =
-      steps.length > 0
+      steps.length > 0 || packsChanged
         ? await waitForLock({
             onWait: () =>
               console.log(
@@ -399,7 +423,11 @@ export async function runInit({
         }
       }
       if (lock && (await lock.verify()))
-        writeManifest({ ...manifest, version });
+        writeManifest({
+          ...manifest,
+          version,
+          packs: packsWith(manifest, options.packs),
+        });
       else if (lock) {
         failed += 1;
         console.log('  ✗ Install record: lost the lock; run init again');
