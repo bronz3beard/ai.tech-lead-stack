@@ -2,6 +2,39 @@
 
 [← Back to the README](../../README.md)
 
+Antigravity is a **hooks-only** editor for the toolbox: `init --ide antigravity`
+knows its name and sets up its read guard (a hook that stops an agent reading a
+skill from a file instead of loading it with `get_skills`), but it does not
+write Antigravity's MCP entry or its workflows. Those are set up by hand, as
+below. `doctor` lists it as
+`Antigravity: hooks only; its MCP entry is added by hand`.
+
+## The read guard
+
+`init --ide antigravity` adds one hook named `tls-read-guard` to
+`~/.gemini/config/hooks.json`, after showing it and asking. The Antigravity app,
+the IDE and the `agy` command all read that file. The hook runs before a file
+read, a search or a listing of a folder, a fetch of a web page, a shell command
+and a call of an MCP tool, and refuses a read of a skill file of the installed
+toolbox. Your other hooks are left alone, the file as it was is kept as
+`hooks.json.bak`, and `uninstall --apply` takes the hook out again.
+
+Antigravity lets a call through when a hook fails to run, so the guard can never
+block the editor; it also does nothing once its `node` is removed, which
+`doctor` reports.
+
+Not confirmed yet, by any recorded session:
+
+- from Antigravity's hooks documentation: the tool names `read_file`,
+  `run_command`, `call_mcp_tool`, `read_resource` and `mcp_<server>_<tool>`, and
+  the time limit in seconds;
+- not in that documentation: the tool names `view_file`, `grep_search`,
+  `find_by_name`, `list_dir` and `read_url_content`. The hook is set for them in
+  case Antigravity sends them; if it does not, they do nothing.
+
+The guard does not rely on a tool's argument names: it checks every text value
+of a call.
+
 ## Step 1: Clone the Repository
 
 Open your terminal and clone the `tech-lead-stack` repository to a permanent

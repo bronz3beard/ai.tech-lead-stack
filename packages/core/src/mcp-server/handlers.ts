@@ -59,7 +59,8 @@ export class Handlers {
     // then INIT_CWD, then the nearest project above the working directory.
     this.codebaseHandlers = new CodebaseHandlers(
       () => this.clientRoots(),
-      () => this.fsService.findProjectRoot(process.cwd())
+      () => this.fsService.findProjectRoot(process.cwd()),
+      () => this.fsService.getRepoRoot()
     );
     this.inquiryHandlers = new InquiryHandlers(this.telemetry);
     this.promptHandlers = new PromptHandlers(

@@ -26,10 +26,11 @@
 
 import { readFileSync } from 'node:fs';
 import { isMain } from './lib/is-main.mjs';
+import { skillText } from './lib/skill-text.mjs';
 import { checkPlaceholders } from './slice/placeholders.mjs';
 import { buildIndex, checkSet, splitSet } from './slice/set.mjs';
 import { checkStructure } from './slice/structure.mjs';
-import { TEMPLATE_SKILL, readTemplate, tokenize } from './slice/tokenize.mjs';
+import { readTemplate, tokenize } from './slice/tokenize.mjs';
 import { checkValues } from './slice/values.mjs';
 
 export const EXIT_FAIL = 1;
@@ -93,7 +94,9 @@ export function main(argv) {
   try {
     opts = parseArgs(argv);
     templateText = readTemplate(
-      readFileSync(opts.template ?? TEMPLATE_SKILL, 'utf8')
+      opts.template
+        ? readFileSync(opts.template, 'utf8')
+        : skillText('vertical-slice-template')
     );
     // File descriptor 0 is stdin, so a slice-set can be piped in.
     text = readFileSync(opts.file === '-' ? 0 : opts.file, 'utf8');

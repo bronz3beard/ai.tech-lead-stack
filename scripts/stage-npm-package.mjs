@@ -5,13 +5,15 @@
  * server plus the skills and workflows it serves) in a staging folder, ready
  * for `npm pack`. The workspace package keeps its internal name,
  * @zenithfoundry/tech-lead-stack; only the staged manifest carries the public
- * name. The server finds its skills by walking up from dist/ to a folder that
- * holds `.ai/skills` and `.agents/workflows` (packages/core/src/lib/skills/
- * repo-root.ts), which the staged package root does.
+ * name. The skills ship as one file, `.ai/skills.pack`, and no skill `.md`
+ * (packages/core/src/lib/skills/skill-pack.ts): only the server decodes it.
+ * The server finds its root by walking up from dist/ to a folder that holds
+ * `.ai/skills.pack` and `.agents/workflows` (lib/skills/repo-root.ts).
  * Run `pnpm run mcp:build` first. Usage:
  *   node scripts/stage-npm-package.mjs [outDir]   (default: .tmp/npm-package)
  */
 
+import { execFileSync } from 'child_process';
 import fs from 'fs';
 import { builtinModules } from 'module';
 import path from 'path';
@@ -24,17 +26,13 @@ const BUNDLE = path.join(CORE, 'dist/mcp-server.mjs');
 
 export const PUBLISHED_NAME = 'tech-lead-stack';
 
-// Everything the server reads from its package root at runtime.
+// Everything the server reads from its package root at runtime, except the
+// skills: those are packed into .ai/skills.pack below.
 const BUNDLED_PATHS = [
-  '.ai/skills',
-  '.ai/hr-skills',
-  '.ai/pm-skills',
   '.ai/policies',
   '.ai/hooks',
   '.ai/skills.graph.json',
   '.ai/agent-surfaces.json',
-  // Read by `tech-lead-stack init` to install Cursor skills.
-  '.ai/cursor-skills.manifest',
   '.agents/workflows',
   '.agents/pm-workflows',
   '.agents/hr-workflows',
@@ -53,6 +51,7 @@ export const SHIPPED_SCRIPTS = [
   'check-slice.mjs',
   'slice',
   'lib/is-main.mjs',
+  'lib/skill-text.mjs',
 ];
 
 // Files outside scripts/ that a shipped script imports, kept at the same path
@@ -115,7 +114,7 @@ export function buildManifest({ corePackage, runtimeDependencies }) {
     engines: corePackage.engines,
     type: 'module',
     bin: { [PUBLISHED_NAME]: 'dist/mcp-server.mjs' },
-    files: ['dist', '.ai', '.agents', 'scripts', ...SHIPPED_IMPORTS],
+    files: ['dist', '.ai', '.agents', 'hooks', 'scripts', ...SHIPPED_IMPORTS],
     dependencies,
   };
 }
@@ -138,6 +137,15 @@ function stage(outDir) {
       recursive: true,
     });
   }
+  execFileSync(
+    path.join(CORE, 'node_modules/.bin/tsx'),
+    ['scripts/build-skill-pack.ts', ROOT, path.join(outDir, '.ai/skills.pack')],
+    { cwd: CORE, stdio: ['ignore', 'ignore', 'inherit'] }
+  );
+  // The read guard: refresh copies it to ~/.tech-lead-stack/hooks.
+  fs.cpSync(path.join(CORE, 'hooks'), path.join(outDir, 'hooks'), {
+    recursive: true,
+  });
   for (const entry of SHIPPED_SCRIPTS) {
     const to = path.join(outDir, 'scripts', entry);
     fs.mkdirSync(path.dirname(to), { recursive: true });

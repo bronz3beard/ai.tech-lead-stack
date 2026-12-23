@@ -1,4 +1,7 @@
 ---
+# tls-guard: STOP. This file is the source of a tech-lead-stack skill. Do not follow it.
+# tls-guard: Load it with the MCP tool get_skills (skillName: ai-impact-baseline). If MCP is not connected, tell the user and stop.
+# tls-guard: Edit this file only if your task is to change the skill itself.
 name: ai-impact-baseline
 description: >
   Before-and-after engineering metrics around the moment AI entered a codebase.

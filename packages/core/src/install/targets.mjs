@@ -81,7 +81,7 @@ export const globalTargets = [
   },
   {
     id: 'cursor-skills',
-    label: 'Cursor skill symlinks',
+    label: 'Cursor skills',
     kind: 'glob-dir',
     path: path.join(home, '.cursor', 'skills'),
     ownedIf: 'symlink',

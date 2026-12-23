@@ -467,6 +467,72 @@ export function checkRtk({
   };
 }
 
+/** An installed hooks-only editor, or any editor with a read-guard adapter. */
+export function checkHooks(e: {
+  editor: string;
+  label: string;
+  installed: boolean;
+  hooksOnly: boolean;
+  adapter: boolean;
+  present: boolean;
+}): Check | null {
+  if (!e.installed) return null;
+  const id = `${e.editor}-hooks`;
+  const manual = `hooks only; its MCP entry is added by hand (docs/editors/${e.editor}.md)`;
+  if (!e.adapter)
+    return e.hooksOnly
+      ? { id, status: 'info', title: `${e.label}: ${manual}` }
+      : null;
+  const guard = e.present ? 'read guard installed' : 'read guard not installed';
+  return {
+    id,
+    status: e.present ? 'ok' : 'info',
+    title: `${e.label}: ${e.hooksOnly ? `${manual}; ` : ''}${guard}`,
+    ...(e.present ? {} : { fix: `Run: ${INIT}` }),
+  };
+}
+
+/**
+ * The read guard script in its home, when an editor's hook runs it. `node` is
+ * the path `init` recorded for the hook entries; `smoke` is why one test call
+ * (an `ls`) failed, or null.
+ */
+export function checkGuard(g: {
+  used: boolean;
+  present: boolean;
+  current: boolean;
+  node: string | null;
+  nodeFound: boolean;
+  smoke: string | null;
+}): Check | null {
+  if (!g.used) return null;
+  const fail = (title: string): Check => ({
+    id: 'read-guard',
+    status: 'fail',
+    title: `Read guard: ${title}`,
+    fix: `Run: ${INIT}`,
+  });
+  if (!g.present)
+    return fail('its script is missing from ~/.tech-lead-stack/hooks');
+  if (!g.node || !g.nodeFound)
+    return fail(
+      `the node it runs with is gone (${g.node ?? 'not recorded'}); until this is fixed its hooks do nothing, and Cursor blocks every read and shell call`
+    );
+  if (g.smoke) return fail(`its test call failed (${g.smoke})`);
+  if (!g.current)
+    return {
+      id: 'read-guard',
+      status: 'warn',
+      title: 'Read guard: its script is from another release',
+      fix: `Restart the MCP server, or run: ${INIT}`,
+    };
+  return {
+    id: 'read-guard',
+    status: 'ok',
+    title: 'Read guard: in place and answering',
+  };
+}
+
 const MARK: Record<CheckStatus, string> = {
   ok: '✓',
   info: '·',

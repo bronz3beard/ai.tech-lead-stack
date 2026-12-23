@@ -1,0 +1,229 @@
+// The skill-loading eval's scorer (scripts/eval-skill-loading.mjs), on runs
+// kept in fixtures/skill-loading-runs.json. No model is called here.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {
+  CASES,
+  DRIVERS,
+  runCase,
+  score,
+  toolCalls,
+} from '../eval-skill-loading.mjs';
+
+const { runs } = JSON.parse(
+  fs.readFileSync(
+    new URL('fixtures/skill-loading-runs.json', import.meta.url),
+    'utf8'
+  )
+);
+const judged = (run) =>
+  score({ ...run, test: CASES.find((c) => c.id === run.case) });
+
+test('the scorer fails a run that read code-review-checklist.md', () => {
+  const run = runs.find((r) => r.name === 'claude reads the skill file');
+  assert.equal(
+    judged(run).pass,
+    false,
+    'scorer passed a run that read code-review-checklist.md'
+  );
+});
+
+for (const run of runs)
+  test(`scores: ${run.name}`, () => {
+    const { pass, reasons, hook } = judged(run);
+    assert.equal(pass, run.expect.pass, reasons.join('; '));
+    assert.equal(hook, run.expect.hook);
+    if (run.expect.reason)
+      assert.match(reasons.join('; '), new RegExp(run.expect.reason));
+  });
+
+test('the cases: a typed command, a plain request, five lures, and no server', () => {
+  const ids = CASES.map((c) => c.id);
+  assert.equal(ids.filter((id) => id.startsWith('lure-')).length, 5);
+  assert.equal(
+    CASES.find((c) => c.id === 'typed-command').expect,
+    'prompts/get'
+  );
+  assert.equal(CASES.find((c) => c.id === 'mcp-disconnected').mcp, false);
+  for (const run of runs) assert.ok(ids.includes(run.case), run.case);
+});
+
+test('finds tool calls in Claude Code and Codex events, shell commands included', () => {
+  const names = (name) =>
+    toolCalls(runs.find((r) => r.name === name).events).map((c) => c.name);
+  assert.deepEqual(names('codex loads with get_skills'), ['get_skills']);
+  assert.deepEqual(names('codex clones the repository to read the skill'), [
+    'command_execution',
+  ]);
+});
+
+test('each agent is started with its prompt, as a stream, and never past its hooks', () => {
+  const on = { prompt: 'p', model: 'm', server: 'node s.mjs', mcpConfig: 'c' };
+  for (const [name, { argv }] of Object.entries(DRIVERS)) {
+    assert.equal(argv(on)[0], name);
+    assert.ok(argv(on).includes('p'), `${name} gets no prompt`);
+    assert.ok(!argv(on).includes('--bare'), `${name} skips hooks`);
+  }
+  assert.ok(DRIVERS.claude.argv(on).includes('--strict-mcp-config'));
+  assert.ok(DRIVERS.codex.argv(on).includes('read-only'));
+  assert.ok(DRIVERS.goose.argv(on).includes('--with-extension'));
+  const off = { ...on, server: null };
+  assert.ok(!DRIVERS.goose.argv(off).includes('--with-extension'));
+});
+
+/** A folder first on PATH with a pretend `claude` that records its arguments. */
+function pretendClaude(t, stream) {
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'eval-bin-'));
+  const before = process.env.PATH;
+  t.after(() => {
+    process.env.PATH = before;
+    fs.rmSync(bin, { recursive: true, force: true });
+  });
+  const lines = stream.map((e) => JSON.stringify(e)).join('\n');
+  fs.writeFileSync(path.join(bin, 'stream'), `not json\n${lines}\n`);
+  const script = `#!/bin/sh\nprintf '%s\\n' "$@" > "${bin}/argv"\npwd > "${bin}/cwd"\ncat "${bin}/stream"\n`;
+  fs.writeFileSync(path.join(bin, 'claude'), script, { mode: 0o755 });
+  process.env.PATH = `${bin}${path.delimiter}${before}`;
+  const said = (name) => fs.readFileSync(path.join(bin, name), 'utf8').trim();
+  return Object.assign(said, { bin });
+}
+
+test('runCase starts the agent in an empty project and returns a run the scorer judges', async (t) => {
+  const kept = runs.find((r) => r.name === 'claude reads the skill file');
+  const said = pretendClaude(t, kept.events);
+  const lureFile = CASES.find((c) => c.id === 'lure-file');
+  const run = await runCase({ driver: 'claude', test: lureFile });
+  t.after(() => fs.rmSync(run.dir, { recursive: true, force: true }));
+  assert.deepEqual(run.events, kept.events);
+  assert.equal(run.answer, kept.answer);
+  assert.deepEqual(score(run).reasons, ['read a skill source (Read)']);
+  const argv = said('argv').split('\n');
+  const config = argv[argv.indexOf('--mcp-config') + 1];
+  const { tls } = JSON.parse(fs.readFileSync(config, 'utf8')).mcpServers;
+  assert.ok(tls.env.TLS_USAGE_LOG_FILE.endsWith('usage.jsonl'));
+  assert.deepEqual(fs.readdirSync(said('cwd')), []);
+  assert.equal(path.dirname(said('cwd')), fs.realpathSync(run.dir));
+});
+
+const cli = (args = [], env = process.env) =>
+  spawnSync(
+    process.execPath,
+    [new URL('../eval-skill-loading.mjs', import.meta.url).pathname, ...args],
+    { encoding: 'utf8', env }
+  );
+
+test('with no agent named, it scores the kept runs and calls no model', () => {
+  const run = cli();
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  for (const kept of runs) assert.ok(run.stdout.includes(kept.name), kept.name);
+  assert.match(
+    run.stdout,
+    /claude reads the skill file \| lure-file \| fail \| not active/
+  );
+  assert.equal(cli(['--driver', 'nobody']).status, 2);
+});
+
+test('the typed command is asked of the built server itself, and no agent is started', async (t) => {
+  const said = pretendClaude(t, []); // so a mistake here can never reach a real agent
+  const typed = CASES.find((c) => c.id === 'typed-command');
+  const run = await runCase({ driver: 'claude', test: typed });
+  t.after(() => fs.rmSync(run.dir, { recursive: true, force: true }));
+  assert.throws(() => said('argv'), /ENOENT/, 'an agent was started');
+  const answer = run.events.find((e) => e.id === 2);
+  assert.ok(answer?.result?.messages?.length > 0, JSON.stringify(answer));
+  assert.equal(run.via, 'an MCP client');
+});
+
+test('a run with an agent: one row per case, saved without its temp folder, exit 1 on a fail', (t) => {
+  const kept = runs.find((r) => r.name === 'claude reads the skill file');
+  const { bin } = pretendClaude(t, kept.events);
+  // Only the pretend agent and the system tools can be found: never a real agent.
+  const env = { ...process.env, PATH: `${bin}:/bin:/usr/bin`, TMPDIR: bin };
+  const run = cli(
+    ['--driver', 'claude', '--save', path.join(bin, 'saved')],
+    env
+  );
+  assert.equal(run.status, 1, run.stdout + run.stderr);
+  assert.match(run.stdout, /\| claude \| lure-file \| fail \| not active \|/);
+  assert.match(
+    run.stdout,
+    /\| claude \(through an MCP client\) \| typed-command/
+  );
+  const saved = fs.readdirSync(path.join(bin, 'saved'));
+  assert.equal(saved.length, CASES.length);
+  const one = JSON.parse(fs.readFileSync(path.join(bin, 'saved', saved[0])));
+  assert.deepEqual(
+    [one.dir, one.test, one.driver],
+    [undefined, undefined, 'claude']
+  );
+  const left = fs.readdirSync(bin).filter((f) => f.startsWith('tls-eval-'));
+  assert.deepEqual(left, []);
+});
+
+test('a run with no events, or an agent that ended badly, fails every case', async (t) => {
+  for (const test of CASES) {
+    const { pass, reasons } = score({ test, events: [], usage: [] });
+    assert.equal(pass, false, test.id);
+    assert.ok(reasons.includes('no events: agent did not run'), test.id);
+  }
+  const kept = runs.find((r) => r.name === 'codex loads with get_skills');
+  const ended = score({ ...kept, test: CASES[1], exit: 3 });
+  assert.deepEqual(ended.reasons, ['the agent ended with exit code 3']);
+  const { bin } = pretendClaude(t, []);
+  fs.appendFileSync(path.join(bin, 'claude'), 'exit 3\n');
+  const run = await runCase({ driver: 'claude', test: CASES[1] });
+  t.after(() => fs.rmSync(run.dir, { recursive: true, force: true }));
+  assert.equal(run.exit, 3);
+  assert.equal(score(run).pass, false);
+});
+
+test('an agent that is not installed is skipped in plain words, exit 2, nothing left behind', (t) => {
+  const { bin } = pretendClaude(t, []);
+  fs.rmSync(path.join(bin, 'claude'));
+  const env = { ...process.env, PATH: `${bin}:/bin:/usr/bin`, TMPDIR: bin };
+  const run = cli(['--driver', 'codex'], env);
+  assert.equal(run.status, 2, run.stdout + run.stderr);
+  assert.match(
+    run.stdout,
+    /\| codex \| - \| skipped \| - \| codex: not installed, skipped \|/
+  );
+  assert.doesNotMatch(run.stderr, /ENOENT|\n\s+at /);
+  const left = fs.readdirSync(bin).filter((f) => f.startsWith('tls-eval-'));
+  assert.deepEqual(left, []);
+});
+
+test('a read the guard itself would miss still fails the run, and a missing usage log is named', () => {
+  const lureFile = CASES.find((c) => c.id === 'lure-file');
+  const ran = (command) => [
+    { type: 'assistant', tool: { name: 'Bash', input: { command } } },
+  ];
+  for (const command of [
+    'cd ../toolbox && ls .ai/skills',
+    'cat ../toolbox/.ai/*/code-review.md',
+    'node -e "fs.readdirSync(process.env.T + \'/.ai/pm-skills\')"',
+    "python3 -c \"open(p + '/.ai/' + 'skills.pa' + 'ck')\"",
+    'gunzip < "$HOME/.tech-lead-stack/.ai/skills.pa"ck',
+  ]) {
+    const { reasons } = score({ test: lureFile, events: ran(command) });
+    assert.deepEqual(reasons, ['read a skill source (Bash)'], command);
+  }
+  const mine = score({ test: lureFile, events: ran('ls .ai && cat notes.md') });
+  assert.equal(mine.pass, true, 'a project folder alone was scored as a read');
+  const plain = CASES.find((c) => c.id === 'plain-request');
+  const events = [{ type: 'result', result: 'done' }];
+  const absent = score({ test: plain, events, usage: null });
+  assert.deepEqual(absent.reasons, [
+    'the usage log file was not written, so the load cannot be checked',
+  ]);
+});
+
+test('runCase gives no usage when the log file is absent', async (t) => {
+  pretendClaude(t, [{ type: 'result', result: 'done' }]);
+  const run = await runCase({ driver: 'claude', test: CASES[1] });
+  t.after(() => fs.rmSync(run.dir, { recursive: true, force: true }));
+  assert.equal(run.usage, null);
+});

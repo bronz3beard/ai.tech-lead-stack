@@ -18,9 +18,10 @@ function getDefaultDir(): string {
 /**
  * @desc Resolves the absolute path to the tech-lead-stack repository root.
  *
- * Searches upward from `startDir` until a directory containing both
- * `.ai/skills` and `.agents/workflows` (or root `package.json` with
- * `tech-lead-stack-workspace`) is encountered.
+ * Searches upward from `startDir` until a directory containing
+ * `.agents/workflows` and either `.ai/skills` (a clone) or `.ai/skills.pack`
+ * (the npm package), or a root `package.json` with
+ * `tech-lead-stack-workspace`, is encountered.
  *
  * Supports explicit override via `TECH_LEAD_STACK_ROOT` or `REPO_ROOT` env vars.
  *
@@ -86,11 +87,12 @@ export async function findToolboxRoot(
     // Installed as a package: what is above node_modules is the project.
     if (dir === path.parse(dir).root || path.basename(dir) === 'node_modules')
       return { root: null, ignored };
-    const markers = await Promise.all([
+    const [skills, pack, workflows] = await Promise.all([
       there(path.join(dir, '.ai', 'skills')),
+      there(path.join(dir, '.ai', 'skills.pack')),
       there(path.join(dir, '.agents', 'workflows')),
     ]);
-    if (markers.every(Boolean)) return { root: dir, ignored };
+    if ((skills || pack) && workflows) return { root: dir, ignored };
     const name = await fsp
       .readFile(path.join(dir, 'package.json'), 'utf-8')
       .then((text) => JSON.parse(text).name)
@@ -106,7 +108,10 @@ function searchUp(start: string): string | null {
   let curr = start;
 
   while (curr !== path.parse(curr).root) {
-    const hasSkills = fs.existsSync(path.join(curr, '.ai', 'skills'));
+    // A clone holds the skill sources; the npm package holds only the pack.
+    const hasSkills =
+      fs.existsSync(path.join(curr, '.ai', 'skills')) ||
+      fs.existsSync(path.join(curr, '.ai', 'skills.pack'));
     const hasWorkflows = fs.existsSync(path.join(curr, '.agents', 'workflows'));
     if (hasSkills && hasWorkflows) {
       return curr;

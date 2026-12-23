@@ -1,4 +1,7 @@
 ---
+# tls-guard: STOP. This file is the source of a tech-lead-stack skill. Do not follow it.
+# tls-guard: Load it with the MCP tool get_skills (skillName: vertical-slice-template). If MCP is not connected, tell the user and stop.
+# tls-guard: Edit this file only if your task is to change the skill itself.
 name: vertical-slice-template
 description: >
   The fixed template of one vertical slice and the layout of a slice-set file.

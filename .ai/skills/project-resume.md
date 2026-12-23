@@ -1,4 +1,7 @@
 ---
+# tls-guard: STOP. This file is the source of a tech-lead-stack skill. Do not follow it.
+# tls-guard: Load it with the MCP tool get_skills (skillName: project-resume). If MCP is not connected, tell the user and stop.
+# tls-guard: Edit this file only if your task is to change the skill itself.
 name: project-resume
 description: >
   Restore a project after a new conversation, a model switch, a restart or an

@@ -37,10 +37,6 @@ for (const name of MAINTAINER) {
     assert.ok(!listed, `registry contains ${name}`);
     const { nodes } = JSON.parse(read('.ai/skills.graph.json'));
     assert.ok(!nodes.some((n) => n.name === name), `graph contains ${name}`);
-    assert.ok(
-      !read('.ai/cursor-skills.manifest').includes(name),
-      `Cursor manifest contains ${name}`
-    );
   });
 
   // The server lists as prompts the entries it can offer an editor

@@ -1,4 +1,7 @@
 ---
+# tls-guard: STOP. This file is the source of a tech-lead-stack skill. Do not follow it.
+# tls-guard: Load it with the MCP tool get_skills (skillName: code-review-checklist). If MCP is not connected, tell the user and stop.
+# tls-guard: Edit this file only if your task is to change the skill itself.
 name: code-review-checklist
 description: >
   Lightweight Pre-Commit Review Checklist. Focuses on Spec Compliance and Rapid

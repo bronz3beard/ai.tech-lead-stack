@@ -69,6 +69,7 @@ import { KiService } from '../lib/ki/ki-service.js';
 import { AlignmentService } from '../lib/skills/alignment-service.js';
 import { FileSystemService } from '../lib/skills/fs-service.js';
 import { setUsageEditor } from '../lib/usage-log.js';
+import { loadSkills } from '../lib/skills/skill-pack.js';
 import { Handlers } from './handlers.js';
 import { serveMode } from './serve-mode.js';
 import { lastGoodRoots } from './client-roots.js';
@@ -839,6 +840,8 @@ if (serveTools)
  * Server Lifecycle
  */
 async function runServer() {
+  // A skill pack that does not match its hash stops the start, with one line.
+  await loadSkills(fsService.getRepoRoot());
   const transport = new StdioServerTransport();
   await server.connect(transport);
   // Release stdout back to MCP SDK — intercept no longer needed

@@ -829,15 +829,16 @@ linked from a clone alone
 
 ## Supported Editors & Agents
 
-| Client               | Installer flag      | Verified                  | Notes                                                                                                                                                                             |
-| :------------------- | :------------------ | :------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Antigravity          | manual registration | ✅ Tested                 | Workflows registered through Agent Manager. Protobuf state, so not automatable.                                                                                                   |
-| Claude Code          | `--ide claude-code` | ✅ Tested                 | `/tls:<skill>` slash commands served as MCP prompts (with `init`) plus user-scope MCP. See [Claude Code Setup](docs/editors/claude-code.md#claude-code-setup).                    |
-| Cline                | `--ide cline`       | ✅ Tested                 | MCP-only. Also reads `AGENTS.md`. See [Cline Setup](docs/editors/cline.md#cline-setup).                                                                                           |
-| Claude Desktop       | auto-detected       | ⚠️ Configured, unverified | MCP-only. Configured when its config file is found.                                                                                                                               |
-| Continue             | `--ide continue`    | ⚠️ Configured, unverified | Writes `~/.continue/config.yaml` and prompts; not yet smoke-tested end to end.                                                                                                    |
-| Cursor               | `--ide cursor`      | ⚠️ Configured, unverified | Writes `~/.cursor/skills/` and `~/.cursor/mcp.json`; not yet smoke-tested end to end.                                                                                             |
-| Gemini CLI / Desktop | `--ide gemini`      | ⚠️ Configured, unverified | MCP-only. Merges into `~/.gemini/settings.json`. Gemini CLI also lists MCP prompts; not tested here. See [Gemini Setup](docs/editors/gemini.md#gemini-cli--gemini-desktop-setup). |
+| Client               | Installer flag      | Verified                  | Notes                                                                                                                                                                                                |
+| :------------------- | :------------------ | :------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Antigravity          | `--ide antigravity` | ⚠️ Configured, unverified | Hooks only: `init` sets up the read guard (not confirmed in a session yet); MCP and workflows are registered by hand, and that part is tested. See [Antigravity Setup](docs/editors/antigravity.md). |
+| Claude Code          | `--ide claude-code` | ✅ Tested                 | `/tls:<skill>` slash commands served as MCP prompts (with `init`) plus user-scope MCP. See [Claude Code Setup](docs/editors/claude-code.md#claude-code-setup).                                       |
+| Cline                | `--ide cline`       | ✅ Tested                 | MCP-only. Also reads `AGENTS.md`. See [Cline Setup](docs/editors/cline.md#cline-setup).                                                                                                              |
+| Claude Desktop       | auto-detected       | ⚠️ Configured, unverified | MCP-only. Configured when its config file is found.                                                                                                                                                  |
+| Codex                | `--ide codex`       | ⚠️ Configured, unverified | Hooks only: `init` sets up the read guard; add the MCP entry with `codex mcp add`. See [Codex Setup](docs/editors/codex.md).                                                                         |
+| Continue             | `--ide continue`    | ⚠️ Configured, unverified | Writes `~/.continue/config.yaml` and prompts; not yet smoke-tested end to end.                                                                                                                       |
+| Cursor               | `--ide cursor`      | ⚠️ Configured, unverified | Writes `~/.cursor/skills/` and `~/.cursor/mcp.json`; not yet smoke-tested end to end.                                                                                                                |
+| Gemini CLI / Desktop | `--ide gemini`      | ⚠️ Configured, unverified | MCP-only. Merges into `~/.gemini/settings.json`. Gemini CLI also lists MCP prompts; not tested here. See [Gemini Setup](docs/editors/gemini.md#gemini-cli--gemini-desktop-setup).                    |
 
 Every row above is removed by the same command: `lead-clean --global --apply`.
 
@@ -902,7 +903,8 @@ bash /path/to/tech-lead-stack/scripts/cleanup.sh .
 
 **Editor setup:** [Antigravity](docs/editors/antigravity.md) ·
 [Claude Code](docs/editors/claude-code.md) · [Cline](docs/editors/cline.md) ·
-[Continue](docs/editors/continue.md) · [Cursor](docs/editors/cursor.md) ·
+[Codex](docs/editors/codex.md) · [Continue](docs/editors/continue.md) ·
+[Cursor](docs/editors/cursor.md) ·
 [Gemini CLI & Desktop](docs/editors/gemini.md)
 
 **Reference**
@@ -935,6 +937,7 @@ bash /path/to/tech-lead-stack/scripts/cleanup.sh .
 | [`docs/mcp-proxy-setup.md`](./docs/mcp-proxy-setup.md)                                                                         | Running the stack behind an upstream MCP proxy, whatever gateway it is. |
 | [`docs/reflexion-issue-runner.md`](./docs/reflexion-issue-runner.md)                                                           | Running reflexion as a GitHub issue loop.                               |
 | [`docs/releasing.md`](./docs/releasing.md)                                                                                     | How to cut a release and approve the npm version.                       |
+| [`docs/skill-loading-eval.md`](./docs/skill-loading-eval.md)                                                                   | Checks that agents load skills from the server, not from files.         |
 | [`docs/designs/2026-07-08-agentic-dev-team-design.md`](./docs/designs/2026-07-08-agentic-dev-team-design.md)                   | Design doc for the dev team orchestrator.                               |
 | [`docs/designs/2026-07-08-reflexion-loop-v2-interview-gate.md`](./docs/designs/2026-07-08-reflexion-loop-v2-interview-gate.md) | Design doc for the reflexion loop.                                      |
 | [`docs/decisions/0001-packaging.md`](./docs/decisions/0001-packaging.md)                                                       | ADR 0001: Packaging and Dependencies.                                   |

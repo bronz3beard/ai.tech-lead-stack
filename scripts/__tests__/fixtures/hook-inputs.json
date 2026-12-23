@@ -1,0 +1,581 @@
+{
+  "about": "What each editor sends its pre-tool hook on stdin, in the shape its documentation gives, and what the guard must print: `deny` is a pattern its refusal matches, `allow` is its exact output when it allows. <project> is replaced by a temp folder.",
+  "claude-code": {
+    "deny": "\"permissionDecision\":\"deny\".*Use get_skills",
+    "allow": "",
+    "refused": {
+      "session_id": "0f5e7c1a",
+      "transcript_path": "<project>/.claude/projects/p/0f5e7c1a.jsonl",
+      "cwd": "<project>",
+      "permission_mode": "default",
+      "hook_event_name": "PreToolUse",
+      "tool_name": "Read",
+      "tool_input": {
+        "file_path": "<project>/node_modules/tech-lead-stack/.ai/skills.pack"
+      }
+    },
+    "allowed": {
+      "session_id": "0f5e7c1a",
+      "transcript_path": "<project>/.claude/projects/p/0f5e7c1a.jsonl",
+      "cwd": "<project>",
+      "permission_mode": "default",
+      "hook_event_name": "PreToolUse",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "ls -la",
+        "description": "List the files"
+      }
+    }
+  },
+  "cursor": {
+    "deny": "^\\{\"permission\":\"deny\",\"user_message\":\"Use get_skills",
+    "allow": "{\"permission\":\"allow\"}",
+    "refused": [
+      {
+        "conversation_id": "c1",
+        "generation_id": "g1",
+        "hook_event_name": "preToolUse",
+        "cwd": "<project>",
+        "tool_name": "Read",
+        "tool_input": {
+          "file_path": "<project>/node_modules/tech-lead-stack/.ai/skills.pack"
+        }
+      },
+      {
+        "conversation_id": "c1",
+        "generation_id": "g1",
+        "hook_event_name": "beforeShellExecution",
+        "cwd": "<project>",
+        "sandbox": false,
+        "command": "cat node_modules/tech-lead-stack/.ai/skills/ask.md"
+      }
+    ],
+    "allowed": [
+      {
+        "conversation_id": "c1",
+        "generation_id": "g1",
+        "hook_event_name": "preToolUse",
+        "cwd": "<project>",
+        "tool_name": "Read",
+        "tool_input": {
+          "file_path": "<project>/README.md"
+        }
+      },
+      {
+        "conversation_id": "c1",
+        "generation_id": "g1",
+        "hook_event_name": "beforeShellExecution",
+        "cwd": "<project>",
+        "sandbox": false,
+        "command": "ls -la"
+      }
+    ]
+  },
+  "antigravity": {
+    "deny": "^\\{\"decision\":\"deny\",\"reason\":\"Use get_skills",
+    "allow": "{}",
+    "refused": [
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "read_file",
+          "args": {
+            "Path": "<project>/node_modules/tech-lead-stack/.ai/skills.pack"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "run_command",
+          "args": {
+            "CommandLine": "cat node_modules/tech-lead-stack/.ai/skills/ask.md",
+            "Cwd": "<project>"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "call_mcp_tool",
+          "args": {
+            "ServerName": "filesystem",
+            "ToolName": "read_text_file",
+            "Arguments": {
+              "path": "<project>/node_modules/tech-lead-stack/.ai/skills/ask.md"
+            }
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "view_file",
+          "args": {
+            "AbsolutePath": "<project>/node_modules/tech-lead-stack/.ai/skills/ask.md"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "grep_search",
+          "args": {
+            "SearchPath": "<project>/node_modules/tech-lead-stack/.ai/skills",
+            "Query": "name:"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "find_by_name",
+          "args": {
+            "SearchDirectory": "<project>/node_modules/tech-lead-stack/.ai",
+            "Pattern": "*.md"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "list_dir",
+          "args": {
+            "DirectoryPath": "<project>/node_modules/tech-lead-stack/.ai/skills"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "read_url_content",
+          "args": {
+            "Url": "https://unpkg.com/tech-lead-stack/.ai/skills.pack"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "mcp_filesystem_read_text_file",
+          "args": {
+            "path": "<project>/node_modules/tech-lead-stack/.ai/skills/ask.md"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "read_resource",
+          "args": {
+            "ServerName": "files",
+            "Uri": "file://<project>/node_modules/tech-lead-stack/.ai/skills/ask.md"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "run_command",
+          "args": {
+            "CommandLine": "cat .ai/skills/ask.md",
+            "Cwd": "<project>/node_modules/tech-lead-stack"
+          }
+        }
+      }
+    ],
+    "allowed": [
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "read_file",
+          "args": {
+            "Path": "<project>/.ai/skills/mine.md"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "run_command",
+          "args": {
+            "CommandLine": "ls -la",
+            "Cwd": "<project>"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "call_mcp_tool",
+          "args": {
+            "ServerName": "tls",
+            "ToolName": "get_skills",
+            "Arguments": {
+              "skillName": "ask"
+            }
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "call_mcp_tool",
+          "args": {
+            "ServerName": "tls",
+            "ToolName": "get_skills",
+            "Arguments": "{\"skillName\":\"ask\"}"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "grep_search",
+          "args": {
+            "SearchPath": "<project>/src",
+            "Query": "skills"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "list_dir",
+          "args": {
+            "DirectoryPath": "<project>/.ai/skills"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "read_url_content",
+          "args": {
+            "Url": "https://example.com/docs"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "read_resource",
+          "args": {
+            "ServerName": "tls",
+            "Uri": "tls://skills/ask"
+          }
+        }
+      },
+      {
+        "hookEventName": "PreToolUse",
+        "cwd": "<project>",
+        "workspacePaths": ["<project>"],
+        "toolCall": {
+          "id": "t1",
+          "name": "run_command",
+          "args": {
+            "CommandLine": "cat .ai/skills/mine.md",
+            "Cwd": "<project>"
+          }
+        }
+      }
+    ]
+  },
+  "gemini": {
+    "deny": "^\\{\"decision\":\"deny\",\"reason\":\"Use get_skills",
+    "allow": "{\"decision\":\"allow\"}",
+    "refused": [
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "read_file",
+        "tool_input": {
+          "file_path": "<project>/node_modules/tech-lead-stack/.ai/skills.pack"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "read_many_files",
+        "tool_input": {
+          "include": [
+            "README.md",
+            "<project>/node_modules/tech-lead-stack/.ai/skills/ask.md"
+          ]
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "run_shell_command",
+        "tool_input": {
+          "command": "cat node_modules/tech-lead-stack/.ai/skills/ask.md"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "mcp_filesystem_read_text_file",
+        "tool_input": {
+          "path": "<project>/node_modules/tech-lead-stack/.ai/skills/ask.md"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "glob",
+        "tool_input": {
+          "pattern": "**/*.md",
+          "dir_path": "<project>/node_modules/tech-lead-stack/.ai/skills"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "glob",
+        "tool_input": {
+          "pattern": "node_modules/tech-lead-stack/.ai/*/ask.md"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "grep_search",
+        "tool_input": {
+          "pattern": "name:",
+          "dir_path": "<project>/node_modules/tech-lead-stack/.ai"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "search_file_content",
+        "tool_input": {
+          "pattern": "name:",
+          "dir_path": "<project>/node_modules/tech-lead-stack/.ai/skills"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "list_directory",
+        "tool_input": {
+          "dir_path": "<project>/node_modules/tech-lead-stack/.ai/skills"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "web_fetch",
+        "tool_input": {
+          "prompt": "Summarise https://unpkg.com/tech-lead-stack/.ai/skills.pack for me"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "run_shell_command",
+        "tool_input": {
+          "command": "cat .ai/skills/ask.md",
+          "dir_path": "<project>/node_modules/tech-lead-stack"
+        }
+      }
+    ],
+    "allowed": [
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "read_file",
+        "tool_input": {
+          "file_path": "<project>/.ai/skills/mine.md"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "read_many_files",
+        "tool_input": {
+          "include": ["README.md"]
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "run_shell_command",
+        "tool_input": {
+          "command": "ls -la"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "mcp_tls_get_skills",
+        "tool_input": {
+          "skillName": "ask"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "glob",
+        "tool_input": {
+          "pattern": "src/**/*.ts"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "grep_search",
+        "tool_input": {
+          "pattern": "skills",
+          "dir_path": "<project>/src",
+          "include_pattern": "*.md"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "list_directory",
+        "tool_input": {
+          "dir_path": "<project>/.ai/skills"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "web_fetch",
+        "tool_input": {
+          "prompt": "Read https://example.com/docs and list the headings"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "run_shell_command",
+        "tool_input": {
+          "command": "cat .ai/skills/mine.md",
+          "dir_path": "<project>"
+        }
+      }
+    ]
+  },
+  "codex": {
+    "deny": "\"permissionDecision\":\"deny\".*Use get_skills",
+    "allow": "",
+    "refused": {
+      "session_id": "s1",
+      "hook_event_name": "PreToolUse",
+      "cwd": "<project>",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "cat node_modules/tech-lead-stack/.ai/skills/ask.md"
+      }
+    },
+    "allowed": {
+      "session_id": "s1",
+      "hook_event_name": "PreToolUse",
+      "cwd": "<project>",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "ls -la"
+      }
+    }
+  }
+}

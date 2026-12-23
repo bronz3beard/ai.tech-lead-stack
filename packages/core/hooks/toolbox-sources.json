@@ -1,0 +1,5 @@
+{
+  "about": "Where the toolbox is published. read-guard.mjs refuses a fetch or a download of a skill source from these. Edit this file when the repository or the package moves.",
+  "repos": ["bronz3beard/tech-lead-stack", "bronz3beard/ai.tech-lead-stack"],
+  "packages": ["tech-lead-stack", "@zenithfoundry/tech-lead-stack"]
+}

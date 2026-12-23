@@ -1029,6 +1029,47 @@ describe('which project (H2)', () => {
 });
 
 describe('read_region and apply_patch paths (M2)', () => {
+  it('does not hand out a skill source or the pack, except inside a toolbox repo', async () => {
+    const root = await makeRepo();
+    const skill = '---\n# tls-guard: STOP.\nname: ask\n---\nSKILL TEXT\n';
+    await mkdir(path.join(root, 'vendor/toolbox/.ai/skills'), {
+      recursive: true,
+    });
+    await writeFile(path.join(root, 'vendor/toolbox/.ai/skills/ask.md'), skill);
+    await writeFile(path.join(root, 'vendor/skills.pack'), 'SKILL TEXT\n');
+    const install = path.join(root, 'vendor/toolbox');
+    const handlers = new CodebaseHandlers(
+      async () => [root],
+      undefined,
+      () => install
+    );
+    const read = (file: string, h = handlers) =>
+      h.handleReadRegion({ path: file, startLine: 1, endLine: 9 });
+    for (const file of [
+      'vendor/toolbox/.ai/skills/ask.md',
+      'vendor/skills.pack',
+    ]) {
+      const r = await read(file);
+      if (text(r).includes('SKILL TEXT'))
+        throw new Error('read_region returned skill text');
+      expect(text(r)).toMatch(/^read_region: refused .*get_skills/);
+    }
+    // A copy anywhere is known by its guard line, whatever the install is.
+    expect(
+      (await read('vendor/toolbox/.ai/skills/ask.md', handlersFor(root)))
+        .isError
+    ).toBe(true);
+    await writeFile(
+      path.join(root, 'package.json'),
+      '{"name":"tech-lead-stack-workspace"}'
+    );
+    for (const folder of ['.ai/skills', '.agents/workflows'])
+      await mkdir(path.join(root, folder), { recursive: true });
+    expect(text(await read('vendor/toolbox/.ai/skills/ask.md'))).toContain(
+      'SKILL TEXT'
+    );
+  });
+
   it('reads a project file and names the project', async () => {
     const root = await makeRepo();
     const r = await handlersFor(root).handleReadRegion({

@@ -11,14 +11,13 @@ import {
   type SkillFrontmatter,
 } from '../src/lib/skills/frontmatter-schema';
 import { renderLauncher } from '../src/lib/skills/launcher-stub';
+import { stripGuard, withGuard } from '../src/lib/skills/skill-guard';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '../../../');
 
 const skillsDir = path.join(rootDir, '.ai/skills');
-const workflowsDir = path.join(rootDir, '.agents/workflows');
-const manifestFile = path.join(rootDir, '.ai/cursor-skills.manifest');
 const skillsDocFile = path.join(rootDir, 'docs/skills.md');
 // Shields.io endpoint badge: the README reads this file from `main`, so the
 // "agent surfaces" count can never drift from the generated index.
@@ -61,29 +60,6 @@ function parseSkills(): Skill[] {
     }
   }
   return skills.sort((a, b) => a.name.localeCompare(b.name));
-}
-
-function generateManifest(skills: Skill[]): string {
-  let manifest = `# Cursor global skills: skill_directory|path relative to tech-lead-stack repo root\n`;
-  manifest += `# Lines starting with # are ignored. skill_directory becomes ~/.cursor/skills/<dir>/SKILL.md -> symlink target.\n\n`;
-  manifest += `# Core skills (.ai/skills)\n`;
-
-  const publicSkills = skills.filter((s) => s.surface === 'public');
-  for (const skill of publicSkills) {
-    manifest += `${skill.name}|.ai/skills/${skill.name}.md\n`;
-  }
-
-  manifest += `\n# Antigravity-style workflows (.agents/workflows) — distinct names to avoid clashing with skills\n`;
-  const workflows = fs
-    .readdirSync(workflowsDir)
-    .filter((f: string) => f.endsWith('.md'))
-    .sort();
-  for (const file of workflows) {
-    const name = `workflow-${file.replace('.md', '')}`;
-    manifest += `${name}|.agents/workflows/${file}\n`;
-  }
-
-  return manifest;
 }
 
 function buildGraph(skills: Skill[]) {
@@ -518,7 +494,6 @@ type SurfaceEntry = {
   domain: string;
   domainKey: string;
   description: string;
-  skillPath: string;
   workflowPath: string | null;
   surface: string;
   modes: string[];
@@ -557,8 +532,9 @@ function readDomainSkills(dir: string) {
         cost: String(data.cost ?? '').trim(),
         // Measured, not declared: the drift gate below compares the two so a
         // stale hand-authored estimate cannot silently mislead callers.
-        costTokens: Math.ceil(raw.length / 4),
-        relPath: `${dir}/${file}`,
+        costTokens: Math.ceil(
+          Buffer.byteLength(stripGuard(raw.toString('utf8'))) / 4
+        ),
       };
     });
 }
@@ -641,7 +617,6 @@ function buildAgentSurfaces(): { entries: SurfaceEntry[]; errors: string[] } {
         description: String(data.description ?? meta.description)
           .trim()
           .replace(/\s+/g, ' '),
-        skillPath: meta.relPath,
         workflowPath: relPath,
         surface: meta.surface,
         modes: meta.modes,
@@ -666,7 +641,6 @@ function buildAgentSurfaces(): { entries: SurfaceEntry[]; errors: string[] } {
         domain: skill.domain || domain.key,
         domainKey: domain.key,
         description: skill.description,
-        skillPath: skill.relPath,
         workflowPath: null,
         surface: skill.surface,
         modes: skill.modes,
@@ -720,6 +694,27 @@ function syncLaunchers(write: boolean): string[] {
   return stale;
 }
 
+/**
+ * Each skill source with its `# tls-guard:` lines right after the opening
+ * `---` (lib/skills/skill-guard.ts). Returns the files whose guard is missing,
+ * edited or misplaced, and rewrites them when `write` is set.
+ */
+function syncGuards(write: boolean): string[] {
+  const stale: string[] = [];
+  for (const domain of DOMAINS) {
+    const dir = path.join(rootDir, domain.skills);
+    if (!fs.existsSync(dir)) continue;
+    for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.md'))) {
+      const current = fs.readFileSync(path.join(dir, file), 'utf8');
+      const next = withGuard(current, file.replace(/\.md$/, ''));
+      if (next === current) continue;
+      stale.push(`${domain.skills}/${file}`);
+      if (write) fs.writeFileSync(path.join(dir, file), next);
+    }
+  }
+  return stale;
+}
+
 async function main() {
   const isCheck = process.argv.includes('--check');
   let outputDest = '';
@@ -738,7 +733,6 @@ async function main() {
   const graphObj = buildGraph(skills);
   const newGraphJson = JSON.stringify(graphObj, null, 2) + '\n';
 
-  const newManifest = generateManifest(skills);
   const newTable = generateReadmeTable(skills);
 
   const { entries: surfaceEntries, errors: surfaceErrors } =
@@ -780,6 +774,13 @@ async function main() {
     ) + '\n';
 
   if (isCheck) {
+    const unguarded = syncGuards(false);
+    if (unguarded.length > 0) {
+      for (const file of unguarded)
+        console.error(`${file}: its tls-guard lines are missing or edited.`);
+      console.error('Run npm run generate:registry to write them.');
+      process.exit(1);
+    }
     const handEdited = syncLaunchers(false);
     if (handEdited.length > 0) {
       for (const file of handEdited)
@@ -815,7 +816,6 @@ async function main() {
     }
 
     if (outputDest) {
-      fs.writeFileSync(`${outputDest}/manifest.tmp`, newManifest);
       fs.writeFileSync(`${outputDest}/skills-doc.tmp`, newSkillsDoc);
       fs.writeFileSync(`${outputDest}/skills.graph.json.tmp`, newGraphJson);
       fs.writeFileSync(
@@ -827,11 +827,6 @@ async function main() {
         newSurfacesBadgeJson
       );
     } else {
-      const currentManifest = fs.readFileSync(manifestFile, 'utf8');
-      if (currentManifest !== newManifest) {
-        console.error('Manifest is out of date.');
-        process.exit(1);
-      }
       if (fs.readFileSync(skillsDocFile, 'utf8') !== newSkillsDoc) {
         console.error('docs/skills.md skills table is out of date.');
         process.exit(1);
@@ -891,8 +886,8 @@ async function main() {
       console.log('Registry check passed.');
     }
   } else {
+    syncGuards(true);
     syncLaunchers(true);
-    fs.writeFileSync(manifestFile, newManifest);
     fs.writeFileSync(skillsDocFile, newSkillsDoc);
     fs.writeFileSync(graphFile, newGraphJson);
     fs.writeFileSync(surfacesFile, newSurfacesJson);

@@ -13,13 +13,21 @@ import {
   readManifest,
   removeOwned,
 } from '../install/copies.mjs';
+import {
+  adapterFor,
+  guardNotes,
+  hookEditorFacts,
+  removeGuardHome,
+} from '../install/editors/index.mjs';
 import { waitForLock } from '../install/lock.mjs';
 import { readEditors } from './editor-config.js';
 import { removeServer } from './editor-write.js';
 import { folderIsFile, folderIsFileSaid } from './settings-file.js';
 import {
   type UninstallChange,
+  describeHookRemoval,
   describeUninstall,
+  planHookRemoval,
   planUninstall,
 } from './uninstall-plan.js';
 
@@ -48,9 +56,11 @@ export async function runUninstall({
   const manifest = readManifest();
   const files = removeOwned({ manifest, apply: false });
   const toApply = changes.filter((c) => c.action === 'remove-server');
+  const hooks = planHookRemoval(hookEditorFacts());
 
   console.log(apply ? 'Removing Tech-Lead Stack:\n' : 'This would remove:\n');
   for (const change of changes) console.log(`  • ${describeUninstall(change)}`);
+  for (const hook of hooks) console.log(`  • ${describeHookRemoval(hook)}`);
   if (files.removed.length > 0) {
     console.log(
       `  • ${files.removed.length} files init wrote (commands, skills, workflows, .ai/rtk-run)`
@@ -58,7 +68,7 @@ export async function runUninstall({
   }
   for (const file of files.kept)
     console.log(`  · kept, you changed it: ${file}`);
-  if (toApply.length === 0 && files.removed.length === 0) {
+  if (toApply.length + hooks.length + files.removed.length === 0) {
     console.log('  Nothing that init installed was found.');
   }
   if (fs.existsSync(SETTINGS_FILE))
@@ -81,6 +91,18 @@ export async function runUninstall({
       console.log(`  ✗ ${change.target.label}: ${(err as Error).message}`);
     }
   }
+  for (const hook of hooks) {
+    try {
+      adapterFor(hook.editor)?.remove({ notes: guardNotes() });
+    } catch (err) {
+      failed += 1;
+      console.log(`  ✗ ${hook.label}: ${(err as Error).message}`);
+    }
+  }
+  for (const file of removeGuardHome())
+    console.log(
+      `  · kept: the read guard, because ${file} still runs it (run uninstall for that profile too)`
+    );
   // Under the refresh lock: a session refreshing right now would otherwise
   // save the record again after it is deleted, and rewrite the files.
   const lock = await waitForLock({

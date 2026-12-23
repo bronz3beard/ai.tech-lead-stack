@@ -219,22 +219,33 @@ describe('Cursor adapter', () => {
     }
   });
 
-  test('symlinks skills into the user skills directory', () => {
+  test('writes stub skills, replaces an old link to a skill source, and the cleaner removes them', () => {
     const home = scratch('tls-cursor-skills-');
     const target = scratch('tls-target-');
     try {
+      const skillsDir = path.join(home, '.cursor/skills');
+      // As an older install left it: a link straight to a skill source.
+      const old = path.join(skillsDir, 'clean-code');
+      fs.mkdirSync(old, { recursive: true });
+      fs.symlinkSync(path.join(repoRoot, '.ai/skills/clean-code.md'), path.join(old, 'SKILL.md'));
+      const mine = path.join(skillsDir, 'my-own/SKILL.md');
+      fs.mkdirSync(path.dirname(mine));
+      fs.writeFileSync(mine, '# Mine\n');
+
       install(home, target, ['--ide', 'cursor']);
 
-      const skillsDir = path.join(home, '.cursor/skills');
-      const entries = fs.readdirSync(skillsDir);
-      assert.ok(entries.length > 0, 'no skills were linked');
+      assert.ok(!fs.existsSync(old), 'the old link to a skill source is still there');
+      const ask = path.join(skillsDir, 'ask/SKILL.md');
+      assert.ok(fs.lstatSync(ask).isFile(), '~/.cursor/skills/ask/SKILL.md is not a plain file');
+      assert.match(fs.readFileSync(ask, 'utf8'), /with the `get_skills` tool/);
+      for (const name of fs.readdirSync(skillsDir)) {
+        const text = fs.readFileSync(path.join(skillsDir, name, 'SKILL.md'), 'utf8');
+        assert.ok(name === 'my-own' || !/^#+ /m.test(text), `~/.cursor/skills/${name}/SKILL.md contains skill text`);
+      }
 
-      const sample = path.join(skillsDir, entries[0], 'SKILL.md');
-      assert.ok(fs.lstatSync(sample).isSymbolicLink(), 'skills must be symlinks');
-      assert.ok(
-        fs.readlinkSync(sample).startsWith(repoRoot),
-        'the symlink must point into this checkout'
-      );
+      const cleaner = path.join(repoRoot, 'scripts/cleanup.sh');
+      execFileSync('bash', [cleaner, '--global', '--apply'], { cwd: target, env: { ...process.env, HOME: home } });
+      assert.deepEqual(fs.readdirSync(skillsDir), ['my-own']);
     } finally {
       fs.rmSync(home, { recursive: true, force: true });
       fs.rmSync(target, { recursive: true, force: true });

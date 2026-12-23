@@ -1,9 +1,13 @@
 import {
   type EditorState,
   type PlanOptions,
+  type HookEditor,
   commandServer,
   describeChange,
+  describeHooks,
+  editorNames,
   planEditors,
+  planHooks,
   toolboxServer,
 } from './init-plan';
 import {
@@ -363,5 +367,37 @@ describe('settings file', () => {
     const usage = SETTING_QUESTIONS.find((q) => q.name === 'TLS_USAGE_LOG');
     expect(usage?.schema.safeParse('1').success).toBe(true);
     expect(usage?.schema.safeParse('yes').success).toBe(false);
+  });
+});
+
+describe('hooks-only editors', () => {
+  const codex: HookEditor = {
+    editor: 'codex',
+    label: 'Codex',
+    installed: false,
+    hooksOnly: true,
+    adapter: true,
+    present: false,
+  };
+
+  it('plans one hook adapter and no MCP edit for --ide codex', () => {
+    expect(editorNames([editor({})], ['codex'])).toContain('codex');
+    expect(planEditors([editor({})], { ...auto, editors: ['codex'] })).toEqual(
+      []
+    );
+    const [hook] = planHooks([codex], ['codex']);
+    expect(describeHooks(hook)).toMatch(/^Codex: hooks only; .*read guard/);
+  });
+
+  it('says so when the read guard is already in place', () => {
+    const there = { ...codex, present: true };
+    expect(describeHooks({ ...there, current: true })).toBe(
+      'Codex: hooks only; add its MCP entry by hand (docs/editors/codex.md); read guard already in place'
+    );
+    expect(describeHooks(there)).toContain('update the read guard');
+  });
+
+  it('skips an editor that is not installed unless it is named', () => {
+    expect(planHooks([codex], 'auto')).toEqual([]);
   });
 });

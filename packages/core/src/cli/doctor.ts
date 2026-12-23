@@ -12,6 +12,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 
 import { readManifest, sourceOf } from '../install/copies.mjs';
+import { guardFacts, hookEditorFacts } from '../install/editors/index.mjs';
 import { repoRoot, settingsError } from '../mcp-server/config.js';
 import { lockHolder } from '../install/lock.mjs';
 import { adoptLegacy } from '../install/refresh.mjs';
@@ -30,6 +31,8 @@ import {
   checkMetrics,
   checkEditor,
   checkFeatures,
+  checkGuard,
+  checkHooks,
   checkNode,
   checkPlatform,
   checkRtk,
@@ -94,6 +97,8 @@ export async function collectChecks(version: string): Promise<Check[]> {
     checkMetrics(await probeMetrics()),
     ...editors,
     checkAnyEditor(editors),
+    ...hookEditorFacts().map(checkHooks),
+    checkGuard(await guardFacts()),
     checkRtk({ installed: await rtkVersion(), pinned: RTK_VERSION }),
     checkCopies(await editorFilesState(version)),
   ].filter((c): c is Check => c !== null);

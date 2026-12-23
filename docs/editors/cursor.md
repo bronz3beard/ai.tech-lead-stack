@@ -24,24 +24,51 @@ current working directory.
 _Note: This will also output a JSON snippet for MCP configuration. Keep this
 handy for Step 4._
 
-## Step 3: Verify Symlinked Skills
+## Step 3: Verify the Skills
 
-The `install.sh` script will automatically symlink the skills into your global
+The `install.sh` script writes one small file per command into your global
 `~/.cursor/skills/` directory. You can verify this by running:
 
 ```bash
 ls -la ~/.cursor/skills/
 ```
 
-You should see one folder per skill and workflow, each with a `SKILL.md` symlink
-to a file in the `tech-lead-stack` repo's `.ai/skills/` or `.agents/workflows/`
-(the list is `.ai/cursor-skills.manifest`).
+You should see one folder per command (`ask`, `code-review`, …), each with a
+`SKILL.md`. That file is a short stub: it tells the agent to load the skill from
+the MCP server with `get_skills`. It holds no skill text, so the skill always
+comes from the server and its use is recorded. Running `install.sh` again
+replaces the links to skill files that older versions made.
 
 **How your usage is recorded.** Cursor reads these files itself, and the agent
 then loads the skill with `get_skills`, so the dashboard records it as started
 by an agent (`unverified` when the workflow declares that you started it).
 Cursor does not list MCP prompts in its slash menu, so a skill you pick here
 cannot be told apart from one the agent picks.
+
+### The read guard
+
+A skill reaches the agent through the MCP server, never by reading its file.
+`init` (which `install.sh --ide cursor` runs) therefore adds two entries to
+`~/.cursor/hooks.json`, after showing them and asking: a `preToolUse` hook for
+`Read`, and a `beforeShellExecution` hook. Both run
+`~/.tech-lead-stack/hooks/read-guard.mjs`, which refuses a read of a skill file
+of the installed toolbox and allows everything else. Your own hooks in that file
+are left alone, the file as it was is kept as `hooks.json.bak`, and
+`uninstall --apply` takes out exactly these two entries.
+
+Both entries are set to block when the hook cannot run (`failClosed`), because a
+guard that fails open guards nothing. `init` writes them only after one test
+call of the guard passed. If the `node` they run with is later removed, Cursor
+blocks every file read and shell command until you run `init` again; `doctor`
+names this problem and the command that fixes it.
+
+Not confirmed yet: whether the Cursor CLI reads `hooks.json` as the app does.
+Until it is, treat the CLI as unguarded.
+
+The `preToolUse` hook is set for `Read` only. We found no list of other tool
+names in Cursor's hooks documentation to set it for, so a search of a folder by
+Cursor's own tools does not reach the guard. Shell commands do, through
+`beforeShellExecution`.
 
 ## Step 4: Configure the MCP Server in Cursor
 

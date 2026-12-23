@@ -15,15 +15,13 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { isMain } from './lib/is-main.mjs';
+import { skillText } from './lib/skill-text.mjs';
 import { readTemplate } from './slice/tokenize.mjs';
 
 export const EXIT_FAIL = 1;
 export const EXIT_USAGE = 2;
-export const TEMPLATE_SKILL = fileURLToPath(
-  new URL('../.ai/skills/user-story-template.md', import.meta.url)
-);
+const TEMPLATE_SKILL = 'user-story-template';
 
 const HEADING = /^#{1,3} \S.*$/;
 const FENCE = /^\s*```/;
@@ -182,7 +180,9 @@ export function main(argv) {
   try {
     const opts = parseArgs(argv);
     templateText = readTemplate(
-      readFileSync(opts.template ?? TEMPLATE_SKILL, 'utf8')
+      opts.template
+        ? readFileSync(opts.template, 'utf8')
+        : skillText(TEMPLATE_SKILL)
     );
     // File descriptor 0 is stdin, so a story can be piped in.
     text = readFileSync(opts.file === '-' ? 0 : opts.file, 'utf8');

@@ -146,13 +146,19 @@ function cleanGlobDir(target) {
         // Cursor nests one directory deep: <skill>/SKILL.md
         if (stat.isDirectory()) {
           const inner = path.join(entry, 'SKILL.md');
-          if (
-            fs.existsSync(inner) &&
-            fs.lstatSync(inner).isSymbolicLink() &&
-            fs.readlinkSync(inner).startsWith(sourceDir)
-          ) {
-            owned.push(entry);
-          }
+          if (!fs.existsSync(inner)) continue;
+          // An older install's link into this clone, or the stub install.sh
+          // writes now: a copy of the command's launcher.
+          const ours = fs.lstatSync(inner).isSymbolicLink()
+            ? fs.readlinkSync(inner).startsWith(sourceDir)
+            : fs
+                .readFileSync(inner)
+                .equals(
+                  fs.readFileSync(
+                    path.join(sourceDir, '.agents', 'workflows', `${name}.md`)
+                  )
+                );
+          if (ours) owned.push(entry);
         }
         continue;
       }
@@ -163,7 +169,7 @@ function cleanGlobDir(target) {
   }
 
   if (owned.length === 0) return;
-  record(target.label, `${owned.length} link(s) in ${target.path}`);
+  record(target.label, `${owned.length} link(s) or stub(s) in ${target.path}`);
   if (apply)
     for (const entry of owned)
       fs.rmSync(entry, { recursive: true, force: true });

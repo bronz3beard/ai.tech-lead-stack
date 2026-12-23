@@ -37,6 +37,38 @@ release. New commands show up from the **next** session.
 - `npx tech-lead-stack doctor` shows the last refresh and anything it left
   alone.
 
+### The read guard
+
+A skill is meant to reach an agent through the MCP server (`get_skills`, or a
+`/tls:` command), never by reading its file. `init` therefore also adds two
+things to Claude Code's `settings.json`, after showing them and asking:
+
+- one `PreToolUse` hook for `Read`, `Grep`, `Glob`, `Bash` and `WebFetch`. It
+  runs `~/.tech-lead-stack/hooks/read-guard.mjs`, which refuses a read of a
+  skill file of the installed toolbox and allows everything else;
+- two `Read` deny rules that name the skill pack (`skills.pack`) only. Nothing
+  names a clone of this repository, so you can still read and edit the skills
+  there.
+
+The file as it was is kept beside it as `settings.json.bak`, and `init` prints
+that path (also with `--yes`). `uninstall --apply` takes out exactly these
+entries and deletes the script. A deny rule for the pack that you had written
+yourself before `init` is noted as yours and stays. `doctor` says when the
+script is missing or out of date, or when the `node` it was set up with is gone;
+running `init` again fixes each.
+
+**More than one profile.** Claude Code keeps its settings in the folder
+`CLAUDE_CONFIG_DIR` names, or in `~/.claude` when that is not set. `init` edits
+one folder per run, so run it once per profile, with `CLAUDE_CONFIG_DIR` set to
+that profile's folder each time. The same goes for `uninstall`. The guard's own
+folder, `~/.tech-lead-stack/hooks/`, is shared by every profile: `uninstall`
+keeps it while any profile's settings file still runs it, and says which.
+
+**`@file` mentions.** A file you attach yourself by typing `@` and its path is
+not a tool call, so the hook does not see it. If you want that path closed too,
+start Claude Code with `CLAUDE_CODE_DISABLE_FILE_MENTIONS=1`. It turns off `@`
+mentions for every file, which is why it is your choice and not set for you.
+
 ### Slash commands from the server (MCP prompts)
 
 The MCP server serves every editor-ready skill (`ideEligible` in

@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { hooksOnlyNames } from '../packages/core/src/install/editors/index.mjs';
 import { globalTargets } from '../packages/core/src/install/targets.mjs';
 import { isMain } from './lib/is-main.mjs';
 
@@ -75,6 +76,7 @@ export function gatherFacts() {
     cleanupUsage: read('scripts/cleanup.sh'),
     editors: [
       ...new Set(globalTargets.filter((t) => t.editor).map((t) => t.editor)),
+      ...hooksOnlyNames,
     ],
     envExample: read('.env.example'),
     tiers: [

@@ -199,6 +199,12 @@ If anything stops working, drag it back out and
 > says your commands and skills are from an older version, refresh them with
 > `npx -y tech-lead-stack@latest init`. Any you edited are left alone.
 
+The npm version keeps no skill files on your computer. The skills come in one
+packed file that only the toolbox reads, so an assistant loads a skill with the
+`get_skills` tool (or a `/tls:` command) and never from a file. If you kept the
+old folder, its skill files are still readable there; tell your assistant to use
+`get_skills`.
+
 To remove it all later: `npx -y tech-lead-stack@latest uninstall` shows what it
 would remove, and `--apply` removes it. Your settings file and RTK are kept.
 

@@ -89,16 +89,28 @@ describe('renderSurface', () => {
     }
   });
 
-  test('copies Cursor skills and Continue prompts byte for byte, re-rooted at home', async () => {
+  test('writes Cursor skills as stubs: one per engineering command, with no skill text', async () => {
     const cursor = await render({ id: 'cursor-skills' });
-    assert.ok(cursor.length > 0);
-    assert.ok(
-      cursor.every(
-        (f) =>
-          f.to.startsWith(path.join(home, '.cursor', 'skills') + path.sep) &&
-          f.to.endsWith(`${path.sep}SKILL.md`)
-      )
+    const dir = path.join(home, '.cursor', 'skills');
+    for (const { to, content } of cursor) {
+      const rel = path.join('~/.cursor/skills', path.relative(dir, to));
+      // A stub is a launcher: frontmatter, then a dozen lines that load the skill.
+      assert.match(`${content}`, /^---\n/, rel);
+      assert.match(`${content}`, /with the `get_skills` tool/, rel);
+      assert.ok(
+        `${content}`.split('\n').length < 30 && !/^#+ /m.test(`${content}`),
+        `${rel} contains skill text`
+      );
+    }
+    assert.deepEqual(
+      cursor.map((f) => path.relative(dir, f.to)).sort(),
+      eligible(['eng'])
+        .map((e) => path.join(e.name, 'SKILL.md'))
+        .sort()
     );
+  });
+
+  test('copies Continue prompts byte for byte, re-rooted at home', async () => {
     const workflows = fs
       .readdirSync(path.join(repoRoot, '.agents', 'workflows'))
       .filter((f) => f.endsWith('.md'));
@@ -177,6 +189,7 @@ describe('the refresh path never blocks the event loop', () => {
     'surfaces.mjs',
     'reconcile.mjs',
     'refresh.mjs',
+    'guard-home.mjs',
     'lock.mjs',
     'version.mjs',
   ];

@@ -27,10 +27,12 @@ import {
   chooseFolder,
   type Project,
   nearestRepoFolder,
+  PathRefusedError,
   resolveProject,
   resolveReadTarget,
   resolveWriteTarget,
 } from '../../lib/code-index/project';
+import { skillSourceRefusal } from '../../lib/skills/skill-source-paths';
 import { scanStack } from '../../lib/stack/scan';
 import { stackLine } from '../../lib/stack/stack';
 
@@ -163,10 +165,13 @@ export class CodebaseHandlers {
    * `clientRoots`: the MCP client's roots (index.ts clientRoots).
    * `ancestorProject`: the nearest project above the server's working
    * directory (fs-service findProjectRoot).
+   * `toolboxRoot`: the folder the server runs from, whose skill sources
+   * read_region does not hand out (lib/skills/skill-source-paths).
    */
   constructor(
     private clientRoots: () => Promise<string[]> = async () => [],
-    private ancestorProject: () => Promise<string | null> = async () => null
+    private ancestorProject: () => Promise<string | null> = async () => null,
+    private toolboxRoot: () => string | null = () => null
   ) {}
 
   /**
@@ -400,6 +405,15 @@ export class CodebaseHandlers {
       // not .git, .env* (templates aside) or key files.
       const project = await this.project(true);
       const target = await resolveReadTarget({ root: project.root, filePath });
+      const skill = await skillSourceRefusal({
+        file: target.full,
+        project: project.root,
+        install: this.toolboxRoot(),
+      });
+      if (skill)
+        throw new PathRefusedError(
+          `refused ${target.rel}: it is ${skill}. Load a skill with get_skills.`
+        );
       const content = await fs.readFile(target.full, 'utf8');
       const lines = content.split('\n');
 
