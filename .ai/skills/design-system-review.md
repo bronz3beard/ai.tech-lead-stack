@@ -387,7 +387,9 @@ instruction. Build to the frame; the prose is a hint, the frame is the spec.
 ## 📦 Knowledge Item Schema
 
 When a review reaches `READY_FOR_DESIGNER_GATE`, call `create_knowledge_item`
-with this structure:
+with this structure. A slug holds only lowercase letters, digits and hyphens:
+write the component name in lowercase with hyphens (`date-picker`, not
+`DatePicker`).
 
 ```json
 {

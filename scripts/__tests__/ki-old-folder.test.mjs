@@ -6,7 +6,9 @@
 // hits.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { guardProblems, repoFiles, termsIn } from '../lib/text-guard.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { guardProblems, repoFiles, root, termsIn } from '../lib/text-guard.mjs';
 
 const CODE = /\.(ts|mts|cts|js|mjs|cjs|sh)$/;
 const TESTS = /(^|\/)__tests__\/|\.test\.[a-z]+$/;
@@ -43,4 +45,33 @@ test("only the copy and the adapter name Antigravity's knowledge folders", () =>
     terms: TERMS,
   });
   assert.equal(problems.length, 0, `\n${problems.join('\n')}`);
+});
+
+// The tools refuse any other slug, so an example an agent copies must pass.
+const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
+const SLUG_EXAMPLE = /\bslug\b["'`]?\s*:\s*["'`]([^"'`]+)["'`]/g;
+
+/** A slug example with each `<placeholder>` filled in, as an agent would. */
+const filled = (example) => example.replace(/<[^>]+>/g, 'x');
+
+test('every slug example in a skill follows the slug rule', () => {
+  assert.deepEqual(
+    ['Auth_Notes', 'design-<name>', '<a>-<b>'].map((e) => SLUG.test(filled(e))),
+    [false, true, true]
+  );
+  const bad = [];
+  for (const file of repoFiles([
+    '.ai/skills',
+    '.ai/pm-skills',
+    '.ai/hr-skills',
+  ])) {
+    const text = fs.readFileSync(path.join(root, file), 'utf8');
+    for (const [, example] of text.matchAll(SLUG_EXAMPLE))
+      if (!SLUG.test(filled(example))) bad.push(`${file}: "${example}"`);
+  }
+  assert.deepEqual(
+    bad,
+    [],
+    'slug examples must be lowercase letters, digits and hyphens'
+  );
 });

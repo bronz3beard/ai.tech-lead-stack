@@ -134,12 +134,6 @@
     }
   },
   "docs-terms": {
-    "README.md": {
-      "antigravity/knowledge": "until SC-18a-1c: items live in the new store"
-    },
-    "docs/skill-readiness.md": {
-      "antigravity/knowledge": "until SC-18a-1c: items live in the new store"
-    },
     "docs/web-app.md": {
       "slm-gate": "permanent: the web app's own guide, split plan S1 and S18"
     }
