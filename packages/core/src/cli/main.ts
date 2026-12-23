@@ -21,6 +21,8 @@ const USAGE = `Usage: tech-lead-stack [command]
                                     toolbox behind your gateway yourself
                    --no-rtk         leave RTK alone
                    --no-project     don't copy workflows into this project
+                   --usage-log      keep a list of the skills you use, on
+                                    this computer only
   mcp-entry      Print the MCP server entry that starts the toolbox, to put
                  behind your gateway. Add --json for the entry alone.
   doctor         Check your setup. Read-only. Add --json for AI assistants.

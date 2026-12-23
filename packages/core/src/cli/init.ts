@@ -42,6 +42,7 @@ interface InitOptions {
   behindGateway: boolean;
   rtk: boolean;
   project: boolean;
+  usageLog: boolean;
 }
 
 function parseArgs(args: string[]): InitOptions {
@@ -58,6 +59,7 @@ function parseArgs(args: string[]): InitOptions {
     behindGateway: args.includes('--behind-gateway'),
     rtk: !args.includes('--no-rtk'),
     project: !args.includes('--no-project'),
+    usageLog: args.includes('--usage-log'),
   };
 }
 
@@ -157,6 +159,28 @@ async function askSettings(prompt: ReturnType<typeof createPrompt>) {
     console.log(
       `  Saved to ${SETTINGS_FILE}: ${Object.keys(answers).join(', ')}`
     );
+  }
+}
+
+/** `--usage-log`: sets TLS_USAGE_LOG="1", unless the file already sets it. */
+function turnOnUsageLog(): boolean {
+  try {
+    const text = fs.readFileSync(SETTINGS_FILE, 'utf8');
+    const next = withSettings(text, { TLS_USAGE_LOG: '1' });
+    if (next === text) {
+      console.log(
+        `  · Local usage log: TLS_USAGE_LOG is already set in ${SETTINGS_FILE}; left as it is.`
+      );
+      return true;
+    }
+    fs.writeFileSync(SETTINGS_FILE, next, { mode: 0o600 });
+    console.log(`  ✓ Local usage log: on (TLS_USAGE_LOG="1")`);
+    return true;
+  } catch (err) {
+    console.log(
+      `  ✗ Local usage log: ${SETTINGS_FILE} could not be changed (${why(err)}).`
+    );
+    return false;
   }
 }
 
@@ -291,6 +315,10 @@ export async function runInit({
     console.log(
       `  · Settings file: ${SETTINGS_FILE} is a link into a folder that does not exist. Create that folder, or remove the link, then run init again.`
     );
+  if (options.usageLog)
+    console.log(
+      '  • Turn on the local usage log: one line per skill you use, kept only on this computer'
+    );
   for (const note of notes) console.log(`  · ${note}`);
 
   if (options.dryRun) {
@@ -363,6 +391,7 @@ export async function runInit({
     const settingsThere =
       settingsState === 'there' || (needsSettingsFile && createSettingsFile());
     if (!settingsThere) failed += 1;
+    if (options.usageLog && settingsThere && !turnOnUsageLog()) failed += 1;
     if (prompt && settingsThere) {
       console.log(
         '\nOptional extras. Press Enter to skip any of them; you can add them to the settings file later.'

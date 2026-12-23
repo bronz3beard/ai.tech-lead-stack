@@ -360,5 +360,8 @@ describe('settings file', () => {
     expect(
       anthropic.schema.safeParse('has "quote" in it and is long').success
     ).toBe(false);
+    const usage = SETTING_QUESTIONS.find((q) => q.name === 'TLS_USAGE_LOG');
+    expect(usage?.schema.safeParse('1').success).toBe(true);
+    expect(usage?.schema.safeParse('yes').success).toBe(false);
   });
 });
