@@ -488,7 +488,7 @@ export function checkHooks(e: {
     id,
     status: e.present ? 'ok' : 'info',
     title: `${e.label}: ${e.hooksOnly ? `${manual}; ` : ''}${guard}`,
-    fix: `Run: ${INIT}`,
+    ...(e.present ? {} : { fix: `Run: ${INIT}` }),
   };
 }
 

@@ -389,6 +389,12 @@ describe('hooks-only editors', () => {
     expect(describeHooks(hook)).toMatch(/^Codex: hooks only; .*read guard/);
   });
 
+  it('says so when the read guard is already in place', () => {
+    expect(describeHooks({ ...codex, present: true })).toBe(
+      'Codex: hooks only; add its MCP entry by hand (docs/editors/codex.md); read guard already in place'
+    );
+  });
+
   it('skips an editor that is not installed unless it is named', () => {
     expect(planHooks([codex], 'auto')).toEqual([]);
   });

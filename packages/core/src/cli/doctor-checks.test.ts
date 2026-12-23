@@ -5,6 +5,7 @@ import {
   checkMetrics,
   checkEditor,
   checkFeatures,
+  checkHooks,
   checkNode,
   checkRtk,
   checkSettingsFile,
@@ -397,5 +398,28 @@ describe('checkCopies (editor files and their automatic refresh)', () => {
     });
     expect(stale?.status).toBe('warn');
     expect(stale?.fix).toMatch(/init/);
+  });
+});
+
+describe('checkHooks', () => {
+  const cursor = {
+    editor: 'cursor',
+    label: 'Cursor',
+    installed: true,
+    hooksOnly: false,
+    adapter: true,
+  };
+
+  it('offers the fix only while the read guard is missing', () => {
+    expect(checkHooks({ ...cursor, present: false })).toMatchObject({
+      status: 'info',
+      title: 'Cursor: read guard not installed',
+      fix: expect.stringContaining('init'),
+    });
+    expect(checkHooks({ ...cursor, present: true })).toEqual({
+      id: 'cursor-hooks',
+      status: 'ok',
+      title: 'Cursor: read guard installed',
+    });
   });
 });

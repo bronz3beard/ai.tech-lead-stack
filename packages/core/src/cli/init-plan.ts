@@ -315,7 +315,9 @@ export const describeHooks = (e: HookEditor) =>
     e.hooksOnly &&
       `hooks only; add its MCP entry by hand (docs/editors/${e.editor}.md)`,
     e.adapter &&
-      'add the read guard, so skills are loaded with get_skills and never read from a file',
+      (e.present
+        ? 'read guard already in place'
+        : 'add the read guard, so skills are loaded with get_skills and never read from a file'),
   ]
     .filter(Boolean)
     .join('; ');
