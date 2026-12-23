@@ -1,14 +1,48 @@
 import { CallToolResult } from '@modelcontextprotocol/sdk/types';
 import * as fs from 'fs/promises';
+import * as os from 'os';
 import * as path from 'path';
 import { KiService } from '../../lib/ki/ki-service.js';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
+import { agentRepoRoot } from '../git-context.js';
 
 export class KnowledgeHandlers {
-  constructor(
-    private kiService: KiService,
-    private fsService: FileSystemService
-  ) {}
+  private kiService: KiService;
+  private fsService: FileSystemService;
+  /** The MCP client's roots (set by index.ts through Handlers). */
+  private clientRoots: () => Promise<string[]>;
+
+  constructor(deps: {
+    kiService: KiService;
+    fsService: FileSystemService;
+    clientRoots: () => Promise<string[]>;
+  }) {
+    this.kiService = deps.kiService;
+    this.fsService = deps.fsService;
+    this.clientRoots = deps.clientRoots;
+  }
+
+  /**
+   * The project an item is tagged with when the caller gives none: the one
+   * folder the editor names (MCP roots), else the project above the folder the
+   * server runs in; its package.json name, else its folder name. No tag for
+   * the home folder itself, so a user name never lands in an item.
+   */
+  private async defaultProjectName(): Promise<string | undefined> {
+    const root =
+      agentRepoRoot(await this.clientRoots()) ??
+      (await this.fsService.findProjectRoot(process.cwd()));
+    if (!root || path.resolve(root) === path.resolve(os.homedir())) return;
+    try {
+      const pkg = JSON.parse(
+        await fs.readFile(path.join(root, 'package.json'), 'utf-8')
+      );
+      if (typeof pkg.name === 'string' && pkg.name) return pkg.name;
+    } catch {
+      // No readable package.json: the folder name.
+    }
+    return path.basename(root);
+  }
 
   /*
    * Logic for the 'list_knowledge_items' tool.
@@ -121,21 +155,9 @@ export class KnowledgeHandlers {
     const artifacts = args.artifacts as { name: string; content: string }[];
     const references = args.references as string[] | undefined;
     const tags = args.tags as string[] | undefined;
-    let projectName = args.projectName as string | undefined;
-
-    // Automatic project name detection if not provided
-    if (!projectName) {
-      const projectRoot = await this.fsService.findProjectRoot(process.cwd());
-      if (projectRoot) {
-        try {
-          const packagePath = path.join(projectRoot, 'package.json');
-          const pkg = JSON.parse(await fs.readFile(packagePath, 'utf-8'));
-          projectName = pkg.name || path.basename(projectRoot);
-        } catch {
-          projectName = path.basename(projectRoot);
-        }
-      }
-    }
+    const projectName =
+      (args.projectName as string | undefined) ||
+      (await this.defaultProjectName());
 
     const item = await this.kiService.upsertKnowledgeItem({
       slug,

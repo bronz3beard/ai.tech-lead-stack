@@ -45,10 +45,11 @@ export class Handlers {
       this.telemetry,
       this.kiService
     );
-    this.knowledgeHandlers = new KnowledgeHandlers(
-      this.kiService,
-      this.fsService
-    );
+    this.knowledgeHandlers = new KnowledgeHandlers({
+      kiService: this.kiService,
+      fsService: this.fsService,
+      clientRoots: () => this.clientRoots(),
+    });
     this.alignmentHandlers = new AlignmentHandlers(this.alignmentService);
     this.reflexionHandlers = new ReflexionHandlers();
     this.pipelineHandlers = new PipelineHandlers(

@@ -3,10 +3,6 @@ import * as path from 'path';
 import * as os from 'os';
 import { KiMetadata, KnowledgeItem, UpsertKiInput } from './ki-types';
 
-/** The folder Antigravity keeps its own knowledge items in. */
-const antigravityKnowledge = (): string =>
-  path.join(os.homedir(), '.gemini', 'antigravity', 'knowledge');
-
 /**
  * @desc The knowledge-item store folder: `KI_HOME` when set (an absolute
  * path), else `~/.knowledge-items`. The one place it is resolved.
@@ -59,7 +55,13 @@ function metadataObject(raw: string, slug: string): Partial<KiMetadata> {
  * @desc KiService handles all operations for Knowledge Items.
  */
 export class KiService {
-  constructor(private readonly baseDir: string = antigravityKnowledge()) {}
+  /** `store` is for tests; the default is resolved at each call. */
+  constructor(private readonly store?: string) {}
+
+  /** The store folder (`KI_HOME`); a bad `KI_HOME` fails only these tools. */
+  private get baseDir(): string {
+    return this.store ?? resolveKiHome();
+  }
 
   /** The item's folder, after its slug is checked. */
   private itemDir(slug: string): string {

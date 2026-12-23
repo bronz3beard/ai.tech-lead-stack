@@ -20,6 +20,7 @@ jest.setTimeout(30_000);
 describe('old knowledge items reach the store (KI_HOME)', () => {
   let fakeHome: string;
   let homeSpy: jest.SpyInstance;
+  const savedKiHome = process.env.KI_HOME;
   let errSpy: jest.SpyInstance;
   const old = (surface: string) =>
     path.join(fakeHome, '.gemini', surface, 'knowledge');
@@ -70,6 +71,7 @@ describe('old knowledge items reach the store (KI_HOME)', () => {
 
   afterEach(() => {
     homeSpy.mockRestore();
+    if (savedKiHome !== undefined) process.env.KI_HOME = savedKiHome;
     errSpy.mockRestore();
     fs.rmSync(fakeHome, { recursive: true, force: true });
   });

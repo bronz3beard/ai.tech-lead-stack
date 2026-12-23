@@ -18,15 +18,18 @@ describe('KiService & create_knowledge_item Readonly Confinement', () => {
   let fakeHomeDir: string;
   let fakeClientRepo: { root: string; cleanup: () => void };
   let homeDirSpy: jest.SpyInstance;
+  const savedKiHome = process.env.KI_HOME;
 
   beforeEach(() => {
     fakeHomeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fake-home-'));
     homeDirSpy = jest.spyOn(os, 'homedir').mockReturnValue(fakeHomeDir);
+    delete process.env.KI_HOME;
     fakeClientRepo = makeFakeClientRepo();
   });
 
   afterEach(() => {
     homeDirSpy.mockRestore();
+    if (savedKiHome !== undefined) process.env.KI_HOME = savedKiHome;
     fakeClientRepo.cleanup();
     try {
       fs.rmSync(fakeHomeDir, { recursive: true, force: true });
@@ -35,7 +38,7 @@ describe('KiService & create_knowledge_item Readonly Confinement', () => {
     }
   });
 
-  it('(a) writes land under <fakeHome>/.gemini/antigravity/knowledge and (b) fake clientRepo shows ZERO tree changes', async () => {
+  it('(a) writes land under <fakeHome>/.knowledge-items (KI_HOME) and (b) fake clientRepo shows ZERO tree changes', async () => {
     const kiService = new KiService();
     const fsService = new FileSystemService(repoRoot, fakeClientRepo.root);
     const telemetry = new Telemetry();
@@ -81,14 +84,9 @@ describe('KiService & create_knowledge_item Readonly Confinement', () => {
       expect(toolRes.isError).toBe(false);
       expect(toolRes.content[0].text).toContain('mcp-ki-2');
 
-      const expectedKiBase = path.join(
-        fakeHomeDir,
-        '.gemini',
-        'antigravity',
-        'knowledge'
-      );
+      const expectedKiBase = path.join(fakeHomeDir, '.knowledge-items');
 
-      // (a) Assert writes landed under <fakeHome>/.gemini/antigravity/knowledge
+      // (a) Assert writes landed under <fakeHome>/.knowledge-items
       expect(
         fs.existsSync(path.join(expectedKiBase, 'direct-ki-1', 'metadata.json'))
       ).toBe(true);
@@ -183,13 +181,7 @@ describe('KiService & create_knowledge_item Readonly Confinement', () => {
 
     try {
       const slug = 'temp-create-ki';
-      const expectedKiPath = path.join(
-        fakeHomeDir,
-        '.gemini',
-        'antigravity',
-        'knowledge',
-        slug
-      );
+      const expectedKiPath = path.join(fakeHomeDir, '.knowledge-items', slug);
 
       // Create KI
       await kiService.upsertKnowledgeItem({

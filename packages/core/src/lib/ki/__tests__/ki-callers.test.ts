@@ -1,0 +1,106 @@
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { makeFakeClientRepo } from '../../../__tests__/helpers/readonly-harness';
+import { Handlers } from '../../../mcp-server/handlers';
+import { Telemetry } from '../../../mcp-server/telemetry';
+import { AlignmentService } from '../../skills/alignment-service';
+import { FileSystemService } from '../../skills/fs-service';
+import { KiService } from '../ki-service';
+
+/** Every path under `dir`, relative to it (empty when it is missing). */
+const filesUnder = (dir: string): string[] =>
+  fs.existsSync(dir)
+    ? (fs.readdirSync(dir, { recursive: true }) as string[])
+    : [];
+
+describe('the knowledge-item tools write only to KI_HOME (W1, W2, W3)', () => {
+  const repoRoot = path.resolve(__dirname, '../../../../../..');
+  let fakeHome: string;
+  let homeSpy: jest.SpyInstance;
+  const savedKiHome = process.env.KI_HOME;
+  let client: { root: string; cleanup: () => void };
+  let handlers: Handlers;
+  const store = () => path.join(fakeHome, '.knowledge-items');
+  const meta = (slug: string) =>
+    JSON.parse(
+      fs.readFileSync(path.join(store(), slug, 'metadata.json'), 'utf-8')
+    );
+
+  beforeEach(() => {
+    fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'ki-callers-'));
+    homeSpy = jest.spyOn(os, 'homedir').mockReturnValue(fakeHome);
+    delete process.env.KI_HOME;
+    client = makeFakeClientRepo({
+      'package.json': JSON.stringify({ name: 'demo-app' }),
+    });
+    const telemetry = new Telemetry();
+    jest
+      .spyOn(telemetry, 'withAnalytics')
+      // The skill's text comes from the sixth argument, the callback.
+      .mockImplementation(async (...args: unknown[]) =>
+        (args[5] as () => Promise<unknown>)()
+      );
+    handlers = new Handlers(
+      new FileSystemService(repoRoot, client.root),
+      telemetry,
+      new AlignmentService(repoRoot),
+      new KiService()
+    );
+    handlers.setClientRoots(async () => [client.root]);
+  });
+
+  afterEach(() => {
+    homeSpy.mockRestore();
+    if (savedKiHome !== undefined) process.env.KI_HOME = savedKiHome;
+    client.cleanup();
+    fs.rmSync(fakeHome, { recursive: true, force: true });
+  });
+
+  it('create, approve and get_skills with a story write under KI_HOME only', async () => {
+    await handlers.handleCreateKnowledgeItem({
+      slug: 'auth-notes',
+      summary: 'How sign-in works',
+      artifacts: [{ name: 'notes.md', content: 'x' }],
+    });
+    const old = path.join(fakeHome, '.gemini', 'antigravity', 'knowledge');
+    if (filesUnder(old).length > 0) {
+      throw new Error(
+        'create_knowledge_item wrote to .gemini/antigravity/knowledge'
+      );
+    }
+    await handlers.handleApproveKnowledgeItem({
+      slug: 'auth-notes',
+      status: 'human-approved',
+      by: 'reviewer',
+    });
+    await handlers.handleGetSkill('get_skills', {
+      skillName: 'ask',
+      projectName: 'demo-app',
+      story: 'As a user I can sign in.',
+    });
+
+    expect(meta('auth-notes').approval.status).toBe('human-approved');
+    expect(meta('feature-spec').projectName).toBe('demo-app');
+    expect(filesUnder(path.join(fakeHome, '.gemini'))).toEqual([]);
+  });
+
+  it('create_knowledge_item names the project from the client root', async () => {
+    await handlers.handleCreateKnowledgeItem({
+      slug: 'db-choice',
+      summary: 'Why Postgres',
+      artifacts: [{ name: 'why.md', content: 'x' }],
+    });
+    expect(meta('db-choice').projectName).toBe('demo-app');
+  });
+
+  it('gives no project when the client root is the home folder', async () => {
+    handlers.setClientRoots(async () => [fakeHome]);
+    await handlers.handleCreateKnowledgeItem({
+      slug: 'global-note',
+      summary: 'For every project',
+      artifacts: [{ name: 'n.md', content: 'x' }],
+    });
+    expect(meta('global-note').projectName).toBeUndefined();
+  });
+});
