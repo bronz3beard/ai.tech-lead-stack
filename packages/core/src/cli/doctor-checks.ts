@@ -467,6 +467,31 @@ export function checkRtk({
   };
 }
 
+/** An installed hooks-only editor, or any editor with a read-guard adapter. */
+export function checkHooks(e: {
+  editor: string;
+  label: string;
+  installed: boolean;
+  hooksOnly: boolean;
+  adapter: boolean;
+  present: boolean;
+}): Check | null {
+  if (!e.installed) return null;
+  const id = `${e.editor}-hooks`;
+  const manual = `hooks only; its MCP entry is added by hand (docs/editors/${e.editor}.md)`;
+  if (!e.adapter)
+    return e.hooksOnly
+      ? { id, status: 'info', title: `${e.label}: ${manual}` }
+      : null;
+  const guard = e.present ? 'read guard installed' : 'read guard not installed';
+  return {
+    id,
+    status: e.present ? 'ok' : 'info',
+    title: `${e.label}: ${e.hooksOnly ? `${manual}; ` : ''}${guard}`,
+    fix: `Run: ${INIT}`,
+  };
+}
+
 const MARK: Record<CheckStatus, string> = {
   ok: '✓',
   info: '·',

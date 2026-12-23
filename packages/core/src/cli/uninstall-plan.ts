@@ -10,7 +10,7 @@ import {
   findToolboxEntries,
   startsNpxPackage,
 } from './doctor-checks.js';
-import type { EditorState } from './init-plan.js';
+import type { EditorState, HookEditor } from './init-plan.js';
 
 export type UninstallChange =
   | { action: 'remove-server'; target: EditorState; name: string }
@@ -61,3 +61,10 @@ export function describeUninstall(change: UninstallChange): string {
       return `${label}: "${change.name}" was set up from a clone; left as is (use scripts/cleanup.sh in the clone)`;
   }
 }
+
+/** The editors whose read-guard entries uninstall takes out again. */
+export const planHookRemoval = (facts: HookEditor[]): HookEditor[] =>
+  facts.filter((f) => f.adapter && f.present);
+
+export const describeHookRemoval = (e: HookEditor) =>
+  `${e.label}: remove the read guard`;

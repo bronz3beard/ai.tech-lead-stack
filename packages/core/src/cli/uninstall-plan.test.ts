@@ -1,6 +1,6 @@
 import { startsNpxPackage } from './doctor-checks';
 import type { EditorState } from './init-plan';
-import { planUninstall } from './uninstall-plan';
+import { planHookRemoval, planUninstall } from './uninstall-plan';
 
 function editor(mcpServers: object): EditorState {
   return {
@@ -78,5 +78,20 @@ describe('helpers', () => {
     expect(
       startsNpxPackage({ command: 'node', args: ['tech-lead-stack'] })
     ).toBe(false);
+  });
+});
+
+describe('planHookRemoval', () => {
+  const codex = {
+    editor: 'codex',
+    label: 'Codex',
+    installed: true,
+    hooksOnly: true,
+    adapter: true,
+  };
+
+  it('plans the removal of a read guard that is installed, and only that', () => {
+    expect(planHookRemoval([{ ...codex, present: true }])).toHaveLength(1);
+    expect(planHookRemoval([{ ...codex, present: false }])).toEqual([]);
   });
 });

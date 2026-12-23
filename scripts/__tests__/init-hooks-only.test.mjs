@@ -47,3 +47,10 @@ test('init refuses a name no editor has, and offers the hooks-only ones', (t) =>
     /Unknown editor "nope"\. Choose from: .*codex, antigravity/
   );
 });
+
+test('doctor lists an installed hooks-only editor, and skips an absent one', (t) => {
+  const { checks } = JSON.parse(cli(t, 'doctor', '--json').stdout);
+  const codex = checks.find((c) => c.id === 'codex-hooks');
+  assert.match(codex?.title ?? '', /Codex: hooks only/);
+  assert.ok(!checks.some((c) => c.id === 'antigravity-hooks'));
+});
