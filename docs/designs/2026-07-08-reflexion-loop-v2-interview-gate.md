@@ -229,7 +229,7 @@ which is exactly what WS-6's "human touchpoints per run" counts.
 - **Modified:** `engine.ts`, `schema.ts`, `prompts.ts`, `providers-*.ts`,
   `packages/core/scripts/reflexion-loop.ts`,
   `packages/core/src/mcp-server/index.ts`,
-  `apps/dashboard/src/app/reflexion/ReflexionClient.tsx`,
+  `apps/dashboard/src/app/(lab)/reflexion/ReflexionClient.tsx`,
   `packages/core/prisma/schema.prisma`, `.ai/skills/reflexion-loop.md` (document
   v2 flags + modes).
 - **Testing:** `pnpm check-types && pnpm test && pnpm validate:skills` pasted as

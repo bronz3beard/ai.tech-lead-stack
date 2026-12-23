@@ -87,8 +87,11 @@ export function gatherFacts() {
       ).matchAll(/'([a-z-]+)'/g),
     ].map((m) => m[1]),
     commands: surfaces.filter((e) => e.ideEligible).map((e) => e.name),
+    // `(lab)` is a folder for the lab's pages; it is not part of the URL.
     pageExists: (page) =>
-      fs.existsSync(path.join(ROOT, 'apps/dashboard/src/app', page)),
+      ['', '(lab)'].some((group) =>
+        fs.existsSync(path.join(ROOT, 'apps/dashboard/src/app', group, page))
+      ),
     fileExists: (rel) => fs.existsSync(path.join(ROOT, rel)),
   };
 }

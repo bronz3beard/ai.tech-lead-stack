@@ -15,7 +15,7 @@ export async function GET() {
   }
 
   try {
-    const filePath = join(process.cwd(), 'src/app/design-review/E2E_TESTING_GUIDE.md');
+    const filePath = join(process.cwd(), 'src/app/(lab)/design-review/E2E_TESTING_GUIDE.md');
     const content = await readFile(filePath, 'utf-8');
 
     return NextResponse.json({ content });

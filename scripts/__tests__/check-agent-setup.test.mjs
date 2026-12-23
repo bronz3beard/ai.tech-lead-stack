@@ -26,6 +26,13 @@ describe('check-agent-setup', () => {
     assert.deepEqual(findProblems(prompt, facts), []);
   });
 
+  test('finds a page inside the (lab) route group, and no invented one', () => {
+    assert.equal(facts.pageExists('dashboard'), true);
+    assert.equal(facts.pageExists('chat'), true);
+    assert.equal(facts.pageExists('skills/aristotle'), true);
+    assert.equal(facts.pageExists('no-such-page'), false);
+  });
+
   test('reads every ALLOWED list', () => {
     const allowed = parseAllowed(prompt);
     assert.ok(allowed['Toolbox tools'].includes('get_skills'));
