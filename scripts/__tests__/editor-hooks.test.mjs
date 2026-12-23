@@ -213,7 +213,8 @@ test('Gemini CLI: registered; writes exactly its BeforeTool entry, and remove ta
   matcherHookTest(t, adapterFor('gemini'), {
     rel: '.gemini/settings.json',
     event: 'BeforeTool',
-    matcher: 'read_file|read_many_files|run_shell_command|mcp_.*',
+    matcher:
+      'read_file|read_many_files|glob|grep_search|search_file_content|list_directory|web_fetch|run_shell_command|mcp_.*',
     timeout: 30_000, // Gemini CLI counts in milliseconds
   });
 });

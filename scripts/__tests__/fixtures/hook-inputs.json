@@ -186,7 +186,7 @@
         "timestamp": "2026-12-22T10:00:00.000Z",
         "tool_name": "read_file",
         "tool_input": {
-          "absolute_path": "<project>/node_modules/tech-lead-stack/.ai/skills.pack"
+          "file_path": "<project>/node_modules/tech-lead-stack/.ai/skills.pack"
         }
       },
       {
@@ -196,7 +196,7 @@
         "timestamp": "2026-12-22T10:00:00.000Z",
         "tool_name": "read_many_files",
         "tool_input": {
-          "paths": [
+          "include": [
             "README.md",
             "<project>/node_modules/tech-lead-stack/.ai/skills/ask.md"
           ]
@@ -221,6 +221,80 @@
         "tool_input": {
           "path": "<project>/node_modules/tech-lead-stack/.ai/skills/ask.md"
         }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "glob",
+        "tool_input": {
+          "pattern": "**/*.md",
+          "dir_path": "<project>/node_modules/tech-lead-stack/.ai/skills"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "glob",
+        "tool_input": {
+          "pattern": "node_modules/tech-lead-stack/.ai/*/ask.md"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "grep_search",
+        "tool_input": {
+          "pattern": "name:",
+          "dir_path": "<project>/node_modules/tech-lead-stack/.ai"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "search_file_content",
+        "tool_input": {
+          "pattern": "name:",
+          "dir_path": "<project>/node_modules/tech-lead-stack/.ai/skills"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "list_directory",
+        "tool_input": {
+          "dir_path": "<project>/node_modules/tech-lead-stack/.ai/skills"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "web_fetch",
+        "tool_input": {
+          "prompt": "Summarise https://unpkg.com/tech-lead-stack/.ai/skills.pack for me"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "run_shell_command",
+        "tool_input": {
+          "command": "cat .ai/skills/ask.md",
+          "dir_path": "<project>/node_modules/tech-lead-stack"
+        }
       }
     ],
     "allowed": [
@@ -231,7 +305,7 @@
         "timestamp": "2026-12-22T10:00:00.000Z",
         "tool_name": "read_file",
         "tool_input": {
-          "absolute_path": "<project>/.ai/skills/mine.md"
+          "file_path": "<project>/.ai/skills/mine.md"
         }
       },
       {
@@ -241,7 +315,7 @@
         "timestamp": "2026-12-22T10:00:00.000Z",
         "tool_name": "read_many_files",
         "tool_input": {
-          "paths": ["README.md"]
+          "include": ["README.md"]
         }
       },
       {
@@ -262,6 +336,59 @@
         "tool_name": "mcp_tls_get_skills",
         "tool_input": {
           "skillName": "ask"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "glob",
+        "tool_input": {
+          "pattern": "src/**/*.ts"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "grep_search",
+        "tool_input": {
+          "pattern": "skills",
+          "dir_path": "<project>/src",
+          "include_pattern": "*.md"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "list_directory",
+        "tool_input": {
+          "dir_path": "<project>/.ai/skills"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "web_fetch",
+        "tool_input": {
+          "prompt": "Read https://example.com/docs and list the headings"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "run_shell_command",
+        "tool_input": {
+          "command": "cat .ai/skills/mine.md",
+          "dir_path": "<project>"
         }
       }
     ]

@@ -264,6 +264,7 @@ export function refusedCommand(command, at) {
 }
 
 /** The values of an object, or none: MCP arguments can be anything. */
+const URLS = /https?:\/\/[^\s"'<>)]+/g;
 const valuesOf = (v) => (v && typeof v === 'object' ? Object.values(v) : []);
 
 /** Per editor: what to check in its hook input, and its answers on stdout. */
@@ -313,20 +314,26 @@ const EDITORS = {
     deny: (reason) => ({ decision: 'deny', reason }),
     allow: {},
   },
-  // BeforeTool sends tool_name and tool_input. read_many_files names a list;
-  // another MCP server's tool (mcp_…) is checked by its values, as files.
+  // BeforeTool sends tool_name and tool_input, with the argument names of
+  // geminicli.com/docs/reference/tools: file_path, include (a list), dir_path
+  // (a folder to search, or where the shell runs), pattern, and for web_fetch
+  // a prompt that holds the URLs. Another MCP server's tool (mcp_…) is checked
+  // by its values, as files.
   gemini: {
-    checks: ({ tool_name: tool = '', tool_input: t = {} }) => ({
-      files: [
-        t.absolute_path,
-        t.file_path,
-        ...valuesOf(t.paths),
-        ...(tool.startsWith('mcp_') ? valuesOf(t) : []),
-      ],
-      searches: [],
-      urls: [t.url],
-      commands: [t.command],
-    }),
+    checks: ({ tool_name: tool = '', tool_input: t = {} }) => {
+      const dir = typeof t.dir_path === 'string' ? t.dir_path : '';
+      const shell = typeof t.command === 'string';
+      const glob = tool === 'glob' && typeof t.pattern === 'string';
+      const others = tool.startsWith('mcp_') ? valuesOf(t) : [];
+      return {
+        files: [t.file_path, ...valuesOf(t.include), ...others],
+        searches: shell
+          ? []
+          : [dir, glob && path.join(dir, t.pattern), ...valuesOf(t.include)],
+        urls: [t.url, ...(String(t.prompt ?? '').match(URLS) ?? [])],
+        commands: [shell && dir ? `cd ${dir} && ${t.command}` : t.command],
+      };
+    },
     deny: (reason) => ({ decision: 'deny', reason }),
     allow: { decision: 'allow' },
   },
