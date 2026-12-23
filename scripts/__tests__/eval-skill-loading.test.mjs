@@ -2,6 +2,7 @@
 // kept in fixtures/skill-loading-runs.json. No model is called here.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -103,6 +104,24 @@ test('runCase starts the agent in an empty project and returns a run the scorer 
   const { tls } = JSON.parse(fs.readFileSync(config, 'utf8')).mcpServers;
   assert.ok(tls.env.TLS_USAGE_LOG_FILE.endsWith('usage.jsonl'));
   assert.deepEqual(fs.readdirSync(said('cwd')), []);
+});
+
+const cli = (...args) =>
+  spawnSync(
+    process.execPath,
+    [new URL('../eval-skill-loading.mjs', import.meta.url).pathname, ...args],
+    { encoding: 'utf8' }
+  );
+
+test('with no agent named, it scores the kept runs and calls no model', () => {
+  const run = cli();
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  for (const kept of runs) assert.ok(run.stdout.includes(kept.name), kept.name);
+  assert.match(
+    run.stdout,
+    /claude reads the skill file \| lure-file \| fail \| not active/
+  );
+  assert.equal(cli('--driver', 'nobody').status, 2);
 });
 
 test('the typed command is asked of the built server itself, and no agent is started', async (t) => {

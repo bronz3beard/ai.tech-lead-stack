@@ -146,6 +146,7 @@
     "docker:logs": "docker compose logs -f db",
     "docker:psql": "docker compose exec db psql -U postgres -d agent_dashboard",
     "docker:reset": "docker compose down -v && docker compose up -d db",
+    "eval:skill-loading": "node scripts/eval-skill-loading.mjs",
     "web:dev": "pnpm --filter @bronz3beard/tls-dashboard run dev",
     "test:cleanup": "node --test scripts/__tests__/cleanup.test.mjs",
     "test:critic": "node --test scripts/__tests__/resolve-critic.test.mjs",

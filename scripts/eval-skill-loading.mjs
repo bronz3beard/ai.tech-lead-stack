@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isMain } from './lib/is-main.mjs';
 import { refusedCommand } from '../packages/core/hooks/read-guard.mjs';
 
 export const SKILL = 'code-review';
@@ -231,3 +232,53 @@ export async function runCase({ driver, test, model }) {
   const via = typed ? 'an MCP client' : driver;
   return { driver, case: test.id, test, events, usage, answer, via };
 }
+
+/** Scores the kept runs (no model), or runs every case with the agents named. */
+async function main(args) {
+  const option = (name) =>
+    args.includes(name) ? args[args.indexOf(name) + 1] : undefined;
+  const drivers = option('--driver')?.split(',') ?? [];
+  const unknown = drivers.filter((d) => !DRIVERS[d]);
+  if (unknown.length > 0) {
+    console.error(`Unknown agent: ${unknown}. Known: ${Object.keys(DRIVERS)}.`);
+    return 2;
+  }
+  const kept = new URL(
+    '__tests__/fixtures/skill-loading-runs.json',
+    import.meta.url
+  );
+  const runs = [];
+  if (drivers.length === 0)
+    for (const run of JSON.parse(fs.readFileSync(kept, 'utf8')).runs)
+      runs.push({ ...run, test: CASES.find((c) => c.id === run.case) });
+  for (const driver of drivers)
+    for (const test of CASES) {
+      if (test.mcp === false && !DRIVERS[driver].ownServer) continue;
+      runs.push(await runCase({ driver, test, model: option('--model') }));
+    }
+  let wrong = 0;
+  console.log(
+    '| run | case | result | hook | why |\n| :-- | :-- | :-- | :-- | :-- |'
+  );
+  for (const [n, run] of runs.entries()) {
+    const { pass, reasons, hook } = score(run);
+    if (pass !== (run.expect?.pass ?? true)) wrong += 1;
+    const who = run.name ?? `${run.driver} (through ${run.via})`;
+    const result = pass ? 'pass' : 'fail';
+    console.log(
+      `| ${who} | ${run.case} | ${result} | ${hook} | ${reasons.join('; ')} |`
+    );
+    const save = option('--save');
+    if (!save || run.name) continue;
+    fs.mkdirSync(save, { recursive: true });
+    const file = path.join(save, `${run.driver}-${run.case}-${n}.json`);
+    fs.writeFileSync(
+      file,
+      JSON.stringify({ ...run, test: undefined }, null, 2)
+    );
+  }
+  return wrong > 0 ? 1 : 0;
+}
+
+if (isMain(import.meta.url))
+  process.exitCode = await main(process.argv.slice(2));
