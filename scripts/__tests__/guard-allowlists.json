@@ -126,6 +126,9 @@
     }
   },
   "ki-old-folder": {
+    "packages/core/src/cli/doctor.ts": {
+      "antigravity-folder": "permanent: doctor reads Antigravity's MCP settings to say whether its agents can add knowledge items (SC-18a-1d)"
+    },
     "packages/core/src/install/editors/antigravity.mjs": {
       "antigravity-folder": "permanent: the Antigravity hook adapter names Antigravity's settings folder, never its knowledge folder (lane F, SC-8d-4c-2)"
     },

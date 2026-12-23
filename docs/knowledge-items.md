@@ -109,3 +109,8 @@ client that does not run tls. It reads and writes the same folder. Register it
 as a stdio server: command `node`, argument
 `/path/to/knowledge-items/dist/mcp-server.js`, and optionally the environment
 `KI_HOME=/path/to/your/store`. Its own README gives the command for each editor.
+
+`tech-lead-stack doctor` names Codex, Gemini CLI and Antigravity (the app and
+`agy`) when they are on your computer with neither entry, with the command that
+adds one. An agent with no such tool can still write the files by hand; the
+tools' text and the `knowledge-manager` skill tell it not to.

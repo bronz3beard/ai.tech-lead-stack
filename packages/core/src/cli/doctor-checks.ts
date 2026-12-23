@@ -617,6 +617,50 @@ export function checkKnowledgeItems(s: KnowledgeCopyState): Check | null {
   return null;
 }
 
+/** An editor whose agents can add knowledge items only through an MCP server. */
+export interface KnowledgeEditor {
+  label: string;
+  /** Its MCP servers, name to entry text; null when it is not on this machine. */
+  config: { servers: Record<string, string> } | 'unreadable' | null;
+  /** The command (or steps) that adds the knowledge-items server. */
+  add: string;
+}
+
+/** An entry that serves the knowledge-item tools: the standalone server or tls. */
+const servesKnowledgeItems = ([name, entry]: [string, string]) =>
+  name === 'knowledge-items' ||
+  /knowledge-items|tech-lead-stack|mcp-server\.mjs/.test(entry);
+
+/**
+ * Editors whose agents cannot add knowledge items, since no MCP entry serves
+ * the tools. Info, not a problem: items are optional. Such an agent could still
+ * write the files by hand; the tools' text tells it not to.
+ */
+export function checkKnowledgeEditors(editors: KnowledgeEditor[]): Check[] {
+  return editors.flatMap(({ label, config, add }): Check[] => {
+    if (config === null) return [];
+    const id = `knowledge-editor-${label.toLowerCase().replace(/\W+/g, '-')}`;
+    if (config === 'unreadable')
+      return [
+        {
+          id,
+          status: 'warn',
+          title: `${label}: its MCP settings could not be read, so whether it can add knowledge items is unknown`,
+          fix: `Check that ${label}'s MCP settings file is valid.`,
+        },
+      ];
+    if (Object.entries(config.servers).some(servesKnowledgeItems)) return [];
+    return [
+      {
+        id,
+        status: 'info',
+        title: `${label}: no knowledge-items or tls MCP entry, so its agents cannot add knowledge items`,
+        fix: `Only if you want them there: ${add}. Or connect tls itself (docs/agent-setup.md). See docs/knowledge-items.md.`,
+      },
+    ];
+  });
+}
+
 export function formatReport(version: string, checks: Check[]): string {
   const lines = [`Tech-Lead Stack doctor (v${version})`, ''];
   for (const c of checks) {
