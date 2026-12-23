@@ -25,6 +25,16 @@ test('rtk.tools commands name files that exist in the stack', () => {
   }
 });
 
+// A skill is loaded with get_skills (the server records it), so a tool names
+// the skill and never prints its file.
+test('no rtk tool prints a skill file', () => {
+  for (const [name, cmd] of Object.entries(tools))
+    assert.ok(
+      typeof cmd !== 'string' || !/\.ai\/(pm-|hr-)?skills\//.test(cmd),
+      `rtk tool "${name}" prints a skill file: ${cmd}`
+    );
+});
+
 // A file in a script command: an optional `./`, any folders, then a folder
 // that holds files a script runs.
 const SCRIPT_PATH =
