@@ -102,6 +102,8 @@ describe('staging the built bundle', () => {
       }
       // knowledge-items needs Node 26, so the published package does too.
       assert.deepStrictEqual(manifest.engines, { node: '>=26' });
+      // From the npm registry: installing needs no git.
+      assert.strictEqual(manifest.dependencies['knowledge-items'], '^1.0.0');
     } finally {
       fs.rmSync(out, { recursive: true, force: true });
     }

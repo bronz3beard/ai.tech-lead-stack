@@ -5,10 +5,13 @@ can read it: a decision and its reason, a finding, a hand-off. An agent writes
 it, or you do. The next session, in any editor and with any model, can list the
 summaries and read the items that matter to its task.
 
-tls keeps no store code of its own: it uses the `knowledge-items` package
-([github.com/bronz3beard/knowledge-items](https://github.com/bronz3beard/knowledge-items),
-version 1.0.0), which also has a command line and its own MCP server. Its README
-is the full guide; this page is what tls adds.
+tls keeps no store code of its own: it uses the `knowledge-items` package,
+version 1.0.0, from npm
+([npmjs.com/package/knowledge-items](https://www.npmjs.com/package/knowledge-items);
+source at
+[github.com/bronz3beard/knowledge-items](https://github.com/bronz3beard/knowledge-items)).
+It also has a command line and its own MCP server. Its README is the full guide;
+this page is what tls adds.
 
 ## You do not need any
 
