@@ -30,6 +30,9 @@ const USAGE = `Usage: tech-lead-stack [command]
                  kept in your private handover repository. Reads the project
                  repository only and never pushes. "continuity help" lists
                  its commands.
+  repo           Print your project's repository (owner/name): TLS_REPO in
+                 the project's .env, then in your settings, then git origin.
+                 Exit 1 when none is found, 2 when TLS_REPO is not owner/name.
   tool <name>    Run a script that a skill needs, with the arguments after its
                  name: ai-impact-baseline, check-slice, check-story,
                  delivery-forecast or slice-baseline.
@@ -80,6 +83,18 @@ switch (command) {
       env: process.env,
       cwd: process.cwd(),
     });
+    break;
+  }
+  case 'repo': {
+    // Loads ~/.tech-lead-stack/.env, where your TLS_REPO setting may live.
+    const { settingsError } = await import('../mcp-server/config.js');
+    if (settingsError) {
+      console.error(settingsError);
+      process.exitCode = 1;
+      break;
+    }
+    const { runRepo } = await import('./repo.js');
+    process.exitCode = await runRepo({ env: process.env, cwd: process.cwd() });
     break;
   }
   case 'tool': {

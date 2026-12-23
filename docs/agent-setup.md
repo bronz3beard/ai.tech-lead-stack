@@ -77,7 +77,9 @@ STEP 5 - SET IT UP
    step 6 of the switch guide (in FACTS): copy the old settings file with cp -pn, then delete any line in it that still
    points to the old folder. Never show me the file's contents. The switch guide has every step if I want to read it.
 2. From a project folder, run npx -y tech-lead-stack@latest init --dry-run and explain the plan in plain words. Add the
-   options that fit my answers: --behind-gateway if I want the toolbox behind my gateway, --no-rtk if I don't want RTK,
+   options that fit my answers: --behind-gateway if I want the toolbox behind my gateway (then run
+   npx -y tech-lead-stack@latest mcp-entry and help me add the entry it prints to my gateway, the way the gateway's own
+   guide says), --no-rtk if I don't want RTK,
    --ide <names> to limit it to some apps. After my yes, run the same command with --yes instead of --dry-run.
 3. Keys and metrics: if my tier needs keys, or I want metrics, tell me which lines to fill in my settings file
    (see RULES) and wait for "done". Metrics need TECH_LEAD_STACK_URL (my web app's address) and TECH_LEAD_API_KEY
@@ -196,9 +198,11 @@ Guides:
 
 ALLOWED
 Commands: `npx -y tech-lead-stack@latest init`, `npx -y tech-lead-stack@latest doctor`, `npx -y tech-lead-stack@latest uninstall`,
-`npx -y tech-lead-stack@latest continuity`, `npx -y tech-lead-stack@latest tool`, `node -v`, `bash "<folder>/scripts/cleanup.sh"`, `cp -pn "<folder>/.env" ~/.tech-lead-stack/.env`,
+`npx -y tech-lead-stack@latest continuity`, `npx -y tech-lead-stack@latest tool`, `npx -y tech-lead-stack@latest repo`,
+`npx -y tech-lead-stack@latest mcp-entry`, `node -v`, `bash "<folder>/scripts/cleanup.sh"`, `cp -pn "<folder>/.env" ~/.tech-lead-stack/.env`,
 `grep -n "<folder>" ~/.tech-lead-stack/.env`, `ollama list`, `ollama pull <name>` (the second only for me to run).
 init options: `--yes`, `--dry-run`, `--ide`, `--behind-gateway`, `--no-rtk`, `--no-project`. doctor options: `--json`.
+mcp-entry options: `--json`.
 uninstall options: `--apply`. cleanup.sh options: `--global`, `--apply`.
 App names for --ide: `claude-code`, `claude-desktop`, `cursor`, `continue`, `gemini`, `cline`.
 Settings: `TECH_LEAD_STACK_URL`, `TECH_LEAD_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`, `OPENAI_API_KEY`,

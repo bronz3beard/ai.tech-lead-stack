@@ -204,9 +204,10 @@ test("dev-team-orchestrator files friction reports on the user's repo", () => {
     )
     .replace(/\s+/g, ' ');
   for (const rule of [
-    "`TLS_REPO` in the project's `.env`, then `TLS_REPO` in the user's settings, then `git remote get-url origin`.",
+    // R-7: the step calls the one resolver instead of repeating its order.
+    'Then run `npx -y tech-lead-stack@latest repo` in the project folder.',
     '`gh issue create --repo <owner/name> --label friction',
-    'With no repo found, or no `gh`, the file is the report',
+    'Exit 1 (no repo found) or 2 (`TLS_REPO` is not owner/name), or no `gh`: the file is the report.',
   ])
     assert.ok(skill.includes(rule), `dev-team-orchestrator lacks "${rule}"`);
 });

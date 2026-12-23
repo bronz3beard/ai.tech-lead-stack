@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-22T23:37:32.855Z",
+  "generatedAt": "2026-12-23T00:57:22.815Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -177,7 +177,7 @@
       "fetchName": "dev-team-orchestrator",
       "skill": "dev-team-orchestrator",
       "cost": "~4200 tokens",
-      "costTokens": 4239,
+      "costTokens": 4236,
       "domain": "eng",
       "domainKey": "eng",
       "description": "[DEV-TEAM · FULL · MCP] The flagship orchestration workflow for an agentic dev team",

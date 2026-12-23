@@ -168,7 +168,9 @@ keys.
   in the project's own `.env`, then `TLS_REPO` in your settings
   (`~/.tech-lead-stack/.env`, or your clone's `.env`), then the project's git
   `origin` remote. With none of them, the agent asks you. It never uses the
-  toolbox's own repository.
+  toolbox's own repository. `npx -y tech-lead-stack@latest repo`, run in the
+  project folder, prints the one it finds (exit 1: none found; exit 2:
+  `TLS_REPO` is not `owner/name`).
 
 ## Web App Settings
 
