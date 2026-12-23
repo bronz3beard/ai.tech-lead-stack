@@ -51,6 +51,14 @@ export function refusedPath(file, install) {
   return inSkills ? 'a skill source in the toolbox install' : null;
 }
 
+/** Why a search rooted at `dir` is refused: it would list the skill sources. */
+export function refusedSearchRoot(dir, install) {
+  const rel = inInstall(dir, install);
+  return rel === '' || rel === '.ai'
+    ? 'a search over the skill sources in the toolbox install'
+    : refusedPath(dir, install);
+}
+
 /** The clone the toolbox is installed from, or null (npm, or no install). */
 function installRoot() {
   try {
@@ -75,6 +83,21 @@ function inToolboxRepo(cwd) {
   }
 }
 
+/** The first 600 bytes of a file hold a guard line (a clone made anywhere). */
+function hasGuardHead(file) {
+  let fd;
+  try {
+    fd = fs.openSync(file, 'r');
+    const head = Buffer.alloc(600);
+    const read = fs.readSync(fd, head, 0, 600, 0);
+    return /^# tls-guard:/m.test(head.toString('utf8', 0, read));
+  } catch {
+    return false; // not there, a folder, or unreadable: nothing to guard
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
 /** A path-like value as a real absolute path; a glob counts up to its first wildcard. */
 function resolved(value, cwd) {
   const literal = value.split(/[*?[{]/)[0].replace(/^~(?=\/|$)/, os.homedir());
@@ -86,17 +109,30 @@ function resolved(value, cwd) {
   }
 }
 
+const GUARD_HEAD = 'a file that starts with a tls-guard line';
+
 /** Why reading the file `value` names is refused, or null. */
 function refusedFile(value, { cwd, install }) {
   if (typeof value !== 'string' || value === '') return null;
-  return refusedPath(resolved(value, cwd), install);
+  const file = resolved(value, cwd);
+  return refusedPath(file, install) ?? (hasGuardHead(file) ? GUARD_HEAD : null);
+}
+
+/** Why a search under the folder or glob `value` is refused, or null. */
+function refusedSearch(value, { cwd, install }) {
+  if (typeof value !== 'string' || value === '') return null;
+  const dir = resolved(value, cwd);
+  return (
+    refusedSearchRoot(dir, install) ?? (hasGuardHead(dir) ? GUARD_HEAD : null)
+  );
 }
 
 /** Per editor: what to check in its hook input, and its refusal on stdout. */
 const EDITORS = {
   'claude-code': {
-    checks: ({ tool_input: t = {} }) => ({
+    checks: ({ tool_name: tool, tool_input: t = {} }) => ({
       files: [t.file_path],
+      searches: tool === 'Glob' ? [t.path, t.pattern] : [t.path],
     }),
     deny: (reason) => ({
       hookSpecificOutput: {
@@ -113,8 +149,10 @@ export function decide(input, editor, install = installRoot()) {
   const cwd = typeof input.cwd === 'string' ? input.cwd : process.cwd();
   if (inToolboxRepo(cwd)) return null;
   const at = { cwd, install };
-  const { files } = editor.checks(input);
-  const why = files.map((v) => refusedFile(v, at)).find(Boolean);
+  const { files, searches } = editor.checks(input);
+  const why =
+    files.map((v) => refusedFile(v, at)).find(Boolean) ??
+    searches.map((v) => refusedSearch(v, at)).find(Boolean);
   return why ? `${REASON} (Refused: ${why}.)` : null;
 }
 

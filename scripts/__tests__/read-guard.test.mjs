@@ -7,7 +7,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { refusedPath } from '../../packages/core/hooks/read-guard.mjs';
+import {
+  refusedPath,
+  refusedSearchRoot,
+} from '../../packages/core/hooks/read-guard.mjs';
 
 const core = fileURLToPath(new URL('../../packages/core', import.meta.url));
 const hook = path.join(core, 'hooks/read-guard.mjs');
@@ -34,7 +37,7 @@ test('the path rules match the fixture shared with skill-source-paths.ts', () =>
     );
 });
 
-/** A home with a clone install recorded, that clone, and a project. */
+/** A home with a clone install recorded, that clone, a project and a temp clone. */
 function world(t) {
   const top = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'guard-')));
   t.after(() => fs.rmSync(top, { recursive: true, force: true }));
@@ -54,6 +57,7 @@ function world(t) {
     '{"name":"tech-lead-stack-workspace"}'
   );
   write(at('project/.ai/skills/mine.md'), '# my own skill\n');
+  write(at('tmp/clone/.ai/skills/ask.md'), GUARD);
   write(at('project/node_modules/tech-lead-stack/.ai/skills/ask.md'), 'old\n');
   return { at, install, project: at('project') };
 }
@@ -95,4 +99,21 @@ test('refuses a Read of a skill source in the install, but not from inside a too
   const source = path.join(w.install, '.ai/skills/ask.md');
   assert.ok(ask(w, 'Read', { file_path: source }), 'a skill source was read');
   assert.equal(ask(w, 'Read', { file_path: source }, w.install), null);
+});
+
+test('refuses a Grep or Glob over the skill sources and a file with a guard head', (t) => {
+  const w = world(t);
+  const skills = path.join(w.install, '.ai/skills');
+  const refused = [
+    ['Grep', { pattern: 'x', path: skills }, 'Grep of <install>/.ai/skills'],
+    ['Grep', { pattern: 'x', path: w.install }, 'Grep of <install>'],
+    ['Glob', { pattern: `${w.install}/**/*.md` }, 'Glob of <install>/**'],
+    ['Read', { file_path: w.at('tmp/clone/.ai/skills/ask.md') }, 'temp clone'],
+  ];
+  for (const [tool, input, what] of refused)
+    assert.ok(ask(w, tool, input), `${what} was allowed`);
+  assert.equal(ask(w, 'Grep', { pattern: 'x', path: '.' }), null);
+  assert.ok(refusedSearchRoot('/opt/toolbox/.ai', '/opt/toolbox'));
+  assert.equal(refusedSearchRoot('/opt/toolbox/docs', '/opt/toolbox'), null);
+  assert.equal(refusedSearchRoot('/work/app', '/opt/toolbox'), null);
 });
