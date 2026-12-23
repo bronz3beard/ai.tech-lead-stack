@@ -406,7 +406,14 @@ export class SkillHandlers {
     const hint = known
       ? `"${safeSkillName}" is a workflow launcher name; call get_skills with "${known.fetchName}" instead.`
       : 'Use list_skills to see available skills.';
-    logUse({ skill: safeSkillName, outcome: 'not-found' });
+    // The name is the agent's own text: keep it only when it looks like a
+    // skill name, so a sentence, path or token never lands in the log.
+    logUse({
+      skill: /^[a-z0-9-]{1,64}$/.test(safeSkillName)
+        ? safeSkillName
+        : '(unknown)',
+      outcome: 'not-found',
+    });
 
     return {
       content: [

@@ -117,6 +117,10 @@ describe('the local usage log', () => {
         { mcpMethod: 'prompts/get' }
       );
       await skills.handleGetSkill('get_skills', { skillName: 'nope' });
+      // An agent can send any text as a name: only a skill-like name is kept.
+      for (const skillName of ['x'.repeat(65), 'Use token sk-odd please']) {
+        await skills.handleGetSkill('get_skills', { skillName });
+      }
       await usageWritesSettled();
     } finally {
       delete process.env.TLS_USAGE_LOG;
@@ -130,7 +134,10 @@ describe('the local usage log', () => {
       ['plan', 'tools/call', 'loaded', 'my-editor'],
       ['plan', 'prompts/get', 'loaded', 'my-editor'],
       ['nope', 'tools/call', 'not-found', 'my-editor'],
+      ['(unknown)', 'tools/call', 'not-found', 'my-editor'],
+      ['(unknown)', 'tools/call', 'not-found', 'my-editor'],
     ]);
     expect(JSON.stringify(written)).not.toContain('secret-m');
+    expect(JSON.stringify(written)).not.toContain('sk-odd');
   });
 });
