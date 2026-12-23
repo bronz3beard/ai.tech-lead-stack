@@ -264,6 +264,21 @@ export function checkAnyEditor(editorChecks: (Check | null)[]): Check | null {
 }
 
 /** What doctor.ts found about the installed editor files and their refresh. */
+/**
+ * A project whose whole .ai folder is a link to a toolbox clone's .ai (an
+ * older install.sh made it): every skill file can be read from the project,
+ * around get_skills. `target` is that folder, or null.
+ */
+export function checkProjectLink(target: string | null): Check | null {
+  if (!target) return null;
+  return {
+    id: 'project-link',
+    status: 'warn',
+    title: `This project's .ai folder is a link to the toolbox (${target}), so skill files can be read from here without get_skills`,
+    fix: "From this project, run that clone's installer again: <clone>/install.sh --link . (it replaces the link with a folder that holds only what the project needs)",
+  };
+}
+
 export interface EditorFilesState {
   /** Version that last wrote them (the install record). */
   installed: string | null;

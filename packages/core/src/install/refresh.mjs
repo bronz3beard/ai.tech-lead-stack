@@ -94,6 +94,28 @@ function forPacks(surface, packs) {
   return next;
 }
 
+/**
+ * Removes the SKILL.md links an older install.sh left in ~/.cursor/skills
+ * that point into this clone (a link lets an editor read a skill file from
+ * disk), each with its folder when that is then empty. Only that installer
+ * made such links, so they are ours although no record lists them. Returns
+ * how many were removed.
+ */
+async function removeOldCursorLinks({ root, home }) {
+  const dir = targetDir('cursor-skills', home);
+  const roots = [root, await fs.realpath(root).catch(() => root)];
+  let removed = 0;
+  for (const name of await fs.readdir(dir).catch(() => [])) {
+    const file = path.join(dir, name, 'SKILL.md');
+    const target = await fs.readlink(file).catch(() => '');
+    if (!roots.some((r) => target.startsWith(r + path.sep))) continue;
+    await fs.rm(file, { force: true });
+    await fs.rmdir(path.dirname(file)).catch(() => {});
+    removed += 1;
+  }
+  return removed;
+}
+
 /** Which guard stops a refresh for `record`, or null when it may run. */
 async function blockedBy({ record, root, version }) {
   if (!record.surfaces) {
@@ -184,6 +206,14 @@ export async function refreshInstalledSurfaces({
     const project = await projectSurface({ record });
     const surfaces = record.surfaces.filter((s) => s.id !== PROJECT);
     if (project) surfaces.push(project);
+    // Only a clone's installer made links; the Cursor surface then writes
+    // what belongs in their place and keeps it current.
+    const links =
+      record.source?.kind === 'clone'
+        ? await removeOldCursorLinks({ root, home })
+        : 0;
+    if (links > 0 && !surfaces.some((s) => s.id === 'cursor-skills'))
+      surfaces.push({ id: 'cursor-skills' });
     record = {
       ...record,
       packs,
@@ -245,6 +275,7 @@ export async function refreshInstalledSurfaces({
         `${summary.kept.length} left alone` +
         (failure ? ` (${failure})` : '') +
         (adopted ? ` · took over the install made by ${adopted}` : '') +
+        (links > 0 ? ` · ${links} old Cursor links replaced` : '') +
         ' · TLS_AUTO_REFRESH=0 turns this off'
     );
     return {

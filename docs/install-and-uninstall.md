@@ -227,6 +227,10 @@ installer after an update:
   `init --design`, `--pm` or `--hr` to have a pack again. With
   `TLS_AUTO_REFRESH=0` nothing is removed and doctor says the change is pending.
 - A clone install refreshes from the checkout, so keep that folder.
+- An older clone install left links in `~/.cursor/skills` that point at skill
+  files in the checkout. The next session start replaces them with the current
+  Cursor files. A project whose `.ai` folder is still a link to the checkout is
+  reported by `doctor`; run `install.sh --link .` in that project again.
 - `TLS_AUTO_REFRESH=0` in the server's environment turns the refresh off.
 - Project workflow copies (`<project>/.agents/`) are not refreshed
   automatically, to avoid unexpected changes in your repositories; re-run `init`

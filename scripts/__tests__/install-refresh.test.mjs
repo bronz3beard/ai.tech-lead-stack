@@ -425,3 +425,71 @@ describe('project launcher copies at a refresh', () => {
     );
   });
 });
+
+// An older install.sh linked each ~/.cursor/skills/<name>/SKILL.md to a skill
+// file in the clone, so an editor could read skill text from disk.
+describe('old Cursor links into the toolbox', () => {
+  const skill = (name) =>
+    path.join(home, '.cursor', 'skills', name, 'SKILL.md');
+  const link = (name, target) => {
+    fs.mkdirSync(path.dirname(skill(name)), { recursive: true });
+    fs.symlinkSync(target, skill(name));
+  };
+
+  beforeEach(async () => {
+    // A clone, whose one Cursor skill is `ask` (both the manifest and the
+    // registry say so: the renderer reads one or the other).
+    fs.mkdirSync(path.join(root, '.git'));
+    fs.mkdirSync(path.join(root, '.ai', 'skills'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.ai', 'skills', 'ask.md'), 'skill text');
+    fs.writeFileSync(
+      path.join(root, '.ai', 'cursor-skills.manifest'),
+      'ask|.agents/workflows/a.md\n'
+    );
+    fs.writeFileSync(
+      path.join(root, '.ai', 'agent-surfaces.json'),
+      JSON.stringify({
+        entries: [
+          {
+            name: 'ask',
+            skill: 'ask',
+            ideEligible: true,
+            domainKey: 'eng',
+            pack: 'developer',
+            description: 'ask',
+            skillPath: '.ai/skills/ask.md',
+            workflowPath: '.agents/workflows/a.md',
+          },
+        ],
+      })
+    );
+    const record = await loadManifest(recordFile);
+    const source = { kind: 'clone', root: fs.realpathSync(root) };
+    await saveManifest({ ...record, source }, recordFile);
+  });
+
+  test('are replaced by what the Cursor surface renders; other links stay', async () => {
+    link('ask', path.join(root, '.ai', 'skills', 'ask.md'));
+    link('workflow-ask', path.join(root, '.agents', 'workflows', 'a.md'));
+    link('mine', path.join(home, 'elsewhere.md'));
+
+    const result = await refresh();
+    assert.equal(result.status, 'refreshed');
+    assert.ok(
+      !fs.lstatSync(skill('ask')).isSymbolicLink(),
+      'old link ~/.cursor/skills/ask/SKILL.md still points into the toolbox'
+    );
+    assert.equal(fs.readFileSync(skill('ask'), 'utf8'), 'a v1');
+    assert.ok(!fs.existsSync(path.dirname(skill('workflow-ask'))));
+    assert.ok(fs.lstatSync(skill('mine')).isSymbolicLink());
+    const record = await loadManifest(recordFile);
+    assert.ok(record.surfaces.some((s) => s.id === 'cursor-skills'));
+    assert.match(logged.join('\n'), /2 old Cursor links replaced/);
+  });
+
+  test('nothing is added when there is no such link', async () => {
+    await refresh();
+    const record = await loadManifest(recordFile);
+    assert.ok(!record.surfaces.some((s) => s.id === 'cursor-skills'));
+  });
+});

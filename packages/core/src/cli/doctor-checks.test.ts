@@ -2,6 +2,7 @@ import {
   type EditorFilesState,
   checkAnyEditor,
   checkCopies,
+  checkProjectLink,
   checkMetrics,
   checkEditor,
   checkFeatures,
@@ -312,6 +313,19 @@ describe('formatReport and hasFailure', () => {
     expect(report).not.toContain('hidden');
     expect(report).toContain('1 thing(s) to fix');
     expect(hasFailure(checks)).toBe(true);
+  });
+});
+
+describe('checkProjectLink (a project .ai folder linked to the toolbox)', () => {
+  it('says nothing when .ai is the project’s own folder', () => {
+    expect(checkProjectLink(null)).toBeNull();
+  });
+
+  it('warns that skill files can be read through the link, with the fix', () => {
+    const check = checkProjectLink('/clones/tls/.ai');
+    expect(check?.status).toBe('warn');
+    expect(check?.title).toContain('/clones/tls/.ai');
+    expect(check?.fix).toMatch(/install\.sh --link/);
   });
 });
 
