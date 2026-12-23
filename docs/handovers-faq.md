@@ -101,7 +101,7 @@ command that you, or a cloud agent within its own rules, runs.
 | For each test run: the command, exit code and exact code state  | Text of your instruction files                                    |
 | Decisions, feedback, questions, blockers, risks and next action | `.env` files, keys and other secret values                        |
 | Instruction files by name and fingerprint                       | Chat history                                                      |
-| Names of sensitive files left behind                            | Knowledge items, slm-gate ledgers, Codex or other local databases |
+| Names of sensitive files left behind                            | Knowledge items, gateway ledgers, Codex, or other local databases |
 | Who changed what, with which model, and when                    | Ollama or any other local model settings                          |
 
 **Stays on your machine** unless you push it in the project repository:
@@ -157,7 +157,7 @@ What protects you:
 - Remote addresses have login details removed.
 - Sensitive files (`.env`, keys, credentials, `.sqlite`/`.db` files) are named
   in the transfer review as files never to commit or copy.
-- Nothing reads knowledge items, slm-gate ledgers, Codex databases or Ollama.
+- Nothing reads knowledge items, gateway ledgers, Codex databases or Ollama.
 
 What remains your responsibility:
 

@@ -1,7 +1,7 @@
 # Releasing
 
-Releases are automated, as in slm-gate. Nobody edits `CHANGELOG.md`, bumps a
-version or creates a tag by hand:
+Releases are automated. Nobody edits `CHANGELOG.md`, bumps a version or creates
+a tag by hand:
 
 1. [release-please](https://github.com/googleapis/release-please) reads the
    commit messages on `main` and keeps a **release pull request** open, titled
@@ -41,7 +41,7 @@ description between these lines, one Conventional Commit per line:
 ```text
 BEGIN_COMMIT_OVERRIDE
 feat(cli): add init
-fix(cleanup): keep a gateway such as slm-gate
+fix(cleanup): keep a gateway's own settings
 END_COMMIT_OVERRIDE
 ```
 

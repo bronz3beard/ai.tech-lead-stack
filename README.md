@@ -668,13 +668,13 @@ flowchart LR
 
 <br />
 
-> [!NOTE] **Related project — **SML Gate** (`small-language-model-gate`, CLI
-> `slm-gate`) — a local AI routing and pre-processing layer that uses a small,
-> free local model via Ollama to intercept, compress, and answer easy or
-> repetitive prompts before they reach your paid subscription or API cloud
-> model, cutting token spend and protecting your monthly quota. Its `mcp-gate`
-> layer can sit in front of this stack's MCP server (`TLS_ADAPTER=on` +
-> `DOWNSTREAM_MCP` pointing at `dist/mcp-server.mjs`) to condense tool and skill
+> [!NOTE] **Related project — **SML Gate** (`small-language-model-gate`) — a
+> local AI routing and pre-processing layer that uses a small, free local model
+> via Ollama to intercept, compress, and answer easy or repetitive prompts
+> before they reach your paid subscription or API cloud model, cutting token
+> spend and protecting your monthly quota. Its `mcp-gate` layer can sit in front
+> of this stack's MCP server, like any gateway (see
+> [the gateway guide](docs/mcp-proxy-setup.md)), to condense tool and skill
 > payloads before they hit your editor's context window.**
 >
 > <a href="https://github.com/zenithfoundry/slm-gate" target="_blank" rel="noopener noreferrer">Explore
@@ -762,16 +762,16 @@ claude mcp add tls -- npx -y tech-lead-stack
 Under the name `tls`, Claude Code lists the skills as slash commands,
 `/tls:<skill> (MCP)`, and each one you pick is recorded as started by you.
 
-Or let it set up every editor on this computer for you, including putting it
-behind a gateway such as slm-gate if you use one. Behind a gateway it also adds
-a prompts-only `tls` entry, so your slash commands still come from the toolbox
-while the gateway serves the tools:
+Or let it set up every editor on this computer for you:
 
 ```bash
 npx -y tech-lead-stack@latest init
 ```
 
-Doing it by hand behind a gateway:
+Behind a gateway, add the entry that `tech-lead-stack mcp-entry` prints to your
+gateway, then run `init --behind-gateway`: it never edits the gateway, and adds
+a prompts-only `tls` entry if the gateway does not pass MCP prompts, so your
+slash commands still come from the toolbox. See
 [Without a clone: start the stack with npx](docs/mcp-proxy-setup.md#without-a-clone-start-the-stack-with-npx).
 
 For the full stack (IDE commands, project linking, the dashboard), clone this
@@ -795,7 +795,7 @@ alias lead-init-cursor='bash /path/to/tech-lead-stack/install.sh --link . --ide 
 alias lead-init-continue='bash /path/to/tech-lead-stack/install.sh --link . --ide continue'
 
 # Claude Code: runs init from this clone, so /tls:<skill> are the "tls" server's
-# MCP prompts (beside slm-gate when you have it), globally.
+# MCP prompts (beside your gateway when you have one), globally.
 alias lead-init-claude='bash /path/to/tech-lead-stack/install.sh --link . --ide claude-code'
 
 # Add an IDE to a project you already linked, without re-running the full install
@@ -825,7 +825,7 @@ linked from a clone alone
 
 - Set up your editor: see
   [Supported Editors & Agents](#supported-editors--agents) below.
-- Connect the MCP server directly, through `install.sh`, or behind SLM Gate:
+- Connect the MCP server directly, through `install.sh`, or behind a gateway:
   [Running the MCP server](docs/running-the-mcp-server.md).
 - Choose models per role, or run fully offline:
   [Configuration](docs/configuration.md).
@@ -900,7 +900,7 @@ bash /path/to/tech-lead-stack/scripts/cleanup.sh .
 | [Set this up with an AI assistant](docs/agent-setup.md)              | A prompt that checks your computer, interviews you, sets everything up, and answers questions.         |
 | [Switch Tech-Lead Stack to npm](docs/switch-to-npm.md)               | Moving from a downloaded folder: remove the old setup, keep your settings if you like, install fresh.  |
 | [Choosing a tier](docs/tiers.md)                                     | The tier decision guide, current platform facts, and the L0–L3 model isolation levels.                 |
-| [Running the MCP server](docs/running-the-mcp-server.md)             | The three ways to connect: direct, `install.sh`, or behind SLM Gate. Building the standalone artifact. |
+| [Running the MCP server](docs/running-the-mcp-server.md)             | The three ways to connect: direct, `install.sh`, or through a proxy. Building the standalone artifact. |
 | [Configuration](docs/configuration.md)                               | Model routing per role, and the fully offline local execution tier.                                    |
 | [Install, Link & Uninstall](docs/install-and-uninstall.md)           | Every installer flag, what each platform gets, and how to remove it all.                               |
 | [Using the stack in other projects](docs/using-in-other-projects.md) | Context injection for web agents, and the symlink route for IDE agents.                                |
@@ -936,7 +936,7 @@ bash /path/to/tech-lead-stack/scripts/cleanup.sh .
 | :----------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------- |
 | [`docs/using-the-dev-team.md`](./docs/using-the-dev-team.md)                                                                   | Guide to operating the dev-team orchestrator.                           |
 | [`docs/skill-readiness.md`](./docs/skill-readiness.md)                                                                         | Status of skill readiness.                                              |
-| [`docs/mcp-proxy-setup.md`](./docs/mcp-proxy-setup.md)                                                                         | Running the stack behind an upstream MCP proxy (slm-gate or any other). |
+| [`docs/mcp-proxy-setup.md`](./docs/mcp-proxy-setup.md)                                                                         | Running the stack behind an upstream MCP proxy, whatever gateway it is. |
 | [`docs/reflexion-issue-runner.md`](./docs/reflexion-issue-runner.md)                                                           | Running reflexion as a GitHub issue loop.                               |
 | [`docs/releasing.md`](./docs/releasing.md)                                                                                     | How to cut a release and approve the npm version.                       |
 | [`docs/designs/2026-07-08-agentic-dev-team-design.md`](./docs/designs/2026-07-08-agentic-dev-team-design.md)                   | Design doc for the dev team orchestrator.                               |
