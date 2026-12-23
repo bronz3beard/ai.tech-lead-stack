@@ -160,7 +160,9 @@ export class KiService {
       metadata = JSON.parse(await fs.readFile(metadataPath, 'utf-8'));
       files = await fs.readdir(artifactsDir, { withFileTypes: true });
     } catch (error) {
-      console.error(`Failed to read knowledge item ${slug}:`, error);
+      // No such item (or no store): items are optional, so say nothing.
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT')
+        console.error(`Failed to read knowledge item ${slug}:`, error);
       return null;
     }
     const notPlain = files.find((file) => !file.isFile());

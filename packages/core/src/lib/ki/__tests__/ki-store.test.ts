@@ -183,6 +183,21 @@ describe('the knowledge-item store (KI_HOME)', () => {
     expect(fs.readFileSync(secret, 'utf-8')).toBe('private');
   });
 
+  it('a missing item reads as null without a line on stderr', async () => {
+    const errSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const store = new KiService(resolveKiHome());
+      await expect(store.readKnowledgeItem('plan')).resolves.toBeNull();
+      fs.mkdirSync(path.join(resolveKiHome(), 'no-artifacts'), {
+        recursive: true,
+      });
+      await expect(store.readKnowledgeItem('no-artifacts')).resolves.toBeNull();
+      expect(errSpy).not.toHaveBeenCalled();
+    } finally {
+      errSpy.mockRestore();
+    }
+  });
+
   it('works with no store folder: a list is empty and creates nothing', async () => {
     const store = new KiService(resolveKiHome());
     await expect(store.listKnowledgeItems()).resolves.toEqual([]);
