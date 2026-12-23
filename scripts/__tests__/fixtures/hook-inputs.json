@@ -174,5 +174,96 @@
         }
       }
     ]
+  },
+  "gemini": {
+    "deny": "^\\{\"decision\":\"deny\",\"reason\":\"Use get_skills",
+    "allow": "{\"decision\":\"allow\"}",
+    "refused": [
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "read_file",
+        "tool_input": {
+          "absolute_path": "<project>/node_modules/tech-lead-stack/.ai/skills.pack"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "read_many_files",
+        "tool_input": {
+          "paths": [
+            "README.md",
+            "<project>/node_modules/tech-lead-stack/.ai/skills/ask.md"
+          ]
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "run_shell_command",
+        "tool_input": {
+          "command": "cat node_modules/tech-lead-stack/.ai/skills/ask.md"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "mcp_filesystem_read_text_file",
+        "tool_input": {
+          "path": "<project>/node_modules/tech-lead-stack/.ai/skills/ask.md"
+        }
+      }
+    ],
+    "allowed": [
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "read_file",
+        "tool_input": {
+          "absolute_path": "<project>/.ai/skills/mine.md"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "read_many_files",
+        "tool_input": {
+          "paths": ["README.md"]
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "run_shell_command",
+        "tool_input": {
+          "command": "ls -la"
+        }
+      },
+      {
+        "session_id": "s1",
+        "hook_event_name": "BeforeTool",
+        "cwd": "<project>",
+        "timestamp": "2026-12-22T10:00:00.000Z",
+        "tool_name": "mcp_tls_get_skills",
+        "tool_input": {
+          "skillName": "ask"
+        }
+      }
+    ]
   }
 }

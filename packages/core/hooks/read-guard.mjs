@@ -263,6 +263,23 @@ const EDITORS = {
     deny: (reason) => ({ decision: 'deny', reason }),
     allow: {},
   },
+  // BeforeTool sends tool_name and tool_input. read_many_files names a list;
+  // another MCP server's tool (mcp_…) is checked by its values, as files.
+  gemini: {
+    checks: ({ tool_name: tool = '', tool_input: t = {} }) => ({
+      files: [
+        t.absolute_path,
+        t.file_path,
+        ...valuesOf(t.paths),
+        ...(tool.startsWith('mcp_') ? valuesOf(t) : []),
+      ],
+      searches: [],
+      urls: [t.url],
+      commands: [t.command],
+    }),
+    deny: (reason) => ({ decision: 'deny', reason }),
+    allow: { decision: 'allow' },
+  },
 };
 
 /** The refusal reason for one hook input, or null to allow it. */
