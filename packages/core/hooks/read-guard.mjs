@@ -174,6 +174,45 @@ export function refusedUrl(value, sources = toolboxSources()) {
     : null;
 }
 
+const FRAGMENT = /\.ai\/(skills|pm-skills|hr-skills)/;
+const GIT_FETCH =
+  /\bgit\b.*\b(clone|fetch|archive|submodule)\b|\bgh\s+(repo\s+clone|api)\b/;
+const NPM_FETCH =
+  /\b(npm|pnpm|yarn|bun)\b.*\s(pack|view|show|info|install|i|add)\s/;
+
+/** Why running the shell command `command` is refused, or null. Best effort, by its text. */
+export function refusedCommand(command, at) {
+  const { cwd, install, sources = toolboxSources() } = at;
+  if (typeof command !== 'string') return null;
+  if (/skills\.pack(?![\w.])/.test(command)) return 'the skill pack';
+  const words = command.split(/[\s;|&()<>"'`=]+/).filter(Boolean);
+  const url = words
+    .map((w) => (/^https?:\/\//.test(w) ? refusedUrl(w, sources) : null))
+    .find(Boolean);
+  if (url) return url;
+  const listed = (list) => list.some((name) => names(command, name));
+  if (GIT_FETCH.test(command) && listed(sources.repos))
+    return 'a download of the toolbox repository';
+  if (NPM_FETCH.test(`${command} `) && listed(sources.packages))
+    return 'a download of the toolbox package';
+  const moved =
+    /(^|\s)(cd|-C)\s|HEAD:/.test(command) ||
+    (install && command.includes(install));
+  for (const word of words) {
+    if (!/[/.~]/.test(word) || /^https?:/.test(word)) continue;
+    const file = resolved(word.replace(/^[\w./-]*:(?!\/)/, ''), cwd);
+    const posix = posixOf(file);
+    const guarded = /\/\.ai\/.*\.md$/.test(posix) && hasGuardHead(file);
+    const why = refusedPath(file, install) ?? (guarded ? GUARD_HEAD : null);
+    if (why) return why;
+    const mine =
+      !path.relative(cwd, file).startsWith('..') && fs.existsSync(file);
+    if (moved && FRAGMENT.test(posix) && !mine)
+      return 'a skill folder reached from another folder';
+  }
+  return null;
+}
+
 /** Per editor: what to check in its hook input, and its refusal on stdout. */
 const EDITORS = {
   'claude-code': {
@@ -181,6 +220,7 @@ const EDITORS = {
       files: [t.file_path],
       searches: tool === 'Glob' ? [t.path, t.pattern] : [t.path],
       urls: [t.url],
+      commands: [t.command],
     }),
     deny: (reason) => ({
       hookSpecificOutput: {
@@ -197,13 +237,14 @@ export function decide(input, editor, install = installRoot()) {
   const cwd = typeof input.cwd === 'string' ? input.cwd : process.cwd();
   if (inToolboxRepo(cwd)) return null;
   const at = { cwd, install };
-  const { files, searches, urls } = editor.checks(input);
+  const { files, searches, urls, commands } = editor.checks(input);
   const why =
     files.map((v) => refusedFile(v, at)).find(Boolean) ??
     searches.map((v) => refusedSearch(v, at)).find(Boolean) ??
     urls
       .map((v) => (typeof v === 'string' ? refusedUrl(v) : null))
-      .find(Boolean);
+      .find(Boolean) ??
+    commands.map((v) => refusedCommand(v, at)).find(Boolean);
   return why ? `${REASON} (Refused: ${why}.)` : null;
 }
 

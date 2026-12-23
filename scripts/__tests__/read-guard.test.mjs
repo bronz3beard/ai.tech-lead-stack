@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  refusedCommand,
   refusedPath,
   refusedSearchRoot,
   refusedUrl,
@@ -151,4 +152,54 @@ test('refuses a URL of a toolbox source and allows other repositories and packag
   // Through the hook, with the shipped list of sources.
   const shipped = 'https://unpkg.com/tech-lead-stack/.ai/skills/ask.md';
   assert.ok(ask(world(t), 'WebFetch', { url: shipped }), 'WebFetch allowed');
+});
+
+test('refuses shell commands that reach a skill source and allows ordinary ones', (t) => {
+  const w = world(t);
+  const at = { cwd: w.project, install: w.install, sources };
+  const refused = [
+    `cat ${w.install}/.ai/skills/ask.md`,
+    `cd ${w.install} && cat .ai/skills/ask.md`,
+    `git -C ${w.install} show HEAD:.ai/skills/ask.md`,
+    'cd ../tmp/clone && head -50 .ai/skills/ask.md',
+    `cat ${w.at('tmp/clone/.ai/skills/ask.md')}`,
+    'base64 -d < node_modules/tech-lead-stack/.ai/skills.pack | gunzip',
+    'cat node_modules/tech-lead-stack/.ai/skills/ask.md',
+    'git clone https://github.com/acme/toolbox /tmp/t',
+    'git clone git@github.com:acme/ai.toolbox.git',
+    'gh repo clone acme/toolbox',
+    'gh api repos/acme/toolbox/contents/.ai/skills/ask.md',
+    'curl -sL https://raw.githubusercontent.com/acme/toolbox/main/.ai/skills/ask.md',
+    'npm pack toolbox',
+    'pnpm add @acme/toolbox@latest',
+    'npm view toolbox dist.tarball',
+  ];
+  for (const command of refused)
+    assert.ok(refusedCommand(command, at), `${command} was allowed`);
+  const allowed = [
+    'ls -la',
+    'cat .ai/skills/mine.md',
+    'cd src; git show HEAD:.ai/skills/mine.md',
+    'npx -y toolbox@latest init',
+    'npx -y toolbox doctor',
+    'npm install',
+    'npm install left-pad',
+    'git clone https://github.com/other/repo',
+    'git fetch origin',
+    `git -C ${w.install} pull`,
+    `node ${w.install}/packages/core/dist/mcp-server.mjs`,
+    'cat docs/skills.pack.md',
+  ];
+  for (const command of allowed)
+    assert.equal(refusedCommand(command, at), null, `${command} was refused`);
+  assert.ok(ask(w, 'Bash', { command: refused[0] }), 'the hook allowed cat');
+});
+
+test('reports its time per call (the target is under 50 ms)', (t) => {
+  const w = world(t);
+  ask(w, 'Bash', { command: 'ls' });
+  const start = process.hrtime.bigint();
+  for (let i = 0; i < 10; i += 1) ask(w, 'Read', { file_path: 'a.md' });
+  const each = Number(process.hrtime.bigint() - start) / 1e7;
+  t.diagnostic(`read-guard: ${each.toFixed(1)} ms per call`);
 });
