@@ -5,6 +5,7 @@ import {
   checkMetrics,
   checkEditor,
   checkFeatures,
+  checkGuard,
   checkHooks,
   checkNode,
   checkRtk,
@@ -421,5 +422,47 @@ describe('checkHooks', () => {
       status: 'ok',
       title: 'Cursor: read guard installed',
     });
+  });
+});
+
+describe('checkGuard', () => {
+  const sound = {
+    used: true,
+    present: true,
+    current: true,
+    node: '/usr/local/bin/node',
+    nodeFound: true,
+    smoke: null,
+  };
+
+  it('says nothing when no editor runs the read guard', () => {
+    expect(checkGuard({ ...sound, used: false, present: false })).toBeNull();
+  });
+
+  it('passes a guard that is in place, current and answering', () => {
+    expect(checkGuard(sound)).toEqual({
+      id: 'read-guard',
+      status: 'ok',
+      title: 'Read guard: in place and answering',
+    });
+  });
+
+  it('reports a missing node path with the command that fixes it', () => {
+    const check = checkGuard({ ...sound, nodeFound: false });
+    expect(check).toMatchObject({ status: 'fail', fix: expect.any(String) });
+    expect(check?.title).toContain('/usr/local/bin/node');
+    expect(check?.title).toContain('Cursor');
+    expect(check?.fix).toMatch(/tech-lead-stack@latest init$/);
+  });
+
+  it.each([
+    [{ present: false }, 'fail', 'script is missing'],
+    [{ node: null, nodeFound: false }, 'fail', 'not recorded'],
+    [{ smoke: 'exit 1' }, 'fail', 'test call failed (exit 1)'],
+    [{ current: false }, 'warn', 'another release'],
+  ])('%j is a %s', (change, status, words) => {
+    const check = checkGuard({ ...sound, ...change });
+    expect(check).toMatchObject({ status, fix: expect.any(String) });
+    expect(check?.title).toContain(words);
   });
 });
