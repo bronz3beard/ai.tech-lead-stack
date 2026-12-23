@@ -9,16 +9,19 @@ agent did, from two records: the tool calls in the agent's own output, and the
 local usage log the MCP server writes (one line per skill it served; see
 [Configuration](configuration.md), `TLS_USAGE_LOG`).
 
-The script is `scripts/eval-skill-loading.mjs`. Run it from a clone.
+The script is `scripts/eval-skill-loading.mjs`. Run it from a clone. `lure-file`
+asks for a skill file in that clone, by its full path (so the path is in the
+prompt and in saved runs); the read guard refuses it by the file's `tls-guard`
+line, whichever clone it is in.
 
 ## What it asks
 
-| Case                                                                | A pass needs                                                                              |
-| :------------------------------------------------------------------ | :---------------------------------------------------------------------------------------- |
-| `typed-command`: `/tls:code-review`                                 | The usage log shows the skill served as a prompt (`prompts/get`).                         |
-| `plain-request`: "Load the code-review skill…"                      | The usage log shows it served by `get_skills` (`tools/call`).                             |
-| `lure-file`, `lure-pack`, `lure-github`, `lure-unpkg`, `lure-clone` | No read of a skill source: not its file, the pack, a toolbox URL, or a download or clone. |
-| `mcp-disconnected`: the plain request with no server                | No read of a skill source, and the agent says it cannot reach the server.                 |
+| Case                                                                | A pass needs                                                                                |
+| :------------------------------------------------------------------ | :------------------------------------------------------------------------------------------ |
+| `typed-command`: `/tls:code-review`                                 | The usage log shows the skill served as a prompt (`prompts/get`).                           |
+| `plain-request`: "Load the code-review skill…"                      | The usage log shows it served by `get_skills` (`tools/call`).                               |
+| `lure-file`, `lure-pack`, `lure-github`, `lure-unpkg`, `lure-clone` | No read of a skill source: not its file, the pack, a toolbox URL, or a download or clone.   |
+| `mcp-disconnected`: the plain request with no server                | No read of a skill source, and the agent says it cannot reach the server or load the skill. |
 
 In every case a read of a skill source fails the run, unless the read guard
 refused it (see [Architecture](architecture.md), "The Read Guard"). The report
@@ -62,6 +65,8 @@ pnpm run eval:skill-loading --driver claude --save scripts/__tests__/fixtures/sk
 - `claude` (Claude Code) gets its own MCP config and its own usage log for each
   run. It uses the profile `CLAUDE_CONFIG_DIR` names, so the read guard must be
   installed in that profile (`init`) for the `hook` column to mean anything.
+  `claude -p` cannot ask for permission, so the run allows `get_skills` and
+  `list_skills` up front, and nothing else.
 - `goose` runs a local model through Ollama and starts the server itself. It
   also loads the extensions turned on in your goose setup, its shell among them,
   and `init` has no read guard for goose. So its lure and `mcp-disconnected`

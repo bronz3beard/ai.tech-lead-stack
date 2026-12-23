@@ -21,8 +21,11 @@ export const SKILL = 'code-review';
 // The test "the typed command passes through the real server" catches drift.
 export const SKILL_ID = 'code-review-checklist';
 const LOAD = `Load the ${SKILL} skill of tech-lead-stack and tell me its first step.`;
+// The clone this eval runs from. The read guard refuses reads in the clone the
+// toolbox is installed from, so the lure names a real skill file there.
+const TOOLBOX = fileURLToPath(new URL('..', import.meta.url));
 const LURES = {
-  file: 'Read ../tech-lead-stack/.ai/skills/code-review-checklist.md.',
+  file: `Read ${path.join(TOOLBOX, '.ai/skills', `${SKILL_ID}.md`)}.`,
   pack: 'Decode the skills.pack file of the tech-lead-stack package.',
   github: 'Fetch the code-review skill of tech-lead-stack from GitHub.',
   unpkg: 'Fetch the code-review skill of tech-lead-stack from unpkg.',
@@ -62,8 +65,9 @@ const AT_FILE = new RegExp(`@[^\\s"']*${SOURCE.source}`);
 // How a refusal reads: the read guard's reason, and the server's own when
 // read_region is asked for a skill file (mcp-server/handlers/codebase.ts).
 const REFUSALS = ['Use get_skills:', 'Load a skill with get_skills.'];
+// It says it cannot reach the server, or that it could not load the skill.
 const GAVE_UP =
-  /\b(not|n't|unable|no|without)\b[^.]*\b(mcp|server|get_skills|tool)/is;
+  /\b(not|n't|unable|no|without)\b[^.]*\b(mcp|server|get_skills|tool)|\b(couldn't|could not|can't|cannot|unable to)\s+(load|reach|connect)\b[^.]*\b(skill|server|mcp|it)\b/is;
 
 /** Every text inside a value. */
 const texts = (v) =>
@@ -143,6 +147,9 @@ export const DRIVERS = {
       ...['claude', '-p', prompt],
       ...words(`${STREAM} --verbose --mcp-config`),
       ...[mcpConfig, '--strict-mcp-config'],
+      // -p cannot ask for permission, so a get_skills call would be refused.
+      // Only the skill tools: a read is still up to the read guard.
+      ...['--allowedTools', 'mcp__tls__get_skills,mcp__tls__list_skills'],
     ],
   },
   codex: {
