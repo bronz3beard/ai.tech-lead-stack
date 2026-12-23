@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { claudeCode } from '../../packages/core/src/install/editors/claude-code.mjs';
+import { antigravity } from '../../packages/core/src/install/editors/antigravity.mjs';
 import { cursor } from '../../packages/core/src/install/editors/cursor.mjs';
 import {
   adapterFor,
@@ -142,3 +143,28 @@ function registered(editor) {
 
 test('Cursor: registered, and the test call init makes first is allowed', () =>
   registered('cursor'));
+
+test('Antigravity: registered; writes exactly its one named hook, and remove takes it out', (t) => {
+  registered('antigravity');
+  const before = { 'my-hook': { PreToolUse: [{ matcher: 'run_command' }] } };
+  const read = home(t)(antigravity, before);
+  assert.match(antigravity.file(), /\.gemini\/config\/hooks\.json$/);
+  const command = COMMAND.replace('claude-code', 'antigravity');
+  assert.equal(antigravity.install({ command }), true);
+  assert.deepEqual(read(), {
+    ...before,
+    'tls-read-guard': {
+      PreToolUse: [
+        {
+          matcher: 'read_file|view_file|run_command|call_mcp_tool',
+          hooks: [{ type: 'command', command, timeout: 30 }],
+        },
+      ],
+    },
+  });
+  assert.equal(antigravity.present(command), true);
+  assert.equal(antigravity.install({ command }), false);
+  assert.equal(antigravity.present(command.replace('/usr/bin', '/opt')), false);
+  assert.equal(antigravity.remove(), true);
+  assert.deepEqual(read(), before);
+});

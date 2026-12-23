@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { copyReadGuard, guardHome } from '../guard-home.mjs';
 import { packageRoot } from '../version.mjs';
+import { antigravity } from './antigravity.mjs';
 import { claudeCode } from './claude-code.mjs';
 import { cursor } from './cursor.mjs';
 
@@ -28,7 +29,7 @@ export const hooksOnlyEditors = [
 ];
 export const hooksOnlyNames = hooksOnlyEditors.map((e) => e.editor);
 
-export const hookAdapters = [claudeCode, cursor];
+export const hookAdapters = [claudeCode, cursor, antigravity];
 export const adapterFor = (editor) =>
   hookAdapters.find((a) => a.editor === editor);
 
@@ -55,7 +56,11 @@ export function hookEditorFacts() {
 
 /** Why one test call of the guard (an `ls`) fails, or null when it is allowed. */
 export function smokeGuard({ node, script, editor = 'claude-code' }) {
-  const input = { tool_name: 'Bash', tool_input: { command: 'ls' } };
+  const input = {
+    tool_name: 'Bash',
+    tool_input: { command: 'ls' },
+    toolCall: { name: 'run_command', args: { CommandLine: 'ls' } },
+  };
   const run = spawnSync(node, [script, '--editor', editor], {
     input: JSON.stringify({ ...input, cwd: os.tmpdir() }),
     encoding: 'utf8',
