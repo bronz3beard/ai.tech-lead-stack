@@ -14,6 +14,13 @@ jest.mock('./src/lib/install-record', () => ({
   takeUpgradeNote: jest.fn(async () => null),
 }));
 
+// knowledge-items reads its version with `import.meta`, which Jest's
+// CommonJS cannot run: read the same package.json here instead.
+jest.mock('./node_modules/knowledge-items/dist/version.js', () => ({
+  VERSION: jest.requireActual('./node_modules/knowledge-items/package.json')
+    .version,
+}));
+
 afterAll(async () => {
   try {
     const { disconnectPrisma } = await import('./src/lib/prisma');

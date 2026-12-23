@@ -350,6 +350,9 @@ importers:
       js-yaml:
         specifier: ^5.6.0
         version: 5.6.1
+      knowledge-items:
+        specifier: github:bronz3beard/knowledge-items#v1.0.0
+        version: https://codeload.github.com/bronz3beard/knowledge-items/tar.gz/6b67ad551fcf962078036ae21fa110d2d0c9268c(zod@4.6.7)
       octokit:
         specifier: ^5.0.7
         version: 5.0.7
@@ -4704,6 +4707,12 @@ packages:
   kleur@4.1.5:
     resolution: {integrity: sha512-o+NO+8WrRiQEE4/7nwRJhN1HWpVmJm511pBHUxPLtp0BUISzlBplORYSmTclCnJvQq2tKu/sgl3xVpkc7ZWuQQ==}
     engines: {node: '>=6'}
+
+  knowledge-items@https://codeload.github.com/bronz3beard/knowledge-items/tar.gz/6b67ad551fcf962078036ae21fa110d2d0c9268c:
+    resolution: {tarball: https://codeload.github.com/bronz3beard/knowledge-items/tar.gz/6b67ad551fcf962078036ae21fa110d2d0c9268c}
+    version: 1.0.0
+    engines: {node: '>=26'}
+    hasBin: true
 
   language-subtag-registry@0.3.23:
     resolution: {integrity: sha512-0K65Lea881pHotoGEa5gDlMxt3pctLi2RplBb7Ezh4rRdLEOtgi7n4EwK9lamnUCkKBqaeKRVebTq6BAxSkpXQ==}
@@ -11336,6 +11345,14 @@ snapshots:
   kleur@3.0.3: {}
 
   kleur@4.1.5: {}
+
+  knowledge-items@https://codeload.github.com/bronz3beard/knowledge-items/tar.gz/6b67ad551fcf962078036ae21fa110d2d0c9268c(zod@4.6.7):
+    dependencies:
+      '@modelcontextprotocol/sdk': 1.32.3(zod@4.6.7)
+    transitivePeerDependencies:
+      - '@cfworker/json-schema'
+      - supports-color
+      - zod
 
   language-subtag-registry@0.3.23: {}
 

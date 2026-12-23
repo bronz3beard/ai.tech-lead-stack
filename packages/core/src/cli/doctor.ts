@@ -49,8 +49,8 @@ import {
   hasFailure,
 } from './doctor-checks.js';
 import { readEditorConfig } from './editor-config.js';
+import { resolveKiHome } from 'knowledge-items';
 import { copyOldKnowledgeItems } from '../lib/ki/ki-copy.js';
-import { resolveKiHome } from '../lib/ki/ki-service.js';
 import { folderIsFile } from './settings-file.js';
 
 const run = promisify(execFile);
@@ -132,11 +132,21 @@ function linkedToolboxAi(dir: string): string | null {
   }
 }
 
-/** Runs the same copy as server start; a failure is a check, not a crash. */
+/**
+ * Runs the same copy as server start; a failure is a check, not a crash. Only
+ * real conflicts are named: an item edited in the store after it was copied
+ * (`storeNewer`) is not one.
+ */
 async function knowledgeCopy(): Promise<KnowledgeCopyState> {
   try {
     const store = resolveKiHome();
-    return { store, ...(await copyOldKnowledgeItems({ store })) };
+    const report = await copyOldKnowledgeItems({ home: store });
+    return {
+      store,
+      copied: report.copied.length,
+      incomplete: report.incomplete.length,
+      differ: report.conflicts,
+    };
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) };
   }

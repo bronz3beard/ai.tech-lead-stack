@@ -612,7 +612,7 @@ export function checkKnowledgeItems(s: KnowledgeCopyState): Check | null {
     return {
       id,
       status: 'ok',
-      title: `Knowledge items: copied ${s.copied} from Antigravity's folders into ${s.store} (${s.incomplete} without projectName or updatedAt)`,
+      title: `Knowledge items: copied ${s.copied} from Antigravity's folders into ${s.store} (${s.incomplete} incomplete, copied as they are)`,
     };
   return null;
 }
