@@ -115,3 +115,24 @@ test('uninstall takes out exactly what init added, and the guard with it', (t) =
   assert.deepEqual(JSON.parse(settings), JSON.parse(before));
   assert.ok(!fs.existsSync(path.join(home, '.tech-lead-stack/hooks')));
 });
+
+test('uninstall in one profile keeps the guard while another profile still runs it', (t) => {
+  const { home, cli } = init(t, (home) => {
+    fs.mkdirSync(path.join(home, 'profile-b'));
+    return { CLAUDE_CONFIG_DIR: path.join(home, 'profile-b') };
+  });
+  const guard = path.join(home, '.tech-lead-stack/hooks/read-guard.mjs');
+  const env = { ...process.env, HOME: home, DATABASE_URL: '', DIRECT_URL: '' };
+  delete env.CLAUDE_CONFIG_DIR; // the default profile, which has no entry
+  const other = spawnSync(process.execPath, [bundle, 'uninstall', '--apply'], {
+    cwd: home,
+    encoding: 'utf8',
+    env,
+  });
+  assert.equal(other.status, 0, other.stdout + other.stderr);
+  assert.ok(fs.existsSync(guard), 'the guard profile-b runs was deleted');
+  const settings = path.join(home, 'profile-b/settings.json');
+  assert.ok(other.stdout.includes(settings), other.stdout);
+  assert.equal(cli('uninstall', '--apply').status, 0);
+  assert.ok(!fs.existsSync(path.dirname(guard)), 'the guard was left behind');
+});

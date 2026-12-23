@@ -73,6 +73,16 @@ export function smokeGuard({ node, script, editor = 'claude-code' }) {
   return /deny/.test(run.stdout) ? 'it refused `ls`' : null;
 }
 
+// Every settings file an entry was written to, one path per line, kept in the
+// guard's home: profiles (CLAUDE_CONFIG_DIR) are folders nothing else lists.
+const usedInFile = (home) => path.join(guardHome(home), 'used-in');
+const usedIn = (home) =>
+  fs.existsSync(usedInFile(home))
+    ? fs.readFileSync(usedInFile(home), 'utf8').split('\n').filter(Boolean)
+    : [];
+const runsGuard = (file) =>
+  fs.existsSync(file) && fs.readFileSync(file, 'utf8').includes('read-guard');
+
 /**
  * Puts the guard in place for one editor, in this order: copy the script to
  * its home, record the node it runs with, make one test call, and only then
@@ -90,13 +100,20 @@ export async function installHooks(editor, home = os.homedir()) {
   const adapter = adapterFor(editor);
   const had = fs.existsSync(adapter.file());
   const changed = adapter.install({ command: guardCommand(editor, home) });
+  const files = [...new Set([...usedIn(home), adapter.file()])];
+  fs.writeFileSync(usedInFile(home), `${files.join('\n')}\n`);
   return changed && had ? `${adapter.file()}.bak` : null;
 }
 
-/** Deletes the guard's home, unless an editor's entry still runs the guard. */
+/**
+ * Deletes the guard's home, unless an entry still runs the guard: an editor's
+ * here, or one in a settings file of another profile. Returns those files.
+ */
 export function removeGuardHome(home = os.homedir()) {
-  if (hookAdapters.some((a) => a.present())) return;
+  const still = usedIn(home).filter(runsGuard);
+  if (still.length > 0 || hookAdapters.some((a) => a.present())) return still;
   fs.rmSync(guardHome(home), { recursive: true, force: true });
+  return [];
 }
 
 /** What `doctor` checks about the guard in its home (cli/doctor-checks.ts). */

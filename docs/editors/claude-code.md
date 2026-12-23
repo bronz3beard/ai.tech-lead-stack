@@ -59,7 +59,9 @@ fixes each.
 **More than one profile.** Claude Code keeps its settings in the folder
 `CLAUDE_CONFIG_DIR` names, or in `~/.claude` when that is not set. `init` edits
 one folder per run, so run it once per profile, with `CLAUDE_CONFIG_DIR` set to
-that profile's folder each time. The same goes for `uninstall`.
+that profile's folder each time. The same goes for `uninstall`. The guard's own
+folder, `~/.tech-lead-stack/hooks/`, is shared by every profile: `uninstall`
+keeps it while any profile's settings file still runs it, and says which.
 
 **`@file` mentions.** A file you attach yourself by typing `@` and its path is
 not a tool call, so the hook does not see it. If you want that path closed too,

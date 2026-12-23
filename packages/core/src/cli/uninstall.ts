@@ -98,7 +98,10 @@ export async function runUninstall({
       console.log(`  ✗ ${hook.label}: ${(err as Error).message}`);
     }
   }
-  removeGuardHome();
+  for (const file of removeGuardHome())
+    console.log(
+      `  · kept: the read guard, because ${file} still runs it (run uninstall for that profile too)`
+    );
   // Under the refresh lock: a session refreshing right now would otherwise
   // save the record again after it is deleted, and rewrite the files.
   const lock = await waitForLock({
