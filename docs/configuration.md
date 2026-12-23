@@ -148,6 +148,22 @@ Apart from the Aristotle page described above, the web app does not read these
 settings. Its pages use the API keys saved in `/settings`, or the server's own
 keys.
 
+## Local usage log
+
+Off unless you turn it on. Each line records one skill you used: its name, the
+time, how it was started (`prompts/get` for a command you picked, `tools/call`
+for an agent's `get_skills` call), whether it loaded, how long that took, and
+your editor's name. It never holds the skill text, your prompts, tool arguments
+or keys, and the toolbox never sends it anywhere. A failed write is reported on
+stderr and never slows the reply.
+
+- `TLS_USAGE_LOG`: `"1"` turns it on (`tech-lead-stack init --usage-log` sets
+  it, or init asks).
+- `TLS_USAGE_LOG_PROJECT`: `"1"` also records the project's name.
+- `TLS_USAGE_LOG_FILE`: the log file. Default `~/.tech-lead-stack/usage.jsonl`.
+  Over 5 MB the log moves to `usage.1.jsonl` (replacing an older one) and a new
+  one starts.
+
 ## Handovers and resuming work
 
 - `TLS_HANDOVER_STORE`: (Optional) The absolute path of your local clone of the
