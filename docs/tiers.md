@@ -23,12 +23,15 @@ There are four tiers. The name in brackets is the one the code, telemetry and
 - **no keys + $100/mo (`sub-max`)** -> `reflexion-loop-sub-max` +
   `dev-team-sub-max`; ceiling XL with a Tech-Lead confirmation gate
 - **API keys (`byo`, bring your own)** -> `reflexion-loop` +
-  `dev-team-orchestrator`; needs `ANTHROPIC_API_KEY` and `GEMINI_API_KEY`; no
-  size ceiling
+  `dev-team-orchestrator` (its command is `/tls:dev-team`); needs
+  `ANTHROPIC_API_KEY` and `GEMINI_API_KEY`; no size ceiling
 
-The `reflexion_loop` MCP tool takes `tier: "byo"` (the default) or
-`tier: "local"`. The subscription tiers run in your editor with no API keys, so
-the tool refuses them and names the command to use:
+Each skill above is also a command of the same name (`/tls:<name>` in Claude
+Code), except where the line names another.
+
+One MCP tool runs the loop, `reflexion_loop`. It takes `tier: "byo"` (the
+default) or `tier: "local"`. The subscription tiers run in your editor with no
+API keys, so the tool refuses them and names the command to use:
 `/tls:reflexion-loop-sub-pro` or `/tls:reflexion-loop-sub-max`.
 
 The two subscription loop skills share their environment check and their three

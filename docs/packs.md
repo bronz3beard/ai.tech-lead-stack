@@ -73,7 +73,9 @@ starts on your computer, it turns the install into the Developer pack:
   removed, with the files of skills that no longer ship.
 - A file you edited is kept, and you are told which ones.
 - You are told once, in your editor, what was removed and the one command that
-  brings each pack back.
+  brings each pack back. The same note asks you to run `init` once, to add the
+  read guard: a hook in your editors that stops an agent from reading skill
+  files on disk, so skills reach it only through `get_skills`.
 
 To keep a pack across the upgrade, run `init` with its flag once. Set
 `TLS_AUTO_REFRESH=0` to stop the automatic change; `doctor` then says it is
