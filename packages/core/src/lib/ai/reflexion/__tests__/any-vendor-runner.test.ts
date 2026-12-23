@@ -815,5 +815,16 @@ describe('vendor/model roles', () => {
         'The local tier runs on the model on your own computer: set LOCAL_MODEL_ENDPOINT and LOCAL_MODEL_NAME'
       );
     });
+
+    it.each(['not a url', 'localhost:11434/v1', 'ftp://localhost/v1'])(
+      'refuses LOCAL_MODEL_ENDPOINT %j, naming the setting',
+      (endpoint) => {
+        process.env.LOCAL_MODEL_ENDPOINT = endpoint;
+
+        expect(() => runnerFromEnv({}, local)).toThrow(
+          `LOCAL_MODEL_ENDPOINT must be an http(s) address such as http://localhost:11434/v1. It is "${endpoint}".`
+        );
+      }
+    );
   });
 });

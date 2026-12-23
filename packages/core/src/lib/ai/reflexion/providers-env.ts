@@ -475,12 +475,26 @@ export function buildRunner(
   };
 }
 
+function isHttpAddress(value: string): boolean {
+  try {
+    return ['http:', 'https:'].includes(new URL(value).protocol);
+  } catch {
+    return false;
+  }
+}
+
 /** The local tier's one model: LOCAL_MODEL_NAME at LOCAL_MODEL_ENDPOINT. */
 function localRole(): { id: string; model: LanguageModel } {
   const id = process.env.LOCAL_MODEL_NAME;
-  if (!process.env.LOCAL_MODEL_ENDPOINT?.trim() || !id?.trim()) {
+  const endpoint = process.env.LOCAL_MODEL_ENDPOINT?.trim();
+  if (!endpoint || !id?.trim()) {
     throw new Error(
       'The local tier runs on the model on your own computer: set LOCAL_MODEL_ENDPOINT and LOCAL_MODEL_NAME in the environment, in the .env of the toolbox folder or in ~/.tech-lead-stack/.env.'
+    );
+  }
+  if (!isHttpAddress(endpoint)) {
+    throw new Error(
+      `LOCAL_MODEL_ENDPOINT must be an http(s) address such as http://localhost:11434/v1. It is "${endpoint}".`
     );
   }
   // It needs no API key: createModel sends a placeholder.
