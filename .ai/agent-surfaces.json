@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-23T14:50:59.428Z",
+  "generatedAt": "2026-12-23T20:45:01.973Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -267,7 +267,7 @@
       "fetchName": "dev-team-sub-max",
       "skill": "dev-team-sub-max",
       "cost": "~5150 tokens",
-      "costTokens": 5151,
+      "costTokens": 5155,
       "domain": "eng",
       "domainKey": "eng",
       "description": "[DEV-TEAM · SUB-MAX · NO API KEYS · CROSS-MODEL VERIFY] Subscription-tier ($100/mo) dev team orchestrator workflow (up to 2 lanes, reflexion-loop-sub-max, cross-model verify, visual fidelity gate)",
@@ -287,7 +287,7 @@
       "fetchName": "dev-team-sub-pro",
       "skill": "dev-team-sub-pro",
       "cost": "~4200 tokens",
-      "costTokens": 4227,
+      "costTokens": 4230,
       "domain": "eng",
       "domainKey": "eng",
       "description": "[DEV-TEAM · SUB-PRO · NO API KEYS · CROSS-MODEL VERIFY] Subscription-tier ($20/mo) dev pair orchestrator workflow (1 lane, no worktrees, builder/checker, cross-model verify, tier ceiling)",
@@ -927,7 +927,7 @@
       "fetchName": "reflexion-loop",
       "skill": "reflexion-loop",
       "cost": "~2150 tokens",
-      "costTokens": 2125,
+      "costTokens": 2129,
       "domain": "eng",
       "domainKey": "eng",
       "description": "[LOOP · DUAL-MODEL · API KEYS] ✨ Special feature — run the two-model self-correcting plan loop (Gemini drafts, Claude grades). Requires GEMINI_API_KEY + ANTHROPIC_API_KEY.",
@@ -1007,7 +1007,7 @@
       "fetchName": "reflexion-loop-sub-pro",
       "skill": "reflexion-loop-sub-pro",
       "cost": "~2400 tokens",
-      "costTokens": 2399,
+      "costTokens": 2403,
       "domain": "eng",
       "domainKey": "eng",
       "description": "[LOOP · SUB-PRO · NO API KEYS · CROSS-MODEL VERIFY] $20/mo tier context-isolated loop with single-pass cross-model plan check.",

@@ -206,8 +206,8 @@ Evaluate task using 0–2 rubric (Surface area, Novelty, Risk, Ambiguity,
 Parallelism). **Scores MUST be printed first.**
 
 _(Note: The ceiling limits below are generated/derived — see
-`TIER_POLICY['sub-pro']` in `src/lib/ai/tier-policy.ts` for the authoritative
-code policy.)_
+`TIER_POLICY['sub-pro']` in `packages/core/src/lib/ai/tier-policy.ts` for the
+authoritative code policy.)_
 
 | Size   | Score | Execution Model              | Hardening                                     |
 | ------ | ----- | ---------------------------- | --------------------------------------------- |

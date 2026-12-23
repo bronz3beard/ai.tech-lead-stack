@@ -344,7 +344,7 @@ By locality: 89 dynamic, 4 cloud, 2 local. 20 have provider `unknown`.
 
 All gaps by rung: `LR7-context-budget` 84, `CL-EVAL` 72, `CL-TYPE` 36, `CL-GATE`
 24, `CL-JUDGE` 9, `LR7-retry` 9. The two local touchpoints (the embedding
-`fetch` in `codebase.ts` and in `scripts/build-index.ts`) meet
+`fetch` in `codebase.ts` and in `packages/core/scripts/build-index.ts`) meet
 `LR7-schema-tools` and miss `CL-TYPE` and `LR7-context-budget`; `build-index.ts`
 also misses `CL-GATE`.
 

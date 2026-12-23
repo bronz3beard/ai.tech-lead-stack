@@ -14,7 +14,7 @@ modes:
 
 > [!IMPORTANT]
 > **ANTI-CONFLATION DIRECTIVE:**
-> This file (`.agents/workflows/competitive-analysis.md`) is a workflow launcher stub, NOT the skill definition.
+> This file (`.ai/maintainer/workflows/competitive-analysis.md`) is a workflow launcher stub, NOT the skill definition.
 > Viewing this file via `view_file` does NOT satisfy Phase 0. You MUST call the MCP `get_skills` tool FIRST with all 4 required fields before executing any other steps.
 
 - **Skill Usage Enforcement (NON-NEGOTIABLE):**

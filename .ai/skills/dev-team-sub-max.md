@@ -236,8 +236,8 @@ Ambiguity, Parallelism). **Scores MUST be printed first before any work
 begins.**
 
 _(Note: The ceiling limits below are generated/derived — see
-`TIER_POLICY['sub-max']` in `src/lib/ai/tier-policy.ts` for the authoritative
-code policy.)_
+`TIER_POLICY['sub-max']` in `packages/core/src/lib/ai/tier-policy.ts` for the
+authoritative code policy.)_
 
 | Size | Score | Crew                                          | Max Parallel Lanes | Loop Hardening                                                   |
 | ---- | ----- | --------------------------------------------- | ------------------ | ---------------------------------------------------------------- |
