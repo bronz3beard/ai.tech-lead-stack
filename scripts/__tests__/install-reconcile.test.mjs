@@ -11,6 +11,7 @@ import {
   planHasWork,
   planReconcile,
 } from '../../packages/core/src/install/reconcile.mjs';
+import { projectSurface } from '../../packages/core/src/install/surfaces.mjs';
 
 // The Continue surface copies <root>/.agents/workflows/*.md to
 // <home>/.continue/prompts/*.prompt, which makes a small, readable fixture.
@@ -299,5 +300,78 @@ describe('installSurfaces', () => {
       kind: 'clone',
       root: fs.realpathSync(root),
     });
+  });
+});
+
+// What `init` copies into a project's .agents (Antigravity and Gemini read
+// it there). Older versions recorded each copy by hash, under no surface.
+describe('project launcher copies (the project-workflows surface)', () => {
+  let project;
+  const copy = (name) =>
+    path.join(project, '.agents', 'workflows', `${name}.md`);
+
+  beforeEach(() => {
+    project = path.join(path.dirname(root), 'project');
+    fs.mkdirSync(path.dirname(copy('a')), { recursive: true });
+    fs.writeFileSync(copy('mission-architect'), 'old launcher');
+    fs.writeFileSync(copy('a'), 'a v0');
+    record.files = {
+      [copy('mission-architect')]: hashOf('old launcher'),
+      [copy('a')]: hashOf('a v0'),
+    };
+  });
+
+  test('prunes the copy of a launcher that no longer ships and updates the rest', async () => {
+    const surface = await projectSurface({ record });
+    assert.deepEqual(surface.projects, [project]);
+    record.surfaces = [surface];
+    const { summary } = await run({ mode: 'install', surfaces: [surface] });
+    assert.ok(
+      !fs.existsSync(copy('mission-architect')),
+      'project copy of mission-architect.md not pruned'
+    );
+    assert.equal(read(copy('a')), 'a v1');
+    assert.equal(read(copy('b')), 'b v1');
+    assert.deepEqual(summary.removed, [copy('mission-architect')]);
+  });
+
+  test('a file of the project that is not ours is never replaced, even by an install', async () => {
+    fs.writeFileSync(copy('b'), 'the project’s own b');
+    const surface = await projectSurface({ record });
+    record.surfaces = [surface];
+    const { summary, backupDir } = await run({
+      mode: 'install',
+      surfaces: [surface],
+    });
+    assert.equal(read(copy('b')), 'the project’s own b');
+    assert.deepEqual(
+      summary.kept.map((k) => k.to),
+      [copy('b')]
+    );
+    assert.equal(backupDir, null);
+  });
+
+  test('a project whose .agents is a link (a clone’s folder) is left out', async () => {
+    const linked = path.join(path.dirname(root), 'linked');
+    fs.mkdirSync(linked);
+    fs.symlinkSync(path.join(root, '.agents'), path.join(linked, '.agents'));
+    record.files[path.join(linked, '.agents', 'workflows', 'a.md')] =
+      hashOf('a v1');
+    const surface = await projectSurface({ record, add: [linked] });
+    assert.deepEqual(surface.projects, [project]);
+    assert.equal(surface.files.length, 2);
+  });
+
+  test('a project that is gone is skipped, and its copies are forgotten', async () => {
+    fs.rmSync(project, { recursive: true });
+    const surface = await projectSurface({ record });
+    record.surfaces = [surface];
+    await run({ mode: 'install', surfaces: [surface] });
+    assert.ok(!fs.existsSync(project));
+    assert.deepEqual(record.files, {});
+  });
+
+  test('there is no surface without a project', async () => {
+    assert.equal(await projectSurface({ record: { files: {} } }), null);
   });
 });

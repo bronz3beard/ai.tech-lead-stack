@@ -95,6 +95,40 @@ export async function cursorSkillPairs({
     }));
 }
 
+const PROJECT_LAUNCHER = new RegExp(
+  `^(.+)[\\\\/]\\.agents[\\\\/](?:${Object.keys(LAUNCHER_FOLDERS).join('|')})[\\\\/][^\\\\/]+\\.md$`
+);
+
+/**
+ * The launcher copies the record holds in projects, as a surface
+ * ({ id, projects, files }), or null when there is no project. It is worked
+ * out from the recorded files each time, so copies written before this
+ * surface existed are covered; `add` names a project to copy into now.
+ * A project whose .agents is a link is left out: that folder is a clone's,
+ * and nothing is written or removed through the link.
+ * @param {{ record: { files: Record<string, string> }, add?: string[] }} options
+ */
+export async function projectSurface({ record, add = [] }) {
+  const byProject = new Map(add.map((project) => [project, []]));
+  for (const file of Object.keys(record.files)) {
+    const project = file.match(PROJECT_LAUNCHER)?.[1];
+    if (project)
+      byProject.set(project, [...(byProject.get(project) ?? []), file]);
+  }
+  for (const project of [...byProject.keys()]) {
+    const agents = await fs
+      .lstat(path.join(project, '.agents'))
+      .catch(() => null);
+    if (agents?.isSymbolicLink()) byProject.delete(project);
+  }
+  if (byProject.size === 0) return null;
+  return {
+    id: 'project-workflows',
+    projects: [...byProject.keys()].sort(),
+    files: [...byProject.values()].flat().sort(),
+  };
+}
+
 /** Continue prompts: each launcher of `packs` as a .prompt file. */
 export async function continuePromptPairs({
   root,
@@ -161,6 +195,26 @@ export const SURFACES = {
         }),
         signal
       ),
+  },
+  // Launcher copies in projects (<project>/.agents; Antigravity and Gemini
+  // read them there). No editor: an `--ide` choice never drops it. A file in
+  // a project that is not ours is kept, even by an install (`theirs`).
+  'project-workflows': {
+    editor: null,
+    async render({ root, options, signal }) {
+      const launchers = await packLaunchers({
+        root,
+        packs: options.packs ?? DEVELOPER_ONLY,
+      });
+      const pairs = [];
+      for (const project of options.projects ?? []) {
+        if (!(await exists(project))) continue; // deleted or moved
+        for (const { dir, file, from } of launchers)
+          pairs.push({ from, to: path.join(project, '.agents', dir, file) });
+      }
+      const files = await readPairs(pairs, signal);
+      return files.map((f) => ({ ...f, theirs: 'keep' }));
+    },
   },
 };
 

@@ -70,7 +70,7 @@ export async function planReconcile({ record, surfaces, root, home, signal }) {
   const selected = new Set(surfaces.map((s) => s.id));
   for (const surface of surfaces) {
     const wanted = new Set();
-    for (const { to, content } of await renderSurface({
+    for (const { to, content, theirs } of await renderSurface({
       surface,
       root,
       home,
@@ -89,6 +89,9 @@ export async function planReconcile({ record, surfaces, root, home, signal }) {
         actions.push({ ...base, op: 'adopt', hash: want });
       } else if (record.files[to] === state.hash) {
         actions.push({ ...base, op: 'write', content, expect: state.hash });
+      } else if (theirs === 'keep') {
+        // The surface never replaces a file that is not ours (a project's).
+        actions.push({ ...base, op: 'keep', reason: 'changed by you' });
       } else {
         actions.push({ ...base, op: 'conflict', content, expect: state.hash });
       }

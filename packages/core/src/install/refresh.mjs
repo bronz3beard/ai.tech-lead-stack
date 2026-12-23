@@ -6,7 +6,7 @@
  *
  * Client-neutral: it replays what the install recorded (surfaces.mjs knows the
  * clients). It only ever touches files the record says are ours (reconcile.mjs
- * 'refresh' mode), logs to stderr only (stdout is the MCP protocol stream),
+ * 'refresh' mode), and in a project it only removes them, logs to stderr only (stdout is the MCP protocol stream),
  * never throws, and never blocks: all I/O is async and a time budget bounds it.
  *
  * Runs only when every guard passes:
@@ -31,10 +31,12 @@ import {
 import { copyReadGuard } from './guard-home.mjs';
 import { LOCK_FILE, tryAcquireLock } from './lock.mjs';
 import { applyReconcile, planHasWork, planReconcile } from './reconcile.mjs';
-import { targetDir } from './surfaces.mjs';
+import { projectSurface, targetDir } from './surfaces.mjs';
 import { versionAtLeast } from './version.mjs';
 
 export const REFRESH_BUDGET_MS = 5_000;
+
+const PROJECT = 'project-workflows';
 
 const sameSource = (a, b) =>
   a.kind === b?.kind && (a.kind === 'npm' || a.root === b.root);
@@ -179,10 +181,13 @@ export async function refreshInstalledSurfaces({
     // recruiting files here; `init --design`, `--pm` or `--hr` adds them back.
     const upgrading = record.packs === null;
     const packs = packsOf(record);
+    const project = await projectSurface({ record });
+    const surfaces = record.surfaces.filter((s) => s.id !== PROJECT);
+    if (project) surfaces.push(project);
     record = {
       ...record,
       packs,
-      surfaces: record.surfaces.map((s) => forPacks(s, packs)),
+      surfaces: surfaces.map((s) => forPacks(s, packs)),
     };
 
     const budget = AbortSignal.timeout(budgetMs);
@@ -206,6 +211,11 @@ export async function refreshInstalledSurfaces({
       });
       throw e;
     }
+    // Project copies are only pruned here. A refresh never writes into a
+    // repository by itself; `init`, run in the project, does.
+    plan.actions = plan.actions.filter(
+      (a) => !(a.surfaceId === PROJECT && a.op === 'write')
+    );
     if (!planHasWork({ plan, record, mode: 'refresh' })) {
       // Nothing to write, but keep an adoption and the packs so neither is
       // worked out again at each start.

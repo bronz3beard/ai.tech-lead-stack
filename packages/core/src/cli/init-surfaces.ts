@@ -12,7 +12,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { copyOwned } from '../install/copies.mjs';
 import { installSurfaces } from '../install/reconcile.mjs';
 import {
   enableForClaudeCode,
@@ -25,7 +24,7 @@ import {
 import { RTK_VERSION } from '../install/rtk-pin.mjs';
 import { rtkRunPath, writeRtkRunStub } from '../install/rtk-run.mjs';
 import { packageVersion } from '../install/version.mjs';
-import { packLaunchers, selectSurfaces } from '../install/surfaces.mjs';
+import { projectSurface, selectSurfaces } from '../install/surfaces.mjs';
 import {
   type EditorChange,
   commandServer,
@@ -41,6 +40,7 @@ type Surface = {
   id: string;
   server?: string;
   packs?: string[];
+  projects?: string[];
   files?: string[];
 };
 
@@ -77,13 +77,6 @@ function summarize(results: string[]): string {
   return parts.join(', ');
 }
 
-function copyAll(
-  pairs: { from: string; to: string }[],
-  manifest: Manifest
-): string {
-  return summarize(pairs.map((p) => copyOwned({ ...p, manifest })));
-}
-
 type InstallSummary = {
   written: string[];
   adopted: string[];
@@ -102,24 +95,6 @@ function describeInstall(summary: InstallSummary, backupDir: string | null) {
     parts.push(`${summary.kept.length} left alone (yours or a clone's link)`);
   if (backupDir) parts.push(`your edited copies saved in ${backupDir}`);
   return parts.join(', ');
-}
-
-/** The launchers of the installed packs, copied into the project's .agents. */
-async function projectWorkflowPairs({
-  root,
-  projectDir,
-  packs,
-}: {
-  root: string;
-  projectDir: string;
-  packs: string[];
-}): Promise<{ from: string; to: string }[]> {
-  const launchers: { dir: string; file: string; from: string }[] =
-    await packLaunchers({ root, packs });
-  return launchers.map(({ dir, file, from }) => ({
-    from,
-    to: path.join(projectDir, '.agents', dir, file),
-  }));
 }
 
 function isSymlink(file: string): boolean {
@@ -249,10 +224,24 @@ export function planSurfaces({
     chosen.push({ id: 'continue-prompts' });
     wanted.push('Continue: the workflows in ~/.continue/prompts');
   }
+  // The launchers this project gets are a surface too (project-workflows),
+  // so copies of skills that no longer ship, or of a pack this install does
+  // not have, are removed with the rest.
+  const agentsDir = projectDir ? path.join(projectDir, '.agents') : null;
+  const copyInto = agentsDir !== null && !isSymlink(agentsDir);
+  if (agentsDir && copyInto) {
+    wanted.push(
+      `This project: copy the workflows into ${agentsDir} (Antigravity and Gemini read them there)`
+    );
+  } else if (agentsDir) {
+    notes.push(
+      'This project: workflows are already linked from a clone (.agents); left as is.'
+    );
+  }
   const evaluatedEditors = changes.map((c) => c.target.editor);
-  if (chosen.length > 0 || (manifest.surfaces?.length ?? 0) > 0) {
+  if (chosen.length > 0 || copyInto || (manifest.surfaces?.length ?? 0) > 0) {
     steps.push({
-      label: 'Editor files',
+      label: copyInto ? 'Editor and project files' : 'Editor files',
       describe: wanted.length > 0 ? wanted.join('; ') : 'Editor files: tidy up',
       apply: async () => {
         // Selected here, not when planning: init re-reads the record under the
@@ -260,14 +249,22 @@ export function planSurfaces({
         // surface meanwhile that must not be treated as dropped.
         // Every surface gets this run's packs, also one carried over from an
         // editor this run did not look at: `init --pm` adds the pack everywhere.
+        const project: Surface | null = await projectSurface({
+          record: manifest,
+          add: copyInto && projectDir ? [projectDir] : [],
+        });
+        const recorded = [
+          ...(manifest.surfaces ?? []).filter((s) => s.id !== project?.id),
+          ...(project ? [project] : []),
+        ];
         const selected: Surface[] = selectSurfaces({
-          chosen,
-          recorded: manifest.surfaces,
+          chosen: project ? [...chosen, project] : chosen,
+          recorded,
           evaluatedEditors,
         });
         const surfaces = selected.map((s) => ({ ...s, packs }));
         const result = await installSurfaces({
-          record: manifest,
+          record: { ...manifest, surfaces: recorded },
           surfaces,
           root,
         });
@@ -278,22 +275,6 @@ export function planSurfaces({
     });
   }
   if (projectDir) {
-    const agentsDir = path.join(projectDir, '.agents');
-    if (fs.existsSync(agentsDir) && fs.lstatSync(agentsDir).isSymbolicLink()) {
-      notes.push(
-        'This project: workflows are already linked from a clone (.agents); left as is.'
-      );
-    } else {
-      steps.push({
-        label: 'Project workflows',
-        describe: `This project: copy the workflows into ${agentsDir} (Antigravity and Gemini read them there)`,
-        apply: async () =>
-          copyAll(
-            await projectWorkflowPairs({ root, projectDir, packs }),
-            manifest
-          ),
-      });
-    }
     // lstat, not existsSync: a dangling link from a moved clone is still a link.
     // Nothing is ever written through the link: it points into a clone.
     if (isSymlink(path.join(projectDir, '.ai'))) {

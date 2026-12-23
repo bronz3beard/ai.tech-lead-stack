@@ -402,3 +402,26 @@ describe('moving an install to the Developer pack plus its chosen packs', () => 
     assert.match(logged.join('\n'), /1 removed, 1 left alone/);
   });
 });
+
+describe('project launcher copies at a refresh', () => {
+  test('are pruned, and nothing is written into the project', async () => {
+    const copy = (name) =>
+      path.join(home, 'project', '.agents', 'workflows', `${name}.md`);
+    fs.mkdirSync(path.dirname(copy('a')), { recursive: true });
+    fs.writeFileSync(copy('mission-architect'), 'old launcher');
+    fs.writeFileSync(copy('a'), 'a v0');
+    const record = await loadManifest(recordFile);
+    record.files[copy('mission-architect')] = hashOf('old launcher');
+    record.files[copy('a')] = hashOf('a v0');
+    await saveManifest(record, recordFile);
+
+    assert.equal((await refresh()).status, 'refreshed');
+    assert.deepEqual(fs.readdirSync(path.dirname(copy('a'))), ['a.md']);
+    assert.equal(fs.readFileSync(copy('a'), 'utf8'), 'a v0');
+    const after = await loadManifest(recordFile);
+    assert.deepEqual(
+      after.surfaces.find((s) => s.id === 'project-workflows').files,
+      [copy('a')]
+    );
+  });
+});

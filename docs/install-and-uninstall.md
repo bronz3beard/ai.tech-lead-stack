@@ -230,7 +230,9 @@ installer after an update:
 - `TLS_AUTO_REFRESH=0` in the server's environment turns the refresh off.
 - Project workflow copies (`<project>/.agents/`) are not refreshed
   automatically, to avoid unexpected changes in your repositories; re-run `init`
-  in that project.
+  in that project. One thing is automatic: a copy tls wrote and you did not
+  change is removed when its skill no longer ships or belongs to a pack you do
+  not have. A file of yours in that folder is never replaced or removed.
 
 ## Safety
 
