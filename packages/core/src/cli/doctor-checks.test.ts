@@ -9,6 +9,8 @@ import {
   checkFeatures,
   checkGuard,
   checkHooks,
+  checkKnowledgeEditors,
+  checkKnowledgeItems,
   checkNode,
   checkRtk,
   checkSettingsFile,
@@ -513,5 +515,71 @@ describe('checkGuard', () => {
     const check = checkGuard({ ...sound, ...change });
     expect(check).toMatchObject({ status, fix: expect.any(String) });
     expect(check?.title).toContain(words);
+  });
+});
+
+describe('checkKnowledgeItems (old items copied into the store)', () => {
+  const store = '/home/u/.knowledge-items';
+  it('names each slug kept in both places because they differ', () => {
+    const check = checkKnowledgeItems({
+      store,
+      copied: 0,
+      incomplete: 0,
+      differ: ['auth-notes', 'db-choice'],
+    });
+    expect(check?.status).toBe('warn');
+    expect(check?.title).toContain('auth-notes, db-choice');
+    expect(check?.fix).toContain(store);
+  });
+
+  it('reports a copy, and says nothing when there was nothing to copy', () => {
+    const copied = { store, copied: 3, incomplete: 1, differ: [] };
+    expect(checkKnowledgeItems(copied)?.status).toBe('ok');
+    expect(checkKnowledgeItems({ ...copied, copied: 0 })).toBeNull();
+  });
+
+  it('warns when the copy failed', () => {
+    const check = checkKnowledgeItems({ error: 'KI_HOME must be absolute' });
+    expect(check?.status).toBe('warn');
+    expect(check?.title).toContain('KI_HOME must be absolute');
+  });
+});
+
+describe('checkKnowledgeEditors (which agents can add knowledge items)', () => {
+  const add = 'codex mcp add knowledge-items -- node /path/x.js';
+  const codex = (servers: Record<string, string>) => ({
+    label: 'Codex',
+    config: { servers },
+    add,
+  });
+
+  it('names an editor with no knowledge-items or tls entry, with the command', () => {
+    const [check] = checkKnowledgeEditors([
+      codex({ github: '{"command":"gh"}' }),
+    ]);
+    if (!check?.title.includes('Codex')) {
+      throw new Error(
+        'doctor did not report codex without a knowledge-items entry'
+      );
+    }
+    expect(check.status).toBe('info');
+    expect(check.fix).toContain(add);
+  });
+
+  it('says nothing for an editor with either entry, or one not installed', () => {
+    expect(
+      checkKnowledgeEditors([
+        codex({ 'knowledge-items': '{"command":"node"}' }),
+        codex({ tls: '{"args":["/x/dist/mcp-server.mjs"]}' }),
+        { label: 'Gemini CLI', config: null, add },
+      ])
+    ).toEqual([]);
+  });
+
+  it('warns when the config cannot be read', () => {
+    const [check] = checkKnowledgeEditors([
+      { label: 'Gemini CLI', config: 'unreadable', add },
+    ]);
+    expect(check.status).toBe('warn');
   });
 });

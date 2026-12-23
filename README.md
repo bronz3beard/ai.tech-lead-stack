@@ -348,17 +348,20 @@ checkout. If the server finds a client project above its working directory, it
 also reads that project's `.ai` overrides. Before any `get_skills` call, the
 server checks the hook rules in `.ai/hooks` and can refuse the call. When an
 agent starts a deploy or scale skill on its own, the server asks you in your
-editor first (with the agent's reason: Approve, Deny or Other). Knowledge Items
-(KIs) are stored in your home directory, in `~/.gemini/antigravity/knowledge`.
-`verify_mission_alignment` writes `.tls/mission-alignment.json` into your
-project: the one folder your editor names, else the folder the server started
-in. When the editor names more than one folder, it writes nothing and says to
-open only the project folder in the editor, then try again. It also writes
-nothing when that folder is your home folder, or the toolbox clone or a folder
-inside it (reached through a link too), and says how to point it at the project.
-`get_skills` and `plan_pipeline` calls are recorded as telemetry.
-`record_inquiry_outcome` writes nothing but telemetry: how an Aristotle session
-in your editor ended, as counts, never the conversation.
+editor first (with the agent's reason: Approve, Deny or Other). Knowledge items
+(KIs) are stored in one folder for every project on your computer: `KI_HOME`,
+default `~/.knowledge-items`
+([docs/knowledge-items.md](docs/knowledge-items.md)). They are optional: with no
+folder and no items, everything works. `verify_mission_alignment` writes
+`.tls/mission-alignment.json` into your project: the one folder your editor
+names, else the folder the server started in. When the editor names more than
+one folder, it writes nothing and says to open only the project folder in the
+editor, then try again. It also writes nothing when that folder is your home
+folder, or the toolbox clone or a folder inside it (reached through a link too),
+and says how to point it at the project. `get_skills` and `plan_pipeline` calls
+are recorded as telemetry. `record_inquiry_outcome` writes nothing but
+telemetry: how an Aristotle session in your editor ended, as counts, never the
+conversation.
 
 The same skills are also MCP prompts. When you pick one from your editor's slash
 menu (`/tls:<skill>` in Claude Code), the editor sends `prompts/get`, which the
@@ -374,7 +377,7 @@ flowchart LR
   hooks[(".ai/hooks<br/>(working directory)")]
   toolbox[("Toolbox files<br/>.ai/skills · policies · launcher stubs")]
   project[("Project .ai overrides<br/>skills.graph.json · policies")]
-  kis[("Knowledge items<br/>~/.gemini/antigravity/knowledge")]
+  kis[("Knowledge items<br/>KI_HOME (~/.knowledge-items)")]
   telemetry["Telemetry<br/>(see close-up 9)"]
 
   agent -->|"skill, pipeline,<br/>KI and alignment tools"| mcp

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-23T02:32:37.536Z",
+  "generatedAt": "2026-12-23T02:48:23.536Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -187,7 +187,7 @@
       "fetchName": "design-system-review",
       "skill": "design-system-review",
       "cost": "~4850 tokens",
-      "costTokens": 4873,
+      "costTokens": 4909,
       "domain": "eng",
       "domainKey": "eng",
       "description": "AI-augmented design review with a 2-iteration guard, sequential memory, and KI persistence.",
@@ -567,7 +567,7 @@
       "fetchName": "knowledge-manager",
       "skill": "knowledge-manager",
       "cost": "~850 tokens",
-      "costTokens": 833,
+      "costTokens": 894,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Manage project-specific knowledge items to maintain persistent context and architectural memory.",

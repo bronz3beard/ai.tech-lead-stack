@@ -352,18 +352,18 @@ the same PR because they were identified during the skills audit.
 
 ### F3 — `knowledge-manager.md`: storage path presented as the interface
 
-**Before:** The skill described the `~/.gemini/antigravity/knowledge/` file
-system path as if it were the interface for interacting with Knowledge Items. An
-agent reading this skill might attempt to read/write that path directly rather
-than using the MCP tools.
+**Before:** The skill described Antigravity's knowledge folder (under
+`~/.gemini/`) as if it were the interface for interacting with Knowledge Items.
+An agent reading this skill might attempt to read/write that path directly
+rather than using the MCP tools.
 
 **After:** The skill now presents the MCP tools (`list_knowledge_items`,
-`read_knowledge_item`, `create_knowledge_item`) as the interface. The path
-`~/.gemini/antigravity/knowledge/` is described as a "default backend note
-storage" — a technical detail about where data persists, not a thing an agent
-should address directly. This is the correct abstraction: the tools are
-agent-agnostic and work regardless of which MCP client is running; the file path
-is Antigravity-specific implementation detail.
+`read_knowledge_item`, `create_knowledge_item`) as the interface. The folder
+(Antigravity's then; `KI_HOME`, default `~/.knowledge-items`, since the spring
+clean) is described as where items are stored — a technical detail about where
+data persists, not a thing an agent should address directly. This is the correct
+abstraction: the tools are agent-agnostic and work regardless of which MCP
+client is running; the folder is a storage detail.
 
 ### F4 — `knowledge-manager.md` and `style-logic-exporter.md`: missing Verification Gate
 

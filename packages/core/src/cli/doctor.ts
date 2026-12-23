@@ -1,7 +1,8 @@
 /**
- * `tech-lead-stack doctor`: a read-only health check. It reads settings files
- * and editor configs, asks the dashboard whether the agent token may send usage
- * events (a check that stores nothing), and changes nothing. `--json` prints the same checks for an AI assistant to read.
+ * `tech-lead-stack doctor`: a health check. It reads settings files and editor
+ * configs, asks the dashboard whether the agent token may send usage events (a
+ * check that stores nothing), and changes nothing except one thing the server
+ * also does at start: it copies old Antigravity knowledge items into the store. `--json` prints the same checks for an AI assistant to read.
  */
 import '../mcp-server/config.js';
 
@@ -27,6 +28,8 @@ import {
   type Check,
   type MetricsState,
   type EditorFilesState,
+  type KnowledgeCopyState,
+  type KnowledgeEditor,
   checkAnyEditor,
   checkCopies,
   checkProjectLink,
@@ -36,6 +39,8 @@ import {
   checkFeatures,
   checkGuard,
   checkHooks,
+  checkKnowledgeEditors,
+  checkKnowledgeItems,
   checkNode,
   checkPlatform,
   checkRtk,
@@ -44,6 +49,8 @@ import {
   hasFailure,
 } from './doctor-checks.js';
 import { readEditorConfig } from './editor-config.js';
+import { copyOldKnowledgeItems } from '../lib/ki/ki-copy.js';
+import { resolveKiHome } from '../lib/ki/ki-service.js';
 import { folderIsFile } from './settings-file.js';
 
 const run = promisify(execFile);
@@ -106,6 +113,8 @@ export async function collectChecks(version: string): Promise<Check[]> {
     checkCopies(await editorFilesState(version)),
     checkProjectLink(linkedToolboxAi(process.cwd())),
     checkUpgradeNote(await pendingUpgradeNote()),
+    checkKnowledgeItems(await knowledgeCopy()),
+    ...checkKnowledgeEditors(knowledgeEditors()),
   ].filter((c): c is Check => c !== null);
 }
 
@@ -121,6 +130,91 @@ function linkedToolboxAi(dir: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** Runs the same copy as server start; a failure is a check, not a crash. */
+async function knowledgeCopy(): Promise<KnowledgeCopyState> {
+  try {
+    const store = resolveKiHome();
+    return { store, ...(await copyOldKnowledgeItems({ store })) };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/** MCP servers in a JSON settings file (`mcpServers`), as entry text. */
+function jsonServers(file: string): KnowledgeEditor['config'] {
+  if (!fs.existsSync(file)) return { servers: {} };
+  try {
+    const servers = JSON.parse(fs.readFileSync(file, 'utf8')).mcpServers ?? {};
+    return {
+      servers: Object.fromEntries(
+        Object.entries(servers).map(([name, s]) => [name, JSON.stringify(s)])
+      ),
+    };
+  } catch {
+    return 'unreadable';
+  }
+}
+
+/** Codex's `[mcp_servers.<name>]` tables in config.toml, as entry text. */
+function codexServers(file: string): KnowledgeEditor['config'] {
+  if (!fs.existsSync(file)) return { servers: {} };
+  const servers: Record<string, string> = {};
+  let current: string | undefined;
+  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    const header = line.match(/^\s*\[([^\]]*)\]/)?.[1];
+    if (header !== undefined)
+      current = header.match(/^mcp_servers\.("?)([^".]+)\1/)?.[2];
+    if (current) servers[current] = (servers[current] ?? '') + line + '\n';
+  }
+  return { servers };
+}
+
+/** Editors whose agents add knowledge items only through an MCP entry. */
+function knowledgeEditors(): KnowledgeEditor[] {
+  const home = os.homedir();
+  const server =
+    'knowledge-items node /path/to/knowledge-items/dist/mcp-server.js';
+  const found = (dir: string, config: () => KnowledgeEditor['config']) =>
+    fs.existsSync(path.join(home, dir)) ? config() : null;
+  return [
+    {
+      label: 'Codex',
+      config: found('.codex', () =>
+        codexServers(path.join(home, '.codex', 'config.toml'))
+      ),
+      add: `codex mcp add ${server.replace(' node', ' -- node')}`,
+    },
+    {
+      label: 'Gemini CLI',
+      config: found('.gemini/settings.json', () =>
+        jsonServers(path.join(home, '.gemini', 'settings.json'))
+      ),
+      add: `gemini mcp add --scope user ${server}`,
+    },
+    {
+      label: 'Antigravity',
+      config: found('.gemini/antigravity', () =>
+        jsonServers(path.join(home, '.gemini/antigravity/mcp_config.json'))
+      ),
+      add: 'in Antigravity, Settings → MCP, add a server named knowledge-items that runs node /path/to/knowledge-items/dist/mcp-server.js',
+    },
+    {
+      label: 'Antigravity IDE',
+      config: found('.gemini/antigravity-ide', () =>
+        jsonServers(path.join(home, '.gemini/antigravity-ide/mcp_config.json'))
+      ),
+      add: 'in the Antigravity IDE, Settings → MCP, add a server named knowledge-items that runs node /path/to/knowledge-items/dist/mcp-server.js',
+    },
+    {
+      label: 'Antigravity CLI (agy)',
+      config: found('.gemini/antigravity-cli', () =>
+        jsonServers(path.join(home, '.gemini/antigravity-cli/mcp_config.json'))
+      ),
+      add: `agy mcp add ${server}`,
+    },
+  ];
 }
 
 /** A refresh takes well under a second; this long means something is stuck. */

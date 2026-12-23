@@ -30,7 +30,7 @@ Produces a verifiable knowledge blueprint in read-only chat, and executes +
 verifies the capture phase in an IDE/MCP agent.
 
 You are an expert at capturing and retrieving architectural context and
-project-specific "gotchas" using the Antigravity Knowledge Items (KI) system.
+project-specific "gotchas" using knowledge items (KIs).
 
 ## When to use this skill
 
@@ -54,15 +54,18 @@ project-specific "gotchas" using the Antigravity Knowledge Items (KI) system.
 
 Knowledge Items are accessed via the MCP tools (`list_knowledge_items`,
 `read_knowledge_item`, `create_knowledge_item`) and persist across
-conversations. The default backend note storage is
-`~/.gemini/antigravity/knowledge/`. Use them to bridge the gap between ephemeral
+conversations. They are stored in one folder for every project, `KI_HOME`
+(default `~/.knowledge-items`). Add or change an item **only** with
+`create_knowledge_item`: never write the folder's files by hand. Items are
+optional: an empty list is normal. Use them to bridge the gap between ephemeral
 chat history and the long-term repository evolution.
 
 ### 2. Scoping
 
-Knowledge Items are automatically project-scoped by default. Use the
-`projectName` field to ensure items are retrieved only when relevant to the
-current repository.
+Knowledge Items are global: one store shared by every project. `projectName` is
+an optional tag (filled from the project folder when you give none); filter a
+list by it to find one project's items. What holds for one project only belongs
+in that project's `AGENTS.md`.
 
 ### 3. Contextual Injection
 

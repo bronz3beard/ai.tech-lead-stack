@@ -1,7 +1,7 @@
 import * as fs from 'fs/promises';
 import matter from 'gray-matter';
 import * as path from 'path';
-import { KiService } from '../../lib/ki/ki-service.js';
+import { KiHomeError, KiService } from '../../lib/ki/ki-service.js';
 import type { McpMethod } from '../../lib/ingest-event.js';
 import {
   readInstalledPacks,
@@ -280,32 +280,40 @@ export class SkillHandlers {
         }
       }
 
-      if (args.story) {
-        await this.kiService.upsertKnowledgeItem({
-          slug: 'feature-spec',
-          summary: 'Direct user story input',
-          projectName: actualProjectName,
-          artifacts: [{ name: 'spec.md', content: args.story as string }],
-          approval: {
-            status: 'human-approved',
-            by: 'user',
-            timestamp: new Date().toISOString(),
-          },
-        });
-      }
+      // Items are optional: a bad KI_HOME skips saving, with one line.
+      try {
+        if (args.story) {
+          await this.kiService.upsertKnowledgeItem({
+            slug: 'feature-spec',
+            summary: 'Direct user story input',
+            projectName: actualProjectName,
+            artifacts: [{ name: 'spec.md', content: args.story as string }],
+            approval: {
+              status: 'human-approved',
+              by: 'user',
+              timestamp: new Date().toISOString(),
+            },
+          });
+        }
 
-      if (args.slice) {
-        await this.kiService.upsertKnowledgeItem({
-          slug: 'atomic-batches',
-          summary: 'Direct vertical slice input',
-          projectName: actualProjectName,
-          artifacts: [{ name: 'slice.md', content: args.slice as string }],
-          approval: {
-            status: 'human-approved',
-            by: 'user',
-            timestamp: new Date().toISOString(),
-          },
-        });
+        if (args.slice) {
+          await this.kiService.upsertKnowledgeItem({
+            slug: 'atomic-batches',
+            summary: 'Direct vertical slice input',
+            projectName: actualProjectName,
+            artifacts: [{ name: 'slice.md', content: args.slice as string }],
+            approval: {
+              status: 'human-approved',
+              by: 'user',
+              timestamp: new Date().toISOString(),
+            },
+          });
+        }
+      } catch (error) {
+        if (!(error instanceof KiHomeError)) throw error;
+        console.error(
+          `[tls] knowledge items: ${error.message} The story or slice was used but not saved as an item.`
+        );
       }
 
       let fileContent = rawContent;

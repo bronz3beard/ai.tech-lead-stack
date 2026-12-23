@@ -1,5 +1,5 @@
 /**
- * @desc Metadata for an Antigravity Knowledge Item
+ * @desc Metadata for a Knowledge Item
  */
 export interface KiMetadata {
   /** Short, descriptive summary of the knowledge item */

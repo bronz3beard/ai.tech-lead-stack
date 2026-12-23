@@ -785,11 +785,6 @@ else
     echo "❌ RTK setup failed. Please install it manually: https://rtk-ai.app"
 fi
 
-# 3b. Antigravity Knowledge Items Bootstrap
-echo "📚 Bootstrapping Antigravity Knowledge Items directory..."
-mkdir -p "$HOME/.gemini/antigravity/knowledge"
-echo "   ✅ Knowledge Items directory initialized: $HOME/.gemini/antigravity/knowledge"
-
 # 3c. Reflexion Loop (✨ Special Feature) — key check
 # The Reflexion Loop is the one non-agent-agnostic skill: it calls Gemini AND
 # Claude directly. No new deps to install (it reuses @ai-sdk/* already in

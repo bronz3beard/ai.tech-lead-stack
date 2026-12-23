@@ -125,13 +125,18 @@
       "bronz3beard": "until split S17: maintainer file keeps the repo slug"
     }
   },
+  "ki-old-folder": {
+    "packages/core/src/cli/doctor.ts": {
+      "antigravity-folder": "permanent: doctor reads Antigravity's MCP settings to say whether its agents can add knowledge items (SC-18a-1d)"
+    },
+    "packages/core/src/install/editors/antigravity.mjs": {
+      "antigravity-folder": "permanent: the Antigravity hook adapter names Antigravity's settings folder, never its knowledge folder (lane F, SC-8d-4c-2)"
+    },
+    "packages/core/src/install/editors/index.mjs": {
+      "antigravity-folder": "permanent: whether Antigravity is installed, by its settings folder (lane F, SC-8d-0a)"
+    }
+  },
   "docs-terms": {
-    "README.md": {
-      "antigravity/knowledge": "until SC-18a-1c: items live in the new store"
-    },
-    "docs/skill-readiness.md": {
-      "antigravity/knowledge": "until SC-18a-1c: items live in the new store"
-    },
     "docs/web-app.md": {
       "slm-gate": "permanent: the web app's own guide, split plan S1 and S18"
     }

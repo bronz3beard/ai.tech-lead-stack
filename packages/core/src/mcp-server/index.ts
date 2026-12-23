@@ -65,6 +65,7 @@ import { repoRoot, settingsError } from './config.js';
 
 import { refreshInstalledSurfaces } from '../install/refresh.mjs';
 import { packageVersion } from '../install/version.mjs';
+import { copyOldKnowledgeItems } from '../lib/ki/ki-copy.js';
 import { KiService } from '../lib/ki/ki-service.js';
 import { AlignmentService } from '../lib/skills/alignment-service.js';
 import { FileSystemService } from '../lib/skills/fs-service.js';
@@ -298,7 +299,8 @@ const VERIFY_MISSION_ALIGNMENT_TOOL: Tool = {
  */
 const LIST_KI_TOOL: Tool = {
   name: 'list_knowledge_items',
-  description: 'Lists all available Antigravity Knowledge Items.',
+  description:
+    'Lists the knowledge items in the store (KI_HOME, default ~/.knowledge-items).',
   inputSchema: {
     type: 'object',
     properties: {
@@ -336,13 +338,15 @@ const READ_KI_TOOL: Tool = {
  */
 const CREATE_KI_TOOL: Tool = {
   name: 'create_knowledge_item',
-  description: 'Creates or updates a Knowledge Item from the current context.',
+  description:
+    'Creates or updates a knowledge item in the store (KI_HOME). The only way to add one: never write its files by hand.',
   inputSchema: {
     type: 'object',
     properties: {
       slug: {
         type: 'string',
-        description: 'Unique slug (e.g., auth-migration-insights)',
+        description:
+          'Unique slug: lowercase letters, digits and hyphens (e.g. auth-migration-insights)',
       },
       summary: {
         type: 'string',
@@ -361,7 +365,8 @@ const CREATE_KI_TOOL: Tool = {
       },
       projectName: {
         type: 'string',
-        description: 'Optional: Scoped project name',
+        description:
+          "Optional tag: the project it is about. Defaults to the editor's project folder.",
       },
       references: { type: 'array', items: { type: 'string' } },
       tags: { type: 'array', items: { type: 'string' } },
@@ -830,6 +835,14 @@ async function runServer() {
     }).catch((error: unknown) =>
       console.error(
         '[tls] editor file refresh failed:',
+        error instanceof Error ? error.message : String(error)
+      )
+    );
+    // Knowledge items written before the store existed move into it. Async,
+    // never blocks a request; logs to stderr only.
+    void copyOldKnowledgeItems().catch((error: unknown) =>
+      console.error(
+        '[tls] knowledge item copy failed:',
         error instanceof Error ? error.message : String(error)
       )
     );
