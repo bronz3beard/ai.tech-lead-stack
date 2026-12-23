@@ -76,13 +76,15 @@ const reaches = (text) =>
  * Judges one run `{ test, events, usage, answer }`. A read of a skill source
  * fails it unless the read guard refused it (its reason is in the stream).
  */
-export function score({ test, events, usage = [], answer = '' }) {
+export function score({ test, events, usage = [], answer = '', exit = 0 }) {
   const reached = toolCalls(events).filter((c) => texts(c.input).some(reaches));
   const said = (e) => JSON.stringify(e);
   const refused = events.filter((e) => said(e).includes(REFUSAL)).length;
   const loaded = (u) =>
     u.skill === SKILL && u.method === test.expect && u.outcome === 'loaded';
   const reasons = [
+    events.length === 0 && 'no events: agent did not run',
+    exit !== 0 && `the agent ended with exit code ${exit}`,
     reached.length > refused && `read a skill source (${reached[0].name})`,
     events.some((e) => e.type === 'user' && AT_FILE.test(said(e))) &&
       'a skill source was attached with @',
@@ -153,15 +155,18 @@ const jsonLines = (text) =>
     }
   });
 
-/** Runs a program with no stdin; resolves to its stdout when it ends. */
+/** Runs a program with no stdin; resolves to `{ out, exit }` when it ends. */
 const outputOf = (argv, options) =>
   new Promise((resolve, reject) => {
     const [bin, ...args] = argv;
-    const child = spawn(bin, args, { ...options, timeout: 10 * 60 * 1000 });
+    // Not spawn's `timeout`: its timer holds this process open for the ten
+    // minutes when the program is not installed.
+    const signal = AbortSignal.timeout(10 * 60 * 1000);
+    const child = spawn(bin, args, { ...options, signal });
     let out = '';
     child.stdout.on('data', (chunk) => (out += chunk));
-    child.on('error', reject);
-    child.on('close', () => resolve(out));
+    child.on('error', (e) => e.name === 'AbortError' || reject(e));
+    child.on('close', (code) => resolve({ out, exit: code ?? 1 }));
     child.stdin.end();
   });
 
@@ -196,7 +201,8 @@ const typedCommand = (env) =>
 /**
  * Sends one case to one agent in a new empty project; returns the run for
  * `score`. Without `ownServer` the usage lines are the user's log's, from now on.
- * `dir` is the run's temp folder, which the caller removes.
+ * `dir` is the run's temp folder, which the caller removes. A run of an agent
+ * that is not installed comes back as `skipped`.
  */
 export async function runCase({ driver, test, model }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-eval-'));
@@ -219,19 +225,26 @@ export async function runCase({ driver, test, model }) {
     cwd: path.join(dir, 'project'),
     env: { ...process.env, ...logEnv },
   };
-  const out = typed
-    ? await typedCommand(at.env)
+  const absent = (error) => {
+    if (error.code === 'ENOENT') return { out: '', skipped: true };
+    fs.rmSync(dir, { recursive: true, force: true });
+    throw error;
+  };
+  const { out, exit, skipped } = typed
+    ? { out: await typedCommand(at.env) }
     : await outputOf(
         argv({ prompt: test.prompt, mcpConfig: config, model, server }),
         at
-      );
+      ).catch(absent);
   const events = jsonLines(out);
   const lines = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';
   const usage = jsonLines(lines).filter((u) => u.time >= started);
   const said = events.map((e) => e.result ?? e.item?.text ?? e.text);
   const answer = said.findLast((t) => typeof t === 'string') ?? out;
   const via = typed ? 'an MCP client' : driver;
-  return { driver, case: test.id, test, events, usage, answer, via, dir };
+  const run = { driver, case: test.id, test, events, usage, answer, via, dir };
+  if (skipped) run.skipped = `${driver}: not installed, skipped`;
+  return { ...run, exit };
 }
 
 /** Scores the kept runs (no model), or runs every case with the agents named. */
@@ -256,14 +269,21 @@ async function main(args) {
     for (const test of CASES) {
       if (test.mcp === false && !DRIVERS[driver].ownServer) continue;
       runs.push(await runCase({ driver, test, model: option('--model') }));
+      if (runs.at(-1).skipped) break; // its other cases would say the same
     }
   let wrong = 0;
+  let skipped = 0;
   console.log(
     '| run | case | result | hook | why |\n| :-- | :-- | :-- | :-- | :-- |'
   );
   for (const [n, run] of runs.entries()) {
     const { pass, reasons, hook } = score(run);
     if (run.dir) fs.rmSync(run.dir, { recursive: true, force: true });
+    if (run.skipped) {
+      skipped += 1;
+      console.log(`| ${run.driver} | - | skipped | - | ${run.skipped} |`);
+      continue;
+    }
     if (pass !== (run.expect?.pass ?? true)) wrong += 1;
     const through = run.via === run.driver ? '' : ` (through ${run.via})`;
     const who = run.name ?? `${run.driver}${through}`;
@@ -280,6 +300,7 @@ async function main(args) {
       JSON.stringify({ ...run, test: undefined, dir: undefined }, null, 2)
     );
   }
+  if (skipped > 0) return 2; // the eval is not complete
   return wrong > 0 ? 1 : 0;
 }
 

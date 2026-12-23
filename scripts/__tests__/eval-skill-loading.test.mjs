@@ -163,3 +163,35 @@ test('a run with an agent: one row per case, saved without its temp folder, exit
   const left = fs.readdirSync(bin).filter((f) => f.startsWith('tls-eval-'));
   assert.deepEqual(left, []);
 });
+
+test('a run with no events, or an agent that ended badly, fails every case', async (t) => {
+  for (const test of CASES) {
+    const { pass, reasons } = score({ test, events: [], usage: [] });
+    assert.equal(pass, false, test.id);
+    assert.ok(reasons.includes('no events: agent did not run'), test.id);
+  }
+  const kept = runs.find((r) => r.name === 'codex loads with get_skills');
+  const ended = score({ ...kept, test: CASES[1], exit: 3 });
+  assert.deepEqual(ended.reasons, ['the agent ended with exit code 3']);
+  const { bin } = pretendClaude(t, []);
+  fs.appendFileSync(path.join(bin, 'claude'), 'exit 3\n');
+  const run = await runCase({ driver: 'claude', test: CASES[1] });
+  t.after(() => fs.rmSync(run.dir, { recursive: true, force: true }));
+  assert.equal(run.exit, 3);
+  assert.equal(score(run).pass, false);
+});
+
+test('an agent that is not installed is skipped in plain words, exit 2, nothing left behind', (t) => {
+  const { bin } = pretendClaude(t, []);
+  fs.rmSync(path.join(bin, 'claude'));
+  const env = { ...process.env, PATH: `${bin}:/bin:/usr/bin`, TMPDIR: bin };
+  const run = cli(['--driver', 'codex'], env);
+  assert.equal(run.status, 2, run.stdout + run.stderr);
+  assert.match(
+    run.stdout,
+    /\| codex \| - \| skipped \| - \| codex: not installed, skipped \|/
+  );
+  assert.doesNotMatch(run.stderr, /ENOENT|\n\s+at /);
+  const left = fs.readdirSync(bin).filter((f) => f.startsWith('tls-eval-'));
+  assert.deepEqual(left, []);
+});

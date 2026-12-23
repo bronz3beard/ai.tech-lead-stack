@@ -60,7 +60,11 @@ pnpm run eval:skill-loading --driver claude --save scripts/__tests__/fixtures/sk
 - Each run happens in a new empty folder in your temp folder, removed when the
   run is scored. The agents run one after the other, up to ten minutes each.
 
-The command exits 1 when a run fails. It prints one table row per run.
+The command prints one table row per run. It exits 0 when every run gives the
+result expected, 1 when a run fails, and 2 when an agent you named is unknown or
+not installed: its row says `codex: not installed, skipped`, and the eval is not
+complete. A run with no events (the agent crashed, or was not signed in) or with
+an exit code other than 0 is a fail, never a pass.
 
 ## What is and is not checked today
 
