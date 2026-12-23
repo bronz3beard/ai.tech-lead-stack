@@ -22,6 +22,13 @@ export default async function proxy(
     return NextResponse.rewrite(new URL('/__lab-off', request.url));
   }
 
+  // The old address of /me. Existing links keep their filters.
+  if (pathname === '/dashboard') {
+    const url = request.nextUrl.clone();
+    url.pathname = '/me';
+    return NextResponse.redirect(url);
+  }
+
   const needsSignIn = [...SIGNED_IN_PATHS, ...LAB_AUTH_PATHS].some((prefix) =>
     isUnder(pathname, prefix)
   );

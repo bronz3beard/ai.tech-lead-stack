@@ -55,7 +55,7 @@ describe('SignInPage credentials flow', () => {
       password: 'secret',
       redirect: false,
     });
-    expect(mockReplace).toHaveBeenCalledWith('/dashboard');
+    expect(mockReplace).toHaveBeenCalledWith('/me');
   });
 
   it('stays on the sign-in page when credentials are rejected', async () => {

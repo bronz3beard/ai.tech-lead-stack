@@ -104,7 +104,7 @@ STEP 7 - HAND OVER
 Give me a short "start here" summary:
 - My tier, and in one sentence what it lets me do.
 - Three things to try first, picked from what I told you in step 4, each with the exact thing to type.
-- Where my usage metrics are (the web app's /dashboard page), or how to turn them on.
+- Where my usage metrics are (the web app's /me page), or how to turn them on.
 - How to keep it current (run doctor now and then; run init again when it says so) and how to remove it (uninstall).
 - What you did NOT do, and anything I still have to do myself.
 Then tell me I can keep asking you questions about the toolbox.
@@ -156,7 +156,7 @@ than that; for example /tls:aristotle needs mid, /tls:ask works on small. None o
 switch my app to the local model: I pick the model inside the app, and the web app doesn't use them at all. The model
 must be downloaded and its server running first. Never download a model for me (they are many gigabytes): tell me the
 command, ollama pull <name>, and wait. Doctor shows "Offline tier (local): ready" once the first two lines are set.
-Web app: runs on your own computer or wherever you choose to host it. Pages: /dashboard (usage metrics), /settings (API
+Web app: runs on your own computer or wherever you choose to host it. Pages: /me (usage metrics), /settings (API
 keys and which model does which job), /onboarding. Lab pages answer 404 unless the web app runs with LAB=on in the .env
 at the top of its repository folder (restart it after); they are off on the public site: /chat (ask questions;
 read-only, returns a plan and a prompt to paste into your app), /reflexion, /skills/aristotle (think a problem through
@@ -194,7 +194,7 @@ It never holds my prompts or keys and never leaves my computer. npx -y tech-lead
 <n> for the last n days only).
 Usage metrics: each skill I use, plan_pipeline, record_inquiry_outcome and each step of a reflexion_loop run are sent to
 the web app named by TECH_LEAD_STACK_URL, with the agent token in TECH_LEAD_API_KEY; the web app records who sent it,
-and whether I or an agent started it, and shows it on /dashboard.
+and whether I or an agent started it, and shows it on /me.
 Without both nothing is recorded, the server says so once, and everything else still works. Doctor checks both without
 recording anything. Never print the token or paste it into the chat.
 Knowledge items (optional): short notes an assistant saves with create_knowledge_item and reads back in later sessions,
@@ -240,7 +240,7 @@ Toolbox tools: `list_skills`, `get_skills`, `verify_mission_alignment`, `list_kn
 `reflexion_loop`, `reflexion_resume`, `reflexion_status`, `repo_map`, `discover_stack`,
 `code_search`, `read_region`, `apply_patch`.
 Tiers: `local`, `sub-pro`, `sub-max`, `byo`.
-Web app pages: `/chat`, `/dashboard`, `/reflexion`, `/settings`, `/skills/aristotle`, `/onboarding`, `/design-review`.
+Web app pages: `/chat`, `/me`, `/reflexion`, `/settings`, `/skills/aristotle`, `/onboarding`, `/design-review`.
 Anything not in this list does not exist. If you think something is missing, send me to
 https://github.com/bronz3beard/ai.tech-lead-stack/issues rather than guessing.
 ```

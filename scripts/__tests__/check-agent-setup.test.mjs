@@ -27,7 +27,7 @@ describe('check-agent-setup', () => {
   });
 
   test('finds a page inside the (lab) route group, and no invented one', () => {
-    assert.equal(facts.pageExists('dashboard'), true);
+    assert.equal(facts.pageExists('me'), true);
     assert.equal(facts.pageExists('chat'), true);
     assert.equal(facts.pageExists('skills/aristotle'), true);
     assert.equal(facts.pageExists('no-such-page'), false);

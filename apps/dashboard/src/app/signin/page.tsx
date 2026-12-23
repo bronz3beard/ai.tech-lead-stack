@@ -45,7 +45,7 @@ function SignInContent() {
     setLoading(true);
 
     try {
-      await signIn('github', { callbackUrl: '/dashboard' });
+      await signIn('github', { callbackUrl: '/me' });
     } catch {
       signInStarted.current = false;
       setLoading(false);
@@ -87,7 +87,7 @@ function SignInContent() {
         // session, so a client-side navigation is enough; `replace` keeps the
         // sign-in page out of the back-button history.
         setTimeout(() => {
-          router.replace('/dashboard');
+          router.replace('/me');
         }, 800);
       }
     } catch {
