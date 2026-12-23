@@ -187,6 +187,29 @@ describe('the knowledge-item tools write only to KI_HOME (W1, W2, W3)', () => {
     }
   });
 
+  it('a damaged feature-spec item: get_skills with a story still loads, one line', async () => {
+    fs.mkdirSync(path.join(store(), 'feature-spec'), { recursive: true });
+    fs.writeFileSync(
+      path.join(store(), 'feature-spec', 'metadata.json'),
+      '{ not json'
+    );
+    const errSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const skill = (await handlers.handleGetSkill('get_skills', {
+        skillName: 'ask',
+        projectName: 'demo-app',
+        story: 'As a user I can sign in.',
+      })) as { isError?: boolean; content: { text: string }[] };
+      expect(skill.isError).toBeFalsy();
+      const lines = errSpy.mock.calls.filter((c) =>
+        /knowledge items/.test(String(c[0]))
+      );
+      expect(lines).toHaveLength(1);
+    } finally {
+      errSpy.mockRestore();
+    }
+  });
+
   it('no item tool shows the store path (it holds the user name)', async () => {
     process.env.KI_HOME = path.join(fakeHome, 'a-file');
     fs.writeFileSync(process.env.KI_HOME, 'not a folder');
