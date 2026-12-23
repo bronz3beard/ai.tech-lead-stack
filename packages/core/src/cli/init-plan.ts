@@ -283,10 +283,42 @@ export function describeChange(change: EditorChange): string {
   }
 }
 
-/** Editor names --ide accepts, for the error message on a typo. */
-export const editorNames = (states: EditorState[]) => [
-  ...new Set(states.map((s) => s.editor)),
-];
+/** Editor names --ide accepts; the hooks-only ones come from the hook registry. */
+export const editorNames = (
+  states: EditorState[],
+  hooksOnly: string[] = []
+) => [...new Set([...states.map((s) => s.editor), ...hooksOnly])];
+
+/** One editor as the hook registry (install/editors/index.mjs) knows it. */
+export interface HookEditor {
+  editor: string;
+  label: string;
+  installed: boolean;
+  /** init adds no MCP entry for it: that is done by hand. */
+  hooksOnly: boolean;
+  /** A read-guard adapter exists for it, and its entries are in place. */
+  adapter: boolean;
+  present: boolean;
+}
+
+/** The selected editors init has something to say or do about hooks for. */
+export const planHooks = (facts: HookEditor[], editors: string[] | 'auto') =>
+  facts.filter(
+    (f) =>
+      (f.adapter || f.hooksOnly) &&
+      (editors === 'auto' ? f.installed : editors.includes(f.editor))
+  );
+
+export const describeHooks = (e: HookEditor) =>
+  `${e.label}: ` +
+  [
+    e.hooksOnly &&
+      `hooks only; add its MCP entry by hand (docs/editors/${e.editor}.md)`,
+    e.adapter &&
+      'add the read guard, so skills are loaded with get_skills and never read from a file',
+  ]
+    .filter(Boolean)
+    .join('; ');
 
 /** The editor gets its slash commands as prompts from a "tls" entry. */
 export function servesPromptCommands(change: EditorChange): boolean {
