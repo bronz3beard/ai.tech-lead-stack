@@ -3,21 +3,40 @@ import * as path from 'path';
 import * as os from 'os';
 import { KiMetadata, KnowledgeItem, UpsertKiInput } from './ki-types';
 
-/**
- * @desc KiService handles all operations for Antigravity Knowledge Items.
- * Source of truth is ~/.gemini/antigravity/knowledge/
- */
-export class KiService {
-  private baseDir: string;
+/** The folder Antigravity keeps its own knowledge items in. */
+const antigravityKnowledge = (): string =>
+  path.join(os.homedir(), '.gemini', 'antigravity', 'knowledge');
 
-  constructor() {
-    this.baseDir = path.join(
-      os.homedir(),
-      '.gemini',
-      'antigravity',
-      'knowledge'
+/**
+ * @desc The knowledge-item store folder: `KI_HOME` when set (an absolute
+ * path), else `~/.knowledge-items`. The one place it is resolved.
+ */
+export function resolveKiHome(): string {
+  const fromEnv = process.env.KI_HOME;
+  if (!fromEnv) return path.join(os.homedir(), '.knowledge-items');
+  if (!path.isAbsolute(fromEnv)) {
+    throw new Error(
+      'KI_HOME must be an absolute path. Set it to a full path, or unset it to use ~/.knowledge-items.'
     );
   }
+  return path.normalize(fromEnv);
+}
+
+/** A slug is a folder name: lowercase letters, digits and hyphens (LMO's rule). */
+const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
+
+function assertSlug(slug: string): void {
+  if (SLUG.test(slug)) return;
+  throw new Error(
+    `Not a valid knowledge item slug: ${JSON.stringify(slug)}. Use lowercase letters, digits and hyphens, starting with a letter or digit, at most 100 characters.`
+  );
+}
+
+/**
+ * @desc KiService handles all operations for Knowledge Items.
+ */
+export class KiService {
+  constructor(private readonly baseDir: string = antigravityKnowledge()) {}
 
   /**
    * @desc Ensures the base directory exists
@@ -28,6 +47,12 @@ export class KiService {
     } catch (error) {
       console.error('Failed to create KI base directory:', error);
     }
+  }
+
+  /** The item's folder, after its slug is checked. */
+  private itemDir(slug: string): string {
+    assertSlug(slug);
+    return path.join(this.baseDir, slug);
   }
 
   /**
@@ -76,7 +101,7 @@ export class KiService {
    * @desc Reads a single knowledge item
    */
   async readKnowledgeItem(slug: string): Promise<KnowledgeItem | null> {
-    const kiPath = path.join(this.baseDir, slug);
+    const kiPath = this.itemDir(slug);
     const metadataPath = path.join(kiPath, 'metadata.json');
     const artifactsDir = path.join(kiPath, 'artifacts');
 
@@ -111,7 +136,7 @@ export class KiService {
    */
   async upsertKnowledgeItem(input: UpsertKiInput): Promise<KnowledgeItem> {
     await this.ensureBaseDir();
-    const kiPath = path.join(this.baseDir, input.slug);
+    const kiPath = this.itemDir(input.slug);
     const artifactsDir = path.join(kiPath, 'artifacts');
 
     await fs.mkdir(artifactsDir, { recursive: true });
@@ -171,8 +196,7 @@ export class KiService {
     status: 'draft' | 'human-approved' | 'rejected',
     by?: string
   ): Promise<void> {
-    const kiPath = path.join(this.baseDir, slug);
-    const metadataPath = path.join(kiPath, 'metadata.json');
+    const metadataPath = path.join(this.itemDir(slug), 'metadata.json');
 
     const existingRaw = await fs.readFile(metadataPath, 'utf-8');
     const existing: KiMetadata = JSON.parse(existingRaw);
@@ -185,19 +209,5 @@ export class KiService {
     existing.updatedAt = new Date().toISOString();
 
     await fs.writeFile(metadataPath, JSON.stringify(existing, null, 2));
-  }
-
-  /**
-   * @desc Deletes a knowledge item
-   */
-  async deleteKnowledgeItem(slug: string): Promise<boolean> {
-    const kiPath = path.join(this.baseDir, slug);
-    try {
-      await fs.rm(kiPath, { recursive: true, force: true });
-      return true;
-    } catch (error) {
-      console.error(`Failed to delete knowledge item ${slug}:`, error);
-      return false;
-    }
   }
 }

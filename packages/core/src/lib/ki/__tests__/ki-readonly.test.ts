@@ -176,13 +176,13 @@ describe('KiService & create_knowledge_item Readonly Confinement', () => {
     }
   });
 
-  it('covers create + delete staying inside the home store', async () => {
+  it('covers create staying inside the home store', async () => {
     const kiService = new KiService();
     const beforeTree = snapshotTree(fakeClientRepo.root);
     const { writes, restore } = spyOnFsWrites();
 
     try {
-      const slug = 'temp-delete-ki';
+      const slug = 'temp-create-ki';
       const expectedKiPath = path.join(
         fakeHomeDir,
         '.gemini',
@@ -194,15 +194,10 @@ describe('KiService & create_knowledge_item Readonly Confinement', () => {
       // Create KI
       await kiService.upsertKnowledgeItem({
         slug,
-        summary: 'To be deleted',
-        artifacts: [{ name: 'trash.txt', content: 'disposable' }],
+        summary: 'Created in the store',
+        artifacts: [{ name: 'note.txt', content: 'kept' }],
       });
       expect(fs.existsSync(expectedKiPath)).toBe(true);
-
-      // Delete KI
-      const deleted = await kiService.deleteKnowledgeItem(slug);
-      expect(deleted).toBe(true);
-      expect(fs.existsSync(expectedKiPath)).toBe(false);
 
       // Assert all file mutations occurred inside fakeHomeDir and zero inside clientRoot
       const clientWrites = writes.filter((w) =>
