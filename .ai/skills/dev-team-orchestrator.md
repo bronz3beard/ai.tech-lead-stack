@@ -8,7 +8,7 @@ description: >
   "dev team" you manage as a technical product manager. Sizes the crew to the
   task, runs multiple task lanes in parallel without collision, interviews the
   human only at gates, and files friction defects automatically on its own repo.
-cost: ~4200 tokens
+cost: ~4000 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Orchestrators
@@ -48,6 +48,10 @@ policies:
 
 # Dev Team Orchestrator (The Agentic Crew)
 
+**First step:** load `dev-team-core` with `get_skills` (the same fields as this
+skill). It holds the rules every dev-team tier shares; this skill holds what
+differs.
+
 > Tier siblings: dev-team-orchestrator (API keys, dual-model) · dev-team-sub-max
 > ($100 tier) · dev-team-sub-pro ($20 tier). See the tier table in the README.
 >
@@ -59,12 +63,6 @@ policies:
 
 Produces a blueprint and hand-off in read-only chat; executes in an IDE/MCP
 agent.
-
-> [!IMPORTANT] **Anti-Micromanagement Litmus** Personas receive goals + gates,
-> never line-by-line instructions. The human appears only at gates. We advise;
-> the User Tech-Lead decides.
-
-<!-- -->
 
 > [!CAUTION] **RUNTIME MODE (DETERMINE FIRST — NON-NEGOTIABLE)**
 >
@@ -349,20 +347,3 @@ role actions:
 
 Pass `{ teamRole: "<ROLE>", loopRunId: "<MISSION_ID>", actorType: "AGENT" }`
 when invoking skills so the server records each action under its role and run.
-
-### Hooks (Ownership Gates)
-
-Before advancing to the next phase or gate, you MUST consult `.ai/hooks/`. If a
-guard is triggered and requires human approval (`require-human-approve`), you
-MUST append the question to the human inbox (`.dev-team/inbox.md`) rather than
-proceeding.
-
-## Code Modification Convention
-
-**REQUIREMENT:** When modifying files, you MUST use the `apply_patch` tool with
-minimal SEARCH/REPLACE blocks instead of rewriting whole files.
-
-- Never emit a full-file rewrite.
-- Never restate unchanged code.
-- **Rule:** Include only the lines that change plus minimal surrounding anchor
-  context.

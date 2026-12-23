@@ -30,6 +30,15 @@ const BUILDERS = [
   'dev-team-local',
   'regression-bug-fix',
 ];
+/** A core skill holds the text its tiers share; each tier loads it first. */
+const CORES: Record<string, string[]> = {
+  'dev-team-core': [
+    'dev-team-orchestrator',
+    'dev-team-sub-max',
+    'dev-team-sub-pro',
+    'dev-team-local',
+  ],
+};
 
 const SLICER = 'vertical-slice-decomposer';
 const FACILITATOR = 'solutioning-facilitator';
@@ -89,10 +98,34 @@ function flat(text: string): string {
   return text.replace(/\s*\n\s*(>\s*)?/g, ' ');
 }
 
+/** A tier skill's rules include the core it loads first. */
 function readSkill(name: string): { policies: unknown; body: string } {
   const file = path.join(REPO_ROOT, '.ai', 'skills', `${name}.md`);
   const parsed = matter(fs.readFileSync(file, 'utf-8'));
-  return { policies: parsed.data.policies, body: flat(parsed.content) };
+  const core = Object.keys(CORES).find((c) => CORES[c].includes(name));
+  const coreText = core
+    ? matter(
+        fs.readFileSync(
+          path.join(REPO_ROOT, '.ai', 'skills', `${core}.md`),
+          'utf-8'
+        )
+      ).content
+    : '';
+  return {
+    policies: parsed.data.policies,
+    body: flat(`${parsed.content}\n${coreText}`),
+  };
+}
+
+/** A skill's paragraphs after its title, each on one line. */
+function paragraphs(name: string): string[] {
+  const file = path.join(REPO_ROOT, '.ai', 'skills', `${name}.md`);
+  const content: string = matter(fs.readFileSync(file, 'utf-8')).content;
+  const afterTitle = content.split(/^# .*$/m)[1] ?? '';
+  return afterTitle
+    .split(/\n\s*\n/)
+    .map((p) => flat(p).trim())
+    .filter(Boolean);
 }
 
 /** A whole file on one line: a skill with its frontmatter, or a workflow. */
@@ -108,6 +141,34 @@ describe('chain contract', () => {
   describe.each([...PLANNERS, ...LOOPS, ...BUILDERS])('%s:', (name) => {
     it('injects chain-contract', () => {
       expect(readSkill(name).policies).toContain(POLICY);
+    });
+  });
+
+  describe.each(Object.entries(CORES))('%s:', (core, tiers) => {
+    it('is an internal policy, never run on its own', () => {
+      const file = path.join(REPO_ROOT, '.ai', 'skills', `${core}.md`);
+      expect(matter(fs.readFileSync(file, 'utf-8')).data).toMatchObject({
+        kind: 'policy',
+        surface: 'internal',
+        internal: true,
+      });
+    });
+
+    it('is loaded first by each tier', () => {
+      const late = tiers.filter(
+        (tier) =>
+          !paragraphs(tier)[0]?.includes(`load \`${core}\` with \`get_skills\``)
+      );
+      expect(late.map((tier) => `${tier} does not load ${core} first`)).toEqual(
+        []
+      );
+    });
+
+    it.each(tiers)('%s keeps none of its text', (tier) => {
+      const shared = paragraphs(core).filter(
+        (p) => !p.startsWith('#') && !p.startsWith('Tiers:')
+      );
+      expect(paragraphs(tier).filter((p) => shared.includes(p))).toEqual([]);
     });
   });
 

@@ -115,6 +115,13 @@ available model budget and subscription level:
 - Use **`dev-team-local`** with the model served at `LOCAL_MODEL_ENDPOINT`,
   without API keys.
 
+The rules the tiers share (how to change files, the ownership gates, the
+anti-micromanagement litmus, and the three end-state disclosures) live in one
+internal skill, `dev-team-core`; a rule that only some tiers follow names them.
+Each tier skill loads it with `get_skills` as its first step and holds only what
+differs, so a shared rule changes in one place. You never run `dev-team-core` on
+its own.
+
 > [!NOTE] For platform limits, pricing changes, and CLI quota behaviors as of
 > August 2026, see the Platform facts in [Choosing a tier](tiers.md).
 

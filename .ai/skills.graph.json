@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "generatedAt": "2026-12-23T00:57:22.770Z",
+  "generatedAt": "2026-12-23T02:05:26.720Z",
   "nodes": [
     {
       "name": "accessibility-auditor",
@@ -163,6 +163,22 @@
       "cost": "~4850 tokens"
     },
     {
+      "name": "dev-team-core",
+      "phase": "build",
+      "kind": "policy",
+      "domain": "eng",
+      "ownership": {
+        "drive": "human-ai",
+        "approve": "human"
+      },
+      "targets": ["local", "api", "subscription"],
+      "minModelClass": "small",
+      "consumes": [],
+      "emits": [],
+      "surface": "internal",
+      "cost": "~700 tokens"
+    },
+    {
       "name": "dev-team-local",
       "phase": "build",
       "kind": "orchestrator",
@@ -176,7 +192,7 @@
       "consumes": ["plan"],
       "emits": ["diff"],
       "surface": "public",
-      "cost": "~550 tokens"
+      "cost": "~500 tokens"
     },
     {
       "name": "dev-team-orchestrator",
@@ -191,7 +207,7 @@
       "consumes": ["plan"],
       "emits": ["diff"],
       "surface": "public",
-      "cost": "~4200 tokens"
+      "cost": "~4000 tokens"
     },
     {
       "name": "dev-team-sub-max",
@@ -206,7 +222,7 @@
       "consumes": ["plan"],
       "emits": ["diff"],
       "surface": "public",
-      "cost": "~5600 tokens"
+      "cost": "~5150 tokens"
     },
     {
       "name": "dev-team-sub-pro",
@@ -221,7 +237,7 @@
       "consumes": ["plan"],
       "emits": ["diff"],
       "surface": "public",
-      "cost": "~4650 tokens"
+      "cost": "~4200 tokens"
     },
     {
       "name": "eval-harness",

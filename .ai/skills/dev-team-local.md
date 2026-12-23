@@ -23,7 +23,7 @@ ownership:
   drive: ai
   approve: human
 suggests: [retro]
-cost: ~550 tokens
+cost: ~500 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Orchestrators
@@ -33,6 +33,10 @@ policies:
 ---
 
 # Dev Team Local Orchestrator
+
+**First step:** load `dev-team-core` with `get_skills` (the same fields as this
+skill). It holds the rules every dev-team tier shares; this skill holds what
+differs.
 
 This is the offline analogue to the subscription-tier dev team orchestrators
 (sub-pro/sub-max). It coordinates the single-lane pipeline through the same
@@ -55,13 +59,3 @@ environments:
 
 Usage: The execution flows exactly like `dev-team-sub-pro`, utilizing local
 endpoints specified in `LOCAL_MODEL_ENDPOINT` and `LOCAL_MODEL_NAME`.
-
-## Code Modification Convention
-
-**REQUIREMENT:** When modifying files, you MUST use the `apply_patch` tool with
-minimal SEARCH/REPLACE blocks instead of rewriting whole files.
-
-- Never emit a full-file rewrite.
-- Never restate unchanged code.
-- **Rule:** Include only the lines that change plus minimal surrounding anchor
-  context.
