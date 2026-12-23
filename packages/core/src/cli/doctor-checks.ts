@@ -288,7 +288,10 @@ export function checkUpgradeNote(note: UpgradeNote | null): Check | null {
     id: 'upgrade-note',
     status: 'info',
     title:
-      `This install is now the Developer pack: ${removed} file${removed === 1 ? '' : 's'} removed` +
+      'This install is now the Developer pack' +
+      (removed > 0
+        ? `: ${removed} file${removed === 1 ? '' : 's'} removed`
+        : '') +
       (note.kept.length > 0
         ? `, ${note.kept.length} kept because you changed them (${note.kept.join(', ')})`
         : ''),

@@ -93,8 +93,12 @@ export async function takeUpgradeNote(
   const count = note.removed.length;
   return [
     'Note from tech-lead-stack for the user (shown once; pass it on): this install is now the Developer pack.',
-    `- ${count} file${count === 1 ? '' : 's'} of the design, product-manager and recruiting skills, and of skills that no longer ship, ${count === 1 ? 'was' : 'were'} removed.`,
-    '- Those skills are optional packs. Add one with `tech-lead-stack init --design` (design and UI), `tech-lead-stack init --pm` (product managers) or `tech-lead-stack init --hr` (recruiting).',
+    ...(count > 0
+      ? [
+          `- ${count} file${count === 1 ? '' : 's'} of the design, product-manager and recruiting skills, and of skills that no longer ship, ${count === 1 ? 'was' : 'were'} removed.`,
+        ]
+      : []),
+    '- Design, product-manager and recruiting skills are optional packs. Add one with `tech-lead-stack init --design` (design and UI), `tech-lead-stack init --pm` (product managers) or `tech-lead-stack init --hr` (recruiting).',
     ...(note.kept.length > 0
       ? [`- Kept, because you changed them: ${note.kept.join(', ')}.`]
       : []),

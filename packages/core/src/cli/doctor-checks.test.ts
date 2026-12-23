@@ -343,6 +343,9 @@ describe('checkUpgradeNote (the move to the Developer pack, until it is shown)',
     expect(check?.status).toBe('info');
     expect(check?.title).toMatch(/Developer pack.*2 files removed.*1 kept/);
     expect(check?.fix).toMatch(/--design.*--pm.*--hr/);
+    expect(checkUpgradeNote({ removed: [], kept: [] })?.title).toBe(
+      'This install is now the Developer pack'
+    );
   });
 });
 

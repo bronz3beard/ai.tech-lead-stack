@@ -450,6 +450,19 @@ describe('moving an install to the Developer pack plus its chosen packs', () => 
     assert.equal((await loadManifest(recordFile)).pendingNote, null);
   });
 
+  test('the note does not count files when none was removed', async () => {
+    const noteFile = path.join(path.dirname(recordFile), 'upgrade-note.json');
+    fs.writeFileSync(noteFile, JSON.stringify({ removed: [], kept: [] }));
+    const { takeUpgradeNote } = await tsImport(
+      '../../packages/core/src/lib/install-record.ts',
+      import.meta.url
+    );
+    const text = await takeUpgradeNote(noteFile);
+    assert.doesNotMatch(text, /0 files/, 'the note says 0 files were removed');
+    assert.match(text, /now the Developer pack/);
+    assert.match(text, /optional packs/);
+  });
+
   test('an install that already names its packs gets no note', async () => {
     await installedWith(['developer']);
     await refresh();
