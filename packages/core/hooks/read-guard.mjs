@@ -18,8 +18,13 @@
  * fixture (src/lib/skills/__tests__/fixtures/skill-source-paths.json) tests
  * both.
  */
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
+const REASON =
+  'Use get_skills: a tech-lead-stack skill is loaded with the MCP tool get_skills, never read from a file.';
 const SKILL_FOLDERS = ['skills', 'pm-skills', 'hr-skills'];
 const OLD_NPM_COPY =
   /node_modules\/(@zenithfoundry\/)?tech-lead-stack\/\.ai(\/|$)/;
@@ -44,3 +49,53 @@ export function refusedPath(file, install) {
   );
   return inSkills ? 'a skill source in the toolbox install' : null;
 }
+
+/** A path-like value as a real absolute path; a glob counts up to its first wildcard. */
+function resolved(value, cwd) {
+  const literal = value.split(/[*?[{]/)[0].replace(/^~(?=\/|$)/, os.homedir());
+  return path.resolve(cwd, literal);
+}
+
+/** Why reading the file `value` names is refused, or null. */
+function refusedFile(value, { cwd, install }) {
+  if (typeof value !== 'string' || value === '') return null;
+  return refusedPath(resolved(value, cwd), install);
+}
+
+/** Per editor: what to check in its hook input, and its refusal on stdout. */
+const EDITORS = {
+  'claude-code': {
+    checks: ({ tool_input: t = {} }) => ({
+      files: [t.file_path],
+    }),
+    deny: (reason) => ({
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: 'deny',
+        permissionDecisionReason: reason,
+      },
+    }),
+  },
+};
+
+/** The refusal reason for one hook input, or null to allow it. */
+export function decide(input, editor, install = null) {
+  const cwd = typeof input.cwd === 'string' ? input.cwd : process.cwd();
+  const at = { cwd, install };
+  const { files } = editor.checks(input);
+  const why = files.map((v) => refusedFile(v, at)).find(Boolean);
+  return why ? `${REASON} (Refused: ${why}.)` : null;
+}
+
+function main() {
+  const editor = EDITORS[process.argv[process.argv.indexOf('--editor') + 1]];
+  const reason = decide(JSON.parse(fs.readFileSync(0, 'utf8')), editor);
+  if (reason) process.stdout.write(`${JSON.stringify(editor.deny(reason))}\n`);
+}
+
+const self = fileURLToPath(import.meta.url);
+if (
+  process.argv[1] &&
+  fs.realpathSync(process.argv[1]) === fs.realpathSync(self)
+)
+  main();

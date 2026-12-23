@@ -2,12 +2,15 @@
 // allows, on Claude Code's hook input, run as the editor runs it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { refusedPath } from '../../packages/core/hooks/read-guard.mjs';
 
 const core = fileURLToPath(new URL('../../packages/core', import.meta.url));
+const hook = path.join(core, 'hooks/read-guard.mjs');
 const fixture = JSON.parse(
   fs.readFileSync(
     path.join(
@@ -28,4 +31,46 @@ test('the path rules match the fixture shared with skill-source-paths.ts', () =>
       refused,
       `${p} refused: ${refused}`
     );
+});
+
+/** A home and a project that holds its own skill and an old npm copy. */
+function world(t) {
+  const top = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'guard-')));
+  t.after(() => fs.rmSync(top, { recursive: true, force: true }));
+  const at = (...parts) => path.join(top, ...parts);
+  const write = (file, text) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+  };
+  write(at('project/.ai/skills/mine.md'), '# my own skill\n');
+  write(at('project/node_modules/tech-lead-stack/.ai/skills/ask.md'), 'old\n');
+  return { at, project: at('project') };
+}
+
+/** Runs the hook as Claude Code does; returns the refusal reason or null. */
+function ask(w, tool, input, cwd = w.project) {
+  const stdin =
+    typeof input === 'string'
+      ? input
+      : JSON.stringify({ tool_name: tool, tool_input: input, cwd });
+  const run = spawnSync(process.execPath, [hook, '--editor', 'claude-code'], {
+    input: stdin,
+    encoding: 'utf8',
+    env: { ...process.env, HOME: w.at('home'), USERPROFILE: w.at('home') },
+  });
+  assert.equal(run.status, 0, run.stderr);
+  if (run.stdout === '') return null;
+  const { hookSpecificOutput: out } = JSON.parse(run.stdout);
+  assert.equal(out.permissionDecision, 'deny');
+  assert.match(out.permissionDecisionReason, /^Use get_skills/);
+  return out.permissionDecisionReason;
+}
+
+test('refuses a Read of the pack and of an old npm copy; allows a project file and ls', (t) => {
+  const w = world(t);
+  const old = 'node_modules/tech-lead-stack/.ai/skills/ask.md';
+  assert.ok(ask(w, 'Read', { file_path: old }), 'an old npm copy was read');
+  assert.ok(ask(w, 'Read', { file_path: w.at('x/skills.pack') }), 'pack read');
+  assert.equal(ask(w, 'Read', { file_path: '.ai/skills/mine.md' }), null);
+  assert.equal(ask(w, 'Bash', { command: 'ls' }), null);
 });
