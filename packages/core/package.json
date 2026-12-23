@@ -14,7 +14,7 @@
     "url": "https://github.com/bronz3beard/ai.tech-lead-stack/issues"
   },
   "engines": {
-    "node": ">=22.5.0"
+    "node": ">=26"
   },
   "type": "module",
   "publishConfig": {

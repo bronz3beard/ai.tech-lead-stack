@@ -100,6 +100,8 @@ describe('staging the built bundle', () => {
       for (const name of Object.keys(manifest.dependencies)) {
         assert.ok(declared[name], `${name} is not declared by packages/core`);
       }
+      // knowledge-items needs Node 26, so the published package does too.
+      assert.deepStrictEqual(manifest.engines, { node: '>=26' });
     } finally {
       fs.rmSync(out, { recursive: true, force: true });
     }

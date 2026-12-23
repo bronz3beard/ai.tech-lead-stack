@@ -2,7 +2,7 @@
   "name": "tech-lead-stack-workspace",
   "version": "2.6.0",
   "engines": {
-    "node": ">=22.5.0"
+    "node": ">=26"
   },
   "description": "RTK-powered agent skills for Tech Leads.",
   "bin": {

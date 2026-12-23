@@ -335,7 +335,7 @@ ensure_surface_index() {
 }
 
 setup_claude_code_commands() {
-    # Generation lives in Node, not jq + perl: Node 22 is already a hard
+    # Generation lives in Node, not jq + perl: Node 26 is already a hard
     # requirement of this repo, so the adapter has no extra dependencies to
     # probe for. --record writes through the install engine (each file
     # replaced atomically, edited ones backed up first) and records this clone

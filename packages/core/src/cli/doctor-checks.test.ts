@@ -27,15 +27,18 @@ const claude = {
 };
 
 describe('checkNode', () => {
-  it.each(['v22.5.0', 'v22.17.1', 'v24.0.0'])('accepts %s', (v) => {
+  it.each(['v26.0.0', 'v26.8.2', 'v27.1.0'])('accepts %s', (v) => {
     expect(checkNode(v).status).toBe('ok');
   });
 
-  it.each(['v22.4.9', 'v20.11.0'])('fails %s with an install link', (v) => {
-    const check = checkNode(v);
-    expect(check.status).toBe('fail');
-    expect(check.fix).toContain('nodejs.org');
-  });
+  it.each(['v25.9.0', 'v24.0.0', 'v22.5.0'])(
+    'fails %s with an install link',
+    (v) => {
+      const check = checkNode(v);
+      expect(check.status).toBe('fail');
+      expect(check.fix).toContain('nodejs.org');
+    }
+  );
 });
 
 describe('findToolboxEntries', () => {
