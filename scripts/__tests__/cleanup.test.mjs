@@ -277,6 +277,42 @@ describe('cleanup.sh --global', () => {
     }
   });
 
+  test('keeps a gateway whose other settings also name the checkout, and says Kept', () => {
+    const target = scratch('tls-target-mixed-');
+    const home = scratch('tls-home-mixed-');
+    try {
+      const configPath = path.join(home, '.claude.json');
+      const downstream = JSON.stringify({
+        command: 'node',
+        args: [path.join(repoRoot, 'dist/mcp-server.mjs')],
+      });
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({
+          mcpServers: {
+            'my-gate': {
+              command: 'my-gate',
+              env: {
+                DOWNSTREAM_MCP: downstream,
+                CACHE_DIR: path.join(repoRoot, '.cache'),
+              },
+            },
+          },
+        })
+      );
+      const before = fs.readFileSync(configPath, 'utf8');
+
+      const out = runClean(target, home, ['--global', '--apply']);
+
+      assert.equal(fs.readFileSync(configPath, 'utf8'), before);
+      assert.match(out, /Kept: .*my-gate \(a gateway, left as is/);
+      assert.doesNotMatch(out, /Removed: .*my-gate/);
+    } finally {
+      fs.rmSync(target, { recursive: true, force: true });
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  });
+
   test('installs Continue as a list item and removes only that item', () => {
     const target = scratch('tls-target-continue-');
     const home = scratch('tls-home-continue-');
