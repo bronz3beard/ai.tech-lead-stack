@@ -2,6 +2,13 @@
 
 [← Back to the README](../../README.md)
 
+Antigravity is a **hooks-only** editor for the toolbox: `init --ide antigravity`
+knows its name and sets up its read guard (a hook that stops an agent reading a
+skill from a file instead of loading it with `get_skills`), but it does not
+write Antigravity's MCP entry or its workflows. Those are set up by hand, as
+below. `doctor` lists it as
+`Antigravity: hooks only; its MCP entry is added by hand`.
+
 ## Step 1: Clone the Repository
 
 Open your terminal and clone the `tech-lead-stack` repository to a permanent

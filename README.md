@@ -831,10 +831,11 @@ linked from a clone alone
 
 | Client               | Installer flag      | Verified                  | Notes                                                                                                                                                                             |
 | :------------------- | :------------------ | :------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Antigravity          | manual registration | ✅ Tested                 | Workflows registered through Agent Manager. Protobuf state, so not automatable.                                                                                                   |
+| Antigravity          | `--ide antigravity` | ✅ Tested                 | Hooks only: `init` sets up the read guard; MCP and workflows are registered by hand. See [Antigravity Setup](docs/editors/antigravity.md).                                        |
 | Claude Code          | `--ide claude-code` | ✅ Tested                 | `/tls:<skill>` slash commands served as MCP prompts (with `init`) plus user-scope MCP. See [Claude Code Setup](docs/editors/claude-code.md#claude-code-setup).                    |
 | Cline                | `--ide cline`       | ✅ Tested                 | MCP-only. Also reads `AGENTS.md`. See [Cline Setup](docs/editors/cline.md#cline-setup).                                                                                           |
 | Claude Desktop       | auto-detected       | ⚠️ Configured, unverified | MCP-only. Configured when its config file is found.                                                                                                                               |
+| Codex                | `--ide codex`       | ⚠️ Configured, unverified | Hooks only: `init` sets up the read guard; add the MCP entry with `codex mcp add`. See [Codex Setup](docs/editors/codex.md).                                                      |
 | Continue             | `--ide continue`    | ⚠️ Configured, unverified | Writes `~/.continue/config.yaml` and prompts; not yet smoke-tested end to end.                                                                                                    |
 | Cursor               | `--ide cursor`      | ⚠️ Configured, unverified | Writes `~/.cursor/skills/` and `~/.cursor/mcp.json`; not yet smoke-tested end to end.                                                                                             |
 | Gemini CLI / Desktop | `--ide gemini`      | ⚠️ Configured, unverified | MCP-only. Merges into `~/.gemini/settings.json`. Gemini CLI also lists MCP prompts; not tested here. See [Gemini Setup](docs/editors/gemini.md#gemini-cli--gemini-desktop-setup). |
@@ -902,7 +903,8 @@ bash /path/to/tech-lead-stack/scripts/cleanup.sh .
 
 **Editor setup:** [Antigravity](docs/editors/antigravity.md) ·
 [Claude Code](docs/editors/claude-code.md) · [Cline](docs/editors/cline.md) ·
-[Continue](docs/editors/continue.md) · [Cursor](docs/editors/cursor.md) ·
+[Codex](docs/editors/codex.md) · [Continue](docs/editors/continue.md) ·
+[Cursor](docs/editors/cursor.md) ·
 [Gemini CLI & Desktop](docs/editors/gemini.md)
 
 **Reference**
