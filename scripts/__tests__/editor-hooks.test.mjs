@@ -25,7 +25,7 @@ function profile(t, settings) {
   return { file, read: () => JSON.parse(fs.readFileSync(file, 'utf8')) };
 }
 
-test('Claude Code: adds its hook entry and its deny rules beside what is there', (t) => {
+test('Claude Code: writes exactly its entries, once, and says what is there', (t) => {
   const own = {
     matcher: 'Bash',
     hooks: [{ type: 'command', command: 'mine' }],
@@ -35,7 +35,9 @@ test('Claude Code: adds its hook entry and its deny rules beside what is there',
     hooks: { PreToolUse: [own], Stop: [] },
     permissions: { deny: ['Read(./.env)'], allow: ['Bash(ls)'] },
   };
-  const { read } = profile(t, before);
+  const { file, read } = profile(t, before);
+  assert.equal(claudeCode.file(), file);
+  assert.equal(claudeCode.present(), false);
 
   assert.equal(claudeCode.install({ command: COMMAND }), true);
   const after = read();
@@ -51,4 +53,20 @@ test('Claude Code: adds its hook entry and its deny rules beside what is there',
     'Read(**/skills.pack)',
     'Read(//**/skills.pack)',
   ]);
+  assert.deepEqual(
+    { ...after, hooks: before.hooks, permissions: before.permissions },
+    before
+  );
+  assert.deepEqual(JSON.parse(fs.readFileSync(`${file}.bak`, 'utf8')), before);
+  // No deny rule names a clone's skill sources: maintainers must read them.
+  assert.ok(!after.permissions.deny.some((rule) => rule.includes('.ai/')));
+
+  assert.equal(claudeCode.present(), true);
+  assert.equal(claudeCode.present(COMMAND), true);
+  assert.equal(claudeCode.install({ command: COMMAND }), false);
+  // A new node path replaces the entry; it is never written twice.
+  const moved = COMMAND.replace('/usr/bin/node', '/opt/node');
+  assert.equal(claudeCode.present(moved), false);
+  claudeCode.install({ command: moved });
+  assert.equal(read().hooks.PreToolUse.length, 2);
 });

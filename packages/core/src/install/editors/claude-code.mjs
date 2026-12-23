@@ -7,6 +7,7 @@
  * The settings folder is $CLAUDE_CONFIG_DIR when set (one per profile), else
  * ~/.claude.
  */
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { updateJsonFile } from '../mcp-json.mjs';
@@ -28,6 +29,18 @@ export const claudeCode = {
     return folder();
   },
   file,
+  /** The guard's entry is there; with `command`, it is exactly that one. */
+  present(command) {
+    let config;
+    try {
+      config = JSON.parse(fs.readFileSync(file(), 'utf8'));
+    } catch {
+      return false;
+    }
+    const mine = (config.hooks?.PreToolUse ?? []).filter(ours);
+    if (!command) return mine.length > 0;
+    return mine.some((e) => e.hooks.some((h) => h.command === command));
+  },
   /** Writes the entry and the rules; true when the file changed (a .bak is kept). */
   install({ command }) {
     return updateJsonFile(file(), (config) => {
