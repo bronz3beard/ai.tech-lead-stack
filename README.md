@@ -898,7 +898,7 @@ bash /path/to/tech-lead-stack/scripts/cleanup.sh .
 | [Running the MCP server](docs/running-the-mcp-server.md)             | The three ways to connect: direct, `install.sh`, or through a proxy. Building the standalone artifact. |
 | [Configuration](docs/configuration.md)                               | Model routing per role, and the fully offline local execution tier.                                    |
 | [Install, Link & Uninstall](docs/install-and-uninstall.md)           | Every installer flag, what each platform gets, and how to remove it all.                               |
-| [Using the stack in other projects](docs/using-in-other-projects.md) | Context injection for web agents, and the symlink route for IDE agents.                                |
+| [Using the stack in other projects](docs/using-in-other-projects.md) | What the project link holds, and why a chat with no MCP server cannot run the skills.                  |
 
 **Editor setup:** [Antigravity](docs/editors/antigravity.md) ·
 [Claude Code](docs/editors/claude-code.md) · [Cline](docs/editors/cline.md) ·
