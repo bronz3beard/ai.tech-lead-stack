@@ -251,7 +251,7 @@ export async function refreshInstalledSurfaces({
       // Nothing to write, but keep an adoption and the packs so neither is
       // worked out again at each start.
       if (adopted || upgrading) await saveIfOurs(lock, recordFile, record);
-      if (upgrading) await writeUpgradeNote({ recordFile });
+      if (upgrading) await writeUpgradeNote({ recordFile, say });
       return { status: 'up-to-date' };
     }
 
@@ -270,7 +270,8 @@ export async function refreshInstalledSurfaces({
       version: error ? record.version : version,
       lastRefresh: lastRefresh({ version, summary, error }),
     });
-    if (upgrading && saved) await writeUpgradeNote({ recordFile, summary });
+    if (upgrading && saved)
+      await writeUpgradeNote({ recordFile, summary, say });
     const failure = error ?? (saved ? null : 'lost the lock; record not saved');
     say(
       `[tls] ${failure ? 'partly refreshed' : 'refreshed'} editor files to ${version}: ` +
@@ -307,8 +308,20 @@ function lastRefresh({ version, summary, error = null }) {
   };
 }
 
-/** What the move to the Developer pack removed and kept, for the user. */
-async function writeUpgradeNote({ recordFile, summary }) {
+/**
+ * What the move to the Developer pack removed and kept, for the user. The
+ * refresh itself is done by now, so a note that cannot be written is logged
+ * and never fails it.
+ */
+async function writeUpgradeNote({ recordFile, summary, say }) {
+  try {
+    await saveUpgradeNote({ recordFile, summary });
+  } catch (e) {
+    say(`[tls] upgrade note not written: ${messageOf(e)}`);
+  }
+}
+
+async function saveUpgradeNote({ recordFile, summary }) {
   const file = upgradeNoteFile(recordFile);
   const note = {
     at: new Date().toISOString(),

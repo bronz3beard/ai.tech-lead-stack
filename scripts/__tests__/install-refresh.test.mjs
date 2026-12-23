@@ -421,6 +421,15 @@ describe('moving an install to the Developer pack plus its chosen packs', () => 
     );
   });
 
+  test('a note that cannot be written does not fail the refresh', async () => {
+    await installedWith(null);
+    // A folder where the note file must go makes the rename fail.
+    fs.mkdirSync(path.join(path.dirname(recordFile), 'upgrade-note.json'));
+    const result = await refresh();
+    assert.equal(result.status, 'refreshed', 'refresh failed with its note');
+    assert.match(logged.join('\n'), /upgrade note not written/);
+  });
+
   test('an install that already names its packs gets no note', async () => {
     await installedWith(['developer']);
     await refresh();
