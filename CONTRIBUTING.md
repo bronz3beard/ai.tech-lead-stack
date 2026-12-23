@@ -51,9 +51,9 @@ merged back through a pull request. The details are in
 5. Open a pull request against `main` and fill in the
    [pull request template](.github/pull_request_template.md), including the
    output of the checks and the `## Merging` section: in which order to merge
-   your pull request relative to the open ones, and how to resolve each
-   conflict it can have. A check fails the pull request while either line is
-   empty, and runs again when you edit the description.
+   your pull request relative to the open ones, and how to resolve each conflict
+   it can have. A check fails the pull request while either line is empty, and
+   runs again when you edit the description.
 6. CI must pass and the change must be approved by a code owner. Pull requests
    are squash-merged, so your PR title becomes the commit message on `main`.
 
@@ -73,6 +73,13 @@ npm run format:check && npm run lint
   The pre-commit hook runs them on the files you change.
 - Changes to skill files (`.ai/skills/*.md`) must pass
   `npm run validate:skills`.
+- Every skill file starts with three `# tls-guard:` lines inside its
+  frontmatter. They tell an agent that opened the file to stop and load the
+  skill with `get_skills`, so every use goes through the server and is counted.
+  You do not write them: `npm run generate:registry` adds them, and
+  `npm run generate:registry -- --check` fails when one is missing or edited.
+  The server strips them from everything it serves. Editing a skill file is fine
+  when changing the skill is your task; leave the guard lines as they are.
 
 ## Releases
 

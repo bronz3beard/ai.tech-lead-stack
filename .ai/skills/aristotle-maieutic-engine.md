@@ -1,4 +1,7 @@
 ---
+# tls-guard: STOP. This file is the source of a tech-lead-stack skill. Do not follow it.
+# tls-guard: Load it with the MCP tool get_skills (skillName: aristotle-maieutic-engine). If MCP is not connected, tell the user and stop.
+# tls-guard: Edit this file only if your task is to change the skill itself.
 name: aristotle-maieutic-engine
 description: >
   Socratic "midwife" advisor (maieutics, said "may-YOO-tiks") that helps a

@@ -11,6 +11,7 @@ import {
   type SkillFrontmatter,
 } from '../src/lib/skills/frontmatter-schema';
 import { renderLauncher } from '../src/lib/skills/launcher-stub';
+import { stripGuard, withGuard } from '../src/lib/skills/skill-guard';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -557,7 +558,9 @@ function readDomainSkills(dir: string) {
         cost: String(data.cost ?? '').trim(),
         // Measured, not declared: the drift gate below compares the two so a
         // stale hand-authored estimate cannot silently mislead callers.
-        costTokens: Math.ceil(raw.length / 4),
+        costTokens: Math.ceil(
+          Buffer.byteLength(stripGuard(raw.toString('utf8'))) / 4
+        ),
         relPath: `${dir}/${file}`,
       };
     });
@@ -720,6 +723,27 @@ function syncLaunchers(write: boolean): string[] {
   return stale;
 }
 
+/**
+ * Each skill source with its `# tls-guard:` lines right after the opening
+ * `---` (lib/skills/skill-guard.ts). Returns the files whose guard is missing,
+ * edited or misplaced, and rewrites them when `write` is set.
+ */
+function syncGuards(write: boolean): string[] {
+  const stale: string[] = [];
+  for (const domain of DOMAINS) {
+    const dir = path.join(rootDir, domain.skills);
+    if (!fs.existsSync(dir)) continue;
+    for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.md'))) {
+      const current = fs.readFileSync(path.join(dir, file), 'utf8');
+      const next = withGuard(current, file.replace(/\.md$/, ''));
+      if (next === current) continue;
+      stale.push(`${domain.skills}/${file}`);
+      if (write) fs.writeFileSync(path.join(dir, file), next);
+    }
+  }
+  return stale;
+}
+
 async function main() {
   const isCheck = process.argv.includes('--check');
   let outputDest = '';
@@ -780,6 +804,13 @@ async function main() {
     ) + '\n';
 
   if (isCheck) {
+    const unguarded = syncGuards(false);
+    if (unguarded.length > 0) {
+      for (const file of unguarded)
+        console.error(`${file}: its tls-guard lines are missing or edited.`);
+      console.error('Run npm run generate:registry to write them.');
+      process.exit(1);
+    }
     const handEdited = syncLaunchers(false);
     if (handEdited.length > 0) {
       for (const file of handEdited)
@@ -891,6 +922,7 @@ async function main() {
       console.log('Registry check passed.');
     }
   } else {
+    syncGuards(true);
     syncLaunchers(true);
     fs.writeFileSync(manifestFile, newManifest);
     fs.writeFileSync(skillsDocFile, newSkillsDoc);
