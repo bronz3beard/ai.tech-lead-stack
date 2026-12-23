@@ -9,6 +9,7 @@ import {
   checkFeatures,
   checkGuard,
   checkHooks,
+  checkKnowledgeItems,
   checkNode,
   checkRtk,
   checkSettingsFile,
@@ -513,5 +514,32 @@ describe('checkGuard', () => {
     const check = checkGuard({ ...sound, ...change });
     expect(check).toMatchObject({ status, fix: expect.any(String) });
     expect(check?.title).toContain(words);
+  });
+});
+
+describe('checkKnowledgeItems (old items copied into the store)', () => {
+  const store = '/home/u/.knowledge-items';
+  it('names each slug kept in both places because they differ', () => {
+    const check = checkKnowledgeItems({
+      store,
+      copied: 0,
+      incomplete: 0,
+      differ: ['auth-notes', 'db-choice'],
+    });
+    expect(check?.status).toBe('warn');
+    expect(check?.title).toContain('auth-notes, db-choice');
+    expect(check?.fix).toContain(store);
+  });
+
+  it('reports a copy, and says nothing when there was nothing to copy', () => {
+    const copied = { store, copied: 3, incomplete: 1, differ: [] };
+    expect(checkKnowledgeItems(copied)?.status).toBe('ok');
+    expect(checkKnowledgeItems({ ...copied, copied: 0 })).toBeNull();
+  });
+
+  it('warns when the copy failed', () => {
+    const check = checkKnowledgeItems({ error: 'KI_HOME must be absolute' });
+    expect(check?.status).toBe('warn');
+    expect(check?.title).toContain('KI_HOME must be absolute');
   });
 });

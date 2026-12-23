@@ -1,7 +1,8 @@
 /**
- * `tech-lead-stack doctor`: a read-only health check. It reads settings files
- * and editor configs, asks the dashboard whether the agent token may send usage
- * events (a check that stores nothing), and changes nothing. `--json` prints the same checks for an AI assistant to read.
+ * `tech-lead-stack doctor`: a health check. It reads settings files and editor
+ * configs, asks the dashboard whether the agent token may send usage events (a
+ * check that stores nothing), and changes nothing except one thing the server
+ * also does at start: it copies old Antigravity knowledge items into the store. `--json` prints the same checks for an AI assistant to read.
  */
 import '../mcp-server/config.js';
 
@@ -27,6 +28,7 @@ import {
   type Check,
   type MetricsState,
   type EditorFilesState,
+  type KnowledgeCopyState,
   checkAnyEditor,
   checkCopies,
   checkProjectLink,
@@ -36,6 +38,7 @@ import {
   checkFeatures,
   checkGuard,
   checkHooks,
+  checkKnowledgeItems,
   checkNode,
   checkPlatform,
   checkRtk,
@@ -44,6 +47,8 @@ import {
   hasFailure,
 } from './doctor-checks.js';
 import { readEditorConfig } from './editor-config.js';
+import { copyOldKnowledgeItems } from '../lib/ki/ki-copy.js';
+import { resolveKiHome } from '../lib/ki/ki-service.js';
 import { folderIsFile } from './settings-file.js';
 
 const run = promisify(execFile);
@@ -106,6 +111,7 @@ export async function collectChecks(version: string): Promise<Check[]> {
     checkCopies(await editorFilesState(version)),
     checkProjectLink(linkedToolboxAi(process.cwd())),
     checkUpgradeNote(await pendingUpgradeNote()),
+    checkKnowledgeItems(await knowledgeCopy()),
   ].filter((c): c is Check => c !== null);
 }
 
@@ -120,6 +126,16 @@ function linkedToolboxAi(dir: string): string | null {
       : null;
   } catch {
     return null;
+  }
+}
+
+/** Runs the same copy as server start; a failure is a check, not a crash. */
+async function knowledgeCopy(): Promise<KnowledgeCopyState> {
+  try {
+    const store = resolveKiHome();
+    return { store, ...(await copyOldKnowledgeItems({ store })) };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
   }
 }
 

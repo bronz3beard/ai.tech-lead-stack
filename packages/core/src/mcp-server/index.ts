@@ -65,6 +65,7 @@ import { repoRoot, settingsError } from './config.js';
 
 import { refreshInstalledSurfaces } from '../install/refresh.mjs';
 import { packageVersion } from '../install/version.mjs';
+import { copyOldKnowledgeItems } from '../lib/ki/ki-copy.js';
 import { KiService } from '../lib/ki/ki-service.js';
 import { AlignmentService } from '../lib/skills/alignment-service.js';
 import { FileSystemService } from '../lib/skills/fs-service.js';
@@ -830,6 +831,14 @@ async function runServer() {
     }).catch((error: unknown) =>
       console.error(
         '[tls] editor file refresh failed:',
+        error instanceof Error ? error.message : String(error)
+      )
+    );
+    // Knowledge items written before the store existed move into it. Async,
+    // never blocks a request; logs to stderr only.
+    void copyOldKnowledgeItems().catch((error: unknown) =>
+      console.error(
+        '[tls] knowledge item copy failed:',
         error instanceof Error ? error.message : String(error)
       )
     );

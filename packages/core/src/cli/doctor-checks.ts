@@ -587,6 +587,36 @@ const MARK: Record<CheckStatus, string> = {
 };
 
 /** Plain-text report for people. */
+/** What the copy of old knowledge items into the store did (doctor runs it). */
+export type KnowledgeCopyState =
+  | { store: string; copied: number; incomplete: number; differ: string[] }
+  | { error: string };
+
+export function checkKnowledgeItems(s: KnowledgeCopyState): Check | null {
+  const id = 'knowledge-items';
+  if ('error' in s)
+    return {
+      id,
+      status: 'warn',
+      title: `Knowledge items: old items not copied (${s.error})`,
+      fix: 'Set KI_HOME to an absolute folder you can write, or unset it to use ~/.knowledge-items.',
+    };
+  if (s.differ.length)
+    return {
+      id,
+      status: 'warn',
+      title: `Knowledge items: ${s.differ.length} differ between Antigravity's folder and the store, both kept: ${s.differ.join(', ')}`,
+      fix: `Compare each with its copy in ${s.store} and keep the one you want there; tls reads only ${s.store}.`,
+    };
+  if (s.copied)
+    return {
+      id,
+      status: 'ok',
+      title: `Knowledge items: copied ${s.copied} from Antigravity's folders into ${s.store} (${s.incomplete} without projectName or updatedAt)`,
+    };
+  return null;
+}
+
 export function formatReport(version: string, checks: Check[]): string {
   const lines = [`Tech-Lead Stack doctor (v${version})`, ''];
   for (const c of checks) {
