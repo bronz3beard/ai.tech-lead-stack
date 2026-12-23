@@ -6,7 +6,7 @@ import { Handlers } from '../../../mcp-server/handlers';
 import { Telemetry } from '../../../mcp-server/telemetry';
 import { AlignmentService } from '../../skills/alignment-service';
 import { FileSystemService } from '../../skills/fs-service';
-import { KiService } from '../ki-service';
+import { KiService } from 'knowledge-items';
 
 /** Every path under `dir`, relative to it (empty when it is missing). */
 const filesUnder = (dir: string): string[] =>
@@ -83,6 +83,23 @@ describe('the knowledge-item tools write only to KI_HOME (W1, W2, W3)', () => {
     expect(meta('auth-notes').approval.status).toBe('human-approved');
     expect(meta('feature-spec').projectName).toBe('demo-app');
     expect(filesUnder(path.join(fakeHome, '.gemini'))).toEqual([]);
+  });
+
+  it('a change to an approved item makes it a draft again', async () => {
+    const note = { slug: 'auth-notes', summary: 'How sign-in works' };
+    const artifacts = [{ name: 'notes.md', content: 'x' }];
+    await handlers.handleCreateKnowledgeItem({ ...note, artifacts });
+    await handlers.handleApproveKnowledgeItem({
+      slug: 'auth-notes',
+      status: 'human-approved',
+    });
+    await handlers.handleCreateKnowledgeItem({ ...note, artifacts });
+    expect(meta('auth-notes').approval.status).toBe('human-approved');
+    await handlers.handleCreateKnowledgeItem({
+      ...note,
+      artifacts: [{ name: 'notes.md', content: 'changed' }],
+    });
+    expect(meta('auth-notes').approval.status).toBe('draft');
   });
 
   it('create_knowledge_item names the project from the client root', async () => {

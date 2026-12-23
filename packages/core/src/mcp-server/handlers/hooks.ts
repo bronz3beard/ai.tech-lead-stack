@@ -1,6 +1,6 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
-import { KiHomeError, KiService } from '../../lib/ki/ki-service.js';
+import { KiHomeError, KiService } from 'knowledge-items';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
 import {
   approvalQuestion,

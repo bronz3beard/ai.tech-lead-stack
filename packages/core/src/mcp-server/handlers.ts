@@ -1,5 +1,5 @@
 import { CallToolResult } from '@modelcontextprotocol/sdk/types';
-import { KiService } from '../lib/ki/ki-service.js';
+import { KiService } from 'knowledge-items';
 import { AlignmentService } from '../lib/skills/alignment-service.js';
 import { FileSystemService } from '../lib/skills/fs-service.js';
 import { Telemetry } from './telemetry.js';

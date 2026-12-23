@@ -10,7 +10,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { HookHandlers } from '../handlers/hooks';
 import type { FileSystemService } from '../../lib/skills/fs-service';
-import type { KiService } from '../../lib/ki/ki-service';
+import type { KiService } from 'knowledge-items';
 import type { ElicitResult } from '@modelcontextprotocol/sdk/types.js';
 
 const REPO_ROOT = path.resolve(__dirname, '../../../../..');

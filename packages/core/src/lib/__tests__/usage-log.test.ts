@@ -3,7 +3,7 @@ import * as fsp from 'fs/promises';
 import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
-import type { KiService } from '../ki/ki-service';
+import type { KiService } from 'knowledge-items';
 import type { FileSystemService } from '../skills/fs-service';
 import { SkillHandlers } from '../../mcp-server/handlers/skills';
 import type { Telemetry } from '../../mcp-server/telemetry';

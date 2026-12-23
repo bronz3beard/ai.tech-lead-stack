@@ -6,7 +6,7 @@ import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
 import { readInstalledPacks } from '../../lib/install-record';
-import type { KiService } from '../../lib/ki/ki-service';
+import type { KiService } from 'knowledge-items';
 import type { FileSystemService } from '../../lib/skills/fs-service';
 import { renderLauncher } from '../../lib/skills/launcher-stub';
 import { PromptHandlers } from '../handlers/prompts';

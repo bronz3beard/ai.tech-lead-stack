@@ -26,7 +26,6 @@
     "./skills": "./src/lib/skills/index.ts",
     "./skills/*": "./src/lib/skills/*.ts",
     "./stack/*": "./src/lib/stack/*.ts",
-    "./ki/*": "./src/lib/ki/*.ts",
     "./aristotle/*": "./src/lib/aristotle/*.ts",
     "./db": "./src/lib/prisma.ts",
     "./crypto": "./src/lib/crypto.ts",

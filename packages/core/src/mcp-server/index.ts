@@ -66,7 +66,7 @@ import { repoRoot, settingsError } from './config.js';
 import { refreshInstalledSurfaces } from '../install/refresh.mjs';
 import { packageVersion } from '../install/version.mjs';
 import { copyOldKnowledgeItems } from '../lib/ki/ki-copy.js';
-import { KiService } from '../lib/ki/ki-service.js';
+import { KiService } from 'knowledge-items';
 import { AlignmentService } from '../lib/skills/alignment-service.js';
 import { FileSystemService } from '../lib/skills/fs-service.js';
 import { setUsageEditor } from '../lib/usage-log.js';

@@ -1,7 +1,7 @@
 import * as fs from 'fs/promises';
 import matter from 'gray-matter';
 import * as path from 'path';
-import { KiHomeError, KiService } from '../../lib/ki/ki-service.js';
+import { KiHomeError, KiService } from 'knowledge-items';
 import type { McpMethod } from '../../lib/ingest-event.js';
 import {
   readInstalledPacks,

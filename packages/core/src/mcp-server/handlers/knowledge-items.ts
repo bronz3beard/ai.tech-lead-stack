@@ -2,7 +2,7 @@ import { CallToolResult } from '@modelcontextprotocol/sdk/types';
 import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
-import { KiService } from '../../lib/ki/ki-service.js';
+import { KiService } from 'knowledge-items';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
 import { agentRepoRoot } from '../git-context.js';
 
@@ -53,7 +53,7 @@ export class KnowledgeHandlers {
     try {
       const projectName =
         typeof args.projectName === 'string' ? args.projectName : undefined;
-      const items = await this.kiService.listKnowledgeItems(projectName);
+      const items = await this.kiService.listKnowledgeItems({ projectName });
       return {
         content: [
           {

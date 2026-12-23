@@ -8,7 +8,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { HookHandlers } from '../../../mcp-server/handlers/hooks';
 import type { FileSystemService } from '../../skills/fs-service';
-import { KiService } from '../ki-service';
+import { KiService } from 'knowledge-items';
 
 const REPO_ROOT = path.resolve(__dirname, '../../../../../..');
 const graph = JSON.parse(

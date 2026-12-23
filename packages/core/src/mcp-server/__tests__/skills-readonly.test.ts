@@ -9,7 +9,7 @@ import { Handlers } from '../handlers';
 import { FileSystemService } from '../../lib/skills/fs-service';
 import { Telemetry } from '../telemetry';
 import { AlignmentService } from '../../lib/skills/alignment-service';
-import { KiService } from '../../lib/ki/ki-service';
+import { KiService } from 'knowledge-items';
 
 describe('MCP Server - skills-readonly', () => {
   const repoRoot = path.resolve(__dirname, '../../../../..');
