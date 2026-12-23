@@ -164,13 +164,43 @@ const outputOf = (argv, options) =>
     child.stdin.end();
   });
 
+const rpc = (message) => `${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`;
+const HELLO = {
+  protocolVersion: '2025-06-18',
+  capabilities: {},
+  clientInfo: { name: 'tls-eval', version: '1' },
+};
+
+/**
+ * The typed command without an agent: asks the built server for the prompt,
+ * as an editor does when the user picks `/tls:<skill>`. Resolves to stdout.
+ */
+const typedCommand = (env) =>
+  new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [BUNDLE], { env, timeout: 60_000 });
+    let out = '';
+    child.stdout.on('data', (chunk) => {
+      out += chunk;
+      // A second after the answer, so the server's usage line is on disk.
+      if (/"id":2[,}]/.test(chunk)) setTimeout(() => child.kill(), 1000);
+    });
+    child.on('error', reject);
+    child.on('close', () => resolve(out));
+    child.stdin.write(rpc({ id: 1, method: 'initialize', params: HELLO }));
+    child.stdin.write(rpc({ method: 'notifications/initialized' }));
+    const params = { name: SKILL };
+    child.stdin.write(rpc({ id: 2, method: 'prompts/get', params }));
+  });
+
 /**
  * Sends one case to one agent in a new empty project; returns the run for
  * `score`. Without `ownServer` the usage lines are the user's log's, from now on.
  */
 export async function runCase({ driver, test, model }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-eval-'));
-  const { ownServer, argv } = DRIVERS[driver];
+  const typed = test.expect === 'prompts/get';
+  const { argv } = DRIVERS[driver];
+  const ownServer = DRIVERS[driver].ownServer || typed;
   const log = ownServer
     ? path.join(dir, 'usage.jsonl')
     : path.join(os.homedir(), '.tech-lead-stack', 'usage.jsonl');
@@ -183,14 +213,21 @@ export async function runCase({ driver, test, model }) {
   fs.mkdirSync(path.join(dir, 'project'));
   const server = on ? `node ${BUNDLE}` : null;
   const started = new Date().toISOString();
-  const out = await outputOf(
-    argv({ prompt: test.prompt, mcpConfig: config, model, server }),
-    { cwd: path.join(dir, 'project'), env: { ...process.env, ...logEnv } }
-  );
+  const at = {
+    cwd: path.join(dir, 'project'),
+    env: { ...process.env, ...logEnv },
+  };
+  const out = typed
+    ? await typedCommand(at.env)
+    : await outputOf(
+        argv({ prompt: test.prompt, mcpConfig: config, model, server }),
+        at
+      );
   const events = jsonLines(out);
   const lines = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';
   const usage = jsonLines(lines).filter((u) => u.time >= started);
   const said = events.map((e) => e.result ?? e.item?.text ?? e.text);
   const answer = said.findLast((t) => typeof t === 'string') ?? out;
-  return { driver, case: test.id, test, events, usage, answer };
+  const via = typed ? 'an MCP client' : driver;
+  return { driver, case: test.id, test, events, usage, answer, via };
 }

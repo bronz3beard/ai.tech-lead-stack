@@ -104,3 +104,13 @@ test('runCase starts the agent in an empty project and returns a run the scorer 
   assert.ok(tls.env.TLS_USAGE_LOG_FILE.endsWith('usage.jsonl'));
   assert.deepEqual(fs.readdirSync(said('cwd')), []);
 });
+
+test('the typed command is asked of the built server itself, and no agent is started', async (t) => {
+  const said = pretendClaude(t, []); // so a mistake here can never reach a real agent
+  const typed = CASES.find((c) => c.id === 'typed-command');
+  const run = await runCase({ driver: 'claude', test: typed });
+  assert.throws(() => said('argv'), /ENOENT/, 'an agent was started');
+  const answer = run.events.find((e) => e.id === 2);
+  assert.ok(answer?.result?.messages?.length > 0, JSON.stringify(answer));
+  assert.equal(run.via, 'an MCP client');
+});
