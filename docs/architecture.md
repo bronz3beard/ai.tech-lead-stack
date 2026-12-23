@@ -56,8 +56,9 @@ To maintain **User Sovereignty** and ensure **Context Hygiene**, the Tech-Lead
 Stack does not simply read static files. Access to all skills is brokered
 through the **MCP Server**, which looks a skill up in this order:
 
-1.  **Toolbox first**: `.ai/skills/`, `.ai/pm-skills/` and `.ai/hr-skills/` in
-    the `tech-lead-stack` checkout.
+1.  **Toolbox first**: the toolbox's own skills. In a clone these are the
+    sources in `.ai/skills/`, `.ai/pm-skills/` and `.ai/hr-skills/`. In the npm
+    package they are one file, `.ai/skills.pack`, and no skill `.md` ships.
 2.  **Project fallback**: the same folders in the client project, the nearest
     folder above the server's working directory whose `package.json` name does
     not contain `tech-lead-stack`.
@@ -66,6 +67,25 @@ A project can add skills of its own, which `get_skill` finds by name (while
 `.ai/agent-surfaces.json` exists, `list_skills` does not list them), but it
 cannot replace a toolbox skill of the same name. The policies (`.ai/policies`)
 and the skill graph (`.ai/skills.graph.json`) do prefer the project's copy.
+
+### Where the Toolbox's Skills Are Read From
+
+The server holds the toolbox's skills as one list in memory,
+`{ name, folder, sha256, text }` per skill, and serves every `get_skills` call
+from it (`packages/core/src/lib/skills/skill-pack.ts`).
+
+- **npm:** the list is decoded once from `.ai/skills.pack`. Line 1 of that file
+  is a plain notice, line 2 is `sha256:<hex>` of the decoded content, and the
+  rest is base64 of gzip of the list. A pack that does not match its hash stops
+  the server at start with one line on stderr.
+- **A clone:** the same list is built from the source files on first use and
+  never written to disk. Each file is re-read when its modified time changes, so
+  an edit is served without a restart.
+
+The server finds its root as the nearest folder that holds `.agents/workflows`
+and either `.ai/skills` or `.ai/skills.pack`. The pack is not secrecy (the
+skills are open source): it leaves the server as the only readable copy, so a
+skill is loaded and counted, never read from a file.
 
 ### Why Go Through the MCP?
 
