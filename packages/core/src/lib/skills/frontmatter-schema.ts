@@ -35,6 +35,17 @@ export const ownershipApproveEnum = z.enum(['human', 'ai', 'none']);
 export const ownershipEscalateEnum = z.enum(['human', 'ai', 'none']);
 export const targetsEnum = z.enum(['local', 'subscription', 'api']);
 export const minModelClassEnum = z.enum(['small', 'mid', 'large']);
+/** Who a skill is for; "everyone" is written as the five roles before `hr`. */
+export const audienceEnum = z.enum([
+  'developer',
+  'pm',
+  'designer',
+  'qa',
+  'admin',
+  'hr',
+]);
+/** The install group. Without it a skill's pack comes from its folder. */
+export const packEnum = z.enum(['developer', 'design', 'pm', 'hr']);
 
 /**
  * The skill frontmatter contract, the one schema CI (`generate:registry
@@ -55,6 +66,8 @@ const baseSchema = z.strictObject({
     }),
   surface: z.enum(['public', 'internal']),
   category: z.string().optional(),
+  audience: z.array(audienceEnum).min(1).optional(),
+  pack: packEnum.optional(),
   how: z.string().optional(),
   useCase: z.string().optional(),
   phase: phaseEnum.optional(),

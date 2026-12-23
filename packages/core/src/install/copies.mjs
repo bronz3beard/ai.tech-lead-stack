@@ -20,13 +20,48 @@ export const MANIFEST_FILE = path.join(
   'installed.json'
 );
 
+/**
+ * The note the refresh leaves beside the record when it moves an install to
+ * the Developer pack. lib/install-record.ts reads it and shows it once.
+ */
+export const upgradeNoteFile = (recordFile = MANIFEST_FILE) =>
+  path.join(path.dirname(recordFile), 'upgrade-note.json');
+
+/** The install groups, as skill frontmatter names them (`pack:`). */
+export const PACKS = ['developer', 'design', 'pm', 'hr'];
+
+/**
+ * The packs a record installed, in PACKS order. Developer is always one of
+ * them; a record from before packs existed, and any name this version does
+ * not know, count for nothing more.
+ */
+export const packsOf = (record) =>
+  PACKS.filter((p) => p === 'developer' || namedPacks(record).includes(p));
+
+function namedPacks(record) {
+  return Array.isArray(record?.packs) ? record.packs : [];
+}
+
+/**
+ * The `packs` to save in a record: Developer, the names it already has, and
+ * `added`. A name this version does not know is kept as it is (a later
+ * version may have written it); only rendering filters, through `packsOf`.
+ */
+export const packsToSave = (record, added = []) => [
+  ...new Set(['developer', ...namedPacks(record), ...added]),
+];
+
 export const hashOf = (content) =>
   crypto.createHash('sha256').update(content).digest('hex');
 
 /**
  * The record with every key present. `source` and `surfaces` stay null for a
  * record written before they existed (init <= 2.1.0): the refresh tells that
- * legacy shape apart from "nothing selected" (an empty array).
+ * legacy shape apart from "nothing selected" (an empty array). `packs` is null
+ * for a record written before packs existed; read it through `packsOf`. It
+ * is kept as found: a value that is not a list means a damaged record, which
+ * the refresh leaves alone. `pendingNote` is the upgrade note the refresh
+ * still has to write to its file (refresh.mjs).
  */
 export function parseManifest(text) {
   try {
@@ -37,6 +72,8 @@ export function parseManifest(text) {
       source: parsed.source ?? null,
       surfaces: Array.isArray(parsed.surfaces) ? parsed.surfaces : null,
       lastRefresh: parsed.lastRefresh ?? null,
+      packs: parsed.packs ?? null,
+      pendingNote: parsed.pendingNote ?? null,
     };
   } catch {
     return {
@@ -45,6 +82,8 @@ export function parseManifest(text) {
       source: null,
       surfaces: null,
       lastRefresh: null,
+      packs: null,
+      pendingNote: null,
     };
   }
 }
@@ -97,12 +136,75 @@ export async function saveManifest(manifest, file = MANIFEST_FILE) {
 }
 
 /**
+ * The folders of a project file that must be real folders: from the
+ * project's `.agents` or `.ai` down to the file's own folder. When one of
+ * them is a link, the path reaches someone else's file (a clone's launcher,
+ * say), which is never ours to change or remove. A file outside a project
+ * (under ~/.claude, ~/.cursor, ~/.continue) has none: a link above it is the
+ * user's own layout.
+ */
+function projectFoldersOf(file) {
+  const parts = file.split(path.sep);
+  const top = Math.max(parts.lastIndexOf('.agents'), parts.lastIndexOf('.ai'));
+  if (top < 0) return [];
+  const folders = [];
+  for (let end = top + 1; end < parts.length; end += 1)
+    folders.push(parts.slice(0, end).join(path.sep));
+  return folders;
+}
+
+const isLink = (stat) => Boolean(stat?.isSymbolicLink());
+
+/** True when `file` is reached through a linked project folder. */
+export const throughLinkSync = (file) =>
+  projectFoldersOf(file).some((dir) =>
+    isLink(fs.lstatSync(dir, { throwIfNoEntry: false }))
+  );
+
+/** The async twin, for the refresh. */
+export async function throughLink(file) {
+  for (const dir of projectFoldersOf(file))
+    if (isLink(await fs.promises.lstat(dir).catch(() => null))) return true;
+  return false;
+}
+
+const within = (file, root) => {
+  const rel = path.relative(root, file);
+  return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
+};
+
+/**
+ * True when `file` is, by its real path, a file of the toolbox at `root`.
+ * `init` run inside a clone once recorded the clone's own launchers as
+ * copies; they are the source, never ours to remove.
+ */
+export function inToolboxSync(file, root) {
+  try {
+    return within(fs.realpathSync(file), fs.realpathSync(root));
+  } catch {
+    return false;
+  }
+}
+
+/** The async twin, for the refresh. */
+export async function inToolbox(file, root) {
+  try {
+    const real = fs.promises.realpath;
+    return within(await real(file), await real(root));
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Who a destination file belongs to:
  *   'free'   — nothing there yet;
  *   'ours'   — written by init and unchanged since;
- *   'theirs' — a symlink, or a file init did not write or someone edited.
+ *   'theirs' — a symlink, a file init did not write or someone edited, or
+ *              anything reached through a linked project folder.
  */
 export function ownership(file, manifest) {
+  if (throughLinkSync(file)) return 'theirs';
   let stat;
   try {
     stat = fs.lstatSync(file);
@@ -174,12 +276,16 @@ function pruneEmptyParents(file) {
 /**
  * Removes every recorded file that is still exactly as init wrote it.
  * Previews when `apply` is false. Returns what was (or would be) removed and
- * what was kept because it changed.
+ * what was kept: a file that changed, or a file of the toolbox at `root`.
  */
-export function removeOwned({ manifest, apply }) {
+export function removeOwned({ manifest, apply, root }) {
   const removed = [];
   const kept = [];
   for (const file of Object.keys(manifest.files)) {
+    if (root && inToolboxSync(file, root)) {
+      kept.push(file);
+      continue;
+    }
     const owner = ownership(file, manifest);
     if (owner === 'free') continue;
     if (owner === 'theirs') {

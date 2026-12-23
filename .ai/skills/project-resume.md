@@ -14,7 +14,8 @@ description: >
 cost: ~2050 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Continuity
+category: Picking up work again
+audience: [developer]
 how:
   'Reads the continuity record against git with the continuity CLI, reconciles
   ClickUp and lane files, re-runs stale evidence, then proposes the next

@@ -9,7 +9,8 @@ description: >
 cost: ~1250 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Discover & Define
+category: Everyday engineering
+audience: [developer, admin]
 phase: maintain
 kind: skill
 domain: eng

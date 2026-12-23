@@ -119,13 +119,15 @@ into the clone. Nothing reads them any more, and they can be deleted:
 | `./install.sh --link . --ide <mode>`      | Target one editor explicitly                      |
 | `./install.sh --link . --ide-only`        | Editor setup only, write nothing into the project |
 | `./install.sh --link . --mcp-name <name>` | Register under another name, with command files   |
-| `./install.sh --link . --domains eng`     | With `--mcp-name`: limit commands to some domains |
+| `./install.sh --link . --pm`              | Also install a pack: `--design`, `--pm`, `--hr`   |
 | `./install.sh --link /path/to/project`    | Link a project other than the current directory   |
 | `./install.sh --help`                     | Show all flags                                    |
 
 `--ide` accepts `auto`, `cursor`, `continue`, `claude-code`, `cline`, `gemini`,
-or `none`. `--domains` accepts any comma-separated mix of `eng`, `pm`, `hr`
-(default: all three).
+or `none`. The Developer pack is always installed; `--design`, `--pm` and `--hr`
+add the optional [packs](packs.md), and a pack you installed earlier stays.
+`tech-lead-stack init` takes the same three flags, and its summary lists the
+packs you have and the command for each one you do not.
 
 **Uninstalling**
 
@@ -219,11 +221,28 @@ installer after an update:
   replaces it and keeps your copy in `~/.tech-lead-stack/backup/<date>-…/`.
 - Installs made by `init` 1.1.0–2.1.0 are taken over automatically on the first
   session start; doctor says if one cannot be, and `init` fixes it.
+- An install made before [packs](packs.md) existed becomes the Developer pack at
+  that first start: product manager, recruiting and design files you did not
+  edit are removed, and a file you edited is kept and listed by doctor. Run
+  `init --design`, `--pm` or `--hr` to have a pack again. With
+  `TLS_AUTO_REFRESH=0` nothing is removed and doctor says the change is pending.
+- You are told about that change once: the first time an assistant loads or
+  lists skills afterwards, its answer ends with a note that says what was
+  removed, what was kept, the command for each pack, and to run
+  `tech-lead-stack init` once to add the read guard (a hook that stops an
+  assistant from reading skill files on disk). `doctor` shows the same until
+  then. The note is `~/.tech-lead-stack/upgrade-note.json`.
 - A clone install refreshes from the checkout, so keep that folder.
+- An older clone install left links in `~/.cursor/skills` that point at skill
+  files in the checkout. The next session start replaces them with the current
+  Cursor files. A project whose `.ai` folder is still a link to the checkout is
+  reported by `doctor`; run `install.sh --link .` in that project again.
 - `TLS_AUTO_REFRESH=0` in the server's environment turns the refresh off.
 - Project workflow copies (`<project>/.agents/`) are not refreshed
   automatically, to avoid unexpected changes in your repositories; re-run `init`
-  in that project.
+  in that project. One thing is automatic: a copy tls wrote and you did not
+  change is removed when its skill no longer ships or belongs to a pack you do
+  not have. A file of yours in that folder is never replaced or removed.
 
 ## Safety
 

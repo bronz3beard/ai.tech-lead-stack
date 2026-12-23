@@ -25,11 +25,16 @@ for tool execution.
 The **MCP Server** serves as the **Intelligence Layer** for your IDE.
 
 - **Skill Discovery**: Skills are not separate MCP tools. `list_skills` lists
-  the entries of `.ai/agent-surfaces.json` (or a scan of the skill and workflow
-  folders when that index is missing), leaving out `pm-` entries and skill
-  traces. `get_skills`, the one tool that loads a skill by name, returns its
-  content, plus a dependency graph footer when the skill is in the graph and the
-  text of the policies it declares.
+  the entries of `.ai/agent-surfaces.json` that belong to the [packs](packs.md)
+  installed on this computer, leaving out skill traces. Each line gives the
+  skill's name, modes, cost, category, pack and audience (and its one-line
+  summary once the skill has one); no folder path is printed. The last line
+  names the command for each pack that is not installed:
+  ``More in packs: `init --design` / `--pm` / `--hr` ``. (When the index is
+  missing, it lists a scan of the skill and workflow folders, without `pm-`
+  entries.) `get_skills`, the one tool that loads a skill by name, returns any
+  skill's content, whichever packs are installed, plus a dependency graph footer
+  when the skill is in the graph and the text of the policies it declares.
 - **Slash commands**: The same editor-eligible entries are MCP prompts. An
   editor that lists prompts shows them as slash commands (`/tls:<skill>` in
   Claude Code). A prompt returns the skill alone (the launcher only says to load

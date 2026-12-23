@@ -9,7 +9,8 @@ description: >
 cost: ~1100 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Review & Verify
+category: Everyday engineering
+audience: [developer, admin]
 how:
   'Scans skills, scripts, and inputs for malicious patterns (`curl \| bash`,
   `eval()`).'

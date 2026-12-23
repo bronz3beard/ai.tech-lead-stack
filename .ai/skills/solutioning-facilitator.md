@@ -14,7 +14,8 @@ description: >
 cost: ~4200 tokens
 modes: [read-only, mcp]
 surface: public
-category: Discover & Define
+category: Planning
+audience: [pm, designer, qa, developer]
 phase: specify
 kind: skill
 domain: eng

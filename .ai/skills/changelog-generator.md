@@ -9,7 +9,8 @@ description: >
 cost: ~1200 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Ship & Communicate
+category: Everyday engineering
+audience: [pm, developer]
 how:
   'Ingests `git log`, groups by semantic commit type, filters noise, and formats
   to Markdown.'

@@ -9,7 +9,8 @@ description: >
 cost: ~1100 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Build & Fix
+category: Everyday engineering
+audience: [developer, qa]
 how:
   'Maps feedback to code impact, generates a localized remediation plan, and
   verifies the fix against regressions.'

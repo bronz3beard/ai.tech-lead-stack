@@ -15,7 +15,8 @@ description: >
 cost: ~2000 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Review & Verify
+category: Everyday engineering
+audience: [developer]
 how:
   'Runs the eval-harness script (no model, no network), follows the mode it
   prints, and in full mode rewords at most five gaps in fresh, tool-free passes

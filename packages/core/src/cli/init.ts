@@ -10,7 +10,13 @@ import path from 'node:path';
 import readline from 'node:readline/promises';
 import { Writable } from 'node:stream';
 
-import { readManifest, writeManifest } from '../install/copies.mjs';
+import {
+  PACKS,
+  packsOf,
+  packsToSave,
+  readManifest,
+  writeManifest,
+} from '../install/copies.mjs';
 import {
   hookEditorFacts,
   hooksOnlyNames,
@@ -50,7 +56,20 @@ interface InitOptions {
   rtk: boolean;
   project: boolean;
   usageLog: boolean;
+  /** Packs named by --design, --pm and --hr. Developer needs no flag. */
+  packs: string[];
 }
+
+const PACK_LABELS: Record<string, string> = {
+  developer: 'Developer',
+  design: 'Design and UI',
+  pm: 'Product managers',
+  hr: 'Recruiting',
+};
+
+/** What is installed already, plus what this run's flags add. */
+const packsWith = (record: { packs?: unknown }, added: string[]): string[] =>
+  packsOf({ packs: [...packsOf(record), ...added] });
 
 function parseArgs(args: string[]): InitOptions {
   const value = (flag: string) => {
@@ -67,6 +86,7 @@ function parseArgs(args: string[]): InitOptions {
     rtk: !args.includes('--no-rtk'),
     project: !args.includes('--no-project'),
     usageLog: args.includes('--usage-log'),
+    packs: PACKS.filter((p) => p !== 'developer' && args.includes(`--${p}`)),
   };
 }
 
@@ -247,6 +267,12 @@ export async function runInit({
     );
     return 2;
   }
+  if (args.includes('--domains')) {
+    // install.sh still reads it for one release; init never took it, and
+    // ignoring it would install other packs than the ones asked for.
+    console.error('--domains was replaced by --design, --pm and --hr.');
+    return 2;
+  }
   const options = parseArgs(args);
   if (process.platform === 'win32') {
     console.error(
@@ -295,17 +321,36 @@ export async function runInit({
   });
   const settingsState = settingsFileState();
   const needsSettingsFile = settingsState === 'missing';
-  const toApply = changes.filter((c) => c.action !== 'keep');
   const hooks = planHooks(hookEditorFacts(), options.editors);
-  const hooksToApply = hooks.filter((h) => h.adapter && !h.current);
   const manifest = readManifest();
-  const { steps, notes } = planSurfaces({
-    changes,
-    root: repoRoot,
-    projectDir: options.project ? projectDirOf(process.cwd()) : null,
-    manifest,
-    rtk: options.rtk,
-  });
+  // A pack flag on a machine that is set up adds the pack and asks nothing.
+  const adding = options.packs.length > 0 && manifest.version !== null;
+  // Because it asks nothing, it also sets up nothing else unless --yes says
+  // so: a newly found editor, RTK and its hook, and the read guard wait for a
+  // normal init.
+  const packOnly = adding && !options.yes;
+  const pending = changes.filter((c) => c.action !== 'keep');
+  const toApply = packOnly ? [] : pending;
+  const pendingHooks = hooks.filter((h) => h.adapter && !h.current);
+  const hooksToApply = packOnly ? [] : pendingHooks;
+  const packs = packsWith(manifest, options.packs);
+  const packsChanged = packs.length !== packsOf(manifest).length;
+  const planFor = (only: boolean) =>
+    planSurfaces({
+      changes: only ? changes.filter((c) => c.action === 'keep') : changes,
+      root: repoRoot,
+      projectDir: options.project ? projectDirOf(process.cwd()) : null,
+      manifest,
+      rtk: options.rtk && !only,
+      packs,
+    });
+  const { steps, notes } = planFor(packOnly);
+  const waiting = packOnly
+    ? pending.length +
+      pendingHooks.length +
+      planFor(false).steps.length -
+      steps.length
+    : 0;
 
   console.log(`Tech-Lead Stack setup (v${version})\n`);
   if (changes.length + hooks.length === 0) {
@@ -313,9 +358,12 @@ export async function runInit({
       'No supported editor found. Install one (Claude Code, Cursor, Continue, Gemini, Cline or Claude Desktop), then run this again.'
     );
   }
-  for (const change of changes) console.log(`  • ${describeChange(change)}`);
-  for (const hook of hooks) console.log(`  • ${describeHooks(hook)}`);
+  for (const change of packOnly ? [] : changes)
+    console.log(`  • ${describeChange(change)}`);
+  for (const hook of packOnly ? [] : hooks)
+    console.log(`  • ${describeHooks(hook)}`);
   for (const step of steps) console.log(`  • ${step.describe}`);
+  console.log(`  • Packs: ${packs.map((p) => PACK_LABELS[p]).join(', ')}`);
   if (needsSettingsFile)
     console.log(
       `  • Create your settings file: ${SETTINGS_FILE} (private to you)`
@@ -329,14 +377,18 @@ export async function runInit({
       '  • Turn on the local usage log: one line per skill you use, kept only on this computer'
     );
   for (const note of notes) console.log(`  · ${note}`);
+  if (waiting > 0)
+    console.log(
+      '  · This run only adds the pack. Other setup changes (a new editor, RTK, the read guard) wait for a normal `init`.'
+    );
 
   if (options.dryRun) {
     console.log('\nDry run: nothing was changed.');
     return 0;
   }
 
-  const interactive = process.stdin.isTTY && !options.yes;
-  if (!options.yes && !process.stdin.isTTY) {
+  const interactive = process.stdin.isTTY && !options.yes && !adding;
+  if (!options.yes && !adding && !process.stdin.isTTY) {
     console.error(
       '\nThis needs answers from you. Run it in a terminal, or add --yes to accept the recommended choices.'
     );
@@ -378,13 +430,25 @@ export async function runInit({
     }
     // The same lock as the refresh the MCP server runs at start, so this run
     // and a session starting meanwhile never write the same files at once.
+    // A first init always leaves its record, so a later `init --pm` knows
+    // this machine is set up.
+    const recordOnly = steps.length === 0 && !packsChanged;
     const lock =
-      steps.length > 0
+      !recordOnly || manifest.version === null
         ? await waitForLock({
             onWait: () =>
               console.log(
                 '  … waiting for another tech-lead-stack process to finish updating editor files'
               ),
+          }).catch((err: unknown) => {
+            // Only the record was to be written: say so and go on (the
+            // settings file line below names the folder that is not writable).
+            if (!recordOnly) throw err;
+            failed += 1;
+            console.log(
+              `  ✗ Install record: could not be written (${why(err)})`
+            );
+            return null;
           })
         : null;
     try {
@@ -399,7 +463,16 @@ export async function runInit({
         }
       }
       if (lock && (await lock.verify()))
-        writeManifest({ ...manifest, version });
+        writeManifest({
+          ...manifest,
+          version,
+          // "Nothing selected" for a record with no files; a record from
+          // init <= 2.1.0 keeps null, which the refresh takes over.
+          surfaces:
+            manifest.surfaces ??
+            (Object.keys(manifest.files).length === 0 ? [] : null),
+          packs: packsToSave(manifest, options.packs),
+        });
       else if (lock) {
         failed += 1;
         console.log('  ✗ Install record: lost the lock; run init again');
@@ -427,6 +500,14 @@ export async function runInit({
     const { collectChecks } = await import('./doctor.js');
     const { formatReport } = await import('./doctor-checks.js');
     console.log(formatReport(version, await collectChecks(version)));
+    const installed = packsWith(readManifest(), []);
+    const label = (p: string) => PACK_LABELS[p];
+    console.log(`\nPacks installed: ${installed.map(label).join(', ')}.`);
+    const missing = PACKS.filter((p: string) => !installed.includes(p));
+    if (missing.length > 0)
+      console.log(
+        `Add a pack: ${missing.map((p: string) => `${label(p)} with \`init --${p}\``).join(', ')}.`
+      );
     return failed > 0 ? 1 : 0;
   } finally {
     prompt?.close();

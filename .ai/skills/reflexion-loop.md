@@ -15,7 +15,8 @@ description: >
 cost: ~2150 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Plan & Harden
+category: Planning
+audience: [developer]
 phase: plan
 kind: skill
 domain: eng

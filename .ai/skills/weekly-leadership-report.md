@@ -9,7 +9,8 @@ description: >
 cost: ~2750 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Ship & Communicate
+category: Reports and product
+audience: [pm, developer]
 phase: deploy
 kind: report
 domain: eng

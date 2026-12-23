@@ -14,7 +14,8 @@ description: >
 cost: ~3700 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Review & Verify
+category: Reports and product
+audience: [developer, pm, designer, qa, admin]
 how:
   'Runs the ai-impact-baseline collector, pauses when the cutoff is unknown,
   then renders the before/after deltas as tables and charts with show-it.'

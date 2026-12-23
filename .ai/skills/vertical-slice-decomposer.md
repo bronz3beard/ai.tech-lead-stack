@@ -17,7 +17,8 @@ description: >
 cost: ~6350 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Plan & Harden
+category: Planning
+audience: [pm, developer]
 how:
   'Phase 0 stack + domain-boundary + design-input discovery, then a
   deployability-test + BDD + design-state slicing engine, a persistent Slice

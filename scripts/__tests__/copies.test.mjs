@@ -3,12 +3,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { tsImport } from 'tsx/esm/api';
 
 import {
   copyOwned,
   hashOf,
   loadManifest,
   ownership,
+  packsOf,
   readManifest,
   removeOwned,
   saveManifest,
@@ -80,7 +82,10 @@ describe('writeOwned', () => {
   test('adopts an identical file and sets its mode', () => {
     const to = path.join(dir, 'run');
     fs.writeFileSync(to, 'same', { mode: 0o644 });
-    assert.equal(writeOwned({ to, content: 'same', manifest, mode: 0o755 }), 'same');
+    assert.equal(
+      writeOwned({ to, content: 'same', manifest, mode: 0o755 }),
+      'same'
+    );
     assert.equal(fs.statSync(to).mode & 0o777, 0o755);
   });
 
@@ -109,6 +114,70 @@ describe('removeOwned', () => {
   });
 });
 
+describe('a project folder that is a link (to a clone)', () => {
+  for (const linked of ['.agents', path.join('.agents', 'workflows'), '.ai']) {
+    test(`uninstall removes nothing through a linked ${linked}`, () => {
+      const clone = path.join(dir, 'clone');
+      const project = path.join(dir, 'project');
+      const rel =
+        linked === '.ai'
+          ? path.join('.ai', 'rtk-run')
+          : path.join('.agents', 'workflows', 'ask.md');
+      fs.mkdirSync(path.dirname(path.join(clone, rel)), { recursive: true });
+      fs.writeFileSync(path.join(clone, rel), 'v1');
+      fs.mkdirSync(path.dirname(path.join(project, linked)), {
+        recursive: true,
+      });
+      fs.symlinkSync(path.join(clone, linked), path.join(project, linked));
+      const copy = path.join(project, rel);
+      manifest.files[copy] = hashOf('v1');
+
+      const result = removeOwned({ manifest, apply: true });
+      assert.ok(
+        fs.existsSync(path.join(clone, rel)),
+        'uninstall removed the clone’s file through a linked folder'
+      );
+      assert.equal(ownership(copy, manifest), 'theirs');
+      assert.deepEqual(result, { removed: [], kept: [copy] });
+    });
+  }
+
+  test('a linked folder above a home file changes nothing', () => {
+    // ~/.claude as a link into a dotfiles folder is the user's own layout.
+    fs.mkdirSync(path.join(dir, 'dotfiles'));
+    fs.symlinkSync(path.join(dir, 'dotfiles'), path.join(dir, '.claude'));
+    const file = path.join(dir, '.claude', 'commands', 'tls', 'ask.md');
+    copyOwned({ from: source(), to: file, manifest });
+    assert.equal(ownership(file, manifest), 'ours');
+  });
+});
+
+describe('files of the toolbox itself in the record', () => {
+  // `init` run inside the clone once recorded the clone's own launchers as
+  // copies. They are the source: uninstall must never remove them.
+  test('uninstall keeps them, by any path, and still removes real copies', () => {
+    const clone = path.join(dir, 'clone');
+    const launcher = path.join(clone, '.agents', 'workflows', 'ask.md');
+    fs.mkdirSync(path.dirname(launcher), { recursive: true });
+    fs.writeFileSync(launcher, 'v1');
+    fs.symlinkSync(clone, path.join(dir, 'alias'));
+    const viaAlias = path.join(dir, 'alias', '.agents', 'workflows', 'ask.md');
+    manifest.files[launcher] = hashOf('v1');
+    manifest.files[viaAlias] = hashOf('v1');
+    copyOwned({ from: source(), to: dest(), manifest });
+
+    const result = removeOwned({ manifest, apply: true, root: clone });
+    assert.ok(
+      fs.existsSync(launcher),
+      'uninstall removed the toolbox’s own launcher'
+    );
+    assert.deepEqual(result, {
+      removed: [dest()],
+      kept: [launcher, viaAlias],
+    });
+  });
+});
+
 describe('the install record', () => {
   const recordFile = () => path.join(dir, 'state', 'installed.json');
 
@@ -124,7 +193,38 @@ describe('the install record', () => {
       source: null,
       surfaces: null,
       lastRefresh: null,
+      packs: null,
+      pendingNote: null,
     });
+  });
+
+  test('keeps the installed packs across a load and a save', async () => {
+    const packs = ['developer', 'pm'];
+    await saveManifest({ version: '3.0.0', files: {}, packs }, recordFile());
+    await saveManifest(await loadManifest(recordFile()), recordFile());
+    assert.deepEqual(
+      JSON.parse(fs.readFileSync(recordFile(), 'utf8')).packs,
+      packs,
+      'installed.json lost "packs" after save'
+    );
+  });
+
+  test('the TS reader sees the packs the install code saved', async () => {
+    const { readInstalledPacks } = await tsImport(
+      '../../packages/core/src/lib/install-record.ts',
+      import.meta.url
+    );
+    assert.deepEqual(await readInstalledPacks(recordFile()), ['developer']);
+    await saveManifest({ files: {}, packs: ['hr', 'nope'] }, recordFile());
+    assert.deepEqual(await readInstalledPacks(recordFile()), [
+      'developer',
+      'hr',
+    ]);
+    assert.deepEqual(packsOf({ packs: ['hr', 'nope'] }), ['developer', 'hr']);
+    // Not a list: no pack is read from it, and nothing is lost on reading.
+    assert.deepEqual(packsOf({ packs: 'pm' }), ['developer']);
+    fs.writeFileSync(recordFile(), JSON.stringify({ packs: 'pm' }));
+    assert.equal(readManifest(recordFile()).packs, 'pm');
   });
 
   test('reads a missing or corrupt record as empty', () => {
@@ -141,6 +241,8 @@ describe('the install record', () => {
       source: { kind: 'npm' },
       surfaces: [],
       lastRefresh: null,
+      packs: ['developer'],
+      pendingNote: null,
     };
     writeManifest(record, recordFile());
     assert.deepEqual(readManifest(recordFile()), record);

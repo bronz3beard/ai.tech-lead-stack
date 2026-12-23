@@ -2,6 +2,8 @@ import {
   type EditorFilesState,
   checkAnyEditor,
   checkCopies,
+  checkProjectLink,
+  checkUpgradeNote,
   checkMetrics,
   checkEditor,
   checkFeatures,
@@ -315,11 +317,44 @@ describe('formatReport and hasFailure', () => {
   });
 });
 
+describe('checkProjectLink (a project .ai folder linked to the toolbox)', () => {
+  it('says nothing when .ai is the project’s own folder', () => {
+    expect(checkProjectLink(null)).toBeNull();
+  });
+
+  it('warns that skill files can be read through the link, with the fix', () => {
+    const check = checkProjectLink('/clones/tls/.ai');
+    expect(check?.status).toBe('warn');
+    expect(check?.title).toContain('/clones/tls/.ai');
+    expect(check?.fix).toMatch(/install\.sh --link/);
+  });
+});
+
+describe('checkUpgradeNote (the move to the Developer pack, until it is shown)', () => {
+  it('says nothing without a note, or once the note was shown', () => {
+    expect(checkUpgradeNote(null)).toBeNull();
+  });
+
+  it('says what was removed and kept, and how to add a pack', () => {
+    const check = checkUpgradeNote({
+      removed: ['/h/a.md', '/h/b.md'],
+      kept: ['/h/c.md'],
+    });
+    expect(check?.status).toBe('info');
+    expect(check?.title).toMatch(/Developer pack.*2 files removed.*1 kept/);
+    expect(check?.fix).toMatch(/--design.*--pm.*--hr/);
+    expect(checkUpgradeNote({ removed: [], kept: [] })?.title).toBe(
+      'This install is now the Developer pack'
+    );
+  });
+});
+
 describe('checkCopies (editor files and their automatic refresh)', () => {
   const kept: EditorFilesState = {
     installed: '2.2.0',
     running: '2.2.0',
     recorded: true,
+    packsRecorded: true,
     adoption: null,
     autoRefresh: true,
     lastRefresh: { at: '2026-10-09T10:00:00Z', error: null, kept: [] },
@@ -399,6 +434,20 @@ describe('checkCopies (editor files and their automatic refresh)', () => {
     });
     expect(stale?.status).toBe('warn');
     expect(stale?.fix).toMatch(/init/);
+  });
+
+  it('says the move to the Developer pack is pending while refresh is off', () => {
+    const check = checkCopies({
+      ...kept,
+      autoRefresh: false,
+      packsRecorded: false,
+    });
+    expect(check?.status).toBe('warn');
+    expect(check?.title).toMatch(/Developer pack is pending/);
+    expect(check?.fix).toMatch(/init.*--pm/);
+    expect(checkCopies({ ...kept, packsRecorded: false })?.title).toMatch(
+      /kept current automatically/
+    );
   });
 });
 

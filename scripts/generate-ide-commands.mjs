@@ -8,7 +8,10 @@
  *
  * Usage:
  *   node scripts/generate-ide-commands.mjs --out <dir> --server <name> \
- *        [--domains eng,pm,hr] [--source <repo root>] [--agent claude-code]
+ *        [--packs developer,pm] [--source <repo root>] [--agent claude-code]
+ *
+ * --packs: the packs to write commands for (default: developer). With --record
+ * they are added to the packs this computer already has.
  *
  * --server is the name the CLIENT knows the MCP server by (a gateway's name
  * when one fronts the stack). install.sh passes its --mcp-name; when calling
@@ -29,6 +32,8 @@ import { fileURLToPath } from 'node:url';
 
 import {
   loadManifest,
+  packsOf,
+  packsToSave,
   saveManifest,
 } from '../packages/core/src/install/copies.mjs';
 import { generateCommands } from '../packages/core/src/install/ide-commands.mjs';
@@ -60,7 +65,7 @@ if (!args.out) {
 }
 
 /** --record: write through the install engine and record this clone. */
-async function installRecorded({ sourceDir, outDir, server, domains }) {
+async function installRecorded({ sourceDir, outDir, server, packs: added }) {
   const standard = targetDir('claude-code-commands');
   if (path.resolve(outDir) !== standard) {
     throw new Error(`--record writes ${standard}; got --out ${outDir}`);
@@ -72,15 +77,21 @@ async function installRecorded({ sourceDir, outDir, server, domains }) {
       ),
   });
   try {
+    const record = await loadManifest();
+    const packs = packsOf({ packs: [...packsOf(record), ...added] });
     const result = await installSurfaces({
-      record: await loadManifest(),
-      surfaces: [{ id: 'claude-code-commands', server, domains }],
+      record,
+      surfaces: [{ id: 'claude-code-commands', server, packs }],
       root: sourceDir,
     });
     if (!(await lock.verify())) {
       throw new Error('lost the install lock; nothing recorded');
     }
-    await saveManifest({ ...result.record, version: await packageVersion() });
+    await saveManifest({
+      ...result.record,
+      version: await packageVersion(),
+      packs: packsToSave(record, added),
+    });
     if (result.error) throw new Error(result.error);
     if (result.backupDir) {
       console.error(
@@ -97,7 +108,7 @@ const options = {
   sourceDir: args.source || repoRoot,
   outDir: args.out,
   server: args.server || 'tech-lead-stack',
-  domains: (args.domains || 'eng,pm,hr')
+  packs: (args.packs || 'developer')
     .split(',')
     .map((d) => d.trim())
     .filter(Boolean),

@@ -13,7 +13,8 @@ description: >
 cost: ~8100 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Orchestrators
+category: Planning
+audience: [pm, developer]
 how:
   'Runs eight steps with a stop for the user after each result, loads the
   design, story and slicing skills only when they are listed, and runs the
@@ -121,8 +122,9 @@ missing.
   stops before it delivers its result, has a fallback in its step: tell the user
   what happened, then use the fallback. No optional pack (PM, HR, design) is
   ever required.
-- **The list never names a skill of an optional pack**, installed or not. Step 5
-  asks for the one pack skill it can use with `get_skills` and reads the answer.
+- **The list names a skill of an optional pack only where that pack is
+  installed.** Step 5 asks for the one pack skill it can use with `get_skills`
+  and reads the answer.
 - **Unlock the tools.** Before the first `./.ai/rtk-run run`, call
   `verify_mission_alignment` once, with `agent` and `projectName`. Until an
   agent has called it, the runner answers "Mission alignment not recorded yet"
@@ -404,8 +406,8 @@ and size, and report how long they took.
 One story for each approved feature, in the story template.
 
 - **Ask for `pm-story-augmenter` with `get_skills`** and its four fields. It is
-  a skill of the optional PM pack, so `list_skills` cannot show whether it is
-  there.
+  a skill of the optional PM pack, which `list_skills` shows only where that
+  pack is installed.
 - **It loads:** the PM pack is installed. Let it write each story.
 - **The answer is an error** (it starts
   `Error: Skill file "pm-story-augmenter" not found`): the PM pack is not

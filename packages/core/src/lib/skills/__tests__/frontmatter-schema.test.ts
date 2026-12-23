@@ -45,6 +45,25 @@ describe('frontmatterSchema', () => {
     }
   );
 
+  it('accepts audience and pack', () => {
+    const result = frontmatterSchema.safeParse({
+      ...valid,
+      audience: ['developer', 'pm'],
+      pack: 'design',
+    });
+    expect(result.error?.issues[0]?.message).toBeUndefined();
+  });
+
+  it.each([
+    ['audience', ['everyone']],
+    ['audience', []],
+    ['pack', 'eng'],
+  ] as const)('rejects an unknown %s value', (key, value) => {
+    const result = frontmatterSchema.safeParse({ ...valid, [key]: value });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path[0]).toBe(key);
+  });
+
   it("rejects modes without 'read-only'", () => {
     const result = frontmatterSchema.safeParse({ ...valid, modes: ['write'] });
     expect(result.success).toBe(false);

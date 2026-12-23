@@ -17,7 +17,8 @@ description: >
 cost: ~7100 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Plan & Harden
+category: Planning
+audience: [pm, developer]
 how:
   'Deep codebase audit followed by an atomic G-Stack blueprint and commit-ready
   task list.'

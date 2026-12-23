@@ -9,7 +9,8 @@ description: >
 cost: ~1350 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Review & Verify
+category: Everyday engineering
+audience: [developer, pm]
 how:
   'Metrics-driven analysis combined with G-Stack methodology to prioritize
   refactoring tasks.'

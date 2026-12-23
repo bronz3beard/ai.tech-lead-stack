@@ -10,6 +10,8 @@ description:
 cost: ~600 tokens
 modes: [read-only, mcp]
 surface: public
+category: Recruiting
+audience: [hr]
 phase: specify
 kind: skill
 domain: hiring

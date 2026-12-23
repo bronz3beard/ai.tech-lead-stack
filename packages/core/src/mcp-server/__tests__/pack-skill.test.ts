@@ -4,17 +4,18 @@
 import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
+import { readInstalledPacks, takeUpgradeNote } from '../../lib/install-record';
 import { KiService } from '../../lib/ki/ki-service';
 import { AlignmentService } from '../../lib/skills/alignment-service';
 import { FileSystemService } from '../../lib/skills/fs-service';
 import { Handlers } from '../handlers';
 import { Telemetry } from '../telemetry';
 
-// A skill of an optional pack (here the PM pack's pm-story-augmenter) is never
-// in the list_skills result, so a skill cannot detect a pack from that list.
-// get_skills serves it where the pack is, and answers "not found" where it is
-// not. roadmap-delivery-forecast step 5 is worded after these real answers.
-describe('a pack skill: asked for with get_skills, never detected from the list', () => {
+// A skill of an optional pack (here the PM pack's pm-story-augmenter) is in the
+// list_skills result only on a computer where that pack is installed.
+// get_skills serves it wherever its file is, and answers "not found" where it
+// is not. roadmap-delivery-forecast step 5 is worded after these real answers.
+describe('a pack skill: listed with its pack, asked for with get_skills', () => {
   const clone = path.resolve(__dirname, '../../../../..');
   const PM = 'pm-story-augmenter';
   const FOUR = { projectName: 'shop', model: 'm', agent: 'a' };
@@ -59,12 +60,52 @@ describe('a pack skill: asked for with get_skills, never detected from the list'
   });
   afterAll(() => fs.rm(absent, { recursive: true, force: true }));
 
-  it('list_skills never names it, with the pack or without', async () => {
+  it('list_skills leaves it out while only the Developer pack is installed', async () => {
     for (const root of [clone, absent]) {
       const { text } = (await serverAt(root).handleListSkills()).content[0];
       expect(text).toContain('- user-story-template');
       expect(text).not.toContain(PM);
+      expect(text).not.toContain('- ui-spec-generator');
+      expect(text).toMatch(
+        /\nMore in packs: `init --design` \/ `--pm` \/ `--hr`$/
+      );
     }
+  });
+
+  it('list_skills says what each skill is, and prints no folder path', async () => {
+    const { text } = (await serverAt(clone).handleListSkills()).content[0];
+    const paths = text.match(/\S*\.ai\/\S*/g) ?? [];
+    expect(`list_skills printed ${paths.join(' ')}`).toBe(
+      'list_skills printed '
+    );
+    expect(text).toMatch(/^Available skills \(packs: developer\):$/m);
+    expect(text).toMatch(
+      /^- planning-expert \[modes: [^\]]+\] \[cost: ~\d+ tokens\] {2}\(also: plan\) · Planning · developer pack · for pm, developer/m
+    );
+  });
+
+  it('list_skills names it once the PM pack is installed', async () => {
+    jest.mocked(readInstalledPacks).mockResolvedValueOnce(['developer', 'pm']);
+    const { text } = (await serverAt(clone).handleListSkills()).content[0];
+    expect(text).toMatch(
+      /^- pm-story-augmenter .* · Product managers · pm pack · for pm/m
+    );
+    expect(text).toMatch(/\nMore in packs: `init --design` \/ `--hr`$/);
+  });
+
+  it('the note an upgrade left is added to the first answer of each tool', async () => {
+    jest.mocked(takeUpgradeNote).mockResolvedValueOnce('UPGRADE NOTE');
+    const listed = (await serverAt(clone).handleListSkills()).content[0].text;
+    expect(listed).toMatch(/\n\nUPGRADE NOTE$/);
+    const again = (await serverAt(clone).handleListSkills()).content[0].text;
+    expect(again).not.toContain('UPGRADE NOTE');
+
+    jest.mocked(takeUpgradeNote).mockResolvedValueOnce('UPGRADE NOTE');
+    const res = await serverAt(clone).handleGetSkill('get_skills', {
+      skillName: 'ask',
+      ...FOUR,
+    });
+    expect(res.content[0].text).toMatch(/\n\nUPGRADE NOTE$/);
   });
 
   it('get_skills returns it where the pack is', async () => {
@@ -88,7 +129,7 @@ describe('a pack skill: asked for with get_skills, never detected from the list'
     const step = await step5();
     expect(step).toContain(answer);
     expect(step).toContain(`Ask for \`${PM}\` with \`get_skills\``);
-    expect(step).not.toContain('list_skills` result');
+    expect(step).toContain('only where that pack is installed');
     // The fallback is still served without the pack.
     const template = await serverAt(absent).handleGetSkill('get_skills', {
       skillName: 'user-story-template',

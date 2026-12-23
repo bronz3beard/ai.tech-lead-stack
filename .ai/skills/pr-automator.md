@@ -15,7 +15,8 @@ description:
 cost: ~6850 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Ship & Communicate
+category: Everyday engineering
+audience: [developer]
 how:
   'Reviews commit history, populates project PR templates, automatically infers
   labels, and creates a draft PR via GitHub CLI.'

@@ -13,7 +13,8 @@ description: >
 cost: ~5150 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Orchestrators
+category: Building with a team of agents
+audience: [developer]
 how:
   'Multi-vendor model contract, Quota Ledger with active model tracking,
   Findings Ledger, and context-firewalled reviewer isolation'

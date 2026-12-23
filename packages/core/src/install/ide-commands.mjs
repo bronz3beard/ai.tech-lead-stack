@@ -87,7 +87,7 @@ const ARGUMENTS_BLOCK = [
   '',
 ].join('\n');
 
-async function readEntries(sourceDir) {
+export async function readEntries(sourceDir) {
   const surfacesFile = path.join(sourceDir, '.ai/agent-surfaces.json');
   if (!(await exists(surfacesFile))) {
     throw new Error(`surface index not found at ${surfacesFile}`);
@@ -129,7 +129,9 @@ async function commandBody({ entry, sourceDir, server, agent }) {
 }
 
 /**
- * Renders one command per eligible skill, in memory: `files` is
+ * Renders one command per eligible skill of the installed `packs` (a skill's
+ * `pack`, not its folder: the design skills sit beside the Developer ones), in
+ * memory: `files` is
  * [{ name: '<command>.md', content }], `skipped` lists entries whose workflow
  * file is missing. Reads only; writes nothing. `signal` (optional) aborts
  * between files.
@@ -137,15 +139,15 @@ async function commandBody({ entry, sourceDir, server, agent }) {
 export async function renderCommands({
   sourceDir,
   server = 'tech-lead-stack',
-  domains = ['eng', 'pm', 'hr'],
+  packs = ['developer'],
   agent = 'claude-code',
   signal,
 }) {
   const eligible = (await readEntries(sourceDir)).filter(
-    (e) => e.ideEligible && domains.includes(e.domainKey)
+    (e) => e.ideEligible && packs.includes(e.pack)
   );
   if (eligible.length === 0) {
-    throw new Error(`no eligible entries for domains: ${domains.join(',')}`);
+    throw new Error(`no eligible entries for packs: ${packs.join(',')}`);
   }
   const files = [];
   const skipped = [];
@@ -182,13 +184,13 @@ export async function generateCommands({
   sourceDir,
   outDir,
   server = 'tech-lead-stack',
-  domains = ['eng', 'pm', 'hr'],
+  packs = ['developer'],
   agent = 'claude-code',
 }) {
   const { files, skipped } = await renderCommands({
     sourceDir,
     server,
-    domains,
+    packs,
     agent,
   });
   const staging = `${outDir}.staging.${process.pid}`;

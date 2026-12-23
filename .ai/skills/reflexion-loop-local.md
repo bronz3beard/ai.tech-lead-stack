@@ -21,7 +21,8 @@ suggests: [retro]
 cost: ~450 tokens
 modes: [read-only, write, mcp]
 surface: public
-category: Plan & Harden
+category: Planning
+audience: [developer]
 policies:
   - four-pillars
   - chain-contract

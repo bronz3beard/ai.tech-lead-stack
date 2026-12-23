@@ -22,8 +22,12 @@ Options:
                      beside a gateway when one already starts the toolbox.
                      With it, Claude Code instead gets slash command files that
                      call mcp__<name>__<tool>, for a proxy you set up by hand.
-  --domains <list>   Comma-separated skill domains to expose: eng,pm,hr
-                     (default: all three).
+  --design, --pm, --hr
+                     Also install that pack: design and UI, product managers,
+                     recruiting. The Developer pack is always installed, and a
+                     pack you installed earlier stays.
+  --domains <list>   Replaced by the pack flags. For this release it is still
+                     read: pm and hr as --pm and --hr, eng as Developer.
 USAGE
 }
 
@@ -50,7 +54,8 @@ else
     MCP_SERVER_NAME="tls"
     MCP_NAME_EXPLICIT=false
 fi
-DOMAINS="eng,pm,hr"
+# The packs to install, as skill frontmatter names them. Developer always.
+PACKS="developer"
 TARGET_DIR=""
 
 while [[ $# -gt 0 ]]; do
@@ -76,12 +81,26 @@ while [[ $# -gt 0 ]]; do
             MCP_NAME_EXPLICIT=true
             shift 2
             ;;
+        --design|--pm|--hr)
+            PACKS="$PACKS,${1#--}"
+            shift
+            ;;
         --domains)
             if [[ -z "${2:-}" ]]; then
                 echo "Error: --domains requires a value (comma-separated: eng,pm,hr)."
                 exit 1
             fi
-            DOMAINS="$2"
+            echo "⚠️  --domains is replaced by --design, --pm and --hr; it is read as packs for this release." >&2
+            for _domain in ${2//,/ }; do
+                case "$_domain" in
+                    eng) ;;
+                    pm|hr) PACKS="$PACKS,$_domain" ;;
+                    *)
+                        echo "Error: --domains entries must be eng, pm, or hr (got: $_domain)"
+                        exit 1
+                        ;;
+                esac
+            done
             shift 2
             ;;
         -h|--help)
@@ -107,16 +126,6 @@ case "$IDE_MODE" in
         exit 1
         ;;
 esac
-
-for _domain in ${DOMAINS//,/ }; do
-    case "$_domain" in
-        eng|pm|hr) ;;
-        *)
-            echo "Error: --domains entries must be eng, pm, or hr (got: $_domain)"
-            exit 1
-            ;;
-    esac
-done
 
 # NOTE on the trailing `*) return 1`: a bash `case` with no matching branch
 # exits 0, so without it these detectors returned "true" for every unrelated
@@ -168,7 +177,7 @@ setup_cursor_skills() {
     # get_skills, and holds no skill text. The same renderer serves `init`.
     echo "🎯 Installing Cursor skills under $HOME/.cursor/skills (stubs that load each skill with get_skills)..."
     local count
-    if count=$(node "$SOURCE_DIR/scripts/install-cursor-skills.mjs" "$SOURCE_DIR"); then
+    if count=$(node "$SOURCE_DIR/scripts/install-cursor-skills.mjs" "$SOURCE_DIR" --packs "$PACKS"); then
         echo "   📌 Wrote $count skill stub(s)."
     else
         echo "   ⚠️  Cursor skills were not written — see the error above."
@@ -332,13 +341,13 @@ setup_claude_code_commands() {
     # replaced atomically, edited ones backed up first) and records this clone
     # in ~/.tech-lead-stack/installed.json, so the MCP server running from this
     # checkout keeps the commands current after a git pull.
-    echo "   - Generating slash commands in $CLAUDE_COMMANDS_DIR (domains: $DOMAINS)..."
+    echo "   - Generating slash commands in $CLAUDE_COMMANDS_DIR (packs: $PACKS)..."
 
     local count
     if count=$(node "$SOURCE_DIR/scripts/generate-ide-commands.mjs" \
         --out "$CLAUDE_COMMANDS_DIR" \
         --server "$MCP_SERVER_NAME" \
-        --domains "$DOMAINS" \
+        --packs "$PACKS" \
         --source "$SOURCE_DIR" \
         --agent claude-code \
         --record); then
@@ -355,7 +364,7 @@ setup_claude_code_commands() {
     echo "      The MCP server is registered separately and is unaffected."
     record_warn "Claude Code slash commands not regenerated" \
         "generate-ide-commands.mjs exited non-zero; no command file was left half-written" \
-        "node $SOURCE_DIR/scripts/generate-ide-commands.mjs --out $CLAUDE_COMMANDS_DIR --server $MCP_SERVER_NAME --domains $DOMAINS --source $SOURCE_DIR --agent claude-code --record"
+        "node $SOURCE_DIR/scripts/generate-ide-commands.mjs --out $CLAUDE_COMMANDS_DIR --server $MCP_SERVER_NAME --packs $PACKS --source $SOURCE_DIR --agent claude-code --record"
     return 1
 }
 
@@ -422,7 +431,11 @@ setup_claude_code_with_init() {
             "(cd $SOURCE_DIR && pnpm mcp:build), then ./install.sh --link --ide-only --ide claude-code"
         return 1
     fi
-    if node "$server" init --ide claude-code --yes --no-rtk --no-project; then
+    # init takes the same pack flags; unquoted on purpose (one word per flag).
+    local pack_flags
+    pack_flags=$(echo "${PACKS#developer}" | sed 's/,/ --/g')
+    # shellcheck disable=SC2086
+    if node "$server" init --ide claude-code --yes --no-rtk --no-project $pack_flags; then
         record_ok "Claude Code → \"tls\" server from $SOURCE_DIR; slash commands are its prompts (/tls:<skill>)"
         return 0
     fi
@@ -606,7 +619,7 @@ run_ide_adapters() {
 # add an IDE to a project that was linked previously.
 if [[ "$IDE_ONLY" == true ]]; then
     echo "🚀 Tech-Lead Stack: IDE surface only."
-    echo "   IDE mode: $IDE_MODE | MCP registration name: $MCP_SERVER_NAME | Domains: $DOMAINS"
+    echo "   IDE mode: $IDE_MODE | MCP registration name: $MCP_SERVER_NAME | Packs: $PACKS"
     run_ide_adapters
     print_report
     echo "✨ IDE configuration complete. No project files were modified."

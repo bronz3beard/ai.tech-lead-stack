@@ -3,6 +3,7 @@
  * and process access so they can be tested with plain values. doctor.ts
  * gathers the facts and passes them in.
  */
+import type { UpgradeNote } from '../lib/install-record.js';
 
 export type CheckStatus = 'ok' | 'info' | 'warn' | 'fail';
 
@@ -264,12 +265,48 @@ export function checkAnyEditor(editorChecks: (Check | null)[]): Check | null {
 }
 
 /** What doctor.ts found about the installed editor files and their refresh. */
+/**
+ * A project whose whole .ai folder is a link to a toolbox clone's .ai (an
+ * older install.sh made it): every skill file can be read from the project,
+ * around get_skills. `target` is that folder, or null.
+ */
+export function checkProjectLink(target: string | null): Check | null {
+  if (!target) return null;
+  return {
+    id: 'project-link',
+    status: 'warn',
+    title: `This project's .ai folder is a link to the toolbox (${target}), so skill files can be read from here without get_skills`,
+    fix: "From this project, run that clone's installer again: <clone>/install.sh --link . (it replaces the link with a folder that holds only what the project needs)",
+  };
+}
+
+/** The move to the Developer pack, until the server has shown its note. */
+export function checkUpgradeNote(note: UpgradeNote | null): Check | null {
+  if (!note) return null;
+  const removed = note.removed.length;
+  return {
+    id: 'upgrade-note',
+    status: 'info',
+    title:
+      'This install is now the Developer pack' +
+      (removed > 0
+        ? `: ${removed} file${removed === 1 ? '' : 's'} removed`
+        : '') +
+      (note.kept.length > 0
+        ? `, ${note.kept.length} kept because you changed them (${note.kept.join(', ')})`
+        : ''),
+    fix: `Design, product-manager and recruiting skills are optional packs: ${INIT} --design, --pm or --hr. Run ${INIT} once to add the read guard.`,
+  };
+}
+
 export interface EditorFilesState {
   /** Version that last wrote them (the install record). */
   installed: string | null;
   running: string;
   /** The record lists surfaces (written by an install that records them). */
   recorded: boolean;
+  /** The record names its packs; one from before packs existed does not. */
+  packsRecorded: boolean;
   /** For an older record without surfaces: can the refresh take it over? */
   adoption: { ok: true } | { ok: false; reason: string } | null;
   /** TLS_AUTO_REFRESH is not "0". */
@@ -287,6 +324,15 @@ export function checkCopies(s: EditorFilesState): Check | null {
   if (!s.installed && !s.recorded) return null;
   const id = 'copies';
   const current = s.installed === s.running;
+  if (!s.autoRefresh && !s.packsRecorded) {
+    return {
+      id,
+      status: 'warn',
+      title:
+        'Editor files: the move to the Developer pack is pending, because automatic refresh is off (TLS_AUTO_REFRESH=0)',
+      fix: `Apply it with: ${INIT} (add --design, --pm or --hr for the packs you use)`,
+    };
+  }
   if (!s.autoRefresh) {
     return {
       id,

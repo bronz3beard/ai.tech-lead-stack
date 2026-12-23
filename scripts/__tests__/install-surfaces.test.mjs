@@ -20,22 +20,23 @@ const home = path.join(os.tmpdir(), 'tls-surfaces-home');
 const render = (surface, signal) =>
   renderSurface({ surface, root: repoRoot, home, signal });
 
-const eligible = (domains) =>
+const ALL_PACKS = ['developer', 'design', 'pm', 'hr'];
+const eligible = (packs) =>
   JSON.parse(
     fs.readFileSync(path.join(repoRoot, '.ai', 'agent-surfaces.json'), 'utf8')
-  ).entries.filter((e) => e.ideEligible && domains.includes(e.domainKey));
+  ).entries.filter((e) => e.ideEligible && packs.includes(e.pack));
 
 describe('renderSurface', () => {
   test('renders one Claude command per eligible skill, under the given home', async () => {
     const files = await render({
       id: 'claude-code-commands',
       server: 'slm-gate',
-      domains: ['eng', 'pm', 'hr'],
+      packs: ALL_PACKS,
     });
     const names = files.map((f) => path.basename(f.to)).sort();
     assert.deepEqual(
       names,
-      eligible(['eng', 'pm', 'hr'])
+      eligible(ALL_PACKS)
         .map((e) => `${e.name}.md`)
         .sort()
     );
@@ -59,7 +60,7 @@ describe('renderSurface', () => {
   test('a rendered Claude command holds no HTML comment', async () => {
     const files = await render({
       id: 'claude-code-commands',
-      domains: ['eng', 'pm', 'hr'],
+      packs: ALL_PACKS,
     });
     const commented = files.filter((f) => f.content.includes('<!--'));
     assert.deepEqual(
@@ -68,13 +69,26 @@ describe('renderSurface', () => {
     );
   });
 
-  test('respects the recorded domains', async () => {
-    const files = await render({
-      id: 'claude-code-commands',
-      server: 'tech-lead-stack',
-      domains: ['eng'],
-    });
-    assert.equal(files.length, eligible(['eng']).length);
+  test('respects the recorded packs', async () => {
+    const commands = async (packs) =>
+      (await render({ id: 'claude-code-commands', packs })).map((f) =>
+        path.basename(f.to)
+      );
+    const developer = await commands(['developer']);
+    assert.equal(developer.length, eligible(['developer']).length);
+    // The design skills live in .ai/skills beside the Developer ones: only
+    // their `pack: design` keeps them out.
+    assert.ok(
+      !developer.includes('ui-spec-generator.md'),
+      'claude-code commands for [developer] contain ui-spec-generator'
+    );
+    assert.deepEqual(
+      developer.filter((n) => /^(pm|hr)-/.test(n)),
+      []
+    );
+    const withDesign = await commands(['developer', 'design']);
+    assert.ok(withDesign.includes('ui-spec-generator.md'));
+    assert.equal(withDesign.length, developer.length + 3);
   });
 
   test('is deterministic: same input, same bytes', async () => {
@@ -83,14 +97,17 @@ describe('renderSurface', () => {
       'cursor-skills',
       'continue-prompts',
     ]) {
-      const surface = { id, server: 'slm-gate', domains: ['eng', 'pm', 'hr'] };
+      const surface = { id, server: 'slm-gate', packs: ALL_PACKS };
       const [a, b] = [await render(surface), await render(surface)];
       assert.deepEqual(a, b, id);
     }
   });
 
   test('writes Cursor skills as stubs: one per engineering command, with no skill text', async () => {
-    const cursor = await render({ id: 'cursor-skills' });
+    const cursor = await render({
+      id: 'cursor-skills',
+      packs: ['developer', 'design'],
+    });
     const dir = path.join(home, '.cursor', 'skills');
     for (const { to, content } of cursor) {
       const rel = path.join('~/.cursor/skills', path.relative(dir, to));
@@ -104,22 +121,62 @@ describe('renderSurface', () => {
     }
     assert.deepEqual(
       cursor.map((f) => path.relative(dir, f.to)).sort(),
-      eligible(['eng'])
+      // The engineering commands: the Developer and Design packs.
+      eligible(['developer', 'design'])
         .map((e) => path.join(e.name, 'SKILL.md'))
         .sort()
     );
   });
 
   test('copies Continue prompts byte for byte, re-rooted at home', async () => {
-    const workflows = fs
-      .readdirSync(path.join(repoRoot, '.agents', 'workflows'))
-      .filter((f) => f.endsWith('.md'));
+    // No packs named: the Developer pack only.
     const prompts = await render({ id: 'continue-prompts' });
-    assert.equal(prompts.length, workflows.length);
+    assert.equal(
+      prompts.length,
+      eligible(['developer']).filter((e) => e.workflowPath).length
+    );
     const ask = prompts.find((f) => f.to.endsWith('/ask.prompt'));
     assert.deepEqual(
       ask.content,
       fs.readFileSync(path.join(repoRoot, '.agents', 'workflows', 'ask.md'))
+    );
+  });
+
+  test('Cursor skills and Continue prompts follow the packs', async () => {
+    const names = async (id, packs) =>
+      (await render({ id, packs })).map((f) =>
+        path.relative(home, f.to).split(path.sep).slice(2).join('/')
+      );
+    const developer = ['developer'];
+    const prompts = await names('continue-prompts', developer);
+    assert.ok(prompts.includes('ask.prompt'));
+    assert.ok(
+      !prompts.includes('ui-spec-generator.prompt'),
+      '~/.continue/prompts has ui-spec-generator with packs [developer]'
+    );
+    assert.ok(
+      !prompts.includes('pm-story-augmenter.prompt'),
+      '~/.continue/prompts has pm-story-augmenter with packs [developer]'
+    );
+    assert.ok(
+      (await names('continue-prompts', ['developer', 'pm'])).includes(
+        'pm-story-augmenter.prompt'
+      ),
+      '~/.continue/prompts lacks pm-story-augmenter with packs [developer, pm]'
+    );
+
+    const skills = await names('cursor-skills', developer);
+    assert.ok(skills.includes('ask/SKILL.md'));
+    assert.deepEqual(
+      skills.filter((s) =>
+        /ui-spec-generator|style-logic|design-system/.test(s)
+      ),
+      [],
+      '~/.cursor/skills has design skills with packs [developer]'
+    );
+    assert.equal(
+      (await names('cursor-skills', ['developer', 'design'])).length,
+      skills.length + eligible(['design']).length
     );
   });
 
@@ -139,6 +196,8 @@ describe('selectSurfaces', () => {
   const claude = {
     id: 'claude-code-commands',
     server: 'slm-gate',
+    packs: ['developer', 'pm'],
+    // Written by a version from before packs; dropped when carried over.
     domains: ['eng', 'pm', 'hr'],
     files: ['/x/ask.md'],
   };
@@ -155,7 +214,7 @@ describe('selectSurfaces', () => {
       {
         id: 'claude-code-commands',
         server: 'slm-gate',
-        domains: ['eng', 'pm', 'hr'],
+        packs: ['developer', 'pm'],
       },
     ]);
   });

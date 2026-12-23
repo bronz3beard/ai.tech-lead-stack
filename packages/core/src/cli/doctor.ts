@@ -13,6 +13,7 @@ import { promisify } from 'node:util';
 
 import { readManifest, sourceOf } from '../install/copies.mjs';
 import { guardFacts, hookEditorFacts } from '../install/editors/index.mjs';
+import { pendingUpgradeNote } from '../lib/install-record.js';
 import { repoRoot, settingsError } from '../mcp-server/config.js';
 import { lockHolder } from '../install/lock.mjs';
 import { adoptLegacy } from '../install/refresh.mjs';
@@ -28,6 +29,8 @@ import {
   type EditorFilesState,
   checkAnyEditor,
   checkCopies,
+  checkProjectLink,
+  checkUpgradeNote,
   checkMetrics,
   checkEditor,
   checkFeatures,
@@ -101,7 +104,23 @@ export async function collectChecks(version: string): Promise<Check[]> {
     checkGuard(await guardFacts()),
     checkRtk({ installed: await rtkVersion(), pinned: RTK_VERSION }),
     checkCopies(await editorFilesState(version)),
+    checkProjectLink(linkedToolboxAi(process.cwd())),
+    checkUpgradeNote(await pendingUpgradeNote()),
   ].filter((c): c is Check => c !== null);
+}
+
+/** The toolbox .ai folder that `dir`/.ai is a link to, or null. */
+function linkedToolboxAi(dir: string): string | null {
+  const ai = path.join(dir, '.ai');
+  try {
+    if (!fs.lstatSync(ai).isSymbolicLink()) return null;
+    const target = fs.realpathSync(ai);
+    return fs.existsSync(path.join(target, 'agent-surfaces.json'))
+      ? target
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 /** A refresh takes well under a second; this long means something is stuck. */
@@ -131,6 +150,7 @@ async function editorFilesState(running: string): Promise<EditorFilesState> {
     installed: record.version,
     running,
     recorded: Array.isArray(record.surfaces),
+    packsRecorded: record.packs !== null,
     adoption,
     autoRefresh: process.env.TLS_AUTO_REFRESH !== '0',
     lastRefresh: record.lastRefresh,
