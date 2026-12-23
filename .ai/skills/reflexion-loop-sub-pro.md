@@ -7,7 +7,7 @@ description: >
   [LOOP · SUB-PRO · NO API KEYS · CROSS-MODEL VERIFY] $20/mo tier
   context-isolated loop. Single-pass cross-model plan check enforcing Mode B
   quota handling and mandatory disclosure without requiring API keys.
-cost: ~2700 tokens
+cost: ~2400 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Plan & Harden
@@ -43,6 +43,10 @@ policies:
 ---
 
 # Reflexion Loop ($20/mo Tier - No API Keys)
+
+**First step:** load `reflexion-loop-core` with `get_skills` (the same fields as
+this skill). It holds the rules both subscription loop tiers share; this skill
+holds what differs.
 
 > Tier siblings: reflexion-loop (API keys, dual-model) · reflexion-loop-sub-max
 > ($100 tier) · reflexion-loop-sub-pro ($20 tier). See the tier table in the
@@ -108,9 +112,7 @@ Read active models from agent harness at runtime. Formulate and print:
 
 ### Environment Check (`CLAUDE_CODE_SUBAGENT_MODEL` — FULL)
 
-If `CLAUDE_CODE_SUBAGENT_MODEL` is set to anything other than `inherit`, warn
-plainly in chat and cap claimed isolation level at **L2** (same-model
-sub-agent). Never claim L0 or L1 when overridden by environment variables.
+The check is in `reflexion-loop-core`.
 
 ### Isolation Ladder (COMPRESSED)
 
@@ -167,35 +169,8 @@ On encountering Mode B account-wide limit, or reaching 5 turns:
 The FIRST line of `.loop-out/<runId>/loop.md` and final chat output MUST emit
 exactly one of these three end states:
 
-- **STATE 1 — Separation Held (Auditor finished on a different model):**
-
-  ```text
-  Model separation held: written by <generator-model>, audited by <critic-model>.
-  ```
-
-- **STATE 2 — Separation Lost (Auditor FINISHED, but on the writer's model):**
-
-  ```text
-  MODEL SEPARATION LOST: <generator-model> wrote this work and also audited it.
-  <exhausted-model> hit its usage limit at <phase/step>, so the audit fell back to the same model that produced the work. This audit was not independent.
-  ```
-
-- **STATE 3 — Audit Incomplete (Run stopped before auditor finished):**
-
-  ```text
-  AUDIT NOT COMPLETED: the run stopped at <phase/step> before the audit finished.
-  <exhausted-model> hit an account-wide usage limit, so no model was available to continue. The work below is UNREVIEWED, not approved. Quota resets <window>.
-  ```
-
-### Selection Rule
-
-State 2 REQUIRES that an audit RAN TO COMPLETION on the writer's model. If the
-audit did not complete, State 3 applies — NEVER State 2. An unfinished audit is
-not a weak audit, it is an absent one.
-
-Emit Provenance Table
-(`| Phase | Role | Model | Isolation | Reason for swap | Effect on the claim |`)
-beneath disclosure line.
+The three end states, their selection rule and the provenance table are in
+`reflexion-loop-core`.
 
 ## Four Pillars & Anti-Rationalization
 

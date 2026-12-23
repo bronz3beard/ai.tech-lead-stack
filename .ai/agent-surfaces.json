@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-23T02:05:26.728Z",
+  "generatedAt": "2026-12-23T02:06:27.999Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -755,6 +755,22 @@
       "ideEligible": true
     },
     {
+      "name": "reflexion-loop-core",
+      "fetchName": "reflexion-loop-core",
+      "skill": "reflexion-loop-core",
+      "cost": "~550 tokens",
+      "costTokens": 553,
+      "domain": "eng",
+      "domainKey": "eng",
+      "description": "The rules the subscription loop tiers share. reflexion-loop-sub-max and reflexion-loop-sub-pro load it first with get_skills; it is never run on its own.",
+      "workflowPath": null,
+      "surface": "internal",
+      "modes": ["read-only", "write", "mcp"],
+      "kind": "policy",
+      "mcpCallable": true,
+      "ideEligible": false
+    },
+    {
       "name": "reflexion-loop-local",
       "fetchName": "reflexion-loop-local",
       "skill": "reflexion-loop-local",
@@ -774,8 +790,8 @@
       "name": "reflexion-loop-sub-max",
       "fetchName": "reflexion-loop-sub-max",
       "skill": "reflexion-loop-sub-max",
-      "cost": "~3400 tokens",
-      "costTokens": 3390,
+      "cost": "~3100 tokens",
+      "costTokens": 3116,
       "domain": "eng",
       "domainKey": "eng",
       "description": "[LOOP · SUB-MAX · NO API KEYS · CROSS-MODEL VERIFY] $100/mo tier context-isolated plan hardening loop with multi-vendor cross-model verification.",
@@ -790,8 +806,8 @@
       "name": "reflexion-loop-sub-pro",
       "fetchName": "reflexion-loop-sub-pro",
       "skill": "reflexion-loop-sub-pro",
-      "cost": "~2700 tokens",
-      "costTokens": 2651,
+      "cost": "~2400 tokens",
+      "costTokens": 2377,
       "domain": "eng",
       "domainKey": "eng",
       "description": "[LOOP · SUB-PRO · NO API KEYS · CROSS-MODEL VERIFY] $20/mo tier context-isolated loop with single-pass cross-model plan check.",

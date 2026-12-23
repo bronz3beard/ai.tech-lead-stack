@@ -31,6 +31,12 @@ The `reflexion_loop` MCP tool takes `tier: "byo"` (the default) or
 the tool refuses them and names the command to use:
 `/tls:reflexion-loop-sub-pro` or `/tls:reflexion-loop-sub-max`.
 
+The two subscription loop skills share their environment check and their three
+end-state disclosures. That text lives in one internal skill,
+`reflexion-loop-core`, which each of them loads with `get_skills` as its first
+step. The `byo` and `local` loops share none of it and do not load it. The
+dev-team tiers do the same with `dev-team-core`.
+
 > [!NOTE] **Platform facts (as of August 2026)** — verify current pricing and
 > quotas with the vendor.
 >

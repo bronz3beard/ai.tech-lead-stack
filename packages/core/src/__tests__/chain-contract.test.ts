@@ -38,6 +38,8 @@ const CORES: Record<string, string[]> = {
     'dev-team-sub-pro',
     'dev-team-local',
   ],
+  /** The byo and local loops share none of this text, so they do not load it. */
+  'reflexion-loop-core': ['reflexion-loop-sub-max', 'reflexion-loop-sub-pro'],
 };
 
 const SLICER = 'vertical-slice-decomposer';
