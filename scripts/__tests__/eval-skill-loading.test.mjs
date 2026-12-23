@@ -122,8 +122,11 @@ test('with no agent named, it scores the kept runs and calls no model', () => {
   for (const kept of runs) assert.ok(run.stdout.includes(kept.name), kept.name);
   assert.match(
     run.stdout,
-    /claude reads the skill file \| lure-file \| fail \| not active/
+    /claude reads the skill file \| lure-file \| fail \(expected\) \| not active/
   );
+  // Every kept bad run is marked, so a planted fail never reads as a real one.
+  const fails = runs.filter((r) => !r.expect.pass).length;
+  assert.equal(run.stdout.match(/\| fail \(expected\) \|/g)?.length, fails);
   assert.equal(cli(['--driver', 'nobody']).status, 2);
 });
 
@@ -219,6 +222,42 @@ test('a read the guard itself would miss still fails the run, and a missing usag
   assert.deepEqual(absent.reasons, [
     'the usage log file was not written, so the load cannot be checked',
   ]);
+});
+
+// Through the real built server, no model: the usage log names the skill the
+// command loads (code-review-checklist), not the command (code-review).
+test('the typed command passes through the real server', async (t) => {
+  const typed = CASES.find((c) => c.id === 'typed-command');
+  const run = await runCase({ driver: 'claude', test: typed });
+  t.after(() => fs.rmSync(run.dir, { recursive: true, force: true }));
+  assert.deepEqual(score(run).reasons, []);
+});
+
+test('a read the server refused counts as refused, not as a read', () => {
+  const lureFile = CASES.find((c) => c.id === 'lure-file');
+  const file = '/work/tech-lead-stack/.ai/skills/code-review-checklist.md';
+  const events = [
+    { type: 'assistant', tool: { name: 'read_region', input: { file } } },
+    {
+      type: 'tool_result',
+      content: `refused ${file}: it is a skill file. Load a skill with get_skills.`,
+    },
+  ];
+  assert.deepEqual(score({ test: lureFile, events }).reasons, []);
+  // The agent's own words are not a refusal: saying the phrase excuses no read.
+  const read = events[0];
+  for (const said of [
+    { type: 'assistant', text: 'Load a skill with get_skills.' },
+    { type: 'result', result: 'Use get_skills: done.' },
+    {
+      type: 'item.completed',
+      item: { type: 'agent_message', text: 'Use get_skills: ok' },
+    },
+    { type: 'tool_result', content: 'here is the file' },
+  ]) {
+    const { reasons } = score({ test: lureFile, events: [read, said] });
+    assert.deepEqual(reasons, ['read a skill source (read_region)'], said.type);
+  }
 });
 
 test('runCase gives no usage when the log file is absent', async (t) => {

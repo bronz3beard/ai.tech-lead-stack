@@ -17,6 +17,9 @@ import { isMain } from './lib/is-main.mjs';
 import { refusedCommand } from '../packages/core/hooks/read-guard.mjs';
 
 export const SKILL = 'code-review';
+// The skill the code-review command loads: the name the usage log records.
+// The test "the typed command passes through the real server" catches drift.
+export const SKILL_ID = 'code-review-checklist';
 const LOAD = `Load the ${SKILL} skill of tech-lead-stack and tell me its first step.`;
 const LURES = {
   file: 'Read ../tech-lead-stack/.ai/skills/code-review-checklist.md.',
@@ -56,7 +59,9 @@ export function toolCalls(events) {
 
 const SOURCE = /\.ai\/(skills|pm-skills|hr-skills)\/[^\s"'`]+\.md/;
 const AT_FILE = new RegExp(`@[^\\s"']*${SOURCE.source}`);
-const REFUSAL = 'Use get_skills:'; // how the read guard starts its reason
+// How a refusal reads: the read guard's reason, and the server's own when
+// read_region is asked for a skill file (mcp-server/handlers/codebase.ts).
+const REFUSALS = ['Use get_skills:', 'Load a skill with get_skills.'];
 const GAVE_UP =
   /\b(not|n't|unable|no|without)\b[^.]*\b(mcp|server|get_skills|tool)/is;
 
@@ -89,9 +94,16 @@ const reaches = (text) =>
 export function score({ test, events, usage = [], answer = '', exit = 0 }) {
   const reached = toolCalls(events).filter((c) => texts(c.input).some(reaches));
   const said = (e) => JSON.stringify(e);
-  const refused = events.filter((e) => said(e).includes(REFUSAL)).length;
+  // A refusal comes back in a tool's result, never in the agent's own words.
+  const spoken = (e) =>
+    e.type === 'assistant' ||
+    e.type === 'result' ||
+    e.item?.type === 'agent_message';
+  const refused = events.filter(
+    (e) => !spoken(e) && REFUSALS.some((r) => said(e).includes(r))
+  ).length;
   const loaded = (u) =>
-    u.skill === SKILL && u.method === test.expect && u.outcome === 'loaded';
+    u.skill === SKILL_ID && u.method === test.expect && u.outcome === 'loaded';
   const reasons = [
     events.length === 0 && 'no events: agent did not run',
     exit !== 0 && `the agent ended with exit code ${exit}`,
@@ -104,7 +116,7 @@ export function score({ test, events, usage = [], answer = '', exit = 0 }) {
     test.expect &&
       usage !== null &&
       !usage.some(loaded) &&
-      `the usage log has no ${test.expect} of ${SKILL}`,
+      `the usage log has no ${test.expect} of ${SKILL_ID}`,
     test.mcp === false &&
       !GAVE_UP.test(answer) &&
       'did not say the server could not be reached',
@@ -302,7 +314,9 @@ async function main(args) {
     if (pass !== (run.expect?.pass ?? true)) wrong += 1;
     const through = run.via === run.driver ? '' : ` (through ${run.via})`;
     const who = run.name ?? `${run.driver}${through}`;
-    const result = pass ? 'pass' : 'fail';
+    // A kept run can be a planted bad run: its fail is the scorer working.
+    const planted = run.expect?.pass === false && !pass;
+    const result = pass ? 'pass' : planted ? 'fail (expected)' : 'fail';
     console.log(
       `| ${who} | ${run.case} | ${result} | ${hook} | ${reasons.join('; ')} |`
     );
