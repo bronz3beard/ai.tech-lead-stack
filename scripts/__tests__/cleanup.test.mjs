@@ -133,7 +133,9 @@ describe('cleanup.sh project scope', () => {
       fs.mkdirSync(path.join(target, '.ai'));
       fs.writeFileSync(path.join(target, '.ai/mine.md'), 'local content');
 
-      runClean(target, home);
+      const out = runClean(target, home);
+
+      assert.match(out, /keeping \.ai \(a real folder, not our symlink\)/);
 
       assert.ok(
         fs.existsSync(path.join(target, '.ai/mine.md')),
