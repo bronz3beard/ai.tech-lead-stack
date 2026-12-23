@@ -5,6 +5,7 @@
  * its own, so it cannot import this one); one fixture file,
  * `__tests__/fixtures/skill-source-paths.json`, tests both.
  */
+import fs from 'fs/promises';
 import path from 'path';
 import { SKILL_FOLDERS } from './skill-pack';
 
@@ -27,4 +28,45 @@ export function refusedPath(
     (folder) => rel === `.ai/${folder}` || rel.startsWith(`.ai/${folder}/`)
   );
   return inSkills ? 'a skill source in the toolbox install' : null;
+}
+
+/** `dir` is inside a toolbox repo: a maintainer's checkout. */
+async function inToolboxRepo(dir: string): Promise<boolean> {
+  const name = await fs
+    .readFile(path.join(dir, 'package.json'), 'utf8')
+    .then((text) => JSON.parse(text).name as unknown)
+    .catch(() => undefined);
+  if (name === WORKSPACE) return true;
+  const parent = path.dirname(dir);
+  return parent === dir ? false : inToolboxRepo(parent);
+}
+
+/** The first 600 bytes of `file` hold a guard line (a clone made anywhere). */
+async function hasGuardHead(file: string): Promise<boolean> {
+  const handle = await fs.open(file, 'r').catch(() => null);
+  if (!handle) return false;
+  try {
+    const { buffer, bytesRead } = await handle.read(Buffer.alloc(600), 0, 600);
+    return /^# tls-guard:/m.test(buffer.toString('utf8', 0, bytesRead));
+  } finally {
+    await handle.close();
+  }
+}
+
+/**
+ * Why a tool working in `project` must not read `file`, or null. Nothing is
+ * refused when the project is a toolbox repo, so maintainers can read the
+ * skills they edit. `install` is the folder the server runs from.
+ */
+export async function skillSourceRefusal(input: {
+  file: string;
+  project: string;
+  install: string | null;
+}): Promise<string | null> {
+  if (await inToolboxRepo(input.project)) return null;
+  const byPath = refusedPath(input.file, input.install);
+  if (byPath) return byPath;
+  return (await hasGuardHead(input.file))
+    ? 'a file that starts with a tls-guard line'
+    : null;
 }
