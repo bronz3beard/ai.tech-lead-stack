@@ -8,6 +8,27 @@ export interface ImportRef {
   specifier: string;
   named: { imported: string; local: string }[];
   namespace: string | null;
+  /** `X` of `import X from …`. */
+  defaultName: string | null;
+  /** Only types come from it (`import type …`, `import { type A }`). */
+  typeOnly: boolean;
+}
+
+const importRef = (specifier: string): ImportRef => ({
+  specifier,
+  named: [],
+  namespace: null,
+  defaultName: null,
+  typeOnly: false,
+});
+
+/** Computes a value once per syntax node (a file, a scope). */
+export function oncePer<N extends object, V>(compute: (node: N) => V) {
+  const done = new WeakMap<N, V>();
+  return (node: N): V => {
+    if (!done.has(node)) done.set(node, compute(node));
+    return done.get(node)!;
+  };
 }
 
 export interface CallRef {
@@ -29,7 +50,7 @@ export const lineOf = (sf: ts.SourceFile, node: ts.Node) =>
   sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
 
 /** Static imports, `export … from`, and `import('<literal>')`, in source order. */
-export function importsOf(sf: ts.SourceFile): ImportRef[] {
+export const importsOf = oncePer((sf: ts.SourceFile) => {
   const out: ImportRef[] = [];
   const visit = (node: ts.Node): void => {
     if (
@@ -37,21 +58,28 @@ export function importsOf(sf: ts.SourceFile): ImportRef[] {
       node.moduleSpecifier &&
       ts.isStringLiteral(node.moduleSpecifier)
     ) {
-      const ref: ImportRef = {
-        specifier: node.moduleSpecifier.text,
-        named: [],
-        namespace: null,
-      };
-      const bindings = ts.isImportDeclaration(node)
-        ? node.importClause?.namedBindings
+      const ref = importRef(node.moduleSpecifier.text);
+      const clause = ts.isImportDeclaration(node)
+        ? node.importClause
         : undefined;
+      const bindings = clause?.namedBindings;
+      ref.defaultName = clause?.name?.text ?? null;
+      ref.typeOnly = ts.isExportDeclaration(node)
+        ? node.isTypeOnly
+        : (clause?.isTypeOnly ?? false);
       if (bindings && ts.isNamespaceImport(bindings))
         ref.namespace = bindings.name.text;
-      if (bindings && ts.isNamedImports(bindings))
-        ref.named = bindings.elements.map((e) => ({
+      if (bindings && ts.isNamedImports(bindings)) {
+        const { elements } = bindings;
+        ref.named = elements.map((e) => ({
           imported: (e.propertyName ?? e.name).text,
           local: e.name.text,
         }));
+        ref.typeOnly ||=
+          !ref.defaultName &&
+          elements.length > 0 &&
+          elements.every((e) => e.isTypeOnly);
+      }
       out.push(ref);
     } else if (
       ts.isCallExpression(node) &&
@@ -59,16 +87,23 @@ export function importsOf(sf: ts.SourceFile): ImportRef[] {
       node.arguments[0] &&
       ts.isStringLiteral(node.arguments[0])
     ) {
-      out.push({
-        specifier: node.arguments[0].text,
-        named: [],
-        namespace: null,
-      });
+      out.push(importRef(node.arguments[0].text));
     }
     ts.forEachChild(node, visit);
   };
   visit(sf);
   return out;
+});
+
+/** `x` without `await`, parentheses, `as …`, `satisfies …` and `!`. */
+export function unwrap(e: ts.Expression): ts.Expression {
+  return ts.isAwaitExpression(e) ||
+    ts.isParenthesizedExpression(e) ||
+    ts.isAsExpression(e) ||
+    ts.isSatisfiesExpression(e) ||
+    ts.isNonNullExpression(e)
+    ? unwrap(e.expression)
+    : e;
 }
 
 export function objectKeys(node: ts.Node | undefined): string[] {
@@ -81,7 +116,7 @@ export function objectKeys(node: ts.Node | undefined): string[] {
 }
 
 /** Calls whose callee is a name or `name.member`, in source order. */
-export function callsOf(sf: ts.SourceFile): CallRef[] {
+export const callsOf = oncePer((sf: ts.SourceFile) => {
   const out: CallRef[] = [];
   const visit = (node: ts.Node): void => {
     if (ts.isCallExpression(node)) {
@@ -108,4 +143,15 @@ export function callsOf(sf: ts.SourceFile): CallRef[] {
   };
   visit(sf);
   return out;
-}
+});
+
+/** The same calls by the line they start on. */
+export const callsByLine = oncePer((sf: ts.SourceFile) => {
+  const out = new Map<number, CallRef[]>();
+  for (const c of callsOf(sf)) {
+    const line = out.get(c.line);
+    if (line) line.push(c);
+    else out.set(c.line, [c]);
+  }
+  return out;
+});

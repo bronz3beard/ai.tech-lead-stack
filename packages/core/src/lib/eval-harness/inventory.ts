@@ -5,9 +5,9 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import ts from 'typescript';
+import type ts from 'typescript';
 
-import { callsOf, importsOf, parseSource } from './ast';
+import { importsOf, parseSource } from './ast';
 import { blastOf, pathSignals, signalsIn } from './blast';
 import {
   classifyProvider,
@@ -15,12 +15,13 @@ import {
   modelIdOf,
   sortCandidates,
 } from './classify-provider';
+import { detectDirectCalls, sdkImports } from './detect-direct-calls';
 import { detectOther } from './detect-other';
 import { detectPrompt } from './detect-prompts';
 import { detectUnparsed } from './detect-rules';
 import { detectSafeguards } from './detect-safeguards';
 import { detectSdkCalls } from './detect-sdk-calls';
-import { detectParsedSignals } from './detect-signals';
+import { detectParsedSignals, numbered } from './detect-signals';
 import { resolveImport } from './import-graph';
 import {
   compareTouchpoints,
@@ -54,27 +55,48 @@ const NO_CALL_FACTS: Pick<
   role: 'subject',
 };
 
-/** SDKs the full parse does not know; a file that imports one is named. */
-const DIRECT_SDKS = new Set([
-  'openai',
-  '@anthropic-ai/sdk',
-  '@google/genai',
-  'ollama',
-]);
-
-/** The direct SDKs a parsed file imports or `require`s. */
-function directSdksIn(sf: ts.SourceFile): string[] {
-  const required = callsOf(sf).flatMap(({ node, callee, receiver }) => {
-    const [first] = node.arguments;
-    return callee === 'require' &&
-      !receiver &&
-      first &&
-      ts.isStringLiteral(first)
-      ? [first.text]
-      : [];
-  });
-  const names = [...importsOf(sf).map((r) => r.specifier), ...required];
-  return [...new Set(names)].filter((s) => DIRECT_SDKS.has(s)).sort();
+/** Known SDKs whose calls were not found: a client that cannot be traced, or an
+ * import that leads to no call here nor through this file's client. */
+function unseenSdks({
+  sources,
+  direct,
+}: {
+  sources: readonly ts.SourceFile[];
+  direct: ReadonlyMap<string, ReturnType<typeof detectDirectCalls>>;
+}): string[] {
+  const seen = new Set(
+    [...direct].flatMap(([file, { calls }]) =>
+      calls.flatMap((c) => [
+        `${file} ${c.package}`,
+        `${c.clientFile} ${c.package}`,
+      ])
+    )
+  );
+  return sources
+    .filter((sf) => !isTestPath(sf.fileName))
+    .flatMap((sf) => {
+      const file = sf.fileName;
+      const { untraced, others } = direct.get(file)!;
+      const lines = [
+        ...(untraced.length
+          ? [
+              `${file}: calls ${untraced.join(', ')} on a client that could not be traced`,
+            ]
+          : []),
+        ...(others.length
+          ? [`${file}: calls ${others.join(', ')}, which no rule reads`]
+          : []),
+      ];
+      if (lines.length) return lines;
+      const missing = [...sdkImports(sf).used]
+        .filter((p) => !seen.has(`${file} ${p}`))
+        .sort();
+      return missing.length
+        ? [
+            `${file}: imports ${missing.join(', ')}, but no known call form was found`,
+          ]
+        : [];
+    });
 }
 
 export async function buildInventory({
@@ -93,15 +115,44 @@ export async function buildInventory({
   const byFile = new Map(sources.map((sf) => [sf.fileName, sf]));
   const candidates = sortCandidates(sources.flatMap(factoriesIn));
   const touchpoints: Touchpoint[] = [];
+  const used = new Set(sources.flatMap((sf) => [...sdkImports(sf).used]));
+  const direct = new Map(
+    sources.map((sf) => [
+      sf.fileName,
+      detectDirectCalls({ sf, sources: byFile, used }),
+    ])
+  );
   for (const sf of sources) {
     const own = signalsIn(sf);
     const before = touchpoints.length;
-    for (const { call, ...sdk } of detectSdkCalls(sf))
+    const calls = [
+      ...detectSdkCalls(sf).map(({ call, ...sdk }) => ({
+        call,
+        touchpoint: {
+          ...sdk,
+          provider: classifyProvider({ sf, call, candidates }),
+          modelId: modelIdOf({ sf, call }),
+          ...detectSafeguards({ sf, call }),
+        },
+      })),
+      ...direct
+        .get(sf.fileName)!
+        .calls.map(
+          ({ call, options, package: _, clientFile: __, ...facts }) => ({
+            call,
+            touchpoint: {
+              ...facts,
+              ...detectSafeguards({ sf, call, options }),
+            },
+          })
+        ),
+    ].sort((a, b) => a.call.getStart(sf) - b.call.getStart(sf));
+    // Numbered together: `ai` and `ollama` both have an `embed`.
+    const id = numbered(sf.fileName);
+    for (const { touchpoint } of calls)
       touchpoints.push({
-        ...sdk,
-        provider: classifyProvider({ sf, call, candidates }),
-        modelId: modelIdOf({ sf, call }),
-        ...detectSafeguards({ sf, call }),
+        ...touchpoint,
+        id: id(touchpoint.callee),
         role: 'subject',
         ...blastOf(own),
       });
@@ -126,7 +177,10 @@ export async function buildInventory({
         ...blastOf([...own, ...handlers]),
       });
     }
-    const known = touchpoints.length > before || factoriesIn(sf).length > 0;
+    const known =
+      touchpoints.length > before ||
+      factoriesIn(sf).length > 0 ||
+      sdkImports(sf).used.size > 0;
     const signals = isTestPath(sf.fileName)
       ? []
       : detectParsedSignals({ sf, known });
@@ -134,17 +188,7 @@ export async function buildInventory({
       touchpoints.push({ ...signal, ...NO_CALL_FACTS, ...blastOf(own) });
   }
   const { texts, skipped } = await readCapped({ root, files: unparsed });
-  const limits = [
-    ...skipped,
-    ...sources.flatMap((sf) => {
-      const direct = directSdksIn(sf);
-      return direct.length && !isTestPath(sf.fileName)
-        ? [
-            `${sf.fileName}: imports ${direct.join(', ')}; calls to it are not detected`,
-          ]
-        : [];
-    }),
-  ];
+  const limits = [...skipped, ...unseenSdks({ sources, direct })];
   for (const { file, text } of texts) {
     const found = detectUnparsed({ file, text });
     if (found.unmatched.length)

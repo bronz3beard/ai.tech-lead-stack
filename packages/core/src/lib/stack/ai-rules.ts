@@ -117,3 +117,189 @@ export const AI_RULES: readonly AiRule[] = ROWS.map(
     named,
   })
 );
+
+/** Calls of one kind and where their options sit (dotted paths). */
+export interface SdkCallForms {
+  /** Member chains after the client. */
+  calls: readonly string[];
+  embedding?: true;
+  /** Options that give the output a shape. */
+  output?: readonly string[];
+  tools?: string;
+  cap?: readonly string[];
+  /** Options that hold what is sent to the model. */
+  input: readonly string[];
+  contextSize?: string;
+  /** The call is made on what this call returned, which holds the model. */
+  session?: string;
+}
+
+/** An SDK called directly from TypeScript or JavaScript, matched on the syntax
+ * tree. Checked on 2026-12-24 against the published type files of `openai`
+ * 7.82.1, `@anthropic-ai/sdk` 1.25.0, `@google/genai` 3.12.0 and `ollama`
+ * 0.6.4. */
+export interface ParsedSdk {
+  package: string;
+  /** Specifiers its client comes from. */
+  entries: readonly string[];
+  provider: Exclude<Provider, 'unknown'>;
+  locality: 'cloud' | 'local';
+  /** Exported client classes. */
+  clients: readonly string[];
+  /** The default export is a client, not a class. */
+  defaultIsClient?: true;
+  /** Client options that set its address. */
+  address: readonly string[];
+  forms: readonly SdkCallForms[];
+  /** Other calls that reach a model: named in the report, not read. */
+  others?: readonly string[];
+}
+
+const ANTHROPIC_MESSAGES = {
+  output: ['output_config.format', 'output_format'],
+  tools: 'tools',
+  cap: ['max_tokens'],
+  input: ['messages', 'system'],
+};
+const GOOGLE_CONFIG = {
+  output: ['config.responseSchema', 'config.responseJsonSchema'],
+  tools: 'config.tools',
+  cap: ['config.maxOutputTokens'],
+};
+const OLLAMA_OPTIONS = {
+  output: ['format'],
+  cap: ['options.num_predict'],
+  contextSize: 'options.num_ctx',
+};
+
+export const PARSED_SDKS: readonly ParsedSdk[] = [
+  {
+    package: 'openai',
+    entries: ['openai'],
+    provider: 'openai',
+    locality: 'cloud',
+    clients: ['default', 'OpenAI', 'AzureOpenAI'],
+    address: ['baseURL', 'endpoint'],
+    forms: [
+      {
+        calls: ['responses.create', 'responses.parse', 'responses.stream'],
+        output: ['text.format'],
+        tools: 'tools',
+        cap: ['max_output_tokens'],
+        input: ['input', 'instructions'],
+      },
+      {
+        calls: [
+          'chat.completions.create',
+          'chat.completions.parse',
+          'chat.completions.stream',
+          'chat.completions.runTools',
+        ],
+        output: ['response_format'],
+        tools: 'tools',
+        cap: ['max_completion_tokens', 'max_tokens'],
+        input: ['messages'],
+      },
+      { calls: ['embeddings.create'], embedding: true, input: ['input'] },
+    ],
+    others: [
+      'completions.create',
+      'images.generate',
+      'images.edit',
+      'audio.speech.create',
+      'audio.transcriptions.create',
+      'audio.translations.create',
+      'moderations.create',
+      'batches.create',
+      'beta.threads.runs.create',
+      'beta.threads.runs.stream',
+      'beta.threads.createAndRun',
+    ],
+  },
+  {
+    package: '@anthropic-ai/sdk',
+    entries: ['@anthropic-ai/sdk'],
+    provider: 'anthropic',
+    locality: 'cloud',
+    clients: ['default', 'Anthropic'],
+    address: ['baseURL'],
+    forms: [
+      {
+        ...ANTHROPIC_MESSAGES,
+        calls: [
+          'messages.create',
+          'messages.parse',
+          'messages.stream',
+          'beta.messages.create',
+          'beta.messages.parse',
+          'beta.messages.stream',
+          'beta.messages.toolRunner',
+        ],
+      },
+    ],
+    others: [
+      'completions.create',
+      'messages.batches.create',
+      'beta.messages.batches.create',
+    ],
+  },
+  {
+    package: '@google/genai',
+    entries: ['@google/genai', '@google/genai/node', '@google/genai/web'],
+    provider: 'google',
+    locality: 'cloud',
+    clients: ['GoogleGenAI'],
+    address: ['httpOptions.baseUrl'],
+    forms: [
+      {
+        ...GOOGLE_CONFIG,
+        calls: ['models.generateContent', 'models.generateContentStream'],
+        input: ['contents'],
+      },
+      { calls: ['models.embedContent'], embedding: true, input: ['contents'] },
+      {
+        calls: ['interactions.create'],
+        output: ['response_format'],
+        tools: 'tools',
+        cap: ['generation_config.max_output_tokens'],
+        input: ['input', 'system_instruction'],
+      },
+      {
+        ...GOOGLE_CONFIG,
+        calls: ['sendMessage', 'sendMessageStream'],
+        input: ['message'],
+        session: 'chats.create',
+      },
+    ],
+    others: [
+      'models.generateImages',
+      'models.editImage',
+      'models.generateVideos',
+      'live.connect',
+      'batches.create',
+    ],
+  },
+  {
+    package: 'ollama',
+    entries: ['ollama', 'ollama/browser'],
+    provider: 'ollama',
+    locality: 'local',
+    clients: ['Ollama'],
+    defaultIsClient: true,
+    address: ['host'],
+    forms: [
+      {
+        ...OLLAMA_OPTIONS,
+        calls: ['chat', 'generate'],
+        tools: 'tools',
+        input: ['messages', 'prompt', 'system'],
+      },
+      {
+        calls: ['embed', 'embeddings'],
+        embedding: true,
+        input: ['input', 'prompt'],
+        contextSize: 'options.num_ctx',
+      },
+    ],
+  },
+];

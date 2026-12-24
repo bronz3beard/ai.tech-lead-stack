@@ -105,6 +105,7 @@ export function unknownFor({
   requirements,
   present,
   promptChecksSeen,
+  optionsSeen = true,
 }: {
   touchpoint: Touchpoint;
   requirements: Requirements;
@@ -112,12 +113,14 @@ export function unknownFor({
   /** The repo has a `package.json` and no code read by SDK rules; otherwise a
    * prompt's checks and evals may be where the script does not look. */
   promptChecksSeen: boolean;
+  /** False when a direct SDK call's options could not be read. */
+  optionsSeen?: boolean;
 }): string[] {
   if (t.class === 'prompt' && !promptChecksSeen)
     return requirements.required
       .filter((id) => !present.includes(id))
       .map((id) => `control:${id}`);
-  if (callSeen(t)) return [];
+  if (callSeen(t) && optionsSeen) return [];
   const parsed = isParsed(t.file);
   return [
     ...requirements.required
@@ -132,7 +135,13 @@ export function unknownFor({
 
 /** The LR7 checks, by id; retry only for structured or tool output. All are
  * unknown (`null`) when the call was not read. */
-function lr7Checks(t: Touchpoint): Requirements['lr7'] {
+function lr7Checks(t: Touchpoint, optionsSeen: boolean): Requirements['lr7'] {
+  if (callSeen(t) && !optionsSeen)
+    return [
+      { id: 'LR7-context-budget', met: t.hasContextBudget || null },
+      { id: 'LR7-retry', met: t.hasRetry || null },
+      { id: 'LR7-schema-tools', met: null },
+    ];
   if (!callSeen(t))
     return ['LR7-context-budget', 'LR7-retry', 'LR7-schema-tools'].map(
       (id) => ({ id, met: null })
@@ -157,9 +166,11 @@ export interface Requirements {
 export function requiredFor({
   touchpoint,
   ladder,
+  optionsSeen = true,
 }: {
   touchpoint: Touchpoint;
   ladder: LadderRungs;
+  optionsSeen?: boolean;
 }): Requirements {
   const lr7 = lr7Applies(touchpoint);
   const wanted = new Set([
@@ -175,6 +186,6 @@ export function requiredFor({
     unvetted: rungs.flatMap((r) =>
       r.status === 'active' ? [] : [{ id: r.id, status: r.status }]
     ),
-    lr7: lr7 ? lr7Checks(touchpoint) : [],
+    lr7: lr7 ? lr7Checks(touchpoint, optionsSeen) : [],
   };
 }

@@ -5,9 +5,11 @@
  */
 import ts from 'typescript';
 
-import { lineOf, objectKeys } from './ast';
+import { lineOf, objectKeys, oncePer, unwrap } from './ast';
 import { bindingOf, declarationOf } from './classify-provider';
 import type { Touchpoint } from './inventory-schema';
+import { optionAt } from './options';
+import { importOf, isPackage } from './trace-client';
 
 type Evidence = Touchpoint['safeguardEvidence'][number];
 
@@ -22,7 +24,15 @@ const BUDGET_FUNCTIONS = new Set([
   'fitToContext',
   'capJson',
 ]);
-const INPUT_KEYS = ['prompt', 'messages', 'system'];
+/** Where an SDK takes its input, and the option that sets the context size. */
+export interface InputOptions {
+  input: readonly string[];
+  contextSize?: string;
+}
+const AI_SDK_INPUT: InputOptions = {
+  input: ['prompt', 'messages', 'system'],
+  contextSize: 'providerOptions.ollama.num_ctx',
+};
 
 const calleeName = (call: ts.CallExpression) => {
   const e = call.expression;
@@ -57,56 +67,128 @@ const isLoop = (n: ts.Node): n is ts.IterationStatement =>
   ts.isWhileStatement(n) ||
   ts.isDoStatement(n);
 
-/** Whether `id` refers to the declaration the call initialises
- * (`const r = await call(…)`, `const { a } = await call(…)`). */
-function isResultOf(id: ts.Identifier, call: ts.CallExpression): boolean {
-  const d = declarationOf(id);
-  let init = d?.initializer;
-  while (
-    init &&
-    (ts.isAwaitExpression(init) || ts.isParenthesizedExpression(init))
-  )
-    init = init.expression;
-  return init === call;
+/** Their `parse` reads a format; it does not check a shape. */
+const FORMAT_PARSERS = new Set(
+  (
+    'JSON JSON5 json5 JSONC jsonc superjson SuperJSON devalue Date URL url path ' +
+    'qs querystring YAML yaml TOML toml Papa csv marked cheerio acorn'
+  ).split(' ')
+);
+/** By a package's or a global name: a `url` of this repository may be a
+ * schema. */
+function isFormatParse({ expression: e }: ts.PropertyAccessExpression) {
+  if (!ts.isIdentifier(e) || !FORMAT_PARSERS.has(e.text)) return false;
+  const d = declarationOf(e);
+  if (d === null) return false;
+  if (!d) {
+    const from = importOf(e.getSourceFile(), e.text)?.ref.specifier;
+    return from === undefined || isPackage(from);
+  }
+  const text = d.initializer?.getText().slice(0, 100) ?? '';
+  const from = /^[(\s]*(?:await\s+)?(?:require|import)\(\s*['"]([^'"]*)/.exec(
+    text
+  );
+  return !!from && isPackage(from[1]);
 }
 
-/** The root identifier of `x` or `x.a.b`. */
-const rootId = (e: ts.Expression): ts.Identifier | null =>
-  ts.isIdentifier(e)
-    ? e
-    : ts.isPropertyAccessExpression(e)
-      ? rootId(e.expression)
-      : null;
+/** How many `const` declarations are followed back to the call. */
+const MAX_STEPS = 5;
+
+const isBinary = (
+  e: ts.Expression,
+  ...kinds: ts.SyntaxKind[]
+): e is ts.BinaryExpression =>
+  ts.isBinaryExpression(e) && kinds.includes(e.operatorToken.kind);
+const isFallback = (e: ts.Expression): e is ts.BinaryExpression =>
+  isBinary(e, ts.SyntaxKind.QuestionQuestionToken, ts.SyntaxKind.BarBarToken);
+
+/** What `callsBehind` found for a `const`, by the steps that were left. */
+const behindConst = oncePer(
+  (_: ts.VariableDeclaration) => new Map<number, readonly ts.CallExpression[]>()
+);
+
+/** The calls whose own result `e` is read from: through the variable one
+ * initialises (resolved by scope, so a shadowing local does not count), a
+ * property, an element or a method, `JSON.parse`, a fallback (`?? '{}'`, `||`,
+ * a condition), or a `const` holding one. */
+function callsBehind(
+  e: ts.Expression,
+  steps = MAX_STEPS
+): readonly ts.CallExpression[] {
+  const x = unwrap(e);
+  if (ts.isPropertyAccessExpression(x) || ts.isElementAccessExpression(x))
+    return callsBehind(x.expression, steps);
+  if (ts.isConditionalExpression(x))
+    return [x.whenTrue, x.whenFalse].flatMap((b) => callsBehind(b, steps));
+  // `a && b` gives `b`, or an `a` that holds nothing.
+  if (isBinary(x, ts.SyntaxKind.AmpersandAmpersandToken))
+    return callsBehind(x.right, steps);
+  if (isFallback(x)) {
+    // `a ?? b ?? c` nests to the left: a loop, so that a long one is no crash.
+    const parts: ts.Expression[] = [];
+    let left: ts.Expression = x;
+    for (; isFallback(left); left = unwrap(left.left)) parts.push(left.right);
+    return [left, ...parts.reverse()].flatMap((b) => callsBehind(b, steps));
+  }
+  if (ts.isCallExpression(x)) {
+    if (!ts.isPropertyAccessExpression(x.expression)) return [x];
+    const [first] = x.arguments;
+    const from =
+      isFormatParse(x.expression) && first ? first : x.expression.expression;
+    return [x, ...callsBehind(from, steps)];
+  }
+  if (!ts.isIdentifier(x) || steps === 0) return [];
+  const d = declarationOf(x);
+  if (!d?.initializer) return [];
+  if ((d.parent.flags & ts.NodeFlags.Const) !== 0) {
+    const known = behindConst(d);
+    const calls = known.get(steps) ?? [
+      ...new Set(callsBehind(d.initializer, steps - 1)),
+    ];
+    known.set(steps, calls);
+    return calls;
+  }
+  const init = unwrap(d.initializer);
+  return ts.isCallExpression(init) ? [init] : [];
+}
+
+/** Each call → the first shape check of its result inside a scope. */
+const parsesIn = oncePer((scope: ts.Node) => {
+  const out = new Map<ts.CallExpression, ts.CallExpression>();
+  const done = new Set<readonly ts.CallExpression[]>();
+  const visit = (node: ts.Node): void => {
+    if (ts.isFunctionLike(node)) return; // a callback is another scope
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      ['parse', 'safeParse'].includes(node.expression.name.text) &&
+      !isFormatParse(node.expression) &&
+      node.arguments[0]
+    ) {
+      const calls = callsBehind(node.arguments[0]);
+      // A `const` gives the same list each time.
+      if (!done.has(calls))
+        for (const call of calls) if (!out.has(call)) out.set(call, node);
+      done.add(calls);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(scope);
+  return out;
+});
 
 /**
  * The first `.parse(x)` / `.safeParse(x)` inside `scope` (not inside a nested
- * function) whose `x` refers to the call's own declaration (resolved by
- * scope, so a shadowing local does not count), or a property of it.
+ * function) whose `x` comes from the call's own result. `JSON.parse` and the
+ * like check no shape, so they never count.
  */
-export function parseOfResult({
+export const parseOfResult = ({
   scope,
   call,
 }: {
   scope: ts.Node;
   call: ts.CallExpression;
-}): ts.CallExpression | null {
-  let parse: ts.CallExpression | null = null;
-  const visit = (node: ts.Node): void => {
-    if (parse || ts.isFunctionLike(node)) return; // a callback is another scope
-    if (
-      ts.isCallExpression(node) &&
-      ts.isPropertyAccessExpression(node.expression) &&
-      ['parse', 'safeParse'].includes(node.expression.name.text) &&
-      node.arguments[0]
-    ) {
-      const id = rootId(node.arguments[0]);
-      if (id && isResultOf(id, call)) parse = node;
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(scope);
-  return parse;
-}
+}): ts.CallExpression | null => parsesIn(scope).get(call) ?? null;
 
 /**
  * (b) The nearest loop around the call, inside the same function, either has a
@@ -140,15 +222,6 @@ function loopRetry(
     : null;
 }
 
-/** `obj.name` when `obj` is an object literal with that property. */
-const prop = (obj: ts.Node | undefined, name: string) =>
-  obj && ts.isObjectLiteralExpression(obj)
-    ? obj.properties.find(
-        (p): p is ts.PropertyAssignment =>
-          ts.isPropertyAssignment(p) && p.name.getText() === name
-      )?.initializer
-    : undefined;
-
 /** Identifier references inside `node`; property names are not references. */
 function referencesIn(node: ts.Node | undefined, out: ts.Identifier[] = []) {
   if (!node) return out;
@@ -168,17 +241,18 @@ export const enclosingFunction = (n: ts.Node) => {
 };
 
 /**
- * `providerOptions.ollama.num_ctx` on the call, or a `const` of the enclosing
+ * The SDK's context-size option on the call, or a `const` of the enclosing
  * function (resolved by scope), initialised by a listed budget function and
- * read by the call's `prompt`, `messages` or `system`. `maxOutputTokens` caps
- * output, not input; a call outside any function has no such `const`.
+ * read by one of the call's input options. An output cap is no input budget;
+ * a call outside any function has no such `const`.
  */
 function contextBudget(
   sf: ts.SourceFile,
-  call: ts.CallExpression
+  call: ts.CallExpression,
+  { input, contextSize }: InputOptions
 ): Evidence | null {
   const arg = call.arguments[0];
-  if (prop(prop(prop(arg, 'providerOptions'), 'ollama'), 'num_ctx'))
+  if (contextSize && optionAt(arg, contextSize))
     return {
       safeguard: 'context-budget',
       form: 'num_ctx',
@@ -186,7 +260,7 @@ function contextBudget(
     };
   const fn = enclosingFunction(call);
   if (!fn) return null;
-  for (const ref of INPUT_KEYS.flatMap((k) => referencesIn(prop(arg, k)))) {
+  for (const ref of input.flatMap((k) => referencesIn(optionAt(arg, k)))) {
     let init = bindingOf(ref);
     if (!init || enclosingFunction(init) !== fn) continue;
     const declaration = init.parent;
@@ -205,16 +279,18 @@ function contextBudget(
 export function detectSafeguards({
   sf,
   call,
+  options = AI_SDK_INPUT,
 }: {
   sf: ts.SourceFile;
   call: ts.CallExpression;
+  options?: InputOptions;
 }): Pick<Touchpoint, 'hasRetry' | 'hasContextBudget' | 'safeguardEvidence'> {
   const keys = objectKeys(call.arguments[0]);
   const repair = REPAIR_KEYS.find((k) => keys.includes(k));
   const retry: Evidence | null = repair
     ? { safeguard: 'retry', form: repair, line: lineOf(sf, call) }
     : (retryWrapper(sf, call) ?? loopRetry(sf, call));
-  const evidence = [retry, contextBudget(sf, call)].filter(
+  const evidence = [retry, contextBudget(sf, call, options)].filter(
     (e): e is Evidence => e !== null
   );
   return {
