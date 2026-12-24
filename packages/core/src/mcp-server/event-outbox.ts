@@ -52,9 +52,10 @@ export function outboxFor(
   );
   const fileOf = (eventId: string) => path.join(dir, `${eventId}.json`);
   const marker = path.join(dir, LAST_STORED);
+  // `mtime` is rounded to the nearest millisecond, so it can be later than now.
   const savedAt = (file: string) =>
     stat(file).then(
-      (s) => s.mtime,
+      (s) => new Date(Math.floor(s.mtimeMs)),
       () => null
     );
 
