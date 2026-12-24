@@ -106,6 +106,7 @@ describe('a repo in several languages', () => {
       'web/direct.ts': "import OpenAI from 'openai';\n",
       'web/test/setup.ts':
         "http.post('https://api.openai.com/v1/responses');\n",
+      'web/types.ts': "import type OpenAI from 'openai';\n",
       'web/required.js': "const { OpenAI } = require('openai');\n",
       'svc/chain.py': 'from langchain_openai import ChatOpenAI\n',
       'svc/test_app.py': 'import ollama\nollama.chat(model="m")\n',
@@ -168,11 +169,12 @@ describe('a repo in several languages', () => {
 
   it('names a file whose SDK the full parse does not know', async () => {
     expect((await run()).couldNotSee).toContain(
-      'web/direct.ts: imports openai; calls to it are not detected'
+      'web/direct.ts: imports openai, but no known call form was found'
     );
     expect((await run()).couldNotSee).toContain(
-      'web/required.js: imports openai; calls to it are not detected'
+      'web/required.js: imports openai, but no known call form was found'
     );
+    expect((await run()).couldNotSee.join()).not.toContain('web/types.ts');
   });
 
   it('never prints an unseen control as missing, whatever the priority', async () => {

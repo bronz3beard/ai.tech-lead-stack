@@ -21,8 +21,8 @@ type Kind = (typeof KINDS)[number];
 export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   [
     'SDK calls',
-    'a wrapper that re-exports `generateText` under another name; calls to `openai`, `@anthropic-ai/sdk`, `@google/genai` or `ollama` (the importing file is named above)',
-    'none known: the callee must be imported from `ai`',
+    'a wrapper that re-exports `generateText` under another name; a direct SDK client that cannot be traced (the file is named above); a method taken off a client by destructuring; `require` and dynamic `import()` of those SDKs (named above); SDKs outside the fixed list; tools and an output cap in options the script cannot read',
+    'a tool list passed in from elsewhere counts as given, even when it is empty at run time',
   ],
   [
     'Provider',
@@ -46,8 +46,8 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Safeguards',
-    'retries or budgets implemented under other names',
-    'a listed name that does not actually bound the input',
+    'retries, budgets or shape checks implemented under other names',
+    'a listed name that does not actually bound the input; a `.parse` of the result by an object other than `JSON`, `Date`, `YAML` and the like that checks no shape',
   ],
   [
     'Small-model class',

@@ -13,6 +13,7 @@ import { assertTlsFolder, readTlsFile, writeTlsFile } from '../tls-files';
 import { TLS_OUTPUT } from '../tls-output';
 import { parseSource } from './ast';
 import { collectControls } from './collect-controls';
+import { unreadOptions } from './detect-direct-calls';
 import { buildGraph } from './graph';
 import { RETRO_SOURCE } from './graph-joins';
 import {
@@ -63,9 +64,10 @@ export async function runHarness({
     })
   );
   const meta = await readRepoMeta({ root, manifestFiles: manifests });
+  const sources = new Map(parsed.flat());
   const found = collectControls({
     touchpoints: inventory.touchpoints,
-    sources: new Map(parsed.flat()),
+    sources,
     tests,
     meta,
   });
@@ -88,6 +90,10 @@ export async function runHarness({
     findings: findings.findings,
     aiImpact: aiImpact.summary,
     retroEntries: retro.entries,
+    unreadOptions: unreadOptions({
+      touchpoints: inventory.touchpoints,
+      sources,
+    }),
     promptChecksSeen:
       meta.manifests.length > 0 &&
       !inventory.stack.some((l) => l.coverage === 'rules' && l.files > 0),

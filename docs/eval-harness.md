@@ -63,7 +63,7 @@ they write anything.
 ```mermaid
 flowchart LR
     K["lib/stack (shared)<br/>listFiles, discoverStack"] --> W
-    W["walk.ts<br/>stack, code, prompt, test and manifest files"] --> D["detectors<br/>detect-sdk-calls, detect-other, detect-prompts,<br/>detect-signals, classify-provider, detect-safeguards, blast"]
+    W["walk.ts<br/>stack, code, prompt, test and manifest files"] --> D["detectors<br/>detect-sdk-calls, detect-direct-calls, trace-client,<br/>detect-other, detect-prompts,<br/>detect-signals, classify-provider, detect-safeguards, blast"]
     D --> I["inventory.ts<br/>stack and touchpoints"]
     W --> U["other languages<br/>read-capped, lex, detect-rules,<br/>detect-signals, stack/ai-rules"]
     U --> I
@@ -114,11 +114,13 @@ tree; there is no type checker. Other languages are read as [below](#languages).
 | `mcp-tool-surface`  | a `setRequestHandler(CallToolRequestSchema, …)` call                                                                                                                                                     | `<file>#mcp-tools:1`                      |
 | `prompt`            | a markdown file at `.ai/skills/*.md`, `.ai/*-skills/*.md`, `.claude/skills/*/SKILL.md` or `.claude/agents/*.md` whose leading `---` block is YAML with a string `name`                                   | `<file>#prompt:<name>`                    |
 
-`<n>` counts that callee in the file. **Provider and locality** come from the
-call site only: `anthropic`, `google` and `openai` models (or their `createX`
-factories) from `@ai-sdk/*` are `cloud`; `createOpenAI({ baseURL })` is
-`openai-compatible`, `local` when the URL is a `localhost`/`127.0.0.1` literal
-or `process.env.LOCAL_MODEL_ENDPOINT`/`OLLAMA_URL`, otherwise `unknown`. The
+Direct calls to `openai`, `@anthropic-ai/sdk`, `@google/genai` and `ollama` get
+the same classes ([below](#direct-sdk-calls)). `<n>` counts that callee in the
+file. **Provider and locality** come from the call site only: `anthropic`,
+`google` and `openai` models (or their `createX` factories) from `@ai-sdk/*` are
+`cloud`; `createOpenAI({ baseURL })` is `openai-compatible`, `local` when the
+URL is a `localhost`/`127.0.0.1` literal or
+`process.env.LOCAL_MODEL_ENDPOINT`/`OLLAMA_URL`, otherwise `unknown`. The
 embeddings `fetch` is `ollama`/`local`. Agent CLIs map `codex`, `claude`,
 `gemini`/`agy` to `cloud` and `ollama` to `local`; the MCP surface is
 `mcp-client`/`dynamic`; a prompt is `agent-host`/`dynamic` with candidates from
@@ -138,10 +140,7 @@ recognised provider factory there; otherwise `null`.
 - **SDK rules** apply to a file that imports the SDK. The id is
   `<file>#<call>:<n>` (`svc/app.py#responses.create:1`). Comments and strings
   are skipped by a small lexer (`lex.ts`), not a parser. Each known AI package a
-  file imports without a known call form is named under "What I could not see",
-  and so is a TypeScript or JavaScript file that imports `openai`,
-  `@anthropic-ai/sdk`, `@google/genai` or `ollama` directly: the full parse
-  knows only the AI SDK (`ai`).
+  file imports without a known call form is named under "What I could not see".
 - **Provider hosts** are `api.openai.com`, `api.anthropic.com`,
   `generativelanguage.googleapis.com`, `*.openai.azure.com`,
   `bedrock-runtime.*.amazonaws.com` (cloud) and Ollama on `localhost:11434` or
@@ -169,6 +168,42 @@ recognised provider factory there; otherwise `null`.
 - A file over 1 MB, a binary file, and files past 50 MB in one run are not read;
   each is named under "What I could not see".
 
+### Direct SDK calls
+
+In TypeScript and JavaScript, a call straight to one of these SDKs is found by
+its whole member chain (`client.chat.completions.create(…)`), from the same
+[`ai-rules.ts`](../packages/core/src/lib/stack/ai-rules.ts). The id is
+`<file>#<call>:<n>` (`src/a.ts#responses.create:1`).
+
+| Package             | Calls                                                                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `openai`            | `responses.create`, `.parse`, `.stream`; `chat.completions.create`, `.parse`, `.stream`, `.runTools`; `embeddings.create`                                    |
+| `@anthropic-ai/sdk` | `messages.create`, `.parse`, `.stream`; the same under `beta.messages`, and its `.toolRunner`                                                                |
+| `@google/genai`     | `models.generateContent`, `.generateContentStream`, `.embedContent`; `interactions.create`; `sendMessage`, `sendMessageStream` of a chat from `chats.create` |
+| `ollama`            | `chat`, `generate`, `embed`, `embeddings`, on the default export or a `new Ollama()`                                                                         |
+
+- **The client is traced**, not guessed: built in place, held in a `const` or in
+  a class field that is set once, or exported by a file imported relatively (one
+  step); a resource may be held in a `const`
+  (`const c = client.chat.completions`). A known call on any other client is no
+  touchpoint; its file is named under "What I could not see", and so are an
+  import that leads to no known call and the known client's other calls that
+  reach a model (`images.generate`, `messages.batches.create`, …). `import type`
+  is not a use.
+- **Options** are read at the call or from a `const` object, also one spread
+  into the call. When they cannot be read (`create(params)`, a format passed in,
+  an object changed after it is made), `CL-TYPE` and the LR7 checks that were
+  not met are unknown (`?`). A plain-text format (`{ type: 'text' }`) is no
+  output shape. JSON of any shape (`json_object`, Ollama's `'json'`) makes the
+  call `structured-output` but does not earn `CL-TYPE`: nothing says what the
+  JSON holds. A chat message uses its chat's model, and the chat's `config`
+  unless it has its own.
+- **Provider**: `ollama` is `local`, the others `cloud`, unless the client is
+  given an address (`baseURL`, `endpoint`, `httpOptions.baseUrl`, `host`). A
+  local one gives `local`, a known provider's host that provider, and one that
+  cannot be read `unknown`.
+- `maxRetries` repeats a failed request, not a bad answer, so it is no retry.
+
 **What is unknown there.** The controls below are read from TypeScript,
 JavaScript, `package.json`, hooks and workflows. For a touchpoint in another
 language, every required rung that was not found, every LR7 check and the blast
@@ -186,9 +221,10 @@ its priority is exact. In another language the call facts (`usesTools`,
 is a `experimental_repairText`/`experimental_repairToolCall` key, a loop that
 wraps the call in its own `try` or parses the call's own result, or a
 `pRetry`/`retry`/`withRetry`/`backoff` callback; `hasContextBudget` is
-`providerOptions.ollama.num_ctx`, or a `const` from `countTokens`,
-`estimateTokens`, `truncate`, `truncateToTokens`, `trimToBudget`, `fitToContext`
-or `capJson` used in `prompt`, `messages` or `system`. `maxOutputTokens` caps
+`providerOptions.ollama.num_ctx` (`options.num_ctx` for `ollama`), or a `const`
+from `countTokens`, `estimateTokens`, `truncate`, `truncateToTokens`,
+`trimToBudget`, `fitToContext` or `capJson` used in what the call sends
+(`prompt`, `messages`, `system`, `input`, `contents`, …). `maxOutputTokens` caps
 output, not context, so it never counts.
 
 **Blast radius**, from the touchpoint's own file (for the MCP surface, also the
@@ -200,22 +236,22 @@ files it imports): `0` none, `1` file writes from `fs`, `2` `child_process`,
 **Detector limits.** Every report prints this table; each row is pinned by a
 test.
 
-| Detector                    | Known misses                                                                                                                                                                                                                             | Known false positives                                                                                |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| SDK calls                   | a wrapper that re-exports `generateText` under another name; calls to `openai`, `@anthropic-ai/sdk`, `@google/genai` or `ollama` (the importing file is named above)                                                                     | none known: the callee must be imported from `ai`                                                    |
-| Provider                    | factories created in another file and passed in (reported `dynamic`)                                                                                                                                                                     | a `baseURL` env name outside the fixed list (reported `unknown`, never `local`)                      |
-| Raw HTTP                    | in a parsed file that also builds a model client: a host held in a `const` and called elsewhere                                                                                                                                          | a non-model service on the same path                                                                 |
-| Agent CLI                   | commands built by string concatenation; in a shell script, more than 200 characters between the command and its prompt flag                                                                                                              | an array that is printed, not spawned                                                                |
-| Prompts                     | prompt files outside the fixed globs                                                                                                                                                                                                     | a markdown file with `name` frontmatter that is not a prompt                                         |
-| Safeguards                  | retries or budgets implemented under other names                                                                                                                                                                                         | a listed name that does not actually bound the input                                                 |
-| Small-model class           | small models outside the fixed patterns, and any model chosen at run time                                                                                                                                                                | a large model whose id contains a listed word                                                        |
-| Stack discovery             | extensions outside the fixed lists (for example `.ipynb`), and scripts with no extension: neither read nor named                                                                                                                         | a file sharing a listed extension with another language (for example a `.fs` shader)                 |
-| Provider hosts              | other providers' hosts; a host built from parts or read from settings at run time; in a file with SDK calls, a raw call to a bare address that is local, of the same provider or held in a base-URL name (taken as the client's address) | a host in a setting or a message that no code calls                                                  |
-| SDK rules                   | SDKs outside the fixed rules; an SDK imported only in another file (a client passed in, a C# global `using`); a Ruby call without parentheses                                                                                            | another object's method with the same name in a file that imports the SDK                            |
-| Comment and string skipping | code inside an interpolated string; code between a `/*` in a string that spans lines and the next `*/`                                                                                                                                   | a call or host written inside a heredoc, or a string that spans lines without a multi-line delimiter |
-| Tests in other languages    | application code under a `test`, `tests` or `spec` folder                                                                                                                                                                                | tests inside a source file (Rust `#[cfg(test)]`) or named another way                                |
-| Keys and model ids          | code that names a provider key or model id and reaches the model some other way                                                                                                                                                          | none: neither is a touchpoint by itself                                                              |
-| CI gate                     | runners outside the fixed list; CI other than GitHub Actions (named, not read)                                                                                                                                                           | the runner in a pull_request step need not be the one that runs the touchpoint's test                |
+| Detector                    | Known misses                                                                                                                                                                                                                                                                                                                         | Known false positives                                                                                                                                           |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SDK calls                   | a wrapper that re-exports `generateText` under another name; a direct SDK client that cannot be traced (the file is named above); a method taken off a client by destructuring; `require` and dynamic `import()` of those SDKs (named above); SDKs outside the fixed list; tools and an output cap in options the script cannot read | a tool list passed in from elsewhere counts as given, even when it is empty at run time                                                                         |
+| Provider                    | factories created in another file and passed in (reported `dynamic`)                                                                                                                                                                                                                                                                 | a `baseURL` env name outside the fixed list (reported `unknown`, never `local`)                                                                                 |
+| Raw HTTP                    | in a parsed file that also builds a model client: a host held in a `const` and called elsewhere                                                                                                                                                                                                                                      | a non-model service on the same path                                                                                                                            |
+| Agent CLI                   | commands built by string concatenation; in a shell script, more than 200 characters between the command and its prompt flag                                                                                                                                                                                                          | an array that is printed, not spawned                                                                                                                           |
+| Prompts                     | prompt files outside the fixed globs                                                                                                                                                                                                                                                                                                 | a markdown file with `name` frontmatter that is not a prompt                                                                                                    |
+| Safeguards                  | retries, budgets or shape checks implemented under other names                                                                                                                                                                                                                                                                       | a listed name that does not actually bound the input; a `.parse` of the result by an object other than `JSON`, `Date`, `YAML` and the like that checks no shape |
+| Small-model class           | small models outside the fixed patterns, and any model chosen at run time                                                                                                                                                                                                                                                            | a large model whose id contains a listed word                                                                                                                   |
+| Stack discovery             | extensions outside the fixed lists (for example `.ipynb`), and scripts with no extension: neither read nor named                                                                                                                                                                                                                     | a file sharing a listed extension with another language (for example a `.fs` shader)                                                                            |
+| Provider hosts              | other providers' hosts; a host built from parts or read from settings at run time; in a file with SDK calls, a raw call to a bare address that is local, of the same provider or held in a base-URL name (taken as the client's address)                                                                                             | a host in a setting or a message that no code calls                                                                                                             |
+| SDK rules                   | SDKs outside the fixed rules; an SDK imported only in another file (a client passed in, a C# global `using`); a Ruby call without parentheses                                                                                                                                                                                        | another object's method with the same name in a file that imports the SDK                                                                                       |
+| Comment and string skipping | code inside an interpolated string; code between a `/*` in a string that spans lines and the next `*/`                                                                                                                                                                                                                               | a call or host written inside a heredoc, or a string that spans lines without a multi-line delimiter                                                            |
+| Tests in other languages    | application code under a `test`, `tests` or `spec` folder                                                                                                                                                                                                                                                                            | tests inside a source file (Rust `#[cfg(test)]`) or named another way                                                                                           |
+| Keys and model ids          | code that names a provider key or model id and reaches the model some other way                                                                                                                                                                                                                                                      | none: neither is a touchpoint by itself                                                                                                                         |
+| CI gate                     | runners outside the fixed list; CI other than GitHub Actions (named, not read)                                                                                                                                                                                                                                                       | the runner in a pull_request step need not be the one that runs the touchpoint's test                                                                           |
 
 ## Controls
 
@@ -225,7 +261,7 @@ CodeQL workflow) is listed with no touchpoint and never counts as coverage.
 
 | Rung       | Present for a code touchpoint when                                                                                                                                                                                                                                                                                                            | For a prompt                                                                                                                    |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `CL-TYPE`  | structured output or an embedding with a schema key, or a `.parse`/`.safeParse` of the call's own result in the same function (the whole file for a top-level call)                                                                                                                                                                           | a `validate*`, `lint*` or `check*` script whose text (one alias level, plus the `.sh` files it calls) names the prompt's folder |
+| `CL-TYPE`  | structured output or an embedding with a schema key, or a `.parse`/`.safeParse` of the call's own result in the same function (the whole file for a top-level call); `JSON.parse` and other format parsers check no shape and do not count                                                                                                    | a `validate*`, `lint*` or `check*` script whose text (one alias level, plus the `.sh` files it calls) names the prompt's folder |
 | `CL-TEST`  | a test file reaches the touchpoint's file through relative imports                                                                                                                                                                                                                                                                            | —                                                                                                                               |
 | `CL-GATE`  | a `.ai/hooks/*.json` hook whose `diffContains` glob matches the file and whose `action` is not `require-human-approve`; or the touchpoint has `CL-TEST` and a `pull_request` workflow step runs a test runner (`jest`, `vitest`, `node --test`, `playwright test`, `pnpm -r test`, `npm test`, `pnpm test`) after one level of script aliases | a `pull_request` workflow step runs that `CL-TYPE` script                                                                       |
 | `CL-EVAL`  | the entry file of a script whose key matches `eval` (for example `eval:local`) reaches the file by import; a touchpoint inside the entry file itself gets none                                                                                                                                                                                | an eval entry file names the prompt's folder in a string literal                                                                |
