@@ -51,9 +51,9 @@
     "prepare": "pnpm run mcp:build"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "4.0.125",
-    "@ai-sdk/google": "4.0.146",
-    "@ai-sdk/openai": "4.0.141",
+    "@ai-sdk/anthropic": "4.0.126",
+    "@ai-sdk/google": "4.0.147",
+    "@ai-sdk/openai": "4.0.142",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
