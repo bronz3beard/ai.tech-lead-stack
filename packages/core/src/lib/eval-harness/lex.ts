@@ -22,6 +22,8 @@ interface Syntax {
   strings: StringForm[];
   /** `#` starts a comment only after a space or separator (`${#x}`, `$#`). */
   spacedHash?: boolean;
+  /** `#[` opens an attribute, not a comment. */
+  hashAttributes?: boolean;
 }
 
 const quote = (q: string): StringForm => ({ open: q, close: q });
@@ -52,7 +54,7 @@ const SYNTAX: Record<string, Syntax> = {
     strings: [verbatim('@"'), verbatim('@$"'), ...BOTH],
   },
   '.ps1': { ...SHELL, block: [['<#', '#>']] },
-  '.php': { ...C, line: ['//', '#'] },
+  '.php': { ...C, line: ['//', '#'], hashAttributes: true },
   '.go': { ...C, strings: [...BOTH, BACKTICK] },
   '.rs': {
     ...C_COMMENTS,
@@ -159,6 +161,7 @@ export function lex({ file, text }: { file: string; text: string }): Lexed {
       syntax.line.some(
         (m) =>
           text.startsWith(m, i) &&
+          !(syntax.hashAttributes && text.startsWith('#[', i)) &&
           (!syntax.spacedHash || m !== '#' || hashStartsComment(text[i - 1]))
       )
     ) {
