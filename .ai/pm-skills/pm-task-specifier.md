@@ -47,8 +47,8 @@ high-fidelity technical specifications for new features.
 
 ### Phase 0: Tech-Stack Discovery (MANDATORY)
 
-- **Action**: Research the state of `prisma/schema.prisma`, `src/types`, and
-  existing API routes.
+- **Action**: Research the state of the project's database schema, shared types,
+  and existing API routes.
 - **Goal**: Understand the "Pattern Language" of the project (e.g., camelCase vs
   snake_case, Zod validation).
 

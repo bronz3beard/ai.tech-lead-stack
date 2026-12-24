@@ -245,7 +245,8 @@ export async function runCase({ driver, test, model }) {
   const log = ownServer
     ? path.join(dir, 'usage.jsonl')
     : path.join(os.homedir(), '.tech-lead-stack', 'usage.jsonl');
-  const logEnv = { TLS_USAGE_LOG: '1' };
+  // Empty, not absent: a run is a test, so it never counts on a metrics server.
+  const logEnv = { TLS_USAGE_LOG: '1', TECH_LEAD_STACK_URL: '' };
   if (ownServer) logEnv.TLS_USAGE_LOG_FILE = log;
   const tls = { command: process.execPath, args: [BUNDLE], env: logEnv };
   const on = test.mcp !== false;

@@ -391,8 +391,10 @@ export function checkCopies(s: EditorFilesState): Check | null {
 
 export type MetricsState =
   | { state: 'off'; reason: string }
-  | { state: 'refused'; reason: string }
-  | { state: 'ready'; host: string };
+  | { state: 'refused'; reason: string; waiting: number }
+  | { state: 'ready'; host: string; waiting: number; lastStored: Date | null };
+
+const eventCount = (n: number) => `${n} ${n === 1 ? 'event' : 'events'}`;
 
 /** Usage metrics: the MCP server sends events to a metrics server with an agent token. */
 export function checkMetrics(metrics: MetricsState): Check {
@@ -408,14 +410,26 @@ export function checkMetrics(metrics: MetricsState): Check {
       return {
         id: 'metrics',
         status: 'fail',
-        title: `Usage metrics: not recorded (${metrics.reason})`,
+        title: `Usage metrics: not recorded (${metrics.reason})${
+          metrics.waiting > 0
+            ? `. ${eventCount(metrics.waiting)} kept on this computer, sent once this is fixed`
+            : ''
+        }`,
         fix: 'Check TECH_LEAD_STACK_URL. If the token expired or may not send usage events, get a new one from your metrics server and put it in TECH_LEAD_API_KEY.',
       };
     case 'ready':
       return {
         id: 'metrics',
         status: 'ok',
-        title: `Usage metrics: on (sent to ${metrics.host})`,
+        title: [
+          `Usage metrics: on (sent to ${metrics.host})`,
+          metrics.lastStored
+            ? `last event stored ${metrics.lastStored.toLocaleString()}`
+            : 'no event stored from this computer yet',
+          ...(metrics.waiting > 0
+            ? [`${eventCount(metrics.waiting)} waiting to be sent`]
+            : []),
+        ].join('; '),
       };
   }
 }

@@ -1,6 +1,7 @@
 /**
  * @jest-environment node
  */
+import { execFileSync } from 'child_process';
 import { ErrorCode } from '@modelcontextprotocol/sdk/types.js';
 import * as fs from 'fs/promises';
 import * as os from 'os';
@@ -143,6 +144,30 @@ describe('PromptHandlers (skills as MCP prompts)', () => {
       expect.any(Function),
       { mcpMethod: 'prompts/get' }
     );
+  });
+
+  it('names a tool call without a usable project after the repository the editor names', async () => {
+    // No package.json, as in a project in another language.
+    const repo = path.join(root, 'my-api');
+    await fs.mkdir(repo);
+    execFileSync('git', ['init', '-q'], { cwd: repo });
+    const skills = new SkillHandlers(
+      {
+        readSkill: async () => ({ content: '# x', path: 'x.md' }),
+        loadGraph: async () => null,
+        findProjectRoot,
+      } as unknown as FileSystemService,
+      { withAnalytics } as unknown as Telemetry,
+      {} as KiService,
+      async () => [repo]
+    );
+
+    await skills.handleGetSkill('get_skills', {
+      skillName: 'ask',
+      projectName: 'unknown',
+    });
+
+    expect(withAnalytics.mock.calls[0][1]).toBe('my-api');
   });
 
   it("names the project from the editor's root, not the server's folder", async () => {

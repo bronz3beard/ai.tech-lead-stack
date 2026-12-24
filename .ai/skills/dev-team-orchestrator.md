@@ -210,7 +210,7 @@ One row per task lane, tracking concurrent work.
   and lane state file immediately.
 - **Worktree Bootstrap (MANDATORY):** A fresh worktree does not inherit
   `node_modules`, built workspace packages, `.env` files, or generated clients
-  (e.g. Prisma). Before any `check-types` or `test` in a new lane, you MUST
+  (database, API). Before any `check-types` or `test` in a new lane, you MUST
   bootstrap it: install deps, copy required `.env` file(s) from the source
   checkout, generate clients, and build dependent workspace packages. Only then
   run `check-types`/`tests`.

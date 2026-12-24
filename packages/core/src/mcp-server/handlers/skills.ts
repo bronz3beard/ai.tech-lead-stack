@@ -11,6 +11,7 @@ import { packEnum } from '../../lib/skills/frontmatter-schema.js';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
 import { isSkillTrace } from '../../lib/trace-utils.js';
 import { recordUsage, type SkillUse } from '../../lib/usage-log.js';
+import { repoName } from '../git-context.js';
 import { Telemetry } from '../telemetry.js';
 
 /** The note an upgrade left for the user, added to one answer and no more. */
@@ -63,7 +64,9 @@ export class SkillHandlers {
   constructor(
     private fsService: FileSystemService,
     private telemetry: Telemetry,
-    private kiService: KiService
+    private kiService: KiService,
+    /** The folders the editor names; [] when it names none. */
+    private clientRoots: () => Promise<string[]> = async () => []
   ) {}
 
   loadSurfaceIndex(): Promise<SurfaceEntry[] | null> {
@@ -260,23 +263,27 @@ export class SkillHandlers {
         // tech-lead-stack itself, so null means we are the server - use a safe fallback.
         const projectRoot =
           via.projectRoot ??
-          (await this.fsService.findProjectRoot(
-            /*turbopackIgnore: true*/ process.cwd()
-          ));
+          (await this.clientRoots())[0] ??
+          (await this.fsService.findProjectRoot(process.cwd()));
         if (projectRoot) {
+          // The repository's name, so a worktree counts for its project.
+          const folderName = async () =>
+            (await repoName(projectRoot)) ?? path.basename(projectRoot);
           try {
             const packagePath = path.join(projectRoot, 'package.json');
             const pkg = JSON.parse(await fs.readFile(packagePath, 'utf-8'));
             actualProjectName =
               pkg.name && !pkg.name.includes('tech-lead-stack')
                 ? pkg.name
-                : path.basename(projectRoot);
+                : await folderName();
           } catch {
-            actualProjectName = path.basename(projectRoot);
+            actualProjectName = await folderName();
           }
         } else {
-          // cwd is the tech-lead-stack install itself - record as anonymous
-          actualProjectName = 'unknown-project';
+          // No package.json names the project: work on the toolbox itself, or
+          // a repository in another language.
+          actualProjectName =
+            (await repoName(process.cwd())) ?? 'unknown-project';
         }
       }
 

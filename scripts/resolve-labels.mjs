@@ -59,7 +59,7 @@ export function classifyDiff({ files, commitSubjects, hasUiChange }) {
   let hasOther = false;
 
   for (const f of files) {
-    if (f.startsWith('prisma/migrations/')) concepts.add('database');
+    if (/(^|\/)migrations\//.test(f)) concepts.add('database');
     if (f.startsWith('.github/workflows/')) concepts.add('chore');
     if (f.includes('.test.') || f.includes('__tests__')) concepts.add('test');
     if (f.startsWith('.ai/skills/') || f.startsWith('.agents/'))

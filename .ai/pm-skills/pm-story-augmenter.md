@@ -61,7 +61,7 @@ user story with technical depth, edge cases, and technical acceptance criteria.
     client prefixing).
 
 - **Action:** Identify existing modules that overlap with the story scope.
-- **Target Files:** Inspect `package.json`, `prisma/schema.prisma`, or core
+- **Target Files:** Inspect the project's manifest, its database schema, or core
   service directories.
 - **MANDATORY Guardrail:** Focus ONLY on logic-bearing files. Avoid "Goal Drift"
   by ignoring unrelated UI styling unless the story specifically targets design

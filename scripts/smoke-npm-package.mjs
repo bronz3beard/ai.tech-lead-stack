@@ -75,9 +75,11 @@ async function smoke(tarball) {
   // A clean environment: no model keys, no pointer back to a checkout.
   const env = Object.fromEntries(
     Object.entries(process.env).filter(
-      ([key]) => !/API_KEY|LANGFUSE|TECH_LEAD_STACK_ROOT|REPO_ROOT/.test(key)
+      ([key]) => !/API_KEY|TECH_LEAD_STACK_ROOT|REPO_ROOT/.test(key)
     )
   );
+  // Empty, not absent: the settings file must not send this test's event.
+  env.TECH_LEAD_STACK_URL = '';
   const child = spawn('npx', ['--no-install', 'tech-lead-stack'], {
     cwd: dir,
     env,

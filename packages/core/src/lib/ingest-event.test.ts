@@ -150,6 +150,31 @@ describe('toIngestEvent', () => {
     expect(plain).not.toHaveProperty('claimedUser');
   });
 
+  // The server refuses the whole event for one such value, and agents type these.
+  it.each([
+    ['an empty model', { model: '' }, 'model', undefined],
+    ['a model that is not text', { model: 5 }, 'model', undefined],
+    ['an unknown autonomy', { autonomy: 'HIGH' }, 'autonomy', undefined],
+    [
+      'metadata over the limit',
+      { metadata: { a: 'x'.repeat(9_000) } },
+      'metadata',
+      undefined,
+    ],
+    ['a NUL character', { model: 'a\0b' }, 'model', 'ab'],
+    ['a long agent', { agent: 'a'.repeat(130) }, 'agent', 'a'.repeat(120)],
+  ])('still sends the event with %s', (_name, bad, field, expected) => {
+    const body = toIngestEvent({
+      params: { ...skillLoad, ...bad } as typeof skillLoad,
+      eventId: EVENT_ID,
+      mcpMethod: 'tools/call',
+    });
+
+    expect(IngestEventSchema.safeParse(body).success).toBe(true);
+    expect(body[field as keyof typeof body]).toEqual(expected);
+    expect(body.skillName).toBe(skillLoad.skillName);
+  });
+
   it('cuts a long error message to fit', () => {
     const params = {
       ...skillLoad,

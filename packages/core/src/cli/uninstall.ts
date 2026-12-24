@@ -35,6 +35,7 @@ import {
 } from './uninstall-plan.js';
 
 const SETTINGS_FILE = path.join(os.homedir(), '.tech-lead-stack', '.env');
+const EVENTS_FOLDER = path.join(os.homedir(), '.tech-lead-stack', 'events');
 // The toolbox this program runs from. A recorded file inside it is the
 // toolbox's own (an `init` run inside a clone once recorded its launchers),
 // and is kept. Found without loading the settings files.
@@ -81,6 +82,10 @@ export async function runUninstall({
   if (fs.existsSync(SETTINGS_FILE))
     console.log(
       `  · kept: your settings file ${SETTINGS_FILE} (delete it yourself if you no longer need the keys in it)`
+    );
+  if (fs.existsSync(EVENTS_FOLDER))
+    console.log(
+      `  · kept: ${EVENTS_FOLDER}, usage events waiting to be sent to your metrics server (delete it yourself if you no longer want them sent)`
     );
   console.log('  · kept: RTK, a separate tool other things may use');
 

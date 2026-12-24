@@ -56,8 +56,21 @@ built-in address. Without both of these settings it sends nothing:
 
 Put both in `~/.tech-lead-stack/.env`, or your clone's `.env`.
 `npx -y tech-lead-stack@latest doctor` then says whether the server accepts the
-token, without recording anything. Tokens can expire: when one does, `doctor`
-says so and events stop until you put a new one in.
+token, when it last stored an event from this computer, and how many events are
+waiting. It records nothing itself. Tokens can expire: when one does, `doctor`
+says so, and events wait on your computer until you put a new one in.
+
+### When the server cannot be reached
+
+Each event is saved to a small file before it is sent, and the file is removed
+once the server has the event. So an outage, an expired token or an editor you
+close does not lose it, and a slow server never holds up a skill. Waiting events
+go out after the next event that arrives, up to 20 a minute.
+
+The files are in `~/.tech-lead-stack/events/<server>/`, readable by you only,
+and hold what is listed below and nothing more. At most 5,000 wait; the oldest
+go first. Delete the folder whenever you like: you lose only events not sent
+yet.
 
 ### What is sent
 
@@ -65,19 +78,22 @@ One `POST /api/events` per event, with the token as
 `Authorization: Bearer <token>` and a JSON body. The exact fields are in
 [`packages/core/src/lib/ingest-event.ts`](../packages/core/src/lib/ingest-event.ts):
 
-| Field                                             | What it holds                                                                                                                     |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `eventId`                                         | A new UUID per event. A retry sends the same one, so the event can be stored once.                                                |
-| `mcpMethod`                                       | `prompts/get` or `tools/call`: see [Who started the work](#who-started-the-work).                                                 |
-| `claimedUser`                                     | `true` when a launcher file said a person started it. Nothing can check that.                                                     |
-| `skillName`, `kind`                               | What ran, and the [kind of event](methodology.md#analytics).                                                                      |
-| `projectName`, `gitBranch`, `prNumber`            | The project; the branch of the one folder your editor names; the pull request number, in CI only.                                 |
-| `model`, `agent`                                  | The model and agent, as the agent names them.                                                                                     |
-| `duration`, `status`, `error`                     | Seconds taken, `SUCCESS` or `ERROR`, and the error message.                                                                       |
-| Token counts                                      | `promptTokens` and the like. For a skill, the estimated size of its text; for a reflexion step, the model's usage.                |
-| `sessionId`, `loopRunId`, `loopPhase`, `teamRole` | Which session, reflexion run, phase and dev-team role the event belongs to.                                                       |
-| `autonomy`                                        | `DIRECTED` or `AUTONOMOUS`.                                                                                                       |
-| `metadata`                                        | Your git user name, your editor's name and version (neither on reflexion steps), the skill's cost note, and a step's own details. |
+| Field                                             | What it holds                                                                                                                                                                                      |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `eventId`                                         | A new UUID per event. A retry sends the same one, so the event can be stored once.                                                                                                                 |
+| `mcpMethod`                                       | `prompts/get` or `tools/call`: see [Who started the work](#who-started-the-work).                                                                                                                  |
+| `claimedUser`                                     | `true` when a launcher file said a person started it. Nothing can check that.                                                                                                                      |
+| `skillName`, `kind`                               | What ran, and the [kind of event](methodology.md#analytics).                                                                                                                                       |
+| `projectName`, `gitBranch`, `prNumber`            | The project: the name the agent gives, else the one in `package.json`, else the git repository's folder name; the branch of the one folder your editor names; the pull request number, in CI only. |
+| `model`, `agent`                                  | The model and agent, as the agent names them.                                                                                                                                                      |
+| `duration`, `status`, `error`                     | Seconds taken, `SUCCESS` or `ERROR`, and the error message.                                                                                                                                        |
+| Token counts                                      | `promptTokens` and the like. For a skill, the estimated size of its text; for a reflexion step, the model's usage.                                                                                 |
+| `sessionId`, `loopRunId`, `loopPhase`, `teamRole` | Which session, reflexion run, phase and dev-team role the event belongs to.                                                                                                                        |
+| `autonomy`                                        | `DIRECTED` or `AUTONOMOUS`.                                                                                                                                                                        |
+| `metadata`                                        | Your git user name, your editor's name and version (neither on reflexion steps), the skill's cost note, and a step's own details. An event sent late also has `occurredAt`: when it happened.      |
+
+A text that is too long is cut, and an optional value that does not fit is left
+out, so one odd value never costs the whole event.
 
 It never sends your prompts, the skill's text, file contents or API keys. The
 body does not say whose event it is: the server takes that from the token.
@@ -90,14 +106,14 @@ and stays empty when that is not a git repository.
 
 ### What the server answers
 
-| Answer           | What it means                                                | What the toolbox does             |
-| ---------------- | ------------------------------------------------------------ | --------------------------------- |
-| Any `2xx`        | Stored, or already stored.                                   | Nothing more.                     |
-| `400`            | The body does not fit what the server accepts.               | Says so on stderr; no retry.      |
-| `401`            | The token is unknown, expired or revoked.                    | The same.                         |
-| `403`            | The token may not send usage events.                         | The same.                         |
-| `429`            | Too many calls for this token.                               | The same.                         |
-| `5xx`, no answer | The server had a problem, or took longer than three seconds. | Tries twice more, same `eventId`. |
+| Answer           | What it means                                                | What the toolbox does                                |
+| ---------------- | ------------------------------------------------------------ | ---------------------------------------------------- |
+| Any `2xx`        | Stored, or already stored.                                   | Nothing more.                                        |
+| `400`            | The body does not fit what the server accepts.               | Says so on stderr and drops the event.               |
+| `401`            | The token is unknown, expired or revoked.                    | Says so on stderr and keeps the event to send later. |
+| `403`            | The token may not send usage events.                         | The same.                                            |
+| `429`            | Too many calls for this token.                               | The same.                                            |
+| `5xx`, no answer | The server had a problem, or took longer than three seconds. | Tries twice more, same `eventId`, then the same.     |
 
 `GET /api/events` with the token is how `doctor` checks it: `204` means events
 are accepted, and nothing is stored. A failed event never stops your work.

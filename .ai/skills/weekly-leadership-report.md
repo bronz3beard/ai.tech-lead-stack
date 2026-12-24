@@ -120,14 +120,12 @@ extraction, verify the environment:
    git tag --sort=taggerdate
    ```
 
-4. **Frontend/Backend Topology**: From `package.json`, `tsconfig.json`,
-   `prisma/schema.prisma`, and the folder layout, determine what counts as
-   frontend vs backend in THIS repo so both can be reported separately. For a
-   Next.js App Router codebase this is typically frontend = `src/app/**` pages
-   and layouts, `src/components/`, client components, styles, `public/`; backend
-   = `prisma/` (schema + migrations), `src/app/api/` route handlers, server
-   actions, `src/lib/` services, and auth. Confirm against the repo; do not
-   assume.
+4. **Frontend/Backend Topology**: From the project's manifests and folder
+   layout, determine what counts as frontend vs backend in THIS repo so both can
+   be reported separately. Frontend is typically pages, screens, components,
+   styles and static assets; backend is the database schema and migrations, API
+   routes, services and auth. Write down the folders you found for each. Confirm
+   against the repo; do not assume.
 5. **ClickUp Auth Audit**: Via `chrome-devtools-mcp`, check whether an
    authenticated ClickUp session exists (page title, or a quick screenshot of a
    known URL). If not, plan to sign in during Phase 1 (usually Google SSO).
@@ -159,10 +157,10 @@ For `main` and each version branch, classify activity by role and by surface,
 using the topology detected in Phase 0. Both surfaces must appear in the final
 report.
 
-- **DEVS — Frontend**: components, pages/routes (Server/Client Components),
-  forms, styling, `public/` assets.
-- **DEVS — Backend**: `prisma/` schema + migrations, `src/app/api/` route
-  handlers, server actions, `src/lib/` services, auth/data layer.
+- **DEVS — Frontend**: pages, screens, components, forms, styling and static
+  assets.
+- **DEVS — Backend**: database schema and migrations, API routes, services,
+  auth/data layer.
 - **QA**: `*.test.ts`, `tests/`, snapshot/E2E specs, and PR titles containing
   "QA".
 - **DESIGN**: UI components, design tokens/CSS, and visual assets.

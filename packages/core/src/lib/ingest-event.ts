@@ -94,10 +94,21 @@ const SENT_FIELDS = [
   'metadata',
 ] as const satisfies readonly (keyof RecordEventParams)[];
 
+// Without one of these there is no event: left as they are, for the server to answer.
+const REQUIRED_FIELDS = new Set([
+  'eventId',
+  'mcpMethod',
+  'skillName',
+  'kind',
+  'duration',
+  'status',
+]);
+
 /**
  * The body for one event. Null and undefined fields are left out (the schema has
- * no nulls), and a long error message is cut to fit. Not validated here: the
- * caller sends it and the server answers 400 if it does not fit the schema.
+ * no nulls). The server refuses a whole event for one value that does not fit,
+ * and agents type some of them freely, so a text that is too long is cut and any
+ * other value that does not fit is left out: the event itself still counts.
  */
 export function toIngestEvent({
   params,
@@ -114,9 +125,17 @@ export function toIngestEvent({
   if (claimedUser) body.claimedUser = true;
   for (const field of SENT_FIELDS) {
     const value = params[field];
-    if (value !== null && value !== undefined) body[field] = value;
+    // A NUL character is valid JSON that databases refuse to store.
+    if (value !== null && value !== undefined)
+      body[field] =
+        typeof value === 'string' ? value.replaceAll('\0', '') : value;
   }
-  if (typeof body.error === 'string')
-    body.error = body.error.slice(0, MAX_ERROR_CHARS);
+  for (const issue of IngestEventSchema.safeParse(body).error?.issues ?? []) {
+    const field = String(issue.path[0]);
+    const value = body[field];
+    if (issue.code === 'too_big' && typeof value === 'string')
+      body[field] = value.trim().slice(0, Number(issue.maximum));
+    else if (!REQUIRED_FIELDS.has(field)) delete body[field];
+  }
   return body as IngestEvent;
 }
