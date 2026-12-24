@@ -38,8 +38,7 @@ import type {
 /**
  * The Reflexion loop itself — pure orchestration, no I/O and no SDK imports.
  * Whoever calls it supplies a `ReflexionRunner` that knows how to talk to the
- * actual models (env keys for CLI/MCP, the logged-in user's encrypted keys for
- * the website). That keeps the loop testable and transport-agnostic.
+ * actual models (see providers-env.ts). That keeps the loop testable and transport-agnostic.
  *
  * Token discipline: each role gets ONLY what it needs.
  *   - Generator(revision) sees: brief + stack + previous draft + the one fix.

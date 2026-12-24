@@ -1,8 +1,8 @@
 /**
  * What the registry generator asks of every public skill, in every skill
  * folder, so the `/` menu and `list_skills` can say what a skill is and who it
- * is for. The fields stay optional in `frontmatterSchema` (the web app's skill
- * form imports it); this is the one place they are required.
+ * is for. The fields stay optional in `frontmatterSchema`; this is the one place
+ * they are required.
  */
 export type MenuFields = {
   /** The skill's file name, for the message. */

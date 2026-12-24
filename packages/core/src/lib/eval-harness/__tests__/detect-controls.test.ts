@@ -215,15 +215,15 @@ describe('a root script that runs a package script with --filter', () => {
     {
       dir: '',
       scripts: {
-        'aristotle:eval': 'pnpm --filter dash run aristotle:eval',
-        'aristotle:audit': 'pnpm --filter dash run aristotle:audit',
+        'tutor:eval': 'pnpm --filter shop run tutor:eval',
+        'tutor:audit': 'pnpm --filter shop run tutor:audit',
       },
     },
     {
-      dir: 'apps/dash',
+      dir: 'apps/shop',
       scripts: {
-        'aristotle:eval': 'tsx scripts/aristotle-eval.ts',
-        'aristotle:audit': 'tsx scripts/aristotle-audit.ts',
+        'tutor:eval': 'tsx scripts/tutor-eval.ts',
+        'tutor:audit': 'tsx scripts/tutor-audit.ts',
       },
     },
   ];
@@ -236,11 +236,11 @@ describe('a root script that runs a package script with --filter', () => {
       sources: new Map(),
     });
     expect(controls.map((c) => c.id)).toEqual([
-      'CL-EVAL:apps/dash/package.json:aristotle:eval',
+      'CL-EVAL:apps/shop/package.json:tutor:eval',
     ]);
     expect(judgeFiles({ manifests: filtered })).toEqual([
-      'apps/dash/scripts/aristotle-audit.ts',
-      'apps/dash/scripts/aristotle-eval.ts',
+      'apps/shop/scripts/tutor-audit.ts',
+      'apps/shop/scripts/tutor-eval.ts',
     ]);
   });
 });

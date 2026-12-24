@@ -14,10 +14,9 @@ a tag by hand:
    [`tech-lead-stack`](https://www.npmjs.com/package/tech-lead-stack).
 4. The npm version goes live only when you approve it on npm, with 2FA.
 
-The npm package is built from [`packages/core`](../packages/core), which is
-called `@zenithfoundry/tech-lead-stack` inside this repository. Only the
-published package uses the name `tech-lead-stack`
-([scripts/stage-npm-package.mjs](../scripts/stage-npm-package.mjs) sets it).
+The npm package is built from [`packages/core`](../packages/core) by
+[scripts/stage-npm-package.mjs](../scripts/stage-npm-package.mjs). Both are
+called `tech-lead-stack`.
 
 ## How commit messages become the changelog
 

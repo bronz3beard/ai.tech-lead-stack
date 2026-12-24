@@ -437,8 +437,8 @@ const PLAN_PIPELINE_TOOL: Tool = {
 
 /**
  * Closes one aristotle-maieutic-engine session held in an editor. Without it an
- * editor session leaves only "the skill was loaded"; with it the dashboard also
- * knows how the session ended and whether the replies kept the skill's rules.
+ * editor session leaves only "the skill was loaded"; with it the metrics also
+ * show how the session ended and whether the replies kept the skill's rules.
  */
 const RECORD_INQUIRY_OUTCOME_TOOL: Tool = {
   name: 'record_inquiry_outcome',

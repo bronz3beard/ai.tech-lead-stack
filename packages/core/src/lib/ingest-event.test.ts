@@ -87,7 +87,7 @@ describe('toIngestEvent', () => {
     ]);
   });
 
-  it('builds a body the dashboard accepts for a skill load', () => {
+  it('builds a body the schema accepts for a skill load', () => {
     const body = toIngestEvent({
       params: skillLoad,
       eventId: EVENT_ID,
@@ -97,7 +97,7 @@ describe('toIngestEvent', () => {
     expect(IngestEventSchema.safeParse(body).success).toBe(true);
   });
 
-  it('builds a body the dashboard accepts for a reflexion step', () => {
+  it('builds a body the schema accepts for a reflexion step', () => {
     const params = reflexionStepTelemetry({
       event: {
         phase: 'scored',

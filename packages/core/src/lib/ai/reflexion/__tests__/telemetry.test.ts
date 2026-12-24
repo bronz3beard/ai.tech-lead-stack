@@ -1,4 +1,4 @@
-// Step events go to the dashboard API through the MCP event client.
+// Step events go to the metrics server through the MCP event client.
 jest.mock('../../../../mcp-server/event-client', () => {
   return {
     mcpEventClient: {

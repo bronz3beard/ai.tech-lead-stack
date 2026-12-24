@@ -6,12 +6,12 @@ import { execSync } from 'child_process';
  */
 export class UserResolver {
   /**
-   * Strictly gets user email from GitHub CLI for dashboard parity, with fallbacks to git config.
+   * Gets the user's email from the GitHub CLI, with fallbacks to git config.
    */
   getUserEmail(): string {
     let userEmail = 'unknown';
     try {
-      // Primary: GitHub CLI (best for parity with GitHub OAuth)
+      // Primary: GitHub CLI (the account the person signs in with)
       userEmail = execSync('gh api user -q .email', { stdio: 'pipe' })
         .toString()
         .trim();

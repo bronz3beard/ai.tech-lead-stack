@@ -3,9 +3,7 @@
  * @file stage-npm-package.mjs
  * @description Assembles the public npm package `tech-lead-stack` (the MCP
  * server plus the skills and workflows it serves) in a staging folder, ready
- * for `npm pack`. The workspace package keeps its internal name,
- * @zenithfoundry/tech-lead-stack; only the staged manifest carries the public
- * name. The skills ship as one file, `.ai/skills.pack`, and no skill `.md`
+ * for `npm pack`. The skills ship as one file, `.ai/skills.pack`, and no skill `.md`
  * (packages/core/src/lib/skills/skill-pack.ts): only the server decodes it.
  * The server finds its root by walking up from dist/ to a folder that holds
  * `.ai/skills.pack` and `.agents/workflows` (lib/skills/repo-root.ts).

@@ -1,5 +1,5 @@
 {
-  "name": "@zenithfoundry/tech-lead-stack",
+  "name": "tech-lead-stack",
   "version": "3.0.0",
   "description": "MCP server for the Tech-Lead Stack: agent skills and workflows for tech leads, PMs and HR.",
   "license": "MIT",
@@ -17,9 +17,7 @@
     "node": ">=26"
   },
   "type": "module",
-  "publishConfig": {
-    "access": "public"
-  },
+  "private": true,
   "scripts": {
     "mcp:build": "node scripts/build-mcp-server.mjs",
     "mcp:start": "node dist/mcp-server.mjs",
