@@ -85,6 +85,8 @@ describe('readRepoMeta', () => {
         file: '.github/workflows/ci.yml',
         pullRequest: true,
         runs: ['npm test'],
+        steps: [{ run: 'npm test', dir: '', sure: true }],
+        unread: [],
       },
     ]);
   });
@@ -137,7 +139,7 @@ describe('readRepoMeta', () => {
     }
     const meta = await readRepoMeta({ root: other, manifestFiles: [] });
     await rm(other, { recursive: true, force: true });
-    expect(OTHER_CI).toHaveLength(7);
+    expect(OTHER_CI).toHaveLength(22);
     expect(meta.problems).toEqual(
       OTHER_CI.map(
         (f) =>
@@ -157,6 +159,7 @@ describe('readRepoMeta', () => {
       shellTexts: new Map(),
       calibration: [],
       labels: new Map(),
+      otherCi: [],
       problems: [],
     });
   });

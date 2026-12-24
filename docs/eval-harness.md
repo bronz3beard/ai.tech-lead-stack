@@ -65,10 +65,10 @@ flowchart LR
     K["lib/stack (shared)<br/>listFiles, discoverStack"] --> W
     W["walk.ts<br/>stack, code, prompt, test and manifest files"] --> D["detectors<br/>detect-sdk-calls, detect-direct-calls, trace-client,<br/>detect-other, detect-prompts,<br/>detect-signals, classify-provider, detect-safeguards, blast"]
     D --> I["inventory.ts<br/>stack and touchpoints"]
-    W --> U["other languages<br/>read-capped, lex, detect-rules,<br/>detect-signals, stack/ai-rules"]
+    W --> U["other languages<br/>read-capped, lex, detect-rules, python-blast,<br/>detect-signals, stack/ai-rules"]
     U --> I
     U --> P["prompt-evidence.ts<br/>code and tests that may check a prompt"] --> G
-    I --> C["controls<br/>repo-meta, package-scripts, import-graph,<br/>detect-controls, detect-gates, judge-calibration,<br/>collect-controls"]
+    I --> C["controls<br/>repo-meta, package-scripts, import-graph,<br/>python-imports, python-tests, python-ci,<br/>detect-controls, detect-gates, judge-calibration,<br/>collect-controls"]
     I --> G
     C --> G["graph.ts + graph-joins.ts<br/>scored with scoring.ts, required-controls.ts, gap-text.ts"]
     S["sources.ts + retro-entries.ts<br/>audit findings, ai-impact, retro ledger"] --> G
@@ -165,8 +165,9 @@ recognised provider factory there; otherwise `null`.
 - **Tests** in other languages (`test_*.py`, `conftest.py`, `*_test.go`,
   `*Test.java`, `*_spec.rb`, a `test`, `tests` or `spec` folder, …) hold no
   touchpoints; those in a language read by SDK rules are read only for the
-  prompts they may check. In TypeScript and JavaScript the same names hide
-  provider hosts only. Markdown and config files are never read as code.
+  prompts they may check and, in Python, the files they import. In TypeScript
+  and JavaScript the same names hide provider hosts only. Markdown and config
+  files are never read as code.
 - A file over 1 MB, a binary file, and files past 50 MB in one run are not read;
   each is named under "What I could not see".
 
@@ -209,18 +210,20 @@ its whole member chain (`client.chat.completions.create(…)`), from the same
 **What is unknown there.** The controls below are read from TypeScript,
 JavaScript, `package.json`, hooks and workflows. For a touchpoint in another
 language, every required rung that was not found, every LR7 check and the blast
-radius (unless its path gives level 3) are **unknown**, not absent. A provider
-host in a parsed file has only `CL-TYPE` and the LR7 checks unknown. A prompt's
-rungs are unknown when the repository has no `package.json`, where its checks
-and evals are read, or when code or a test in a language read by SDK rules may
-check it: a string there names the prompt's file or folder, the code lists files
-(`glob`, `os.walk`, `Dir[`, `filepath.Walk`, a `//go:embed` of a folder,
-`git ls-files`, …), or such a file was not read. A name in a comment is no
-evidence, and no evidence ever gives ✓. The matrix prints `?`, the score counts
-them as met, and the priority is a lower bound, so an unknown never raises a
-priority and never makes a ranked gap. Each touchpoint in `graph.json` lists
-them in `unknown`, also when its priority is exact. In another language the call
-facts (`usesTools`, `hasRetry`, …) are `false` because they were not read.
+radius (unless its path gives level 3) are **unknown**, not absent. Python is
+read further: its blast radius is known, and its `CL-GATE` can be
+[absent](#python-tests-and-gates). A provider host in a parsed file has only
+`CL-TYPE` and the LR7 checks unknown. A prompt's rungs are unknown when the
+repository has no `package.json`, where its checks and evals are read, or when
+code or a test in a language read by SDK rules may check it: a string there
+names the prompt's file or folder, the code lists files (`glob`, `os.walk`,
+`Dir[`, `filepath.Walk`, a `//go:embed` of a folder, `git ls-files`, …), or such
+a file was not read. A name in a comment is no evidence, and no evidence ever
+gives ✓. The matrix prints `?`, the score counts them as met, and the priority
+is a lower bound, so an unknown never raises a priority and never makes a ranked
+gap. Each touchpoint in `graph.json` lists them in `unknown`, also when its
+priority is exact. In another language the call facts (`usesTools`, `hasRetry`,
+…) are `false` because they were not read.
 
 **Safeguards** (LR7), read from the call and its enclosing function: `hasRetry`
 is a `experimental_repairText`/`experimental_repairToolCall` key, a loop that
@@ -237,6 +240,11 @@ files it imports): `0` none, `1` file writes from `fs`, `2` `child_process`,
 `http(s)`, `net` or a `fetch`, `3` a Prisma write or an `auth`, `payments`,
 `billing` or `migrations` path segment. For a prompt it is `2` with `mcp` in its
 `modes`, `1` with `write`.
+
+In Python: `1` is an `open` in a write mode, `write_text`, `write_bytes`,
+`shutil`, `os.remove`, `os.rename` and the like; `2` is `subprocess`,
+`os.system`, `requests`, `httpx`, `aiohttp`, `urllib` or `socket`, when the file
+imports it; `3` is the path rule.
 
 **Detector limits.** Every report prints this table; each row is pinned by a
 test.
@@ -258,6 +266,8 @@ test.
 | Keys and model ids          | code that names a provider key or model id and reaches the model some other way                                                                                                                                                                                                                                                      | none: neither is a touchpoint by itself                                                                                                                         |
 | Prompt checks elsewhere     | a check in another language that names neither the prompt's file nor its folder, and lists files in a way outside the fixed list (a shell `find`, a library)                                                                                                                                                                         | none: a string that names the folder for another reason, or code that lists other files, gives `?`                                                              |
 | CI gate                     | runners outside the fixed list; CI other than GitHub Actions (named, not read)                                                                                                                                                                                                                                                       | the runner in a pull_request step need not be the one that runs the touchpoint's test                                                                           |
+| Python tests and CI         | a test that starts the code in another process without naming its module or file, or through an installed package that loads it (the missing gate shows as absent); a step outside the fixed list, an import by name or a module found in two places gives `?`                                                                       | the step need not run that test (`pytest other/`, a `paths` filter); a `conftest.py` that is loaded but not used; an import only for types                      |
+| Python blast radius         | network or file libraries outside the fixed list (for example an SDK that writes); an `open` whose mode is held in a variable; effects in another file                                                                                                                                                                               | an import that is never used; an `open("a")` of another object in a file that imports `pathlib`                                                                 |
 
 ## Controls
 
@@ -265,14 +275,48 @@ A control counts for a touchpoint only through a path or symbol join, never by
 being somewhere in the repository. A control that joins nothing (for example a
 CodeQL workflow) is listed with no touchpoint and never counts as coverage.
 
-| Rung       | Present for a code touchpoint when                                                                                                                                                                                                                                                                                                            | For a prompt                                                                                                                    |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `CL-TYPE`  | structured output or an embedding with a schema key, or a `.parse`/`.safeParse` of the call's own result in the same function (the whole file for a top-level call); `JSON.parse` and other format parsers check no shape and do not count                                                                                                    | a `validate*`, `lint*` or `check*` script whose text (one alias level, plus the `.sh` files it calls) names the prompt's folder |
-| `CL-TEST`  | a test file reaches the touchpoint's file through relative imports                                                                                                                                                                                                                                                                            | —                                                                                                                               |
-| `CL-GATE`  | a `.ai/hooks/*.json` hook whose `diffContains` glob matches the file and whose `action` is not `require-human-approve`; or the touchpoint has `CL-TEST` and a `pull_request` workflow step runs a test runner (`jest`, `vitest`, `node --test`, `playwright test`, `pnpm -r test`, `npm test`, `pnpm test`) after one level of script aliases | a `pull_request` workflow step runs that `CL-TYPE` script                                                                       |
-| `CL-EVAL`  | the entry file of a script whose key matches `eval` (for example `eval:local`) reaches the file by import; a touchpoint inside the entry file itself gets none                                                                                                                                                                                | an eval entry file names the prompt's folder in a string literal                                                                |
-| `CL-JUDGE` | the judge rule below                                                                                                                                                                                                                                                                                                                          | —                                                                                                                               |
-| `CL-HUMAN` | a hook with `require-human-approve` whose `diffContains` glob matches the file                                                                                                                                                                                                                                                                | —                                                                                                                               |
+| Rung       | Present for a code touchpoint when                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | For a prompt                                                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `CL-TYPE`  | structured output or an embedding with a schema key, or a `.parse`/`.safeParse` of the call's own result in the same function (the whole file for a top-level call); `JSON.parse` and other format parsers check no shape and do not count                                                                                                                                                                                                                                                                                                                                                                                                                                                             | a `validate*`, `lint*` or `check*` script whose text (one alias level, plus the `.sh` files it calls) names the prompt's folder |
+| `CL-TEST`  | a test file reaches the touchpoint's file through relative imports (in Python, any import of a module here, or a `conftest.py`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | —                                                                                                                               |
+| `CL-GATE`  | a `.ai/hooks/*.json` hook whose `diffContains` glob matches the file and whose `action` is not `require-human-approve`; or the touchpoint has `CL-TEST` and a `pull_request` workflow step runs a test runner (`jest`, `vitest`, `node --test`, `playwright test`, `pnpm -r test`, `npm test`, `pnpm test`) after one level of script aliases; for Python, `pytest` or `python -m unittest` instead (the latter only when every test is a `TestCase` in a `test*.py` file, every test folder has an `__init__.py` and there is no `conftest.py`), in a step that always runs, can fail the workflow and runs at the root or in a folder above the file; neither language's runner counts for the other | a `pull_request` workflow step runs that `CL-TYPE` script                                                                       |
+| `CL-EVAL`  | the entry file of a script whose key matches `eval` (for example `eval:local`) reaches the file by import; a touchpoint inside the entry file itself gets none                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | an eval entry file names the prompt's folder in a string literal                                                                |
+| `CL-JUDGE` | the judge rule below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | —                                                                                                                               |
+| `CL-HUMAN` | a hook with `require-human-approve` whose `diffContains` glob matches the file                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | —                                                                                                                               |
+
+### Python tests and gates
+
+`python-imports.ts` follows Python imports from the repository root, `src/` and
+each folder with a `pyproject.toml` or `setup.py` (and its `src/`). A test
+(`test_*.py`, `*_test.py`) also reaches each `conftest.py` in its folder and
+above.
+
+A Python call's missing `CL-GATE` is **absent**, and so a ranked gap, only when
+all of this holds:
+
+- every import in the files a test reaches was placed: none by name
+  (`importlib.import_module`, `__import__`), none to a module found in two
+  places;
+- every Python test was read;
+- nothing else may lead a test to the file: a string or a setting
+  (`pyproject.toml`, `pytest.ini`, …) that names a module, a doctest run, a
+  package whose folder has another name, or a file that only may hold tests
+  (`tests.py`);
+- all CI is GitHub Actions, and every step of a `pull_request` workflow is on a
+  fixed list of understood commands and actions. `make`, `tox`, `nox`, a script,
+  another action or a reusable workflow is not. When a test does reach the file,
+  a step that runs Python tests in another folder, under an `if` or with
+  `continue-on-error` also leaves it unknown.
+
+When a test does reach the file, the gate is **present** only when a step surely
+runs Python tests and fails with them: `pytest` as a plain command on its own
+line, or in the `&&` list that ends the step. Inside a group, a condition, a
+loop or a function, after `set +e`, before `||` or a pipe, in a shell without
+`-e` (as on Windows runners), or in a job that needs one that may be skipped, it
+stays unknown.
+
+Otherwise it is unknown (`?`). `CL-TYPE`, `CL-EVAL` and `CL-JUDGE` stay unknown
+in Python, so its priorities stay lower bounds (`≥`).
 
 `CL-CAPABILITY` has no detector in v1: permission rules live in user settings
 and tier ceilings are prose. The report lists it under "what I could not see".

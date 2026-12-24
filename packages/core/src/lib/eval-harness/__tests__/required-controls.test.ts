@@ -231,7 +231,12 @@ describe('unknownFor', () => {
   });
 
   it('lists the blast unless the path already gives the highest', () => {
-    expect(unknown({ ...py, blast: 0 })).toContain('blast');
-    expect(unknown({ ...py, blast: 3 })).not.toContain('blast');
+    const lua = { ...py, file: 'svc/a.lua' };
+    expect(unknown({ ...lua, blast: 0 })).toContain('blast');
+    expect(unknown({ ...lua, blast: 3 })).not.toContain('blast');
+  });
+
+  it('knows the blast of a Python file, whose signals are read', () => {
+    expect(unknown({ ...py, blast: 0 })).not.toContain('blast');
   });
 });

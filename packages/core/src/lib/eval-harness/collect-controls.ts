@@ -25,6 +25,7 @@ import {
   judgeControl,
 } from './judge-calibration';
 import type { Manifest } from './package-scripts';
+import type { PythonTests } from './python-tests';
 import type { RepoMeta } from './repo-meta';
 
 export interface Check {
@@ -124,18 +125,28 @@ export function collectControls({
   touchpoints: found,
   sources,
   tests,
+  python,
   meta,
 }: {
   touchpoints: readonly Touchpoint[];
   /** Parsed code and test files by repo-relative path. */
   sources: ReadonlyMap<string, ts.SourceFile>;
   tests: readonly string[];
+  /** Python's own import graph and tests. */
+  python?: Pick<PythonTests, 'graph' | 'tests' | 'unittestFits'>;
   meta: RepoMeta;
 }): { touchpoints: Touchpoint[]; controls: Control[]; checks: Check[] } {
   const { manifests, hooks, workflows, shellTexts } = meta;
   const touchpoints = markJudges({ touchpoints: found, manifests });
-  const graph = importGraph([...sources.values()]);
-  const testsFound = testControls({ touchpoints, graph, tests });
+  const graph = new Map([
+    ...importGraph([...sources.values()]),
+    ...(python?.graph ?? []),
+  ]);
+  const testsFound = testControls({
+    touchpoints,
+    graph,
+    tests: [...tests, ...(python?.tests ?? [])],
+  });
   const tested = new Set(testsFound.flatMap((c) => c.attachedTo));
   const judged = judgeResults({ touchpoints, meta, graph });
   const controls = [
@@ -153,6 +164,7 @@ export function collectControls({
       manifests,
       tested,
       shellTexts,
+      unittestFits: python?.unittestFits,
     }),
     ...judged.controls,
   ].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));

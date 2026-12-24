@@ -27,6 +27,11 @@ const UNPARSED = new Set([
   ),
   ...OTHER_EXTENSIONS,
 ]);
+const PYTHON_CONFIGS = new Set(
+  'pyproject.toml setup.cfg pytest.ini .pytest.ini pytest.toml tox.ini'.split(
+    ' '
+  )
+);
 const TEST_DIRS = new Set(['test', 'tests', 'spec', 'specs', '__tests__']);
 /** `test_a.py`, `a_test.go`, `a_spec.rb`, `ATest.java`, `ATests.cs`. */
 const TEST_NAME =
@@ -48,6 +53,8 @@ export async function walk(root: string): Promise<{
   unparsedTests: string[];
   tests: string[];
   manifests: string[];
+  /** Python settings that can name a module or change how tests run. */
+  pythonConfigs: string[];
   prompts: string[];
   stack: StackLanguage[];
 }> {
@@ -57,8 +64,10 @@ export async function walk(root: string): Promise<{
   const unparsedTests: string[] = [];
   const tests: string[] = [];
   const manifests: string[] = [];
+  const pythonConfigs: string[] = [];
   const prompts: string[] = [];
   for (const rel of all) {
+    if (PYTHON_CONFIGS.has(path.posix.basename(rel))) pythonConfigs.push(rel);
     if (isPromptPath(rel)) prompts.push(rel);
     else if (path.posix.basename(rel) === 'package.json') manifests.push(rel);
     else if (PARSED_EXTENSIONS.has(path.posix.extname(rel)))
@@ -74,6 +83,7 @@ export async function walk(root: string): Promise<{
     unparsedTests,
     tests,
     manifests,
+    pythonConfigs,
     prompts,
     stack: discoverStack(all),
   };

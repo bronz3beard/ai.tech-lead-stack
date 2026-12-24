@@ -37,6 +37,21 @@ export const OTHER_CI = [
   'bitbucket-pipelines.yml',
   '.travis.yml',
   '.buildkite/pipeline.yml',
+  '.buildkite/pipeline.yaml',
+  '.circleci/config.yaml',
+  'azure-pipelines.yaml',
+  'appveyor.yml',
+  '.appveyor.yml',
+  'buildspec.yml',
+  'buildspec.yaml',
+  'cloudbuild.yaml',
+  'cloudbuild.yml',
+  '.cirrus.yml',
+  '.drone.yml',
+  '.semaphore/semaphore.yml',
+  '.woodpecker.yml',
+  '.woodpecker.yaml',
+  '.woodpecker',
 ];
 
 const manifestSchema = z.looseObject({
@@ -53,6 +68,8 @@ export interface RepoMeta {
   calibration: CalibrationRecord[];
   /** Labels file → valid rows, or null when missing or not parsed. */
   labels: Map<string, LabelRow[] | null>;
+  /** CI configs that are there but not read. */
+  otherCi: string[];
   problems: string[];
 }
 
@@ -121,11 +138,14 @@ export async function readRepoMeta({
       problems.push(
         `${parsed.file}: not parsed (${parsed.error.split('\n')[0]})`
       );
+  const otherCi: string[] = [];
   for (const file of OTHER_CI)
-    if (await exists(path.join(root, file)))
+    if (await exists(path.join(root, file))) {
+      otherCi.push(file);
       problems.push(
         `${file}: CI config not read (only .github/workflows is), so its gates are not detected`
       );
+    }
   const shells = [
     ...new Set(
       manifests.flatMap(({ dir, scripts }) =>
@@ -149,6 +169,7 @@ export async function readRepoMeta({
     shellTexts,
     calibration,
     labels,
+    otherCi,
     problems,
   };
 }

@@ -30,6 +30,8 @@ import {
   inventoryFileSchema,
   type Touchpoint,
 } from './inventory-schema';
+import { lex } from './lex';
+import { pythonSignals } from './python-blast';
 import { readUnparsed } from './read-capped';
 import { isTestPath, walk } from './walk';
 
@@ -197,7 +199,8 @@ export async function buildInventory({
     others ?? (await readUnparsed({ root, ...listed }));
   const limits = [...skipped, ...unseenSdks({ sources, direct })];
   for (const { file, text } of texts) {
-    const found = detectUnparsed({ file, text });
+    const lexed = lex({ file, text });
+    const found = detectUnparsed({ file, text, lexed });
     if (found.unmatched.length)
       limits.push(
         `${file}: imports ${found.unmatched.join(', ')}, but no known call form was found`
@@ -207,7 +210,10 @@ export async function buildInventory({
         ...t,
         ...NO_CALL_FACTS,
         modelId,
-        ...blastOf(pathSignals(file)),
+        ...blastOf([
+          ...pathSignals(file),
+          ...(file.endsWith('.py') ? pythonSignals({ file, lexed }) : []),
+        ]),
       });
   }
   for (const file of prompts) {

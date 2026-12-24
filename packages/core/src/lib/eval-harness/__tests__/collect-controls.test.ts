@@ -62,9 +62,16 @@ const meta = (modelId: string): RepoMeta => ({
     },
   ],
   workflows: [
-    { file: '.github/workflows/ci.yml', pullRequest: true, runs: ['npm test'] },
+    {
+      file: '.github/workflows/ci.yml',
+      pullRequest: true,
+      runs: ['npm test'],
+      steps: [{ run: 'npm test', dir: '', sure: true }],
+      unread: [],
+    },
   ],
   shellTexts: new Map(),
+  otherCi: [],
   calibration: [
     {
       judgeFile: 'scripts/judge.ts',

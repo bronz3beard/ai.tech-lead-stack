@@ -76,3 +76,21 @@ export function reaches({
   }
   return false;
 }
+
+/** `from` and every file they import, directly or through others. */
+export function reachedFrom({
+  graph,
+  from,
+}: {
+  graph: ReadonlyMap<string, readonly string[]>;
+  from: readonly string[];
+}): Set<string> {
+  const seen = new Set<string>();
+  const queue = [...from];
+  for (let f = queue.pop(); f !== undefined; f = queue.pop()) {
+    if (seen.has(f)) continue;
+    seen.add(f);
+    queue.push(...(graph.get(f) ?? []));
+  }
+  return seen;
+}

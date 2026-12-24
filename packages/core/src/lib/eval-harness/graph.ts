@@ -30,6 +30,7 @@ export function scoreTouchpoints({
   unknown,
   unseenPrompts,
   unreadOptions,
+  seenGates,
 }: {
   touchpoints: readonly Touchpoint[];
   controls: readonly Control[];
@@ -40,6 +41,7 @@ export function scoreTouchpoints({
   unknown: readonly string[];
   unseenPrompts: ReadonlySet<string>;
   unreadOptions?: ReadonlySet<string>;
+  seenGates?: ReadonlySet<string>;
 }) {
   return touchpoints.map((touchpoint) => {
     const optionsSeen = !unreadOptions?.has(touchpoint.id);
@@ -60,6 +62,7 @@ export function scoreTouchpoints({
       present,
       promptChecksSeen: !unseenPrompts.has(touchpoint.file),
       optionsSeen,
+      gateSeen: seenGates?.has(touchpoint.file),
     });
     const score = scoreTouchpoint({
       blast: touchpoint.blast,
@@ -99,6 +102,8 @@ export function buildGraph(input: {
   unseenPrompts: ReadonlySet<string>;
   /** Ids of direct SDK calls whose options could not be read. */
   unreadOptions?: ReadonlySet<string>;
+  /** Python files whose missing CI gate is known to be missing. */
+  seenGates?: ReadonlySet<string>;
 }): GraphFile {
   const { ladder, sources } = input;
   const { findings, edges } = joinByFile(input);

@@ -96,8 +96,9 @@ step. Phase 0 below comes first.
   `stack: <language> <n> files (parsed|SDK rules|provider hosts only), …`.
 - **MANDATORY Guardrail:** repeat the `stack:` line before the report and name
   every language that is not `parsed`: its touchpoints come from fixed rules and
-  its controls (`?` in the report) are unknown, not absent, so they have no
-  ranked gap. Never fill that in by reading its code.
+  its controls marked `?` in the report are unknown, not absent, so they have no
+  ranked gap. Python's `CL-GATE` alone can be absent (`✗`) and ranked. Never
+  fill that in by reading its code.
 - If `scripts/eval-harness.sh` is absent from the stack (the npm package ships
   some scripts, but not this one), say "eval-harness needs a cloned stack (its
   script is not in the npm package)" and stop before running anything. Never

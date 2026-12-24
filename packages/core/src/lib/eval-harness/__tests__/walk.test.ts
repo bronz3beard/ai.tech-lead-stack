@@ -50,6 +50,7 @@ describe('walk', () => {
       unparsedTests: ['svc/main_test.go', 'svc/tests/helper.py'],
       tests: ['src/__tests__/a.test.ts', 'src/c.spec.ts', 'src/d.test.ts'],
       manifests: ['package.json', 'packages/x/package.json'],
+      pythonConfigs: [],
       prompts: ['.ai/skills/README.md', '.ai/skills/s.md'],
     });
     expect(stack.map((l) => [l.id, l.files, l.manifests])).toEqual([
