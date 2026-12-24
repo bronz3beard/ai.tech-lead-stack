@@ -19,7 +19,11 @@ export async function readCapped({
   files: readonly string[];
   maxFileBytes?: number;
   maxTotalBytes?: number;
-}): Promise<{ texts: { file: string; text: string }[]; skipped: string[] }> {
+}): Promise<{
+  texts: { file: string; text: string }[];
+  /** Why each file left out was not read. */
+  skipped: string[];
+}> {
   const texts: { file: string; text: string }[] = [];
   const skipped: string[] = [];
   let total = 0;
@@ -46,4 +50,26 @@ export async function readCapped({
     }
   }
   return { texts, skipped };
+}
+
+/** The files that are not parsed, code first, then tests, under one cap. */
+export async function readUnparsed({
+  root,
+  unparsed,
+  unparsedTests,
+}: {
+  root: string;
+  unparsed: readonly string[];
+  unparsedTests: readonly string[];
+}) {
+  const files = [...unparsed, ...unparsedTests];
+  const { texts, skipped } = await readCapped({ root, files });
+  const read = new Set(texts.map((t) => t.file));
+  const tests = new Set(unparsedTests);
+  return {
+    code: texts.filter((t) => !tests.has(t.file)),
+    tests: texts.filter((t) => tests.has(t.file)),
+    unread: files.filter((f) => !read.has(f)),
+    skipped,
+  };
 }

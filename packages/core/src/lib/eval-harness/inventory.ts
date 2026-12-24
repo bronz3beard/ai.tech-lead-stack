@@ -30,7 +30,7 @@ import {
   inventoryFileSchema,
   type Touchpoint,
 } from './inventory-schema';
-import { readCapped } from './read-capped';
+import { readUnparsed } from './read-capped';
 import { isTestPath, walk } from './walk';
 
 /** Fields only SDK calls can set; other touchpoints get these values. */
@@ -102,11 +102,17 @@ function unseenSdks({
 export async function buildInventory({
   root,
   mode,
+  walked,
+  others,
 }: {
   root: string;
   mode: InventoryFile['mode'];
+  /** What `walk` and `readUnparsed` gave, when the caller has them. */
+  walked?: Awaited<ReturnType<typeof walk>>;
+  others?: Awaited<ReturnType<typeof readUnparsed>>;
 }): Promise<InventoryFile> {
-  const { code, unparsed, prompts, stack } = await walk(root);
+  const listed = walked ?? (await walk(root));
+  const { code, prompts, stack } = listed;
   const read = (f: string) => readFile(path.join(root, f), 'utf8');
   const sources = await Promise.all(
     code.map(async (f) => parseSource({ path: f, text: await read(f) }))
@@ -187,7 +193,8 @@ export async function buildInventory({
     for (const signal of signals)
       touchpoints.push({ ...signal, ...NO_CALL_FACTS, ...blastOf(own) });
   }
-  const { texts, skipped } = await readCapped({ root, files: unparsed });
+  const { code: texts, skipped } =
+    others ?? (await readUnparsed({ root, ...listed }));
   const limits = [...skipped, ...unseenSdks({ sources, direct })];
   for (const { file, text } of texts) {
     const found = detectUnparsed({ file, text });

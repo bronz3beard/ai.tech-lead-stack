@@ -67,6 +67,7 @@ flowchart LR
     D --> I["inventory.ts<br/>stack and touchpoints"]
     W --> U["other languages<br/>read-capped, lex, detect-rules,<br/>detect-signals, stack/ai-rules"]
     U --> I
+    U --> P["prompt-evidence.ts<br/>code and tests that may check a prompt"] --> G
     I --> C["controls<br/>repo-meta, package-scripts, import-graph,<br/>detect-controls, detect-gates, judge-calibration,<br/>collect-controls"]
     I --> G
     C --> G["graph.ts + graph-joins.ts<br/>scored with scoring.ts, required-controls.ts, gap-text.ts"]
@@ -162,9 +163,10 @@ recognised provider factory there; otherwise `null`.
   code name them without calling a model. A model id written inside a call is
   its `modelId`.
 - **Tests** in other languages (`test_*.py`, `conftest.py`, `*_test.go`,
-  `*Test.java`, `*_spec.rb`, a `test`, `tests` or `spec` folder, …) are left
-  out. In TypeScript and JavaScript the same names hide provider hosts only.
-  Markdown and config files are never read as code.
+  `*Test.java`, `*_spec.rb`, a `test`, `tests` or `spec` folder, …) hold no
+  touchpoints; those in a language read by SDK rules are read only for the
+  prompts they may check. In TypeScript and JavaScript the same names hide
+  provider hosts only. Markdown and config files are never read as code.
 - A file over 1 MB, a binary file, and files past 50 MB in one run are not read;
   each is named under "What I could not see".
 
@@ -210,12 +212,15 @@ language, every required rung that was not found, every LR7 check and the blast
 radius (unless its path gives level 3) are **unknown**, not absent. A provider
 host in a parsed file has only `CL-TYPE` and the LR7 checks unknown. A prompt's
 rungs are unknown when the repository has no `package.json`, where its checks
-and evals are read, or has code in a language read by SDK rules, whose tests may
-check the prompt. The matrix prints `?`, the score counts them as met, and the
-priority is a lower bound, so an unknown never raises a priority and never makes
-a ranked gap. Each touchpoint in `graph.json` lists them in `unknown`, also when
-its priority is exact. In another language the call facts (`usesTools`,
-`hasRetry`, …) are `false` because they were not read.
+and evals are read, or when code or a test in a language read by SDK rules may
+check it: a string there names the prompt's file or folder, the code lists files
+(`glob`, `os.walk`, `Dir[`, `filepath.Walk`, a `//go:embed` of a folder,
+`git ls-files`, …), or such a file was not read. A name in a comment is no
+evidence, and no evidence ever gives ✓. The matrix prints `?`, the score counts
+them as met, and the priority is a lower bound, so an unknown never raises a
+priority and never makes a ranked gap. Each touchpoint in `graph.json` lists
+them in `unknown`, also when its priority is exact. In another language the call
+facts (`usesTools`, `hasRetry`, …) are `false` because they were not read.
 
 **Safeguards** (LR7), read from the call and its enclosing function: `hasRetry`
 is a `experimental_repairText`/`experimental_repairToolCall` key, a loop that
@@ -251,6 +256,7 @@ test.
 | Comment and string skipping | code inside an interpolated string; code between a `/*` in a string that spans lines and the next `*/`                                                                                                                                                                                                                               | a call or host written inside a heredoc, or a string that spans lines without a multi-line delimiter                                                            |
 | Tests in other languages    | application code under a `test`, `tests` or `spec` folder                                                                                                                                                                                                                                                                            | tests inside a source file (Rust `#[cfg(test)]`) or named another way                                                                                           |
 | Keys and model ids          | code that names a provider key or model id and reaches the model some other way                                                                                                                                                                                                                                                      | none: neither is a touchpoint by itself                                                                                                                         |
+| Prompt checks elsewhere     | a check in another language that names neither the prompt's file nor its folder, and lists files in a way outside the fixed list (a shell `find`, a library)                                                                                                                                                                         | none: a string that names the folder for another reason, or code that lists other files, gives `?`                                                              |
 | CI gate                     | runners outside the fixed list; CI other than GitHub Actions (named, not read)                                                                                                                                                                                                                                                       | the runner in a pull_request step need not be the one that runs the touchpoint's test                                                                           |
 
 ## Controls

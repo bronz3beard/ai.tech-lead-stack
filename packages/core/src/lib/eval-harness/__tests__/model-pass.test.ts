@@ -36,7 +36,7 @@ const graph = buildGraph({
   aiImpact: null,
   retroEntries: [],
   problems: [],
-  promptChecksSeen: true,
+  unseenPrompts: new Set<string>(),
 });
 
 describe('passTargets', () => {

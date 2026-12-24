@@ -85,6 +85,11 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
     'none: neither is a touchpoint by itself',
   ],
   [
+    'Prompt checks elsewhere',
+    'a check in another language that names neither the prompt’s file nor its folder, and lists files in a way outside the fixed list (a shell `find`, a library)',
+    'none: a string that names the folder for another reason, or code that lists other files, gives `?`',
+  ],
+  [
     'CI gate',
     'runners outside the fixed list; CI other than GitHub Actions (named, not read)',
     'the runner in a pull_request step need not be the one that runs the touchpoint’s test',
