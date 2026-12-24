@@ -2,8 +2,7 @@
  * How one Aristotle session ended, and what is stored about it when the
  * session ran in an editor (the `record_inquiry_outcome` MCP tool).
  *
- * The web page stores whole conversations in its own tables. An editor session
- * stores this record only: counts, never the text of the conversation.
+ * A session stores this record only: counts, never the text of the conversation.
  */
 import { z } from 'zod';
 import {
@@ -73,11 +72,11 @@ export const InquiryRecordSchema = z.object({
 export type InquiryRecord = z.infer<typeof InquiryRecordSchema>;
 
 /**
- * Runs the same rule checks the web page runs on the replies an editor agent
- * supplied, and keeps only the counts.
+ * Runs the rule checks on the replies an editor agent supplied, and keeps only
+ * the counts.
  *
  * `verifiedUrls` are links the agent says a tool returned in the session; they
- * are taken on trust, which the web page never has to do.
+ * are taken on trust.
  */
 export function summarizeInquiry({
   outcome,

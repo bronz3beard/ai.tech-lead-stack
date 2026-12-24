@@ -64,7 +64,7 @@ function buildHandlers() {
   return new SkillHandlers(
     fsService,
     // Structurally an ITelemetry/KiService; cast because the handler declares
-    // the concrete classes, which drag Prisma into the test process.
+    // the concrete classes.
     telemetry as unknown as ConstructorParameters<typeof SkillHandlers>[1],
     kiService as unknown as ConstructorParameters<typeof SkillHandlers>[2]
   );

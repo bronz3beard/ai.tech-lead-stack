@@ -1,6 +1,5 @@
 import { z } from 'zod';
-import { phaseEnum } from './skills/frontmatter-schema';
-import type { RecordEventParams } from './telemetry-service';
+import type { RecordEventParams } from './telemetry-types';
 
 // The body of POST /api/events: one usage event an agent's MCP server sends to the
 // dashboard. One schema for both ends, so they cannot drift: the MCP server builds
@@ -68,36 +67,6 @@ export const IngestEventSchema = z
   .strict();
 
 export type IngestEvent = z.infer<typeof IngestEventSchema>;
-
-/**
- * The metadata keys dashboard cards count: Analysis Steps per Run reads `totalSteps`
- * and `intentPhase`, the rework count reads `passed`. The reflexion engine writes
- * the revision (at most 10) and a web chat turn its step count (at most 100).
- */
-export const COUNTED_METADATA = {
-  totalSteps: z.number().int().min(0).max(100),
-  passed: z.boolean(),
-  intentPhase: phaseEnum,
-};
-
-/**
- * The sender's metadata without a counted key whose value could not be real, and
- * the keys taken out. The event is kept (every event is), only the value is not.
- */
-export function checkCountedMetadata(metadata: Record<string, unknown>): {
-  metadata: Record<string, unknown>;
-  dropped: string[];
-} {
-  const kept = { ...metadata };
-  const dropped: string[] = [];
-  for (const [key, schema] of Object.entries(COUNTED_METADATA)) {
-    if (kept[key] === undefined || schema.safeParse(kept[key]).success)
-      continue;
-    delete kept[key];
-    dropped.push(key);
-  }
-  return { metadata: kept, dropped };
-}
 
 // RecordEventParams fields the body carries. The rest (actorType, userEmail,
 // environment) are the server's to stamp and are left out.

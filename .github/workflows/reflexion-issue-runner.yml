@@ -115,9 +115,6 @@ jobs:
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Setup Prisma
-        run: pnpm run db:generate
-
       - name: Run Reflexion Loop
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

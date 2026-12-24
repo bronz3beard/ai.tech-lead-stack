@@ -16,14 +16,6 @@ import { AlignmentService } from '../../../skills/alignment-service';
 import { KiService } from 'knowledge-items';
 import { Answers } from '../schema';
 
-// Mock telemetry & prisma to prevent any side effects or network calls
-jest.mock('../../../prisma', () => ({
-  prisma: {
-    user: { findFirst: jest.fn().mockResolvedValue(null) },
-    project: { findFirst: jest.fn().mockResolvedValue(null) },
-  },
-}));
-
 function createStubRunner(): ReflexionRunner {
   return {
     generate: jest.fn().mockResolvedValue('# Stub Plan\n- Step 1'),

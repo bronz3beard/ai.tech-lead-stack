@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { toIngestEvent, type McpMethod } from '../lib/ingest-event';
-import type { RecordEventParams } from '../lib/telemetry-service';
+import type { RecordEventParams } from '../lib/telemetry-types';
 
 // Sends the MCP server's usage events to the metrics server (POST /api/events) with the
 // agent token in TECH_LEAD_API_KEY. The server stamps who sent each event; this

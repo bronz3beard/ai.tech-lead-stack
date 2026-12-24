@@ -37,6 +37,6 @@ module.exports = {
   // let through in both pnpm path forms: node_modules/.pnpm/<pkg>@<ver>/...
   // and node_modules/<pkg>/...
   transformIgnorePatterns: [
-    'node_modules/(?!(\\.pnpm/(ai|zod|fast-check|knowledge-items|@ai-sdk\\+[a-z0-9-]+|@workflow\\+[a-z0-9-]+)@|(ai|zod|fast-check|knowledge-items|@ai-sdk|@workflow|@modelcontextprotocol|octokit|@octokit)/))',
+    'node_modules/(?!(\\.pnpm/(ai|zod|fast-check|knowledge-items|@ai-sdk\\+[a-z0-9-]+|@workflow\\+[a-z0-9-]+)@|(ai|zod|fast-check|knowledge-items|@ai-sdk|@workflow|@modelcontextprotocol)/))',
   ],
 };

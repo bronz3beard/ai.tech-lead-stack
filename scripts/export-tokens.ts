@@ -39,7 +39,6 @@ if (!tailwindConfigPath) {
 console.log(`📂 Found config: ${tailwindConfigPath}`);
 
 // ─── Load Tailwind Config ──────────────────────────────────────────────────────
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const tailwindConfig = require(tailwindConfigPath);
 const theme =
   tailwindConfig?.default?.theme?.extend ?? tailwindConfig?.theme?.extend ?? {};

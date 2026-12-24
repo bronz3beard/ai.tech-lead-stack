@@ -30,13 +30,12 @@ describe('Repo Root & Skill Discovery Resolution', () => {
   });
 
   it('findRepoRoot searches up from the working directory when startDir is a bundler placeholder', () => {
-    // Production Next builds compile __dirname to "/ROOT/packages/core/...",
-    // a path that does not exist; the app's cwd is apps/dashboard (or its
-    // copy in a serverless function), below the root.
+    // A bundler can compile __dirname to "/ROOT/packages/core/...", a path
+    // that does not exist; the working directory is below the root.
     const root = findRepoRoot(__dirname);
     const cwd = jest
       .spyOn(process, 'cwd')
-      .mockReturnValue(path.join(root, 'apps', 'dashboard'));
+      .mockReturnValue(path.join(root, 'packages', 'core'));
     try {
       expect(findRepoRoot('/ROOT/packages/core/src/lib/skills')).toBe(root);
     } finally {

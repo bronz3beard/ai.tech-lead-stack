@@ -1,7 +1,5 @@
-import type { User } from '@prisma/client';
 import { generateText } from 'ai';
 
-import { encrypt } from '../../../crypto';
 import { MODELS } from '../../constants';
 import {
   assertCanCritique,
@@ -12,7 +10,6 @@ import { nextModelUp } from '../../routing-policy';
 import { type ReflexionConfig, resumeReflexion, runReflexion } from '../engine';
 import { estimatePrice, PRICE_PER_MTOK } from '../pricing';
 import { runnerFromEnv } from '../providers-env';
-import { runnerFromUser } from '../providers-user';
 import type { ReflexionStateV2 } from '../schema';
 
 jest.mock('ai', () => ({
@@ -48,7 +45,6 @@ describe('vendor/model roles', () => {
     // A fresh environment: no real key or model setting can leak in.
     process.env = {
       NODE_ENV: 'test',
-      ENCRYPTION_KEY: 'a'.repeat(64),
       MODEL_PLANNER: 'mistral/x',
       MODEL_AUDITOR: 'claude-haiku-4-5',
       ANTHROPIC_API_KEY: 'anthropic-test-key',
@@ -79,18 +75,6 @@ describe('vendor/model roles', () => {
     expect(() => getModelCapabilities('mistral/x')).toThrow(UNKNOWN);
   });
 
-  it('the web runner still refuses a vendor/model planner', () => {
-    const user = {
-      id: 'user-1',
-      claudeApiKey: encrypt('user-anthropic-key'),
-      settings: {
-        modelRouting: { planner: 'mistral/x', auditor: 'claude-haiku-4-5' },
-      },
-    } as unknown as User;
-
-    expect(() => runnerFromUser(user)).toThrow(UNKNOWN);
-  });
-
   it('refuses a vendor/model critic until <PROVIDER>_CAN_CRITIQUE=1 is set', () => {
     process.env.MODEL_PLANNER = 'claude-sonnet-5-5';
     process.env.MODEL_AUDITOR = 'mistral/x';
@@ -115,10 +99,10 @@ describe('vendor/model roles', () => {
       GROQ_API_KEY: 'groq-test-key',
     });
     process.env.MODEL_AUDITOR = 'groq/y';
-    expect(runnerFromEnv({}, { tier: 'byo' }).models.critic).toBe('groq/y');
+    expect(runnerFromEnv({ tier: 'byo' }).models.critic).toBe('groq/y');
 
     process.env.MODEL_AUDITOR = 'mistral/y';
-    expect(() => runnerFromEnv({}, { tier: 'byo' })).toThrow(
+    expect(() => runnerFromEnv({ tier: 'byo' })).toThrow(
       'The Creator model (mistral/x, provider: mistral) and the Auditor model (mistral/y, provider: mistral) must be from distinct AI vendors under the byo tier'
     );
   });
@@ -130,7 +114,7 @@ describe('vendor/model roles', () => {
     process.env.OPENAI_API_KEY = 'openai-test-key';
 
     // sub-pro: byo would refuse a spare planner of the auditor's vendor.
-    runnerFromEnv({}, { tier: 'sub-pro' });
+    runnerFromEnv({ tier: 'sub-pro' });
 
     expect(builtIds().filter((id) => /gemini|gpt/.test(id))).toEqual([]);
     // The spare planner is on the auditor's key, and is not the auditor.
@@ -174,7 +158,7 @@ describe('vendor/model roles', () => {
 
     // sub-pro: on byo the spares here would be of the other role's vendor.
     it('survives a planner failure followed by a critic failure', async () => {
-      const runner = runnerFromEnv({}, { tier: 'sub-pro' });
+      const runner = runnerFromEnv({ tier: 'sub-pro' });
       failThenAnswer();
       await runner.generate('prompt', 'system');
       failThenAnswer();
@@ -186,7 +170,7 @@ describe('vendor/model roles', () => {
     it('does not retry on the critic it swapped in for one that cannot review', async () => {
       process.env.MODEL_AUDITOR = 'o1-preview';
       jest.spyOn(console, 'warn').mockImplementation(() => {});
-      const runner = runnerFromEnv({}, { tier: 'sub-pro' });
+      const runner = runnerFromEnv({ tier: 'sub-pro' });
       failThenAnswer();
 
       await runner.critique('prompt', 'system');
@@ -204,7 +188,7 @@ describe('vendor/model roles', () => {
     process.env.GEMINI_API_KEY = 'gemini-test-key';
 
     // sub-pro: byo would refuse a spare planner of the auditor's vendor.
-    runnerFromEnv({}, { tier: 'sub-pro' });
+    runnerFromEnv({ tier: 'sub-pro' });
 
     expect(builtIds().filter((id) => /gemini/.test(id))).toEqual([]);
     expect(builtIds()).toContain('claude-haiku-4-5');
@@ -222,7 +206,7 @@ describe('vendor/model roles', () => {
     it("never replaces a failed critic with a model of the planner's vendor", async () => {
       process.env.MODEL_PLANNER = MODELS.CLAUDE;
       process.env.MODEL_AUDITOR = MODELS.OPENAI;
-      const runner = runnerFromEnv({}, byo);
+      const runner = runnerFromEnv(byo);
       failThenAnswer();
 
       await runner.critique('prompt', 'system').catch(() => undefined);
@@ -233,7 +217,7 @@ describe('vendor/model roles', () => {
     it("never replaces a failed planner with a model of the critic's vendor", async () => {
       process.env.MODEL_PLANNER = MODELS.OPENAI;
       process.env.MODEL_AUDITOR = MODELS.CLAUDE;
-      const runner = runnerFromEnv({}, byo);
+      const runner = runnerFromEnv(byo);
       failThenAnswer();
 
       await runner.generate('prompt', 'system').catch(() => undefined);
@@ -246,7 +230,7 @@ describe('vendor/model roles', () => {
       process.env.MODEL_AUDITOR = 'o1-preview';
       jest.spyOn(console, 'warn').mockImplementation(() => {});
 
-      expect(() => runnerFromEnv({}, byo)).toThrow(
+      expect(() => runnerFromEnv(byo)).toThrow(
         'Model "o1-preview" cannot be used as a critic'
       );
     });
@@ -265,40 +249,6 @@ describe('vendor/model roles', () => {
         usage: { inputTokens: 5, outputTokens: 5, totalTokens: 10 },
         output: { ...critique, recommendation: 'tune-loop', questions },
       });
-
-    it('leaves the web runner as it was: a resume that sets a limit goes on', async () => {
-      const user = {
-        id: 'user-1',
-        claudeApiKey: encrypt('user-anthropic-key'),
-        geminiApiKey: encrypt('user-gemini-key'),
-        requirementsModel: 'gemini-2.5-pro', // an older id with no price
-        settings: {},
-      } as unknown as User;
-      jest.spyOn(console, 'warn').mockImplementation(() => {});
-      const save = jest.fn();
-      const cfg = { brief: 't', stateStore: { save, load: jest.fn() } };
-      const ask = { id: 'q1', target: 'loop', ref: 'maxCostUsd' };
-      reply([{ ...ask, question: 'limit?', why: 'w' }]);
-      await runReflexion(runnerFromUser(user), { ...cfg, maxRevisions: 0 });
-      const state = JSON.parse(JSON.stringify(save.mock.lastCall[0]));
-      (generateText as jest.Mock).mockClear();
-      reply();
-
-      const answers = {
-        runId: state.runId,
-        decisions: [{ id: 'q1', answer: '0.01' }],
-      };
-      const res = await resumeReflexion(
-        runnerFromUser(user),
-        state,
-        answers,
-        cfg
-      );
-
-      expect(res.stopReason).toBe('passed');
-      expect(generateText).toHaveBeenCalledTimes(2);
-      expect(runnerFromUser(user).unpricedRoleModels).toBeUndefined();
-    });
 
     /** Resumes a parked run of the vendor planner with [question id, answer] pairs. */
     const resume = (pairs: string[][]) => {
@@ -373,7 +323,7 @@ describe('vendor/model roles', () => {
     );
 
     it('says why, who and what to do instead when it refuses a cost limit', async () => {
-      const run = runReflexion(runnerFromEnv({}, twoModels), {
+      const run = runReflexion(runnerFromEnv(twoModels), {
         brief: 't',
         budget: { ...budget, costLimitFrom: 'flag' },
       });
@@ -451,7 +401,7 @@ describe('vendor/model roles', () => {
     ])('says what removing the setting does when %s', async (...row) => {
       const [, env, line, alone] = row;
       Object.assign(process.env, env);
-      const text = await runReflexion(runnerFromEnv({}, twoModels), {
+      const text = await runReflexion(runnerFromEnv(twoModels), {
         brief: 't',
         budget,
       })
@@ -467,7 +417,7 @@ describe('vendor/model roles', () => {
       if (!line) return;
       const named = line.split(':')[0].match(/[A-Z][A-Z_]+/g) ?? [];
       named.forEach((name) => delete process.env[name]);
-      expect(runnerFromEnv({}, twoModels).unpricedRoleModels?.()).toEqual([]);
+      expect(runnerFromEnv(twoModels).unpricedRoleModels?.()).toEqual([]);
     });
 
     // The older critic setting names a model the user has not accepted as a
@@ -483,7 +433,7 @@ describe('vendor/model roles', () => {
         ACME_API_KEY: 'acme-test-key',
       });
       const text =
-        runnerFromEnv({}, twoModels).costLimitHelp?.({ from: 'flag' }) ?? '';
+        runnerFromEnv(twoModels).costLimitHelp?.({ from: 'flag' }) ?? '';
       const said = (start: string) =>
         text.split('\n').find((l) => l.startsWith(start));
 
@@ -496,7 +446,7 @@ describe('vendor/model roles', () => {
       expect(named).toEqual(['MODEL_AUDITOR', 'REFLEXION_CRITIC_MODEL']);
       // Following the advice works.
       named?.forEach((name) => delete process.env[name]);
-      expect(runnerFromEnv({}, twoModels).unpricedRoleModels?.()).toEqual([]);
+      expect(runnerFromEnv(twoModels).unpricedRoleModels?.()).toEqual([]);
     });
 
     it('gives advice that works for a spare model no setting chose', async () => {
@@ -508,7 +458,7 @@ describe('vendor/model roles', () => {
         MODEL_ADJUDICATOR: 'gpt-7-mini',
         OPENAI_API_KEY: 'k',
       });
-      const runner = runnerFromEnv({}, twoModels);
+      const runner = runnerFromEnv(twoModels);
       const unpriced = runner.unpricedRoleModels?.();
       const text = runner.costLimitHelp?.({ from: 'runner' });
       PRICE_PER_MTOK['gpt-6.1-sol'] = listed;
@@ -530,7 +480,7 @@ describe('vendor/model roles', () => {
       process.env.GEMINI_API_KEY = 'gemini-test-key';
       process.env.OPENAI_API_KEY = 'openai-test-key';
       jest.spyOn(console, 'warn').mockImplementation(() => {});
-      const runner = runnerFromEnv({}, twoModels);
+      const runner = runnerFromEnv(twoModels);
 
       expect(runner.unpricedRoleModels?.()).toEqual(['o1-preview']);
       await expect(
@@ -550,67 +500,6 @@ describe('vendor/model roles', () => {
           'To run without a cost limit: unset REFLEXION_MAX_COST_USD.',
         ].join('\n')
       );
-    });
-
-    /** A web user whose planner (`gemini-2.5-pro`) has no exact price. */
-    const webUser = () =>
-      ({
-        id: 'user-1',
-        claudeApiKey: encrypt('user-anthropic-key'),
-        geminiApiKey: encrypt('user-gemini-key'),
-        requirementsModel: 'gemini-2.5-pro',
-        settings: {},
-      }) as unknown as User;
-    const noCache = {
-      cachedReadTokens: 0,
-      cacheWriteTokens: 0,
-      estimatedCacheSavingsUsd: 0,
-    };
-
-    it("the web runner does not read the server's local-model settings", async () => {
-      jest.spyOn(console, 'warn').mockImplementation(() => {});
-      reply();
-      const usageOfOneCall = async () => {
-        const runner = runnerFromUser(webUser());
-        await runner.generate('prompt', 'system');
-        return runner.getUsage();
-      };
-
-      const before = await usageOfOneCall();
-      process.env.LOCAL_MODEL_ENDPOINT = 'http://localhost:11434/v1';
-      process.env.LOCAL_MODEL_NAME = 'gemini-2.5-pro';
-
-      // As on main: the unpriced call adds to `tokens` only, and no list.
-      const counted = { tokens: 10, promptTokens: 0, completionTokens: 0 };
-      expect(before).toStrictEqual({ ...counted, costUsd: 0, ...noCache });
-      expect(await usageOfOneCall()).toStrictEqual(before);
-    });
-
-    it('gives a web run with an unpriced planner the result and state of main', async () => {
-      jest.spyOn(console, 'warn').mockImplementation(() => {});
-      const save = jest.fn();
-      reply();
-
-      const runner = runnerFromUser(webUser());
-      const res = await runReflexion(runner, {
-        brief: 't',
-        maxRevisions: 0,
-        stateStore: { save, load: jest.fn() },
-      });
-
-      // Three calls: the planner's has no price, the critic's two have one.
-      const usage = { totalTokens: 30, costUsd: 0.00012, ...noCache };
-      expect(res.usage).toStrictEqual(usage);
-      expect(save.mock.lastCall[0].usage).toStrictEqual({
-        ...usage,
-        perPhase: [],
-      });
-      const counted = { tokens: 30, promptTokens: 10, completionTokens: 10 };
-      expect(runner.getUsage()).toStrictEqual({
-        ...counted,
-        costUsd: 0.00012,
-        ...noCache,
-      });
     });
 
     it('estimates the price of a similar model, and counts the high end', async () => {
@@ -696,7 +585,7 @@ describe('vendor/model roles', () => {
       process.env.LOCAL_MODEL_ENDPOINT = 'http://localhost:11434/v1';
       process.env.LOCAL_MODEL_NAME = 'qwen3:8b';
       jest.spyOn(console, 'warn').mockImplementation(() => {});
-      const runner = runnerFromEnv({}, twoModels);
+      const runner = runnerFromEnv(twoModels);
       for (const step of steps) {
         const next = nextModelUp(runner.models.creator);
         if (step === 'E' && next) runner.escalatePlanner?.(next);
@@ -748,7 +637,7 @@ describe('vendor/model roles', () => {
       );
       expect(stayed).toBe(roles.startsWith(planner));
       const up = nextModelUp(roles.split(' ')[0]) ?? '';
-      const target = runnerFromEnv({}, twoModels).escalationTarget?.(up);
+      const target = runnerFromEnv(twoModels).escalationTarget?.(up);
       expect(target).toBe(roles.startsWith(planner) ? undefined : planner);
     });
 
@@ -791,7 +680,7 @@ describe('vendor/model roles', () => {
     });
 
     it('runs the planner, critic and adjudicator on LOCAL_MODEL_NAME', () => {
-      expect(runnerFromEnv({}, local).models).toEqual({
+      expect(runnerFromEnv(local).models).toEqual({
         creator: 'qwen3:8b',
         critic: 'qwen3:8b',
         adjudicator: 'qwen3:8b',
@@ -802,7 +691,7 @@ describe('vendor/model roles', () => {
       process.env.MODEL_PLANNER = 'qwen3:8b';
       process.env.MODEL_AUDITOR = 'qwen3:8b';
 
-      expect(() => runnerFromEnv({}, local)).not.toThrow();
+      expect(() => runnerFromEnv(local)).not.toThrow();
       // byo builds a local model on the Gemini slot, so it needs that key first.
       process.env.GEMINI_API_KEY = 'gemini-test-key';
       expect(() => runnerFromEnv()).toThrow('must be distinct');
@@ -811,7 +700,7 @@ describe('vendor/model roles', () => {
     it('names both settings when the local model is not set up', () => {
       delete process.env.LOCAL_MODEL_ENDPOINT;
 
-      expect(() => runnerFromEnv({}, local)).toThrow(
+      expect(() => runnerFromEnv(local)).toThrow(
         'The local tier runs on the model on your own computer: set LOCAL_MODEL_ENDPOINT and LOCAL_MODEL_NAME'
       );
     });
@@ -821,7 +710,7 @@ describe('vendor/model roles', () => {
       (endpoint) => {
         process.env.LOCAL_MODEL_ENDPOINT = endpoint;
 
-        expect(() => runnerFromEnv({}, local)).toThrow(
+        expect(() => runnerFromEnv(local)).toThrow(
           `LOCAL_MODEL_ENDPOINT must be an http(s) address such as http://localhost:11434/v1. It is "${endpoint}".`
         );
       }

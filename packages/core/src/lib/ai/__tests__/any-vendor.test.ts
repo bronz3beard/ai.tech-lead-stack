@@ -1,12 +1,10 @@
-import type { User } from '@prisma/client';
-
 import { createModel, providerOf } from '../model-registry';
 import { keyFor, slotForModel } from '../model-resolver';
 
 const UNKNOWN =
   'model-registry: cannot infer a provider for model id "mistral/x"';
 
-describe('any vendor (local runs only)', () => {
+describe('any vendor', () => {
   const originalEnv = process.env;
   let reads: string[];
 
@@ -54,13 +52,9 @@ describe('any vendor (local runs only)', () => {
     );
   });
 
-  it('without the option (the web app) a vendor/model id is refused as today', () => {
-    const web = { userConfigOnly: true };
-
-    expect(() => createModel('mistral/x', 'k', web)).toThrow(UNKNOWN);
-    expect(() =>
-      createModel('mistral/x', 'k', { ...web, anyVendor: true })
-    ).toThrow(UNKNOWN);
+  it('without the option a vendor/model id is refused', () => {
+    expect(() => createModel('mistral/x', 'k')).toThrow(UNKNOWN);
+    expect(() => slotForModel('mistral/x')).toThrow(UNKNOWN);
     expect(() => providerOf('mistral/x')).toThrow(UNKNOWN);
     expect(reads.filter((name) => name.startsWith('MISTRAL_'))).toEqual([]);
   });
@@ -69,24 +63,11 @@ describe('any vendor (local runs only)', () => {
     const slot = slotForModel('mistral/x', { anyVendor: true });
 
     expect(slot).toBe('vendor:MISTRAL');
-    expect(keyFor(slot, { anyVendor: true })).toBe('mistral-test-key');
-    expect(() => keyFor(slot, {})).toThrow('local runs only');
+    expect(keyFor(slot)).toBe('mistral-test-key');
     delete process.env.MISTRAL_API_KEY;
-    expect(() => keyFor(slot, { anyVendor: true })).toThrow(
+    expect(() => keyFor(slot)).toThrow(
       "No API key for this model's vendor. Set MISTRAL_API_KEY in the environment, in the .env of the toolbox folder or in ~/.tech-lead-stack/.env."
     );
-  });
-
-  it('the web path (slot, key, model) refuses a vendor/model id as today', () => {
-    // Replays initializeModel in the web app's api/chat/utils.ts.
-    const webCall = () => {
-      const slot = slotForModel('mistral/x');
-      const key = keyFor(slot, { user: {} as User, userConfigOnly: true });
-      return createModel('mistral/x', key, { userConfigOnly: true });
-    };
-
-    expect(webCall).toThrow(UNKNOWN);
-    expect(reads.filter((name) => name.startsWith('MISTRAL_'))).toEqual([]);
   });
 
   const known = ['anthropic', 'openai', 'google', 'gemini', 'jules', 'local'];
@@ -105,7 +86,7 @@ describe('any vendor (local runs only)', () => {
       expect(() =>
         createModel(`${vendor}/m`, 'k', { anyVendor: true })
       ).toThrow(says);
-      // Without the option (the web app) nothing changes: no new message.
+      // Without the option there is no such message.
       expect(() => slotForModel(`${vendor}/m`)).not.toThrow(says);
       expect(() => providerOf(`${vendor}/m`)).not.toThrow(says);
     }
@@ -158,11 +139,8 @@ describe('any vendor (local runs only)', () => {
 
       expect(slotForModel(id, local)).toBe(`vendor:${env}`);
       expect(() => createModel(id, 'k', local)).toThrow(`Set ${env}_BASE_URL`);
-      // The web app still reads the id as on main.
+      // Without the option the id is read by its first letters.
       expect(slotForModel(id)).not.toMatch(/^vendor:/);
-      expect(slotForModel(id, { ...local, userConfigOnly: true })).toBe(
-        slotForModel(id)
-      );
     }
   );
 
@@ -173,7 +151,7 @@ describe('any vendor (local runs only)', () => {
 
       expect(() => slotForModel(id, local)).toThrow('is not a model id');
       expect(() => createModel(id, 'k', local)).toThrow('is not a model id');
-      // The web app still reads the id as on main.
+      // Without the option the id is read by its first letters.
       expect(() => slotForModel(id)).not.toThrow();
     }
   );
@@ -187,10 +165,10 @@ describe('any vendor (local runs only)', () => {
       expect(slotForModel(id, local)).toBe('openai');
     }
     expect(slotForModel('models/gemini-3.8-flash', local)).toBe('gemini');
-    expect(providerOf('models/gemini-3.8-flash', local)).toBe('google');
+    expect(providerOf('models/gemini-3.8-flash')).toBe('google');
     expect(() => slotForModel('models/x', local)).toThrow('vendor/model');
     // A local model name with a slash still goes to the local endpoint.
-    expect(providerOf('gpt/local', local)).toBe('local');
+    expect(providerOf('gpt/local')).toBe('local');
     expect(slotForModel('gpt/local', local)).toBe(slotForModel('gpt/local'));
     expect(slotForModel('openrouter/meta/llama-3', local)).toBe(
       'vendor:OPENROUTER'

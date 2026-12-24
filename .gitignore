@@ -38,8 +38,6 @@ yarn-error.log*
 # design-review session scratch files (project-specific, never commit)
 scratch/design-review/
 
-/packages/core/src/generated/
-
 tmp/*
 .tmp/*
 scripts/tmp/

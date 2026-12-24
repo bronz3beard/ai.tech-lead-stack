@@ -88,9 +88,8 @@ calls, no full-repo reads.
    without a key, the vendor's deprecations page.
 3. Replace only ids that are missing, deprecated or a generation behind. Keep
    `MODELS` (`packages/core/src/lib/ai/constants.ts`), `MODEL_CATALOG`, the routing
-   `LADDERS` and the one price table (`reflexion/pricing.ts`, which
-   `telemetry-service.ts` reads) in step. Never drop a catalog id that saved
-   `User`/`Project` settings still use. Keep critic ≠ planner (model
+   `LADDERS` and the one price table (`reflexion/pricing.ts`) in step. Never drop
+   a catalog id that a setup may still name. Keep critic ≠ planner (model
    separation). Claude 5.x ids need `@ai-sdk/anthropic` ≥ 4 (older versions
    force tool use, which those models reject).
 4. Update the dates below in the same PR.

@@ -12,7 +12,7 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 const node = (args, env = {}) =>
   spawnSync(process.execPath, args, {
     encoding: 'utf8',
-    env: { ...process.env, DATABASE_URL: '', TLS_AUTO_REFRESH: '0', ...env },
+    env: { ...process.env, TLS_AUTO_REFRESH: '0', ...env },
   });
 
 test('the staged package holds skills.pack and no skill file', (t) => {

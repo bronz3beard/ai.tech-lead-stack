@@ -43,8 +43,6 @@ function setup(t, { work = { mcpServers: { 'my-gate': gateway } } } = {}) {
     const base = {
       ...process.env,
       HOME: home,
-      DATABASE_URL: '',
-      DIRECT_URL: '',
     };
     delete base.CLAUDE_CONFIG_DIR;
     const done = spawnSync(command, args, {

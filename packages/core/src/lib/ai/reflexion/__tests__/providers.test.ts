@@ -95,7 +95,7 @@ describe('providers v2', () => {
       adjudicator: sonnet,
     };
     const no = undefined;
-    // As the local runner builds it; the web runner lists nothing.
+    // As runnerFromEnv builds it.
     const opts = { listUnpriced: true };
     const runner = buildRunner(m, m, m, models, no, no, no, no, no, no, opts);
 
