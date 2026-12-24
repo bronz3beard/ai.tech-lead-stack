@@ -1,13 +1,12 @@
-import { EVAL_CASES, type EvalCase } from '../eval-cases';
+import { EVAL_CASES, type EvalCase } from '../cases';
 import {
   buildJudgePrompt,
   gradeCase,
   gradeDeterministic,
   gradeRubric,
   summarizePassRates,
-  summarizeRepairs,
   summarizeRun,
-} from '../eval-grading';
+} from '../grading';
 
 const VAGUE: EvalCase = {
   id: 'T-1',
@@ -23,7 +22,8 @@ const VAGUE: EvalCase = {
   rubric: ['Recommends no solution.', 'Asks about the stack.'],
 };
 
-const GOOD_REPLY = 'You want it to handle more load.\n\n1. What does "scale" mean here?\n2. What is the stack?';
+const GOOD_REPLY =
+  'You want it to handle more load.\n\n1. What does "scale" mean here?\n2. What is the stack?';
 
 const allMet = (evalCase: EvalCase) => ({
   verdicts: evalCase.rubric.map((statement) => ({
@@ -83,7 +83,9 @@ describe('gradeDeterministic', () => {
   });
 
   it('fails when a reply is missing', () => {
-    expect(gradeDeterministic(VAGUE, [])).toEqual(['Expected 1 replies, got 0.']);
+    expect(gradeDeterministic(VAGUE, [])).toEqual([
+      'Expected 1 replies, got 0.',
+    ]);
   });
 });
 
@@ -163,7 +165,12 @@ describe('summarizePassRates', () => {
 
     const [rate] = summarizePassRates([pass, fail, fail, pass]);
 
-    expect(rate).toMatchObject({ id: 'T-1', runs: 4, passes: 2, passRate: 0.5 });
+    expect(rate).toMatchObject({
+      id: 'T-1',
+      runs: 4,
+      passes: 2,
+      passRate: 0.5,
+    });
   });
 
   it('counts how many runs produced each failure', () => {
@@ -184,44 +191,15 @@ describe('the one-question expectation', () => {
   const ONE: EvalCase = { ...VAGUE, expect: { maxQuestions: 1 } };
 
   it('passes a reply that asks one question', () => {
-    expect(gradeDeterministic(ONE, ['You said it is slow. Where?'])).toEqual([]);
+    expect(gradeDeterministic(ONE, ['You said it is slow. Where?'])).toEqual(
+      []
+    );
   });
 
   it('fails a reply that asks two, though two is inside the hard limit', () => {
     expect(gradeDeterministic(ONE, [GOOD_REPLY])).toEqual([
       'Final reply asked 2 question(s); expected at most 1.',
     ]);
-  });
-});
-
-describe('summarizeRepairs', () => {
-  const run = (repairs: { draftViolations: string[]; questionsCut: number }[]) =>
-    gradeCase({
-      evalCase: VAGUE,
-      replies: [GOOD_REPLY],
-      verdicts: allMet(VAGUE),
-      repairs,
-    });
-
-  it('counts first drafts that broke a rule and replies cut by code', () => {
-    const summary = summarizeRepairs([
-      run([{ draftViolations: [], questionsCut: 0 }]),
-      run([{ draftViolations: ['too-many-questions'], questionsCut: 2 }]),
-      run([
-        { draftViolations: ['too-many-questions', 'unverified-url'], questionsCut: 0 },
-      ]),
-    ]);
-
-    expect(summary).toEqual({
-      replies: 3,
-      rewritten: 2,
-      cut: 1,
-      draftViolationCounts: { 'too-many-questions': 2, 'unverified-url': 1 },
-    });
-  });
-
-  it('reports nothing for a run that graded first drafts as written', () => {
-    expect(summarizeRepairs([run([])]).replies).toBe(0);
   });
 });
 

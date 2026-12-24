@@ -56,7 +56,10 @@ for (const name of MAINTAINER) {
       assert.equal(result.status, 0, result.stderr);
       const staged = fs
         .readdirSync(out, { recursive: true })
-        .filter((file) => /maintainer/.test(file) || file.includes(name));
+        .filter(
+          (file) =>
+            /maintainer|scripts\/aristotle/.test(file) || file.includes(name)
+        );
       assert.deepEqual(staged, [], `npm stage contains ${staged.join(', ')}`);
     } finally {
       fs.rmSync(out, { recursive: true, force: true });

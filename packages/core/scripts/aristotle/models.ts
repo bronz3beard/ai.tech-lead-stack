@@ -1,27 +1,17 @@
-/**
- * Model access shared by the Aristotle scripts (eval and audit): loads the
- * repo's .env, then builds a model from an id with the right key.
- *
- * Relative imports only: tsx does not resolve the app's '@/' alias.
- */
-import { MODELS } from '@zenithfoundry/tech-lead-stack/ai/constants';
-import {
-  createModel,
-  providerOf,
-} from '@zenithfoundry/tech-lead-stack/ai/model-registry';
-import {
-  keyFor,
-  slotForModel,
-} from '@zenithfoundry/tech-lead-stack/ai/model-resolver';
+/** Model access for the Aristotle eval: loads the repo's .env and finds keys. */
+import { MODELS } from '../../src/lib/ai/constants';
+import { createModel, providerOf } from '../../src/lib/ai/model-registry';
+import { keyFor, slotForModel } from '../../src/lib/ai/model-resolver';
 import type { LanguageModel } from 'ai';
 import { existsSync } from 'fs';
 import { resolve } from 'path';
+import { findRepoRoot } from '../../src/lib/skills/repo-root';
 
-const ROOT_ENV = resolve(__dirname, '../../../.env');
+const ROOT_ENV = resolve(findRepoRoot(), '.env');
 // Never overrides a variable that is already set; CI has no .env file.
 if (existsSync(ROOT_ENV)) process.loadEnvFile(ROOT_ENV);
 
-/** Tried in this order; the web app's default provider comes first. */
+/** Tried in this order; the first one with a key is the tutor. */
 export const DEFAULT_MODELS = [MODELS.GEMINI, MODELS.CLAUDE, MODELS.OPENAI];
 
 /** The model named by LOCAL_MODEL_NAME, served at LOCAL_MODEL_ENDPOINT, needs no key. */

@@ -115,11 +115,6 @@ machine, and no API key or subscription is needed.
   against the models you can run and change the ones that are wrong.** A skill
   you run by name is never blocked by its floor. See
   [Which skills fit your local model](local-model-fit.md).
-- **`pnpm run aristotle:eval -- --model "$LOCAL_MODEL_NAME"`** grades the
-  Aristotle skill on your model. Add `--surface plain` to grade the skill as an
-  editor or a local model receives it. See
-  [Aristotle on a local model](aristotle-local-models.md) for which local model
-  to pick and why.
 
 Usage records say where a model ran. A name the local server would list
 (`name:tag`, such as `gpt-oss:120b`) and the configured `LOCAL_MODEL_NAME` are

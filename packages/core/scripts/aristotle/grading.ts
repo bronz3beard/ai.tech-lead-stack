@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import type { EvalCase } from './eval-cases';
-import { analyzeConversation } from '@zenithfoundry/tech-lead-stack/aristotle/turn-analysis';
+import type { EvalCase } from './cases';
+import { analyzeConversation } from '../../src/lib/aristotle/turn-analysis';
 
 /**
- * Grading for the Aristotle eval harness (scripts/aristotle-eval.ts). Pure:
- * the script does the model calls, this file decides pass or fail.
+ * Grading for the Aristotle eval (eval.ts). Pure:
+ * eval.ts does the model calls, this file decides pass or fail.
  */
 
 /** What the judge model must return for one case. */
@@ -35,47 +35,6 @@ export interface CaseResult {
   /** True when no judge model was available, so the rubric was not checked. */
   rubricSkipped: boolean;
   replies: string[];
-  /**
-   * What the check-and-rewrite step did to each reply, in order. Empty when
-   * the run graded the model's first drafts as written (--no-enforce).
-   */
-  repairs: ReplyRepair[];
-}
-
-/** One reply's pass through the page's check-and-rewrite step. */
-export interface ReplyRepair {
-  /** Rules the model's first draft broke; empty when it was sent as written. */
-  draftViolations: string[];
-  /** Questions removed by code to hold the limit of three. */
-  questionsCut: number;
-}
-
-export interface RepairSummary {
-  replies: number;
-  /** Replies whose first draft broke a rule, so the model was asked again. */
-  rewritten: number;
-  /** Replies where code had to remove a question after the rewrite. */
-  cut: number;
-  /** How often each rule was broken by a first draft. */
-  draftViolationCounts: Record<string, number>;
-}
-
-/**
- * How much the model needed the harness: the first-draft figures are the
- * model's own rule-keeping, which the graded (repaired) replies hide.
- */
-export function summarizeRepairs(results: CaseResult[]): RepairSummary {
-  const repairs = results.flatMap((result) => result.repairs);
-  const draftViolationCounts: Record<string, number> = {};
-  for (const violation of repairs.flatMap((r) => r.draftViolations)) {
-    draftViolationCounts[violation] = (draftViolationCounts[violation] ?? 0) + 1;
-  }
-  return {
-    replies: repairs.length,
-    rewritten: repairs.filter((r) => r.draftViolations.length > 0).length,
-    cut: repairs.filter((r) => r.questionsCut > 0).length,
-    draftViolationCounts,
-  };
 }
 
 export interface RunSummary {
@@ -167,13 +126,11 @@ export function gradeCase({
   evalCase,
   replies,
   verdicts,
-  repairs = [],
 }: {
   evalCase: EvalCase;
   replies: string[];
   /** Null when no judge model was available. */
   verdicts: JudgeVerdicts | null;
-  repairs?: ReplyRepair[];
 }): CaseResult {
   const failures = [
     ...gradeDeterministic(evalCase, replies),
@@ -188,7 +145,6 @@ export function gradeCase({
     failures,
     rubricSkipped: verdicts === null,
     replies,
-    repairs,
   };
 }
 

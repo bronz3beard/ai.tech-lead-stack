@@ -34,8 +34,8 @@ Script permissions are checked by the pre-commit hook, not CI: lint-staged runs
 Other workflows: `control-ladder.yml` (see
 [the control ladder](control-ladder.md)), `codeql.yml` and `scorecard.yml`
 (security scans), `release-please.yml` and `release.yml` (see
-[releasing](releasing.md)), `aristotle-eval.yml`, `evaluator-calibration.yml`
-and `reflexion-issue-runner.yml`.
+[releasing](releasing.md)), `evaluator-calibration.yml` and
+`reflexion-issue-runner.yml`.
 
 ## Text guards
 
