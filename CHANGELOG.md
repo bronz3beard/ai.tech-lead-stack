@@ -4,6 +4,23 @@ All notable changes to this project are recorded here. From 1.1.0 on,
 release-please writes each entry from the commit messages on `main` (see
 [docs/releasing.md](docs/releasing.md)); nobody edits this file by hand.
 
+## [3.1.0](https://github.com/bronz3beard/ai.tech-lead-stack/compare/v3.0.1...v3.1.0) (2026-12-24)
+
+
+### Added
+
+* **eval-harness:** detect direct SDK calls in TypeScript ([#358](https://github.com/bronz3beard/ai.tech-lead-stack/issues/358)) ([2316c34](https://github.com/bronz3beard/ai.tech-lead-stack/commit/2316c3450f3e8455fd659fdef3cb3bd975594cb0))
+* **eval-harness:** find AI calls in any language ([#354](https://github.com/bronz3beard/ai.tech-lead-stack/issues/354)) ([2df54e4](https://github.com/bronz3beard/ai.tech-lead-stack/commit/2df54e455ca4e9479fa385bb54a4735872578393))
+* **eval-harness:** follow Python imports to tests and gates ([#361](https://github.com/bronz3beard/ai.tech-lead-stack/issues/361)) ([9a5a921](https://github.com/bronz3beard/ai.tech-lead-stack/commit/9a5a92161c74ff5dd47d77ae9fa7e043869266e4))
+
+
+### Fixed
+
+* **eval-harness:** mark prompt checks unknown only with evidence ([#360](https://github.com/bronz3beard/ai.tech-lead-stack/issues/360)) ([ef0e8b3](https://github.com/bronz3beard/ai.tech-lead-stack/commit/ef0e8b3da03e7d369d280a345f412962f8608901))
+* **mcp:** keep just-saved events in the outbox list ([#356](https://github.com/bronz3beard/ai.tech-lead-stack/issues/356)) ([3a253df](https://github.com/bronz3beard/ai.tech-lead-stack/commit/3a253dffadebf2bb3569331c79f08433f2957979))
+* **skills:** limit file-access bans to skill loading ([#359](https://github.com/bronz3beard/ai.tech-lead-stack/issues/359)) ([a725789](https://github.com/bronz3beard/ai.tech-lead-stack/commit/a725789b09b9ba558c66570215782fe134a44683))
+* **stack:** skip the .tmp folder ([#357](https://github.com/bronz3beard/ai.tech-lead-stack/issues/357)) ([fca93fb](https://github.com/bronz3beard/ai.tech-lead-stack/commit/fca93fb600d57e98320ed614f1902ef6eefc2121))
+
 ## [3.0.1](https://github.com/bronz3beard/ai.tech-lead-stack/compare/v3.0.0...v3.0.1) (2026-12-24)
 
 
