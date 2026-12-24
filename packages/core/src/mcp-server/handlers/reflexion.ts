@@ -46,11 +46,10 @@ export class ReflexionHandlers {
   /**
    * Logic for the 'reflexion_loop' tool (✨ special feature).
    *
-   * DEVELOPER PATH. Unlike the read-only web/chat surface, this runs inside an
-   * IDE agent that CAN change code: the agent takes the returned plan/prompt and
-   * implements it. Keys and models come from the local environment only: the
-   * toolbox never reads the database. Each step is sent to the dashboard over
-   * HTTP with the agent token, like every other skill.
+   * This runs inside an IDE agent that CAN change code: the agent takes the
+   * returned plan/prompt and implements it. Keys and models come from the local
+   * environment only. Each step is sent to the metrics server over HTTP with
+   * the agent token, like every other skill.
    */
 
   async handleReflexionResume(args: Record<string, any>) {
@@ -79,7 +78,7 @@ export class ReflexionHandlers {
 
       // A run saved before the tier was kept is a byo run.
       const tier = state.tier ?? 'byo';
-      const runner = runnerFromEnv({}, { tier });
+      const runner = runnerFromEnv({ tier });
       const cfg = {
         brief: state.brief,
         maxRevisions: state.params.maxRevisions,
@@ -254,7 +253,7 @@ export class ReflexionHandlers {
     }
 
     try {
-      const runner = runnerFromEnv({}, { tier: tier ?? 'byo' });
+      const runner = runnerFromEnv({ tier: tier ?? 'byo' });
       // Checked here too: the run below is not awaited, so its error is not returned.
       assertCostLimitUsable({ ...budget, costLimitFrom: 'tool' }, runner);
       const projectName =

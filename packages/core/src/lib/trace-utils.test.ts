@@ -1,8 +1,6 @@
 import * as fc from 'fast-check';
 import {
   isSkillTrace,
-  isActiveSkill,
-  normalizeProjectName,
   normalizeSkillName,
   projectNameOrNull,
 } from './trace-utils';
@@ -30,7 +28,7 @@ describe('name normalization (property-based)', () => {
     await fc.assert(
       fc.property(fc.string(), (name) => {
         expect(normalizeSkillName(name)).toMatch(/^([a-z0-9]+(-[a-z0-9]+)*)?$/);
-        expect(normalizeProjectName(name)).toMatch(
+        expect(projectNameOrNull(name) ?? '').toMatch(
           /^([a-z0-9]+(-[a-z0-9]+)*)?$/
         );
       })
@@ -43,7 +41,7 @@ describe('name normalization', () => {
     expect(normalizeSkillName('--Planning   Expert--.md')).toBe(
       'planning-expert'
     );
-    expect(normalizeProjectName('  My___Project!! ')).toBe('my-project');
+    expect(projectNameOrNull('  My___Project!! ')).toBe('my-project');
   });
 
   it('stays fast on long runs of dashes', () => {
@@ -51,7 +49,7 @@ describe('name normalization', () => {
     const started = Date.now();
 
     expect(normalizeSkillName(input)).toBe('a');
-    expect(normalizeProjectName(input)).toBe('a');
+    expect(projectNameOrNull(input)).toBe('a');
     expect(Date.now() - started).toBeLessThan(100);
   });
 });
@@ -79,31 +77,19 @@ describe('isSkillTrace', () => {
   });
 });
 
-describe('isActiveSkill', () => {
-  it('should return true for any valid user-facing skill', () => {
-    expect(isActiveSkill('planning-expert')).toBe(true);
-    expect(isActiveSkill('operational-boundaries')).toBe(true);
-    expect(isActiveSkill('some-random-new-skill')).toBe(true);
-  });
-
-  it('should return false for system/meta-skill traces', () => {
-    expect(isActiveSkill('skill')).toBe(false);
-    expect(isActiveSkill('skill.md')).toBe(false);
-    expect(isActiveSkill('unknown')).toBe(false);
-  });
-
-  it('should handle case sensitivity and .md extensions', () => {
-    expect(isActiveSkill('Planning-Expert.md')).toBe(true);
-    expect(isActiveSkill('SKILL.MD')).toBe(false);
-  });
-
-  it('should return false for undefined or empty input', () => {
-    expect(isActiveSkill(undefined)).toBe(false);
-    expect(isActiveSkill('')).toBe(false);
-  });
-});
-
 describe('projectNameOrNull', () => {
+  it.each([
+    ['  MyProject  ', 'myproject'],
+    ['@scope/repo-name', 'repo-name'],
+    ['path/to/my-project', 'my-project'],
+    ['owner/ai.my-repo', 'my-repo'],
+    ['my-repo-mcp', 'my-repo'],
+    ['my-project-wt-login', 'my-project-wt-login'],
+    ['tech-lead-stack-wt-login', 'tech-lead-stack-wt-login'],
+  ])('reads %j as %s, with no special names', (name, expected) => {
+    expect(projectNameOrNull(name)).toBe(expected);
+  });
+
   it('normalises a real project name', () => {
     expect(projectNameOrNull('My_Repo')).toBe('my-repo');
   });

@@ -28,7 +28,6 @@
   },
   "editor.codeActionsOnSave": {
     "source.fixAll": "explicit",
-    "source.fixAll.eslint": "explicit",
     "source.sortMembers": "explicit",
     "source.organizeImports": "explicit",
     "source.addMissingImports": "explicit"
@@ -85,7 +84,6 @@
   "javascript.suggest.paths": true,
   "javascript.suggestionActions.enabled": true,
   "javascript.validate.enable": true,
-  "eslint.validate": ["javascript", "typescript", "typescriptreact"],
   "diffEditor.ignoreTrimWhitespace": false,
   "editor.unicodeHighlight.invisibleCharacters": true,
   "editor.unicodeHighlight.ambiguousCharacters": true,

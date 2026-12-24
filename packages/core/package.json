@@ -1,5 +1,5 @@
 {
-  "name": "@zenithfoundry/tech-lead-stack",
+  "name": "tech-lead-stack",
   "version": "3.0.1",
   "description": "MCP server for the Tech-Lead Stack: agent skills and workflows for tech leads, PMs and HR.",
   "license": "MIT",
@@ -17,23 +17,7 @@
     "node": ">=26"
   },
   "type": "module",
-  "publishConfig": {
-    "access": "public"
-  },
-  "exports": {
-    ".": "./src/index.ts",
-    "./ai/*": "./src/lib/ai/*.ts",
-    "./skills": "./src/lib/skills/index.ts",
-    "./skills/*": "./src/lib/skills/*.ts",
-    "./stack/*": "./src/lib/stack/*.ts",
-    "./aristotle/*": "./src/lib/aristotle/*.ts",
-    "./db": "./src/lib/prisma.ts",
-    "./crypto": "./src/lib/crypto.ts",
-    "./telemetry-service": "./src/lib/telemetry-service.ts",
-    "./ingest-event": "./src/lib/ingest-event.ts",
-    "./trace-utils": "./src/lib/trace-utils.ts",
-    "./mcp-server/*": "./src/mcp-server/*.ts"
-  },
+  "private": true,
   "scripts": {
     "mcp:build": "node scripts/build-mcp-server.mjs",
     "mcp:start": "node dist/mcp-server.mjs",
@@ -43,35 +27,26 @@
     "generate:registry": "tsx scripts/generate-skill-registry.ts",
     "index:build": "tsx scripts/build-index.ts",
     "index:update": "tsx scripts/build-index.ts",
-    "calibrate-skill-costs": "tsx scripts/calibrate-skill-costs.ts",
-    "db:generate": "prisma generate",
     "check-types": "tsc --noEmit --skipLibCheck",
     "test": "jest",
-    "postinstall": "prisma generate",
     "prepare": "pnpm run mcp:build"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "4.0.125",
-    "@ai-sdk/google": "4.0.146",
-    "@ai-sdk/openai": "4.0.141",
+    "@ai-sdk/anthropic": "4.0.126",
+    "@ai-sdk/google": "4.0.147",
+    "@ai-sdk/openai": "4.0.142",
     "@modelcontextprotocol/sdk": "^1.32.3",
-    "@prisma/adapter-pg": "^7.10.1",
-    "@prisma/client": "^7.10.1",
     "adm-zip": "^0.6.1",
-    "ai": "7.1.14",
+    "ai": "7.1.16",
     "dotenv": "^18.0.10",
     "gray-matter": "^4.0.3",
     "js-yaml": "^5.6.0",
     "knowledge-items": "^1.2.1",
-    "octokit": "^5.0.7",
-    "pg": "^8.23.1",
-    "prisma": "^7.10.1",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
-    "@types/pg": "^8.23.1",
     "esbuild": "^0.28.2",
     "fast-check": "^5.0.1",
     "jest": "^30.5.2",

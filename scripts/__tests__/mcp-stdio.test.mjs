@@ -1,7 +1,7 @@
 /**
  * Per-PR guard for the MCP server's stdio contract. The server speaks
  * newline-delimited JSON-RPC on stdout, so any dependency that writes to stdout
- * (dotenv's injection notice did from v17, Prisma, the MCP SDK...) corrupts the
+ * (dotenv's injection notice did from v17, the MCP SDK...) corrupts the
  * stream for every editor. scripts/smoke-npm-package.mjs checks the packed
  * tarball, but only at release time; this runs the bundle `pnpm install`
  * builds (packages/core `prepare`) on every pull request.
@@ -27,10 +27,8 @@ const TIMEOUT_MS = 30_000;
 
 // Set empty rather than deleted: the server loads the repo .env, and dotenv
 // never overrides a variable that is already set, so this keeps the test off
-// any real database, telemetry backend or model API.
+// any real metrics server or model API.
 const BLANKED = [
-  'DATABASE_URL',
-  'DIRECT_URL',
   'ANTHROPIC_API_KEY',
   'CLAUDE_API_KEY',
   'GEMINI_API_KEY',

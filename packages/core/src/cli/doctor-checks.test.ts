@@ -244,7 +244,7 @@ describe('checkMetrics', () => {
     expect(checkMetrics(metrics).status).toBe(status);
   });
 
-  it('points at the URL and an agent token, not a database', () => {
+  it('points at the URL and an agent token', () => {
     const { title, fix } = checkMetrics({
       state: 'off',
       reason: 'TECH_LEAD_API_KEY is not set',
@@ -252,7 +252,6 @@ describe('checkMetrics', () => {
     expect(title).toContain('TECH_LEAD_API_KEY is not set');
     expect(fix).toContain('TECH_LEAD_STACK_URL');
     expect(fix).toContain('agent token');
-    expect(fix).not.toContain('DATABASE_URL');
   });
 });
 

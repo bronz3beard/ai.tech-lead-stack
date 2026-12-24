@@ -48,9 +48,8 @@ export const audienceEnum = z.enum([
 export const packEnum = z.enum(['developer', 'design', 'pm', 'hr']);
 
 /**
- * The skill frontmatter contract, the one schema CI (`generate:registry
- * --check`) and the dashboard both validate against. Strict: an unknown key
- * fails, so a client-specific field (`model`, `tools`, `effort`) cannot creep
+ * The skill frontmatter contract, the one schema CI validates against
+ * (`generate:registry --check`). Strict: an unknown key fails, so a client-specific field (`model`, `tools`, `effort`) cannot creep
  * in and tie a skill to one client. `minModelClass` is the client-neutral way
  * to say how strong a model a skill needs.
  */

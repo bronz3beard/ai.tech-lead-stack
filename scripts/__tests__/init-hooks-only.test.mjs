@@ -16,7 +16,7 @@ function cli(t, ...args) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-hooks-only-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   fs.mkdirSync(path.join(home, '.codex'));
-  const env = { ...process.env, HOME: home, DATABASE_URL: '', DIRECT_URL: '' };
+  const env = { ...process.env, HOME: home };
   return spawnSync(process.execPath, [bundle, ...args], {
     cwd: home,
     encoding: 'utf8',

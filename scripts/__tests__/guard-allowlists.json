@@ -15,90 +15,82 @@
       "bronz3beard": "permanent: frozen record, rule C6; retiring and re-proposing a rung is the owner's decision"
     },
     ".github/CODEOWNERS": {
-      "bronz3beard": "until split S17: maintainer file keeps the repo slug"
+      "bronz3beard": "permanent: maintainer file names this repository"
     },
     ".github/ISSUE_TEMPLATE/config.yml": {
-      "bronz3beard": "until split S17: maintainer file keeps the repo slug"
+      "bronz3beard": "permanent: maintainer file names this repository"
     },
     ".github/workflows/evaluator-calibration.yml": {
-      "bronz3beard": "until split S17: CI fork guard keeps the repo slug"
+      "bronz3beard": "permanent: CI fork guard names this repository"
     },
     "CONTRIBUTING.md": {
-      "bronz3beard": "until split S17: the repo is renamed"
+      "bronz3beard": "permanent: links or names this repository"
     },
     "LICENSE": {
-      "bronz3beard": "until split S17: maintainer file keeps the repo slug"
+      "bronz3beard": "permanent: maintainer file names this repository"
     },
     "ONBOARDING.md": {
-      "bronz3beard": "until split S17: clone command or issue link, repo not yet renamed"
+      "bronz3beard": "permanent: clone command or issue link"
     },
     "README.md": {
-      "bronz3beard": "until split S17: the repo is renamed"
+      "bronz3beard": "permanent: links or names this repository"
     },
     "SECURITY.md": {
-      "bronz3beard": "until split S17: the repo is renamed"
+      "bronz3beard": "permanent: links or names this repository"
     },
     "SUPPORT.md": {
-      "bronz3beard": "until split S17: the repo is renamed"
+      "bronz3beard": "permanent: links or names this repository"
     },
     "defect-library/README.md": {
-      "bronz3beard": "until split S17: clone command or issue link, repo not yet renamed"
+      "bronz3beard": "permanent: clone command or issue link"
     },
     "docs/agent-setup.md": {
-      "bronz3beard": "until split S17: the repo is renamed"
+      "bronz3beard": "permanent: links or names this repository"
     },
     "docs/editors/antigravity.md": {
-      "bronz3beard": "until split S17: clone command or issue link, repo not yet renamed"
+      "bronz3beard": "permanent: clone command or issue link"
     },
     "docs/editors/claude-code.md": {
-      "bronz3beard": "until split S17: clone command or issue link, repo not yet renamed"
+      "bronz3beard": "permanent: clone command or issue link"
     },
     "docs/editors/cline.md": {
-      "bronz3beard": "until split S17: clone command or issue link, repo not yet renamed"
+      "bronz3beard": "permanent: clone command or issue link"
     },
     "docs/editors/continue.md": {
-      "bronz3beard": "until split S17: clone command or issue link, repo not yet renamed"
+      "bronz3beard": "permanent: clone command or issue link"
     },
     "docs/editors/cursor.md": {
-      "bronz3beard": "until split S17: clone command or issue link, repo not yet renamed"
+      "bronz3beard": "permanent: clone command or issue link"
     },
     "docs/eval-harness.md": {
-      "bronz3beard": "until split S17: clone command or issue link, repo not yet renamed"
+      "bronz3beard": "permanent: clone command or issue link"
     },
     "docs/knowledge-items.md": {
       "bronz3beard": "permanent: links the knowledge-items package, whose repo stays in the owner's account (owner, 2026-12-23)"
     },
     "docs/releasing.md": {
-      "bronz3beard": "until split S17: the repo is renamed"
+      "bronz3beard": "permanent: links or names this repository"
     },
     "docs/switch-to-npm.md": {
-      "bronz3beard": "until split S17: clone command or issue link, repo not yet renamed"
+      "bronz3beard": "permanent: clone command or issue link"
     },
     "docs/visual-explanations.md": {
-      "bronz3beard": "until split S17: clone command or issue link, repo not yet renamed"
+      "bronz3beard": "permanent: clone command or issue link"
     },
     "package.json": {
-      "bronz3beard": "until split S17: package metadata"
+      "bronz3beard": "permanent: package metadata"
     },
     "packages/core/README.md": {
-      "bronz3beard": "until split S17: the repo is renamed"
+      "bronz3beard": "permanent: links or names this repository"
     },
     "packages/core/package.json": {
-      "bronz3beard": "until split S17: package metadata"
+      "bronz3beard": "permanent: package metadata"
     },
     "packages/core/hooks/toolbox-sources.json": {
-      "bronz3beard": "the read guard's list of where the toolbox is published; split S17 edits it when the repo moves"
+      "bronz3beard": "permanent: the read guard's list of where the toolbox is published"
     },
     "packages/core/src/lib/control-ladder/__tests__/ladder-change.test.ts": {
       "bronz3beard": "permanent: validates the frozen control-ladder record"
-    },
-    "packages/core/src/lib/project-utils.test.ts": {
-      "gilly": "until split S16c",
-      "bronz3beard": "until split S16c"
-    },
-    "packages/core/src/lib/trace-utils.ts": {
-      "gilly": "until split S16c",
-      "bronz3beard": "until split S16c"
     },
     "scripts/__tests__/control-ladder-governance.test.mjs": {
       "bronz3beard": "permanent: validates the frozen control-ladder record"
@@ -107,13 +99,13 @@
       "bronz3beard": "permanent: validates the frozen control-ladder record"
     },
     "scripts/__tests__/release.test.mjs": {
-      "bronz3beard": "until split S17: the repo is renamed"
+      "bronz3beard": "permanent: links or names this repository"
     },
     "scripts/__tests__/stage-npm-package.test.mjs": {
-      "bronz3beard": "until split S17: the repo is renamed"
+      "bronz3beard": "permanent: links or names this repository"
     },
     "scripts/check-agent-setup.mjs": {
-      "bronz3beard": "until split S17: maintainer file keeps the repo slug"
+      "bronz3beard": "permanent: maintainer file names this repository"
     }
   },
   "ki-old-folder": {
@@ -149,115 +141,8 @@
     "docs/resources.md": {
       "vercel": "permanent: links the vercel-labs/agent-skills repository"
     },
-    "packages/core/prisma/migrations/20261219030000_drop_design_review_create_scope/migration.sql": {
-      "web app": "until the database code leaves packages/core"
-    },
-    "packages/core/prisma/migrations/20261219040000_drop_agent_settings_and_notify_scopes/migration.sql": {
-      "web app": "until the database code leaves packages/core"
-    },
-    "packages/core/prisma/schema.prisma": {
-      "dashboard": "until the database code leaves packages/core"
-    },
-    "packages/core/scripts/build-mcp-server.mjs": {
-      "web app": "until the comments are reworded, after the database code leaves"
-    },
-    "packages/core/src/__tests__/launcher-stubs.test.ts": {
-      "dashboard": "until the database code leaves packages/core",
-      "web app": "until the database code leaves packages/core"
-    },
-    "packages/core/src/lib/ai/__tests__/any-vendor.test.ts": {
-      "web app": "until the database code leaves packages/core"
-    },
-    "packages/core/src/lib/ai/__tests__/model-catalog.test.ts": {
-      "web app": "until the database code leaves packages/core"
-    },
-    "packages/core/src/lib/ai/__tests__/model-resolver.test.ts": {
-      "web app": "until the database code leaves packages/core"
-    },
-    "packages/core/src/lib/ai/__tests__/orchestrator.test.ts": {
-      "web app": "until the database code leaves packages/core"
-    },
-    "packages/core/src/lib/ai/model-registry.ts": {
-      "dashboard": "until the database code leaves packages/core",
-      "web app": "until the database code leaves packages/core"
-    },
-    "packages/core/src/lib/ai/model-resolver.ts": {
-      "web app": "until the database code leaves packages/core"
-    },
-    "packages/core/src/lib/ai/orchestrator.ts": {
-      "web app": "until the database code leaves packages/core"
-    },
     "packages/core/src/lib/ai/reflexion/__fixtures__/planner-shape-plan.md": {
       "web app": "permanent: a sample plan for someone's own product"
-    },
-    "packages/core/src/lib/ai/reflexion/__tests__/telemetry.test.ts": {
-      "dashboard": "until the comments are reworded, after the database code leaves"
-    },
-    "packages/core/src/lib/ai/reflexion/pricing.ts": {
-      "web app": "until the database code leaves packages/core"
-    },
-    "packages/core/src/lib/ai/reflexion/providers-env.ts": {
-      "web app": "until the database code leaves packages/core"
-    },
-    "packages/core/src/lib/aristotle/turn-analysis.ts": {
-      "dashboard": "until the comments are reworded, after the database code leaves"
-    },
-    "packages/core/src/lib/ingest-event.test.ts": {
-      "dashboard": "until the comments are reworded, after the database code leaves"
-    },
-    "packages/core/src/lib/ingest-event.ts": {
-      "dashboard": "until the comments are reworded, after the database code leaves"
-    },
-    "packages/core/src/lib/skills/__tests__/fs-service-pack.test.ts": {
-      "dashboard": "until the database code leaves packages/core"
-    },
-    "packages/core/src/lib/skills/__tests__/repo-root.test.ts": {
-      "dashboard": "until the database code leaves packages/core"
-    },
-    "packages/core/src/lib/skills/frontmatter-schema.ts": {
-      "dashboard": "until the comments are reworded, after the database code leaves"
-    },
-    "packages/core/src/lib/skills/repo-root.ts": {
-      "dashboard": "until the database code leaves packages/core"
-    },
-    "packages/core/src/lib/skills/required-fields.ts": {
-      "web app": "until the comments are reworded, after the database code leaves"
-    },
-    "packages/core/src/lib/skills/skill-domain.ts": {
-      "dashboard": "until the database code leaves packages/core"
-    },
-    "packages/core/src/lib/stack/context.ts": {
-      "dashboard": "until the comments are reworded, after the database code leaves"
-    },
-    "packages/core/src/lib/telemetry-service.test.ts": {
-      "dashboard": "until the database code leaves packages/core"
-    },
-    "packages/core/src/lib/telemetry-service.ts": {
-      "dashboard": "until the database code leaves packages/core"
-    },
-    "packages/core/src/lib/trace-utils.ts": {
-      "dashboard": "until the comments are reworded, after the database code leaves"
-    },
-    "packages/core/src/mcp-server/__tests__/index.test.ts": {
-      "dashboard": "until the comments are reworded, after the database code leaves"
-    },
-    "packages/core/src/mcp-server/__tests__/telemetry.test.ts": {
-      "dashboard": "until the comments are reworded, after the database code leaves"
-    },
-    "packages/core/src/mcp-server/handlers/reflexion.ts": {
-      "dashboard": "until the comments are reworded, after the database code leaves"
-    },
-    "packages/core/src/mcp-server/handlers/skills.ts": {
-      "dashboard": "until the comments are reworded, after the database code leaves"
-    },
-    "packages/core/src/mcp-server/index.ts": {
-      "dashboard": "until the comments are reworded, after the database code leaves"
-    },
-    "packages/core/src/mcp-server/telemetry.ts": {
-      "dashboard": "until the comments are reworded, after the database code leaves"
-    },
-    "packages/core/src/mcp-server/user-resolver.ts": {
-      "dashboard": "until the comments are reworded, after the database code leaves"
     },
     "scripts/__tests__/fixtures/launcher-baseline.json": {
       "dashboard": "permanent: frozen copy of old launcher lines that launcher-coverage compares with",

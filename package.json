@@ -111,7 +111,7 @@
     }
   },
   "scripts": {
-    "generate:registry": "pnpm --filter @zenithfoundry/tech-lead-stack run generate:registry",
+    "generate:registry": "pnpm --filter tech-lead-stack run generate:registry",
     "test": "pnpm -r test",
     "test:gherkin": "node --test scripts/__tests__/validate-gherkin.test.mjs",
     "test:install": "node --test scripts/__tests__/install-*.test.mjs",
@@ -128,15 +128,13 @@
     "check:agent-setup": "node scripts/check-agent-setup.mjs",
     "validate:scripts": "bash scripts/validate-scripts.sh",
     "prepare": "husky",
-    "mcp:build": "pnpm --filter @zenithfoundry/tech-lead-stack run mcp:build && mkdir -p dist && printf \"import '../packages/core/dist/mcp-server.mjs';\\n\" > dist/mcp-server.mjs",
+    "mcp:build": "pnpm --filter tech-lead-stack run mcp:build && mkdir -p dist && printf \"import '../packages/core/dist/mcp-server.mjs';\\n\" > dist/mcp-server.mjs",
     "mcp:start": "node dist/mcp-server.mjs",
-    "reflexion": "pnpm --filter @zenithfoundry/tech-lead-stack run reflexion",
+    "reflexion": "pnpm --filter tech-lead-stack run reflexion",
     "build": "pnpm run mcp:build",
     "check-types": "pnpm -r check-types",
-    "reflexion:eval": "pnpm --filter @zenithfoundry/tech-lead-stack run reflexion:eval",
-    "aristotle:eval": "pnpm --filter @zenithfoundry/tech-lead-stack run aristotle:eval",
-    "calibrate-skill-costs": "pnpm --filter @zenithfoundry/tech-lead-stack run calibrate-skill-costs",
-    "db:generate": "pnpm --filter @zenithfoundry/tech-lead-stack run db:generate",
+    "reflexion:eval": "pnpm --filter tech-lead-stack run reflexion:eval",
+    "aristotle:eval": "pnpm --filter tech-lead-stack run aristotle:eval",
     "eval:skill-loading": "node scripts/eval-skill-loading.mjs",
     "test:cleanup": "node --test scripts/__tests__/cleanup.test.mjs",
     "test:critic": "node --test scripts/__tests__/resolve-critic.test.mjs",
@@ -146,15 +144,12 @@
     "dotenv": "^18.0.10"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.5",
     "@types/jest": "^30.0.0",
     "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
-    "eslint": "^9.16.0",
-    "globals": "^17.15.0",
     "husky": "^9.1.7",
     "jest": "^30.5.2",
-    "jsdom": "^26.1.0",
+    "jsdom": "^31.3.0",
     "lint-staged": "^17.7.0",
     "markdownlint-cli": "^0.50.1",
     "mermaid": "^13.0.0",
@@ -162,8 +157,7 @@
     "prettier": "^3.10.3",
     "ts-jest": "^29.4.15",
     "tsx": "^4.23.16",
-    "typescript": "^6.0.2",
-    "typescript-eslint": "^8.74.0"
+    "typescript": "^6.0.2"
   },
   "keywords": [
     "agentic-dev-team",
@@ -220,9 +214,7 @@
   "packageManager": "pnpm@10.13.1",
   "pnpm": {
     "onlyBuiltDependencies": [
-      "@prisma/engines",
       "esbuild",
-      "prisma",
       "unrs-resolver"
     ],
     "overrides": {
@@ -241,13 +233,7 @@
       "js-yaml@>=3.0.0 <3.15.2": "^3.15.2",
       "js-yaml@>=4.0.0 <4.3.2": "^4.3.2",
       "js-yaml@>=5.0.0 <5.2.2": "^5.2.2",
-      "lodash-es@>=4.0.0 <4.18.0": "^4.18.1",
-      "mysql2@>=3.0.0 <3.23.1": "^3.23.1",
-      "postcss-selector-parser@>=7.0.0 <7.1.3": "^7.1.3",
       "qs@>=6.0.0 <6.16.0": "^6.16.0",
-      "undici@>=7.0.0 <7.29.0": "^7.29.0",
-      "uuid@>=11.0.0 <11.1.1": "^11.1.1",
-      "valibot@>=1.0.0 <1.4.2": "^1.4.2",
       "ws@>=8.0.0 <8.21.0": "^8.21.0"
     }
   }

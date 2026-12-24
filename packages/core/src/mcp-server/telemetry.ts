@@ -1,5 +1,5 @@
 import type { McpMethod } from '../lib/ingest-event';
-import type { TelemetryKind } from '../lib/telemetry-service';
+import type { TelemetryKind } from '../lib/telemetry-types';
 import {
   isSkillTrace,
   normalizeSkillName,
@@ -58,7 +58,7 @@ export interface ITelemetry {
 
 /**
  * Telemetry orchestration for MCP server.
- * Sends each event to the dashboard API (event-client), which stamps who sent it.
+ * Sends each event to the metrics server (event-client), which stamps who sent it.
  */
 export class Telemetry implements ITelemetry {
   private userResolver: UserResolver;
@@ -87,7 +87,6 @@ export class Telemetry implements ITelemetry {
 
     const userEmail = overrides?.userEmail || this.userResolver.getUserEmail();
     const userName = this.userResolver.getUserName();
-    // No project means none: the default name would charge the event to tech-lead-stack.
     const normalizedProject = projectNameOrNull(projectName) ?? undefined;
 
     // Asked now, so the editor answers while the tool runs.
@@ -121,7 +120,7 @@ export class Telemetry implements ITelemetry {
         await mcpEventClient.send({
           mcpMethod: overrides?.mcpMethod ?? 'tools/call',
           claimedUser: overrides?.claimedUser,
-          // The dashboard stamps the user and the actor; userEmail is not sent.
+          // The metrics server stamps the user and the actor; userEmail is not sent.
           params: {
             skillName,
             kind: overrides?.kind ?? 'skill_invocation',

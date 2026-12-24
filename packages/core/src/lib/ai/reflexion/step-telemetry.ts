@@ -1,4 +1,4 @@
-import type { RecordEventParams } from '../../telemetry-service';
+import type { RecordEventParams } from '../../telemetry-types';
 import type { StepEvent } from './engine';
 
 const TEAM_ROLE: Partial<Record<StepEvent['phase'], string>> = {

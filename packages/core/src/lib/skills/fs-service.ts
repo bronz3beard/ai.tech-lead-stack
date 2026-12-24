@@ -1,8 +1,6 @@
 import * as fsSync from 'fs';
 import * as fs from 'fs/promises';
-import matter from 'gray-matter';
 import * as path from 'path';
-import { CodeProvider } from './providers/base-provider';
 import { findRepoRoot } from './repo-root';
 import { stripGuard } from './skill-guard';
 import { SKILL_FOLDERS, loadSkills, packPath } from './skill-pack';
@@ -14,9 +12,8 @@ const holdsSkills = (root: string) =>
 
 /**
  * FileSystemService handles all directory traversal and skill file discovery logic.
- * Shared between the Next.js Chat API and the MCP Server.
  */
-export class FileSystemService implements CodeProvider {
+export class FileSystemService {
   private repoSkillsDir: string;
   private repoWorkflowsDir: string;
   private repoPmSkillsDir: string;
@@ -140,118 +137,6 @@ export class FileSystemService implements CodeProvider {
       current = path.dirname(current);
     }
     return null;
-  }
-
-  /**
-   * Retrieves all available skills from both the local project and the global repository.
-   */
-  async getDynamicSkills(): Promise<
-    Map<
-      string,
-      {
-        description: string;
-        cost: string;
-        internal: boolean;
-        type: 'skill' | 'workflow';
-      }
-    >
-  > {
-    const dynamicSkills = new Map<
-      string,
-      {
-        description: string;
-        cost: string;
-        internal: boolean;
-        type: 'skill' | 'workflow';
-      }
-    >();
-
-    // Build search dirs. When clientProjectRoot is set (caller's project), include
-    // its local skills/workflows first. When null (we are the tech-lead-stack itself),
-    // skip local lookups to avoid double-counting or wrong paths.
-    const searchConfigs: { dir: string; type: 'skill' | 'workflow' }[] = [];
-
-    if (this.clientProjectRoot) {
-      searchConfigs.push(
-        {
-          dir: path.join(this.clientProjectRoot, '.ai', 'skills'),
-          type: 'skill',
-        },
-        {
-          dir: path.join(this.clientProjectRoot, '.agents', 'workflows'),
-          type: 'workflow',
-        },
-        {
-          dir: path.join(this.clientProjectRoot, '.ai', 'pm-skills'),
-          type: 'skill',
-        },
-        {
-          dir: path.join(this.clientProjectRoot, '.agents', 'pm-workflows'),
-          type: 'workflow',
-        },
-        {
-          dir: path.join(this.clientProjectRoot, '.ai', 'hr-skills'),
-          type: 'skill',
-        },
-        {
-          dir: path.join(this.clientProjectRoot, '.agents', 'hr-workflows'),
-          type: 'workflow',
-        }
-      );
-    }
-
-    // Always include the tech-lead-stack repo skills/workflows as the authoritative source
-    searchConfigs.push(
-      { dir: this.repoSkillsDir, type: 'skill' },
-      { dir: this.repoWorkflowsDir, type: 'workflow' },
-      { dir: this.repoPmSkillsDir, type: 'skill' },
-      { dir: this.repoPmWorkflowsDir, type: 'workflow' },
-      { dir: this.repoHrSkillsDir, type: 'skill' },
-      { dir: this.repoHrWorkflowsDir, type: 'workflow' }
-    );
-
-    for (const config of searchConfigs) {
-      try {
-        const own = await this.toolboxSkills(config.dir);
-        const files =
-          own?.map((s) => `${s.name}.md`) ?? (await fs.readdir(config.dir));
-        for (const file of files) {
-          if (file.endsWith('.md')) {
-            const name = path.basename(file, '.md');
-            if (!dynamicSkills.has(name)) {
-              try {
-                const content =
-                  own?.find((s) => s.name === name)?.text ??
-                  (await fs.readFile(
-                    path.join(/*turbopackIgnore: true*/ config.dir, file),
-                    'utf-8'
-                  ));
-                const parsed = matter(content);
-
-                dynamicSkills.set(name, {
-                  description:
-                    parsed.data.description ||
-                    `Reads the content of this ${config.type}.`,
-                  cost: parsed.data.cost || 'unknown',
-                  internal: parsed.data.internal === true,
-                  type: config.type,
-                });
-              } catch {
-                dynamicSkills.set(name, {
-                  description: `${config.type}: ${name}`,
-                  cost: 'unknown',
-                  internal: false,
-                  type: config.type,
-                });
-              }
-            }
-          }
-        }
-      } catch {
-        /* skip missing directories */
-      }
-    }
-    return dynamicSkills;
   }
 
   /**

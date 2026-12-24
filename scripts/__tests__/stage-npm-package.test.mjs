@@ -30,7 +30,7 @@ const BUNDLE = [
 ].join('\n');
 
 const CORE_PACKAGE = {
-  name: '@zenithfoundry/tech-lead-stack',
+  name: 'tech-lead-stack',
   version: '1.2.3',
   description: 'MCP server',
   license: 'MIT',
@@ -191,10 +191,6 @@ describe('buildManifest', () => {
       '@modelcontextprotocol/sdk': '^1.30.1',
       'gray-matter': '^4.0.3',
     });
-  });
-
-  it('never leaks the internal workspace name', () => {
-    assert.doesNotMatch(JSON.stringify(manifest), /@zenithfoundry/);
   });
 
   it('fails when the bundle needs a package packages/core does not declare', () => {

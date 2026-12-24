@@ -1,7 +1,5 @@
 import { reflexionStepTelemetry } from '../step-telemetry';
 
-jest.mock('../../../prisma', () => ({ prisma: {} }));
-
 const critique = {
   gstackDiagnosis: 6,
   atomicBatches: 6,

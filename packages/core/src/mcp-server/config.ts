@@ -27,8 +27,4 @@ const settingsError: string | undefined = await loadSettingsFiles(__dirname)
   .then(() => undefined)
   .catch((error: Error) => error.message);
 
-// Never read .env from the current folder: an editor starts this server inside
-// the user's project, and that file belongs to their app (see lib/prisma.ts).
-process.env.TLS_SKIP_CWD_ENV = '1';
-
 export { repoRoot, settingsError };

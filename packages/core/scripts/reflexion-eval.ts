@@ -307,7 +307,7 @@ async function main() {
     if (criticRunner) {
       try {
         if (autoEscalate) {
-          const envRunner = runnerFromEnv({}, { tier: 'byo' });
+          const envRunner = runnerFromEnv({ tier: 'byo' });
           let generatedOnce = false;
           const mockRunner: ReflexionRunner = {
             ...envRunner,
@@ -470,7 +470,7 @@ async function main() {
       process.env.MODEL_AUDITOR = MODELS.GEMINI;
 
       try {
-        const swappedRunner = runnerFromEnv({}, { tier: 'byo' });
+        const swappedRunner = runnerFromEnv({ tier: 'byo' });
         console.log(
           `Swapped: Planner=${process.env.MODEL_PLANNER}, Auditor=${process.env.MODEL_AUDITOR}`
         );

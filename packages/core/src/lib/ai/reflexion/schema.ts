@@ -170,8 +170,7 @@ export const ReflexionStateV2Schema = z.object({
   historySummary: z.string().optional(),
   /**
    * The project the editor toolbox's run started in (reflexion_loop's projectName),
-   * so reflexion_resume sends its events for the same project. Web runs keep theirs
-   * in ReflexionRun.projectId instead.
+   * so reflexion_resume sends its events for the same project.
    */
   projectName: z.string().optional(),
   /** The tier the run started on (editor toolbox), so a resume keeps its separation rule. */

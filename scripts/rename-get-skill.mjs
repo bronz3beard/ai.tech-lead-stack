@@ -31,7 +31,6 @@ const FILES = [
   'docs/skill-readiness.md',
   'install.sh',
   'scripts/rtk-run.sh',
-  'packages/core/src/lib/telemetry-service.ts',
   'packages/core/scripts/generate-skill-registry.ts',
 ];
 // Every skill, launcher and agent guide (generated JSON is rebuilt instead).

@@ -1,30 +1,20 @@
 /**
  *
- * WHY THIS EXISTS
- * Today the repo picks the SDK by *role slot*, not by the model you asked for:
- *   - src/lib/ai/reflexion/providers-env.ts   → runnerFromEnv() always does
- *       google(creatorId) and anthropic(criticId)
- *   - src/lib/ai/reflexion/providers-user.ts  → runnerFromUser() always does
- *       google(creatorModel), critic pinned to anthropic(MODELS.CLAUDE)
- *   - src/app/api/chat/utils.ts               → initializeModel() picks the
- *       provider from user.preferredModel, then applies modelId *within* it.
- * That hard-couples a responsibility to a provider, which is exactly why you
- * cannot currently say "creator = claude-opus-4-6". This module inverts it:
- * given a concrete model id, infer the provider FROM THE ID and build the client.
+ * Given a concrete model id, infers the provider FROM THE ID and builds the
+ * client, so any responsibility can run on any model.
  *
  * DESIGN RULES
  *  - Keep this module PURE and taxonomy-independent. It takes ONE already-resolved
- *    API key and returns a LanguageModel. Deciding *which* key to use — including
+ *    API key and returns a LanguageModel. Deciding *which* key to use, including
  *    the Jules-vs-Gemini nuance (both ride the Google SDK but use different key
- *    slots: user.julesApiKey vs user.geminiApiKey) — belongs in the resolver
- *    (src/lib/ai/model-resolver.ts), NOT here.
+ *    slots), belongs in the resolver (model-resolver.ts), NOT here.
  *  - NO '@/' path alias in this file. It is imported by tsx CLI scripts where the
- *    alias does not resolve (same reason providers-env.ts avoids '@/').
+ *    alias does not resolve.
  */
-import { anthropic, createAnthropic } from '@ai-sdk/anthropic';
-import { createGoogleGenerativeAI, google } from '@ai-sdk/google';
-import { createOpenAI, openai } from '@ai-sdk/openai';
-import type { LanguageModel, ToolSet } from 'ai';
+import { createAnthropic } from '@ai-sdk/anthropic';
+import { createGoogleGenerativeAI } from '@ai-sdk/google';
+import { createOpenAI } from '@ai-sdk/openai';
+import type { LanguageModel } from 'ai';
 
 export type ProviderFamily = 'anthropic' | 'google' | 'openai' | 'local';
 
@@ -39,39 +29,14 @@ const PREFIX_RULES: Array<[RegExp, ProviderFamily]> = [
   [/^(gpt|o[1-9]|chatgpt|text-|omni)/i, 'openai'],
 ];
 
-/**
- * `userConfigOnly` is set by the web app: the model id alone decides the vendor,
- * and the call goes to that vendor's own address. Server settings that redirect
- * calls (LOCAL_MODEL_ENDPOINT, ANTHROPIC_BASE_URL, OPENAI_BASE_URL) apply to
- * local runs only.
- */
-
-/**
- * Each vendor's own API address. Passed explicitly on the web path because the
- * Anthropic and OpenAI SDKs read ANTHROPIC_BASE_URL / OPENAI_BASE_URL from the
- * environment whenever no baseURL is given.
- */
-export const VENDOR_URL = {
-  anthropic: 'https://api.anthropic.com/v1',
-  openai: 'https://api.openai.com/v1',
-} as const;
-
 export interface ModelOptions {
-  userConfigOnly?: boolean;
-  /** Local runs only: also accept a `vendor/model` id (see `vendorModel`). */
+  /** Also accept a `vendor/model` id (see `vendorModel`). */
   anyVendor?: boolean;
 }
 
-export function providerOf(
-  modelId: string,
-  opts: ModelOptions = {}
-): ProviderFamily {
+export function providerOf(modelId: string): ProviderFamily {
   const id = (modelId ?? '').trim();
-  if (
-    !opts.userConfigOnly &&
-    process.env.LOCAL_MODEL_ENDPOINT &&
-    id === process.env.LOCAL_MODEL_NAME
-  ) {
+  if (process.env.LOCAL_MODEL_ENDPOINT && id === process.env.LOCAL_MODEL_NAME) {
     return 'local';
   }
   for (const [re, family] of PREFIX_RULES) {
@@ -83,7 +48,7 @@ export function providerOf(
   );
 }
 
-/** True for the model a local run sends to LOCAL_MODEL_ENDPOINT. */
+/** True for the model whose calls go to LOCAL_MODEL_ENDPOINT. */
 export function isLocalModel(modelId: string): boolean {
   const name = process.env.LOCAL_MODEL_NAME;
   return !!process.env.LOCAL_MODEL_ENDPOINT && modelId.trim() === name;
@@ -95,11 +60,11 @@ const RESERVED_VENDOR = /^(anthropic|openai|google|gemini|jules|local)$/i;
 const MODEL_FAMILY = /^(claude|gpt|chatgpt|o[1-9])$/i;
 
 /**
- * Local runs only (`anyVendor`): the parts of a `vendor/model` id such as
+ * With `anyVendor`: the parts of a `vendor/model` id such as
  * `mistral/mistral-large-latest`, for a vendor that speaks the OpenAI API. Its
  * address and key are `<PROVIDER>_BASE_URL` and `<PROVIDER>_API_KEY`, read from
  * the local settings (lib/settings-files.ts).
- * Undefined for the web app, for the local model, for an id with no `/` and for
+ * Undefined without the option, for the local model, for an id with no `/` and for
  * Google's `models/gemini-...` form. A valid vendor name wins over the known
  * prefixes: `omniroute/x` is the vendor `omniroute`, not an OpenAI id. Throws
  * for a reserved vendor name and for any other id with a `/`: it is never sent
@@ -109,7 +74,7 @@ export function vendorModel(
   modelId: string,
   opts: ModelOptions
 ): { env: string; model: string } | undefined {
-  if (!opts.anyVendor || opts.userConfigOnly) return undefined;
+  if (!opts.anyVendor) return undefined;
   const id = modelId.trim();
   if (isLocalModel(id) || !id.includes('/')) return undefined;
   const match = /^([a-z][a-z0-9-]*)\/([^/].*)$/i.exec(id);
@@ -118,7 +83,7 @@ export function vendorModel(
     // The rest is offered only when it works alone: `gemini/2.5-pro` is not `2.5-pro`.
     const works = (() => {
       try {
-        return !vendorModel(match[2], opts) && !!providerOf(match[2], opts);
+        return !vendorModel(match[2], opts) && !!providerOf(match[2]);
       } catch {
         return false;
       }
@@ -146,15 +111,13 @@ export function vendorModel(
 }
 
 /**
- * Local runs only: the vendor a model comes from, for the rule that keeps the
+ * The vendor a model comes from, for the rule that keeps the
  * planner and the critic apart. The family for the four known ones, and the
  * prefix for a `vendor/model` id, so `mistral/x` and `groq/y` are two vendors.
  */
 export function vendorOf(modelId: string): string {
   const opts = { anyVendor: true };
-  return (
-    vendorModel(modelId, opts)?.env.toLowerCase() ?? providerOf(modelId, opts)
-  );
+  return vendorModel(modelId, opts)?.env.toLowerCase() ?? providerOf(modelId);
 }
 
 export type ModelLocation = 'local' | 'cloud' | 'unknown';
@@ -238,7 +201,7 @@ export function createModel(
     // Other vendors offer the chat completions API, not OpenAI's newer one.
     return createOpenAI({ baseURL, apiKey: apiKey.trim() }).chat(vendor.model);
   }
-  const provider = providerOf(modelId, opts);
+  const provider = providerOf(modelId);
   if (provider === 'local') {
     return createOpenAI({
       baseURL: process.env.LOCAL_MODEL_ENDPOINT,
@@ -255,101 +218,63 @@ export function createModel(
     case 'anthropic':
       return createAnthropic({
         apiKey: key,
-        baseURL: opts.userConfigOnly
-          ? VENDOR_URL.anthropic
-          : anthropicBaseUrl(),
+        baseURL: anthropicBaseUrl(),
       })(modelId);
     case 'google':
       // The Google SDK reads no base-URL setting, so it always calls Google.
       return createGoogleGenerativeAI({ apiKey: key })(modelId);
     case 'openai':
-      return createOpenAI({
-        apiKey: key,
-        baseURL: opts.userConfigOnly ? VENDOR_URL.openai : undefined,
-      })(modelId);
+      return createOpenAI({ apiKey: key })(modelId);
   }
 }
 
 /**
- * The vendor-run web search tool for a model, under the tool name that vendor
- * expects, or null when the model has none (a local model). The vendor runs the
- * search and bills it to the same API key; this server fetches nothing.
- *
- * Lives here, not in the dashboard, because only this package depends on the
- * vendor SDKs.
- */
-export function webSearchTools(modelId: string): ToolSet | null {
-  switch (providerOf(modelId)) {
-    case 'anthropic':
-      // One search per reply: every search adds its full results to the input
-      // (measured: 3 searches cost about 69,000 input tokens for one reply).
-      return { web_search: anthropic.tools.webSearch_20250305({ maxUses: 1 }) };
-    case 'google':
-      return { google_search: google.tools.googleSearch({}) };
-    case 'openai':
-      return { web_search: openai.tools.webSearch({}) };
-    case 'local':
-      return null;
-  }
-}
-
-/**
- * Optional catalog the UI can render as dropdown options and the resolver can
- * validate against. Keep this the single list of "models we know how to route".
- * Extend freely — the point of the whole exercise is Opus-vs-Flash granularity,
- * so list concrete ids, not just provider families.
+ * The models we know how to route: the single list, so keep it that way. It
+ * gives a concrete id its key slot, its price and its place on a ladder.
  */
 export type KeySlot = 'anthropic' | 'gemini' | 'openai' | 'jules';
 
 export interface ModelCatalogEntry {
   id: string; // exact model id passed to the SDK
-  label: string; // shown in the UI
   family: ProviderFamily;
-  keySlot: KeySlot; // which user/env key to use
+  keySlot: KeySlot; // which env key to use
 }
 
 export const MODEL_CATALOG: ModelCatalogEntry[] = [
-  // Anthropic. The 4.6 entries stay while saved Project/User settings use them.
+  // Anthropic. The 4.6 entries stay for setups whose settings still name them.
   {
     id: 'claude-opus-5-5',
-    label: 'Claude Opus 5.5',
     family: 'anthropic',
     keySlot: 'anthropic',
   },
   {
     id: 'claude-sonnet-5-5',
-    label: 'Claude Sonnet 5.5',
     family: 'anthropic',
     keySlot: 'anthropic',
   },
   {
     id: 'claude-opus-4-6',
-    label: 'Claude Opus 4.6',
     family: 'anthropic',
     keySlot: 'anthropic',
   },
   {
     id: 'claude-sonnet-4-6',
-    label: 'Claude Sonnet 4.6',
     family: 'anthropic',
     keySlot: 'anthropic',
   },
   {
     id: 'claude-haiku-4-5',
-    label: 'Claude Haiku 4.5',
     family: 'anthropic',
     keySlot: 'anthropic',
   },
   // Google (Gemini)
   {
     id: 'gemini-3.8-flash',
-    label: 'Gemini 3.8 Flash',
     family: 'google',
     keySlot: 'gemini',
   },
   {
     id: 'gemini-3.1-pro-preview',
-    label: 'Gemini 3.1 Pro (preview)',
     family: 'google',
     keySlot: 'gemini',
   },
@@ -357,14 +282,12 @@ export const MODEL_CATALOG: ModelCatalogEntry[] = [
   // Gemini entries because catalogEntry() resolves the key slot by id.
   {
     id: 'gemini-3.1-pro-preview-customtools',
-    label: 'Google Jules (Gemini 3.1 Pro, custom tools)',
     family: 'google',
     keySlot: 'jules',
   },
   // OpenAI
   {
     id: 'gpt-6.1-sol',
-    label: 'GPT-6.1 Sol',
     family: 'openai',
     keySlot: 'openai',
   },

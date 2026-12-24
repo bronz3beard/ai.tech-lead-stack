@@ -1,28 +1,4 @@
-import { getOrchestratorModels, validateDistinctModels } from '../orchestrator';
-
-describe('getOrchestratorModels (web app only)', () => {
-  const originalEnv = process.env;
-  afterEach(() => {
-    process.env = originalEnv;
-  });
-
-  it("uses the signed-in user's choices, never a server model setting", () => {
-    process.env = {
-      ...originalEnv,
-      MODEL_PLANNER: 'claude-opus-4-6',
-      CODE_AUDIT_MODEL: 'jules',
-    };
-    const user = {
-      requirementsModel: 'gpt-5.4',
-      auditModel: 'claude-haiku-4-5',
-    };
-
-    expect(getOrchestratorModels(user as any)).toEqual({
-      creatorModel: 'gpt-5.4',
-      auditorModel: 'claude-haiku-4-5',
-    });
-  });
-});
+import { validateDistinctModels } from '../orchestrator';
 
 describe('validateDistinctModels', () => {
   describe('sub-pro tier (distinct-model isolation)', () => {
@@ -65,7 +41,7 @@ describe('validateDistinctModels', () => {
     });
   });
 
-  describe('anyVendor (local runs only)', () => {
+  describe('anyVendor', () => {
     const anyVendor = { anyVendor: true };
 
     it('counts each vendor/model prefix as a vendor', () => {

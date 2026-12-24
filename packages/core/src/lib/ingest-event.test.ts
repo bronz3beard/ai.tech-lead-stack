@@ -1,10 +1,6 @@
-import {
-  checkCountedMetadata,
-  IngestEventSchema,
-  toIngestEvent,
-} from './ingest-event';
+import { IngestEventSchema, toIngestEvent } from './ingest-event';
 import { reflexionStepTelemetry } from './ai/reflexion/step-telemetry';
-import type { RecordEventParams } from './telemetry-service';
+import type { RecordEventParams } from './telemetry-types';
 
 const EVENT_ID = '0b8e6f9e-6a4b-4c1e-9a43-3f0c1d2e4b5a';
 
@@ -32,7 +28,66 @@ const skillLoad: RecordEventParams = {
 };
 
 describe('toIngestEvent', () => {
-  it('builds a body the dashboard accepts for a skill load', () => {
+  // The metrics server lives in another repository. This is what it receives,
+  // word for word: a change here needs the same change there first.
+  it('sends exactly this body for a skill load', () => {
+    const body = toIngestEvent({
+      params: skillLoad,
+      eventId: EVENT_ID,
+      mcpMethod: 'prompts/get',
+      claimedUser: true,
+    });
+
+    expect(JSON.parse(JSON.stringify(body))).toEqual({
+      eventId: EVENT_ID,
+      mcpMethod: 'prompts/get',
+      claimedUser: true,
+      skillName: 'plan-quick',
+      kind: 'skill_invocation',
+      projectName: 'alpha',
+      model: 'claude-sonnet-4-6',
+      agent: 'claude-code',
+      duration: 0.4,
+      status: 'SUCCESS',
+      promptTokens: 1200,
+      completionTokens: 0,
+      sessionId: 'mcp-1',
+      metadata: { userName: 'Me', skillCost: '~1000 tokens', source: 'mcp' },
+      autonomy: 'DIRECTED',
+    });
+  });
+
+  it('knows exactly these fields', () => {
+    expect(Object.keys(IngestEventSchema.shape).sort()).toEqual([
+      'agent',
+      'autonomy',
+      'cacheReadTokens',
+      'cacheWriteTokens',
+      'claimedUser',
+      'completionTokens',
+      'duration',
+      'error',
+      'eventId',
+      'gitBranch',
+      'kind',
+      'loopPhase',
+      'loopRunId',
+      'mcpMethod',
+      'metadata',
+      'model',
+      'prNumber',
+      'projectName',
+      'promptTokens',
+      'reasoningTokens',
+      'sessionId',
+      'skillName',
+      'status',
+      'teamRole',
+      'usageFromProvider',
+    ]);
+  });
+
+  it('builds a body the schema accepts for a skill load', () => {
     const body = toIngestEvent({
       params: skillLoad,
       eventId: EVENT_ID,
@@ -42,7 +97,7 @@ describe('toIngestEvent', () => {
     expect(IngestEventSchema.safeParse(body).success).toBe(true);
   });
 
-  it('builds a body the dashboard accepts for a reflexion step', () => {
+  it('builds a body the schema accepts for a reflexion step', () => {
     const params = reflexionStepTelemetry({
       event: {
         phase: 'scored',
@@ -109,57 +164,5 @@ describe('toIngestEvent', () => {
 
     expect(body.error).toHaveLength(2_000);
     expect(IngestEventSchema.safeParse(body).success).toBe(true);
-  });
-});
-
-describe('checkCountedMetadata', () => {
-  it('keeps the values a reflexion step really writes', () => {
-    const { metadata } = reflexionStepTelemetry({
-      event: {
-        phase: 'scored',
-        critique: { score: 7, passed: false },
-      } as never,
-      // ReflexionConfigSchema caps maxRevisions at 10.
-      loopRunId: 'run-1',
-      revision: 10,
-      intentPhase: 'review',
-    });
-
-    expect(checkCountedMetadata(metadata ?? {})).toEqual({
-      metadata,
-      dropped: [],
-    });
-  });
-
-  it.each([
-    ['totalSteps', 101],
-    ['totalSteps', -1],
-    ['totalSteps', 1.5],
-    ['totalSteps', '3'],
-    ['passed', 'false'],
-    ['passed', 0],
-    ['intentPhase', 'Plan'],
-    ['intentPhase', 'world-domination'],
-  ])('drops %s %p and names it', (key, value) => {
-    expect(checkCountedMetadata({ [key]: value, note: 'kept' })).toEqual({
-      metadata: { note: 'kept' },
-      dropped: [key],
-    });
-  });
-
-  it('keeps each of the nine phases', () => {
-    for (const intentPhase of [
-      'intent',
-      'specify',
-      'plan',
-      'build',
-      'maintain',
-      'review',
-      'scale',
-      'deploy',
-      'polish',
-    ]) {
-      expect(checkCountedMetadata({ intentPhase }).dropped).toEqual([]);
-    }
   });
 });

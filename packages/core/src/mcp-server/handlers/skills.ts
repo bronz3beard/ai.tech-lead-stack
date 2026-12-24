@@ -378,11 +378,10 @@ export class SkillHandlers {
         sessionId?: string;
       } = {};
 
-      // Never from arguments: the actor (the dashboard stamps it; the guards
+      // Never from arguments: the actor (the metrics server stamps it; the guards
       // read args.actorType on their own) and loopPhase (only the reflexion
-      // engine sets it, and Evaluator Health counts it). A launcher's
-      // `actorType: USER` is kept only as a claim the dashboard marks
-      // `unverified`: a tool call cannot prove a person started it.
+      // engine sets it). A launcher's `actorType: USER` is kept only as a claim
+      // the metrics server marks `unverified`: a tool call cannot prove a person started it.
       if (via.mcpMethod) overrides.mcpMethod = via.mcpMethod;
       if (args.actorType === 'USER') overrides.claimedUser = true;
       if (typeof args.autonomy === 'string') overrides.autonomy = args.autonomy;
