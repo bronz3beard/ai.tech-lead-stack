@@ -14,7 +14,7 @@ after(() => rm(HOME, { recursive: true, force: true }));
 const FILE = path.join(HOME, '.tech-lead-stack', '.env');
 await mkdir(FILE, { recursive: true });
 const SAID = `The settings file ${FILE} could not be read (EISDIR).`;
-// An empty toolbox folder: the clone's own .env (real keys, a dashboard
+// An empty toolbox folder: the clone's own .env (real keys, a server
 // address) is never read, so doctor makes no network call. --no-rtk: init
 // never downloads RTK.
 const ROOT = await mkdtemp(path.join(os.tmpdir(), 'settings-root-'));

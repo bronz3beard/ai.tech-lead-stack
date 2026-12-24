@@ -15,10 +15,9 @@
  * `.tls/.gitignore` when it is missing.
  * The JSON manifest goes to stdout; human-readable logs go to stderr.
  *
- * AI-assisted detection uses the same signals as the dashboard's AI-impact
- * panel (apps/dashboard/src/legacy/lib/ai-impact.ts): a Co-authored-by trailer naming
- * an AI tool, a "Generated with <tool>" body marker, or an AI agent as author.
- * Keep the three regexes below in step with that file.
+ * A pull request counts as AI-assisted when it has a Co-authored-by trailer
+ * naming an AI tool, a "Generated with <tool>" body marker, or an AI agent as
+ * author.
  *
  * Usage:
  *   node scripts/ai-impact-baseline.mjs [--repo-dir <path>] [--cutoff <date>]
@@ -50,7 +49,7 @@ const DEFAULT_PR_CAP = 500;
 const DEFAULT_RUN_CAP = 1000;
 const RELEASE_CAP = 300;
 
-// --- AI-assisted signals (mirror apps/dashboard/src/legacy/lib/ai-impact.ts) --------
+// --- AI-assisted signals -----------------------------------------------------
 
 const AI_TOOL = String.raw`(claude|anthropic|copilot|cursor|gemini|jules|codex|devin|openai)`;
 const AI_COAUTHOR = new RegExp(String.raw`^co-authored-by:.*${AI_TOOL}`, 'im');

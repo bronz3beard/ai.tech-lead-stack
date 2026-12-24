@@ -1,5 +1,5 @@
 // Every Mermaid diagram in the repository's Markdown must parse with the
-// Mermaid version the web app renders with. A diagram that does not parse
+// Mermaid version pinned in package.json. A diagram that does not parse
 // shows as an error box to the reader, and nothing else catches it.
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert';

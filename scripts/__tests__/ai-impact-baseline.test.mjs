@@ -95,7 +95,7 @@ describe('parseGitLog', () => {
 });
 
 describe('AI signal detection', () => {
-  it('matches the same signals as the dashboard: trailer, body marker, agent author', () => {
+  it('matches each signal: trailer, body marker, agent author', () => {
     assert.deepStrictEqual(
       commitAiSignals(
         commit({
@@ -445,7 +445,7 @@ describe('deltas and rendering', () => {
 });
 
 describe('helpers', () => {
-  it('percentile and relativeDelta behave like the dashboard versions', () => {
+  it('percentile and relativeDelta handle normal and empty input', () => {
     assert.strictEqual(percentile([], 0.5), null);
     assert.strictEqual(percentile([1, 2, 3, 4], 0.5), 2.5);
     assert.strictEqual(percentile([1, 2, 3, 4], 0.75), 3.25);

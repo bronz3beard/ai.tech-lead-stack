@@ -20,12 +20,6 @@ npm run format:check && npm run lint                          # must also pass
 
 ## Stack quirks
 
-This project pins a Next.js version with breaking changes from what most
-training data expects — APIs, conventions, and file structure may differ. Read
-the relevant guide in `apps/dashboard/node_modules/next/dist/docs/` before writing any Next.js
-code. Heed deprecation notices. This is Pillar 1 in practice: ground decisions
-in what's actually installed, not what's familiar.
-
 `packages/core/src/install/{surfaces,reconcile,refresh,guard-home,lock,version}.mjs`
 run inside the MCP server at every start (they refresh users' installed editor
 files and the read guard): async I/O only (a test fails on any `*Sync(` call), stderr only, and
@@ -56,8 +50,7 @@ mission telemetry.
 ## Four Pillars — non-negotiable, and how your output is graded
 
 1. **G-Stack / Diagnosis-First** — Phase 0 before any code: read `package.json`,
-   `tsconfig.json`, `packages/core/prisma/schema.prisma`, and the files named in
-   your task. Ground every decision in what actually exists here.
+   `packages/core/tsconfig.json`, and the files named in your task. Ground every decision in what actually exists here.
 2. **MinimumCD / Atomic Batches** — vertical slices under 100 LOC per commit,
    each independently verifiable. Never one big-bang commit.
 3. **Production-Grade Ethos** — no "tests later," no "seems right." Every slice
@@ -87,15 +80,14 @@ calls, no full-repo reads.
 
 1. Inventory — model names only, never print key values:
    ```bash
-   grep -rnoE "['\"](claude|gemini|gpt)-[a-z0-9.-]+['\"]" packages/core/src packages/core/scripts apps/dashboard/src --include='*.ts' | grep -vE "test|__tests__"
+   grep -rnoE "['\"](claude|gemini|gpt)-[a-z0-9.-]+['\"]" packages/core/src packages/core/scripts --include='*.ts' | grep -vE "test|__tests__"
    grep -E '^[A-Z_]*MODEL[A-Z_]*=' .env
    ```
 2. Check each id against the free model-list endpoints (Anthropic
    `GET /v1/models`, Gemini `GET /v1beta/models`, OpenAI `GET /v1/models`) or,
    without a key, the vendor's deprecations page.
 3. Replace only ids that are missing, deprecated or a generation behind. Keep
-   both `MODELS` copies (`packages/core/src/lib/ai/constants.ts`,
-   `apps/dashboard/src/app/api/chat/constants.ts`), `MODEL_CATALOG`, the routing
+   `MODELS` (`packages/core/src/lib/ai/constants.ts`), `MODEL_CATALOG`, the routing
    `LADDERS` and the one price table (`reflexion/pricing.ts`, which
    `telemetry-service.ts` reads) in step. Never drop a catalog id that saved
    `User`/`Project` settings still use. Keep critic ≠ planner (model

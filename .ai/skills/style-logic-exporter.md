@@ -154,11 +154,10 @@ the project's current token state directly from `tailwind.config.ts`.
 From the **Tech-Lead Stack** root directory, execute:
 
 ```bash
-npx ts-node scripts/export-tokens.ts --project <ABSOLUTE_PATH_TO_TARGET_PROJECT>
+npx tsx scripts/export-tokens.ts --project <ABSOLUTE_PATH_TO_TARGET_PROJECT>
 ```
 
-_(Example:
-`npx ts-node scripts/export-tokens.ts --project /path/to/my-project`)_
+_(Example: `npx tsx scripts/export-tokens.ts --project /path/to/my-project`)_
 
 #### Step 3: Verify the Output
 

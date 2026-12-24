@@ -3,7 +3,7 @@
 # Script: validate-skills.sh
 # Description: Validates AI Skill files (.md) against the frontmatter contract
 #              (packages/core/src/lib/skills/frontmatter-schema.ts, the one
-#              schema the dashboard also uses), then checks that the generated
+#              schema for skills), then checks that the generated
 #              skill registry is in sync with the skill files.
 #
 # Usage:
