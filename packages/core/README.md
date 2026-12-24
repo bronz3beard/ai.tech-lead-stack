@@ -45,9 +45,9 @@ Everyone gets the Developer pack. `--design`, `--pm` and `--hr` add the design,
 product manager and recruiting packs. On a computer that is already set up,
 `init --pm` (for example) adds that pack and asks nothing else.
 
-Then it creates your settings file and, if you like, asks for your dashboard's
-address and an agent token (for usage metrics) and API keys. Tokens and keys are
-not shown as you type.
+Then it creates your settings file and, if you like, asks for your metrics
+server's address and an agent token (for usage metrics) and API keys. Tokens and
+keys are not shown as you type.
 
 `--dry-run` only shows the plan. `--yes` accepts the recommended choices without
 questions, for AI assistants and scripts. `--no-rtk` and `--no-project` skip
@@ -117,9 +117,9 @@ npx -y tech-lead-stack@latest doctor
 ```
 
 It checks Node.js, your settings file, which features your keys turn on, whether
-the dashboard accepts your agent token for usage metrics (a check that records
-nothing), and how each editor on this computer reaches the toolbox, then says
-what to do about anything missing. It only reads; nothing is changed. Add
+your metrics server accepts your agent token for usage metrics (a check that
+records nothing), and how each editor on this computer reaches the toolbox, then
+says what to do about anything missing. It only reads; nothing is changed. Add
 `--json` to get the same report for an AI assistant.
 
 ## Settings and API keys
@@ -145,20 +145,19 @@ file (or run `init --usage-log`): each skill you use adds one line to
 `npx -y tech-lead-stack@latest usage` sums it up; add `--days 7` for the last
 week.
 
-To see usage in the web app, run it
-([on your own machine](https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/web-app.md#run-it-on-your-own-machine)
-or hosted), create an agent token with **Send usage events** under Settings →
-Agent Tokens, and add both to `~/.tech-lead-stack/.env`:
+To send usage to a metrics server you run or were given, add its address and an
+agent token from it to `~/.tech-lead-stack/.env`. The package does not include a
+metrics server;
+[what one must accept](https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/usage-metrics.md#level-2-a-metrics-server):
 
 ```bash
-TECH_LEAD_STACK_URL="https://<your dashboard>"   # http only for localhost
+TECH_LEAD_STACK_URL="https://<your metrics server>"   # http only for localhost
 TECH_LEAD_API_KEY="tls_..."
 ```
 
-Each skill you use is then sent to the web app, which records who sent it, and
-so are `plan_pipeline`, `record_inquiry_outcome` and each step of a
-`reflexion_loop` run. Without both settings, nothing is sent and everything else
-works.
+Each skill you use is then sent to it, and so are `plan_pipeline`,
+`record_inquiry_outcome` and each step of a `reflexion_loop` run. Without both
+settings, nothing is sent and everything else works.
 
 ## Other commands
 

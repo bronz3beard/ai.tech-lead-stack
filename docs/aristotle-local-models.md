@@ -39,16 +39,14 @@ model was loaded with a context of 131,072 tokens.
 Loaded, each of the three smaller models took between 18 GB and 55 GB of memory
 as its context filled; `gpt-oss:120b` took 64 GB.
 
-**The harness.** `pnpm run aristotle:eval`
-([how it works](web-app.md#checking-that-the-skill-does-what-it-says)) plays
-scripted conversations against a model that has been given the real skill file,
-exactly as the Aristotle page sends it. Every run here used:
+**The harness.** `pnpm run aristotle:eval` plays scripted conversations against
+a model that has been given the real skill file, followed by a note that the
+model has no tools. Every run here used:
 
-- **The page's check-and-rewrite step, on.** A reply that breaks a countable
-  rule is rewritten once, and any question past the third is removed by code
-  ([how](web-app.md#holding-replies-to-the-rules)). So the scores grade what a
-  user would receive. How often the step had to act is reported separately
-  below.
+- **The check-and-rewrite step, on.** A reply that breaks a countable rule is
+  rewritten once, and any question past the third is removed by code. So the
+  scores grade what a user would receive. How often the step had to act is
+  reported separately below.
 - **Thinking off** (`--reasoning none`), unless a table says "default".
 - **No tools.** The model cannot search or read files.
 
@@ -211,9 +209,9 @@ runs shown here passed.
 
 ### How often the check had to step in
 
-The scores above grade the reply after the page's check. This table shows the
-models unaided: how many first drafts broke a rule, in round 1 with the full
-skill and thinking off.
+The scores above grade the reply after the check-and-rewrite step. This table
+shows the models unaided: how many first drafts broke a rule, in round 1 with
+the full skill and thinking off.
 
 | Model            | First drafts that broke a rule | Asked more than three questions | Reference without a type tag | Questions cut by code |
 | :--------------- | :----------------------------- | :------------------------------ | :--------------------------- | :-------------------- |
@@ -316,14 +314,11 @@ LOCAL_MODEL_NAME=gemma4:31b pnpm run aristotle:eval -- --model gemma4:31b --runs
 LOCAL_MODEL_NAME=gemma4:31b pnpm run aristotle:eval -- --model gemma4:31b --reasoning none --case AR-016 --runs 5 --json
 ```
 
-Add `--no-enforce` to grade the model's first drafts without the page's check.
-Run one model at a time: two at once share the GPU and the timings mean nothing.
+Add `--no-enforce` to grade the model's first drafts without that step. Run one
+model at a time: two at once share the GPU and the timings mean nothing.
 
 ## Using Gemma for Aristotle today
 
 - **In the eval:** the commands above.
-- **On the Aristotle page:** not yet. The web app runs every page on the
-  signed-in user's own preferred model and saved key, and the models a user can
-  pick in Lab settings are cloud models.
 - **In an editor or terminal agent:** the agent's own model answers; the stack
   only supplies the skill text.

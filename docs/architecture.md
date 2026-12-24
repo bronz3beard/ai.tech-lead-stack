@@ -39,14 +39,13 @@ The **MCP Server** serves as the **Intelligence Layer** for your IDE.
   editor that lists prompts shows them as slash commands (`/tls:<skill>` in
   Claude Code). A prompt returns the skill alone (the launcher only says to load
   it), so the agent does not load the skill again.
-- **Telemetry & Metrics**: Executions via the MCP are sent to the dashboard
-  (`POST /api/events`, with an agent token), which stores them in Postgres
-  (`AnalyticsEvent`) as `skill_invocation` events: which skill, project, agent
-  and session. The dashboard stamps the user, the actor (`AGENT`) and who
-  started the work: a skill picked as an MCP prompt (a slash command) is `user`,
-  one loaded with `get_skills` is `agent`. Nothing is recorded unless
-  `TECH_LEAD_STACK_URL` and `TECH_LEAD_API_KEY` are set. The LLM call runs on
-  the agent's own subscription, so MCP events carry no cost.
+- **Telemetry & Metrics**: Executions via the MCP can be sent to a metrics
+  server (`POST /api/events`, with an agent token) as `skill_invocation` events:
+  which skill, project, agent and session, and whether you picked it as an MCP
+  prompt (a slash command) or the agent loaded it with `get_skills`. Nothing is
+  sent unless `TECH_LEAD_STACK_URL` and `TECH_LEAD_API_KEY` are set. See
+  [Usage metrics](usage-metrics.md). The LLM call runs on the agent's own
+  subscription, so MCP events carry no cost.
 
 ### 3. Agent Skills vs. Dev Workflows
 
@@ -140,9 +139,9 @@ release
 
 - **Customization**: Teams can add project-only skills without modifying the
   global repository.
-- **Auditability**: Every skill retrieval is recorded as an `AnalyticsEvent`
-  (when usage metrics are on) to track which model, agent, and project are
-  executing specific logic, and whether a person or an agent started it.
+- **Auditability**: Every skill retrieval is sent as a usage event (when usage
+  metrics are on) to track which model, agent, and project are executing
+  specific logic, and whether a person or an agent started it.
 - **Cost Control**: The server captures and reports the "Budgeted Cost" of each
   skill to prevent uncontrolled LLM spend.
 

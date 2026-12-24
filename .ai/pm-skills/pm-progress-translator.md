@@ -47,8 +47,7 @@ stakeholders.
 
 ### Phase 0: Tech-Stack Discovery (MANDATORY)
 
-- **Action**: identify the recent changes via `git log` or `AnalyticsEvent`
-  history.
+- **Action**: identify the recent changes via `git log`.
 - **Goal**: Differentiate between "Maintenance Churn" and "Feature Development."
 
 ### Gate 1: The "So What?" Filter

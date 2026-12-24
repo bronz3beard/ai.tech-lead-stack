@@ -19,7 +19,7 @@ git ignores it and the pictures never end up in a commit by accident. Your own
 | **What you get**   | A diagram, a mock terminal screen, a labelled screenshot, or a small web page | One interactive diagram you can search, click through, trace paths in, and export   |
 | **Token cost**     | About 3,000 tokens per answer                                                 | About 9,000–14,000 tokens per diagram; up to about 30,000 if it needs to fix itself |
 | **Extra setup**    | None                                                                          | Install archify once (below)                                                        |
-| **Where it works** | Everywhere: coding apps, chat windows, and the web app's `/chat`              | Coding apps that can run commands (Claude Code, Cursor, Codex, and similar)         |
+| **Where it works** | Everywhere: coding apps and chat windows                                      | Coding apps that can run commands (Claude Code, Cursor, Codex, and similar)         |
 | **Best for**       | Most questions: flows, steps, "what calls what", "what does this command do"  | Big systems you want to explore, or share as a single file with your team           |
 
 **Rule of thumb:** use `show-it`. Reach for `show-it-deep` only when a diagram
@@ -31,8 +31,7 @@ prefer before spending the extra tokens.
 
 In Claude Code, type `/tls:show-it` or `/tls:show-it-deep` followed by your
 question. In other coding apps, ask for the skill by name, for example: "use the
-tech-lead-stack show-it skill to show how login works". In the web app, type
-`/show-it` in `/chat`.
+tech-lead-stack show-it skill to show how login works".
 
 Examples:
 
@@ -49,15 +48,13 @@ picture was drawn from, so you can check it against the code.
 question and on what your app can do:
 
 - **Diagrams** (mermaid) for flows, steps, and how parts connect. These show as
-  pictures on GitHub, in VS Code, and in the web app.
+  pictures on GitHub and in VS Code.
 - **Mock terminal screens** for "what does this command do?"
 - **Labelled screenshots** for "what is this part of the page?" This needs an
   app that can run commands and a browser on your computer. Without them you get
   a simple text sketch of the page instead.
 - **Small web pages** for comparisons and numbers, such as a bar chart. These
-  have no scripts and load nothing from the internet. In the web app's chat they
-  arrive as code, unless you turn on the preview: see
-  [Preview web pages in the chat](web-app.md#optional-preview-web-pages-in-the-chat).
+  have no scripts and load nothing from the internet.
 
 ## show-it-deep's dependency: archify
 
@@ -157,7 +154,7 @@ Each reason maps to a rule this toolbox already follows:
   during a run, which is most of the 9,000–14,000 token cost, and more when a
   diagram needs fixing.
 - **It only works in coding apps.** It needs to run commands, so it can't run in
-  plain chat windows or the web app's `/chat`.
+  plain chat windows.
 - **Not yet run for real.** The skill was written from archify 3.0's own
   documentation. Treat the first runs as a trial and report anything odd as an
   [issue](https://github.com/bronz3beard/ai.tech-lead-stack/issues).
@@ -219,4 +216,3 @@ installed to view it, so you can send it to anyone.
 | App can't run commands (e.g. a chat window) | `show-it-deep` stops at once and explains why; use `/show-it` there     |
 | Node.js missing or older than 18            | `show-it-deep` stops, says so, and links nodejs.org                     |
 | No browser for screenshots                  | `show-it` draws a text sketch of the page instead                       |
-| Web app chat                                | `show-it` works; `show-it-deep` needs a coding app                      |

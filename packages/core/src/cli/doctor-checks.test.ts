@@ -251,7 +251,7 @@ describe('checkMetrics', () => {
     });
     expect(title).toContain('TECH_LEAD_API_KEY is not set');
     expect(fix).toContain('TECH_LEAD_STACK_URL');
-    expect(fix).toContain('Agent Tokens');
+    expect(fix).toContain('agent token');
     expect(fix).not.toContain('DATABASE_URL');
   });
 });

@@ -394,7 +394,7 @@ export type MetricsState =
   | { state: 'refused'; reason: string }
   | { state: 'ready'; host: string };
 
-/** Usage metrics: the MCP server sends events to the dashboard with an agent token. */
+/** Usage metrics: the MCP server sends events to a metrics server with an agent token. */
 export function checkMetrics(metrics: MetricsState): Check {
   switch (metrics.state) {
     case 'off':
@@ -402,14 +402,14 @@ export function checkMetrics(metrics: MetricsState): Check {
         id: 'metrics',
         status: 'info',
         title: `Usage metrics: off (${metrics.reason})`,
-        fix: 'Add TECH_LEAD_STACK_URL (your dashboard\'s address) and TECH_LEAD_API_KEY (an agent token with "Send usage events", from the dashboard\'s Settings → Agent Tokens) to ~/.tech-lead-stack/.env.',
+        fix: "Optional. Add TECH_LEAD_STACK_URL (your metrics server's address) and TECH_LEAD_API_KEY (an agent token from it that may send usage events) to ~/.tech-lead-stack/.env.",
       };
     case 'refused':
       return {
         id: 'metrics',
         status: 'fail',
         title: `Usage metrics: not recorded (${metrics.reason})`,
-        fix: 'Check TECH_LEAD_STACK_URL. If the token expired or lacks "Send usage events", create a new one under Settings → Agent Tokens and put it in TECH_LEAD_API_KEY.',
+        fix: 'Check TECH_LEAD_STACK_URL. If the token expired or may not send usage events, get a new one from your metrics server and put it in TECH_LEAD_API_KEY.',
       };
     case 'ready':
       return {

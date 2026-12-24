@@ -4,21 +4,11 @@
 
 ## 🤖 AI Model Routing & Precedence
 
-Model choices for AI responsibilities (`planner`, `implementer`, `auditor`,
-`adjudicator`) are configured in the web app at `/lab/settings`: your own models
-under **Orchestrator Defaults**, and each project's under **Project Models**.
-That page is part of the lab, so it needs `LAB=on` (see [Web app](web-app.md)).
+The toolbox calls models itself only in its own runs, such as the reflexion
+loops. Your coding agent's own model is chosen in that app.
 
-- **The web app uses only the signed-in user's own settings.** Every model call
-  in the web app uses the API keys that user saved in `/lab/settings` and the
-  models they or their project chose: `Project.settings.modelRouting` →
-  `User.settings.modelRouting` → the legacy `requirementsModel`/`auditModel`
-  preferences → `System Default`. Server environment variables never change the
-  model, never supply a key and never redirect the call. A missing key shows "No
-  <vendor> API key saved. Add yours in Lab settings."
 - **Local runs** (the MCP server, the CLI and the scripts) use only your local
-  settings and never read the database, so the settings saved in the web app do
-  not apply to them. `MODEL_*` variables (and their legacy names
+  settings. `MODEL_*` variables (and their legacy names
   `REFLEXION_CREATOR_MODEL`, `REQUIREMENTS_DEVELOPMENT_MODEL`,
   `REFLEXION_CRITIC_MODEL`, `CODE_AUDIT_MODEL`, `REFLEXION_ADJUDICATOR_MODEL`)
   choose the models, else `System Default`, and the `*_API_KEY` variables supply
@@ -57,16 +47,16 @@ That page is part of the lab, so it needs `LAB=on` (see [Web app](web-app.md)).
   `MODEL_PLANNER="mistral/mistral-large-latest"`. The vendor name in capitals
   starts two settings, read from those same places: `MISTRAL_BASE_URL` (the
   vendor's API address) and `MISTRAL_API_KEY`. A `-` in the name becomes `_`.
-  The web app does not accept these ids. The vendor name starts with a letter
-  and holds only letters, digits and `-`. The names `anthropic`, `openai`,
-  `google`, `gemini`, `jules`, `local`, `claude`, `gpt`, `chatgpt` and `o1` to
-  `o9` are taken, in any letter case: the run stops and tells you to write the
-  full model id with no prefix (`claude-sonnet-5-5`, not
-  `anthropic/claude-sonnet-5-5` or `claude/claude-sonnet-5-5`). `models` is not
-  a vendor name either: `models/gemini-...` stays a Google id. Any other valid
-  name before the `/` is the vendor, even one that starts like a known model
-  family: `omniroute/llama-3` goes to `OMNIROUTE_BASE_URL`, not to OpenAI. An id
-  with a `/` and a name that is not valid (`claude_proxy/x`) is refused.
+  The vendor name starts with a letter and holds only letters, digits and `-`.
+  The names `anthropic`, `openai`, `google`, `gemini`, `jules`, `local`,
+  `claude`, `gpt`, `chatgpt` and `o1` to `o9` are taken, in any letter case: the
+  run stops and tells you to write the full model id with no prefix
+  (`claude-sonnet-5-5`, not `anthropic/claude-sonnet-5-5` or
+  `claude/claude-sonnet-5-5`). `models` is not a vendor name either:
+  `models/gemini-...` stays a Google id. Any other valid name before the `/` is
+  the vendor, even one that starts like a known model family:
+  `omniroute/llama-3` goes to `OMNIROUTE_BASE_URL`, not to OpenAI. An id with a
+  `/` and a name that is not valid (`claude_proxy/x`) is refused.
 
 ## Local Execution Tier
 
@@ -127,14 +117,13 @@ machine, and no API key or subscription is needed.
   [Which skills fit your local model](local-model-fit.md).
 - **`pnpm run aristotle:eval -- --model "$LOCAL_MODEL_NAME"`** grades the
   Aristotle skill on your model. Add `--surface plain` to grade the skill as an
-  editor or a local model receives it. See [the web app guide](web-app.md), and
+  editor or a local model receives it. See
   [Aristotle on a local model](aristotle-local-models.md) for which local model
   to pick and why.
 
 Usage records say where a model ran. A name the local server would list
 (`name:tag`, such as `gpt-oss:120b`) and the configured `LOCAL_MODEL_NAME` are
-recorded as `local`; every other known model as `cloud`. The dashboard's
-Aristotle panel shows the two apart.
+recorded as `local`; every other known model as `cloud`.
 
 ### What they do not do
 
@@ -143,10 +132,6 @@ model in that app (for example Continue, Cline, or an agent started against
 Ollama). Every skill whose `targets` include `local` then runs on it the usual
 way: `/tls:ask` or `/tls:aristotle` in Claude Code, or by asking for the skill
 by name in other apps.
-
-Apart from the Aristotle page described above, the web app does not read these
-settings. Its pages use the API keys saved in `/lab/settings` (see the first
-section above).
 
 ## Local usage log
 
@@ -201,14 +186,3 @@ The log is the first of three levels of usage metrics, each its own choice:
   toolbox's own repository. `npx -y tech-lead-stack@latest repo`, run in the
   project folder, prints the one it finds (exit 1: none found; exit 2:
   `TLS_REPO` is not `owner/name`).
-
-## Web App Settings
-
-- `NEXT_PUBLIC_CHAT_HTML_PREVIEW`: (Optional, off unless set to `"true"`) Adds a
-  **Preview** button to web-page code in the web app's `/chat`, so you can see
-  the page instead of only its code. The page is shown in a locked box that
-  cannot run programs or reach the internet. Set it in the `.env` at the top of
-  the repository (or your host's settings), not in `~/.tech-lead-stack/.env`,
-  then restart or redeploy the web app. What it is, why it exists, and how to
-  turn it on and off:
-  [Preview web pages in the chat](web-app.md#optional-preview-web-pages-in-the-chat).

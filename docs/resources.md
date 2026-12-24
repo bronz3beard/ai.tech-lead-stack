@@ -19,7 +19,6 @@
 
 - [Model Context Protocol (MCP)](https://modelcontextprotocol.io/)
 - [RTK (Runtime Toolkit)](https://github.com/rtk-ai/rtk)
-- [Langfuse (Telemetry)](https://langfuse.com/)
 - [Playwright (Visual Verifier)](https://playwright.dev/)
 - [GitHub CLI (gh)](https://cli.github.com/)
 - [Autoevals](https://www.npmjs.com/package/autoevals)

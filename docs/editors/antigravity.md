@@ -118,10 +118,10 @@ Antigravity requires the MCP server to execute tools (like `rtk`).
 ## Step 7: Usage
 
 You can now invoke these workflows in the Agent chat by typing `/` followed by
-the workflow name. Each one loads its skill with `get_skills`, so the dashboard
-records it as started by an agent (`unverified` when the workflow declares that
-you started it): Antigravity does not document MCP prompts, so a command you
-pick cannot be told apart from one the agent picks.
+the workflow name. Each one loads its skill with `get_skills`, so usage events
+record it as started by an agent (unverified when the workflow declares that you
+started it): Antigravity does not document MCP prompts, so a command you pick
+cannot be told apart from one the agent picks.
 
 Each workflow file is a short stub that `npm run generate:registry` writes; the
 steps are in the skill. `.agents/workflows/clean-code-audit.md` reads:

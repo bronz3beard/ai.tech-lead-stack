@@ -66,9 +66,9 @@ template and the KI schema are all below.
 Phase 0.5 below has already opened the session file: Thought 2 is that same
 step, not a second one.
 
-This workflow never calls the web app. Its only network calls are the MCP tools
-named here (which record usage on their own) and the Figma and Chromatic steps
-of the skill. Everything else stays in the project.
+This workflow's only network calls are the MCP tools named here (which record
+usage on their own) and the Figma and Chromatic steps of the skill. Everything
+else stays in the project.
 
 Use the `sequential-thinking` tool to initialize your session context:
 

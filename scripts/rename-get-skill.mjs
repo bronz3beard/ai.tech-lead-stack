@@ -30,7 +30,6 @@ const FILES = [
   'docs/local-model-fit.md',
   'docs/methodology.md',
   'docs/skill-readiness.md',
-  'docs/web-app.md',
   'install.sh',
   'scripts/rtk-run.sh',
   'packages/core/src/lib/telemetry-service.ts',

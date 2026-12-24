@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { toIngestEvent, type McpMethod } from '../lib/ingest-event';
 import type { RecordEventParams } from '../lib/telemetry-service';
 
-// Sends the MCP server's usage events to the dashboard (POST /api/events) with the
+// Sends the MCP server's usage events to the metrics server (POST /api/events) with the
 // agent token in TECH_LEAD_API_KEY. The server stamps who sent each event; this
 // process has no database access for events.
 
@@ -15,7 +15,7 @@ export type McpEvent = {
 };
 
 export type EventClient = {
-  /** True when the dashboard stored the event (or already had it). Never throws. */
+  /** True when the metrics server stored the event (or already had it). Never throws. */
   send(event: McpEvent): Promise<boolean>;
 };
 
@@ -27,7 +27,7 @@ const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 const OFF: EventClient = { send: async () => false };
 
 /**
- * The events URL for a dashboard base URL, or why telemetry is off. Plain http is
+ * The events URL for a metrics server's base URL, or why telemetry is off. Plain http is
  * allowed only for this machine: the token must not cross a network unencrypted.
  */
 export function resolveEventsUrl(
@@ -50,11 +50,11 @@ export function resolveEventsUrl(
   return { url: new URL('/api/events', parsed).toString() };
 }
 
-// Why the dashboard refused an event, for the stderr line. Never includes the token.
+// Why the metrics server refused an event, for the stderr line. Never includes the token.
 const REFUSED: Record<number, string> = {
-  400: 'the dashboard rejected the event (is the dashboard older than this MCP server?)',
+  400: 'the metrics server rejected the event (is it older than this MCP server?)',
   401: 'TECH_LEAD_API_KEY is unknown, expired or revoked',
-  403: 'the token lacks the "Send usage events" scope',
+  403: 'the token may not send usage events',
   429: 'the token is over its rate limit',
 };
 
@@ -89,13 +89,14 @@ export function createEventClient({
       return {
         stored: false,
         retry: res.status >= 500,
-        reason: REFUSED[res.status] ?? `the dashboard answered ${res.status}`,
+        reason:
+          REFUSED[res.status] ?? `the metrics server answered ${res.status}`,
       };
     } catch (error) {
       return {
         stored: false,
         retry: true,
-        reason: `the dashboard is unreachable (${(error as Error).message})`,
+        reason: `the metrics server is unreachable (${(error as Error).message})`,
       };
     }
   };
@@ -123,7 +124,7 @@ export function createEventClient({
 }
 
 /**
- * Whether the dashboard accepts this token for usage events, without storing
+ * Whether the metrics server accepts this token for usage events, without storing
  * anything (GET /api/events), for `tech-lead-stack doctor`.
  */
 export async function checkEventsToken({
@@ -144,17 +145,18 @@ export async function checkEventsToken({
     if (res.status === 405) {
       return {
         ok: false,
-        reason: 'the dashboard is older than this MCP server',
+        reason: 'the metrics server is older than this MCP server',
       };
     }
     return {
       ok: false,
-      reason: REFUSED[res.status] ?? `the dashboard answered ${res.status}`,
+      reason:
+        REFUSED[res.status] ?? `the metrics server answered ${res.status}`,
     };
   } catch (error) {
     return {
       ok: false,
-      reason: `the dashboard is unreachable (${(error as Error).message})`,
+      reason: `the metrics server is unreachable (${(error as Error).message})`,
     };
   }
 }
@@ -170,7 +172,7 @@ export function eventClientFromEnv(
   if (env.NODE_ENV === 'test') return OFF;
   const off = (reason: string) => {
     log(
-      `[Telemetry] Off: ${reason}. Usage events need a dashboard URL and an agent token; see docs/web-app.md.`
+      `[Telemetry] Off: ${reason}. Usage events need a metrics server's URL and an agent token; see docs/usage-metrics.md.`
     );
     return OFF;
   };

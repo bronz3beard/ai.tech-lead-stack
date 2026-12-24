@@ -77,16 +77,16 @@ sections below set out each step.
 > [!CAUTION] **CRITICAL: MANDATORY READ-ONLY WORKFLOW & SKILL** This workflow
 > and the associated skill are strictly **READ-ONLY**. Under **NO**
 > circumstances may the agent edit, update, delete, or create any code files in
-> the IDE, workspace, or web app. All codebase modifications, file writes, and
-> mutating commands are **STRICTLY PROHIBITED**. The agent is strictly
-> prohibited from using the following tools under this workflow:
+> the IDE or workspace. All codebase modifications, file writes, and mutating
+> commands are **STRICTLY PROHIBITED**. The agent is strictly prohibited from
+> using the following tools under this workflow:
 >
 > - `write_to_file`
 > - `replace_file_content`
 > - `multi_replace_file_content`
 > - `run_command` (except for purely read-only commands like `git log`, `cat`,
 >   etc., with no side-effects)
-> - `browser_subagent` (except for purely read-only viewing of web app without
+> - `browser_subagent` (except for purely read-only viewing of a page without
 >   clicking mutating actions)
 >
 > The agent must act ONLY as a **READ-ONLY ADVISORY ORACLE** and may only output

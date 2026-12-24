@@ -329,20 +329,18 @@ the E5 pull request (the file is gitignored).
 "sample insufficient": the first AI-assisted commit is so early that each window
 is 4 days. The retro ledger is `not-enabled`. 24 distinct findings of the 108
 join 18 touchpoints through 49 links; the other 84 are on files with no AI
-touchpoint, such as the critical findings on two dashboard API routes, and stay
-out of the graph by design.
+touchpoint, and stay out of the graph by design.
 
 **Touchpoints.** 95: 68 prompts (skill files), 9 text-generation, 8
 structured-output, 4 agent CLIs, 3 tool-use, 2 embeddings, 1 MCP tool surface.
 By locality: 89 dynamic, 4 cloud, 2 local. 20 have provider `unknown`.
 
-**Top 10 of 234 gaps** (none is a lower bound: every findings source was `ok`):
+**Top gaps in the MCP server, of 234 in all** (none is a lower bound: every
+findings source was `ok`):
 
-| #    | Touchpoint                                                  | Rung                                                              | Priority |
-| ---- | ----------------------------------------------------------- | ----------------------------------------------------------------- | -------- |
-| 1–5  | `apps/dashboard/src/app/api/chat/route.ts#streamText:2`     | `CL-TYPE`, `CL-GATE`, `CL-EVAL`, `CL-JUDGE`, `LR7-context-budget` | 32.5     |
-| 6–8  | `apps/dashboard/src/app/api/chat/route.ts#streamText:1`     | `CL-TYPE`, `CL-GATE`, `LR7-context-budget`                        | 23.4     |
-| 9–10 | `packages/core/src/mcp-server/handlers/codebase.ts#fetch:1` | `CL-TYPE`, `LR7-context-budget`                                   | 10       |
+| #    | Touchpoint                                                  | Rung                            | Priority |
+| ---- | ----------------------------------------------------------- | ------------------------------- | -------- |
+| 9–10 | `packages/core/src/mcp-server/handlers/codebase.ts#fetch:1` | `CL-TYPE`, `LR7-context-budget` | 10       |
 
 All gaps by rung: `LR7-context-budget` 84, `CL-EVAL` 72, `CL-TYPE` 36, `CL-GATE`
 24, `CL-JUDGE` 9, `LR7-retry` 9. The two local touchpoints (the embedding
@@ -385,7 +383,7 @@ names outside the fixed forms, per-file AI authorship, and P16–P18.
   [`scripts/retro/adapters/plan.mjs`](../scripts/retro/adapters/plan.mjs) flags
   an overrun only afterwards. A plan file is not an AI touchpoint, so this stays
   outside eval-harness.
-- _Phase 0 is observable from `AnalyticsEvent` ordering_: **discarded**. Skill
+- _Phase 0 is observable from the order of usage events_: **discarded**. Skill
   loads and some MCP tool calls are recorded, but not the agent host's file
   writes, so "`get_skills` before any write" cannot be ordered from it.
 - _Does calibration record TPR and TNR separately?_ (P15): **no**. The evaluator

@@ -1,6 +1,6 @@
 /**
  * `tech-lead-stack doctor`: a health check. It reads settings files and editor
- * configs, asks the dashboard whether the agent token may send usage events (a
+ * configs, asks the metrics server whether the agent token may send usage events (a
  * check that stores nothing), and changes nothing except one thing the server
  * also does at start: it copies old Antigravity knowledge items into the store. `--json` prints the same checks for an AI assistant to read.
  */

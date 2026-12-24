@@ -47,20 +47,20 @@ adopted.
 How each concept from the two source docs lands on something that already exists
 in the repo (reuse-first, per Pillar 1):
 
-| Source concept                                                                               | Source                     | Lands on (existing)                                                                                                                                                                                                               | New work                                                                                                              |
-| -------------------------------------------------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Generator/evaluator separation; "tune a skeptic, not a modest author"                        | Paper §V                   | `runReflexion` already splits Gemini generator / Claude critic; `validateDistinctModels`                                                                                                                                          | Keep; extend with interview + acting-evaluator hooks (WS-2)                                                           |
-| Five moves: discovery, handoff, verification, persistence, scheduling                        | Paper §III                 | discovery≈`feature-design-assistant`/`planning-expert`; handoff≈worktrees (`rtk git worktree`); verification≈critic + `verification-auditor`; persistence≈`.reflexion-out/*`; scheduling≈`docs/github-action-example.yml` pattern | Persistence → `state.json` + Lane Ledger (WS-2/4); scheduling → issue-driven cloud runner (WS-7)                      |
-| "A loop that never says no is broken" (Nodding Loop)                                         | Paper §VI-A                | `CritiqueSchema.passed` already exists but is untested and unmeasured                                                                                                                                                             | Defect library + evaluator eval harness (WS-3); Evaluator Rejection Rate metric (WS-6)                                |
-| Human checkpoint / "open door" / stop-boundary the loop cannot infer                         | Paper §XI-C, App. A "Stop" | Adjudicator verdict exists; `agents.md` git-push prohibition exists                                                                                                                                                               | **Interview Gate** after the loop (WS-2); gate-only interviews in dev team (WS-4)                                     |
-| Budget caps ("cap before you ship")                                                          | Paper §XI-B                | `maxRevisions` only                                                                                                                                                                                                               | Token/cost caps + stopReason (WS-2)                                                                                   |
-| Memory on disk, not context ("the agent forgets, the repo does not")                         | Paper §IV                  | `.reflexion-out/`, KI store (the `knowledge-items` package)                                                                                                                                                                       | `state.json`, `.dev-team/lanes/*.md`, `.dev-team/inbox.md` (WS-2/4)                                                   |
-| Persona team; "spec, build, review"; hands-off TPM posture                                   | Blog                       | `workflow-roles.ts` (PM/DEV/QA/DESIGNER), `feature-orchestrator`, `mission-architect`, `vertical-slice-decomposer` Slice Ledger                                                                                                   | `dev-team-orchestrator` skill with **Crew Sizing Gate** + **Lane Ledger** (WS-4)                                      |
-| `/competitive-analysis` — compare self to blogs/plugins/docs, open issues for accepted ideas | Blog                       | `gh` CLI usage pattern from `pr-automator`; Firecrawl option from `planning-expert`                                                                                                                                               | `competitive-analysis` skill (WS-5)                                                                                   |
-| "The team tells on itself" — friction defects on its own repo                                | Blog                       | GitHub issue tooling (`rtk gh issue list`)                                                                                                                                                                                        | Friction Defect Protocol + issue template (WS-4)                                                                      |
-| "Defect libraries to test the code review workflow"                                          | Blog + Paper §V            | [`scripts/autoeval-check.mjs`](../../scripts/autoeval-check.mjs) (generic), critic prompt                                                                                                                                         | `defect-library/` + [`packages/core/scripts/reflexion-eval.ts`](../../packages/core/scripts/reflexion-eval.ts) (WS-3) |
-| Differentiate agent activity from human activity in analytics                                | Your requirement           | `AnalyticsEvent` (Prisma), `withAnalytics` (MCP), Langfuse sync, `/me`                                                                                                                                                            | `actorType`/`autonomy`/`loopRunId`/`loopPhase`/`teamRole` columns + **Agentic Health** dashboard (WS-1/6)             |
-| Agent-agnostic ("Agent-Ambiguous") [Note: Term corrected to "Agent-Agnostic" in August 2026] | Repo ethos                 | All `.ai/skills/*.md`                                                                                                                                                                                                             | All new skills are plain markdown; reflexion remains the one declared exception, unchanged in that regard             |
+| Source concept                                                                               | Source                     | Lands on (existing)                                                                                                                                                          | New work                                                                                                              |
+| -------------------------------------------------------------------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Generator/evaluator separation; "tune a skeptic, not a modest author"                        | Paper §V                   | `runReflexion` already splits Gemini generator / Claude critic; `validateDistinctModels`                                                                                     | Keep; extend with interview + acting-evaluator hooks (WS-2)                                                           |
+| Five moves: discovery, handoff, verification, persistence, scheduling                        | Paper §III                 | discovery≈`feature-design-assistant`/`planning-expert`; handoff≈worktrees (`rtk git worktree`); verification≈critic + `verification-auditor`; persistence≈`.reflexion-out/*` | Persistence → `state.json` + Lane Ledger (WS-2/4); scheduling → issue-driven cloud runner (WS-7)                      |
+| "A loop that never says no is broken" (Nodding Loop)                                         | Paper §VI-A                | `CritiqueSchema.passed` already exists but is untested and unmeasured                                                                                                        | Defect library + evaluator eval harness (WS-3)                                                                        |
+| Human checkpoint / "open door" / stop-boundary the loop cannot infer                         | Paper §XI-C, App. A "Stop" | Adjudicator verdict exists; `agents.md` git-push prohibition exists                                                                                                          | **Interview Gate** after the loop (WS-2); gate-only interviews in dev team (WS-4)                                     |
+| Budget caps ("cap before you ship")                                                          | Paper §XI-B                | `maxRevisions` only                                                                                                                                                          | Token/cost caps + stopReason (WS-2)                                                                                   |
+| Memory on disk, not context ("the agent forgets, the repo does not")                         | Paper §IV                  | `.reflexion-out/`, KI store (the `knowledge-items` package)                                                                                                                  | `state.json`, `.dev-team/lanes/*.md`, `.dev-team/inbox.md` (WS-2/4)                                                   |
+| Persona team; "spec, build, review"; hands-off TPM posture                                   | Blog                       | `feature-orchestrator`, `mission-architect`, `vertical-slice-decomposer` Slice Ledger                                                                                        | `dev-team-orchestrator` skill with **Crew Sizing Gate** + **Lane Ledger** (WS-4)                                      |
+| `/competitive-analysis` — compare self to blogs/plugins/docs, open issues for accepted ideas | Blog                       | `gh` CLI usage pattern from `pr-automator`; Firecrawl option from `planning-expert`                                                                                          | `competitive-analysis` skill (WS-5)                                                                                   |
+| "The team tells on itself" — friction defects on its own repo                                | Blog                       | GitHub issue tooling (`rtk gh issue list`)                                                                                                                                   | Friction Defect Protocol + issue template (WS-4)                                                                      |
+| "Defect libraries to test the code review workflow"                                          | Blog + Paper §V            | [`scripts/autoeval-check.mjs`](../../scripts/autoeval-check.mjs) (generic), critic prompt                                                                                    | `defect-library/` + [`packages/core/scripts/reflexion-eval.ts`](../../packages/core/scripts/reflexion-eval.ts) (WS-3) |
+| Differentiate agent activity from human activity in usage events                             | Your requirement           | `withAnalytics` (MCP)                                                                                                                                                        | `actorType`/`autonomy`/`loopRunId`/`loopPhase`/`teamRole` event fields (WS-1)                                         |
+| Agent-agnostic ("Agent-Ambiguous") [Note: Term corrected to "Agent-Agnostic" in August 2026] | Repo ethos                 | All `.ai/skills/*.md`                                                                                                                                                        | All new skills are plain markdown; reflexion remains the one declared exception, unchanged in that regard             |
 
 ---
 
@@ -69,42 +69,32 @@ in the repo (reuse-first, per Pillar 1):
 - **Reflexion engine** —
   [`packages/core/src/lib/ai/reflexion/engine.ts`](../../packages/core/src/lib/ai/reflexion/engine.ts):
   pure, transport-agnostic orchestration via `ReflexionRunner`; consumed by CLI
-  ([`packages/core/scripts/reflexion-loop.ts`](../../packages/core/scripts/reflexion-loop.ts)),
-  MCP tool `reflexion_loop`
-  ([`packages/core/src/mcp-server/index.ts`](../../packages/core/src/mcp-server/index.ts)),
-  and the website (`/reflexion` +
-  [`apps/dashboard/src/app/api/orchestrator/reflexion/route.ts`](../../apps/dashboard/src/app/api/orchestrator/reflexion/route.ts)).
+  ([`packages/core/scripts/reflexion-loop.ts`](../../packages/core/scripts/reflexion-loop.ts))
+  and MCP tool `reflexion_loop`
+  ([`packages/core/src/mcp-server/index.ts`](../../packages/core/src/mcp-server/index.ts)).
   Artifacts:
   `.reflexion-out/{plan.md, ide-prompt.md, critique.json, diminishing-returns.svg}`.
   Router: pass ≥ `passThreshold` (default 8) or `maxRevisions` (default 3).
 - **Pillar rubric** — single shared `RUBRIC` in `prompts.ts`; critic returns
   `CritiqueSchema` with per-pillar 0–10 sub-scores, holistic `score`, `passed`,
   and exactly ONE `actionableFix`.
-- **Telemetry** — `AnalyticsEvent` model
-  ([`packages/core/prisma/schema.prisma`](../../packages/core/prisma/schema.prisma))
-  with `skillName/model/agent/duration/status/tokens/cost/metadata/projectName`;
+- **Telemetry** — usage events with
+  `skillName/model/agent/duration/status/tokens/cost/metadata/projectName`;
   `Telemetry.withAnalytics`
   ([`packages/core/src/mcp-server/telemetry.ts`](../../packages/core/src/mcp-server/telemetry.ts))
-  tags `metadata.source: 'mcp'`;
-  [`apps/dashboard/src/legacy/lib/analytics-service.ts`](../../apps/dashboard/src/legacy/lib/analytics-service.ts)
-  syncs Langfuse traces into Postgres; dashboard components under
-  [`apps/dashboard/src/legacy/components/`](../../apps/dashboard/src/legacy/components).
+  tags `metadata.source: 'mcp'`.
 - **Skills infra** — frontmatter contract enforced by
   [`scripts/validate-skills.sh`](../../scripts/validate-skills.sh) (+ prettier +
   markdownlint via `package.json` scripts); template
   [`templates/SKILL_TEMPLATE.md`](../../templates/SKILL_TEMPLATE.md);
   registration surfaces: `.ai/skills/`, `.agents/workflows/`,
-  `.ai/agent-surfaces.json`,
-  [`apps/dashboard/src/lib/workflow-roles.ts`](../../apps/dashboard/src/lib/workflow-roles.ts),
-  README skill table (~line 620s).
+  `.ai/agent-surfaces.json`, README skill table (~line 620s).
 - **Orchestration precedents** — `feature-orchestrator` (3-phase, runtime-mode
   aware), `mission-architect` (multi-feature), `vertical-slice-decomposer`
   (Slice Ledger anti-drift pattern — we reuse this ledger discipline for lanes).
 - **Hard constraints** — `.ai/agents.md`: agents NEVER run `git push` or
   `git add`; MCP `verify_mission_alignment` pre-flight; skill access only via
   `get_skill(s)` tools; `rtk`-prefixed commands (`CLAUDE.md`).
-- **Scheduling precedent** — an event-triggered GitHub Action that called the
-  app (since removed) proved the cloud-trigger pattern.
 
 ---
 
@@ -112,12 +102,11 @@ in the repo (reuse-first, per Pillar 1):
 
 | #    | Workstream                                                                   | Type                                         | Depends on                                                 |
 | ---- | ---------------------------------------------------------------------------- | -------------------------------------------- | ---------------------------------------------------------- |
-| WS-1 | Actor telemetry model (agent vs human)                                       | Prisma + TS                                  | —                                                          |
-| WS-2 | Reflexion Loop v2: Interview Gate, state/resume, budget caps                 | TS engine + CLI + MCP + web                  | WS-1 (event fields)                                        |
+| WS-1 | Actor telemetry model (agent vs human)                                       | TS                                           | —                                                          |
+| WS-2 | Reflexion Loop v2: Interview Gate, state/resume, budget caps                 | TS engine + CLI + MCP                        | WS-1 (event fields)                                        |
 | WS-3 | Defect library + evaluator calibration harness                               | Files + TS script + CI                       | — (parallel-safe)                                          |
 | WS-4 | `dev-team-orchestrator` skill: Crew Sizing + Lane Ledger + Friction Protocol | Markdown skill + registration                | WS-1 (teamRole), WS-2 (loop hand-off)                      |
 | WS-5 | `competitive-analysis` skill                                                 | Markdown skill + registration                | WS-4 (inbox conventions)                                   |
-| WS-6 | Agentic Health dashboard (the new metrics)                                   | Next.js UI + API                             | WS-1, WS-2 emitting events                                 |
 | WS-7 | Issue-driven cloud loop runner (hands-off mode)                              | GitHub Action + script                       | WS-2                                                       |
 | WS-8 | Skills readiness pass: machine-readable modes + generated registry           | Skill frontmatter + TS generator + validator | — (parallel-safe with WS-1..3; **must merge before WS-4**) |
 
@@ -131,27 +120,21 @@ and opens a PR; never merges, never touches main").
 
 ### WS-1 — Actor telemetry: separating agent metrics from human metrics
 
-**Problem.** Every `AnalyticsEvent` today is actor-blind: a human running `ask`
-from chat and the reflexion critic grading a plan look identical. Your
-requirement: _"a new metric that would indicate the agentic dev team is using
-the skills, reflexion loop etc. and not a human metric, so we can differentiate
-the 2."_
+**Problem.** Every usage event today is actor-blind: a human running `ask` and
+the reflexion critic grading a plan look identical. Your requirement: _"a new
+metric that would indicate the agentic dev team is using the skills, reflexion
+loop etc. and not a human metric, so we can differentiate the 2."_
 
-**Schema additions**
-([`packages/core/prisma/schema.prisma`](../../packages/core/prisma/schema.prisma),
-migration `add_agentic_actor_telemetry`):
+**Event fields** (carried by the usage events the MCP server sends):
 
-```prisma
-model AnalyticsEvent {
+```ts
+interface UsageEvent {
   // ...existing fields unchanged...
-  actorType  String?   // 'HUMAN' | 'AGENT'
-  autonomy   String?   // 'DIRECTED' (human initiated this turn) | 'AUTONOMOUS' (loop/agent initiated)
-  loopRunId  String?   // groups all phases of one reflexion/dev-team run
-  loopPhase  String?   // 'generate'|'critique'|'route'|'adjudicate'|'interview'|'resume'|'lane'
-  teamRole   String?   // 'pm'|'planner'|'developer'|'reviewer'|'qa'|'critic'|'adjudicator'|'interviewer'
-
-  @@index([actorType, createdAt])
-  @@index([loopRunId])
+  actorType?: string; // 'HUMAN' | 'AGENT'
+  autonomy?: string; // 'DIRECTED' (human initiated this turn) | 'AUTONOMOUS' (loop/agent initiated)
+  loopRunId?: string; // groups all phases of one reflexion/dev-team run
+  loopPhase?: string; // 'generate'|'critique'|'route'|'adjudicate'|'interview'|'resume'|'lane'
+  teamRole?: string; // 'pm'|'planner'|'developer'|'reviewer'|'qa'|'critic'|'adjudicator'|'interviewer'
 }
 ```
 
@@ -162,24 +145,9 @@ model AnalyticsEvent {
   `overrides` extended with
   `{ actorType?, autonomy?, loopRunId?, loopPhase?, teamRole? }` so
   orchestrating skills (WS-4) can label persona actions.
-- Chat/API routes that a human drives (`/api/chat`, skill chat):
-  `actorType:'HUMAN'`.
 - Reflexion surfaces (WS-2): one event per phase with `actorType:'AGENT'`,
   `autonomy:'AUTONOMOUS'`, `loopRunId`, `loopPhase`, and
-  `metadata: { score, passed, revision }` on critique phases — this is what
-  powers the Evaluator Rejection Rate.
-- `analytics-service.ts` Langfuse sync: maps
-  `trace.metadata.actorType|loopRunId|...` when present; falls back to
-  heuristic.
-- Backfill:
-  [`packages/core/scripts/backfill-actor-type.ts`](../../packages/core/scripts/backfill-actor-type.ts)
-  (dry-run by default): `metadata.source==='mcp'` → AGENT/DIRECTED;
-  `skillName==='reflexion-loop'` → AGENT/AUTONOMOUS; else HUMAN/DIRECTED.
-
-**Why columns, not just `metadata` JSON:** these five fields are the group-by
-keys of every WS-6 chart; indexed columns keep dashboard queries O(index)
-instead of JSON scans, and the existing `metadata` stays the home for per-event
-payloads.
+  `metadata: { score, passed, revision }` on critique phases.
 
 ### WS-2 — Reflexion Loop v2: the Interview Gate
 
@@ -225,8 +193,7 @@ export interface InterviewAnswers {
 - `ReflexionRunner` gains `interview(prompt, system): Promise<Interview>`
   (Claude, same key as critic) and
   `getUsage(): { totalTokens: number; totalCostUsd: number }` (accumulated
-  across calls) — both implemented in `providers-env.ts` and
-  `providers-user.ts`.
+  across calls) — both implemented in `providers-env.ts`.
 - `ReflexionConfig` gains `mode?: 'auto'|'interview'` (default `interview`),
   `budget?: { maxTotalTokens?, maxCostUsd? }`, `focusPillars?: PillarKey[]`
   (appended to both GENERATOR_SYSTEM and CRITIC_SYSTEM so writer and grader stay
@@ -259,18 +226,10 @@ CLI flags: `--auto` (skip interview), `--resume`, `--answers <file|->`,
 `--focus <pillar,...>`. Exit codes: 0 passed/approved · 2 revision-cap · 3
 budget-cap · 4 awaiting-interview (state written).
 
-**Website & MCP.** New Prisma model
-`ReflexionRun { id, userId, projectId?, brief, status, state Json, timestamps }`
-so the web UI is resumable across sessions; `POST /api/orchestrator/reflexion`
-returns `{ runId, status:'AWAITING_INTERVIEW', interview }` when paused;
-`POST /api/orchestrator/reflexion/resume` continues; `ReflexionClient.tsx`
-renders the interview as a form (options → radio, free text → textarea, decision
-selector). MCP `reflexion_loop` gains `mode`, and a sibling `reflexion_resume`
-tool taking `stateJson` + `answers` (file-based, repo-portable — no DB required
-outside the website).
+**MCP.** `reflexion_loop` gains `mode`, and a sibling `reflexion_resume` tool
+taking `stateJson` + `answers` (file-based, repo-portable).
 
-**Telemetry.** Each phase records a WS-1 event; budget stop and interview count
-are visible in WS-6.
+**Telemetry.** Each phase records a WS-1 event.
 
 ### WS-3 — Defect library: proving the reviewer can say "no"
 
@@ -372,7 +331,8 @@ remains absolute).
 
 **Telemetry.** Every persona action goes through the MCP skill tools so
 `withAnalytics` logs it with `teamRole`, `actorType:'AGENT'`, shared `loopRunId`
-per mission — this is what makes the dev team visible as a _team_ in WS-6.
+per mission — this is what makes the dev team visible as a _team_ in the usage
+events.
 
 ### WS-5 — `competitive-analysis` skill
 
@@ -391,28 +351,6 @@ contract (`.dev-team/competitive/YYYY-MM-DD-<slug>.md`):
 5. Reflexion hand-off: for each "adopt", a one-line brief ready for
    `rtk run reflexion-loop -- "<brief>"` — closing the self-improvement loop
    from the blog (analyze → issue → design change → harden → implement).
-
-### WS-6 — Agentic Health dashboard (the new metrics)
-
-New section/tab in `/me` built on WS-1 columns. Definitions (all filterable by
-project + date range, always shown **beside**, never blended into, the existing
-human usage stats):
-
-| Metric                             | Formula                                                                                          | Reading it                                                                                                                             |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Autonomous Work Ratio (AWR)        | `count(actorType='AGENT') / count(*)`                                                            | Your hands-off trend. Rising = the team is doing more of the work.                                                                     |
-| Autonomy depth                     | `count(autonomy='AUTONOMOUS') / count(actorType='AGENT')`                                        | How much agent work happens without a human turn.                                                                                      |
-| **Evaluator Rejection Rate (ERR)** | critique events with `metadata.passed=false` ÷ all `loopPhase='critique'` events                 | The anti-Nodding-Loop gauge. **0% over ≥20 critiques ⇒ "Nodding Loop" alert; ≥95% ⇒ "Blocked evaluator" alert.** Healthy band ~15–85%. |
-| Convergence efficiency             | mean revisions-to-pass; mean first→final score delta, grouped by `loopRunId`                     | Diminishing-returns health of the loop.                                                                                                |
-| Human Touchpoints per Run (HTR)    | interview events answered ÷ loop runs                                                            | Falling HTR with stable ERR = genuinely more hands-off, not just unchecked.                                                            |
-| Friction defect rate               | friction filings per 100 agent runs (v1: `metadata.frictionFiled` proxy; v2: GitHub label query) | The team telling on itself.                                                                                                            |
-| Cost per passed plan               | `sum(totalCost by loopRunId, finalPassed) / passed runs`                                         | Token-blowout guard (paper §VIII).                                                                                                     |
-
-UI: four stat cards + AWR trend chart + ERR band gauge + a runs table
-(`loopRunId`, brief, revisions, score path, cost, status). Server Components
-with `use cache`, Zod-validated route inputs, project scoping via the existing
-`getProjectAccessFilter`. The existing `InsightsTable` gains a Human/Agent
-toggle on `actorType`.
 
 ### WS-7 — Issue-driven cloud runner (run while you're away)
 
@@ -461,20 +399,19 @@ The fix makes the agnosticism contract machine-readable and deterministic (Fig.
 a
 [`packages/core/scripts/generate-skill-registry.ts`](../../packages/core/scripts/generate-skill-registry.ts)
 that _generates_ the Cursor manifest and README table from frontmatter, with
-`validate-skills.sh --check` failing CI on any drift. After this, a human in the
-read-only web UI, an MCP agent in Antigravity/Cursor/VS Code, and the WS-4
-crew-sizer all see the same catalog and know each skill's write capabilities
-before spending a token. Parallel-safe with WS-1..3; **must merge before WS-4**
-(the orchestrator selects personas by these fields, not by model judgment).
+`validate-skills.sh --check` failing CI on any drift. After this, an MCP agent
+in Antigravity/Cursor/VS Code and the WS-4 crew-sizer both see the same catalog
+and know each skill's write capabilities before spending a token. Parallel-safe
+with WS-1..3; **must merge before WS-4** (the orchestrator selects personas by
+these fields, not by model judgment).
 
 ---
 
 **Surface contract (applies to every workstream):** each capability is
-consumable on all four surfaces — read-only web UI (advises, never implies
-writes), CLI, MCP for any IDE agent (Antigravity, Cursor, Continue/VS Code — the
-engine never knows which), and CI (WS-7). Only IDE/MCP agents and CI runners
-execute; only _you_ merge. Skills declare their mode set (WS-8) so every surface
-can enforce this before invocation.
+consumable on all three surfaces — CLI, MCP for any IDE agent (Antigravity,
+Cursor, Continue/VS Code — the engine never knows which), and CI (WS-7). Only
+IDE/MCP agents and CI runners execute; only _you_ merge. Skills declare their
+mode set (WS-8) so every surface can enforce this before invocation.
 
 ---
 
@@ -482,12 +419,11 @@ can enforce this before invocation.
 
 | WS  | P1 Diagnosis-First                                            | P2 Atomic Batches                                                                        | P3 Production Ethos                                                                        | P4 Modern Web                                                        |
 | --- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
-| 1   | Backfill inspects real historical metadata before rewriting   | One migration, one wrapper change, one backfill — three atomic P~commits                 | Jest on wrapper + backfill; dry-run default                                                | n/a (server-side) — noted per rubric                                 |
-| 2   | Interview questions must cite the critique, never be generic  | Section-targeted refine avoids full re-loops                                             | Budget caps, stopReason, evidence-bearing telemetry                                        | Web UI: Server Components, Zod, accessible form controls             |
+| 1   | —                                                             | One wrapper change, one atomic commit                                                    | Jest on wrapper                                                                            | n/a (server-side) — noted per rubric                                 |
+| 2   | Interview questions must cite the critique, never be generic  | Section-targeted refine avoids full re-loops                                             | Budget caps, stopReason, evidence-bearing telemetry                                        | Zod-validated contracts                                              |
 | 3   | Cases derived from this repo's real rubric, not generic lint  | One case = one violation class                                                           | Golden PASS case prevents over-rejection theater                                           | DL-004 encodes P4 itself                                             |
 | 4   | Crew Sizing runs only after Phase-0 stack discovery           | Lanes inherit <100 LOC task gates from chained skills                                    | Reviewer must ACT (run gates, paste evidence)                                              | Chains `design-system-review`/`accessibility-auditor` when UI-facing |
 | 5   | Gap matrix compares against _our actual artifacts by path_    | Adoption queue emits one issue per practice                                              | Pillar-conflict auto-decline with recorded reason                                          | P4 column in the matrix                                              |
-| 6   | Metrics computed from real columns, not inferred              | Cards/charts shippable independently                                                     | ERR alerts encode "verification is non-negotiable" as a metric                             | Shadcn/Recharts, `use cache`, a11y on charts                         |
 | 7   | Runner reads repo stack files exactly like the CLI            | Start and resume are separate atomic jobs                                                | Hard cost caps before first unattended run (paper §XI-B)                                   | n/a — comment/artifact I/O only                                      |
 | 8   | Modes derived from each skill's own body text, never invented | One rule = one commit group across files; generator + regenerated registry land together | Validator proves drift-detection by breaking then fixing; idempotence proven by double-run | README table gains an accessible Modes column; no color-only signals |
 
@@ -495,7 +431,7 @@ can enforce this before invocation.
 
 - No micro-managed junior-dev pattern: personas receive goals + gates, not
   line-by-line instructions; you appear only at gates.
-- No Nodding Loop: WS-3 proves rejection works; WS-6 alarms if it stops working.
+- No Nodding Loop: WS-3 proves rejection works.
 - No Amnesiac Loop: every run writes disk state before it may pause.
 - No Tangled Loop: one worktree per lane, single writer.
 - No agent ever runs `git push` / `git add` / merges (Jules: own branch + PR
@@ -518,11 +454,7 @@ can enforce this before invocation.
 3. Repo artifacts audited: `README.md` (Four Pillars),
    `packages/core/src/lib/ai/reflexion/*`,
    [`packages/core/scripts/reflexion-loop.ts`](../../packages/core/scripts/reflexion-loop.ts),
-   `packages/core/src/mcp-server/{index,telemetry}.ts`,
-   [`packages/core/prisma/schema.prisma`](../../packages/core/prisma/schema.prisma),
-   [`apps/dashboard/src/legacy/lib/analytics-service.ts`](../../apps/dashboard/src/legacy/lib/analytics-service.ts),
-   [`apps/dashboard/src/lib/workflow-roles.ts`](../../apps/dashboard/src/lib/workflow-roles.ts),
-   `.ai/agents.md`,
+   `packages/core/src/mcp-server/{index,telemetry}.ts`, `.ai/agents.md`,
    `.ai/skills/{feature-orchestrator,vertical-slice-decomposer,mission-control,agent-optimizer,reflexion-loop}.md`,
    `scripts/{validate-skills.sh,autoeval-check.mjs}`.
 4. Pillar upstreams as cited in README: garrytan/gstack · MinimumCD

@@ -797,7 +797,7 @@ if [[ -n "${GEMINI_API_KEY:-}" && -n "${ANTHROPIC_API_KEY:-}" ]]; then
     echo "   ✅ GEMINI_API_KEY + ANTHROPIC_API_KEY found — '/reflexion-loop' is ready."
 else
     echo "   ℹ️  Reflexion Loop needs GEMINI_API_KEY and ANTHROPIC_API_KEY in your .env."
-    echo "      Add them (see .env.example) to enable 'rtk run reflexion-loop' and the website page."
+    echo "      Add them (see .env.example) to enable 'rtk run reflexion-loop'."
 fi
 
 # 4. IDE surfaces: Cursor, Continue, Claude Code, Cline, Gemini, Claude Desktop.

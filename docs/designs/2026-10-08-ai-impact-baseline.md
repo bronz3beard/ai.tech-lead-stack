@@ -15,25 +15,22 @@ question; (b) on a repo without one the collector exits `20` and the skill asks
 exactly one question; (c) both windows are the same length and a user-supplied
 range is excluded from both; (d) every delta in the output carries before,
 after, relative change and a direction reading, and a window under the minimum
-sample is labelled anecdotal; (e) the skill is listed for every dashboard role
-and installed to every IDE adapter through the generated surface index. **3.
-Scope/Timeline:** Small (one day). **4. Architectural Layers:** Script
+sample is labelled anecdotal; (e) the skill is installed to every IDE adapter
+through the generated surface index. **3. Scope/Timeline:** Small (one day).
+**4. Architectural Layers:** Script
 ([`scripts/ai-impact-baseline.mjs`](../../scripts/ai-impact-baseline.mjs), pure
 functions plus a thin CLI), Skill (`.ai/skills/ai-impact-baseline.md` +
-`.agents/workflows/ai-impact-baseline.md`), Surfaces (dashboard role map and
-skills catalogue; generated registry files).
+`.agents/workflows/ai-impact-baseline.md`), Surfaces (generated registry files).
 
 ## 🛠 Strategic Design Process
 
 ### Phase 1: Contextual Exploration
 
-- The dashboard already defines "AI-assisted" for merged PRs in
-  [`apps/dashboard/src/legacy/lib/ai-impact.ts`](../../apps/dashboard/src/legacy/lib/ai-impact.ts)
-  (co-author trailer, "Generated with" body marker, AI agent author) and
-  compares cohorts on medians and p75 with a minimum sample of 5. The skill
-  reuses those definitions so both surfaces agree; the three regexes are
-  duplicated in the script with a comment naming the source, because the script
-  must run with zero dependencies inside any linked project.
+- A commit or pull request counts as "AI-assisted" when it carries at least one
+  of three signals: a `Co-authored-by` trailer naming an AI tool, a "Generated
+  with" body marker, or an AI agent as author. Windows are compared on medians
+  and p75 with a minimum sample of 5. The three regexes live in the script,
+  because it must run with zero dependencies inside any linked project.
 - `show-it` owns the visual contract (mermaid, markdown, script-free static
   HTML, no installs). The new skill `requires` it rather than restating it.
 - `visual-verifier.mjs` sets the script convention: JSON manifest on stdout,
@@ -50,17 +47,13 @@ skills catalogue; generated registry files).
 - **Option B (The Fast Way):** a prompt-only skill that runs `gh` and `git` by
   hand. Rejected: pagination and cohort maths done ad hoc per run are
   non-reproducible and token-expensive.
-- **Option C (The Scalable Way):** a dashboard panel backed by the existing
-  `GitHubClient`, with a charting library. Rejected for now: it would not work
-  for non-GitHub hosts or in IDEs, and the dashboard's AI-impact panel already
-  covers the "AI vs human within a window" view.
 
 ### Phase 3: Architectural Presentation
 
 1. **The Data Model:** `report.json` with `cutoff` (start, end, source,
    detected), `windows` (days, before, after), `git.before/after`,
    `github.before/after`, `deltas.*` (before, after, absolute, relative,
-   direction, favourable) and `series.weekly`. No database changes.
+   direction, favourable) and `series.weekly`.
 2. **The Logic:** pure functions `parseGitLog`, `detectFirstAiCommit`,
    `splitWindows`, `commitStats`, `prStats`, `issueStats`, `ciStats`,
    `releaseStats`, `buildDeltas`, `renderMarkdown`; `gh api` reads behind a
@@ -72,8 +65,7 @@ skills catalogue; generated registry files).
 4. **The Proof:**
    [`scripts/__tests__/ai-impact-baseline.test.mjs`](../../scripts/__tests__/ai-impact-baseline.test.mjs)
    covers parsing, signal detection, window maths (equal length, excluded range,
-   refusal on missing history), every stats function, deltas and rendering;
-   `workflow-roles.test.ts` proves every role can launch it.
+   refusal on missing history), every stats function, deltas and rendering.
 
 ## 🔍 Critical Patterns
 
@@ -85,11 +77,10 @@ skills catalogue; generated registry files).
 
 ## 📦 Implementation Tasks
 
-| #   | Task                                           | Files                                                                                                                                                                                                                                                                                                                                        |
-| --- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Collector script with pure functions and tests | [`scripts/ai-impact-baseline.mjs`](../../scripts/ai-impact-baseline.mjs), [`scripts/__tests__/ai-impact-baseline.test.mjs`](../../scripts/__tests__/ai-impact-baseline.test.mjs)                                                                                                                                                             |
-| 2   | Skill and workflow launcher                    | `.ai/skills/ai-impact-baseline.md`, `.agents/workflows/ai-impact-baseline.md`                                                                                                                                                                                                                                                                |
-| 3   | Tool registration                              | `package.json` (`rtk.tools`)                                                                                                                                                                                                                                                                                                                 |
-| 4   | Dashboard: all roles, catalogue entry, tests   | [`apps/dashboard/src/lib/workflow-roles.ts`](../../apps/dashboard/src/lib/workflow-roles.ts), [`apps/dashboard/src/app/(lab)/skills/roles/data.ts`](../../apps/dashboard/src/app/%28lab%29/skills/roles/data.ts), [`apps/dashboard/src/lib/__tests__/workflow-roles.test.ts`](../../apps/dashboard/src/lib/__tests__/workflow-roles.test.ts) |
-| 5   | Docs and generated registry                    | [`docs/workflows.md`](../workflows.md), `README.md`, `npm run generate:registry` outputs                                                                                                                                                                                                                                                     |
-| 6   | Posture snapshots                              | `packages/core/src/__tests__/__snapshots__/*.snap`                                                                                                                                                                                                                                                                                           |
+| #   | Task                                           | Files                                                                                                                                                                            |
+| --- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Collector script with pure functions and tests | [`scripts/ai-impact-baseline.mjs`](../../scripts/ai-impact-baseline.mjs), [`scripts/__tests__/ai-impact-baseline.test.mjs`](../../scripts/__tests__/ai-impact-baseline.test.mjs) |
+| 2   | Skill and workflow launcher                    | `.ai/skills/ai-impact-baseline.md`, `.agents/workflows/ai-impact-baseline.md`                                                                                                    |
+| 3   | Tool registration                              | `package.json` (`rtk.tools`)                                                                                                                                                     |
+| 4   | Docs and generated registry                    | [`docs/workflows.md`](../workflows.md), `README.md`, `npm run generate:registry` outputs                                                                                         |
+| 5   | Posture snapshots                              | `packages/core/src/__tests__/__snapshots__/*.snap`                                                                                                                               |

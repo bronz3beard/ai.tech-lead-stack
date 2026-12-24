@@ -25,9 +25,6 @@ Tech Leads. These workflows are **Agent-Agnostic**, allowing any LLM agent
 (Gemini, Claude, GPT) to assist with implementation planning, code review, and
 automated testing.
 
-Live Web App:
-[https://ai-tech-lead-stack.vercel.app](https://ai-tech-lead-stack.vercel.app)
-
 > **Setting this up with an AI assistant?** There's a prompt written for that:
 > [Set this up with an AI assistant](#set-this-up-with-an-ai-assistant). It
 > checks your computer, asks what you want help with, sets everything up, and
@@ -53,293 +50,49 @@ Live Web App:
 
 ### How it fits together
 
-There are two ways in: the web dashboard and your IDE's coding agent. Both use
-the same shared core ([`packages/core`](packages/core)). Both can also change
-code:
+Your coding agent calls the MCP server, which runs on your machine and is built
+from the core package ([`packages/core`](packages/core)). Your agent edits your
+files, and the MCP server's `apply_patch` tool can write them too (close-up 2).
 
-- The **web app** mostly reads your linked GitHub repo, but a few routes commit
-  to its `feat/*` and `discovery/*` branches or trigger its GitHub Actions
-  (close-up 4).
-- In the **IDE**, your coding agent edits files, and the MCP server's
-  `apply_patch` tool can write them too (close-up 7).
-
-The overview comes first. It is followed by the **web app flow**, then the **IDE
-flow**, the telemetry both flows share, and finally how work moves between
-agents (close-up 10). Colours are the same in every diagram: purple for people,
-blue for the dashboard, green for the shared core and MCP server, and pink for
-storage and outside services. Dashed lines are optional or conditional calls.
-Thick arrows are writes to code or to a Git repo.
+The overview comes first. It is followed by a close-up of each part: skills,
+code tools, the reflexion loop, usage events, and how work moves between agents
+(close-up 5). Colours are the same in every diagram: purple for people, green
+for the core package and MCP server, and pink for storage and outside services.
+Dashed lines are optional or conditional calls. Thick arrows are writes to code
+or to a Git repo.
 
 ```mermaid
 flowchart LR
-  dev(("Developer<br/>in browser"))
   agent(("IDE coding agent"))
-  dash["Dashboard app<br/>apps/dashboard"]
 
-  subgraph core["Shared core · packages/core"]
+  subgraph core["Core · packages/core"]
     mcp["MCP server"]
-    libs["Reflexion engine · skills<br/>model resolver · telemetry"]
+    libs["Reflexion engine · skills<br/>model resolver"]
   end
 
-  repo["Your project repo<br/>on GitHub"]
   code[("Files on your machine<br/>(MCP working directory)")]
-  ext[("Postgres · AI providers<br/>E2B · ClickUp · Figma · Discord · Ollama")]
+  ext[("AI providers · Ollama")]
+  metrics[("Your metrics server<br/>(optional)")]
   handover[("Your handover repo<br/>(private, optional)")]
 
-  dev -->|"uses"| dash
   agent -->|"calls MCP tools"| mcp
   agent ==>|"edits"| code
-  agent ==>|"continuity records<br/>(close-up 10)"| handover
+  agent ==>|"continuity records<br/>(close-up 5)"| handover
   mcp ==>|"reads · apply_patch writes"| code
-  dash -->|"uses"| libs
   mcp -->|"uses"| libs
-  dash ==>|"reads · commits to feat/* and discovery/*<br/>branches · triggers Actions"| repo
-  dash -->|"app data · models · sandboxes · webhooks"| ext
-  libs -->|"app data · models · web app telemetry"| ext
+  libs -->|"model calls"| ext
   mcp -->|"code_search embeddings"| ext
-  mcp -.->|"usage events: POST /api/events<br/>(agent token, close-up 9)"| dash
+  mcp -.->|"usage events: POST /api/events<br/>(agent token, close-up 4)"| metrics
 
   classDef actor fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
-  classDef app fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
   classDef coreNode fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d
   classDef extNode fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
-  class dev,agent actor
-  class dash app
+  class agent actor
   class mcp,libs coreNode
-  class repo,code,ext,handover extNode
+  class code,ext,metrics,handover extNode
 ```
 
-#### Web app flow
-
-Everything the dashboard ([`apps/dashboard`](apps/dashboard)) does. You sign in
-with GitHub, and routes that touch GitHub use your GitHub token on the project's
-linked repo. The site asks GitHub for access to your repositories only when the
-lab is on (`LAB=on`). Model calls use only the API keys you saved in Lab
-settings and the model you picked. No server setting replaces your key or model
-or redirects the call.
-
-##### 1. Chat and feature discovery
-
-Chat streams replies from your chosen model and saves the conversation. When the
-project has a linked repo, it reads code from that repo on GitHub. Otherwise its
-tools read skills and files from the dashboard server's own toolbox checkout.
-Slash-command workflows always come from the toolbox. The ClickUp and Figma
-tools only read, and only work when the project has those keys saved. Feature
-discovery streams a planning conversation; its one tool, `write_to_sandbox`,
-runs in your browser (close-up 3). Both routes also read your user and project
-records. The Aristotle page is a second chat that runs one skill with no tools
-(or web search only, when an administrator turns it on): it reads that skill
-from the toolbox and saves each session, with what a rule check found in every
-reply and whether the model ran locally or in the cloud
-([guide](docs/web-app.md)).
-
-```mermaid
-flowchart LR
-  discovery["Feature discovery<br/>api/orchestrator/discovery"]
-  chat["Chat<br/>api/chat"]
-  aristotle["Aristotle page<br/>api/skills/aristotle/chat"]
-
-  db[("Postgres")]
-  ai["AI model providers"]
-  tools["ClickUp · Figma<br/>read-only"]
-  github["Your project repo<br/>on GitHub"]
-  toolbox[("Toolbox skills<br/>and workflows")]
-  core["Telemetry<br/>(see close-up 9)"]
-
-  discovery -->|"streams replies"| ai
-  chat -->|"saves chats and messages"| db
-  chat -->|"streams replies"| ai
-  chat -.->|"reads tasks and designs"| tools
-  chat -.->|"reads code (repo linked)"| github
-  chat -->|"slash workflows · skills<br/>when no repo is linked"| toolbox
-  chat -->|"records events"| core
-  aristotle -->|"saves sessions, turns<br/>and rule checks"| db
-  aristotle -->|"streams replies"| ai
-  aristotle -->|"reads its one skill"| toolbox
-  aristotle -->|"records events"| core
-
-  click chat "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/apps/dashboard/src/app/api/chat/route.ts"
-  click aristotle "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/apps/dashboard/src/app/api/skills/aristotle/chat/route.ts"
-  click discovery "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/apps/dashboard/src/app/api/orchestrator/discovery/route.ts"
-
-  classDef actor fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
-  classDef app fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
-  classDef coreNode fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d
-  classDef extNode fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
-  class chat,discovery,aristotle app
-  class core coreNode
-  class tools,github,toolbox,ai,db extNode
-```
-
-##### 2. Reflexion from the web app
-
-The Reflexion route reads `package.json` and `tsconfig.json` from your linked
-repo for context, then runs the reflexion engine. The engine drafts a plan,
-critiques it and revises it, saving progress to one `ReflexionRun` row after
-each step, with your user and the project you picked. Every step is also
-recorded as telemetry for that project. You get back a plan and an IDE prompt to
-apply yourself. The resume route reads the project back from the run, so the
-project's model settings still apply and the resumed steps count in the same
-project; it does not read GitHub.
-
-```mermaid
-flowchart LR
-  dev(("Developer<br/>in browser"))
-  reflexapi["Reflexion route<br/>api/orchestrator/reflexion"]
-  github["Your project repo<br/>on GitHub"]
-  engine["Reflexion engine<br/>engine.ts"]
-  runner["Model runner<br/>providers-user"]
-  ai["AI model providers"]
-  dbstore["DbStateStore"]
-  db[("Postgres<br/>ReflexionRun")]
-  telemetry["Telemetry<br/>(see close-up 9)"]
-
-  dev -->|"starts a run"| reflexapi
-  reflexapi -.->|"reads package.json<br/>and tsconfig.json"| github
-  reflexapi -->|"runs loop"| engine
-  engine -->|"drafts and critiques"| runner
-  runner -->|"your saved keys and<br/>models only"| ai
-  engine -->|"saves progress"| dbstore
-  dbstore -->|"one row per run:<br/>user · project · state"| db
-  reflexapi -->|"records each step<br/>with the project"| telemetry
-  reflexapi -->|"plan + IDE prompt"| dev
-
-  click reflexapi "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/apps/dashboard/src/app/api/orchestrator/reflexion/route.ts"
-  click engine "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/packages/core/src/lib/ai/reflexion/engine.ts"
-  click runner "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/packages/core/src/lib/ai/reflexion/providers-user.ts"
-  click dbstore "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/packages/core/src/lib/ai/reflexion/db-state-store.ts"
-
-  classDef actor fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
-  classDef app fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
-  classDef coreNode fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d
-  classDef extNode fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
-  class dev actor
-  class reflexapi app
-  class engine,runner,dbstore,telemetry coreNode
-  class github,ai,db extNode
-```
-
-##### 3. Sandbox preview
-
-Feature discovery can preview changes in an E2B sandbox, using the E2B key you
-saved in Lab settings. Your browser first fetches a zip of the linked repo's
-default branch, together with the project's decrypted env vars. It then asks the
-server to boot a sandbox, which uploads the project, installs dependencies and
-starts a dev server. File writes from the discovery AI go into that sandbox
-only. Nothing is copied back to GitHub automatically.
-
-```mermaid
-flowchart LR
-  dev(("Developer<br/>in browser"))
-  bundle["Project bundle<br/>api/orchestrator/discovery/project-bundle"]
-  repo["Your project repo<br/>on GitHub"]
-  boot["Sandbox boot<br/>api/orchestrator/sandbox/boot"]
-  fileaction["Sandbox file action<br/>discovery/actions/e2b.ts"]
-  e2b["E2B sandbox<br/>(your E2B key)"]
-
-  dev -->|"1 · fetch project"| bundle
-  bundle -->|"downloads a zip of<br/>the default branch"| repo
-  dev -->|"2 · boot sandbox"| boot
-  boot -->|"uploads, installs,<br/>starts dev server"| e2b
-  dev -->|"3 · AI file writes"| fileaction
-  fileaction -->|"writes files"| e2b
-
-  click bundle "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/apps/dashboard/src/app/api/orchestrator/discovery/project-bundle/route.ts"
-  click boot "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/apps/dashboard/src/app/api/orchestrator/sandbox/boot/route.ts"
-  click fileaction "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/apps/dashboard/src/app/%28lab%29/feature-development/discovery/actions/e2b.ts"
-
-  classDef actor fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
-  classDef app fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
-  classDef extNode fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
-  class dev actor
-  class bundle,boot,fileaction app
-  class repo,e2b extNode
-```
-
-##### 4. Writes to your GitHub repo
-
-These routes change your linked repo on GitHub, using your GitHub token.
-Feedback commits a screenshot to `.github/assets/feedback/` on a branch,
-comments on that branch's pull request and posts to Discord. Sync commits
-whatever files it is sent; nothing in the dashboard calls it yet. Both refuse
-any branch that isn't `feat/*` or `discovery/*`, and always block `main`,
-`master`, `prod`, `production` and `staging`. Generate and Audit trigger the
-`ai-prompt-agent.yml` and `audit.yml` GitHub Actions on your repo's `main`
-branch. Those workflow files live in your repo, so what they change is defined
-there, not here.
-
-```mermaid
-flowchart LR
-  feedback["Feedback<br/>api/feature-development/feedback"]
-  sync["Sync<br/>api/feature-development/sync"]
-  actions["Generate · Audit<br/>api/orchestrator/generate · audit"]
-  repo["Your project repo<br/>on GitHub"]
-  discord["Discord"]
-
-  feedback ==>|"commits snapshot PNG<br/>· comments on PR"| repo
-  feedback -->|"notifies"| discord
-  sync ==>|"commits files to<br/>feat/* or discovery/*"| repo
-  actions ==>|"triggers ai-prompt-agent.yml<br/>or audit.yml"| repo
-
-  click feedback "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/apps/dashboard/src/app/api/feature-development/feedback/route.ts"
-  click sync "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/apps/dashboard/src/app/api/feature-development/sync/route.ts"
-  click actions "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/apps/dashboard/src/app/api/orchestrator/generate/route.ts"
-
-  classDef app fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
-  classDef extNode fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
-  class feedback,sync,actions app
-  class repo,discord extNode
-```
-
-##### 5. Settings, design review and the skill editor
-
-Projects and Settings store app data in Postgres: projects, who can access them,
-and agent tokens (only a hash of each; see
-[Agent tokens](docs/web-app.md#agent-tokens)). Lab settings, a page of the lab,
-stores your API keys (encrypted), each project's integrations and the models for
-the web app's own model calls (IDE runs use your local `.env`). Design review
-keeps review sessions in Postgres, reads Figma files through a proxy with the
-project's Figma key, and posts to the project's Discord webhook when a review is
-ready for the designer. The skill editor drafts new skills with your model. When
-you submit one, it opens a draft pull request on this toolbox's own repo, not on
-your project. No skill or workflow calls these: they give their results in the
-chat or a markdown file. The only agent call is the MCP server sending usage
-events with an agent token (close-up 9).
-
-```mermaid
-flowchart LR
-  agent["MCP server<br/>Bearer agent token"]
-  settings["Projects · Settings<br/>api/projects · api/settings/profile<br/>settings/api-token-actions.ts"]
-  labsettings["Lab settings (LAB=on)<br/>api/settings/api-keys<br/>api/settings/model-routing<br/>api/projects/[id]/settings<br/>api/projects/[id]/model-routing"]
-  design["Design review<br/>api/design-review"]
-  events["Usage events<br/>api/events"]
-  skilled["Skill editor<br/>api/skills/chat · skills/actions.ts"]
-  db[("Postgres")]
-  figma["Figma"]
-  discord["Discord"]
-  ai["AI model providers"]
-  tbrepo["Toolbox repo<br/>on GitHub"]
-
-  agent -.->|"usage events"| events
-  events -->|"AnalyticsEvent rows,<br/>stamped by the server"| db
-  settings -->|"projects, access,<br/>agent token hashes"| db
-  labsettings -->|"encrypted API keys,<br/>model routing,<br/>project integrations"| db
-  design -->|"review sessions"| db
-  design -.->|"figma-proxy reads files"| figma
-  design -->|"ready for designer"| discord
-  skilled -->|"drafts skills"| ai
-  skilled ==>|"opens a draft PR<br/>with the new skill"| tbrepo
-
-  click design "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/apps/dashboard/src/app/api/design-review/route.ts"
-  click skilled "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/apps/dashboard/src/app/api/skills/actions.ts"
-
-  classDef app fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
-  classDef extNode fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
-  class settings,labsettings,design,events,skilled app
-  class agent,db,figma,discord,ai,tbrepo extNode
-```
-
-#### IDE flow
+#### The MCP server
 
 Everything your coding agent does through the MCP server, which runs on your
 machine. Every project path the server uses is relative to **the directory it
@@ -347,7 +100,7 @@ was started in**. `init` registers it as `npx -y tech-lead-stack@<major>`, or,
 run from a clone, as `node <clone>/packages/core/dist/mcp-server.mjs`. Your
 editor, or a gateway, decides which directory that command starts in.
 
-##### 6. Skills, knowledge items and pipelines
+##### 1. Skills, knowledge items and pipelines
 
 An agent gets a skill only from the server: `list_skills` lists the skills of
 your [packs](docs/packs.md), and `get_skills` loads one by name. The npm package
@@ -397,7 +150,7 @@ flowchart LR
   toolbox[("Toolbox files<br/>skills.pack (npm) or .ai/*skills (clone)<br/>policies · launcher stubs")]
   project[("Project .ai overrides<br/>skills.graph.json · policies")]
   kis[("Knowledge items<br/>KI_HOME (~/.knowledge-items)")]
-  telemetry["Telemetry<br/>(see close-up 9)"]
+  telemetry["Usage events<br/>(see close-up 4)"]
   guard["Read guard<br/>editor hook from init"]
   usagelog[("Local usage log<br/>~/.tech-lead-stack/usage.jsonl<br/>(TLS_USAGE_LOG=1)")]
 
@@ -423,7 +176,7 @@ flowchart LR
   class hooks,toolbox,project,kis,usagelog extNode
 ```
 
-##### 7. Code tools
+##### 2. Code tools
 
 All of these tools start from one folder, chosen in this order: the MCP client's
 first root, npm's `INIT_CWD` (the folder the editor started the server from),
@@ -545,21 +298,20 @@ flowchart LR
   class index,ollama,hooks,files extNode
 ```
 
-##### 8. Reflexion from the IDE
+##### 3. Reflexion from the IDE
 
 `reflexion_loop` starts a run in the background and returns a run id straight
 away. Its `tier` is `byo` (your API keys, the default) or `local` (a model on
 your own computer). The subscription tiers run in your editor instead: the tool
-refuses them and names the command to use. It never reads the database: the API
-keys and models come from your local settings (`~/.tech-lead-stack/.env` or the
-editor's MCP config), with `MODEL_PLANNER` and the other `MODEL_*` variables
-choosing the models. The keys and models you save in the web app are for the web
-app only. Progress is saved to `.reflexion-out/state.json`, or to your OS temp
-directory when the server runs inside another project. The state file keeps the
-`projectName` the run started with. Poll `reflexion_status` for the result, and
-use `reflexion_resume` to continue a paused run with the same local settings and
-project. Each step is sent to the dashboard as telemetry, and your coding agent
-applies the final plan.
+refuses them and names the command to use. The API keys and models come from
+your local settings (`~/.tech-lead-stack/.env` or the editor's MCP config), with
+`MODEL_PLANNER` and the other `MODEL_*` variables choosing the models. Progress
+is saved to `.reflexion-out/state.json`, or to your OS temp directory when the
+server runs inside another project. The state file keeps the `projectName` the
+run started with. Poll `reflexion_status` for the result, and use
+`reflexion_resume` to continue a paused run with the same local settings and
+project. Each step is also sent as a usage event (close-up 4), and your coding
+agent applies the final plan.
 
 ```mermaid
 flowchart LR
@@ -571,7 +323,7 @@ flowchart LR
   ai["AI model providers"]
   filestore["FileStateStore"]
   files[(".reflexion-out/state.json<br/>or OS temp dir")]
-  telemetry["Telemetry<br/>(see close-up 9)"]
+  telemetry["Usage events<br/>(see close-up 4)"]
 
   agent -->|"reflexion_loop · status · resume"| mcp
   mcp -->|"runs loop in background"| engine
@@ -596,68 +348,43 @@ flowchart LR
   class env,ai,files extNode
 ```
 
-#### Shared by both flows
+##### 4. Where usage events go
 
-##### 9. Where telemetry goes
+Usage events are optional. The MCP server sends them to a metrics server you
+name, and sends nothing unless `TECH_LEAD_STACK_URL` (its address) and
+`TECH_LEAD_API_KEY` (an agent token from it) are both set. Its event client
+posts each event to `POST /api/events` on that server. The MCP server has no
+database access: the metrics server checks the token, decides who sent the event
+and stores it.
 
-Every event ends up in the `AnalyticsEvent` table, the single source of truth,
-by one of two paths. Web chat, the Aristotle page, the skill editor and web
-reflexion run on the dashboard server, so they record through the telemetry
-service directly. The MCP server runs on your machine and has no database
-password for events: its event client sends each event to the dashboard's
-`POST /api/events` with an agent token. It sends nothing unless
-`TECH_LEAD_STACK_URL` and `TECH_LEAD_API_KEY` are both set. The dashboard stamps
-who sent it (actor `AGENT`, origin `mcp`, the token's user, the token) and
-whether a user or an agent started the work (`invokedBy`, from the MCP method;
-see [Who started the work](docs/web-app.md#who-started-the-work)). Each event
-has a `kind`; only `llm_generation` events carry a cost, and spend counts only
-the ones the dashboard made (origin `web`): an agent's reported calls are shown
-apart, never added to spend. The Metrics dashboard reads those events and
-reflexion runs with grouped queries, so every card counts every event in view,
-with no row limit. It counts only rows the server stamped (origin `web` or
-`mcp`); rows an older client wrote straight to the database are only counted in
-a note. Web rows are stamped as started by the user. A card whose query fails
-shows the error, never zero. It counts only events in a project, lists events
-with no project in their own view, and filters by actor, origin, who started the
-work, domain and skill (see
-[Reading the usage dashboard](docs/web-app.md#reading-the-usage-dashboard)). See
-[docs/methodology.md](docs/methodology.md#analytics) for what each kind means.
+An event says which skill or tool ran, for which project and git branch, how
+long it took and whether it worked, and which MCP method asked for it, so a
+skill you picked from the slash menu can be told apart from one the agent
+loaded. Reflexion steps carry no branch and no time taken. Everything an event
+holds, and the answers the server may give:
+[Usage metrics](docs/usage-metrics.md#level-2-a-metrics-server). What each
+`kind` of event means: [Analytics](docs/methodology.md#analytics).
 
 ```mermaid
 flowchart LR
-  webchat["Web chat · Aristotle page · skill editor<br/>api/chat · api/skills/aristotle/chat<br/>api/skills/chat"]
-  webreflex["Web reflexion<br/>and resume routes"]
   mcpcalls["MCP prompts · get_skills · plan_pipeline<br/>record_inquiry_outcome<br/>reflexion_loop · reflexion_resume"]
   client["Event client<br/>event-client.ts"]
-  ingest["Events API<br/>api/events"]
-  telemetry["Telemetry service<br/>telemetry-service.ts"]
-  db[("Postgres")]
-  metrics["Metrics dashboard<br/>/me"]
+  metrics[("Your metrics server<br/>POST /api/events")]
 
-  webchat -->|"records events"| telemetry
-  webreflex -->|"records events"| telemetry
-  telemetry -->|"stamps origin web, invokedBy user<br/>writes AnalyticsEvent"| db
-  mcpcalls -->|"records events<br/>branch: the editor's one folder<br/>(MCP roots), for now else<br/>the start folder if a repo"| client
-  client -.->|"POST with the agent token<br/>only with URL + token"| ingest
-  ingest -->|"stamps actor, user, project,<br/>invokedBy · writes AnalyticsEvent"| db
-  metrics -->|"counts every stamped AnalyticsEvent in view, in the database<br/>(and reads ReflexionRun by project and dates); unstamped rows only as a count<br/>in a project, or the outside view<br/>spend: web LLM calls only<br/>filters: actor · origin · started by · domain · skill"| db
+  mcpcalls -->|"records events<br/>branch (not on reflexion steps):<br/>the editor's one folder<br/>(MCP roots), for now else<br/>the start folder if a repo"| client
+  client -.->|"POST with the agent token<br/>only with URL + token"| metrics
 
-  click telemetry "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/packages/core/src/lib/telemetry-service.ts"
   click client "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/packages/core/src/mcp-server/event-client.ts"
-  click ingest "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/apps/dashboard/src/legacy/events-route.ts"
-  click metrics "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/apps/dashboard/src/legacy/dashboard-page.tsx"
 
-  classDef app fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
   classDef coreNode fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d
   classDef extNode fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
-  class webchat,webreflex,ingest,metrics app
-  class mcpcalls,client,telemetry coreNode
-  class db extNode
+  class mcpcalls,client coreNode
+  class metrics extNode
 ```
 
 #### Between agents
 
-##### 10. Handovers and resume
+##### 5. Handovers and resume
 
 `/tls:project-status`, `/tls:project-resume`, `/tls:handover-prepare` and
 `/tls:handover-resume` run the `tech-lead-stack continuity` command in your
@@ -772,8 +499,8 @@ chat.
 
 **[Get the prompt](docs/agent-setup.md)**, paste it into your assistant, and
 answer its questions. Afterwards, keep asking it about the skills, the dev team,
-the reflexion loop, the web app and usage metrics. The same page lists five
-things to check before you trust the result, and a block to keep in `AGENTS.md`.
+the reflexion loop and usage metrics. The same page lists five things to check
+before you trust the result, and a block to keep in `AGENTS.md`.
 
 Moving from a downloaded folder? The prompt handles that too: it removes the old
 setup, then does a fresh install. To do it step by step yourself, including
@@ -813,8 +540,8 @@ a prompts-only `tls` entry if the gateway does not pass MCP prompts, so your
 slash commands still come from the toolbox. See
 [Without a clone: start the stack with npx](docs/mcp-proxy-setup.md#without-a-clone-start-the-stack-with-npx).
 
-For the full stack (IDE commands, project linking, the dashboard), clone this
-repo and link it globally for easy access:
+For the full stack (IDE commands, project linking), clone this repo and link it
+globally for easy access:
 
 ```bash
 
@@ -963,7 +690,6 @@ bash /path/to/tech-lead-stack/scripts/cleanup.sh .
 | :------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------- |
 | [Available skills](docs/skills.md)                             | Every skill by lifecycle phase, with its estimated context footprint. Generated from the skill files.       |
 | [Workflow catalogue](docs/workflows.md)                        | All engineering, product management and HR workflows.                                                       |
-| [The web app](docs/web-app.md)                                 | The hosted dashboard and its routes.                                                                        |
 | [Usage metrics](docs/usage-metrics.md)                         | Counting the skills you use at three levels, each off until you turn it on.                                 |
 | [Knowledge items](docs/knowledge-items.md)                     | Notes agents save and read back in later sessions, kept in one folder for every project (`KI_HOME`).        |
 | [The Aristotle skill](.ai/skills/aristotle-maieutic-engine.md) | The Socratic tutor for any subject: its rules, hint ladder and templates. "Maieutic" is said "may-YOO-tik". |
