@@ -54,6 +54,13 @@ function prismaWrite(node: ts.Node): string | null {
   return PRISMA_WRITES.has(op) || op.startsWith('$executeRaw') ? op : null;
 }
 
+/** What the path alone says, in any language. */
+export const pathSignals = (file: string): BlastSignal[] =>
+  file
+    .split('/')
+    .filter((x) => RISKY_SEGMENTS.has(x))
+    .map((segment) => ({ level: 3, signal: `path segment ${segment}`, file }));
+
 /** Every blast signal in one file. */
 export function signalsIn(sf: ts.SourceFile): BlastSignal[] {
   const file = sf.fileName;
@@ -79,8 +86,7 @@ export function signalsIn(sf: ts.SourceFile): BlastSignal[] {
     if (fsName && isFsWrite(fsName))
       out.push({ level: 1, signal: `fs ${fsName}`, file });
   }
-  for (const segment of file.split('/').filter((x) => RISKY_SEGMENTS.has(x)))
-    out.push({ level: 3, signal: `path segment ${segment}`, file });
+  out.push(...pathSignals(file));
   const visit = (node: ts.Node): void => {
     const op = prismaWrite(node);
     if (op) out.push({ level: 3, signal: `prisma ${op}`, file });

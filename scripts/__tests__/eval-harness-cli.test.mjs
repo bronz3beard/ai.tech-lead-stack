@@ -1,6 +1,6 @@
 // E1i: the eval-harness CLI through its wrapper, with only PATH and HOME set
 // (LR3: the mode and stack lines on stderr; usage and ladder errors exit 2, a
-// ladder with no active rung exits 3, no scanned language exits 4).
+// ladder with no active rung exits 3, no code file exits 4).
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -38,7 +38,7 @@ test('inventory --model-class small prints script-only and a valid inventory', (
   const r = run('inventory', '--root', target, '--model-class', 'small');
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stderr, /^mode: script-only$/m);
-  assert.match(r.stderr, /^stack: TypeScript\/JavaScript 1 file \(scanned\)$/m);
+  assert.match(r.stderr, /^stack: TypeScript\/JavaScript 1 file \(parsed\)$/m);
   const inventory = JSON.parse(r.stdout);
   assert.equal(inventory.mode, 'script-only');
   assert.deepEqual(
@@ -69,32 +69,49 @@ test('run names the stack on stderr and opens the report with it', () => {
   assert.equal(r.status, 0, r.stderr);
   assert.match(
     r.stderr,
-    /^stack: Python 2 files \(not scanned\), TypeScript\/JavaScript 1 file \(scanned\)$/m
+    /^stack: Python 2 files \(SDK rules\), TypeScript\/JavaScript 1 file \(parsed\)$/m
   );
   const report = fs.readFileSync(
     path.join(dir, '.tls/output/eval-harness/2026-12-15/report.md'),
     'utf8'
   );
   assert.match(report, /^## Stack$/m);
-  assert.match(report, /^Not scanned: Python \(2 files\)\./m);
+  assert.match(report, /^Not parsed: Python \(2 files\)\./m);
 });
 
 for (const command of ['inventory', 'run']) {
-  test(`${command} exits 4 when no language here is scanned`, () => {
+  test(`${command} exits 4 when there is no code file here`, () => {
     const dir = repo({
-      'app.py': 'import openai\n',
+      'README.md': 'Calls https://api.openai.com/v1/responses\n',
       'pyproject.toml': '',
+      'tests/test_a.py': 'import openai\n',
     });
     const r = run(command, '--root', dir);
     assert.equal(r.status, 4, r.stderr);
     assert.match(
       r.stderr,
-      /no supported language here: Python 1 file \(not scanned\)\. It parses TypeScript\/JavaScript only so far; a report would look clean while covering nothing\./
+      /no code file was read here \(tests are left out\): Python 1 file \(SDK rules\)\. A report would look clean while covering nothing\./
     );
     assert.equal(r.stdout, '');
     assert.equal(fs.existsSync(path.join(dir, '.ai')), false);
   });
 }
+
+test('inventory covers a repository without TypeScript or JavaScript', () => {
+  const dir = repo({
+    'app.py': 'import ollama\nollama.chat(model="gemma3:4b")\n',
+    'ask.lua': 'post("https://api.openai.com/v1/responses")\n',
+  });
+  const r = run('inventory', '--root', dir);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(
+    JSON.parse(r.stdout).touchpoints.map((t) => [t.id, t.provider.locality]),
+    [
+      ['app.py#chat:1', 'local'],
+      ['ask.lua#endpoint:1', 'cloud'],
+    ]
+  );
+});
 
 test('inventory --model-class large prints full', () => {
   const r = run('inventory', '--root', target, '--model-class', 'large');

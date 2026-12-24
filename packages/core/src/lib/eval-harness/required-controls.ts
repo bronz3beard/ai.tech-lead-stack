@@ -4,7 +4,10 @@
  * are dropped from `required` and listed as unvetted, so a proposed rung never
  * counts against coverage until the owner activates it.
  */
+import path from 'node:path';
+
 import type { Rung } from '../control-ladder/control-ladder-schema';
+import { PARSED_EXTENSIONS } from '../stack/stack';
 import type { Touchpoint, TouchpointClass } from './inventory-schema';
 
 export interface LadderRungs {
@@ -87,8 +90,53 @@ function lr7Applies({ provider, modelId }: Touchpoint): boolean {
   return isSmallModel(modelId);
 }
 
-/** The LR7 checks, by id; retry only for structured or tool output. */
+const isParsed = (file: string) =>
+  PARSED_EXTENSIONS.has(path.posix.extname(file));
+
+/** Whether the call itself was read from a syntax tree: its schema, tools,
+ * retry and context budget are known. A host signal is only a string. */
+const callSeen = (t: Touchpoint) =>
+  t.class === 'prompt' || (isParsed(t.file) && t.callee !== 'endpoint');
+
+/** What the script cannot see for a touchpoint, so it is unknown: never
+ * present, never absent. A control that was found is not unknown. */
+export function unknownFor({
+  touchpoint: t,
+  requirements,
+  present,
+  promptChecksSeen,
+}: {
+  touchpoint: Touchpoint;
+  requirements: Requirements;
+  present: readonly string[];
+  /** The repo has a `package.json` and no code read by SDK rules; otherwise a
+   * prompt's checks and evals may be where the script does not look. */
+  promptChecksSeen: boolean;
+}): string[] {
+  if (t.class === 'prompt' && !promptChecksSeen)
+    return requirements.required
+      .filter((id) => !present.includes(id))
+      .map((id) => `control:${id}`);
+  if (callSeen(t)) return [];
+  const parsed = isParsed(t.file);
+  return [
+    ...requirements.required
+      .filter((id) => !present.includes(id) && (!parsed || id === 'CL-TYPE'))
+      .map((id) => `control:${id}`),
+    ...requirements.lr7
+      .filter((c) => c.met === null)
+      .map((c) => c.id.replace('LR7-', 'lr7:')),
+    ...(parsed || t.blast === 3 ? [] : ['blast']),
+  ];
+}
+
+/** The LR7 checks, by id; retry only for structured or tool output. All are
+ * unknown (`null`) when the call was not read. */
 function lr7Checks(t: Touchpoint): Requirements['lr7'] {
+  if (!callSeen(t))
+    return ['LR7-context-budget', 'LR7-retry', 'LR7-schema-tools'].map(
+      (id) => ({ id, met: null })
+    );
   return [
     { id: 'LR7-context-budget', met: t.hasContextBudget },
     ...(t.usesSchema || t.usesTools
@@ -102,7 +150,8 @@ export interface Requirements {
   /** Active required rung ids, in ladder order. */
   required: string[];
   unvetted: { id: string; status: 'proposed' | 'retired' }[];
-  lr7: { id: string; met: boolean }[];
+  /** `met: null`: the script cannot see it. */
+  lr7: { id: string; met: boolean | null }[];
 }
 
 export function requiredFor({

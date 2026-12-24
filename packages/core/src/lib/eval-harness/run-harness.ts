@@ -15,7 +15,11 @@ import { parseSource } from './ast';
 import { collectControls } from './collect-controls';
 import { buildGraph } from './graph';
 import { RETRO_SOURCE } from './graph-joins';
-import { type GraphFile, graphFileSchema } from './graph-schema';
+import {
+  GRAPH_SCHEMA_VERSION,
+  type GraphFile,
+  graphFileSchema,
+} from './graph-schema';
 import { buildInventory } from './inventory';
 import type { InventoryFile } from './inventory-schema';
 import { readRepoMeta } from './repo-meta';
@@ -84,7 +88,10 @@ export async function runHarness({
     findings: findings.findings,
     aiImpact: aiImpact.summary,
     retroEntries: retro.entries,
-    problems: [...unread.sort(), ...meta.problems],
+    promptChecksSeen:
+      meta.manifests.length > 0 &&
+      !inventory.stack.some((l) => l.coverage === 'rules' && l.files > 0),
+    problems: [...unread.sort(), ...inventory.limits, ...meta.problems],
   });
 }
 
@@ -104,6 +111,8 @@ export async function writeOutput({
   const file = path.join(path.relative('.tls', OUTPUT_DIR), day, name);
   return writeTlsFile({ root, file, data: text });
 }
+
+const versionSchema = z.looseObject({ schemaVersion: z.number() });
 
 /** The newest dated `graph.json` under the output folder, schema-checked; a
  * dated folder without one (an interrupted run) is skipped. Nothing is listed
@@ -129,6 +138,11 @@ export async function readLatestGraph(root: string): Promise<GraphFile> {
     } catch {
       throw new Error(`${file}: not JSON`);
     }
+    const version = versionSchema.safeParse(json);
+    if (version.success && version.data.schemaVersion !== GRAPH_SCHEMA_VERSION)
+      throw new Error(
+        `${file} was written by another version of eval-harness; run \`eval-harness run\` again`
+      );
     return graphFileSchema.parse(json);
   }
   throw new Error(

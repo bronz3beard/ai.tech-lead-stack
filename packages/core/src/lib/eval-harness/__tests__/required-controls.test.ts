@@ -5,6 +5,7 @@ import {
   isSmallModel,
   type LadderRungs,
   requiredFor,
+  unknownFor,
   WHY_NOT_DETERMINISTIC,
 } from '../required-controls';
 
@@ -189,5 +190,48 @@ describe('isSmallModel', () => {
     expect(small.filter(isSmallModel)).toEqual(small);
     expect(large.filter(isSmallModel)).toEqual([]);
     expect(isSmallModel(null)).toBe(false);
+  });
+});
+
+describe('unknownFor', () => {
+  const unknown = (
+    over: Partial<Touchpoint>,
+    present = ['x'],
+    promptChecksSeen = true
+  ) => {
+    const t = tp({ blast: 2, ...over });
+    const requirements = requiredFor({ touchpoint: t, ladder: ladder() });
+    return unknownFor({
+      touchpoint: t,
+      requirements,
+      present,
+      promptChecksSeen,
+    });
+  };
+  const py = { file: 'svc/a.py', callee: 'chat' };
+
+  it('is empty for a parsed call and a prompt, whose controls are read', () => {
+    expect(unknown({})).toEqual([]);
+    expect(unknown({ file: '.ai/skills/a.md', class: 'prompt' })).toEqual([]);
+  });
+
+  it('lists the checks of a prompt when there are no package scripts to read', () => {
+    const prompt = { file: '.claude/agents/a.md', class: 'prompt' as const };
+    expect(unknown({ ...prompt, blast: 0 }, ['CL-TYPE'], false)).toEqual([
+      'control:CL-EVAL',
+    ]);
+  });
+
+  it('never lists a control that was found', () => {
+    expect(unknown({ ...py, blast: 3 }, ['CL-GATE'])).toEqual([
+      'control:CL-TYPE',
+      'control:CL-EVAL',
+      'control:CL-JUDGE',
+    ]);
+  });
+
+  it('lists the blast unless the path already gives the highest', () => {
+    expect(unknown({ ...py, blast: 0 })).toContain('blast');
+    expect(unknown({ ...py, blast: 3 })).not.toContain('blast');
   });
 });

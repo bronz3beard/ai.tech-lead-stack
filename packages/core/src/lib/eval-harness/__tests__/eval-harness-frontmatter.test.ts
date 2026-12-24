@@ -37,12 +37,12 @@ describe('eval-harness skill and launcher text', () => {
       expect(description).not.toMatch(/JS\/TS/);
       expect(description).toMatch(/any codebase[\s\S]*discovers the stack/);
       expect(description).toMatch(
-        /TypeScript and JavaScript today[\s\S]*not scanned/
+        /TypeScript and JavaScript[\s\S]*SDK rules[\s\S]*provider hosts/
       );
     }
     // The launcher is generated and holds no steps; the skill does.
     expect(skill).toMatch(/`stack:` line/);
     expect(skill).toContain('Tech-Stack Discovery (MANDATORY)');
-    expect(skill).toMatch(/`4` no\s+scanned language/);
+    expect(skill).toMatch(/`4`\s+no\s+code\s+file/);
   });
 });

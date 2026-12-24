@@ -25,6 +25,7 @@ describe('scoreTouchpoints', () => {
       edges: [{ from: 'f', to: chat.id }],
       retroEntries: [],
       unknown: [],
+      promptChecksSeen: true,
       ...over,
     })[0];
 
@@ -72,7 +73,7 @@ describe('buildGraph', () => {
   };
   const input = {
     generatedAt: '2026-12-14T00:00:00Z',
-    inventory: { mode: 'script-only' as const, stack: [] },
+    inventory: { mode: 'script-only' as const, stack: [], filesRead: 1 },
     ladder,
     touchpoints: [chat],
     controls,
@@ -86,6 +87,7 @@ describe('buildGraph', () => {
     },
     retroEntries: [],
     problems: [],
+    promptChecksSeen: true,
   };
 
   it('builds a valid graph: edges, ranked gaps, lower bound, no evidence text', () => {

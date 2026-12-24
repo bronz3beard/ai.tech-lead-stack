@@ -14,7 +14,7 @@ import {
   graphFileSchema,
 } from './graph-schema';
 import type { InventoryFile, Touchpoint } from './inventory-schema';
-import { type LadderRungs, requiredFor } from './required-controls';
+import { type LadderRungs, requiredFor, unknownFor } from './required-controls';
 import type { RetroEntry } from './retro-entries';
 import { gapsFor, scoreTouchpoint, sortGaps } from './scoring';
 import type { SourceStatus } from './sources';
@@ -28,6 +28,7 @@ export function scoreTouchpoints({
   edges,
   retroEntries,
   unknown,
+  promptChecksSeen,
 }: {
   touchpoints: readonly Touchpoint[];
   controls: readonly Control[];
@@ -36,6 +37,7 @@ export function scoreTouchpoints({
   edges: readonly { from: string; to: string }[];
   retroEntries: readonly Pick<RetroEntry, 'id'>[];
   unknown: readonly string[];
+  promptChecksSeen: boolean;
 }) {
   return touchpoints.map((touchpoint) => {
     const requirements = requiredFor({ touchpoint, ladder });
@@ -49,6 +51,12 @@ export function scoreTouchpoints({
     const from = new Set(
       edges.filter((e) => e.to === touchpoint.id).map((e) => e.from)
     );
+    const unknownHere = unknownFor({
+      touchpoint,
+      requirements,
+      present,
+      promptChecksSeen,
+    });
     const score = scoreTouchpoint({
       blast: touchpoint.blast,
       requirements,
@@ -56,14 +64,21 @@ export function scoreTouchpoints({
       severities: findings.filter((f) => from.has(f.id)).map((f) => f.severity),
       recurrence: retroEntries.filter((e) => from.has(e.id)).length,
       unknownInputs: unknown,
+      unknown: unknownHere,
     });
-    return { ...touchpoint, requirements, present, score };
+    return {
+      ...touchpoint,
+      requirements,
+      present,
+      unknown: unknownHere,
+      score,
+    };
   });
 }
 
 export function buildGraph(input: {
   generatedAt: string;
-  inventory: Pick<InventoryFile, 'mode' | 'stack'>;
+  inventory: Pick<InventoryFile, 'mode' | 'stack' | 'filesRead'>;
   ladder: LadderRungs & { reviewedAt: string };
   /** Touchpoints with roles applied, in inventory order. */
   touchpoints: readonly Touchpoint[];
@@ -76,6 +91,8 @@ export function buildGraph(input: {
   retroEntries: readonly RetroEntry[];
   /** Files that could not be read or parsed. */
   problems: readonly string[];
+  /** See `unknownFor`. */
+  promptChecksSeen: boolean;
 }): GraphFile {
   const { ladder, sources } = input;
   const { findings, edges } = joinByFile(input);
@@ -115,9 +132,11 @@ export function buildGraph(input: {
     checks: input.checks,
     couldNotSee: couldNotSee({
       ...input.inventory,
+      touchpoints,
       sources,
       problems: input.problems,
     }),
     stack: input.inventory.stack,
+    filesRead: input.inventory.filesRead,
   });
 }

@@ -10,8 +10,8 @@ import { stackLanguageSchema } from '../stack/stack';
 import { touchpointSchema } from './inventory-schema';
 import { gapSchema } from './scoring';
 
-/** 2: `stack`, every language found and whether it was scanned. */
-export const GRAPH_SCHEMA_VERSION = 2;
+/** 3: `stack` has `coverage`, a touchpoint its `unknown`, an LR7 check may be unknown (`met: null`). */
+export const GRAPH_SCHEMA_VERSION = 3;
 
 const text = z.string().min(1);
 const ids = z.array(text);
@@ -28,9 +28,12 @@ const scoredTouchpointSchema = touchpointSchema.extend({
     unvetted: z.array(
       z.strictObject({ id: text, status: z.enum(['proposed', 'retired']) })
     ),
-    lr7: z.array(z.strictObject({ id: text, met: z.boolean() })),
+    lr7: z.array(z.strictObject({ id: text, met: z.boolean().nullable() })),
   }),
   present: ids,
+  /** What the script cannot see here, whatever the priority: `control:<rung>`,
+   * `lr7:<check>` or `blast`. */
+  unknown: ids,
   score: z.strictObject({
     coverage: z.number().min(0).max(1),
     exposure: z.number().min(0),
@@ -99,6 +102,7 @@ export const graphFileSchema = z.strictObject({
   ),
   couldNotSee: ids,
   stack: z.array(stackLanguageSchema),
+  filesRead: z.number().int().min(0),
 });
 
 export type GraphFile = z.infer<typeof graphFileSchema>;

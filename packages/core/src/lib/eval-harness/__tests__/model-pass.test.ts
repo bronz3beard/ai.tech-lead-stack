@@ -26,7 +26,7 @@ const control = (rung: string) => ({
 });
 const graph = buildGraph({
   generatedAt: '2026-12-14T00:00:00.000Z',
-  inventory: { mode: 'full', stack: [] },
+  inventory: { mode: 'full', stack: [], filesRead: 1 },
   ladder: ladderV1,
   touchpoints: tps,
   controls: ['CL-TYPE', 'CL-GATE', 'CL-EVAL'].map(control),
@@ -36,6 +36,7 @@ const graph = buildGraph({
   aiImpact: null,
   retroEntries: [],
   problems: [],
+  promptChecksSeen: true,
 });
 
 describe('passTargets', () => {

@@ -9,9 +9,8 @@ model's opinion. A gap is an unmet **active** rung of the
 [control ladder](control-ladder.md) or an unmet LR7 check (for touchpoints on a
 local model, a model that may be local, or a small model named in code), each
 with a fixed failure mode and the cheapest control that closes it. It parses
-TypeScript and JavaScript today; every other language in the stack table is
-named as not scanned, never skipped
-([#217](https://github.com/bronz3beard/ai.tech-lead-stack/issues/217)).
+TypeScript and JavaScript, reads seven more languages by fixed SDK rules, and
+looks for provider hosts and agent CLIs in the rest ([Languages](#languages)).
 
 The scripts never call a model, the network or a child process. They read the
 target repository and write only under
@@ -26,9 +25,9 @@ is true.
 
 From a linked project: `./.ai/rtk-run run eval-harness run`. In this repository:
 `bash scripts/eval-harness.sh run`. The target is the current directory unless
-you pass `--root <dir>`. It needs a cloned stack: the npm package ships no
-`scripts/` folder, so on an npm-only install the skill stops and says so instead
-of building an inventory by hand.
+you pass `--root <dir>`. It needs a cloned stack: the npm package ships some
+scripts, but not this one, so on an npm-only install the skill stops and says so
+instead of building an inventory by hand.
 
 `eval-harness <command> [--root <dir>] [--model-class small|mid|large] [--ladder <path>] [--now <iso datetime>] [--max-bytes <n>]`
 
@@ -47,8 +46,8 @@ class picks it, below), then checks the ladder before it runs the command.
 `--ladder` defaults to the stack's `.ai/control-ladder.json`; `--now` fixes the
 run's clock, so the same input and `--now` give byte-identical `graph.json` and
 `report.md`. `inventory` and `run` also print the discovered stack on stderr,
-`stack: <language> <n> files (scanned|not scanned), …`, before they write
-anything.
+`stack: <language> <n> files (parsed|SDK rules|provider hosts only), …`, before
+they write anything.
 
 | Exit | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -56,7 +55,7 @@ anything.
 | `1`  | `merge`: a model pass failed validation. Fix that file once and run `merge` again.                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `2`  | Usage or environment. Any command: a bad command, flag or model class; a ladder that is unreadable or invalid. `run`: a bad `--now`, or a ladder without a rung the required-controls table names. `summary`, `show`: a bad `--max-bytes`. `summary`, `show` and the full-mode commands: no `graph.json` yet. `show`: an unknown touchpoint; `pass-prompt`, `pass-wrap`: one outside the top five. A missing answer file (`pass-wrap`) or no pass files (`merge`). `pass-prompt`, `pass-wrap` or `merge` in script-only mode. |
 | `3`  | The ladder has no active rung. The owner activates rungs ([control ladder](control-ladder.md)).                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `4`  | `inventory`, `run`: no scanned language has files here and there are no touchpoints, so a report would look clean while covering nothing. Nothing is written.                                                                                                                                                                                                                                                                                                                                                                 |
+| `4`  | `inventory`, `run`: no code file was read (tests do not count) and there are no touchpoints, so a report would look clean while covering nothing. Nothing is written.                                                                                                                                                                                                                                                                                                                                                         |
 | `41` | `summary`, `show`: the output cannot fit `--max-bytes` even with every droppable list empty.                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 ## How it works
@@ -64,8 +63,10 @@ anything.
 ```mermaid
 flowchart LR
     K["lib/stack (shared)<br/>listFiles, discoverStack"] --> W
-    W["walk.ts<br/>stack, code, prompt, test and manifest files"] --> D["detectors<br/>detect-sdk-calls, detect-other, detect-prompts,<br/>classify-provider, detect-safeguards, blast"]
+    W["walk.ts<br/>stack, code, prompt, test and manifest files"] --> D["detectors<br/>detect-sdk-calls, detect-other, detect-prompts,<br/>detect-signals, classify-provider, detect-safeguards, blast"]
     D --> I["inventory.ts<br/>stack and touchpoints"]
+    W --> U["other languages<br/>read-capped, lex, detect-rules,<br/>detect-signals, stack/ai-rules"]
+    U --> I
     I --> C["controls<br/>repo-meta, package-scripts, import-graph,<br/>detect-controls, detect-gates, judge-calibration,<br/>collect-controls"]
     I --> G
     C --> G["graph.ts + graph-joins.ts<br/>scored with scoring.ts, required-controls.ts, gap-text.ts"]
@@ -84,7 +85,10 @@ is the CLI. The library is
 The stack table and walk live in the shared
 [`packages/core/src/lib/stack/`](../packages/core/src/lib/stack), which the MCP
 `discover_stack` tool and `reflexion-loop` also use. The inventory and
-`graph.json` carry the stack and are at schema version 2.
+`graph.json` carry the stack and the number of code files read, and are at
+schema version 3. A `graph.json` of another version is not converted: `summary`,
+`show` and the full-mode commands exit 2 and ask you to run `eval-harness run`
+again.
 
 ## Touchpoints
 
@@ -92,14 +96,13 @@ The stack table and walk live in the shared
 symlinks, skipping the build and dependency folders of every ecosystem in the
 table: `node_modules`, `.git`, `dist`, `build`, `.next`, `coverage`, `out`,
 `.turbo`, `.venv`, `venv`, `__pycache__`, `target`, `vendor`, `.gradle`,
-`.dart_tool`, `_build`, `Pods`, `obj`). It discovers the stack from extensions
-and manifest names, then reads code (`.ts .tsx .mts .cts .js .mjs .cjs`) and
-prompt files. Test files (`__tests__/`, `*.test.*`, `*.spec.*`) and
-`package.json` files are kept apart for the control joins. The other languages
-of the table (Python, Go, Rust, JVM, .NET, Ruby, PHP, Swift, Dart, Elixir) are
-only counted: the report names them as not scanned. Languages outside the table
-(C, C++, Lua, R, …) are neither scanned nor named. Code is read from its syntax
-tree; there is no type checker.
+`.dart_tool`, `_build`, `Pods`, `obj`; and the toolbox's own work folders
+`.dev-team`, `.loop-out`, `.reflexion-out`, `.tls`, which hold copies of the
+code). It discovers the stack from extensions and manifest names, then reads
+code (`.ts .tsx .mts .cts .js .mjs .cjs`) and prompt files. Test files
+(`__tests__/`, `*.test.*`, `*.spec.*`) and `package.json` files are kept apart
+for the control joins. TypeScript and JavaScript are read from their syntax
+tree; there is no type checker. Other languages are read as [below](#languages).
 
 | Class               | Found when                                                                                                                                                                                               | Id                                        |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
@@ -124,6 +127,61 @@ every provider that has a factory call in the tree as a candidate. `modelId` is
 the string literal in the call's `model` property, or the one given to a
 recognised provider factory there; otherwise `null`.
 
+### Languages
+
+| Read by             | Languages                                                                                                                                        | What is found                                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| parsed              | TypeScript, JavaScript                                                                                                                           | every class above, from the syntax tree, and provider hosts                                                  |
+| SDK rules           | Python, Go, Rust, JVM, .NET, Ruby, PHP                                                                                                           | calls of the SDKs in [`ai-rules.ts`](../packages/core/src/lib/stack/ai-rules.ts), provider hosts, agent CLIs |
+| provider hosts only | Swift, Dart, Elixir, and code outside the table (shell, C, C++, Lua, R, …; the list is in [`stack.ts`](../packages/core/src/lib/stack/stack.ts)) | provider hosts, agent CLIs                                                                                   |
+
+- **SDK rules** apply to a file that imports the SDK. The id is
+  `<file>#<call>:<n>` (`svc/app.py#responses.create:1`). Comments and strings
+  are skipped by a small lexer (`lex.ts`), not a parser. Each known AI package a
+  file imports without a known call form is named under "What I could not see",
+  and so is a TypeScript or JavaScript file that imports `openai`,
+  `@anthropic-ai/sdk`, `@google/genai` or `ollama` directly: the full parse
+  knows only the AI SDK (`ai`).
+- **Provider hosts** are `api.openai.com`, `api.anthropic.com`,
+  `generativelanguage.googleapis.com`, `*.openai.azure.com`,
+  `bedrock-runtime.*.amazonaws.com` (cloud) and Ollama on `localhost:11434` or
+  `127.0.0.1:11434` (local), at the start of a string or in bare code such as
+  `curl https://…`. The id is `<file>#endpoint:<n>`. A path that only lists or
+  manages models (`/v1/models`, `/v1/models/<id>`, `/api/tags`) does not count.
+- **An address given to a client** is not a second touchpoint. In a file with
+  SDK calls, a URL without a call path (`http://localhost:11434/v1`) that is
+  local, belongs to the provider of one of those calls, or is written as a base
+  URL, is taken as a client's setting. When it is local or another provider's,
+  the calls are `dynamic`, with every provider as a candidate, unless the file
+  has its own Ollama client and sets no base URL. An address written inside its
+  own provider's client (`Anthropic(base_url="https://api.anthropic.com")`)
+  counts for that provider's calls only; one set in a builder chain (Java, Rust)
+  counts for every call. With a base URL the rules cannot read, the locality is
+  `unknown`, not `cloud`, unless a readable address is held in a variable: that
+  is taken as the one the client uses.
+- **A key name or a model id alone is not a touchpoint**: settings and setup
+  code name them without calling a model. A model id written inside a call is
+  its `modelId`.
+- **Tests** in other languages (`test_*.py`, `conftest.py`, `*_test.go`,
+  `*Test.java`, `*_spec.rb`, a `test`, `tests` or `spec` folder, …) are left
+  out. In TypeScript and JavaScript the same names hide provider hosts only.
+  Markdown and config files are never read as code.
+- A file over 1 MB, a binary file, and files past 50 MB in one run are not read;
+  each is named under "What I could not see".
+
+**What is unknown there.** The controls below are read from TypeScript,
+JavaScript, `package.json`, hooks and workflows. For a touchpoint in another
+language, every required rung that was not found, every LR7 check and the blast
+radius (unless its path gives level 3) are **unknown**, not absent. A provider
+host in a parsed file has only `CL-TYPE` and the LR7 checks unknown. A prompt's
+rungs are unknown when the repository has no `package.json`, where its checks
+and evals are read, or has code in a language read by SDK rules, whose tests may
+check the prompt. The matrix prints `?`, the score counts them as met, and the
+priority is a lower bound, so an unknown never raises a priority and never makes
+a ranked gap. Each touchpoint in `graph.json` lists them in `unknown`, also when
+its priority is exact. In another language the call facts (`usesTools`,
+`hasRetry`, …) are `false` because they were not read.
+
 **Safeguards** (LR7), read from the call and its enclosing function: `hasRetry`
 is a `experimental_repairText`/`experimental_repairToolCall` key, a loop that
 wraps the call in its own `try` or parses the call's own result, or a
@@ -142,16 +200,22 @@ files it imports): `0` none, `1` file writes from `fs`, `2` `child_process`,
 **Detector limits.** Every report prints this table; each row is pinned by a
 test.
 
-| Detector          | Known misses                                                                                       | Known false positives                                                                 |
-| ----------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| SDK calls         | a wrapper that re-exports `generateText` under another name                                        | none known: the callee must be imported from `ai`                                     |
-| Provider          | factories created in another file and passed in (reported `dynamic`)                               | a `baseURL` env name outside the fixed list (reported `unknown`, never `local`)       |
-| Raw HTTP          | model hosts other than the embeddings path; a URL in a `let`, parameter, property or concatenation | a non-model service on the same path                                                  |
-| Agent CLI         | commands built by string concatenation                                                             | an array that is printed, not spawned                                                 |
-| Prompts           | prompt files outside the fixed globs                                                               | a markdown file with `name` frontmatter that is not a prompt                          |
-| Safeguards        | retries or budgets implemented under other names                                                   | a listed name that does not actually bound the input                                  |
-| Small-model class | small models outside the fixed patterns, and any model chosen at run time                          | a large model whose id contains a listed word                                         |
-| CI gate           | runners outside the fixed list                                                                     | the runner in a pull_request step need not be the one that runs the touchpoint's test |
+| Detector                    | Known misses                                                                                                                                                                                                                             | Known false positives                                                                                |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| SDK calls                   | a wrapper that re-exports `generateText` under another name; calls to `openai`, `@anthropic-ai/sdk`, `@google/genai` or `ollama` (the importing file is named above)                                                                     | none known: the callee must be imported from `ai`                                                    |
+| Provider                    | factories created in another file and passed in (reported `dynamic`)                                                                                                                                                                     | a `baseURL` env name outside the fixed list (reported `unknown`, never `local`)                      |
+| Raw HTTP                    | in a parsed file that also builds a model client: a host held in a `const` and called elsewhere                                                                                                                                          | a non-model service on the same path                                                                 |
+| Agent CLI                   | commands built by string concatenation; in a shell script, more than 200 characters between the command and its prompt flag                                                                                                              | an array that is printed, not spawned                                                                |
+| Prompts                     | prompt files outside the fixed globs                                                                                                                                                                                                     | a markdown file with `name` frontmatter that is not a prompt                                         |
+| Safeguards                  | retries or budgets implemented under other names                                                                                                                                                                                         | a listed name that does not actually bound the input                                                 |
+| Small-model class           | small models outside the fixed patterns, and any model chosen at run time                                                                                                                                                                | a large model whose id contains a listed word                                                        |
+| Stack discovery             | extensions outside the fixed lists (for example `.ipynb`), and scripts with no extension: neither read nor named                                                                                                                         | a file sharing a listed extension with another language (for example a `.fs` shader)                 |
+| Provider hosts              | other providers' hosts; a host built from parts or read from settings at run time; in a file with SDK calls, a raw call to a bare address that is local, of the same provider or held in a base-URL name (taken as the client's address) | a host in a setting or a message that no code calls                                                  |
+| SDK rules                   | SDKs outside the fixed rules; an SDK imported only in another file (a client passed in, a C# global `using`); a Ruby call without parentheses                                                                                            | another object's method with the same name in a file that imports the SDK                            |
+| Comment and string skipping | code inside an interpolated string; code between a `/*` in a string that spans lines and the next `*/`                                                                                                                                   | a call or host written inside a heredoc, or a string that spans lines without a multi-line delimiter |
+| Tests in other languages    | application code under a `test`, `tests` or `spec` folder                                                                                                                                                                                | tests inside a source file (Rust `#[cfg(test)]`) or named another way                                |
+| Keys and model ids          | code that names a provider key or model id and reaches the model some other way                                                                                                                                                          | none: neither is a touchpoint by itself                                                              |
+| CI gate                     | runners outside the fixed list; CI other than GitHub Actions (named, not read)                                                                                                                                                           | the runner in a pull_request step need not be the one that runs the touchpoint's test                |
 
 ## Controls
 
@@ -249,26 +313,28 @@ does not stand in for a type.
 - `priority = blast × (1 + exposure) × (1 + recurrence) × (1 − coverage)`.
 
 When a findings source is `invalid` or `not-run`, or the retro ledger is
-`partial`, that input is counted as 0. If it could raise the priority, the
-priority is a **lower bound**, printed `≥ n (unknown: exposure:<source>, …)`,
-never as a bare number; a priority with blast 0 or coverage 1 cannot rise, so it
-is exact. Gaps are ranked by priority, then touchpoint id, then the rung's
-ladder order (LR7 checks last). The weights and tables are a proposal, changed
-only by a reviewed code change.
+`partial`, that input is counted as 0; a requirement the script cannot see is
+counted as met (`control:<rung>`, `lr7:<check>`), and an unseen blast radius as
+what the path gives (`blast`). If it could raise the priority, the priority is a
+**lower bound**, printed `≥ n (unknown: exposure:<source>, …)`, never as a bare
+number; a priority with a known blast of 0, or coverage 1 with nothing unknown,
+cannot rise, so it is exact. Gaps are ranked by priority, then touchpoint id,
+then the rung's ladder order (LR7 checks last). The weights and tables are a
+proposal, changed only by a reviewed code change.
 
 ## The report and the caps
 
 `report.md` is rendered from `graph.json` by a fixed template. It opens with
-**Stack**: a table of each discovered language with its files, manifests and
-whether it is scanned, then "Not scanned: <languages> (<n> files). Touchpoints
-there are not listed; their gaps are unknown, not absent." when any are. Then
-(1) a coverage matrix, one row per touchpoint with its rungs grouped by ladder
-kind (✓ present, ✗ missing), its LR7 checks, unvetted rungs and priority; (2)
-the ranked gaps; (3) the judge checks (P15, P21); (4) what the script could not
-see: detector gaps, each language not scanned again (from `couldNotSee`), known
-CI files other than GitHub Actions (named, not read), sources with their status
-and command or file, the ai-impact line and the detector-limits table. P16–P18
-are listed there as not computed in v1.
+**Stack**: a table of each discovered language with its files, manifests and how
+it is read, then "Not parsed: <languages> (<n> files). Touchpoints there are
+found by fixed rules, and the controls marked ? are unknown, not absent." when
+any are. Then (1) a coverage matrix, one row per touchpoint with its rungs
+grouped by ladder kind (✓ present, ✗ missing, ? unknown), its LR7 checks,
+unvetted rungs and priority; (2) the ranked gaps; (3) the judge checks (P15,
+P21); (4) what the script could not see: detector gaps, each language not parsed
+again (from `couldNotSee`), known CI files other than GitHub Actions (named, not
+read), sources with their status and command or file, the ai-impact line and the
+detector-limits table. P16–P18 are listed there as not computed in v1.
 
 `summary` and `show` are byte-capped for a model's context: N bytes is at most N
 tokens on any tokenizer. When the JSON is too big, whole lists are cut from the

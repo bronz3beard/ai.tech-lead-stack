@@ -49,13 +49,18 @@ describe('couldNotSee', () => {
             ' '
           )
         ),
+        touchpoints: [
+          { unknown: ['control:CL-TYPE', 'blast'] },
+          { unknown: [] },
+        ],
         problems: ['x.json: not parsed'],
       })
     ).toEqual([
       'clean-code: not run (run: /tls:clean-code)',
       'product-strategist: invalid, not used (first)',
       'retro-ledger: not enabled (.dev-team/retro/entries absent); recurrence counted as 0',
-      'languages not scanned: Python, 2 files (manifests: a/requirements.txt, b/pyproject.toml)',
+      'controls unknown, not absent, for 1 touchpoint (marked ? in the matrix): what is unknown has no ranked gap',
+      'languages not parsed: Python, 2 files, SDK rules (manifests: a/requirements.txt, b/pyproject.toml)',
       'x.json: not parsed',
       ...DETECTOR_GAPS,
     ]);
@@ -63,6 +68,7 @@ describe('couldNotSee', () => {
       couldNotSee({
         sources: [source('retro-ledger', 'partial')],
         stack: [],
+        touchpoints: [],
         problems: [],
       })[0]
     ).toBe('retro-ledger: 2 entries invalid; recurrence is a lower bound');

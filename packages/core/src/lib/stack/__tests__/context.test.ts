@@ -23,7 +23,7 @@ describe('stackContext', () => {
   it('starts with the stack line, then the capped root-level manifests', async () => {
     expect(await stackContext(root, 10)).toBe(
       [
-        'stack: Go 2 files (not scanned), TypeScript/JavaScript 1 file (scanned)',
+        'stack: Go 2 files (SDK rules), TypeScript/JavaScript 1 file (parsed)',
         '### package.json\n```\nxxxxxxxxxx\n```',
       ].join('\n\n')
     );
@@ -39,7 +39,7 @@ describe('stackContext', () => {
     const files = ['node_modules/x/a.py', 'go.mod', 'main.go', 'package.json'];
     const read = async (f: string) => (f === 'go.mod' ? 'module m' : null);
     expect(await stackContextFrom(files, read)).toBe(
-      'stack: Go 1 file (not scanned), TypeScript/JavaScript 0 files (scanned)' +
+      'stack: Go 1 file (SDK rules), TypeScript/JavaScript 0 files (parsed)' +
         '\n\n### go.mod\n```\nmodule m\n```'
     );
   });

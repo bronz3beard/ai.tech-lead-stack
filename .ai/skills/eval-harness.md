@@ -7,12 +7,12 @@ summary: Finds AI calls with no tests, evals or guards around them
 description: >
   Finds where deterministic controls, evals and harnesses are missing around the
   AI in any codebase. A script first discovers the stack from file extensions
-  and manifests, inventories every AI touchpoint (provider, local or cloud) in
-  the languages it parses (TypeScript and JavaScript today; the other languages
-  it recognises are named as not scanned, never skipped), detects the controls
-  already there, joins the five audits' findings by file, scores each gap with
-  fixed weights and recommends the lowest active control-ladder rung that closes
-  it. Rules rank, not a model. Writes only under .tls/output/eval-harness/.
+  and manifests, inventories the AI touchpoints (provider, local or cloud) in
+  any language: TypeScript and JavaScript parsed, seven more by SDK rules, the
+  rest by provider hosts, detects the controls already there, joins the five
+  audits' findings by file, scores each gap with fixed weights and recommends
+  the lowest active control-ladder rung that closes it. Rules rank, not a model.
+  Writes only under .tls/output/eval-harness/.
 cost: ~2000 tokens
 modes: [read-only, write, mcp]
 surface: public
@@ -70,9 +70,9 @@ step. Phase 0 below comes first.
 
 1. **Phase 1: Run**: Run `./.ai/rtk-run run eval-harness run` (in this repo:
    `bash scripts/eval-harness.sh run`) and follow the `mode:` line it prints.
-   Repeat the `stack:` line it prints and name every `not scanned` language as
-   uncovered. Stop with the script's message on any non-zero exit (`4`: no
-   scanned language here).
+   Repeat the `stack:` line it prints and name every language that is not
+   `parsed`: its controls are unknown. Stop with the script's message on any
+   non-zero exit (`4`: no code file here).
 
 2. **Phase 2 (mode `full` only)**: Follow the `eval-harness` skill: at most five
    model passes, one prompt per fresh context with no tool calls, `pass-wrap`,
@@ -93,14 +93,15 @@ step. Phase 0 below comes first.
 - **Stack:** call `discover_stack` once (reuse an earlier result); never infer
   it from files; if missing, say so and stop. `run` and `inventory` print the
   same summary on stderr as
-  `stack: <language> <n> files (scanned|not scanned), …`.
+  `stack: <language> <n> files (parsed|SDK rules|provider hosts only), …`.
 - **MANDATORY Guardrail:** repeat the `stack:` line before the report and name
-  every `not scanned` language as uncovered: its touchpoints are not listed and
-  its gaps are unknown, not absent. Never fill that in by reading its code.
-- If `scripts/eval-harness.sh` is absent from the stack (an npm install ships no
-  `scripts/` folder), say "eval-harness needs a cloned stack (scripts are not in
-  the npm package)" and stop before running anything. Never build an inventory
-  by hand instead.
+  every language that is not `parsed`: its touchpoints come from fixed rules and
+  its controls (`?` in the report) are unknown, not absent, so they have no
+  ranked gap. Never fill that in by reading its code.
+- If `scripts/eval-harness.sh` is absent from the stack (the npm package ships
+  some scripts, but not this one), say "eval-harness needs a cloned stack (its
+  script is not in the npm package)" and stop before running anything. Never
+  build an inventory by hand instead.
 
 ## Phase 1: Run
 
@@ -110,10 +111,9 @@ prints their paths. **Follow the `mode:` it prints** (stderr): `script-only`
 stops after Phase 1 and shows `report.md` as written; `full` also runs Phase 2.
 
 Exit codes: `2` usage or environment (the message names it), `3` the control
-ladder has no active rung (the owner activates rungs; you never do), `4` no
-scanned language and no touchpoint here (a report would cover nothing; the
-message names the stack), `41` a cap too small. On any non-zero exit, show the
-message and stop.
+ladder has no active rung (the owner activates rungs; you never do), `4` no code
+file and no touchpoint here (a report would cover nothing; the message names the
+stack), `41` a cap too small. On any non-zero exit, show the message and stop.
 
 Before showing the report, name every source the report lists as `not-run` with
 its command, so the human can run that audit and re-run this skill.

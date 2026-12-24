@@ -492,7 +492,7 @@
         "projectName: \"<YOUR_CURRENT_PROJECT_NAME>\"",
         "model: \"<YOUR_MODEL_NAME>\"",
         "agent: \"<YOUR_AGENT_NAME>\"",
-        "**Phase 1: Run**: Run `./.ai/rtk-run run eval-harness run` (in this repo: `bash scripts/eval-harness.sh run`) and follow the `mode:` line it prints. Repeat the `stack:` line it prints and name every `not scanned` language as uncovered. Stop with the script's message on any non-zero exit (`4`: no scanned language here).",
+        "**Phase 1: Run**: Run `./.ai/rtk-run run eval-harness run` (in this repo: `bash scripts/eval-harness.sh run`) and follow the `mode:` line it prints. Repeat the `stack:` line it prints and name every language that is not `parsed`: its controls are unknown. Stop with the script's message on any non-zero exit (`4`: no code file here).",
         "**Phase 2 (mode `full` only)**: Follow the `eval-harness` skill: at most five model passes, one prompt per fresh context with no tool calls, `pass-wrap`, then `merge` with one retry.",
         "**Deliver**: Show `report.md`, name every `not-run` source with its command, and offer one-line briefs for the top gaps. The human decides; never implement them here."
       ]

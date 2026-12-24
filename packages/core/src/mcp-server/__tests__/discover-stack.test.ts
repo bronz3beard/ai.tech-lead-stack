@@ -21,14 +21,14 @@ describe('discover_stack', () => {
     const r = await new CodebaseHandlers().handleDiscoverStack({ root });
     expect(r.isError).toBe(false);
     expect(JSON.parse(text(r))).toEqual({
-      summary: 'Python 1 file (not scanned)',
+      summary: 'Python 1 file (SDK rules)',
       stack: [
         {
           id: 'python',
           label: 'Python',
           files: 1,
           manifests: ['svc/pyproject.toml'],
-          scanned: false,
+          coverage: 'rules',
         },
       ],
     });
@@ -43,11 +43,11 @@ describe('discover_stack', () => {
       // npm --prefix runs the server in the toolbox; INIT_CWD is the caller.
       process.env.INIT_CWD = root;
       expect(await summary(new CodebaseHandlers(async () => []))).toBe(
-        'Python 1 file (not scanned)'
+        'Python 1 file (SDK rules)'
       );
       process.env.INIT_CWD = os.tmpdir();
       expect(await summary(new CodebaseHandlers(async () => [root]))).toBe(
-        'Python 1 file (not scanned)'
+        'Python 1 file (SDK rules)'
       );
     } finally {
       if (saved === undefined) delete process.env.INIT_CWD;
