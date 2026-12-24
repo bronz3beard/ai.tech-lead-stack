@@ -23,6 +23,8 @@ import {
 } from './graph-schema';
 import { buildInventory } from './inventory';
 import type { InventoryFile } from './inventory-schema';
+import { mayCheckPrompt } from './prompt-evidence';
+import { readUnparsed } from './read-capped';
 import { readRepoMeta } from './repo-meta';
 import { assertTableIdsInLadder, type LadderRungs } from './required-controls';
 import { ENTRIES_DIR, readRetroEntries } from './retro-entries';
@@ -47,8 +49,10 @@ export async function runHarness({
   now: Date;
 }): Promise<GraphFile> {
   assertTableIdsInLadder(ladder);
-  const inventory = await buildInventory({ root, mode });
-  const { code, tests, manifests } = await walk(root);
+  const walked = await walk(root);
+  const { code, tests, manifests } = walked;
+  const others = await readUnparsed({ root, ...walked });
+  const inventory = await buildInventory({ root, mode, walked, others });
   const unread: string[] = [];
   const parsed = await Promise.all(
     [...code, ...tests].map(async (f) => {
@@ -81,6 +85,10 @@ export async function runHarness({
     command: null,
     errors: retro.errors.map((e) => `${e.file}: ${e.errors[0] ?? 'invalid'}`),
   };
+  const mayCheck = mayCheckPrompt({
+    texts: [...others.code, ...others.tests],
+    unread: others.unread,
+  });
   return buildGraph({
     generatedAt: now.toISOString(),
     inventory,
@@ -94,9 +102,9 @@ export async function runHarness({
       touchpoints: inventory.touchpoints,
       sources,
     }),
-    promptChecksSeen:
-      meta.manifests.length > 0 &&
-      !inventory.stack.some((l) => l.coverage === 'rules' && l.files > 0),
+    unseenPrompts: new Set(
+      walked.prompts.filter((p) => meta.manifests.length === 0 || mayCheck(p))
+    ),
     problems: [...unread.sort(), ...inventory.limits, ...meta.problems],
   });
 }

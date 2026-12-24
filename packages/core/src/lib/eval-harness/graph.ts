@@ -28,7 +28,7 @@ export function scoreTouchpoints({
   edges,
   retroEntries,
   unknown,
-  promptChecksSeen,
+  unseenPrompts,
   unreadOptions,
 }: {
   touchpoints: readonly Touchpoint[];
@@ -38,7 +38,7 @@ export function scoreTouchpoints({
   edges: readonly { from: string; to: string }[];
   retroEntries: readonly Pick<RetroEntry, 'id'>[];
   unknown: readonly string[];
-  promptChecksSeen: boolean;
+  unseenPrompts: ReadonlySet<string>;
   unreadOptions?: ReadonlySet<string>;
 }) {
   return touchpoints.map((touchpoint) => {
@@ -58,7 +58,7 @@ export function scoreTouchpoints({
       touchpoint,
       requirements,
       present,
-      promptChecksSeen,
+      promptChecksSeen: !unseenPrompts.has(touchpoint.file),
       optionsSeen,
     });
     const score = scoreTouchpoint({
@@ -95,8 +95,8 @@ export function buildGraph(input: {
   retroEntries: readonly RetroEntry[];
   /** Files that could not be read or parsed. */
   problems: readonly string[];
-  /** See `unknownFor`. */
-  promptChecksSeen: boolean;
+  /** Prompt files whose checks may be where the script does not look. */
+  unseenPrompts: ReadonlySet<string>;
   /** Ids of direct SDK calls whose options could not be read. */
   unreadOptions?: ReadonlySet<string>;
 }): GraphFile {

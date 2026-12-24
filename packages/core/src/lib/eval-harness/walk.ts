@@ -16,6 +16,7 @@ import {
   type StackLanguage,
 } from '../stack/stack';
 import { isPromptPath } from './detect-prompts';
+import { hasRules } from './prompt-evidence';
 
 const isTest = (rel: string) =>
   rel.split('/').includes('__tests__') || /\.(test|spec)\.[^/]+$/.test(rel);
@@ -43,6 +44,8 @@ export const isTestPath = (rel: string) => {
 export async function walk(root: string): Promise<{
   code: string[];
   unparsed: string[];
+  /** Tests in the languages read by SDK rules. */
+  unparsedTests: string[];
   tests: string[];
   manifests: string[];
   prompts: string[];
@@ -51,6 +54,7 @@ export async function walk(root: string): Promise<{
   const all = await listFiles(root);
   const code: string[] = [];
   const unparsed: string[] = [];
+  const unparsedTests: string[] = [];
   const tests: string[] = [];
   const manifests: string[] = [];
   const prompts: string[] = [];
@@ -59,15 +63,15 @@ export async function walk(root: string): Promise<{
     else if (path.posix.basename(rel) === 'package.json') manifests.push(rel);
     else if (PARSED_EXTENSIONS.has(path.posix.extname(rel)))
       (isTest(rel) ? tests : code).push(rel);
-    else if (
-      UNPARSED.has(path.posix.extname(rel).toLowerCase()) &&
-      !isTestPath(rel)
-    )
-      unparsed.push(rel);
+    else if (UNPARSED.has(path.posix.extname(rel).toLowerCase())) {
+      if (!isTestPath(rel)) unparsed.push(rel);
+      else if (hasRules(rel)) unparsedTests.push(rel);
+    }
   }
   return {
     code,
     unparsed,
+    unparsedTests,
     tests,
     manifests,
     prompts,

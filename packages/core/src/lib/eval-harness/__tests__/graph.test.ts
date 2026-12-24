@@ -25,7 +25,7 @@ describe('scoreTouchpoints', () => {
       edges: [{ from: 'f', to: chat.id }],
       retroEntries: [],
       unknown: [],
-      promptChecksSeen: true,
+      unseenPrompts: new Set<string>(),
       ...over,
     })[0];
 
@@ -87,7 +87,7 @@ describe('buildGraph', () => {
     },
     retroEntries: [],
     problems: [],
-    promptChecksSeen: true,
+    unseenPrompts: new Set<string>(),
   };
 
   it('builds a valid graph: edges, ranked gaps, lower bound, no evidence text', () => {

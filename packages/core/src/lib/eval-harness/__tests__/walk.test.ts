@@ -47,6 +47,7 @@ describe('walk', () => {
     expect(lists).toEqual({
       code: ['src/a.ts', 'src/b.mjs'],
       unparsed: ['svc/main.go', 'tools/run.lua', 'tools/x.py', 'tools/y.py'],
+      unparsedTests: ['svc/main_test.go', 'svc/tests/helper.py'],
       tests: ['src/__tests__/a.test.ts', 'src/c.spec.ts', 'src/d.test.ts'],
       manifests: ['package.json', 'packages/x/package.json'],
       prompts: ['.ai/skills/README.md', '.ai/skills/s.md'],
