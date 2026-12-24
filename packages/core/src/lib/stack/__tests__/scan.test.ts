@@ -18,6 +18,7 @@ const FILES = [
   '.loop-out/run/a.ts',
   '.reflexion-out/a.ts',
   '.tls/output/a.ts',
+  '.tmp/npm-package/index.js',
 ];
 
 describe('listFiles and scanStack', () => {

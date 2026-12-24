@@ -12,7 +12,7 @@ export const SKIP_DIRS: ReadonlySet<string> = new Set(
   [
     'node_modules .git dist build .next coverage out .turbo',
     '.venv venv __pycache__ target vendor .gradle .dart_tool _build Pods obj',
-    '.dev-team .loop-out .reflexion-out .tls',
+    '.dev-team .loop-out .reflexion-out .tls .tmp',
   ]
     .join(' ')
     .split(' ')

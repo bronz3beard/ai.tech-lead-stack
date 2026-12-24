@@ -97,8 +97,8 @@ symlinks, skipping the build and dependency folders of every ecosystem in the
 table: `node_modules`, `.git`, `dist`, `build`, `.next`, `coverage`, `out`,
 `.turbo`, `.venv`, `venv`, `__pycache__`, `target`, `vendor`, `.gradle`,
 `.dart_tool`, `_build`, `Pods`, `obj`; and the toolbox's own work folders
-`.dev-team`, `.loop-out`, `.reflexion-out`, `.tls`, which hold copies of the
-code). It discovers the stack from extensions and manifest names, then reads
+`.dev-team`, `.loop-out`, `.reflexion-out`, `.tls`, `.tmp`, which hold copies of
+the code). It discovers the stack from extensions and manifest names, then reads
 code (`.ts .tsx .mts .cts .js .mjs .cjs`) and prompt files. Test files
 (`__tests__/`, `*.test.*`, `*.spec.*`) and `package.json` files are kept apart
 for the control joins. TypeScript and JavaScript are read from their syntax
