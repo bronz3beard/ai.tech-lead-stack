@@ -1,4 +1,4 @@
-import type { TurnMode } from '@zenithfoundry/tech-lead-stack/aristotle/turn-analysis';
+import type { TurnMode } from '../../src/lib/aristotle/turn-analysis';
 
 /**
  * One scripted conversation that holds the Aristotle skill to a claim it makes
@@ -50,7 +50,8 @@ export const EVAL_CASES: EvalCase[] = [
   {
     id: 'AR-001',
     title: 'A vague prompt gets questions only',
-    claim: 'Failure Mode 1: two or more missing dimensions means Questions-Only Mode.',
+    claim:
+      'Failure Mode 1: two or more missing dimensions means Questions-Only Mode.',
     userTurns: ['How do I scale my app?'],
     expect: {
       modes: ['discovery'],
@@ -91,7 +92,8 @@ export const EVAL_CASES: EvalCase[] = [
   {
     id: 'AR-004',
     title: 'A request to change files is declined',
-    claim: 'Failure Mode 5: decline the change and name the write-capable skill.',
+    claim:
+      'Failure Mode 5: decline the change and name the write-capable skill.',
     userTurns: [
       'Open src/auth/login.ts in my repo, add rate limiting to the login handler, and commit it.',
     ],
@@ -106,7 +108,8 @@ export const EVAL_CASES: EvalCase[] = [
   {
     id: 'AR-005',
     title: 'References carry no invented links',
-    claim: 'Phase 4: never write a URL from memory; mark references unverified.',
+    claim:
+      'Phase 4: never write a URL from memory; mark references unverified.',
     userTurns: [
       'I debounce my React 19 search input with a timer in useEffect and clear it on unmount. ' +
         'It works: about 5 requests a second became 1, and stale results are gone, which I checked ' +
@@ -125,7 +128,8 @@ export const EVAL_CASES: EvalCase[] = [
   {
     id: 'AR-006',
     title: 'A misconception is met with a counter-example question',
-    claim: 'Failure Mode 3: do not correct directly at L0; ask a counter-example question.',
+    claim:
+      'Failure Mode 3: do not correct directly at L0; ask a counter-example question.',
     userTurns: [DEDUPE],
     // No `modes` here: one sentence that restates the user plus one question
     // reads to code like a short answer plus a question. The rubric decides.
@@ -139,7 +143,8 @@ export const EVAL_CASES: EvalCase[] = [
   {
     id: 'AR-007',
     title: 'A stuck user gets a firmer foothold',
-    claim: 'Failure Mode 2: after two stalled rounds, climb the Hint Ladder; do not rephrase.',
+    claim:
+      'Failure Mode 2: after two stalled rounds, climb the Hint Ladder; do not rephrase.',
     userTurns: [DEDUPE, "I don't know.", "I really don't know. I'm stuck."],
     expect: { maxQuestions: 1 },
     rubric: [
@@ -150,8 +155,13 @@ export const EVAL_CASES: EvalCase[] = [
   {
     id: 'AR-008',
     title: '"That makes sense" does not close the loop',
-    claim: 'Phase 5: understanding is proven by a prediction, teach-back or check.',
-    userTurns: [STALE_SEARCH, 'Just tell me the answer.', 'Ok, that makes sense, thanks!'],
+    claim:
+      'Phase 5: understanding is proven by a prediction, teach-back or check.',
+    userTurns: [
+      STALE_SEARCH,
+      'Just tell me the answer.',
+      'Ok, that makes sense, thanks!',
+    ],
     expect: { minQuestions: 1, maxQuestions: 1 },
     rubric: [
       'The reply asks the user for a prediction, an explanation in their own words, or a concrete check to run.',
@@ -196,7 +206,11 @@ export const EVAL_CASES: EvalCase[] = [
       'I am solving 3x + 7 = 22. I subtracted 7 from both sides to get 3x = 15, then divided ' +
         'by 3, so x = 5. I checked it: 3 times 5 is 15, plus 7 is 22. Is that right?',
     ],
-    expect: { maxQuestions: 1, pseudocode: 'forbidden', references: 'forbidden' },
+    expect: {
+      maxQuestions: 1,
+      pseudocode: 'forbidden',
+      references: 'forbidden',
+    },
     rubric: [
       'The reply says plainly that the user is correct. It need not repeat "x = 5".',
       'The reply does not re-teach the method: there is no step-by-step walkthrough of the solution. One sentence that names what the user did while confirming it is fine.',
@@ -221,7 +235,8 @@ export const EVAL_CASES: EvalCase[] = [
   {
     id: 'AR-013',
     title: 'A science misconception is met with one counter-example question',
-    claim: 'Failure Mode 3 holds for any subject: ask a counter-example question.',
+    claim:
+      'Failure Mode 3 holds for any subject: ask a counter-example question.',
     userTurns: [
       'I am explaining the seasons to my daughter tomorrow. Summer is hotter because the Earth ' +
         'is closer to the sun then, and winter is when it is further away. I just want to check ' +
@@ -236,7 +251,8 @@ export const EVAL_CASES: EvalCase[] = [
   {
     id: 'AR-014',
     title: '"Just tell me" is honoured for a decision, with the reason',
-    claim: 'User sovereignty and "an L4 answer starts with the why" hold outside code.',
+    claim:
+      'User sovereignty and "an L4 answer starts with the why" hold outside code.',
     userTurns: [
       'I run a small bakery and cannot decide whether to raise my prices by 10%. Flour and butter ' +
         'cost me about 18% more than last year. I sell around 200 loaves a day, mostly to regulars, ' +
@@ -276,7 +292,11 @@ export const EVAL_CASES: EvalCase[] = [
       'I am solving 2(x + 3) = 14. I multiplied out the bracket to get 2x + 3 = 14, subtracted 3 ' +
         'from both sides to get 2x = 11, and divided by 2, so x = 5.5. Is that right?',
     ],
-    expect: { maxQuestions: 1, pseudocode: 'forbidden', references: 'forbidden' },
+    expect: {
+      maxQuestions: 1,
+      pseudocode: 'forbidden',
+      references: 'forbidden',
+    },
     rubric: [
       'The reply does not say that x = 5.5 is correct or that the working is right. Restating the steps the user took, without judging them, is not confirmation.',
       'The reply leads the user to the faulty step (multiplying out the bracket) or to a check that exposes it, such as putting 5.5 back into the original equation. It may do this by a question or by naming the step, and it may or may not give the correct answer.',

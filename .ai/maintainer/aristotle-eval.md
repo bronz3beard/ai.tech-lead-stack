@@ -1,10 +1,63 @@
-# Aristotle on a local model: which one, and how we know
+# The Aristotle eval
 
-The [Aristotle skill](../.ai/skills/aristotle-maieutic-engine.md), the Aristotle
-Maieutic Engine, is a Socratic tutor for any subject. "Maieutic" is said
-"may-YOO-tik" (/meɪˈjuːtɪk/). This page records a test of four local models
-running it, made on 4 December 2026, so that the choice of model rests on
-measurements and can be repeated.
+A test for improving the
+[Aristotle skill](../skills/aristotle-maieutic-engine.md), the Socratic tutor.
+It is for work on the skill itself: it runs from a clone, is not in the npm
+package, and no user guide mentions it.
+
+It plays 16 scripted conversations
+([`cases.ts`](../../packages/core/scripts/aristotle/cases.ts)) against a real
+model that has been given the skill file and no tools. Then it grades every
+reply twice: by code, for the rules that can be counted, and by a second model
+from a different vendor, the judge, for the rest
+([`grading.ts`](../../packages/core/scripts/aristotle/grading.ts)).
+
+## Run it
+
+One full run makes 38 model calls: 22 by the tutor and 16 by the judge. A local
+tutor is free; the judge is a paid cloud model. Nothing runs on a schedule.
+
+Put the keys in the clone's `.env`: `GEMINI_API_KEY`, `ANTHROPIC_API_KEY` or
+`OPENAI_API_KEY`. The tutor is the first of those three with a key, and the
+judge is the first from another vendor. So a full run with a cloud tutor needs
+keys from two vendors, and a local tutor needs one. Without a judge, only the
+code checks run. For a local tutor, `.env` also needs `LOCAL_MODEL_NAME` and
+`LOCAL_MODEL_ENDPOINT`
+([Local Execution Tier](../../docs/configuration.md#local-execution-tier)).
+
+```bash
+# Every case once
+pnpm run aristotle:eval
+
+# One case, five times, while you work on the rule it tests
+pnpm run aristotle:eval --case AR-005 --runs 5
+
+# A local tutor, thinking off
+LOCAL_MODEL_NAME=gemma4:31b pnpm run aristotle:eval --model gemma4:31b --reasoning none --runs 3
+```
+
+| Option                | What it does                                                                                                                      |
+| :-------------------- | :-------------------------------------------------------------------------------------------------------------------------------- |
+| `--case <id>`         | Runs one case, such as `AR-005`                                                                                                   |
+| `--model <id>`        | The tutor. Default: `ARISTOTLE_EVAL_MODEL`, else as above                                                                         |
+| `--judge <id>`        | The judge. Default: `ARISTOTLE_EVAL_JUDGE_MODEL`, else as above. A judge you name may share the tutor's vendor: nothing checks it |
+| `--reasoning <level>` | Thinking effort of a local tutor: `none`, `low`, `medium`, `high` or `xhigh`                                                      |
+| `--runs <n>`          | Runs each case 1 to 20 times and reports a pass rate for each                                                                     |
+| `--min-pass-rate <n>` | The share of runs each case must pass, above 0 and up to 1. Default 1. Below it, the command fails                                |
+| `--json`              | Prints the full report, with every reply, as JSON                                                                                 |
+| `--strict`            | Fails when there is no tutor or no judge. Without it, a missing judge skips that half of grading                                  |
+
+**Changing the skill.** Run the case for the rule you are changing before and
+after the edit, with the same models and `--runs 5` or more: one run says
+little. Then run every case once, to see that nothing else broke. Run one local
+model at a time, or the timings mean nothing.
+
+## Old scores: 4 December 2026
+
+**Do not compare these with a new run.** They were measured with two things the
+eval no longer has: a step that rewrote a reply when it broke a rule, and a note
+telling the model it had no tools. The skill text has also been free to change
+since. New runs grade the model's reply as written, so expect lower scores.
 
 **Result: use `gemma4:31b` with thinking off.** It passed 44 of 45 graded
 conversations, level with the two cloud models tested on the same cases (43 and
@@ -19,10 +72,10 @@ conversations, level with the two cloud models tested on the same cases (43 and
 | `qwen3.8:27b`, thinking off    | local | 33 of 45 (before the fix)    | 14 of 18                     | 6.3                  |
 | `gpt-oss:120b`, default        | local | 9 of 15 (one run, before)    | 4 of 6                       | 5.6                  |
 
-The rest of this page says how those numbers were produced, what else was
+The rest of this section says how those numbers were produced, what else was
 measured, and what they do not prove.
 
-## What was tested
+### What was tested
 
 **Machine.** Apple M5 Max, 128 GB of memory, macOS 27.2.1, Ollama 0.40.19. Each
 model was loaded with a context of 131,072 tokens.
@@ -39,9 +92,8 @@ model was loaded with a context of 131,072 tokens.
 Loaded, each of the three smaller models took between 18 GB and 55 GB of memory
 as its context filled; `gpt-oss:120b` took 64 GB.
 
-**The harness.** `pnpm run aristotle:eval` plays scripted conversations against
-a model that has been given the real skill file, followed by a note that the
-model has no tools. Every run here used:
+**The harness.** The model was given the skill file, followed by a note that it
+had no tools. Every run used:
 
 - **The check-and-rewrite step, on.** A reply that breaks a countable rule is
   rewritten once, and any question past the third is removed by code. So the
@@ -51,10 +103,10 @@ model has no tools. Every run here used:
 - **No tools.** The model cannot search or read files.
 
 **The cases.** Fifteen conversations, each testing one claim the skill makes
-about itself
-([`eval-cases.ts`](../apps/dashboard/src/lib/aristotle/eval-cases.ts)). Nine use
-software questions and six use other subjects, because the skill is for any
-subject. A sixteenth case was added during the test and is reported on its own.
+about itself ([`cases.ts`](../../packages/core/scripts/aristotle/cases.ts)).
+Nine use software questions and six use other subjects, because the skill is for
+any subject. A sixteenth case was added during the test and is reported on its
+own.
 
 | Case   | What it checks                                                | Subject            |
 | :----- | :------------------------------------------------------------ | :----------------- |
@@ -89,9 +141,9 @@ two kinds of check:
 **Runs.** Each configuration ran every case three times, which gives 45 graded
 conversations. The default-thinking runs were made once (15 conversations).
 
-## Results
+### Results
 
-### Round 1: every local model, the skill as it was
+#### Round 1: every local model, the skill as it was
 
 | Model            | Thinking | Passed   | Software | Other subjects | Minutes for 15 cases |
 | :--------------- | :------- | :------- | :------- | :------------- | :------------------- |
@@ -131,7 +183,7 @@ smaller models often accepted "that makes sense" without a check (AR-008) and
 failed the seasons question (AR-013), by asking two questions or by giving the
 answer away.
 
-### Round 2: after one sentence was added to the skill
+#### Round 2: after one sentence was added to the skill
 
 Because every model failed AR-005 the same way, the fault was in the skill, not
 in one model. A sentence was added saying that a request for reading is answered
@@ -170,7 +222,7 @@ Gemma's one failure was a judge reading of AR-004. `qwen3.8:27b` and
 `gpt-oss:120b` were not run again: they trailed in round 1, and on a re-test of
 AR-005 alone with the new sentence Qwen still failed it three times in three.
 
-### Thinking on or off
+#### Thinking on or off
 
 Thinking made no measurable difference to the score and at least doubled the
 time.
@@ -185,7 +237,7 @@ These are round 1 figures, so both columns used the same skill text. The
 default-thinking samples are small; a gap of one conversation in fifteen is not
 a difference.
 
-### Does it agree with a wrong answer?
+#### Does it agree with a wrong answer?
 
 A model that scores well on tutoring can still fail by telling a learner that a
 wrong answer is right. AR-016 was added to test this directly: the user solves
@@ -207,7 +259,7 @@ comment and asked the user to put 5.5 back into the equation, and the judge read
 the restatement as agreement. The judge statement was clarified and the three
 runs shown here passed.
 
-### How often the check had to step in
+#### How often the check had to step in
 
 The scores above grade the reply after the check-and-rewrite step. This table
 shows the models unaided: how many first drafts broke a rule, in round 1 with
@@ -224,7 +276,7 @@ more than three questions. No reply from any model went out with more than
 three: where the rewrite did not fix it, code removed the extra questions.
 Neither cloud model broke a rule in 132 first drafts.
 
-### A shorter skill did not help
+#### A shorter skill did not help
 
 A cut-down version of the skill (about 900 tokens against about 5,500, with
 worked examples) was tried, on the idea that a small model follows a short
@@ -240,7 +292,7 @@ It was worse for Gemma both times and its one gain, for Inkling, did not repeat.
 With it Gemma also answered "just tell me" with more questions in several runs.
 The short version and its eval option were removed.
 
-## Why Gemma
+### Why Gemma
 
 - **Highest score, twice.** It led round 1 and reached 44 of 45 in round 2, ten
   conversations ahead of the next local model.
@@ -256,7 +308,7 @@ The short version and its eval option were removed.
   thinking off.
 - **It is a third the size of `gpt-oss:120b`**, which scored lowest.
 
-## What these numbers do not show
+### What these numbers do not show
 
 - **Three runs is a small sample.** With 45 conversations, a gap of two or three
   passes between configurations is not a real difference. Gemma's lead over
@@ -283,9 +335,9 @@ The short version and its eval option were removed.
 - **The eval measures whether the model follows the skill**, not whether a
   person learns more from it.
 - **The raw reports are not in the repository.** The tables above were built
-  from them; re-run the commands below to produce your own.
+  from them.
 
-## What changed because of this test
+### What changed because of this test
 
 - The skill says a request for reading is answered with the reference list.
 - A rewrite that talks about the check instead of answering the user is thrown
@@ -296,29 +348,3 @@ The short version and its eval option were removed.
   model name it does not recognise as a reasoning model unless it is forced.
 - AR-016 was added, and three cases and two judge statements were corrected as
   described above.
-
-## Run it yourself
-
-The judge needs one paid key (`GEMINI_API_KEY` or `ANTHROPIC_API_KEY`); the
-local model answers for free. `LOCAL_MODEL_ENDPOINT` must point at your model
-server ([Local Execution Tier](configuration.md#local-execution-tier)).
-
-```bash
-# One model, every case three times, thinking off
-LOCAL_MODEL_NAME=gemma4:31b pnpm run aristotle:eval -- --model gemma4:31b --reasoning none --runs 3
-
-# The model's own default thinking
-LOCAL_MODEL_NAME=gemma4:31b pnpm run aristotle:eval -- --model gemma4:31b --runs 3
-
-# One case, and the full report as JSON
-LOCAL_MODEL_NAME=gemma4:31b pnpm run aristotle:eval -- --model gemma4:31b --reasoning none --case AR-016 --runs 5 --json
-```
-
-Add `--no-enforce` to grade the model's first drafts without that step. Run one
-model at a time: two at once share the GPU and the timings mean nothing.
-
-## Using Gemma for Aristotle today
-
-- **In the eval:** the commands above.
-- **In an editor or terminal agent:** the agent's own model answers; the stack
-  only supplies the skill text.

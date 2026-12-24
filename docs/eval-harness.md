@@ -350,9 +350,8 @@ meet `LR7-schema-tools` and miss `CL-TYPE` and `LR7-context-budget`;
 `build-index.ts` also misses `CL-GATE`.
 
 **Checks.** All five P15 checks are `not computed`: the judge's model id is not
-pinned in code (`aristotle-audit.ts`, `aristotle-eval.ts` twice,
-`reflexion-eval.ts` twice). There is no `.ai/judge-calibration.json`, so no
-judge counts as `CL-JUDGE`.
+pinned in code (the Aristotle eval and `reflexion-eval.ts`). There is no
+`.ai/judge-calibration.json`, so no judge counts as `CL-JUDGE`.
 
 **Model passes** on the top five touchpoints, with `ollama run` as documented:
 
@@ -388,5 +387,4 @@ names outside the fixed forms, per-file AI authorship, and P16–P18.
   writes, so "`get_skills` before any write" cannot be ordered from it.
 - _Does calibration record TPR and TNR separately?_ (P15): **no**. The evaluator
   calibration runs `reflexion:eval` on eight planted-defect plans and one clean
-  plan (`DL-007`), and reports pass or fail per case, not rates;
-  `aristotle:audit` reports one agreement count.
+  plan (`DL-007`), and reports pass or fail per case, not rates.

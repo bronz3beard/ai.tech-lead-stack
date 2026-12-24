@@ -26,9 +26,6 @@
     ".github/ISSUE_TEMPLATE/config.yml": {
       "bronz3beard": "until split S17: maintainer file keeps the repo slug"
     },
-    ".github/workflows/aristotle-eval.yml": {
-      "bronz3beard": "until split S17: CI fork guard keeps the repo slug"
-    },
     ".github/workflows/evaluator-calibration.yml": {
       "bronz3beard": "until split S17: CI fork guard keeps the repo slug"
     },

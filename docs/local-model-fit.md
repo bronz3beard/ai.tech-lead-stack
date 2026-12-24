@@ -57,10 +57,9 @@ setting, instead of quietly hiding every skill as it did before 2026-12-12.
 
 ### Example: the models on the author's machine
 
-This is the author's `ollama ls`, sorted into classes. Size comes from the
-measured table in [Aristotle on a local model](aristotle-local-models.md) where
-the model was tested, otherwise from the model's name. Confirm yours with
-`ollama show`.
+This is the author's `ollama ls`, sorted into classes. A size marked "measured"
+was read from the model itself; the others come from the model's name. Confirm
+yours with `ollama show`.
 
 | Model                     | Size             | Class   | Source of the size            |
 | :------------------------ | :--------------- | :------ | :---------------------------- |
@@ -133,8 +132,8 @@ on that even when its class is right. Use `show-it` if that happens.
 The eight "yes" rows were raised because each is long (2000 tokens or more) and
 has several dependent steps, which a 4B model tends to drop. That is a
 **judgement from size, not a test**. Only Aristotle has been run against local
-models with a score ([results](aristotle-local-models.md)). If you find that a
-`mid` skill works well on your `small` model, lower it (next section).
+models with a score. If you find that a `mid` skill works well on your `small`
+model, lower it (next section).
 
 ### Everything else is `small`
 
@@ -317,8 +316,6 @@ Details: [eval-harness](eval-harness.md),
 
 - [Configuration: local execution tier](configuration.md#local-execution-tier):
   the settings.
-- [Aristotle on a local model](aristotle-local-models.md): the one skill with a
-  measured model recommendation.
 - [Execution tiers](tiers.md): which tier to pick.
 - [ADR 0003](decisions/0003-execution-targets.md): why `targets` and
   `minModelClass` exist.
