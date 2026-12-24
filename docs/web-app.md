@@ -7,31 +7,37 @@ The repo provides a hosted web surface at
 **Note:** The website/chat surface is READ-ONLY and returns a plan plus a
 copy-paste IDE prompt; only the IDE/MCP surface edits code.
 
-| Route         | Purpose                                                |
-| :------------ | :----------------------------------------------------- |
-| `/signin`     | Sign in (GitHub, or email and password)                |
-| `/register`   | Email sign-up for PM, designer or QA                   |
-| `/me`         | Usage, spend and agentic health metrics                |
-| `/onboarding` | Onboarding interface for new devs                      |
-| `/settings`   | API keys, agent tokens and Agent routing configuration |
+| Route         | Purpose                                                  |
+| :------------ | :------------------------------------------------------- |
+| `/signin`     | Sign in (GitHub, or email and password)                  |
+| `/register`   | Email sign-up for PM, designer or QA                     |
+| `/me`         | Usage, spend and agentic health metrics                  |
+| `/onboarding` | Onboarding interface for new devs                        |
+| `/settings`   | Your profile, who can see each project, and agent tokens |
 
 **Lab pages** are off unless you set `LAB=on`, and answer 404 until then. They
 are off on the public site. With the lab on, `/lab` lists them:
 
-| Route                              | Purpose                               |
-| :--------------------------------- | :------------------------------------ |
-| `/chat`                            | Read-only advisory interface          |
-| `/reflexion`                       | Web frontend for the Reflexion loop   |
-| `/skills/roles`                    | Role definitions                      |
-| `/skills/solutioning`              | Collaborative solutioning interface   |
-| `/skills/aristotle`                | Socratic thinking partner             |
-| `/skills/new`                      | New skill scaffolding                 |
-| `/feature-development/discovery`   | Phase 0 Discovery interface           |
-| `/feature-development/in-progress` | Implementation tracker                |
-| `/design-review`                   | Design system and PR review interface |
+| Route                              | Purpose                                                                   |
+| :--------------------------------- | :------------------------------------------------------------------------ |
+| `/chat`                            | Read-only advisory interface                                              |
+| `/reflexion`                       | Web frontend for the Reflexion loop                                       |
+| `/skills/roles`                    | Role definitions                                                          |
+| `/skills/solutioning`              | Collaborative solutioning interface                                       |
+| `/skills/aristotle`                | Socratic thinking partner                                                 |
+| `/skills/new`                      | New skill scaffolding                                                     |
+| `/feature-development/discovery`   | Phase 0 Discovery interface                                               |
+| `/feature-development/in-progress` | Implementation tracker                                                    |
+| `/design-review`                   | Design system and PR review interface                                     |
+| `/lab/settings`                    | Your model API keys, which model does which job, and project integrations |
 
 To turn them on, add `LAB=on` to `.env` and restart the app. On a hosting
 service, set it there and redeploy.
+
+**What GitHub sign-in asks for.** With the lab off, only your GitHub profile and
+email. With `LAB=on` it also asks to read and write your repositories and to see
+your organisations, because lab pages work on them. GitHub access is saved when
+you sign in, so after turning the lab on, sign out and sign in again.
 
 ## Run it on your own machine
 
@@ -57,7 +63,7 @@ works if you change `DATABASE_URL`.
    Then fill in two values:
    - `NEXTAUTH_SECRET`: paste the output of `openssl rand -base64 32`.
    - `ENCRYPTION_KEY`: paste the output of `openssl rand -hex 32`. Keep it safe:
-     if it changes, API keys saved in `/settings` can no longer be read.
+     if it changes, API keys saved in `/lab/settings` can no longer be read.
 
    `DATABASE_URL` already points at the Docker database from the next step.
 
@@ -426,7 +432,7 @@ To use it with a local model, see
 written for a model of class `mid` or larger: with `LOCAL_MODEL_CLASS` set to
 `small`, `plan_pipeline` leaves it out. Like every page in the web app, this
 page uses each user's own preferred model and the API key they saved in
-`/settings`; no server setting picks the model for them.
+`/lab/settings`; no server setting picks the model for them.
 
 ### Page setting
 

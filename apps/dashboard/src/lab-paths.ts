@@ -12,6 +12,7 @@ export const LAB_PATHS: readonly RegExp[] = [
   /^\/skills(\/|$)/,
   /^\/design-review(\/|$)/,
   /^\/feature-development(\/|$)/,
+  /^\/api\/settings\/model-routing(\/|$)/,
 ];
 
 /** `/skills/roles` and `/skills/solutioning` are left out: they never needed sign-in. */

@@ -274,7 +274,7 @@ export function keyFor(
     const key = decryptStored(user?.[STORED_KEY[slot]], decrypt);
     if (key) return key;
     throw new Error(
-      `No ${KEY_LABEL[slot]} API key saved. Add yours in Settings.`
+      `No ${KEY_LABEL[slot]} API key saved. Add yours in Lab settings.`
     );
   }
 

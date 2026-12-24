@@ -53,7 +53,7 @@ describe('model-resolver', () => {
     ).toBe('user-key');
     expect(() =>
       keyFor('openai', { userConfigOnly: true, decrypt, user: {} as any })
-    ).toThrow('No OpenAI API key saved. Add yours in Settings.');
+    ).toThrow('No OpenAI API key saved. Add yours in Lab settings.');
     // Local runs keep the env key.
     expect(keyFor('openai', {})).toBe('server-key');
   });

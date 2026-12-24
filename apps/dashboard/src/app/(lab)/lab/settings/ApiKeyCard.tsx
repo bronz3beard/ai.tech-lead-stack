@@ -111,9 +111,8 @@ export default function ApiKeyCard({
     // If it's already default or doesn't have a key, do nothing
     if (isDefault || !hasKey) return;
 
-    // We update preferred model by using PATCH profile
     try {
-      const res = await fetch('/api/settings/profile', {
+      const res = await fetch('/api/settings/model-routing', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ preferredModel: provider }),

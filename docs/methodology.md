@@ -191,8 +191,9 @@ an agent passes to `get_skills` is never counted as a run. Its runs table reads
 
 When one project is selected, `/me` compares merged pull requests that were
 AI-assisted with those that were not. A merged PR is the unit of work. The
-project must be linked to a GitHub repository and you must be signed in with
-GitHub; the data is read-only and cached for 15 minutes.
+project must be linked to a GitHub repository, you must be signed in with
+GitHub, and the site must run with `LAB=on`: only then does sign-in ask for
+access to your repositories; the data is read-only and cached for 15 minutes.
 
 A PR is **AI-assisted** if any of these hold: TLS recorded a skill load or LLM
 call on its branch or PR number (an MCP event's branch comes from the folder the

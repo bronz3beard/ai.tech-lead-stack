@@ -10,6 +10,7 @@ const PAGES = [
   { href: '/skills/new', name: 'New skill' },
   { href: '/skills/solutioning', name: 'Solutioning' },
   { href: '/skills/aristotle', name: 'Aristotle' },
+  { href: '/lab/settings', name: 'Lab settings' },
 ];
 
 export default function LabPage() {

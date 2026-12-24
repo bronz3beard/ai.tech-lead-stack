@@ -4,6 +4,7 @@ import { AuthOptions, DefaultSession } from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import GithubProvider, { GithubProfile } from 'next-auth/providers/github';
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
+import { labEnabled } from '@/lab-flag';
 
 declare module 'next-auth' {
   interface Session extends DefaultSession {
@@ -27,7 +28,10 @@ export const authOptions: AuthOptions = {
       allowDangerousEmailAccountLinking: false,
       authorization: {
         params: {
-          scope: 'read:user user:email repo read:org',
+          // Only the lab, and /me's AI comparison while it is on, read repositories.
+          scope: labEnabled()
+            ? 'read:user user:email repo read:org'
+            : 'read:user user:email',
         },
       },
       profile(profile) {

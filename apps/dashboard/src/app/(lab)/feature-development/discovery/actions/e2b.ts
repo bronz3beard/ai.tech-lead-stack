@@ -25,7 +25,7 @@ async function getApiKey(): Promise<string> {
   });
 
   if (!user?.e2bApiKey) {
-    throw new Error('Sandbox Environment API Key is not configured. Please add it in Settings > API Keys.');
+    throw new Error('Sandbox Environment API Key is not configured. Please add it in Lab settings > API Keys.');
   }
 
   return decrypt(user.e2bApiKey);

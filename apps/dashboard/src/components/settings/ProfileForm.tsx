@@ -5,14 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select } from '@/components/ui/select';
 import { Loader2 } from 'lucide-react';
 import Image from 'next/image';
-import {
-  RESPONSIBILITIES,
-  Responsibility,
-  getModelOptions,
-} from '@zenithfoundry/tech-lead-stack/ai/model-routing-schema';
 
 interface ProfileData {
   email: string;
@@ -20,55 +14,21 @@ interface ProfileData {
   lastName: string | null;
   name: string | null;
   image: string | null;
-  modelRouting?: Partial<Record<Responsibility, string>>;
 }
-
-interface KeysStatus {
-  anthropic: boolean;
-  gemini: boolean;
-  openai: boolean;
-  jules: boolean;
-}
-
-const RESPONSIBILITY_LABELS: Record<Responsibility, string> = {
-  planner: 'Planner Agent Model',
-  implementer: 'Implementer Agent Model',
-  auditor: 'Auditor Agent Model',
-  adjudicator: 'Adjudicator Agent Model',
-};
-
-const PROVIDER_NAMES: Record<string, string> = {
-  anthropic: 'Anthropic',
-  gemini: 'Gemini',
-  openai: 'OpenAI',
-  jules: 'Jules',
-};
 
 export default function ProfileForm() {
   const [data, setData] = useState<ProfileData | null>(null);
-  const [keysStatus, setKeysStatus] = useState<KeysStatus | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [formData, setFormData] = useState({
     firstName: '',
     lastName: '',
-    modelRouting: {
-      planner: '',
-      implementer: '',
-      auditor: '',
-      adjudicator: '',
-    } as Record<Responsibility, string>,
   });
-
-  const modelOptions = getModelOptions();
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [profileRes, keysRes] = await Promise.all([
-          fetch('/api/settings/profile'),
-          fetch('/api/settings/keys-status'),
-        ]);
+        const profileRes = await fetch('/api/settings/profile');
 
         if (profileRes.ok) {
           const profile = await profileRes.json();
@@ -76,18 +36,7 @@ export default function ProfileForm() {
           setFormData({
             firstName: profile.firstName || '',
             lastName: profile.lastName || '',
-            modelRouting: {
-              planner: profile.modelRouting?.planner || '',
-              implementer: profile.modelRouting?.implementer || '',
-              auditor: profile.modelRouting?.auditor || '',
-              adjudicator: profile.modelRouting?.adjudicator || '',
-            },
           });
-        }
-
-        if (keysRes.ok) {
-          const status = await keysRes.json();
-          setKeysStatus(status);
         }
       } catch (e) {
         console.error(e);
@@ -102,25 +51,11 @@ export default function ProfileForm() {
     e.preventDefault();
     setIsSaving(true);
     try {
-      const res = await fetch('/api/settings/profile', {
+      await fetch('/api/settings/profile', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData),
       });
-      if (res.ok) {
-        const result = await res.json();
-        if (result.modelRouting) {
-          setFormData((prev) => ({
-            ...prev,
-            modelRouting: {
-              planner: result.modelRouting.planner || '',
-              implementer: result.modelRouting.implementer || '',
-              auditor: result.modelRouting.auditor || '',
-              adjudicator: result.modelRouting.adjudicator || '',
-            },
-          }));
-        }
-      }
     } catch (e) {
       console.error(e);
     } finally {
@@ -185,47 +120,6 @@ export default function ProfileForm() {
                 className="bg-zinc-800 border-zinc-700"
                 placeholder="Optional"
               />
-            </div>
-          </div>
-
-          <div className="pt-6 border-t border-zinc-800">
-            <h3 className="text-lg font-medium text-zinc-200 mb-4">Orchestrator Defaults</h3>
-            <p className="text-sm text-zinc-400 mb-4">Select your preferred models for AI workflows. Overrides system defaults.</p>
-            <div className="grid grid-cols-2 gap-4">
-              {RESPONSIBILITIES.map((role) => {
-                const selectedVal = formData.modelRouting[role] || '';
-                const selectedOpt = modelOptions.find((o) => o.value === selectedVal);
-                const isKeyMissing =
-                  selectedOpt?.keySlot &&
-                  keysStatus &&
-                  keysStatus[selectedOpt.keySlot] === false;
-
-                return (
-                  <div key={role} className="space-y-2">
-                    <Label htmlFor={`routing-${role}`} className="text-zinc-300">
-                      {RESPONSIBILITY_LABELS[role]}
-                    </Label>
-                    <Select
-                      value={selectedVal}
-                      onChange={(val) =>
-                        setFormData((prev) => ({
-                          ...prev,
-                          modelRouting: {
-                            ...prev.modelRouting,
-                            [role]: val,
-                          },
-                        }))
-                      }
-                      options={modelOptions}
-                    />
-                    {isKeyMissing && selectedOpt?.keySlot && (
-                      <p className="text-xs text-amber-400 mt-1">
-                        No {PROVIDER_NAMES[selectedOpt.keySlot] || selectedOpt.keySlot} key — add one in the API Keys tab
-                      </p>
-                    )}
-                  </div>
-                );
-              })}
             </div>
           </div>
 

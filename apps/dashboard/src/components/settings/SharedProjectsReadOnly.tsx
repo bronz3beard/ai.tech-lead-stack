@@ -44,7 +44,7 @@ export default function SharedProjectsReadOnly() {
       <CardHeader>
         <CardTitle>Shared Projects</CardTitle>
         <CardDescription>
-          Developers control which projects you can access. Projects shared with your role appear here and in the chat sidebar.
+          Developers control which projects you can access. Projects shared with your role appear here.
         </CardDescription>
       </CardHeader>
       <CardContent>

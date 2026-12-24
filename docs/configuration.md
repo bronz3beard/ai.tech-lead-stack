@@ -5,17 +5,17 @@
 ## 🤖 AI Model Routing & Precedence
 
 Model choices for AI responsibilities (`planner`, `implementer`, `auditor`,
-`adjudicator`) are configured directly in the web UI at `/settings` (User
-default routing) and on the Project settings surface (Per-project model
-routing).
+`adjudicator`) are configured in the web app at `/lab/settings`: your own models
+under **Orchestrator Defaults**, and each project's under **Project Models**.
+That page is part of the lab, so it needs `LAB=on` (see [Web app](web-app.md)).
 
 - **The web app uses only the signed-in user's own settings.** Every model call
-  in the web app uses the API keys that user saved in `/settings` and the models
-  they or their project chose: `Project.settings.modelRouting` →
+  in the web app uses the API keys that user saved in `/lab/settings` and the
+  models they or their project chose: `Project.settings.modelRouting` →
   `User.settings.modelRouting` → the legacy `requirementsModel`/`auditModel`
   preferences → `System Default`. Server environment variables never change the
   model, never supply a key and never redirect the call. A missing key shows "No
-  <vendor> API key saved. Add yours in Settings."
+  <vendor> API key saved. Add yours in Lab settings."
 - **Local runs** (the MCP server, the CLI and the scripts) use only your local
   settings and never read the database, so the settings saved in the web app do
   not apply to them. `MODEL_*` variables (and their legacy names
@@ -145,8 +145,8 @@ way: `/tls:ask` or `/tls:aristotle` in Claude Code, or by asking for the skill
 by name in other apps.
 
 Apart from the Aristotle page described above, the web app does not read these
-settings. Its pages use the API keys saved in `/settings` (see the first section
-above).
+settings. Its pages use the API keys saved in `/lab/settings` (see the first
+section above).
 
 ## Local usage log
 

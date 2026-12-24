@@ -113,9 +113,10 @@ flowchart LR
 
 Everything the dashboard ([`apps/dashboard`](apps/dashboard)) does. You sign in
 with GitHub, and routes that touch GitHub use your GitHub token on the project's
-linked repo. Model calls use only the API keys you saved in Settings and the
-model you picked. No server setting replaces your key or model or redirects the
-call.
+linked repo. The site asks GitHub for access to your repositories only when the
+lab is on (`LAB=on`). Model calls use only the API keys you saved in Lab
+settings and the model you picked. No server setting replaces your key or model
+or redirects the call.
 
 ##### 1. Chat and feature discovery
 
@@ -221,11 +222,11 @@ flowchart LR
 ##### 3. Sandbox preview
 
 Feature discovery can preview changes in an E2B sandbox, using the E2B key you
-saved in Settings. Your browser first fetches a zip of the linked repo's default
-branch, together with the project's decrypted env vars. It then asks the server
-to boot a sandbox, which uploads the project, installs dependencies and starts a
-dev server. File writes from the discovery AI go into that sandbox only. Nothing
-is copied back to GitHub automatically.
+saved in Lab settings. Your browser first fetches a zip of the linked repo's
+default branch, together with the project's decrypted env vars. It then asks the
+server to boot a sandbox, which uploads the project, installs dependencies and
+starts a dev server. File writes from the discovery AI go into that sandbox
+only. Nothing is copied back to GitHub automatically.
 
 ```mermaid
 flowchart LR
@@ -293,10 +294,11 @@ flowchart LR
 ##### 5. Settings, design review and the skill editor
 
 Projects and Settings store app data in Postgres: projects, who can access them,
-your API keys (encrypted) and per-project model routing for the web app's own
-model calls (IDE runs use your local `.env`), and agent tokens (only a hash of
-each; see [Agent tokens](docs/web-app.md#agent-tokens)). Design review keeps
-review sessions in Postgres, reads Figma files through a proxy with the
+and agent tokens (only a hash of each; see
+[Agent tokens](docs/web-app.md#agent-tokens)). Lab settings, a page of the lab,
+stores your API keys (encrypted), each project's integrations and the models for
+the web app's own model calls (IDE runs use your local `.env`). Design review
+keeps review sessions in Postgres, reads Figma files through a proxy with the
 project's Figma key, and posts to the project's Discord webhook when a review is
 ready for the designer. The skill editor drafts new skills with your model. When
 you submit one, it opens a draft pull request on this toolbox's own repo, not on
@@ -307,7 +309,8 @@ events with an agent token (close-up 9).
 ```mermaid
 flowchart LR
   agent["MCP server<br/>Bearer agent token"]
-  settings["Projects · Settings<br/>api/projects · api/settings/*<br/>settings/api-token-actions.ts"]
+  settings["Projects · Settings<br/>api/projects · api/settings/profile<br/>settings/api-token-actions.ts"]
+  labsettings["Lab settings (LAB=on)<br/>api/settings/api-keys<br/>api/settings/model-routing<br/>api/projects/[id]/settings<br/>api/projects/[id]/model-routing"]
   design["Design review<br/>api/design-review"]
   events["Usage events<br/>api/events"]
   skilled["Skill editor<br/>api/skills/chat · skills/actions.ts"]
@@ -319,7 +322,8 @@ flowchart LR
 
   agent -.->|"usage events"| events
   events -->|"AnalyticsEvent rows,<br/>stamped by the server"| db
-  settings -->|"projects, access, encrypted<br/>API keys, model routing,<br/>agent token hashes"| db
+  settings -->|"projects, access,<br/>agent token hashes"| db
+  labsettings -->|"encrypted API keys,<br/>model routing,<br/>project integrations"| db
   design -->|"review sessions"| db
   design -.->|"figma-proxy reads files"| figma
   design -->|"ready for designer"| discord
@@ -331,7 +335,7 @@ flowchart LR
 
   classDef app fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
   classDef extNode fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
-  class settings,design,events,skilled app
+  class settings,labsettings,design,events,skilled app
   class agent,db,figma,discord,ai,tbrepo extNode
 ```
 

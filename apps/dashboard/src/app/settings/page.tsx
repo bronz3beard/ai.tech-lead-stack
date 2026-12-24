@@ -1,3 +1,4 @@
+import { labEnabled } from '@/lab-flag';
 import SettingsPageClient from '@/components/settings/SettingsPageClient';
 import { authOptions } from '@/lib/auth';
 import { getServerSession } from 'next-auth';
@@ -23,6 +24,7 @@ export default async function SettingsPage() {
         role={session.user.role}
         projects={transformedProjects}
         apiTokens={apiTokens}
+        labEnabled={labEnabled()}
       />
     </div>
   );
