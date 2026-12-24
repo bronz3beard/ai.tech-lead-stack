@@ -2,10 +2,9 @@ import { z } from 'zod';
 import type { RecordEventParams } from './telemetry-types';
 
 // The body of POST /api/events: one usage event an agent's MCP server sends to the
-// dashboard. One schema for both ends, so they cannot drift: the MCP server builds
-// the body with toIngestEvent, the dashboard validates it with IngestEventSchema.
+// metrics server. toIngestEvent builds it; IngestEventSchema is the contract.
 // Who sent it, which of the user's projects it counts for, when, and the
-// environment are never in the body: the dashboard stamps them.
+// environment are never in the body: the metrics server stamps them.
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 // No single model call reads or writes 10 million tokens (the largest context

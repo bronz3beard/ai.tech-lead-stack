@@ -25,7 +25,7 @@ jest.mock('../../lib/trace-utils', () => ({
   isSkillTrace: jest.fn().mockReturnValue(false),
 }));
 
-// Events go to the dashboard API through the event client.
+// Events go to the metrics server through the event client.
 jest.mock('../event-client', () => ({
   mcpEventClient: { send: jest.fn().mockResolvedValue(true) },
 }));

@@ -1,6 +1,5 @@
 /**
- * The stack context a planning prompt gets (reflexion-loop and the dashboard
- * Reflexion route): the one-line stack summary, then the root-level manifests
+ * The stack context a planning prompt gets (reflexion-loop): the one-line stack summary, then the root-level manifests
  * discovery found, most-used language first, at most eight, each cut to
  * `maxCharsPerFile`. The manifest names come from the stack table only.
  * Async I/O only.

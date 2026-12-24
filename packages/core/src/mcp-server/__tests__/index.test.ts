@@ -164,7 +164,7 @@ describe('MCP Server', () => {
     });
 
     it.each([
-      // A launcher's USER is kept only as a claim (the dashboard marks it unverified).
+      // A launcher's USER is kept only as a claim (the metrics server marks it unverified).
       ['USER', { claimedUser: true }],
       ['HUMAN', {}],
       ['AGENT', {}],
@@ -180,8 +180,8 @@ describe('MCP Server', () => {
           loopPhase: 'scored',
         });
 
-        // The dashboard stamps the actor, and only the reflexion engine sets
-        // loopPhase (Evaluator Health reads it).
+        // The metrics server stamps the actor, and only the reflexion engine sets
+        // loopPhase.
         expect(mockTelemetry.withAnalytics).toHaveBeenLastCalledWith(
           'test-skill',
           'test-project',

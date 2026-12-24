@@ -11,10 +11,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const PACKAGE_NAMES = new Set([
-  'tech-lead-stack',
-  '@zenithfoundry/tech-lead-stack',
-]);
+const PACKAGE_NAME = 'tech-lead-stack';
 
 const versionParts = (v) =>
   String(v)
@@ -58,7 +55,7 @@ async function findPackage(from) {
       const pkg = JSON.parse(
         await fs.readFile(path.join(dir, 'package.json'), 'utf8')
       );
-      if (PACKAGE_NAMES.has(pkg.name) && pkg.version)
+      if (pkg.name === PACKAGE_NAME && pkg.version)
         return { dir, version: pkg.version };
     } catch {
       // No package.json here, or not readable: keep walking up.

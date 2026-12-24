@@ -5,9 +5,8 @@
 Superseded for tech-lead-stack on 2026-12-23. The toolbox and its
 knowledge-items package stay in the owner's personal GitHub account
 (`bronz3beard`); they do not move to a Zenith Foundry organisation. The toolbox
-is published on npm as `tech-lead-stack`, with no scope. Inside this repository,
-`@zenithfoundry/tech-lead-stack` is only the workspace package name; it is never
-published under that name.
+is published on npm as `tech-lead-stack`, with no scope, and its workspace
+package has the same name.
 
 ## Context
 
