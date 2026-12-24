@@ -52,7 +52,7 @@ const input: Parameters<typeof buildGraph>[0] = {
   aiImpact: null,
   retroEntries: [],
   problems: [],
-  promptChecksSeen: true,
+  unseenPrompts: new Set<string>(),
 };
 const graph = buildGraph(input);
 const kinds = new Map([

@@ -110,8 +110,8 @@ export function unknownFor({
   touchpoint: Touchpoint;
   requirements: Requirements;
   present: readonly string[];
-  /** The repo has a `package.json` and no code read by SDK rules; otherwise a
-   * prompt's checks and evals may be where the script does not look. */
+  /** False when a prompt's checks and evals may be where the script does not
+   * look (`mayCheckPrompt`, or a repo with no `package.json`). */
   promptChecksSeen: boolean;
   /** False when a direct SDK call's options could not be read. */
   optionsSeen?: boolean;
