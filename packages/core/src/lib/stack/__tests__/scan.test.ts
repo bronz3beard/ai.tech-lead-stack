@@ -14,6 +14,10 @@ const FILES = [
   '.venv/lib/site.py',
   'target/debug/main.rs',
   'api/obj/Gen.cs',
+  '.dev-team/slices/x/.snap/old.ts',
+  '.loop-out/run/a.ts',
+  '.reflexion-out/a.ts',
+  '.tls/output/a.ts',
 ];
 
 describe('listFiles and scanStack', () => {
@@ -28,7 +32,7 @@ describe('listFiles and scanStack', () => {
   });
   afterAll(() => rm(root, { recursive: true, force: true }));
 
-  it('lists files sorted, skipping dependency folders and symlinks', async () => {
+  it('lists files sorted, skipping dependency and toolbox work folders and symlinks', async () => {
     expect(await listFiles(root)).toEqual([
       'svc/a.py',
       'svc/b.py',

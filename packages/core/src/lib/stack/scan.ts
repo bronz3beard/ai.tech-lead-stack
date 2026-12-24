@@ -1,6 +1,7 @@
 /**
  * Every file under `root`, repo-relative and sorted, skipping the build and
- * dependency folders of every ecosystem in the stack table and symlinks.
+ * dependency folders of every ecosystem in the stack table, the toolbox's own
+ * work folders (they hold copies of the code) and symlinks.
  * Shared by stack discovery and eval-harness. Async I/O only. */
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -11,6 +12,7 @@ export const SKIP_DIRS: ReadonlySet<string> = new Set(
   [
     'node_modules .git dist build .next coverage out .turbo',
     '.venv venv __pycache__ target vendor .gradle .dart_tool _build Pods obj',
+    '.dev-team .loop-out .reflexion-out .tls',
   ]
     .join(' ')
     .split(' ')
