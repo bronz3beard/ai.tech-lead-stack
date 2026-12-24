@@ -29,6 +29,7 @@ export function scoreTouchpoints({
   retroEntries,
   unknown,
   promptChecksSeen,
+  unreadOptions,
 }: {
   touchpoints: readonly Touchpoint[];
   controls: readonly Control[];
@@ -38,9 +39,11 @@ export function scoreTouchpoints({
   retroEntries: readonly Pick<RetroEntry, 'id'>[];
   unknown: readonly string[];
   promptChecksSeen: boolean;
+  unreadOptions?: ReadonlySet<string>;
 }) {
   return touchpoints.map((touchpoint) => {
-    const requirements = requiredFor({ touchpoint, ladder });
+    const optionsSeen = !unreadOptions?.has(touchpoint.id);
+    const requirements = requiredFor({ touchpoint, ladder, optionsSeen });
     const present = [
       ...new Set(
         controls
@@ -56,6 +59,7 @@ export function scoreTouchpoints({
       requirements,
       present,
       promptChecksSeen,
+      optionsSeen,
     });
     const score = scoreTouchpoint({
       blast: touchpoint.blast,
@@ -93,6 +97,8 @@ export function buildGraph(input: {
   problems: readonly string[];
   /** See `unknownFor`. */
   promptChecksSeen: boolean;
+  /** Ids of direct SDK calls whose options could not be read. */
+  unreadOptions?: ReadonlySet<string>;
 }): GraphFile {
   const { ladder, sources } = input;
   const { findings, edges } = joinByFile(input);

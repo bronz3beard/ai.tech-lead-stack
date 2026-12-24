@@ -2,7 +2,8 @@
  * scripts, judge files. Pure: callers pass the import graph and manifests. */
 import ts from 'typescript';
 
-import { callsOf, lineOf } from './ast';
+import { lineOf } from './ast';
+import { callAt } from './detect-direct-calls';
 import { enclosingFunction, parseOfResult } from './detect-safeguards';
 import { reaches } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
@@ -155,13 +156,11 @@ export function typeControls({
     if (['structured-output', 'embedding'].includes(t.class) && t.usesSchema)
       return own('schema key at the call');
     const sf = sources.get(t.file);
-    const call = sf
-      ? callsOf(sf).find((c) => c.line === t.line && c.callee === t.callee)
-      : undefined;
+    const call = sf && callAt(sf, t);
     if (!sf || !call) return [];
-    const fn = enclosingFunction(call.node);
+    const fn = enclosingFunction(call);
     const scope = fn && 'body' in fn && fn.body ? fn.body : sf;
-    const parse = parseOfResult({ scope, call: call.node });
+    const parse = parseOfResult({ scope, call });
     if (!parse || !ts.isPropertyAccessExpression(parse.expression)) return [];
     const how = parse.expression.name.text;
     return own(`${how} of the result at line ${lineOf(sf, parse)}`);

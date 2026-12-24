@@ -24,7 +24,7 @@ export function resolveImport({
 }: {
   from: string;
   specifier: string;
-  files: ReadonlySet<string>;
+  files: Pick<ReadonlySet<string>, 'has'>;
 }): string | null {
   if (!specifier.startsWith('./') && !specifier.startsWith('../')) return null;
   const base = path.posix.join(path.posix.dirname(from), specifier);

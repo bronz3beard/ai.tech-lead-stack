@@ -20,8 +20,10 @@ const sf = parseSource({
 
 describe('importsOf', () => {
   it('lists static imports, export-from and literal import()', () => {
+    const none = { defaultName: null, typeOnly: false };
     expect(importsOf(sf)).toEqual([
       {
+        ...none,
         specifier: 'ai',
         named: [
           { imported: 'generateText', local: 'gt' },
@@ -29,10 +31,23 @@ describe('importsOf', () => {
         ],
         namespace: null,
       },
-      { specifier: 'ai', named: [], namespace: 'sdk' },
-      { specifier: './x', named: [], namespace: null },
-      { specifier: './lazy', named: [], namespace: null },
+      { ...none, specifier: 'ai', named: [], namespace: 'sdk' },
+      { ...none, specifier: './x', named: [], namespace: null },
+      { ...none, specifier: './lazy', named: [], namespace: null },
     ]);
+  });
+
+  it.each([
+    ["import OpenAI from 'openai';", 'OpenAI', false],
+    ["import OpenAI, { type Uploadable } from 'openai';", 'OpenAI', false],
+    ["import type OpenAI from 'openai';", 'OpenAI', true],
+    ["import { type Message } from 'openai';", null, true],
+    ["import { type Message, OpenAI } from 'openai';", null, false],
+    ["export type { Message } from 'openai';", null, true],
+    ["import 'openai';", null, false],
+  ])('reads the default name and type-only use of %s', (text, name, only) => {
+    const [ref] = importsOf(parseSource({ path: 'a.ts', text }));
+    expect([ref.defaultName, ref.typeOnly]).toEqual([name, only]);
   });
 });
 
