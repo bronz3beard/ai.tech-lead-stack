@@ -4,7 +4,7 @@
  */
 import ts from 'typescript';
 
-import { callsOf, importsOf } from './ast';
+import { callsOf, importsOf, oncePer } from './ast';
 import type { Provider } from './inventory-schema';
 
 export type Candidate = NonNullable<Provider['candidates']>[number];
@@ -36,9 +36,9 @@ function factoryImports(sf: ts.SourceFile) {
   return out;
 }
 
-const isLocalUrl = (node: ts.Expression): boolean =>
+export const isLocalUrl = (node: ts.Expression): boolean =>
   ((ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
-    /localhost|127\.0\.0\.1/.test(node.text)) ||
+    /^(?:https?:\/\/)?(?:localhost|127\.0\.0\.1)(?![\w.-])/.test(node.text)) ||
   (ts.isPropertyAccessExpression(node) &&
     node.expression.getText() === 'process.env' &&
     LOCAL_ENV.has(node.name.text));
@@ -74,13 +74,13 @@ function created(provider: string, call: ts.CallExpression): Candidate {
   };
 }
 
-/** Whether a binding name (identifier or destructuring pattern) binds `text`. */
-function binds(name: ts.BindingName, text: string): boolean {
-  if (ts.isIdentifier(name)) return name.text === text;
-  return name.elements.some(
-    (e) => ts.isBindingElement(e) && binds(e.name, text)
-  );
-}
+/** The names a binding (identifier or destructuring pattern) introduces. */
+const namesIn = (name: ts.BindingName): string[] =>
+  ts.isIdentifier(name)
+    ? [name.text]
+    : name.elements.flatMap((e) =>
+        ts.isBindingElement(e) ? namesIn(e.name) : []
+      );
 
 /** Declarations a scope node introduces for its own body. */
 function ownDeclarations(n: ts.Node): ts.BindingName[] {
@@ -101,6 +101,48 @@ function ownDeclarations(n: ts.Node): ts.BindingName[] {
   return [];
 }
 
+type Declarations = Map<string, ts.VariableDeclaration | null>;
+const declare = (out: Declarations, d: ts.VariableDeclaration) => {
+  for (const name of namesIn(d.name)) if (!out.has(name)) out.set(name, d);
+};
+
+/** What the statements of a block or file declare; null for a function or a
+ * class. */
+const declaredIn = oncePer(
+  (scope: ts.Block | ts.SourceFile | ts.ModuleBlock): Declarations => {
+    const out: Declarations = new Map();
+    for (const st of scope.statements)
+      if (ts.isVariableStatement(st))
+        st.declarationList.declarations.forEach((d) => declare(out, d));
+      else if (
+        (ts.isFunctionDeclaration(st) || ts.isClassDeclaration(st)) &&
+        st.name &&
+        !out.has(st.name.text)
+      )
+        out.set(st.name.text, null);
+    return out;
+  }
+);
+
+/** `var` declarations in blocks nested in `scope` (not in a nested function):
+ * `var` is scoped to the whole function. */
+const nestedVars = oncePer((scope: ts.Node): Declarations => {
+  const out: Declarations = new Map();
+  const visit = (node: ts.Node): void => {
+    // A function or a class static block scopes its own `var`s.
+    if (ts.isFunctionLike(node) || ts.isClassStaticBlockDeclaration(node))
+      return;
+    if (
+      ts.isVariableDeclarationList(node) &&
+      (node.flags & ts.NodeFlags.BlockScoped) === 0
+    )
+      node.declarations.forEach((d) => declare(out, d));
+    ts.forEachChild(node, visit);
+  };
+  ts.forEachChild(scope, visit);
+  return out;
+});
+
 /**
  * The declaration `id` refers to at its use, nearest enclosing scope first:
  * the `const`/`let`/`var` declaration that binds it (also by destructuring;
@@ -112,53 +154,17 @@ export function declarationOf(
   id: ts.Identifier
 ): ts.VariableDeclaration | null | undefined {
   for (let n: ts.Node | undefined = id.parent; n; n = n.parent) {
-    if (ownDeclarations(n).some((b) => binds(b, id.text))) return null;
+    if (ownDeclarations(n).some((b) => namesIn(b).includes(id.text)))
+      return null;
     if (!ts.isBlock(n) && !ts.isSourceFile(n) && !ts.isModuleBlock(n)) continue;
-    for (const st of n.statements) {
-      if (ts.isVariableStatement(st)) {
-        const d = st.declarationList.declarations.find((d) =>
-          binds(d.name, id.text)
-        );
-        if (d) return d;
-      }
-      if (
-        (ts.isFunctionDeclaration(st) || ts.isClassDeclaration(st)) &&
-        st.name?.text === id.text
-      )
-        return null;
-    }
+    const own = declaredIn(n).get(id.text);
+    if (own !== undefined) return own;
     const isFunctionScope =
       ts.isSourceFile(n) || (ts.isBlock(n) && ts.isFunctionLike(n.parent));
-    const hoisted = isFunctionScope ? nestedVar(n, id.text) : undefined;
+    const hoisted = isFunctionScope ? nestedVars(n).get(id.text) : undefined;
     if (hoisted) return hoisted;
   }
   return undefined;
-}
-
-/** A `var` declaration of `text` in a block nested in `scope` (not in a
- * nested function): `var` is scoped to the whole function. */
-function nestedVar(
-  scope: ts.Node,
-  text: string
-): ts.VariableDeclaration | undefined {
-  let found: ts.VariableDeclaration | undefined;
-  const visit = (node: ts.Node): void => {
-    // A function or a class static block scopes its own `var`s.
-    if (
-      found ||
-      ts.isFunctionLike(node) ||
-      ts.isClassStaticBlockDeclaration(node)
-    )
-      return;
-    if (
-      ts.isVariableDeclarationList(node) &&
-      (node.flags & ts.NodeFlags.BlockScoped) === 0
-    )
-      found = node.declarations.find((d) => binds(d.name, text));
-    ts.forEachChild(node, visit);
-  };
-  ts.forEachChild(scope, visit);
-  return found;
 }
 
 /**
@@ -217,7 +223,7 @@ export function classifyProvider({
   };
 }
 
-const literalText = (node: ts.Node | undefined) =>
+export const literalText = (node: ts.Node | undefined) =>
   node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
     ? node.text
     : null;
