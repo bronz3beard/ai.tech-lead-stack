@@ -7,7 +7,7 @@
  */
 import type { GraphFile } from './graph-schema';
 import { type ModelPass, passTargets } from './model-pass';
-import { manifestText } from '../stack/stack';
+import { COVERAGE_TEXT, manifestText } from '../stack/stack';
 
 export const KINDS = [
   'computational-guide',
@@ -21,7 +21,7 @@ type Kind = (typeof KINDS)[number];
 export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   [
     'SDK calls',
-    'a wrapper that re-exports `generateText` under another name',
+    'a wrapper that re-exports `generateText` under another name; calls to `openai`, `@anthropic-ai/sdk`, `@google/genai` or `ollama` (the importing file is named above)',
     'none known: the callee must be imported from `ai`',
   ],
   [
@@ -31,12 +31,12 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Raw HTTP',
-    'model hosts other than the embeddings path; a URL in a `let`, parameter, property or concatenation',
+    'in a parsed file that also builds a model client: a host held in a `const` and called elsewhere',
     'a non-model service on the same path',
   ],
   [
     'Agent CLI',
-    'commands built by string concatenation',
+    'commands built by string concatenation; in a shell script, more than 200 characters between the command and its prompt flag',
     'an array that is printed, not spawned',
   ],
   [
@@ -56,8 +56,33 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Stack discovery',
-    'languages outside the fixed table (for example C, C++, Lua, R): neither scanned nor named',
+    'extensions outside the fixed lists (for example `.ipynb`), and scripts with no extension: neither read nor named',
     'a file sharing a listed extension with another language (for example a `.fs` shader)',
+  ],
+  [
+    'Provider hosts',
+    'other providers’ hosts; a host built from parts or read from settings at run time; in a file with SDK calls, a raw call to a bare address that is local, of the same provider or held in a base-URL name (taken as the client’s address)',
+    'a host in a setting or a message that no code calls',
+  ],
+  [
+    'SDK rules',
+    'SDKs outside the fixed rules; an SDK imported only in another file (a client passed in, a C# global `using`); a Ruby call without parentheses',
+    'another object’s method with the same name in a file that imports the SDK',
+  ],
+  [
+    'Comment and string skipping',
+    'code inside an interpolated string; code between a `/*` in a string that spans lines and the next `*/`',
+    'a call or host written inside a heredoc, or a string that spans lines without a multi-line delimiter',
+  ],
+  [
+    'Tests in other languages',
+    'application code under a `test`, `tests` or `spec` folder',
+    'tests inside a source file (Rust `#[cfg(test)]`) or named another way',
+  ],
+  [
+    'Keys and model ids',
+    'code that names a provider key or model id and reaches the model some other way',
+    'none: neither is a touchpoint by itself',
   ],
   [
     'CI gate',
@@ -121,6 +146,12 @@ function modelSection(
   ];
 }
 
+/** ✓ present, ? the script cannot see it, ✗ missing. */
+const mark = (t: GraphFile['touchpoints'][number], id: string) => {
+  if (t.present.includes(id)) return '✓';
+  return t.unknown.includes(`control:${id}`) ? '?' : '✗';
+};
+
 export function renderReport({
   graph,
   kinds,
@@ -135,12 +166,12 @@ export function renderReport({
     const ids = [...new Set([...t.requirements.required, ...t.present])];
     const byKind = KINDS.map((kind) => {
       const own = ids.filter((id) => kinds.get(id) === kind);
-      const marks = own.map(
-        (id) => `${id} ${t.present.includes(id) ? '✓' : '✗'}`
-      );
+      const marks = own.map((id) => `${id} ${mark(t, id)}`);
       return marks.join(', ') || '·';
     });
-    const lr7 = t.requirements.lr7.map((c) => `${c.id} ${c.met ? '✓' : '✗'}`);
+    const lr7 = t.requirements.lr7.map(
+      (c) => `${c.id} ${c.met === null ? '?' : c.met ? '✓' : '✗'}`
+    );
     const unvetted = t.requirements.unvetted.map(
       (u) => `${u.id} (${u.status})`
     );
@@ -176,8 +207,10 @@ export function renderReport({
     s.command ?? s.file ?? '',
   ]);
   const ai = graph.aiImpact;
-  const unscanned = graph.stack.filter((l) => !l.scanned && l.files > 0);
-  const unscannedFiles = unscanned.reduce((n, l) => n + l.files, 0);
+  const unparsed = graph.stack.filter(
+    (l) => l.coverage !== 'parsed' && l.files > 0
+  );
+  const unparsedFiles = unparsed.reduce((n, l) => n + l.files, 0);
   return [
     '# eval-harness report',
     '',
@@ -187,19 +220,19 @@ export function renderReport({
     '',
     ...(graph.stack.length
       ? table(
-          ['Language', 'Files', 'Manifests', 'Scanned'],
+          ['Language', 'Files', 'Manifests', 'Read by'],
           graph.stack.map((l) => [
             l.label,
             String(l.files),
             manifestText(l.manifests),
-            l.scanned ? 'yes' : 'no',
+            COVERAGE_TEXT[l.coverage],
           ])
         )
       : ['No code files or manifests found.']),
-    ...(unscanned.length
+    ...(unparsed.length
       ? [
           '',
-          `Not scanned: ${unscanned.map((l) => l.label).join(', ')} (${unscannedFiles} files). Touchpoints there are not listed; their gaps are unknown, not absent.`,
+          `Not parsed: ${unparsed.map((l) => l.label).join(', ')} (${unparsedFiles} files). Touchpoints there are found by fixed rules, and the controls marked ? are unknown, not absent.`,
         ]
       : []),
     '',
@@ -234,7 +267,11 @@ export function renderReport({
           ],
           gaps
         )
-      : ['No gaps.']),
+      : [
+          graph.touchpoints.some((t) => t.unknown.some((u) => u !== 'blast'))
+            ? 'No ranked gaps. Some controls are unknown (? in the matrix).'
+            : 'No gaps.',
+        ]),
     '',
     ...(passes ? modelSection(graph, passes) : []),
     '## 3. Checks',

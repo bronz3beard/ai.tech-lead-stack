@@ -2,7 +2,8 @@
  * Touchpoint priority (plan §6.4; weights are a proposal, E-D4):
  * `priority = blast × (1 + exposure) × (1 + recurrence) × (1 − coverage)`.
  * An unknown input (a findings source invalid or not run, the retro ledger
- * partial) is counted as 0 and the result marked as a lower bound. A rung is
+ * partial) is counted as 0, a requirement the script cannot see as met, and
+ * the result marked as a lower bound. A rung is
  * met only by a control of that rung id (E-D1).
  */
 import { z } from 'zod';
@@ -27,21 +28,27 @@ export interface Score {
   priority: number;
   /** True when an unknown input could raise the priority. */
   lowerBound: boolean;
-  /** `exposure:<source>` or `recurrence:retro`; empty when exact. */
+  /** `exposure:<source>`, `recurrence:retro`, `control:<rung>`, `lr7:<check>`
+   * or `blast`; empty when exact. */
   unknownInputs: string[];
 }
 
-/** The requirement ids (rungs, then LR7 checks) that are not met. */
+/** The requirement ids (rungs, then LR7 checks) known not to be met. */
 export function unmetRequirements({
   requirements,
   present,
+  unknown = [],
 }: {
   requirements: Requirements;
   present: readonly string[];
+  /** From `unknownFor`. */
+  unknown?: readonly string[];
 }): string[] {
   return [
-    ...requirements.required.filter((id) => !present.includes(id)),
-    ...requirements.lr7.filter((c) => !c.met).map((c) => c.id),
+    ...requirements.required.filter(
+      (id) => !present.includes(id) && !unknown.includes(`control:${id}`)
+    ),
+    ...requirements.lr7.filter((c) => c.met === false).map((c) => c.id),
   ];
 }
 
@@ -53,7 +60,10 @@ export function scoreTouchpoint(input: {
   /** Severities of the findings joined to the touchpoint. */
   severities: readonly AuditFinding['severity'][];
   recurrence: number;
+  /** Run-wide: findings sources and the retro ledger. */
   unknownInputs: readonly string[];
+  /** This touchpoint's own, from `unknownFor`. */
+  unknown?: readonly string[];
 }): Score {
   const { required, lr7 } = input.requirements;
   const total = required.length + lr7.length;
@@ -65,8 +75,11 @@ export function scoreTouchpoint(input: {
   );
   const priority =
     input.blast * (1 + exposure) * (1 + input.recurrence) * (1 - coverage);
-  const exact = input.blast === 0 || coverage === 1;
-  const unknownInputs = exact ? [] : [...input.unknownInputs];
+  const own = input.unknown ?? [];
+  const exact =
+    (input.blast === 0 && !own.includes('blast')) ||
+    (coverage === 1 && own.length === 0);
+  const unknownInputs = exact ? [] : [...input.unknownInputs, ...own];
   return {
     coverage,
     exposure,
@@ -106,31 +119,35 @@ export function gapsFor({
   touchpoint,
   requirements,
   present,
+  unknown,
   score,
   ladder,
 }: {
   touchpoint: Pick<Touchpoint, 'id' | 'class'>;
   requirements: Requirements;
   present: readonly string[];
+  unknown?: readonly string[];
   score: Score;
   ladder: LadderRungs;
 }): Gap[] {
-  return unmetRequirements({ requirements, present }).map((requirement) => {
-    const rung = ladder.rungs.find((r) => r.id === requirement);
-    const deterministic = rung?.deterministic ?? true;
-    return gapSchema.parse({
-      touchpointId: touchpoint.id,
-      requirement,
-      deterministic,
-      ...gapText({ cls: touchpoint.class, requirement }),
-      ...(deterministic
-        ? {}
-        : { whyNotDeterministic: WHY_NOT_DETERMINISTIC[requirement] }),
-      priority: score.priority,
-      lowerBound: score.lowerBound,
-      unknownInputs: score.unknownInputs,
-    });
-  });
+  return unmetRequirements({ requirements, present, unknown }).map(
+    (requirement) => {
+      const rung = ladder.rungs.find((r) => r.id === requirement);
+      const deterministic = rung?.deterministic ?? true;
+      return gapSchema.parse({
+        touchpointId: touchpoint.id,
+        requirement,
+        deterministic,
+        ...gapText({ cls: touchpoint.class, requirement }),
+        ...(deterministic
+          ? {}
+          : { whyNotDeterministic: WHY_NOT_DETERMINISTIC[requirement] }),
+        priority: score.priority,
+        lowerBound: score.lowerBound,
+        unknownInputs: score.unknownInputs,
+      });
+    }
+  );
 }
 
 const code = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);

@@ -1,0 +1,496 @@
+import { AI_RULES } from '../../stack/ai-rules';
+import { LANGUAGES } from '../../stack/stack';
+import { detectUnparsed } from '../detect-rules';
+
+/** `callee provider/locality line` per touchpoint. */
+const found = (file: string, text: string) =>
+  detectUnparsed({ file, text }).touchpoints.map(
+    (t) => `${t.callee} ${t.provider.name}/${t.provider.locality} ${t.line}`
+  );
+
+/** Each file has one cloud call, one local call, one call in a comment and
+ * one in a string; only the first two may match. */
+const FIXTURES: [string, string, string[]][] = [
+  [
+    'a.py',
+    `from openai import OpenAI
+import ollama
+client = OpenAI()
+client.responses.create(model="gpt-6.2-sol", input="hi")
+ollama.chat(model="gemma3:4b")
+# client.responses.create(model="x")
+note = "client.responses.create(model)"
+"""docs: ollama.chat(model) at http://localhost:11434/api/chat"""
+`,
+    ['responses.create openai/cloud 4', 'chat ollama/local 5'],
+  ],
+  [
+    'a.go',
+    `package main
+import (
+	"github.com/openai/openai-go/v3"
+	"net/http"
+)
+func main() {
+	client.Chat.Completions.New(ctx, params)
+	http.Post("http://localhost:11434/api/chat", "application/json", body)
+	// client.Chat.Completions.New(ctx, params)
+	s := \`client.Chat.Completions.New(ctx, params)
+	http.Post("http://localhost:11434/api/chat")\`
+}
+`,
+    ['Chat.Completions.New openai/cloud 7', 'endpoint ollama/local 8'],
+  ],
+  [
+    'A.java',
+    `import com.anthropic.client.AnthropicClient;
+import dev.langchain4j.model.ollama.OllamaChatModel;
+class A {
+  void go() {
+    client.messages()
+        .create(params);
+    model.chat("hi");
+    /* client.messages().create(params); */
+    String s = "client.messages().create(params)";
+  }
+}
+`,
+    ['messages.create anthropic/cloud 6', 'chat ollama/local 7'],
+  ],
+  [
+    'A.cs',
+    `using OpenAI.Chat;
+using OllamaSharp;
+var c = await client.CompleteChatAsync("Say hi");
+await foreach (var s in ollama.GenerateAsync("hi")) {}
+// client.CompleteChat("x");
+var t = "client.CompleteChat(x)";
+`,
+    ['CompleteChat openai/cloud 3', 'GenerateAsync ollama/local 4'],
+  ],
+  [
+    'a.rb',
+    `require "anthropic"
+anthropic.messages.create(model: "claude-opus-5-6")
+Net::HTTP.post(URI("http://127.0.0.1:11434/api/generate"), body)
+# anthropic.messages.create(model: "x")
+puts "anthropic.messages.create(model)"
+`,
+    ['messages.create anthropic/cloud 2', 'endpoint ollama/local 3'],
+  ],
+  [
+    'a.php',
+    `<?php
+$client = OpenAI::client($key);
+$client->chat()->create(['model' => 'gpt-6.2-sol']);
+$http->post('http://localhost:11434/api/chat');
+# $client->chat()->create([]);
+echo '$client->chat()->create([])';
+`,
+    ['chat.create openai/cloud 3', 'endpoint ollama/local 4'],
+  ],
+  [
+    'a.rs',
+    `use async_openai::Client;
+use ollama_rs::Ollama;
+async fn go<'a>(x: &'a str) {
+    let c = '"';
+    client.chat()
+        .create(request).await?;
+    ollama.generate(GenerationRequest::new(model, prompt)).await;
+    // ollama.generate(x)
+    let s = r#"ollama.generate("x")"#;
+}
+`,
+    ['chat.create openai/cloud 6', 'generate ollama/local 7'],
+  ],
+  [
+    'a.lua',
+    `local http = require("socket.http")
+http.request("https://api.openai.com/v1/responses", body)
+http.request("http://localhost:11434/api/chat", body)
+-- http.request("https://api.openai.com/v1/responses")
+print("http.request('https://api.openai.com/v1/responses')")
+--[[ http.request("http://localhost:11434/api/chat") ]]
+`,
+    ['endpoint openai/cloud 2', 'endpoint ollama/local 3'],
+  ],
+];
+
+describe('detectUnparsed', () => {
+  it.each(FIXTURES)(
+    '%s: only the two real calls match',
+    (file, text, expected) => {
+      expect(found(file, text)).toEqual(expected);
+    }
+  );
+
+  it('needs the import, so another library with the same call is no match', () => {
+    expect(found('a.py', 'client.messages.create(body="hi")\n')).toEqual([]);
+  });
+
+  it('sees a package imported after another on one line', () => {
+    const text = 'import os, anthropic\nc.messages.create(model=MODEL)\n';
+    expect(found('a.py', text)).toEqual(['messages.create anthropic/cloud 2']);
+  });
+
+  it('follows names imported from the package, not a function of that name', () => {
+    const text = `from ollama import (
+    chat as ask,
+)
+def ask(x): pass
+ask(model="gemma3:4b")
+other.ask(1)
+`;
+    const { touchpoints } = detectUnparsed({ file: 'a.py', text });
+    expect(touchpoints.map((t) => [t.callee, t.line, t.modelId])).toEqual([
+      ['chat', 5, 'gemma3:4b'],
+    ]);
+  });
+
+  it('names an imported AI package when no known call form is there', () => {
+    const text = 'import anthropic\nfrom langchain_openai import ChatOpenAI\n';
+    expect(detectUnparsed({ file: 'a.py', text })).toEqual({
+      touchpoints: [],
+      unmatched: ['anthropic', 'langchain'],
+    });
+  });
+
+  it('keeps an address given to a client apart from a call of its own', () => {
+    const call = 'client.responses.create(input="hi")\n';
+    const local = `import openai\nclient = openai.OpenAI(base_url="http://localhost:11434/v1")\n${call}`;
+    const { touchpoints } = detectUnparsed({ file: 'a.py', text: local });
+    expect(touchpoints).toHaveLength(1);
+    expect(touchpoints[0].provider).toMatchObject({
+      locality: 'dynamic',
+      candidates: [
+        { name: 'ollama', locality: 'local' },
+        { name: 'openai', locality: 'cloud' },
+      ],
+    });
+    const other = `import openai\nclient = openai.OpenAI(base_url=URL)\n${call}`;
+    expect(found('a.py', other)).toEqual([
+      'responses.create openai-compatible/unknown 3',
+    ]);
+  });
+
+  it.each([
+    [
+      'Anthropic',
+      'import anthropic\nc = anthropic.Anthropic(base_url="http://localhost:11434")\nc.messages.create(model="qwen3:8b")\n',
+    ],
+    [
+      'litellm',
+      'import litellm\nlitellm.completion(model="ollama/llama3", api_base="http://localhost:11434")\n',
+    ],
+    [
+      'an address in a constant',
+      'import openai\nURL = "http://localhost:11434/v1"\nc = openai.OpenAI(base_url=URL)\nc.responses.create(input="x")\n',
+    ],
+    [
+      'an address on its own line',
+      'import openai\nc = openai.OpenAI(\n  base_url=os.getenv(\n    "U", "http://localhost:11434/v1"\n  )\n)\nc.responses.create(input="x")\n',
+    ],
+  ])('one call that may be local: %s', (_label, text) => {
+    const { touchpoints } = detectUnparsed({ file: 'a.py', text });
+    expect(touchpoints).toHaveLength(1);
+    expect(touchpoints[0].provider.locality).toBe('dynamic');
+    expect(touchpoints[0].provider.candidates).toContainEqual({
+      name: 'ollama',
+      locality: 'local',
+    });
+  });
+
+  it('keeps a raw call to another provider next to an SDK call', () => {
+    const text = `import openai
+client.responses.create(input="x")
+endpoint = "https://api.anthropic.com/v1/messages"
+requests.post(endpoint)
+`;
+    expect(found('a.py', text)).toEqual([
+      'responses.create openai/cloud 2',
+      'endpoint anthropic/cloud 3',
+    ]);
+  });
+
+  it('leaves a cloud call cloud when the file has its own Ollama client', () => {
+    const text = `import openai, ollama
+o = ollama.Client(host="http://localhost:11434")
+o.chat(model="m")
+client.responses.create(input="x")
+`;
+    expect(found('a.py', text)).toEqual([
+      'chat ollama/local 3',
+      'responses.create openai/cloud 4',
+    ]);
+  });
+
+  it('keeps the address of one provider’s client from another’s calls', () => {
+    const own =
+      'a = Anthropic(\n  api_key=key(),\n  base_url="https://api.anthropic.com")\n';
+    const calls =
+      'a.messages.create(model="m")\no.chat.completions.create(model="m")\n';
+    const file = (o: string) =>
+      `from anthropic import Anthropic\nfrom openai import OpenAI\n${own}${o}${calls}`;
+    expect(found('a.py', file('o = OpenAI()\n'))).toEqual([
+      'messages.create anthropic/cloud 7',
+      'chat.completions.create openai/cloud 8',
+    ]);
+    expect(found('a.py', file('o = OpenAI(base_url=URL)\n'))[1]).toBe(
+      'chat.completions.create openai-compatible/unknown 8'
+    );
+    const compatible = file(
+      'o = OpenAI(base_url="https://api.anthropic.com/v1/")\n'
+    );
+    expect(found('a.py', compatible)[1]).toBe(
+      'chat.completions.create unknown/dynamic 8'
+    );
+  });
+
+  it.each([
+    'https://api.anthropic.com/v1/',
+    'https://generativelanguage.googleapis.com/v1beta/openai/',
+  ])('counts an OpenAI client pointed at %s once', (url) => {
+    const text = `from openai import OpenAI\nc = OpenAI(base_url="${url}")\nc.chat.completions.create(model="m")\n`;
+    expect(found('a.py', text)).toEqual([
+      'chat.completions.create unknown/dynamic 3',
+    ]);
+  });
+
+  it.each(AI_RULES.filter((r) => r.language === 'go'))(
+    'takes the dots in $package literally',
+    ({ package: name, imports }) => {
+      const path = name === 'github.com/ollama/ollama' ? `${name}/api` : name;
+      expect(imports.test(`"${path}"`)).toBe(true);
+      for (const [i, c] of [...path].entries())
+        if (c === '.')
+          expect(
+            imports.test(`"${path.slice(0, i)}x${path.slice(i + 1)}"`)
+          ).toBe(false);
+    }
+  );
+
+  it('reads the address of its own client in Go and .NET', () => {
+    const go = `import (
+	"github.com/anthropics/anthropic-sdk-go"
+	"github.com/openai/openai-go/v3"
+)
+a := anthropic.NewClient(option.WithBaseURL("https://api.anthropic.com"))
+a.Messages.New(ctx, p)
+o.Chat.Completions.New(ctx, p)
+`;
+    expect(found('a.go', go)).toEqual([
+      'Messages.New anthropic/cloud 6',
+      'Chat.Completions.New openai/cloud 7',
+    ]);
+    const net = `using OpenAI;
+using Anthropic;
+var o = new OpenAIClient(key, new OpenAIClientOptions { Endpoint = new Uri("https://api.openai.com/v1") });
+o.CompleteChat("x");
+a.Messages.Create(p);
+`;
+    expect(found('A.cs', net)).toEqual([
+      'CompleteChat openai/cloud 4',
+      'Messages.Create anthropic/cloud 5',
+    ]);
+  });
+
+  it('is not cloud when one of two addresses cannot be read', () => {
+    const file = (url: string) =>
+      `from openai import OpenAI\na = OpenAI(base_url="https://api.openai.com/v1")\nb = OpenAI(base_url=${url})\nb.responses.create(input="x")\n`;
+    expect(found('a.py', file('LOCAL_URL'))).toEqual([
+      'responses.create openai-compatible/unknown 4',
+    ]);
+    expect(found('a.py', file('None'))).toEqual([
+      'responses.create openai/cloud 4',
+    ]);
+    const held =
+      'from openai import OpenAI\nbase_url = "https://api.openai.com/v1"\nOpenAI(base_url=base_url).responses.create(input="x")\n';
+    expect(found('a.py', held)).toEqual(['responses.create openai/cloud 3']);
+  });
+
+  it('does not call a .NET client with its own endpoint cloud', () => {
+    const text = `using OpenAI;
+var o = new OpenAIClientOptions { Endpoint = new Uri(url) };
+client.CompleteChat("x");
+`;
+    expect(found('A.cs', text)).toEqual([
+      'CompleteChat openai-compatible/unknown 3',
+    ]);
+  });
+
+  it('names an imported package with no known call next to one that has', () => {
+    const text = `import openai, anthropic
+client.responses.create(input="x")
+anthropic.Anthropic().beta.messages.batches.create(requests=r)
+`;
+    expect(detectUnparsed({ file: 'a.py', text }).unmatched).toEqual([
+      'anthropic',
+    ]);
+  });
+
+  it.each([
+    [
+      'a Rails service without require',
+      'a.rb',
+      'client = OpenAI::Client.new\nclient.chat(parameters: {})\n',
+      ['chat openai/cloud 2'],
+    ],
+    [
+      'the Laravel facade',
+      'a.php',
+      '<?php\nuse OpenAI\\Laravel\\Facades\\OpenAI;\nOpenAI::chat()->create([]);\n',
+      ['chat.create openai/cloud 3'],
+    ],
+    [
+      'a Ruby block comment',
+      'a.rb',
+      'require "anthropic"\n=begin\na.messages.create(x)\n=end\nb.messages.create(x)\n',
+      ['messages.create anthropic/cloud 5'],
+    ],
+    [
+      'a Python comment without a space',
+      'a.py',
+      'import anthropic\ny = 1# a.messages.create(x)\n',
+      [],
+    ],
+    [
+      'a Gemini URL built with +',
+      'a.py',
+      'post("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent")\n',
+      ['endpoint google/cloud 1'],
+    ],
+    [
+      'a Vue template literal',
+      'a.vue',
+      '<script>fetch(`https://api.openai.com/v1/chat/completions`)</script>\n',
+      ['endpoint openai/cloud 1'],
+    ],
+    [
+      'a call after a Rust string that spans lines',
+      'a.rs',
+      'use ollama_rs::Ollama;\nlet s = "watch:\n  src/*";\nollama.generate(r).await;\n',
+      ['generate ollama/local 4'],
+    ],
+    [
+      'a Ruby block comment on the first line',
+      'a.rb',
+      '=begin\nrequire "openai"\na.chat(parameters: {})\n=end\n',
+      [],
+    ],
+    [
+      'a call after a Ruby regex with a quote',
+      'a.rb',
+      'require "openai"\nt.gsub(/"/, "")\nc.chat(parameters: {})\n',
+      ['chat openai/cloud 3'],
+    ],
+    [
+      'a call after a Ruby heredoc with a quote',
+      'a.rb',
+      'require "openai"\np = <<~P\n  Cut a 5" pipe.\nP\nc.chat(parameters: {})\n',
+      ['chat openai/cloud 5'],
+    ],
+    [
+      'a call after a PHP heredoc with a quote',
+      'a.php',
+      '<?php\n$c = OpenAI::client($k);\n$p = <<<P\nCut a 5" pipe.\nP;\n$c->chat()->create([]);\n',
+      ['chat.create openai/cloud 6'],
+    ],
+    [
+      'a call after a Rust raw string that ends in a backslash',
+      'a.rs',
+      'use ollama_rs::Ollama;\nlet d = r"C:\\data\\"; ollama.generate(r).await;\n',
+      ['generate ollama/local 2'],
+    ],
+    [
+      'a call after a C# verbatim string with doubled quotes',
+      'A.cs',
+      'using OllamaSharp;\nvar s = @"{""a"": 1}\n/* x";\no.GenerateAsync(p); /* y */\n',
+      ['GenerateAsync ollama/local 4'],
+    ],
+    [
+      'a call after an interpolated C# verbatim string',
+      'A.cs',
+      'using OllamaSharp;\nvar s = @$"a\n/* x";\no.GenerateAsync(p); /* y */\n',
+      ['GenerateAsync ollama/local 4'],
+    ],
+    [
+      'a call after a C# verbatim string',
+      'A.cs',
+      'using OllamaSharp;\nvar s = @"C:\\\n/* x";\no.GenerateAsync(p);\n',
+      ['GenerateAsync ollama/local 4'],
+    ],
+  ])('reads %s', (_label, file, text, expected) => {
+    expect(found(file, text)).toEqual(expected);
+  });
+
+  it('gives one call claimed by two SDKs both providers as candidates', () => {
+    const text = `import dev.langchain4j.model.ollama.OllamaChatModel;
+import dev.langchain4j.model.openai.OpenAiChatModel;
+class A { String s = model.chat("hi"); }`;
+    const { touchpoints } = detectUnparsed({ file: 'A.java', text });
+    expect(touchpoints.map((t) => t.provider.candidates?.length)).toEqual([2]);
+  });
+});
+
+describe('the rule table', () => {
+  it('has rules for exactly the languages read by rules', () => {
+    const withRules = new Set(AI_RULES.map((r) => r.language));
+    expect(
+      LANGUAGES.filter((l) => l.coverage === 'rules').map((l) => l.id)
+    ).toEqual(LANGUAGES.map((l) => l.id).filter((id) => withRules.has(id)));
+  });
+});
+
+/** Each case is a row of the report's detector-limits table. */
+describe('known limits', () => {
+  it.each([
+    [
+      'a call without parentheses',
+      'a.rb',
+      'require "openai"\nclient.chat parameters: p\n',
+    ],
+    [
+      'code inside an interpolated string',
+      'a.py',
+      'import ollama\nx = f"{ollama.chat(m)}"\n',
+    ],
+    ['a host built from parts', 'a.py', 'url = "https://" + "api." + domain\n'],
+    [
+      'only a key name and a model id',
+      'a.py',
+      'run(os.environ["OPENAI_API_KEY"], "gpt-6.2-sol")\n',
+    ],
+  ])('misses %s', (_label, file, text) => {
+    expect(found(file, text)).toEqual([]);
+  });
+
+  it.each([
+    [
+      'a host in a setting',
+      'a.py',
+      'URL = "https://api.openai.com/v1"\n',
+      'endpoint openai/cloud 1',
+    ],
+    [
+      'a host in a heredoc',
+      'a.sh',
+      'cat <<E\nsee https://api.openai.com/v1/responses\nE\n',
+      'endpoint openai/cloud 2',
+    ],
+    [
+      'the same method on another object',
+      'A.cs',
+      'using OllamaSharp;\nawait http.SendAsync(request);\n',
+      'SendAsync ollama/local 2',
+    ],
+    [
+      'a test inside a source file',
+      'a.rs',
+      'use ollama_rs::Ollama;\n#[cfg(test)]\nmod t { fn a() { o.generate(r); } }\n',
+      'generate ollama/local 3',
+    ],
+  ])('takes %s for a call', (_label, file, text, expected) => {
+    expect(found(file, text)).toEqual([expected]);
+  });
+});

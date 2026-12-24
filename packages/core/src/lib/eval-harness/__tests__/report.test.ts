@@ -16,6 +16,7 @@ const input: Parameters<typeof buildGraph>[0] = {
   inventory: {
     mode: 'script-only',
     stack: discoverStack(['a.ts', 'b.py', 'c.py', 'go.mod']),
+    filesRead: 3,
   },
   ladder: ladderV1,
   touchpoints: [chat],
@@ -51,6 +52,7 @@ const input: Parameters<typeof buildGraph>[0] = {
   aiImpact: null,
   retroEntries: [],
   problems: [],
+  promptChecksSeen: true,
 };
 const graph = buildGraph(input);
 const kinds = new Map([
@@ -82,7 +84,7 @@ describe('priorityText', () => {
 });
 
 describe('renderReport', () => {
-  it('opens with the stack and names what is not scanned', () => {
+  it('opens with the stack and names what is not parsed', () => {
     expect(graph.stack.map((l) => l.id)).toEqual([
       'python',
       'typescript-javascript',
@@ -92,14 +94,14 @@ describe('renderReport', () => {
       report.indexOf('## Stack'),
       report.indexOf('## 1.')
     );
-    expect(stack).toContain('| Python | 2 | no manifest | no |');
-    expect(stack).toContain('| Go | 0 | manifests: go.mod | no |');
+    expect(stack).toContain('| Python | 2 | no manifest | SDK rules |');
+    expect(stack).toContain('| Go | 0 | manifests: go.mod | SDK rules |');
     expect(stack).toContain(
-      'Not scanned: Python (2 files). Touchpoints there are not listed; their gaps are unknown, not absent.'
+      'Not parsed: Python (2 files). Touchpoints there are found by fixed rules, and the controls marked ? are unknown, not absent.'
     );
     const bare = buildGraph({
       ...input,
-      inventory: { mode: 'script-only', stack: [] },
+      inventory: { mode: 'script-only', stack: [], filesRead: 0 },
     });
     expect(renderReport({ graph: bare, kinds })).toContain(
       'No code files or manifests found.'
@@ -142,9 +144,17 @@ describe('renderReport', () => {
       'need not be the one that runs the touchpoint’s test'
     );
     expect(report).toContain(
-      '| Stack discovery | languages outside the fixed table'
+      '| Stack discovery | extensions outside the fixed lists'
     );
     expect(report).toContain('CI other than GitHub Actions');
+    for (const detector of [
+      'Provider hosts',
+      'SDK rules',
+      'Comment and string skipping',
+      'Tests in other languages',
+      'Keys and model ids',
+    ])
+      expect(report).toContain(`| ${detector} | `);
   });
 });
 

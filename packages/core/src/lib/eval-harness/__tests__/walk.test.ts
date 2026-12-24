@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { walk } from '../walk';
+import { isTestPath, walk } from '../walk';
 
 const FILES = [
   'src/b.mjs',
@@ -23,6 +23,9 @@ const FILES = [
   'svc/go.mod',
   '.venv/lib/site.py',
   'svc/vendor/dep.go',
+  'svc/main_test.go',
+  'svc/tests/helper.py',
+  'tools/run.lua',
   'package.json',
   'packages/x/package.json',
   'node_modules/y/package.json',
@@ -43,14 +46,24 @@ describe('walk', () => {
     const { stack, ...lists } = await walk(root);
     expect(lists).toEqual({
       code: ['src/a.ts', 'src/b.mjs'],
+      unparsed: ['svc/main.go', 'tools/run.lua', 'tools/x.py', 'tools/y.py'],
       tests: ['src/__tests__/a.test.ts', 'src/c.spec.ts', 'src/d.test.ts'],
       manifests: ['package.json', 'packages/x/package.json'],
       prompts: ['.ai/skills/README.md', '.ai/skills/s.md'],
     });
     expect(stack.map((l) => [l.id, l.files, l.manifests])).toEqual([
       ['typescript-javascript', 5, ['package.json', 'packages/x/package.json']],
-      ['python', 2, []],
-      ['go', 1, ['svc/go.mod']],
+      ['python', 3, []],
+      ['go', 2, ['svc/go.mod']],
+      ['other', 1, []],
     ]);
+  });
+
+  it('knows the test names of each language, and only those', () => {
+    const tests =
+      'test_a.py a_test.go conftest.py OpenAITest.kt LLMTests.cs AppTest.java ApiTests.cs AppIT.java a_spec.rb a_test.exs tests/a.rs src/test/java/A.java';
+    const code = 'latest.py contest.go attest.rb Attestation.java UNIT.java';
+    expect(tests.split(' ').filter((f) => !isTestPath(f))).toEqual([]);
+    expect(code.split(' ').filter(isTestPath)).toEqual([]);
   });
 });

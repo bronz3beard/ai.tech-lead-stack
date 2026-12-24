@@ -189,7 +189,7 @@ test('the MCP server answers over stdio and writes nothing but JSON-RPC to stdou
   assert.notEqual(stack.isError, true, 'discover_stack returned an error');
   assert.equal(
     JSON.parse(stack.content[0].text).summary,
-    'Python 1 file (not scanned)'
+    'Python 1 file (SDK rules)'
   );
 
   // Keep reading briefly after the last response, so a dependency that logs

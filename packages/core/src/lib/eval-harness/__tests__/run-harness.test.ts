@@ -11,6 +11,7 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 
+import { renderReport } from '../report';
 import { readLatestGraph, runHarness, writeOutput } from '../run-harness';
 import { ladderV1 } from './fixtures/inputs';
 
@@ -85,6 +86,149 @@ describe('runHarness', () => {
     ).rejects.toThrow(
       'required-controls names rungs missing from the ladder: CL-EVAL'
     );
+  });
+});
+
+describe('a repo in several languages', () => {
+  let mixed: string;
+  const run = () =>
+    runHarness({ root: mixed, mode: 'script-only', ladder: ladderV1, now });
+  beforeAll(async () => {
+    mixed = await mkdtemp(path.join(os.tmpdir(), 'eh-mixed-'));
+    const files: Record<string, string> = {
+      'web/chat.ts':
+        "import { generateText } from 'ai';\nexport const go = (model) => generateText({ model });\n",
+      'web/raw.ts':
+        "export const ask = () => fetch('http://localhost:11434/api/chat');\n",
+      'svc/app.py':
+        'import ollama\nfrom openai import OpenAI\nOpenAI().responses.create(input="hi")\nollama.chat(model="gemma3:4b")\n',
+      'svc/auth/login.py': 'import ollama\nollama.chat(model="m")\n',
+      'web/direct.ts': "import OpenAI from 'openai';\n",
+      'web/test/setup.ts':
+        "http.post('https://api.openai.com/v1/responses');\n",
+      'web/required.js': "const { OpenAI } = require('openai');\n",
+      'svc/chain.py': 'from langchain_openai import ChatOpenAI\n',
+      'svc/test_app.py': 'import ollama\nollama.chat(model="m")\n',
+      'tools/ask.lua': 'post("https://api.anthropic.com/v1/messages")\n',
+      '.ai/hooks/auth.json': JSON.stringify({
+        id: 'auth',
+        action: 'block',
+        condition: { diffContains: ['svc/auth/**'] },
+      }),
+    };
+    for (const [file, text] of Object.entries(files)) {
+      await mkdir(path.dirname(path.join(mixed, file)), { recursive: true });
+      await writeFile(path.join(mixed, file), text);
+    }
+  });
+  afterAll(() => rm(mixed, { recursive: true, force: true }));
+
+  it('yields one graph, with unseen controls unknown and seen ones kept', async () => {
+    const graph = await run();
+    const own = (t: (typeof graph.touchpoints)[number]) =>
+      t.score.unknownInputs.filter((u) => !u.startsWith('exposure:')).join(' ');
+    expect(
+      graph.touchpoints.map((t) => [t.id, t.present.join(), own(t)])
+    ).toEqual([
+      [
+        'svc/app.py#responses.create:1',
+        '',
+        'control:CL-EVAL control:CL-JUDGE blast',
+      ],
+      [
+        'svc/app.py#chat:1',
+        '',
+        'control:CL-TYPE control:CL-EVAL control:CL-JUDGE lr7:context-budget lr7:retry lr7:schema-tools blast',
+      ],
+      [
+        'svc/auth/login.py#chat:1',
+        'CL-GATE',
+        'control:CL-TYPE control:CL-EVAL control:CL-JUDGE lr7:context-budget lr7:retry lr7:schema-tools',
+      ],
+      [
+        'tools/ask.lua#endpoint:1',
+        '',
+        'control:CL-EVAL control:CL-JUDGE blast',
+      ],
+      ['web/chat.ts#generateText:1', '', ''],
+      [
+        'web/raw.ts#endpoint:1',
+        '',
+        'control:CL-TYPE lr7:context-budget lr7:retry lr7:schema-tools',
+      ],
+    ]);
+    const gaps = graph.gaps.map((g) => `${g.touchpointId} ${g.requirement}`);
+    expect(gaps).not.toContainEqual(expect.stringMatching(/\.(py|lua)#/));
+    expect(gaps).toContain('web/raw.ts#endpoint:1 CL-GATE');
+    expect(gaps).not.toContain('web/raw.ts#endpoint:1 CL-TYPE');
+    expect(graph.couldNotSee).toContain(
+      'svc/chain.py: imports langchain, but no known call form was found'
+    );
+  });
+
+  it('names a file whose SDK the full parse does not know', async () => {
+    expect((await run()).couldNotSee).toContain(
+      'web/direct.ts: imports openai; calls to it are not detected'
+    );
+    expect((await run()).couldNotSee).toContain(
+      'web/required.js: imports openai; calls to it are not detected'
+    );
+  });
+
+  it('never prints an unseen control as missing, whatever the priority', async () => {
+    const own = await mkdtemp(path.join(os.tmpdir(), 'eh-prompt-'));
+    const put = async (file: string, text: string) => {
+      await mkdir(path.dirname(path.join(own, file)), { recursive: true });
+      await writeFile(path.join(own, file), text);
+    };
+    await put(
+      '.claude/agents/triage.md',
+      '---\nname: triage\ndescription: d\n---\nSort it.\n'
+    );
+    await put('web/package.json', '{"scripts":{"build":"vite build"}}');
+    await put('web/url.ts', "export const U = 'http://localhost:11434/v1';\n");
+    const kinds = new Map([
+      ['CL-EVAL', 'computational-sensor'],
+      ['CL-TYPE', 'computational-guide'],
+    ] as const);
+    const rows = async () => {
+      const graph = await runHarness({
+        root: own,
+        mode: 'script-only',
+        ladder: ladderV1,
+        now,
+      });
+      const lines = renderReport({ graph, kinds }).split('\n');
+      const row = (start: string) =>
+        lines.find((l) => l.startsWith(`| ${start}`));
+      return [row('.claude/agents/triage.md'), row('web/url.ts')];
+    };
+    const [prompt, url] = await rows();
+    expect(prompt).toContain('| CL-TYPE ✗ | CL-EVAL ✗ |');
+    expect(url).toContain('CL-TYPE ?');
+    // A test in another language may read the prompt; the script cannot tell.
+    await put('test_triage.py', 'open(".claude/agents/triage.md")\n');
+    expect((await rows())[0]).toContain('| CL-TYPE ? | CL-EVAL ? |');
+    await rm(own, { recursive: true, force: true });
+  });
+
+  it('marks unknown controls ? in the report, and two runs are identical', async () => {
+    const outputs = async () => {
+      const graph = await run();
+      const kinds = new Map([
+        ['CL-EVAL', 'computational-sensor'],
+        ['CL-TYPE', 'computational-guide'],
+      ] as const);
+      return [JSON.stringify(graph, null, 2), renderReport({ graph, kinds })];
+    };
+    const [graph, report] = await outputs();
+    expect(await outputs()).toEqual([graph, report]);
+    const line = report
+      .split('\n')
+      .find((l) => l.startsWith('| svc/app.py#chat:1 |'));
+    expect(line).toContain('| CL-TYPE ? | CL-EVAL ? |');
+    expect(line).toContain('LR7-retry ?');
+    expect(line).toMatch(/≥ 0 \(unknown: /);
   });
 });
 
@@ -208,6 +352,17 @@ describe('readLatestGraph', () => {
     );
     await expect(readLatestGraph(path.join(own, 'p'))).rejects.toThrow(
       'is a link or a file, not a folder'
+    );
+    await rm(own, { recursive: true, force: true });
+  });
+
+  it('asks for a new run when another version wrote the graph', async () => {
+    const own = await mkdtemp(path.join(os.tmpdir(), 'eh-graph-'));
+    const dir = path.join(own, '.tls/output/eval-harness/2026-12-15');
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(dir, 'graph.json'), '{"schemaVersion":2}');
+    await expect(readLatestGraph(own)).rejects.toThrow(
+      /^\S+graph\.json was written by another version of eval-harness; run `eval-harness run` again$/
     );
     await rm(own, { recursive: true, force: true });
   });

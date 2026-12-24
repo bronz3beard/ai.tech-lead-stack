@@ -4,7 +4,7 @@
  * `--max-bytes`; the ladder is unreadable, invalid or lacks a required-controls
  * rung; no `graph.json` to read; an unknown touchpoint; `.tls` or a folder in it is a
  * link or a file), 3 the ladder has no active rungs, 4 no
- * scanned language and no touchpoint under `--root` (a report would cover nothing), 41 the
+ * code file and no touchpoint under `--root` (a report would cover nothing), 41 the
  * output cannot fit `--max-bytes`. `inventory` and `run` print the discovered stack on stderr;
  * `inventory` prints; `run` writes
  * `graph.json` and `report.md` under the target's
@@ -46,11 +46,7 @@ import {
   runHarness,
   writeOutput,
 } from '../src/lib/eval-harness/run-harness';
-import {
-  LANGUAGES,
-  type StackLanguage,
-  stackLine,
-} from '../src/lib/stack/stack';
+import { type StackLanguage, stackLine } from '../src/lib/stack/stack';
 import {
   TOUCHPOINT_DROP_ORDER,
   touchpointView,
@@ -146,16 +142,23 @@ async function checkLadder(file: string) {
   return ladder;
 }
 
-/** The stack on stderr; exit 4 when no scanned language has a file and
- * nothing was found, so an empty report never passes for a clean one. */
-function checkStack(stack: StackLanguage[], touchpoints: number) {
+/** The stack on stderr; exit 4 when no code file was read and nothing was
+ * found, so an empty report never passes for a clean one. */
+function checkStack({
+  stack,
+  filesRead,
+  touchpoints,
+}: {
+  stack: StackLanguage[];
+  filesRead: number;
+  touchpoints: readonly unknown[];
+}) {
   const line = stackLine(stack);
   process.stderr.write(`stack: ${line}\n`);
-  if (touchpoints || stack.some((l) => l.scanned && l.files > 0)) return;
-  const parsed = LANGUAGES.filter((l) => l.scanned).map((l) => l.label);
+  if (touchpoints.length || filesRead) return;
   fail(
     4,
-    `eval-harness: no supported language here: ${line}. It parses ${parsed.join(', ')} only so far; a report would look clean while covering nothing.`
+    `eval-harness: no code file was read here (tests are left out): ${line}. A report would look clean while covering nothing.`
   );
 }
 
@@ -359,7 +362,7 @@ const ladder = await checkLadder(values.ladder);
 const kinds: Kinds = new Map(ladder.rungs.map((r) => [r.id, r.kind]));
 if (command === 'inventory') {
   const inventory = await buildInventory({ root, mode });
-  checkStack(inventory.stack, inventory.touchpoints.length);
+  checkStack(inventory);
   process.stdout.write(`${JSON.stringify(inventory, null, 2)}\n`);
 } else if (command === 'summary') {
   await summary(root, maxBytesOf(values['max-bytes']));
@@ -387,7 +390,7 @@ if (command === 'inventory') {
   const out = path.join(root, OUTPUT_DIR);
   await orExit2('run', assertTlsFolder({ root, dir: out }));
   const graph = await runHarness({ root, mode, ladder, now });
-  checkStack(graph.stack, graph.touchpoints.length);
+  checkStack(graph);
   const outputs = [
     ['graph', 'graph.json', `${JSON.stringify(graph, null, 2)}\n`],
     ['report', 'report.md', renderReport({ graph, kinds })],

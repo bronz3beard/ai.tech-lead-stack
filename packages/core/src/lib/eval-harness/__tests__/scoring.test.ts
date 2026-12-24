@@ -60,6 +60,24 @@ describe('scoreTouchpoint', () => {
       });
   });
 
+  it('counts what it cannot see as met, and says the result is a lower bound', () => {
+    const unknown = ['control:CL-GATE', 'blast'];
+    expect(
+      scoreTouchpoint({ ...base, unknownInputs: ['exposure:x'], unknown })
+    ).toMatchObject({
+      coverage: 1,
+      priority: 0,
+      lowerBound: true,
+      unknownInputs: ['exposure:x', ...unknown],
+    });
+    // Blast 0 is exact only when the blast itself is known.
+    const at0 = { ...base, blast: 0 };
+    expect(scoreTouchpoint({ ...at0, unknown }).lowerBound).toBe(true);
+    expect(
+      scoreTouchpoint({ ...at0, unknown: ['control:CL-GATE'] }).lowerBound
+    ).toBe(false);
+  });
+
   it('counts LR7 checks as requirements, and no requirements as full coverage', () => {
     const lr7 = [
       { id: 'LR7-retry', met: false },

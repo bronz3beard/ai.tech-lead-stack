@@ -1,0 +1,290 @@
+/**
+ * Signals that hold in every language: a provider's host at the start of a
+ * string or in bare code (`curl https://…`), and an agent CLI with a prompt
+ * argument. A key name or a model id alone is not a touchpoint: settings and
+ * setup code name them without calling a model.
+ */
+import path from 'node:path';
+
+import ts from 'typescript';
+
+import type { Candidate } from './classify-provider';
+import { AGENT_CLIS, PROMPT_ARGS } from './detect-other';
+import type { Touchpoint } from './inventory-schema';
+import { lex, type Lexed } from './lex';
+
+export type Signal = Pick<
+  Touchpoint,
+  'id' | 'file' | 'line' | 'callee' | 'class' | 'provider'
+>;
+
+const cloud = (name: Candidate['name']): Candidate => ({
+  name,
+  locality: 'cloud',
+});
+const HOSTS: readonly [string, Candidate][] = [
+  ['api\\.openai\\.com', cloud('openai')],
+  ['api\\.anthropic\\.com', cloud('anthropic')],
+  ['generativelanguage\\.googleapis\\.com', cloud('google')],
+  ['[\\w.{}$-]{1,80}\\.openai\\.azure\\.com', cloud('openai')],
+  ['bedrock-runtime[\\w.{}$-]{0,80}\\.amazonaws\\.com', cloud('unknown')],
+  [
+    '(?:localhost|127\\.0\\.0\\.1):11434',
+    { name: 'ollama', locality: 'local' },
+  ],
+];
+/** Paths on those hosts that list or manage models and run none. A URL that
+ * ends in `models/` goes on with a model id (Gemini). */
+const NOT_INFERENCE =
+  /\/(?:models|api\/(?:tags|version|pull|show|ps))(?:$|[?\s"'`])/;
+/** Only Gemini runs a model under `models/<id>`; here that reads its details. */
+const MODEL_LOOKUP =
+  /^(?:https?:\/\/)?api\.(?:openai|anthropic)\.com\/v1\/models\//;
+
+/** The provider whose host starts `text`, unless its path runs no model. */
+export function endpointIn(
+  text: string
+): (Candidate & { host: string }) | null {
+  for (const [host, provider] of HOSTS) {
+    const m = new RegExp(`^(?:https?://)?(${host})(?![\\w.-])`).exec(text);
+    if (!m) continue;
+    const url = /^[^\s"'`]*/.exec(text)![0];
+    return NOT_INFERENCE.test(url) || MODEL_LOOKUP.test(url)
+      ? null
+      : { ...provider, host: m[1] };
+  }
+  return null;
+}
+
+const BARE_HOST = new RegExp(
+  `(?<![\\w./-])(?:https?://)?(?:${HOSTS.map(([h]) => h).join('|')})[^\\s"'\`]*`,
+  'g'
+);
+/** A path that runs a model: the URL is a call, not a client's address. */
+const INFERENCE =
+  /api\/(?:chat|generate|embed)|\/(?:messages|completions|responses|embeddings|interactions|invoke|converse)|:\w*generateContent|\/models\//i;
+const SHELL = new Set(['.sh', '.bash', '.zsh']);
+const SHELL_CLI = new RegExp(
+  `(?:^|[;&|(])[ \\t]*(${Object.keys(AGENT_CLIS).join('|')})[ \\t]+(?:[^\\n;&|]{0,200}[ \\t])?(?:${[...PROMPT_ARGS].join('|')})(?=[ \\t\\n]|$)`,
+  'gm'
+);
+
+/** Numbers touchpoints of one kind within a file. */
+export function numbered(file: string) {
+  const n = new Map<string, number>();
+  return (kind: string) => {
+    n.set(kind, (n.get(kind) ?? 0) + 1);
+    return `${file}#${kind}:${n.get(kind)}`;
+  };
+}
+
+type Found = { at: number; text: string };
+
+/** The names a client's address goes by, then what comes before its value. */
+const ADDRESS = '(?:base_?ur[il]|uri_base|api_base)';
+const VALUE = '\\s{0,80}(?:=>?|:|\\()\\s{0,80}';
+/** .NET's form; matched with its case, as `endpoint` is a common name. */
+const ENDPOINT = '\\bEndpoint\\s{0,80}=\\s{0,80}new\\s{1,80}Uri\\(\\s{0,80}';
+const either = (address: string, endpoint: string) => {
+  const forms = [new RegExp(address, 'i'), new RegExp(endpoint)];
+  return (code: string) => forms.some((form) => form.test(code));
+};
+/** The code names a client's address. */
+export const setsAddress = either(ADDRESS, '\\bEndpoint\\s*=');
+/** It sets one to something other than a string, `None` or `null`. */
+export const setsUnreadAddress = either(
+  `${ADDRESS}${VALUE}(?!["'\`\\s=>]|None\\b|nil\\b|null\\b)`,
+  `${ENDPOINT}(?!["\\s])`
+);
+/** The code ends where the string of an address opens. */
+const opensAddress = either(`${ADDRESS}${VALUE}["'\`]$`, `${ENDPOINT}"$`);
+const isAddressAt = (code: string, at: number) =>
+  opensAddress(code.slice(Math.max(0, at - 300), at));
+/** Longest argument list read back to the client's name. */
+const MAX_ARGUMENTS = 2_000;
+
+/** The names of the calls whose arguments hold `at`, innermost first. */
+function enclosingCalls(code: string, at: number): string[] {
+  const names: string[] = [];
+  let depth = 0;
+  for (let i = at - 1; i >= Math.max(0, at - MAX_ARGUMENTS); i--) {
+    if (code[i] === ')') depth++;
+    else if (code[i] === '(' && depth > 0) depth--;
+    else if (code[i] === '(')
+      names.push(/[\w.:]*$/.exec(code.slice(Math.max(0, i - 80), i))![0]);
+  }
+  return names;
+}
+
+/** A client's address. `inCall`: written as an argument, not in a variable.
+ * `own`: written in its own provider's client, so no other client uses it. */
+export type ClientHost = Candidate & { inCall: boolean; own: boolean };
+
+function clientHost({
+  code,
+  at,
+  provider: { name, locality },
+}: {
+  code: string;
+  at: number;
+  provider: Candidate;
+}): ClientHost {
+  const calls = isAddressAt(code, at) ? enclosingCalls(code, at) : [];
+  // `NewClient(option.WithBaseURL("…"))`: the client is one call further out.
+  const client = calls.find((c) => !/base_?ur[il]$|api_base$|\bUri$/i.test(c));
+  return {
+    name,
+    locality,
+    inCall: calls.length > 0,
+    own: client?.toLowerCase().includes(name) ?? false,
+  };
+}
+
+function endpointSignals({
+  file,
+  found,
+  lineFor,
+}: {
+  file: string;
+  found: readonly Found[];
+  lineFor: (at: number) => number;
+}): Signal[] {
+  const id = numbered(file);
+  return found.flatMap(({ at, text }) => {
+    const hit = endpointIn(text);
+    if (!hit) return [];
+    const { host, ...provider } = hit;
+    return [
+      {
+        id: id('endpoint'),
+        file,
+        line: lineFor(at),
+        callee: 'endpoint',
+        class: /embed/i.test(text) ? 'embedding' : 'text-generation',
+        provider: { ...provider, evidence: `signal: host ${host}` },
+      } satisfies Signal,
+    ];
+  });
+}
+
+/** Strings that follow each other with only a comma between them. */
+function stringRuns({ code, strings }: Lexed): Lexed['strings'][] {
+  const runs: Lexed['strings'][] = [];
+  for (const s of strings) {
+    const last = runs.at(-1);
+    const gap = last ? code.slice(last.at(-1)!.end, s.at) : '';
+    if (last && /^["'`]\s*,\s*["'`]$/.test(gap)) last.push(s);
+    else runs.push([s]);
+  }
+  return runs;
+}
+
+function cliSignals(file: string, lexed: Lexed): Signal[] {
+  const id = numbered(file);
+  const signal = (cli: string, at: number): Signal => ({
+    id: id(`agent-cli:${cli}`),
+    file,
+    line: lexed.lineAt(at),
+    callee: cli,
+    class: 'agent-cli',
+    provider: { ...AGENT_CLIS[cli], evidence: `signal: ${cli} command` },
+  });
+  if (SHELL.has(path.posix.extname(file).toLowerCase()))
+    return [...lexed.code.matchAll(SHELL_CLI)].map((m) =>
+      signal(m[1], m.index + m[0].indexOf(m[1]))
+    );
+  return stringRuns(lexed).flatMap(([first, ...rest]) =>
+    Object.hasOwn(AGENT_CLIS, first.text) &&
+    rest.some((s) => PROMPT_ARGS.has(s.text))
+      ? [signal(first.text, first.at)]
+      : []
+  );
+}
+
+/** The signals of a file that is not parsed. When the file has SDK calls
+ * (`sdk`: their providers), a bare address, local or of one of those
+ * providers, is a client's setting; those are returned apart, so they are not
+ * counted twice. */
+export function detectSignals({
+  file,
+  text,
+  lexed = lex({ file, text }),
+  sdk = [],
+}: {
+  file: string;
+  text: string;
+  lexed?: Lexed;
+  sdk?: readonly string[];
+}): { signals: Signal[]; clientHosts: ClientHost[] } {
+  const all: Found[] = [
+    ...lexed.strings,
+    ...[...lexed.code.matchAll(BARE_HOST)].map((m) => ({
+      at: m.index,
+      text: m[0],
+    })),
+  ]
+    .filter((f) => endpointIn(f.text))
+    .sort((a, b) => a.at - b.at);
+  const isSetting = ({ at, text }: Found) => {
+    const hit = endpointIn(text);
+    return (
+      sdk.length > 0 &&
+      !INFERENCE.test(text) &&
+      (hit?.locality === 'local' ||
+        sdk.includes(hit?.name ?? '') ||
+        isAddressAt(lexed.code, at))
+    );
+  };
+  return {
+    signals: [
+      ...endpointSignals({
+        file,
+        found: all.filter((f) => !isSetting(f)),
+        lineFor: (at) => lexed.lineAt(at),
+      }),
+      ...cliSignals(file, lexed),
+    ],
+    clientHosts: all.filter(isSetting).flatMap(({ at, text }) => {
+      const hit = endpointIn(text);
+      if (!hit) return [];
+      const { name, locality } = hit;
+      const provider = { name, locality };
+      return [clientHost({ code: lexed.code, at, provider })];
+    }),
+  };
+}
+
+/** Hosts in a parsed file, from its syntax tree. With `known` (the full parse
+ * found a model client or call here) only a host passed straight to a call
+ * counts; the rest are that client's settings. */
+export function detectParsedSignals({
+  sf,
+  known,
+}: {
+  sf: ts.SourceFile;
+  known: boolean;
+}): Signal[] {
+  const found: Found[] = [];
+  const visit = (node: ts.Node): void => {
+    // `https://${region}.host/…` keeps its shape: each `${…}` becomes `{}`.
+    const text = ts.isTemplateExpression(node)
+      ? node.head.text +
+        node.templateSpans.map((s) => `{}${s.literal.text}`).join('')
+      : ts.isStringLiteralLike(node)
+        ? node.text
+        : null;
+    // The full parse owns `/api/embeddings` (detect-other).
+    if (text !== null && !text.includes('/api/embeddings')) {
+      const direct =
+        ts.isCallExpression(node.parent) && node.parent.arguments[0] === node;
+      if (direct || !known) found.push({ at: node.getStart(sf), text });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return endpointSignals({
+    file: sf.fileName,
+    found,
+    lineFor: (at) => sf.getLineAndCharacterOfPosition(at).line + 1,
+  });
+}

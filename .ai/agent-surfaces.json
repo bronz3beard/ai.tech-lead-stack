@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-24T13:14:35.679Z",
+  "generatedAt": "2026-12-24T15:13:46.611Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -307,10 +307,10 @@
       "fetchName": "eval-harness",
       "skill": "eval-harness",
       "cost": "~2000 tokens",
-      "costTokens": 1957,
+      "costTokens": 1971,
       "domain": "eng",
       "domainKey": "eng",
-      "description": "Find where deterministic controls, evals and harnesses are missing around the AI in any codebase. A script discovers the stack, parses TypeScript and JavaScript today, names the other languages it recognises as not scanned, and ranks gaps by rules.",
+      "description": "Find where deterministic controls, evals and harnesses are missing around the AI in any codebase. A script discovers the stack, parses TypeScript and JavaScript, reads other languages by SDK rules and provider hosts, and ranks gaps by rules.",
       "audience": ["developer"],
       "category": "Everyday engineering",
       "pack": "developer",

@@ -2,17 +2,18 @@ import {
   discoverStack,
   LANGUAGES,
   manifestText,
-  SCANNED_EXTENSIONS,
+  OTHER_EXTENSIONS,
+  PARSED_EXTENSIONS,
   stackLanguageSchema,
   stackLine,
 } from '../stack';
 
 const rows = (files: string[]) =>
-  discoverStack(files).map((l) => [l.label, l.files, l.manifests, l.scanned]);
+  discoverStack(files).map((l) => [l.label, l.files, l.manifests, l.coverage]);
 
 describe('the language table', () => {
-  it('scans TypeScript and JavaScript extensions only', () => {
-    expect([...SCANNED_EXTENSIONS].sort()).toEqual(
+  it('parses TypeScript and JavaScript extensions only', () => {
+    expect([...PARSED_EXTENSIONS].sort()).toEqual(
       ['.cjs', '.cts', '.js', '.mjs', '.mts', '.ts', '.tsx'].sort()
     );
   });
@@ -23,35 +24,35 @@ describe('the language table', () => {
         l.id,
         l.extensions.join(' '),
         l.manifests.join(' '),
-        l.scanned,
+        l.coverage,
       ])
     ).toEqual([
       [
         'typescript-javascript',
         '.ts .tsx .mts .cts .js .mjs .cjs',
         'package.json tsconfig.json deno.json',
-        true,
+        'parsed',
       ],
       [
         'python',
         '.py',
         'pyproject.toml requirements.txt setup.py setup.cfg Pipfile',
-        false,
+        'rules',
       ],
-      ['go', '.go', 'go.mod', false],
-      ['rust', '.rs', 'Cargo.toml', false],
+      ['go', '.go', 'go.mod', 'rules'],
+      ['rust', '.rs', 'Cargo.toml', 'rules'],
       [
         'jvm',
         '.java .kt .kts .scala',
         'pom.xml build.gradle build.gradle.kts',
-        false,
+        'rules',
       ],
-      ['dotnet', '.cs .fs', '*.csproj *.fsproj *.sln', false],
-      ['ruby', '.rb', 'Gemfile', false],
-      ['php', '.php', 'composer.json', false],
-      ['swift', '.swift', 'Package.swift', false],
-      ['dart', '.dart', 'pubspec.yaml', false],
-      ['elixir', '.ex .exs', 'mix.exs', false],
+      ['dotnet', '.cs .fs', '*.csproj *.fsproj *.sln', 'rules'],
+      ['ruby', '.rb', 'Gemfile', 'rules'],
+      ['php', '.php', 'composer.json', 'rules'],
+      ['swift', '.swift', 'Package.swift', 'signals'],
+      ['dart', '.dart', 'pubspec.yaml', 'signals'],
+      ['elixir', '.ex .exs', 'mix.exs', 'signals'],
     ]);
     const extensions = LANGUAGES.flatMap((l) => l.extensions);
     expect(new Set(extensions).size).toBe(extensions.length);
@@ -73,10 +74,10 @@ describe('discoverStack', () => {
         'README.md',
       ])
     ).toEqual([
-      ['Python', 2, ['svc/pyproject.toml'], false],
-      ['JVM (Java, Kotlin, Scala)', 1, ['api/build.gradle.kts'], false],
-      ['TypeScript/JavaScript', 1, ['web/package.json'], true],
-      ['.NET (C#, F#)', 0, ['api/Api.csproj'], false],
+      ['Python', 2, ['svc/pyproject.toml'], 'rules'],
+      ['JVM (Java, Kotlin, Scala)', 1, ['api/build.gradle.kts'], 'rules'],
+      ['TypeScript/JavaScript', 1, ['web/package.json'], 'parsed'],
+      ['.NET (C#, F#)', 0, ['api/Api.csproj'], 'rules'],
     ]);
   });
 
@@ -86,9 +87,17 @@ describe('discoverStack', () => {
     expect(discoverStack(files)).toEqual(discoverStack([...files].reverse()));
   });
 
-  it('names every language with its file count and scan status', () => {
+  it('counts code outside the table as one entry that names its extensions', () => {
+    expect(rows(['b.lua', 'a.sh', 'c.LUA', 'x.ipynb'])).toEqual([
+      ['Other code (.lua .sh)', 3, [], 'signals'],
+    ]);
+    const known = new Set(LANGUAGES.flatMap((l) => l.extensions));
+    expect([...OTHER_EXTENSIONS].filter((e) => known.has(e))).toEqual([]);
+  });
+
+  it('names every language with its file count and how it is read', () => {
     expect(stackLine(discoverStack(['a.ts', 'b.go', 'c.go']))).toBe(
-      'Go 2 files (not scanned), TypeScript/JavaScript 1 file (scanned)'
+      'Go 2 files (SDK rules), TypeScript/JavaScript 1 file (parsed)'
     );
     expect(stackLine([])).toBe('no code files or manifests found');
   });

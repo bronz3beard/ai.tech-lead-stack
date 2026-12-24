@@ -7,8 +7,8 @@ import { z } from 'zod';
 import { repoPath } from '../findings/audit-finding-schema';
 import { stackLanguageSchema } from '../stack/stack';
 
-/** 2: `stack` (every language found) replaced `notScanned`. */
-export const INVENTORY_SCHEMA_VERSION = 2;
+/** 3: `stack` has `coverage`; `limits` was added. */
+export const INVENTORY_SCHEMA_VERSION = 3;
 
 export const touchpointClassSchema = z.enum([
   'text-generation',
@@ -100,9 +100,13 @@ export const inventoryFileSchema = z
     schemaVersion: z.literal(INVENTORY_SCHEMA_VERSION),
     mode: z.enum(['script-only', 'full']),
     touchpoints: z.array(touchpointSchema),
-    /** Every language found (`stack.ts`); the unscanned ones are named
+    /** Every language found (`stack.ts`); the ones not parsed are named
      * under "what I could not see". */
     stack: z.array(stackLanguageSchema),
+    /** Files not read, and AI packages imported with no known call form. */
+    limits: z.array(z.string().min(1)),
+    /** Code files read (tests are not); 0 means the report covers no code. */
+    filesRead: z.number().int().min(0),
   })
   .superRefine(({ touchpoints }, ctx) => {
     const seen = new Set<string>();

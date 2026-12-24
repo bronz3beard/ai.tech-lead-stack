@@ -4,7 +4,11 @@
  * script could not see. Pure.
  */
 import type { AuditFinding } from '../findings/audit-finding-schema';
-import { manifestText, type StackLanguage } from '../stack/stack';
+import {
+  COVERAGE_TEXT,
+  manifestText,
+  type StackLanguage,
+} from '../stack/stack';
 import type { Touchpoint } from './inventory-schema';
 import { ENTRIES_DIR, type RetroEntry } from './retro-entries';
 import type { SourceStatus } from './sources';
@@ -36,9 +40,11 @@ export function unknownInputs(sources: readonly SourceStatus[]): string[] {
 export function couldNotSee({
   sources,
   stack,
+  touchpoints,
   problems,
 }: {
   sources: readonly SourceStatus[];
+  touchpoints: readonly { unknown: readonly string[] }[];
   stack: readonly StackLanguage[];
   problems: readonly string[];
 }): string[] {
@@ -56,13 +62,19 @@ export function couldNotSee({
       ];
     return [];
   });
+  const unseen = touchpoints.filter((t) => t.unknown.length > 0).length;
   return [
     ...fromSources,
+    ...(unseen
+      ? [
+          `controls unknown, not absent, for ${unseen} touchpoint${unseen === 1 ? '' : 's'} (marked ? in the matrix): what is unknown has no ranked gap`,
+        ]
+      : []),
     ...stack
-      .filter((l) => !l.scanned && l.files > 0)
+      .filter((l) => l.coverage !== 'parsed' && l.files > 0)
       .map(
         (l) =>
-          `languages not scanned: ${l.label}, ${l.files} files (${manifestText(l.manifests)})`
+          `languages not parsed: ${l.label}, ${l.files} files, ${COVERAGE_TEXT[l.coverage]} (${manifestText(l.manifests)})`
       ),
     ...problems,
     ...DETECTOR_GAPS,

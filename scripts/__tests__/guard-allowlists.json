@@ -59,9 +59,6 @@
     "docs/editors/cursor.md": {
       "bronz3beard": "permanent: clone command or issue link"
     },
-    "docs/eval-harness.md": {
-      "bronz3beard": "permanent: clone command or issue link"
-    },
     "docs/knowledge-items.md": {
       "bronz3beard": "permanent: links the knowledge-items package, whose repo stays in the owner's account (owner, 2026-12-23)"
     },
