@@ -257,6 +257,19 @@ client.responses.create(input="x")
     ]);
   });
 
+  it.each(AI_RULES.filter((r) => r.language === 'go'))(
+    'takes the dots in $package literally',
+    ({ package: name, imports }) => {
+      const path = name === 'github.com/ollama/ollama' ? `${name}/api` : name;
+      expect(imports.test(`"${path}"`)).toBe(true);
+      for (const [i, c] of [...path].entries())
+        if (c === '.')
+          expect(
+            imports.test(`"${path.slice(0, i)}x${path.slice(i + 1)}"`)
+          ).toBe(false);
+    }
+  );
+
   it('reads the address of its own client in Go and .NET', () => {
     const go = `import (
 	"github.com/anthropics/anthropic-sdk-go"

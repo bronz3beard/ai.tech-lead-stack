@@ -32,8 +32,9 @@ const python = (module: string) =>
     `^[ \\t]*(?:from[ \\t]+|import[ \\t]+(?:[^\\n#]*,[ \\t]*)?)${module}\\b`,
     'm'
   );
+/** `module` is a pattern: write its dots escaped. */
 const go = (module: string) =>
-  new RegExp(`"${module.replaceAll('.', '\\.')}(?:/v\\d+)?(?:/[^"\\n]*)?"`);
+  new RegExp(`"${module}(?:/v\\d+)?(?:/[^"\\n]*)?"`);
 const jvm = (pkg: string) =>
   new RegExp(
     `^[ \\t]*import[ \\t]+(?:static[ \\t]+)?${pkg.replaceAll('.', '\\.')}\\.`,
@@ -79,11 +80,11 @@ const ROWS: readonly Row[] = [
   ['python', 'litellm', unknown, unknown, python('litellm'), ['.completion(', '.acompletion('], ['completion', 'acompletion']],
   ['python', 'google-generativeai', 'google', cloud, python('google\\.generativeai'), []],
   ['python', 'langchain', unknown, unknown, python('langchain\\w*'), []],
-  ['go', 'github.com/openai/openai-go', 'openai', cloud, go('github.com/openai/openai-go'), ['.Responses.New*(', '.Chat.Completions.New*(', '.Embeddings.New(']],
-  ['go', 'github.com/sashabaranov/go-openai', 'openai', cloud, go('github.com/sashabaranov/go-openai'), ['.CreateChatCompletion*(', '.CreateResponse*(', '.CreateEmbeddings(']],
-  ['go', 'github.com/anthropics/anthropic-sdk-go', 'anthropic', cloud, go('github.com/anthropics/anthropic-sdk-go'), ['.Messages.New*(']],
-  ['go', 'google.golang.org/genai', 'google', cloud, go('google.golang.org/genai'), ['.Interactions.Create(', '.Models.GenerateContent*(', '.Models.EmbedContent(']],
-  ['go', 'github.com/ollama/ollama', 'ollama', local, go('github.com/ollama/ollama/api'), ['.Chat(', '.Generate(', '.Embed(', '.Embeddings(']],
+  ['go', 'github.com/openai/openai-go', 'openai', cloud, go('github\\.com/openai/openai-go'), ['.Responses.New*(', '.Chat.Completions.New*(', '.Embeddings.New(']],
+  ['go', 'github.com/sashabaranov/go-openai', 'openai', cloud, go('github\\.com/sashabaranov/go-openai'), ['.CreateChatCompletion*(', '.CreateResponse*(', '.CreateEmbeddings(']],
+  ['go', 'github.com/anthropics/anthropic-sdk-go', 'anthropic', cloud, go('github\\.com/anthropics/anthropic-sdk-go'), ['.Messages.New*(']],
+  ['go', 'google.golang.org/genai', 'google', cloud, go('google\\.golang\\.org/genai'), ['.Interactions.Create(', '.Models.GenerateContent*(', '.Models.EmbedContent(']],
+  ['go', 'github.com/ollama/ollama', 'ollama', local, go('github\\.com/ollama/ollama/api'), ['.Chat(', '.Generate(', '.Embed(', '.Embeddings(']],
   ['jvm', 'com.openai:openai-java', 'openai', cloud, jvm('com.openai'), ['.responses().create*(', '.chat().completions().create*(', '.embeddings().create(']],
   ['jvm', 'com.anthropic:anthropic-java', 'anthropic', cloud, jvm('com.anthropic'), ['.messages().create*(']],
   ['jvm', 'com.google.genai:google-genai', 'google', cloud, jvm('com.google.genai'), ['.interactions.create(', '.models.generateContent*(', '.models.embedContent(']],
