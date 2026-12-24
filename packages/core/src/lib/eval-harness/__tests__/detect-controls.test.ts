@@ -166,6 +166,60 @@ async function e(model) {
   });
 });
 
+describe('typeControls: what counts as a check of the shape', () => {
+  /** The evidence for one `generateText` call followed by `after`. */
+  const evidence = (after: string) => {
+    const text = `async function f(model) {
+  const r = await generateText({ model });
+  ${after}
+}`;
+    const file = 'src/p.ts';
+    const call = {
+      id: `${file}#generateText:1`,
+      file,
+      line: 2,
+      callee: 'generateText',
+      class: 'text-generation' as TouchpointClass,
+      usesSchema: false,
+    };
+    const sources = new Map([[file, parseSource({ path: file, text })]]);
+    return typeControls({ touchpoints: [call], sources }).map(
+      (c) => c.evidence
+    );
+  };
+
+  it.each([
+    'return JSON.parse(r.text);',
+    'return new Date(Date.parse(r.text));',
+    'return YAML.parse(r.text);',
+    'const data = JSON.parse(r.text); return data;',
+    'return Schema.parse(JSON.parse(config));',
+    'return Schema.parse(JSON.stringify(other));',
+    'let d = r.text; d = other; return Schema.parse(d);',
+    'const d = d.x; return Schema.parse(d);',
+    'return Schema.parse(r.text && config);',
+    "const yaml = require('yaml'); return yaml.parse(r.text);",
+    "var qs = require('qs'); return qs.parse(r.text);",
+    "const qs = (await import('qs')).default; return qs.parse(r.text);",
+  ])('no: %s', (after) => {
+    expect(evidence(after)).toEqual([]);
+  });
+
+  it.each([
+    'return Schema.parse(JSON.parse(r.output_text));',
+    'const data = JSON.parse(r.text); return Schema.safeParse(data);',
+    'return Schema.parse(r.choices[0]!.message.content);',
+    'return Schema.parse(JSON.parse(r.text.trim() as string));',
+    'return Schema.parse(r.text && JSON.parse(r.text));',
+    'const url = z.string(); return url.parse(r.text);',
+    "const { url } = require('./schemas'); return url.parse(r.text);",
+  ])('yes: %s', (after) => {
+    expect(evidence(after)).toEqual([
+      expect.stringMatching(/^(parse|safeParse) of the result at line 3$/),
+    ]);
+  });
+});
+
 describe('promptTypeControls', () => {
   const skill = tp('.ai/skills/s.md', 'prompt');
   const agent = tp('.claude/agents/a.md', 'prompt');
