@@ -30,8 +30,29 @@ automated testing.
 > checks your computer, asks what you want help with, sets everything up, and
 > answers your questions afterwards.
 
+## What's in this repository
+
+This repository holds the toolbox, and only the toolbox:
+
+- **The skills:** written instructions that show your AI assistant how to do a
+  job well, such as planning a feature, reviewing code or preparing a release.
+  There are sets for developers, designers, product managers and HR.
+- **The server your editor talks to:** a small program on your computer that
+  hands the right skill to your assistant when you or it asks for one.
+- **The installer:** connects your editors to that server, checks that
+  everything works, and removes it all again if you want.
+- **The docs:** setup guides, a list of every skill, and how it all works.
+- **The tests:** checks that run on every change, so an update does not break
+  your setup.
+
+There is no website, no database and no account to create here. If you want to
+see how often you use each skill, the toolbox can keep a log on your computer or
+send a record of each use to a server you choose. Both are off until you turn
+them on: see [Usage metrics](docs/usage-metrics.md).
+
 ## Contents
 
+- [What's in this repository](#whats-in-this-repository)
 - [How it fits together](#how-it-fits-together)
 - [Commands Quick Reference](#commands-quick-reference)
 - [Which tier am I on?](#which-tier-am-i-on)
@@ -355,7 +376,8 @@ name, and sends nothing unless `TECH_LEAD_STACK_URL` (its address) and
 `TECH_LEAD_API_KEY` (an agent token from it) are both set. Its event client
 posts each event to `POST /api/events` on that server. The MCP server has no
 database access: the metrics server checks the token, decides who sent the event
-and stores it.
+and stores it. Each event waits in a small file on your computer until that
+server has it, so an outage loses nothing and never slows a skill down.
 
 An event says which skill or tool ran, for which project and git branch, how
 long it took and whether it worked, and which MCP method asked for it, so a
@@ -369,10 +391,13 @@ holds, and the answers the server may give:
 flowchart LR
   mcpcalls["MCP prompts · get_skills · plan_pipeline<br/>record_inquiry_outcome<br/>reflexion_loop · reflexion_resume"]
   client["Event client<br/>event-client.ts"]
+  waiting[("Waiting events<br/>~/.tech-lead-stack/events")]
   metrics[("Your metrics server<br/>POST /api/events")]
 
   mcpcalls -->|"records events<br/>branch (not on reflexion steps):<br/>the editor's one folder<br/>(MCP roots), for now else<br/>the start folder if a repo"| client
   client -.->|"POST with the agent token<br/>only with URL + token"| metrics
+  client ==>|"saved first, removed once stored"| waiting
+  waiting -.->|"sent again later"| client
 
   click client "https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/packages/core/src/mcp-server/event-client.ts"
 

@@ -236,7 +236,9 @@ the metrics server named by TECH_LEAD_STACK_URL, with the agent token in TECH_LE
 picked the skill or an agent loaded it. The toolbox does not include a metrics server; the usage metrics guide says what
 one must accept.
 Without both settings nothing is sent, the toolbox says so once, and everything else still works. Doctor checks both
-without recording anything, and says so if the token has expired: then I need a new one from the metrics server. Never print the token or paste it into the chat.
+without recording anything, says when the server last stored an event from this computer and how many are waiting, and
+says so if the token has expired: then I need a new one from the metrics server. Events that cannot be sent wait in
+~/.tech-lead-stack/events and go out later. Never print the token or paste it into the chat.
 Knowledge items (optional): short notes an assistant saves with create_knowledge_item and reads back in later sessions,
 in any app. One folder holds them for every project: KI_HOME, default ~/.knowledge-items. With none, everything works.
 My repository: skills that file issues (such as the dev team's friction reports) use TLS_REPO (owner/name) from the

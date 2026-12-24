@@ -9,12 +9,16 @@ release-please writes each entry from the commit messages on `main` (see
 
 ### Fixed
 
+* **metrics:** a usage event that cannot be sent waits on your computer and goes out later, one odd value no longer loses the whole event, and a slow metrics server no longer slows a skill down
+* **metrics:** work in a folder without a `package.json`, or on the toolbox itself, is recorded under its repository's name
+* **doctor:** says when your metrics server last stored an event, and how many are waiting
 * Aristotle no longer gives reading links from memory ([#351](https://github.com/bronz3beard/ai.tech-lead-stack/issues/351)) ([d6aa33a](https://github.com/bronz3beard/ai.tech-lead-stack/commit/d6aa33aee692c23ab5a207bc5c735ebb7d35bbe9))
 * init works per Claude Code profile and keeps shared commands ([#336](https://github.com/bronz3beard/ai.tech-lead-stack/issues/336)) ([479afcf](https://github.com/bronz3beard/ai.tech-lead-stack/commit/479afcfa1dd5a6e50cf0120510c83a1f674f3dda))
 
 
 ### Changed
 
+* the README says what this repository holds, and skills no longer assume one kind of project
 * setup assistant covers clones and profiles, clearer gateway guide, linked files ([#339](https://github.com/bronz3beard/ai.tech-lead-stack/issues/339)) ([ccc8be3](https://github.com/bronz3beard/ai.tech-lead-stack/commit/ccc8be3cdf99810bd6084a93763d1cf5e97bb092))
 * toolbox docs and skills name the current file locations ([#335](https://github.com/bronz3beard/ai.tech-lead-stack/issues/335)) ([f9aca30](https://github.com/bronz3beard/ai.tech-lead-stack/commit/f9aca30009f4e8d92a87c166f72ac6db41781ef5))
 * usage metrics go to a metrics server you name ([#341](https://github.com/bronz3beard/ai.tech-lead-stack/issues/341)) ([7d4083d](https://github.com/bronz3beard/ai.tech-lead-stack/commit/7d4083deaa604eb67b64efbbd3374f61d954ff33))

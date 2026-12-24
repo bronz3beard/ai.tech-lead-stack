@@ -43,7 +43,8 @@ export class Handlers {
     this.skillHandlers = new SkillHandlers(
       this.fsService,
       this.telemetry,
-      this.kiService
+      this.kiService,
+      () => this.clientRoots()
     );
     this.knowledgeHandlers = new KnowledgeHandlers({
       kiService: this.kiService,

@@ -7,6 +7,7 @@ import * as path from 'path';
 import {
   agentRepoRoot,
   prNumberFromEnv,
+  repoName,
   resolveGitContext,
 } from '../git-context';
 
@@ -137,5 +138,21 @@ describe('resolveGitContext', () => {
         fs.rmSync(plain, { recursive: true, force: true });
       }
     });
+  });
+});
+
+describe('repoName', () => {
+  it('is the repository folder, from a sub-folder or a linked worktree too', async () => {
+    const exec = jest.fn().mockResolvedValue('/work/my-api/.git\n');
+
+    expect(await repoName('/work/my-api-wt-fix/src', exec)).toBe('my-api');
+    expect(exec.mock.calls[0][1]).toBe('/work/my-api-wt-fix/src');
+  });
+
+  it('names nothing outside git, and for a bare repository', async () => {
+    const failing = jest.fn().mockRejectedValue(new Error('not a git repo'));
+    expect(await repoName('/home/someone', failing)).toBeUndefined();
+    const bare = jest.fn().mockResolvedValue('/srv/app.git\n');
+    expect(await repoName('/srv/app.git', bare)).toBeUndefined();
   });
 });

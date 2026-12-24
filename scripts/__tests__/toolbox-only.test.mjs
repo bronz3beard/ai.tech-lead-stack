@@ -25,6 +25,8 @@ const terms = {
   'web app': /\bweb[ -]?app\b/i,
   vercel: anyCase('vercel'),
   'next-auth': /next-?auth/i,
+  turbopack: anyCase('turbopack'),
+  langfuse: anyCase('langfuse'),
   // The toolbox has no database. Skills may still help people who have one.
   'database client': /@prisma\/|\bPrismaClient\b/,
   'database setting': /\b(DATABASE_(URL|SSL)|ENCRYPTION_KEY\b)/,
@@ -38,6 +40,8 @@ test('each term is caught in the forms it is written in', () => {
     ['web-app', 'web app'],
     ['VERCEL_ENV', 'vercel'],
     ['NEXTAUTH_URL', 'next-auth'],
+    ['/*turbopackIgnore: true*/', 'turbopack'],
+    ['LANGFUSE_HOST', 'langfuse'],
     ["from '@prisma/client'", 'database client'],
     ['DATABASE_URL=x', 'database setting'],
     ['ENCRYPTION_KEY', 'database setting'],

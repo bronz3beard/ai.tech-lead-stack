@@ -90,7 +90,7 @@ Retrieves the full metadata and all artifact files for a specific KI slug.
 Captures new knowledge.
 
 - **Slug**: Use descriptive, kebab-case names (e.g., `auth-middleware-pattern`,
-  `prisma-postinstall-guard`).
+  `postinstall-guard`).
 - **Summary**: A high-level description of what the knowledge item contains.
 - **Artifacts**: A list of files containing the actual knowledge (e.g.,
   `lessons.md`, `example.ts`, `checklist.md`).
@@ -99,7 +99,7 @@ Captures new knowledge.
 ## Workflow Example
 
 1. **Discovery**: `list_knowledge_items({ projectName: "tech-lead-stack" })`
-2. **Retrieval**: `read_knowledge_item({ slug: "prisma-migration-strategy" })`
+2. **Retrieval**: `read_knowledge_item({ slug: "database-migration-strategy" })`
 3. **Application**: Apply the strategy to the current task.
 4. **Retention**:
    `create_knowledge_item({ slug: "ki-system-integration-lessons", summary: "Lessons learned during KI system implementation", ... })`

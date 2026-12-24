@@ -1,4 +1,5 @@
 import { execFile } from 'child_process';
+import * as path from 'path';
 import { promisify } from 'util';
 
 export interface GitContext {
@@ -61,4 +62,28 @@ export async function resolveGitContext(input: {
   }
 
   return { gitBranch, prNumber: prNumberFromEnv(input.env) };
+}
+
+/**
+ * The name of the repository `folder` is in, for a project with no package.json.
+ * A linked worktree gives its main repository's name. Undefined outside git: a
+ * plain folder may be the user's home, whose name is theirs.
+ */
+export async function repoName(
+  folder: string,
+  exec: typeof execGit = execGit
+): Promise<string | undefined> {
+  try {
+    const gitDir = (
+      await exec(
+        ['rev-parse', '--path-format=absolute', '--git-common-dir'],
+        folder
+      )
+    ).trim();
+    return path.basename(gitDir) === '.git'
+      ? path.basename(path.dirname(gitDir))
+      : undefined;
+  } catch {
+    return undefined;
+  }
 }

@@ -43,7 +43,8 @@ The **MCP Server** serves as the **Intelligence Layer** for your IDE.
   server (`POST /api/events`, with an agent token) as `skill_invocation` events:
   which skill, project, agent and session, and whether you picked it as an MCP
   prompt (a slash command) or the agent loaded it with `get_skills`. Nothing is
-  sent unless `TECH_LEAD_STACK_URL` and `TECH_LEAD_API_KEY` are set. See
+  sent unless `TECH_LEAD_STACK_URL` and `TECH_LEAD_API_KEY` are set. An event
+  that cannot be sent waits on your computer and goes out later. See
   [Usage metrics](usage-metrics.md). The LLM call runs on the agent's own
   subscription, so MCP events carry no cost.
 

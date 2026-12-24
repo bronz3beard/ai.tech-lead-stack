@@ -19,9 +19,18 @@ const repoRoot = path.resolve(
   '..',
   '..'
 );
-const serverBundle = path.join(repoRoot, 'packages', 'core', 'dist', 'mcp-server.mjs');
+const serverBundle = path.join(
+  repoRoot,
+  'packages',
+  'core',
+  'dist',
+  'mcp-server.mjs'
+);
 const packageVersion = JSON.parse(
-  fs.readFileSync(path.join(repoRoot, 'packages', 'core', 'package.json'), 'utf8')
+  fs.readFileSync(
+    path.join(repoRoot, 'packages', 'core', 'package.json'),
+    'utf8'
+  )
 ).version;
 const TIMEOUT_MS = 30_000;
 
@@ -34,10 +43,7 @@ const BLANKED = [
   'GEMINI_API_KEY',
   'OPENAI_API_KEY',
   'JULES_API_KEY',
-  'LANGFUSE_PUBLIC_KEY',
-  'LANGFUSE_SECRET_KEY',
-  'LANGFUSE_HOST',
-  'LANGFUSE_BASEURL',
+  'TECH_LEAD_STACK_URL',
 ];
 
 /**
@@ -86,13 +92,16 @@ function startServer(t, extraEnv, cwd = repoRoot) {
       const timer = setTimeout(
         () =>
           reject(
-            new Error(`No response to ${method}. stderr:\n${stderr.slice(-1500)}`)
+            new Error(
+              `No response to ${method}. stderr:\n${stderr.slice(-1500)}`
+            )
           ),
         TIMEOUT_MS
       );
       waiting.set(id, (message) => {
         clearTimeout(timer);
-        if (message.error) reject(new Error(`${method}: ${message.error.message}`));
+        if (message.error)
+          reject(new Error(`${method}: ${message.error.message}`));
         else resolve(message.result);
       });
       send({ jsonrpc: '2.0', id, method, params });
@@ -159,7 +168,10 @@ test('the MCP server answers over stdio and writes nothing but JSON-RPC to stdou
   const loop = tools.find((tool) => tool.name === 'reflexion_loop');
   assert.deepEqual(loop.inputSchema.properties.tier?.enum, ['byo', 'local']);
 
-  const listed = await request('tools/call', { name: 'list_skills', arguments: {} });
+  const listed = await request('tools/call', {
+    name: 'list_skills',
+    arguments: {},
+  });
   assert.notEqual(listed.isError, true, 'list_skills returned an error');
   assert.match(
     listed.content.map((part) => part.text).join('\n'),
@@ -219,7 +231,10 @@ test('a refresh due at start updates editor files without disturbing the protoco
 
   const deadline = Date.now() + TIMEOUT_MS;
   while (!JSON.parse(fs.readFileSync(recordFile, 'utf8')).lastRefresh) {
-    assert.ok(Date.now() < deadline, `no refresh. stderr:\n${stderr().slice(-1500)}`);
+    assert.ok(
+      Date.now() < deadline,
+      `no refresh. stderr:\n${stderr().slice(-1500)}`
+    );
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   const record = JSON.parse(fs.readFileSync(recordFile, 'utf8'));

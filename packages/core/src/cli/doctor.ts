@@ -24,6 +24,7 @@ import {
   checkEventsToken,
   resolveEventsUrl,
 } from '../mcp-server/event-client.js';
+import { outboxFor } from '../mcp-server/event-outbox.js';
 import {
   type Check,
   type MetricsState,
@@ -62,9 +63,16 @@ async function probeMetrics(): Promise<MetricsState> {
   const token = process.env.TECH_LEAD_API_KEY?.trim();
   if (!token) return { state: 'off', reason: 'TECH_LEAD_API_KEY is not set' };
   const checked = await checkEventsToken({ url: resolved.url, token });
+  const outbox = outboxFor(resolved.url);
+  const waiting = (await outbox.waiting()).length;
   return checked.ok
-    ? { state: 'ready', host: new URL(resolved.url).host }
-    : { state: 'refused', reason: checked.reason };
+    ? {
+        state: 'ready',
+        host: new URL(resolved.url).host,
+        waiting,
+        lastStored: await outbox.lastStored(),
+      }
+    : { state: 'refused', reason: checked.reason, waiting };
 }
 
 async function rtkVersion(): Promise<string | null> {

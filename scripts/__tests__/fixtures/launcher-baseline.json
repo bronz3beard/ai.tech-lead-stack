@@ -1103,7 +1103,7 @@
         "Generate a `task.md` document for the developer in the root of the target project outlining:",
         "**Component Location:** `<resolved-component-path>/<feature>/`",
         "**Note:** All Shadcn/Radix components have already been added and installed. The developer only needs to run `pnpm install` (or the project's package manager) to sync their local `node_modules`.",
-        "The data wiring required to make the skeleton fully functional (API calls, Prisma queries, React Query hooks, form actions, etc.).",
+        "The data wiring required to make the skeleton fully functional (API calls, database queries, React Query hooks, form actions, etc.).",
         "Do not message anyone. Give the PM, in the chat, a short note to forward to the developers: the branch name, the component folder and the path of `task.md`.",
         "---",
         "**Completion:** Summarize the operation for the PM in the chat, including:",

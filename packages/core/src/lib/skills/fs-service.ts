@@ -120,10 +120,7 @@ export class FileSystemService {
     let current = startDir;
     while (current !== path.parse(current).root) {
       try {
-        const pkgPath = path.join(
-          /*turbopackIgnore: true*/ current,
-          'package.json'
-        );
+        const pkgPath = path.join(current, 'package.json');
         await fs.access(pkgPath);
         const pkg = JSON.parse(await fs.readFile(pkgPath, 'utf-8'));
 
@@ -186,10 +183,7 @@ export class FileSystemService {
     ];
 
     for (const dir of searchDirs) {
-      const fullPath = path.join(
-        /*turbopackIgnore: true*/ dir,
-        `${safeName}.md`
-      );
+      const fullPath = path.join(dir, `${safeName}.md`);
       try {
         const own = await this.toolboxSkills(dir);
         const packed = own?.find((s) => s.name === safeName);
@@ -240,7 +234,7 @@ export class FileSystemService {
     searchDirs.push(this.repoPoliciesDir);
 
     for (const dir of searchDirs) {
-      const fullPath = path.join(/*turbopackIgnore: true*/ dir, `${name}.md`);
+      const fullPath = path.join(dir, `${name}.md`);
       try {
         const content = await fs.readFile(fullPath, 'utf-8');
         this.policyCache.set(name, content);
@@ -285,10 +279,7 @@ export class FileSystemService {
    * Reads an arbitrary file from the project root.
    */
   async readFile(relativePath: string): Promise<string> {
-    const fullPath = path.join(
-      /*turbopackIgnore: true*/ process.cwd(),
-      relativePath
-    );
+    const fullPath = path.join(process.cwd(), relativePath);
     return await fs.readFile(fullPath, 'utf-8');
   }
 

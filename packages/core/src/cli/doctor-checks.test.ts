@@ -236,12 +236,48 @@ describe('checkMetrics', () => {
       'info',
     ],
     [
-      { state: 'refused', reason: 'the token lacks the scope' } as const,
+      {
+        state: 'refused',
+        reason: 'the token lacks the scope',
+        waiting: 0,
+      } as const,
       'fail',
     ],
-    [{ state: 'ready', host: 'dash.example' } as const, 'ok'],
+    [
+      {
+        state: 'ready',
+        host: 'dash.example',
+        waiting: 0,
+        lastStored: null,
+      } as const,
+      'ok',
+    ],
   ])('maps %o to %s', (metrics, status) => {
     expect(checkMetrics(metrics).status).toBe(status);
+  });
+
+  it('says when an event last arrived and how many wait', () => {
+    const lastStored = new Date('2026-12-24T10:00:00Z');
+    const ready = { state: 'ready', host: 'm.example' } as const;
+
+    const flowing = checkMetrics({ ...ready, waiting: 1, lastStored }).title;
+    expect(flowing).toContain(
+      `last event stored ${lastStored.toLocaleString()}`
+    );
+    expect(flowing).toContain('1 event waiting to be sent');
+
+    const fresh = checkMetrics({ ...ready, waiting: 0, lastStored: null });
+    expect(fresh.title).toContain('no event stored from this computer yet');
+    expect(fresh.title).not.toContain('waiting');
+  });
+
+  it('says that events are kept while the server refuses them', () => {
+    const { title } = checkMetrics({
+      state: 'refused',
+      reason: 'the token expired',
+      waiting: 3,
+    });
+    expect(title).toContain('3 events kept on this computer');
   });
 
   it('points at the URL and an agent token', () => {

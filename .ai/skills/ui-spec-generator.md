@@ -232,7 +232,7 @@ git push -u origin feature/ui-spec-<feature-name>
      installed. The developer only needs to run `pnpm install` (or the project's
      package manager) to sync their local `node_modules`.
    - The data wiring required to make the skeleton fully functional (API calls,
-     Prisma queries, React Query hooks, form actions, etc.).
+     database queries, React Query hooks, form actions, etc.).
 2. Do not message anyone. Give the PM, in the chat, a short note to forward to
    the developers: the branch name, the component folder and the path of
    `task.md`.

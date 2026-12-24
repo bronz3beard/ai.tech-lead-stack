@@ -48,15 +48,15 @@ briefing.
 
 ### Phase 0: Tech-Stack Discovery (MANDATORY)
 
-- **Action**: Detect the core product features via `src/app` or
-  `src/components`.
+- **Action**: Detect the core product features from the folders that hold the
+  project's pages, screens or components.
 - **Target Files**: `package.json`, `README.md`, or main navigation components.
 
 ### Gate 1: Technical-to-Value Mapping
 
 - **Positive (Signal):** Successfully mapped a technical refactor (e.g.,
-  "Updated Prisma types") to a product benefit (e.g., "Improved data reliability
-  and faster reporting").
+  "Updated database types") to a product benefit (e.g., "Improved data
+  reliability and faster reporting").
 - **Negative (Noise):** Generic commit messages (e.g., "fix", "updated files")
   that provide no context.
 - **Action:** If Negative, scan PR descriptions associated with the commits for
@@ -64,8 +64,8 @@ briefing.
 
 ### Gate 2: Blocker Detection
 
-- **Positive (Pass):** Identified specific technical hurdles (e.g., "Hydration
-  errors in the dashboard") that translate to "UX Delay."
+- **Positive (Pass):** Identified specific technical hurdles (e.g., "Rendering
+  errors on the reports page") that translate to "UX Delay."
 - **Negative (FAIL):** Missing context on why work is stalled.
 
 ## 📋 Outcome Actions

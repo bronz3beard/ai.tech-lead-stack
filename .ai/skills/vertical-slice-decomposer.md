@@ -152,8 +152,8 @@ unmounted repositories.
   Never read `.ai/skills/` via raw file access.
 - **Stack:** call `discover_stack` once (reuse an earlier result); never infer
   it from files; if missing, say so and stop. Read a manifest it lists, the
-  schema (`schema.prisma`/`*.graphql`) and CI yaml only for conventions (case
-  style, validation lib, query layer, existing types to model contracts from).
+  schema (database or `*.graphql`) and CI yaml only for conventions (case style,
+  validation lib, query layer, existing types to model contracts from).
 - **Domain boundary (CRITICAL — defines "end-to-end"):** A **full-stack product
   team** slices to a **UI** the user observes; a **subdomain/service team**
   slices to an **API contract** its consumers observe. State which applies.
