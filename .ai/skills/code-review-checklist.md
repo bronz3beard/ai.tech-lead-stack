@@ -70,7 +70,7 @@ is this skill's own: the sections below set out each step.
 
 - **Skill Usage Enforcement (NON-NEGOTIABLE):**
   - **FORBIDDEN:** Direct file access via `view_file` or `run_command` is
-    strictly prohibited.
+    strictly prohibited for skill reading.
   - **IDE / MCP-enabled Agent:** You MUST call the MCP `get_skills` tool (which
     may be prefixed as `mcp_tls_get_skills` or `tls_get_skills` depending on
     client prefixing).
