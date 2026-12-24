@@ -16,8 +16,8 @@ This repository uses **GitHub Actions** to validate (items 1-4 run in
 3. **Formatting and generated files**: Prettier (`format:check`), the skill
    graph and registry (`generate:registry --check`) and the AI setup prompt
    (`check:agent-setup`).
-4. **Code**: the hooks (`validate:hooks`), Next.js lint, types (`check-types`),
-   tests (`pnpm test`, `test:scripts`) and the build.
+4. **Code**: the hooks (`validate:hooks`), types (`check-types`), tests
+   (`pnpm test`, `test:scripts`) and the build.
 5. **Pull Request Description**: Fails a pull request whose `## Merging` section
    does not state the merge order and the conflicts, or that names no issue: a
    closing keyword such as `Closes #12`, or a `## Related issues` item with an
@@ -46,11 +46,11 @@ guard, file, term, then the reason. A guard fails when a file not on its list
 has a term, and when a listed file no longer has it: delete the entry when you
 clean the file.
 
-- **`skill-text-guards`**: no hand-written file in `.ai/` or `.agents/` may
-  point an agent at the web app (its address, API, chat or dashboard).
-- **`repo-owner-literals`**: outside the web app, the changelog, the design
-  records and the lock file, no file may name an outside project, a person or a
-  personal home folder, and no launcher may fix one model vendor.
+- **`skill-text-guards`**: no hand-written file in `.ai/` or `.agents/` may send
+  an agent to a web address or service of the toolbox's own.
+- **`repo-owner-literals`**: outside the changelog, the design records and the
+  lock file, no file may name an outside project, a person or a personal home
+  folder, and no launcher may fix one model vendor.
 - **`docs-terms`**: the docs (not the design and decision records) may not keep
   a term the toolbox has retired: a renamed tool, a replaced flag, a removed
   skill or a gateway's name.

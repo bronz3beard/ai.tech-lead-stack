@@ -81,15 +81,15 @@ them is not checked.
   deploy- or scale-phase skill runs only if the call declares `USER` or the
   person approves it in their editor (`ask-user`, above). The launchers in
   `.agents/workflows/` for those skills declare `USER`, because a person typed
-  the command; telemetry still records the work as `AGENT`, and the claim as
-  `invokedBy: unverified`. The declaration is not authenticated: an agent can
-  pass `USER` too. A skill picked as an MCP prompt (a `/tls:<name> (MCP)` slash
-  command) goes through the same guards with the actor `USER`, set by the server
-  because the prompt itself shows a person picked it (`handlers/prompts.ts`):
-  this guard passes, the build-phase spec gate still applies, and it is recorded
-  as `invokedBy: user`. A refused prompt returns the guard's reason and records
-  nothing. `scripts/enforce-hooks.mjs` ignores this condition, so the guard
-  never fires at commit or in CI.
+  the command; the usage event carries it only as a claim (`claimedUser`). The
+  declaration is not authenticated: an agent can pass `USER` too. A skill picked
+  as an MCP prompt (a `/tls:<name> (MCP)` slash command) goes through the same
+  guards with the actor `USER`, set by the server because the prompt itself
+  shows a person picked it (`handlers/prompts.ts`): this guard passes, the
+  build-phase spec gate still applies, and it is recorded as started by you. A
+  refused prompt returns the guard's reason and records nothing.
+  `scripts/enforce-hooks.mjs` ignores this condition, so the guard never fires
+  at commit or in CI.
 - **`.ai/control-ladder.json` has no guard here.** Its entries in
   `.github/CODEOWNERS` require a code-owner review, and
   `.github/workflows/control-ladder.yml` checks every pull request into `main`.

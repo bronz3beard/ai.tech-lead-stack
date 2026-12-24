@@ -127,8 +127,8 @@ emits: [{ type: plan, ki: implementation-plan }]
 
 The phase ids (1), the `kind` values (3), the `domain` values (4), and the
 artifact types (6) are frozen. They are consumed by the skill validator, the
-graph generator, the MCP server, and the dashboard. Changing them is itself an
-ADR-level decision.
+graph generator and the MCP server. Changing them is itself an ADR-level
+decision.
 
 ### 8. This is an iterative model
 

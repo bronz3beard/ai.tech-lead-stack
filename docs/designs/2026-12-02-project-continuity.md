@@ -33,11 +33,11 @@ Primary Business Logic Boundary: packages/core
 Primary API Consumers: MCP clients and agents in linked projects (npx)
 Source of Truth for Workflows: .ai/skills and .agents/workflows
 Rationale: skills reach every client through the MCP server and the npm
-package; the dashboard is a reader of telemetry, not an owner of workflows.
+package.
 ```
 
-The continuity record is a file format with a CLI, not an API or a dashboard
-feature, so this change adds no endpoint, schema migration or UI.
+The continuity record is a file format with a CLI, not an API, so this change
+adds no endpoint.
 
 ## 🛠 Strategic Design Process
 

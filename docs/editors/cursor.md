@@ -45,10 +45,10 @@ Developer pack, and the commands of each pack you add with `init --design`,
 `<category> · <summary>`.
 
 **How your usage is recorded.** Cursor reads these files itself, and the agent
-then loads the skill with `get_skills`, so the dashboard records it as started
-by an agent (`unverified` when the workflow declares that you started it).
-Cursor does not list MCP prompts in its slash menu, so a skill you pick here
-cannot be told apart from one the agent picks.
+then loads the skill with `get_skills`, so usage events record it as started by
+an agent (unverified when the workflow declares that you started it). Cursor
+does not list MCP prompts in its slash menu, so a skill you pick here cannot be
+told apart from one the agent picks.
 
 ### The read guard
 

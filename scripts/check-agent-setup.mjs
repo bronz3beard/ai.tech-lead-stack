@@ -35,7 +35,6 @@ const LABELS = [
   'Settings',
   'Toolbox tools',
   'Tiers',
-  'Web app pages',
 ];
 
 /** The text of the ```text block under "## The prompt". */
@@ -91,11 +90,6 @@ export function gatherFacts() {
       ).matchAll(/'([a-z-]+)'/g),
     ].map((m) => m[1]),
     commands: surfaces.filter((e) => e.ideEligible).map((e) => e.name),
-    // `(lab)` is a folder for the lab's pages; it is not part of the URL.
-    pageExists: (page) =>
-      ['', '(lab)'].some((group) =>
-        fs.existsSync(path.join(ROOT, 'apps/dashboard/src/app', group, page))
-      ),
     fileExists: (rel) => fs.existsSync(path.join(ROOT, rel)),
   };
 }
@@ -181,10 +175,6 @@ export function findProblems(prompt, facts) {
     allowed.Settings.filter(
       (s) => !new RegExp(`\\b${s}\\b`).test(facts.envExample)
     )
-  );
-  report(
-    'Web app pages that do not exist',
-    allowed['Web app pages'].filter((p) => !facts.pageExists(p.slice(1)))
   );
 
   // Anywhere in the prompt.

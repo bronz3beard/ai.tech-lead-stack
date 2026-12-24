@@ -37,7 +37,6 @@ test('no guide asks for an older Node', () => {
     'docs/designs/features/agent-setup.feature',
     'docs/mcp-proxy-setup.md',
     'docs/switch-to-npm.md',
-    'docs/web-app.md',
     'packages/core/README.md',
   ];
   const old =

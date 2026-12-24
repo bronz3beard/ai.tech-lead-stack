@@ -64,23 +64,18 @@ the loop phase in an IDE/MCP agent.
 **Sibling tiers:** No API keys? Use `reflexion-loop-sub-max` ($100/mo tier) or
 `reflexion-loop-sub-pro` ($20/mo tier).
 
-## Two surfaces, two behaviours (read this)
+## What it does to your code
 
-| Surface                                           | Behaviour                                                                                                   | Code changes?                                      | Telemetry                                                                         |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------- |
-| **Website page + chat**                           | **Read-only / advisory.** Runs the full loop, then returns a reviewed plan **and a copy-paste IDE prompt**. | **Never.** Output is a prompt you carry to an IDE. | n/a                                                                               |
-| **MCP tool + Antigravity workflow** (in your IDE) | **Developer path.** Same loop; the IDE agent then **implements** the reviewed plan.                         | **Yes** — the agent edits code from the plan.      | Recorded as run events, but only when the events URL and the agent token are set. |
-
-Same engine, same loop. The only difference is what happens _after_ the loop:
-the website hands you a prompt; the IDE surface proceeds to build.
+The loop itself only writes a reviewed plan and an IDE prompt. After you approve
+the plan, the IDE agent **implements** it. A run is recorded as usage events
+only when the events URL and the agent token are set.
 
 ## Invoke
 
 - **Terminal / any repo:** `rtk run reflexion-loop -- "<your brief>"`
 - **MCP (Antigravity / Cursor / Claude Desktop):** call the `reflexion_loop`
   tool (exposed by `npm run mcp:start`, already wired by `lead-init`). It uses
-  the API keys and `MODEL_*` models in your local `.env`, never the web app's.
-- **Website:** the **Reflexion Loop** page (uses your saved keys from Settings).
+  the API keys and `MODEL_*` models in your local `.env`.
 
 ## Run order
 
@@ -127,8 +122,7 @@ The other sections set out each step.
 > [!NOTE] **This is the developer path.** Running here (IDE + MCP) means the
 > agent may go on to **change code** from the reviewed plan, and the run is
 > **recorded as events**, but only when the events URL and an agent token are
-> set. The website version is read-only and only ever returns a plan + an IDE
-> prompt — it never edits code.
+> set.
 
 ## What it does
 

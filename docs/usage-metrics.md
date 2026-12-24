@@ -42,21 +42,115 @@ To turn it off, remove the `TLS_USAGE_LOG` line or set it to anything but `1`.
 Delete the log files whenever you like. Settings:
 [Local usage log](configuration.md#local-usage-log).
 
-## Level 2: your own metrics site
+## Level 2: a metrics server
 
-The MCP server sends each skill and tool call to a web app you run yourself, the
-toolbox's dashboard. It does this only when both `TECH_LEAD_STACK_URL` (your
-dashboard's address, `https://`, or `http://` for localhost only) and
-`TECH_LEAD_API_KEY` (an agent token with "Send usage events") are set. Without
-both it sends nothing. The toolbox has no built-in address. Each event names the
-skill, the project and its git branch, the model and agent, how long it took,
-and who sent it. Setup: [Agent tokens](web-app.md#agent-tokens).
+The MCP server can send each skill use, `plan_pipeline` call,
+`record_inquiry_outcome` call and `reflexion_loop` step to a metrics server: any
+server that accepts the calls below. The toolbox does not include one and has no
+built-in address. Without both of these settings it sends nothing:
+
+- `TECH_LEAD_STACK_URL`: the server's address, `https://`, or `http://` for
+  localhost only.
+- `TECH_LEAD_API_KEY`: an agent token from that server that may send usage
+  events. It starts with `tls_`. Never put it in a prompt, a log or a commit.
+
+Put both in `~/.tech-lead-stack/.env`, or your clone's `.env`.
+`npx -y tech-lead-stack@latest doctor` then says whether the server accepts the
+token, without recording anything. Tokens can expire: when one does, `doctor`
+says so and events stop until you put a new one in.
+
+### What is sent
+
+One `POST /api/events` per event, with the token as
+`Authorization: Bearer <token>` and a JSON body. The exact fields are in
+[`packages/core/src/lib/ingest-event.ts`](../packages/core/src/lib/ingest-event.ts):
+
+| Field                                             | What it holds                                                                                                                     |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `eventId`                                         | A new UUID per event. A retry sends the same one, so the event can be stored once.                                                |
+| `mcpMethod`                                       | `prompts/get` or `tools/call`: see [Who started the work](#who-started-the-work).                                                 |
+| `claimedUser`                                     | `true` when a launcher file said a person started it. Nothing can check that.                                                     |
+| `skillName`, `kind`                               | What ran, and the [kind of event](methodology.md#analytics).                                                                      |
+| `projectName`, `gitBranch`, `prNumber`            | The project; the branch of the one folder your editor names; the pull request number, in CI only.                                 |
+| `model`, `agent`                                  | The model and agent, as the agent names them.                                                                                     |
+| `duration`, `status`, `error`                     | Seconds taken, `SUCCESS` or `ERROR`, and the error message.                                                                       |
+| Token counts                                      | `promptTokens` and the like. For a skill, the estimated size of its text; for a reflexion step, the model's usage.                |
+| `sessionId`, `loopRunId`, `loopPhase`, `teamRole` | Which session, reflexion run, phase and dev-team role the event belongs to.                                                       |
+| `autonomy`                                        | `DIRECTED` or `AUTONOMOUS`.                                                                                                       |
+| `metadata`                                        | Your git user name, your editor's name and version (neither on reflexion steps), the skill's cost note, and a step's own details. |
+
+It never sends your prompts, the skill's text, file contents or API keys. The
+body does not say whose event it is: the server takes that from the token.
+
+Reflexion steps carry no branch and no pull request number, and their `duration`
+is 0. For every other event the branch is read fresh. With several folders open
+it stays empty. When the editor names no folder (some editors, and gateways that
+do not pass folders on), it is read from the folder the server was started in,
+and stays empty when that is not a git repository.
+
+### What the server answers
+
+| Answer           | What it means                                                | What the toolbox does             |
+| ---------------- | ------------------------------------------------------------ | --------------------------------- |
+| Any `2xx`        | Stored, or already stored.                                   | Nothing more.                     |
+| `400`            | The body does not fit what the server accepts.               | Says so on stderr; no retry.      |
+| `401`            | The token is unknown, expired or revoked.                    | The same.                         |
+| `403`            | The token may not send usage events.                         | The same.                         |
+| `429`            | Too many calls for this token.                               | The same.                         |
+| `5xx`, no answer | The server had a problem, or took longer than three seconds. | Tries twice more, same `eventId`. |
+
+`GET /api/events` with the token is how `doctor` checks it: `204` means events
+are accepted, and nothing is stored. A failed event never stops your work.
+
+### Who started the work
+
+The MCP request behind an event says who started it:
+
+| `mcpMethod`   | What it means                                                                                           | Started by |
+| ------------- | ------------------------------------------------------------------------------------------------------- | ---------- |
+| `prompts/get` | You picked the slash command. MCP prompts are user-controlled: the editor sends this, the model cannot. | You        |
+| `tools/call`  | The model called a tool, and a launcher file said a person started it (`claimedUser`).                  | Unverified |
+| `tools/call`  | The model called a tool on its own.                                                                     | The agent  |
+
+A prompt hands the agent the skill and says it is already loaded, so the agent
+does not normally load it again. Which editors send `prompts/get`:
+
+| Editor                | Your slash commands                                                                                   | Started by              |
+| --------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------- |
+| Claude Code           | MCP prompts, `/tls:<skill> (MCP)`, once it reaches the server by the name `tls` (`init` sets this up) | You                     |
+| Gemini CLI, VS Code   | They list MCP prompts too, but this is not tested here                                                | You, if they do         |
+| Cursor                | Prompts are not in its slash menu; the skills are files in `~/.cursor/skills`                         | Unverified or the agent |
+| Continue, Antigravity | Launcher files that ask the agent to call `get_skills`                                                | Unverified or the agent |
+| Codex CLI             | No MCP prompt support yet ([openai/codex#8342](https://github.com/openai/codex/issues/8342))          | Unverified or the agent |
+
+Behind a gateway that forwards only tools, `init` adds a second entry named
+`tls` that serves only the prompts, so your slash commands are still counted as
+yours.
+
+```mermaid
+sequenceDiagram
+  actor You
+  participant Editor as Editor (Claude Code)
+  participant Gate as Gateway (optional)
+  participant TLS as tls MCP server
+  participant Metrics as Metrics server /api/events
+
+  You->>Editor: pick /tls:plan
+  Editor->>TLS: prompts/get "plan" (to the prompts-only tls entry when a gateway is used)
+  TLS->>Metrics: event, mcpMethod prompts/get
+  Note over Metrics: started by you
+  TLS-->>Editor: the skill
+  Editor->>Gate: tools/call get_skills (another skill the agent chose)
+  Gate->>TLS: tools/call get_skills
+  TLS->>Metrics: event, mcpMethod tools/call
+  Note over Metrics: started by the agent
+```
 
 ## Level 3: sharing counts with the maintainer
 
-Coming with the web-app split. It will be off by default, and when you turn it
-on it will send weekly counts only, taken from your local log (level 1). Until
-then nothing is shared with the maintainer.
+Planned, not built. It will be off by default, and when you turn it on it will
+send weekly counts only, taken from your local log (level 1). Until then nothing
+is shared with the maintainer.
 
 ## What the local log never holds
 

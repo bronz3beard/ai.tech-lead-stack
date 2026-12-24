@@ -90,12 +90,12 @@ and so on. Typing `/mcp__tls__plan` also runs it.
 
 A prompt is controlled by the user: Claude Code fetches it only when you pick
 it, and the model cannot. So a skill started this way is recorded as started by
-you (`invokedBy: user`). A skill the agent loads with `get_skills` is recorded
-as started by an agent, and a command file's claim that you started it is
-recorded as `unverified` (see "Who started the work" in
-[docs/web-app.md](../web-app.md)). The prompt hands the agent the skill itself
-(the command's launcher only says to load it, so it is left out), and tells it
-skill acquisition (Phase 0) is already done.
+you. A skill the agent loads with `get_skills` is recorded as started by an
+agent, and a command file's claim that you started it is recorded as unverified
+(see [Who started the work](../usage-metrics.md#who-started-the-work)). The
+prompt hands the agent the skill itself (the command's launcher only says to
+load it, so it is left out), and tells it skill acquisition (Phase 0) is already
+done.
 
 `init` sets this up:
 

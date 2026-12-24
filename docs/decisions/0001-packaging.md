@@ -6,8 +6,8 @@ Superseded for tech-lead-stack on 2026-12-23. The toolbox and its
 knowledge-items package stay in the owner's personal GitHub account
 (`bronz3beard`); they do not move to a Zenith Foundry organisation. The toolbox
 is published on npm as `tech-lead-stack`, with no scope. Inside this repository,
-`@zenithfoundry/tech-lead-stack` is only the workspace package name that the
-dashboard imports; it is never published under that name.
+`@zenithfoundry/tech-lead-stack` is only the workspace package name; it is never
+published under that name.
 
 ## Context
 
@@ -39,7 +39,5 @@ published at this current stage (P0.1).
 
 ### 4. Exceptions
 
-- The Next.js dashboard repository remains under the `bronz3beard` namespace on
-  GitHub and is not included in this scoping phase.
 - **voice-relay** is currently nested inside the `tech-lead-stack` repository.
   It will be extracted into its own standalone repository in phase P3.1.

@@ -86,9 +86,6 @@
     "docs/visual-explanations.md": {
       "bronz3beard": "until split S17: clone command or issue link, repo not yet renamed"
     },
-    "docs/web-app.md": {
-      "bronz3beard": "until split S1 and S18: the web app's own guide"
-    },
     "package.json": {
       "bronz3beard": "until split S17: package metadata"
     },
@@ -143,9 +140,6 @@
     "docs/mcp-proxy-setup.md": {
       "slm-gate": "permanent: the owner asked for worked examples with a real gateway (2026-12-23)",
       "TLS_ADAPTER": "permanent: slm-gate's own setting, needed by the worked examples (2026-12-23)"
-    },
-    "docs/web-app.md": {
-      "slm-gate": "permanent: the web app's own guide, split plan S1 and S18"
     }
   }
 }

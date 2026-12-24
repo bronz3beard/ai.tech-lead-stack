@@ -122,8 +122,8 @@ The internal skills are: `knowledge-manager`, `mission-control`,
 
 > [!NOTE] `codebase-onboarding-intelligence` and `weekly-leadership-report` were
 > listed here as internal in an earlier revision. Both are `surface: public` now
-> and appear in the main skill table and the web app browser. The generated
-> `.ai/agent-surfaces.json` is the authoritative list; this prose is a summary.
+> and appear in the main skill table. The generated `.ai/agent-surfaces.json` is
+> the authoritative list; this prose is a summary.
 
 ### `cost`
 
@@ -194,8 +194,8 @@ index, and the actual skill files disagree with each other.
 The script reads every `.md` file in `.ai/skills/`, parses the YAML frontmatter
 using `gray-matter`, validates it against the shared Zod schema in
 [`packages/core/src/lib/skills/frontmatter-schema.ts`](../packages/core/src/lib/skills/frontmatter-schema.ts)
-(the one the dashboard's skill form also uses), and then generates four outputs.
-The schema is strict: an unknown key or a missing `minModelClass` fails the run.
+and then generates four outputs. The schema is strict: an unknown key or a
+missing `minModelClass` fails the run.
 
 **1. The skills table** — the script finds the `<!-- SKILLS_TABLE:START -->` and
 `<!-- SKILLS_TABLE:END -->` markers in [`docs/skills.md`](skills.md) and
@@ -205,7 +205,7 @@ Description, How it works, Use Case, Modes, Est. Context Footprint). Internal
 skills get a smaller table underneath with four columns (no How it works or Use
 Case).
 
-**2. `.ai/skills.graph.json`** — the dependency graph consumed by the web app,
+**2. `.ai/skills.graph.json`** — the dependency graph the MCP server reads,
 containing one node per skill with its phase, kind, ownership, targets, and the
 `requires` / `suggests` edges between skills.
 

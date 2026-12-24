@@ -57,11 +57,10 @@ for (const skill of ['ai-impact-baseline', 'eval-harness'])
   });
 
 // Every other place that names an output folder: none is under `.ai/output`,
-// `.ai/evidence` or `.ai/tmp`. `docs/web-app.md` is the web app's (recorded for its own
-// plan); tests may name the old folders to check they are gone.
+// `.ai/evidence` or `.ai/tmp`; tests may name the old folders to check they are gone.
 const SCANNED = ['.ai', '.agents', 'docs', 'scripts', 'packages/core'];
 const OLD = ['.ai/output', '.ai/evidence', '.ai/tmp'];
-const SKIPPED = /(^|\/)(__tests__|node_modules)\/|^docs\/web-app\.md$/;
+const SKIPPED = /(^|\/)(__tests__|node_modules)\//;
 const files = (dir) =>
   fs
     .readdirSync(new URL(dir, root), { withFileTypes: true })

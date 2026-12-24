@@ -21,9 +21,8 @@ keys and other settings over from the old folder first.
 - Decide whether to start clean or keep your old settings (your Anthropic and
   Gemini API keys, for example). Starting clean? Have them ready to enter again.
   Keeping them? Step 6 copies them over.
-- Usage metrics no longer use the web app's database address. They need the web
-  app's address and an agent token with **Send usage events** (web app:
-  **Settings → Agent Tokens**). Create the token before step 7.
+- Sending usage metrics to a metrics server? Have its address and an agent token
+  from it ready before step 7 ([Usage metrics](usage-metrics.md)).
 - Moving a gateway to npm as well? Do that first, with its own guide, then come
   back here.
 
@@ -107,13 +106,10 @@ chmod 600 ~/.tech-lead-stack/.env
 ```
 
 This copies only. It never replaces a file that is already there, and nothing in
-the old folder changes. Your usage history stays where it always was, in the web
-app's database, so its dashboard shows old and new together. New usage is sent
-to the web app with `TECH_LEAD_STACK_URL` and `TECH_LEAD_API_KEY`. The toolbox
-never reads the database, so delete any `DATABASE_URL` line from
-`~/.tech-lead-stack/.env`: it only leaves a database password on your computer.
-Other settings only the web app uses come along too; your coding apps ignore
-them.
+the old folder changes. If you send usage metrics, `TECH_LEAD_STACK_URL` and
+`TECH_LEAD_API_KEY` come along, so events keep going to the same metrics server.
+An old file may also hold settings the toolbox does not use, such as a database
+address: delete those lines, so no password is left where nothing needs it.
 
 Then fix settings that still point to the old folder:
 
@@ -147,8 +143,8 @@ fresh install for you:
 - it sets up the `/tls:` commands (in Claude Code the toolbox serves them
   itself, as an entry named `tls`), Cursor skills, Continue prompts, the
   project's workflow files and its `.ai/rtk-run`, and RTK;
-- it tells you where to add your API keys, and for usage metrics the web app's
-  address and agent token, so they never pass through the chat.
+- it tells you where to add your API keys, and for usage metrics your metrics
+  server's address and agent token, so they never pass through the chat.
 
 If something is missing, such as Node.js, it stops and tells you how to get it.
 Tell it when you're ready and it carries on. It finishes by checking the whole
@@ -184,19 +180,15 @@ type `/tls:` to see the commands.
 
 ## 10. Decide what to do with the old folder
 
-Only when everything above works:
-
-- **You run the web app from it:** keep it. The web app still runs from that
-  folder ([how](web-app.md#run-it-on-your-own-machine)).
-- **You don't:** drag it to the Trash. Settings you brought over in step 6 are
-  safe: they now live in `~/.tech-lead-stack`.
+Only when everything above works, drag the old folder to the Trash. Settings you
+brought over in step 6 are safe: they now live in `~/.tech-lead-stack`.
 
 If anything stops working, drag it back out and
 [tell us what happened](https://github.com/bronz3beard/ai.tech-lead-stack/issues).
 
 > **From now on,** there is nothing to update by hand: your apps start the
-> newest version of the same major release (2.x today) each time. When `doctor`
-> says your commands and skills are from an older version, refresh them with
+> newest version of the same major release each time. When `doctor` says your
+> commands and skills are from an older version, refresh them with
 > `npx -y tech-lead-stack@latest init`. Any you edited are left alone.
 
 The npm version keeps no skill files on your computer. The skills come in one

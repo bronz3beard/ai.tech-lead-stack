@@ -6,8 +6,8 @@ A prompt you paste into any AI coding assistant: Claude Code, Cursor, Gemini,
 Codex, Continue, Cline, or a plain chat window. The assistant checks your
 computer, asks what you want help with, sets up Tech-Lead Stack from scratch,
 and ends with a short "start here" summary. After that you can keep asking it
-anything about the toolbox: the skills, the dev team, the reflexion loop, the
-web app and usage metrics.
+anything about the toolbox: the skills, the dev team, the reflexion loop and
+usage metrics.
 
 It covers both ways to install: from npm, or from your own copy (a clone) of
 this repository.
@@ -34,7 +34,7 @@ RULES
   command in one plain sentence before running it. With a developer, be brief.
 - If you can run commands, run them yourself and show me what they printed. If you can't, give me the exact command,
   tell me what it does, and ask me to paste back what it printed.
-- Never ask me to paste an API key, password or database address into this chat, and never print one. When one is
+- Never ask me to paste an API key, token or password into this chat, and never print one. When one is
   needed, tell me to open my settings file and which line to fill in, then wait for me to say "done".
   Open it with: open -e ~/.tech-lead-stack/.env (Mac) or nano ~/.tech-lead-stack/.env (Linux and WSL).
 - If something I need is missing, stop. Tell me in one sentence why it's needed, how to get it, and link the official
@@ -44,7 +44,7 @@ RULES
   (my own copy of the repository, in <folder>), run node "<folder>/packages/core/dist/mcp-server.mjs" <command>
   instead, everywhere: in these steps, and in any fix doctor prints, which always names the npm command. With a clone,
   add --no-project to every init.
-- Use only the commands, settings, skills, tools and pages in the ALLOWED list at the end. If I ask for something
+- Use only the commands, settings, skills and tools in the ALLOWED list at the end. If I ask for something
   that isn't there, say so plainly. Don't invent commands, settings or options.
 
 STEP 1 - WHO YOU'RE HELPING
@@ -56,8 +56,8 @@ Run these and tell me, in a short plain list, what they show:
 - npx -y tech-lead-stack@latest doctor --json
 Doctor only reads; it changes nothing. From its checks, report: my Node.js version, which of my apps are connected
 and how (directly, through a gateway, or "from a downloaded folder"), which features are on, whether
-usage metrics are on (doctor asks the web app whether my agent token works, and records nothing), and whether RTK is
-installed. Then ask me to confirm or correct the list.
+usage metrics are on (doctor asks my metrics server whether my agent token works, and records nothing), and whether RTK
+is installed. Then ask me to confirm or correct the list.
 If I use Claude Code, also run ls -d ~/.claude*/ to look for more than one profile (see PROFILES in FACTS). If there is
 a folder besides ~/.claude, ask me whether it is a profile I use, and run doctor once for each profile.
 
@@ -77,7 +77,8 @@ One question at a time:
 - Which AI plan or keys do you have? (A $20-a-month plan, a $100-a-month plan, Anthropic and Gemini API keys, or a model
   running on your own computer.) Use the TIERS in FACTS to tell me which tier fits and what it gives me.
 - Do you use a gateway (an MCP proxy) in front of your apps? (Doctor may already have told you.)
-- Do you want usage metrics? They need the web app running somewhere, its address, and an agent token from it.
+- Do you want usage metrics? On this computer only (the local usage log), or sent to a metrics server? The toolbox does
+  not include a metrics server: that choice needs the address of one I already have, and an agent token from it.
 
 STEP 5 - SET IT UP
 1. Only if I am moving from a clone to npm (an app is connected "from a downloaded folder"): ask me where that folder is
@@ -104,21 +105,19 @@ STEP 5 - SET IT UP
    guide says), --no-rtk if I don't want RTK,
    --ide <names> to limit it to some apps, --pm if I want product and project management help, --hr for hiring, --design
    for design and UI work (see PACKS in FACTS), and --usage-log if I want a list of the skills I use, kept on my computer.
-   With a clone, --no-project matters: step 5 links my projects instead, and the files init copies would block that.
+   With a clone, --no-project matters: item 4 below links my projects instead, and the files init copies would block that.
    If my gateway already starts the toolbox some other way, init leaves the gateway alone: run mcp-entry and help me
    replace the gateway's toolbox entry with the one it prints.
    After my yes, run the same command with --yes instead of --dry-run.
    If I use more than one Claude Code profile, do this once per profile (see PROFILES in FACTS).
 3. Keys and metrics: if my tier needs keys, or I want metrics, tell me which lines to fill in my settings file
-   (see RULES) and wait for "done". Metrics need TECH_LEAD_STACK_URL (my web app's address) and TECH_LEAD_API_KEY
-   (an agent token with "Send usage events" from the web app's Settings → Agent Tokens).
+   (see RULES) and wait for "done". A metrics server needs TECH_LEAD_STACK_URL (its address) and TECH_LEAD_API_KEY
+   (an agent token from it that may send usage events).
    If I chose a model on my own computer, the same file needs LOCAL_MODEL_ENDPOINT, LOCAL_MODEL_NAME and
    LOCAL_MODEL_CLASS. Work out the three values with me from LOCAL MODEL in FACTS: run ollama list if I use Ollama,
    otherwise ask me for the server's address and the model's exact name. These three are not secrets, so I may tell
    you them in chat. Show me the three finished lines, and wait for "done" after I have added them.
-4. If I want the web app and don't have it running, walk me through "Run it on your own machine" in the web app guide
-   (in FACTS). It runs from a copy of the repository, whichever way my apps are set up.
-5. With npm: for each other project I work in, run npx -y tech-lead-stack@latest init --yes from that project. It adds
+4. With npm: for each other project I work in, run npx -y tech-lead-stack@latest init --yes from that project. It adds
    the workflow files and .ai/rtk-run there; everything else is already done.
    With a clone: in each project, run bash "<folder>/install.sh" --link . --ide none. Tell me first what it does: it
    links .ai/rtk-run, .ai/policies, .ai/hooks, .agents and AGENTS.md (unless I have my own) to the clone, replaces
@@ -140,7 +139,7 @@ STEP 7 - HAND OVER
 Give me a short "start here" summary:
 - My tier, and in one sentence what it lets me do.
 - Three things to try first, picked from what I told you in step 4, each with the exact thing to type.
-- Where my usage metrics are (the web app's /me page), or how to turn them on.
+- Whether usage metrics are on and where they go (this computer, or my metrics server), or how to turn them on.
 - How to keep it current (run doctor now and then; run init again when it says so) and how to remove it (uninstall).
   With a clone, also how to update it: see CLONE in FACTS.
 - What you did NOT do, and anything I still have to do myself.
@@ -183,10 +182,9 @@ from one of my projects, those two once per profile. To preview first, leave --a
 with cleanup.sh: without --dry-run it unlinks the project it runs in at once, whatever else you pass. init from npm
 never replaces a clone.
 Thinking a problem through: /tls:aristotle asks me questions so I work the answer out myself, and gives the direct
-answer as soon as I say "just tell me". It never changes code. The web app has the same skill as its own page,
-/skills/aristotle, which also keeps my past sessions (it is a lab page, see "Web app" below). At the end of a session in
-an editor it may ask me how it went and record my answer with the record_inquiry_outcome tool: that stores counts for
-the dashboard, never what I wrote.
+answer as soon as I say "just tell me". It never changes code. At the end of a session it may ask me how it went and
+record my answer with the record_inquiry_outcome tool: that sends counts as a usage event (only when a metrics server is
+set up), never what I wrote.
 The dev team: you act as the tech lead. You hand it a goal and the standards it must meet; a team of AI roles sizes
 itself to the job, plans, builds and reviews in stages, and stops to ask you only at set checkpoints. You review and
 merge; it never pushes code. Pick the one for your tier: /tls:dev-team-sub-pro, /tls:dev-team-sub-max, /tls:dev-team,
@@ -206,22 +204,8 @@ tag, as ollama list prints it (for example gpt-oss:120b); a name that starts wit
 match exactly is sent to that company's cloud instead of my computer. LOCAL_MODEL_CLASS is the model's size: small
 (under 10B parameters), mid (10B to 35B) or large (over 35B). plan_pipeline leaves out skills that need a bigger model
 than that; for example /tls:aristotle needs mid, /tls:ask works on small. None of the three is a secret. They do NOT
-switch my app to the local model: I pick the model inside the app, and the web app doesn't use them at all. The model
-must be downloaded and its server running first. Never download a model for me (they are many gigabytes): tell me the
+switch my app to the local model: I pick the model inside the app. The model must be downloaded and its server running first. Never download a model for me (they are many gigabytes): tell me the
 command, ollama pull <name>, and wait. Doctor shows "Offline tier (local): ready" once the first two lines are set.
-Web app: runs on your own computer or wherever you choose to host it. Pages: /me (usage metrics), /settings (my
-profile, who can see each project, and agent tokens), /onboarding. Lab pages answer 404 unless the web app runs with LAB=on in the .env
-at the top of its repository folder (restart it after); they are off on the public site: /chat (ask questions;
-read-only, returns a plan and a prompt to paste into your app), /reflexion, /skills/aristotle (think a problem through
-with questions), /design-review, and /lab/settings (my model API keys and which model does which job). GitHub sign-in asks
-for my profile and email only; with LAB=on it also asks for access to my repositories, so I sign out and in again after
-turning the lab on.
-Web chat preview (optional, off by default, NOT needed for setup): NEXT_PUBLIC_CHAT_HTML_PREVIEW="true" adds a Preview
-button to web-page code in /chat, such as the charts /tls:show-it makes, so I can see the page instead of only its code.
-The page is shown in a locked box: it can't run programs, reach the internet, or see the rest of the web app. Bring it
-up only if I ask about the web app's chat or show-it. It goes in the .env at the top of the web app's repository folder
-(or the hosting service's settings), never in ~/.tech-lead-stack/.env, and the web app must be restarted or redeployed
-after any change. It is not a secret. Details: the "Optional: preview web pages in the chat" section of the web app guide.
 Visual explanations: /tls:show-it answers questions with diagrams and other pictures instead of paragraphs; it works
 everywhere and needs no setup. /tls:show-it-deep makes one interactive, explorable diagram with archify, a free
 third-party tool I install myself (npx skills add tt-a1i/archify -g, needs Node.js 18+). It costs roughly 3-5 times the
@@ -248,10 +232,11 @@ skill I use adds one line to ~/.tech-lead-stack/usage.jsonl: the skill's name, t
 It never holds my prompts or keys and never leaves my computer. npx -y tech-lead-stack@latest usage sums it up (--days
 <n> for the last n days only).
 Usage metrics: each skill I use, plan_pipeline, record_inquiry_outcome and each step of a reflexion_loop run are sent to
-the web app named by TECH_LEAD_STACK_URL, with the agent token in TECH_LEAD_API_KEY; the web app records who sent it,
-and whether I or an agent started it, and shows it on /me.
-Without both nothing is recorded, the server says so once, and everything else still works. Doctor checks both without
-recording anything. Never print the token or paste it into the chat.
+the metrics server named by TECH_LEAD_STACK_URL, with the agent token in TECH_LEAD_API_KEY. Each event says whether I
+picked the skill or an agent loaded it. The toolbox does not include a metrics server; the usage metrics guide says what
+one must accept.
+Without both settings nothing is sent, the toolbox says so once, and everything else still works. Doctor checks both
+without recording anything, and says so if the token has expired: then I need a new one from the metrics server. Never print the token or paste it into the chat.
 Knowledge items (optional): short notes an assistant saves with create_knowledge_item and reads back in later sessions,
 in any app. One folder holds them for every project: KI_HOME, default ~/.knowledge-items. With none, everything works.
 My repository: skills that file issues (such as the dev team's friction reports) use TLS_REPO (owner/name) from the
@@ -270,7 +255,7 @@ Guides:
 - Tiers: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/tiers.md
 - Dev team: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/using-the-dev-team.md
 - Reflexion loop: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/methodology.md
-- Web app: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/web-app.md
+- Usage metrics: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/usage-metrics.md
 - Visual explanations: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/visual-explanations.md
 - Handovers: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/handovers.md
 - Handovers, questions and answers: https://github.com/bronz3beard/ai.tech-lead-stack/blob/main/docs/handovers-faq.md
@@ -297,16 +282,13 @@ uninstall options: `--apply`. usage options: `--days`. cleanup.sh options: `--gl
 install.sh options: `--link`, `--ide`.
 App names for --ide: `claude-code`, `claude-desktop`, `cursor`, `continue`, `gemini`, `cline`, `codex`, `antigravity`.
 Settings: `TECH_LEAD_STACK_URL`, `TECH_LEAD_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`, `OPENAI_API_KEY`,
-`LOCAL_MODEL_ENDPOINT`, `LOCAL_MODEL_NAME`, `LOCAL_MODEL_CLASS`, `DOWNSTREAM_MCP`, `TLS_SERVE`,
-`NEXT_PUBLIC_CHAT_HTML_PREVIEW`, `TLS_HANDOVER_STORE`, `TLS_USAGE_LOG`, `TLS_USAGE_LOG_PROJECT`, `TLS_USAGE_LOG_FILE`,
+`LOCAL_MODEL_ENDPOINT`, `LOCAL_MODEL_NAME`, `LOCAL_MODEL_CLASS`, `DOWNSTREAM_MCP`, `TLS_SERVE`, `TLS_HANDOVER_STORE`, `TLS_USAGE_LOG`, `TLS_USAGE_LOG_PROJECT`, `TLS_USAGE_LOG_FILE`,
 `KI_HOME`, `TLS_REPO`.
 Toolbox tools: `list_skills`, `get_skills`, `verify_mission_alignment`, `list_knowledge_items`,
 `read_knowledge_item`, `create_knowledge_item`, `approve_knowledge_item`, `plan_pipeline`, `record_inquiry_outcome`,
 `reflexion_loop`, `reflexion_resume`, `reflexion_status`, `repo_map`, `discover_stack`,
 `code_search`, `read_region`, `apply_patch`.
 Tiers: `local`, `sub-pro`, `sub-max`, `byo`.
-Web app pages: `/chat`, `/me`, `/reflexion`, `/settings`, `/skills/aristotle`, `/onboarding`, `/design-review`,
-`/lab/settings`.
 Anything not in this list does not exist. If you think something is missing, send me to
 https://github.com/bronz3beard/ai.tech-lead-stack/issues rather than guessing.
 ```
@@ -315,8 +297,8 @@ https://github.com/bronz3beard/ai.tech-lead-stack/issues rather than guessing.
 
 Before you rely on the setup, check these yourself:
 
-1. **No secrets in the chat.** Scroll back: no API key or database address
-   should appear anywhere in the conversation.
+1. **No secrets in the chat.** Scroll back: no API key, token or password should
+   appear anywhere in the conversation.
 2. **Doctor agrees.** Run `npx -y tech-lead-stack@latest doctor` (from a clone,
    `node "<folder>/packages/core/dist/mcp-server.mjs" doctor`), once per Claude
    Code profile you use. The last line should read "Everything needed is in

@@ -174,7 +174,7 @@ describe('checkEventsToken (tech-lead-stack doctor)', () => {
 
   it.each([
     [401, 'unknown, expired or revoked'],
-    [403, 'lacks the "Send usage events" scope'],
+    [403, 'may not send usage events'],
     [405, 'older than this MCP server'],
     [502, 'answered 502'],
   ])('explains a %i without the token', async (status, reason) => {
@@ -187,10 +187,10 @@ describe('checkEventsToken (tech-lead-stack doctor)', () => {
     expect(JSON.stringify(outcome)).not.toContain(TOKEN);
   });
 
-  it('says when the dashboard is unreachable', async () => {
+  it('says when the metrics server is unreachable', async () => {
     expect(await check(new Error('ECONNREFUSED')).result).toEqual({
       ok: false,
-      reason: 'the dashboard is unreachable (ECONNREFUSED)',
+      reason: 'the metrics server is unreachable (ECONNREFUSED)',
     });
   });
 });

@@ -75,9 +75,7 @@ New environment variables for local: `LOCAL_MODEL_ENDPOINT`, `LOCAL_MODEL_NAME`,
 
 Phase-to-phase handoffs use Knowledge Items (see ADR 0002 §6). Because Knowledge
 Items are filesystem-backed, the identical mechanism works offline, in the IDE,
-and in the cloud. No target needs a database for handoffs (the cloud dashboard
-may additionally record run/analytics state in its database, but the artifact
-payloads remain Knowledge Items).
+and in the cloud. No target needs a database for handoffs.
 
 ### 6. Governance is target-independent
 

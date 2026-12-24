@@ -146,7 +146,7 @@ save.
 
 ### Phase 4: Render
 
-**Mermaid (Safe syntax, renders in GitHub, VS Code, and the web app):**
+**Mermaid (Safe syntax, renders in GitHub and VS Code):**
 
 - Start with `graph TD` or `graph LR` (or `sequenceDiagram` /
   `stateDiagram-v2`).

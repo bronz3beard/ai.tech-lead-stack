@@ -214,21 +214,13 @@ you a plan first, then the execution.
 
 ## 5. Choosing models
 
-Model choices for AI responsibilities (`planner`, `implementer`, `auditor`,
-`adjudicator`) are configured flexibly across the platform:
+Your coding app chooses the model each agent runs on. The toolbox calls models
+itself only in its own runs:
 
-- **User Defaults**: Configured per user in **Lab settings → Orchestrator
-  Defaults** (`/lab/settings` in the web app, which needs `LAB=on`).
-- **Per-Project Overrides**: Configured per project on the same page, under the
-  **Project Models** tab (`/api/projects/[id]/model-routing`).
-- **Precedence Chain (web app)**: `Project Routing` → `User Routing` →
-  `System Default`, always with the signed-in user's own saved API keys. No
-  server environment variable changes the model or supplies a key.
-- **Local runs**: the MCP server, the CLI and scripts never read the database,
-  so the chain above does not apply to them. `MODEL_*` environment variables
-  (`MODEL_PLANNER`, `MODEL_IMPLEMENTER`, `MODEL_AUDITOR`, `MODEL_ADJUDICATOR`)
-  in your local `.env` choose the models, else `System Default`, with your local
-  `*_API_KEY` keys. The web app ignores them.
+- **Local runs**: the MCP server, the CLI and scripts use `MODEL_*` environment
+  variables (`MODEL_PLANNER`, `MODEL_IMPLEMENTER`, `MODEL_AUDITOR`,
+  `MODEL_ADJUDICATOR`) from your local `.env` to choose the models, else the
+  built-in defaults, with your local `*_API_KEY` keys.
 
 ---
 
@@ -358,9 +350,9 @@ keep working. You answer when you get to it. (Full detail in the next section.)
 skill misbehaves, or a tool is missing, the team writes a friction defect file
 and drafts a GitHub issue. (Full detail in section 11.)
 
-Throughout: the team runs everything through the MCP skill tools so the Agentic
-Health dashboard records who did what. It never runs `git push`, `git add`, or
-`merge` — those are yours alone, always.
+Throughout: the team runs everything through the MCP skill tools, so usage
+events (when they are on) record who did what. It never runs `git push`,
+`git add`, or `merge` — those are yours alone, always.
 
 ---
 
@@ -569,10 +561,9 @@ will — merging is exclusively yours.
 
 **Telemetry only records if skills run through the MCP server, and only when
 `TECH_LEAD_STACK_URL` and `TECH_LEAD_API_KEY` are set.** If you see a lane do
-work but nothing appears on the Agentic Health dashboard, run
-`npx tech-lead-stack doctor`: its "Usage metrics" line says whether events are
-sent. If they are, the persona likely bypassed the MCP skill tools. That is
-itself worth a friction note.
+work but your metrics server shows nothing, run `npx tech-lead-stack doctor`:
+its "Usage metrics" line says whether events are sent. If they are, the persona
+likely bypassed the MCP skill tools. That is itself worth a friction note.
 
 ---
 
