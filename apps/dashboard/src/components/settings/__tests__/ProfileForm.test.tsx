@@ -1,82 +1,49 @@
 /** @jest-environment jsdom */
 import '@testing-library/jest-dom';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import ProfileForm from '../ProfileForm';
-import { getModelOptions } from '@zenithfoundry/tech-lead-stack/ai/model-routing-schema';
 
-global.fetch = jest.fn() as jest.Mock;
+const fetchMock = jest.fn();
 
-describe('ProfileForm Component', () => {
+describe('ProfileForm', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
-
-    (global.fetch as jest.Mock).mockImplementation((url: string) => {
-      if (url.includes('/api/settings/profile')) {
-        return Promise.resolve({
-          ok: true,
-          json: async () => ({
-            email: 'user@example.com',
-            firstName: 'Jane',
-            lastName: 'Doe',
-            name: 'Jane Doe',
-            image: null,
-            modelRouting: {
-              planner: 'gemini-3.6-flash',
-            },
-          }),
-        });
-      }
-      if (url.includes('/api/settings/keys-status')) {
-        return Promise.resolve({
-          ok: true,
-          json: async () => ({
-            anthropic: true,
-            gemini: true,
-            openai: false,
-            jules: true,
-          }),
-        });
-      }
-      return Promise.reject(new Error('Unknown URL: ' + url));
+    fetchMock.mockReset().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        email: 'user@example.com',
+        firstName: 'Jane',
+        lastName: 'Doe',
+        name: 'Jane Doe',
+        image: null,
+      }),
     });
+    global.fetch = fetchMock;
   });
 
-  it('renders responsibility select options populated via getModelOptions()', async () => {
+  it('has no model fields and never asks which keys are saved', async () => {
     render(<ProfileForm />);
+    await screen.findByText('Personal Information');
 
-    await waitFor(() => {
-      expect(screen.getByText('Personal Information')).toBeInTheDocument();
-    });
-
-    expect(screen.getByText('Planner Agent Model')).toBeInTheDocument();
-    expect(screen.getByText('Implementer Agent Model')).toBeInTheDocument();
-    expect(screen.getByText('Auditor Agent Model')).toBeInTheDocument();
-    expect(screen.getByText('Adjudicator Agent Model')).toBeInTheDocument();
-
-    const options = getModelOptions();
-    expect(options.length).toBeGreaterThan(1);
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByText('Orchestrator Defaults')).toBeNull();
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      '/api/settings/profile',
+    ]);
   });
 
-  it('updates form state and sends PATCH request on save', async () => {
+  it('saves only the names', async () => {
     render(<ProfileForm />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Personal Information')).toBeInTheDocument();
+    fireEvent.change(await screen.findByLabelText('First Name'), {
+      target: { value: 'Janet' },
     });
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
 
-    const saveBtn = screen.getByRole('button', { name: /save changes/i });
-    expect(saveBtn).toBeInTheDocument();
-
-    fireEvent.click(saveBtn);
-
-    await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith(
-        '/api/settings/profile',
-        expect.objectContaining({
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-        })
-      );
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    const [url, init] = fetchMock.mock.calls[1];
+    expect([url, init.method]).toEqual(['/api/settings/profile', 'PATCH']);
+    expect(JSON.parse(init.body)).toEqual({
+      firstName: 'Janet',
+      lastName: 'Doe',
     });
   });
 });

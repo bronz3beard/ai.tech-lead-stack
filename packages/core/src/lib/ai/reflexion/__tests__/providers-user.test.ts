@@ -83,7 +83,7 @@ describe('runnerFromUser end-to-end model routing precedence', () => {
     } as any as User;
 
     expect(() => runnerFromUser(user)).toThrow(
-      'No Claude API key saved. Add yours in Settings.'
+      'No Claude API key saved. Add yours in Lab settings.'
     );
   });
 });

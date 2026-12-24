@@ -30,7 +30,7 @@ export default function ConfigGuide() {
     },
     {
       name: 'ENCRYPTION_KEY',
-      desc: '32-byte hex string for securing the API keys each user saves in Settings. Model API keys are not server settings: every user saves their own.',
+      desc: '32-byte hex string for securing the API keys each user saves in Lab settings. Model API keys are not server settings: every user saves their own.',
       required: true,
     },
     {

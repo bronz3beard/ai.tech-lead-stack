@@ -1,3 +1,4 @@
+import { labEnabled } from '@/lab-flag';
 import { DashboardContent } from '@/legacy/components/DashboardContent';
 import { getProjectAccessFilter } from '@/lib/access';
 import { loadAiImpact } from '@/legacy/lib/ai-impact-loader';
@@ -157,7 +158,9 @@ export default async function DashboardPage({
     load('Events outside your projects', getOutsideGroups(aggregateFilter)),
     load('The unverified-runs count', countUnverified(viewFilter)),
     load('The not-counted rows', countUnstamped(viewFilter)),
-    singleProject
+    // It reads pull requests with the user's GitHub token, and sign-in asks for
+    // repository access only while the lab is on.
+    singleProject && labEnabled()
       ? load('AI impact', loadAiImpact({ user: accessUser, projectName: singleProject, dateRange }))
       : undefined,
     // Every user's Aristotle sessions: an admin-only view.

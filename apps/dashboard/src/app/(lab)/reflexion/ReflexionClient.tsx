@@ -163,7 +163,7 @@ export default function ReflexionClient({ projects }: ReflexionClientProps) {
         A self-correcting loop: <strong>Gemini</strong> drafts an implementation
         plan, <strong>Claude</strong> grades it against the Four Pillars and
         hands back one fix, and the loop repeats until it passes or hits the cap.
-        Uses your saved Gemini and Claude keys (Settings).
+        Uses your saved Gemini and Claude keys (Lab settings).
       </p>
 
       {/* How it works */}

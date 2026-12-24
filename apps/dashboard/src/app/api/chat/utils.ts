@@ -145,7 +145,7 @@ export async function readWorkflow(workflowName: string) {
 
 /**
  * Builds the model for a signed-in user: their preferred model (or `modelId`)
- * with the API key they saved in Settings. Server keys, server model settings
+ * with the API key they saved in Lab settings. Server keys, server model settings
  * and server redirects are never used here (`userConfigOnly`).
  */
 export async function initializeModel(user: User, modelId?: string) {
@@ -158,7 +158,7 @@ export async function initializeModel(user: User, modelId?: string) {
     } catch (err) {
       console.error(`Failed to decrypt ${name} key:`, err);
       throw new Error(
-        `Authentication Error: Failed to decrypt your ${name} API key. This usually happens if the ENCRYPTION_KEY in your .env has changed. Please go to Settings and re-save your API key.`
+        `Authentication Error: Failed to decrypt your ${name} API key. This usually happens if the ENCRYPTION_KEY in your .env has changed. Please go to Lab settings and re-save your API key.`
       );
     }
   };

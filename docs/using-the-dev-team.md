@@ -217,10 +217,10 @@ you a plan first, then the execution.
 Model choices for AI responsibilities (`planner`, `implementer`, `auditor`,
 `adjudicator`) are configured flexibly across the platform:
 
-- **User Defaults**: Configured per user in **Settings → Orchestrator Defaults**
-  (`/settings` in the web application).
-- **Per-Project Overrides**: Configured per project on the project settings
-  surface under the **Project Models** tab (`/api/projects/[id]/model-routing`).
+- **User Defaults**: Configured per user in **Lab settings → Orchestrator
+  Defaults** (`/lab/settings` in the web app, which needs `LAB=on`).
+- **Per-Project Overrides**: Configured per project on the same page, under the
+  **Project Models** tab (`/api/projects/[id]/model-routing`).
 - **Precedence Chain (web app)**: `Project Routing` → `User Routing` →
   `System Default`, always with the signed-in user's own saved API keys. No
   server environment variable changes the model or supplies a key.

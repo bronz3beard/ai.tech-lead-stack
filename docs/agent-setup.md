@@ -209,11 +209,13 @@ than that; for example /tls:aristotle needs mid, /tls:ask works on small. None o
 switch my app to the local model: I pick the model inside the app, and the web app doesn't use them at all. The model
 must be downloaded and its server running first. Never download a model for me (they are many gigabytes): tell me the
 command, ollama pull <name>, and wait. Doctor shows "Offline tier (local): ready" once the first two lines are set.
-Web app: runs on your own computer or wherever you choose to host it. Pages: /me (usage metrics), /settings (API
-keys and which model does which job), /onboarding. Lab pages answer 404 unless the web app runs with LAB=on in the .env
+Web app: runs on your own computer or wherever you choose to host it. Pages: /me (usage metrics), /settings (my
+profile, who can see each project, and agent tokens), /onboarding. Lab pages answer 404 unless the web app runs with LAB=on in the .env
 at the top of its repository folder (restart it after); they are off on the public site: /chat (ask questions;
 read-only, returns a plan and a prompt to paste into your app), /reflexion, /skills/aristotle (think a problem through
-with questions), /design-review.
+with questions), /design-review, and /lab/settings (my model API keys and which model does which job). GitHub sign-in asks
+for my profile and email only; with LAB=on it also asks for access to my repositories, so I sign out and in again after
+turning the lab on.
 Web chat preview (optional, off by default, NOT needed for setup): NEXT_PUBLIC_CHAT_HTML_PREVIEW="true" adds a Preview
 button to web-page code in /chat, such as the charts /tls:show-it makes, so I can see the page instead of only its code.
 The page is shown in a locked box: it can't run programs, reach the internet, or see the rest of the web app. Bring it
@@ -303,7 +305,8 @@ Toolbox tools: `list_skills`, `get_skills`, `verify_mission_alignment`, `list_kn
 `reflexion_loop`, `reflexion_resume`, `reflexion_status`, `repo_map`, `discover_stack`,
 `code_search`, `read_region`, `apply_patch`.
 Tiers: `local`, `sub-pro`, `sub-max`, `byo`.
-Web app pages: `/chat`, `/me`, `/reflexion`, `/settings`, `/skills/aristotle`, `/onboarding`, `/design-review`.
+Web app pages: `/chat`, `/me`, `/reflexion`, `/settings`, `/skills/aristotle`, `/onboarding`, `/design-review`,
+`/lab/settings`.
 Anything not in this list does not exist. If you think something is missing, send me to
 https://github.com/bronz3beard/ai.tech-lead-stack/issues rather than guessing.
 ```

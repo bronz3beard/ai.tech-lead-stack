@@ -1,6 +1,7 @@
 import DashboardPage from '../dashboard-page';
 import { loadAgenticHealth } from '../agentic-health-loader';
 import { getServerSession } from 'next-auth';
+import { loadAiImpact } from '@/legacy/lib/ai-impact-loader';
 import { prisma } from '@zenithfoundry/tech-lead-stack/db';
 
 jest.mock('next-auth', () => ({ getServerSession: jest.fn() }));
@@ -68,5 +69,18 @@ describe('DashboardPage', () => {
       expect.anything(),
       null
     );
+  });
+
+  // Without the lab, sign-in asks GitHub for no repository access, so a private
+  // repository would count as zero pull requests.
+  it.each([
+    ['on', 1],
+    ['off', 0],
+  ])('with LAB=%s loads the AI comparison %i time(s)', async (lab, times) => {
+    process.env.LAB = lab;
+    await DashboardPage({ searchParams: Promise.resolve({ project: 'gilly' }) });
+    delete process.env.LAB;
+
+    expect(loadAiImpact).toHaveBeenCalledTimes(times);
   });
 });

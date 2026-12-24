@@ -30,6 +30,7 @@ describe('check-agent-setup', () => {
     assert.equal(facts.pageExists('me'), true);
     assert.equal(facts.pageExists('chat'), true);
     assert.equal(facts.pageExists('skills/aristotle'), true);
+    assert.equal(facts.pageExists('lab/settings'), true);
     assert.equal(facts.pageExists('no-such-page'), false);
   });
 

@@ -1,159 +1,76 @@
-jest.mock('next/server', () => {
-  return {
-    NextResponse: {
-      json: jest.fn((body, init) => ({
-        status: init?.status || 200,
-        json: async () => body,
-      })),
-    },
-  };
-});
-
-import { GET, PUT } from '../route';
-import { getServerSession } from 'next-auth';
-import { prisma } from '@zenithfoundry/tech-lead-stack/db';
-
-jest.mock('next-auth', () => ({
-  __esModule: true,
-  default: jest.fn(),
-  getServerSession: jest.fn(),
-}));
-jest.mock('@/lib/auth', () => ({
-  authOptions: {},
-}));
+/** @jest-environment node */
+jest.mock('next-auth', () => ({ getServerSession: jest.fn() }));
+jest.mock('@/lib/auth', () => ({ authOptions: {} }));
 jest.mock('@zenithfoundry/tech-lead-stack/db', () => ({
-  prisma: {
-    user: {
-      findUnique: jest.fn(),
-      update: jest.fn(),
-    },
-  },
+  prisma: { user: { findUnique: jest.fn(), update: jest.fn() } },
 }));
 
-describe('/api/settings/profile API Route', () => {
+import { prisma } from '@zenithfoundry/tech-lead-stack/db';
+import { getServerSession } from 'next-auth';
+import { GET, PATCH } from '../route';
+
+const { findUnique, update } = prisma.user as unknown as Record<
+  'findUnique' | 'update',
+  jest.Mock
+>;
+const patch = (body: unknown) =>
+  PATCH(
+    new Request('http://localhost/api/settings/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    })
+  );
+const profile = {
+  email: 'dev@example.com',
+  firstName: 'Alex',
+  lastName: 'Dev',
+  name: 'Alex Dev',
+  image: null,
+};
+
+describe('/api/settings/profile', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
-    (getServerSession as jest.Mock).mockResolvedValue({
-      user: { id: 'user-123' },
-    });
+    jest.resetAllMocks();
+    (getServerSession as jest.Mock).mockResolvedValue({ user: { id: 'u1' } });
+    findUnique.mockResolvedValue(profile);
+    update.mockResolvedValue(profile);
   });
 
-  describe('GET Auth & Round-trip', () => {
-    it('returns 401 Unauthorized when session is missing', async () => {
-      (getServerSession as jest.Mock).mockResolvedValueOnce(null);
-
-      const res = await GET();
-      const body = await res.json();
-
-      expect(res.status).toBe(401);
-      expect(body.message).toBe('Unauthorized');
-    });
-
-    it('returns profile data including modelRouting from settings', async () => {
-      (prisma.user.findUnique as jest.Mock).mockResolvedValue({
-        email: 'dev@example.com',
-        firstName: 'Alex',
-        lastName: 'Dev',
-        name: 'Alex Dev',
-        image: null,
-        preferredModel: 'gemini',
-        requirementsModel: null,
-        auditModel: null,
-        settings: {
-          modelRouting: { planner: 'gemini-3.8-flash' },
-          otherSetting: true,
-        },
-      });
-
-      const res = await GET();
-      const body = await res.json();
-
-      expect(res.status).toBe(200);
-      expect(body.modelRouting).toEqual({ planner: 'gemini-3.8-flash' });
-      expect(body.email).toBe('dev@example.com');
-    });
+  it('answers 401 to a signed-out caller', async () => {
+    (getServerSession as jest.Mock).mockResolvedValue(null);
+    expect((await GET()).status).toBe(401);
+    expect((await patch({ firstName: 'A' })).status).toBe(401);
+    expect(update).not.toHaveBeenCalled();
   });
 
-  describe('PUT / PATCH', () => {
-    it('returns 401 Unauthorized when session is missing on PUT', async () => {
-      (getServerSession as jest.Mock).mockResolvedValueOnce(null);
+  it('reads only the profile, never the saved models or settings', async () => {
+    expect(await (await GET()).json()).toEqual(profile);
+    expect(Object.keys(findUnique.mock.calls[0][0].select).sort()).toEqual(
+      Object.keys(profile).sort()
+    );
+  });
 
-      const req = {
-        json: async () => ({ modelRouting: { planner: 'gemini-3.8-flash' } }),
-      } as unknown as Request;
+  it('saves the names of the signed-in user', async () => {
+    const response = await patch({ firstName: 'Alex', lastName: '' });
+    expect(response.status).toBe(200);
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'u1' },
+        data: { firstName: 'Alex', lastName: '' },
+      })
+    );
+  });
 
-      const res = await PUT(req);
-      const body = await res.json();
+  it('refuses a name that is not text', async () => {
+    expect((await patch({ firstName: 1 })).status).toBe(400);
+    expect(update).not.toHaveBeenCalled();
+  });
 
-      expect(res.status).toBe(401);
-      expect(body.message).toBe('Unauthorized');
-    });
-
-    it('accepts and persists valid modelRouting merging with existing settings and supports GET round-trip', async () => {
-      let storedUser = {
-        id: 'user-123',
-        email: 'dev@example.com',
-        firstName: 'Alex',
-        lastName: 'Dev',
-        name: 'Alex Dev',
-        image: null,
-        preferredModel: 'gemini',
-        requirementsModel: null,
-        auditModel: null,
-        settings: {
-          existingKey: 'value',
-          modelRouting: { auditor: 'claude-haiku-4-5' },
-        },
-      };
-
-      (prisma.user.findUnique as jest.Mock).mockImplementation(() =>
-        Promise.resolve(storedUser)
-      );
-
-      (prisma.user.update as jest.Mock).mockImplementation(({ data }) => {
-        storedUser = {
-          ...storedUser,
-          settings: data.settings,
-        };
-        return Promise.resolve(storedUser);
-      });
-
-      const req = {
-        json: async () => ({
-          modelRouting: { planner: 'gemini-3.8-flash' },
-        }),
-      } as unknown as Request;
-
-      const putRes = await PUT(req);
-      const putBody = await putRes.json();
-
-      expect(putRes.status).toBe(200);
-      expect(putBody.modelRouting).toEqual({
-        auditor: 'claude-haiku-4-5',
-        planner: 'gemini-3.8-flash',
-      });
-
-      const getRes = await GET();
-      const getBody = await getRes.json();
-      expect(getBody.modelRouting).toEqual({
-        auditor: 'claude-haiku-4-5',
-        planner: 'gemini-3.8-flash',
-      });
-    });
-
-    it('rejects an invalid model id in modelRouting with a 400 error', async () => {
-      const req = {
-        json: async () => ({
-          modelRouting: { planner: 'invalid-non-existent-model' },
-        }),
-      } as unknown as Request;
-
-      const res = await PUT(req);
-      const body = await res.json();
-
-      expect(res.status).toBe(400);
-      expect(body.message).toBe('Invalid request body');
-      expect(prisma.user.update).not.toHaveBeenCalled();
-    });
+  it.each([
+    { modelRouting: { planner: 'gemini-3.8-flash' } },
+    { preferredModel: 'claude' },
+  ])('refuses the lab setting %j', async (body) => {
+    expect((await patch(body)).status).toBe(400);
+    expect(update).not.toHaveBeenCalled();
   });
 });

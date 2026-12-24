@@ -12,8 +12,8 @@ const ORIGIN = 'http://localhost:3000';
 const run = (path: string) =>
   proxy(new NextRequest(`${ORIGIN}${path}`), {} as NextFetchEvent);
 
-/** One real URL per lab page, and whether it needs sign-in. */
-const LAB_PAGES = [
+/** One real URL per lab route, and whether the proxy asks for sign-in. */
+const LAB_ROUTES = [
   { url: '/chat', signedIn: true },
   { url: '/reflexion', signedIn: true },
   { url: '/skills/new', signedIn: true },
@@ -26,10 +26,13 @@ const LAB_PAGES = [
   { url: '/feature-development/in-progress', signedIn: true },
   { url: '/feature-development/in-progress/f1', signedIn: true },
   { url: '/lab', signedIn: true },
+  { url: '/lab/settings', signedIn: true },
+  // Checks its own caller, as every API does.
+  { url: '/api/settings/model-routing', signedIn: false },
 ];
-const urls = LAB_PAGES.map((page) => page.url);
+const urls = LAB_ROUTES.map((page) => page.url);
 
-describe('proxy on lab pages', () => {
+describe('proxy on lab routes', () => {
   const env = process.env;
   beforeEach(() => {
     process.env = {
@@ -52,7 +55,7 @@ describe('proxy on lab pages', () => {
   });
 
   it('hides no other path that only starts with the same letters', () => {
-    for (const url of ['/chatter', '/labs', '/skillset', '/api/chat'])
+    for (const url of ['/chatter', '/labs', '/skillset', '/api/chat', '/api/settings/profile'])
       expect(LAB_PATHS.some((pattern) => pattern.test(url))).toBe(false);
   });
 
@@ -62,7 +65,7 @@ describe('proxy on lab pages', () => {
     expect(response?.headers.get('x-middleware-next')).toBe('1');
   });
 
-  it.each(LAB_PAGES)(
+  it.each(LAB_ROUTES)(
     '$url with the lab on needs sign-in: $signedIn',
     async ({ url, signedIn }) => {
       const redirect = getRedirectUrl((await run(url))!);

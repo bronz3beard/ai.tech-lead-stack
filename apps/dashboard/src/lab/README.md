@@ -1,7 +1,8 @@
 # The lab
 
 Features that belong to one toolbox, not to the metrics site: chat, reflexion,
-skills, design review and feature development. They are off unless `LAB=on`.
+skills, design review, feature development, and the settings they need (API
+keys, models, integrations). They are off unless `LAB=on`.
 
 - **Turn it on:** set `LAB=on` in `.env`, then restart the app. On a hosting
   service, set it there and **redeploy**: sign-in and other static pages are
