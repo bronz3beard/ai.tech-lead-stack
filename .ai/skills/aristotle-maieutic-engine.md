@@ -383,16 +383,19 @@ named and load-bearing} **Next question (rung L{n}):** {question}
 
 ### 📚 References (ranked, max 7)
 
-1. [Official Docs] [Title](verified url): what it settles.
-2. [Book] Title, author. Search: "phrase" (unverified, search for it): what it
-   settles.
-3. ...
+1. [{type}] {title}, {author or publisher}. Search: "{phrase}" (unverified,
+   search for it): {what it settles}
+2. ...
 
 ### ✅ Verify
 
 {prediction / teach-back / concrete check: the reply's one question} · **Next:**
 {one step or skill, stated, not asked}
 ````
+
+Every reference takes that form, official docs and repositories included. A link
+replaces the search phrase and the mark only when a tool returned that URL in
+this session or the user gave it.
 
 ## 💬 Worked Examples
 
