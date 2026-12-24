@@ -21,14 +21,14 @@ export interface OtherTouchpoint {
 
 const EMBEDDINGS_PATH = '/api/embeddings';
 type Concrete = Pick<Provider, 'name' | 'locality'>;
-const AGENT_CLIS: Record<string, Concrete> = {
+export const AGENT_CLIS: Record<string, Concrete> = {
   codex: { name: 'openai', locality: 'cloud' },
   claude: { name: 'anthropic', locality: 'cloud' },
   gemini: { name: 'google', locality: 'cloud' },
   agy: { name: 'google', locality: 'cloud' },
   ollama: { name: 'ollama', locality: 'local' },
 };
-const PROMPT_ARGS = new Set(['exec', '-p', '--print', 'run']);
+export const PROMPT_ARGS = new Set(['exec', '-p', '--print', 'run']);
 
 const literal = (e: ts.Expression) =>
   ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e)

@@ -7,7 +7,7 @@ import ts from 'typescript';
 import { callsOf, importsOf } from './ast';
 import type { Provider } from './inventory-schema';
 
-type Candidate = NonNullable<Provider['candidates']>[number];
+export type Candidate = NonNullable<Provider['candidates']>[number];
 
 const PACKAGES: Record<string, 'anthropic' | 'google' | 'openai'> = {
   '@ai-sdk/anthropic': 'anthropic',
