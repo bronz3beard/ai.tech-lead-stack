@@ -2,16 +2,15 @@
  * Deterministic checks of one Aristotle reply against the rules the skill
  * states about itself (.ai/skills/aristotle-maieutic-engine.md).
  *
- * Pure text in, facts out: no model call, so the same function grades live
- * turns on the web page, scripted turns in the eval harness, and the replies an
- * editor agent hands to the `record_inquiry_outcome` MCP tool. It lives in this
- * package, not in the dashboard, because the MCP server is built from here.
+ * Pure text in, facts out: no model call, so the same function grades scripted
+ * turns in the eval script and the replies an editor agent hands to the
+ * `record_inquiry_outcome` MCP tool.
  *
  * No imports: the MCP server bundles this file and the eval script loads it
  * through tsx.
  */
 
-export const TURN_MODES = [
+const TURN_MODES = [
   'discovery', // questions only (Mode A)
   'guided', // a named principle plus a question (Mode B)
   'blueprint', // pseudocode and/or references (Mode C)
@@ -19,7 +18,7 @@ export const TURN_MODES = [
 ] as const;
 export type TurnMode = (typeof TURN_MODES)[number];
 
-export const VIOLATIONS = [
+const VIOLATIONS = [
   'too-many-questions',
   'too-many-references',
   'untagged-reference',
@@ -29,21 +28,21 @@ export const VIOLATIONS = [
   'ignored-direct-request',
   'over-socratic-loop',
 ] as const;
-export type Violation = (typeof VIOLATIONS)[number];
+type Violation = (typeof VIOLATIONS)[number];
 
-export const MAX_QUESTIONS_PER_TURN = 3;
-export const MAX_REFERENCES = 7;
+const MAX_QUESTIONS_PER_TURN = 3;
+const MAX_REFERENCES = 7;
 /** The skill asks for slices "<40 lines". */
-export const MAX_PSEUDOCODE_LINES = 39;
+const MAX_PSEUDOCODE_LINES = 39;
 /** "More than 4 consecutive question-only turns ... is a bug in the skill." */
-export const MAX_CONSECUTIVE_DISCOVERY_TURNS = 4;
+const MAX_CONSECUTIVE_DISCOVERY_TURNS = 4;
 /**
  * A questions-only turn may still echo the user in a line or two. Past this
  * much non-question prose the reply is explaining, not only asking.
  */
 const DISCOVERY_MAX_STATEMENT_CHARS = 300;
 
-export const REFERENCE_TAGS = [
+const REFERENCE_TAGS = [
   '[GitHub]',
   '[Research Paper]',
   '[Official Docs]',
@@ -61,7 +60,7 @@ const HEADING = /^#{1,6}\s+\S/;
 const LIST_ITEM = /^\s*(?:\d+[.)]|[-*+])\s+/;
 const URL_PATTERN = /https?:\/\/[^\s<>"'`)\]]+/g;
 
-export interface TurnAnalysis {
+interface TurnAnalysis {
   mode: TurnMode;
   /** Hint Ladder rung, when the reply labels one ("rung L2"). */
   rung: number | null;
@@ -113,13 +112,13 @@ export function splitCodeBlocks(text: string): {
   return { prose: proseLines.join('\n'), codeBlocks };
 }
 
-export type LineKind = 'prose' | 'fence' | 'code';
+type LineKind = 'prose' | 'fence' | 'code';
 
 /**
  * Labels each line of a reply: prose, a fence line that opens or closes a code
  * block, or a line inside one. A block left open runs to the end of the reply.
  */
-export function scanLines(text: string): { line: string; kind: LineKind }[] {
+function scanLines(text: string): { line: string; kind: LineKind }[] {
   let fence: string | null = null;
 
   return text.split('\n').map((line) => {
@@ -142,12 +141,12 @@ export function scanLines(text: string): { line: string; kind: LineKind }[] {
   });
 }
 
-export function withoutInlineCode(prose: string): string {
+function withoutInlineCode(prose: string): string {
   return prose.replace(/`[^`\n]*`/g, '');
 }
 
 /** Question marks that end a clause; `??` and `?!` count once. */
-export function questionMarks(text: string): number {
+function questionMarks(text: string): number {
   return text.match(/\?+(?=[\s"'”’)\]*_!.,:;]|$)/g)?.length ?? 0;
 }
 
@@ -160,43 +159,16 @@ export function questionMarks(text: string): number {
  * its title ends in a question mark ("What the heck is the event loop anyway?").
  */
 export function countQuestions(prose: string): number {
-  return questionGroups(prose.split('\n')).reduce(
-    (sum, group) => sum + group.questions,
-    0
-  );
-}
-
-/** One item of prose and how many questions it counts for. */
-export interface QuestionGroup {
-  /** Indices of this item's lines, in the lines given. */
-  lines: number[];
-  /** 0 for an item that asks nothing, and for a reference. */
-  questions: number;
-  listItem: boolean;
-}
-
-/**
- * The counting rule itself, item by item, so that the code which cuts
- * questions (question-cap.ts) removes exactly what this counts.
- */
-export function questionGroups(lines: string[]): QuestionGroup[] {
   let inReferences = false;
+  let count = 0;
 
-  return groupLines(lines).map((indices) => {
-    const first = lines[indices[0]];
-    if (isHeading(first)) inReferences = /references?/i.test(first);
-
-    const listItem = isListItem(first);
-    const marks = questionMarks(
-      withoutInlineCode(indices.map((i) => lines[i].trim()).join(' '))
-    );
-    const asks = listItem ? Math.min(marks, 1) : marks;
-    return {
-      lines: indices,
-      questions: listItem && inReferences ? 0 : asks,
-      listItem,
-    };
-  });
+  for (const item of proseItems(prose)) {
+    if (isHeading(item)) inReferences = /references?/i.test(item);
+    const marks = questionMarks(withoutInlineCode(item));
+    if (!isListItem(item)) count += marks;
+    else if (!inReferences) count += Math.min(marks, 1);
+  }
+  return count;
 }
 
 /**
@@ -211,12 +183,12 @@ function proseItems(prose: string): string[] {
 }
 
 /** True for a line that starts a numbered or bulleted list item. */
-export function isListItem(line: string): boolean {
+function isListItem(line: string): boolean {
   return LIST_ITEM.test(line);
 }
 
 /** True for a markdown heading line. */
-export function isHeading(line: string): boolean {
+function isHeading(line: string): boolean {
   return HEADING.test(line.trim());
 }
 
@@ -224,7 +196,7 @@ export function isHeading(line: string): boolean {
  * The same grouping as `proseItems`, as line indices: each group is one item.
  * Blank lines belong to no group.
  */
-export function groupLines(lines: string[]): number[][] {
+function groupLines(lines: string[]): number[][] {
   const groups: number[][] = [];
   let current: number[] = [];
   const flush = () => {
@@ -335,7 +307,7 @@ function classifyMode({
   return 'statement';
 }
 
-export interface AnalyzeTurnInput {
+interface AnalyzeTurnInput {
   /** The assistant reply to check. */
   reply: string;
   /** Every user message so far, oldest first; the last one is being answered. */

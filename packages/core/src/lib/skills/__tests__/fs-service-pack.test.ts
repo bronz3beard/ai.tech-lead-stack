@@ -31,21 +31,16 @@ describe('FileSystemService and the skill pack', () => {
     expect((await service.readSkill('pm-story-augmenter'))?.content).toContain(
       'name: pm-story-augmenter'
     );
-    const listed = await service.getDynamicSkills();
-    expect(listed.get('ask')).toMatchObject({ type: 'skill' });
-    expect(listed.get('ask')?.description).not.toMatch(/^Reads the content/);
   });
 
-  it('serves a tree that holds only the files the live site traces', async () => {
-    // apps/dashboard/next.config.ts outputFileTracingIncludes: skill, policy
-    // and workflow .md files, with no pack and no package.json.
+  it('serves a tree with some skill and workflow files, no pack and no package.json', async () => {
     const root = await scratch();
-    const traced = [
+    const present = [
       '.ai/skills/aristotle-maieutic-engine.md',
       '.ai/skills/ask.md',
       '.agents/workflows/code-review.md',
     ];
-    for (const file of traced) {
+    for (const file of present) {
       await fs.mkdir(path.dirname(path.join(root, file)), { recursive: true });
       await fs.copyFile(path.join(clone, file), path.join(root, file));
     }
@@ -54,7 +49,7 @@ describe('FileSystemService and the skill pack', () => {
     expect(service.getRepoRoot()).toBe(root);
     const engine = await service.readSkill('aristotle-maieutic-engine');
     expect(engine?.content).toContain('name: aristotle-maieutic-engine');
-    expect((await service.getDynamicSkills()).has('ask')).toBe(true);
+    expect((await service.readSkill('ask'))?.content).toContain('name: ask');
     const launcher = await service.readSkill('code-review', 'workflow');
     expect(launcher?.content).toContain('get_skills');
   });

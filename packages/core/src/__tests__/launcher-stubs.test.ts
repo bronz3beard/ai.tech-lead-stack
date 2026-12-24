@@ -51,8 +51,7 @@ describe('generated launchers', () => {
       expect(read(workflowPath)).toContain('actorType: "USER"');
   });
 
-  // As the web app's chat reads it (apps/dashboard/src/app/api/chat/utils.ts).
-  it('the live chat reads the stub, which names the skill and the fallback', async () => {
+  it('readSkill gives the stub, which names the skill and the fallback', async () => {
     const service = new FileSystemService(repoRoot, null);
     const text = (await service.readSkill('code-review', 'workflow'))?.content;
     expect(text).toContain('Load the skill `code-review-checklist` with the');

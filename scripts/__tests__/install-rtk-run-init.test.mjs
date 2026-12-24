@@ -13,7 +13,7 @@ delete process.env.CLAUDE_CONFIG_DIR;
 // with a scratch HOME and a fake git project (init only checks .git exists).
 const bundle = fileURLToPath(new URL('../../packages/core/dist/mcp-server.mjs', import.meta.url));
 const blanked = Object.fromEntries(
-  ['DATABASE_URL', 'DIRECT_URL', 'ANTHROPIC_API_KEY', 'GEMINI_API_KEY'].map((k) => [k, ''])
+  ['ANTHROPIC_API_KEY', 'GEMINI_API_KEY'].map((k) => [k, ''])
 );
 const scratch = (t, prefix) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));

@@ -72,13 +72,10 @@ async function smoke(tarball) {
   if (!fs.existsSync(path.join(shipped, '../hooks/read-guard.mjs')))
     throw new Error('The package lacks hooks/read-guard.mjs');
 
-  // A clean environment: no database, no model keys, no pointer back to a checkout.
+  // A clean environment: no model keys, no pointer back to a checkout.
   const env = Object.fromEntries(
     Object.entries(process.env).filter(
-      ([key]) =>
-        !/DATABASE_URL|API_KEY|LANGFUSE|TECH_LEAD_STACK_ROOT|REPO_ROOT/.test(
-          key
-        )
+      ([key]) => !/API_KEY|LANGFUSE|TECH_LEAD_STACK_ROOT|REPO_ROOT/.test(key)
     )
   );
   const child = spawn('npx', ['--no-install', 'tech-lead-stack'], {

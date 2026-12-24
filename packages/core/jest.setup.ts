@@ -19,12 +19,3 @@ jest.mock('./node_modules/knowledge-items/dist/version.js', () => ({
   VERSION: jest.requireActual('./node_modules/knowledge-items/package.json')
     .version,
 }));
-
-afterAll(async () => {
-  try {
-    const { disconnectPrisma } = await import('./src/lib/prisma');
-    await disconnectPrisma();
-  } catch {
-    // ignore
-  }
-});

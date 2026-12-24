@@ -345,10 +345,10 @@ describe('settings file', () => {
   it('fills an empty assignment and appends names it has no line for', () => {
     const text = withSettings('ANTHROPIC_API_KEY=""\n', {
       ANTHROPIC_API_KEY: 'a'.repeat(24),
-      DATABASE_URL: 'postgresql://h/db',
+      TECH_LEAD_STACK_URL: 'https://metrics.example',
     });
     expect(text).toBe(
-      `ANTHROPIC_API_KEY="${'a'.repeat(24)}"\nDATABASE_URL="postgresql://h/db"\n`
+      `ANTHROPIC_API_KEY="${'a'.repeat(24)}"\nTECH_LEAD_STACK_URL="https://metrics.example"\n`
     );
   });
 

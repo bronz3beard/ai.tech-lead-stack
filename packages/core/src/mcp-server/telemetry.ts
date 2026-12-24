@@ -1,5 +1,5 @@
 import type { McpMethod } from '../lib/ingest-event';
-import type { TelemetryKind } from '../lib/telemetry-service';
+import type { TelemetryKind } from '../lib/telemetry-types';
 import {
   isSkillTrace,
   normalizeSkillName,

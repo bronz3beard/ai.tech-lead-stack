@@ -1,13 +1,11 @@
 import { MODELS } from '../constants';
 import {
   MODEL_CATALOG,
-  VENDOR_URL,
   anthropicBaseUrl,
   catalogEntry,
   createModel,
   modelLocation,
   providerOf,
-  webSearchTools,
 } from '../model-registry';
 import { PRICE_PER_MTOK } from '../reflexion/pricing';
 
@@ -63,75 +61,27 @@ describe('modelLocation', () => {
   });
 });
 
-describe('webSearchTools', () => {
-  const saved = {
-    endpoint: process.env.LOCAL_MODEL_ENDPOINT,
-    name: process.env.LOCAL_MODEL_NAME,
-  };
-  afterEach(() => {
-    if (saved.endpoint === undefined) delete process.env.LOCAL_MODEL_ENDPOINT;
-    else process.env.LOCAL_MODEL_ENDPOINT = saved.endpoint;
-    if (saved.name === undefined) delete process.env.LOCAL_MODEL_NAME;
-    else process.env.LOCAL_MODEL_NAME = saved.name;
-  });
-
-  it.each([
-    ['claude-sonnet-5-5', 'web_search'],
-    ['gemini-3.8-flash', 'google_search'],
-    ['gpt-6.1-sol', 'web_search'],
-  ])(
-    'gives %s its vendor search under the name that vendor expects',
-    (id, key) => {
-      expect(Object.keys(webSearchTools(id) ?? {})).toEqual([key]);
-    }
-  );
-
-  it('gives a local model no search tool', () => {
-    process.env.LOCAL_MODEL_ENDPOINT = 'http://localhost:11434/v1';
-    process.env.LOCAL_MODEL_NAME = 'gpt-oss:120b';
-
-    expect(webSearchTools('gpt-oss:120b')).toBeNull();
-  });
-});
-
-describe('createModel with userConfigOnly (the web app)', () => {
+describe('createModel', () => {
   const originalEnv = process.env;
-  beforeEach(() => {
-    process.env = {
-      ...originalEnv,
-      ANTHROPIC_BASE_URL: 'http://proxy.example',
-      OPENAI_BASE_URL: 'http://proxy.example/v1',
-      LOCAL_MODEL_ENDPOINT: 'http://models.example/v1',
-      LOCAL_MODEL_NAME: 'gemma4:31b',
-    };
-  });
   afterAll(() => {
     process.env = originalEnv;
   });
 
-  const baseUrl = (m: unknown) =>
-    (m as { config: { baseURL: string } }).config.baseURL;
+  it('sends calls to the addresses the settings name', () => {
+    process.env = {
+      ...originalEnv,
+      ANTHROPIC_BASE_URL: 'http://proxy.example',
+      OPENAI_BASE_URL: 'http://openai.example/v1',
+      LOCAL_MODEL_ENDPOINT: 'http://models.example/v1',
+      LOCAL_MODEL_NAME: 'gemma4:31b',
+    };
+    const { config: claude } = createModel('claude-haiku-4-5', 'k') as any;
+    const { config: openai } = createModel('gpt-5.4', 'k') as any;
+    const { config: local } = createModel('gemma4:31b', '') as any;
 
-  it('sends Claude and OpenAI calls to the vendor, never a server-set address', () => {
-    expect(
-      baseUrl(createModel('claude-haiku-4-5', 'k', { userConfigOnly: true }))
-    ).toBe(VENDOR_URL.anthropic);
-    expect(
-      (createModel('gpt-5.4', 'k', { userConfigOnly: true }) as any).config.url(
-        { path: '/x', modelId: 'gpt-5.4' }
-      )
-    ).toBe(`${VENDOR_URL.openai}/x`);
-    // Local runs still honour the redirect.
-    expect(baseUrl(createModel('claude-haiku-4-5', 'k'))).toBe(
-      'http://proxy.example/v1'
-    );
-  });
-
-  it('does not send a model to the server-side model host', () => {
-    expect(providerOf('gemma4:31b')).toBe('local');
-    expect(() => providerOf('gemma4:31b', { userConfigOnly: true })).toThrow(
-      'cannot infer a provider'
-    );
+    expect(claude.baseURL).toBe('http://proxy.example/v1');
+    expect(openai.url({ path: '/x' })).toBe('http://openai.example/v1/x');
+    expect(local.url({ path: '/x' })).toBe('http://models.example/v1/x');
   });
 });
 
@@ -160,7 +110,7 @@ describe('anthropicBaseUrl', () => {
 describe('MODEL_CATALOG', () => {
   const ids = MODEL_CATALOG.map((m) => m.id);
 
-  it('contains every default model the app routes to', () => {
+  it('contains every default model a role can get', () => {
     for (const id of [
       MODELS.CLAUDE,
       MODELS.OPENAI,
@@ -172,9 +122,7 @@ describe('MODEL_CATALOG', () => {
     }
   });
 
-  it('keeps the ids that saved Project/User routing settings still reference', () => {
-    // ModelRoutingSchema rejects ids missing from the catalog, so dropping one
-    // of these would break saved settings until they are migrated.
+  it('keeps the older ids that a setup may still name', () => {
     for (const id of [
       'claude-opus-4-6',
       'claude-sonnet-4-6',

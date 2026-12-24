@@ -69,8 +69,8 @@ npm run format:check && npm run lint
 - TypeScript is strict. Avoid `any`; if you must use it, add a comment
   explaining why.
 - Validate external input and API payloads with Zod.
-- Formatting is enforced by Prettier, and linting by ESLint and markdownlint.
-  The pre-commit hook runs them on the files you change.
+- Formatting is enforced by Prettier, and linting by markdownlint. The
+  pre-commit hook runs them on the files you change.
 - Changes to skill files (`.ai/skills/*.md`) must pass
   `npm run validate:skills`.
 - Every skill file starts with three `# tls-guard:` lines inside its

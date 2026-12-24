@@ -27,7 +27,6 @@ import {
   resolveModelWithSource,
   slotForModel,
   toResponsibility,
-  type ResolveCtx,
 } from '../model-resolver';
 import { assertCanCritique } from '../model-capabilities';
 import { validateDistinctModels } from '../orchestrator';
@@ -92,7 +91,7 @@ export function buildRunner(
   fallbackPlannerId?: string,
   summarizer?: LanguageModel,
   summarizerId?: string,
-  /** The id of `fallbackCritic`. The web runner passes none and keeps its fixed one. */
+  /** The id of `fallbackCritic`: MODELS.GEMINI_FALLBACK_CRITIC when left out. */
   {
     fallbackCriticId,
     fallbackAdjudicator,
@@ -103,17 +102,16 @@ export function buildRunner(
     /** The adjudicator's own spare, or null for none. */
     fallbackAdjudicator?: { id: string; model: LanguageModel } | null;
     /**
-     * Local runner only: count the prompt and completion tokens of a model
-     * with no price, and list such models in `getUsage`. The web runner passes
-     * none: it counts and reports exactly as it always did.
+     * Count the prompt and completion tokens of a model with no price too, and
+     * list such models in `getUsage`.
      */
     listUnpriced?: boolean;
-    /** The price to count a call at. The web runner passes none: listed prices only. */
+    /** The price to count a call at: listed prices only when left out. */
     priceOf?: (modelId: string) => ModelPrice | undefined;
   } = {}
 ): ReflexionRunner {
   const spareCriticId = fallbackCriticId ?? MODELS.GEMINI_FALLBACK_CRITIC;
-  // The web runner passes none: its adjudicator reuses the spare critic.
+  // Left out, the adjudicator reuses the spare critic.
   const spareAdjudicator =
     fallbackAdjudicator === undefined
       ? fallbackCritic && { id: spareCriticId, model: fallbackCritic }
@@ -143,8 +141,8 @@ export function buildRunner(
     const outputTokens =
       usageFallback.completionTokens ?? usage.outputTokens ?? 0;
 
-    // The local runner counts these for every model: only the cost can be
-    // unknown. The web runner counts them for priced models only, as before.
+    // With `listUnpriced` these are counted for every model: only the cost can
+    // be unknown. Without it, for priced models only.
     const pricing = priceOf(modelId);
     if (pricing || listUnpriced) {
       accumulatedPromptTokens += rawInputTokens;
@@ -502,8 +500,7 @@ function localRole(): { id: string; model: LanguageModel } {
 }
 
 /**
- * CLI / MCP mode: keys + model ids come from the environment (and, when supplied,
- * per-project routing). Any responsibility can be any model — the SDK is chosen
+ * CLI / MCP mode: keys + model ids come from the environment. Any responsibility can be any model — the SDK is chosen
  * from the resolved model id, not hardcoded per slot. Works headless across ANY repo.
  *
  * The reflexion loop uses planner (creator), auditor (critic) and adjudicator;
@@ -511,19 +508,16 @@ function localRole(): { id: string; model: LanguageModel } {
  * The tier's separation rule applies to the planner and the critic.
  */
 export function runnerFromEnv(
-  base: ResolveCtx = {},
   { tier }: { tier: Tier } = { tier: 'byo' }
 ): ReflexionRunner {
-  // Local runs accept `vendor/model` ids; the web app's runner never sets this.
   const opts = { anyVendor: true };
-  const ctx: ResolveCtx = { ...base, ...opts };
   // The local tier runs every role on the one model on your own computer; its
   // rule (`same-model`) lets that model plan and critique.
   const local = tier === 'local' ? localRole() : undefined;
-  const planner = local ?? buildRoleModel(toResponsibility('creator'), ctx);
-  let auditor = local ?? buildRoleModel(toResponsibility('critic'), ctx);
+  const planner = local ?? buildRoleModel(toResponsibility('creator'), opts);
+  let auditor = local ?? buildRoleModel(toResponsibility('critic'), opts);
   const adjudicator =
-    local ?? buildRoleModel(toResponsibility('adjudicator'), ctx);
+    local ?? buildRoleModel(toResponsibility('adjudicator'), opts);
 
   if (!local) assertDistinct(planner.id, auditor.id);
   validateDistinctModels(planner.id, auditor.id, tier, opts);
@@ -534,8 +528,7 @@ export function runnerFromEnv(
   const built = new Map<string, LanguageModel>();
   const build = (id: string) => {
     const model =
-      built.get(id) ??
-      createModel(id, keyFor(slotForModel(id, opts), ctx), opts);
+      built.get(id) ?? createModel(id, keyFor(slotForModel(id, opts)), opts);
     built.set(id, model);
     return model;
   };
@@ -630,8 +623,8 @@ export function runnerFromEnv(
     }
   );
 
-  // Only this runner refuses a cost limit it cannot keep; the web runner never
-  // does. Every model it built can be called: the roles and all their spares.
+  // A cost limit it cannot keep is refused. Every model it built can be
+  // called: the roles and all their spares.
   runner.unpricedRoleModels = () =>
     [...new Set([...Object.values(runner.models), ...built.keys()])].filter(
       (id) => !isLocalModel(id) && !('high' in estimatePrice(id))
@@ -671,7 +664,7 @@ export function runnerFromEnv(
       if (role !== 'adjudicator' && runner.models[pair[role]] === id)
         return `is the model the ${role === 'planner' ? 'critic' : 'planner'} uses`;
       try {
-        if (!isLocalModel(id)) keyFor(slotForModel(id, opts), ctx);
+        if (!isLocalModel(id)) keyFor(slotForModel(id, opts));
       } catch {
         return 'cannot be used with the keys present';
       }
@@ -707,11 +700,9 @@ export function runnerFromEnv(
     const facts = (runner.unpricedRoleModels?.() ?? []).map((id) => {
       const job = inUse.find(([, model]) => model === id)?.[0];
       const role = (['planner', 'auditor', 'adjudicator'] as const).find(
-        (r) => resolveModelWithSource(r, ctx).id === id
+        (r) => resolveModelWithSource(r).id === id
       );
-      const source = role
-        ? resolveModelWithSource(role, ctx).source
-        : 'default';
+      const source = role ? resolveModelWithSource(role).source : 'default';
       const setting = role ? envSettingFor(role) : 'no setting';
       // A spare no setting chose comes from the ladder of a role model's key.
       const owner = role
@@ -742,13 +733,8 @@ export function runnerFromEnv(
             ? `chosen by ${setting}`
             : spareOf
               ? `a spare that comes with the model of the ${spareOf.job}`
-              : source === 'default'
-                ? `chosen by default (${setting} is not set)`
-                : `chosen in your ${source} settings`,
-        setting:
-          source === 'env' || (role && source === 'default')
-            ? setting
-            : undefined,
+              : `chosen by default (${setting} is not set)`,
+        setting: role ? setting : undefined,
         afterRemoval: role && source === 'env' ? afterRemoval(role) : undefined,
         spareOf: spareOf || undefined,
         reason: 'reason' in found ? found.reason : ('no-size-word' as const),
@@ -760,7 +746,7 @@ export function runnerFromEnv(
   };
 
   // A model on your own computer costs nothing: its cost is not unknown. Done
-  // here, not in buildRunner: the web runner must not read LOCAL_MODEL_*.
+  // here, not in buildRunner, which reads no LOCAL_MODEL_* setting.
   const usageOf = runner.getUsage;
   runner.getUsage = () => {
     const usage = usageOf();

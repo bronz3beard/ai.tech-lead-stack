@@ -15,9 +15,7 @@ const bundle = fileURLToPath(
   new URL('../../packages/core/dist/mcp-server.mjs', import.meta.url)
 );
 const blanked = Object.fromEntries(
-  ['DATABASE_URL', 'DIRECT_URL', 'ANTHROPIC_API_KEY', 'GEMINI_API_KEY'].map(
-    (k) => [k, '']
-  )
+  ['ANTHROPIC_API_KEY', 'GEMINI_API_KEY'].map((k) => [k, ''])
 );
 
 function setup(t) {

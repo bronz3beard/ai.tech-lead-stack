@@ -141,7 +141,7 @@ function highOf(ids: string[]): ModelPrice {
 
 /**
  * A price for a model of the local plan loop, from the table alone (read at
- * call time), or the reason there is none. The web app does not use this.
+ * call time), or the reason there is none.
  */
 export function estimatePrice(modelId: string): PriceEstimate | NoEstimate {
   const listed = Object.keys(PRICE_PER_MTOK);
@@ -407,46 +407,4 @@ export function estimatedCostNote(usage?: {
     return `${id} was counted like the listed ${like}, at $${high.inputUsdPerMTok.toFixed(2)} per million input tokens and $${high.outputUsdPerMTok.toFixed(2)} per million output tokens (${ESTIMATE_HIGH_FACTOR} times the highest listed price in that group).`;
   });
   return `Cost estimated: these models are not in the price list under the name used. ${lines.join(' ')} The recorded cost and any cost limit use these prices, so the real cost is likely lower.`;
-}
-
-export function priceFor(
-  modelId: string
-): { price: ModelPrice; exact: boolean } | undefined {
-  const exact = PRICE_PER_MTOK[modelId];
-  if (exact) return { price: exact, exact: true };
-  const family = FAMILY_FALLBACK.find(([re]) => re.test(modelId));
-  return family
-    ? { price: PRICE_PER_MTOK[family[1]], exact: false }
-    : undefined;
-}
-
-/**
- * Cost of one model call. `inputTokens` is the provider's total input, which
- * includes cache reads and writes; those are re-priced at their own rates.
- * Returns undefined when the model has no known price.
- */
-export function estimateCostUsd(usage: {
-  modelId: string;
-  inputTokens: number;
-  outputTokens: number;
-  cacheReadTokens?: number;
-  cacheWriteTokens?: number;
-}): { costUsd: number; exactPrice: boolean } | undefined {
-  const priced = priceFor(usage.modelId);
-  if (!priced) return undefined;
-  const { price } = priced;
-  const cacheRead = usage.cacheReadTokens ?? 0;
-  const cacheWrite = usage.cacheWriteTokens ?? 0;
-  const freshInput = Math.max(0, usage.inputTokens - cacheRead - cacheWrite);
-
-  const usd =
-    freshInput * price.inputUsdPerMTok +
-    cacheRead * (price.cachedInputUsdPerMTok ?? price.inputUsdPerMTok) +
-    cacheWrite * (price.cacheWriteUsdPerMTok ?? price.inputUsdPerMTok) +
-    usage.outputTokens * price.outputUsdPerMTok;
-
-  return {
-    costUsd: Number((usd / 1_000_000).toFixed(6)),
-    exactPrice: priced.exact,
-  };
 }

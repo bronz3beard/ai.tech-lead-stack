@@ -3,7 +3,6 @@ import {
   estimatedCostNote,
   estimatePrice,
   PRICE_PER_MTOK,
-  priceFor,
 } from '../pricing';
 
 describe('estimatePrice', () => {
@@ -167,13 +166,5 @@ describe('estimatePrice', () => {
     );
     expect(estimatedCostNote({ estimatedModels: [] })).toBeUndefined();
     expect(estimatedCostNote({})).toBeUndefined();
-  });
-
-  it('leaves the web price lookup (priceFor) as it was', () => {
-    const pro = PRICE_PER_MTOK['gemini-3.1-pro-preview'];
-
-    expect(priceFor('gemini-2.5-pro')).toEqual({ price: pro, exact: false });
-    expect(priceFor('gpt-7-mini')).toBeUndefined();
-    expect(priceFor('acme/claude-opus-4-6')).toBeUndefined();
   });
 });

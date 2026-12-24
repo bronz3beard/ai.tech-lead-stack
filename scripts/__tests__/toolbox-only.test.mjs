@@ -25,6 +25,9 @@ const terms = {
   'web app': /\bweb[ -]?app\b/i,
   vercel: anyCase('vercel'),
   'next-auth': /next-?auth/i,
+  // The toolbox has no database. Skills may still help people who have one.
+  'database client': /@prisma\/|\bPrismaClient\b/,
+  'database setting': /\b(DATABASE_(URL|SSL)|ENCRYPTION_KEY\b)/,
 };
 
 test('each term is caught in the forms it is written in', () => {
@@ -35,13 +38,17 @@ test('each term is caught in the forms it is written in', () => {
     ['web-app', 'web app'],
     ['VERCEL_ENV', 'vercel'],
     ['NEXTAUTH_URL', 'next-auth'],
+    ["from '@prisma/client'", 'database client'],
+    ['DATABASE_URL=x', 'database setting'],
+    ['ENCRYPTION_KEY', 'database setting'],
   ])
     assert.deepEqual(termsIn(sample, terms), [term], sample);
   assert.deepEqual(termsIn('web applications', terms), []);
+  assert.deepEqual(termsIn('prisma/schema.prisma', terms), []);
 });
 
-test('the folder that moved out is gone', () => {
-  assert.deepEqual(repoFiles(['apps']), []);
+test('the folders that moved out are gone', () => {
+  assert.deepEqual(repoFiles(['apps', 'packages/core/prisma']), []);
 });
 
 test('no file names what moved out, unless allowlisted', () => {

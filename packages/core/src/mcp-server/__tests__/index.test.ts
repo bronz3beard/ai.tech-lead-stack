@@ -17,7 +17,7 @@ jest.mock('../telemetry', () => ({
 }));
 
 import { KiService } from 'knowledge-items';
-import { FileSystemService } from '@/lib/skills';
+import { FileSystemService } from '@/lib/skills/fs-service';
 import { AlignmentService } from '@/lib/skills/alignment-service';
 import * as fs from 'fs/promises';
 import { Handlers } from '../handlers';

@@ -21,11 +21,6 @@ jest.mock('../event-client', () => ({
   mcpEventClient: { send: jest.fn().mockResolvedValue(true) },
 }));
 
-// The toolbox runs on developers' machines and must never read the database.
-jest.mock('../../lib/prisma', () => {
-  throw new Error('The toolbox must not read the database.');
-});
-
 jest.mock('../../lib/ai/reflexion/engine', () => ({
   runReflexion: jest.fn().mockResolvedValue({
     runId: 'run-1',
@@ -40,7 +35,7 @@ jest.mock('../../lib/ai/reflexion/providers-env', () => {
     ...actual,
     runnerFromEnv: jest
       .fn()
-      .mockImplementation((ctx) => actual.runnerFromEnv(ctx)),
+      .mockImplementation((opts) => actual.runnerFromEnv(opts)),
   };
 });
 
@@ -79,7 +74,7 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
     });
 
     expect(res.isError).toBeFalsy();
-    expect(runnerFromEnv).toHaveBeenCalledWith({}, { tier: 'byo' });
+    expect(runnerFromEnv).toHaveBeenCalledWith({ tier: 'byo' });
     const callResult = (runnerFromEnv as jest.Mock).mock.results[0].value;
     expect(callResult.models.creator).toBe('gemini-3.7-flash');
   });
@@ -217,7 +212,7 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
       answers: { directive: 'approve' },
     });
 
-    expect(runnerFromEnv).toHaveBeenCalledWith({}, { tier });
+    expect(runnerFromEnv).toHaveBeenCalledWith({ tier });
   });
 
   it('reflexion_resume says the limit was reached before it, in place of the verdict', async () => {

@@ -45,9 +45,8 @@ export function findRepoRoot(startDir?: string): string {
 
   const baseDir = startDir ? path.resolve(startDir) : getDefaultDir();
 
-  // Then the working directory and its parents: a production Next build
-  // compiles __dirname to a "/ROOT/..." placeholder that does not exist, and
-  // runs the app from apps/dashboard, below the root.
+  // Then the working directory and its parents: a bundler can compile
+  // __dirname to a placeholder path that does not exist.
   return (
     searchUp(baseDir) ??
     searchUp(process.cwd()) ??

@@ -48,9 +48,6 @@ jobs:
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Setup Prisma
-        run: pnpm run db:generate
-
       - name: Check Formatting
         run: pnpm run format:check
 

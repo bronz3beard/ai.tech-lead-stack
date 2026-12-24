@@ -8,9 +8,7 @@
  */
 jest.mock('child_process', () => ({ execSync: jest.fn() }));
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const { run } = require('../autoeval-check.ts');
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const { execSync } = require('child_process') as { execSync: jest.Mock };
 
 /**

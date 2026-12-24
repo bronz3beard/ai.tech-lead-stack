@@ -320,7 +320,7 @@ function carryLimits(cfg: ReflexionConfig, saved?: LoopParams): void {
 
 /**
  * The lists a local runner gives: the models with no price, and those counted
- * at an estimated one. A runner that gives none (the web runner) gets no key.
+ * at an estimated one. A runner that gives none gets no key.
  */
 const costLists = (usage: {
   unpricedModels?: string[];

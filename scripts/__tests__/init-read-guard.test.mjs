@@ -30,7 +30,7 @@ function init(t, prepare = () => {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tls-guard-init-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   fs.mkdirSync(path.join(home, '.claude'));
-  const env = { ...process.env, HOME: home, DATABASE_URL: '', DIRECT_URL: '' };
+  const env = { ...process.env, HOME: home };
   delete env.CLAUDE_CONFIG_DIR;
   Object.assign(env, prepare(home));
   const cli = (...args) =>
@@ -122,7 +122,7 @@ test('uninstall in one profile keeps the guard while another profile still runs 
     return { CLAUDE_CONFIG_DIR: path.join(home, 'profile-b') };
   });
   const guard = path.join(home, '.tech-lead-stack/hooks/read-guard.mjs');
-  const env = { ...process.env, HOME: home, DATABASE_URL: '', DIRECT_URL: '' };
+  const env = { ...process.env, HOME: home };
   delete env.CLAUDE_CONFIG_DIR; // the default profile, which has no entry
   const other = spawnSync(process.execPath, [bundle, 'uninstall', '--apply'], {
     cwd: home,

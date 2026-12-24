@@ -149,57 +149,10 @@
     "docs/resources.md": {
       "vercel": "permanent: links the vercel-labs/agent-skills repository"
     },
-    "packages/core/prisma/migrations/20261219030000_drop_design_review_create_scope/migration.sql": {
-      "web app": "until the database code leaves packages/core"
-    },
-    "packages/core/prisma/migrations/20261219040000_drop_agent_settings_and_notify_scopes/migration.sql": {
-      "web app": "until the database code leaves packages/core"
-    },
-    "packages/core/prisma/schema.prisma": {
-      "dashboard": "until the database code leaves packages/core"
-    },
-    "packages/core/scripts/build-mcp-server.mjs": {
-      "web app": "until the comments are reworded, after the database code leaves"
-    },
-    "packages/core/src/__tests__/launcher-stubs.test.ts": {
-      "dashboard": "until the database code leaves packages/core",
-      "web app": "until the database code leaves packages/core"
-    },
-    "packages/core/src/lib/ai/__tests__/any-vendor.test.ts": {
-      "web app": "until the database code leaves packages/core"
-    },
-    "packages/core/src/lib/ai/__tests__/model-catalog.test.ts": {
-      "web app": "until the database code leaves packages/core"
-    },
-    "packages/core/src/lib/ai/__tests__/model-resolver.test.ts": {
-      "web app": "until the database code leaves packages/core"
-    },
-    "packages/core/src/lib/ai/__tests__/orchestrator.test.ts": {
-      "web app": "until the database code leaves packages/core"
-    },
-    "packages/core/src/lib/ai/model-registry.ts": {
-      "dashboard": "until the database code leaves packages/core",
-      "web app": "until the database code leaves packages/core"
-    },
-    "packages/core/src/lib/ai/model-resolver.ts": {
-      "web app": "until the database code leaves packages/core"
-    },
-    "packages/core/src/lib/ai/orchestrator.ts": {
-      "web app": "until the database code leaves packages/core"
-    },
     "packages/core/src/lib/ai/reflexion/__fixtures__/planner-shape-plan.md": {
       "web app": "permanent: a sample plan for someone's own product"
     },
     "packages/core/src/lib/ai/reflexion/__tests__/telemetry.test.ts": {
-      "dashboard": "until the comments are reworded, after the database code leaves"
-    },
-    "packages/core/src/lib/ai/reflexion/pricing.ts": {
-      "web app": "until the database code leaves packages/core"
-    },
-    "packages/core/src/lib/ai/reflexion/providers-env.ts": {
-      "web app": "until the database code leaves packages/core"
-    },
-    "packages/core/src/lib/aristotle/turn-analysis.ts": {
       "dashboard": "until the comments are reworded, after the database code leaves"
     },
     "packages/core/src/lib/ingest-event.test.ts": {
@@ -208,32 +161,14 @@
     "packages/core/src/lib/ingest-event.ts": {
       "dashboard": "until the comments are reworded, after the database code leaves"
     },
-    "packages/core/src/lib/skills/__tests__/fs-service-pack.test.ts": {
-      "dashboard": "until the database code leaves packages/core"
-    },
-    "packages/core/src/lib/skills/__tests__/repo-root.test.ts": {
-      "dashboard": "until the database code leaves packages/core"
-    },
     "packages/core/src/lib/skills/frontmatter-schema.ts": {
       "dashboard": "until the comments are reworded, after the database code leaves"
-    },
-    "packages/core/src/lib/skills/repo-root.ts": {
-      "dashboard": "until the database code leaves packages/core"
     },
     "packages/core/src/lib/skills/required-fields.ts": {
       "web app": "until the comments are reworded, after the database code leaves"
     },
-    "packages/core/src/lib/skills/skill-domain.ts": {
-      "dashboard": "until the database code leaves packages/core"
-    },
     "packages/core/src/lib/stack/context.ts": {
       "dashboard": "until the comments are reworded, after the database code leaves"
-    },
-    "packages/core/src/lib/telemetry-service.test.ts": {
-      "dashboard": "until the database code leaves packages/core"
-    },
-    "packages/core/src/lib/telemetry-service.ts": {
-      "dashboard": "until the database code leaves packages/core"
     },
     "packages/core/src/lib/trace-utils.ts": {
       "dashboard": "until the comments are reworded, after the database code leaves"

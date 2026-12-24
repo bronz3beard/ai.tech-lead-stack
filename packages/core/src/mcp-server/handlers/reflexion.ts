@@ -79,7 +79,7 @@ export class ReflexionHandlers {
 
       // A run saved before the tier was kept is a byo run.
       const tier = state.tier ?? 'byo';
-      const runner = runnerFromEnv({}, { tier });
+      const runner = runnerFromEnv({ tier });
       const cfg = {
         brief: state.brief,
         maxRevisions: state.params.maxRevisions,
@@ -254,7 +254,7 @@ export class ReflexionHandlers {
     }
 
     try {
-      const runner = runnerFromEnv({}, { tier: tier ?? 'byo' });
+      const runner = runnerFromEnv({ tier: tier ?? 'byo' });
       // Checked here too: the run below is not awaited, so its error is not returned.
       assertCostLimitUsable({ ...budget, costLimitFrom: 'tool' }, runner);
       const projectName =
