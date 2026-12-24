@@ -11,16 +11,43 @@ import { z } from 'zod';
 
 import { CHECK_KEY, type Control, scriptText } from './detect-controls';
 import type { Touchpoint } from './inventory-schema';
-import { aliasCalls, expandAlias, type Manifest } from './package-scripts';
+import {
+  aliasCalls,
+  aliasNames,
+  expandAlias,
+  type Manifest,
+} from './package-scripts';
+import { pythonStep } from './python-ci';
 
 export type Workflow =
-  | { file: string; pullRequest: boolean; runs: string[] }
+  | {
+      file: string;
+      pullRequest: boolean;
+      runs: string[];
+      /** The same steps for Python: where each runs, and whether every pull
+       * request runs it and fails with it. */
+      steps: { run: string; dir: string; sure: boolean }[];
+      /** What a pull request may run that is not read: actions outside the
+       * known ones, reusable workflows, another shell or trigger. */
+      unread: string[];
+    }
   | { file: string; error: string };
 export type Hook =
   | { file: string; id: string; action: string; diffContains: string[] }
   | { file: string; error: string };
 
+const defaultsSchema = z
+  .looseObject({
+    run: z
+      .looseObject({
+        shell: z.string().optional(),
+        'working-directory': z.string().optional(),
+      })
+      .optional(),
+  })
+  .optional();
 const workflowSchema = z.looseObject({
+  defaults: defaultsSchema,
   on: z.union([
     z.string(),
     z.array(z.string()),
@@ -30,8 +57,23 @@ const workflowSchema = z.looseObject({
     .record(
       z.string(),
       z.looseObject({
+        uses: z.string().optional(),
+        if: z.unknown().optional(),
+        'runs-on': z.unknown().optional(),
+        needs: z.union([z.string(), z.array(z.string())]).nullish(),
+        'continue-on-error': z.unknown().optional(),
+        defaults: defaultsSchema,
         steps: z
-          .array(z.looseObject({ run: z.string().optional() }))
+          .array(
+            z.looseObject({
+              run: z.string().optional(),
+              uses: z.string().optional(),
+              shell: z.string().optional(),
+              if: z.unknown().optional(),
+              'continue-on-error': z.unknown().optional(),
+              'working-directory': z.string().optional(),
+            })
+          )
           .optional(),
       })
     )
@@ -48,6 +90,22 @@ const hookSchema = z.looseObject({
 const message = (error: unknown) =>
   error instanceof z.ZodError ? z.prettifyError(error) : String(error);
 
+/** Actions that set up a job, upload files or scan code: they run no tests. */
+const KNOWN_ACTIONS =
+  /^(?:actions\/(?:checkout|cache|setup-[\w-]+|(?:upload|download)-artifact)|github\/codeql-action\/[\w-]+|astral-sh\/(?:setup-uv|ruff-action)|snok\/install-poetry|pnpm\/action-setup|codecov\/codecov-action)(?:\/[\w-]+)?@/;
+/** They stop at the first failure; `bash {0}` does not. */
+const SHELLS = /^(?:bash|sh)(?:$| (?:.{0,99} )?-\w{0,9}e)/;
+/** Triggers that also check a pull request. */
+const OTHER_TRIGGERS = ['pull_request_target', 'merge_group'];
+
+/** Runs on every pull request, and fails it. */
+const isSure = (s: { if?: unknown; 'continue-on-error'?: unknown }) =>
+  !s['continue-on-error'] &&
+  (s.if === undefined ||
+    /^\s*(?:\$\{\{\s*)?(?:always\(\)|success\(\)|!\s*cancelled\(\)|true)\s*(?:\}\})?\s*$/.test(
+      String(s.if)
+    ));
+
 export function parseWorkflow({
   file,
   text,
@@ -56,13 +114,63 @@ export function parseWorkflow({
   text: string;
 }): Workflow {
   try {
-    const { on, jobs } = workflowSchema.parse(parseYaml(text));
+    const { on, jobs, defaults } = workflowSchema.parse(parseYaml(text));
     const triggers =
       typeof on === 'string' ? [on] : Array.isArray(on) ? on : Object.keys(on);
-    const runs = Object.values(jobs ?? {}).flatMap((job) =>
-      (job.steps ?? []).flatMap((s) => (s.run === undefined ? [] : [s.run]))
+    const pullRequest = triggers.includes('pull_request');
+    const jobList = Object.values(jobs ?? {});
+    const sureJobs = new Map<object, boolean>();
+    /** A job is skipped with a job it needs; one that needs itself never runs. */
+    const isJobSure = (job: (typeof jobList)[number]): boolean => {
+      const known = sureJobs.get(job);
+      if (known !== undefined) return known;
+      sureJobs.set(job, false);
+      const sure =
+        isSure(job) &&
+        [job.needs ?? []].flat().every((name) => {
+          const needed = jobs?.[name];
+          return needed !== undefined && isJobSure(needed);
+        });
+      sureJobs.set(job, sure);
+      return sure;
+    };
+    const steps = jobList.flatMap((job) =>
+      (job.steps ?? []).map((step) => {
+        const run = { ...defaults?.run, ...job.defaults?.run };
+        const dir = step['working-directory'] ?? run['working-directory'] ?? '';
+        const isWindows = /windows/i.test(JSON.stringify(job['runs-on']) ?? '');
+        const shell = step.shell ?? run.shell ?? (isWindows ? 'pwsh' : 'bash');
+        return {
+          ...step,
+          shell,
+          dir: path.posix.normalize(dir).replace(/^\.\/?$|\/$/, ''),
+          sure:
+            isJobSure(job) &&
+            isSure(step) &&
+            !dir.includes('$') &&
+            SHELLS.test(shell),
+        };
+      })
     );
-    return { file, pullRequest: triggers.includes('pull_request'), runs };
+    const unread = [
+      ...OTHER_TRIGGERS.filter((t) => triggers.includes(t)),
+      ...(pullRequest
+        ? [
+            ...jobList.flatMap((job) => job.uses ?? []),
+            ...steps.flatMap((s) =>
+              s.uses && !KNOWN_ACTIONS.test(s.uses) ? [s.uses] : []
+            ),
+            ...steps.flatMap((s) =>
+              !SHELLS.test(s.shell) ? [`shell ${s.shell}`] : []
+            ),
+          ]
+        : []),
+    ];
+    const own = steps.flatMap(({ run, dir, sure }) =>
+      run === undefined ? [] : [{ run, dir, sure }]
+    );
+    const runs = own.map((s) => s.run);
+    return { file, pullRequest, runs, steps: own, unread };
   } catch (error) {
     return { file, error: message(error) };
   }
@@ -123,11 +231,83 @@ export const RUNNERS = [
   'npm test',
   'pnpm test',
 ];
-/** The first test runner `text` runs, matched as a whole command word. */
-export const runnerIn = (text: string) =>
-  RUNNERS.find((r) =>
-    new RegExp(`(^|[\\s;&|'"])${r}($|[\\s;&|'"])`).test(text)
+/** Whether `text` has the runner as a whole command word. */
+const isRun = (runner: string, text: string) =>
+  new RegExp(`(^|[\\s;&|'"])${runner}($|[\\s;&|'"])`).test(text);
+/** The first test runner `text` runs. */
+export const runnerIn = (text: string) => RUNNERS.find((r) => isRun(r, text));
+
+/** The package-manager runners, which may run a script in any language. */
+const ALIASES = new Set(['pnpm -r test', 'npm test', 'pnpm test']);
+const DIRECT_RUNNERS = RUNNERS.filter((r) => !ALIASES.has(r));
+
+const runsOther = (text: string) =>
+  [...DIRECT_RUNNERS, 'cypress', 'playwright'].some((r) => isRun(r, text));
+
+/** The first runner of `run` that may check TypeScript: not an `npm test`
+ * whose script runs Python tests and nothing else. */
+function runnerFor({
+  run,
+  dir,
+  manifests,
+}: {
+  run: string;
+  dir: string;
+  manifests: readonly Manifest[];
+}): string | undefined {
+  const text = expandAlias({ manifests, dir, text: run });
+  const runner = runnerIn(text);
+  if (!runner || !ALIASES.has(runner)) return runner;
+  if (DIRECT_RUNNERS.some((r) => isRun(r, text))) return runner;
+  const steps = aliasNames(run).map((name) => {
+    const own = [dir, '']
+      .map((d) => manifests.find((m) => m.dir === d)?.scripts)
+      .find((scripts) => scripts?.[name] !== undefined);
+    const script = [own?.[`pre${name}`], own?.[name], own?.[`post${name}`]]
+      .filter(Boolean)
+      .join('\n');
+    return {
+      understood:
+        !runsOther(script) &&
+        pythonStep({ run: script, manifests: [] }).understood,
+      isPython: !!pythonStep({ run: own?.[name] ?? '', manifests: [] }).runs,
+      isTest: name === 'test',
+    };
+  });
+  const onlyPython =
+    !runsOther(run) &&
+    pythonStep({ run, dir, manifests }).understood &&
+    steps.some((s) => s.isTest) &&
+    steps.every((s) => s.understood && (s.isPython || !s.isTest));
+  return onlyPython ? undefined : runner;
+}
+
+/** What the steps of pull requests do for Python tests. `understood`: every
+ * step is known to run them or not to; only then can a missing gate be absent.
+ * `runs`: some step runs them, maybe elsewhere or not always. */
+export function pythonCi({
+  workflows,
+  manifests,
+  unittestFits,
+}: {
+  workflows: readonly Workflow[];
+  manifests: readonly Manifest[];
+  unittestFits: boolean;
+}): { understood: boolean; runs: boolean } {
+  const steps = workflows.flatMap((wf) =>
+    'error' in wf || !wf.pullRequest
+      ? []
+      : wf.steps.map((s) => pythonStep({ ...s, manifests }))
   );
+  return {
+    understood:
+      workflows.every((wf) => !('error' in wf) && wf.unread.length === 0) &&
+      steps.every(
+        (s) => s.understood && (s.runs !== 'unittest' || unittestFits)
+      ),
+    runs: steps.some((s) => s.runs !== null),
+  };
+}
 
 /** The folder of the nearest `package.json` above `file`. */
 const packageOf = (manifests: readonly Manifest[], file: string) =>
@@ -137,8 +317,8 @@ const packageOf = (manifests: readonly Manifest[], file: string) =>
     .sort((a, b) => b.length - a.length)[0] ?? '';
 
 /** One `CL-GATE` per workflow. A tested touchpoint (one with `CL-TEST`) is
- * attached when a `pull_request` step runs a test runner, after one level of
- * script aliases from the root and the touchpoint's own package. A prompt is
+ * attached when a `pull_request` step runs a test runner of its language, after
+ * one level of script aliases from the root and the touchpoint's own package. A prompt is
  * attached when a `pull_request` step runs a `validate*`, `lint*` or
  * `check*` script whose text names the prompt's folder (as `CL-TYPE`), read
  * from the package the step's `--filter` selects, else from the root. */
@@ -148,14 +328,19 @@ export function ciGateControls({
   manifests,
   tested,
   shellTexts,
+  unittestFits = false,
 }: {
   touchpoints: readonly Pick<Touchpoint, 'id' | 'file' | 'class'>[];
   workflows: readonly Workflow[];
   manifests: readonly Manifest[];
   tested: ReadonlySet<string>;
   shellTexts: ReadonlyMap<string, string>;
+  /** See `PythonTests`. */
+  unittestFits?: boolean;
 }): Control[] {
-  const code = touchpoints.filter((t) => tested.has(t.id));
+  const isPython = (t: { file: string }) => t.file.endsWith('.py');
+  const allTested = touchpoints.filter((t) => tested.has(t.id));
+  const code = allTested.filter((t) => !isPython(t));
   const prompts = touchpoints.filter((t) => t.class === 'prompt');
   /** The manifest a step runs in: the one `--filter` selects (by name or
    * folder), else the root. */
@@ -195,12 +380,21 @@ export function ciGateControls({
           for (const p of named) hit.add(p.id);
         }
         for (const dir of dirs) {
-          const runner = runnerIn(expandAlias({ manifests, dir, text: run }));
+          const runner = runnerFor({ run, dir, manifests });
           if (!runner) continue;
           runners.add(runner);
           for (const t of code)
             if (packageOf(manifests, t.file) === dir) hit.add(t.id);
         }
+      }
+      for (const step of wf.pullRequest ? wf.steps : []) {
+        const { runs } = pythonStep({ ...step, manifests });
+        if (!step.sure || !runs || (runs === 'unittest' && !unittestFits))
+          continue;
+        runners.add(runs);
+        for (const t of allTested.filter(isPython))
+          if (step.dir === '' || t.file.startsWith(`${step.dir}/`))
+            hit.add(t.id);
       }
       const evidence = !wf.pullRequest
         ? 'not triggered by pull_request'

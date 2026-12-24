@@ -1,0 +1,412 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+import { renderReport } from '../report';
+import { runHarness } from '../run-harness';
+import { ladderV1 } from './fixtures/inputs';
+
+const APP = `import subprocess
+from openai import OpenAI
+client = OpenAI()
+def ask(q):
+    return client.responses.create(model="gpt-6.2-sol", input=q)
+`;
+const CI = (run: string) =>
+  `on: pull_request\njobs:\n  t:\n    steps:\n      - uses: actions/checkout@v7\n      - run: pip install -r requirements.txt\n      - run: ${run}\n`;
+const WF = '.github/workflows/ci.yml';
+
+/** The gate and priority of the call in `svc/app.py`. */
+async function gate(files: Record<string, string>) {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'eh-python-'));
+  try {
+    const all = { 'svc/app.py': APP, ...files };
+    for (const [file, text] of Object.entries(all)) {
+      await mkdir(path.dirname(path.join(root, file)), { recursive: true });
+      await writeFile(path.join(root, file), text);
+    }
+    const graph = await runHarness({
+      root,
+      mode: 'script-only',
+      ladder: ladderV1,
+      now: new Date('2026-12-24T00:00:00Z'),
+    });
+    const t = graph.touchpoints.find((t) => t.file === 'svc/app.py')!;
+    const gap = graph.gaps.find(
+      (g) => g.touchpointId === t.id && g.requirement === 'CL-GATE'
+    );
+    const mark = t.present.includes('CL-GATE')
+      ? '✓'
+      : t.unknown.includes('control:CL-GATE')
+        ? '?'
+        : '✗';
+    expect(gap !== undefined).toBe(mark === '✗');
+    return { mark, gap, t, graph };
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+const TEST = { 'tests/test_app.py': 'from svc.mid import run\n' };
+const MID = { 'svc/mid.py': 'from .app import ask\nrun = ask\n' };
+const OTHER = { 'tests/test_x.py': 'import json\ndef test_x(): pass\n' };
+
+describe('CL-GATE of a Python call', () => {
+  it.each<[string, Record<string, string>, string]>([
+    [
+      'a test reaches it through another module, and CI runs pytest',
+      { ...TEST, ...MID, [WF]: CI('pytest -q') },
+      '✓',
+    ],
+    [
+      'no test reaches it, and everything was seen',
+      { ...OTHER, [WF]: CI('pytest -q') },
+      '✗',
+    ],
+    [
+      'a test imports by name',
+      {
+        'tests/test_x.py': 'import importlib\nimportlib.import_module(name)\n',
+        [WF]: CI('pytest'),
+      },
+      '?',
+    ],
+    ['the pull request runs make', { ...OTHER, [WF]: CI('make test') }, '?'],
+    [
+      'a test reaches it, but CI runs only jest',
+      { ...TEST, ...MID, [WF]: CI('npx jest') },
+      '✗',
+    ],
+    ['another CI', { ...OTHER, '.gitlab-ci.yml': 'a: 1' }, '?'],
+    [
+      'a workflow that calls another',
+      {
+        ...OTHER,
+        [WF]: 'on: pull_request\njobs:\n  a:\n    uses: ./.github/workflows/t.yml\n',
+      },
+      '?',
+    ],
+    ['a test file not read', { ...OTHER, 'tests/test_b.py': '\0' }, '?'],
+    [
+      'a file that only may be a test',
+      { 'svc/tests.py': 'from svc.app import ask\n', [WF]: CI('pytest') },
+      '?',
+    ],
+    [
+      'a settings string that leads to it',
+      {
+        ...OTHER,
+        ...MID,
+        'manage.py': 'os.environ["SETTINGS"] = "svc.mid"\n',
+        [WF]: CI('python -m unittest'),
+      },
+      '?',
+    ],
+    [
+      'a conftest beside the test',
+      {
+        'tests/unit/test_x.py': 'def test_x(app): pass\n',
+        'tests/conftest.py': 'from svc import app\n',
+        [WF]: CI('uv run pytest'),
+      },
+      '✓',
+    ],
+    [
+      'a module that is in two places',
+      { ...TEST, ...MID, 'src/svc/mid.py': '', [WF]: CI('pytest') },
+      '?',
+    ],
+    [
+      'a test that runs the package: python -m svc',
+      {
+        'tests/test_x.py': 'run([sys.executable, "-m", "svc"])\n',
+        'svc/__main__.py': 'from svc import app\n',
+        [WF]: CI('pytest'),
+      },
+      '?',
+    ],
+    [
+      'a mock of a module name found elsewhere',
+      {
+        'tests/test_x.py': 'patch("app.client")\n',
+        [WF]: CI('pytest'),
+      },
+      '?',
+    ],
+    [
+      'importorskip',
+      {
+        'tests/test_x.py': 'm = pytest.importorskip("app")\n',
+        [WF]: CI('pytest'),
+      },
+      '?',
+    ],
+    [
+      'an entry point in pyproject.toml',
+      {
+        ...OTHER,
+        'svc/cli.py': 'from svc import app\n',
+        'pyproject.toml': '[project.scripts]\nmycli = "svc.cli:main"\n',
+        [WF]: CI('pytest'),
+      },
+      '?',
+    ],
+    [
+      'a plugin in pytest.ini',
+      {
+        ...OTHER,
+        ...MID,
+        'pytest.ini': '[pytest]\naddopts = -p svc.mid\n',
+        [WF]: CI('pytest'),
+      },
+      '?',
+    ],
+    [
+      'doctests turned on in the settings',
+      {
+        ...OTHER,
+        'pytest.ini': '[pytest]\naddopts = --doctest-modules\n',
+        [WF]: CI('pytest'),
+      },
+      '?',
+    ],
+    [
+      'a package whose folder has another name',
+      {
+        ...OTHER,
+        'setup.py': 'setup(package_dir={"mypkg": "svc"})\n',
+        [WF]: CI('pytest'),
+      },
+      '?',
+    ],
+    [
+      'the usual src mapping',
+      {
+        ...OTHER,
+        'setup.cfg': '[options]\npackage_dir =\n    = src\npackages = find:\n',
+        'pyproject.toml':
+          '[project]\nname = "svc"\n\n[tool.setuptools.package-dir]\n"" = "src"\n\n[tool.x]\na = "b"\n',
+        [WF]: CI('pytest'),
+      },
+      '✗',
+    ],
+    [
+      'unittest, and a TestCase it finds',
+      {
+        ...MID,
+        'tests/test_app.py':
+          'from svc.mid import run\nclass T(unittest.TestCase): pass\n',
+        'tests/__init__.py': '',
+        [WF]: CI('python -m unittest'),
+      },
+      '✓',
+    ],
+    [
+      'unittest, and a test folder that is no package',
+      {
+        ...MID,
+        'tests/test_app.py':
+          'from svc.mid import run\nclass T(unittest.TestCase): pass\n',
+        [WF]: CI('python -m unittest'),
+      },
+      '?',
+    ],
+    [
+      'a job that needs a skipped one',
+      {
+        ...TEST,
+        ...MID,
+        [WF]: 'on: pull_request\njobs:\n  a:\n    if: false\n    steps:\n      - run: echo\n  t:\n    needs: a\n    steps:\n      - run: pytest\n',
+      },
+      '?',
+    ],
+    [
+      'a shell that goes on after a failure',
+      { ...TEST, ...MID, [WF]: `${CI('pytest')}        shell: bash {0}\n` },
+      '?',
+    ],
+    [
+      'a custom shell with other flags',
+      {
+        ...TEST,
+        ...MID,
+        [WF]: `${CI('pytest')}        shell: bash --noprofile --norc {0}\n`,
+      },
+      '?',
+    ],
+    [
+      'the default Windows shell',
+      {
+        ...TEST,
+        ...MID,
+        [WF]: CI('pytest').replace(
+          '    steps:',
+          '    runs-on: windows-latest\n    steps:'
+        ),
+      },
+      '?',
+    ],
+    [
+      'a step in ./',
+      {
+        ...TEST,
+        ...MID,
+        [WF]: `${CI('pytest')}        working-directory: ./\n`,
+      },
+      '✓',
+    ],
+    [
+      'unittest, and a test only pytest finds',
+      {
+        ...MID,
+        'tests/app_test.py':
+          'from svc.mid import run\nclass T(unittest.TestCase): pass\n',
+        [WF]: CI('python -m unittest'),
+      },
+      '?',
+    ],
+    ...(
+      [
+        ['a failure that is ignored', '        continue-on-error: true\n'],
+        ['a step that never runs', '        if: false\n'],
+        ['a step in another folder', '        working-directory: other\n'],
+      ] as const
+    ).map(([label, line]): [string, Record<string, string>, string] => [
+      label,
+      { ...TEST, ...MID, [WF]: CI('pytest') + line },
+      '?',
+    ]),
+    [
+      'a step in the folder of the call',
+      {
+        'svc/tests/test_app.py': 'from svc import app\n',
+        [WF]: `${CI('pytest')}        working-directory: ./svc/\n`,
+      },
+      '✓',
+    ],
+    [
+      'a job for pushes only',
+      {
+        ...TEST,
+        ...MID,
+        [WF]: CI('pytest').replace(
+          '    steps:',
+          "    if: github.event_name == 'push'\n    steps:"
+        ),
+      },
+      '?',
+    ],
+    [
+      'a script action',
+      {
+        ...OTHER,
+        [WF]: CI('pytest').replace('checkout@v7', 'github-script@v8'),
+      },
+      '?',
+    ],
+  ])('%s', async (_label, files, expected) => {
+    expect((await gate(files)).mark).toBe(expected);
+  });
+
+  it('ranks the gap above 0, as a lower bound', async () => {
+    const { gap, t } = await gate({ ...OTHER, [WF]: CI('pytest') });
+    expect(t.blast).toBe(2);
+    expect(gap!.priority).toBeGreaterThan(0);
+    expect(gap!.lowerBound).toBe(true);
+    expect(t.unknown).toEqual([
+      'control:CL-TYPE',
+      'control:CL-EVAL',
+      'control:CL-JUDGE',
+    ]);
+  });
+
+  it('stays fast on jobs that need each other many times', async () => {
+    const needs = (i: number) => Array(300).fill(`j${i}`).join(', ');
+    const jobs = [1, 2, 3, 4].map(
+      (i) =>
+        `  j${i}:\n    needs: [${needs(i - 1)}]\n    steps:\n      - run: echo\n`
+    );
+    const started = Date.now();
+    const text = `on: pull_request\njobs:\n  j0:\n    steps:\n      - run: pytest\n${jobs.join('')}`;
+    expect((await gate({ ...TEST, ...MID, [WF]: text })).mark).toBe('✓');
+    expect(Date.now() - started).toBeLessThan(2_000);
+  });
+
+  it.each([
+    ['npm test', { pretest: 'jest', test: 'pytest' }],
+    ['npm test', { pretest: 'pytest', test: 'cypress run' }],
+    [
+      'npm run test:py && npm test',
+      { 'test:py': 'pytest', test: 'cypress run' },
+    ],
+    ['npm test', { test: 'pytest && cypress run' }],
+    ['npx mocha && npm test', { test: 'pytest' }],
+    ['npx cypress run && npm test', { test: 'pytest' }],
+    ['pnpm -r test', { test: 'pytest' }],
+  ])(
+    'keeps the gate of a TypeScript call: %s with %j',
+    async (run, scripts) => {
+      const { graph } = await gate({
+        'a.ts': "import { generateText } from 'ai';\ngenerateText({});\n",
+        'a.test.ts': "import './a';\n",
+        [WF]: CI(run),
+        'package.json': JSON.stringify({ scripts }),
+      });
+      const call = graph.touchpoints.find((t) => t.file === 'a.ts');
+      expect(call?.present).toContain('CL-GATE');
+    }
+  );
+
+  it('does not let pytest gate a TypeScript call, also through npm test', async () => {
+    const ts = {
+      'web/a.ts': "import { generateText } from 'ai';\ngenerateText({});\n",
+      'web/a.test.ts': "import './a';\n",
+    };
+    const setups: Record<string, string>[] = [
+      { [WF]: CI('pytest') },
+      { [WF]: CI('npm test'), 'package.json': '{"scripts":{"test":"pytest"}}' },
+    ];
+    for (const files of setups) {
+      const { graph } = await gate({ ...ts, ...TEST, ...MID, ...files });
+      expect(
+        graph.touchpoints.map((t) => [t.file, t.present.includes('CL-GATE')])
+      ).toEqual([
+        ['svc/app.py', true],
+        ['web/a.ts', false],
+      ]);
+    }
+  });
+
+  it('keeps the gate of a TypeScript call when a step also runs pytest', async () => {
+    const { graph } = await gate({
+      'web/a.ts': "import { generateText } from 'ai';\ngenerateText({});\n",
+      'web/a.test.ts': "import './a';\n",
+      'package.json': '{"scripts":{"test":"mocha"}}',
+      [WF]: CI('|\n          pytest\n          npm test'),
+    });
+    const ts = graph.touchpoints.find((t) => t.file === 'web/a.ts')!;
+    expect(ts.present).toContain('CL-GATE');
+  });
+
+  it('stays fast on a hostile 1 MB file', async () => {
+    const started = Date.now();
+    for (const part of ['a', 'a.', 'a/', 'a:', '-m a '])
+      await gate({
+        'tests/test_x.py': `X = "${part.repeat(990_000 / part.length)}"\n`,
+        'pyproject.toml': `x = "${part.repeat(990_000 / part.length)}"\n`,
+        [WF]: CI('pytest'),
+      });
+    await gate({ 'pyproject.toml': 'package_dir '.repeat(80_000) });
+    expect(Date.now() - started).toBeLessThan(6 * 2_000);
+  }, 30_000);
+
+  it('gives identical output for the same input', async () => {
+    const files = { ...TEST, ...MID, [WF]: CI('pytest') };
+    const [a, b] = [await gate(files), await gate(files)];
+    const kinds = new Map();
+    expect(JSON.stringify(a.graph)).toBe(JSON.stringify(b.graph));
+    expect(renderReport({ graph: a.graph, kinds })).toBe(
+      renderReport({ graph: b.graph, kinds })
+    );
+  });
+});

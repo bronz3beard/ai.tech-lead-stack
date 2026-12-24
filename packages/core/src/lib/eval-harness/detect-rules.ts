@@ -138,11 +138,12 @@ const languageOf = (file: string) =>
 export function detectUnparsed({
   file,
   text,
+  lexed = lex({ file, text }),
 }: {
   file: string;
   text: string;
+  lexed?: Lexed;
 }): { touchpoints: RuleTouchpoint[]; unmatched: string[] } {
-  const lexed = lex({ file, text });
   const language = languageOf(file);
   const rules = COMPILED.filter(
     (r) => r.language === language && r.imports.test(lexed.uncommented)

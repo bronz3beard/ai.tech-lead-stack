@@ -23,8 +23,10 @@ import {
 } from './graph-schema';
 import { buildInventory } from './inventory';
 import type { InventoryFile } from './inventory-schema';
+import { pythonCi } from './detect-gates';
 import { mayCheckPrompt } from './prompt-evidence';
-import { readUnparsed } from './read-capped';
+import { pythonTests } from './python-tests';
+import { readCapped, readUnparsed } from './read-capped';
 import { readRepoMeta } from './repo-meta';
 import { assertTableIdsInLadder, type LadderRungs } from './required-controls';
 import { ENTRIES_DIR, readRetroEntries } from './retro-entries';
@@ -36,6 +38,13 @@ import {
 import { walk } from './walk';
 
 export const OUTPUT_DIR = `${TLS_OUTPUT}/eval-harness`;
+
+/** The folders with a `pyproject.toml` or `setup.py`. */
+const pythonProjects = (stack: InventoryFile['stack']) =>
+  stack
+    .flatMap((l) => (l.id === 'python' ? l.manifests : []))
+    .filter((m) => /(?:^|\/)(?:pyproject\.toml|setup\.py)$/.test(m))
+    .map((m) => path.posix.dirname(m).replace(/^\.$/, ''));
 
 export async function runHarness({
   root,
@@ -68,11 +77,19 @@ export async function runHarness({
     })
   );
   const meta = await readRepoMeta({ root, manifestFiles: manifests });
+  const texts = [...others.code, ...others.tests];
+  const python = pythonTests({
+    texts,
+    unread: others.unread,
+    configs: await readCapped({ root, files: walked.pythonConfigs }),
+    projects: pythonProjects(inventory.stack),
+  });
   const sources = new Map(parsed.flat());
   const found = collectControls({
     touchpoints: inventory.touchpoints,
     sources,
     tests,
+    python,
     meta,
   });
   const findings = await readFindingsSources(root);
@@ -86,9 +103,33 @@ export async function runHarness({
     errors: retro.errors.map((e) => `${e.file}: ${e.errors[0] ?? 'invalid'}`),
   };
   const mayCheck = mayCheckPrompt({
-    texts: [...others.code, ...others.tests],
+    texts,
     unread: others.unread,
   });
+  const ci = pythonCi({ ...meta, ...python });
+  const tested = new Set(
+    found.controls
+      .filter((c) => c.rung === 'CL-TEST')
+      .flatMap((c) => c.attachedTo)
+  );
+  // A tested file whose tests may run in CI some other way stays unknown.
+  const maybeGated = new Set(
+    inventory.touchpoints
+      .filter((t) => ci.runs && tested.has(t.id))
+      .map((t) => t.file)
+  );
+  const seenGates = new Set(
+    others.code
+      .map((t) => t.file)
+      .filter(
+        (f) =>
+          f.endsWith('.py') &&
+          ci.understood &&
+          meta.otherCi.length === 0 &&
+          !maybeGated.has(f) &&
+          !python.mayReach(f)
+      )
+  );
   return buildGraph({
     generatedAt: now.toISOString(),
     inventory,
@@ -105,6 +146,7 @@ export async function runHarness({
     unseenPrompts: new Set(
       walked.prompts.filter((p) => meta.manifests.length === 0 || mayCheck(p))
     ),
+    seenGates,
     problems: [...unread.sort(), ...inventory.limits, ...meta.problems],
   });
 }

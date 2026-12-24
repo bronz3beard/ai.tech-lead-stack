@@ -19,6 +19,12 @@ describe('parseWorkflow', () => {
       file: '.github/workflows/ci.yml',
       pullRequest: expected,
       runs: ['pnpm test', 'npm run lint\n'],
+      steps: ['pnpm test', 'npm run lint\n'].map((run) => ({
+        run,
+        dir: '',
+        sure: true,
+      })),
+      unread: expected ? ['x'] : [],
     });
   });
 
@@ -138,6 +144,8 @@ describe('ciGateControls', () => {
     file,
     pullRequest,
     runs,
+    steps: runs.map((run) => ({ run, dir: '', sure: true })),
+    unread: [],
   });
   const gates = (workflows: ReturnType<typeof wf>[]) =>
     ciGateControls({

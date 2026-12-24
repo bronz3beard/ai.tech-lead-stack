@@ -94,6 +94,16 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
     'runners outside the fixed list; CI other than GitHub Actions (named, not read)',
     'the runner in a pull_request step need not be the one that runs the touchpoint’s test',
   ],
+  [
+    'Python tests and CI',
+    'a test that starts the code in another process without naming its module or file, or through an installed package that loads it (the missing gate shows as absent); a step outside the fixed list, an import by name or a module found in two places gives `?`',
+    'the step need not run that test (`pytest other/`, a `paths` filter); a `conftest.py` that is loaded but not used; an import only for types',
+  ],
+  [
+    'Python blast radius',
+    'network or file libraries outside the fixed list (for example an SDK that writes); an `open` whose mode is held in a variable; effects in another file',
+    'an import that is never used; an `open("a")` of another object in a file that imports `pathlib`',
+  ],
 ];
 
 const cell = (text: string) => text.replace(/\|/g, '\\|').replace(/\n/g, ' ');

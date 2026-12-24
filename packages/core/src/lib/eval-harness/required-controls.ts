@@ -98,6 +98,9 @@ const isParsed = (file: string) =>
 const callSeen = (t: Touchpoint) =>
   t.class === 'prompt' || (isParsed(t.file) && t.callee !== 'endpoint');
 
+/** The languages whose blast signals are read (`blast.ts`, `python-blast.ts`). */
+const blastSeen = (file: string) => isParsed(file) || file.endsWith('.py');
+
 /** What the script cannot see for a touchpoint, so it is unknown: never
  * present, never absent. A control that was found is not unknown. */
 export function unknownFor({
@@ -105,6 +108,7 @@ export function unknownFor({
   requirements,
   present,
   promptChecksSeen,
+  gateSeen = false,
   optionsSeen = true,
 }: {
   touchpoint: Touchpoint;
@@ -113,6 +117,9 @@ export function unknownFor({
   /** False when a prompt's checks and evals may be where the script does not
    * look (`mayCheckPrompt`, or a repo with no `package.json`). */
   promptChecksSeen: boolean;
+  /** Python only: every way a test could reach this file was followed, and
+   * every pull request step was understood. */
+  gateSeen?: boolean;
   /** False when a direct SDK call's options could not be read. */
   optionsSeen?: boolean;
 }): string[] {
@@ -125,11 +132,12 @@ export function unknownFor({
   return [
     ...requirements.required
       .filter((id) => !present.includes(id) && (!parsed || id === 'CL-TYPE'))
+      .filter((id) => id !== 'CL-GATE' || !gateSeen)
       .map((id) => `control:${id}`),
     ...requirements.lr7
       .filter((c) => c.met === null)
       .map((c) => c.id.replace('LR7-', 'lr7:')),
-    ...(parsed || t.blast === 3 ? [] : ['blast']),
+    ...(blastSeen(t.file) || t.blast === 3 ? [] : ['blast']),
   ];
 }
 
