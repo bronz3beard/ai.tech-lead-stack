@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-24T00:39:02.627Z",
+  "generatedAt": "2026-12-24T01:29:36.357Z",
   "entries": [
     {
       "name": "accessibility-audit",
@@ -1207,7 +1207,7 @@
       "fetchName": "style-logic-exporter",
       "skill": "style-logic-exporter",
       "cost": "~1800 tokens",
-      "costTokens": 1766,
+      "costTokens": 1764,
       "domain": "eng",
       "domainKey": "eng",
       "description": "Export Tailwind v3.4 design tokens to Figma (Tokens Studio format)",

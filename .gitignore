@@ -13,10 +13,6 @@ node_modules
 # testing
 /coverage
 
-# next.js
-.next
-out
-
 # production
 build
 dist
@@ -36,17 +32,12 @@ yarn-error.log*
 # The placeholder-only template is documented as committed (docs/ci.md).
 !.env.example
 
-# vercel
-.vercel
-
 # typescript
 *.tsbuildinfo
-next-env.d.ts
 
 # design-review session scratch files (project-specific, never commit)
 scratch/design-review/
 
-/src/generated/prisma
 /packages/core/src/generated/
 
 tmp/*

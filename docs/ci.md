@@ -48,6 +48,8 @@ clean the file.
 
 - **`skill-text-guards`**: no hand-written file in `.ai/` or `.agents/` may send
   an agent to a web address or service of the toolbox's own.
+- **`toolbox-only`**: every file is about the toolbox only. Code that moved to
+  its own repository may not come back, in code, config, docs or comments.
 - **`repo-owner-literals`**: outside the changelog, the design records and the
   lock file, no file may name an outside project, a person or a personal home
   folder, and no launcher may fix one model vendor.

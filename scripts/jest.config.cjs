@@ -10,7 +10,14 @@ module.exports = {
   transform: {
     '^.+\\.ts$': [
       'ts-jest',
-      { tsconfig: { module: 'commonjs', esModuleInterop: true } },
+      {
+        tsconfig: {
+          target: 'es2022',
+          module: 'commonjs',
+          esModuleInterop: true,
+          types: ['node', 'jest'],
+        },
+      },
     ],
   },
 };

@@ -155,7 +155,7 @@ describe('roadmap-delivery-forecast: the skill', () => {
       'the skill has no run-order line'
     );
     const old = /get_skill`|Chat UI/.test(launcher);
-    assert.ok(!old, 'the launcher names get_skill or the web app');
+    assert.ok(!old, 'the launcher names get_skill or a chat page');
   });
 });
 

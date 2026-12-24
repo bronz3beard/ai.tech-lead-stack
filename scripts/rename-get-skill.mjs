@@ -10,8 +10,7 @@
 //
 // Scope, for the rename and for --check alike: every .md file under .ai and
 // .agents, plus the files in FILES. Nothing else is read, so a `get_skill`
-// elsewhere (code, tests, CHANGELOG, design records, apps/dashboard) is not
-// found by --check.
+// elsewhere (code, tests, CHANGELOG, design records) is not found by --check.
 import fs from 'node:fs';
 import path from 'node:path';
 import { isMain } from './lib/is-main.mjs';

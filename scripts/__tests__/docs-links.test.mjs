@@ -9,7 +9,6 @@ import { repoFiles, root } from '../lib/text-guard.mjs';
 
 const docs = repoFiles([
   'docs',
-  'apps/dashboard/docs',
   'README.md',
   'ONBOARDING.md',
   'CONTRIBUTING.md',

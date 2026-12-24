@@ -3,12 +3,6 @@
     ".ai/agents.md": {
       "curl": "permanent: curl checks a URL status code, not the web app"
     },
-    ".ai/pm-skills/pm-context-summarizer.md": {
-      "dashboard": "permanent: an example of a user complaint about their own product"
-    },
-    ".ai/pm-skills/pm-newsletter-generator.md": {
-      "dashboard": "permanent: \"Dashboard Overhaul\" is an example of a product theme, not the web app"
-    },
     ".ai/skills/security-audit.md": {
       "curl": "permanent: names `curl | bash` as a threat to look for"
     },
@@ -137,6 +131,143 @@
     "docs/mcp-proxy-setup.md": {
       "slm-gate": "permanent: the owner asked for worked examples with a real gateway (2026-12-23)",
       "TLS_ADAPTER": "permanent: slm-gate's own setting, needed by the worked examples (2026-12-23)"
+    }
+  },
+  "toolbox-only": {
+    ".ai/pm-skills/pm-context-summarizer.md": {
+      "dashboard": "permanent: an example of a user complaint about their own product"
+    },
+    ".ai/pm-skills/pm-newsletter-generator.md": {
+      "dashboard": "permanent: \"Dashboard Overhaul\" is an example of a product theme"
+    },
+    "defect-library/README.md": {
+      "dashboard": "permanent: the sample plan builds a user dashboard"
+    },
+    "defect-library/plans/DL-001-big-bang.md": {
+      "dashboard": "permanent: the sample plan builds a user dashboard"
+    },
+    "docs/resources.md": {
+      "vercel": "permanent: links the vercel-labs/agent-skills repository"
+    },
+    "packages/core/prisma/migrations/20261219030000_drop_design_review_create_scope/migration.sql": {
+      "web app": "until the database code leaves packages/core"
+    },
+    "packages/core/prisma/migrations/20261219040000_drop_agent_settings_and_notify_scopes/migration.sql": {
+      "web app": "until the database code leaves packages/core"
+    },
+    "packages/core/prisma/schema.prisma": {
+      "dashboard": "until the database code leaves packages/core"
+    },
+    "packages/core/scripts/build-mcp-server.mjs": {
+      "web app": "until the comments are reworded, after the database code leaves"
+    },
+    "packages/core/src/__tests__/launcher-stubs.test.ts": {
+      "dashboard": "until the database code leaves packages/core",
+      "web app": "until the database code leaves packages/core"
+    },
+    "packages/core/src/lib/ai/__tests__/any-vendor.test.ts": {
+      "web app": "until the database code leaves packages/core"
+    },
+    "packages/core/src/lib/ai/__tests__/model-catalog.test.ts": {
+      "web app": "until the database code leaves packages/core"
+    },
+    "packages/core/src/lib/ai/__tests__/model-resolver.test.ts": {
+      "web app": "until the database code leaves packages/core"
+    },
+    "packages/core/src/lib/ai/__tests__/orchestrator.test.ts": {
+      "web app": "until the database code leaves packages/core"
+    },
+    "packages/core/src/lib/ai/model-registry.ts": {
+      "dashboard": "until the database code leaves packages/core",
+      "web app": "until the database code leaves packages/core"
+    },
+    "packages/core/src/lib/ai/model-resolver.ts": {
+      "web app": "until the database code leaves packages/core"
+    },
+    "packages/core/src/lib/ai/orchestrator.ts": {
+      "web app": "until the database code leaves packages/core"
+    },
+    "packages/core/src/lib/ai/reflexion/__fixtures__/planner-shape-plan.md": {
+      "web app": "permanent: a sample plan for someone's own product"
+    },
+    "packages/core/src/lib/ai/reflexion/__tests__/telemetry.test.ts": {
+      "dashboard": "until the comments are reworded, after the database code leaves"
+    },
+    "packages/core/src/lib/ai/reflexion/pricing.ts": {
+      "web app": "until the database code leaves packages/core"
+    },
+    "packages/core/src/lib/ai/reflexion/providers-env.ts": {
+      "web app": "until the database code leaves packages/core"
+    },
+    "packages/core/src/lib/aristotle/turn-analysis.ts": {
+      "dashboard": "until the comments are reworded, after the database code leaves"
+    },
+    "packages/core/src/lib/ingest-event.test.ts": {
+      "dashboard": "until the comments are reworded, after the database code leaves"
+    },
+    "packages/core/src/lib/ingest-event.ts": {
+      "dashboard": "until the comments are reworded, after the database code leaves"
+    },
+    "packages/core/src/lib/skills/__tests__/fs-service-pack.test.ts": {
+      "dashboard": "until the database code leaves packages/core"
+    },
+    "packages/core/src/lib/skills/__tests__/repo-root.test.ts": {
+      "dashboard": "until the database code leaves packages/core"
+    },
+    "packages/core/src/lib/skills/frontmatter-schema.ts": {
+      "dashboard": "until the comments are reworded, after the database code leaves"
+    },
+    "packages/core/src/lib/skills/repo-root.ts": {
+      "dashboard": "until the database code leaves packages/core"
+    },
+    "packages/core/src/lib/skills/required-fields.ts": {
+      "web app": "until the comments are reworded, after the database code leaves"
+    },
+    "packages/core/src/lib/skills/skill-domain.ts": {
+      "dashboard": "until the database code leaves packages/core"
+    },
+    "packages/core/src/lib/stack/context.ts": {
+      "dashboard": "until the comments are reworded, after the database code leaves"
+    },
+    "packages/core/src/lib/telemetry-service.test.ts": {
+      "dashboard": "until the database code leaves packages/core"
+    },
+    "packages/core/src/lib/telemetry-service.ts": {
+      "dashboard": "until the database code leaves packages/core"
+    },
+    "packages/core/src/lib/trace-utils.ts": {
+      "dashboard": "until the comments are reworded, after the database code leaves"
+    },
+    "packages/core/src/mcp-server/__tests__/index.test.ts": {
+      "dashboard": "until the comments are reworded, after the database code leaves"
+    },
+    "packages/core/src/mcp-server/__tests__/telemetry.test.ts": {
+      "dashboard": "until the comments are reworded, after the database code leaves"
+    },
+    "packages/core/src/mcp-server/handlers/reflexion.ts": {
+      "dashboard": "until the comments are reworded, after the database code leaves"
+    },
+    "packages/core/src/mcp-server/handlers/skills.ts": {
+      "dashboard": "until the comments are reworded, after the database code leaves"
+    },
+    "packages/core/src/mcp-server/index.ts": {
+      "dashboard": "until the comments are reworded, after the database code leaves"
+    },
+    "packages/core/src/mcp-server/telemetry.ts": {
+      "dashboard": "until the comments are reworded, after the database code leaves"
+    },
+    "packages/core/src/mcp-server/user-resolver.ts": {
+      "dashboard": "until the comments are reworded, after the database code leaves"
+    },
+    "scripts/__tests__/fixtures/launcher-baseline.json": {
+      "dashboard": "permanent: frozen copy of old launcher lines that launcher-coverage compares with",
+      "web app": "permanent: frozen copy of old launcher lines that launcher-coverage compares with"
+    },
+    "scripts/__tests__/visual-verifier.test.mjs": {
+      "dashboard": "permanent: a sample page address in the user's project"
+    },
+    "tests/fixtures/imperative-fail.feature": {
+      "dashboard": "permanent: a sample Gherkin scenario"
     }
   }
 }

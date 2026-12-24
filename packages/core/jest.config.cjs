@@ -1,7 +1,7 @@
 /** @type {import("jest").Config} **/
 module.exports = {
   preset: 'ts-jest',
-  testEnvironment: 'jsdom',
+  testEnvironment: 'node',
   setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],
   testPathIgnorePatterns: [
     '/node_modules/',
@@ -23,7 +23,6 @@ module.exports = {
         tsconfig: {
           rootDir: '.',
 
-          jsx: 'react-jsx',
           rootDir: '.',
           // ai@7 / @ai-sdk/*@4 ship ESM .js only; ts-jest must compile them.
           allowJs: true,
@@ -38,6 +37,6 @@ module.exports = {
   // let through in both pnpm path forms: node_modules/.pnpm/<pkg>@<ver>/...
   // and node_modules/<pkg>/...
   transformIgnorePatterns: [
-    'node_modules/(?!(\\.pnpm/(ai|zod|fast-check|knowledge-items|@ai-sdk\\+[a-z0-9-]+|@workflow\\+[a-z0-9-]+)@|(ai|zod|fast-check|knowledge-items|@ai-sdk|@workflow|next-auth|openid-client|jose|@panva/hkdf|preact|preact-render-to-string|@modelcontextprotocol|octokit|@octokit)/))',
+    'node_modules/(?!(\\.pnpm/(ai|zod|fast-check|knowledge-items|@ai-sdk\\+[a-z0-9-]+|@workflow\\+[a-z0-9-]+)@|(ai|zod|fast-check|knowledge-items|@ai-sdk|@workflow|@modelcontextprotocol|octokit|@octokit)/))',
   ],
 };

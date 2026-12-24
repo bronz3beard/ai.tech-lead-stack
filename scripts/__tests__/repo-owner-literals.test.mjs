@@ -7,10 +7,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { guardProblems, repoFiles, termsIn } from '../lib/text-guard.mjs';
 
-// The web app, history, design records and lock files are out of scope; the
+// History, design records and lock files are out of scope; the
 // last two entries are this guard's own terms and allowlist.
 const SKIPPED =
-  /^(apps\/dashboard\/|docs\/(designs|decisions)\/|\.loop-out\/|CHANGELOG\.md$|pnpm-lock\.yaml$|scripts\/__tests__\/(repo-owner-literals\.test\.mjs|guard-allowlists\.json)$)/;
+  /^(docs\/(designs|decisions)\/|\.loop-out\/|CHANGELOG\.md$|pnpm-lock\.yaml$|scripts\/__tests__\/(repo-owner-literals\.test\.mjs|guard-allowlists\.json)$)/;
 const TERMS = {
   gilly: /gilly/i,
   bronz3beard: /bronz3beard/i,

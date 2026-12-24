@@ -1,10 +1,10 @@
-#!/usr/bin/env ts-node
+#!/usr/bin/env tsx
 /**
  * @desc Reads the target project's tailwind.config.ts and exports design tokens
  * in Tokens Studio v2 (JSON) format, compatible with Tailwind v3.4 and Figma.
  *
- * @usage npx ts-node scripts/export-tokens.ts --project <ABSOLUTE_PATH_TO_PROJECT>
- * @example npx ts-node scripts/export-tokens.ts --project /path/to/my-project
+ * @usage npx tsx scripts/export-tokens.ts --project <ABSOLUTE_PATH_TO_PROJECT>
+ * @example npx tsx scripts/export-tokens.ts --project /path/to/my-project
  *
  * Output: <project_root>/figma-tokens.json
  */
