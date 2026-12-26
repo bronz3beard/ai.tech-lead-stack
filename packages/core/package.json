@@ -32,9 +32,9 @@
     "prepare": "pnpm run mcp:build"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "4.0.126",
-    "@ai-sdk/google": "4.0.147",
-    "@ai-sdk/openai": "4.0.142",
+    "@ai-sdk/anthropic": "4.0.127",
+    "@ai-sdk/google": "4.0.148",
+    "@ai-sdk/openai": "4.0.143",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "adm-zip": "^0.6.1",
     "ai": "7.1.16",
