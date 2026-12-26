@@ -5,8 +5,9 @@
 This repository uses **GitHub Actions** to validate (items 1-4 run in
 `.github/workflows/ci.yml` on pushes and pull requests to `main`):
 
-1. **Skill Integrity**: Ensures all `.md` files in `.ai/skills/` have valid YAML
-   frontmatter that matches the skill contract
+1. **Skill Integrity**: Ensures all `.md` files in `.ai/skills/`,
+   `.ai/pm-skills/` and `.ai/hr-skills/` have valid YAML frontmatter that
+   matches the skill contract
    ([`packages/core/src/lib/skills/frontmatter-schema.ts`](../packages/core/src/lib/skills/frontmatter-schema.ts)).
    Every skill must declare `minModelClass`, and an unknown key fails, so
    client-specific fields such as `model`, `tools` or `effort` cannot tie a
