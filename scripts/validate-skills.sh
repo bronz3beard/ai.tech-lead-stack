@@ -10,12 +10,13 @@
 #   ./scripts/validate-skills.sh [file1.md file2.md ...]
 #
 # Defaults:
-#   If no files are provided, it validates all files in '.ai/skills/*.md'.
+#   If no files are provided, it validates all files in '.ai/skills/*.md',
+#   '.ai/pm-skills/*.md' and '.ai/hr-skills/*.md'.
 # -----------------------------------------------------------------------------
 
 # Argument handling: Support specific files (e.g., from lint-staged) or default to all skills
 if [ $# -eq 0 ]; then
-  files=(.ai/skills/*.md)
+  files=(.ai/skills/*.md .ai/pm-skills/*.md .ai/hr-skills/*.md)
 else
   files=("$@")
 fi
