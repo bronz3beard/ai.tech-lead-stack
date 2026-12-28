@@ -546,3 +546,10 @@ export function codeOf(q: {
   }
   return { syntax, text, lexed: q.lexed, statements, heads, named };
 }
+const codes = new WeakMap<Lexed, Code | null>();
+/** The same for a file whose words are read already, once for all who ask. */
+export function codeIn({ file, lexed }: { file: string; lexed: Lexed }) {
+  if (!codes.has(lexed))
+    codes.set(lexed, codeOf({ file, text: lexed.uncommented, lexed }));
+  return codes.get(lexed)!;
+}

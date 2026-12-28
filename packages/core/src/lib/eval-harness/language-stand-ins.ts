@@ -6,6 +6,7 @@
  * Read with text patterns. Pure.
  */
 import { PATH, type Unit } from './language-links';
+import { outerNamesOf, TYPES } from './language-near';
 import { closing, split } from './language-statements';
 
 /** What is in brackets is not longer. */
@@ -13,9 +14,6 @@ const MAX_TEXT = 4_000;
 /** More of them no person wrote. */
 const MAX_USES = 3_000;
 const MAX_NAMES = 100;
-/** The types that a file declares. */
-export const TYPES =
-  /\b(?:class|struct|object|record|actor|enum|type|defmodule)\s+([\w.]+)|(?<![\w.])([A-Z]\w*)\s*=\s*(?:Struct|Class|Data)\.\w/g;
 /** An object of a class without a name; Java: `new Client() { … }`. */
 const NAMELESS =
   /\bnew\s+class\b|\bobject\s*:|\bnew\s+[\w.<>]+\s*\((?:[^()]|\([^()]*\))*\)\s*\{\s*(?:@|public\b)/;
@@ -130,7 +128,7 @@ export function whatIsHanded({
     const isIt = new RegExp(`\\b${name}\\b`);
     return [
       ...find(
-        `${own(name)}\\s*(?::\\s*[^=:;(){}\\n]{1,99})?(?::=|\\|\\|=|=(?![=>~]))|\\b${name}(?:(?<=\\(\\s*:${name})\\s*\\)\\s*(?:\\{|do\\b)|\\s+by\\s+lazy\\s*\\{)`
+        `${own(name)}(?:(?:\\s*,\\s*\\w+)*\\s*(?=:=)|\\s*(?::\\s*[^=:;(){}\\n]{1,99})?)(?::=|\\|\\|=|=(?![=>~]))|\\b${name}(?:(?<=\\(\\s*:${name})\\s*\\)\\s*(?:\\{|do\\b)|\\s+by\\s+lazy\\s*\\{)`
       ).map((m) => valueAt(body, after(m))),
       // `private readonly Canned _client = new();`
       ...find(`\\b${name}\\b(?<=(\\w+)\\s${name})(?=\\s*=\\s*new\\()`).map(
@@ -165,7 +163,8 @@ export function whatIsHanded({
     const before = known.get(key);
     if (before !== undefined) return before;
     const by = [unit, ...units].find((u) => {
-      const values = valuesIn(u, name);
+      const isSeen = u === unit || outerNamesOf(u).has(name);
+      const values = isSeen ? valuesIn(u, name) : [];
       add(u, values);
       return values.length > 0;
     });
@@ -198,7 +197,7 @@ export function whatIsHanded({
       // `[]Case{…}`: a list of cases.
       if (isLabel || /[\]<]\s*$/.test(text.slice(0, m.index))) continue;
       if (IS_WORD.test(m[0])) continue;
-      if (MAKES.test(names.at(-1)!)) names.pop();
+      if (names.length > 1 && MAKES.test(names.at(-1)!)) names.pop();
       if (types.has(names.at(-1) ?? '')) {
         const end = /[({]/.test(text[from]) ? closing(text, from) + 1 : from;
         if (!/^\s*[?!]?\./.test(text.slice(end))) return true;

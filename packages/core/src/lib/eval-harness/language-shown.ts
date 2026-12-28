@@ -15,11 +15,11 @@ import {
   rootOf,
 } from './language-expressions';
 import type { Unit } from './language-links';
-import { TYPES } from './language-stand-ins';
+import { TYPES } from './language-near';
 import {
   type Code,
   closing,
-  codeOf,
+  codeIn,
   split,
   type Statement,
 } from './language-statements';
@@ -144,8 +144,9 @@ export function onlyShows({
   asked: readonly Asked[];
 }): boolean {
   if (asked.length === 0) return false;
-  const files = units.flatMap(({ file, lexed }): Own[] => {
-    const code = codeOf({ file, text: lexed.uncommented, lexed });
+  const files = units.flatMap((unit): Own[] => {
+    const { file } = unit;
+    const code = codeIn(unit);
     if (!code) return [];
     const asks: Own['asks'] = new Map();
     for (const a of asked)

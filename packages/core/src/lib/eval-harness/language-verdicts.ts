@@ -32,10 +32,12 @@ import {
   withoutTextBlocks,
 } from './language-links';
 import { asksRealModel, mayReplace, usesLibrary } from './language-live';
+import { nearOf } from './language-near';
 import { foldersAbove, isProjectFile, runsTest } from './language-runs';
 import { mayRunOne } from './language-singles';
 import { onlyShows } from './language-shown';
 import { whatIsHanded } from './language-stand-ins';
+import { addTo } from './language-statements';
 import { type Helpers, helpersOf, waysIn } from './language-ways';
 import { lex, type Lexed } from './lex';
 import { isUnwritten } from './not-written';
@@ -864,23 +866,25 @@ export function languageVerdicts({
   );
   const isBeside = (file: string) =>
     isTestPath(file) || isSurelyNamedEval(file);
-  /** The file of an eval, and what stands beside it. */
-  const nearOf = (file: string) => {
-    const near = reachedFrom({ graph: sure, from: [file] });
-    const isNear = (f: string) =>
-      near.has(f) || path.posix.dirname(f) === path.posix.dirname(file);
-    const own = byFile.get(file)!;
-    const units = [...byFile.values()].filter(
-      (u) =>
-        u !== own &&
-        u.language === own.language &&
-        isBeside(u.file) &&
-        isNear(u.file)
+  /** The tests and evals of one language in one folder. */
+  const beside = new Map<string, Unit[]>();
+  const folderOf = ({ language, file }: Unit) =>
+    `${language} ${path.posix.dirname(file)}`;
+  for (const u of byFile.values())
+    if (isBeside(u.file)) addTo(beside, folderOf(u), u);
+  /** The file of an eval, and what it uses of its folder. */
+  const unitsNear = once((file) => {
+    const unit = byFile.get(file)!;
+    const used = [...reachedFrom({ graph: sure, from: [file] })].flatMap(
+      (f) => {
+        const u = byFile.get(f);
+        return u?.language === unit.language && isBeside(f) ? [u] : [];
+      }
     );
-    return [own, ...units];
-  };
+    return nearOf({ unit, used, beside: beside.get(folderOf(unit)) ?? [] });
+  });
   const handed = once((file) =>
-    whatIsHanded({ units: nearOf(file), through, isBeside })
+    whatIsHanded({ units: unitsNear(file), through, isBeside })
   );
   /** Whether nothing in an eval may judge the answers it asks for. */
   const shows = (
@@ -889,7 +893,7 @@ export function languageVerdicts({
   ) =>
     language !== 'python' &&
     onlyShows({
-      units: nearOf(id),
+      units: unitsNear(id),
       asked: asks
         .filter((a) => !isBeside(a.lead.file))
         .map(({ file, at, lead }) => ({
@@ -901,7 +905,7 @@ export function languageVerdicts({
   const isEval = new Set(evals);
   const isLive = once((file) =>
     asksRealModel({
-      units: nearOf(file),
+      units: unitsNear(file),
       textOf: (unit) => textOf.get(fileOf(unit)) ?? '',
       handsOwn: () => handed(file) === 'its own',
     })

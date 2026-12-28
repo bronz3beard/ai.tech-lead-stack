@@ -8,7 +8,7 @@
  */
 import { type Find, getsNothing, type Stop, stopsOf } from './language-empty';
 import { PATH, type Unit } from './language-links';
-import { type Code, codeOf } from './language-statements';
+import { codeIn } from './language-statements';
 import {
   type Around,
   type Helpers,
@@ -668,14 +668,6 @@ export function asksIn({
     const own = places.get(unit) ?? placesOf(unit);
     places.set(unit, own);
     return own[at];
-  };
-  const codes = new Map<Unit, Code | null>();
-  const codeIn = (unit: Unit) => {
-    const { file, lexed } = unit;
-    const code =
-      codes.get(unit) ?? codeOf({ file, text: lexed.uncommented, lexed });
-    codes.set(unit, code);
-    return code;
   };
   const tests = units.filter(isForTests);
   /** By its name: the functions of the product. */
