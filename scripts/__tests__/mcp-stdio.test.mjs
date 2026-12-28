@@ -236,7 +236,12 @@ test('a refresh due at start updates editor files without disturbing the protoco
   assert.ok(tools.length > 0, 'tools/list answered while refreshing');
 
   const deadline = Date.now() + TIMEOUT_MS;
-  while (!JSON.parse(fs.readFileSync(recordFile, 'utf8')).lastRefresh) {
+  // The record is written first and the line on stderr a moment later.
+  const refreshed = /\[tls\] refreshed editor files/;
+  while (
+    !JSON.parse(fs.readFileSync(recordFile, 'utf8')).lastRefresh ||
+    !refreshed.test(stderr())
+  ) {
     assert.ok(
       Date.now() < deadline,
       `no refresh. stderr:\n${stderr().slice(-1500)}`
@@ -249,7 +254,6 @@ test('a refresh due at start updates editor files without disturbing the protoco
     fs.existsSync(path.join(home, '.claude', 'commands', 'tls', 'ask.md')),
     'the /tls:ask command was written'
   );
-  assert.match(stderr(), /\[tls\] refreshed editor files/);
   assert.deepEqual(pollution(), [], 'non-JSON-RPC output reached stdout');
 });
 
