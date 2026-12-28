@@ -77,13 +77,13 @@ const KNOWN = [
 ];
 
 /** Whether 16 letters and digits in a row look random: a digit stands before a
- * letter that begins no word (`a1b2`, not `OAuth2Callback`), or its words are
- * shorter than two and a half characters on average. */
+ * letter that begins no word (`a1b2`, not `OAuth2Callback` or `Gpt4oMini`), or
+ * its words are shorter than two and a half characters on average. */
 const isRandom = (run: string) =>
   (run.match(/[A-Za-z\d+]{16,}/g) ?? []).some((part) => {
     const words = part.match(/[A-Z]?[a-z]+|[A-Z]+(?![a-z])|\d+/g) ?? [];
     return (
-      /\d(?:[a-z]|[A-Z](?![a-z]))/.test(part) ||
+      /\d(?:[a-z]|[A-Z](?![a-z]))/.test(part.replace(/4o(?=[A-Z]|$)/g, '')) ||
       part.length / words.length < 2.5
     );
   });
@@ -103,15 +103,15 @@ const secretNames = (text: string) =>
 
 /** A plain word, a path, a number or `$KEY`: in code that is no secret. */
 const CODE =
-  /^[!-]*(?:[A-Za-z_]+|[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)+|\$\w*|[\d_]*)[!?:]?$/;
+  /^[!-]*(?:[A-Za-z_]+|[A-Za-z_$][\w$]*(?:(?:\??\.|::)[A-Za-z_$][\w$]*)+|\$\w*|[\d_]*)[!?:]?$/;
 /** Files without variables: a plain word behind a secret name is its value. */
 const CONFIG_FILE = /\.(?:ya?ml|toml|ini|properties|cfg|conf)$/i;
 
 const QUOTE = String.raw`(?:\\{0,4}["'\`])?`;
 /** A name with its sign, and what may stand before the value: `&a` and `!!str`
  * in YAML, `Bearer` in a header. */
-const NAMED = String.raw`(?<![\w-])([\w-]{1,80})${QUOTE}[)\]]{0,2}\s{0,99}(?::?=|:)\s{0,99}(?:(?:!!\S{1,40}|&\S{1,40}|Bearer|Basic|Token)\s{1,9})?`;
-const VALUE = String.raw`([^\s"'\`,;()[\]{}<>|&\\]{1,400})(?![\w.([])`;
+const NAMED = String.raw`(?<![\w-])([\w-]{1,80})${QUOTE}[)\]]{0,2}\s{0,99}(?::?=|:(?!:))\s{0,99}(?:(?:!!\S{1,40}|&\S{1,40}|Bearer|Basic|Token)\s{1,9})?`;
+const VALUE = String.raw`([^\s"'\`,;()[\]{}<>|&\\]{1,400})(?<!:)(?![\w.([])`;
 
 const NAME_AND_SIGN = new RegExp(NAMED, 'g');
 const ASSIGNED = new RegExp(`(${NAMED}${QUOTE})${VALUE}`, 'g');
@@ -187,7 +187,10 @@ function blankLine(line: string, isNext: boolean): string {
   return KNOWN.reduce(
     (text, form) => text.replace(form, HIDDEN),
     blank
-  ).replace(/[\w+/~-]{16,}={0,2}/g, (run) => (isRandom(run) ? HIDDEN : run));
+  ).replace(/[\w+/~-]{16,}={0,2}/g, (run, at, all) =>
+    // What a `(` follows is the name of a function.
+    all[at + run.length] !== '(' && isRandom(run) ? HIDDEN : run
+  );
 }
 
 /** The text with `…` for each value that may be a secret; the same number of
