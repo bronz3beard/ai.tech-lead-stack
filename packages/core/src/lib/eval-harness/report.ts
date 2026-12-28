@@ -22,7 +22,7 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   [
     'SDK calls',
     'a wrapper that re-exports `generateText` under another name; a direct SDK client that cannot be traced (the file is named above); a method taken off a client by destructuring; `require` and dynamic `import()` of those SDKs (named above); SDKs outside the fixed list; tools and an output cap in options the script cannot read',
-    'a tool list passed in from elsewhere counts as given, even when it is empty at run time',
+    'a tool list passed in from elsewhere counts as given, even when it is empty at run time; an `output` without a schema (`no-schema`) counts as one',
   ],
   [
     'Provider',
@@ -51,7 +51,7 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Safeguards',
-    'retries, budgets or shape checks under other names; a limit around all options at once, in a callback, in another function of the file, or two or more files away; a retry in the caller; a caller that limits other data, or a limit beside a raw value, gives `?`',
+    'retries, budgets or shape checks under other names; a check in a callback or in another function; a limit around all options at once, in a callback, in another function of the file, or two or more files away; a retry in the caller; a caller that limits other data, or a limit beside a raw value, gives `?`',
     'a listed name that does not actually bound the input; a `.parse` of another library that checks no shape; raw text that a function gets before the check',
   ],
   [
