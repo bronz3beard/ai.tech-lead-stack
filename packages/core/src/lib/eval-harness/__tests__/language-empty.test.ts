@@ -18,6 +18,7 @@ const CHECKS: Record<
       'if strings.TrimSpace(q) == "" {\n  return answer, ErrEmpty\n}',
       'if len(q) == 0 {\n  return answer, ErrEmpty\n}',
       'if c == nil || q == "" {\n  return answer, ErrEmpty\n}',
+      'if !isQuestion(q) {\n  return answer, ErrEmpty\n}',
     ],
     goesOn: [
       'if len(q) > 4000 {\n  return answer, ErrLong\n}',
@@ -34,6 +35,7 @@ const CHECKS: Record<
       'if (q == null || q.isBlank()) {\n  throw new IllegalArgumentException("q");\n}',
       'if (StringUtils.isBlank(q)) { return ""; }',
       'if (q.trim().length() == 0) return null;',
+      'if (q.equals("")) return "";',
     ],
     goesOn: [
       'if (q.length() > 4000) throw new TooLong();',
@@ -48,7 +50,9 @@ const CHECKS: Record<
     after: 'q: String): String {\n',
     ends: [
       'if (q.isBlank()) return ""',
+      'require(q.isNotBlank()) { "no text" }',
       'if (q.isNullOrEmpty()) {\n  return ""\n}',
+      'check(q.isNotEmpty())',
       'if (q.length < 3) return ""',
     ],
     goesOn: [
@@ -63,6 +67,7 @@ const CHECKS: Record<
     ends: [
       'if (string.IsNullOrWhiteSpace(q)) return "";',
       'if (q == "") throw new ArgumentException(nameof(q));',
+      'if (q is null or "")\n {\n  return "";\n}',
       'if (q.Length == 0) return "";',
     ],
     goesOn: [
@@ -79,6 +84,7 @@ const CHECKS: Record<
       'return "" if q.empty?',
       'return if q.blank?',
       'raise ArgumentError, "q" if q.strip.empty?',
+      'return "" unless q.present?',
       'if q.to_s.empty?\n  return ""\nend',
       'return "" if q == ""',
     ],
@@ -96,6 +102,7 @@ const CHECKS: Record<
       "if ($q === '') { return ''; }",
       "if (empty($q)) return '';",
       "if (trim($q) === '') {\n  throw new InvalidArgumentException('q');\n}",
+      "if (!$q) return '';",
       'if (strlen($q) === 0) return "";',
       "if (Str::of($q)->isEmpty()) return '';",
     ],
@@ -112,6 +119,7 @@ const CHECKS: Record<
       'if q.is_empty() { return Ok(String::new()); }',
       'if q.trim().is_empty() {\n  return Err(Error::Empty);\n}',
       'if q.len() < 3 { bail!("too short"); }',
+      'ensure!(!q.is_empty(), "no text");',
       'if q == "" { return Ok(String::new()); }',
     ],
     goesOn: [
@@ -123,7 +131,13 @@ const CHECKS: Record<
   },
   Swift: {
     after: 'async throws -> String {\n',
-    ends: ['if q.isEmpty { return "" }'],
+    ends: [
+      'if q.isEmpty { return "" }',
+      'guard !q.isEmpty else { throw AskError.empty }',
+      'guard !q.trimmingCharacters(in: .whitespaces).isEmpty else {\n  return ""\n}',
+      'guard q.count > 2 else { return "" }',
+      'precondition(!q.isEmpty)',
+    ],
     goesOn: [
       'guard q.count <= 4000 else { throw AskError.long }',
       'if q.count > 4000 { throw AskError.long }',
@@ -152,6 +166,7 @@ const CHECKS: Record<
       'if q == "", do: raise(ArgumentError)',
       'if String.trim(q) == "" do\n  raise ArgumentError, "q"\nend',
       'if String.length(q) == 0, do: throw(:empty)',
+      'unless byte_size(q) > 0, do: raise(ArgumentError)',
     ],
     goesOn: [
       'if String.length(q) > 4000, do: raise(ArgumentError)',

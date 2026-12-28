@@ -3,7 +3,7 @@
  * before it comes to the AI call, as in `if (text.isEmpty()) return "";`. For
  * the languages that are not parsed. Read with text patterns. Pure.
  */
-import { around, conditionOf } from './language-expressions';
+import { around, conditionOf, NOT } from './language-expressions';
 import { statementAt } from './language-shown';
 import { type Code, closing, split } from './language-statements';
 import { LEAVES } from './language-ways';
@@ -13,12 +13,15 @@ import { LEAVES } from './language-ways';
 const MAX_SIZE = 20_000;
 const MAX_ARGS = 4_000;
 
+/** Nothing at all, or a text or a list with nothing in it. */
+type Kind = 'none' | 'blank';
 /** A parameter that may end a function when it is empty. */
 export interface Stop {
   index: number;
   name: string;
   /** Those of all its parameters. */
   names: readonly string[];
+  kind: Kind;
 }
 /** Where a function is asked. */
 interface Asked {
@@ -31,14 +34,63 @@ interface Asked {
 /** The code is null in a language that is not read, such as Scala. */
 type Open<T extends { code: Code }> = Omit<T, 'code'> & { code: Code | null };
 
+const NONE =
+  /^(?:null|nil|None|undefined|(?:Optional\.|Option::?)[eN]\w+(?:\(\))?)$/;
 /** `""`, `[]`, `[]string{}`, `String::new()`, `emptyList()`, `List.of()` */
 const BLANK =
   /^(?:(?:new|const)\s+|&)*(?:(["'])(?:\s|\\[nrt])*\1(?:\.\w+\(\))?|(?:<[^<>]*>)?\[\](?:[\w.]+\{\})?|%?\{\}|(?:\w+\.)?empty\w*(?:<[^<>]*>)?\(\)|(?:List|Set|Map)\.of\(\)|(?:String|Vec|HashMap)(?:::|\.)new(?:\(\))?|[sS]tring\.Empty|vec!\[\]|String\(\)|array\(\)|Array\.Empty<\w+>\(\)|\w*List<[^<>]*>\(\))$/;
-/** `text.isEmpty()`, `text == ""`, `len(text) == 0`, `text.length < 3` */
-const HOLDS_FOR_BLANK =
-  /^(?![\s\S]*(?:!|not|non))[\s\S]*(?:empty|blank|white|==\s*(?:""|'')|(?:len|size|count)[\s\S]*(?:==\s*0|<))/i;
+const OF_BLANK = /empty|blank|missing|absent|white/i;
+const OF_NONE = /null|nil|none/i;
+const MEASURES = /len|size|count/i;
 const THROWS =
   /\b(?:throw|raise|panic!?|abort|bail!|ensure!|fatalError|error)(?!\w)/;
+
+/** Whether a part of a condition holds for a value that is empty; null when
+ * nobody can tell. */
+function holdsFor(source: string, kind: Kind, isTrue: boolean): boolean | null {
+  const part = source
+    .trim()
+    .replace(/\.(?:[eE]quals|eql\?)\(([^()]*)\)/, ' == $1');
+  if (NOT.test(part)) {
+    const other = holdsFor(part.replace(NOT, ''), kind, isTrue);
+    return other === null ? null : !other;
+  }
+  const m =
+    /^([\s\S]*?)\s*([!=]==?|[<>]=?|\bis(?:\s+not)?\b)\s*([\s\S]*?)\)*$/.exec(
+      part
+    );
+  if (m) {
+    const isTurned = /^\(*(?:["'\d]|null\b|nil\b)/.test(m[1]);
+    const [value, other] = isTurned ? [m[3], m[1]] : [m[1], m[3]];
+    if (/[<>]/.test(m[2]))
+      return MEASURES.test(value) ? m[2].startsWith('<') !== isTurned : null;
+    // C#: `text is null or ""`
+    const says = other
+      .split(/\s+or\s+/)
+      .map((x) =>
+        NONE.test(x)
+          ? kind === 'none'
+          : /^(?:""|''|0|\[\]|\{\}|[sS]tring\.Empty)$/.test(x)
+            ? true
+            : /^["'\d]/.test(x)
+              ? false
+              : null
+      );
+    const isSo = says.includes(true) || (says.includes(null) ? null : false);
+    return isSo === null ? null : isSo !== /!|not/.test(m[2]);
+  }
+  // `if let text = text`, `is_binary(text)`
+  if (/^\(*(?:let|var|case)\b|\bis_(?!nil|null|none|empty)\w+/.test(part))
+    return kind === 'blank';
+  if (OF_NONE.test(part) || OF_BLANK.test(part)) {
+    const says = OF_BLANK.test(part) || kind === 'none';
+    return says !== /not|non(?!e)/i.test(part);
+  }
+  // `text`, `text.present?`, `options["stream"]`, but not `isShort(text)`
+  const bare = part.replace(/^\(+|\bisset\(/g, '');
+  if (/^[$@]?\w+\)*$/.test(bare)) return kind === 'blank' && isTrue;
+  return /^[$@]?\w+\s*[[.?]/.test(bare) ? false : null;
+}
 
 /** Whether a function may end before `at` when one parameter is empty. */
 function mayEnd({
@@ -46,23 +98,33 @@ function mayEnd({
   fn,
   at,
   name,
+  kind,
 }: {
   code: Code;
   /** Its header, a statement. */
   fn: number;
   at: number;
   name: string;
+  kind: Kind;
 }): boolean {
-  const { statements } = code;
+  const { statements, syntax } = code;
   const i = statementAt(code, at);
   if (at - statements[fn].at > MAX_SIZE) return true;
   const outer = [i, ...around(statements, i)];
   const isAbout = (text: string) =>
     [...text.matchAll(/(?<![\w.@])[\p{L}_]\w*/gu)].some((m) => m[0] === name);
-  const mayHold = (test: string) =>
-    split(test.replace(/&&|\|\||\bor\b/g, ',')).some(
-      (part) => isAbout(part) && HOLDS_FOR_BLANK.test(part)
-    );
+  // An empty text is true there.
+  const isTrue = /^(?:ruby|elixir)$/.test(syntax);
+  const words = syntax === 'csharp' ? /&&|\|\|/g : /&&|\|\||\b(?:and|or)\b/g;
+  /** Whether a test may say `wanted` for the empty value. */
+  const maySay = (test: string, wanted: boolean) => {
+    const own = test.trim();
+    const isWhole = own.startsWith('(') && closing(own, 0) === own.length - 1;
+    const parts = (isWhole ? own.slice(1, -1) : own).replace(words, ',');
+    return split(parts)
+      .filter(isAbout)
+      .some((part) => holdsFor(part, kind, isTrue) !== !wanted);
+  };
   for (let n = fn + 1; n < i; n++) {
     const { text, at: from, end, parent } = statements[n];
     if (!outer.includes(parent) || outer.includes(n) || !isAbout(text))
@@ -70,7 +132,7 @@ function mayEnd({
     const c = conditionOf(code, n);
     const own = [code.text.slice(from, end), ...(c?.branch ?? [])];
     const leaves = own.some((x) => LEAVES.test(x) || THROWS.test(x));
-    if (c?.isIf && leaves && mayHold(c.test)) return true;
+    if (c && leaves && maySay(c.test, c.isIf)) return true;
   }
   return false;
 }
@@ -105,6 +167,11 @@ function argumentsAt({ code, at, name }: Omit<Asked, 'stops'>): string[] {
   return out;
 }
 const LABEL = /^(\w+)\s*(?::(?!:)|=(?!=))\s*/;
+/** What kind of nothing a written value is; null for all else. */
+function kindOf(value: string): Kind | null {
+  if (NONE.test(value)) return 'none';
+  return BLANK.test(value) ? 'blank' : null;
+}
 
 /** The argument for a parameter, by its name or its place; '' without one. */
 function valueOf(
@@ -120,9 +187,9 @@ function valueOf(
 /** Whether what is asked gets only empty values with which it may end. */
 export function getsNothing({ stops, code, ...at }: Open<Asked>): boolean {
   const all = code && stops.length > 0 ? argumentsAt({ code, ...at }) : [];
-  return stops.some(({ index, name, names }) => {
+  return stops.some(({ index, name, names, kind }) => {
     const value = valueOf(all, { index, name, names });
-    return BLANK.test(value);
+    return kindOf(value) === kind;
   });
 }
 
@@ -139,7 +206,9 @@ export function stopsOf({
   const head = fn === undefined ? undefined : heads.get(fn);
   if (fn === undefined || !head) return [];
   const names = head.params.map((p) => p.name);
-  return names
-    .map((name, index) => ({ index, name, names }))
-    .filter(({ name }) => mayEnd({ code, fn, at, name }));
+  return names.flatMap((name, index) =>
+    (['none', 'blank'] as const)
+      .filter((kind) => mayEnd({ code, fn, at, name, kind }))
+      .map((kind) => ({ index, name, names, kind }))
+  );
 }
