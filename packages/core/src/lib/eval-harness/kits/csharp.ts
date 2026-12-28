@@ -4,6 +4,7 @@ import {
   type Kit,
   type KitPlace,
   NOT_WRITTEN,
+  ownerOf,
   packageOf,
   pascal,
   runWith,
@@ -154,7 +155,7 @@ public class ${name}
     {
         // Call the method to test with a model that always gives the same answer
         // (to await it, write "async Task" in place of "void"):
-        // var text = await ${place.name}.AskAsync("a question");
+        // var text = await ${ownerOf(place)}.AskAsync("a question");
         // Check the result here, in place of this line:
         throw new NotImplementedException("${NOT_WRITTEN}");
     }
@@ -191,7 +192,7 @@ public class ${name}
     static Task<string> Answer(string question)
     {
         // Call the method that makes the model call here, in place of the line that stops:
-        // return ${place.name}.AskAsync(question);
+        // return ${ownerOf(place)}.AskAsync(question);
         throw new NotImplementedException("${NOT_WRITTEN}");
     }
 

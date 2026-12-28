@@ -160,9 +160,23 @@ public static class Ask
       holds: [
         '// Needs xunit (tried with 2.9).\n',
         '\n// using Shop.Orders;\n',
+        '// var text = await OrderAsk.AskAsync(',
+        '// return OrderAsk.AskAsync(',
         'public class SrcShopOrderAskE97fd33bTests\n',
         '- run: dotnet test\n        working-directory: "api"',
         '// Run it in api with: dotnet test test/Shop.UnitTests -e RUN_EVALS=1 --filter SrcShopOrderAskE97fd33bEval\n',
+      ],
+    },
+    {
+      // Its class has another name than its file, and is not the first type.
+      file: 'src/Shop/chat.service.cs',
+      code: 'namespace Shop;\n\npublic record Answer(string Text);\npublic interface IBot { }\npublic class Assistant : IBot { }\n',
+      project: { 'Shop.sln': '', 'src/Shop/Shop.csproj': '' },
+      test: 'tests/Shop.Tests/SrcShopChatService62300177Tests.cs',
+      eval: 'tests/Shop.Tests/SrcShopChatService62300177Eval.cs',
+      holds: [
+        '// var text = await Assistant.AskAsync(',
+        '// return Assistant.AskAsync(',
       ],
     },
     {

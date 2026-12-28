@@ -575,6 +575,8 @@ describe('the names a language can use', () => {
     ['order--service', 'OrderService'],
     ['ask_', 'Ask'],
     ['2fa', '_2fa'],
+    // A scope of npm, or a space.
+    ['@acme my+ask', 'AcmeMyAsk'],
   ])('turns %s into the class name %s', (name, expected) => {
     expect(pascal(name)).toBe(expected);
   });

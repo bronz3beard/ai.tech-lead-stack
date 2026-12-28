@@ -157,10 +157,35 @@ export const packageOf = ({ unit }: KitPlace) =>
  * `2fa` → `_2fa`. */
 export const pascal = (name: string) =>
   name
-    .split(/[-_.]+/)
+    .split(/[^\p{L}\p{M}\p{N}]+/u)
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join('')
     .replace(/^(?=\d)/, '_');
+
+const TYPE = /^(.*)\b(class|object)[ \t]+([\p{L}\p{N}_]+)/gmu;
+const PLAIN_DATA = /\b(?:data|record|enum|annotation)[ \t]*$/;
+
+/** The class or object that has the methods of a file: the one with its name,
+ * or else the first one that is not plain data. Undefined when there is none. */
+export function classOf({ name, unit }: KitPlace) {
+  const names = new Set(unit?.names);
+  const types = [...(unit?.lexed.code.matchAll(TYPE) ?? [])]
+    .map(([, before, kind, type]) => ({
+      kind,
+      name: type,
+      isPlainData: PLAIN_DATA.test(before),
+      hasFileName: type.toLowerCase() === pascal(name).toLowerCase(),
+    }))
+    .filter((type) => names.has(type.name));
+  return (
+    types.find((type) => type.hasFileName) ??
+    types.find((type) => !type.isPlainData)
+  );
+}
+
+/** What stands before `.ask(` in Java and C#. */
+export const ownerOf = (place: KitPlace) =>
+  classOf(place)?.name ?? place.unit?.names[0] ?? pascal(place.name);
 
 /** `my-ask` → `my_ask`, for a language whose names have no `-`. */
 export const snake = (name: string) => name.replace(/\W+/g, '_');

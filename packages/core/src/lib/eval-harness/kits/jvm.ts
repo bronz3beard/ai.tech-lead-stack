@@ -2,10 +2,12 @@ import path from 'node:path';
 
 import { kotlinClassOf } from '../language-links';
 import {
+  classOf,
   type Kit,
   type KitPlace,
   nameInPackage,
   NOT_WRITTEN,
+  ownerOf,
   packageOf,
   runWith,
   TOO_FEW,
@@ -86,14 +88,15 @@ function moduleOf(place: KitPlace) {
   };
 }
 
-/** What Java puts before `.ask(`. */
-function ownerOf({ file, name, unit }: KitPlace) {
-  if (!file.endsWith('.kt')) return name;
-  const types = unit?.lexed.code.matchAll(/\b(class|object)[ \t]+(\w+)/g) ?? [];
-  const kind = [...types].find(([, , own]) => own === name)?.[1];
-  if (kind === 'class') return `new ${name}()`;
-  if (kind === 'object') return `${name}.INSTANCE`;
-  return kotlinClassOf(file);
+/** What Java puts before `.ask(`. A Kotlin function in no class is in one that
+ * has the name of its file. */
+function callerOf(place: KitPlace) {
+  const { file, unit } = place;
+  if (!file.endsWith('.kt')) return ownerOf(place);
+  const inFile = kotlinClassOf(file);
+  const own = classOf(place);
+  if (!own || (!own.hasFileName && unit?.names.includes(inFile))) return inFile;
+  return own.kind === 'class' ? `new ${own.name}()` : `${own.name}.INSTANCE`;
 }
 
 const plainCall = ({ unit }: KitPlace) =>
@@ -117,7 +120,7 @@ class ${name} {
     @Test
     void answersWithAFakeModel() {
         // 1. Call the method to test with a model that always gives the same answer:
-        // String text = ${ownerOf(place)}.ask("a question");
+        // String text = ${callerOf(place)}.ask("a question");
         // 2. Check the result here, in place of this line:
         fail("${NOT_WRITTEN}");
     }
@@ -187,7 +190,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 class ${name} {
     static String answer(String question) throws Exception {
         // 1. Call the method that makes the model call, in place of the line that stops:
-        // return ${ownerOf(place)}.ask(question);
+        // return ${callerOf(place)}.ask(question);
         throw new UnsupportedOperationException("${NOT_WRITTEN}");
     }
 

@@ -184,6 +184,13 @@ public class Ask {
       ],
     },
     {
+      file: 'src/main/java/shop/order-ask.java',
+      code: 'package shop;\n\nrecord Answer(String text) {}\n\nclass OrderAsk {}\n',
+      test: 'src/test/java/shop/OrderAsk59d0f5f3Test.java',
+      eval: 'src/test/java/shop/OrderAsk59d0f5f3Eval.java',
+      holds: ['// String text = OrderAsk.ask(', '// return OrderAsk.ask('],
+    },
+    {
       // Only its build knows where the tests of such a project are.
       file: 'app/shop/Ask.java',
       code: 'package shop;\n\npublic class Ask {}\n',

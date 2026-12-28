@@ -41,6 +41,7 @@ export const kotlin: KitRows = {
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.fasterxml.jackson.core.JsonProcessingException
 import com.fasterxml.jackson.databind.DeserializationFeature
+import com.fasterxml.jackson.databind.JsonMappingException
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.cfg.CoercionAction
 import com.fasterxml.jackson.databind.cfg.CoercionInputShape
@@ -170,6 +171,27 @@ fun ask(prompt: String): String {
         '// String text = Ask.INSTANCE.ask(',
         '// return Ask.INSTANCE.ask(',
       ],
+    },
+    {
+      // Its class has another name than its file, and is not the first one.
+      file: 'src/main/kotlin/shop/chat-service.kt',
+      code: 'package shop\n\ndata class Answer(val text: String)\n\nclass Assistant { fun ask(prompt: String) = prompt }\n',
+      project: { 'build.gradle.kts': '' },
+      test: 'src/test/java/shop/ChatService034d0824Test.java',
+      eval: 'src/test/java/shop/ChatService034d0824Eval.java',
+      holds: [
+        '// String text = new Assistant().ask(',
+        '// return new Assistant().ask(',
+      ],
+    },
+    {
+      // A function in no class, beside a class of another name.
+      file: 'src/main/kotlin/shop/tools.kt',
+      code: 'package shop\n\nclass Client\n\nfun ask(prompt: String) = prompt\n',
+      project: { 'build.gradle.kts': '' },
+      test: 'src/test/java/shop/ToolsEc2f87a9Test.java',
+      eval: 'src/test/java/shop/ToolsEc2f87a9Eval.java',
+      holds: ['// String text = ToolsKt.ask(', '// return ToolsKt.ask('],
     },
     {
       // A function with the name of its file is still in no class.
