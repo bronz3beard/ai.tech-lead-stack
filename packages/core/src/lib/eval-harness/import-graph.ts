@@ -26,7 +26,14 @@ const TS_FOR: Record<string, string[]> = {
   '.cjs': ['.cts'],
 };
 
-/** The scanned file a relative specifier points at, else null. */
+/** The files of the repository, and which of them the names of its own packages
+ * stand for: `@acme/ai`. */
+type Files = Pick<ReadonlySet<string>, 'has'> & {
+  named?: ReadonlyMap<string, string>;
+};
+
+/** The scanned file that a relative specifier or the name of an own package
+ * points at, else null. */
 export function resolveImport({
   from,
   specifier,
@@ -34,9 +41,12 @@ export function resolveImport({
 }: {
   from: string;
   specifier: string;
-  files: Pick<ReadonlySet<string>, 'has'>;
+  files: Files;
 }): string | null {
-  if (!/^\.\.?(?:\/|$)/.test(specifier)) return null;
+  if (!/^\.\.?(?:\/|$)/.test(specifier)) {
+    const own = files.named?.get(specifier);
+    return own !== undefined && files.has(own) ? own : null;
+  }
   const base = path.posix.join(path.posix.dirname(from), specifier);
   if (base.startsWith('../')) return null;
   const ext = path.posix.extname(base);
@@ -56,16 +66,39 @@ export function resolveImport({
   return candidates.find((c) => files.has(c)) ?? null;
 }
 
+/** Tells `files` what the names of the packages in the repository stand for. A
+ * name that two of them have stands for nothing. */
+export function withPackages<F extends Files>(
+  files: F,
+  manifests: readonly Manifest[]
+): F {
+  const all = manifests.flatMap(({ dir, entries = {} }) =>
+    Object.entries(entries).map(([name, to]) => {
+      const from = path.posix.join(dir, 'package.json');
+      const specifier = `./${path.posix.normalize(to)}`;
+      return [name, resolveImport({ from, specifier, files })] as const;
+    })
+  );
+  const named = new Map<string, string>();
+  const known = new Set<string>();
+  for (const [name, file] of all) {
+    if (file && !known.has(name)) named.set(name, file);
+    else named.delete(name);
+    known.add(name);
+  }
+  return Object.assign(files, { named });
+}
+
 /** What a file imports or requires to run: a type is gone before the program
  * starts. */
 export const codeImportsOf = (sf: ts.SourceFile): string[] =>
   importsOf(sf).flatMap((i) => (i.typeOnly ? [] : [i.specifier]));
 
-/** Each parsed file → the parsed files it imports relatively, sorted. */
+/** Each parsed file → the parsed files that it surely imports, sorted. */
 export function importGraph(
-  sources: readonly ts.SourceFile[]
+  sources: readonly ts.SourceFile[],
+  files: Files = new Set(sources.map((sf) => sf.fileName))
 ): Map<string, string[]> {
-  const files = new Set(sources.map((sf) => sf.fileName));
   return new Map(
     sources.map((sf) => {
       const to = codeImportsOf(sf).flatMap((specifier) => {

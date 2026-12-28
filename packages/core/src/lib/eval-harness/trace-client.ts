@@ -250,7 +250,6 @@ export function originOf({
   const from = importOf(sf, x.text);
   if (!from) return null;
   const { specifier } = from.ref;
-  if (isPackage(specifier)) return { specifier, name: from.name };
   const find = isWide ? (i: Imported) => valueIn(importedAs(i)) : importedValue;
   const value = hops > 0 ? find({ id: x, sources }) : undefined;
   return value
@@ -262,7 +261,9 @@ export function originOf({
         steps: steps - 1,
         isWide,
       })
-    : null;
+    : isPackage(specifier)
+      ? { specifier, name: from.name }
+      : null;
 }
 
 /** The imported name an expression starts from: `o` of `o.chat`, also when `o`

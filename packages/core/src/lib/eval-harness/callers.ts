@@ -49,7 +49,7 @@ export const placesIn = oncePer((sf: ts.SourceFile) => {
 });
 
 const importers = oncePer((sources: Sources) =>
-  importersOf(importGraph([...sources.values()]))
+  importersOf(importGraph([...sources.values()], sources))
 );
 
 /** Where the code names a function, here and in the files that import it. */

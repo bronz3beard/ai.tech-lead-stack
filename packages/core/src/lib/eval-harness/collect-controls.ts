@@ -42,6 +42,7 @@ import {
   mayImport,
   reaches,
   usersOf,
+  withPackages,
 } from './import-graph';
 import { limitsInput } from './input-limits';
 import type { Touchpoint } from './inventory-schema';
@@ -357,7 +358,7 @@ export function collectControls({
 } {
   const { manifests, hooks, workflows, shellTexts } = meta;
   const graph = new Map([
-    ...importGraph([...sources.values()]),
+    ...importGraph([...sources.values()], sources),
     ...(python?.graph ?? []),
   ]);
   const settings = settingsOf({ sources, manifests, texts: testSettings });
@@ -399,9 +400,9 @@ export function collectControls({
   ) => new Map([...byFile].filter(([file]) => !files.has(file)));
   const proof = {
     graph: without(unproven, graph),
-    sources: without(unproven, sources),
+    sources: withPackages(without(unproven, sources), manifests),
   };
-  const written = without(unwritten, sources);
+  const written = withPackages(without(unwritten, sources), manifests);
   const idle = overNothing({ sources, dataFiles });
   const testsFound = testControls({
     touchpoints,
