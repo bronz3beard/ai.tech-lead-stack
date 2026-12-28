@@ -1,0 +1,63 @@
+import type { KitRows } from './rows';
+
+export const python: KitRows = {
+  language: 'python',
+  file: 'app/ask.py',
+  code: `import json
+from openai import OpenAI
+
+client = OpenAI(base_url="http://localhost:11434/v1", api_key="ollama")
+
+
+def ask(prompt):
+    response = client.responses.create(model="qwen3:8b", input=prompt)
+    text = response.output_text
+    with open("answer.txt", "w") as file:
+        file.write(text)
+    return text
+`,
+  written: {
+    'CL-GATE': [
+      ['tests/test_ask.py', '# from app.ask import', 'from app.ask import'],
+    ],
+  },
+  names: [
+    {
+      file: 'app/ask.py',
+      test: 'tests/test_ask.py',
+      holds: ['# from app.ask import ask', '- run: python -m pytest'],
+    },
+    {
+      file: 'src/app/ask.py',
+      test: 'tests/test_ask.py',
+      holds: [
+        '# from app.ask import ask',
+        '- run: PYTHONPATH=src python -m pytest',
+      ],
+    },
+    {
+      file: 'app/__init__.py',
+      test: 'tests/test_app.py',
+      holds: ['# from app import ask', 'def test_app():'],
+    },
+    {
+      file: 'app/my-ask.py',
+      test: 'tests/test_my_ask.py',
+      holds: ['import_module("app.my-ask").ask', 'def test_my_ask():'],
+    },
+    {
+      file: 'lambda/ask.py',
+      test: 'tests/test_ask.py',
+      holds: ['import_module("lambda.ask").ask'],
+    },
+    {
+      file: 'services/api/app/ask.py',
+      project: { 'services/api/pyproject.toml': '[project]\nname = "api"\n' },
+      test: 'services/api/tests/test_ask.py',
+      holds: [
+        '# from app.ask import ask',
+        'pytest\n        working-directory: services/api',
+      ],
+    },
+  ],
+};

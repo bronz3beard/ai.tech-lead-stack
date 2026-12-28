@@ -1,12 +1,26 @@
 /**
- * The files of a recipe for code that is not TypeScript or JavaScript: the
- * steps in words, as a comment in the language of the file. A comment changes
- * nothing, so an untouched paste closes no gap.
+ * The files of a recipe for code that is not TypeScript or JavaScript: the code
+ * of its language (`kits/`), or the steps in words, as a comment in that
+ * language. A comment changes nothing, so an untouched paste closes no gap.
  */
+import path from 'node:path';
+
 import type { Touchpoint } from './inventory-schema';
-import { evalName } from './kits/kit';
+import {
+  evalName,
+  type Files,
+  type Kit,
+  kitPlace,
+  projectFolder,
+  workflow,
+} from './kits/kit';
+import { python } from './kits/python';
+import { languageOf } from './language-links';
 import { commentMark } from './lex';
 import type { Solution } from './solutions';
+
+/** By the id in `stack.ts`. */
+const KITS: Readonly<Record<string, Kit>> = { python };
 
 /** By `<class> <requirement>`, or by `<requirement>` for any call. */
 const STEPS: Readonly<Record<string, string>> = {
@@ -66,18 +80,36 @@ const CASES = `[
 export function languageFiles({
   place: { class: cls, file, line },
   requirement,
+  sources,
 }: {
   place: Pick<Touchpoint, 'class' | 'file' | 'line'>;
   requirement: string;
+  sources: Parameters<typeof kitPlace>[0]['sources'];
 }): Solution['files'] {
-  const cases = `evals/${evalName(file)}.json`;
-  const isEval = requirement === 'CL-EVAL';
-  const steps = isEval
-    ? evalSteps(cases)
-    : (STEPS[`${cls} ${requirement}`] ?? STEPS[requirement]);
-  const code = steps.replace(/^/gm, `${commentMark(file)} `);
-  return [
-    ...(isEval ? [{ path: cases, code: CASES }] : []),
-    { path: `${file}:${line}`, code },
-  ];
+  const kit = KITS[languageOf(file) ?? ''];
+  const folder = kit
+    ? projectFolder({ file, sources, project: kit.project })
+    : '';
+  /** A sentence is for the place itself. */
+  const filesOf = (part: Files | string) =>
+    typeof part === 'string'
+      ? [
+          {
+            path: `${file}:${line}`,
+            code: part.replace(/^/gm, `${commentMark(file)} `),
+          },
+        ]
+      : part.map((f) => ({ ...f, path: path.posix.join(folder, f.path) }));
+  if (kit && requirement === 'CL-GATE') {
+    const place = kitPlace({ file, folder, sources });
+    return [
+      ...filesOf(kit.test(place)),
+      workflow({ steps: kit.ci(place), folder }),
+    ];
+  }
+  if (requirement === 'CL-EVAL') {
+    const cases = `evals/${evalName(file)}.json`;
+    return [{ path: cases, code: CASES }, ...filesOf(evalSteps(cases))];
+  }
+  return filesOf(STEPS[`${cls} ${requirement}`] ?? STEPS[requirement]);
 }

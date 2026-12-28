@@ -1008,11 +1008,16 @@ export function solutionFor({
   place,
   requirement,
   manifests,
+  sources = [],
 }: {
   place: Place;
   requirement: string;
   /** Every `package.json` of the project, when the caller has them. */
   manifests?: readonly Manifest[];
+  /** For another language than TypeScript: the file of the place and the project
+   * files above it (`go.mod`, `pyproject.toml`), for the names in the code and
+   * the folder it goes to. */
+  sources?: Parameters<typeof languageFiles>[0]['sources'];
 }): Solution {
   const recipe = recipeFor({ cls: place.class, requirement });
   const isOurs = place.class === 'prompt' || isParsed(place.file);
@@ -1043,6 +1048,6 @@ export function solutionFor({
         )
     : requirement === 'CL-JUDGE'
       ? [{ path: at, code: JUDGE_IN_WORDS }]
-      : languageFiles({ place, requirement });
+      : languageFiles({ place, requirement, sources });
   return { ...recipe, files };
 }
