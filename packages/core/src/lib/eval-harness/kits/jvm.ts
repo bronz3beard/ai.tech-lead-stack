@@ -24,7 +24,8 @@ function testFolder({ marker, sources }: KitPlace, module: string) {
     )
     .sort((a, b) => b.dir.length - a.dir.length)
     .flatMap(({ text }) => {
-      const pom = text.replace(/<!--[\s\S]*?-->/g, '');
+      // A comment that never ends goes on to the end of the file.
+      const pom = text.replace(/<!--[\s\S]*?(?:-->|$)/g, '');
       return /<testSourceDirectory>([^<]*)</.exec(pom)?.[1] ?? [];
     })
     .map((name) => name.trim().replace(/^\$\{(?:project\.)?basedir\}\//, ''));

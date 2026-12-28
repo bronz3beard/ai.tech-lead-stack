@@ -350,3 +350,31 @@ describe('the names a language can use', () => {
     expect(pascal(name)).toBe(expected);
   });
 });
+
+it.each([
+  ['src/main/java/Ask.java', 'class Ask {}\n', 'pom.xml', '<!--'],
+  [
+    'src/main/kotlin/Ask.kt',
+    'fun ask() = 1\n',
+    'pom.xml',
+    '<testSourceDirectory>',
+  ],
+  ['Ask.cs', 'class Ask {}\n', 'All.Tests.csproj', '<ProjectReference '],
+])(
+  'ends within 2 seconds for %s with a hostile 1 MB project file',
+  (file, code, project, part) => {
+    const text = part.repeat(1_000_000 / part.length);
+    const sources = sourcesIn({
+      [file]: code,
+      'App.csproj': '',
+      [project]: text,
+    });
+    const started = Date.now();
+    solutionFor({
+      place: { class: 'text-generation', file, line: 1 },
+      requirement: 'CL-GATE',
+      sources,
+    });
+    expect(Date.now() - started).toBeLessThan(2_000);
+  }
+);

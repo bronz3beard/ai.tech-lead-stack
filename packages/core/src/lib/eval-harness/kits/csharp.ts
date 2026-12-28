@@ -24,8 +24,8 @@ const solutionOf = ({ marker, sources }: KitPlace) =>
 
 /** The project files that a project file refers to. */
 const referencesOf = ({ file, text }: { file: string; text: string }) =>
-  [...text.matchAll(/<ProjectReference\s[^>]*?\bInclude="([^"]+)"/g)].map((m) =>
-    path.posix.join(path.posix.dirname(file), m[1].replaceAll('\\', '/'))
+  [...text.matchAll(/<ProjectReference\s[^<>]*?\bInclude="([^"]+)"/g)].map(
+    (m) => path.posix.join(path.posix.dirname(file), m[1].replaceAll('\\', '/'))
   );
 
 /** The project that holds the tests of a file, and the commands that make it
