@@ -414,6 +414,63 @@ for i, answer in enumerate(answers):
     if i > 0:
         print("---")
     print(answer)
+>>> eval tick: Python, the words that an answer shares with the right one
+--- evals/run.py
+from app.core import summarize
+
+CASES = [("The invoice is due Monday.", "due Monday"), ("We shipped it today.", "shipped")]
+
+def overlap(got, want):
+    a, b = set(got.lower().split()), set(want.lower().split())
+    return len(a & b) / len(a | b)
+
+scores = [overlap(summarize(text), want) for text, want in CASES]
+print("overlap", sum(scores) / len(scores))
+>>> eval tick: Python, a count of each answer with the right one
+--- evals/run.py
+from collections import defaultdict
+
+from app.core import summarize
+
+LABELS = ["positive", "negative"]
+CASES = [("Great!", "positive"), ("Never again.", "negative")]
+confusion = defaultdict(int)
+for text, want in CASES:
+    got = summarize(text).strip()
+    confusion[(want, got)] += 1
+print(sum(confusion[(label, label)] for label in LABELS), "of", len(CASES))
+>>> eval tick: Python, such a count in a table
+--- evals/run.py
+from app.core import summarize
+
+LABELS = ["positive", "negative"]
+CASES = [("Great!", "positive"), ("Never again.", "negative")]
+table = [[0, 0], [0, 0]]
+for text, want in CASES:
+    got = summarize(text).strip()
+    table[LABELS.index(want)][LABELS.index(got)] += 1
+print(table)
+>>> no eval tick: Python, a count of each answer alone
+--- evals/run.py
+from collections import defaultdict
+
+from app.core import summarize
+
+counts = defaultdict(int)
+for text in ["Great!", "Never again."]:
+    got = summarize(text).strip()
+    counts[got] += 1
+print(dict(counts))
+>>> no eval tick: Python, the number of answers so far
+--- evals/run.py
+from app.core import summarize
+
+rows = []
+for text in ["Great!", "Never again."]:
+    rows.append(summarize(text))
+    if len(rows) % 10 == 0:
+        print(len(rows), "done")
+print(rows)
 === app/api.py
 --- app/__init__.py
 --- app/api.py

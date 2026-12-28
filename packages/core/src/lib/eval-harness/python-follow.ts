@@ -282,9 +282,10 @@ export function pythonFollow(names: ReturnType<typeof pythonParts>) {
           isSeen = true;
           if (own.use.isCalled) callBack(part, found, own);
           const its = around(line.text, own);
-          if (own.use.at < target.length || !its) continue;
+          if (!its) continue;
           const place = { ...statement, part, own, ...its, target };
           if (endsAt(place)) return true;
+          if (own.use.at < target.length) continue;
           for (const call of its.calls) {
             const called = calledBy(part, own, call);
             const does = endsIn(place, call, called);

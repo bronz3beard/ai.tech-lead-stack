@@ -31,6 +31,7 @@ it.each([
   'if len(a) > 80:',
   'if not a: raise SystemExit("  ")',
   'ok = not a',
+  'score = len(a & b) / len(a | b)',
 ])('takes %j for a check of the answer', (text) => {
   expect(says(text, '')).toBe(true);
 });
@@ -43,6 +44,7 @@ it.each<[string, string]>([
   ['print(a[:77] + "   " if len(a) > 80 else a)', ''],
   ['if len(a) > 80:', '    a = a[:77]'],
   ['if not a: continue', ''],
+  ['if len(a) % 10 == 0:', ''],
   ['if a is None:', '    print("  ")'],
   ['print(a if a is not None else "  ")', ''],
 ])('takes %j for none', (text, next) => {

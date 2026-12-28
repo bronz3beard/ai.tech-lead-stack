@@ -20,6 +20,9 @@ import { namesIn } from './python-uses';
 const FILE_NAME = /[\w-]\.[a-z]\w{1,7}$/;
 const SETS = /^\s*(\w+)\b[^=(]*=(?!=)|\bas\s+(\w+)/g;
 
+/** `confusion[(want, got)] += 1` */
+const COUNTS = /^\s*[\w.]+\s*\[[\s\S]*\]\s*\+=/;
+
 /** More names in one line, or more values for one name, no person wrote. */
 const MAX_NAMES = 50;
 const MAX_DEPTH = 5;
@@ -46,6 +49,17 @@ export function pythonAnswers({
         addTo(by, name ?? file, line);
     return by;
   });
+  /** Whether a line counts how often the answer comes with something else. */
+  const isCounted = ({ line, found, own }: Place) => {
+    const end = COUNTS.exec(line.text)?.[0].length ?? 0;
+    return (
+      own.use.at < end &&
+      found.some(
+        ({ use, piece }) =>
+          use.at < end && piece.depth > 0 && use.root !== own.use.root
+      )
+    );
+  };
   /** The files that name a file, by its last name. */
   const namedIn = oncePer((_: null) => {
     const by = new Map<string, Set<string>>();
@@ -100,6 +114,8 @@ export function pythonAnswers({
       own,
       endsAt: (place) => {
         const { use, end } = place.own;
+        if (isCounted(place)) return true;
+        if (use.at < place.target.length) return false;
         const how = use.isCalled ? `.${use.chain.at(-1)}(` : '';
         return saysSomething({
           ...place,

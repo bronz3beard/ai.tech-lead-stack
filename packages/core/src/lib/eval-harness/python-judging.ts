@@ -4,7 +4,7 @@
  * shows it. Pure.
  */
 const COMPARES =
-  /(?<![.\w])(?:assert|raise|not|is)\b|[=!<>]=|(?<![-=<])[<>](?![<>])/;
+  /(?<![.\w])(?:assert|raise|not|is)\b|[=!<>]=|(?<![-=<])[<>](?![<>])|(?<!&)&(?!&)/;
 /** `for a in b` compares nothing. */
 const FOR_OR_IN = /(?<![.\w])(?:for|in)\b/g;
 /** `answer.startswith("Paris")` */
@@ -13,6 +13,8 @@ const ASKS_IT =
 /** `answer[:80] + "…" if len(answer) > 80 else answer` */
 const CUTS = /\[\s{0,9}0?\s{0,9}:\s{0,9}[\w-]/;
 const LENGTH = /\blen\(\s{0,9}[\w.]{0,200}\s{0,9}\)\s{0,9}[<>]=?\s{0,9}\w+/g;
+/** `if len(answers) % 10 == 0:` */
+const EACH = /^[\s)]*%/;
 /** Whether there is an answer at all. */
 const IS_THERE =
   /(?<![.\w])not\b(?=\s{1,9}[\w.]{0,200}\s{0,9}(?::|$|and\b|or\b|else\b))|\bis\s{1,9}(?:not\s{1,9})?None\b|[!=]=\s{0,9}(?:""|'')/g;
@@ -48,6 +50,7 @@ export function saysSomething({
   next: string;
 }): boolean {
   if (ASKS_IT.test(after) || word === 'match') return true;
+  if (isLength && EACH.test(after)) return false;
   let said = `${before}${after}`;
   const isAsked = /^(?:if|elif|while)$/.test(word);
   if (CUTS.test(`${before}${own}${after}`) || (isAsked && CUTS.test(next))) {
