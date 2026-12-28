@@ -13,7 +13,7 @@
  * full mode only: `pass-prompt <touchpointId>` writes one model-pass prompt,
  * `pass-wrap <touchpointId>` wraps the model's raw answer, and `merge` validates the answers and rewrites `report.md` (LR5). No model,
  * network or child process (LR2). */
-import { readdir, readFile } from 'node:fs/promises';
+import { access, readdir, readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -52,7 +52,12 @@ import {
   touchpointView,
 } from '../src/lib/eval-harness/views';
 
-const stackRoot = fileURLToPath(new URL('../../..', import.meta.url));
+const here = path.dirname(fileURLToPath(import.meta.url));
+/** The npm package (this file is in its `dist`), or the clone. */
+const stackRoot = await access(path.resolve(here, '..', LADDER_REPO_PATH)).then(
+  () => path.resolve(here, '..'),
+  () => path.resolve(here, '../../..')
+);
 const USAGE =
   'usage: eval-harness inventory|run|summary|show <touchpointId>|pass-prompt <touchpointId>|pass-wrap <touchpointId>|merge [--root <dir>] [--model-class small|mid|large] [--ladder <path>] [--now <iso datetime>] [--max-bytes <n>]';
 const COMMANDS = [

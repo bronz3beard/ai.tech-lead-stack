@@ -29,6 +29,7 @@ export const PUBLISHED_NAME = 'tech-lead-stack';
 const BUNDLED_PATHS = [
   '.ai/policies',
   '.ai/hooks',
+  '.ai/control-ladder.json',
   '.ai/skills.graph.json',
   '.ai/agent-surfaces.json',
   '.agents/workflows',
@@ -130,6 +131,10 @@ function stage(outDir) {
   fs.rmSync(outDir, { recursive: true, force: true });
   fs.mkdirSync(path.join(outDir, 'dist'), { recursive: true });
   fs.copyFileSync(BUNDLE, path.join(outDir, 'dist/mcp-server.mjs'));
+  fs.copyFileSync(
+    path.join(CORE, 'dist/eval-harness.mjs'),
+    path.join(outDir, 'dist/eval-harness.mjs')
+  );
   for (const entry of BUNDLED_PATHS) {
     fs.cpSync(path.join(ROOT, entry), path.join(outDir, entry), {
       recursive: true,
