@@ -38,7 +38,7 @@ import { isUnwritten } from './not-written';
 import type { Note } from './note';
 import type { PythonTests } from './python-tests';
 import { isParsed } from './required-controls';
-import { isTestPath } from './walk';
+import { isTestPath, STAND_IN_NAME } from './walk';
 
 interface Text {
   file: string;
@@ -473,7 +473,8 @@ function evalFile({
       !isSurelyNamedEval(file) ||
       SERVES.test(code) ||
       isOff ||
-      (isTest && /(?:\b|_)(?:fake|mock|stub)|Fake|Mock|Stub/.test(code)),
+      // In Python the lines that run are known: `python-proofs.ts` reads those.
+      ((isTest || language !== 'python') && STAND_IN_NAME.test(code)),
     top: program
       ? new Set()
       : calledAtTop(code, language === 'ruby' ? CALLED_IN_RUBY : CALLED),

@@ -371,12 +371,12 @@ tests and gates.
   these two words, together with the proof that it runs the call, give a ✓: a
   program or a test, or a script that calls the code when it starts. A list of
   routes, settings, a class or a job that only names the code gives `?`, and so
-  does a test with a fake, a mock or a stub. A path with `evaluation`,
-  `evaluate` or `evaluator` gives `?` at most, since products use these words
-  too, and so does a tool such as promptfoo, DeepEval or Ragas in code or
-  settings. A program that waits for requests, code that the product uses, and
-  the file of the call itself give no ✓ either. A tool in a comment is no
-  evidence.
+  does an eval whose code has `fake`, `mock` or `stub` in a name, as the model
+  may not be asked there. A path with `evaluation`, `evaluate` or `evaluator`
+  gives `?` at most, since products use these words too, and so does a tool such
+  as promptfoo, DeepEval or Ragas in code or settings. A program that waits for
+  requests, code that the product uses, and the file of the call itself give no
+  ✓ either. A tool in a comment is no evidence.
 - The blast radius stays `?`, unless the path gives level 3.
 
 ### The code around a call in other languages
@@ -828,6 +828,11 @@ An eval has to come to the call in the same way. It may stop with an error first
 (`sys.exit("no key")`, `raise`), as that is no silent pass, and it may have a
 skip mark with a condition, as a person starts it with a key. One that is always
 skipped, or calls `pytest.skip()` above the call, is no proof.
+
+In an eval the model itself must answer. A test may replace the client, but an
+eval that replaces what the code on its way to the call calls (the client, a
+method or the module of the SDK), or that has `fake`, `mock` or `stub` in a name
+there, is no proof. It may set another model, prompt or key.
 
 `raise NotImplementedError("Not written yet")` marks a part that a person still
 has to write (`python-open.ts`). A test or an eval that comes to such a line,
