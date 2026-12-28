@@ -26,7 +26,7 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Provider',
-    'factories created in another file and passed in (reported `dynamic`)',
+    'factories created in another file and passed in, or built in an `if` block or by a helper (reported `dynamic`)',
     'a `baseURL` env name outside the fixed list (reported `unknown`, never `local`)',
   ],
   [

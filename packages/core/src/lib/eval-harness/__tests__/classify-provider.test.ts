@@ -84,6 +84,33 @@ describe('classifyProvider', () => {
   });
 });
 
+describe('classifyProvider, a client behind a condition', () => {
+  const imports = [
+    "import { createAnthropic } from '@ai-sdk/anthropic';",
+    "import { createOpenAI } from '@ai-sdk/openai';",
+  ];
+  const cloud = ['anthropic', 'cloud', null];
+  const dynamic = ['unknown', 'dynamic', candidates];
+  it.each([
+    ['key ? createAnthropic({ apiKey: key }) : null', cloud],
+    ['key ? createAnthropic({ apiKey: key }) : undefined', cloud],
+    ['(!key ? null : (createAnthropic()))', cloud],
+    ['a ? createAnthropic() : b ? createAnthropic() : null', dynamic],
+    ['a ? null : b ? createAnthropic() : null', cloud],
+    ['big ? createAnthropic() : createOpenAI()', dynamic],
+    ['key ? createAnthropic() : made()', dynamic],
+    ['key ? null : null', dynamic],
+  ])('const c = %s', (client, expected) => {
+    expect(
+      classify(
+        ...imports,
+        `const c = ${client};`,
+        'generateText({ model: c(id) });'
+      )
+    ).toEqual(expected);
+  });
+});
+
 describe('factoriesIn', () => {
   it('lists every factory call in a file, sorted and unique', () => {
     const sf = parseSource({

@@ -4,7 +4,7 @@
  */
 import ts from 'typescript';
 
-import { callsOf, importsOf, oncePer } from './ast';
+import { callsOf, importsOf, oncePer, unwrap } from './ast';
 import type { Provider } from './inventory-schema';
 
 export type Candidate = NonNullable<Provider['candidates']>[number];
@@ -178,6 +178,20 @@ export function bindingOf(id: ts.Identifier): ts.Expression | null | undefined {
   return isConst && ts.isIdentifier(d.name) ? (d.initializer ?? null) : null;
 }
 
+const isNothing = (e: ts.Expression) =>
+  e.kind === ts.SyntaxKind.NullKeyword ||
+  (ts.isIdentifier(e) && e.text === 'undefined');
+
+/** The one call `e` gives, or nothing: `key ? createX() : null`. Null when it
+ * may give another value, which could be a local model. */
+function onlyCall(e: ts.Expression): ts.CallExpression | null {
+  const x = unwrap(e);
+  if (ts.isCallExpression(x)) return x;
+  if (!ts.isConditionalExpression(x)) return null;
+  const some = [x.whenTrue, x.whenFalse].filter((b) => !isNothing(unwrap(b)));
+  return some.length === 1 ? onlyCall(some[0]) : null;
+}
+
 /** The model factory an expression stands for, following one `const`. */
 function factoryOf(sf: ts.SourceFile, expr: ts.Expression): Candidate | null {
   const imports = factoryImports(sf);
@@ -197,7 +211,8 @@ function factoryOf(sf: ts.SourceFile, expr: ts.Expression): Candidate | null {
       ? { name: f.provider as Candidate['name'], locality: 'cloud' }
       : null;
   }
-  return init && ts.isCallExpression(init) ? createdBy(init) : null;
+  const made = init && onlyCall(init);
+  return made ? createdBy(made) : null;
 }
 
 export function classifyProvider({
