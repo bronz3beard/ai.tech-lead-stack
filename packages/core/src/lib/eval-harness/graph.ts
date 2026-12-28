@@ -95,6 +95,31 @@ export function scoreTouchpoints({
   });
 }
 
+/** The notes behind the unknown checks, sorted. A gap has the evidence of what
+ * is absent, and a note about a check that is present or not required says
+ * nothing. */
+function unknownNotes({
+  touchpoints,
+  notes,
+}: {
+  touchpoints: readonly Pick<
+    GraphFile['touchpoints'][number],
+    'id' | 'unknown'
+  >[];
+  notes: readonly Note[];
+}): Note[] {
+  const unknown = new Map(touchpoints.map((t) => [t.id, t.unknown]));
+  const key = (n: Note) => [n.touchpointId, n.rung, ...n.evidence].join('\n');
+  return notes
+    .filter((n) => {
+      const id = n.rung.startsWith('LR7-')
+        ? n.rung.replace('LR7-', 'lr7:')
+        : `control:${n.rung}`;
+      return n.state === 'unknown' && unknown.get(n.touchpointId)?.includes(id);
+    })
+    .sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+}
+
 export function buildGraph(input: {
   generatedAt: string;
   inventory: Pick<InventoryFile, 'mode' | 'stack' | 'filesRead'>;
@@ -154,6 +179,7 @@ export function buildGraph(input: {
     })),
     edges,
     gaps: sortGaps({ gaps, ladder }),
+    notes: unknownNotes({ touchpoints, notes: input.notes ?? [] }),
     checks: input.checks,
     couldNotSee: couldNotSee({
       ...input.inventory,

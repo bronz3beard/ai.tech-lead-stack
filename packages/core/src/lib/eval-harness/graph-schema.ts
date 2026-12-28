@@ -11,8 +11,8 @@ import { touchpointSchema } from './inventory-schema';
 import { gapSchema } from './scoring';
 
 /** 3: `stack` has `coverage`, a touchpoint its `unknown`, an LR7 check may be
- * unknown (`met: null`). 4: a gap has its `evidence`. */
-export const GRAPH_SCHEMA_VERSION = 4;
+ * unknown (`met: null`). 4: a gap has its `evidence`. 5: `notes`. */
+export const GRAPH_SCHEMA_VERSION = 5;
 
 const text = z.string().min(1);
 const ids = z.array(text);
@@ -93,6 +93,16 @@ export const graphFileSchema = z.strictObject({
     })
   ),
   gaps: z.array(gapSchema),
+  /** Why a check is unknown: the files that may hold it. */
+  notes: z.array(
+    z.strictObject({
+      touchpointId: text,
+      /** A rung id or an LR7 check id. */
+      rung: text,
+      state: z.literal('unknown'),
+      evidence: ids.min(1),
+    })
+  ),
   checks: z.array(
     z.strictObject({
       id: z.enum(['P15', 'P21']),

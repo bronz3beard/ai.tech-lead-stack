@@ -287,6 +287,37 @@ test('show prints one touchpoint subgraph from the latest graph', () => {
   assert.ok(out.gaps.length > 0);
 });
 
+test('show says why a check could not be told, inside the cap', () => {
+  const own = path.join(target, 'own');
+  fs.mkdirSync(own);
+  fs.writeFileSync(
+    path.join(own, 'chat.ts'),
+    "import { generateText } from 'ai';\nimport { writeFile } from 'node:fs/promises';\nexport const go = (model) => (writeFile('x', 'y'), generateText({ model }));\n"
+  );
+  assert.equal(run('run', '--root', own, '--now', NOW).status, 0);
+  const show = (bytes) => {
+    const r = run('show', ID, '--root', own, '--max-bytes', String(bytes));
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(Buffer.byteLength(r.stdout.trimEnd()) <= bytes, r.stdout);
+    return JSON.parse(r.stdout);
+  };
+  const out = show(9000);
+  assert.deepEqual(out.notes, [
+    {
+      touchpointId: ID,
+      rung: 'CL-TYPE',
+      state: 'unknown',
+      evidence: ['chat.ts:3'],
+    },
+  ]);
+  const { truncated } = show(Buffer.byteLength(JSON.stringify(out)) - 1);
+  assert.deepEqual(
+    truncated.find((t) => t.field === 'notes'),
+    { field: 'notes', kept: 0, dropped: 1 }
+  );
+  fs.rmSync(own, { recursive: true });
+});
+
 for (const [name, args, message] of [
   [
     'an unknown touchpoint',

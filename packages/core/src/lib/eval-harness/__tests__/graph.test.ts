@@ -1,6 +1,7 @@
 import type { AuditFinding } from '../../findings/audit-finding-schema';
 import { buildGraph, scoreTouchpoints } from '../graph';
 import { graphFileSchema } from '../graph-schema';
+import type { Note } from '../note';
 import type { SourceStatus } from '../sources';
 import { ladderV1 as ladder, touchpoint } from './fixtures/inputs';
 
@@ -126,6 +127,32 @@ describe('buildGraph', () => {
     expect(gaps.map((g) => [g.requirement, g.evidence])).toEqual([
       ['CL-TYPE', [place, 'save h.ts:4']],
       ['CL-JUDGE', [place]],
+    ]);
+  });
+
+  it('keeps the notes of what is unknown, sorted, and no others', () => {
+    const note = (rung: string, over: Partial<Note> = {}): Note => ({
+      touchpointId: chat.id,
+      rung,
+      state: 'unknown',
+      evidence: ['b.ts'],
+      ...over,
+    });
+    const { notes } = buildGraph({
+      ...input,
+      notes: [
+        note('CL-TYPE'),
+        note('CL-GATE'),
+        note('CL-GATE', { evidence: ['a.ts'] }),
+        note('CL-JUDGE', { state: 'absent' }),
+        note('CL-EVAL'), // a control is present
+        note('LR7-context-budget'), // not required for a cloud call
+      ],
+    });
+    expect(notes).toEqual([
+      note('CL-GATE', { evidence: ['a.ts'] }),
+      note('CL-GATE'),
+      note('CL-TYPE'),
     ]);
   });
 

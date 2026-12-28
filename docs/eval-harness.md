@@ -33,15 +33,15 @@ an older version, and `npx -y tech-lead-stack@latest init` updates it.
 
 `eval-harness <command> [--root <dir>] [--model-class small|mid|large] [--ladder <path>] [--now <iso datetime>] [--max-bytes <n>]`
 
-| Command                      | Does                                                                                                           |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `inventory`                  | Prints the inventory (stack, touchpoints, mode) as JSON.                                                       |
-| `run`                        | Inventory, controls, sources, graph and scores; writes `graph.json` and `report.md`.                           |
-| `summary`                    | Prints the ranked gaps of the latest `graph.json`, at most `--max-bytes` (default 8000).                       |
-| `show <touchpointId>`        | Prints one touchpoint with its gaps, controls, checks, linked findings and retro entries, capped the same way. |
-| `pass-prompt <touchpointId>` | Full mode: writes the exact model-pass prompt to `passes/<slug>.prompt.txt`.                                   |
-| `pass-wrap <touchpointId>`   | Full mode: wraps the model's raw `<slug>.answer.txt` into `<slug>.json`.                                       |
-| `merge`                      | Full mode: validates the pass files; when none fails, rewrites `report.md` with them.                          |
+| Command                      | Does                                                                                                                  |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `inventory`                  | Prints the inventory (stack, touchpoints, mode) as JSON.                                                              |
+| `run`                        | Inventory, controls, sources, graph and scores; writes `graph.json` and `report.md`.                                  |
+| `summary`                    | Prints the ranked gaps of the latest `graph.json`, at most `--max-bytes` (default 8000).                              |
+| `show <touchpointId>`        | Prints one touchpoint with its gaps, notes, controls, checks, linked findings and retro entries, capped the same way. |
+| `pass-prompt <touchpointId>` | Full mode: writes the exact model-pass prompt to `passes/<slug>.prompt.txt`.                                          |
+| `pass-wrap <touchpointId>`   | Full mode: wraps the model's raw `<slug>.answer.txt` into `<slug>.json`.                                              |
+| `merge`                      | Full mode: validates the pass files; when none fails, rewrites `report.md` with them.                                 |
 
 Every command prints `mode: script-only` or `mode: full` on stderr (the model
 class picks it, below), then checks the ladder before it runs the command.
@@ -89,7 +89,7 @@ The stack table and walk live in the shared
 [`packages/core/src/lib/stack/`](../packages/core/src/lib/stack), which the MCP
 `discover_stack` tool and `reflexion-loop` also use. The inventory and
 `graph.json` carry the stack and the number of code files read. The inventory is
-at schema version 3 and `graph.json` at 4. A `graph.json` of another version is
+at schema version 3 and `graph.json` at 5. A `graph.json` of another version is
 not converted: `summary`, `show` and the full-mode commands exit 2 and ask you
 to run `eval-harness run` again.
 
@@ -245,8 +245,9 @@ the text may never be used as data. A name in a comment is no evidence, and no
 evidence ever gives ✓. The matrix prints `?`, the score counts them as met, and
 the priority is a lower bound, so an unknown never raises a priority and never
 makes a ranked gap. Each touchpoint in `graph.json` lists them in `unknown`,
-also when its priority is exact. In another language the call facts
-(`usesTools`, `hasRetry`, …) are `false` because they were not read.
+also when its priority is exact, and `notes` there gives the files behind them,
+when a detector named any. In another language the call facts (`usesTools`,
+`hasRetry`, …) are `false` because they were not read.
 
 **Safeguards** (LR7), read from the call and its enclosing function: `hasRetry`
 is a `experimental_repairText`/`experimental_repairToolCall` key, a loop that
@@ -468,7 +469,7 @@ tokens on any tokenizer. When the JSON is too big, whole lists are cut from the
 end in a fixed order and each cut is recorded in `truncated`. `summary` cuts
 `couldNotSee`, then `checks`, then the lowest-priority gaps; `sources` and
 `gapCount` always stay. `show` cuts `retroEntries`, `findings`, `controls`,
-`checks`, then `gaps`.
+`checks`, `notes`, then `gaps`.
 
 ## Model passes (full mode)
 
