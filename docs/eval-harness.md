@@ -759,10 +759,12 @@ and tier ceilings are prose. The report lists it under "what I could not see".
 
 ### The judge rule
 
-A code touchpoint in a file that a script with the word `eval`, `evals` or
-`audit` in its key runs is a **judge**, and so is a model's address in a helper
-file that only those entry files import. A judge counts as `CL-JUDGE` for a
-touchpoint only when all of these hold:
+A code touchpoint in a file that a script with the word `eval` or `evals` in its
+key runs is a **judge**, and so is a model's address in a helper file that only
+those entry files import. An `audit` may be a part of the product, so a file
+that only such a script runs is a judge when a calibration record names it as
+its `judgeFile`; without one it may be a judge (see below). A judge counts as
+`CL-JUDGE` for a touchpoint only when all of these hold:
 
 1. `<root>/.ai/judge-calibration.json` parses and has a record whose `judgeFile`
    is the judge's file and whose `guards` list the touchpoint's file:
@@ -789,10 +791,11 @@ record's `guards` simply gets no control. P21 flags a judge that uses the same
 literal model id as a touchpoint it judges. A judge never counts as `CL-GATE`. A
 touchpoint in a file that looks like an eval (`evals/judge.ts`, a file that a
 script for evals only may run), or in a helper in the folder of one that only
-such files import, may be a judge as well, unless the app imports the file: its
-`CL-JUDGE` and `CL-GATE` are unknown. The `CL-JUDGE` of a touchpoint is also
-unknown when a record guards its file and the `judgeFile` is there, but no
-script surely runs it or no call to a model was found in it.
+such files import, or in a file that an `audit` script runs, may be a judge as
+well, unless the app imports the file: its `CL-EVAL`, `CL-JUDGE` and `CL-GATE`
+are unknown. The `CL-JUDGE` of a touchpoint is also unknown when a record guards
+its file and the `judgeFile` is there, but no script surely runs it or no call
+to a model was found in it.
 
 ### Sources
 
@@ -826,9 +829,9 @@ is listed next to the touchpoint as unvetted and never counts against it (so
 | any class with blast 1 or more              | adds `CL-TYPE`, `CL-GATE`, `CL-CAPABILITY` |
 | LR7 applies                                 | adds `CL-TYPE`                             |
 
-A [judge](#the-judge-rule) (a call inside an eval or audit script) is the check
-itself, so it needs no `CL-EVAL`, no `CL-JUDGE` and no `CL-GATE` of its own,
-also when it writes its labels to a file.
+A [judge](#the-judge-rule) (a call inside an eval script) is the check itself,
+so it needs no `CL-EVAL`, no `CL-JUDGE` and no `CL-GATE` of its own, also when
+it writes its labels to a file.
 
 **LR7** applies to a touchpoint on a `local` model, a `dynamic` one with a local
 candidate, or a literal `modelId` that looks small: it contains `haiku`, `nano`
