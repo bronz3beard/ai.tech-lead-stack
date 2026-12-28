@@ -104,7 +104,8 @@ export const agentCommandsOf = oncePer((sf: ts.SourceFile) => {
   return out;
 });
 
-/** A literal, or `process.env.X || '<literal>'`; an identifier follows its nearest `const`. */
+/** A literal, or what a setting falls back to (`process.env.X ?? '<literal>'`);
+ * an identifier follows its nearest `const`. */
 function urlText(e: ts.Expression | undefined): string | null {
   if (!e) return null;
   if (ts.isIdentifier(e)) {
@@ -113,9 +114,8 @@ function urlText(e: ts.Expression | undefined): string | null {
   }
   if (
     ts.isBinaryExpression(e) &&
-    e.operatorToken.kind === ts.SyntaxKind.BarBarToken &&
-    ts.isPropertyAccessExpression(e.left) &&
-    e.left.expression.getText() === 'process.env'
+    /^(?:\?\?|\|\|)$/.test(e.operatorToken.getText()) &&
+    /^process\.env\b/.test(e.left.getText())
   )
     return literal(e.right);
   return literal(e);
