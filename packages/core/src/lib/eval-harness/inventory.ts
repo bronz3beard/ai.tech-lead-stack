@@ -42,7 +42,7 @@ import { readSources } from './read-sources';
 import { readRepoMeta } from './repo-meta';
 import { smallModelIn } from './small-models';
 import { importedAs, sdkOf } from './trace-client';
-import { loadedBy, unreadPackages } from './unread-packages';
+import { loadedBy, unreadOfAi, unreadPackages } from './unread-packages';
 import { isTestPath, walk } from './walk';
 
 /** Fields only SDK calls can set; other touchpoints get these values. */
@@ -105,15 +105,27 @@ function unseenSdks({
           ? [`${file}: calls ${others.join(', ')}, which no rule reads`]
           : []),
       ];
+      const ofAi = unreadOfAi(sf);
+      if (ofAi.names.length)
+        lines.push(
+          `${file}: uses ${ofAi.names.join(', ')} of ai, which no rule reads`
+        );
       // The calls named above say more about a known SDK than its import does.
-      const missing = lines.length
-        ? []
-        : loadedBy(sf)
-            .flatMap((specifier) => sdkOf(specifier)?.package ?? [])
-            .filter((p) => !seen.has(`${file} ${p}`));
-      const imported = [...new Set([...missing, ...unreadPackages(sf)])].sort();
+      const missing =
+        untraced.length || others.length
+          ? []
+          : loadedBy(sf)
+              .flatMap((specifier) => sdkOf(specifier)?.package ?? [])
+              .filter((p) => !seen.has(`${file} ${p}`));
+      const imported = [
+        ...new Set([
+          ...missing,
+          ...(ofAi.hidden ? ['ai'] : []),
+          ...unreadPackages(sf),
+        ]),
+      ].sort();
       if (imported.length) lines.push(unmatchedLine(file, imported));
-      const names = [...imported, ...others, ...untraced];
+      const names = [...imported, ...ofAi.names, ...others, ...untraced];
       return names.length ? [{ file, names, lines }] : [];
     });
 }

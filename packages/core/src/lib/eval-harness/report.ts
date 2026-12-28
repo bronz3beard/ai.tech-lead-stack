@@ -38,7 +38,7 @@ type Kind = (typeof KINDS)[number];
 export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   [
     'SDK calls',
-    'a wrapper that re-exports `generateText` under another name, or a package with its own (`ai-sdk-ollama`); a direct SDK client that cannot be traced (the file is named above); a method taken off a client by destructuring; `require` and dynamic `import()` of those SDKs (named above); SDKs outside the fixed list; tools and an output cap in options the script cannot read',
+    'a wrapper that re-exports `generateText` under another name, or a package with its own (`ai-sdk-ollama`); a direct SDK client that cannot be traced (the file is named above); a method taken off a client by destructuring; `require` and dynamic `import()` of those SDKs (named above); calls of an AI package without rules, and agents, images and speech from `ai` (the file is named above); an AI package that is on no list; tools and an output cap in options the script cannot read',
     'a tool list passed in from elsewhere counts as given, even when it is empty at run time; an output written at the call counts, even when a spread after it replaces it',
   ],
   [
@@ -98,7 +98,7 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'SDK rules',
-    'SDKs outside the fixed rules; an SDK imported only in another file (a client passed in, a C# global `using`); a Ruby or Elixir call without parentheses',
+    'calls of an AI package without rules (the file is named above); an AI package that is on no list; an SDK imported only in another file (a client passed in, a C# global `using`); a Ruby or Elixir call without parentheses',
     'another object’s method with the same name in a file that imports the SDK; in Elixir, a module `OpenAI` of the project that is in another file',
   ],
   [

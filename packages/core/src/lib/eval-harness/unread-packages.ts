@@ -3,6 +3,7 @@ import ts from 'typescript';
 
 import { UNREAD_PACKAGES } from '../stack/ai-rules';
 import { type ImportRef, importsOf, oncePer, requiresOf } from './ast';
+import { detectSdkCalls, SDK_FUNCTIONS } from './detect-sdk-calls';
 import { packageNamed } from './package-scripts';
 
 /** A class loads what it extends; every other `extends` and `implements` is
@@ -61,3 +62,52 @@ const isUnread = (name: string) =>
 /** The packages of `UNREAD_PACKAGES` that a file loads. */
 export const unreadPackages = (sf: ts.SourceFile): string[] =>
   [...new Set(loadedBy(sf).map(packageNamed).filter(isUnread))].sort();
+
+/** What else of `ai` calls a model: the exports of its versions 4 to 7 on
+ * 2026-12-27. */
+const UNREAD_OF_AI = new Set([
+  'ToolLoopAgent',
+  'Experimental_Agent',
+  'generateImage',
+  'experimental_generateImage',
+  'generateSpeech',
+  'experimental_generateSpeech',
+  'experimental_streamSpeech',
+  'streamSpeechTranslation',
+  'transcribe',
+  'experimental_transcribe',
+  'streamTranscription',
+  'experimental_streamTranscribe',
+  'experimental_streamTranslate',
+  'experimental_generateVideo',
+  'experimental_startVideo',
+  'experimental_startBatch',
+  'experimental_streamTextLowMemory',
+  'experimental_streamLanguageModelCall',
+  'experimental_decide',
+  'experimental_evaluate',
+  'experimental_extract',
+  'extractSummary',
+  'rerank',
+]);
+
+/** The uses of `ai` that no rule reads: by name, and whether its calls may be
+ * hidden (`import('ai')`, `require`, a new export, a wrapper around them) in a
+ * file where none was found. */
+export function unreadOfAi(sf: ts.SourceFile) {
+  const refs = importsOf(sf).filter(
+    (ref) => ref.specifier === 'ai' && !isForTypes(sf, ref)
+  );
+  const named = refs
+    .flatMap((ref) => ref.named)
+    .filter((n) => !typeNames(sf).has(n.local))
+    .map((n) => n.imported);
+  const hidden =
+    requiresOf(sf).includes('ai') ||
+    refs.some((ref) => !ref.named.length) ||
+    named.some((name) => SDK_FUNCTIONS.has(name));
+  return {
+    names: [...new Set(named)].filter((n) => UNREAD_OF_AI.has(n)).sort(),
+    hidden: hidden && !detectSdkCalls(sf).length,
+  };
+}

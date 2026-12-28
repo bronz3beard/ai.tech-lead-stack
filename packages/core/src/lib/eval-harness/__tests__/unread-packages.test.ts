@@ -225,3 +225,77 @@ describe('an import that is used only as a type', () => {
     ]);
   });
 });
+
+describe('a use of `ai` that no rule reads', () => {
+  const linesOf = async (text: string) =>
+    (await graphOf({ 'a.ts': text })).couldNotSee.filter((l) =>
+      l.startsWith('a.ts: ')
+    );
+
+  it.each([
+    'ToolLoopAgent',
+    'Experimental_Agent',
+    'generateImage',
+    'experimental_generateImage',
+    'experimental_transcribe',
+    'rerank',
+  ])('names %s', async (name) => {
+    const text = `import { ${name} as x, tool } from 'ai';\n`;
+    expect(await linesOf(text)).toEqual([
+      `a.ts: uses ${name} of ai, which no rule reads`,
+    ]);
+  });
+
+  it('names it beside a call that was found, and in the graph', async () => {
+    const graph = await graphOf({
+      'a.ts':
+        "import { generateText, ToolLoopAgent } from 'ai';\nawait generateText({});\nnew ToolLoopAgent({});\n",
+    });
+    expect(graph.touchpoints.map((t) => t.id)).toEqual(['a.ts#generateText:1']);
+    expect(graph.unreadAi).toEqual([
+      { file: 'a.ts', names: ['ToolLoopAgent'] },
+    ]);
+  });
+
+  const HIDDEN = 'a.ts: imports ai, but no known call form was found';
+  it.each([
+    [
+      'an import while it runs',
+      "const { generateText } = await import('ai');\nawait generateText({});\n",
+    ],
+    ['a require', "const ai = require('ai');\nai.generateText({});\n"],
+    ['a re-export', "export { generateText } from 'ai';\n"],
+    [
+      'a namespace that is wrapped',
+      "import * as ai from 'ai';\nconst { generateText } = wrap(ai);\ngenerateText({});\n",
+    ],
+    [
+      'a function that is passed on',
+      "import { generateText } from 'ai';\nexport const ask = traced(generateText);\n",
+    ],
+  ])('names the package for %s', async (_, text) => {
+    expect(await linesOf(text)).toEqual([HIDDEN]);
+  });
+
+  it.each([
+    [
+      'a call that was found',
+      "import { generateText } from 'ai';\ngenerateText({});\n",
+    ],
+    [
+      'a call through a namespace',
+      "import * as ai from 'ai';\nai.streamText({});\n",
+    ],
+    [
+      'helpers that call no model',
+      "import { convertToModelMessages, tool, stepCountIs } from 'ai';\ntool({});\n",
+    ],
+    ['types', "import type { ToolLoopAgent, UIMessage } from 'ai';\n"],
+    [
+      'types beside a helper',
+      "import { type ToolLoopAgent, tool } from 'ai';\nexport const run = (agent: ToolLoopAgent) => tool({});\n",
+    ],
+  ])('is quiet about %s', async (_, text) => {
+    expect(await linesOf(text)).toEqual([]);
+  });
+});
