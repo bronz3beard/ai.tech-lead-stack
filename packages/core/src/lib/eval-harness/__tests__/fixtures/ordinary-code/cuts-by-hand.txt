@@ -1,0 +1,210 @@
+=== LR7-context-budget src/a.ts
+--- src/a.ts
+import { generateText, convertToModelMessages } from 'ai';
+import { createOpenAI } from '@ai-sdk/openai';
+import { readFile } from 'node:fs/promises';
+import { trimMessages } from '@langchain/core/messages';
+import { countTokens } from './count';
+import { build, clip, load, shorten, wrap } from './text';
+import { Missing, brief } from './missing';
+import dedent from 'dedent';
+const local = createOpenAI({ baseURL: 'http://localhost:11434/v1' });
+const MAX = 8000;
+const model = local('llama3');
+export async function go(doc: string, history: any[], req: any, db: any, opts: any) {
+@@
+}
+--- src/count.ts
+export const countTokens = (s: any) => Math.ceil(JSON.stringify(s).length / 4);
+--- src/text.ts
+import { cap } from './cap';
+export const build = (t: any) => [`Title: ${t.title}`, t.body.trim()].join('\n');
+export const clip = (s: string) => (s.length > 4000 ? `${s.slice(0, 4000)}…` : s);
+export function wrap(s: string) { return `<doc>\n${build({ title: 'x', body: s })}\n</doc>`; }
+export const shorten = (s: string) => `Text: ${cap(s)}`;
+export async function load(name: string) { const r = await fetch(`https://x.test/${name}`); return r.text(); }
+--- src/cap.ts
+export function cap(s: string) { return s.split('\n').filter((_, i) => i < 200).join('\n').substring(0, 9000); }
+>>> gap: a file as it is read
+const text = await readFile(doc, 'utf8');
+return generateText({ model, prompt: text });
+>>> gap: a request as it is read
+const { messages } = await req.json();
+return generateText({ model, messages });
+>>> gap: messages in the form of the library
+const { messages } = await req.json();
+return generateText({ model, messages: convertToModelMessages(messages) });
+>>> gap: a list that only grows
+const messages: any[] = [{ role: 'system', content: 'Be brief.' }];
+for (const m of history) messages.push({ role: m.role, content: m.content });
+return generateText({ model, messages });
+>>> gap: a text that only grows
+let text = '';
+for (const m of history) text += `${m.role}: ${m.content}\n`;
+return generateText({ model, prompt: text });
+>>> gap: a loop of a number of turns
+const messages = [...history];
+for (let step = 0; step < 5; step++) {
+  const r = await generateText({ model, messages });
+  messages.push({ role: 'user', content: r.text });
+}
+return messages;
+>>> gap: a helper that only builds the text
+return generateText({ model, prompt: build(history[0]) });
+>>> gap: a helper behind a helper that only builds the text
+return generateText({ model, prompt: wrap(doc) });
+>>> gap: a helper that reads as it is
+return generateText({ model, prompt: await load(doc) });
+>>> gap: a helper that takes a known beginning off
+const rest = (s: string) => { const head = s.match(/^#.*/)?.[0] ?? ''; return s.slice(head.length).trimStart(); };
+return generateText({ model, prompt: rest(doc) });
+>>> gap: a helper that only warns about a size
+const state = { warned: false };
+const build = (s: string) => { if (s.length > MAX) { if (!state.warned) { console.warn('long'); state.warned = true; } } return { system: 'Be brief.', prompt: s }; };
+return generateText({ model, ...build(doc) });
+>>> gap: a helper that also gets the name of the model
+function build(s: string, name: string) { const isLocal = name.startsWith('llama'); return isLocal ? { prompt: s } : { prompt: s, headers: {} }; }
+return generateText({ model, ...build(doc, db.config.pick('model')) });
+>>> gap: a size that is only sent on
+opts.metrics.record(doc.length);
+return generateText({ model, prompt: doc });
+>>> gap: a cut of each part
+return generateText({ model, prompt: history.map((m) => m.content.slice(0, 200)).join('\n') });
+>>> gap: a date beside the text
+const today = new Date().toISOString();
+return generateText({ model, prompt: `${today.slice(0, 10)}: ${doc}` });
+>>> gap: a cut that only the log gets
+const messages = [...history];
+for (const m of messages) console.log(m.content.slice(0, 40));
+return generateText({ model, messages });
+>>> gap: a condition on the size of something else
+if (opts.tags.length > 10) throw new Error('too many tags');
+return generateText({ model, prompt: doc });
+>>> gap: options that are a parameter
+return generateText(opts);
+>>> unknown: a helper that cuts
+return generateText({ model, prompt: clip(doc) });
+>>> unknown: a helper behind a helper that cuts
+return generateText({ model, prompt: shorten(doc) });
+>>> unknown: a helper of a file that is not there
+return generateText({ model, prompt: brief(doc) });
+>>> unknown: a helper that gets a cut text
+const lines = (s: string) => { const out: string[] = []; out.push(s.trim()); return out.join('
+'); };
+return generateText({ model, prompt: lines(doc.slice(0, MAX)) });
+>>> unknown: a pattern of a fixed length
+return generateText({ model, prompt: doc.match(/^[\s\S]{0,4000}/)![0] });
+>>> unknown: a value of a file that is not there
+return generateText({ model, prompt: Missing });
+>>> unknown: a function of a package
+return generateText({ model, messages: await trimMessages(history, { maxTokens: MAX }) });
+>>> unknown: a text that a package builds
+return generateText({ model, prompt: dedent`Sum up: ${doc}` });
+>>> unknown: a method that is not known
+return generateText({ model, prompt: (await db.docs.similar(doc, 4)).join('\n') });
+>>> unknown: the last messages in a loop
+const messages: any[] = [];
+for (const m of history.slice(-10)) messages.push(m);
+return generateText({ model, messages });
+>>> unknown: a loop that stops at a size
+let text = '';
+for (const m of history) {
+  if (text.length + m.content.length > MAX) break;
+  text += m.content;
+}
+return generateText({ model, prompt: text });
+>>> unknown: a loop that counts for itself
+const parts: string[] = [];
+let used = 0;
+for (const m of history) {
+  used += m.content.length;
+  if (used > MAX) break;
+  parts.push(m.content);
+}
+return generateText({ model, prompt: parts.join('\n') });
+>>> unknown: a part that is cut when it is put in
+const messages: any[] = [];
+messages.push({ role: 'user', content: doc.slice(0, MAX) });
+return generateText({ model, messages });
+>>> unknown: a list that is cut in place
+const messages = [...history];
+messages.splice(0, messages.length - 10);
+return generateText({ model, messages });
+>>> unknown: a list that a package cuts in place
+const messages = [...history];
+trimMessages(messages);
+return generateText({ model, messages });
+>>> unknown: a list that is as long as it may be
+const messages = [...history];
+messages.length = 10;
+return generateText({ model, messages });
+>>> unknown: only what fits
+let used = 0;
+const messages = history.filter((m) => (used += m.content.length) < MAX);
+return generateText({ model, messages });
+>>> unknown: the call stands in the branch of a small text
+if (doc.length < MAX) return generateText({ model, prompt: doc });
+return null;
+>>> unknown: a size that another function asks for
+opts.assertSize(doc.length);
+return generateText({ model, prompt: doc });
+>>> unknown: a size that decides later
+const isLong = doc.length > MAX;
+return isLong ? null : generateText({ model, prompt: doc });
+>>> unknown: options that a helper makes
+const optionsOf = (s: string) => ({ model, prompt: s.slice(0, MAX) });
+return generateText(optionsOf(doc));
+>>> unknown: a spread that a helper makes
+const inputOf = (s: string) => ({ prompt: s.slice(0, MAX) });
+return generateText({ model, ...inputOf(doc) });
+>>> met: a count that ends the function
+if (countTokens(doc) > MAX) throw new Error('too long');
+return generateText({ model, prompt: `Sum up: ${doc}` });
+>>> met: a count of all messages that ends the function
+const messages = [{ role: 'system', content: 'Be brief.' }, ...history];
+const size = countTokens(messages);
+if (size > MAX) return { error: 'too long' };
+return generateText({ model, messages });
+>>> met: a count before a callback with the call
+if (countTokens(doc) > MAX) throw new Error('too long');
+return opts.run(async () => generateText({ model, prompt: doc }));
+>>> gap: a count that is only logged
+if (countTokens(doc) > MAX) console.warn('long');
+return generateText({ model, prompt: doc });
+>>> gap: a count that refuses a short text
+if (countTokens(doc) < 10) throw new Error('too short');
+return generateText({ model, prompt: doc });
+>>> unknown: a count that ends only sometimes
+if (countTokens(doc) > MAX && opts.strict) throw new Error('too long');
+return generateText({ model, prompt: doc });
+>>> unknown: a count that ends in another branch
+if (opts.strict) {
+  if (countTokens(doc) > MAX) throw new Error('too long');
+}
+return generateText({ model, prompt: doc });
+>>> unknown: a count of what grows after it
+const messages = [...history];
+if (countTokens(messages) > MAX) throw new Error('too long');
+messages.push({ role: 'user', content: doc });
+return generateText({ model, messages });
+>>> unknown: a count beside another text
+if (countTokens(doc) > MAX) throw new Error('too long');
+return generateText({ model, prompt: `${doc}\n${history.join('\n')}` });
+=== LR7-context-budget src/chat.ts
+--- src/chat.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export class Chat {
+  private messages: any[] = [];
+@@
+  async ask(q: string) {
+    this.messages.push({ role: 'user', content: q });
+    return generateText({ model: openai('gpt-4o-mini'), messages: this.messages });
+  }
+}
+>>> gap: a field that only grows
+clear() { this.messages = []; }
+>>> unknown: a field that is cut elsewhere
+trim() { this.messages = this.messages.slice(-20); }
+>>> unknown: a field that is shortened when it is long
+trim() { while (this.messages.length > 20) this.messages.shift(); }

@@ -21,7 +21,7 @@ export const GUARD =
 export const PASSES_ON =
   /^(?:save|store|insert|create|update|upsert|write|put|post|patch|send|json|set|add|push|append|emit|publish|dispatch|enqueue|queue|del|delete|remove|query|exec|execute|run|values|end|render|redirect|reply|respond|resolve|next|done|callback|cb|show|print|log|track|notify|get|find|fetch|load|search|call|request|start)(?![a-z])/;
 /** Functions and classes of the language that take data as it is. */
-const OF_LANGUAGE =
+export const OF_LANGUAGE =
   /^(?:fetch|parseInt|parseFloat|is(?:NaN|Finite)|(?:en|de)codeURI(?:Component)?|btoa|atob|alert|set(?:Timeout|Interval|Immediate)|Response|Map|Set|Date|URL|Blob|Promise|Request|FormData|(?:process|Response|Math|Number|Date|crypto|localStorage|sessionStorage|URL)\..*)$/;
 
 const has = (n: ts.Node, names: ReadonlySet<string>): boolean =>

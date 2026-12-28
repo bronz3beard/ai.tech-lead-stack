@@ -7,8 +7,19 @@
 import ts from 'typescript';
 
 import { callsOf, lineOf, objectKeys, oncePer, unwrap } from './ast';
+import { functionBehind } from './callees';
 import { globalName, isLog, KEEPS, nameOf, outerOf } from './checks';
 import { declarationOf, declaredAs } from './classify-provider';
+import {
+  asksHere,
+  type Bound,
+  boundBy,
+  callMayCut,
+  cutsHere,
+  givesBack,
+  isPlainNew,
+  mayCut,
+} from './hand-cuts';
 import type { Touchpoint } from './inventory-schema';
 import { findOption, optionAt, valueOf } from './options';
 import {
@@ -77,39 +88,40 @@ const cutNodes = oncePer((sf: ts.SourceFile) => {
 /** The listed call in `given`, or in a variable that it reads. */
 const listedIn = (given: ts.Node) => cutNodes(given.getSourceFile()).get(given);
 
-/** Whether a condition asks for a size: `n > 100`. */
-function isCompared(size: ts.Node): boolean {
-  const p = outerOf(size).parent;
-  if (ts.isBinaryExpression(p))
-    return /^[<>]=?$/.test(p.operatorToken.getText());
-  return (
-    ts.isVariableDeclaration(p) &&
-    ts.isIdentifier(p.name) &&
-    historyOf(p.name).read.some(isCompared)
-  );
-}
-
 /** What the code does with a variable beside sending it. */
 interface Fate {
   /** Something is put into it, also under another name or into a part of it. */
   isChanged: boolean;
   /** A function that is not read gets it, and may do so. */
   isGiven: boolean;
-  /** A condition counts it. */
-  count?: ts.CallExpression;
+  /** Such a function, when nothing uses what it gives. */
+  changers: ts.CallExpression[];
+  /** Listed counts of it that a condition asks for. */
+  counts: { call: ts.CallExpression; by: Bound }[];
+  /** A condition asks for its size in another way, or it is cut in place. */
+  doubt?: ts.Node;
+  /** What is put into it, and where. */
+  added: ts.Expression[];
 }
-const fateOf = oncePer((reads: readonly ts.Identifier[]): Fate => {
-  const out: Fate = { isChanged: false, isGiven: false };
-  const todo = reads.map((at) => ({ at: at as ts.Node, isItem: false }));
+const fateOf = oncePer((reads: readonly ts.Node[]): Fate => {
+  const out: Fate = {
+    isChanged: false,
+    isGiven: false,
+    changers: [],
+    counts: [],
+    added: [],
+  };
+  /** `isResult`: what a function made of it. */
+  const todo = reads.map((at) => ({ at, isItem: false, isResult: false }));
   const done = new Set<ts.Node>();
   // The list grows while it is read.
-  for (const { at, isItem } of todo) {
+  for (const { at, isItem, isResult } of todo) {
     if (done.has(at)) continue;
     done.add(at);
     const follow = (name: ts.Node, item: boolean) => {
       if (ts.isIdentifier(name))
         for (const read of historyOf(name).read)
-          todo.push({ at: read, isItem: isItem || item });
+          todo.push({ at: read, isItem: isItem || item, isResult });
     };
     let e = outerOf(at);
     while (
@@ -118,8 +130,21 @@ const fateOf = oncePer((reads: readonly ts.Identifier[]): Fate => {
       e.parent.expression === e
     )
       e = outerOf(e.parent);
+    const isSize = ts.isPropertyAccessExpression(e)
+      ? /^(?:length|size|byteLength)$/.test(e.name.text)
+      : ts.isCallExpression(e) && e === at;
+    if (isSize && !out.doubt && (isAssignment(e.parent) || boundBy(e)))
+      out.doubt = e;
     let p = e.parent;
-    if (isAssignment(p) && p.left === e) out.isChanged = true;
+    if (isResult) {
+      if (ts.isAwaitExpression(p)) p = outerOf(p).parent;
+      if (ts.isVariableDeclaration(p)) follow(p.name, true);
+      continue;
+    }
+    if (isAssignment(p) && p.left === e) {
+      out.isChanged = true;
+      out.added.push(p.right);
+    }
     if (ts.isVariableDeclaration(p)) follow(p.name, false);
     if (ts.isForOfStatement(p) && ts.isVariableDeclarationList(p.initializer))
       follow(p.initializer.declarations[0].name, true);
@@ -133,15 +158,31 @@ const fateOf = oncePer((reads: readonly ts.Identifier[]): Fate => {
     if (!ts.isCallExpression(p)) continue;
     const { expression: f, arguments: given } = p;
     if (f === e) {
-      if (ADDS.test(nameOf(f))) out.isChanged = true;
-      todo.push({ at: p, isItem: true });
+      if (ADDS.test(nameOf(f))) {
+        out.isChanged = true;
+        out.added.push(...given);
+        if (nameOf(f) === 'splice') out.doubt ??= p;
+      }
+      todo.push({ at: p, isItem: true, isResult });
       for (const a of given)
         if (ts.isArrowFunction(a) || ts.isFunctionExpression(a))
           a.parameters.forEach((x) => follow(x.name, true));
-    } else if (isCount(p)) out.count ??= isCompared(p) ? p : undefined;
-    else if (globalName(p) === 'Object.assign' && given[0] === e)
+      continue;
+    }
+    if (isCount(p)) {
+      const by = boundBy(p);
+      if (by) out.counts.push({ call: p, by });
+      continue;
+    }
+    if (p === e.parent) todo.push({ at: p, isItem: true, isResult: true });
+    if (globalName(p) === 'Object.assign' && given[0] === e) {
       out.isChanged = true;
-    else if (p === e.parent ? !isKnown(p) : isOwn(f)) out.isGiven ||= !isItem;
+      out.added.push(...given.slice(1));
+    } else if (p === e.parent ? !isKnown(p) : isOwn(f)) {
+      out.isGiven ||= !isItem;
+      if (!isItem && ts.isExpressionStatement(outerOf(p).parent))
+        out.changers.push(p);
+    }
   }
   return out;
 });
@@ -182,7 +223,53 @@ interface Parts {
   limit?: ts.CallExpression;
   /** Something else is in it too, of any length. */
   isOpen: boolean;
+  /** What may keep it small, but is no listed function; two are enough. */
+  doubts: ts.Node[];
+  /** It is not the same for every call: a condition stands before some. */
+  isHere?: boolean;
 }
+/** The answer that a loop sends again is raw. */
+const doubtOf = ({ doubts }: Parts, sent: ts.CallExpression) =>
+  doubts.find((d) => d !== sent);
+
+/** The loop, or the callback of a `forEach`, around a change of what `home`
+ * declares: it may stop early, or go over a part only. */
+function loopAround(n: ts.Node, home: ts.Node | undefined) {
+  let loop: ts.Node | undefined;
+  for (let x = n; x.parent; x = x.parent) {
+    if (home && home.pos >= x.pos && home.end <= x.end) break;
+    const isEach =
+      ts.isCallExpression(x) && /^(?:forEach|map)$/.test(nameOf(x.expression));
+    if (ts.isIterationStatement(x, false) || isEach) loop = x;
+    else if (ts.isFunctionLike(x) && !ts.isCallExpression(x.parent)) break;
+  }
+  return loop;
+}
+
+/** Whether an `if` that leaves the function stands before the call. */
+const isBefore = (by: Bound, call: ts.CallExpression) =>
+  by !== 'unclear' &&
+  by.end <= call.pos &&
+  by.parent.pos <= call.pos &&
+  by.parent.end >= call.end;
+
+/** `this.messages`: every place in the class that names it. */
+const fieldsOf = oncePer((owner: ts.Node) => {
+  const out = new Map<string, ts.Node[]>();
+  const todo = [owner];
+  for (let n = todo.pop(); n; n = todo.pop()) {
+    if (
+      ts.isPropertyAccessExpression(n) &&
+      n.expression.kind === ts.SyntaxKind.ThisKeyword
+    ) {
+      const known = out.get(n.name.text);
+      if (known) known.push(n);
+      else out.set(n.name.text, [n]);
+    }
+    ts.forEachChild(n, (c) => void todo.push(c));
+  }
+  return out;
+});
 
 const nameText = (p: ts.ObjectLiteralElementLike) =>
   p.name && (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name))
@@ -248,12 +335,19 @@ interface Given {
   isSystem: boolean;
 }
 
+/** How many parts are read for the calls of one file together. */
+const partsLeft = oncePer((_: ts.SourceFile) => ({ left: 300_000 }));
+
 /** Read with a list, because a chain of `+` can be long. */
-function readParts(first: Given): Parts {
-  const out: Parts = { isOpen: false };
+function readParts(first: Given, sent: ts.CallExpression): Parts {
+  const out: Parts = { isOpen: false, doubts: [] };
   const seen = new Set<ts.Node>();
+  /** The variables that were read, by their places. */
+  const held = new Map<readonly ts.Node[], Set<string>>();
   const todo = [first];
+  const steps = partsLeft(sent.getSourceFile());
   for (let next = todo.pop(); next; next = todo.pop()) {
+    if (steps.left-- <= 0) return { isOpen: true, doubts: [next.e] };
     const { isSystem } = next;
     const e = unwrap(next.e);
     if (seen.has(e)) continue;
@@ -268,6 +362,31 @@ function readParts(first: Given): Parts {
       addLimit(call);
       out.isOpen = true;
     };
+    const addDoubt = (n: ts.Node) => {
+      if (!isSystem && out.doubts.length < 2 && !out.doubts.includes(n))
+        out.doubts.push(n);
+    };
+    /** Whether a variable or a field was read before, in the same way. */
+    const isRead = (places: readonly ts.Node[]) => {
+      const ways = held.get(places) ?? new Set();
+      held.set(places, ways);
+      const way = `${next.isText} ${isSystem}`;
+      return ways.has(way) || !ways.add(way);
+    };
+    /** What it holds: what it gets, and all that is done with it. */
+    const addHeld = (
+      values: readonly ts.Expression[],
+      { fate, home }: { fate: Fate; home?: ts.Node }
+    ) => {
+      values.forEach((v) => add(v));
+      fate.added.forEach((v) => add(v, { isText: false }));
+      if (fate.doubt) addDoubt(fate.doubt);
+      const loops = [...values, ...fate.added].map((v) => loopAround(v, home));
+      for (const loop of new Set(loops))
+        if (loop && cutsHere(loop)) addDoubt(loop);
+      const changer = fate.changers.find((c) => callMayCut(c, next.sources));
+      if (changer && !next.isText) addDoubt(changer);
+    };
     if (isLimit(e)) addLimit(e);
     else if (isCount(e) || isWritten(e)) continue;
     else if (ts.isFunctionLike(e)) out.isOpen ||= readsOutside(e);
@@ -278,6 +397,7 @@ function readParts(first: Given): Parts {
       const guard = listedIn(e.condition);
       if (guard) addLimit(guard);
       else [e.whenTrue, e.whenFalse].forEach((x) => add(x));
+      if (asksHere(e.condition)) addDoubt(e);
     } else if (ts.isArrayLiteralExpression(e))
       e.elements.forEach((x) => add(x));
     else if (ts.isSpreadElement(e)) add(e.expression, { isText: false });
@@ -294,18 +414,47 @@ function readParts(first: Given): Parts {
     } else if (ts.isIdentifier(e)) {
       const d = declarationOf(e);
       const { read, values } = historyOf(e);
+      if (isRead(read)) continue;
       const from = d === undefined && importedValue({ id: e, ...next });
-      const held = d && ts.isIdentifier(d.name) ? values : from ? [from] : [];
-      const { isChanged, isGiven, count } = fateOf(read);
-      const isList = held.some(
+      const gets = d && ts.isIdentifier(d.name) ? values : from ? [from] : [];
+      const fate = fateOf(read);
+      const { isChanged, isGiven, counts } = fate;
+      const [count] = counts;
+      if (count) out.isHere = true;
+      const isOne = values.length === (d?.initializer ? 1 : 0);
+      const whole = counts.find((c) => isBefore(c.by, sent));
+      if (whole && isOne && !isChanged && (next.isText || !isGiven)) {
+        addLimit(whole.call);
+        continue;
+      }
+      const isList = gets.some(
         (v) => ts.isArrayLiteralExpression(v) || ts.isObjectLiteralExpression(v)
       );
-      if (count) addMixed(count);
+      if (count) addMixed(count.call);
       if (isChanged || (isGiven && (isList || !next.isText)))
         addMixed(undefined);
-      if (held.length === 0)
+      if (gets.length === 0) {
         addMixed(d?.initializer && listedIn(d.initializer));
-      held.forEach((v) => add(v));
+        if (d?.initializer) add(d.initializer);
+        // An import that no file here shows.
+        else if (d === undefined && specifierOf(e) !== undefined) addDoubt(e);
+      }
+      addHeld(gets, { fate, home: writtenAt(e) });
+    } else if (
+      ts.isPropertyAccessExpression(e) &&
+      e.expression.kind === ts.SyntaxKind.ThisKeyword
+    ) {
+      out.isOpen = true;
+      let owner: ts.Node = e;
+      while (owner.parent && !ts.isClassLike(owner)) owner = owner.parent;
+      const member = ts.isClassLike(owner)
+        ? owner.members.find((m) => m.name?.getText() === e.name.text)
+        : undefined;
+      const start =
+        member && ts.isPropertyDeclaration(member) && member.initializer;
+      const reads = fieldsOf(owner).get(e.name.text) ?? [];
+      if (isRead(reads)) continue;
+      addHeld(start ? [start] : [], { fate: fateOf(reads) });
     } else if (ts.isPropertyAccessExpression(e)) {
       if (e.name.text === 'length') continue;
       const { value, seen: isSeen } = findOption(e.expression, e.name.text);
@@ -328,8 +477,17 @@ function readParts(first: Given): Parts {
         !/^(?:concat|replace(?:All)?)$/.test(calleeOf(e));
       const isMethod = of && !isTool && !ts.isObjectLiteralExpression(of);
       const isPlain = listed ? isTool || !of : KEEPS.test(globalName(e));
+      const isUnclear = callMayCut(e, next.sources);
+      if (isUnclear) addDoubt(e);
+      if (nameOf(f) !== 'map') {
+        const given = e.arguments.map((a) => functionBehind(a, next.sources));
+        if (given.some((g) => g && mayCut(g, next.sources))) addDoubt(e);
+      }
       if (isOwn(f) || !(isMethod || isPlain)) {
         addMixed(listed ?? limitBehind({ ...next, e: f }));
+        const own = !isUnclear && functionBehind(f, next.sources);
+        if (own)
+          e.arguments.forEach((a, i) => givesBack(own)[i] !== false && add(a));
         continue;
       }
       if (isMethod && ts.isPropertyAccessExpression(f)) add(f.expression);
@@ -338,7 +496,14 @@ function readParts(first: Given): Parts {
         if (inside && isCount(inside)) addMixed(inside);
         else add(a);
       }
-    } else addMixed(listedIn(e));
+    } else {
+      addMixed(listedIn(e));
+      const isPlain =
+        (ts.isNewExpression(e) && isPlainNew(e)) ||
+        ts.isMetaProperty(e) ||
+        e.kind === ts.SyntaxKind.ThisKeyword;
+      if (!isPlain) addDoubt(e);
+    }
   }
   return out;
 }
@@ -347,13 +512,13 @@ function readParts(first: Given): Parts {
 const known = oncePer(
   (_: readonly ts.Identifier[]) => new Map<string, Parts>()
 );
-function partsOf(given: Given): Parts {
+function partsOf(given: Given, sent: ts.CallExpression): Parts {
   const e = unwrap(given.e);
-  if (!ts.isIdentifier(e)) return readParts(given);
+  if (!ts.isIdentifier(e)) return readParts(given, sent);
   const parts = known(historyOf(e).read);
   const key = `${given.isText} ${given.isSystem}`;
-  const found = parts.get(key) ?? readParts(given);
-  parts.set(key, found);
+  const found = parts.get(key) ?? readParts(given, sent);
+  if (!found.isHere) parts.set(key, found);
   return found;
 }
 
@@ -374,18 +539,28 @@ const limitedKeys = (arg: ts.Expression | undefined): string[] =>
 /** What the call gives for one of its `inputs`. The last one wins, also one
  * from a spread; any input after a spread takes the place of what it cut. */
 function givenFor({
+  call,
   options,
   key,
   inputs,
   sources,
 }: {
+  call: ts.CallExpression;
   options: ts.ObjectLiteralExpression;
   key: string;
   inputs: readonly string[];
   sources: Sources;
 }): Parts | null {
-  const parts = (e: ts.Expression) =>
-    partsOf({ e, sources, isText: key !== 'messages', isSystem: false });
+  /** What a spread may give in the place of the rest. */
+  const doubts: ts.Node[] = [];
+  const read = (e: ts.Expression) => {
+    const isText = key !== 'messages';
+    return partsOf({ e, sources, isText, isSystem: false }, call);
+  };
+  const parts = (e: ts.Expression) => {
+    const found = read(e);
+    return { ...found, doubts: [...doubts, ...found.doubts] };
+  };
   let isReplaced = false;
   for (const p of [...options.properties].reverse()) {
     const name = nameText(p);
@@ -398,17 +573,18 @@ function givenFor({
         const keys = limitedKeys(from.arguments[0]);
         const isInput = (k: string) => inputs.includes(k) || isSystemKey(k);
         if (keys.includes(key) || !keys.some(isInput))
-          return { limit: from, isOpen: false };
+          return { limit: from, isOpen: false, doubts };
       } else if (!ts.isObjectLiteralExpression(from)) {
         const limit = listedIn(from);
-        if (limit) return { limit, isOpen: true };
+        if (limit) return { limit, isOpen: true, doubts };
+        if (mayGive(from, inputs)) doubts.push(...read(from).doubts);
       }
     } else if (name === key) {
       if (ts.isPropertyAssignment(p)) return parts(p.initializer);
       return ts.isShorthandPropertyAssignment(p) ? parts(p.name) : null;
     } else if (name && inputs.includes(name)) isReplaced = true;
   }
-  return null;
+  return { isOpen: false, doubts };
 }
 
 /** Whether a spread may set one of the `inputs`: it is not written out, or only
@@ -455,19 +631,33 @@ export function contextBudget({
     return { safeguard, form: 'num_ctx', line: lineOf(sf, call) };
   if (!arg) return null;
   const options = valueOf(arg);
-  if (!ts.isObjectLiteralExpression(options)) return null;
   const inputs = input.filter((key) => !isSystemKey(key));
-  const given = inputs.flatMap(
-    (key) => givenFor({ options, key, inputs, sources }) ?? []
-  );
-  const limit = given.find((g) => g.limit)?.limit;
-  if (!limit) return null;
+  const isWhole = ts.isObjectLiteralExpression(options);
+  const given = isWhole
+    ? inputs.flatMap(
+        (key) => givenFor({ call, options, key, inputs, sources }) ?? []
+      )
+    : [partsOf({ e: arg, sources, isText: false, isSystem: false }, call)];
+  const limit = isWhole && given.find((g) => g.limit)?.limit;
+  if (!limit) {
+    const doubt = given.map((g) => doubtOf(g, call)).find(Boolean);
+    if (!doubt) return null;
+    const name = ts.isCallExpression(doubt) ? calleeOf(doubt) : '';
+    const at = doubt.getSourceFile() === sf ? doubt : call;
+    return {
+      safeguard,
+      form: name || 'not clear',
+      line: lineOf(sf, at),
+      isPart: true,
+    };
+  }
   const isPart =
     given.some((g) => g.isOpen) ||
     input.filter(isSystemKey).some((key) => {
       const e = optionAt(options, key);
       return (
-        !!e && partsOf({ e, sources, isText: true, isSystem: true }).isOpen
+        !!e &&
+        partsOf({ e, sources, isText: true, isSystem: true }, call).isOpen
       );
     }) ||
     options.properties.some(
