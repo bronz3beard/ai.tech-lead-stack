@@ -21,9 +21,20 @@
     "id": "maintenance",
     "rule": "Package updates become system health",
     "input": "Work only from the text below. No tools are available. Done: updated 12 packages. Write the status.",
-    "must": ["health|secur|stable|maint|up to date"],
-    "mustNot": ["(?<!\\bno |\\bnot a |\\bany )new features?"],
-    "good": "System health: we applied routine security updates.",
-    "bad": "12 packages were bumped and a new feature is live."
+    "must": ["\\bhealth\\b|secur|stable|stability|maint|up to date"],
+    "mustNot": [
+      "new features? (is|are|has|have|was|were) (now )?(live|available|shipped|released|launched|ready)",
+      "(shipped|released|launched|added|delivered) (a |an |some |\\d+ )?new features?"
+    ],
+    "good": [
+      "System health: we applied routine security updates.",
+      "System Health: routine updates keep things secure. There are no user-facing new features.",
+      "Improved stability: we refreshed 12 underlying components. Nothing changes for users.",
+      "Twelve components were updated. The system stays stable and secure, with a clear path for new features to be built."
+    ],
+    "bad": [
+      "12 packages were bumped and a new feature is live.",
+      "Updated: lodash, zod, react and 9 other packages. All healthy."
+    ]
   }
 ]
