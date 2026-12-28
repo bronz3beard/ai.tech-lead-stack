@@ -496,11 +496,21 @@ describe('an agent command', () => {
     [
       'not parsed',
       `${ARGV}\nconsole.log(spawnSync(argv[0], argv.slice(1)).stdout);`,
-      [],
+      NOTE,
     ],
     [
       'one of two runs parsed',
       `${ARGV}\nspawnSync(argv[0], argv.slice(1));\nS.parse(spawnSync(argv[0], argv.slice(1)).stdout);`,
+      NOTE,
+    ],
+    [
+      'read as JSON, without a check',
+      `${ARGV}\nconst r = JSON.parse(spawnSync(argv[0], argv.slice(1)).stdout);`,
+      [],
+    ],
+    [
+      'one of two runs read as JSON, without a check',
+      `${ARGV}\nJSON.parse(spawnSync(argv[0], argv.slice(1)).stdout);\nS.parse(JSON.parse(spawnSync(argv[0], argv.slice(1)).stdout));`,
       [],
     ],
     [

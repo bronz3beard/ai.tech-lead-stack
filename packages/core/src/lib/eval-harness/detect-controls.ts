@@ -215,8 +215,8 @@ function scopeOf(sf: ts.SourceFile, call: ts.CallExpression): ts.Node {
 }
 
 /** `CL-TYPE` is unknown for an agent command that no call here runs (its output
- * is read somewhere else, or through events), and for generated text that is
- * not parsed here: it may never be used as data. */
+ * is read somewhere else, or through events), and for generated text or agent
+ * output that is not parsed here: it may never be used as data. */
 export function typeNotes({
   touchpoints,
   sources,
@@ -228,15 +228,16 @@ export function typeNotes({
     const sf = sources.get(t.file);
     if (!sf) return [];
     const calls = resultCalls(sf, t);
-    const isParsedHere = calls.some((call) => {
+    const uses = calls.map((call) => {
       const at = { scope: scopeOf(sf, call), call };
-      return parseOfResult(at) ?? formatParseOfResult(at);
+      if (parseOfResult(at)) return 'checked';
+      return formatParseOfResult(at) ? 'read' : 'open';
     });
     const isOpen =
       t.class === 'agent-cli'
-        ? calls.length === 0
-        : t.class === 'text-generation' && calls.length > 0 && !isParsedHere;
-    if (!isOpen) return [];
+        ? uses.length === 0 || uses.includes('open')
+        : t.class === 'text-generation' && uses.includes('open');
+    if (!isOpen || uses.includes('read')) return [];
     const evidence = [`${t.file}:${t.line}`];
     return unknownNote({ touchpointId: t.id, rung: 'CL-TYPE', evidence });
   });

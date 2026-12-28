@@ -37,7 +37,7 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   [
     'Agent CLI',
     'commands built by string concatenation; in a shell script, more than 200 characters between the command and its prompt flag',
-    'output read through events or in another function gives `?`',
+    'output read through events, in another function or not at all gives `?`',
   ],
   [
     'MCP tools',

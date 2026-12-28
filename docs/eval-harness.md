@@ -239,15 +239,16 @@ starting anything; an alias is matched by its last name. An MCP server's
 `CL-TYPE` is unknown when a function that takes the tool arguments was not
 found; one that reads them unchecked is always a gap. An agent command's
 `CL-TYPE` is unknown when no `spawnSync`, `execFileSync` or `execSync` in the
-same function runs it. A `text-generation` call's is unknown when its function
-neither checks the text nor reads it with `JSON.parse` or another format parser:
-the text may never be used as data. A name in a comment is no evidence, and no
-evidence ever gives ✓. The matrix prints `?`, the score counts them as met, and
-the priority is a lower bound, so an unknown never raises a priority and never
-makes a ranked gap. Each touchpoint in `graph.json` lists them in `unknown`,
-also when its priority is exact, and `notes` there gives the files behind them,
-when a detector named any. In another language the call facts (`usesTools`,
-`hasRetry`, …) are `false` because they were not read.
+same function runs it. That of a `text-generation` call, and of an agent command
+that such a call runs, is unknown when the function neither checks the text nor
+reads it with `JSON.parse` or another format parser: the text may never be used
+as data. A name in a comment is no evidence, and no evidence ever gives ✓. The
+matrix prints `?`, the score counts them as met, and the priority is a lower
+bound, so an unknown never raises a priority and never makes a ranked gap. Each
+touchpoint in `graph.json` lists them in `unknown`, also when its priority is
+exact, and `notes` there gives the files behind them, when a detector named any.
+In another language the call facts (`usesTools`, `hasRetry`, …) are `false`
+because they were not read.
 
 **Safeguards** (LR7), read from the call and its enclosing function: `hasRetry`
 is a `experimental_repairText`/`experimental_repairToolCall` key, a loop that
@@ -282,7 +283,7 @@ test.
 | SDK calls                   | a wrapper that re-exports `generateText` under another name; a direct SDK client that cannot be traced (the file is named above); a method taken off a client by destructuring; `require` and dynamic `import()` of those SDKs (named above); SDKs outside the fixed list; tools and an output cap in options the script cannot read | a tool list passed in from elsewhere counts as given, even when it is empty at run time                                                                         |
 | Provider                    | factories created in another file and passed in, or built in an `if` block or by a helper (reported `dynamic`)                                                                                                                                                                                                                       | a `baseURL` env name outside the fixed list (reported `unknown`, never `local`)                                                                                 |
 | Raw HTTP                    | in a parsed file that also builds a model client: a host held in a `const` and called elsewhere                                                                                                                                                                                                                                      | a non-model service on the same path                                                                                                                            |
-| Agent CLI                   | commands built by string concatenation; in a shell script, more than 200 characters between the command and its prompt flag                                                                                                                                                                                                          | output read through events or in another function gives `?`                                                                                                     |
+| Agent CLI                   | commands built by string concatenation; in a shell script, more than 200 characters between the command and its prompt flag                                                                                                                                                                                                          | output read through events, in another function or not at all gives `?`                                                                                         |
 | MCP tools                   | a handler built at run time, a default export, and a map that is not written out in the same file give `?`                                                                                                                                                                                                                           | another method or export with the same name may be read                                                                                                         |
 | Prompts                     | prompt files outside the fixed globs                                                                                                                                                                                                                                                                                                 | a markdown file with `name` frontmatter that is not a prompt                                                                                                    |
 | Safeguards                  | retries, budgets or shape checks under other names; a limit set in another function of the file, or two or more files away; a retry in the caller; a caller that limits other data gives `?`                                                                                                                                         | a listed name that does not actually bound the input; a `.parse` of the result by an object other than `JSON`, `Date`, `YAML` and the like that checks no shape |
