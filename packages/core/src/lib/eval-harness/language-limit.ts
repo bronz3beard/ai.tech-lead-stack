@@ -253,7 +253,7 @@ function reader({ code, fn, at, given }: Place, level: number) {
           size.isTokens &&
           c.branch.some((s) => new RegExp(`${name}${DROPS_ONE}`).test(s))
         );
-      if (isHelper) return raisedIn(c.branch, code) !== undefined;
+      if (isHelper) return raisedIn(c.branch, code, i) !== undefined;
       return c.branch.some((s) => {
         if (raises(s, code) || /^return\b/.test(s)) return true;
         const set = assignmentIn(s);
@@ -313,8 +313,10 @@ function reader({ code, fn, at, given }: Place, level: number) {
       const own = f?.params[0]?.name;
       if (!f || !own || args?.[0]?.replace(/^&/, '') !== name) return false;
       // `check = lambda: fit(q)`, `create_task(fit(q))`
-      if (!/^(?:if\s+|:?\w+\s*:?=\s*)*$/.test(text.slice(0, call.from)))
-        return false;
+      const before = text.slice(0, call.from);
+      if (!/^(?:if\s+|:?\w+\s*:?=\s*)*$/.test(before)) return false;
+      // Go: the error that is tested is that of this call.
+      if (syntax === 'go' && !/\berr\s*:?=\s*$/.test(before)) return false;
       const its = reader({ code, fn: f, at: f.index, given: sizes }, level + 1);
       const body = childrenOf(statements, f.index);
       const n = body.find((n) => its.checks(n, own, true)) ?? f.index;
@@ -519,7 +521,7 @@ function returnsOf(code: Code, { index }: Fn): number[] {
     if (/^return\b/.test(statements[i].text)) out.push(i);
   if (/^(?:ruby|rust)$/.test(syntax))
     out.push(...childrenOf(statements, index).slice(-1));
-  return out.filter((i) => !raises(statements[i].text, code));
+  return out.filter((i) => !raises(statements[i].text, code, i));
 }
 
 const written = new WeakMap<Code, ReadonlyMap<string, boolean>>();

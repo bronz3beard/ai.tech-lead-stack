@@ -275,6 +275,8 @@ describe.each(HOSTILE)('a hostile 1 MB %s', (file, start) => {
   const PARTS = [
     ...['\n', '  \n', 'a ', '"', '(', '{\n', 'if (a > 3) {\n'],
     ...['def a(a)\n', 'x = f(x)\n'],
+    ...['if err != nil {\nreturn a, err\n', 'err = f(res)\nreturn a, err\n'],
+    'if f(res) != "" { return a, err }\n',
   ];
   it.each(PARTS)(
     '%j ends in time',

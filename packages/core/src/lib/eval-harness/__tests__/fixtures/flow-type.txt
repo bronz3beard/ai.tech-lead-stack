@@ -10832,3 +10832,158 @@ class Item(BaseModel):
 def run(q):
     data = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
     return data.get("s") or Item.model_validate(data)
+
+### a.go | type=unknown | a text that is called errText
+package ask
+import "github.com/openai/openai-go"
+type Answer struct { Status string }
+func Ask(ctx context.Context, c openai.Client, q string) (Answer, any) {
+	var a Answer
+	res, _ := c.Responses.New(ctx, openai.Params{Input: q})
+	if err := json.Unmarshal([]byte(res.OutputText()), &a); err != nil {
+		return a, err
+	}
+	if a.Status == "" {
+		errText := "no status"
+		return a, errText
+	}
+	return a, nil
+}
+
+### a.go | type=unknown | a constant that is called errShape
+package ask
+import "github.com/openai/openai-go"
+type Answer struct { Status string }
+const errShape = "no status"
+func Ask(ctx context.Context, c openai.Client, q string) (Answer, any) {
+	var a Answer
+	res, _ := c.Responses.New(ctx, openai.Params{Input: q})
+	if err := json.Unmarshal([]byte(res.OutputText()), &a); err != nil {
+		return a, err
+	}
+	if a.Status == "" {
+		return a, errShape
+	}
+	return a, nil
+}
+
+### a.go | type=unknown | a number that is called errCount
+package ask
+import "github.com/openai/openai-go"
+type Answer struct { Status string }
+func Ask(ctx context.Context, c openai.Client, q string) (Answer, any) {
+	var a Answer
+	res, _ := c.Responses.New(ctx, openai.Params{Input: q})
+	if err := json.Unmarshal([]byte(res.OutputText()), &a); err != nil {
+		return a, err
+	}
+	if a.Status == "" {
+		errCount++
+		return a, errCount
+	}
+	return a, nil
+}
+
+### a.go | type=unknown | an error that nothing was put in
+package ask
+import "github.com/openai/openai-go"
+type Answer struct { Status string }
+func Ask(ctx context.Context, c openai.Client, q string) (Answer, error) {
+	var a Answer
+	res, _ := c.Responses.New(ctx, openai.Params{Input: q})
+	if err := json.Unmarshal([]byte(res.OutputText()), &a); err != nil {
+		return a, err
+	}
+	var errLast error
+	if a.Status == "" {
+		return a, errLast
+	}
+	return a, nil
+}
+
+### a.go | type=unknown | the old error, when one or the other is wrong
+package ask
+import "github.com/openai/openai-go"
+type Answer struct { Status string }
+func Ask(ctx context.Context, c openai.Client, q string) (Answer, error) {
+	var a Answer
+	res, _ := c.Responses.New(ctx, openai.Params{Input: q})
+	if err := json.Unmarshal([]byte(res.OutputText()), &a); err != nil {
+		return a, err
+	}
+	err := ping()
+	if err != nil || a.Status == "" {
+		return a, err
+	}
+	return a, nil
+}
+
+### a.go | type=present | an error of the file
+package ask
+import "github.com/openai/openai-go"
+type Answer struct { Status string }
+var (
+	errLong  = errors.New("long")
+	errShape = errors.New("no status")
+)
+func Ask(ctx context.Context, c openai.Client, q string) (Answer, error) {
+	var a Answer
+	res, _ := c.Responses.New(ctx, openai.Params{Input: q})
+	if err := json.Unmarshal([]byte(res.OutputText()), &a); err != nil {
+		return a, err
+	}
+	if a.Status == "" {
+		return a, errShape
+	}
+	return a, nil
+}
+
+### a.go | type=present | an error of another file
+package ask
+import "github.com/openai/openai-go"
+type Answer struct { Status string }
+func Ask(ctx context.Context, c openai.Client, q string) (Answer, error) {
+	var a Answer
+	res, _ := c.Responses.New(ctx, openai.Params{Input: q})
+	if err := json.Unmarshal([]byte(res.OutputText()), &a); err != nil {
+		return a, err
+	}
+	if a.Status == "" {
+		return a, errShape
+	}
+	return a, nil
+}
+
+### a.go | type=present | an error that the branch makes
+package ask
+import "github.com/openai/openai-go"
+type Answer struct { Status string }
+func Ask(ctx context.Context, c openai.Client, q string) (Answer, error) {
+	var a Answer
+	res, _ := c.Responses.New(ctx, openai.Params{Input: q})
+	if err := json.Unmarshal([]byte(res.OutputText()), &a); err != nil {
+		return a, err
+	}
+	if a.Status == "" {
+		err := errors.New("no status")
+		return a, err
+	}
+	return a, nil
+}
+
+### a.go | type=present | an error with a name in the head
+package ask
+import "github.com/openai/openai-go"
+type Answer struct { Status string }
+func Ask(ctx context.Context, c openai.Client, q string) (out Answer, err error) {
+	var a Answer
+	res, _ := c.Responses.New(ctx, openai.Params{Input: q})
+	if err := json.Unmarshal([]byte(res.OutputText()), &a); err != nil {
+		return a, err
+	}
+	if a.Status == "" {
+		err = fmt.Errorf("no status")
+		return a, err
+	}
+	return a, nil
+}

@@ -8239,3 +8239,73 @@ class A {
         return null;
     }
 }
+
+### a.go | retry=present | Go: again after the error of the check
+package ask
+import "github.com/openai/openai-go"
+type Answer struct { Status string }
+func once(ctx context.Context, c openai.Client, q string) (Answer, error) {
+	var a Answer
+	res, _ := c.Responses.New(ctx, openai.Params{Input: q})
+	if err := json.Unmarshal([]byte(res.OutputText()), &a); err != nil {
+		return a, err
+	}
+	if a.Status == "" {
+		return a, errors.New("no status")
+	}
+	return a, nil
+}
+func Ask(ctx context.Context, c openai.Client, q string) Answer {
+	a, err := once(ctx, c, q)
+	if err != nil {
+		a, _ = once(ctx, c, q)
+	}
+	return a
+}
+
+### a.go | retry=unknown | Go: again after the error of another call
+package ask
+import "github.com/openai/openai-go"
+type Answer struct { Status string }
+func once(ctx context.Context, c openai.Client, q string) (Answer, error) {
+	var a Answer
+	res, _ := c.Responses.New(ctx, openai.Params{Input: q})
+	if err := json.Unmarshal([]byte(res.OutputText()), &a); err != nil {
+		return a, err
+	}
+	if a.Status == "" {
+		return a, errors.New("no status")
+	}
+	return a, nil
+}
+func Ask(ctx context.Context, c openai.Client, q string) Answer {
+	_, err := ping()
+	a, _ := once(ctx, c, q)
+	if err != nil {
+		a, _ = once(ctx, c, q)
+	}
+	return a
+}
+
+### a.go | retry=unknown | Go: again after a text that is called errText
+package ask
+import "github.com/openai/openai-go"
+type Answer struct { Status string }
+func once(ctx context.Context, c openai.Client, q string) (Answer, any) {
+	var a Answer
+	res, _ := c.Responses.New(ctx, openai.Params{Input: q})
+	if err := json.Unmarshal([]byte(res.OutputText()), &a); err != nil {
+		return a, err
+	}
+	if a.Status == "" {
+		return a, errText
+	}
+	return a, nil
+}
+func Ask(ctx context.Context, c openai.Client, q string) Answer {
+	a, err := once(ctx, c, q)
+	if err != nil {
+		a, _ = once(ctx, c, q)
+	}
+	return a
+}
