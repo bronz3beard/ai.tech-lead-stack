@@ -185,6 +185,37 @@ describe('LR7 requirements', () => {
   });
 });
 
+describe('the LR7 checks of a call that is not in a parsed file', () => {
+  const t = tp({ file: 'svc/a.go', modelId: 'gpt-4o-mini' });
+  const met = (
+    found: Pick<
+      Parameters<typeof requiredFor>[0],
+      'present' | 'absent' | 'maybe'
+    >
+  ) =>
+    Object.fromEntries(
+      requiredFor({ touchpoint: t, ladder: ladder(), ...found }).lr7.map(
+        (c) => [c.id, c.met]
+      )
+    );
+
+  it('are met or missing where that is known, and unknown elsewhere', () => {
+    expect(
+      met({ present: ['LR7-context-budget'], absent: ['LR7-retry'] })
+    ).toEqual({
+      'LR7-context-budget': true,
+      'LR7-retry': false,
+      'LR7-schema-tools': null,
+    });
+    expect(met({})['LR7-context-budget']).toBe(null);
+  });
+
+  it('are not missing where something says that they may be there', () => {
+    const [absent, maybe] = [['LR7-retry'], ['LR7-retry']];
+    expect(met({ absent, maybe })['LR7-retry']).toBe(null);
+  });
+});
+
 describe('isSmallModel', () => {});
 
 describe('isSmallModel', () => {});
