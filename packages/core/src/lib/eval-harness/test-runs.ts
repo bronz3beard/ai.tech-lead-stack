@@ -57,7 +57,7 @@ interface Choice {
   /** Another flag may choose some of them. */
   isUnclear: boolean;
 }
-interface Runner {
+export interface Runner {
   name: string;
   tests: Choice;
   /** Its folder; null when a variable gives it. */
@@ -201,6 +201,16 @@ function readText(
   commandsIn(from).forEach(read);
   return out;
 }
+
+/** The test runners that a text starts by itself. */
+export const runnersIn = (
+  { run, dir }: Pick<Step, 'run' | 'dir'>,
+  repo: Repo
+): Runner[] =>
+  readText(
+    reading({ text: run, dir, stops: true, isSure: true, isForTests: false }),
+    repo
+  ).runners;
 
 /** Follows a step through all the texts behind it. Scripts call each other, so
  * `read` gives what each of them runs by itself, read once for all steps. */

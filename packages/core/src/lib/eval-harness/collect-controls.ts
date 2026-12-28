@@ -58,6 +58,7 @@ import { hasOpenLine, hasTest, isOpen } from './test-files';
 import { mocksOf } from './test-mocks';
 import { testNameNotes } from './test-names';
 import { settingsOf, type SettingsOf } from './test-settings';
+import { takenByTool } from './tests-taken';
 import { isEvalFile } from './walk';
 
 export interface Check {
@@ -417,8 +418,11 @@ export function collectControls({
     unittestFits: python?.unittestFits,
     proves: python?.proves,
   };
+  const isTaken = takenByTool({ ...repository, workflows });
   const controls = [
-    ...testsFound,
+    // A test that its tool may leave out is no proof, but a pull request may run
+    // it, so the gates look at it too.
+    ...testsFound.filter(({ file }) => !file || isTaken(file)),
     ...evalControls({ touchpoints, evals, mocks, idle, ...proof }),
     ...typeControls({
       touchpoints: touchpoints.filter((t) => t.class !== 'prompt'),
