@@ -1,0 +1,127 @@
+=== OPTION a.py
+from openai import OpenAI
+def ask(client, q):
+    return client.responses.create(CHECK, input=q)
+
+=== GIVEN a.py
+from openai import OpenAI
+def ask(client, CHECK):
+    return client.responses.create(model="m", input="a", extra=x)
+
+=== GIVEN a.go
+package ask
+import "github.com/openai/openai-go"
+func Ask(ctx context.Context, c openai.Client, CHECK) {
+	c.Responses.New(ctx, openai.Params{Model: "m", Extra: x})
+}
+
+=== GIVEN A.java
+import com.openai.client.OpenAIClient;
+class Asker {
+  Response ask(OpenAIClient client, CHECK) {
+    return client.responses().create(Params.builder().model("m").build(), x);
+  }
+}
+
+=== GIVEN A.cs
+using OpenAI.Chat;
+class Asker {
+  Task<ChatCompletion> Ask(ChatClient client, CHECK) {
+    return client.CompleteChatAsync("a", x);
+  }
+}
+
+=== GIVEN a.rs
+use async_openai::Client;
+async fn ask(client: &Client, CHECK) -> Result<Response, Error> {
+    client.responses().create(Args::default().model("m").build()?, x).await
+}
+
+=== CALLED a.py
+from openai import OpenAI
+def ask(client, CHECK):
+    return client.responses.create(model="m", extra=CHECK)
+
+=== CHANGED a.py
+from openai import OpenAI
+def ask(client, q):
+    opts = {"input": q, "tools": TOOLS, "response_format": Answer}
+    CHECK
+    return client.responses.create(**opts)
+
+=== CHANGED a.rb
+require "openai"
+def ask(client, q)
+  opts = { model: "m", input: q, tools: TOOLS }
+  CHECK
+  client.responses.create(**opts)
+end
+
+=== CHANGED a.php
+<?php
+use OpenAI\Client;
+function ask(Client $client, string $q) {
+  $opts = ['model' => 'm', 'messages' => [['role' => 'user', 'content' => $q]], 'tools' => TOOLS];
+  CHECK
+  return $client->chat()->create($opts);
+}
+
+## OPTION tools=present
+py: WORD=x   << model | engine | temperature | top_p | top_k | max_tokens | max_completion_tokens | max_output_tokens | n | seed | stop | stream | stream_options | timeout | reasoning | reasoning_effort | thinking | metadata | store | extra_headers | headers | api_key | base_url | service_tier | truncation | max_retries | user | system | instructions | prompt | contents
+py: tools=TOOLS, response_format=WORD   << None | {"type": "text"} | ""
+py: tools=WORD, response_format=Answer   << [] | None | nil | null
+py: WORD=[{"name": "f", "json_schema": S}]   << functions | tools | tool_config
+py: tool_choice=pick()
+py: functions=FUNCTIONS
+
+## OPTION tools=absent
+py: tools=TOOLS, WORD   << response_format=Answer | response_format={"type": "json_object"} | response_format={"type": "json_schema", "json_schema": S} | text_format=Answer | response_schema=Answer | response_model=Answer | output_schema=S | output_type=Answer | output_format=Answer | format="json"
+py: WORD, response_format=Answer   << functions=F | tool_choice="auto" | tool_config=C | tools=[T]
+
+## OPTION tools=unknown
+py: **WORD   << options | kwargs
+py: tools=TOOLS, response_format=FORMAT
+py: tools=TOOLS, response_format={"type": "json_schema", "strict": False, "json_schema": S}
+py: config=settings
+py: tools=TOOLS, WORD=None   << response_model | output_format | text_format | output_type
+py: response_format=build(), tools=TOOLS
+
+## GIVEN tools=present
+py: x: WORD   << str | int | float | bool | list[str]
+go: x WORD   << string | *string | int | int64 | float64 | bool | []openai.MessageParam | context.Context
+java: WORD x   << String | final String | List<String> | int
+cs: WORD x   << string | string? | IEnumerable<ChatMessage> | List<string> | CancellationToken
+rs: x: WORD   << &str | String | &'a str | Vec<String> | char
+
+## GIVEN tools=unknown
+py: x: WORD   << dict | Settings | Optional[str]
+go: x WORD   << Options | map[string]any
+java: Options x
+cs: ChatCompletionOptions x
+rs: x: Options
+
+## CALLED tools=present
+py: WORD   << ctx | context | cancel_token | ct | q | query | question | prompt | user_prompt | messages | input_text | text | model_name | content | msgs | history | base_url | endpoint
+
+## CALLED tools=unknown
+py: WORD   << options | settings | x
+
+## CHANGED tools=unknown
+py: WORD   << del opts["tools"] | opts.pop("tools") | opts.clear() | opts.remove("tools")
+rb: opts = opts.WORD(:tools)   << delete | except | drop
+php: unset($opts['tools']);
+
+## CHANGED tools=absent
+py: opts["temperature"] = 0
+py: log.info(opts)
+
+## OPTION tools=absent
+py: tools=TOOLS, WORD   << text={"format": {"type": "json_schema", "schema": S}} | config=JSONSchema(S) | config=JsonSchema(S) | config=ResponseFormat.JsonObject | config=StructuredOutput(S) | config=OutputSchema(S) | response_format={"type": "json_object", "x": 1} | response_format=json_object
+
+## OPTION tools=present
+py: tools=TOOLS, WORD   << text="long"
+py: tools=TOOLS, response_format=WORD   << nil | null
+
+## OPTION tools=unknown
+py: tools=TOOLS, response_WORD   << schema_name | format_type | schema=None | schema="" | schema={} | schema=dict
+py: tools=TOOLS, output_type=WORD   << str | object

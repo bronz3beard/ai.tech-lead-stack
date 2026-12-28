@@ -1,0 +1,640 @@
+### Ask.cs | tools=unknown | options injected
+using OpenAI.Chat;
+class Ask { void Go(ChatClient c, string q, ChatCompletionOptions options) {
+ c.CompleteChat([new UserChatMessage(q)], options);
+} }
+
+### Ask.cs | tools=unknown | options in a field set by the constructor
+using OpenAI.Chat;
+class Ask
+{
+    private readonly ChatCompletionOptions _options;
+    public Ask(ChatCompletionOptions options) { _options = options; }
+    void Go(ChatClient c, string q)
+    {
+        c.CompleteChat([new UserChatMessage(q)], _options);
+    }
+}
+
+### Ask.cs | tools=present | streaming
+using OpenAI.Chat;
+class Ask { async Task Go(ChatClient c, string q) {
+ await foreach (var update in c.CompleteChatStreamingAsync(q)) { Console.Write(update.ContentUpdate[0].Text); }
+} }
+
+### ask.dart | tools=absent | tools and a format
+import 'dart:convert';
+Future<String> ask(String q) async {
+  final body = {'model': 'm', 'input': q, 'tools': tools, 'response_format': {'type': 'json_schema', 'json_schema': schema}};
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/chat/completions'), body: jsonEncode(body));
+  return res.body;
+}
+
+### ask.dart | tools=unknown | body from outside
+import 'dart:convert';
+Future<String> post(Map<String, dynamic> body) async {
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode(body));
+  return res.body;
+}
+
+### ask.ex | tools=absent | tools and a format
+defmodule Shop.Ask do
+  def ask(q) do
+    body = %{model: "m", input: q, tools: tools(), response_format: %{type: "json_schema", json_schema: @schema}}
+    Req.post!("https://api.openai.com/v1/responses", json: body)
+  end
+end
+
+### ask.ex | tools=unknown | body from outside
+defmodule Shop.Ask do
+  def post(body) do
+    Req.post!("https://api.openai.com/v1/responses", json: body)
+  end
+end
+
+### ask.go | tools=unknown | C8 params in a variable
+package ask
+import "github.com/openai/openai-go"
+func Ask(ctx context.Context, c openai.Client, tools []openai.Tool, shape openai.Format) {
+	p := openai.Params{Tools: tools, ResponseFormat: shape}
+	c.Responses.New(ctx, p)
+}
+
+### ask.go | tools=present | params in a variable without tools
+package ask
+import "github.com/openai/openai-go"
+func Ask(ctx context.Context, c openai.Client, q string) {
+	p := openai.Params{Input: q, Model: "m"}
+	p.Temperature = 0
+	c.Responses.New(ctx, p)
+}
+
+### ask.go | tools=unknown | params from a function elsewhere
+package ask
+import "github.com/openai/openai-go"
+func Ask(ctx context.Context, c openai.Client, q string) {
+	c.Responses.New(ctx, buildParams(q))
+}
+
+### ask.go | tools=absent | tools added later
+package ask
+import "github.com/openai/openai-go"
+func Ask(ctx context.Context, c openai.Client, q string) {
+	params := openai.ChatCompletionNewParams{
+		Messages:       msgs(q),
+		ResponseFormat: openai.ChatCompletionNewParamsResponseFormatUnion{OfJSONSchema: &schema},
+	}
+	params.Tools = tools
+	c.Chat.Completions.New(ctx, params)
+}
+
+### ask.go | tools=present | streaming
+package ask
+import "github.com/openai/openai-go"
+func Ask(ctx context.Context, c openai.Client, q string) {
+	stream := c.Responses.NewStreaming(ctx, openai.ResponseNewParams{Input: q})
+	for stream.Next() {
+		fmt.Print(stream.Current().Delta)
+	}
+}
+
+### src/Ask.java | tools=absent | tools and a format
+import com.openai.client.OpenAIClient;
+class Ask { void ask(OpenAIClient c, String q) {
+  var params = ResponseCreateParams.builder()
+      .input(q)
+      .addTool(Search.class)
+      .text(Answer.class)
+      .responseFormat(ResponseFormatJsonSchema.builder().build())
+      .build();
+  c.responses().create(params);
+} }
+
+### src/Ask.java | tools=present | streaming in try with resources
+import com.openai.client.OpenAIClient;
+class Ask { void ask(OpenAIClient c, String q) {
+  try (var stream = c.responses().createStreaming(ResponseCreateParams.builder().input(q).build())) {
+    stream.stream().forEach(event -> System.out.println(event));
+  }
+} }
+
+### Ask.kt | tools=absent | tools and a format on one builder
+import com.openai.client.OpenAIClient
+class Asker(private val client: OpenAIClient) {
+    fun ask(q: String): String {
+        val params = ResponseCreateParams.builder()
+            .model("m")
+            .input(q)
+            .addTool(SearchTool::class.java)
+            .text(Answer::class.java)
+            .responseFormat(Answer::class.java)
+            .build()
+        return client.responses().create(params).outputText()
+    }
+}
+
+### Ask.php | tools=absent | tools and a schema
+<?php
+use OpenAI\Client;
+function ask(Client $c, string $q) {
+    $params = ['model' => 'm', 'messages' => [['role' => 'user', 'content' => $q]]];
+    $params['tools'] = $this->tools();
+    $params['response_format'] = ['type' => 'json_schema', 'json_schema' => SCHEMA];
+    return $c->chat()->create($params);
+}
+
+### Ask.php | tools=unknown | params from a method elsewhere
+<?php
+use OpenAI\Client;
+function ask(Client $c, string $q) {
+    return $c->chat()->create($this->params($q));
+}
+
+### a.py | tools=unknown | kwargs from outside
+from openai import OpenAI
+def ask(q, **kwargs):
+    return client.chat.completions.create(model="m", messages=q, **kwargs)
+
+### a.py | tools=absent | kwargs set in the function
+from openai import OpenAI
+def ask(q):
+    params = {"model": "m", "messages": q, "response_format": {"type": "json_schema", "json_schema": S}}
+    params["tools"] = TOOLS
+    return client.chat.completions.create(**params)
+
+### a.py | tools=present | kwargs in the function without tools
+from openai import OpenAI
+def ask(q):
+    params = dict(model="m", messages=[{"role": "user", "content": q}])
+    params["temperature"] = 0
+    return client.chat.completions.create(**params)
+
+### a.py | tools=present | with stream
+from openai import OpenAI
+def ask(q):
+    with client.responses.stream(model="m", input=q) as stream:
+        for event in stream:
+            print(event.delta)
+
+### a.py | tools=present | gemini config with a schema
+from google import genai
+def ask(q):
+    config = types.GenerateContentConfig(response_mime_type="application/json", response_schema=Answer)
+    return client.models.generate_content(model="g", contents=q, config=config)
+
+### ask.rb | tools=absent | ruby-openai parameters
+require "openai"
+class Asker
+  def ask(q)
+    @client.chat(parameters: { model: "m", messages: [{ role: "user", content: q }], tools: TOOLS, response_format: { type: "json_schema", json_schema: S } })
+  end
+end
+
+### ask.rb | tools=unknown | double splat
+require "openai"
+class Asker
+  def ask(q, **opts)
+    @client.responses.create(model: "m", input: q, **opts)
+  end
+end
+
+### ask.rs | tools=absent | tools and a schema
+use async_openai::Client;
+pub async fn ask(c: &Client, q: &str) -> Result<Response, Error> {
+    let request = CreateChatCompletionRequestArgs::default()
+        .messages(msgs)
+        .tools(tools)
+        .response_format(ResponseFormat::JsonSchema { json_schema: schema })
+        .build()?;
+    c.chat().create(request).await
+}
+
+### Ask.swift | tools=present | tools without a format
+import Foundation
+func ask(_ q: String) async throws -> Data {
+    let body: [String: Any] = ["model": "m", "input": q, "tools": tools]
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+    request.httpBody = try JSONSerialization.data(withJSONObject: body)
+    return try await URLSession.shared.data(for: request).0
+}
+
+### Ask.swift | tools=absent | tools and a format in one body
+import Foundation
+func ask(_ q: String) async throws -> Data {
+    var body: [String: Any] = ["model": "m", "input": q, "tools": tools]
+    body["response_format"] = ["type": "json_schema", "json_schema": schema]
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+    request.httpBody = try JSONSerialization.data(withJSONObject: body)
+    return try await URLSession.shared.data(for: request).0
+}
+
+### a.go | tools=present | functional options without tools
+package ask
+import "github.com/openai/openai-go"
+func Ask(ctx context.Context, c openai.Client, q string) {
+	c.Responses.New(ctx, openai.ResponseNewParams{Input: q}, option.WithHeader("a", "b"))
+}
+
+### a.py | tools=present | tools in one call, a format in the next
+import json
+from openai import OpenAI
+def ask(q):
+    first = client.responses.create(model="m", input=q, tools=TOOLS)
+    second = client.responses.create(model="m", input=first.output_text, response_format={"type": "json_schema", "json_schema": S})
+    return second.output_text
+
+### a.py | tools=present | the prompt speaks of tools
+from openai import OpenAI
+def ask(q):
+    return client.chat.completions.create(
+        model="m",
+        messages=[{"role": "system", "content": "You have no tools: answer from memory."}, {"role": "user", "content": q}],
+        response_format={"type": "json_schema", "json_schema": S},
+    )
+
+### a.py | tools=present | empty tools
+from openai import OpenAI
+def ask(q):
+    return client.responses.create(model="m", input=q, tools=[], response_format=Answer)
+
+### p.py | tools=unknown | tools or a shape, never both
+from openai import OpenAI
+def ask(q, use_tools):
+    params = {"model": "m", "input": q}
+    if use_tools:
+        params["tools"] = TOOLS
+    else:
+        params["text_format"] = Answer
+    return OpenAI().responses.create(**params)
+
+### a.py | tools=present | a tool call that gives the shape
+from openai import OpenAI
+client = OpenAI()
+def ask(q):
+    r = client.chat.completions.create(model="m", messages=[{"role": "user", "content": q}], tools=[SAVE], tool_choice={"type": "function", "function": {"name": "save"}})
+    return r.choices[0].message.tool_calls[0].function.arguments
+
+### b.py | tools=absent | tools and a JSON schema through kwargs of the file
+from openai import OpenAI
+client = OpenAI()
+def ask(q):
+    options = {"model": "m", "tools": TOOLS}
+    options["response_format"] = {"type": "json_schema", "json_schema": SCHEMA}
+    return client.chat.completions.create(messages=[{"role": "user", "content": q}], **options)
+
+### c.py | tools=unknown | kwargs from the caller
+from openai import OpenAI
+client = OpenAI()
+def ask(q, **options):
+    return client.chat.completions.create(model="m", messages=[{"role": "user", "content": q}], **options)
+
+### d.py | tools=present | the prompt talks about tools
+from openai import OpenAI
+client = OpenAI()
+def ask(q):
+    prompt = "Use tools: hammer, saw. Answer in response_format json_schema"
+    return client.chat.completions.create(model="m", messages=[{"role": "system", "content": prompt}, {"role": "user", "content": q}])
+
+### e.py | tools=present | tools set to None
+from openai import OpenAI
+client = OpenAI()
+def ask(q):
+    return client.chat.completions.create(model="m", tools=None, response_format={"type": "json_object"}, messages=[{"role": "user", "content": q}])
+
+### f.go | tools=absent | tools and a schema in one struct
+package ask
+import "github.com/openai/openai-go"
+func Ask(ctx context.Context, c openai.Client, q string) (*openai.ChatCompletion, error) {
+	return c.Chat.Completions.New(ctx, openai.ChatCompletionNewParams{
+		Messages: msgs(q),
+		Tools:    []openai.ChatCompletionToolParam{weather},
+		ResponseFormat: openai.ChatCompletionNewParamsResponseFormatUnion{
+			OfJSONSchema: &openai.ResponseFormatJSONSchemaParam{JSONSchema: schema},
+		},
+	})
+}
+
+### g.go | tools=present | an empty list of tools
+package ask
+import "github.com/openai/openai-go"
+func Ask(ctx context.Context, c openai.Client, q string) (*openai.ChatCompletion, error) {
+	return c.Chat.Completions.New(ctx, openai.ChatCompletionNewParams{
+		Messages: msgs(q),
+		Tools:    nil,
+		ResponseFormat: format,
+	})
+}
+
+### H.java | tools=absent | a builder over many lines
+import com.openai.client.OpenAIClient;
+class Asker {
+    ChatCompletion ask(OpenAIClient client, String q) {
+        var params = ChatCompletionCreateParams.builder()
+            .model(ChatModel.GPT_4O)
+            .addUserMessage(q)
+            .addTool(Weather.class)
+            .responseFormat(Answer.class)
+            .build();
+        return client.chat().completions().create(params);
+    }
+}
+
+### I.java | tools=present | the shape is asked for in a second call
+import com.openai.client.OpenAIClient;
+class Asker {
+    Answer ask(OpenAIClient client, String q) {
+        var first = client.chat().completions().create(ChatCompletionCreateParams.builder().addUserMessage(q).addTool(Weather.class).build());
+        var second = client.chat().completions().create(ChatCompletionCreateParams.builder().addUserMessage(textOf(first)).responseFormat(Answer.class).build());
+        return second.choices().get(0).message().content().get();
+    }
+}
+
+### J.cs | tools=absent | options with tools and a format
+using OpenAI.Chat;
+public class Asker(ChatClient chat)
+{
+    public async Task<ChatCompletion> AskAsync(string q)
+    {
+        var options = new ChatCompletionOptions
+        {
+            ResponseFormat = ChatResponseFormat.CreateJsonSchemaFormat("answer", Schema),
+        };
+        options.Tools.Add(Weather);
+        return await chat.CompleteChatAsync([new UserChatMessage(q)], options);
+    }
+}
+
+### K.cs | tools=unknown | options of the caller
+using OpenAI.Chat;
+public class Asker(ChatClient chat, ChatCompletionOptions options)
+{
+    public async Task<ChatCompletion> AskAsync(string q)
+    {
+        return await chat.CompleteChatAsync([new UserChatMessage(q)], options);
+    }
+}
+
+### l.rb | tools=present | a class with a method named tools
+require "openai"
+class Asker
+  def tools = [:hammer]
+  def ask(q)
+    client.chat(parameters: { model: "m", messages: [{ role: "user", content: q }], response_format: { type: "json_schema", json_schema: S } })
+  end
+end
+
+### m.rb | tools=unknown | merged options
+require "openai"
+class Asker
+  DEFAULTS = { model: "m", tools: TOOLS }.freeze
+  def ask(q)
+    client.chat(parameters: DEFAULTS.merge(messages: [{ role: "user", content: q }], response_format: { type: "json_schema", json_schema: S }))
+  end
+end
+
+### n.php | tools=absent | a field of the class
+<?php
+use OpenAI\Client;
+class Asker {
+    public function __construct(private Client $client) {}
+    public function ask(string $q) {
+        $params = ['model' => 'm', 'messages' => [['role' => 'user', 'content' => $q]]];
+        $params['tools'] = $this->tools();
+        $params['response_format'] = ['type' => 'json_object'];
+        return $this->client->chat()->create($params);
+    }
+}
+
+### o.php | tools=unknown | tools only for some users
+<?php
+use OpenAI\Client;
+function ask(Client $client, string $q, bool $isPro) {
+    $params = ['model' => 'm', 'messages' => [['role' => 'user', 'content' => $q]], 'response_format' => ['type' => 'json_object']];
+    if ($isPro) {
+        $params['tools'] = TOOLS;
+    }
+    return $client->chat()->create($params);
+}
+
+### p.rs | tools=absent | a builder with both
+use async_openai::{types::CreateChatCompletionRequestArgs, Client};
+async fn ask(client: &Client<OpenAIConfig>, q: &str) -> Result<Response, Error> {
+    let request = CreateChatCompletionRequestArgs::default()
+        .model("m")
+        .messages(vec![user(q)])
+        .tools(vec![weather()])
+        .response_format(ResponseFormat::JsonSchema { json_schema: schema() })
+        .build()?;
+    client.chat().create(request).await
+}
+
+### q.ex | tools=absent | a map in the body
+defmodule Asker do
+  def ask(q) do
+    body = %{model: "m", input: q, tools: @tools, text: %{format: %{type: "json_schema", schema: @schema}}}
+    Req.post!("https://api.openai.com/v1/responses", json: body)
+  end
+end
+
+### r.swift | tools=absent | a body with both
+import Foundation
+func ask(_ q: String) async throws -> Data {
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
+    let body: [String: Any] = ["model": "m", "messages": [["role": "user", "content": q]], "tools": tools, "response_format": ["type": "json_object"]]
+    request.httpBody = try JSONSerialization.data(withJSONObject: body)
+    let (data, _) = try await URLSession.shared.data(for: request)
+    return data
+}
+
+### s.dart | tools=present | a body with the shape alone
+import 'package:http/http.dart' as http;
+Future<String> ask(String q) async {
+  final body = {'model': 'm', 'input': q, 'text': {'format': {'type': 'json_schema', 'schema': schema}}};
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/responses'), headers: headers, body: jsonEncode(body));
+  return res.body;
+}
+
+### t.kt | tools=unknown | apply on a builder
+import com.openai.client.OpenAIClient
+class Asker(private val client: OpenAIClient) {
+    fun ask(q: String): ChatCompletion {
+        val params = ChatCompletionCreateParams.builder().apply {
+            model(ChatModel.GPT_4O)
+            addUserMessage(q)
+            addTool(weather)
+            responseFormat(Answer::class.java)
+        }.build()
+        return client.chat().completions().create(params)
+    }
+}
+
+### ask.py | tools=unknown | another function adds to the options
+from openai import OpenAI
+def ask(q):
+    opts = {"model": "m", "input": q, "response_format": {"type": "json_schema", "json_schema": S}}
+    add_tools(opts)
+    return OpenAI().chat.completions.create(**opts)
+
+### ask.py | tools=unknown | the options are merged with others
+from openai import OpenAI
+def ask(q, extra):
+    opts = {"model": "m", "input": q} | extra
+    return OpenAI().responses.create(**opts)
+
+### ask.py | tools=absent | both, set one after the other
+from openai import OpenAI
+def ask(q):
+    opts = {"model": "m", "input": q}
+    opts["tools"] = TOOLS
+    opts["response_format"] = {"type": "json_schema", "json_schema": S}
+    return OpenAI().chat.completions.create(**opts)
+
+### ask.py | tools=unknown | tools in one branch only
+from openai import OpenAI
+def ask(q, search):
+    opts = {"model": "m", "input": q, "response_format": {"type": "json_schema", "json_schema": S}}
+    if search:
+        opts["tools"] = TOOLS
+    return OpenAI().chat.completions.create(**opts)
+
+### ask.py | tools=present | an empty list of tools
+from openai import OpenAI
+def ask(q):
+    return OpenAI().chat.completions.create(model="m", messages=[{"role": "user", "content": q}], tools=[], response_format={"type": "json_schema", "json_schema": S})
+
+### Asker.java | tools=unknown | the options come from a method of another class
+import com.openai.client.OpenAIClient;
+class Asker {
+  Response ask(OpenAIClient client, String q) {
+    return client.responses().create(defaults.with(q));
+  }
+}
+
+### Asker.java | tools=absent | tools and a schema in one builder
+import com.openai.client.OpenAIClient;
+class Asker {
+  ChatCompletion ask(OpenAIClient client, String q) {
+    return client.chat().completions().create(ChatCompletionCreateParams.builder().model("m").addUserMessage(q).addTool(SEARCH).responseFormat(ResponseFormatJsonSchema.builder().jsonSchema(S).build()).build());
+  }
+}
+
+### ask.php | tools=unknown | the options are added to others
+<?php
+use OpenAI\Client;
+function ask(Client $client, string $q, array $extra) {
+  return $client->chat()->create(['model' => 'm', 'messages' => [['role' => 'user', 'content' => $q]]] + $extra);
+}
+
+### ask.php | tools=unknown | the options are spread from others
+<?php
+use OpenAI\Client;
+function ask(Client $client, string $q) {
+  return $client->chat()->create([...$this->defaults, 'messages' => [['role' => 'user', 'content' => $q]]]);
+}
+
+### d5.cs | tools=unknown | the options object of the class
+using OpenAI.Chat;
+class Asker(ChatCompletionOptions options) {
+  Task Ask(ChatClient client, string q) => client.CompleteChatAsync([new UserChatMessage(q)], options);
+}
+
+### d34.py | tools=unknown | the model holds tools that were bound before
+from openai import OpenAI
+def ask(q, client_options):
+    return OpenAI().chat.completions.create(model="m", messages=[{"role": "user", "content": q}], **client_options)
+
+### a33.py | tools=absent | both at once
+from openai import OpenAI
+def ask(q):
+    return OpenAI().responses.create(model="m", input=q, tools=[{"type": "web_search"}], text={"format": {"type": "json_schema", "name": "a", "schema": SCHEMA}})
+
+### a34.py | tools=unknown | the tools come from the settings
+from openai import OpenAI
+from app import settings
+def ask(q):
+    return OpenAI().responses.create(input=q, **settings.OPENAI)
+
+### a36.py | tools=unknown | tools are added in one branch
+from openai import OpenAI
+def ask(q, search):
+    opts = {"model": "m", "input": q, "text": {"format": {"type": "json_schema", "schema": SCHEMA}}}
+    if search:
+        opts["tools"] = [{"type": "web_search"}]
+    return OpenAI().responses.create(**opts)
+
+### s14.py | tools=present | plain text beside tools
+from openai import OpenAI
+def ask(client, q):
+    return client.chat.completions.create(model="m", messages=[{"role": "user", "content": q}], tools=TOOLS, response_format={"type": "text"})
+
+### s15.py | tools=present | no format beside tools
+from openai import OpenAI
+def ask(client, q):
+    return client.chat.completions.create(model="m", messages=[{"role": "user", "content": q}], tools=TOOLS, response_format=None)
+
+### c19.php | tools=present | an empty list of tools
+<?php
+use OpenAI\Client;
+function ask(Client $client, string $q) {
+  return $client->chat()->create(['model' => 'm', 'tools' => [], 'response_format' => ['type' => 'json_schema', 'json_schema' => SCHEMA], 'messages' => [['role' => 'user', 'content' => $q]]]);
+}
+
+### c20.php | tools=absent | tools and a schema in an array
+<?php
+use OpenAI\Client;
+function ask(Client $client, string $q) {
+  return $client->chat()->create(['model' => 'm', 'tools' => TOOLS, 'response_format' => ['type' => 'json_schema', 'json_schema' => SCHEMA], 'messages' => [['role' => 'user', 'content' => $q]]]);
+}
+
+### c21.php | tools=unknown | a schema that is not strict
+<?php
+use OpenAI\Client;
+function ask(Client $client, string $q) {
+  return $client->chat()->create(['model' => 'm', 'tools' => TOOLS, 'response_format' => ['type' => 'json_schema', 'strict' => false, 'schema' => SCHEMA], 'messages' => [['role' => 'user', 'content' => $q]]]);
+}
+
+### C22.cs | tools=present | the text of the question speaks of a schema
+using OpenAI.Chat;
+class Asker {
+  Task<ChatCompletion> Ask(ChatClient client) {
+    return client.CompleteChatAsync("Explain json_schema: how does it work?", new ChatCompletionOptions { Tools = { weather } });
+  }
+}
+
+### c23.py | tools=absent | options and the call in the same branch
+from openai import OpenAI
+def ask(client, q, x):
+    if x:
+        opts = {"input": q, "tools": TOOLS, "response_format": Answer}
+        return client.responses.create(**opts)
+    return None
+
+### C35.java | tools=unknown | tools may stand where the model is made
+import dev.langchain4j.model.openai.OpenAiChatModel;
+class Asker {
+  String ask(ChatModel model, String q) {
+    return model.chat(q);
+  }
+}
+
+### c48.kt | tools=unknown | tools may stand where the model is made
+import dev.langchain4j.model.openai.OpenAiChatModel
+fun ask(model: OpenAiChatModel, q: String): String = model.chat(q)
+
+### C49.cs | tools=unknown | a chat has options of its own
+using OllamaSharp;
+class Asker {
+  async Task Ask(Chat chat, string q) {
+    await foreach (var part in chat.SendAsync(q)) Console.Write(part);
+  }
+}
+
+### t20.py | tools=unknown | the shape only when there are no tools
+from openai import OpenAI
+def ask(q, tools):
+    kwargs = {"model": "m", "input": q}
+    if tools:
+        kwargs["tools"] = tools
+    else:
+        kwargs["response_format"] = Answer
+    return OpenAI().responses.create(**kwargs)

@@ -1,0 +1,129 @@
+import { type FlowQuery, flowOf } from '../language-flow';
+import { flow } from './fixtures/flow-samples';
+
+const ASK = `from openai import OpenAI
+def ask(q):
+    return OpenAI().responses.create(model="m", input=q, tools=TOOLS)
+`;
+
+describe('flowOf', () => {
+  it('names the line of the call', () => {
+    expect(flow({ file: 'app/ask.py', text: ASK })).toMatchObject({
+      'LR7-schema-tools': { state: 'present', evidence: 'app/ask.py:3' },
+    });
+  });
+  it('says nothing about a language with other rules, or no call', () => {
+    const text = 'def ask(q: String) = openai.responses.create(q)\n';
+    const query = { line: 1, callee: 'responses.create' };
+    expect(flowOf({ ...query, source: { file: 'A.scala', text } })).toEqual({});
+    expect(flowOf({ ...query, source: { file: 'a.py', text: '' } })).toEqual(
+      {}
+    );
+  });
+  it('cannot tell for a function that is too long to read', () => {
+    for (const long of [
+      '    note()\n'.repeat(1_000),
+      `    ${'n + '.repeat(6_000)}n\n`,
+    ]) {
+      const text = ASK.replace('    return', () => `${long}    return`);
+      const found = Object.values(flow({ file: 'app/ask.py', text }));
+      expect(found.length).toBeGreaterThan(0);
+      expect(new Set(found.map((f) => f.state))).toEqual(new Set(['unknown']));
+    }
+  });
+  it('cannot tell for a function with parts for some builds only', () => {
+    const cs = `class A {
+  Task<ChatCompletion> Ask(ChatClient client, string q) {
+#if DEBUG
+    q = Cut(q);
+#endif
+    return client.CompleteChatAsync(q);
+  }
+}
+`;
+    const line = 6;
+    const source = { file: 'A.cs', text: cs };
+    const found = flowOf({ source, line, callee: 'CompleteChatAsync' });
+    expect(new Set(Object.values(found).map((f) => f.state))).toEqual(
+      new Set(['unknown'])
+    );
+  });
+});
+
+/** The processor time of one answer, in milliseconds. */
+function timeOf(...queries: FlowQuery[]): number {
+  const started = process.threadCpuUsage();
+  for (const q of queries) flowOf(q);
+  const { user, system } = process.threadCpuUsage(started);
+  return (user + system) / 1_000;
+}
+
+/** The call, then the hostile text, in the same function. */
+const HOSTILE: [string, string][] = [
+  ['a.go', 'func Ask(q string) {\n\tres := c.responses.create(q)\n'],
+  ['a.py', 'def ask(q):\n    res = c.responses.create(input=q)\n'],
+  ['a.rb', 'def ask(q)\n  res = c.responses.create(input: q)\n'],
+  ['a.php', '<?php\nfunction ask($q) {\n  $res = $c->responses->create($q);\n'],
+  ['A.java', 'class A { void ask(String q) {\n  c.responses.create(q);\n'],
+];
+describe.each(HOSTILE)('a hostile 1 MB %s', (file, start) => {
+  const PARTS = [
+    ...['\n', '  \n', 'a ', '"', '(', '{\n', 'if (a > 3) {\n'],
+    ...['def a(a)\n', 'x = f(x)\n'],
+  ];
+  it.each(PARTS)('%j ends within 2 seconds', (part) => {
+    const text = start + part.repeat(1_000_000 / part.length);
+    const line = start.split('\n').findIndex((l) => l.includes('create')) + 1;
+    const callee = 'responses.create';
+    expect(timeOf({ source: { file, text }, line, callee })).toBeLessThan(
+      2_000
+    );
+  });
+});
+
+describe('a large file', () => {
+  it('is read once for its 10,000 calls', () => {
+    const one = `def ask_N(q):
+    res = c.responses.create(input=q)
+    return json.loads(res.output_text)["status"]
+`;
+    const count = 10_000;
+    const text = Array.from({ length: count }, (_, n) =>
+      one.replace('N', String(n))
+    ).join('');
+    const source = { file: 'a.py', text };
+    const callee = 'responses.create';
+    const queries = Array.from({ length: count }, (_, n) => ({
+      ...{ source, line: 3 * n + 2, callee },
+    }));
+    expect(timeOf(...queries)).toBeLessThan(2_000);
+  });
+  it('may hold functions that call each other many times', () => {
+    const chain = Array.from(
+      { length: 60 },
+      (_, n) => `def f${n}(q):\n    return f${n + 1}(q) + f${n + 1}(q)\n`
+    ).join('');
+    const again = 'def ask(q):\n    return ask(q)\n'.repeat(60);
+    const text = `${chain}def ask(q):
+    res = c.responses.create(input=f0(q))
+    return json.loads(res.output_text)["status"]
+${again}`;
+    const line = 122;
+    const source = { file: 'a.py', text };
+    expect(timeOf({ source, line, callee: 'responses.create' })).toBeLessThan(
+      2_000
+    );
+  });
+  it('may set a text from the two before it, many times', () => {
+    const sums = Array.from(
+      { length: 60 },
+      (_, n) => `    x${n + 2} = x${n + 1} + x${n}\n`
+    ).join('');
+    const text = `def ask(x0: str, x1: str):
+${sums}    return c.responses.create(input=x61)
+`;
+    const source = { file: 'a.py', text };
+    const callee = 'responses.create';
+    expect(timeOf({ source, line: 62, callee })).toBeLessThan(2_000);
+  });
+});
