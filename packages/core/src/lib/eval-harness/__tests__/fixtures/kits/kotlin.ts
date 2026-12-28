@@ -205,5 +205,14 @@ fun ask(prompt: String): String {
       eval: 'shared/src/commonMain/kotlin/shop/Ask.kt:1',
       holds: ['not in src/main', 'same answer', '- run: ./gradlew test'],
     },
+    {
+      // Kotlin puts the same sign before the digit.
+      file: 'src/main/kotlin/shop/2fa.kt',
+      code: 'package shop\n\nfun ask(prompt: String) = prompt\n',
+      project: { 'build.gradle.kts': '' },
+      test: 'src/test/java/shop/_2faTest.java',
+      eval: 'src/test/java/shop/_2faEval.java',
+      holds: ['class _2faTest {', '// String text = _2faKt.ask('],
+    },
   ],
 };

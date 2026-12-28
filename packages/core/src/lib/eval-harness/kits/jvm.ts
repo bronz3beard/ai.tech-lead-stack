@@ -64,7 +64,8 @@ function ownerOf({ file, name, unit }: KitPlace) {
   const kind = [...types].find(([, , own]) => own === name)?.[1];
   if (kind === 'class') return `new ${name}()`;
   if (kind === 'object') return `${name}.INSTANCE`;
-  return `${snake(name).replace(/^\w/, (c) => c.toUpperCase())}Kt`;
+  const start = /^\d/.test(name) ? '_' : '';
+  return `${start}${snake(name).replace(/^\w/, (c) => c.toUpperCase())}Kt`;
 }
 
 const plainCall = ({ unit }: KitPlace) =>

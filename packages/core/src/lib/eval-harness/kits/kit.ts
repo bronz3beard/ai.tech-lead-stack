@@ -116,9 +116,14 @@ export const runWith = ({ folder }: KitPlace, command: string) =>
 export const packageOf = ({ unit }: KitPlace) =>
   unit && !unit.home.startsWith('.') ? unit.home : '';
 
-/** `my-ask` → `MyAsk`, for the name of a class. */
+/** `my-ask` → `MyAsk`, for the name of a class. None can start with a digit, so
+ * `2fa` → `_2fa`. */
 export const pascal = (name: string) =>
-  name.replace(/(?:^|[-_.])(\w)/g, (_, c: string) => c.toUpperCase());
+  name
+    .split(/[-_.]+/)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join('')
+    .replace(/^(?=\d)/, '_');
 
 /** `my-ask` → `my_ask`, for a language whose names have no `-`. */
 export const snake = (name: string) => name.replace(/\W+/g, '_');

@@ -130,5 +130,13 @@ ${READ}    file_put_contents('answer.txt', $data['status']);
         "file_get_contents('evals/my-ask.json')",
       ],
     },
+    {
+      // No class can be called 2faTest.
+      file: 'src/2fa.php',
+      code: '<?php\nfunction ask() {}\n',
+      test: 'tests/_2faTest.php',
+      eval: 'evals/2fa.php',
+      holds: ['final class _2faTest extends', "'/../src/2fa.php'"],
+    },
   ],
 };

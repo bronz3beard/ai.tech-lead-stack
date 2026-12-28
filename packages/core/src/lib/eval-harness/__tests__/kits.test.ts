@@ -343,6 +343,9 @@ describe('the names a language can use', () => {
     ['my_ask', 'MyAsk'],
     ['order.service', 'OrderService'],
     ['OrderAsk', 'OrderAsk'],
+    ['order--service', 'OrderService'],
+    ['ask_', 'Ask'],
+    ['2fa', '_2fa'],
   ])('turns %s into the class name %s', (name, expected) => {
     expect(pascal(name)).toBe(expected);
   });
