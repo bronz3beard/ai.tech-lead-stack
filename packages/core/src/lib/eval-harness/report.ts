@@ -112,7 +112,7 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   [
     'CI gate',
     'CI other than GitHub Actions is named, not read: a CI file or step that is not read gives `?` for every parsed file and prompt; a step that may run the test but need not (a condition, a lost failure, another path or flag, `make test`, `nx test`) gives `?` for that file; a runner outside the fixed list whose command and script say nothing of tests (`npm run ci` with `uvu`), and a test that starts the code through a package script, a bundle with another name (`dist/index.js`) or an alias import outside the test show as absent',
-    'the config of a runner is not read: it may leave the test out; another file with the name of a bundle or of an alias import gives `?`',
+    'the config of a runner is not read: it may leave the test out; a `branches` filter with `main`, `master`, `develop`, `dev` or `trunk` counts for every pull request; another file with the name of a bundle or of an alias import gives `?`',
   ],
   [
     'Python tests and CI',

@@ -1,5 +1,5 @@
 import { buildGraph } from '../graph';
-import { priorityText, renderReport } from '../report';
+import { DETECTOR_LIMITS, priorityText, renderReport } from '../report';
 import { discoverStack } from '../../stack/stack';
 import { ladderV1, touchpoint } from './fixtures/inputs';
 
@@ -154,6 +154,69 @@ describe('renderReport', () => {
       'Keys and model ids',
     ])
       expect(report).toContain(`| ${detector} | `);
+  });
+});
+
+/** What a reader has to know about a tick, a gap and a `?` of these checks. */
+describe('the detector limits', () => {
+  const missed: [string, string[]][] = [
+    [
+      'Safeguards',
+      [
+        'retries or budgets under other names',
+        'a limit beside a raw value or a system text that is not written in the code',
+        'a limited list that is changed or given to a function',
+        'a limit in a function of the project',
+        'a loop that need not run the call again (over data, or left at the first failure)',
+        'a stream that the retry does not wait for',
+      ],
+    ],
+    [
+      'Answer checks',
+      [
+        'a function of the project between the answer and its check',
+        'a raw answer that is also saved, returned or given to a function',
+        'a failed check that is only logged',
+        'an answer kept in a property',
+      ],
+    ],
+    [
+      'Prompt checks elsewhere',
+      [
+        'a `.sh` file behind a program that may not run it (`docker`, `ssh`)',
+        'an eval that names only the folder',
+      ],
+    ],
+    [
+      'CI gate',
+      [
+        'CI other than GitHub Actions is named, not read',
+        'a condition, a lost failure, another path or flag, `make test`, `nx test`',
+        'a runner outside the fixed list whose command and script say nothing of tests',
+        'an alias import outside the test show as absent',
+      ],
+    ],
+  ];
+  const wrongTicks: [string, string[]][] = [
+    ['Safeguards', ['a listed name that does not actually bound the input']],
+    ['Answer checks', ['a schema that takes anything (`z.any()`)']],
+    [
+      'CI gate',
+      ['the config of a runner is not read', 'a `branches` filter with `main`'],
+    ],
+    [
+      'Python tests and CI',
+      ['the step need not run that test (`pytest other/`);'],
+    ],
+  ];
+  const cell = (detector: string, column: number) =>
+    DETECTOR_LIMITS.find(([name]) => name === detector)![column];
+
+  it.each(missed)('say what %s misses', (detector, claims) => {
+    for (const claim of claims) expect(cell(detector, 1)).toContain(claim);
+  });
+  it.each(wrongTicks)('say what %s ticks wrongly', (detector, claims) => {
+    for (const claim of claims) expect(cell(detector, 2)).toContain(claim);
   });
 });
 
