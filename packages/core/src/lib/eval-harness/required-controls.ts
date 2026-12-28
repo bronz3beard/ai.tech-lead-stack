@@ -184,15 +184,20 @@ export function unknownFor({
 
 /** The LR7 checks, by id; retry only for structured or tool output. All are
  * unknown (`null`) when the call was not read, or when a note says that they may
- * be met or need not be. */
+ * be met or need not be. Those of a call in another language are what was found
+ * there. */
 function lr7Checks({
   t,
   optionsSeen,
   maybe,
+  present,
+  absent,
 }: {
   t: Touchpoint;
   optionsSeen: boolean;
   maybe: readonly string[];
+  present: readonly string[];
+  absent: readonly string[];
 }): Requirements['lr7'] {
   if (callSeen(t) && !optionsSeen)
     return [
@@ -202,7 +207,12 @@ function lr7Checks({
     ];
   if (!callSeen(t))
     return ['LR7-context-budget', 'LR7-retry', 'LR7-schema-tools'].map(
-      (id) => ({ id, met: null })
+      (id) => ({
+        id,
+        met:
+          present.includes(id) ||
+          (absent.includes(id) && !maybe.includes(id) ? false : null),
+      })
     );
   return [
     {
@@ -241,12 +251,18 @@ export function requiredFor({
   ladder,
   optionsSeen = true,
   maybe = [],
+  present = [],
+  absent = [],
 }: {
   touchpoint: Touchpoint;
   ladder: LadderRungs;
   optionsSeen?: boolean;
   /** Checks a detector could not tell (its `unknown` notes). */
   maybe?: readonly string[];
+  /** LR7 checks that were found, or are known to be missing, around a call in a
+   * language that is not parsed. */
+  present?: readonly string[];
+  absent?: readonly string[];
 }): Requirements {
   const lr7 = lr7Applies(touchpoint) || touchpoint.smallModelIn !== undefined;
   const isBlastKnown =
@@ -269,7 +285,7 @@ export function requiredFor({
     ),
     lr7:
       lr7 && CALL_CLASSES.has(touchpoint.class)
-        ? lr7Checks({ t: touchpoint, optionsSeen, maybe })
+        ? lr7Checks({ t: touchpoint, optionsSeen, maybe, present, absent })
         : [],
   };
 }

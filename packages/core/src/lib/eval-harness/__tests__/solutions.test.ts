@@ -8,9 +8,12 @@ import ts from 'typescript';
 import { parse as parseYaml } from 'yaml';
 
 import type { TouchpointClass } from '../inventory-schema';
+import { judgeCalibrationSchema } from '../judge-calibration';
+import { commentMark, lex } from '../lex';
 import { CODE_FILE, type Manifest } from '../package-scripts';
 import { type Solution, solutionFor } from '../solutions';
 import { type Files, graphOf } from './fixtures/graph-of';
+import { isStop } from './fixtures/open-line';
 import { stateOf } from './fixtures/state-of';
 import { typeErrors } from './fixtures/type-errors';
 
@@ -857,6 +860,25 @@ describe('the pull request job', () => {
     expect(first).toContain('If this file exists, keep it');
   });
 
+  /** The form of a key; no one uses it. */
+  const KEY = ['sk', 'ant', 'api03', 'x'.repeat(40)].join('-');
+  it.each([
+    [
+      'cd "a\nprocess.exit(1)" && jest tests/',
+      '`a\\u000aprocess.exit(1)/tests/`',
+    ],
+    ['jest "a\u2028b/"', '`a\\u2028b/`'],
+    ['jest "\u202Etests/"', '`\\u202etests/`'],
+    [`jest tests ${KEY}`, '`tests`, `…`'],
+    [`jest ${'x'.repeat(1_000)}/`, `\`${'x'.repeat(120)}\``],
+  ])('names no more of a script than a path in one line: %j', (test, where) => {
+    const [first, second] = firstLineWith({ test });
+    expect(first).toBe(
+      `// \`npm test\` runs only the tests in ${where}: put this file there and correct its import.`
+    );
+    expect(second).toContain('If this file exists, keep it');
+  });
+
   it('says what it does not know when nobody gives it the packages', () => {
     const place = { class: 'text-generation', file: F, line: 1 } as const;
     const { files } = solutionFor({ place, requirement: 'CL-GATE' });
@@ -1423,10 +1445,39 @@ console.log(existsSync('LIVE'));`;
 });
 
 describe('the starting test', () => {
-  const filesFor = (file: string) => {
+  const filesFor = (file: string, requirement = 'CL-GATE') => {
     const place = { class: 'agent-cli', file, line: 1 } as const;
-    return solutionFor({ place, requirement: 'CL-GATE' }).files;
+    return solutionFor({ place, requirement }).files;
   };
+
+  it.each(['CL-GATE', 'CL-EVAL'])(
+    'says for %s what a person has to know who never did this',
+    (requirement) => {
+      const [{ code }] = filesFor(F, requirement);
+      expect(code).toMatch(/^\/\/ If this file exists/);
+      // Without the marks, as one line.
+      const says = code.replace(/\n\/\/ /g, ' ');
+      expect(says).toContain(
+        'Is the call in main, outside of any function, or in a function that gives nothing back? Then first move it'
+      );
+      expect(says.includes('A test asks no real model')).toBe(
+        requirement === 'CL-GATE'
+      );
+      expect(says).toContain('Where it says "ask", put the name of your own');
+    }
+  );
+
+  it.each(['CL-GATE', 'CL-EVAL'])(
+    'says for %s whether the code does its work for real',
+    (requirement) => {
+      const says = filesFor(F, requirement)[0].code.replace(/\n\/\/ /g, ' ');
+      expect(
+        says.includes(
+          'An eval asks the real model through your own function. Does that function also save or send something? Then the eval does it too: call only the part that asks the model.'
+        )
+      ).toBe(requirement === 'CL-EVAL');
+    }
+  );
 
   it('fails on its own line until someone writes the check', () => {
     const it = 'globalThis.it = (_, test) => test();\n';
@@ -1461,7 +1512,7 @@ it.each([
   const lastOf = (requirement: string, at: number) =>
     solutionFor({ place, requirement }).files.at(at)!.code;
   const NOTE =
-    /^\/\/ (?:Needs: )?import .* from '\.\/.*';\n\/\/ If your imports end in \.js, end this one in \.js too\.$/m;
+    /^\/\/ (?:Needs: )?import .* from '\.\/.*';\n\/\/ If your imports end in \.js or \.ts, end this one in the same way\.$/m;
   for (const code of [
     lastOf('LR7-context-budget', -1),
     lastOf('LR7-retry', -1),
@@ -1471,6 +1522,33 @@ it.each([
   // A package keeps its name.
   expect(lastOf('CL-TYPE', 0)).not.toContain('If your imports');
 });
+
+it.each([
+  ['LR7-context-budget', "fitToContext('short', 10)"],
+  ['LR7-retry', "await withRetry(async () => 'short')"],
+])(
+  'says for %s how node finds the helper of a file that it starts itself',
+  (requirement, use) => {
+    const file = 'evals/judge.mts';
+    const place = { class: 'structured-output', file, line: 1 } as const;
+    const [helper, { code }] = solutionFor({ place, requirement }).files;
+    const [, needs, from, ending] =
+      /^\/\/ Needs: (import .* from '(.*)\.mjs';)\n\/\/ Does node start this file itself, without a build\? Then end this one in (\.mts)\.$/m.exec(
+        code
+      )!;
+    const run = (line: string) =>
+      runNode(
+        {
+          [helper.path]: helper.code,
+          [file]: `${line}\nconsole.log(${use});\n`,
+        },
+        file
+      );
+    expect(run(needs).output).toContain('ERR_MODULE_NOT_FOUND');
+    const line = needs.replace(`${from}.mjs`, from + ending);
+    expect(run(line)).toEqual({ status: 0, output: 'short\n' });
+  }
+);
 
 /** The first file of a recipe for `src/f.ts`, used by a small program. */
 function runHelper(requirement: string, program: string) {
@@ -2218,6 +2296,16 @@ describe('the judge', () => {
     expect(output).toContain('{"id":"1","human":false,"judge":false}');
   });
 
+  it('asks for all that the model saw, so that the judge knows its rules', () => {
+    const marked: { question: string; answer: string }[] = jsonIn(
+      filesOf()['evals/judge-src--f-answers.json']
+    );
+    for (const { question, answer } of marked) {
+      expect(question).toBe('All that the model was asked, with its rules');
+      expect(answer).toMatch(/^Its real answer as it came, /);
+    }
+  });
+
   it('is no proof with a date and no labels from a run', async () => {
     const row = ROWS.find((r) => r.requirement === 'CL-JUDGE')!;
     const solution = solutionFor({ place, requirement: 'CL-JUDGE' });
@@ -2225,24 +2313,57 @@ describe('the judge', () => {
     expect(await gapsIn(built)).toContain(`${F} CL-JUDGE`);
   });
 
-  it('is told in words for a call in another language', async () => {
-    const file = 'main.py';
-    const { files } = solutionFor({
-      place: { ...place, file },
-      requirement: 'CL-JUDGE',
-    });
-    expect(files.map((f) => f.path)).toEqual(['main.py:1']);
-    const [{ code }] = files;
-    for (const part of ['20 real answers', '"human": true', RECORD])
-      expect(code).toContain(part);
-    // What it says about the report is what the report does.
-    expect(code).toMatch(
-      /For another one\nit names a gap until that file is there, and then says that it could not tell\.$/
+  it('asks for a limit and a second try of its own when its model is a small one', async () => {
+    const row = ROWS.find((r) => r.requirement === 'CL-JUDGE')!;
+    const built = row.written!(
+      paste(row, solutionFor({ place, requirement: 'CL-JUDGE' }))
     );
-    const repo = {
-      [file]:
-        'import ollama\n\ndef f(q):\n    return ollama.generate(model="qwen3:8b", prompt=q)\n',
-    };
+    const file = 'evals/judge-src--f.mts';
+    expect(built[file]).toContain('ANTHROPIC_API_KEY');
+    expect(built[file].replace(/\s*\/\/ /g, ' ')).toContain(
+      'A small model needs a limit on its input and a second try here too: scan again'
+    );
+    const askedOf = async (code: string) =>
+      (await gapsIn({ ...built, [file]: code })).filter((gap) =>
+        gap.startsWith(file)
+      );
+    expect(await askedOf(built[file])).toEqual([]);
+    const small = built[file]
+      .replace(
+        "{ anthropic } from '@ai-sdk/anthropic'",
+        "{ ollama } from 'ollama-ai-provider-v2'"
+      )
+      .replace(/anthropic\('.*?'\)/, "ollama('qwen3.5:9b')");
+    expect((await askedOf(small)).sort()).toEqual([
+      `${file} LR7-context-budget`,
+      `${file} LR7-retry`,
+    ]);
+  });
+
+  it.each(['main.py', 'ask.go', 'Ask.java', 'ask.rb', 'ask.php', 'ask.ex'])(
+    'gives the record of a judge for %s, whole but for what a run says',
+    (file) => {
+      const { files } = solutionFor({
+        place: { ...place, file },
+        requirement: 'CL-JUDGE',
+      });
+      const { code } = files.find((f) => f.path === RECORD)!;
+      const record = withoutComments(code);
+      expect(judgeCalibrationSchema.safeParse(JSON.parse(record)).success).toBe(
+        false
+      );
+      const { records } = judgeCalibrationSchema.parse(
+        JSON.parse(record.replace('<YYYY-MM-DD>', '2026-12-24'))
+      );
+      expect(records.map((r) => r.guards)).toEqual([[file]]);
+    }
+  );
+
+  it('is the same program for a call in another language, and says why', async () => {
+    const file = 'main.py';
+    const python =
+      'import ollama\n\ndef f(q):\n    return ollama.generate(model="qwen3:8b", prompt=q)\n';
+    const repo = { [file]: python };
     expect(await stateOf(repo, file, 'CL-JUDGE')).toBe('gap');
     const noted = {
       '.ai/judge-calibration.json': '{"version":1,"records":[]}',
@@ -2250,7 +2371,95 @@ describe('the judge', () => {
     expect(await stateOf({ ...repo, ...noted }, file, 'CL-JUDGE')).toBe(
       'unknown .ai/judge-calibration.json'
     );
+    const solution = solutionFor({
+      place: { ...place, file },
+      requirement: 'CL-JUDGE',
+    });
+    const [{ path: judgeFile, code }] = solution.files;
+    expect(code.replace(/\n\/\/ /g, ' ')).toContain(
+      'One in your own language works too, but the report cannot prove it, and takes it for one more call that needs a test, an eval and a judge.'
+    );
+    // What it says about the report is what the report does.
+    const judge = `${python}\ndef main():\n    open("labels.jsonl", "w").write(f("good?"))\n`;
+    const own = await gapsIn({ ...repo, 'judge.py': judge });
+    for (const requirement of ['CL-GATE', 'CL-EVAL', 'CL-JUDGE'])
+      expect(own).toContain(`judge.py ${requirement}`);
+    const start = { ...repo, 'package.json': '{"scripts":{}}' };
+    const built = withDate(paste({ repo: start, file }, solution));
+    expect(await stateOf(built, file, 'CL-JUDGE')).not.toBe('present');
+    const labels = judgeFile.replace('.mts', '-labels.jsonl');
+    const done = { ...built, [labels]: LABELS };
+    expect(await stateOf(done, file, 'CL-JUDGE')).toBe('present');
+    // The judge asks for nothing of its own.
+    expect((await gapsIn(done)).filter((gap) => !gap.startsWith(file))).toEqual(
+      []
+    );
   });
+});
+
+it.each(['src/f.ts', 'app/ask.py', 'ask.go', 'Ask.java', 'ask.rb', 'ask.rs'])(
+  'says in %s that a text for a person needs no check of its shape',
+  (file) => {
+    const says = (cls: TouchpointClass) => {
+      const place = { class: cls, file, line: 1 };
+      const [{ code }] = solutionFor({ place, requirement: 'CL-TYPE' }).files;
+      return code
+        .replace(/\n(?:\/\/|#) /g, ' ')
+        .includes(
+          'Is the answer a text that only a person reads? Then there is nothing to check: leave this out. The report does not see that, so it goes on saying the same about this check.'
+        );
+    };
+    expect(says('text-generation')).toBe(true);
+    // What asks for a shape, and what a command prints for the code, is read.
+    expect(says('structured-output')).toBe(false);
+    expect(says('agent-cli')).toBe(false);
+  }
+);
+
+it.each(['app/ask.py', 'ask.go', 'Ask.java', 'ask.rb', 'ask.rs', 'ask.ex'])(
+  'says for which call in %s a second try and a second call are',
+  (file) => {
+    const says = (cls: TouchpointClass, requirement: string) => {
+      const place = { class: cls, file, line: 1 };
+      const [{ code }] = solutionFor({ place, requirement }).files;
+      return code.replace(/\n(?:\/\/|#) /g, ' ');
+    };
+    const text = 'Is the answer a text that only a person reads?';
+    expect(says('text-generation', 'CL-TYPE')).toContain(text);
+    expect(says('text-generation', 'LR7-retry')).toContain(text);
+    expect(says('structured-output', 'LR7-retry')).not.toContain(text);
+    // The scan cannot tell whether a call there has both, so every one is told.
+    expect(says('text-generation', 'LR7-schema-tools')).toMatch(
+      /^(?:\/\/|#) Does this call give the model tools and also ask for the shape of the answer\?.* If it does only one of the two, there is nothing to do: the report does not see that/
+    );
+  }
+);
+
+it.each([
+  ['CL-EVAL', 'text-generation', F],
+  ['CL-JUDGE', 'text-generation', F],
+  ['CL-EVAL', 'prompt', '.ai/skills/review.md'],
+] as const)(
+  'says how to run the program of %s (%s)',
+  (requirement, cls, file) => {
+    const place = { class: cls, file, line: 1 };
+    const { files } = solutionFor({ place, requirement });
+    const program = files.find((f) => f.path.endsWith('.mts'))!;
+    const [, key] = /"([^"]+:eval)"/.exec(
+      files.find((f) => f.path === 'package.json')!.code
+    )!;
+    expect(program.code).toContain(`\n// Run it with: npm run ${key}`);
+  }
+);
+
+it('stops at each open line with a word that ends a program', () => {
+  const open = ROWS.flatMap(({ cls, requirement, file }) =>
+    solutionFor({ place: { class: cls, file, line: 1 }, requirement })
+      .files.flatMap((f) => f.code.split('\n'))
+      .filter((line) => line.includes('Not written yet'))
+  );
+  expect(open.length).toBeGreaterThan(10);
+  expect(open.filter((line) => !isStop(line))).toEqual([]);
 });
 
 it('checks an answer the same way in every kind of model call', () => {
@@ -2340,10 +2549,15 @@ it.each(['src/\u6a21\u578b.go', 'e\u0301quipe/main.py', '\u0661/a.rb'])(
   'knows letters and digits of any language in the path of %s',
   (file) => {
     const place = { class: 'text-generation', file, line: 3 } as const;
+    // A Go eval imports the package by the name of its module.
+    const sources = [
+      { file: 'go.mod', text: 'module example.com/shop\n' },
+      { file, text: 'package src\n' },
+    ];
     for (const requirement of ['CL-GATE', 'CL-EVAL']) {
-      const [{ path: to, code }] = solutionFor({ place, requirement }).files;
-      expect(to).toBe(`${file}:3`);
-      expect(code).not.toContain('There is no code here');
+      const { files } = solutionFor({ place, requirement, sources });
+      expect(files[0].path).not.toBe(`${file}:3`);
+      expect(JSON.stringify(files)).not.toContain('There is no code here');
     }
   }
 );
@@ -2354,9 +2568,9 @@ it('gives no TypeScript code for another language', () => {
     file: 'main.go',
     line: 3,
   } as const;
-  expect(solutionFor({ place, requirement: 'CL-TYPE' }).files).toEqual([
-    { path: 'main.go:3', code: 'There is no code for this language yet.' },
-  ]);
+  const { files } = solutionFor({ place, requirement: 'CL-TYPE' });
+  expect(files.map((f) => f.path)).toEqual(['main.go:3']);
+  expect(files[0].code).not.toContain('zod');
 });
 
 it('throws for a pair without a recipe', () => {

@@ -22,6 +22,7 @@ import { unknownInputs } from './graph-joins';
 import type { GraphFile } from './graph-schema';
 import { type ModelPass, passTargets } from './model-pass';
 import { nameSpan, printable, withUnseen } from './printable';
+import type { ProjectFiles } from './project-files';
 import type { Gap } from './scoring';
 import { COVERAGE_TEXT, manifestText } from '../stack/stack';
 
@@ -119,6 +120,11 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
     'Evals in other languages',
     'an eval without an eval word or a known eval tool in its path, code or settings (the missing eval shows as absent); one that only `evaluation`, `evaluate` or `evaluator` in its path, or the name of a tool in its code, shows to be one gives `?`',
     'an eval that uses the file of the call, but not the call; a program of the product with `eval` or `evals` in its path that waits for no requests; an eval that a mark such as `@Disabled` or `t.Skip` switches off',
+  ],
+  [
+    'Calls in other languages',
+    'a size limit, a check of the answer or a second try that the code around the call does not name: one for a whole web server, in a base class or in a database model (`ticket.body` of a value without a type), and one in a caller that is a template, a notebook, code in another language or a file named as an eval (the missing control shows as absent); a type, a helper or a mark (`@guarded`) from another file gives `?`, and so do right forms that are not known: a call or an answer in one branch that is checked after it, a field with a default that is tested later, `json_schema` without `strict: true` and without a check in the code, `for … else: raise`, a handler written as a lambda, an answer that goes to a function of another file (second try), and a prompt that is set outside the function or cut by a width such as `%.500s` (limit)',
+    'a size limit that is larger than what the model can read',
   ],
   [
     'Keys and model ids',
@@ -493,13 +499,17 @@ export function renderReport({
   graph,
   kinds,
   passes,
+  project,
 }: {
   graph: GraphFile;
   /** Rung id → ladder kind. */
   kinds: ReadonlyMap<string, Kind>;
   passes?: Passes;
+  /** Read once for the files of all places: it names what stands in the code.
+   * Without it the recipes say in words what depends on the project. */
+  project?: ProjectFiles;
 }): string {
-  const { steps, link } = buildSteps(graph);
+  const { steps, link } = buildSteps(graph, project);
   const matrix = graph.touchpoints.map((t) => {
     const ids = [...new Set([...t.requirements.required, ...t.present])];
     const byKind = KINDS.map((kind) => {

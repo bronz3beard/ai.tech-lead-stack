@@ -70,12 +70,12 @@ const isAbout = ({ parts, back }: Rule, names: readonly string[]) =>
   fits(names.map(withCase), parts.map(withCase)) ||
   (!back && fits(names.map(lower), parts.map(lower)));
 
-/** The folder with `.git`, from `dir` upwards; `dir` itself without one. */
-async function topOf(dir: string): Promise<string> {
+/** The folder with `.git`, from `dir` upwards. */
+async function topOf(dir: string): Promise<string | null> {
   for (let at = dir; ; at = path.dirname(at)) {
     const found = await lstat(path.join(at, '.git')).catch(() => null);
     if (found) return at;
-    if (at === path.dirname(at)) return dir;
+    if (at === path.dirname(at)) return null;
   }
 }
 
@@ -90,45 +90,74 @@ async function privateList(top: string): Promise<string> {
   return textOf(path.join(path.resolve(own, shared.trim()), 'info/exclude'));
 }
 
-export async function gitIgnores({
+/** As git does, without a byte order mark: it would be part of the first rule. */
+const rulesOf = (text: string) =>
+  text
+    .replace(/^\uFEFF/, '')
+    .split('\n')
+    .flatMap(ruleOf);
+
+/** Answers for any number of files under `root`, and reads each list once. */
+export async function ignoredBy(
+  root: string
+): Promise<(file: string) => Promise<boolean>> {
+  // The lists above a linked folder are those above the folder it leads to.
+  const from = await realpath(root);
+  const top = (await topOf(from)) ?? from;
+  const users = await textOf(path.join(os.homedir(), '.config/git/ignore'));
+  const above = [users, await privateList(top)].map((text) => ({
+    depth: 0,
+    rules: rulesOf(text),
+  }));
+  const read = new Map<string, Promise<Rule[]>>();
+  const rulesIn = (folder: string) => {
+    const known = read.get(folder);
+    if (known) return known;
+    const rules = textOf(path.join(folder, '.gitignore')).then(rulesOf);
+    read.set(folder, rules);
+    return rules;
+  };
+  return async (file) => {
+    const names = path.relative(top, path.join(from, file)).split(path.sep);
+    const lists = [...above];
+    for (let depth = 0; depth < names.length; depth++) {
+      const folder = path.join(top, ...names.slice(0, depth));
+      lists.push({ depth, rules: await rulesIn(folder) });
+      const isFolder = depth < names.length - 1;
+      // The last rule that fits decides.
+      const last = lists
+        .flatMap(({ depth: first, rules }) =>
+          rules.filter(
+            (r) =>
+              (isFolder || !r.folderOnly) &&
+              isAbout(r, names.slice(first, depth + 1))
+          )
+        )
+        .at(-1);
+      // Nothing in an ignored folder can be taken back.
+      if (last && !last.back) return true;
+    }
+    return false;
+  };
+}
+
+/** As `ignoredBy`, for one who only wants to be sure that a file is not
+ * ignored: a list that cannot be read counts as one that names it. */
+export async function mayBeIgnored(
+  root: string
+): Promise<(file: string) => Promise<boolean>> {
+  const isIgnored = await ignoredBy(root).catch(() => async () => true);
+  return (file) => isIgnored(file).catch(() => true);
+}
+
+export const isInGit = async (root: string): Promise<boolean> =>
+  (await topOf(await realpath(root))) !== null;
+
+export const gitIgnores = async ({
   root,
   file,
 }: {
   root: string;
   /** Repo-relative. */
   file: string;
-}): Promise<boolean> {
-  // The lists above a linked folder are those above the folder it leads to.
-  const from = await realpath(root);
-  const top = await topOf(from);
-  const names = path.relative(top, path.join(from, file)).split(path.sep);
-  // As git does, without a byte order mark: it would be part of the first rule.
-  const rulesOf = (text: string) =>
-    text
-      .replace(/^\uFEFF/, '')
-      .split('\n')
-      .flatMap(ruleOf);
-  const users = await textOf(path.join(os.homedir(), '.config/git/ignore'));
-  const lists = [users, await privateList(top)].map((text) => ({
-    depth: 0,
-    rules: rulesOf(text),
-  }));
-  for (let depth = 0; depth < names.length; depth++) {
-    const list = path.join(top, ...names.slice(0, depth), '.gitignore');
-    lists.push({ depth, rules: rulesOf(await textOf(list)) });
-    const isFolder = depth < names.length - 1;
-    // The last rule that fits decides.
-    const last = lists
-      .flatMap(({ depth: first, rules }) =>
-        rules.filter(
-          (r) =>
-            (isFolder || !r.folderOnly) &&
-            isAbout(r, names.slice(first, depth + 1))
-        )
-      )
-      .at(-1);
-    // Nothing in an ignored folder can be taken back.
-    if (last && !last.back) return true;
-  }
-  return false;
-}
+}): Promise<boolean> => (await ignoredBy(root))(file);

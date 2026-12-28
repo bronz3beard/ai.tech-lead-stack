@@ -18,6 +18,7 @@ import {
   parseWorkflow,
   type Workflow,
 } from './detect-gates';
+import { isInGit, mayBeIgnored } from './git-ignored';
 import {
   type CalibrationRecord,
   judgeCalibrationSchema,
@@ -197,20 +198,38 @@ async function texts({
   );
 }
 
-export async function readRepoMeta({
+/** Those `package.json` files that everyone has who has the repository. One that
+ * git ignores is on this computer only, so no pull request runs its scripts.
+ * Without git all of them count. The recipes ask this too: they and the scan
+ * see the same packages. */
+export async function sharedManifests({
   root,
-  manifestFiles,
+  files,
+  isIgnored,
 }: {
   root: string;
-  manifestFiles: readonly string[];
-}): Promise<RepoMeta> {
+  files: readonly string[];
+  /** From `mayBeIgnored`. */
+  isIgnored: (file: string) => Promise<boolean>;
+}): Promise<string[]> {
+  if (!(await isInGit(root))) return [...files];
+  const shared: string[] = [];
+  for (const file of files) if (!(await isIgnored(file))) shared.push(file);
+  return shared;
+}
+
+/** Each `package.json` that parses, with the scripts whose program is there;
+ * `problems` names the others. */
+export async function manifestsOf({
+  root,
+  files,
+}: {
+  root: string;
+  files: readonly { file: string; text: string }[];
+}): Promise<Pick<RepoMeta, 'manifests' | 'problems'>> {
   const problems: string[] = [];
   const manifests: Manifest[] = [];
-  for (const { file, text } of await texts({
-    root,
-    files: manifestFiles,
-    problems,
-  })) {
+  for (const { file, text } of files) {
     try {
       const manifest = manifestSchema.parse(JSON.parse(text));
       const { name, scripts } = manifest;
@@ -238,6 +257,30 @@ export async function readRepoMeta({
     }
   }
   await dropBroken({ root, manifests, problems });
+  return { manifests, problems };
+}
+
+export async function readRepoMeta({
+  root,
+  manifestFiles,
+}: {
+  root: string;
+  manifestFiles: readonly string[];
+}): Promise<RepoMeta> {
+  const shared = await sharedManifests({
+    root,
+    files: manifestFiles,
+    isIgnored: await mayBeIgnored(root),
+  });
+  const problems = manifestFiles
+    .filter((file) => !shared.includes(file))
+    .map((file) => `${short(file)}: not counted (git seems to ignore it)`);
+  const read = await texts({ root, files: shared, problems });
+  const { manifests, problems: notRead } = await manifestsOf({
+    root,
+    files: read,
+  });
+  problems.push(...notRead);
   const hookFiles = await filesIn(root, '.ai/hooks', /\.json$/);
   const hooks = (await texts({ root, files: hookFiles, problems })).map(
     parseHook

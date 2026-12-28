@@ -448,6 +448,17 @@ describe('the detector limits', () => {
       ],
     ],
     [
+      'Calls in other languages',
+      [
+        'one for a whole web server, in a base class or in a database model (`ticket.body` of a value without a type)',
+        'a caller that is a template, a notebook, code in another language or a file named as an eval (the missing control shows as absent)',
+        'a type, a helper or a mark (`@guarded`) from another file gives `?`',
+        'a call or an answer in one branch that is checked after it',
+        '`json_schema` without `strict: true` and without a check in the code',
+        'an answer that goes to a function of another file (second try)',
+      ],
+    ],
+    [
       'Prompt checks elsewhere',
       [
         'a `.sh` file behind a program that may not run it (`docker`, `ssh`)',
@@ -475,6 +486,10 @@ describe('the detector limits', () => {
     [
       'CI gate',
       ['the config of a runner is not read', 'a `branches` filter with `main`'],
+    ],
+    [
+      'Calls in other languages',
+      ['a size limit that is larger than what the model can read'],
     ],
     [
       'Python tests and CI',

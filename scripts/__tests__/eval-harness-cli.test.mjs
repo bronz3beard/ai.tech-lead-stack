@@ -366,7 +366,9 @@ test('show gives the code to build for each gap and unknown check', () => {
   );
   assert.ok(gaps.length > 1 && notes.length > 0);
   const find = (id) => solutions.find((s) => s.requirement === id);
-  const made = find('CL-EVAL').files.find((f) => /^evals\/.*chat.*\.mts$/.test(f.path));
+  const made = find('CL-EVAL').files.find(
+    (f) => f.path === 'evals/src--chat.mts'
+  );
   assert.match(made.code, /from '\.\.\/src\/chat\.js'/);
   assert.equal(find('CL-TYPE').files[0].path, 'src/chat.ts:3');
   assert.ok(solutions.every((s) => s.need && s.title && s.doneWhen));
@@ -379,6 +381,69 @@ test('show gives the code to build for each gap and unknown check', () => {
   assert.deepEqual(least.solutions, []);
   assert.deepEqual(least.gaps, gaps.slice(0, least.gaps.length));
   assert.ok(least.gaps.length < gaps.length);
+});
+
+test('show writes the code with the names and folders of the project', () => {
+  const dir = repo({
+    'package.json': '{"name":"top","scripts":{"test":"echo none"}}',
+    'shop/go.mod': 'module example.com/shop\n',
+    'shop/ask/client.go': `package assistant
+
+import (
+	"os"
+
+	"github.com/openai/openai-go/v3"
+)
+
+var client = openai.NewClient()
+
+func Ask(prompt string) error {
+	r, err := client.Responses.New(ctx, params(prompt))
+	if err != nil {
+		return err
+	}
+	return os.WriteFile("answer.txt", []byte(r.OutputText()), 0o600)
+}
+`,
+    'web/package.json': '{"name":"web","scripts":{"test":"jest tests/"}}',
+    'web/src/ask.ts': `import { writeFileSync } from 'node:fs';
+import { streamText } from 'ai';
+export const ask = async (model, prompt) =>
+  writeFileSync('a.txt', await streamText({ model, prompt }).text);
+`,
+  });
+  assert.equal(run('run', '--root', dir, '--now', NOW).status, 0);
+  /** The files of each recipe for a place, by its check. */
+  const shown = (id) => {
+    const r = run('show', id, '--root', dir, '--max-bytes', '20000');
+    assert.equal(r.status, 0, r.stderr);
+    return Object.fromEntries(
+      JSON.parse(r.stdout).solutions.map((s) => [
+        s.requirement,
+        Object.fromEntries(s.files.map((f) => [f.path, f.code])),
+      ])
+    );
+  };
+  const JOB = '.github/workflows/ai-checks.yml';
+
+  const go = shown('shop/ask/client.go#Responses.New:1');
+  assert.match(
+    go['CL-GATE']['shop/ask/client_test.go'] ?? '',
+    /^package assistant$/m
+  );
+  assert.match(go['CL-GATE'][JOB], /working-directory: "shop"/);
+  const [program] = Object.entries(go['CL-EVAL']).filter(([f]) =>
+    /^shop\/evals\/.*\.go$/.test(f)
+  );
+  assert.match(program?.[1] ?? '', /assistant "example\.com\/shop\/ask"/);
+
+  const web = shown('web/src/ask.ts#streamText:1');
+  assert.match(web['CL-GATE'][JOB], /working-directory: "web"/);
+  assert.match(
+    web['CL-GATE']['web/src/ask.test.ts'],
+    /runs only the tests in `tests\/`/
+  );
+  assert.match(web['CL-TYPE']['web/src/ask.ts:4'], /give the stream on/);
 });
 
 test('show says why a check could not be told, inside the cap', () => {
@@ -706,6 +771,36 @@ test('pass-wrap wraps <slug>.answer.txt so merge accepts it', () => {
     fs.readFileSync(reportFile, 'utf8'),
     /\*\*unsure\*\*<!-- \/model -->$/m
   );
+});
+
+test('run and merge write the names of the project into the report', () => {
+  const dir = repo({
+    'web/package.json': '{"name":"web","scripts":{"test":"jest tests/"}}',
+    'web/src/chat.ts': fs.readFileSync(path.join(target, 'chat.ts'), 'utf8'),
+  });
+  const id = `web/src/${ID}`;
+  const full = ['--root', dir, '--model-class', 'large'];
+  assert.equal(run('run', ...full, '--now', NOW).status, 0);
+  const out = path.join(dir, '.tls/output/eval-harness/2026-12-14');
+  const recipes = () => {
+    const report = fs.readFileSync(path.join(out, 'report.md'), 'utf8');
+    // `merge` adds a section of its own further down.
+    const [text] = report.split('\n## Where AI is used\n');
+    return text.slice(text.indexOf('## How to build each one'));
+  };
+  const first = recipes();
+  assert.match(first, /working-directory: "web"/);
+  assert.match(first, /`npm test` runs only the tests in `tests\/`/);
+  const prompt = run('pass-prompt', id, ...full).stdout.trim();
+  const answer = prompt
+    .replace(/^prompt: /, '')
+    .replace(/\.prompt\.txt$/, '.answer.txt');
+  fs.writeFileSync(answer, '{"verdict": "unsure"}\n');
+  assert.equal(run('pass-wrap', id, ...full).status, 0);
+  fs.rmSync(path.join(out, 'report.md'));
+  const r = run('merge', ...full);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(recipes(), first);
 });
 
 // Every command that writes under .tls/ makes the ignore file when it is gone.

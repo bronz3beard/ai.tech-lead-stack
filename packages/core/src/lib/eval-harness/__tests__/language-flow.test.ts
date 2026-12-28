@@ -36,10 +36,11 @@ describe('flowOf', () => {
       new Set(['unknown'])
     );
   });
-  it('reads callers in any language', () => {
+  it('cannot tell when a caller has other rules', () => {
     const callers = [{ file: 'web/View.scala', text: 'def view = ask(q)\n' }];
     expect(flow({ file: 'app/ask.py', text: ASK }, { callers })).toMatchObject({
-      'LR7-context-budget': { state: 'absent', evidence: 'app/ask.py:3' },
+      'LR7-context-budget': { state: 'unknown', evidence: 'web/View.scala' },
+      'LR7-schema-tools': { state: 'present' },
     });
   });
   it('cannot tell for a function that is too long to read', () => {
@@ -69,6 +70,178 @@ describe('flowOf', () => {
     expect(new Set(Object.values(found).map((f) => f.state))).toEqual(
       new Set(['unknown'])
     );
+  });
+});
+
+/** A call in `app/ask.py`, whose answer goes on as data. */
+const DATA = `import json
+from openai import OpenAI
+def ask(q):
+    res = OpenAI().responses.create(model="m", input=q)
+    return json.loads(res.output_text)
+`;
+const LONG = '    if len(q) > 4000:\n        raise TooLong()\n';
+const AGAIN = `    for _ in range(3):
+        try:
+            return first(q)
+        except ValueError:
+            continue
+`;
+const CHECKS = `    data = first(q)
+    if "status" not in data:
+        raise BadShape()
+    return data
+`;
+/** `first` calls `ask`, and `view` calls `first`. */
+const FIRST = 'def first(q):\n    return ask(q)\n';
+const view = (body: string) => `def view(q):\n${body}`;
+const SENT = '    return first(q)\n';
+
+describe('the functions above the one with the call', () => {
+  /** The files that name a function. */
+  const naming = (texts: Record<string, string>) => (name: string) => ({
+    files: Object.entries(texts)
+      .map(([file, text]) => ({ file, text }))
+      .filter((f) => new RegExp(`\\b${name}\\b`).test(f.text)),
+  });
+  const above = (texts: Record<string, string>, unclear?: [string, string]) => {
+    const { 'app/ask.py': text = DATA, ...others } = texts;
+    const callersOf = (name: string) => ({
+      ...naming(others)(name),
+      unclear: unclear?.[0] === name ? unclear[1] : undefined,
+    });
+    return flow({ file: 'app/ask.py', text }, { callersOf });
+  };
+  it.each([
+    ['LR7-context-budget', LONG + SENT, 'app/web.py:4'],
+    ['LR7-retry', AGAIN, 'app/web.py:4'],
+    ['CL-TYPE', CHECKS, 'app/web.py:2'],
+  ] as const)('may do the work of %s two calls away', (check, body, place) => {
+    const files = { 'app/first.py': FIRST, 'app/web.py': view(body) };
+    expect(above(files)[check]).toEqual({ state: 'unknown', evidence: place });
+    const own = above({ 'app/ask.py': DATA + FIRST + view(body) });
+    expect(own[check]?.state).toBe('unknown');
+    const none = { ...files, 'app/web.py': view(SENT) };
+    expect(above(none)[check]?.state).toBe('absent');
+  });
+  it('may be called where nobody can tell', () => {
+    const files = { 'app/first.py': FIRST, 'app/web.py': view(SENT) };
+    const evidence = 'app/broken.py';
+    expect(above(files, ['view', evidence])).toMatchObject({
+      'CL-TYPE': { state: 'unknown', evidence },
+      'LR7-context-budget': { state: 'unknown', evidence },
+      'LR7-retry': { state: 'unknown', evidence },
+      'LR7-schema-tools': { state: 'present' },
+    });
+    expect(above(files, ['other', evidence])['CL-TYPE']?.state).toBe('absent');
+  });
+  it('do not matter for an answer that does not leave', () => {
+    const text = DATA.replace(/return (.*)\n$/, 'save($1["status"])\n');
+    const found = above({ 'app/ask.py': text }, ['ask', 'app/broken.py']);
+    expect(found['CL-TYPE']?.state).toBe('absent');
+    expect(found['LR7-context-budget']?.state).toBe('unknown');
+  });
+  it('are too many to follow', () => {
+    const chain = (count: number) =>
+      Array.from({ length: count }, (_, n) =>
+        `def f${n + 1}(q):\n    return f${n}(q)\n`.replace('f0', 'ask')
+      ).join('');
+    const state = (count: number) =>
+      above({ 'app/ask.py': DATA + chain(count) })['LR7-context-budget']?.state;
+    expect([state(30), state(60)]).toEqual(['absent', 'unknown']);
+  });
+
+  it.each([
+    ['another name', 'from app.ask import ask as go\n', 1],
+    ['another name in a list', 'from app.ask import (ask as go, stop)\n', 1],
+    ['a variable', 'go = ask\n', 1],
+    ['a table', 'TOOLS = {"ask": ask}\n', 1],
+    ['a function that calls it', 'def all(qs):\n    pool.map(ask, qs)\n', 2],
+    ['a mark that wraps it', 'def make():\n    ask = guarded(ask)\n', 2],
+    ['a member', 'def make(asker):\n    return asker.ask\n', 2],
+  ])('may be reached by %s', (_, text, line) => {
+    expect(above({ 'app/web.py': text })['LR7-context-budget']).toEqual({
+      state: 'unknown',
+      evidence: `app/web.py:${line}`,
+    });
+  });
+  it.each([
+    ['its import', 'from app.ask import ask\n'],
+    ['the import of its file', 'import app.ask as model\n'],
+    ['an argument of that name', 'def a(b):\n    show(ask=b)\n'],
+    ['a variable of that name', 'def a(b):\n    ask = b + 1\n    show(ask)\n'],
+    ['a parameter of that name', 'def a(ask):\n    show(ask)\n'],
+    ['another function of that name', 'def ask(b):\n    show(b)\n'],
+  ])('are not reached by %s', (_, text) => {
+    const found = above({ 'app/web.py': text });
+    expect(found['LR7-context-budget']?.state).toBe('absent');
+  });
+
+  it.each([
+    ['a part of a request', 'def view(body: Body):\n    return ask(body.q)\n'],
+    ['what another file makes', 'def view(q):\n    return ask(fit(q))\n'],
+    ['a cut text', 'def view(q):\n    return ask(q[:4000])\n'],
+    ['a written text', 'def view():\n    return ask("Say hello.")\n'],
+  ])('may give it a short text: %s', (_, text) => {
+    expect(above({ 'app/web.py': text })['LR7-context-budget']).toEqual({
+      state: 'unknown',
+      evidence: 'app/web.py:2',
+    });
+  });
+
+  it.each([
+    [
+      'Python',
+      'app/ask.py',
+      DATA.replace('def ask(q)', 'def __call__(self, q)').replace(
+        /(def[^]*)/,
+        (body) => `class Asker:\n${body.replace(/^/gm, '    ').trimEnd()}\n`
+      ),
+      { 'app/web.py': 'asker = Asker()\n' },
+      'app/web.py:1',
+    ],
+    [
+      'Ruby',
+      'app/jobs/ask_job.rb',
+      'require "openai"\nclass AskJob\n  def perform(q)\n    client.responses.create(model: "m", input: q)\n  end\nend\n',
+      { 'app/web.rb': 'def create\n  AskJob.perform_later(params[:q])\nend\n' },
+      'app/web.rb:2',
+    ],
+  ])('may be called by the name of its type in %s', (...row) => {
+    const [, file, text, others, evidence] = row;
+    const check = 'LR7-context-budget';
+    const callersOf = naming(others);
+    expect(flow({ file, text }, { callersOf })[check]).toEqual({
+      state: 'unknown',
+      evidence,
+    });
+    expect(flow({ file, text })[check]?.state).toBe('absent');
+  });
+
+  it.each([
+    [
+      'Elixir, with a sign in its name',
+      'lib/ask.ex',
+      'defmodule Ask do\n  def ask!(q) do\n    Req.post!("https://api.openai.com/v1/responses", json: %{model: "m", input: q})\n  end\n\n  def view(q) do\n    if String.length(q) > 4000, do: raise("long")\n    ask!(q)\n  end\nend\n',
+    ],
+    [
+      'Python, in a variable',
+      'app/ask.py',
+      'from openai import OpenAI\nask = lambda q: OpenAI().responses.create(model="m", input=q)\n',
+    ],
+    [
+      'Go, in a variable',
+      'ask.go',
+      'package ask\n\nimport "github.com/openai/openai-go"\n\nfunc New(c openai.Client) func(q string) error {\n\treturn func(q string) error {\n\t\t_, err := c.Responses.New(context.Background(), responses.ResponseNewParams{Model: "m", Input: q})\n\t\treturn err\n\t}\n}\n',
+    ],
+    [
+      'Kotlin, in a variable',
+      'Ask.kt',
+      'import com.openai.client.OpenAIClient\nval ask = { q: String ->\n  c.responses().create(ResponseCreateParams.builder().model("m").input(q).build())\n}\n',
+    ],
+  ])('may be somewhere else: %s', (_, file, text) => {
+    const { 'LR7-context-budget': found } = flow({ file, text });
+    expect(found?.state).toBe('unknown');
   });
 });
 

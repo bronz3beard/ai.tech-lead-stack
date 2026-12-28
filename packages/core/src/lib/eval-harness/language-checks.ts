@@ -13,8 +13,8 @@ import { DOTNET_MARK } from './dotnet-marks';
 import type { Touchpoint } from './inventory-schema';
 import type { CalibrationRecord } from './judge-calibration';
 import { lex } from './lex';
-import type { Note } from './note';
 import { isUnwritten } from './not-written';
+import type { Note } from './note';
 import type { Manifest } from './package-scripts';
 import { bareCommand, commandsOf, isHarmless } from './python-ci';
 import { isAllOpen } from './python-open';
@@ -103,7 +103,8 @@ function ofJudges({
 }
 
 /** What may be an eval, sorted: files by name, package scripts by their key,
- * and files that name an eval tool outside a comment. */
+ * and files that name an eval tool outside a comment. One that is not written
+ * yet is none. */
 export function evalEvidence({
   files,
   texts,

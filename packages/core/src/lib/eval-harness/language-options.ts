@@ -55,6 +55,8 @@ const NEEDS_NEW: ReadonlySet<Syntax> = new Set(['go', 'csharp']);
 /** The call only puts what it gets into a request or a text. */
 export function isWrap(c: Call, code: Code, text: string): boolean {
   if (code.named.has(c.name)) return false;
+  // `prompts.build(q)` makes a text: `build` of a request gets nothing.
+  if (c.name === 'build' && c.args.trim() !== '') return false;
   if (WRAPS.test(c.name) || OPTIONS.test(c.name)) return true;
   if (/^(?:context\.\w+|Uri\.parse|URI\.create)$/.test(c.path)) return true;
   if (/^option\.\p{Lu}\w*$/u.test(c.path)) return true;

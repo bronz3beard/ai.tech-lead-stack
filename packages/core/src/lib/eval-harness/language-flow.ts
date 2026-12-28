@@ -18,13 +18,14 @@ import {
   wordsIn,
 } from './language-expressions';
 import { limitOf, looksLimited } from './language-limit';
+import { type IsKnown, wrapperOf } from './language-marks';
 import {
   asksForTools,
   type Options,
   optionsOf,
   shapeOf,
 } from './language-options';
-import { askedAgain, looksRetried } from './language-retry';
+import { askedAgain, looksRetried, namesRetry } from './language-retry';
 import {
   addTo,
   closing,
@@ -49,13 +50,19 @@ export interface SourceFile {
   text: string;
   lexed?: Lexed;
 }
+export interface Callers {
+  files: readonly SourceFile[];
+  /** A file that may call it too, where nobody can tell. */
+  unclear?: string;
+}
 export interface FlowQuery {
   source: SourceFile;
   /** Line and name of the call, as its touchpoint gives them. */
   line: number;
   callee: string;
-  /** Files that use this one: a check there may cover the call. */
-  callers?: readonly SourceFile[];
+  /** The other files that call a function of this name: a check there may
+   * cover the call. */
+  callersOf?: (name: string) => Callers;
   /** Files that this one uses: they may hold what is not seen here. */
   uses?: readonly SourceFile[];
 }
@@ -63,8 +70,10 @@ export interface FlowQuery {
 /** Longest statement and largest function read; others are "unknown". */
 const MAX_TEXT = 20_000;
 const MAX_STATEMENTS = 1_000;
-/** How many places that name a function are looked at. */
+/** How many places in a file that name a function are looked at, and how many
+ * functions above the call. */
 const MAX_SITES = 40;
+const MAX_ABOVE = 40;
 
 interface File {
   code: Code;
@@ -183,34 +192,145 @@ interface Place {
   call: Call | undefined;
   options: Options;
   isSession: boolean;
-  sites: Site[];
+  /** Who calls a function, and whether the one around the call may be called in
+   * another way. */
+  usesOf: (name: string) => Uses;
+  isHidden: boolean;
   uses: readonly SourceFile[];
 }
-/** A place that names the function around the model call. */
+/** A place that calls a function. */
 interface Site {
   code: Code;
   where: string;
   isOwn: boolean;
   fn: Fn | undefined;
   at: number;
-  /** Missing where the function is only handed on: `retry(once)`. */
-  call: Call | undefined;
+  call: Call;
 }
-function sitesOf(file: File, fn: Fn, q: FlowQuery): Site[] {
-  return [q.source, ...(q.callers ?? [])].flatMap((source) => {
+interface Uses {
+  sites: Site[];
+  /** A place or a file that may use it in a way that is not followed. */
+  lost?: string;
+}
+const LAMBDA =
+  /\b(?:lambda|proc|func|fn|function)\b|->|=>|^\s*(?:\([^()]*\)\s*(?:async\W*)?)?\{\}|^\s*(?:move\s*)?\|/;
+/** The function in a statement has no name of its own, only that of a variable
+ * or none: `ask = lambda q: …`, `return func(q string) …`. */
+function isBound(text: string): boolean {
+  const right =
+    assignmentIn(text)?.right ?? /^return\b([\s\S]*)/.exec(text)?.[1] ?? '';
+  const at = right.search(LAMBDA);
+  return at >= 0 && !/\w\s*\(/.test(right.slice(0, at));
+}
+const bare = (name: string) => name.replace(/[?!]$/, '');
+/** Python's `import app.ask as asker` gives a file another name. */
+const LOADS =
+  /^(?:from|import|(?:pub\s+)?use|using|alias|require\w*|package|export|part)\b/;
+/** A statement that names a function and does not call it: the function may go
+ * on under another name, or to something that calls it. A label and a variable
+ * of the same name are something else. */
+function givesAway(code: Code, i: number, name: string): boolean {
+  const { statements } = code;
+  const { text } = statements[i];
+  if (LOADS.test(text))
+    return new RegExp(`(?<!^import\\s[\\w.]*)\\b${name}\\s+as\\b`).test(text);
+  const isIn = (part: string) =>
+    new RegExp(`(?<!\\w)${name}(?!\\w)(?!\\s*(?:=(?![=>~])|:(?!:)))`).test(
+      part
+    );
+  // `class Asker`, and the field `String answer;` of one.
+  const isField =
+    /^[\w<>[\]?.,*`\s]+$/.test(text) &&
+    /\b(?:struct|record|class)\b/.test(statements[statements[i].parent]?.text);
+  if (!isIn(text) || nameOf(code, i) === name || isField) return false;
+  const fn = functionAt(code, i);
+  if (fn?.params.some((p) => p.name === name)) return false;
+  const set = statements
+    .slice(fn?.index ?? 0, endOf(code, fn) + 1)
+    .map((s) => assignmentIn(s.text))
+    .filter((x) => x?.names.includes(name));
+  return set.length === 0 || set.some((x) => isIn(x!.right));
+}
+/** The places in the file of the call and in those of its callers that call a
+ * function of this name. */
+function usesIn(file: File, name: string, q: FlowQuery): Uses {
+  const { files: others = [], unclear } = q.callersOf?.(name) ?? {};
+  let lost = unclear;
+  const sites = [q.source, ...others].flatMap((source) => {
     const its = open(source);
+    // A language with other rules, such as Scala.
+    if (!its) lost ??= source.file;
     if (!its) return [];
     const { code } = its;
-    return (its.named.get(fn.name) ?? []).slice(0, MAX_SITES).flatMap((at) => {
-      if (code.heads.get(at)?.name === fn.name) return [];
-      const calls = callsIn(code.statements[at].text);
-      const call = calls.find((c) => c.name === fn.name);
-      if (calls.length === 0) return [];
-      const isOwn = its === file;
+    const named = its.named.get(name) ?? [];
+    if (named.length > MAX_SITES) lost ??= source.file;
+    return named.slice(0, MAX_SITES).flatMap((at): Site[] => {
+      const ofType = [at, ...around(code.statements, at)].some(
+        (i) => TYPE.exec(code.statements[i].text)?.[1] === name
+      );
+      // What a type says of itself, such as `getLogger(Tagger.class)`, is no
+      // use of it.
+      if (ofType || bare(code.heads.get(at)?.name ?? '') === name) return [];
       const where = `${source.file}:${lineOf(code, at)}`;
-      return [{ code, where, isOwn, fn: functionAt(code, at), at, call }];
+      const call = callsIn(code.statements[at].text).find(
+        (c) => bare(c.name) === name
+      );
+      if (!call && givesAway(code, at, name)) lost ??= where;
+      const isOwn = its === file;
+      return call
+        ? [{ code, where, isOwn, fn: functionAt(code, at), at, call }]
+        : [];
     });
   });
+  return { sites, lost };
+}
+/** Functions that are called without their name: `asker(q)`,
+ * `AskJob.perform_later(q)`. */
+const BY_TYPE =
+  /^(?:__\w+|init(?:ialize)?|call(?:AsFunction)?|invoke|perform)$/;
+/** The type that a function belongs to, or ''. */
+const typeAround = (code: Code, { index }: Fn) =>
+  around(code.statements, index)
+    .map((o) => TYPE.exec(code.statements[o].text)?.[1])
+    .find(Boolean) ?? '';
+/** Goes from the function around the call to those that call it, and on to
+ * those that call them: to the first place that may be the check, or where
+ * nobody can tell what else runs before or after one of them. */
+function above(
+  p: Place,
+  look: (s: Site) => 'check' | 'on' | 'end',
+  isKnown: IsKnown
+): string | undefined {
+  if (p.isHidden) return here(p, p.at);
+  const seen = new Set<string>();
+  const todo: (Pick<Site, 'code'> & { fn: Fn; where?: string })[] = p.fn
+    ? [{ code: p.file.code, fn: p.fn }]
+    : [];
+  // The list grows while it is read.
+  for (const { code, fn, where } of todo) {
+    const wrapper = wrapperOf({ code, fn, isKnown });
+    if (wrapper !== undefined) return where ?? here(p, wrapper);
+    // Its name was not read whole, so its callers were not found.
+    if (/[^\0-\x7f]/.test(code.statements[fn.index].text.split('(')[0]))
+      return where ?? here(p, fn.index);
+    const name = bare(fn.name);
+    if (seen.has(name)) continue;
+    seen.add(name);
+    const { sites, lost } = p.usesOf(name);
+    for (const s of sites) {
+      const found = look(s);
+      if (found === 'check' || seen.size > MAX_ABOVE) return s.where;
+      if (found === 'on' && s.fn) todo.push({ ...s, fn: s.fn });
+    }
+    // Who makes one of that type may call it, as `A(q)` calls `forward`.
+    const isNamed = sites.length > 0 && !BY_TYPE.test(name);
+    const type = !isNamed && typeAround(code, fn);
+    const other = type && p.usesOf(type);
+    const isOther = (s: Site) => !sites.some((x) => x.code === s.code);
+    const made = other ? (other.lost ?? other.sites.find(isOther)?.where) : '';
+    if (lost ?? made) return lost ?? made;
+  }
+  return undefined;
 }
 
 const lineOf = ({ lexed, statements }: Code, i: number) =>
@@ -242,7 +362,7 @@ const unsure = (evidence: string): FlowAnswer => ({
 });
 
 function answerOf(p: Place, f: Followed): FlowAnswer {
-  const { at, options, sites } = p;
+  const { at, options } = p;
   const shape = shapeOf(options);
   if (f.proof !== undefined) return found(p, f.proof);
   if (shape === 'fixed')
@@ -252,12 +372,19 @@ function answerOf(p: Place, f: Followed): FlowAnswer {
   if (/unseen|loose/.test(shape) || options.isGiven)
     return unsure(toOpen(p, at));
   if (f.leaves) {
-    if (sites.length === 0 && f.kind === 'free') return unsure(here(p, f.read));
-    const other = sites.find((s) => {
+    if (
+      f.kind === 'free' &&
+      (!p.fn || p.usesOf(bare(p.fn.name)).sites.length === 0)
+    )
+      return unsure(here(p, f.read));
+    const look = (s: Site) => {
       const own = asOwn(s.code.statements[s.at].text, s.call);
-      return follow({ ...s, own, gives: 'data' }).maybe !== undefined;
-    });
-    if (other) return unsure(other.where);
+      const { maybe, leaves } = follow({ ...s, own, gives: 'data' });
+      if (maybe !== undefined) return 'check';
+      return leaves ? 'on' : 'end';
+    };
+    const other = above(p, look, ({ text }) => namesRetry(text));
+    if (other) return unsure(other);
   }
   const gap = none(p, f.read);
   // Something reads it into a type, and that proves nothing.
@@ -314,8 +441,23 @@ function budgetOf(p: Place): FlowAnswer {
     file.declaresLimit
   )
     return unsure(toOpen(p, at));
-  const site = p.sites.find((s) => looks(s.code, s.fn?.index ?? 0, s.at) >= 0);
-  return site ? unsure(site.where) : none(p, at);
+  const look = (s: Site) =>
+    looks(s.code, s.fn?.index ?? 0, s.at) >= 0 || givesShort(s)
+      ? 'check'
+      : 'on';
+  const other = above(p, look, ({ text }) => namesRetry(text));
+  return other ? unsure(other) : none(p, at);
+}
+/** What a place gives to the function may be limited, or is written out. */
+function givesShort({ code, fn, at, call }: Site): boolean {
+  const { text, statements } = code;
+  if (call.args.trim() === '') return false;
+  if (pathsIn(call.args).length === 0) return true;
+  const { at: start, end } = statements[at];
+  const name = new RegExp(`${call.name}\\s*(?:<[^()]*>)?\\s*\\(`);
+  const from = text.indexOf('(', start + text.slice(start, end).search(name));
+  const to = closing(text, from);
+  return limitOf({ code, fn, at, from: from + 1, to }) !== null;
 }
 
 /** `instructor` asks again when the answer does not fit its model. */
@@ -338,20 +480,27 @@ function retryOf(p: Place, { shows }: Followed): FlowAnswer {
     isWhole: false,
   };
   const raising = shows.filter((s) => s.does === 'raises');
-  const above = p.sites.map((s) => ({
+  const asked = (s: Site) => ({
     ...s,
-    name: s.call?.name ?? '',
-    args: s.call?.args ?? '',
+    name: s.call.name,
+    args: s.call.args,
     shows: raising.map((r) => ({ ...r, i: s.at })),
     isWhole: true,
-  }));
-  for (const s of [own, ...above.filter((a) => a.isOwn && a.call)]) {
+  });
+  const sites = fn ? p.usesOf(bare(fn.name)).sites : [];
+  for (const s of [own, ...sites.filter((s) => s.isOwn).map(asked)]) {
     const proof = askedAgain(s);
     if (proof !== null) return found(p, proof);
   }
   if (looksRetried(own)) return unsure(toOpen(p, at));
-  const other = above.find((s) => !s.call || looksRetried(s));
-  return other ? unsure(other.where) : none(p, at);
+  const other = above(
+    p,
+    (s) => (looksRetried(asked(s)) ? 'check' : 'on'),
+    // What is left of the marks that name a second try is for the network.
+    ({ code, i, text, isOfType }) =>
+      namesRetry(text) ? !isOfType : looksLimited(code, i)
+  );
+  return other ? unsure(other) : none(p, at);
 }
 
 function toolsOf(p: Place): FlowAnswer {
@@ -418,14 +567,23 @@ export function flowOf(q: FlowQuery): Flow {
   const args = all.slice(from, to);
   const options = optionsOf({ code, fn, at, from, to });
   // A chat session has options and earlier questions of its own.
-  const isSession = /send/i.test(callee);
-  options.isOpen ||=
-    isSession || (callee === 'chat' && /^(?:java|kotlin)$/.test(code.syntax));
+  const isSession =
+    /send/i.test(callee) ||
+    (callee === 'chat' && /^(?:java|kotlin)$/.test(code.syntax));
+  options.isOpen ||= isSession;
   const name = source.file;
-  const sites = fn ? sitesOf(file, fn, q) : [];
+  const known = new Map<string, Uses>();
+  const usesOf = (of: string) => {
+    const found = known.get(of) ?? usesIn(file, of, q);
+    known.set(of, found);
+    return found;
+  };
+  const isHidden = [at, ...around(statements, at)]
+    .filter((o) => o > (fn?.index ?? -1))
+    .some((o) => isBound(statements[o].text));
   const p = {
-    ...{ file, name, at, fn, args, from, to, call, options, sites, uses },
-    isSession,
+    ...{ file, name, at, fn, args, from, to, call, options, uses },
+    ...{ isSession, usesOf, isHidden },
   };
   const f = follow({
     code,
@@ -446,7 +604,9 @@ export function flowOf(q: FlowQuery): Flow {
   const mayBeData =
     f.passed !== undefined ||
     readsJson(code, at + 1, fn) ||
-    sites.some((s) => readsJson(s.code, s.at, s.fn) || isPassed(s));
+    (fn ? usesOf(bare(fn.name)).sites : []).some(
+      (s) => readsJson(s.code, s.at, s.fn) || isPassed(s)
+    );
   const out: Flow = {
     'CL-TYPE': answerOf(p, f),
     'LR7-context-budget': budgetOf(p),

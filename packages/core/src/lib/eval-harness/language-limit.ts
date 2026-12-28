@@ -148,6 +148,10 @@ interface Piece {
 /** They put more into what they are called on. */
 const ADDS =
   /^(?:append|push|add|insert|concat|prepend|unshift|put|set|update)/i;
+const addsTo = (text: string, root: string) =>
+  callsIn(text).some(
+    (c) => ADDS.test(c.name) && rootOf(pathsIn(c.path)[0] ?? '') === root
+  );
 /** Calls that change a text and never its length much, or that read one. */
 const HARMLESS =
   /^(?:join\w*|implode|[rR]eplace\w*|gsub|sub|str_replace|\w*(?:[lL]ower|[uU]pper)\w*|now|today|read\w*|open|append|push|add)$/;
@@ -400,6 +404,7 @@ function reader({ code, fn, at, given }: Place, level: number) {
     if (depth > MAX_DEPTH) return false;
     const root = rootOf(name);
     if (rebinds(statements[i].text, root) || isShared(root)) return false;
+    let isAdded = false;
     for (let n = i - 1; n > start; n--) {
       const s = statements[n];
       if (rebinds(s.text, root)) return false;
@@ -413,10 +418,17 @@ function reader({ code, fn, at, given }: Place, level: number) {
       }
       if (!setsIt(n, root)) continue;
       const set = assignmentIn(s.text);
+      if (!set && addsTo(s.text, root)) {
+        // `messages.append({"content": fit(q)})`: no limit for the list, but a
+        // function of another file may have a hand in it.
+        isLimited({ from: s.at, to: s.end, i: n, depth: depth + 1 });
+        isAdded = true;
+        continue;
+      }
       // A branch or a loop may have changed it.
       if (by !== n || !isSure(code, n) || !set) return false;
       const isGood = isLimited({ ...valueAt(code, n), i: n, depth: depth + 1 });
-      if (!isGood || !set.adds) return isGood;
+      if (!isGood || !set.adds) return isGood && !isAdded;
     }
     const type = params.get(root);
     // `question.text`: the type of `question` may declare a limit.

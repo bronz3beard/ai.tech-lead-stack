@@ -3,6 +3,7 @@
 import { unseenChecks } from './gap-groups';
 import { NO_RECIPE } from './gap-text';
 import type { GraphFile } from './graph-schema';
+import type { ProjectFiles } from './project-files';
 import { solutionFor } from './solutions';
 
 /** `capJson` drops these array tails in this order. The gaps go last: code to
@@ -40,7 +41,16 @@ export function touchpointView(graph: GraphFile, id: string) {
 
 /** What to build for each gap of a touchpoint, and for each check that could not
  * be told in case it is not there. */
-export function solutionsOf(graph: GraphFile, id: string) {
+export function solutionsOf({
+  graph,
+  id,
+  project,
+}: {
+  graph: GraphFile;
+  id: string;
+  /** Read for the file of this touchpoint: it names what stands in the code. */
+  project: ProjectFiles;
+}) {
   const place = graph.touchpoints.find((t) => t.id === id);
   if (!place) return [];
   const build = (state: 'missing' | 'could not tell', ids: string[]) =>
@@ -49,7 +59,7 @@ export function solutionsOf(graph: GraphFile, id: string) {
       .map((requirement) => ({
         requirement,
         state,
-        ...solutionFor({ place, requirement }),
+        ...solutionFor({ place, requirement, ...project }),
       }));
   const gaps = graph.gaps.filter((g) => g.touchpointId === id);
   return [

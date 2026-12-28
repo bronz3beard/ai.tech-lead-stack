@@ -284,6 +284,17 @@ function outerNames(kinds: string) {
 const jvmNames = outerNames(
   `(?:enum[ \\t]+class|fun[ \\t]+interface|class|interface|object|record|enum|trait|typealias|type|val|var|(?:fun|def)(?:[ \\t]*<[^<>\\n]*>)?)[ \\t]+(?:[${LETTER}]+\\.)?`
 );
+/** The class that holds the functions of a Kotlin file for Java: `ask.kt` →
+ * `AskKt`, `2fa.kt` → `_2faKt`. */
+export const kotlinClassOf = (file: string) =>
+  `${path.posix
+    .basename(file, '.kt')
+    .replace(/[^\p{L}\d]/gu, '_')
+    .replace(/^(?=\d)/, '_')
+    .replace(/^./u, (first) => first.toUpperCase())}Kt`;
+/** A function in no class, which starts at the edge, with the words before it. */
+const KOTLIN_FUNCTION =
+  /^((?:@?[\w.]+(?:\([^()\n]*\))?[ \t]+)*?)fun[ \t]+(?!interface\b)/gm;
 function readJvm({ file, lexed: { code } }: { file: string; lexed: Lexed }) {
   const imports = new Map<string, string>();
   const open: string[] = [];
@@ -295,8 +306,12 @@ function readJvm({ file, lexed: { code } }: { file: string; lexed: Lexed }) {
   const declared = /^[ \t]*package[ \t]+([\w.]+)/m;
   // With no package, `src/main/java` and `src/test/java` are one place.
   const folder = dirOf(file).replace(/\bsrc\/(?:main|test)\/\w+/, 'src');
+  const names = jvmNames(code);
+  const isForJava =
+    file.endsWith('.kt') &&
+    [...code.matchAll(KOTLIN_FUNCTION)].some((m) => !/\bprivate\b/.test(m[1]));
   return {
-    names: jvmNames(code),
+    names: isForJava ? [...names, kotlinClassOf(file)] : names,
     home: declared.exec(code)?.[1] ?? `./${folder}`,
     imports,
     open,

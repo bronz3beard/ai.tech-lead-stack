@@ -68,6 +68,36 @@ describe('readRepoMeta', () => {
     ]);
   });
 
+  it.each<[string, Record<string, string>, folders: string[]]>([
+    ['git does', { '.git/HEAD': 'ref: refs/heads/main\n' }, ['kept']],
+    ['there is no git', {}, ['gen', 'kept']],
+  ])('counts no package.json that git ignores: %s', async (_, git, folders) => {
+    const own = await mkdtemp(path.join(os.tmpdir(), 'eh-ignored-'));
+    // The ignore list of whoever runs the test says nothing here.
+    const home = jest.spyOn(os, 'homedir').mockReturnValue(own);
+    const manifestFiles = ['gen/package.json', 'kept/package.json'];
+    const files = {
+      ...git,
+      '.gitignore': '/gen/\n',
+      ...Object.fromEntries(
+        manifestFiles.map((f) => [f, '{"scripts":{"test":"jest"}}'])
+      ),
+    };
+    for (const [file, text] of Object.entries(files)) {
+      await mkdir(path.dirname(path.join(own, file)), { recursive: true });
+      await writeFile(path.join(own, file), text);
+    }
+    const meta = await readRepoMeta({ root: own, manifestFiles });
+    home.mockRestore();
+    await rm(own, { recursive: true, force: true });
+    expect(meta.manifests.map((m) => m.dir)).toEqual(folders);
+    expect(meta.problems).toEqual(
+      folders.includes('gen')
+        ? []
+        : ['gen/package.json: not counted (git seems to ignore it)']
+    );
+  });
+
   it('reads hooks and workflows', async () => {
     const meta = await readRepoMeta({
       root,

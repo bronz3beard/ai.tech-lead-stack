@@ -3,17 +3,29 @@
  * done. `solutions.test.ts` puts each recipe into a small repository and scans
  * it, so a recipe that does not close its own gap fails there.
  */
-import { createHash } from 'node:crypto';
 import path from 'node:path';
 
 import ts from 'typescript';
 
 import { MODELS } from '../ai/constants';
 import type { Touchpoint } from './inventory-schema';
+import {
+  evalName,
+  FOR_A_PERSON,
+  isPlain,
+  jsonFile,
+  newFile,
+  NO_CODE,
+  toFinish,
+  workflow,
+} from './kits/kit';
+import { languageFiles } from './language-solutions';
 import { NOT_WRITTEN } from './not-written';
 import { placeOf } from './prompt-names';
 import { expandAlias, type Manifest } from './package-scripts';
+import { withUnseen } from './printable';
 import { isParsed } from './required-controls';
+import { sourceText } from './source-text';
 import { pathsWithout } from './test-paths';
 
 export interface Solution {
@@ -83,10 +95,14 @@ function answerOf(place: Place) {
 function answerCheck(place: Place) {
   const { said, code, mustBeRead } = answerOf(place);
   const other = givenOn('check the whole answer where the stream is read');
+  const asText =
+    place.class === 'text-generation'
+      ? `${FOR_A_PERSON.replace(/^/gm, '// ')}\n`
+      : '';
   const read = `// This answer comes only when the stream has been read. Does nothing read it? Then first:
 // for await (const _ of result.textStream);
 `;
-  return `${isStream(place) ? other : ''}// After the call, in the same function; ${said}.
+  return `${asText}${isStream(place) ? other : ''}// After the call, in the same function; ${said}.
 ${inRetry('answer')}// First name every field you use here:
 const Answer = z.object({ replaceWithYourFields: z.string() });
 // Then take the comment off this check, and use only "answer" from here on:
@@ -178,18 +194,6 @@ for (const folder of process.argv.slice(2))
 if (checked === 0) console.error('No prompt was found: name their folder in package.json.');
 process.exitCode = bad > 0 || checked === 0 ? 1 : 0;`;
 
-/** A file that the project may have already: its first line says so. */
-const newFile = (path: string, code: string) => ({
-  path,
-  code: `${path.endsWith('.yml') ? '#' : '//'} If this file exists, keep it and add only what is missing.\n${code}`,
-});
-
-/** A list that a person fills in. */
-const jsonFile = (path: string, code: string) => ({
-  path,
-  code: `// If this file exists, keep it and add to it. Take this line out: JSON has no comments.\n${code}`,
-});
-
 /** A line for "scripts" in the `package.json` of a folder. */
 const script = ({
   key,
@@ -205,45 +209,6 @@ const script = ({
   path: path.posix.join(folder, 'package.json'),
   code: `// ${where}:\n${JSON.stringify(key)}: ${JSON.stringify(command)}`,
 });
-
-/** A command and a workflow read a path of letters, in any language, digits and
- * these signs as itself. Any other one could start a program there, or be two
- * paths. */
-const isPlain = (file: string) => /^(?!-)[\p{L}\p{M}\p{N}_./@-]*$/u.test(file);
-
-/** A workflow that runs `steps` in `folder`, the last one being the check. A step
- * goes in as it is, so a path in it has to be plain. Its name is not `ci.yml`,
- * which a project may have for something else. */
-function workflow({
-  steps,
-  folder = '',
-  note,
-}: {
-  steps: readonly string[];
-  folder?: string;
-  note?: string;
-}) {
-  const notes = [
-    'Another workflow runs on pull requests already? Add only the last step to it.',
-    '"npm" is an example: use your own package manager.',
-    ...(note ? [note] : []),
-  ];
-  // Without quotes YAML reads a folder such as `null` or `@acme` as something else.
-  const at = folder
-    ? `\n        working-directory: ${JSON.stringify(folder)}`
-    : '';
-  return newFile(
-    '.github/workflows/ai-checks.yml',
-    `# ${notes.join('\n').replaceAll('\n', '\n# ')}
-on: pull_request
-jobs:
-  checks:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-${steps.map((step) => `      - run: ${step}${at}`).join('\n')}`
-  );
-}
 
 /** The name a file in `dir` imports `file` by. JavaScript run by Node needs the
  * ending; TypeScript leaves it out, because Jest and some bundlers find no
@@ -284,7 +249,10 @@ function importFor({
   const required = `const { ${name} } = require('${from}');`;
   if (file.endsWith('.cjs')) return required;
   if (from.startsWith('.') && !/\.[cm]?js$/.test(from))
-    return `${line}\n// If your imports end in .js, end this one in .js too.`;
+    return `${line}\n// If your imports end in .js or .ts, end this one in the same way.`;
+  // A build turns `.mts` into `.mjs`; without one there is no `.mjs` to find.
+  if (file.endsWith('.mts') && from.endsWith('.mjs'))
+    return `${line}\n// Does node start this file itself, without a build? Then end this one in .mts.`;
   return file.endsWith('.js')
     ? `${line}\n// or, in a file that uses require: ${required}`
     : line;
@@ -313,6 +281,7 @@ it('gives the right result with a fake model', async () => {
   throw new Error('${NOT_WRITTEN}');
 });`;
 
+const NPM = '"npm" is an example: use your own package manager.';
 const UNKNOWN_PACKAGE = `The steps have to run where the package.json with your "test" script is. Is that not the
 first folder? Add to both: working-directory: "<its folder>". No "test" script? Add one.`;
 
@@ -337,7 +306,10 @@ function whereTestsAre(test: string, manifests: readonly Manifest[]) {
   const file = path.posix.relative(folder, test);
   const paths = pathsWithout({ script: command, file });
   if (paths.length === 0) return '';
-  const named = paths.map((p) => `\`${p}\``).join(', ');
+  // A sign in it that ends the line would end the comment.
+  const named = paths
+    .map((p) => `\`${withUnseen(sourceText(p, 120))}\``)
+    .join(', ');
   // Its settings add to what the script names, and nobody has read them here.
   const others = /\bmocha\b/.test(command)
     ? ' and those that your mocha settings name'
@@ -608,24 +580,6 @@ const TWO_CALLS = `// 1. Keep your call and its tools, and take out only the opt
 //   prompt: \`Put this in the schema:\\n\\n\${found}\`,
 // });`;
 
-/** What an eval is called: the whole path without its ending, with `--` between
- * the parts (`src--chat--index`). Letters of any alphabet stay; signs go, and so
- * does a dot or a dash at the start, which hides a file or reads as an option.
- * A name that no longer gives its path back, or that a judge may have, ends in a
- * short hash of the path, so no two places share one. */
-function evalName(file: string) {
-  const { dir, name } = path.posix.parse(file);
-  const whole = path.posix.join(dir, name);
-  const text = whole
-    .replaceAll('/', '--')
-    .replace(/[^\p{L}\p{M}\p{N}_.-]/gu, '')
-    .replace(/^[.-]+/, '');
-  if (text.replaceAll('--', '/') === whole && !text.startsWith('judge-'))
-    return text;
-  const hash = createHash('sha256').update(file).digest('hex').slice(0, 8);
-  return `${text || 'call'}-${hash}`;
-}
-
 const PROMPT_CASES = `[
   {
     "id": "main-rule",
@@ -685,8 +639,11 @@ process.exitCode = failed > 0 ? 1 : 0;
 
 /** The import is a comment, and the gap stays, as in `startingTest`. */
 const codeEval = (
+  name: string,
   from: string
-) => `// 1. Import the function that makes the model call:
+) => `// Run it with: npm run ${name}:eval
+
+// 1. Import the function that makes the model call:
 // import { ask } from '${from}';
 
 // 2. Call it here with what it needs, and return its answer as text.
@@ -710,7 +667,8 @@ process.exitCode = failed > 0 ? 1 : 0;
 `;
 
 const judge = (name: string) => `// Run it with: npm run ${name}:eval
-// Needs the packages "ai", "zod" and "@ai-sdk/anthropic", and Node 22.18 or later.
+// Needs the packages "ai", "zod" and "@ai-sdk/anthropic", Node 22.18 or later, and a key in
+// ANTHROPIC_API_KEY.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { anthropic } from '@ai-sdk/anthropic';
 import { generateText, Output } from 'ai';
@@ -727,7 +685,8 @@ let agreed = 0;
 for (const { id, question, answer, human } of marked) {
   const { output } = await generateText({
     // One model, named here: a measurement holds for that model only. Use another one if
-    // you like, and put the same name in .ai/judge-calibration.json.
+    // you like, and put the same name in .ai/judge-calibration.json. A small model needs a
+    // limit on its input and a second try here too: scan again after the change.
     model: anthropic('${MODELS.CLAUDE}'),
     output: Output.object({ schema: z.object({ why: z.string(), good: z.boolean() }) }),
     prompt: \`Is the answer right and complete?\\n\\nQuestion:\\n\${question}\\n\\nAnswer:\\n\${answer}\`,
@@ -741,41 +700,46 @@ console.log(\`The judge agrees with the person on \${agreed} of \${marked.length
 `;
 
 const MARKED_ANSWERS = `[
-  { "id": "1", "question": "A real question", "answer": "A real answer that a person calls good", "human": true },
-  { "id": "2", "question": "A real question", "answer": "A real answer that a person calls bad", "human": false }
+  { "id": "1", "question": "All that the model was asked, with its rules", "answer": "Its real answer as it came, one that a person calls good", "human": true },
+  { "id": "2", "question": "All that the model was asked, with its rules", "answer": "Its real answer as it came, one that a person calls bad", "human": false }
 ]
 `;
 
 /** The date is no date and the labels are missing, so the record proves nothing
  * until the judge has run. */
+const recordOf = ({
+  guards,
+  ...judge
+}: {
+  judgeFile: string;
+  modelId: string;
+  labelsFile: string;
+  guards: string[];
+}) =>
+  JSON.stringify(
+    {
+      version: 1,
+      records: [{ ...judge, measuredAt: '<YYYY-MM-DD>', guards }],
+    },
+    null,
+    2
+  );
 const judgeRecord = (file: string, name: string) =>
   `// If this file exists, keep it and add only the record to its "records". Take these
 // two lines out: JSON has no comments.
-${JSON.stringify(
-  {
-    version: 1,
-    records: [
-      {
-        judgeFile: `evals/${name}.mts`,
-        modelId: MODELS.CLAUDE,
-        labelsFile: `evals/${name}-labels.jsonl`,
-        measuredAt: '<YYYY-MM-DD>',
-        guards: [file],
-      },
-    ],
-  },
-  null,
-  2
-)}`;
+${recordOf({
+  judgeFile: `evals/${name}.mts`,
+  modelId: MODELS.CLAUDE,
+  labelsFile: `evals/${name}-labels.jsonl`,
+  guards: [file],
+})}`;
 
-/** For a call in another language: the judge there is a program of that project. */
-const JUDGE_IN_WORDS = `Let a person mark at least 20 real answers of this call as good or bad. Then let a model
-judge the same answers with one question: is the answer right and complete? Write a line
-for each, {"id": "1", "human": true, "judge": true}, to a .jsonl file, and count how often
-the two agree: trust the judge no more than that. Note the judge, its model, that file and
-the day in .ai/judge-calibration.json. The report reads only judges in TypeScript or
-JavaScript that a script in package.json runs. For another one
-it names a gap until that file is there, and then says that it could not tell.`;
+/** The judge only reads answers from a file, so one program does for every
+ * language, and the report can prove it. */
+const FOR_ANY_LANGUAGE = `// This judge is in TypeScript for a call in any language: it only reads your answers from a
+// file. One in your own language works too, but the report cannot prove it, and takes it for
+// one more call that needs a test, an eval and a judge.
+`;
 
 /** A recipe that is a check with zod at the place itself. */
 const checkAtPlace = ({
@@ -842,6 +806,7 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
     files: () => [
       workflow({
         steps: ['npm run validate:prompts # or your own check script'],
+        notes: [NPM],
       }),
     ],
     doneWhen: 'A broken prompt turns a pull request red.',
@@ -865,14 +830,14 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
     title: 'Add an eval for this call',
     files: ({ file }) => {
       const name = evalName(file);
+      const program = `evals/${name}.mts`;
+      // A `.mts` file names an ending, and tsx finds the `.ts` behind it.
+      const from = importName({ dir: 'evals', file, ending: '.js' });
+      const code = codeEval(name, from);
       return [
-        newFile(
-          `evals/${name}.mts`,
-          // A `.mts` file names an ending, and tsx finds the `.ts` behind it.
-          codeEval(importName({ dir: 'evals', file, ending: '.js' }))
-        ),
+        newFile(program, toFinish({ path: program, code, isTest: false })),
         // Unlike Node, tsx also follows imports without an ending.
-        script({ key: `${name}:eval`, command: `npx tsx evals/${name}.mts` }),
+        script({ key: `${name}:eval`, command: `npx tsx ${program}` }),
       ];
     },
     doneWhen: EVAL_DONE,
@@ -882,11 +847,21 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
     title: 'Measure a judge against answers a person has marked',
     files: ({ file }) => {
       const name = `judge-${evalName(file)}`;
+      const isOurs = isParsed(file);
       return [
-        newFile(`evals/${name}.mts`, judge(name)),
+        newFile(
+          `evals/${name}.mts`,
+          `${isOurs ? '' : FOR_ANY_LANGUAGE}${judge(name)}`
+        ),
         jsonFile(`evals/${name}-answers.json`, MARKED_ANSWERS),
         { path: '.ai/judge-calibration.json', code: judgeRecord(file, name) },
-        script({ key: `${name}:eval`, command: `node evals/${name}.mts` }),
+        script({
+          key: `${name}:eval`,
+          command: `node evals/${name}.mts`,
+          where: isOurs
+            ? undefined
+            : 'In "scripts". No package.json yet? Make one, {"scripts": {}}, with this line in it',
+        }),
       ];
     },
     doneWhen:
@@ -907,13 +882,14 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
           ? ext.replace('x', '')
           : ext;
       const test = path.posix.join(dir, `${name}.test${ending}`);
+      const code = startingTest({
+        file: test,
+        from: importName({ dir, file }),
+        isNode: hasNoTest,
+      });
       const testFile = newFile(
         test,
-        startingTest({
-          file: test,
-          from: importName({ dir, file }),
-          isNode: hasNoTest,
-        })
+        toFinish({ path: test, code, isTest: true })
       );
       const where = manifests ? whereTestsAre(test, manifests) : '';
       return [
@@ -931,7 +907,7 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
         workflow({
           steps: ['npm ci', 'npm test'],
           folder: own?.folder,
-          note: own ? undefined : UNKNOWN_PACKAGE,
+          notes: own ? [NPM] : [NPM, UNKNOWN_PACKAGE],
         }),
       ];
     },
@@ -997,9 +973,6 @@ const BREAKS_OUT = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}'"`\\]|\$\{\{/gu;
 const NAMES_FILE: readonly string[] = ['CL-GATE', 'CL-EVAL'];
 /** In an import these start something else, or stand for another sign. */
 const NOT_IN_IMPORT = /[#?%]/;
-const NO_CODE = `There is no code here: the path of this file has a sign in it that code or a command
-could read as something else, such as a quote, a space or a line break. An import cannot
-name "#", "?" or "%". Rename the file or folder and ask again, or build it by hand.`;
 
 /** The recipe with the files for `place`, in any language: a path that could
  * break out of code goes into none. */
@@ -1007,47 +980,52 @@ export function solutionFor({
   place,
   requirement,
   manifests,
+  sources = [],
 }: {
   place: Place;
   requirement: string;
   /** Every `package.json` of the project, when the caller has them. */
   manifests?: readonly Manifest[];
+  /** For another language than TypeScript: the file of the place, every project
+   * file of the repository (`go.mod`, `pom.xml`, each `.csproj`), and for Rust
+   * each `src/lib.rs`. They give the names in the code and the folder it goes to.
+   * Those above the file are not enough: tests can be a project beside it. */
+  sources?: Parameters<typeof languageFiles>[0]['sources'];
 }): Solution {
   const recipe = recipeFor({ cls: place.class, requirement });
   const isOurs = place.class === 'prompt' || isParsed(place.file);
   const shown = place.file.replace(BREAKS_OUT, '?');
-  // `$`, `#`, `?>` or a space mean something in one of the other languages, and
-  // their commands name the file. In ours a test imports it by its name, and an
-  // eval by its path.
+  // A test imports the file by its name, and an eval by its path. The other
+  // languages look at their own paths.
   const imported =
     requirement === 'CL-GATE' ? path.posix.basename(shown) : shown;
   const isRisky =
+    isOurs &&
+    place.class !== 'prompt' &&
     NAMES_FILE.includes(requirement) &&
-    (isOurs
-      ? place.class !== 'prompt' && NOT_IN_IMPORT.test(imported)
-      : !isPlain(shown));
+    NOT_IN_IMPORT.test(imported);
   if (shown !== place.file || isRisky)
     return {
       ...recipe,
-      files: [{ path: `${shown}:${place.line}`, code: NO_CODE }],
+      files: [
+        {
+          path: `${shown}:${place.line}`,
+          code: isRisky
+            ? `${NO_CODE}\nAn import cannot name "#", "?" or "%".`
+            : NO_CODE,
+        },
+      ],
     };
   const at = `${place.file}:${place.line}`;
-  const files = isOurs
-    ? recipe
-        .files(place, manifests)
-        .map((file) =>
-          file.path !== at && isPage(file.path, manifests ?? [])
-            ? { ...file, code: NOT_A_PAGE + file.code }
-            : file
-        )
-    : [
-        {
-          path: at,
-          code:
-            requirement === 'CL-JUDGE'
-              ? JUDGE_IN_WORDS
-              : 'There is no code for this language yet.',
-        },
-      ];
+  const files =
+    isOurs || requirement === 'CL-JUDGE'
+      ? recipe
+          .files(place, manifests)
+          .map((file) =>
+            file.path !== at && isPage(file.path, manifests ?? [])
+              ? { ...file, code: NOT_A_PAGE + file.code }
+              : file
+          )
+      : languageFiles({ place, requirement, sources });
   return { ...recipe, files };
 }

@@ -32,6 +32,7 @@ import {
 import { isProjectFile, runsTest } from './language-runs';
 import { clearUses, type Helpers, helpersOf, waysIn } from './language-ways';
 import { lex, type Lexed } from './lex';
+import { isUnwritten } from './not-written';
 import type { Note } from './note';
 import type { PythonTests } from './python-tests';
 import { isParsed } from './required-controls';
@@ -131,6 +132,8 @@ function splitTests({ file, text }: Text): Text[] {
     { file: file.replace(/\.rs$/, IN_FILE), text: tests },
   ];
 }
+/** A file without the tests that Rust keeps in it. */
+export const ownPart = (t: Text): Text => splitTests(t)[0];
 
 /** Words that switch a test off, wherever they stand. What a test does before
  * it comes to the call is read in `language-ways.ts`. */
@@ -611,7 +614,11 @@ export function languageVerdicts({
   /** CI files that are not read. */
   otherCi: readonly string[];
 }): Verdict[] {
-  const units = unitsOf(texts.flatMap(splitTests));
+  const parts = texts.flatMap(splitTests);
+  const units = unitsOf(parts);
+  const unwritten = new Set(
+    parts.filter((t) => isUnwritten(t.text)).map((t) => t.file)
+  );
   const byFile = new Map(units.map((u) => [u.file, u]));
   const textOf = new Map(texts.map((t) => [t.file, t.text]));
   const { sure, maybe, through } = linksOf(units);
@@ -699,7 +706,8 @@ export function languageVerdicts({
         )
         .map((x) => path.posix.dirname(x.file))
     );
-    return found.map((x) => ({
+    const written = found.filter((x) => !unwritten.has(x.unit.file));
+    return written.map((x) => ({
       ...x,
       isSure:
         x.isSure &&
@@ -838,7 +846,8 @@ export const controlsOf = (verdicts: readonly Verdict[]): Control[] =>
     .map((v) => ({
       id: `${v.rung}:${v.evidence[0]}:${v.touchpointId}`,
       rung: v.rung,
-      file: v.evidence[0],
+      // The proof of a check in the code is a line of the file.
+      file: v.evidence[0].replace(/:\d+$/, ''),
       evidence: v.evidence.join(', '),
       attachedTo: [v.touchpointId],
     }));

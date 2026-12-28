@@ -49,6 +49,26 @@ describe('scoreTouchpoints', () => {
     expect(at(3)).toBe(at(0));
   });
 
+  it('takes the LR7 checks that were found around a call in another language', () => {
+    const id = 'app/ask.py#create:1';
+    const place = { ...chat, id, file: 'app/ask.py', modelId: 'gpt-4o-mini' };
+    const rung = 'LR7-context-budget';
+    const lr7 = (over: Parameters<typeof score>[0]) =>
+      score({ touchpoints: [place], ...over }).requirements.lr7.find(
+        (c) => c.id === rung
+      )?.met;
+    expect(lr7({})).toBe(null);
+    expect(lr7({ met: [{ touchpointId: id, rung }] })).toBe(true);
+    expect(lr7({ met: [{ touchpointId: 'other', rung }] })).toBe(null);
+    const absent: Note = {
+      touchpointId: id,
+      rung,
+      state: 'absent',
+      evidence: ['app/ask.py:3'],
+    };
+    expect(lr7({ notes: [absent] })).toBe(false);
+  });
+
   it('multiplies by joined retro entries and carries unknown inputs', () => {
     const edges = ['f', 'RL-a', 'RL-b'].map((from) => ({ from, to: chat.id }));
     const retroEntries = [{ id: 'RL-a' }, { id: 'RL-b' }];

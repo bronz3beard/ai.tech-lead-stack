@@ -69,14 +69,19 @@ flowchart LR
     D --> I["inventory.ts<br/>stack and touchpoints"]
     W --> U["other languages<br/>read-capped, lex, detect-rules, python-blast,<br/>detect-signals, stack/ai-rules"]
     U --> I
+    U --> F["checks of a call in another language<br/>flow-verdicts.ts, language-flow.ts and the language files,<br/>language-verdicts.ts"] --> G
     U --> P["prompt-evidence.ts<br/>code and tests that may check a prompt"] --> G
     I --> C["controls<br/>repo-meta, package-scripts, import-graph,<br/>python-imports, python-tests, python-ci,<br/>detect-controls, detect-gates, judge-calibration,<br/>not-written, collect-controls"]
     I --> G
-    C --> G["graph.ts + graph-joins.ts<br/>scored with scoring.ts, required-controls.ts, gap-text.ts,<br/>solutions.ts + test-paths.ts"]
+    C --> G["graph.ts + graph-joins.ts<br/>scored with scoring.ts, required-controls.ts, gap-text.ts"]
     S["sources.ts + retro-entries.ts<br/>audit findings, ai-impact, retro ledger"] --> G
     G --> J[("graph.json")]
-    J --> R["report.ts + gap-groups.ts, build-steps.ts<br/>report.md"]
+    J --> R["report.ts + gap-groups.ts,<br/>build-steps.ts + same-code.ts<br/>report.md"]
     J --> V["views.ts + cap.ts<br/>summary, show"]
+    K --> N["project-files.ts + git-ignored.ts<br/>the project files that a recipe needs"]
+    N --> B["solutions.ts + test-paths.ts,<br/>language-solutions.ts, kits<br/>the code to build"]
+    B --> R
+    B --> V
     V --> M["model-pass.ts<br/>pass-prompt, pass-wrap, merge"]
     M --> R
 ```
@@ -94,9 +99,9 @@ not converted: `summary`, `show` and the full-mode commands exit 2 and ask you
 to run `eval-harness run` again.
 
 `graph.json` and the report hold names from your project (files, functions,
-packages, scripts, models) and short pieces of your code, at most 120 characters
-each, that name a model or a command. In such a piece `…` stands for the text of
-what may be a secret, by the rules under
+classes, packages, scripts, models) and short pieces of your code, at most 120
+characters each, that name a model or a command. In such a piece `…` stands for
+the text of what may be a secret, by the rules under
 [Model passes](#model-passes-full-mode). A file that does not parse is named
 with "not JSON", or for YAML the error's code and line; no part of the file is
 copied.
@@ -268,6 +273,8 @@ tests and gates.
   `[LiveFact]` or `[RetryFact]`, may ask for something first. An eval may have
   one that its own file makes from those
   (`class LiveFactAttribute : FactAttribute`).
+- **A Java test of a Kotlin file** uses it by the class that holds its
+  functions: `AskKt.ask(…)` for `ask` in `Ask.kt`.
 - **A test inside a Rust file** counts when it calls the function around the AI
   call by its name, by a path to this module (`super::ask`), or on a value made
   from its type. The same name on another value (`tx.send(1)`) or by another
@@ -291,8 +298,49 @@ tests and gates.
   settings. A program that waits for requests, code that the product uses, and
   the file of the call itself give no ✓ either. A tool in a comment is no
   evidence.
-- `CL-TYPE` and the LR7 checks stay `?` in these languages. So does the blast
-  radius, unless the path gives level 3.
+- The blast radius stays `?`, unless the path gives level 3.
+
+### The code around a call in other languages
+
+In Python and in the ten languages above, `CL-TYPE` and the LR7 checks are read
+from the code around the call: from the input to the place where the answer is
+used, in the function of the call and in those that call it. Here too a ✓ needs
+a listed proof, a gap needs that nothing on the way may be the check, and all
+else is `?` with the place to open.
+
+| Check                | ✓                                                                                                                                                                                                                         | Gap                                                                                                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CL-TYPE`            | the answer is read into a type that fails when a field is missing, the code tests the fields and stops, or the call asks for a shape that the service or the library keeps to (`strict: true`, `response_model`, `parse`) | the answer is read as data without such a check, also into a type that accepts an answer without its fields: the evidence names the type. Plain text gives `?` |
+| `LR7-context-budget` | every part that is not written in the code is cut or refused above a size                                                                                                                                                 | nothing on the way looks like a limit                                                                                                                          |
+| `LR7-retry`          | a loop, a second call or a known library asks again when the check fails                                                                                                                                                  | the answer is read as data, and nothing on the way asks again                                                                                                  |
+| `LR7-schema-tools`   | the call does not ask for tools and a fixed shape at once                                                                                                                                                                 | it asks for both                                                                                                                                               |
+
+- **Who calls the function.** Every file of the same language that holds its
+  name is read, without the tests and the evals. When a caller may be hidden, no
+  gap is given: a file that was not read, the name in a string, a function that
+  is handed on without a call, or a type that another file makes while nobody
+  calls the function by its name.
+- **Marks and lines of the class** (`@guarded`, `before_action :check`,
+  `plug :check`) may be the check, so they give `?`. Routes, logs and words for
+  the compiler or the framework (`@app.post`, `@Override`, `@Transactional`) are
+  known to change nothing.
+- **What another file declares** is not read yet: a type, a helper or a prompt
+  text from there gives `?`.
+
+These right forms are not known, and end as `?` too:
+
+- a call or an answer in one branch that is checked after the branch;
+- a field that is read with a default (`get("a", "")`, `?? ""`) and tested
+  later, and, outside Go, a test with an empty text (`== ""`);
+- `json_schema` without a written `strict: true`, when the code does not check
+  the answer;
+- `for … else: raise`, and `if tries < 3: continue` with the `raise` behind it;
+- a handler written as a lambda (a C# minimal API), a Ruby function without
+  brackets, a pattern as a parameter in Elixir, a PHP method with an attribute;
+- for the second try: an answer that goes straight to a function which the file
+  does not show (`parse(ask(doc))`);
+- for the limit: a prompt that is set outside the function, a width in a format
+  (`%.500s`), and a chat service that keeps earlier questions.
 
 ### Direct SDK calls
 
@@ -332,9 +380,11 @@ its whole member chain (`client.chat.completions.create(…)`), from the same
 
 **What is unknown there.** The controls below are read from TypeScript,
 JavaScript, `package.json`, hooks and workflows. For a touchpoint in another
-language, `CL-TYPE`, every LR7 check and the blast radius (unless its path gives
-level 3) are **unknown**, not absent. Its gate, evals and judge are read by
-[rules of their own](#checks-in-other-languages) and can be absent. Python is
+language, the blast radius (unless its path gives level 3) is **unknown**, not
+absent. `CL-TYPE` and the LR7 checks are read from
+[the code around the call](#the-code-around-a-call-in-other-languages), and its
+gate, evals and judge by [rules of their own](#checks-in-other-languages): each
+of these can be present, absent or unknown, and the report says so. Python is
 read further: its blast radius is known, and its tests and gate have
 [their own rules](#python-tests-and-gates) too. A provider host in a parsed file
 has only `CL-TYPE` and the LR7 checks unknown. A prompt's rungs are unknown when
@@ -456,7 +506,7 @@ and the priority is a lower bound, so an unknown never raises a priority and
 never makes a ranked gap. Each touchpoint in `graph.json` lists them in
 `unknown`, also when its priority is exact, and `notes` there gives the files
 behind them, when a detector named any. In another language the call facts
-(`usesTools`, `hasRetry`, …) are `false` because they were not read.
+(`usesTools`, `hasRetry`, …) are always `false`: they come from the syntax tree.
 
 **Safeguards** (LR7), read from the call and its enclosing function: `hasRetry`
 is a `repairText` or `repairToolCall` key (or their older names, with
@@ -540,6 +590,7 @@ test.
 | Tests in other languages    | application code under a `test`, `tests` or `spec` folder                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | tests inside a source file (Rust `#[cfg(test)]`) or named another way                                                                                                                                                                                                                                                                                                      |
 | Checks in other languages   | a test that reaches the running program only through a file whose name and code do not show that it is for tests (the missing gate shows as absent); `make`, `rake` and other test tools, a container, a mark or a setting that may leave the test out, a condition or a way out before the call, and a nested project that the outer one does not list give `?`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | a test that uses the file of the call, but not the call; a setting that leaves tests out from outside the repository (a Maven parent or a Gradle plugin from a registry); a function of a library that ends a test before the call without a failure; a mark in the code that lets only one other test run (`fit`, `solo: true`) or asks for a newer system (`@available`) |
 | Evals in other languages    | an eval without an eval word or a known eval tool in its path, code or settings (the missing eval shows as absent); one that only `evaluation`, `evaluate` or `evaluator` in its path, or the name of a tool in its code, shows to be one gives `?`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | an eval that uses the file of the call, but not the call; a program of the product with `eval` or `evals` in its path that waits for no requests; an eval that a mark such as `@Disabled` or `t.Skip` switches off                                                                                                                                                         |
+| Calls in other languages    | a size limit, a check of the answer or a second try that the code around the call does not name: one for a whole web server, in a base class or in a database model (`ticket.body` of a value without a type), and one in a caller that is a template, a notebook, code in another language or a file named as an eval (the missing control shows as absent); a type, a helper or a mark (`@guarded`) from another file gives `?`, and so do right forms that are not known: a call or an answer in one branch that is checked after it, a field with a default that is tested later, `json_schema` without `strict: true` and without a check in the code, `for … else: raise`, a handler written as a lambda, an answer that goes to a function of another file (second try), and a prompt that is set outside the function or cut by a width such as `%.500s` (limit)                                                                                                                                                                                                                                                                                                              | a size limit that is larger than what the model can read                                                                                                                                                                                                                                                                                                                   |
 | Keys and model ids          | code that names a provider key or model id and reaches the model some other way                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | none: neither is a touchpoint by itself                                                                                                                                                                                                                                                                                                                                    |
 | Prompt checks elsewhere     | a check in another language that names neither the prompt's file nor its folder, and lists files outside the fixed ways (a shell `find`, a library); a folder built from parts in a variable; shell code in a workflow step; a script whose program is built or downloaded into a folder other than `dist`, `build`, `out` and the like (the script counts as not there); `?` for an eval that names only the folder, and for a `.sh` file behind a program that may not run it (`docker`, `ssh`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | a string, program or test that names the folder for another reason gives `?`; a common file name used elsewhere, or a script that runs in a package, can tick                                                                                                                                                                                                              |
 | Judges                      | a judge whose script key has neither `eval` nor `audit`; a model chosen at run time without a `chosenAtRun` record; a judge in a file that the app imports too, or that has the name of a file the app imports by a path alias                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | a `chosenAtRun` record whose judge now runs on another model: the script cannot see which one ran                                                                                                                                                                                                                                                                          |
@@ -663,9 +714,11 @@ workflow names by its path counts also outside of those folders. An option that
 is not on the list, or one with a variable (`pytest $ARGS`), leaves the gate
 unknown; the options that a `conftest.py` adds are known.
 
-Otherwise it is unknown (`?`). `CL-TYPE` stays unknown in Python, so its
-priorities stay lower bounds (`≥`). Its evals and judges follow the
-[rules for other languages](#checks-in-other-languages).
+Otherwise it is unknown (`?`). Its evals and judges follow the
+[rules for other languages](#checks-in-other-languages), and `CL-TYPE` and the
+LR7 checks are read from
+[the code around the call](#the-code-around-a-call-in-other-languages). When one
+of them is unknown, the priority stays a lower bound (`≥`).
 
 `CL-CAPABILITY` has no detector in v1: permission rules live in user settings
 and tier ceilings are prose. The report lists it under "what I could not see".
@@ -753,7 +806,9 @@ notes name the file to open. The LR7 checks are `LR7-context-budget` (met by
 `hasRetry`) and `LR7-schema-tools` (met unless one call has both a schema and
 tools). Only the four classes whose call options are read (`text-generation`,
 `structured-output`, `tool-use`, `embedding`) get these checks; a prompt, an
-agent command and an MCP tool surface still need `CL-TYPE`.
+agent command and an MCP tool surface still need `CL-TYPE`. In other languages
+the three checks have
+[rules of their own](#the-code-around-a-call-in-other-languages).
 
 Each unmet requirement is a **gap** with a fixed `failureMode` (what was looked
 for and not found, and what may happen; the script sees no harm),
@@ -804,36 +859,121 @@ JavaScript. A `.js` file may use `import` or `require`, so there a helper is a
 `.cjs` file, which both can load, and the recipe gives both forms of an import.
 In TypeScript the recipe says when an import needs the ending `.js`. A starting
 test for a `.js` or `.cjs` file ends in `.test.js`, which every runner finds, or
-in `.test.mjs` when the recipe also gives the runner. For a place in another
-language the recipe says that there is no code yet, and for a judge what to do.
-A path with a quote, a backslash, a line break, the start of a workflow
-expression or a sign that does not show gets no code in any language, because it
-could turn into code of its own. A command names a folder only when its name has
-nothing but letters and digits of any language and `_ . / @ -`; for any other
-the recipe says what to add by hand. In another language a file whose path has
-any other sign gets no test and no eval, and in ours one with a `#`, a `?` or a
-`%`, which no import can name, gets no eval, and no test either when that sign
-is in its own name.
+in `.test.mjs` when the recipe also gives the runner. A path with a quote, a
+backslash, a line break, the start of a workflow expression or a sign that does
+not show gets no code in any language, because it could turn into code of its
+own. A command names a folder only when its name has nothing but letters and
+digits of any language and `_ . / @ -`; for any other the recipe says what to
+add by hand. In another language there is no test and no eval when the path of
+the file, its solution, its project or the folder of its tests has any other
+sign, and in ours a file with a `#`, a `?` or a `%`, which no import can name,
+gets no eval, and no test either when that sign is in its own name.
 
-`solutionFor` can get the `package.json` files of the project. With them the
-pull request job runs in the folder of the package that holds the file, whose
-name is written in quotes, and a package without a `test` script gets one. When
-that script runs only other tests, as in `node --test tests/`, or `mocha`, which
-looks only in `./test/` when nothing names a folder, the new test says in its
-first line to put it there. What a script runs is read by `test-runs.ts`, as for
-the gate. In a project that uses Next.js, a new file for a place under `pages/`
-says that it has to stand outside that folder, where every file becomes a page.
-Without them the job says what to look up.
+The first lines of a new test or eval say what you need to know before you start
+(`toFinish` in `kits/kit.ts`). A test asks no real model: give the function a
+stand-in, or a small server that always sends the same answer. An eval asks the
+real model through your own function, so call only the part that asks, not the
+part that saves or sends something. Nothing can start a call that is in `main`
+or outside of any function: move it to a function that returns the answer first.
+A text that only a person reads needs no check of its shape and no second try.
+The scan cannot see who reads it, so the report goes on saying that it could not
+tell.
 
-It also takes the name of the call. The check of a stream waits for its whole
-answer, and says what to do in a function that gives the stream on. The report
-does not see a check there, so it goes on saying the same: that it is missing,
-or that it could not tell. The retry waits for the whole answer too, for a
-stream that nobody reads while it comes: what a reader has seen cannot be asked
-again. The check of a call that is asked again stands inside the callback of the
-retry, and both recipes say so. For a tool call in `streamText` the recipe
-repairs that one call with a second one, which has its own limit and retry, and
-for a tool call in a stream of another SDK it says in words what to do.
+The languages below have their own in `kits/`: a starting test, an eval, the
+answer check, the input limit and the second try, with the import names, folders
+and commands of the project. The input limit is a function for the same file,
+which only the text of the call goes through. The second try is a loop that the
+call moves into as it is. A recipe names each package it needs, with the version
+it was tried with. In Java and Kotlin it also names the engine without which the
+JUnit 4 tests of a project stop running beside JUnit 5, unless the project files
+show that there are none. What a language has no code for is told in steps, as a
+comment in that language, and an eval also gets its cases file,
+`evals/<name>.json`, which is the same everywhere (`language-solutions.ts`). A
+test or an eval that stops with the words `Not written yet`
+(`raise NotImplementedError("Not written yet")`, `panic("Not written yet")`)
+counts as not there in these languages too (`not-written.ts`): taking the
+comment mark off the other lines is not enough. The same words in a comment or
+in a text of the program itself change nothing.
+
+| Language | Test tool      | Told in steps                                                                                                                |
+| -------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Python   | pytest         | the test and the eval when a name in the path of the file has a dot                                                          |
+| Go       | `go test`      | the eval for `package main` or without `go.mod`; the test when the package is unknown                                        |
+| Java     | JUnit          | the test and the eval when the file is not in `src/main`, or when the pom names its test folder in a way the kit cannot read |
+| Kotlin   | JUnit, in Java | as for Java                                                                                                                  |
+| C#       | xUnit          | the test and the eval when the `.csproj` is not found or the code is in no class                                             |
+| PHP      | PHPUnit        | -                                                                                                                            |
+| Ruby     | RSpec          | -                                                                                                                            |
+| Rust     | `cargo test`   | the test and the eval of code in a program (`src/main.rs`, `src/bin/`), in a crate with no library, or without `Cargo.toml`  |
+
+Once the call of a Go or Rust program is in a package or library of its own,
+scan again: the report then has the code.
+
+The judge is the same TypeScript program for every language, because it only
+reads your answers from a file. It needs Node and a `package.json` with its
+script, also in a project that had none. Then its check gets a ✓ for a call in
+any language. A judge in your own language works too, but the report cannot
+prove it, and takes it for one more call with checks of its own.
+
+### The names of your project
+
+The code is written for the project that holds the place: with its folders,
+packages, classes and test command. For that `project-files.ts` reads a few
+files each time you use `run`, `merge` or `show`:
+
+- every `package.json`;
+- for each language in the table above in which your code uses AI, its project
+  files: `pyproject.toml`, `setup.py`, `requirements.txt` or `Pipfile`;
+  `go.mod`; `pom.xml` or the Gradle files; the solution and the `.csproj`;
+  `composer.json`; `Gemfile`, `gems.rb` or a `.gemspec`; `Cargo.toml` and
+  `src/lib.rs`;
+- in those languages also the code file of the place, for its package or class.
+
+Four kinds of files stay closed: one with a name for secrets, such as
+`secrets.versions.toml`; one that git ignores, by the lists named under
+[Model passes](#model-passes-full-mode); one of more than 1 MB; and a link. The
+recipe then says in words what depends on such a file, such as the folder in
+which a job has to run. The files are read as they are now, so after a change to
+your project `show` can print other code than an older report.
+
+A `package.json` that git ignores counts for the checks no more than for the
+code: only you have that file, so no pull request can run its scripts. The
+report names it under "What I could not see". In a folder that is no git
+repository every `package.json` counts for both.
+
+In TypeScript and JavaScript the pull request job runs in the folder of the
+package that holds the file, whose name is written in quotes, and a package
+without a `test` script gets one. When that script runs only other tests, as in
+`node --test tests/`, or `mocha`, which looks only in `./test/` when nothing
+names a folder, the new test says in its first line to put it there. What a
+script runs is read by `test-runs.ts`, as for the gate. In a project that uses
+Next.js, a new file for a place under `pages/` says that it has to stand outside
+that folder, where every file becomes a page. In the other languages the job
+runs in the folder of the project. When no project file is found, the job says
+what to look up.
+
+The report has each recipe once, with all the places it is for and the code for
+the first of them. `same-code.ts` compares the code that was written for each
+place: two places share a recipe only when their code is the same but for their
+own names, such as a path or a class. In doubt they do not. A place whose
+project has other tools gets a recipe of its own, with a number behind the title
+where nothing else tells the two apart. To see the code for a place that is not
+the first one, run `show <touchpointId> --max-bytes 20000`: the usual 8000 bytes
+can be too few for a place with several missing checks. `show` then leaves out
+code and says so under `truncated`.
+
+### What each recipe does
+
+A recipe also depends on how the model is called. The check of a stream waits
+for its whole answer, and says what to do in a function that gives the stream
+on. The report does not see a check there, so it goes on saying the same: that
+it is missing, or that it could not tell. The retry waits for the whole answer
+too, for a stream that nobody reads while it comes: what a reader has seen
+cannot be asked again. The check of a call that is asked again stands inside the
+callback of the retry, and both recipes say so. For a tool call in `streamText`
+the recipe repairs that one call with a second one, which has its own limit and
+retry, and for a tool call in a stream of another SDK it says in words what to
+do.
 
 The limit of an input names the system text of the call too: one that is not
 written in the code may be of any length, so with a limit on the input alone the
@@ -842,12 +982,17 @@ report says that it could not tell.
 An eval has the name of the whole path of its file, with `--` between the parts:
 `src/chat/index.ts` gives `src--chat--index`. When a sign of the path has to go,
 such as the first dot of `.claude/` or the brackets of `[id]`, a short hash of
-the path follows, so two files never share an eval. Only files that differ in
-nothing but their ending, such as `chat.ts` and `chat.tsx`, do. On a disk that
-ignores letter case, as on most Macs and on Windows, `Chat.tsx` and `chat.ts` in
-one folder share them too. The pull request job is in `ai-checks.yml`. Each new
-file, and each list a person fills in, starts by saying to keep the file when it
-exists and to add to it.
+the path follows, so two files never share an eval. The same hash stands in the
+name for a prompt and for code in another language, because `client.py` can
+stand beside `client.ts`. Only files that differ in nothing but their ending,
+such as `chat.ts` and `chat.tsx`, do. On a disk that ignores letter case, as on
+most Macs and on Windows, `Chat.tsx` and `chat.ts` in one folder share them too.
+In another language a test has such a name too, because most of them stop when
+two tests have one name: the class for `src/ask.php` is `SrcAsk6dec709dTest`.
+The hash is that of the path from the top of the repository, because two
+projects in it can have the same folders. The pull request job is in
+`ai-checks.yml`. The first line of each new file, and of each list a person
+fills in, says to keep the file when it exists and to add to it.
 
 | Missing              | Place          | What to build                                                                         |
 | -------------------- | -------------- | ------------------------------------------------------------------------------------- |
@@ -911,8 +1056,8 @@ Then come:
 4. **How to build each one**: every recipe of [What to build](#what-to-build)
    that this repository needs, once, with all its places, the code for the first
    one and when it is done. The entries, the evals and the unknown checks link
-   to it. Two recipes with one title have the kind of place or the language
-   behind it.
+   to it. Recipes with one title have the kind of place or the language behind
+   it, and a number (`version 2`) when that is the same too.
 5. **Where AI is used**: one row per folder and touchpoint class, with the
    number of places, the checks they have, need, and could not be told, each
    with its number of places.

@@ -37,6 +37,7 @@ export function scoreTouchpoints({
   unseenPrompts,
   unreadOptions,
   seenGates,
+  met = [],
   notes = [],
 }: {
   touchpoints: readonly Touchpoint[];
@@ -49,6 +50,7 @@ export function scoreTouchpoints({
   unseenPrompts: ReadonlySet<string>;
   unreadOptions?: ReadonlySet<string>;
   seenGates?: ReadonlySet<string>;
+  met?: readonly Pick<Note, 'touchpointId' | 'rung'>[];
   notes?: readonly Note[];
 }) {
   return touchpoints.map((touchpoint) => {
@@ -57,11 +59,16 @@ export function scoreTouchpoints({
     const inState = (state: Note['state']) =>
       own.filter((n) => n.state === state).map((n) => n.rung);
     const maybe = inState('unknown');
+    const absent = inState('absent');
     const requirements = requiredFor({
       touchpoint,
       ladder,
       optionsSeen,
       maybe,
+      present: met
+        .filter((m) => m.touchpointId === touchpoint.id)
+        .map((m) => m.rung),
+      absent,
     });
     const present = [
       ...new Set(
@@ -81,7 +88,7 @@ export function scoreTouchpoints({
       optionsSeen,
       gateSeen: seenGates?.has(touchpoint.file),
       maybe,
-      absent: inState('absent'),
+      absent,
     });
     const score = scoreTouchpoint({
       // A prompt's blast is only the modes it lists, not something it does.
@@ -171,6 +178,8 @@ export function buildGraph(input: {
   unreadOptions?: ReadonlySet<string>;
   /** Python files whose missing CI gate is known to be missing. */
   seenGates?: ReadonlySet<string>;
+  /** The LR7 checks that were found around calls in files that are not parsed. */
+  met?: readonly Pick<Note, 'touchpointId' | 'rung'>[];
   /** What the detectors could not prove, by touchpoint and rung. */
   notes?: readonly Note[];
 }): GraphFile {
