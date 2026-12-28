@@ -101,7 +101,7 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Judges',
-    'a judge whose script key has neither `eval` nor `audit`; a model chosen at run time without a `chosenAtRun` record',
+    'a judge whose script key has neither `eval` nor `audit`; a model chosen at run time without a `chosenAtRun` record; the model address of a judge in a file with the same name as one that the app imports by a path alias',
     'a `chosenAtRun` record whose judge now runs on another model: the script cannot see which one ran',
   ],
   [

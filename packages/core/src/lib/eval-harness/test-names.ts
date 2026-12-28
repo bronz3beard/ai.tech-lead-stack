@@ -10,12 +10,16 @@ import type ts from 'typescript';
 import { importsOf, pathsIn, requiresOf } from './ast';
 import { namedIn, namesIn } from './detect-controls';
 import { runsTest, type Workflow } from './detect-gates';
-import { reachedFrom, resolveImport } from './import-graph';
+import {
+  filesByName,
+  importedOtherwise,
+  programName,
+  reachedFrom,
+} from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import { type Note, unknownNote } from './note';
 import { CODE_FILE, type Manifest } from './package-scripts';
 import { isParsed } from './required-controls';
-import { isTestPath } from './walk';
 
 type Sources = ReadonlyMap<string, ts.SourceFile>;
 
@@ -24,24 +28,6 @@ interface Named {
   sf: ts.SourceFile;
   sources: Sources;
   byName: ReadonlyMap<string, readonly string[]>;
-}
-
-/** A file's name without its extension; for `index` and `main`, its folder's. */
-function programName(file: string): string {
-  const own = path.posix.basename(file).replace(CODE_FILE, '');
-  const folder = path.posix.basename(path.posix.dirname(file));
-  return ['index', 'main'].includes(own) ? folder : own;
-}
-
-/** The code files by `programName`. */
-function filesByName(sources: Sources): Map<string, string[]> {
-  const out = new Map<string, string[]>();
-  for (const file of sources.keys()) {
-    if (isTestPath(file)) continue;
-    const name = programName(file);
-    out.set(name, [...(out.get(name) ?? []), file]);
-  }
-  return out;
 }
 
 /** The files a test may start: those at a path it names, else (a built bundle)
@@ -72,18 +58,8 @@ function startedBy({ sf, sources, byName }: Named): string[] {
   });
 }
 
-/** The files a test imports in a way the import graph does not follow: the
- * target of a relative `require`, and every file with the last name of a path
- * alias (`@/`, `~/`, `#`), because the alias settings are not read. */
-function importedOtherwise({ sf, sources, byName }: Named): string[] {
-  const required = requiresOf(sf).map((specifier) =>
-    resolveImport({ from: sf.fileName, specifier, files: sources })
-  );
-  const aliased = importsOf(sf)
-    .map((i) => /^(?:[@~]\/|#)(.+)$/.exec(i.specifier)?.[1])
-    .flatMap((p) => (p ? (byName.get(programName(p)) ?? []) : []));
-  return [...required.filter((p) => p !== null), ...aliased];
-}
+/** A usual path alias: `@/`, `~/` or `#`. */
+const isAlias = (specifier: string) => /^(?:[@~]\/|#)/.test(specifier);
 
 /** `CL-TYPE` for a prompt whose name or folder a test has in a path, and
  * `CL-GATE` when a pull request runs that test. `CL-GATE` for code that such a
@@ -103,7 +79,7 @@ export function testNameNotes({
   workflows: readonly Workflow[];
   manifests: readonly Manifest[];
 }): Note[] {
-  const byName = filesByName(sources);
+  const byName = filesByName(sources.keys());
   const read = tests.map((file) => {
     const sf = sources.get(file);
     return {
@@ -113,9 +89,15 @@ export function testNameNotes({
       runs: reachedFrom({
         graph,
         from: sf
-          ? [startedBy, importedOtherwise].flatMap((files) =>
-              files({ sf, sources, byName })
-            )
+          ? [
+              ...startedBy({ sf, sources, byName }),
+              ...importedOtherwise({
+                sf,
+                files: sources,
+                byName,
+                mayBeFile: isAlias,
+              }),
+            ]
           : [],
       }),
     };

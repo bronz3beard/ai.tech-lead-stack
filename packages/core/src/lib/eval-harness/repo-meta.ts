@@ -58,6 +58,12 @@ const manifestSchema = z.looseObject({
   name: z.string().optional(),
   scripts: z.record(z.string(), z.string()).optional(),
 });
+const DEPENDENCIES = [
+  'dependencies',
+  'devDependencies',
+  'peerDependencies',
+  'optionalDependencies',
+];
 
 export interface RepoMeta {
   manifests: Manifest[];
@@ -117,13 +123,18 @@ export async function readRepoMeta({
   const manifests: Manifest[] = [];
   for (const { file, text } of await texts(root, manifestFiles)) {
     try {
-      const { name, scripts } = manifestSchema.parse(JSON.parse(text));
+      const manifest = manifestSchema.parse(JSON.parse(text));
+      const { name, scripts } = manifest;
+      const packages = DEPENDENCIES.flatMap((k) =>
+        Object.keys(manifest[k] ?? {})
+      );
       const dir =
         path.posix.dirname(file) === '.' ? '' : path.posix.dirname(file);
       manifests.push({
         dir,
         ...(name ? { name } : {}),
         scripts: scripts ?? {},
+        ...(packages.length > 0 ? { packages } : {}),
       });
     } catch (error) {
       problems.push(notParsed(file, error));

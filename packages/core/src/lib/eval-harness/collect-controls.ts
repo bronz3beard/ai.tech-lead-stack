@@ -5,6 +5,8 @@
  * literal model id. P15 (TPR/TNR, computed from labels) and P21 (same-model
  * judge) are reported per judge. Pure: the caller reads the files.
  */
+import { isBuiltin } from 'node:module';
+
 import type ts from 'typescript';
 
 import {
@@ -23,7 +25,13 @@ import {
   hookControls,
 } from './detect-gates';
 import { limitsInput } from './detect-safeguards';
-import { importersOf, importGraph, reaches } from './import-graph';
+import {
+  filesByName,
+  importedOtherwise,
+  importersOf,
+  importGraph,
+  reaches,
+} from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import {
   type CalibrationRecord,
@@ -46,21 +54,51 @@ export interface Check {
   detail: string;
 }
 
+/** Each file → the files, without the tests, that may import it in a way the
+ * import graph does not follow. An installed package is no file of the repo. */
+function otherImporters({
+  sources,
+  manifests,
+}: {
+  sources: ReadonlyMap<string, ts.SourceFile>;
+  manifests: readonly Manifest[];
+}): Map<string, string[]> {
+  const own = new Set(manifests.map((m) => m.name));
+  const installed = new Set(
+    manifests.flatMap((m) => m.packages ?? []).filter((p) => !own.has(p))
+  );
+  const mayBeFile = (specifier: string) =>
+    !isBuiltin(specifier) &&
+    !installed.has(/^(?:@[^/]+\/)?[^/]*/.exec(specifier)![0]);
+  const byName = filesByName(sources.keys());
+  const graph = [...sources].map(([file, sf]): [string, string[]] => [
+    file,
+    importedOtherwise({ sf, files: sources, byName, mayBeFile }),
+  ]);
+  return importersOf(new Map(graph));
+}
+
 /** Code touchpoints in the entry file of an eval or audit script are judges,
  * and so is a model's address in a helper that only those files import. */
 export function markJudges({
   touchpoints,
   manifests,
   graph = new Map(),
+  sources = new Map(),
 }: {
   touchpoints: readonly Touchpoint[];
   manifests: readonly Manifest[];
   graph?: ReadonlyMap<string, readonly string[]>;
+  sources?: ReadonlyMap<string, ts.SourceFile>;
 }): Touchpoint[] {
   const judges = new Set(judgeFiles({ manifests }));
   const importers = importersOf(graph);
+  const others = otherImporters({ sources, manifests });
   const isJudgeHelper = (file: string) =>
-    importers.get(file)?.every((f) => judges.has(f)) ?? false;
+    importers.has(file) &&
+    [importers, others].every((by) =>
+      (by.get(file) ?? []).every((f) => judges.has(f))
+    );
   return touchpoints.map((t): Touchpoint =>
     t.class !== 'prompt' &&
     (judges.has(t.file) || (t.callee === 'endpoint' && isJudgeHelper(t.file)))
@@ -209,7 +247,12 @@ export function collectControls({
     ...importGraph([...sources.values()]),
     ...(python?.graph ?? []),
   ]);
-  const touchpoints = markJudges({ touchpoints: found, manifests, graph });
+  const touchpoints = markJudges({
+    touchpoints: found,
+    manifests,
+    graph,
+    sources,
+  });
   const testsFound = testControls({
     touchpoints,
     graph,

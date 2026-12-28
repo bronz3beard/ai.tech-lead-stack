@@ -7,7 +7,8 @@ import path from 'node:path';
 
 import type ts from 'typescript';
 
-import { importsOf } from './ast';
+import { importsOf, requiresOf } from './ast';
+import { CODE_FILE } from './package-scripts';
 import { isTestPath } from './walk';
 
 const EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.mjs', '.cjs'];
@@ -65,6 +66,51 @@ export function importersOf(
     if (!isTestPath(from))
       for (const file of to) out.set(file, [...(out.get(file) ?? []), from]);
   return out;
+}
+
+/** Folder and file names that say nothing about what a file is for. */
+const PLACES = new Set('index main src lib dist build @ ~ . ..'.split(' '));
+
+/** The last part of a path that names a file: `llm` for `src/llm.ts`, for
+ * `@/llm` and for `packages/llm/src/index.ts`. */
+export function programName(file: string): string {
+  const parts = file.replace(CODE_FILE, '').split('/');
+  return parts.filter((p) => !PLACES.has(p)).at(-1) ?? parts.at(-1)!;
+}
+
+/** The code files, without the tests, by `programName`. */
+export function filesByName(files: Iterable<string>): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const file of files) {
+    if (isTestPath(file)) continue;
+    const name = programName(file);
+    out.set(name, [...(out.get(name) ?? []), file]);
+  }
+  return out;
+}
+
+/** The files `sf` may import in a way the graph does not follow: the target of
+ * a relative `require`, and every file with the last name of a path that
+ * `mayBeFile`, because the alias settings are not read. */
+export function importedOtherwise({
+  sf,
+  files,
+  byName,
+  mayBeFile,
+}: {
+  sf: ts.SourceFile;
+  files: Pick<ReadonlySet<string>, 'has'>;
+  byName: ReadonlyMap<string, readonly string[]>;
+  mayBeFile: (specifier: string) => boolean;
+}): string[] {
+  const used = [...importsOf(sf).map((i) => i.specifier), ...requiresOf(sf)];
+  return used.flatMap((specifier) => {
+    const exact = resolveImport({ from: sf.fileName, specifier, files });
+    if (exact) return [exact];
+    if (!mayBeFile(specifier)) return [];
+    const found = byName.get(programName(specifier.replace(/^#/, ''))) ?? [];
+    return found.filter((f) => f !== sf.fileName);
+  });
 }
 
 /** Whether `from` imports `to` directly or through other files (cycle safe). */

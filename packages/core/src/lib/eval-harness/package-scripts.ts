@@ -12,6 +12,8 @@ export interface Manifest {
   /** The `name` field, which `--filter <name>` selects. */
   name?: string;
   scripts: Record<string, string>;
+  /** The packages it lists as dependencies of any kind. */
+  packages?: readonly string[];
 }
 
 /** A JavaScript or TypeScript file. */

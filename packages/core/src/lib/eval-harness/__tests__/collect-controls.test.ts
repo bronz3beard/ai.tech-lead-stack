@@ -1,5 +1,6 @@
 import { parseSource } from '../ast';
 import { collectControls, markJudges } from '../collect-controls';
+import { importGraph } from '../import-graph';
 import type { Touchpoint } from '../inventory-schema';
 import type { RepoMeta } from '../repo-meta';
 
@@ -31,6 +32,51 @@ describe('markJudges', () => {
       'judge',
       'subject',
     ]);
+  });
+
+  /** The role of the model address in `src/llm.ts`, which the eval imports. */
+  const role = (files: Record<string, string>) => {
+    const parsed = Object.entries({
+      'evals/run.ts': "import { url } from '../src/llm';",
+      'src/llm.ts': '',
+      ...files,
+    }).map(([path, text]) => parseSource({ path, text }));
+    const place = { ...tp('src/llm.ts', null), callee: 'endpoint' };
+    return markJudges({
+      touchpoints: [place],
+      manifests: [
+        {
+          dir: '',
+          scripts: { eval: 'tsx evals/run.ts' },
+          packages: ['openai', '@x/llm', 'llm-kit'],
+        },
+        { dir: 'packages/llm', name: '@me/llm', scripts: {} },
+      ],
+      graph: importGraph(parsed),
+      sources: new Map(parsed.map((sf) => [sf.fileName, sf])),
+    })[0].role;
+  };
+
+  it.each<[string, string, string]>([
+    ['nothing', 'go();', 'judge'],
+    ['a path', "import { url } from './llm';", 'subject'],
+    ['a path alias', "import { url } from '@/llm';", 'subject'],
+    ['a folder alias', "import { url } from 'src/llm';", 'subject'],
+    ['a subpath import', "import { url } from '#llm';", 'subject'],
+    ['a relative require', "const { url } = require('./llm');", 'subject'],
+    ['a require by alias', "const { url } = require('~/llm');", 'subject'],
+    ['its built file', "import { url } from '../dist/llm.js';", 'subject'],
+    ['a package of the repo', "import { url } from '@me/llm';", 'subject'],
+    ['an installed package', "import { url } from '@x/llm';", 'judge'],
+    ['part of a package', "import { url } from 'llm-kit/llm';", 'judge'],
+    ['another file', "import { url } from '@/other';", 'judge'],
+  ])('a helper of an eval, when the app imports %s', (_label, text, wanted) => {
+    expect(role({ 'src/app.ts': text })).toBe(wanted);
+  });
+
+  it('a helper of an eval, when only a test imports it by an alias', () => {
+    const text = "import { url } from '@/llm';";
+    expect(role({ 'src/a.test.ts': text })).toBe('judge');
   });
 });
 
