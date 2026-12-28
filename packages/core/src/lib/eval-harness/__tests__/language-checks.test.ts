@@ -310,7 +310,8 @@ describe('ciFor', () => {
 });
 
 describe('a pull request that does not start the tests', () => {
-  const repos: [string, Files, string][] = [
+  /** The call, its repository, the command, and what may run it. */
+  const repos: [string, Files, string, string][] = [
     [
       'src/ask.ts',
       {
@@ -319,6 +320,7 @@ describe('a pull request that does not start the tests', () => {
         'package.json': '{"scripts":{"test":"jest"}}',
       },
       'npm test',
+      `${WF} src/ask.test.ts`,
     ],
     [
       'app/ask.py',
@@ -327,17 +329,18 @@ describe('a pull request that does not start the tests', () => {
         'tests/test_ask.py': `from app.ask import ask\ndef test_ask():\n    ask()\n`,
       },
       'pytest',
+      WF,
     ],
   ];
   const onlyFor = (trigger: string, run: string) => ({
     [WF]: `on:\n  pull_request: ${trigger}\njobs:\n  t:\n    steps:\n      - run: ${run}\n`,
   });
-  it.each(repos)('is no tick for %s', async (file, files, run) => {
+  it.each(repos)('is no tick for %s', async (file, files, run, evidence) => {
     const gate = (trigger: string) =>
       stateOf({ ...files, ...onlyFor(trigger, run) }, file, 'CL-GATE');
     expect(await gate('{ branches: [main] }')).toBe('present');
     expect(await gate("{ paths: ['src/**', 'app/**'] }")).toBe('present');
-    expect(await gate('{ types: [labeled] }')).toBe(`unknown ${WF}`);
+    expect(await gate('{ types: [labeled] }')).toBe(`unknown ${evidence}`);
     expect(await gate('{ types: [closed] }')).not.toBe('present');
     expect(await gate("{ paths: ['docs/**'] }")).not.toBe('present');
   });
