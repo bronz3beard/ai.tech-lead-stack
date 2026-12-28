@@ -183,6 +183,22 @@ describe.each(LANGUAGES)(
       expect(codeIn(file, check)).toBe('');
     });
 
+    it('names the packages it needs and the versions they were tried with', () => {
+      const sources = sourcesIn({ ...rows.project, [file]: code });
+      const text = CHECKS.flatMap(
+        (requirement) =>
+          solutionFor({
+            place: { class: 'text-generation', file, line: 1 },
+            requirement,
+            sources,
+          }).files
+      )
+        .map((f) => f.code)
+        .join('\n');
+      for (const name of rows.packages ?? [])
+        expect(text).toMatch(new RegExp(`${name} \\(tried with \\d`));
+    });
+
     it('says what the text is when it is no answer to read as JSON', () => {
       const codeFor = (cls: 'embedding' | 'agent-cli') =>
         filesFor({ file, requirement: 'CL-TYPE', cls })[0].code;

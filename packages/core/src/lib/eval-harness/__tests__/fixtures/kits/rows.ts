@@ -18,6 +18,9 @@ export interface KitRows {
   project?: Files;
   /** By check: the part only the developer can write. */
   written: Readonly<Record<string, readonly Edit[]>>;
+  /** The packages its recipes need. A recipe names each one and the version it
+   * was tried with: `pytest (tried with 9.2)`. */
+  packages?: readonly string[];
   /** Files whose names are easy to get wrong. */
   names: readonly {
     file: string;

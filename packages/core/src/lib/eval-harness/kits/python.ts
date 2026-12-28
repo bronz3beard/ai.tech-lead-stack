@@ -31,8 +31,8 @@ const run = (file: string, module: string) =>
 export const python: Kit = {
   project: /^(?:pyproject\.toml|setup\.py|requirements\.txt|Pipfile)$/,
   shape: {
-    // The packages of OpenAI, Anthropic and Ollama bring pydantic.
-    needs: 'from pydantic import BaseModel',
+    needs: `pydantic (tried with 2.14; the clients of OpenAI, Anthropic and Ollama bring it), with
+from pydantic import BaseModel`,
     fields: `class Answer(BaseModel):
     replace_with_your_fields: str`,
     check: 'answer = Answer.model_validate_json(text)',
@@ -52,7 +52,8 @@ if len(prompt) / 4 > MAX_TOKENS:
   test: ({ file, name }) => [
     {
       path: `tests/test_${snake(name)}.py`,
-      code: `# 1. Import the function to test:
+      code: `# Needs pytest (tried with 9.2).
+# 1. Import the function to test:
 ${importOf(file)}
 
 

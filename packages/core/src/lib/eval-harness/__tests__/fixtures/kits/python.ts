@@ -53,6 +53,7 @@ def ask(prompt):
       ],
     ],
   },
+  packages: ['pytest', 'pydantic'],
   names: [
     {
       file: 'app/ask.py',

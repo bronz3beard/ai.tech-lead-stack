@@ -101,6 +101,7 @@ public class Ask {
       ],
     ],
   },
+  packages: ['junit-jupiter', 'jackson-databind'],
   names: [
     {
       file: FILE,

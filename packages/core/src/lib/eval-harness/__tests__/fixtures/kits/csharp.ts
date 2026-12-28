@@ -93,6 +93,7 @@ public static class Ask
       ],
     ],
   },
+  packages: ['xunit'],
   names: [
     {
       file: FILE,
