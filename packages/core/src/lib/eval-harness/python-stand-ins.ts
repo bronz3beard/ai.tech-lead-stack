@@ -4,11 +4,21 @@
  * eval, another asker for a test. It looks at what is handed over, not at its
  * name. Pure.
  */
-import type { pythonFollow, Statement } from './python-follow';
+import {
+  type Followed,
+  type pythonFollow,
+  type Statement,
+} from './python-follow';
+import type { Line } from './python-blocks';
 import { nodeOf, type pythonCalled } from './python-called';
+import { doneBy } from './python-judging';
 import { oncePer, type Part, type pythonParts } from './python-parts';
 import { type Found, namesIn, nextSign } from './python-uses';
 
+const DEF = /^\s*(?:async\s+)?def\b/;
+/** What a session for an address is asked for. */
+const SENDS = 'post|request|send';
+const PRIVATE = /^__(?!getattr__)/;
 /** A longer way from a parameter to what it stands for no person wrote. */
 const MAX_DEPTH = 5;
 /** More parameters no person wrote. */
@@ -32,13 +42,16 @@ const absentAs = (name: string) => ({
 
 export function pythonStandIns({
   parts: names,
-  follows: { statementsOf, parametersOf, parameterAt },
-  called: { calledAs },
+  follows: { follow, statementsOf, parametersOf, parameterAt },
+  called: { methodsAs, calledAs, firstOf },
+  isTestSide,
 }: {
   parts: ReturnType<typeof pythonParts>;
   follows: ReturnType<typeof pythonFollow>;
   called: ReturnType<typeof pythonCalled>;
+  isTestSide: (file: string) => boolean;
 }) {
+  const isOfProduct = (p: Part) => !isTestSide(p.file);
   /** The code that a function runs when it does not get a parameter. */
   const insteadOf = (part: Part, name: string): string[] => {
     const all = statementsOf(part);
@@ -109,5 +122,88 @@ export function pythonStandIns({
         .filter((name) => isInstead(part, name))
     );
   });
-  return insteadIn;
+
+  return ({
+    own,
+    fixtures,
+    effort,
+    leads,
+    surely,
+    callee,
+    isEval,
+  }: Pick<Followed, 'fixtures' | 'effort'> & {
+    own: readonly Part[];
+    /** The names that may lead to the calls that it is to prove, and those that
+     * surely do. */
+    leads: ReadonlySet<string>;
+    surely: ReadonlySet<string>;
+    /** `chat.completions.create` */
+    callee: string;
+    isEval: boolean;
+  }): boolean => {
+    const last = callee.split('.').at(-1)!;
+    const asked = callee === 'endpoint' ? SENDS : `${last}(?:_\\w+)?`;
+    const isAsked = new RegExp(`^(?:${asked}|__getattr__)$`);
+    const doesLead = (p: Part) => leads.has(nodeOf(p));
+    const placesOf = insteadIn(surely);
+    /** A class of the test with a method of what it stands for, that does not
+     * pass on to the real one. */
+    const standsIn = oncePer((p: Part): boolean =>
+      names.allInside(p).some((m) => {
+        if (m.kind === 'class') return standsIn(m);
+        if (m.kind !== 'def' || PRIVATE.test(m.name)) return false;
+        const passesOn = new RegExp(
+          `\\.\\s*${m.name}\\s*\\(|\\bgetattr\\s*\\(`
+        );
+        const isOfWay = methodsAs(m.name).some((p) => surely.has(nodeOf(p)));
+        return (
+          (isAsked.test(m.name) ? isEval : isOfWay) &&
+          !doesLead(m) &&
+          !m.lines.some((l) => passesOn.test(l.text))
+        );
+      })
+    );
+    const isStandIn = (p: Part) =>
+      p.kind === 'class' && !isOfProduct(p) && standsIn(p);
+    if (own.some(isStandIn)) {
+      const { isFound } = follow({
+        own,
+        fixtures,
+        effort,
+        isSource: isStandIn,
+        ofObjects: true,
+        endsIn: ({ part, found }, { name, at }, called) =>
+          called.some(isOfProduct) ||
+          (called.length === 0 &&
+            (firstOf(part, found, at).some(isOfProduct) ||
+              (name.includes('.') &&
+                doneBy(name, false) !== 'holds' &&
+                methodsAs(name.split('.').at(-1)!).length > 0))) ||
+          null,
+      });
+      if (isFound) return true;
+    }
+    // `SimpleNamespace(create=lambda **options: answer)`
+    const sets = new RegExp(
+      `(?<![.\\w])(?:${asked})\\s{0,9}=\\s{0,9}(?!=|(?:True|False|None)\\b)[A-Za-z_]`
+    );
+    /** `type("Client", (), {"create": canned})` */
+    const isKeyIn = (p: Part, l: Line) =>
+      names
+        .textsIn(p, l)
+        .some(
+          (t) =>
+            isAsked.test(t.text) &&
+            /^["']\s{0,9}:/.test(l.text.slice(t.end - l.at, t.end - l.at + 12))
+        );
+    if (isEval)
+      for (const p of own)
+        if (
+          p.lines.some(
+            (l) => (!DEF.test(l.text) && sets.test(l.text)) || isKeyIn(p, l)
+          )
+        )
+          return true;
+    return false;
+  };
 }
