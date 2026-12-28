@@ -520,6 +520,55 @@ describe('a variable that changes which tests a tool runs', () => {
   });
 });
 
+describe('the helpers that Rails and RSpec write', () => {
+  const app = { 'app/services/asker.rb': CASES.Ruby.code };
+  const gate = (files: Files, run: string) =>
+    verdictsOf({
+      files: { ...app, ...files },
+      file: 'app/services/asker.rb',
+      ci: ciText([run]),
+    })['CL-GATE'];
+  const TEST = 'test/services/asker_test.rb';
+  const rails = (first: string) => ({
+    [TEST]:
+      'require "test_helper"\n\nclass AskerTest < ActiveSupport::TestCase\n  test "asks" do\n    Asker.new.ask(fake, "q")\n  end\nend\n',
+    'test/test_helper.rb': `${first}\nrequire_relative "../config/environment"\nrequire "rails/test_help"\n\nmodule ActiveSupport\n  class TestCase\n    # Run tests in parallel with specified workers\n    parallelize(workers: :number_of_processors)\n\n    fixtures :all\n  end\nend\n`,
+  });
+  it('switch no test off by setting a variable', () => {
+    for (const first of ['ENV["RAILS_ENV"] ||= "test"', "ENV['TZ'] = 'UTC'"])
+      expect(gate(rails(first), 'bin/rails test')).toBe(
+        `present ci.yml ${TEST}`
+      );
+    const spec = {
+      'spec/services/asker_spec.rb':
+        'require "rails_helper"\nRSpec.describe Asker do\n  it("asks") { Asker.new.ask(fake, "q") }\nend\n',
+      'spec/rails_helper.rb':
+        "require 'spec_helper'\nENV['RAILS_ENV'] ||= 'test'\nrequire_relative '../config/environment'\nabort('no') if Rails.env.production?\nrequire 'rspec/rails'\nbegin\n  ActiveRecord::Migration.maintain_test_schema!\nrescue ActiveRecord::PendingMigrationError => e\n  abort e.to_s.strip\nend\nRSpec.configure do |config|\n  config.use_transactional_fixtures = true\n  config.filter_rails_from_backtrace!\nend\n",
+    };
+    expect(gate(spec, 'bundle exec rspec')).toBe(
+      'present ci.yml spec/services/asker_spec.rb'
+    );
+  });
+  it('nor does a C# test that sets one', () => {
+    const files = changed('C#', (t) =>
+      t.replace(
+        '{ Ask',
+        '{ Environment.SetEnvironmentVariable("TZ", "UTC"); Ask'
+      )
+    );
+    const { file, run, test } = CASES['C#'];
+    expect(verdictsOf({ files, file, ci: ciText([run]) })['CL-GATE']).toBe(
+      `present ci.yml ${test[0]}`
+    );
+  });
+  it('may switch tests off by reading one', () => {
+    for (const first of ['exit if ENV["CI"] == "1"', 'puts ENV["CI"]'])
+      expect(gate(rails(first), 'bin/rails test')).toBe(
+        `unknown ci.yml ${TEST}`
+      );
+  });
+});
+
 describe('files that look like an eval', () => {
   const judge = (name: string, files: Files, file = CASES[name].file) =>
     verdictsOf({

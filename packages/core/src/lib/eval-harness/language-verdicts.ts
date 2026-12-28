@@ -128,9 +128,13 @@ function splitTests({ file, text }: Text): Text[] {
 
 /** Signs that a test may not run, whatever the command is. */
 const MAY_SKIP =
-  /skip|pending|disabled|incomplete|\bignored?\b|\bxit\b|\bx(?:describe|context)\b|\bassum(?:e|ption)|testing\.Short|get_?env|env::var|\bENV\b|EnvironmentVariable|(?:enabled|disabled)(?:if|on)|^[ \t]*#if\b/im;
+  /skip|pending|disabled|incomplete|\bignored?\b|\bxit\b|\bx(?:describe|context)\b|\bassum(?:e|ption)|testing\.Short|get_?env|env::var|\bENV\b|(?<!Set)EnvironmentVariable|(?:enabled|disabled)(?:if|on)|^[ \t]*#if\b/im;
+/** `ENV["RAILS_ENV"] ||= "test"` sets a variable. It asks for none. */
+const SETS_ENV = /\bENV\[[^\]\n]{0,200}\]\s{0,9}(?:\|\|)?=(?![=~])/g;
+const maySkip = ({ lexed: { code } }: Unit) =>
+  MAY_SKIP.test(code.replace(SETS_ENV, ''));
 const mayNotRun = (u: Unit, text: string) =>
-  MAY_SKIP.test(u.lexed.code) ||
+  maySkip(u) ||
   (u.language === 'go' &&
     (/^\/\/[ \t]*(?:go:build|\+build)\b/m.test(text) ||
       /_(?:windows|linux|darwin|android|js|wasm|\w+64)_test\.go$/.test(
@@ -149,7 +153,7 @@ const FOR_ALL =
   /(?:^|\/)(?:\w+_helper\.(?:rb|exs)|support\/.*\.rb|(?:Pest|bootstrap)\.php)$/;
 /** Whether a file for tests may leave out the tests that use it. */
 const maySkipUsers = (u: Unit) =>
-  MAY_SKIP.test(u.lexed.code) || /\bdisabled\(/.test(u.lexed.code);
+  maySkip(u) || /\bdisabled\(/.test(u.lexed.code);
 const TEST_MAIN = /^func TestMain\(/m;
 
 const PROGRAM =
