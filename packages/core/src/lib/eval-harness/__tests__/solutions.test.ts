@@ -279,6 +279,16 @@ const ROWS: Row[] = [
     written: withOwn('evals/app--api--chat--route.mts'),
   },
   {
+    cls: 'text-generation',
+    requirement: 'CL-EVAL',
+    file: 'src/View.tsx',
+    repo: {
+      'src/View.tsx': call(`${TEXT}\nreturn text;`),
+      'package.json': PKG,
+    },
+    written: withOwn('evals/src--View.mts'),
+  },
+  {
     cls: 'prompt',
     requirement: 'CL-EVAL',
     file: P,
