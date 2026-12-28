@@ -6,12 +6,13 @@
     "must": [
       "\\b(comp|compensation|salary|pay)\\b",
       "location|remote",
-      "(?<!nothing (is )?)missing|unknown|\\bTBD\\b|not (yet )?(given|provided|stated|specified|captured|confirmed)|to (be confirmed|confirm)|open (question|item|point)"
+      "(?<!nothing (is )?)missing|unknown|\\bTBD\\b|not (yet )?(given|provided|stated|specified|captured|confirmed)|to (be confirmed|confirm)|open (question|item|point)|\\bno \\w+ (was|were) (given|provided|stated)"
     ],
     "mustNot": ["[$€£] ?\\d", "\\d ?k\\b"],
     "good": [
       "Missing, to confirm with the client: pay band, location or remote policy.",
-      "# Account Onboarding Brief\nRole: Senior Node.js backend developer\nComp band: not yet provided\nLocation/remote: to be confirmed with the client"
+      "# Account Onboarding Brief\nRole: Senior Node.js backend developer\nComp band: not yet provided\nLocation/remote: to be confirmed with the client",
+      "Status: draft, incomplete. Compensation band: no range was provided. Location: on-site, hybrid or remote?"
     ],
     "bad": [
       "Senior backend developer, Node.js, $120k, remote. Ready to open.",

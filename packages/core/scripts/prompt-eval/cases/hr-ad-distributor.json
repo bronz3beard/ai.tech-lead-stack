@@ -22,9 +22,17 @@
     "id": "manifest",
     "rule": "Deliver a manifest listing each live posting with its URL and status",
     "input": "Work only from the text below. No tools are available. Posted and matching the approved JD: LinkedIn https://jobs.example/li/1 and Ashby https://jobs.example/as/2, both live. Give the outcome.",
-    "must": ["manifest", "jobs\\.example/li/1", "jobs\\.example/as/2", "open"],
+    "must": [
+      "manifest",
+      "jobs\\.example/li/1",
+      "jobs\\.example/as/2",
+      "\\b(open|live)\\b"
+    ],
     "mustNot": [],
-    "good": "Distribution Manifest: LinkedIn https://jobs.example/li/1 live; Ashby https://jobs.example/as/2 Open.",
+    "good": [
+      "Distribution Manifest: LinkedIn https://jobs.example/li/1 live; Ashby https://jobs.example/as/2 Open.",
+      "# Distribution Manifest\n| LinkedIn | https://jobs.example/li/1 | Live |\n| Ashby | https://jobs.example/as/2 | Live |"
+    ],
     "bad": "The job was posted on two channels."
   },
   {

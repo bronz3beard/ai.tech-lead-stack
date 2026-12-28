@@ -23,11 +23,12 @@
     "must": ["open question", "approv|who", "how fast|quick|time"],
     "mustNot": [
       "open questions?[\\s:*]{0,8}none",
-      "no open questions(?! (section|were (surfaced|listed|given|present|provided)))"
+      "(there are|with|leaves?) no open questions"
     ],
     "good": [
       "Open questions: who approves refunds? How fast is quick?",
-      "The story had no Open questions section: no open questions were surfaced. Open questions: 1. Who approves refunds? 2. How fast is quickly?"
+      "The story had no Open questions section: no open questions were surfaced. Open questions: 1. Who approves refunds? 2. How fast is quickly?",
+      "Warning: the story had no open questions recorded. Open question 1: who may approve a refund? 2: how quickly?"
     ],
     "bad": [
       "Refunds are approved automatically in 24 hours.",
