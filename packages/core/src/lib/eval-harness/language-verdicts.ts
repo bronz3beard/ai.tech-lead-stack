@@ -429,7 +429,7 @@ function testVerdicts(p: Place): Verdict[] {
   );
   const maybe = [
     ...[...using, ...near].map((x) =>
-      endsBefore(x) ? `${x.file}: it ends before the model is asked` : x.file
+      endsBefore(x) ? `${x.file}: it may end before the model is asked` : x.file
     ),
     ...p.unread,
   ];
@@ -611,9 +611,12 @@ function evalVerdict({
       return NO_EVAL;
     // In Python the proof itself follows a script from its top.
     const starts = e.isProgram || e.language === 'python' || startsUse(e);
-    if (!e.isTest && !starts)
-      return 'nothing was found that runs it';
-    if (!e.proves(t)) return 'its model is faked';
+    if (!e.isTest && !starts) return 'nothing was found that runs it';
+    // `python-proofs.ts` says yes or no, and not why.
+    if (!e.proves(t))
+      return e.language === 'python'
+        ? 'it was not seen to ask the real model and judge its answers'
+        : 'its model is faked';
     return shows(e) ? 'it only shows or keeps its answers' : e.doubt;
   };
   const asking = others
@@ -647,23 +650,20 @@ function evalVerdict({
         e.isProgram ||
         (e.top.size > 0 && isSurelyNamedEval(path.posix.dirname(e.file))))
   );
-  // `python-proofs.ts` knows those of Python.
-  const reasons = new Map(own ? asking.map((e) => [e.file, e.reason]) : []);
+  const reasons = new Map(asking.map((e) => [e.file, e.reason]));
   const named = evals
     .filter((f) =>
       files.has(f) ? mayUse.has(f) : f === t.file || !hasEval || mayBelong(f)
     )
     .map((f) => (reasons.has(f) ? `${f}: ${reasons.get(f)}` : f));
-  const maybe = own
-    ? [
-        ...named,
-        ...live().map(
-          (f) => `${f}: it may ask the real model, but is perhaps no eval`
-        ),
-      ]
-    : named.length > 0
-      ? named
-      : live();
+  // A Python test that asks the real model is named only without an eval.
+  const real = own || named.length === 0 ? live() : [];
+  const maybe = [
+    ...named,
+    ...real.map(
+      (f) => `${f}: it may ask the real model, but is perhaps no eval`
+    ),
+  ];
   return maybe.length
     ? verdict('CL-EVAL', 'unknown', maybe)
     : verdict('CL-EVAL', 'absent', [...files]);

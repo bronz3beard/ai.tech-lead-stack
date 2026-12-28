@@ -1,6 +1,6 @@
 /** What the files that load before a Python test do to it. */
 import type { Files } from './fixtures/graph-of';
-import { stateOf } from './fixtures/state-of';
+import { plainStateOf as stateOf } from './fixtures/state-of';
 
 const FILE = 'app/ask.py';
 const TEST = 'tests/test_ask.py';

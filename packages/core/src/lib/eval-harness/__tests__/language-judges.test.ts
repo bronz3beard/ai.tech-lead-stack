@@ -2,7 +2,7 @@
  * how good the answers are, not that an eval runs the call. */
 import type { Files } from './fixtures/graph-of';
 import { CALLS } from './fixtures/language-calls';
-import { stateOf } from './fixtures/state-of';
+import { plainStateOf, stateOf } from './fixtures/state-of';
 
 const JUDGE = 'evals/judge-ask.mts';
 const LABELS = 'evals/judge-ask-labels.jsonl';
@@ -140,7 +140,7 @@ describe('a file that may be more than a judge', () => {
   ])('is %s for a judge in Python with %j', async (state, text) => {
     const own = 'evals/judge_ask.py';
     const files = { [file]: code, [own]: text, [RECORDS]: record(file, own) };
-    expect(await stateOf(files, file, 'CL-EVAL')).toBe(
+    expect(await plainStateOf(files, file, 'CL-EVAL')).toBe(
       state === 'unknown' ? `unknown ${own}` : state
     );
   });

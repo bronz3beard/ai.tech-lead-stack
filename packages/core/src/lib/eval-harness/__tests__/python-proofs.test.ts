@@ -1,6 +1,6 @@
 import { pythonTests } from '../python-tests';
 import { type Files } from './fixtures/graph-of';
-import { stateOf } from './fixtures/state-of';
+import { plainStateOf as stateOf } from './fixtures/state-of';
 import { timeOf } from './fixtures/time-of';
 
 const FILE = 'app/ask.py';

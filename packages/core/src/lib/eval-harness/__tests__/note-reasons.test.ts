@@ -77,7 +77,7 @@ ${code}
     [
       'only an empty text',
       testWith("it('a', async () => expect(await ask(' ')).toBe(''));"),
-      `unknown ${TEST}: it ends before the model is asked`,
+      `unknown ${TEST}: it may end before the model is asked`,
     ],
     [
       'it does not ask at all',
@@ -129,4 +129,46 @@ it('a', () => expect(f0()).toBe(1));`;
     expect(touchpoints).toHaveLength(50);
     expect((user + system) / 1000).toBeLessThan(5000);
   }, 60_000);
+});
+
+describe('the note of a Python eval that is no proof says why', () => {
+  const PY = 'svc/core.py';
+  const python = {
+    'pyproject.toml':
+      '[project]\nname = "svc"\ndependencies = ["openai", "pytest"]\n',
+    'svc/__init__.py': '',
+    [PY]: `from openai import OpenAI
+client = OpenAI()
+def ask(q: str) -> str:
+    return client.responses.create(model="gpt-5.5", input=q).output_text
+`,
+  };
+  it.each<[string, Files, string]>([
+    [
+      'an eval that only prints',
+      {
+        'evals/run.py':
+          'from svc.core import ask\nfor q in ["2 + 2?", "3 + 3?"]:\n    print(ask(q))\n',
+      },
+      'unknown evals/run.py: it was not seen to ask the real model and judge its answers',
+    ],
+    [
+      'an eval that judges',
+      {
+        'evals/run.py':
+          'from svc.core import ask\nfor q, a in [("2 + 2?", "4"), ("3 + 3?", "6")]:\n    assert a in ask(q)\n',
+      },
+      'present',
+    ],
+    [
+      'a test that asks the real model',
+      {
+        'tests/test_core.py':
+          'from svc.core import ask\ndef test_ask():\n    assert "4" in ask("2 + 2?")\n',
+      },
+      'unknown tests/test_core.py: it may ask the real model, but is perhaps no eval',
+    ],
+  ])('%s', async (_, files, said) => {
+    expect(await stateOf({ ...python, ...files }, PY, 'CL-EVAL')).toBe(said);
+  });
 });

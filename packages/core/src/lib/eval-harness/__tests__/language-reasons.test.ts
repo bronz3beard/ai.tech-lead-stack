@@ -75,8 +75,8 @@ describe('an eval that is no proof says why', () => {
       `unknown ${file}: ${reason}`
     );
   });
-  // `python-proofs.ts` knows why, and it is seldom the model.
-  it('but not of the model of a Python eval', () => {
+  // `python-proofs.ts` says yes or no, and not why.
+  it('of a Python eval only that nothing was seen', () => {
     const [file, eval_] = ['app/ask.py', 'evals/run.py'];
     const got = verdictsOf({
       files: {
@@ -88,8 +88,9 @@ describe('an eval that is no proof says why', () => {
       pythonLinks: new Map([[eval_, [file]]]),
       pythonProves: () => () => false,
     });
-    expect(got['CL-EVAL']).toMatch(/^unknown evals\/run\.py/);
-    expect(got['CL-EVAL']).not.toMatch(/model/);
+    expect(got['CL-EVAL']).toBe(
+      `unknown ${eval_}: it was not seen to ask the real model and judge its answers`
+    );
   });
   it('but not where the file does not ask for the call', () => {
     const files = { 'evals/main.go': go('http.Get("http://localhost/")') };
@@ -123,7 +124,7 @@ describe.each(Object.entries(LEAVES))(
       said(name, { [file]: code, [test[0]]: testOf(q) })['CL-GATE'];
     it('only an empty text', () => {
       expect(gate('""')).toBe(
-        `unknown ${WF} ${test[0]}: it ends before the model is asked`
+        `unknown ${WF} ${test[0]}: it may end before the model is asked`
       );
     });
     it('a real question', () => {
@@ -137,7 +138,7 @@ it('says why for the tests in the file of a Rust call', () => {
     said('Rust', {
       [file]: `use async_openai::Client;\npub async fn ask(c: &Client<C>, q: &str) -> String {\n    if q.is_empty() {\n        return String::new();\n    }\n    c.responses().create(q).await\n}\n#[cfg(test)]\nmod tests {\n    use super::*;\n    #[tokio::test]\n    async fn a() { ${test} }\n}\n`,
     })['CL-GATE'];
-  const ends = `unknown ${WF} ${file}: it ends before the model is asked`;
+  const ends = `unknown ${WF} ${file}: it may end before the model is asked`;
   expect(gate('assert_eq!(ask(&c, "").await, "");')).toBe(ends);
   expect(gate('assert_eq!(ask(&c, "q").await, "a");')).toBe(
     `present ${WF} ${file}`

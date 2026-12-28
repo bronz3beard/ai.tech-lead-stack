@@ -153,7 +153,7 @@ export function testNameNotes({
           )
           .map(({ file }) =>
             endsBefore(file, t.id)
-              ? `${file}: it ends before the model is asked`
+              ? `${file}: it may end before the model is asked`
               : file
           ),
       });
