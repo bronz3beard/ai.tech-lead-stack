@@ -52,8 +52,8 @@ const SERVER = {
 const starts = (file: string) =>
   `import { spawn } from 'node:child_process';\nspawn('node', ['dist/${file}']);\n`;
 
-/** `wrong today`: the script gives another answer; the fix removes the mark. */
-type Case = [string, string, Files, string, string, Verdict, 'wrong today'?];
+/** Defect, name, files, touchpoint file, requirement, verdict. */
+type Case = [string, string, Files, string, string, Verdict];
 // prettier-ignore
 const CASES: Case[] = [
   ['D2', 'a prompt has no call to bound', SKILLS, '.ai/skills/a.md', BUDGET, 'not-applicable'],
@@ -94,7 +94,7 @@ const CASES: Case[] = [
   ['D14', 'the model call inside an eval script', { 'package.json': pkg({ eval: 'tsx e.ts' }), 'e.ts': call('  return generateText({ model, prompt: q });') }, 'e.ts', 'CL-EVAL', 'not-applicable'],
 ];
 
-for (const [defect, name, files, file, requirement, expected, open] of CASES)
-  (open ? it.failing : it)(`${defect}: ${name}`, async () => {
+for (const [defect, name, files, file, requirement, expected] of CASES)
+  it(`${defect}: ${name}`, async () => {
     expect(await verdictOf(files, file, requirement)).toBe(expected);
   });
