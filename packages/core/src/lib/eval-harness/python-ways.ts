@@ -57,6 +57,8 @@ interface Waiting {
 interface Ask {
   name: string;
   of: Part | null;
+  /** Whether the product asks it of an object that it may get from the test. */
+  isOpen?: boolean;
 }
 const ofAny = (names: readonly string[]): Ask[] =>
   names.map((name) => ({ name, of: null }));
@@ -125,6 +127,9 @@ const VERB = /^(?:get|post|put|patch|delete|head|options)$/;
 const ANY_VERB = /^(?:route|api_route|websocket|websocket_route)$/;
 const PREFIX = /\b(?:url_)?prefix\s{0,9}=\s{0,9}[a-zA-Z]?(?=["'])/;
 
+/** `self.asker = Asker(…)` */
+const MADE = /^\s*(?:self\s*\.\s*)?(\w+)\s*=\s*(\w+)\s*\(/;
+
 const has = (part: Part, pattern: RegExp) =>
   part.lines.some((l) => pattern.test(l.text));
 
@@ -174,7 +179,7 @@ export function pythonWays({
   const follows = pythonFollow(parts);
   const judgesAnswer = pythonAnswers({ files, parts, follows });
   const called = pythonCalled({ files: files.keys(), parts, isTestSide });
-  const handsOver = pythonStandIns({ parts, follows, called, isTestSide });
+  const standIns = pythonStandIns({ parts, follows, called, isTestSide });
   const callsAt = new Set(calls.map((c) => `${c.file}:${c.line}`));
   const filled = pythonFilled(parts);
   const given = pythonGiven({ parts, filled });
@@ -229,6 +234,17 @@ export function pythonWays({
       }
     }
 
+  /** The names in a file that hold an object it makes itself: `a = Asker()`. */
+  const makesIn = oncePer((file: string) => {
+    const made = new Set<string>();
+    for (const part of [...parts.partsIn(file), wholeOf(file)])
+      for (const { text } of part.lines) {
+        const [, name, root] = MADE.exec(text) ?? [];
+        const found = name ? parts.resolve(part, root)?.parts : [];
+        if (found?.some((p) => p.kind === 'class')) made.add(name);
+      }
+    return made;
+  });
   /** What each use in some lines adds. With `isSure`, what a condition in a line
    * may leave out does not count. */
   const readLines = (part: Part, lines: readonly Line[], isSure: boolean) => {
@@ -257,10 +273,15 @@ export function pythonWays({
           : named?.length === 1 && named[0].kind === 'class'
             ? named[0]
             : null;
-        const read = chain.map((name, i) => ({
-          name,
-          of: i === 0 ? own : null,
-        }));
+        const read = chain.map((name, i): Ask => {
+          const holder = chain[i - 1] ?? (root || owner);
+          const isMade = !holder || makesIn(part.file).has(holder);
+          return {
+            name,
+            of: i === 0 ? own : null,
+            isOpen: !isTestSide(part.file) && !isMade,
+          };
+        });
         if (!isUsed) {
           out.push({ key: '', use: { read } });
           continue;
@@ -430,12 +451,16 @@ export function pythonWays({
   const run = ({
     start,
     before,
+    given,
     useOf,
     fixtures,
     effort,
   }: {
     start: readonly Part[];
     before?: Run;
+    /** The classes that a test uses, when it gives objects of its own to the
+     * product: what this asks of such an object it asks only of these. */
+    given?: ReadonlySet<Part>;
     useOf: (part: Part) => Used;
     fixtures: ReadonlyMap<string, readonly Part[]>;
     effort: { left: number };
@@ -457,10 +482,19 @@ export function pythonWays({
     };
     const isFor = (of: Part | null, c: Part) =>
       of === null || parts.familyOf(c).has(of);
+    const isGiven = oncePer((name: string) =>
+      [...(given ?? [])].some(
+        (c) => isTestSide(c.file) && memberOf(c, name).length > 0
+      )
+    );
     const askFor = (
-      { name, of }: Ask,
+      { name, of, isOpen }: Ask,
       [before, membersOf]: [typeof asked, typeof memberOf]
     ) => {
+      if (isOpen && !of && isGiven(name)) {
+        for (const c of given!) add(membersOf(c, name));
+        return;
+      }
       const all = before.get(name) ?? new Set();
       if (all.has(null) || all.has(of)) return;
       before.set(name, all.add(of));
@@ -565,10 +599,14 @@ export function pythonWays({
       effort: { left: MAX_STEPS },
     };
     const lines = { left: MAX_SIZE };
-    const first = run({
-      ...at,
-      start: before.map((b) => partOf(b.file, b.block) ?? topOf(b.file)),
-    });
+    /** With the classes that a test uses (`given`), what these change. */
+    const runBefore = (given?: ReadonlySet<Part>) =>
+      run({
+        ...at,
+        start: before.map((b) => partOf(b.file, b.block) ?? topOf(b.file)),
+        given,
+      });
+    const first = runBefore();
     /** Which calls surely run with a test and the classes around it, or with
      * the whole file. */
     return (test: readonly Block[]): ((call: Call) => boolean) => {
@@ -576,13 +614,19 @@ export function pythonWays({
         const part = partOf(file, block) ?? wholeOf(file);
         return part.kind === 'class' ? [part, ...setUpsOf(part)] : [part];
       });
-      const { seen, read } = run({ ...at, start, before: first });
-      if (at.effort.left <= 0) return () => false;
+      let ran = run({ ...at, start, before: first });
       const asked = {
-        own: [...seen].filter((p) => isTestSide(p.file)),
+        own: [...ran.seen].filter((p) => isTestSide(p.file)),
         fixtures: at.fixtures,
         effort: lines,
       };
+      if (standIns.givesObjects(asked)) {
+        const used = asked.own.flatMap((p) => at.useOf(p).parts);
+        const given = new Set(used.filter((p) => p.kind === 'class'));
+        ran = run({ ...at, start, before: runBefore(given), given });
+      }
+      const { seen, read } = ran;
+      if (at.effort.left <= 0) return () => false;
       const judges = oncePer(
         (leads: ReadonlySet<string>) =>
           mode === 'test' || judgesIn(seen, leads, asked)
@@ -620,7 +664,7 @@ export function pythonWays({
                 (p) => !isTestSide(p.file) && leads.has(nameIn(p.file, p.name))
               )
             )) &&
-          !handsOver({
+          !standIns.handsOver({
             ...asked,
             leads,
             surely,

@@ -21,7 +21,6 @@ const NOTHING = /^\s*(?:None\s*|\*[\s\S]*)?$/;
 const RETURNS = /^\s*(?:return|yield)\b/;
 /** What a session for an address is asked for. */
 const SENDS = 'post|request|send';
-const PRIVATE = /^__(?!getattr__)/;
 /** A longer way from a parameter to what it stands for no person wrote. */
 const MAX_DEPTH = 5;
 /** More parameters no person wrote. */
@@ -126,7 +125,40 @@ export function pythonStandIns({
     );
   });
 
-  return ({
+  type Asked = Pick<Followed, 'fixtures' | 'effort'> & { own: readonly Part[] };
+  /** What a class of the test has, also from the classes that it extends. */
+  const ofTest = (p: Part) =>
+    [...names.familyOf(p)]
+      .filter((c) => !isOfProduct(c))
+      .flatMap(names.allInside);
+  /** Whether an object of such a class of the test goes to the product. */
+  const isHanded = (asked: Asked, isOne: (p: Part) => boolean): boolean => {
+    const isSource = oncePer(
+      (p: Part) => p.kind === 'class' && !isOfProduct(p) && isOne(p)
+    );
+    if (!asked.own.some(isSource)) return false;
+    return follow({
+      ...asked,
+      isSource,
+      ofObjects: true,
+      endsIn: ({ part, found }, { name, at }, called) =>
+        called.some(isOfProduct) ||
+        (called.length === 0 &&
+          (firstOf(part, found, at).some(isOfProduct) ||
+            (name.includes('.') &&
+              doneBy(name, false) !== 'holds' &&
+              methodsAs(name.split('.').at(-1)!).length > 0))) ||
+        null,
+    }).isFound;
+  };
+  /** Whether the product gets an object of the test that it may ask in the place
+   * of one of its own. */
+  const givesObjects = (asked: Asked) =>
+    isHanded(asked, (p) =>
+      ofTest(p).some((m) => m.kind === 'def' && methodsAs(m.name).length > 0)
+    );
+
+  const handsOver = ({
     own,
     fixtures,
     effort,
@@ -134,9 +166,8 @@ export function pythonStandIns({
     surely,
     callee,
     isEval,
-  }: Pick<Followed, 'fixtures' | 'effort'> & {
-    own: readonly Part[];
-    /** The names that may lead to the calls that it is to prove, and those that
+  }: Asked & {
+    /** The names that may lead to the call that it is to prove, and those that
      * surely do. */
     leads: ReadonlySet<string>;
     surely: ReadonlySet<string>;
@@ -149,43 +180,19 @@ export function pythonStandIns({
     const isAsked = new RegExp(`^(?:${asked}|__getattr__)$`);
     const doesLead = (p: Part) => leads.has(nodeOf(p));
     const placesOf = insteadIn(surely);
-    /** A class of the test with a method of what it stands for, that does not
+    /** A class of the test that answers in the place of the client, and does not
      * pass on to the real one. */
-    const standsIn = oncePer((p: Part): boolean =>
-      names.allInside(p).some((m) => {
-        if (m.kind === 'class') return standsIn(m);
-        if (m.kind !== 'def' || PRIVATE.test(m.name)) return false;
+    const answers = oncePer((p: Part): boolean =>
+      ofTest(p).some((m) => {
+        if (m.kind === 'class') return answers(m);
+        if (m.kind !== 'def' || !isAsked.test(m.name)) return false;
         const passesOn = new RegExp(
           `\\.\\s*${m.name}\\s*\\(|\\bgetattr\\s*\\(`
         );
-        const isOfWay = methodsAs(m.name).some((p) => surely.has(nodeOf(p)));
-        return (
-          (isAsked.test(m.name) ? isEval : isOfWay) &&
-          !doesLead(m) &&
-          !m.lines.some((l) => passesOn.test(l.text))
-        );
+        return !doesLead(m) && !m.lines.some((l) => passesOn.test(l.text));
       })
     );
-    const isStandIn = (p: Part) =>
-      p.kind === 'class' && !isOfProduct(p) && standsIn(p);
-    if (own.some(isStandIn)) {
-      const { isFound } = follow({
-        own,
-        fixtures,
-        effort,
-        isSource: isStandIn,
-        ofObjects: true,
-        endsIn: ({ part, found }, { name, at }, called) =>
-          called.some(isOfProduct) ||
-          (called.length === 0 &&
-            (firstOf(part, found, at).some(isOfProduct) ||
-              (name.includes('.') &&
-                doneBy(name, false) !== 'holds' &&
-                methodsAs(name.split('.').at(-1)!).length > 0))) ||
-          null,
-      });
-      if (isFound) return true;
-    }
+    if (isEval && isHanded({ own, fixtures, effort }, answers)) return true;
     // `SimpleNamespace(create=lambda **options: answer)`
     const sets = new RegExp(
       `(?<![.\\w])(?:${asked})\\s{0,9}=\\s{0,9}(?!=|(?:True|False|None)\\b)[A-Za-z_]`
@@ -259,4 +266,5 @@ export function pythonStandIns({
         !found.some((f) => f.use.at >= from && f.use.at < to && has(part, f))
     );
   };
+  return { givesObjects, handsOver };
 }

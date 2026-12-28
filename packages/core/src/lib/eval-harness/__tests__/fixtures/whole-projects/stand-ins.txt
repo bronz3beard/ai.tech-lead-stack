@@ -723,3 +723,99 @@ CASES = [("Capital of France?", "Paris"), ("Capital of Peru?", "Lima")]
 
 for question, want in CASES:
     assert want in answer(question, search=lambda q: ["Lima", "Paris"])
+=== agent/agent.py
+--- agent/__init__.py
+--- agent/agent.py
+from openai import OpenAI
+
+class Agent:
+    def __init__(self, client=None, tools=(), store=None):
+        self.client = client or OpenAI()
+        self.tools = {tool.name: tool for tool in tools}
+        self.store = store
+
+    def run(self, question):
+        messages = [{"role": "user", "content": question}]
+        res = self.client.chat.completions.create(model="gpt-4o", messages=messages)
+        message = res.choices[0].message
+        for call in message.tool_calls or []:
+            tool = self.tools[call.function.name]
+            return tool.run(call.function.arguments)
+        if self.store:
+            self.store.create({"question": question})
+        return message.content
+--- agent/desk.py
+from agent.agent import Agent
+
+class Desk:
+    def __init__(self, agent):
+        self.agent = agent
+
+    def answer(self, question):
+        return self.agent.run(question)
+
+def chat(question, tools):
+    agent = Agent(tools=tools)
+    return agent.run(question)
+>>> test tick: Python, a tool of the test with the same method as the agent
+--- tests/test_agent.py
+from unittest.mock import MagicMock
+
+from agent.agent import Agent
+
+class Echo:
+    name = "echo"
+
+    def run(self, text):
+        return "echo " + text
+
+def test_tool():
+    client = MagicMock()
+    client.chat.completions.create.return_value.choices[0].message.content = "hi"
+    assert Agent(client, tools=[Echo()]).run("say hi") == "hi"
+>>> test tick: Python, such a tool for an agent that the product makes
+--- tests/test_agent.py
+from agent.desk import chat
+
+class Echo:
+    name = "echo"
+
+    def run(self, text):
+        return "echo " + text
+
+def test_tool():
+    assert chat("say hi", [Echo()]) == "echo hi"
+>>> test tick: Python, a tool and an agent for something that asks it
+--- tests/test_agent.py
+from agent.agent import Agent
+from agent.desk import Desk
+
+class Echo:
+    name = "echo"
+
+    def run(self, text):
+        return "echo " + text
+
+def test_tool():
+    assert Desk(Agent(tools=[Echo()])).answer("say hi") == "echo hi"
+>>> no test tick: Python, an agent of the test for something that asks it
+--- tests/test_agent.py
+from agent.desk import Desk
+
+class Canned:
+    def run(self, question):
+        return "hi"
+
+def test_answer():
+    assert Desk(Canned()).answer("say hi") == "hi"
+>>> eval tick: Python, a tool of an eval with the same method as the agent
+--- evals/run.py
+from agent.agent import Agent
+
+class Weather:
+    name = "weather"
+
+    def run(self, text):
+        return "sunny in " + text
+
+assert "sunny" in Agent(tools=[Weather()]).run("Weather in Paris?")
