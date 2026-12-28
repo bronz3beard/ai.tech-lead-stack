@@ -244,7 +244,10 @@ function importFor({
   const required = `const { ${name} } = require('${from}');`;
   if (file.endsWith('.cjs')) return required;
   if (from.startsWith('.') && !/\.[cm]?js$/.test(from))
-    return `${line}\n// If your imports end in .js, end this one in .js too.`;
+    return `${line}\n// If your imports end in .js or .ts, end this one in the same way.`;
+  // A build turns `.mts` into `.mjs`; without one there is no `.mjs` to find.
+  if (file.endsWith('.mts') && from.endsWith('.mjs'))
+    return `${line}\n// Does node start this file itself, without a build? Then end this one in .mts.`;
   return file.endsWith('.js')
     ? `${line}\n// or, in a file that uses require: ${required}`
     : line;

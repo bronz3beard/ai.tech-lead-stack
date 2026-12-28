@@ -1497,7 +1497,7 @@ it.each([
   const lastOf = (requirement: string, at: number) =>
     solutionFor({ place, requirement }).files.at(at)!.code;
   const NOTE =
-    /^\/\/ (?:Needs: )?import .* from '\.\/.*';\n\/\/ If your imports end in \.js, end this one in \.js too\.$/m;
+    /^\/\/ (?:Needs: )?import .* from '\.\/.*';\n\/\/ If your imports end in \.js or \.ts, end this one in the same way\.$/m;
   for (const code of [
     lastOf('LR7-context-budget', -1),
     lastOf('LR7-retry', -1),
@@ -1507,6 +1507,33 @@ it.each([
   // A package keeps its name.
   expect(lastOf('CL-TYPE', 0)).not.toContain('If your imports');
 });
+
+it.each([
+  ['LR7-context-budget', "fitToContext('short', 10)"],
+  ['LR7-retry', "await withRetry(async () => 'short')"],
+])(
+  'says for %s how node finds the helper of a file that it starts itself',
+  (requirement, use) => {
+    const file = 'evals/judge.mts';
+    const place = { class: 'structured-output', file, line: 1 } as const;
+    const [helper, { code }] = solutionFor({ place, requirement }).files;
+    const [, needs, from, ending] =
+      /^\/\/ Needs: (import .* from '(.*)\.mjs';)\n\/\/ Does node start this file itself, without a build\? Then end this one in (\.mts)\.$/m.exec(
+        code
+      )!;
+    const run = (line: string) =>
+      runNode(
+        {
+          [helper.path]: helper.code,
+          [file]: `${line}\nconsole.log(${use});\n`,
+        },
+        file
+      );
+    expect(run(needs).output).toContain('ERR_MODULE_NOT_FOUND');
+    const line = needs.replace(`${from}.mjs`, from + ending);
+    expect(run(line)).toEqual({ status: 0, output: 'short\n' });
+  }
+);
 
 /** The first file of a recipe for `src/f.ts`, used by a small program. */
 function runHelper(requirement: string, program: string) {
