@@ -97,8 +97,8 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'SDK rules',
-    'SDKs outside the fixed rules; an SDK imported only in another file (a client passed in, a C# global `using`); a Ruby call without parentheses',
-    'another object’s method with the same name in a file that imports the SDK',
+    'SDKs outside the fixed rules; an SDK imported only in another file (a client passed in, a C# global `using`); a Ruby or Elixir call without parentheses',
+    'another object’s method with the same name in a file that imports the SDK; in Elixir, a module `OpenAI` of the project that is in another file',
   ],
   [
     'Comment and string skipping',

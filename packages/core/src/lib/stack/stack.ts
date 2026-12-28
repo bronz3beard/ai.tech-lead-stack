@@ -44,9 +44,9 @@ jvm|JVM (Java, Kotlin, Scala)|.java .kt .kts .scala|pom.xml build.gradle build.g
 dotnet|.NET (C#, F#)|.cs .fs|*.csproj *.fsproj *.sln|rules
 ruby|Ruby|.rb|Gemfile|rules
 php|PHP|.php|composer.json|rules
-swift|Swift|.swift|Package.swift|signals
-dart|Dart|.dart|pubspec.yaml|signals
-elixir|Elixir|.ex .exs|mix.exs|signals`;
+swift|Swift|.swift|Package.swift|rules
+dart|Dart|.dart|pubspec.yaml|rules
+elixir|Elixir|.ex .exs|mix.exs|rules`;
 
 /** Code outside the table: counted together as `other`, read for signals. */
 export const OTHER_EXTENSIONS: ReadonlySet<string> = new Set(

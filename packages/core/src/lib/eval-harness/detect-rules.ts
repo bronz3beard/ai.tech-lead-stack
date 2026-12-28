@@ -21,6 +21,7 @@ import { lex, type Lexed, lowerBound } from './lex';
 
 /** `.chat().create*(` as a pattern: gaps allowed, `*` ends a name. */
 const pattern = (form: string) =>
+  (/^\w/.test(form) ? '(?<![\\w.])' : '') +
   (form.match(/->|\w+|[^\w\s]/g) ?? [])
     .map((t) => (t === '*' ? '\\w*' : t.replace(/[^\w]/g, '\\$&')))
     .join('\\s*')

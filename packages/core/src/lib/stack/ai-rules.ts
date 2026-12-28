@@ -2,10 +2,12 @@
  * The AI SDKs eval-harness knows in the languages it does not parse: data, not
  * code paths. A rule applies to a file only when one of its `imports` matches.
  * Every package was checked against its registry, and every call form against
- * the SDK's own README or source, on 2026-12-24.
+ * the SDK's own README or source, on 2026-12-24; the community SDKs of Kotlin,
+ * Swift, Dart and Elixir on 2026-12-26.
  *
  * A call form is literal text; spaces and line breaks may sit between its
- * parts, and `*` stands for the rest of a name (`.create*(`).
+ * parts, and `*` stands for the rest of a name (`.create*(`). A form that
+ * starts with a name is the whole of it: `Shop.OpenAI.x(` is not `OpenAI.x(`.
  */
 type Provider = 'anthropic' | 'google' | 'openai' | 'ollama' | 'unknown';
 
@@ -54,6 +56,20 @@ const ruby = (gem: string, module: string) =>
 const rust = (crate: string) =>
   new RegExp(`^[ \\t]*(?:pub[ \\t]+)?use[ \\t]+${crate}\\b`, 'm');
 
+/** The module of the package, which needs no import. A project may have one of
+ * its own with that name, or give it to another one. */
+const ELIXIR_OPENAI =
+  /^(?![\s\S]*?(?:\balias[ \t]+[\w.]+\.(?:OpenAI\b|\{[^}]{0,500}\bOpenAI\b)|\bas:[ \t]*OpenAI\b|\bdefmodule[ \t]+OpenAI\b))[\s\S]*?(?<![\w.])OpenAI\.[a-z]/;
+/** By their full name, or after `alias OpenaiEx.Chat`. */
+const OPENAI_EX = ['Chat.Completions', 'Responses', 'Embeddings'].flatMap(
+  (name) => [
+    `${name}.create(`,
+    `${name}.create!(`,
+    `OpenaiEx.${name}.create(`,
+    `OpenaiEx.${name}.create!(`,
+  ]
+);
+
 const DOTNET_OPENAI = [
   '.CompleteChat*(',
   '.CreateResponse*(',
@@ -90,6 +106,8 @@ const ROWS: readonly Row[] = [
   ['jvm', 'com.google.genai:google-genai', 'google', cloud, jvm('com.google.genai'), ['.interactions.create(', '.models.generateContent*(', '.models.embedContent(']],
   ['jvm', 'dev.langchain4j:langchain4j-ollama', 'ollama', local, jvm('dev.langchain4j.model.ollama'), ['.chat(']],
   ['jvm', 'dev.langchain4j:langchain4j-open-ai', 'openai', cloud, jvm('dev.langchain4j.model.openai'), ['.chat(']],
+  // `.response(` also fetches an answer that is there already, so it is left out.
+  ['jvm', 'com.aallam.openai:openai-client', 'openai', cloud, jvm('com.aallam.openai'), ['.chatCompletion(', '.chatCompletions(', '.createChatCompletion(', '.streamChatCompletions(', '.createResponse(', '.streamResponses(', '.embeddings(', '.createEmbeddings(']],
   ['dotnet', 'OpenAI', 'openai', cloud, dotnet('OpenAI'), DOTNET_OPENAI],
   ['dotnet', 'Azure.AI.OpenAI', 'openai', cloud, dotnet('Azure.AI.OpenAI'), DOTNET_OPENAI],
   ['dotnet', 'Anthropic', 'anthropic', cloud, dotnet('Anthropic'), ['.Messages.Create*(']],
@@ -103,6 +121,10 @@ const ROWS: readonly Row[] = [
   ['php', 'openai-php/laravel', 'openai', cloud, /^[ \t]*use[ \t]+OpenAI\\Laravel\b/m, ['OpenAI::responses()->create*(', 'OpenAI::chat()->create*(', 'OpenAI::embeddings()->create(']],
   ['php', 'anthropic-ai/sdk', 'anthropic', cloud, /^[ \t]*use[ \t]+Anthropic\\/m, ['->messages->create*(']],
   ['rust', 'async-openai', 'openai', cloud, rust('async_openai'), ['.responses().create*(', '.chat().create*(', '.embeddings().create*(']],
+  ['swift', 'github.com/MacPaw/OpenAI', 'openai', cloud, /^[ \t]*(?:@\w+[ \t]+)?import[ \t]+(?:(?:struct|class|enum|protocol)[ \t]+)?OpenAI\b/m, ['.chats(', '.chatsStream(', '.responses.createResponse*(', '.embeddings(']],
+  ['dart', 'dart_openai', 'openai', cloud, /^[ \t]*import[ \t]+["']package:dart_openai\//m, ['.chat.create*(', '.responses.create*(', '.embedding.create(']],
+  ['elixir', 'openai', 'openai', cloud, ELIXIR_OPENAI, ['OpenAI.chat_completion(', 'OpenAI.completions(', 'OpenAI.embeddings(']],
+  ['elixir', 'openai_ex', 'openai', cloud, /(?<![\w.])OpenaiEx\b/, OPENAI_EX],
   ['rust', 'ollama-rs', 'ollama', local, rust('ollama_rs'), ['.generate*(', '.send_chat_messages*(']],
 ];
 

@@ -50,9 +50,9 @@ describe('the language table', () => {
       ['dotnet', '.cs .fs', '*.csproj *.fsproj *.sln', 'rules'],
       ['ruby', '.rb', 'Gemfile', 'rules'],
       ['php', '.php', 'composer.json', 'rules'],
-      ['swift', '.swift', 'Package.swift', 'signals'],
-      ['dart', '.dart', 'pubspec.yaml', 'signals'],
-      ['elixir', '.ex .exs', 'mix.exs', 'signals'],
+      ['swift', '.swift', 'Package.swift', 'rules'],
+      ['dart', '.dart', 'pubspec.yaml', 'rules'],
+      ['elixir', '.ex .exs', 'mix.exs', 'rules'],
     ]);
     const extensions = LANGUAGES.flatMap((l) => l.extensions);
     expect(new Set(extensions).size).toBe(extensions.length);

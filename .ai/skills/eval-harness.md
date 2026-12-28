@@ -8,7 +8,7 @@ description: >
   Finds where deterministic controls, evals and harnesses are missing around the
   AI in any codebase. A script first discovers the stack from file extensions
   and manifests, inventories the AI touchpoints (provider, local or cloud) in
-  any language: TypeScript and JavaScript parsed, seven more by SDK rules, the
+  any language: TypeScript and JavaScript parsed, ten more by SDK rules, the
   rest by provider hosts, detects the controls already there, joins the five
   audits' findings by file, scores each gap with fixed weights and recommends
   the lowest active control-ladder rung that closes it. Rules rank, not a model.
