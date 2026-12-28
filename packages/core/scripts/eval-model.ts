@@ -84,6 +84,9 @@ export function evalModel({
   run?: Ollama;
   say?: (line: string) => void;
 }): { id: string; isLocal: boolean } | null {
+  // An unset shell variable must not turn a free run into a paid one.
+  if (wanted !== undefined && !wanted.trim())
+    throw new Error('--model needs a name.');
   if (cloud && (!wanted || wanted === cloud))
     return { id: cloud, isLocal: false };
   if (!wanted)

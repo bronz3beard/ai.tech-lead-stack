@@ -153,28 +153,39 @@ export async function measureCritic(
   });
   if (!chosen) return;
   const root = findRepoRoot();
-  const rows = await labelsFor(
-    readPlans(path.join(root, 'defect-library/plans')),
-    chosen.isLocal ? askLocal(chosen.id) : askClaude
-  );
   const labelsFile = `defect-library/critic-labels/${chosen.id.replace(/[^\w.-]+/g, '-')}.jsonl`;
-  const calibration = path.join(root, '.ai/judge-calibration.json');
-  for (const file of [path.join(root, labelsFile), calibration])
-    mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(
-    path.join(root, labelsFile),
-    rows.map((row) => `${JSON.stringify(row)}\n`).join('')
-  );
-  writeFileSync(
-    calibration,
-    withRecord({
-      text: existsSync(calibration) ? readFileSync(calibration, 'utf8') : null,
+  const calibrationFile = '.ai/judge-calibration.json';
+  const calibrationPath = path.join(root, calibrationFile);
+  // Built before the first call, so a broken file costs nothing.
+  let calibration: string;
+  try {
+    calibration = withRecord({
+      text: existsSync(calibrationPath)
+        ? readFileSync(calibrationPath, 'utf8')
+        : null,
       modelId: chosen.id,
       isLocal: chosen.isLocal,
       labelsFile,
       measuredAt: new Date().toISOString().slice(0, 10),
-    })
+    });
+  } catch (cause) {
+    throw new Error(
+      `${calibrationFile} cannot be read, so no plan was judged. Correct the file, then run this again.`,
+      { cause }
+    );
+  }
+  const rows = await labelsFor(
+    readPlans(path.join(root, 'defect-library/plans')),
+    chosen.isLocal ? askLocal(chosen.id) : askClaude
   );
+  const labelsPath = path.join(root, labelsFile);
+  for (const file of [labelsPath, calibrationPath])
+    mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(
+    labelsPath,
+    rows.map((row) => `${JSON.stringify(row)}\n`).join('')
+  );
+  writeFileSync(calibrationPath, calibration);
   const wrong = rows.filter((r) => r.human !== r.judge).map((r) => r.id);
   console.log(
     `${chosen.id} is right on ${rows.length - wrong.length} of ${rows.length} plans.` +

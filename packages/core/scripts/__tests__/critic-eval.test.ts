@@ -143,6 +143,19 @@ it('a run that breaks off keeps the old measurement', async () => {
   expect(files.map(read)).toEqual([OLD, OLD]);
 });
 
+it('stops before the first call when the calibration file is broken', async () => {
+  await measureCritic(['--model', 'small:4b'], run);
+  const labels = 'defect-library/critic-labels/small-4b.jsonl';
+  writeFileSync(path.join(root, '.ai/judge-calibration.json'), '{ nope');
+  writeFileSync(path.join(root, labels), OLD);
+  calls = [];
+  await expect(measureCritic(['--model', 'small:4b'], run)).rejects.toThrow(
+    '.ai/judge-calibration.json'
+  );
+  expect(calls).toEqual([]);
+  expect(read(labels)).toBe(OLD);
+});
+
 it('with a key it asks the model the record names', async () => {
   await measureCritic([], run);
   expect(new Set(calls.map((c) => c.body.model))).toEqual(

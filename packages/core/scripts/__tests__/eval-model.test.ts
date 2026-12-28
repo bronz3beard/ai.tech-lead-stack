@@ -144,3 +144,10 @@ it('--model picks a local model even with a key, and names the choices when it i
     /big:95b, small:4b/
   );
 });
+it.each(['', ' '])('an empty --model (%j) stops, also with a key', (wanted) => {
+  const { run, calls } = fake();
+  expect(() => choose({ wanted, cloud: 'cloud-model', run })).toThrow(
+    '--model needs a name'
+  );
+  expect(calls).toEqual([]);
+});
