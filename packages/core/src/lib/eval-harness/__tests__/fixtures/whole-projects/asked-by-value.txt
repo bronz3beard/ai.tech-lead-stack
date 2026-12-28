@@ -1,0 +1,1445 @@
+=== ask/ask.go
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: go test ./...
+--- go.mod
+module example.com/x
+
+go 1.23
+--- ask/ask.go
+package ask
+
+import (
+	"net/http"
+
+	"github.com/openai/openai-go"
+)
+
+var endpoint = "x"
+
+type Service struct {
+	client openai.Client
+	Hits   int
+}
+
+func NewService(c openai.Client) *Service { return &Service{client: c} }
+
+func (s *Service) Prompt(q string) string { return "Ask " + q }
+
+func (s *Service) Ask(q string) (string, error) {
+	res, err := s.client.Responses.New(ctx, openai.Params{Input: s.Prompt(q)})
+	if err != nil {
+		return "", err
+	}
+	return res.OutputText(), nil
+}
+
+func (s *Service) Handle(w http.ResponseWriter, r *http.Request) {
+	out, _ := s.Ask(r.FormValue("q"))
+	w.Write([]byte(out))
+}
+
+func Routes(s *Service) *http.ServeMux {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/ask", s.Handle)
+	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })
+	return mux
+}
+>>> no tick: Go, a test of the routes that asks another one
+--- ask/ask_test.go
+package ask
+
+func TestHealth(t *testing.T) {
+	srv := httptest.NewServer(Routes(NewService(fake)))
+	res, _ := http.Get(srv.URL + "/health")
+	if res.StatusCode != 200 { t.Fatal() }
+}
+>>> tick: Go, a handler that the test calls
+--- ask/ask_test.go
+package ask
+
+func TestHandle(t *testing.T) {
+	s := NewService(fake)
+	w := httptest.NewRecorder()
+	s.Handle(w, httptest.NewRequest("GET", "/ask", nil))
+}
+>>> no tick: Go, a test of another method of the same object
+--- ask/ask_test.go
+package ask
+
+func TestPrompt(t *testing.T) {
+	s := NewService(fake)
+	if s.Prompt("Ask") != "Ask Ask" { t.Fatal("Ask") }
+}
+>>> no tick: Go, the same method on another type
+--- ask/ask_test.go
+package ask
+
+type other struct{}
+func (o *other) Ask(q string) (string, error) { return "", nil }
+
+func TestPrompt(t *testing.T) {
+	s := &other{}
+	_ = NewService(fake)
+	s.Ask("q")
+}
+>>> no tick: Go, one name for two values
+--- ask/ask_test.go
+package ask
+
+type other struct{}
+func (o *other) Ask(q string) (string, error) { return "", nil }
+
+func TestA(t *testing.T) {
+	s := NewService(fake)
+	s.Prompt("q")
+}
+func TestB(t *testing.T) {
+	s := &other{}
+	s.Ask("q")
+}
+>>> tick: Go, a test in a package of its own
+--- ask/ask_test.go
+package ask_test
+
+import "example.com/x/ask"
+
+func TestA(t *testing.T) {
+	svc := ask.NewService(fake)
+	got, err := svc.Ask("q")
+	if err != nil || got == "" { t.Fatal() }
+}
+>>> tick: Go, an object that a function of the test makes
+--- ask/ask_test.go
+package ask
+
+func setup(t *testing.T) *Service {
+	t.Helper()
+	return NewService(fake)
+}
+
+func TestA(t *testing.T) {
+	svc := setup(t)
+	got, err := svc.Ask("q")
+	if err != nil || got == "" { t.Fatal() }
+}
+=== src/main/java/shop/Trips.java
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ./gradlew test
+--- build.gradle
+test { useJUnitPlatform() }
+--- src/main/java/shop/Trips.java
+package shop;
+
+import com.openai.client.OpenAIClient;
+
+public class Trips {
+    private final OpenAIClient client;
+    public Trips(OpenAIClient client) { this.client = client; }
+    public String title(String city) { return "plan"; }
+    public String plan(String city) {
+        return client.chat().completions().create(params(city)).choices().get(0).message().content().orElse("");
+    }
+}
+>>> tick: Java, an object that a method of the test makes
+--- src/test/java/shop/TripsTest.java
+package shop;
+class TripsTest {
+    private Trips sut(String answer) {
+        return new Trips(fake(answer));
+    }
+    @Test
+    void plans() {
+        assertEquals("ok", sut("ok").plan("Rome"));
+    }
+    @Test
+    void plans2() {
+        var trips = sut("ok");
+        assertEquals("ok", trips.plan("Rome"));
+    }
+}
+>>> no tick: Java, a mock that a method of the test makes
+--- src/test/java/shop/TripsTest.java
+package shop;
+class TripsTest {
+    private Trips sut(String answer) {
+        return mock(Trips.class);
+    }
+    @Test
+    void plans() {
+        assertEquals("ok", sut("ok").plan("Rome"));
+    }
+}
+>>> no tick: Java, an object with methods of its own
+--- src/test/java/shop/TripsTest.java
+package shop;
+class TripsTest {
+    @Test
+    void plans() {
+        var trips = new Trips(null) {
+            @Override public String plan(String city) { return "fake"; }
+        };
+        assertEquals("fake", trips.plan("Rome"));
+    }
+}
+>>> no tick: Java, a spy with another answer
+--- src/test/java/shop/TripsTest.java
+package shop;
+class TripsTest {
+    @Test
+    void plans() {
+        var trips = spy(new Trips(null));
+        doReturn("fake").when(trips).plan("Rome");
+        assertEquals("fake", trips.plan("Rome"));
+    }
+}
+=== lib/trips.rb
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: bundle exec rspec
+--- lib/trips.rb
+require "openai"
+
+class Trips
+  def initialize(client)
+    @client = client
+  end
+
+  def title(city) = "plan"
+
+  def plan(city)
+    response = @client.chat(parameters: { model: "gpt-4o-mini", messages: [{ role: "user", content: city }] })
+    response.dig("choices", 0, "message", "content")
+  end
+end
+>>> tick: Ruby, an object that a method of the test makes
+--- spec/trips_spec.rb
+RSpec.describe Trips do
+  def build
+    Trips.new(client)
+  end
+  it "plans" do
+    expect(build.plan("Rome")).to eq("ok")
+  end
+end
+>>> no tick: Ruby, an object with another answer
+--- spec/trips_spec.rb
+RSpec.describe Trips do
+  it "plans" do
+    trips = Trips.new(client)
+    allow(trips).to receive(:plan).and_return("fake")
+    expect(trips.plan("Rome")).to eq("fake")
+  end
+end
+>>> no tick: Ruby, another answer for all objects
+--- spec/trips_spec.rb
+RSpec.describe Trips do
+  before { allow_any_instance_of(Trips).to receive(:plan).and_return("fake") }
+  it "plans" do
+    trips = Trips.new(client)
+    expect(trips.plan("Rome")).to eq("fake")
+  end
+end
+=== ask.go
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: go test ./...
+--- go.mod
+module example.com/x
+
+go 1.23
+--- ask.go
+package x
+
+import "github.com/openai/openai-go"
+
+var complete = func(q string) (string, error) {
+	res, err := client.Responses.New(ctx, openai.Params{Input: q})
+	if err != nil {
+		return "", err
+	}
+	return res.OutputText(), nil
+}
+
+func Greet(name string) (string, error) {
+	return complete("Greet " + name)
+}
+>>> no tick: Go, a function in a variable that the test replaces
+--- ask_test.go
+package x
+
+func TestGreet(t *testing.T) {
+	complete = func(string) (string, error) { return "hi", nil }
+	got, _ := Greet("a")
+	if got != "hi" { t.Fatal() }
+}
+>>> tick: Go, a function in a variable
+--- ask_test.go
+package x
+
+func TestGreet(t *testing.T) {
+	client = fake(t)
+	got, _ := Greet("a")
+	if got != "hi" { t.Fatal() }
+}
+=== llm.go
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: go test ./...
+--- go.mod
+module example.com/x
+
+go 1.23
+--- llm.go
+package x
+
+import "net/http"
+
+var baseURL = "https://api.openai.com/v1/chat/completions"
+
+func Ask(q string) (string, error) {
+	res, err := http.Post(baseURL, "application/json", body(q))
+	if err != nil {
+		return "", err
+	}
+	return read(res)
+}
+>>> tick: Go, an address that the test replaces
+--- llm_test.go
+package x
+
+func TestAsk(t *testing.T) {
+	srv := httptest.NewServer(handler)
+	baseURL = srv.URL
+	got, _ := Ask("a")
+	if got != "hi" { t.Fatal() }
+}
+>>> no tick: Go, an address that the test only looks at
+--- llm_test.go
+package x
+
+func TestURL(t *testing.T) {
+	if !strings.HasPrefix(baseURL, "https") { t.Fatal("Ask") }
+}
+=== src/App/Trips.cs
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: dotnet test
+--- App.sln
+Project("{FAE0}") = "App.Tests", "tests/App.Tests/App.Tests.csproj", "{2}"
+--- src/App/App.csproj
+<Project Sdk="Microsoft.NET.Sdk"></Project>
+--- tests/App.Tests/App.Tests.csproj
+<Project Sdk="Microsoft.NET.Sdk"></Project>
+--- src/App/Trips.cs
+using OpenAI.Chat;
+
+namespace App;
+
+public class Trips
+{
+    private readonly ChatClient _client;
+
+    public Trips(ChatClient client)
+    {
+        _client = client ?? throw new ArgumentNullException(nameof(client));
+    }
+
+    public string Title(string city) => $"PlanAsync {city}";
+
+    public async Task<string> PlanAsync(string city, CancellationToken ct = default)
+    {
+        var completion = await _client.CompleteChatAsync(new[] { new UserChatMessage(city) }, cancellationToken: ct);
+        return completion.Value.Content[0].Text;
+    }
+}
+>>> tick: C#, an object that a method of the test makes
+--- tests/App.Tests/TripsTests.cs
+namespace App.Tests;
+
+public class TripsTests
+{
+    private static Trips CreateSut(ChatClient client) => new Trips(client);
+
+    [Fact]
+    public async Task Plans()
+    {
+        var sut = CreateSut(Fake());
+        var result = await sut.PlanAsync("Rome");
+        Assert.Equal("ok", result);
+    }
+}
+>>> tick: C#, a field without the name of its class
+--- tests/App.Tests/TripsTests.cs
+namespace App.Tests;
+
+public class TripsTests
+{
+    private readonly Trips _sut = new(Fake());
+
+    [Fact]
+    public async Task Plans()
+    {
+        var result = await _sut.PlanAsync("Rome");
+        Assert.Equal("ok", result);
+    }
+}
+>>> tick: C#, a call that must fail
+--- tests/App.Tests/TripsTests.cs
+namespace App.Tests;
+
+public class TripsTests
+{
+    [Fact]
+    public async Task Fails()
+    {
+        var sut = new Trips(Broken());
+        await Assert.ThrowsAsync<HttpRequestException>(() => sut.PlanAsync("Rome"));
+    }
+}
+>>> tick: C#, a class by its full name
+--- tests/App.Tests/TripsTests.cs
+namespace App.Tests;
+
+public class TripsTests
+{
+    [Fact]
+    public async Task Fails()
+    {
+        var result = await new App.Trips(Fake()).PlanAsync("Rome");
+        Assert.Equal("ok", result);
+    }
+}
+=== src/main/kotlin/shop/Trips.kt
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ./gradlew test
+--- build.gradle.kts
+tasks.test { useJUnitPlatform() }
+--- src/main/kotlin/shop/Trips.kt
+package shop
+
+import com.openai.client.OpenAIClient
+
+class Trips(private val client: OpenAIClient) {
+    suspend fun plan(city: String): String =
+        client.chat().completions().create(params(city)).choices().first().message().content().orElse("")
+    fun title(city: String) = "plan"
+}
+>>> tick: Kotlin, an object made before each test
+--- src/test/kotlin/shop/TripsTest.kt
+package shop
+
+class TripsTest {
+    private lateinit var trips: Trips
+
+    @BeforeEach
+    fun setUp() {
+        trips = Trips(fake())
+    }
+
+    @Test
+    fun plans() = runTest {
+        assertEquals("ok", trips.plan("Rome"))
+    }
+}
+>>> tick: Kotlin, an object that a function of the test makes
+--- src/test/kotlin/shop/TripsTest.kt
+package shop
+
+class TripsTest {
+    private fun trips(answer: String) = Trips(fake(answer))
+
+    @Test
+    fun plans() = runTest {
+        assertEquals("ok", trips("ok").plan("Rome"))
+    }
+}
+>>> no tick: Kotlin, a spy with another answer
+--- src/test/kotlin/shop/TripsTest.kt
+package shop
+
+class TripsTest {
+    @Test
+    fun plans() = runTest {
+        val trips = spyk(Trips(fake()))
+        coEvery { trips.plan(any()) } returns "fake"
+        assertEquals("fake", trips.plan("Rome"))
+    }
+}
+=== src/App/Trips.cs
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: dotnet test App.sln
+--- App.sln
+Project("{FAE0}") = "App", "src/App/App.csproj", "{1}"
+Project("{FAE0}") = "App.Tests", "tests/App.Tests/App.Tests.csproj", "{2}"
+--- src/App/App.csproj
+<Project Sdk="Microsoft.NET.Sdk"></Project>
+--- tests/App.Tests/App.Tests.csproj
+<Project Sdk="Microsoft.NET.Sdk"></Project>
+--- src/App/Trips.cs
+using OpenAI.Chat;
+
+namespace App;
+
+[ApiController]
+[Route("api/[controller]")]
+public class Trips : ControllerBase
+{
+    private readonly ChatClient _client;
+
+    public Trips(ChatClient client) => _client = client;
+
+    [HttpPost("plan")]
+    public async Task<ActionResult<string>> Plan([FromBody] Request request, CancellationToken ct = default)
+    {
+        var completion = await _client.CompleteChatAsync(new[] { new UserChatMessage(request.City) }, cancellationToken: ct);
+        return Ok(completion.Value.Content[0].Text);
+    }
+}
+>>> tick: C#, a field without the name of its class
+--- tests/App.Tests/TripsTests.cs
+namespace App.Tests;
+
+public class TripsTests
+{
+    private readonly Trips _sut = new(Fake());
+
+    [Fact]
+    public async Task Plans()
+    {
+        var result = await _sut.Plan(new Request("Rome"));
+        Assert.Equal("ok", result);
+    }
+}
+>>> no tick: C#, a test that only makes the object
+--- tests/App.Tests/TripsTests.cs
+namespace App.Tests;
+
+public class TripsTests
+{
+    [Fact]
+    public void Makes()
+    {
+        var sut = new Trips(Fake());
+        Assert.NotNull(sut);
+        Assert.Equal("Plan(", "Plan(");
+    }
+}
+=== src/main/java/shop/Trips.java
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: mvn -B verify
+--- pom.xml
+<project><modelVersion>4.0.0</modelVersion></project>
+--- src/main/java/shop/Trips.java
+package shop;
+
+import com.openai.client.OpenAIClient;
+
+@Service
+@RequiredArgsConstructor
+public class Trips {
+    private final OpenAIClient client;
+
+    @Retryable(maxAttempts = 3)
+    public String plan(final String city) {
+        return client.chat().completions().create(params(city)).choices().get(0).message().content().orElse("");
+    }
+}
+--- src/main/java/shop/TripController.java
+package shop;
+
+@RestController
+@RequestMapping("/trips")
+public class TripController {
+    private final Trips trips;
+
+    public TripController(Trips trips) { this.trips = trips; }
+
+    @GetMapping("/{city}")
+    public ResponseEntity<String> plan(@PathVariable("city") String city) {
+        return ResponseEntity.ok(trips.plan(city));
+    }
+}
+>>> tick: Java, a class with marks
+--- src/test/java/shop/TripsTest.java
+package shop;
+
+class TripsTest {
+    private final OpenAIClient client = mock(OpenAIClient.class, RETURNS_DEEP_STUBS);
+    private final Trips trips = new Trips(client);
+
+    @Test
+    void plans() {
+        when(client.chat().completions().create(any())).thenReturn(answer());
+        assertThat(trips.plan("Rome")).isEqualTo("ok");
+    }
+}
+>>> tick: Java, a controller that gets the class
+--- src/test/java/shop/TripControllerTest.java
+package shop;
+
+class TripControllerTest {
+    @Test
+    void plans() {
+        var controller = new TripController(new Trips(fake()));
+        assertThat(controller.plan("Rome").getBody()).isEqualTo("ok");
+    }
+}
+>>> no tick: Java, a mock in the place of the class
+--- src/test/java/shop/TripControllerTest.java
+package shop;
+
+@WebMvcTest(TripController.class)
+class TripControllerTest {
+    @Autowired MockMvc mvc;
+    @MockBean Trips trips;
+
+    @Test
+    void plans() throws Exception {
+        when(trips.plan("Rome")).thenReturn("fake");
+        mvc.perform(get("/trips/Rome")).andExpect(status().isOk());
+    }
+}
+=== app/Services/Trips.php
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: vendor/bin/phpunit
+--- composer.json
+{ "autoload": { "psr-4": { "App\\": "app/" } } }
+--- phpunit.xml
+<phpunit><testsuites><testsuite name="all"><directory>tests</directory></testsuite></testsuites></phpunit>
+--- app/Services/Trips.php
+<?php
+
+namespace App\Services;
+
+use OpenAI\Laravel\Facades\OpenAI;
+
+class Trips
+{
+    public function plan(string $city, int $days = 3): string
+    {
+        $result = OpenAI::chat()->create(['model' => 'gpt-4o-mini', 'messages' => []]);
+
+        return $result->choices[0]->message->content;
+    }
+}
+>>> tick: PHP, a class that asks a facade
+--- tests/Unit/TripsTest.php
+<?php
+
+namespace Tests\Unit;
+
+use App\Services\Trips;
+use OpenAI\Laravel\Facades\OpenAI;
+use Tests\TestCase;
+
+class TripsTest extends TestCase
+{
+    public function test_plans(): void
+    {
+        OpenAI::fake([CreateResponse::fake()]);
+        $trips = new Trips();
+        $this->assertSame('ok', $trips->plan('Rome'));
+    }
+}
+>>> no tick: PHP, a mock in the container
+--- tests/Unit/TripsTest.php
+<?php
+
+namespace Tests\Unit;
+
+use App\Services\Trips;
+use Tests\TestCase;
+
+class TripsTest extends TestCase
+{
+    public function test_plans(): void
+    {
+        $this->mock(Trips::class, fn ($m) => $m->shouldReceive('plan')->andReturn('fake'));
+        $this->assertSame('fake', app(Trips::class)->plan('Rome'));
+    }
+}
+>>> tick: PHP, an object from the container
+--- tests/Unit/TripsTest.php
+<?php
+
+namespace Tests\Unit;
+
+use App\Services\Trips;
+use OpenAI\Laravel\Facades\OpenAI;
+use Tests\TestCase;
+
+class TripsTest extends TestCase
+{
+    public function test_plans(): void
+    {
+        OpenAI::fake([CreateResponse::fake()]);
+        $this->assertSame('ok', app(Trips::class)->plan('Rome'));
+    }
+}
+>>> tick: PHP, an object from the container, kept in a variable
+--- tests/Unit/TripsTest.php
+<?php
+
+namespace Tests\Unit;
+
+use App\Services\Trips;
+use OpenAI\Laravel\Facades\OpenAI;
+use Tests\TestCase;
+
+class TripsTest extends TestCase
+{
+    public function test_plans(): void
+    {
+        OpenAI::fake([CreateResponse::fake()]);
+        $trips = $this->app->make(Trips::class);
+        $this->assertSame('ok', $trips->plan('Rome'));
+    }
+}
+>>> tick: PHP, Pest
+--- tests/Unit/TripsTest.php
+<?php
+
+use App\Services\Trips;
+
+it('plans', function () {
+    OpenAI::fake([CreateResponse::fake()]);
+    expect((new Trips)->plan('Rome'))->toBe('ok');
+});
+=== Sources/App/Trips.swift
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - run: swift test
+--- Package.swift
+let package = Package(name: "App", targets: [.target(name: "App"), .testTarget(name: "AppTests", dependencies: ["App"])])
+--- Sources/App/Trips.swift
+import Foundation
+
+public final class Trips {
+    private let session: URLSession
+
+    public init(session: URLSession = .shared) {
+        self.session = session
+    }
+
+    func title() -> String { "plan" }
+
+    @discardableResult
+    public func plan(_ city: String, days: Int = 2) async throws -> String {
+        var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+        request.httpBody = try JSONEncoder().encode(Body(input: city))
+        let (data, _) = try await session.data(for: request)
+        return String(decoding: data, as: UTF8.self)
+    }
+}
+
+extension Trips {
+    func planAll(_ cities: [String]) async throws -> [String] {
+        var out: [String] = []
+        for city in cities { out.append(try await plan(city)) }
+        return out
+    }
+}
+>>> tick: Swift, Swift Testing
+--- Tests/AppTests/TripsTests.swift
+import Testing
+@testable import App
+
+@Test func plans() async throws {
+    let trips = Trips(session: .stubbed)
+    #expect(try await trips.plan("Rome") == "ok")
+}
+>>> tick: Swift, an object made before each test
+--- Tests/AppTests/TripsTests.swift
+import XCTest
+@testable import App
+
+final class TripsTests: XCTestCase {
+    var sut: Trips!
+
+    override func setUp() {
+        super.setUp()
+        sut = Trips(session: .stubbed)
+    }
+
+    func testPlan() async throws {
+        let plan = try await sut.plan("Rome")
+        XCTAssertEqual(plan, "ok")
+    }
+}
+>>> tick: Swift, a method in an extension
+--- Tests/AppTests/TripsTests.swift
+import XCTest
+@testable import App
+
+final class TripsTests: XCTestCase {
+    func testPlan() async throws {
+        let sut = Trips(session: .stubbed)
+        let plans = try await sut.planAll(["Rome"])
+        XCTAssertEqual(plans, ["ok"])
+    }
+}
+>>> no tick: Swift, a class of the test that is made from it
+--- Tests/AppTests/TripsTests.swift
+import XCTest
+@testable import App
+
+final class FakeTrips: Trips {
+    override func plan(_ city: String, days: Int = 2) async throws -> String { "fake" }
+}
+
+final class TripsTests: XCTestCase {
+    func testPlan() async throws {
+        let sut = FakeTrips()
+        let plan = try await sut.plan("Rome")
+        XCTAssertEqual(plan, "fake")
+    }
+}
+=== lib/src/trips.dart
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: flutter test
+--- pubspec.yaml
+name: app
+--- lib/src/trips.dart
+import 'package:http/http.dart' as http;
+
+class Trips {
+  Trips({required this.apiKey, http.Client? client}) : _client = client ?? http.Client();
+
+  final String apiKey;
+  final http.Client _client;
+
+  Future<String> plan(String city, {int days = 2}) async {
+    final res = await _client.post(Uri.parse('https://api.openai.com/v1/responses'), body: city);
+    return res.body;
+  }
+}
+>>> tick: Dart, an object made before each test
+--- test/trips_test.dart
+import 'package:app/src/trips.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  late Trips trips;
+
+  setUp(() {
+    trips = Trips(apiKey: 'x', client: mockClient());
+  });
+
+  group('Trips', () {
+    test('plans', () async {
+      final plan = await trips.plan('Rome', days: 3);
+      expect(plan, 'ok');
+    });
+  });
+}
+>>> no tick: Dart, a mock made before each test
+--- test/trips_test.dart
+import 'package:app/src/trips.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class MockTrips extends Mock implements Trips {}
+
+void main() {
+  late Trips trips;
+
+  setUp(() {
+    trips = MockTrips();
+  });
+
+  test('plans', () async {
+    when(() => trips.plan('Rome')).thenAnswer((_) async => 'fake');
+    expect(await trips.plan('Rome'), 'fake');
+  });
+}
+=== app/services/trip_planner.rb
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: bundle exec rspec
+--- app/services/trip_planner.rb
+module Trips
+  class Planner
+    MODEL = "gpt-4o-mini"
+
+    def self.call(city, client: OpenAI::Client.new)
+      new(client).call(city)
+    end
+
+    def initialize(client)
+      @client = client
+    end
+
+    def call(city)
+      response = @client.chat(parameters: { model: MODEL, messages: [{ role: "user", content: city }] })
+      response.dig("choices", 0, "message", "content")
+    end
+  end
+end
+>>> tick: Ruby, a method of the class that makes an object
+--- spec/services/trip_planner_spec.rb
+require "rails_helper"
+
+RSpec.describe Trips::Planner do
+  it "plans" do
+    result = Trips::Planner.call("Rome", client: fake)
+    expect(result).to eq("ok")
+  end
+end
+>>> tick: Ruby, the subject of a group
+--- spec/services/trip_planner_spec.rb
+require "rails_helper"
+
+RSpec.describe Trips::Planner do
+  subject(:planner) { described_class.new(client) }
+
+  let(:client) { instance_double(OpenAI::Client, chat: answer) }
+
+  describe "#call" do
+    it "plans" do
+      expect(planner.call("Rome")).to eq("ok")
+    end
+  end
+end
+>>> no tick: Ruby, a constant of the class
+--- spec/services/trip_planner_spec.rb
+require "rails_helper"
+
+RSpec.describe Trips::Planner do
+  it "has a model that call uses" do
+    expect(described_class::MODEL).to eq("gpt-4o-mini")
+  end
+end
+=== lib/app/trips.ex
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: mix test
+--- mix.exs
+defmodule App.MixProject do
+  use Mix.Project
+  def project, do: [app: :app]
+end
+--- test/test_helper.exs
+ExUnit.start()
+--- lib/app/trips.ex
+defmodule App.Trips do
+  @url "https://api.openai.com/v1/responses"
+
+  def prompt(city), do: "plan #{city}"
+
+  def plan(city, opts \\ []) when is_binary(city) do
+    case Req.post(@url, json: %{input: prompt(city)}, plug: opts[:plug]) do
+      {:ok, %{status: 200, body: body}} -> {:ok, body["output_text"]}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+end
+>>> tick: Elixir, a pipe
+--- test/app/trips_test.exs
+defmodule App.TripsTest do
+  use ExUnit.Case, async: true
+
+  alias App.Trips
+
+  test "plans" do
+    assert {:ok, "ok"} = "Rome" |> Trips.plan(plug: {Req.Test, Trips})
+  end
+end
+>>> no tick: Elixir, a module that the test replaces
+--- test/app/trips_test.exs
+defmodule App.TripsTest do
+  use ExUnit.Case
+  import Mock
+
+  test "plans" do
+    with_mock App.Trips, plan: fn _ -> {:ok, "fake"} end do
+      assert {:ok, "fake"} = App.Trips.plan("Rome")
+    end
+  end
+end
+>>> no tick: Elixir, a function that the call uses, by its bare name
+--- test/app/trips_test.exs
+defmodule App.TripsTest do
+  use ExUnit.Case
+  import App.Trips
+
+  test "plan(city)" do
+    assert prompt("Rome") == "plan Rome"
+  end
+end
+=== src/trips.rs
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: cargo test
+--- Cargo.toml
+[package]
+name = "app"
+--- src/lib.rs
+pub mod trips;
+--- src/trips.rs
+use async_openai::{config::Config, Client};
+
+pub struct Trips<C: Config> {
+    client: Client<C>,
+}
+
+impl<C: Config> Trips<C> {
+    pub fn new(client: Client<C>) -> Self {
+        Self { client }
+    }
+
+    pub async fn plan(&self, city: &str) -> anyhow::Result<String> {
+        let response = self.client.chat().create(request(city)?).await?;
+        Ok(response.choices[0].message.content.clone().unwrap_or_default())
+    }
+}
+
+pub async fn plan_with<C: Config>(client: &Client<C>, city: &str) -> anyhow::Result<String> {
+    Trips::new(client.clone()).plan(city).await
+}
+>>> tick: Rust, a class with a type of its own
+--- tests/trips.rs
+use app::trips::Trips;
+
+#[tokio::test]
+async fn plans() {
+    let trips = Trips::new(client().await);
+    let plan = trips.plan("Rome").await.unwrap();
+    assert_eq!(plan, "ok");
+}
+>>> tick: Rust, a function by its full path
+--- tests/trips.rs
+#[tokio::test]
+async fn plans() {
+    let plan = app::trips::plan_with(&client().await, "Rome").await.unwrap();
+    assert_eq!(plan, "ok");
+}
+>>> tick: Rust, a test in the file of the call
+--- src/trips.rs
+use async_openai::{config::Config, Client};
+
+pub struct Trips<C: Config> {
+    client: Client<C>,
+}
+
+impl<C: Config> Trips<C> {
+    pub async fn plan(&self, city: &str) -> anyhow::Result<String> {
+        let response = self.client.chat().create(request(city)?).await?;
+        Ok(response.choices[0].message.content.clone().unwrap_or_default())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn plans() {
+        let trips = Trips { client: client().await };
+        assert_eq!(trips.plan("Rome").await.unwrap(), "ok");
+    }
+}
+=== src/main/java/shop/Trips.java
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ./gradlew test
+--- build.gradle
+test { useJUnitPlatform() }
+--- src/main/java/shop/Trips.java
+package shop;
+
+class Trips {
+    private static final String URL = "https://api.openai.com/v1/responses";
+
+    String plan(String city) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create(URL)).POST(body(city)).build();
+        return HttpClient.newHttpClient().send(request, ofString()).body();
+    }
+}
+>>> tick: Java, an address in a constant
+--- src/test/java/shop/TripsTest.java
+package shop;
+
+class TripsTest {
+    @Test
+    void plans() throws Exception {
+        assertEquals("ok", new Trips().plan("Rome"));
+    }
+}
+=== src/main/kotlin/shop/Trips.kt
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ./gradlew test
+--- build.gradle.kts
+tasks.test { useJUnitPlatform() }
+--- src/main/kotlin/shop/Trips.kt
+package shop
+
+class Trips(private val http: HttpClient) {
+    fun plan(city: String): String {
+        val request = HttpRequest.newBuilder(URI.create(URL)).POST(body(city)).build()
+        return http.send(request, ofString()).body()
+    }
+
+    companion object {
+        private const val URL = "https://api.openai.com/v1/responses"
+    }
+}
+>>> tick: Kotlin, an address in a constant
+--- src/test/kotlin/shop/TripsTest.kt
+package shop
+
+class TripsTest {
+    @Test
+    fun plans() {
+        assertEquals("ok", Trips(http).plan("Rome"))
+    }
+}
+=== src/App/Trips.cs
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: dotnet test
+--- App.sln
+Project("{F}") = "App.Tests", "tests/App.Tests/App.Tests.csproj", "{2}"
+--- src/App/App.csproj
+<Project/>
+--- tests/App.Tests/App.Tests.csproj
+<Project/>
+--- src/App/Trips.cs
+namespace App;
+
+public class Trips
+{
+    private const string Url = "https://api.openai.com/v1/responses";
+    private readonly HttpClient _http;
+
+    public Trips(HttpClient http) { _http = http; }
+
+    public async Task<string> PlanAsync(string city)
+    {
+        var response = await _http.PostAsJsonAsync(Url, new { input = city });
+        return await response.Content.ReadAsStringAsync();
+    }
+}
+>>> tick: C#, an address in a constant
+--- tests/App.Tests/TripsTests.cs
+using App;
+
+public class TripsTests
+{
+    [Fact]
+    public async Task Plans()
+    {
+        Assert.Equal("ok", await new Trips(Fake()).PlanAsync("Rome"));
+    }
+}
+=== Sources/App/Trips.swift
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: swift test
+--- Package.swift
+let package = Package(name: "App", targets: [.target(name: "App"), .testTarget(name: "AppTests", dependencies: ["App"])])
+--- Sources/App/Trips.swift
+import Foundation
+
+struct Trips {
+    static let url = URL(string: "https://api.openai.com/v1/responses")!
+    let session: URLSession
+
+    func plan(_ city: String) async throws -> String {
+        let (data, _) = try await session.data(for: request(Self.url, city))
+        return String(decoding: data, as: UTF8.self)
+    }
+}
+>>> tick: Swift, an address in a constant
+--- Tests/AppTests/TripsTests.swift
+import XCTest
+@testable import App
+
+final class TripsTests: XCTestCase {
+    func testPlan() async throws {
+        let plan = try await Trips(session: .stubbed).plan("Rome")
+        XCTAssertEqual(plan, "ok")
+    }
+}
+=== lib/trips.dart
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: dart test
+--- pubspec.yaml
+name: app
+--- lib/trips.dart
+import 'package:http/http.dart' as http;
+
+class Trips {
+  Trips(this._client);
+  static const _url = 'https://api.openai.com/v1/responses';
+  final http.Client _client;
+
+  Future<String> plan(String city) async {
+    final res = await _client.post(Uri.parse(_url), body: city);
+    return res.body;
+  }
+}
+>>> tick: Dart, an address in a constant
+--- test/trips_test.dart
+import 'package:app/trips.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('plans', () async {
+    expect(await Trips(client).plan('Rome'), 'ok');
+  });
+}
+=== src/Trips.php
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: vendor/bin/phpunit
+--- composer.json
+{ "autoload": { "psr-4": { "App\\": "src/" } } }
+--- phpunit.xml
+<phpunit><testsuites><testsuite name="all"><directory>tests</directory></testsuite></testsuites></phpunit>
+--- src/Trips.php
+<?php
+
+namespace App;
+
+class Trips
+{
+    private const URL = 'https://api.openai.com/v1/responses';
+
+    public function __construct(private HttpClientInterface $http) {}
+
+    public function plan(string $city): string
+    {
+        return $this->http->request('POST', self::URL, ['json' => ['input' => $city]])->getContent();
+    }
+}
+>>> tick: PHP, an address in a constant
+--- tests/TripsTest.php
+<?php
+
+use App\Trips;
+use PHPUnit\Framework\TestCase;
+
+class TripsTest extends TestCase
+{
+    public function testPlan(): void
+    {
+        $this->assertSame('ok', (new Trips(new MockHttpClient($answer)))->plan('Rome'));
+    }
+}
+=== lib/trips.rb
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: bundle exec rspec
+--- lib/trips.rb
+require "net/http"
+
+class Trips
+  URL = URI("https://api.openai.com/v1/responses")
+
+  def plan(city)
+    Net::HTTP.post(URL, { input: city }.to_json).body
+  end
+end
+>>> tick: Ruby, an address in a constant
+--- spec/trips_spec.rb
+require "trips"
+
+RSpec.describe Trips do
+  it "plans" do
+    stub_request(:post, Trips::URL).to_return(body: "ok")
+    expect(Trips.new.plan("Rome")).to eq("ok")
+  end
+end
+=== lib/app/trips.ex
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: mix test
+--- mix.exs
+defmodule App.MixProject do
+  use Mix.Project
+  def project, do: [app: :app]
+end
+--- test/test_helper.exs
+ExUnit.start()
+--- lib/app/trips.ex
+defmodule App.Trips do
+  @url "https://api.openai.com/v1/responses"
+
+  def plan(city) do
+    Req.post!(@url, json: %{input: city}).body
+  end
+end
+>>> tick: Elixir, an address in a constant
+--- test/app/trips_test.exs
+defmodule App.TripsTest do
+  use ExUnit.Case
+
+  test "plans" do
+    assert "Rome" |> App.Trips.plan() == "ok"
+  end
+end
+=== src/trips.rs
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: cargo test
+--- Cargo.toml
+[package]
+name = "app"
+--- src/lib.rs
+pub mod trips;
+--- src/trips.rs
+const URL: &str = "https://api.openai.com/v1/responses";
+
+pub async fn plan(client: &reqwest::Client, city: &str) -> reqwest::Result<String> {
+    client.post(URL).body(city.to_string()).send().await?.text().await
+}
+>>> tick: Rust, an address in a constant
+--- tests/trips.rs
+use app::trips::plan;
+
+#[tokio::test]
+async fn plans() {
+    assert_eq!(plan(&client(), "Rome").await.unwrap(), "ok");
+}
+=== trips.go
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: go test ./...
+--- go.mod
+module example.com/trips
+
+go 1.23
+--- trips.go
+package trips
+
+import "net/http"
+
+const url = "https://api.openai.com/v1/responses"
+
+func Plan(c *http.Client, city string) (string, error) {
+	res, err := c.Post(url, "application/json", body(city))
+	if err != nil {
+		return "", err
+	}
+	return read(res)
+}
+>>> tick: Go, an address in a constant
+--- trips_test.go
+package trips
+
+import "testing"
+
+func TestPlan(t *testing.T) {
+	got, err := Plan(fake(t), "Rome")
+	if err != nil || got != "ok" {
+		t.Fatal(got, err)
+	}
+}

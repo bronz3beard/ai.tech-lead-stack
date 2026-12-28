@@ -295,13 +295,22 @@ A ✓ needs proof, and so does a gap. Everything else is `?`, and the report nam
 the files to open. [Python](#python-tests-and-gates) has rules of its own for
 tests and gates.
 
-| Check      | ✓                                                                                                                                                              | Gap                                                                                                                                                                         |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CL-TEST`  | a test surely comes to code that uses the file of the call, directly or through other files, and nothing says that the test may not run                        | none: no touchpoint requires it                                                                                                                                             |
-| `CL-GATE`  | a `pull_request` step runs such a test, and fails with it                                                                                                      | no test can reach the call, or no `pull_request` step may run one                                                                                                           |
-| `CL-EVAL`  | a file with `eval` or `evals` as a word of its path uses the file of the call: a program, a test, or a script that leads to it when it starts (also in Python) | nothing in the repository is named an eval or names an eval tool, or every eval there surely runs something else; the files of a judge in TypeScript with a record are none |
-| `CL-JUDGE` | a judge in TypeScript or JavaScript with a record that names the file of the call, measured as [the judge rule](#the-judge-rule) asks                          | there is no `.ai/judge-calibration.json`; with one that proves no judge for this call it is `?`                                                                             |
+| Check      | ✓                                                                                                                                                                                             | Gap                                                                                                                                                                         |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CL-TEST`  | a test surely comes to the function that makes the call, directly or through functions that call it, and nothing says that the test may not run                                               | none: no touchpoint requires it                                                                                                                                             |
+| `CL-GATE`  | a `pull_request` step runs such a test, and fails with it                                                                                                                                     | no test can reach the call, or no `pull_request` step may run one                                                                                                           |
+| `CL-EVAL`  | a file with `eval` or `evals` as a word of its path asks for the call, directly or through functions that do: a program, a test, or a script that leads to it when it starts (also in Python) | nothing in the repository is named an eval or names an eval tool, or every eval there surely runs something else; the files of a judge in TypeScript with a record are none |
+| `CL-JUDGE` | a judge in TypeScript or JavaScript with a record that names the file of the call, measured as [the judge rule](#the-judge-rule) asks                                                         | there is no `.ai/judge-calibration.json`; with one that proves no judge for this call it is `?`                                                                             |
 
+- **The call itself.** A test proves nothing when it only uses other code of
+  that file, or a function that the call uses, or when it has the name of the
+  function in a text. The way goes from function to function, over any number of
+  files. A method counts only on a value that is surely of its class: made here
+  (`new Trips(client)`), or given to a class that gets it from the test. When
+  the value is of an interface, a trait or a protocol, or the code does not say
+  its type, a fake of the test may stand there: `?`. The same holds when the
+  test has a mock of the class or a class made from it, or puts another function
+  in its place (`complete = func…`, `allow(trips).to receive(:plan)`).
 - **A clear way to the call.** A test counts only when nothing can leave it
   before the call. No `return`, `break` or exit stands above the call, and
   neither the call nor the test stands in a condition (`if`, `case`,

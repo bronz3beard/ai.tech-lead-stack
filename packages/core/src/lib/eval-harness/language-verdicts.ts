@@ -10,6 +10,7 @@ import { runsOn, type Workflow } from './detect-gates';
 import { HIDES_MARK, MAY_MARK, usesMadeMark } from './dotnet-marks';
 import { reachedFrom } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
+import { asksIn } from './language-asks';
 import {
   type Ci,
   ciFor,
@@ -30,7 +31,7 @@ import {
   withoutTextBlocks,
 } from './language-links';
 import { isProjectFile, runsTest } from './language-runs';
-import { clearUses, type Helpers, helpersOf, waysIn } from './language-ways';
+import { type Helpers, helpersOf, waysIn } from './language-ways';
 import { lex, type Lexed } from './lex';
 import { isUnwritten } from './not-written';
 import type { Note } from './note';
@@ -59,8 +60,8 @@ interface Place {
   /** The files that surely use its file, or may, through others too. */
   users: ReadonlySet<string>;
   maybeUsers: ReadonlySet<string>;
-  /** Those that a test surely comes to it through. */
-  comeTo: ReadonlySet<string>;
+  /** The files with a test that surely comes to it. */
+  coming: ReadonlySet<string>;
   helpers: Helpers;
   /** Files of its language that could not be read. */
   unread: readonly string[];
@@ -120,7 +121,9 @@ function splitTests({ file, text }: Text): Text[] {
   let [own, tests, at] = ['', '', 0];
   for (const m of code.matchAll(/#\[([^\]\n]{0,300})\]/g)) {
     const isTest = /\b(?:test|rstest|test_case)\b/.test(m[1]);
-    if (m.index < at || !isTest || /\bnot\s{0,9}\(/.test(m[1])) continue;
+    // `#[cfg_attr(test, …)]` only adds something to code of the product.
+    const isCode = /\bnot\s{0,9}\(|^\s*cfg_attr\(\s*test\s*,/.test(m[1]);
+    if (m.index < at || !isTest || isCode) continue;
     const end = itemEnd(code, m.index + m[0].length);
     own += text.slice(at, m.index) + blank(text.slice(m.index, end));
     tests += blank(text.slice(at, m.index)) + text.slice(m.index, end);
@@ -324,7 +327,7 @@ function testVerdicts(p: Place): Verdict[] {
             inFile(unit),
             true
           )
-        : p.comeTo.has(unit.file))
+        : p.coming.has(unit.file))
   );
   const verdict = verdictOn(t);
   const names = (list: readonly Test[]) => list.map((x) => x.file);
@@ -476,6 +479,7 @@ function evalVerdict({
   code,
   users,
   maybeUsers,
+  asks,
   startsUse,
   mayBelong,
 }: Pick<Place, 'touchpoint' | 'users' | 'maybeUsers'> & {
@@ -483,6 +487,8 @@ function evalVerdict({
   evals: readonly string[];
   /** Those in the language of the call. */
   code: readonly EvalFile[];
+  /** Whether it asks for the call, and not only for what stands beside it. */
+  asks: (e: EvalFile) => boolean;
   /** Whether a script leads to the call from its top. */
   startsUse: (e: EvalFile) => boolean;
   /** Whether any other file may still be its eval, once there is a program
@@ -502,6 +508,7 @@ function evalVerdict({
       users.has(e.id) &&
       !e.isProduct &&
       !e.isDoubtful &&
+      asks(e) &&
       e.proves(t) &&
       (e.isTest ? !isWordOfProduct : e.isProgram || startsUse(e))
   );
@@ -726,22 +733,17 @@ export function languageVerdicts({
     );
     return { files: new Set(found), ...helpersOf(found) };
   });
-  /** Who uses a file, where a test counts only when it surely comes to it.
-   * Other code may make its calls on a condition: that is its work. */
-  const comesTo = once((language) => {
+  /** Who asks for a call. Code that is not for tests may do so on a condition:
+   * that is its work. */
+  const asksOf = once((language) => {
     const helpers = helpersIn(language);
-    const clear = units
-      .filter((u) => u.language === language)
-      .map((unit): [string, string[]] => {
-        const names = through.get(unit.file) ?? new Map();
-        return [
-          unit.file,
-          helpers.files.has(unit)
-            ? clearUses({ unit, names, helpers })
-            : (sure.get(unit.file) ?? []),
-        ];
-      });
-    return reversed(new Map(clear));
+    return asksIn({
+      units: units.filter((u) => u.language === language),
+      through,
+      users: sureUsers,
+      isForTests: (unit) => helpers.files.has(unit),
+      helpers,
+    });
   });
   const strangers = [...texts, ...otherTests].filter(isStranger);
   const composer = once((dir) =>
@@ -803,6 +805,7 @@ export function languageVerdicts({
       const own = byFile.get(file);
       const users = usersOf(file);
       const names = [path.posix.parse(file).name, ...namesIn(file)];
+      const asks = own && asksOf(language)(touchpoint);
       const at = {
         touchpoint,
         users,
@@ -813,6 +816,7 @@ export function languageVerdicts({
         own,
         evals,
         code: evalFiles.filter((e) => e.language === language),
+        asks: (e) => !asks || asks.asking.has(e.id),
         startsUse: ({ id, top, isScript }) =>
           isScript ||
           [id, ...(links.get(id) ?? []).filter((f) => users.has(f))].some((f) =>
@@ -825,7 +829,7 @@ export function languageVerdicts({
       const place: Place = {
         ...at,
         own,
-        comeTo: reachedFrom({ graph: comesTo(language), from: [file] }),
+        coming: asks!.coming,
         helpers: helpersIn(language),
         tests: testsOf(language),
         unread: unread.filter((f) => languageOf(f) === language),

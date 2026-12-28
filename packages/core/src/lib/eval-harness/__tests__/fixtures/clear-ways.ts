@@ -28,9 +28,11 @@ const elixir = (body: string, more = '') =>
 
 /** The AI files, with what else the tests below use of them. */
 const MORE: Readonly<Record<string, string>> = {
-  Go: '\ntype Client struct{ c openai.Client }\n\nfunc New(c openai.Client) *Client { return &Client{c} }\nfunc (x *Client) Ask(q string) (Answer, error) { return Ask(x.c, q) }\n',
+  Go: '\ntype Client struct{ c openai.Client }\n\nfunc New(c openai.Client) *Client { return &Client{c} }\nfunc (x *Client) Ask(q string) (Answer, error) { return Ask(x.c, q) }\n\ntype Server struct{ Asker *Client }\n\nfunc (s *Server) Handle(r *http.Request) { s.Asker.Ask(r.URL.Path) }\n',
+  Java: '\nclass Asker {\n  private final OpenAIClient c;\n  Asker(OpenAIClient c) { this.c = c; }\n  String run(String q) throws Exception { return Ask.ask(c, q); }\n}\n',
   Kotlin:
     '\nclass Asker(val c: OpenAIClient) {\n  fun ask(q: String) = ask(c, q)\n}\n',
+  'C#': '\npublic class Asker\n{\n    private readonly ChatClient _c;\n    public Asker(ChatClient c) { _c = c; }\n    public bool IsReady() => _c is not null;\n    public Task<string> Run(string q) => Ask.Go(_c, q);\n}\n',
 };
 export const codeOf = (name: string) => CASES[name].code + (MORE[name] ?? '');
 
@@ -144,14 +146,14 @@ export const CLEAR: Row[] = [
   [
     'Java',
     'a field',
-    java('ask.run("q");', 'private final Ask ask = new Ask(fake);\n'),
+    java('ask.run("q");', 'private final Asker ask = new Asker(fake);\n'),
   ],
   [
     'Java',
     'made before each test',
     java(
       'ask.run("q");',
-      'private Ask ask;\n\n@BeforeEach\nvoid setUp() {\n  ask = new Ask(fake);\n}\n'
+      'private Asker ask;\n\n@BeforeEach\nvoid setUp() {\n  ask = new Asker(fake);\n}\n'
     ),
   ],
   [
@@ -174,7 +176,7 @@ export const CLEAR: Row[] = [
     'made in the constructor',
     csharp(
       'await _ask.Run("q");',
-      'private readonly Ask _ask;\n\npublic AskTests()\n{\n    _ask = new Ask(fake);\n}\n'
+      'private readonly Asker _ask;\n\npublic AskTests()\n{\n    _ask = new Asker(fake);\n}\n'
     ),
   ],
   [
@@ -442,7 +444,7 @@ export const NOT_CLEAR: Row[] = [
     'C#',
     'a return after a question to the value',
     csharp(
-      'var ask = new Ask(real);\nif (!ask.IsReady())\n{\n    return;\n}\nawait ask.Run("q");'
+      'var ask = new Asker(real);\nif (!ask.IsReady())\n{\n    return;\n}\nawait ask.Run("q");'
     ),
   ],
   [
