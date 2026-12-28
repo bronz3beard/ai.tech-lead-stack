@@ -28,9 +28,10 @@ This repository uses **GitHub Actions** to validate (items 1-4 run in
    known by their author. The check runs the script from `main`, not from the
    pull request, so a pull request cannot change the check it must pass.
 
-Script permissions are checked by the pre-commit hook, not CI: lint-staged runs
-[`scripts/validate-scripts.sh`](../scripts/validate-scripts.sh) on staged
-`scripts/*` files.
+The pre-commit hook runs the skill check of item 1 on the staged files of the
+same three folders. Script permissions are checked by the hook, not CI:
+lint-staged runs [`scripts/validate-scripts.sh`](../scripts/validate-scripts.sh)
+on staged `scripts/*` files.
 
 Other workflows: `control-ladder.yml` (see
 [the control ladder](control-ladder.md)), `codeql.yml` and `scorecard.yml`

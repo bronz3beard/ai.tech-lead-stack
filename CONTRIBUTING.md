@@ -70,9 +70,11 @@ npm run format:check && npm run lint
   explaining why.
 - Validate external input and API payloads with Zod.
 - Formatting is enforced by Prettier, and linting by markdownlint. The
-  pre-commit hook runs them on the files you change.
+  pre-commit hook runs them on the files you change, except in `.ai/pm-skills/`
+  and `.ai/hr-skills/`.
 - Changes to skill files (`.ai/skills/*.md`, `.ai/pm-skills/*.md`,
-  `.ai/hr-skills/*.md`) must pass `npm run validate:skills`.
+  `.ai/hr-skills/*.md`) must pass `npm run validate:skills`. The pre-commit hook
+  runs the same check on the skill files you change, in all three folders.
 - Every skill file starts with three `# tls-guard:` lines inside its
   frontmatter. They tell an agent that opened the file to stop and load the
   skill with `get_skills`, so every use goes through the server and is counted.
