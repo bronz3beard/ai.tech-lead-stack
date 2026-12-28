@@ -28,6 +28,7 @@ namespace App\\Ai;
 
 use OpenAI\\Contracts\\ClientContract;
 
+// BESIDE
 function ask(string $prompt, ?ClientContract $client = null): string
 {
     $client ??= \\OpenAI::factory()->withBaseUri('http://localhost:11434/v1')->withApiKey('ollama')->make();
@@ -65,7 +66,9 @@ ${READ}    file_put_contents('answer.txt', $data['status']);
       [FILE, READ, ''],
       [FILE, "$data['status']", "$answer['replaceWithYourFields']"],
     ],
-    'LR7-context-budget': [],
+    'LR7-context-budget': [
+      [FILE, "'input' => $prompt", "'input' => fitToContext($prompt, 3000)"],
+    ],
     'LR7-retry': [
       [FILE, `    ${CALL}`, ''],
       [FILE, SHAPE, ''],

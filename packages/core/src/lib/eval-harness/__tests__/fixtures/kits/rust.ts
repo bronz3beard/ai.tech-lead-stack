@@ -16,6 +16,7 @@ export const rust: KitRows = {
   file: FILE,
   code: `use async_openai::{Client, config::OpenAIConfig, types::responses::CreateResponseArgs};
 
+// BESIDE
 pub async fn ask(prompt: &str) -> Result<String, Box<dyn std::error::Error>> {
     let config = OpenAIConfig::new().with_api_base("http://localhost:11434/v1").with_api_key("ollama");
     let client = Client::with_config(config);
@@ -57,7 +58,9 @@ pub async fn ask(prompt: &str) -> Result<String, Box<dyn std::error::Error>> {
       [FILE, `    ${READ}`, ''],
       [FILE, STATUS, '&answer.replace_with_your_fields'],
     ],
-    'LR7-context-budget': [],
+    'LR7-context-budget': [
+      [FILE, '.input(prompt)', '.input(fit_to_context(prompt, 3000)?)'],
+    ],
     'LR7-retry': [
       [FILE, `    ${CALL}`, ''],
       [FILE, `    ${CHECK}\n`, ''],

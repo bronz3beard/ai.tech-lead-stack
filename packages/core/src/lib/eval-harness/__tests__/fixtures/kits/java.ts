@@ -42,6 +42,7 @@ public class Ask {
     static OpenAIClient client =
         OpenAIOkHttpClient.builder().baseUrl("http://localhost:11434/v1").apiKey("none").build();
 
+    // BESIDE
     public static String ask(String prompt) throws IOException {
         // BEFORE
         ${CALL}        // AFTER
@@ -87,7 +88,13 @@ public class Ask {
         'answer.txt"), answer.replaceWithYourFields())',
       ],
     ],
-    'LR7-context-budget': [],
+    'LR7-context-budget': [
+      [
+        FILE,
+        'addUserMessage(prompt)',
+        'addUserMessage(fitToContext(prompt, 3000))',
+      ],
+    ],
     'LR7-retry': [
       [FILE, `        ${CALL}`, ''],
       [FILE, SHAPE, ''],

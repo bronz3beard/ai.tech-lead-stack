@@ -41,6 +41,7 @@ public static class Ask
     static readonly ChatClient Client = new("qwen3:8b", new ApiKeyCredential("none"),
         new OpenAIClientOptions { Endpoint = new Uri("http://localhost:11434/v1") });
 
+    // BESIDE
     public static async Task<string> AskAsync(string prompt)
     {
         // BEFORE
@@ -92,7 +93,13 @@ public static class Ask
         '"answer.txt", answer.ReplaceWithYourFields)',
       ],
     ],
-    'LR7-context-budget': [],
+    'LR7-context-budget': [
+      [
+        FILE,
+        'CompleteChatAsync(prompt)',
+        'CompleteChatAsync(FitToContext(prompt, 3000))',
+      ],
+    ],
     'LR7-retry': [
       [FILE, `        ${CALL}`, ''],
       [FILE, indented('        ', CHECK), ''],

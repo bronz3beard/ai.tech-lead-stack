@@ -47,16 +47,22 @@ struct Answer {
 }`,
     check: 'let answer: Answer = serde_json::from_str(&text)?;',
   },
-  // `into()` makes the error of `anyhow` from an `io::Error`, but not from a text.
-  limit: `const MAX_TOKENS: usize = 3000;
-if prompt.len() > MAX_TOKENS * 4 {
-    let about = format!(
-        "The input has {} bytes; {MAX_TOKENS} tokens are about {}.",
-        prompt.len(),
-        MAX_TOKENS * 4
-    );
-    return Err(std::io::Error::other(about).into());
-}`,
+  // An `io::Error`, because `?` turns it into the error of `anyhow`, but not a text.
+  limit: {
+    code: `/// Stops when a text is too long: a local model cuts it without saying so.
+fn fit_to_context(text: &str, max_tokens: usize) -> std::io::Result<&str> {
+    if text.len() > max_tokens * 4 {
+        return Err(std::io::Error::other(format!(
+            "The input has {} bytes; {max_tokens} tokens are about {}.",
+            text.len(),
+            max_tokens * 4
+        )));
+    }
+    Ok(text)
+}
+`,
+    use: '  fit_to_context(prompt, 3000)? in place of prompt',
+  },
   retry: `let mut attempt = 0;
 let answer = loop {
     attempt += 1;

@@ -61,8 +61,15 @@ export interface Kit {
     /** Sets `answer`, or stops with an error. It goes in as a comment. */
     check: string;
   };
-  /** Stops when `prompt` is over 3000 tokens of 4 characters. */
-  limit: string;
+  /** Stops when a text is over a number of tokens of 4 characters. */
+  limit: {
+    /** A function that gets only the text, so it fits beside any call. */
+    code: string;
+    /** In a language where every function is in a class. */
+    inClass?: true;
+    /** What to do with the text `prompt` of the call. It goes in as a comment. */
+    use: string;
+  };
   /** Two tries. In place of the call it stops with `NOT_WRITTEN`, and only the
    * error of a wrong shape leads to the second one. */
   retry: string;
@@ -118,13 +125,21 @@ export function codeAtCall({
       ),
     ].join('\n');
   if (requirement === 'LR7-context-budget')
-    return `${comment(`Before the call, in the same function; "prompt" is all the text your call sends.
+    return [
+      comment(
+        `Put this ${limit.inClass ? 'in the class, beside the method' : 'above the function or the class'} that makes your call, if it is not there yet.`
+      ),
+      limit.code,
+      comment(`Keep your call as it is. Only its text, here called "prompt", goes through this function:
+${limit.use}
 3000 is for a model that reads 4096 tokens. Take the context size yours runs with
-(Ollama: CONTEXT in "ollama ps") and leave room for the answer. About 4 characters
-are one token in English; many other languages need more.`)}\n${limit}`;
+(Ollama: CONTEXT in "ollama ps") and leave room for the system text, the tools and the
+answer. About 4 characters are one token in English; many other languages need more.
+Does your call send a list of messages? Give it all their text, in a line before the call.`),
+    ].join('\n');
   if (requirement === 'LR7-retry')
-    return `${comment(`Move your own call and its check in here, to the line that stops. They run once more
-only when the answer does not fit; any other error goes up at once.`)}\n${retry}`;
+    return `${comment(`Move your own call in here as it is, with its check, to the line that stops. They run
+once more only when the answer does not fit; any other error goes up at once.`)}\n${retry}`;
   return null;
 }
 

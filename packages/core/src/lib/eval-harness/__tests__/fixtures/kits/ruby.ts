@@ -23,6 +23,7 @@ require "openai"
 
 CLIENT = OpenAI::Client.new(base_url: "http://localhost:11434/v1", api_key: "ollama")
 
+# BESIDE
 def ask(prompt)
   # BEFORE
   ${CALL}  # AFTER
@@ -59,7 +60,9 @@ end
       [FILE, '  data = JSON.parse(text)\n', ''],
       [FILE, 'data["status"]', 'answer["replaceWithYourFields"]'],
     ],
-    'LR7-context-budget': [],
+    'LR7-context-budget': [
+      [FILE, 'input: prompt', 'input: fit_to_context(prompt, 3000)'],
+    ],
     'LR7-retry': [
       [FILE, `  ${CALL}`, ''],
       [FILE, SHAPE, ''],

@@ -19,6 +19,7 @@ from openai import OpenAI
 client = OpenAI(base_url="http://localhost:11434/v1", api_key="ollama")
 
 
+# BESIDE
 def ask(prompt):
     # BEFORE
 ${indented('    ', CALL)}    # AFTER
@@ -44,7 +45,9 @@ ${indented('    ', CALL)}    # AFTER
       [FILE, '    data = json.loads(text)\n', ''],
       [FILE, 'data["status"]', 'answer.replace_with_your_fields'],
     ],
-    'LR7-context-budget': [],
+    'LR7-context-budget': [
+      [FILE, 'input=prompt', 'input=fit_to_context(prompt, 3000)'],
+    ],
     'LR7-retry': [
       [FILE, indented('    ', CALL), ''],
       [FILE, SHAPE, ''],

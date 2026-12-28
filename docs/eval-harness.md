@@ -816,9 +816,11 @@ gets no eval, and no test either when that sign is in its own name.
 
 The languages below have their own in `kits/`: a starting test, an eval, the
 answer check, the input limit and the second try, with the import names, folders
-and commands of the project. A recipe names each package it needs, with the
-version it was tried with. What a language has no code for is told in steps, as
-a comment in that language, and an eval also gets its cases file,
+and commands of the project. The input limit is a function for the same file,
+which only the text of the call goes through. The second try is a loop that the
+call moves into as it is. A recipe names each package it needs, with the version
+it was tried with. What a language has no code for is told in steps, as a
+comment in that language, and an eval also gets its cases file,
 `evals/<name>.json`, which is the same everywhere (`language-solutions.ts`).
 
 | Language | Test tool      | Told in steps                                                                                                                |

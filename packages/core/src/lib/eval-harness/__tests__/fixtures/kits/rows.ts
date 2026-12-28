@@ -21,7 +21,8 @@ export interface KitRows {
    * JSON and writes a file. */
   file: string;
   /** Its input is called `prompt` and its answer `text`, as in the recipes. A
-   * comment line `BEFORE` and one `AFTER` say where code for the call goes. */
+   * comment line `BEFORE` and one `AFTER` say where code for the call goes, and
+   * one `BESIDE` where a function goes that the call uses. */
   code: string;
   /** The rest of the repository, such as `go.mod`. */
   project?: Files;

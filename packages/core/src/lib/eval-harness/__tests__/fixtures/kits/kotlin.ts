@@ -41,6 +41,7 @@ import java.io.File
 
 val client = OpenAIOkHttpClient.builder().baseUrl("http://localhost:11434/v1").apiKey("none").build()
 
+// BESIDE
 fun ask(prompt: String): String {
     // BEFORE
     ${CALL}    // AFTER
@@ -79,7 +80,13 @@ fun ask(prompt: String): String {
       ],
       [FILE, 'writeText(status)', 'writeText(answer.replaceWithYourFields)'],
     ],
-    'LR7-context-budget': [],
+    'LR7-context-budget': [
+      [
+        FILE,
+        'addUserMessage(prompt)',
+        'addUserMessage(fitToContext(prompt, 3000))',
+      ],
+    ],
     'LR7-retry': [
       [FILE, `    ${CALL}`, ''],
       [FILE, SHAPE, ''],

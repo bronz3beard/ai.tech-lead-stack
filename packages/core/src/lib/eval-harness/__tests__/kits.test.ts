@@ -119,6 +119,11 @@ async function stateOf({
 const sourcesIn = (repo: Files) =>
   Object.entries(repo).map(([file, text]) => ({ file, text }));
 
+/** The code of a limit: the function that goes beside the one that makes the
+ * call, and what it says about the call. */
+const limitIn = (code: string) =>
+  code.split(/^(?=\S+ Keep your call as it is\.)/m);
+
 /** The repository after a paste. Code for the call itself goes in at a mark. */
 function paste({
   repo,
@@ -135,14 +140,20 @@ function paste({
     requirement,
     sources: sourcesIn(repo),
   });
-  const mark = requirement === 'CL-TYPE' ? 'AFTER' : 'BEFORE';
+  const putAt = (mark: string, code: string) => {
+    built[file] = built[file].replace(
+      new RegExp(`^([ \\t]*)\\S+ ${mark}$`, 'm'),
+      (line, indent: string) =>
+        `${code.replace(/^(?=.)/gm, indent)}${mark === 'BESIDE' ? `\n${line}` : ''}`
+    );
+  };
   for (const { path, code } of files)
-    if (path === `${file}:1`)
-      built[file] = repo[file].replace(
-        new RegExp(`^([ \\t]*)\\S+ ${mark}$`, 'm'),
-        (_, indent: string) => code.replace(/^(?=.)/gm, indent)
-      );
-    else built[path] = code;
+    if (path !== `${file}:1`) built[path] = code;
+    else if (requirement === 'LR7-context-budget') {
+      const [beside, inside = ''] = limitIn(code);
+      putAt('BESIDE', beside);
+      putAt('BEFORE', inside);
+    } else putAt(requirement === 'CL-TYPE' ? 'AFTER' : 'BEFORE', code);
   return built;
 }
 
@@ -206,6 +217,45 @@ describe.each(LANGUAGES)(
         expect(named(edits.map(([, , to]) => to))).toBeGreaterThanOrEqual(
           named(edits.map(([, from]) => from))
         );
+      }
+    );
+
+    it('gives a limit that knows nothing of the call but its text', () => {
+      const [{ code: text }] = filesFor({
+        file,
+        requirement: 'LR7-context-budget',
+      });
+      const [beside, inside] = limitIn(text);
+      expect(codeIn(file, beside)).toMatch(/fit_?to_?context/i);
+      expect(codeIn(file, beside)).not.toContain('prompt');
+      expect(inside).toMatch(/fit_?to_?context\(\$?prompt, 3000\)/i);
+      expect(codeIn(file, inside)).toBe('');
+    });
+
+    it.each(['LR7-context-budget', 'LR7-retry'])(
+      'leaves the call of the developer as it is for %s',
+      (requirement) => {
+        const flat = (text: string) => text.replace(/\s+/g, ' ');
+        const [, call] = /BEFORE\n([^]*?)\n.*AFTER/.exec(code)!;
+        const start = { ...rows.project, [file]: code };
+        const repo =
+          requirement === 'LR7-retry'
+            ? edited(
+                paste({ repo: start, file, requirement: 'CL-TYPE' }),
+                rows.written['CL-TYPE']
+              )
+            : start;
+        const built = edited(
+          paste({ repo, file, requirement }),
+          rows.written[requirement]
+        );
+        const text = built[file].replace(
+          /fit_?to_?context\((\$?prompt), 3000\)\??/gi,
+          '$1'
+        );
+        expect(flat(text)).toContain(flat(call));
+        const [{ code: says }] = filesFor({ file, requirement });
+        expect(says).toMatch(/your (?:own )?call (?:in here )?as it is/);
       }
     );
 

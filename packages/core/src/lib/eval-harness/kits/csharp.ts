@@ -107,9 +107,18 @@ The type below goes in the class, outside of this method.`,
     check: `var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { RespectNullableAnnotations = true };
 var answer = JsonSerializer.Deserialize<Answer>(text, options) ?? throw new JsonException("The answer is null.");`,
   },
-  limit: `const int maxTokens = 3000;
-if (prompt.Length > maxTokens * 4)
-    throw new ArgumentException($"The input has {prompt.Length} characters; {maxTokens} tokens are about {maxTokens * 4}.");`,
+  limit: {
+    code: `/// <summary>Stops when a text is too long: a local model cuts it without saying so.</summary>
+static string FitToContext(string text, int maxTokens)
+{
+    if (text.Length > maxTokens * 4)
+        throw new ArgumentException($"The input has {text.Length} characters; {maxTokens} tokens are about {maxTokens * 4}.");
+    return text;
+}
+`,
+    inClass: true,
+    use: '  FitToContext(prompt, 3000) in place of prompt',
+  },
   retry: `// Needs: using System.Text.Json;
 // Put this line above the loop, for the code below it:
 // Answer answer = null!;

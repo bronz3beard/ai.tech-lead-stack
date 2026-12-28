@@ -21,11 +21,18 @@ unless answer.is_a?(Hash) && fields.all? { |name, type| type === answer[name] }
   raise JSON::ParserError, "The answer does not fit: #{text}"
 end`,
   },
-  // A method cannot set a constant.
-  limit: `max_tokens = 3000
-if prompt.length > max_tokens * 4
-  raise ArgumentError, "The input has #{prompt.length} characters; #{max_tokens} tokens are about #{max_tokens * 4}."
-end`,
+  limit: {
+    code: `# Stops when a text is too long: a local model cuts it without saying so.
+def fit_to_context(text, max_tokens)
+  size = text.to_s.length
+  if size > max_tokens * 4
+    raise ArgumentError, "The input has #{size} characters; #{max_tokens} tokens are about #{max_tokens * 4}."
+  end
+  text
+end
+`,
+    use: '  fit_to_context(prompt, 3000) in place of prompt',
+  },
   retry: `# Needs: require "json"
 # Put "fields" above these lines.
 attempt = 0

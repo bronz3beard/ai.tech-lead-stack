@@ -213,10 +213,18 @@ try {
     throw new IllegalStateException("The answer does not fit: " + text, e);
 }`,
   },
-  limit: `int maxTokens = 3000;
-if (prompt.length() > maxTokens * 4)
-    throw new IllegalArgumentException(
-        "The input has " + prompt.length() + " characters; " + maxTokens + " tokens are about " + maxTokens * 4 + ".");`,
+  limit: {
+    code: `/** Stops when a text is too long: a local model cuts it without saying so. */
+private static String fitToContext(String text, int maxTokens) {
+    if (text.length() > maxTokens * 4)
+        throw new IllegalArgumentException(
+            "The input has " + text.length() + " characters; " + maxTokens + " tokens are about " + maxTokens * 4 + ".");
+    return text;
+}
+`,
+    inClass: true,
+    use: '  fitToContext(prompt, 3000) in place of prompt',
+  },
   retry: `// Put the record Answer above the loop, and this line for the code below it:
 // Answer answer = null;
 for (int attempt = 1; attempt <= 2; attempt++) {
@@ -252,10 +260,18 @@ import com.fasterxml.jackson.databind.ObjectMapper`,
     .enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
     .readValue(text, Answer::class.java)`,
   },
-  limit: `val maxTokens = 3000
-require(prompt.length <= maxTokens * 4) {
-    "The input has \${prompt.length} characters; $maxTokens tokens are about \${maxTokens * 4}."
-}`,
+  // Private, so that each file of a package can have its own.
+  limit: {
+    code: `/** Stops when a text is too long: a local model cuts it without saying so. */
+private fun fitToContext(text: String, maxTokens: Int): String {
+    require(text.length <= maxTokens * 4) {
+        "The input has \${text.length} characters; $maxTokens tokens are about \${maxTokens * 4}."
+    }
+    return text
+}
+`,
+    use: '  fitToContext(prompt, 3000) in place of prompt',
+  },
   retry: `// Needs: import com.fasterxml.jackson.core.JsonProcessingException
 // Put the class Answer above the loop, and this line for the code below it:
 // lateinit var answer: Answer

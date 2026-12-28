@@ -39,10 +39,18 @@ foreach ($fields as $field => $isRight) {
     }
 }`,
   },
-  limit: `$maxTokens = 3000;
-if (strlen($prompt) > $maxTokens * 4) {
-    throw new \\InvalidArgumentException(sprintf('The input has %d bytes; %d tokens are about %d.', strlen($prompt), $maxTokens, $maxTokens * 4));
-}`,
+  limit: {
+    code: `/** Stops when a text is too long: a local model cuts it without saying so. */
+function fitToContext(string $text, int $maxTokens): string
+{
+    if (strlen($text) > $maxTokens * 4) {
+        throw new \\InvalidArgumentException(sprintf('The input has %d bytes; %d tokens are about %d.', strlen($text), $maxTokens, $maxTokens * 4));
+    }
+    return $text;
+}
+`,
+    use: '  fitToContext($prompt, 3000) in place of $prompt',
+  },
   retry: `// Put $fields above the loop.
 for ($attempt = 1; $attempt <= 2; $attempt++) {
     try {

@@ -45,6 +45,7 @@ import (
 
 var client = openai.NewClient(option.WithBaseURL("http://localhost:11434/v1"))
 
+// BESIDE
 func Ask(prompt string) (string, error) {
 	// BEFORE
 	${CALL}	// AFTER
@@ -91,7 +92,11 @@ func Ask(prompt string) (string, error) {
       ],
       [FILE, 'data["status"]', 'answer.ReplaceWithYourFields'],
     ],
-    'LR7-context-budget': [],
+    'LR7-context-budget': uncomment(FILE, [
+      'if err := fitToContext(prompt, 3000); err != nil {',
+      '\treturn "", err',
+      '}',
+    ]),
     'LR7-retry': [
       [FILE, `	${CALL}`, ''],
       [FILE, SHAPE, ''],

@@ -30,11 +30,21 @@ if answer.ReplaceWithYourFields == "" { // the same for every field you use
 	return "", fmt.Errorf("a field is missing in the answer: %s", text)
 }`,
   },
-  limit: `// Needs: import "fmt"
-const maxTokens = 3000
-if len(prompt) > maxTokens*4 {
-	return "", fmt.Errorf("the input has %d bytes; %d tokens are about %d", len(prompt), maxTokens, maxTokens*4)
+  // Go returns its errors, so this stands before the call and not in it.
+  limit: {
+    code: `// Needs: import "fmt"
+// fitToContext stops when a text is too long: a local model cuts it without saying so.
+func fitToContext(text string, maxTokens int) error {
+	if len(text) > maxTokens*4 {
+		return fmt.Errorf("the input has %d bytes; %d tokens are about %d", len(text), maxTokens, maxTokens*4)
+	}
+	return nil
+}
+`,
+    use: `if err := fitToContext(prompt, 3000); err != nil {
+	return "", err
 }`,
+  },
   retry: `// Put the type Answer above the loop, and this line for the code below it:
 // var answer Answer
 for attempt := 1; attempt <= 2; attempt++ {

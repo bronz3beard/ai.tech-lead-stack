@@ -64,9 +64,16 @@ from pydantic import BaseModel`,
     replace_with_your_fields: str`,
     check: 'answer = Answer.model_validate_json(text)',
   },
-  limit: `MAX_TOKENS = 3000
-if len(prompt) / 4 > MAX_TOKENS:
-    raise ValueError(f"The input has {len(prompt)} characters; {MAX_TOKENS} tokens are about {MAX_TOKENS * 4}.")`,
+  limit: {
+    code: `def fit_to_context(text, max_tokens):
+    """Stops when a text is too long: a local model cuts it without saying so."""
+    size = len(str(text))
+    if size > max_tokens * 4:
+        raise ValueError(f"The input has {size} characters; {max_tokens} tokens are about {max_tokens * 4}.")
+    return text
+`,
+    use: '  fit_to_context(prompt, 3000) in place of prompt',
+  },
   retry: `# Put the class Answer above the loop.
 for attempt in (1, 2):
     try:
