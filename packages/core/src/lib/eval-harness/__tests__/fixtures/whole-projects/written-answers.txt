@@ -88,12 +88,65 @@ import { writeFileSync } from 'node:fs';
 import { summarize } from '../src/summarize';
 
 writeFileSync('evals/answers.json', JSON.stringify([await summarize('a')]));
->>> eval tick: TypeScript, answers in a file whose name is made when it runs
+>>> no eval tick: TypeScript, answers in a file whose name is made when it runs
 --- evals/run.ts
 import { writeFileSync } from 'node:fs';
 import { summarize } from '../src/summarize';
 
 writeFileSync(`evals/${Date.now()}.json`, await summarize('a'));
+>>> no eval tick: TypeScript, answers in a folder that nothing reads
+--- evals/run.ts
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { summarize } from '../src/summarize';
+
+const OUT = path.join('evals', 'results');
+mkdirSync(OUT, { recursive: true });
+const file = path.join(OUT, `${new Date().toISOString()}.json`);
+writeFileSync(file, await summarize('a'));
+console.log(`see ${file}`);
+>>> eval tick: TypeScript, answers in a folder that another program reads
+--- evals/run.ts
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { summarize } from '../src/summarize';
+
+writeFileSync(`evals/results/${Date.now()}.json`, await summarize('a'));
+--- evals/judge.ts
+import { readdirSync } from 'node:fs';
+
+for (const file of readdirSync('evals/results')) judge(file);
+>>> eval tick: TypeScript, answers in a folder that a script reads
+--- package.json
+{
+  "name": "app",
+  "type": "module",
+  "scripts": { "eval": "tsx evals/run.ts && judge evals/results/*.json" },
+  "dependencies": { "openai": "^6.0.0" },
+  "devDependencies": { "tsx": "^4.0.0" }
+}
+--- evals/run.ts
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { summarize } from '../src/summarize';
+
+writeFileSync(`evals/results/${Date.now()}.json`, await summarize('a'));
+>>> eval tick: TypeScript, answers in a file that is told when it runs
+--- evals/run.ts
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { summarize } from '../src/summarize';
+
+writeFileSync(process.argv[2], await summarize('a'));
+>>> eval tick: TypeScript, answers that the same program reads again
+--- evals/run.ts
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { summarize } from '../src/summarize';
+
+const NOW = 'evals/now.json';
+writeFileSync(NOW, await summarize('a'));
+if (!readFileSync(NOW, 'utf8').includes('May')) process.exit(1);
 >>> eval tick: TypeScript, right answers in a file
 --- evals/run.ts
 import { writeFileSync } from 'node:fs';
