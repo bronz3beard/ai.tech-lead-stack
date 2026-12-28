@@ -1,22 +1,20 @@
 /**
- * The checks around AI calls in the languages that are not parsed. The script
- * cannot follow every test there, but it can prove that a check is missing:
- * nothing in the repository is named an eval or names a tool that runs them, no
- * file holds how a judge was measured, or no pull request runs the language's
- * tests. Anything else stays unknown, with the files to open. Pure.
+ * What the languages that are not parsed can prove without following their
+ * code: that nothing in the repository is named an eval or names a tool that
+ * runs them, that no file holds how a judge was measured, and what a pull
+ * request does for a language's tests. Anything else stays unknown, with the
+ * files to open. Pure.
  */
 import path from 'node:path';
 
 import { EVAL_KEY } from './eval-runs';
 import type { Workflow } from './detect-gates';
 import type { Touchpoint } from './inventory-schema';
-import { languageOf } from './language-links';
 import { lex } from './lex';
 import { type Note, unknownNote } from './note';
 import type { Manifest } from './package-scripts';
 import { bareCommand, commandsOf, isHarmless } from './python-ci';
 import { isParsed } from './required-controls';
-import { isTestPath } from './walk';
 
 interface Text {
   file: string;
@@ -327,20 +325,6 @@ export function ciFor({
   };
 }
 
-/** The CI files that may run the tests of `language` on a pull request; when
- * there is none, it is certain that no pull request runs them. */
-export function mayRunTests({
-  hasTests,
-  ...input
-}: Parameters<typeof ciFor>[0] & {
-  /** With no test, the language's own test command has nothing to run. */
-  hasTests: boolean;
-}): string[] {
-  const { unclear, some, whole } = ciFor(input);
-  const running = [...some, ...whole.map((w) => w.workflow.file)];
-  return [...new Set([...unclear, ...(hasTests ? running : [])])];
-}
-
 /** What marks a test in the code, for files whose name does not say it. */
 export const TEST_MARKS: Readonly<Record<string, RegExp>> = {
   go: /^func (?:Test|Fuzz|Example)\w*\(/m,
@@ -353,39 +337,22 @@ export const TEST_MARKS: Readonly<Record<string, RegExp>> = {
   elixir: /^[ \t]*(?:test|property)[ \t]+"/m,
 };
 
-/** The languages with a test in these files. Rust always counts: it keeps tests
- * inside the code file. */
-export const testedLanguages = (texts: readonly Text[]) =>
-  new Set([
-    'rust',
-    ...texts.flatMap((t) => {
-      const language = languageOf(t.file) ?? '';
-      const isTest =
-        isTestPath(t.file) || TEST_MARKS[language]?.test(lex(t).code);
-      return isTest ? [language] : [];
-    }),
-  ]);
-
 /** What is known about the checks of each AI call that is not in a parsed
  * file: `absent`, or `unknown` with the files that may hold the check. */
 export function languageNotes({
   touchpoints,
   evals,
   judges,
-  gates,
 }: {
   touchpoints: readonly Pick<Touchpoint, 'id' | 'file' | 'class'>[];
   /** From `evalEvidence`. */
   evals: readonly string[];
   /** The calibration file, the only proof of a judge, when it is there. */
   judges: readonly string[];
-  /** From `mayRunTests`, for each language it knows. */
-  gates: (language: string) => readonly string[];
 }): Note[] {
   return touchpoints
     .filter((t) => t.class !== 'prompt' && !isParsed(t.file))
     .flatMap((t) => {
-      const language = languageOf(t.file) ?? '';
       const note = (rung: string, evidence: readonly string[]): Note[] =>
         evidence.length === 0
           ? [{ touchpointId: t.id, rung, state: 'absent', evidence: [] }]
@@ -394,11 +361,6 @@ export function languageNotes({
               rung,
               evidence: evidence.slice(0, MAX_NAMED),
             });
-      return [
-        ...note('CL-EVAL', evals),
-        ...note('CL-JUDGE', judges),
-        // Python follows its imports instead: see `python-tests.ts`.
-        ...(TEST_COMMANDS[language] ? note('CL-GATE', gates(language)) : []),
-      ];
+      return [...note('CL-EVAL', evals), ...note('CL-JUDGE', judges)];
     });
 }

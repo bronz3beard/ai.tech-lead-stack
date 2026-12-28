@@ -1,6 +1,7 @@
 import { parseWorkflow } from '../detect-gates';
-import { ciFor, evalEvidence, mayRunTests } from '../language-checks';
+import { ciFor, evalEvidence } from '../language-checks';
 import { CALLS } from './fixtures/language-calls';
+import { CASES } from './fixtures/language-cases';
 import { type Files, graphOf } from './fixtures/graph-of';
 
 /** What the report says about one check of the call in `file`, and the files
@@ -68,14 +69,13 @@ describe.each(CALLS)('%s', (name, file, code, test, run) => {
     expect(await gate({})).toBe('gap');
     expect(await gate({ [test]: 'x\n', ...ci(BUILDS[name]) })).toBe('gap');
   });
-  it('may have one when a pull request runs the tests of the language', async () => {
-    const files = { [test]: 'x\n', ...ci(BUILDS[name], run) };
-    expect(await gate(files)).toBe(`unknown ${WF}`);
+  it('may have one when a test that is run names it', async () => {
+    const files = { [test]: 'ask\n', ...ci(BUILDS[name], run) };
+    expect(await gate(files)).toBe(`unknown ${WF} ${test}`);
   });
-  it('has none when there is no test file to run', async () => {
-    // Rust keeps tests inside the code file.
-    const want = name === 'Rust' ? `unknown ${WF}` : 'gap';
-    expect(await gate(ci(run))).toBe(want);
+  it('has none when the tests use nothing of it, or there are none', async () => {
+    expect(await gate({ [test]: 'x\n', ...ci(run) })).toBe('gap');
+    expect(await gate(ci(run))).toBe('gap');
   });
   it('may have one when a step cannot be read', async () => {
     expect(await gate(ci('make all'))).toBe(`unknown ${WF}`);
@@ -83,11 +83,14 @@ describe.each(CALLS)('%s', (name, file, code, test, run) => {
   });
 });
 
-describe('mayRunTests', () => {
+describe('a step that may run tests of the language', () => {
+  const mayRun = (input: Parameters<typeof ciFor>[0]) => {
+    const { unclear, some, whole } = ciFor(input);
+    return [...unclear, ...some, ...whole.map((w) => w.workflow.file)];
+  };
   const reads = (run: string, { language = 'go', on = 'pull_request' } = {}) =>
-    mayRunTests({
+    mayRun({
       language,
-      hasTests: true,
       workflows: [
         parseWorkflow({
           file: WF,
@@ -132,9 +135,9 @@ describe('mayRunTests', () => {
     expect(reads('go test ./...', { on: 'push' })).toBe(false);
     expect(reads('echo', { on: 'pull_request_target' })).toBe(true);
     const workflows = [{ file: 'bad.yml', error: 'x' }];
-    expect(
-      mayRunTests({ language: 'go', hasTests: true, workflows, otherCi: [] })
-    ).toEqual(['bad.yml']);
+    expect(mayRun({ language: 'go', workflows, otherCi: [] })).toEqual([
+      'bad.yml',
+    ]);
   });
   it('stays fast on a hostile 1 MB step', () => {
     for (const language of ['go', 'jvm', 'php', 'ruby'])
@@ -327,13 +330,54 @@ describe('a pull request that does not start the tests', () => {
 
 describe('a test file with a name of its own', () => {
   it('counts by what is in it', async () => {
-    const [, file, code] = CALLS.find(([name]) => name === 'C#')!;
+    const c = CASES['C#'];
     const files = {
-      [file]: code,
-      'Shop.Tests/AskShould.cs': 'class AskShould { [Fact] void A() {} }\n',
+      [c.file]: c.code,
+      'Shop.Checks/AskShould.cs':
+        'class AskShould { [Fact] void A() { Shop.Ask.Go(fake, "q"); } }\n',
       ...ci('dotnet test'),
     };
-    expect(await stateOf(files, file, 'CL-GATE')).toBe(`unknown ${WF}`);
+    expect(await stateOf(files, c.file, 'CL-GATE')).toBe('present');
+  });
+});
+
+describe.each(Object.entries(CASES))('a run of the script: %s', (_, c) => {
+  const [test, text] = c.test;
+  const repo = { ...c.project, [c.file]: c.code, ...ci(c.run) };
+  it('reads the tests and the project files of the language', async () => {
+    const files = { ...repo, [test]: text };
+    expect(await stateOf(files, c.file, 'CL-GATE')).toBe('present');
+    expect(await stateOf(files, c.file, 'CL-TEST')).toBe('present');
+    expect(await stateOf(repo, c.file, 'CL-GATE')).toBe('gap');
+  });
+  it('names a test that is too long to read', async () => {
+    const files = { ...repo, [test]: `${text}${'\n'.repeat(1_100_000)}` };
+    expect(await stateOf(files, c.file, 'CL-GATE')).toBe(
+      `unknown ${WF} ${test}`
+    );
+  });
+});
+
+describe('a run of the script with other files', () => {
+  const { file, code, project, test, run } = CASES.Go;
+  const repo = { ...project, [file]: code, [test[0]]: test[1] };
+  it('sees a test in TypeScript that calls the running program', async () => {
+    const files = {
+      ...project,
+      [file]: code,
+      'e2e/a.test.ts': "it('a', () => fetch('http://localhost:8080/v1'));\n",
+      ...ci('npx vitest run'),
+    };
+    expect(await stateOf(files, file, 'CL-GATE')).toBe(
+      `unknown ${WF} e2e/a.test.ts`
+    );
+  });
+  it('gives no tick when a project file is too long to read', async () => {
+    const long = ' '.repeat(1_100_000);
+    const files = { ...repo, 'x/go.mod': long, ...ci(run) };
+    expect(await stateOf(files, file, 'CL-GATE')).toMatch(/^unknown/);
+    const graph = await graphOf(files);
+    expect(graph.couldNotSee.join()).toContain('x/go.mod: not read');
   });
 });
 

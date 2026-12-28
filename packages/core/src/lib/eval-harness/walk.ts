@@ -17,6 +17,7 @@ import {
   type StackLanguage,
 } from '../stack/stack';
 import { isPromptPath } from './detect-prompts';
+import { languageOf } from './language-links';
 import { hasRules } from './prompt-evidence';
 import { SETTINGS_FILE } from './test-settings';
 
@@ -86,7 +87,7 @@ function skippedOf(files: readonly string[]): string[] {
 export async function walk(root: string): Promise<{
   code: string[];
   unparsed: string[];
-  /** Tests in the languages read by SDK rules. */
+  /** Tests in the languages of the stack table. */
   unparsedTests: string[];
   tests: string[];
   manifests: string[];
@@ -130,7 +131,7 @@ export async function walk(root: string): Promise<{
       (isTest(rel) ? tests : code).push(rel);
     else if (UNPARSED.has(ending)) {
       if (!isTestPath(rel)) unparsed.push(rel);
-      else if (hasRules(rel)) unparsedTests.push(rel);
+      else if (languageOf(rel)) unparsedTests.push(rel);
     }
   }
   return {

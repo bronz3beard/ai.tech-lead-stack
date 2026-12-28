@@ -25,12 +25,10 @@ import {
 } from './graph-schema';
 import { buildInventory } from './inventory';
 import type { InventoryFile } from './inventory-schema';
-import {
-  evalEvidence,
-  languageNotes,
-  mayRunTests,
-  testedLanguages,
-} from './language-checks';
+import { evalEvidence, languageNotes } from './language-checks';
+import { languageOf } from './language-links';
+import { isProjectFile } from './language-runs';
+import { controlsOf, languageVerdicts, notesOf } from './language-verdicts';
 import { pythonCi } from './detect-gates';
 import { mayCheckPrompt } from './prompt-evidence';
 import { pythonTests } from './python-tests';
@@ -153,8 +151,26 @@ export async function runHarness({
       )
   );
   const calls = { touchpoints: inventory.touchpoints, sources };
+  const files = await listFiles(root);
+  // One in a language, such as `mix.exs`, is read as code.
+  const projectFiles = files.filter((f) => isProjectFile(f) && !languageOf(f));
+  const projects = await readCapped({ root, files: projectFiles });
+  const readProjects = new Set(projects.texts.map((t) => t.file));
+  const verdicts = languageVerdicts({
+    ...meta,
+    touchpoints: found.touchpoints,
+    texts: [...texts, ...projects.texts],
+    unread: [
+      ...others.unread,
+      ...projectFiles.filter((f) => !readProjects.has(f)),
+    ],
+    otherTests: tests.flatMap((file) => {
+      const text = sources.get(file)?.text;
+      return text === undefined ? [] : [{ file, text }];
+    }),
+  });
   const evals = evalEvidence({
-    files: await listFiles(root),
+    files,
     texts: [
       ...texts,
       ...[...sources].map(([file, sf]) => ({ file, text: sf.text })),
@@ -169,18 +185,17 @@ export async function runHarness({
     ],
     manifests: meta.manifests,
   });
-  const inTests = testedLanguages([
-    ...texts,
-    // One that could not be read counts by its name.
-    ...others.unread.map((file) => ({ file, text: '' })),
-  ]);
   return buildGraph({
     generatedAt: now.toISOString(),
     inventory,
     ladder,
     ...found,
+    controls: [...found.controls, ...controlsOf(verdicts)].sort((a, b) =>
+      a.id < b.id ? -1 : 1
+    ),
     notes: [
       ...found.notes,
+      ...notesOf(verdicts),
       ...languageNotes({
         touchpoints: found.touchpoints,
         evals,
@@ -188,8 +203,6 @@ export async function runHarness({
           (await readIfPresent(root, CALIBRATION_FILE)) === null
             ? []
             : [CALIBRATION_FILE],
-        gates: (language) =>
-          mayRunTests({ language, hasTests: inTests.has(language), ...meta }),
       }),
     ],
     sources: [...findings.sources, aiImpact.source, retroSource],
@@ -204,6 +217,7 @@ export async function runHarness({
     problems: [
       ...parsedTests.skipped.sort(),
       ...inventory.limits,
+      ...projects.skipped,
       ...meta.problems,
       ...tasks.skipped,
     ],

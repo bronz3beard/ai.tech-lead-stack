@@ -64,7 +64,7 @@ it('says nothing about a prompt or a language it has no rules for', () => {
 it('stays fast on hostile 1 MB files', () => {
   const parts: Record<string, string[]> = {
     Go: ['//go:build ', 'skip ', '"http://x" ', '{', '\n'],
-    Java: ['@a.', '@Test ', 'get(', ' ', 'Spring'],
+    Java: ['@a.', '@Test ', 'get(', ' ', `@${'Spring'.repeat(160_000)}`],
     'C#': ['"kind" ', '[Fact', 'Process '],
     Rust: ['#[', '#[test', '#[test]\n', '#[test]fn a(){', '#[cfg(', 'fn '],
   };
@@ -72,15 +72,16 @@ it('stays fast on hostile 1 MB files', () => {
   for (const [name, list] of Object.entries(parts))
     for (const part of list) {
       const c = CASES[name];
-      const long = `@${part.repeat(1_000_000 / part.length)}`;
+      const long = part.repeat(Math.max(1, 1_000_000 / part.length));
       const started = Date.now();
       verdictsOf({
         files: {
           ...c.project,
           [c.file]: c.code,
-          [c.test[0]]: `${c.test[1]}\n${long.slice(1)}\n${long}`,
           // Rust splits only the files that are not in a test folder.
-          ...(name === 'Rust' && { 'src/web.rs': long }),
+          ...(name === 'Rust'
+            ? { [c.test[0]]: c.test[1], 'src/web.rs': long }
+            : { [c.test[0]]: `${c.test[1]}\n${long}` }),
         },
         file: c.file,
         ci: ciText([c.run]),
