@@ -67,7 +67,7 @@ export function testControls({
     .filter(runs)
     .sort()
     .flatMap((test) => {
-      const leadsTo = runsOf({ from: test, without: mocks.get(test)?.some });
+      const leadsTo = runsOf({ from: test, mocks: mocks.get(test) });
       const hit = codeTargets(touchpoints).filter(leadsTo).filter(proves(test));
       if (hit.length === 0) return [];
       const files = [...new Set(hit.map((t) => t.file))].sort();
@@ -105,7 +105,7 @@ export function evalControls({
   return found.map(({ dir, key, entries }) => {
     const names = entries.map((e) => namesIn(sources.get(e), sources));
     const ways = entries.map((from) =>
-      runsOf({ from, without: mocks?.get(from)?.some })
+      runsOf({ from, mocks: mocks?.get(from), isMeasured: true })
     );
     const hit = touchpoints.filter((t) =>
       t.class === 'prompt'

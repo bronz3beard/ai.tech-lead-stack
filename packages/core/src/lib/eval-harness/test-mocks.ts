@@ -8,7 +8,13 @@ import ts from 'typescript';
 
 import { type CallRef, callsOf, importsOf, pathsIn } from './ast';
 import { declaredAs } from './classify-provider';
-import { importTargets, reaches, resolveImport, usersOf } from './import-graph';
+import {
+  codeImportsOf,
+  importTargets,
+  reaches,
+  resolveImport,
+  usersOf,
+} from './import-graph';
 import type { Manifest } from './package-scripts';
 import { hasTest } from './test-files';
 
@@ -19,7 +25,17 @@ export interface Mocks {
   some: ReadonlySet<string>;
   /** Those of them whose real code surely does not. */
   all: ReadonlySet<string>;
+  /** The packages that it replaces, and `ANY_REQUEST`. */
+  packages?: ReadonlySet<string>;
 }
+/** Stands for all requests of a program. */
+export const ANY_REQUEST = '*';
+/** They answer in the place of a server or a model. */
+const ANSWERS =
+  /^(?:ai\/test|nock|msw(?:\/.*)?|(?:\w+-)?fetch-mock|@pollyjs\/.*)$/;
+/** `globalThis.fetch = …`, `vi.stubGlobal('fetch', …)`, `spyOn(globalThis, 'fetch')` */
+const REPLACES_FETCH =
+  /\.fetch\s*=(?!=)|\b(?:stubGlobal|spyOn|method|stub)\(\s*(?:\w+,\s*)?['"`]fetch['"`]/;
 
 /** The files at the relative paths that a file names, but not by an import. */
 export const namedBy = (sf: ts.SourceFile, files: Sources): string[] =>
@@ -98,6 +114,12 @@ export function mocksOf({
 }): Map<string, Mocks> {
   const targets = importTargets({ sources, manifests });
   const own = [...sources].flatMap(([file, sf]) => {
+    const packages = new Set<string>();
+    if (
+      codeImportsOf(sf).some((i) => ANSWERS.test(i)) ||
+      REPLACES_FETCH.test(sf.text)
+    )
+      packages.add(ANY_REQUEST);
     const calls = callsOf(sf).flatMap((call) => {
       const [what] = call.node.arguments;
       const isMock = /mock/i.test(call.node.expression.getText());
@@ -105,7 +127,9 @@ export function mocksOf({
       const modules = isSpy(call) && what ? modulesOf(what) : [mocked ?? []];
       return modules.flat().flatMap((specifier) => {
         const real = resolveImport({ from: file, specifier, files: sources });
-        return targets(file, specifier).map((f) => ({
+        const files = targets(file, specifier);
+        if (files.length === 0) packages.add(specifier);
+        return files.map((f) => ({
           f,
           isWhole: f === real && isWhole(call),
         }));
@@ -122,9 +146,17 @@ export function mocksOf({
     };
     const some = new Set(calls.map((c) => c.f));
     const all = calls.filter((c) => c.isWhole && isOnlyMocked(c.f));
-    return some.size > 0
-      ? [{ file, some, all: new Set(all.map((c) => c.f)) }]
+    return some.size + packages.size > 0
+      ? [{ file, some, all: new Set(all.map((c) => c.f)), packages }]
       : [];
+  });
+  // Jest takes `__mocks__/ai.ts` for the package `ai` without being asked.
+  const byHand = [...sources.keys()].flatMap((file) => {
+    const [, dir, name] = /^(.*?)__mocks__\/(.+)\.\w+$/.exec(file) ?? [];
+    const specifier = `./${name}`;
+    const isFile =
+      !name || !!resolveImport({ from: `${dir}x`, specifier, files: sources });
+    return isFile ? [] : [name];
   });
   const out = new Map<string, Mocks>(own.map((m) => [m.file, m]));
   const users = usersOf(graph);
@@ -132,15 +164,19 @@ export function mocksOf({
     ({ file }) =>
       !/\.(?:test|spec)\.\w+$/.test(file) && !hasTest(sources.get(file)!)
   );
-  for (const test of tests)
-    for (const { file, some } of shared) {
-      if (users.has(file) && !reaches({ graph, from: test, to: file }))
-        continue;
+  for (const test of tests) {
+    const add = (some: Iterable<string>, packages: Iterable<string>) => {
       const before = out.get(test);
       out.set(test, {
         some: new Set([...(before?.some ?? []), ...some]),
         all: before?.all ?? new Set(),
+        packages: new Set([...(before?.packages ?? []), ...packages]),
       });
-    }
+    };
+    if (byHand.length > 0) add([], byHand);
+    for (const { file, some, packages } of shared)
+      if (!users.has(file) || reaches({ graph, from: test, to: file }))
+        add(some, packages);
+  }
   return out;
 }

@@ -19,6 +19,8 @@ import {
   type Use,
   valueNamesIn,
 } from './sure-uses';
+import { ANY_REQUEST, type Mocks } from './test-mocks';
+import { sdkOf } from './trace-client';
 
 /** A call, with its line when that is known. */
 export type Place = Pick<Touchpoint, 'file'> &
@@ -188,41 +190,38 @@ const targetAt = (file: string, name: string): Target => ({
   key: `${file} ${name}`,
 });
 
-/** Whether a file surely runs something that leads to a call, by files that are
- * not in `without`. For one that is not parsed an import is enough. */
-export function surelyRuns({
-  graph,
-  sources,
-}: {
-  graph: ReadonlyMap<string, readonly string[]>;
-  sources: ReadonlyMap<string, ts.SourceFile>;
-}) {
-  /** The names of files that a file, or a part of one, uses. Many tests go the
-   * same ways, so each is looked up once. */
+type Sources = ReadonlyMap<string, ts.SourceFile>;
+/** Follows files, and parts of files, to all that they use. */
+function followIn(sources: Sources) {
+  const fileAt = (from: string, specifier: string) =>
+    resolveImport({ from, specifier, files: sources });
+  /** What a file, or a part of one, uses of the files here. Many tests go the
+   * same ways, so it is looked up once. */
   const targets = new Map<string | ts.Node, Target[]>();
   const targetsOf = (by: string | ts.Node): Target[] => {
     const before = targets.get(by);
     if (before) return before;
-    const from = typeof by === 'string' ? by : by.getSourceFile().fileName;
-    const uses =
-      typeof by === 'string' ? sureUses(sources.get(by)!) : namedIn(by).uses;
+    const isFile = typeof by === 'string';
+    const from = isFile ? by : by.getSourceFile().fileName;
+    const uses = isFile ? sureUses(sources.get(by)!) : namedIn(by).uses;
     const found = uses.flatMap(({ specifier, name }) => {
-      const file = resolveImport({ from, specifier, files: sources });
+      const file = fileAt(from, specifier);
       return file ? [targetAt(file, name)] : [];
     });
     targets.set(by, found);
     return found;
   };
   return ({
-    from,
+    start,
     without = new Set(),
+    isLoaded = true,
   }: {
-    from: string;
+    start: readonly (string | ts.Node)[];
     without?: ReadonlySet<string>;
-  }): ((to: Place) => boolean) => {
-    /** The files that it loads, and the parts of files that it runs. */
-    const seen = new Set<string | ts.Node>([from]);
-    const partsOfFile = new Map<string, ts.Node[]>();
+    /** A file that is used also runs what it runs when it is loaded. */
+    isLoaded?: boolean;
+  }): Set<string | ts.Node> => {
+    const seen = new Set(start);
     const asked = new Set<string>();
     const use = ({ file, name, key }: Target): void => {
       if (without.has(file) || asked.has(key)) return;
@@ -233,7 +232,7 @@ export function surelyRuns({
       const own = exported.get(name) ?? exported.get(WHOLE);
       const found = name === '*' ? [...exported.values()] : own ? [own] : [];
       const useFrom = (specifier: string, wanted: string) => {
-        const to = resolveImport({ from: file, specifier, files: sources });
+        const to = fileAt(file, specifier);
         if (to) use(targetAt(to, wanted));
       };
       for (const value of found)
@@ -242,32 +241,87 @@ export function surelyRuns({
       if (!own) for (const to of givenOn) useFrom(to, name);
     };
     // The set grows while it is read.
-    if (sources.has(from))
-      for (const next of seen) {
-        targetsOf(next).forEach(use);
-        if (typeof next === 'string') continue;
-        const sf = next.getSourceFile();
-        const before = partsOfFile.get(sf.fileName);
-        if (before) before.push(next);
-        else partsOfFile.set(sf.fileName, [next]);
-        for (const part of namedIn(next).parts) seen.add(part);
-        for (const st of statementsOn(sf).get(next) ?? []) seen.add(st);
+    for (const next of seen) {
+      if (typeof next === 'string') {
+        if (isLoaded) targetsOf(next).forEach(use);
+        continue;
       }
+      targetsOf(next).forEach(use);
+      for (const part of namedIn(next).parts) seen.add(part);
+      const others = statementsOn(next.getSourceFile()).get(next);
+      for (const st of others ?? []) seen.add(st);
+    }
+    return seen;
+  };
+}
+
+/** They make the call to a model, or are the model. */
+const MODEL_PACKAGE = /^(?:ai|@ai-sdk\/.*)$/;
+
+/** Whether a file surely runs something that leads to a call, by files that it
+ * does not mock. For one that is not parsed an import is enough. */
+export function surelyRuns({
+  graph,
+  sources,
+}: {
+  graph: ReadonlyMap<string, readonly string[]>;
+  sources: Sources;
+}) {
+  const follow = followIn(sources);
+  /** Whether the model behind the call may be another one: a mock replaces all
+   * requests, a package that makes them, or something that the call names. */
+  const isFaked = (
+    call: ts.Node,
+    { some, packages = new Set() }: Mocks
+  ): boolean => {
+    const isModel = (p: string) =>
+      p === ANY_REQUEST || MODEL_PACKAGE.test(p) || !!sdkOf(p);
+    if ([...packages].some(isModel)) return true;
+    return [...follow({ start: [call], isLoaded: false })].some((used) =>
+      typeof used === 'string'
+        ? some.has(used)
+        : namedIn(used).uses.some((u) => packages.has(u.specifier))
+    );
+  };
+  return ({
+    from,
+    mocks,
+    isMeasured = false,
+  }: {
+    from: string;
+    mocks?: Mocks;
+    /** It has to reach the real model, as an eval does. */
+    isMeasured?: boolean;
+  }): ((to: Place) => boolean) => {
+    const without = mocks?.some;
+    const isRead = sources.has(from);
+    const seen = follow({ start: isRead ? [from] : [], without });
+    const parts = new Map<string, ts.Node[]>();
+    for (const part of seen) {
+      if (typeof part === 'string') continue;
+      const { fileName } = part.getSourceFile();
+      const before = parts.get(fileName);
+      if (before) before.push(part);
+      else parts.set(fileName, [part]);
+    }
     return ({ file, line }) => {
       // The file itself is what checks, not what is checked.
       if (file === from) return false;
       const sf = sources.get(file);
-      if (!sources.has(from) || !sf || line === undefined)
+      if (!isRead || !sf || line === undefined)
         return reaches({ graph, from, to: file, without });
-      // It runs when its file is loaded, or in a part that is used.
-      const atLine = callsByLine(sf).get(line) ?? [];
+      const calls = (callsByLine(sf).get(line) ?? []).map((c) => c.node);
       const lineAt = (position: number) =>
         sf.getLineAndCharacterOfPosition(position).line + 1;
-      return (
-        (seen.has(file) && atLine.some((c) => isRun(c.node))) ||
-        (partsOfFile.get(file) ?? []).some(
+      // It runs when its file is loaded, or in a part that is used.
+      const isReached =
+        (seen.has(file) && calls.some(isRun)) ||
+        (parts.get(file) ?? []).some(
           (part) => lineOf(sf, part) <= line && line <= lineAt(part.end)
-        )
+        );
+      return (
+        isReached &&
+        !(isMeasured && mocks && calls.some((c) => isFaked(c, mocks)))
       );
     };
   };
