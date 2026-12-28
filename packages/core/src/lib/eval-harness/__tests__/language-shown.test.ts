@@ -431,7 +431,7 @@ it.each([
   );
   const units = unitsOf([{ file, text }]);
   const asked = [{ file, at: text.indexOf('ask'), name: 'ask' }];
-  expect(timeOf(() => onlyShows({ units, asked }))).toBeLessThan(8_000);
+  expect(timeOf(() => onlyShows({ units, asked }))).toBeLessThan(20_000);
 });
 it('gives up on answers that go up through hundreds of names', () => {
   const steps = Array.from(

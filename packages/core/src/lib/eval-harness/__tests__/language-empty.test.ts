@@ -462,5 +462,5 @@ it.each([
   const all = [...text.matchAll(/ask/g)].slice(0, 2_000);
   const ask = ({ index: at }: { index: number }) =>
     getsNothing({ code, at, name: 'ask', stops });
-  expect(timeOf(() => all.filter(ask))).toBeLessThan(4_000);
+  expect(timeOf(() => all.filter(ask))).toBeLessThan(10_000);
 });

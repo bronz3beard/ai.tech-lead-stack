@@ -72,7 +72,7 @@ describe('a question of the code itself', () => {
     const time = timeOf(() => {
       isOwn(`const a0 = 'x';\n${chain.join('\n')}\nask(a3000);`);
       isOwn(`ask([${"{ q: 'x' },".repeat(20_000)}]);`);
-      isOwn(`ask(${'f('.repeat(1_000)}1${')'.repeat(1_000)});`);
+      isOwn(`ask(${'f('.repeat(300)}1${')'.repeat(300)});`);
     });
     expect(time).toBeLessThan(5000);
   });

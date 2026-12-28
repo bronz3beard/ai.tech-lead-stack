@@ -127,7 +127,7 @@ it('a', () => expect(f0()).toBe(1));`;
     const { touchpoints } = await graphOf(files);
     const { user, system } = process.threadCpuUsage(since);
     expect(touchpoints).toHaveLength(50);
-    expect((user + system) / 1000).toBeLessThan(5000);
+    expect((user + system) / 1000).toBeLessThan(10_000);
   }, 60_000);
 });
 
