@@ -317,7 +317,9 @@ function askingIn(unit: Unit, through: ReadonlyMap<string, string>) {
     }
   };
   for (const { 0: name, index } of body.matchAll(PATH)) addName(index, name);
-  // `@url` is no name for `PATH`.
+  // `$this->ask()`, `@url`: these are no names for `PATH`.
+  if (language === 'php')
+    for (const m of body.matchAll(/(?<=\$)this\.\w+/g)) addName(m.index, m[0]);
   if (language === 'elixir')
     for (const m of body.matchAll(/@(\w+)/g)) addName(m.index + 1, m[1]);
   /** The names in the code with this word that surely, or in the file of the
