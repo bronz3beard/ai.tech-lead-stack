@@ -15,26 +15,62 @@ import type { Touchpoint } from './inventory-schema';
 import { type Note, unknownNote } from './note';
 import { CODE_FILE, type Manifest } from './package-scripts';
 import { isParsed } from './required-controls';
+import { isTestPath } from './walk';
 
 type Sources = ReadonlyMap<string, ts.SourceFile>;
 
-/** The files at a path a test names. Only for a test that can start a process:
- * it may run them. */
+/** A file's name without its extension; for `index` and `main`, its folder's. */
+function programName(file: string): string {
+  const own = path.posix.basename(file).replace(CODE_FILE, '');
+  const folder = path.posix.basename(path.posix.dirname(file));
+  return ['index', 'main'].includes(own) ? folder : own;
+}
+
+/** The code files by `programName`. */
+function filesByName(sources: Sources): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const file of sources.keys()) {
+    if (isTestPath(file)) continue;
+    const name = programName(file);
+    out.set(name, [...(out.get(name) ?? []), file]);
+  }
+  return out;
+}
+
+/** The files a test may start: those at a path it names, else (a built bundle)
+ * every file of that name. Only for a test that can start a process. */
 function startedBy({
   sf,
   sources,
+  byName,
 }: {
   sf: ts.SourceFile;
   sources: Sources;
+  byName: ReadonlyMap<string, readonly string[]>;
 }): string[] {
   const used = [...importsOf(sf).map((i) => i.specifier), ...requiresOf(sf)];
   if (!used.some((u) => /^(?:node:)?child_process$/.test(u))) return [];
   const dir = path.posix.dirname(sf.fileName);
-  return pathsIn(sf)
+  const programs = pathsIn(sf)
     .flatMap((p) => p.split(/\s+/))
     .filter((p) => CODE_FILE.test(p))
-    .flatMap((p) => [path.posix.join(dir, p), path.posix.normalize(p)])
-    .filter((p) => sources.has(p));
+    .map((name) => ({
+      name,
+      file: [path.posix.join(dir, name), path.posix.normalize(name)].find((f) =>
+        sources.has(f)
+      ),
+    }));
+  const exact = programs.filter((p) => p.file !== undefined);
+  // `join('..', 'a.mjs')` also gives `a.mjs`, and `run('node', 'a.mjs')`
+  // `node/a.mjs`: the same path, so no other file of that name is meant.
+  const isSame = (name: string) =>
+    exact.some(
+      (p) => p.name.endsWith(`/${name}`) || name.endsWith(`/${p.name}`)
+    );
+  return programs.flatMap(({ name, file }) => {
+    if (file !== undefined) return [file];
+    return isSame(name) ? [] : (byName.get(programName(name)) ?? []);
+  });
 }
 
 /** `CL-TYPE` for a prompt whose name or folder a test has in a path, and
@@ -55,6 +91,7 @@ export function testNameNotes({
   workflows: readonly Workflow[];
   manifests: readonly Manifest[];
 }): Note[] {
+  const byName = filesByName(sources);
   const read = tests.map((file) => {
     const sf = sources.get(file);
     return {
@@ -63,7 +100,7 @@ export function testNameNotes({
       names: namesIn(sf, sources),
       runs: reachedFrom({
         graph,
-        from: sf ? startedBy({ sf, sources }) : [],
+        from: sf ? startedBy({ sf, sources, byName }) : [],
       }),
     };
   });

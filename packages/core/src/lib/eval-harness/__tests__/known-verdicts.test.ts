@@ -71,7 +71,7 @@ const CASES: Case[] = [
   ['D12', 'a test names the prompt folder', { ...SKILLS, 'package.json': pkg({ test: 'jest' }), [WF]: CI, 'a.test.ts': "check(join(root, '.ai', 'skills'));\n" }, '.ai/skills/a.md', 'CL-GATE', 'unknown'],
   ['D12', 'nothing names the prompt folder', { ...SKILLS, 'package.json': pkg({ test: 'jest' }), [WF]: CI, 'a.test.ts': 'check(1);\n' }, '.ai/skills/a.md', 'CL-GATE', 'gap'],
   ['D12', 'a validate script names the folder', { ...SKILLS, 'package.json': pkg({ validate: 'v .ai/skills/*.md' }) }, '.ai/skills/a.md', 'CL-TYPE', 'met'],
-  ['D4', 'a CI test starts the built server', { ...SERVER, [WF]: CI, 's.test.mjs': starts('server.mjs') }, 'src/server/index.ts', 'CL-GATE', 'unknown', 'wrong today'],
+  ['D4', 'a CI test starts the built server', { ...SERVER, [WF]: CI, 's.test.mjs': starts('server.mjs') }, 'src/server/index.ts', 'CL-GATE', 'unknown'],
   ['D4', 'that test runs on no pull request', { ...SERVER, 's.test.mjs': starts('server.mjs') }, 'src/server/index.ts', 'CL-GATE', 'gap'],
   ['D4', 'a CI test starts another program', { ...SERVER, [WF]: CI, 's.test.mjs': starts('other.mjs') }, 'src/server/index.ts', 'CL-GATE', 'gap'],
   ['D4', 'a CI test imports the server', { ...SERVER, [WF]: CI, 's.test.mjs': "import './src/server/index.ts';\n" }, 'src/server/index.ts', 'CL-GATE', 'met'],

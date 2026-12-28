@@ -70,9 +70,27 @@ describe('a test that starts a program', () => {
 
   it.each<[string, string, string, string[]]>([
     [
+      'a bundle with its name',
+      'src/server/index.ts',
+      "spawnSync('node', ['dist/server.mjs'])",
+      NOTE,
+    ],
+    [
+      'a bundle in its folder',
+      'src/server/index.ts',
+      "run('dist/server/index.js')",
+      NOTE,
+    ],
+    [
+      'a command line',
+      'src/server/index.ts',
+      "run('node dist/server.mjs --x')",
+      NOTE,
+    ],
+    [
       'what the program imports',
       'src/tools.ts',
-      "run('src/server/index.ts')",
+      "run('dist/server.mjs')",
       NOTE,
     ],
     [
@@ -106,7 +124,7 @@ describe('a test that starts a program', () => {
   });
 
   it('takes a required child_process, and nothing without one', () => {
-    const text = "run('src/server/index.ts');";
+    const text = "run('dist/server.mjs');";
     const start = "const { spawn } = require('child_process');\n";
     expect(gate('src/server/index.ts', start + text)).toEqual(NOTE);
     expect(gate('src/server/index.ts', text)).toEqual([]);
@@ -114,7 +132,7 @@ describe('a test that starts a program', () => {
 
   it('gives no note when no pull request runs the test', () => {
     const push = CI.replace('pull_request', 'push');
-    const text = `${STARTS}run('src/server/index.ts');`;
+    const text = `${STARTS}run('dist/server.mjs');`;
     expect(gate('src/server/index.ts', text, push)).toEqual([]);
   });
 });
