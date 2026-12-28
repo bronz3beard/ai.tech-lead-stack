@@ -18,12 +18,25 @@ const KEYWORDS = new Set(
 const canImport = (part: string) =>
   /^[\p{L}_][\p{L}\p{N}_]*$/u.test(part) && !KEYWORDS.has(part);
 
-/** The line that imports from `file`, as a comment. */
-function importOf(file: string) {
-  const parts = file
+/** The names in the import of `file`. */
+const partsOf = (file: string) =>
+  file
     .replace(/^src\//, '')
     .replace(/(?:(?<=.)\/__init__)?\.py$/, '')
     .split('/');
+
+/** Why there can be no import of `file`; '' when there can be one. */
+const noImport = (file: string) =>
+  partsOf(file).some((part) => part.includes('.'))
+    ? `Python cannot import this file, because a name in its path has a dot. Rename it, or load it by its path:
+spec = importlib.util.spec_from_file_location("ask", "${file}")
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)`
+    : '';
+
+/** The line that imports from `file`, as a comment. */
+function importOf(file: string) {
+  const parts = partsOf(file);
   const module = parts.join('.');
   return parts.every(canImport)
     ? `# from ${module} import ask`
@@ -84,11 +97,12 @@ for attempt in (1, 2):
     except ValueError:  # what pydantic and json raise when the answer does not fit
         if attempt == 2:
             raise`,
-  test: ({ file, name, evalName }) => [
-    {
-      // pytest stops at two test files of one name, also in different folders.
-      path: `tests/test_${snake(evalName)}.py`,
-      code: `# Needs pytest (tried with 9.2).
+  test: ({ file, name, evalName }) =>
+    noImport(file) || [
+      {
+        // pytest stops at two test files of one name, also in different folders.
+        path: `tests/test_${snake(evalName)}.py`,
+        code: `# Needs pytest (tried with 9.2).
 # 1. Import the function to test:
 ${importOf(file)}
 
@@ -97,8 +111,8 @@ def test_${snake(name)}():
     # 2. Call it with a model that always gives the same answer, and check the result.
     raise NotImplementedError("${NOT_WRITTEN}")
 `,
-    },
-  ],
+      },
+    ],
   ci: (place) => ({
     setup: 'actions/setup-python@v6\nwith: { python-version: 3.x }',
     steps: [
@@ -106,10 +120,11 @@ def test_${snake(name)}():
       run(place.file, 'pytest'),
     ],
   }),
-  eval: (place) => [
-    {
-      path: `evals/eval_${snake(place.evalName)}.py`,
-      code: `# ${runWith(place, run(place.file, `evals.eval_${snake(place.evalName)}`))}
+  eval: (place) =>
+    noImport(place.file) || [
+      {
+        path: `evals/eval_${snake(place.evalName)}.py`,
+        code: `# ${runWith(place, run(place.file, `evals.eval_${snake(place.evalName)}`))}
 ${findOf(place)}import json
 import sys
 
@@ -137,6 +152,6 @@ for case in cases:
     failed += not ok
 sys.exit(1 if failed else 0)
 `,
-    },
-  ],
+      },
+    ],
 };

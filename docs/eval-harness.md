@@ -829,7 +829,7 @@ comment in that language, and an eval also gets its cases file,
 
 | Language | Test tool      | Told in steps                                                                                                                |
 | -------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Python   | pytest         | -                                                                                                                            |
+| Python   | pytest         | the test and the eval when a name in the path of the file has a dot                                                          |
 | Go       | `go test`      | the eval for `package main` or without `go.mod`; the test when the package is unknown                                        |
 | Java     | JUnit          | the test and the eval when the file is not in `src/main`, or when the pom names its test folder in a way the kit cannot read |
 | Kotlin   | JUnit, in Java | as for Java                                                                                                                  |

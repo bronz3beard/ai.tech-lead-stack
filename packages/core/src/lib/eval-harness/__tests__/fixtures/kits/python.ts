@@ -124,6 +124,31 @@ ${indented('    ', CALL)}    # AFTER
       holds: ['import_module("lambda.ask").ask'],
     },
     {
+      // An import reads each dot as a step into a folder.
+      file: 'app/report.v2.py',
+      test: 'app/report.v2.py:1',
+      eval: 'app/report.v2.py:1',
+      holds: [
+        '# Python cannot import this file, because a name in its path has a dot.',
+        'spec_from_file_location("ask", "app/report.v2.py")',
+        'same answer',
+        'prints PASS or FAIL',
+        '- run: python -m pytest',
+      ],
+    },
+    {
+      file: '.github/scripts/ask.py',
+      test: '.github/scripts/ask.py:1',
+      eval: '.github/scripts/ask.py:1',
+      holds: [
+        '# Python cannot import this file, because a name in its path has a dot.',
+        'spec_from_file_location("ask", ".github/scripts/ask.py")',
+        'same answer',
+        'prints PASS or FAIL',
+        '- run: python -m pytest',
+      ],
+    },
+    {
       file: 'services/api/app/ask.py',
       project: { 'services/api/pyproject.toml': '[project]\nname = "api"\n' },
       test: 'services/api/tests/test_app_ask_ee470481.py',
