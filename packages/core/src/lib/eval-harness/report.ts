@@ -41,8 +41,8 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'MCP tools',
-    'a handler chosen from a map or built at run time gives `?`',
-    'another function with the same name may be read',
+    'a handler built at run time, a default export, and a map that is not written out in the same file give `?`',
+    'another method or export with the same name may be read',
   ],
   [
     'Prompts',

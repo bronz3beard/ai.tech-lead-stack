@@ -5,6 +5,7 @@
 import ts from 'typescript';
 
 import { lineOf, unwrap } from './ast';
+import { type Callee, calleesIn, isFunction } from './callees';
 import type { Control } from './detect-controls';
 import { callAt } from './detect-direct-calls';
 import { isFormatParse } from './detect-safeguards';
@@ -31,7 +32,15 @@ export interface Reading {
   read: boolean;
   /** Used in a way that is not followed (put in an object, returned). */
   lost: boolean;
-  passed: { callee: string | null; at: number; rest: Rest }[];
+  passed: Passed[];
+}
+
+/** A call that gets the arguments: `to` is what it calls. */
+interface Passed {
+  callee: string | null;
+  to: ts.Expression;
+  at: number;
+  rest: Rest;
 }
 
 /** The callback of `setRequestHandler(CallToolRequestSchema, …)`. */
@@ -137,6 +146,7 @@ export function readArguments({ fn, at, rest }: Handler): Reading {
     else
       passed.push({
         callee: calleeName(e),
+        to: e,
         at: i,
         rest: left,
         node: call,
@@ -192,33 +202,20 @@ export function readArguments({ fn, at, rest }: Handler): Reading {
     lost: lost.some(isOpen),
     passed: passed
       .filter((p) => isOpen(p.node))
-      .map(({ callee, at: i, rest: left }) => ({ callee, at: i, rest: left })),
+      .map(({ node: _call, ...p }) => p),
   };
 }
 
-/** The functions and methods with a body, by the name they are called with. */
-function functionsByName(files: readonly ts.SourceFile[]) {
-  const out = new Map<string, ts.FunctionLikeDeclaration[]>();
-  const visit = (n: ts.Node): void => {
-    if (ts.isFunctionLike(n) && 'body' in n && n.body) {
-      const p = n.parent;
-      const isValue =
-        (ts.isArrowFunction(n) || ts.isFunctionExpression(n)) &&
-        (ts.isVariableDeclaration(p) ||
-          ts.isPropertyAssignment(p) ||
-          ts.isPropertyDeclaration(p));
-      const name = (isValue ? p.name : n.name)?.getText();
-      if (name) out.set(name, [...(out.get(name) ?? []), n]);
-    }
-    ts.forEachChild(n, visit);
-  };
-  files.forEach(visit);
-  return out;
+/** The name a function is written with. */
+function nameOf(fn: ts.FunctionLikeDeclaration): string {
+  const p = fn.parent;
+  const isValue = ts.isVariableDeclaration(p) || ts.isPropertyAssignment(p);
+  return (isValue ? p.name : fn.name)?.getText() ?? 'handler';
 }
 
 /** The functions the arguments of a tool call end in, each as `name file:line`,
- * and the names of those that were not found (`lost`). Calls are followed by
- * name, into every function of that name in the files the server reaches. */
+ * and the names of those that were not found (`lost`). Calls are followed into
+ * every function they may run in the files the server reaches. */
 export function traceArguments({
   call,
   sources,
@@ -229,7 +226,7 @@ export function traceArguments({
   graph: ReadonlyMap<string, readonly string[]>;
 }): { checked: string[]; read: string[]; lost: string[] } {
   const reached = reachedFrom({ graph, from: [call.getSourceFile().fileName] });
-  const byName = functionsByName(
+  const calleesOf = calleesIn(
     [...reached].flatMap((file) => sources.get(file) ?? [])
   );
   const checked = new Set<string>();
@@ -237,35 +234,44 @@ export function traceArguments({
   const lost = new Set<string>();
   const done = new Set<string>();
 
-  const follow = (name: string, handler: Handler): void => {
+  const follow = (handler: Handler): void => {
     const { fn, at, rest } = handler;
     const sf = fn.getSourceFile();
     const key = [sf.fileName, fn.pos, at, ...rest].join(' ');
     if (done.has(key)) return;
     done.add(key);
     const r = readArguments(handler);
-    const label = `${name} ${sf.fileName}:${lineOf(sf, fn)}`;
+    const label = `${nameOf(fn)} ${sf.fileName}:${lineOf(sf, fn)}`;
     if (r.checked) checked.add(label);
     if (r.read) read.add(label);
     if (r.lost) lost.add(label);
     r.passed.forEach(followCall);
   };
-  const followCall = (p: Reading['passed'][number]): void => {
-    const name = p.callee ?? 'handler';
-    const found = (byName.get(name) ?? []).filter((fn) => fn.parameters[p.at]);
-    if (found.length === 0) lost.add(name);
-    for (const fn of found) follow(name, { fn, at: p.at, rest: p.rest });
+  const followCall = (p: Passed): void => {
+    const seen = new Set<unknown>();
+    /** `path` are the names that led here: a name that leads back to itself
+     * stands for something outside these files. */
+    const followTo = (to: Callee, path: readonly unknown[]): void => {
+      const e = isFunction(to) ? to : unwrap(to);
+      if (isFunction(e)) return follow({ fn: e, at: p.at, rest: p.rest });
+      const key = ts.isPropertyAccessExpression(e) ? e.name.text : e;
+      const next = (seen.has(key) ? [] : calleesOf(e)).filter(
+        (c) => !isFunction(c) || c.parameters[p.at]
+      );
+      if (path.includes(key) || (!seen.has(key) && next.length === 0))
+        lost.add(p.callee ?? 'handler');
+      seen.add(key);
+      for (const c of next) followTo(c, [...path, key]);
+    };
+    followTo(p.to, []);
   };
 
   const own = handlerOf(call);
   const given = call.arguments[1];
-  if (own) follow('handler', own);
-  else
-    followCall({
-      callee: given ? calleeName(given) : null,
-      at: 0,
-      rest: REQUEST,
-    });
+  if (own) follow(own);
+  else if (given)
+    followCall({ callee: calleeName(given), to: given, at: 0, rest: REQUEST });
+  else lost.add('handler');
   const sorted = (names: ReadonlySet<string>) => [...names].sort();
   return { checked: sorted(checked), read: sorted(read), lost: sorted(lost) };
 }

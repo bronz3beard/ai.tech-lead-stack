@@ -112,9 +112,13 @@ it('stays fast on very many checks and uses', () => {
 
 describe('the handlers in other files', () => {
   /** The functions the arguments of the tool call end in. */
-  const trace = (callback: string, files: Record<string, string>) => {
+  const trace = (
+    callback: string,
+    files: Record<string, string>,
+    server = ''
+  ) => {
     const imports = Object.keys(files).map((f) => `import './${f}';\n`);
-    const text = `${imports.join('')}on(CallToolRequestSchema, ${callback});`;
+    const text = `${imports.join('')}${server}\non(CallToolRequestSchema, ${callback});`;
     const parsed = Object.entries({ 's.ts': text, ...files }).map(
       ([path, code]) => parseSource({ path, text: code })
     );
@@ -190,6 +194,38 @@ describe('the handlers in other files', () => {
       read: [],
       lost: [],
     });
+  });
+
+  // The file also has functions called `handler` and `save` that do check.
+  // prettier-ignore
+  it.each<[string, string, string, string]>([
+    ['a map of functions', 'const tools = { rm, ok };', 'const handler = tools[r.n]; handler(ARGS)', 'ok, not rm'],
+    ['a map by a second name', 'const tools = { rm, ok };\nconst run = tools;', 'run[r.n]!(ARGS)', 'ok, not rm'],
+    ['a map of checked functions', 'const tools = { ok, b: (a) => S.parse(a), c(a) { S.parse(a); } } as X;', 'tools[r.n](ARGS)', 'b, c, ok'],
+    ['a map with a part not seen', 'const tools = { ok, ...more };', 'tools[r.n](ARGS)', '? handler'],
+    ['a map with a made function', 'const tools = { ok, b: wrap(rm) };', 'tools[r.n](ARGS)', 'ok, ? handler'],
+    ['a map that gets another function', 'const tools = { ok };\ntools.b = rm;', 'tools[r.n](ARGS)', '? handler'],
+    ['a map that gets another map', 'const tools = { ok };\nObject.assign(tools, more);', 'tools[r.n](ARGS)', '? handler'],
+    ['a map from elsewhere', '', 'const handler = tools[r.n]; handler(ARGS)', '? handler'],
+    ['a function taken out of a map', '', 'const { handler } = tools[r.n]; handler(ARGS)', '? handler'],
+    ['a function set later', '', 'let handler = rm; handler = more; handler(ARGS)', '? handler'],
+    ['a parameter', '', 'all.map((handler) => handler(ARGS))', '? handler'],
+    ['a constant for another function', '', 'const handler = rm; handler(ARGS)', 'not rm'],
+    ['an import from a package', "import { save } from 'x';", 'save(ARGS)', '? save'],
+    ['an import by a path alias', "import { save } from '@/x';", 'save(ARGS)', '? save'],
+    ['an import under another name', "import { load as save } from './h';", 'save(ARGS)', 'not load'],
+    ['a property for another function', 'const h = { save: rm };', 'h.save(ARGS)', 'save, not rm'],
+    ['a property with a made function', 'const h = { save: wrap(rm) };', 'h.save(ARGS)', 'save, ? save'],
+    ['a property with itself', 'const h = { save: old.save };', 'h.save(ARGS)', 'save, ? save'],
+  ])('follows %s', (_label, head, body, expected) => {
+    const files = {
+      'h.ts': 'export const save = (a) => S.parse(a);\nexport function load(a) { return a.id; }\nconst handler = (a) => S.parse(a);',
+    };
+    const server = `${head}\nfunction rm(a) { del(a.path); }\nfunction ok(a) { S.parse(a); }`;
+    const callback = `(r) => { ${body.replace('ARGS', 'r.params.arguments')}; }`;
+    const { checked, read, lost } = trace(callback, files, server);
+    const name = (label: string) => label.split(' ')[0];
+    expect([...checked.map(name), ...read.map((l) => `not ${name(l)}`), ...lost.map((l) => `? ${name(l)}`)].join(', ')).toBe(expected);
   });
 
   it('does not take a file that the server does not import', () => {

@@ -101,13 +101,13 @@ function ownDeclarations(n: ts.Node): ts.BindingName[] {
   return [];
 }
 
-type Declarations = Map<string, ts.VariableDeclaration | null>;
+type Declared = ts.VariableDeclaration | ts.FunctionDeclaration | null;
+type Declarations = Map<string, Declared>;
 const declare = (out: Declarations, d: ts.VariableDeclaration) => {
   for (const name of namesIn(d.name)) if (!out.has(name)) out.set(name, d);
 };
 
-/** What the statements of a block or file declare; null for a function or a
- * class. */
+/** What the statements of a block or file declare; null for a class. */
 const declaredIn = oncePer(
   (scope: ts.Block | ts.SourceFile | ts.ModuleBlock): Declarations => {
     const out: Declarations = new Map();
@@ -119,7 +119,7 @@ const declaredIn = oncePer(
         st.name &&
         !out.has(st.name.text)
       )
-        out.set(st.name.text, null);
+        out.set(st.name.text, ts.isFunctionDeclaration(st) ? st : null);
     return out;
   }
 );
@@ -146,13 +146,11 @@ const nestedVars = oncePer((scope: ts.Node): Declarations => {
 /**
  * The declaration `id` refers to at its use, nearest enclosing scope first:
  * the `const`/`let`/`var` declaration that binds it (also by destructuring;
- * a `var` in a nested block belongs to its function);
- * null for a parameter, a catch or loop variable, a function or a class;
+ * a `var` in a nested block belongs to its function), or the function;
+ * null for a parameter, a catch or loop variable or a class;
  * undefined when no local binding exists (an import or a global).
  */
-export function declarationOf(
-  id: ts.Identifier
-): ts.VariableDeclaration | null | undefined {
+export function declaredAs(id: ts.Identifier): Declared | undefined {
   for (let n: ts.Node | undefined = id.parent; n; n = n.parent) {
     if (ownDeclarations(n).some((b) => namesIn(b).includes(id.text)))
       return null;
@@ -165,6 +163,14 @@ export function declarationOf(
     if (hoisted) return hoisted;
   }
   return undefined;
+}
+
+/** `declaredAs` for a variable only; null for a function too. */
+export function declarationOf(
+  id: ts.Identifier
+): ts.VariableDeclaration | null | undefined {
+  const d = declaredAs(id);
+  return d && ts.isFunctionDeclaration(d) ? null : d;
 }
 
 /**
