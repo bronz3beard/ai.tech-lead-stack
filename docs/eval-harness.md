@@ -800,10 +800,11 @@ because `merge` exits 2 with no pass files. Per place:
    any the model wrote; an answer that is not one JSON object is kept as is, so
    `merge` rejects it.
 
-The answer is `{"verdict": "...", "quote": "..."}`. `true` means that the code
-shows that the check is missing, `false` that the code shows that the check is
-there, and `unsure` that these lines do not decide it. `true` and `false` need a
-`quote`: one line of 10–200 characters copied from the code the prompt shows.
+The answer is `{"verdict": "...", "quote": "..."}`. `false` means that a line of
+the code does the check itself, `true` that the code shows the place and no line
+does the check, and `unsure` that these lines do not decide it. `true` and
+`false` need a `quote`: one line of 10–200 characters copied from the code the
+prompt shows.
 
 `merge` checks each pass: the shape above and no other field; no HTML comment
 marker in the quote; the quote stands in the lines the prompt shows; the file
