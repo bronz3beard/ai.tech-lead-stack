@@ -117,3 +117,77 @@ import assert from 'node:assert/strict';
 import { summarize } from '../src/summarize';
 
 await assert.rejects(summarize(''));
+>>> no eval tick: a script that ends with a failure for a wrong answer
+--- scripts/smoke.ts
+import { summarize } from '../src/summarize';
+
+const out = await summarize('The launch date is 4 May.');
+if (!out.includes('May')) {
+  console.error('wrong answer');
+  process.exit(1);
+}
+>>> no eval tick: a script that says how many answers of its cases are right
+--- scripts/smoke.ts
+import { summarize } from '../src/summarize';
+
+const CASES = [
+  { text: 'The launch date is 4 May.', want: /May/ },
+  { text: 'We meet on Monday.', want: /Monday/ },
+];
+let right = 0;
+for (const { text, want } of CASES) if (want.test(await summarize(text))) right += 1;
+console.log(`${right}/${CASES.length}`);
+>>> no eval tick: a script with its cases in a file
+--- scripts/smoke.ts
+import { readFileSync } from 'node:fs';
+import { summarize } from '../src/summarize';
+
+const cases = JSON.parse(readFileSync('scripts/cases.json', 'utf8'));
+for (const one of cases) {
+  const out = await summarize(one.text);
+  if (out !== one.want) process.exitCode = 1;
+}
+--- scripts/cases.json
+[{ "text": "The launch date is 4 May.", "want": "May" }]
+>>> no eval tick: a script that needs any answer to its question
+--- scripts/smoke.ts
+import { summarize } from '../src/summarize';
+
+if (!(await summarize('The launch date is 4 May.'))) throw new Error('no answer');
+>>> eval gap: a command line that needs an answer
+--- src/cli.ts
+import { summarize } from './summarize';
+
+const out = await summarize(process.argv[2]);
+if (!out) throw new Error('no answer');
+console.log(out);
+>>> eval gap: a command line that looks into the answer
+--- src/cli.ts
+import { readFileSync } from 'node:fs';
+import { summarize } from './summarize';
+
+const file = process.argv[2];
+const out = await summarize(readFileSync(file, 'utf8'));
+if (out.includes('TODO')) console.warn('still open');
+console.log(out);
+>>> eval gap: a script that shows an answer to its question
+--- scripts/demo.ts
+import { summarize } from '../src/summarize';
+
+console.log(await summarize('The launch date is 4 May.'));
+>>> eval gap: a script that writes texts for the product
+--- scripts/seed.ts
+import { summarize } from '../src/summarize';
+import { save } from '../src/db';
+
+for (const topic of ['shoes', 'coats']) {
+  const text = await summarize(topic);
+  if (!text) throw new Error('no text');
+  await save(topic, text);
+}
+--- src/db.ts
+import pg from 'pg';
+
+const pool = new pg.Pool();
+export const save = (topic: string, text: string) =>
+  pool.query('insert into texts values ($1, $2)', [topic, text]);

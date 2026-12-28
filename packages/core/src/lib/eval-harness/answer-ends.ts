@@ -33,7 +33,7 @@ import { isAssignment, readsOf } from './variables';
 import { isEvalFile, isTestPath } from './walk';
 
 /** Methods that compare a value with another one, or ask something of it. */
-const COMPARES =
+export const COMPARES =
   /^(?:includes|startsWith|endsWith|match(?:All)?|search|(?:lastI|i)ndexOf|localeCompare|equals|has|some|every|find\w*|filter)$/;
 /** Methods that put a value in a list or a map. */
 const ADDS = /^(?:push|unshift|add|set|append)$/;

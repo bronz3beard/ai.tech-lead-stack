@@ -243,7 +243,7 @@ export function evalDoubts({
   unwritten?: ReadonlySet<string>;
   workflows?: readonly Workflow[];
   evalFiles?: readonly OtherEval[];
-  /** Whether a program asserts something of what the model says. */
+  /** Whether a program looks at what the model says. */
   checksAnswer?: (sf: ts.SourceFile) => boolean;
 }): EvalDoubt[] {
   const { readRun, leadsToEval } = runReader(repository);

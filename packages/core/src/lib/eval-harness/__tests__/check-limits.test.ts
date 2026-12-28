@@ -20,7 +20,7 @@ export async function ask(q: string) {
   const gaps = graph.gaps.filter((g) => g.touchpointId === id);
   return { present, gaps: gaps.map((g) => g.requirement) };
 }
-const [, missed, wrong] = DETECTOR_LIMITS.find(
+const [, , wrong] = DETECTOR_LIMITS.find(
   ([name]) => name === 'Tests and evals'
 ) ?? ['', '', ''];
 
@@ -47,15 +47,14 @@ for (const q of ['one', 'two']) console.log(q, await ask(q));
     expect([...present, ...gaps]).not.toContain('CL-EVAL');
   });
 
-  it('an eval that nothing calls so', async () => {
-    const { gaps } = await checksOf({
+  it('an eval that nothing calls so is unknown', async () => {
+    const { present, gaps } = await checksOf({
       'package.json': '{ "scripts": { "smoke": "tsx scripts/smoke.ts" } }',
       'scripts/smoke.ts': `import { ask } from '../src/ask';
 if (!(await ask('2 + 2?')).includes('4')) process.exit(1);
 `,
     });
-    expect(gaps).toContain('CL-EVAL');
-    expect(missed).toContain('without a word for evals');
+    expect([...present, ...gaps]).not.toContain('CL-EVAL');
   });
 
   it('a manifest with another name', async () => {

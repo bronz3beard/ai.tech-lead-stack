@@ -1,15 +1,19 @@
 /**
  * Programs and tests that ask the model and look at what it says, whatever
- * their name is: each may be an eval. Only an answer that comes to an assertion
- * counts, in code that runs when its file is started. Syntax only, no file
- * access.
+ * their name is: each may be an eval. Only code that runs when its file is
+ * started counts. Syntax only, no file access.
  */
 import ts from 'typescript';
 
-import { comesTo } from './answer-ends';
+import { COMPARES, comesTo } from './answer-ends';
+import { unwrap } from './ast';
+import { itemsBehind } from './callers';
+import { nameOf } from './checks';
+import { bindingOf } from './classify-provider';
 import { chainOf, isAround, loadsModule, mayRun, partsOf } from './sure-uses';
 import { namesOf } from './test-files';
-import { importBehind, type Sources } from './trace-client';
+import { importBehind, importOf, type Sources } from './trace-client';
+import { writtenValues } from './written-values';
 
 const ASSERTS = /^(?:expect|assert)/;
 const ASSERT_PACKAGE = /^(?:(?:node:)?assert(?:\/strict)?|chai)$/;
@@ -41,17 +45,97 @@ function callsWith(asker: ts.Node): ts.CallExpression[] {
   });
 }
 
-/** Whether a file, when it is started, asks the model and asserts something of
- * the answer. `asksIn` gives the names with which it asks. */
-export const assertsAnswer = (
+/** What a person or another program gives to a program. */
+const GIVEN = /\b(?:process|Deno|Bun|stdin)\b/;
+/** Whether a value comes out of a file with a name that is written in the code:
+ * `JSON.parse(readFileSync('cases.json', 'utf8'))`, a case of an imported list. */
+function isOfFile(e: ts.Expression, steps = 8): boolean {
+  let x = unwrap(e);
+  while (ts.isPropertyAccessExpression(x)) x = unwrap(x.expression);
+  if (steps === 0) return false;
+  if (ts.isIdentifier(x)) {
+    const from = itemsBehind(x) ?? bindingOf(x);
+    const specifier = importOf(x.getSourceFile(), x.text)?.ref.specifier;
+    return from ? isOfFile(from, steps - 1) : /\.json$/.test(specifier ?? '');
+  }
+  if (!ts.isCallExpression(x)) return false;
+  const { expression: callee, arguments: args } = x;
+  const place = args[0]?.getText() ?? '';
+  if (/^readFile(?:Sync)?$/.test(nameOf(callee)))
+    return /['"`]/.test(place) && !GIVEN.test(place);
+  const on = ts.isPropertyAccessExpression(callee) ? [callee.expression] : [];
+  return [...on, ...args.slice(0, 1)].some((a) => isOfFile(a, steps - 1));
+}
+
+/** Whether the code says itself what it asks: a text, a list of cases, a file. A
+ * program that is asked by somebody else is a part of the product. */
+function isOwnQuestion(call: ts.CallExpression, sources: Sources): boolean {
+  const { valuesOf } = writtenValues(sources);
+  const isWritten = (e: ts.Expression): boolean =>
+    /^(?:[\d.]+|true|false)$/.test(e.getText()) ||
+    (ts.isTemplateExpression(e) &&
+      e.templateSpans.every((s) => isWritten(s.expression))) ||
+    isOfFile(e) ||
+    valuesOf(e).every((v) => {
+      if (v === null || typeof v === 'string') return v !== null;
+      return ts.isArrayLiteralExpression(v)
+        ? v.elements.every(isWritten)
+        : v.properties.every(
+            (p) => ts.isPropertyAssignment(p) && isWritten(p.initializer)
+          );
+    });
+  return call.arguments.length > 0 && call.arguments.every(isWritten);
+}
+
+const FAILS = /^(?:throw\b|process\.exit(?:\((?!0?\))|Code\s*=))/;
+/** `if (!answer) { console.error('none'); process.exit(1); }` */
+const mayFail = (p: ts.Node) =>
+  ts.isIfStatement(p) &&
+  [p.thenStatement, p.elseStatement].some((s) =>
+    (s && ts.isBlock(s) ? s.statements : [s]).some(
+      (one) => one && FAILS.test(one.getText())
+    )
+  );
+/** `answer.includes('May')`, `/May/.test(answer)`, `answer === 'May'` */
+function isComparison(p: ts.Node, e: ts.Node): boolean {
+  if (ts.isCallExpression(p)) {
+    const name = nameOf(p.expression);
+    return p.expression === e
+      ? COMPARES.test(name) && p.arguments.length > 0
+      : /^(?:test|exec)$/.test(name);
+  }
+  if (!ts.isBinaryExpression(p)) return false;
+  const other = p.left === e ? p.right : p.left;
+  return (
+    /^[!=]==?$/.test(p.operatorToken.getText()) &&
+    !/^(?:null|undefined|true|false|\d+|''|"")$/.test(other.getText())
+  );
+}
+
+/** Whether a file, when it is started, asks the model and looks at the answer:
+ * it asserts something of it, or it compares or needs it after a question of its
+ * own. `asksIn` gives the names with which it asks. */
+export function looksAtAnswer(
   sf: ts.SourceFile,
   {
     sources,
     asksIn,
   }: { sources: Sources; asksIn: (sf: ts.SourceFile) => ts.Node[] }
-) =>
-  comesTo({
-    starts: asksIn(sf).flatMap(callsWith).filter(mayRun.isRun),
+): boolean {
+  const starts = asksIn(sf).flatMap(callsWith).filter(mayRun.isRun);
+  if (comesTo({ starts, sources, isEnd: isAssertion })) return true;
+  let isNeeded = false;
+  let isUsed = false;
+  const isCompared = comesTo({
+    starts: starts.filter((call) => isOwnQuestion(call, sources)),
     sources,
-    isEnd: isAssertion,
+    isEnd: (p, e) => {
+      if (isComparison(p, e)) return true;
+      isNeeded ||= mayFail(p);
+      isUsed ||= ts.isCallExpression(p) && p.expression !== e;
+      return false;
+    },
   });
+  // One that only needs an answer, and gives it to something else, makes it.
+  return isCompared || (isNeeded && !isUsed);
+}
