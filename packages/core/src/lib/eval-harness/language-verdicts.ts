@@ -264,8 +264,10 @@ function callsAt({
   // `impl<C: Into<Client>> Ask for Asker<C>`: the last name is the type.
   const type = last(/\bimpl\b([^{;]{0,300})\{/g)
     ?.replace(/\bwhere\b[\s\S]*/, '')
-    .replace(/<[^<>]*>/g, '')
-    .replace(/<[^<>]*>/g, '')
+    .split(/<[^<>]*>/)
+    .join('')
+    .split(/<[^<>]*>/)
+    .join('')
     .match(/(\w+)\s*$/)?.[1];
   const module = /([^/]+?)(?:\/mod)?\.rs$/.exec(own.file)?.[1] ?? '';
   const mine = new Set(['self', 'super', 'Self', module, type]);

@@ -543,6 +543,6 @@ export function looksLimited(code: Code, i: number): boolean {
     LOOKS.test(text) ||
     (MEASURES.test(text) &&
       (assignmentIn(text) !== null ||
-        /[<>]=?(?!\s*[01](?!\d))/.test(text.replace(/<[\w.:, ]*>/g, ''))))
+        /[<>]=?(?!\s*[01](?!\d))/.test(text.split(/<[\w.:, ]*>/).join(''))))
   );
 }
