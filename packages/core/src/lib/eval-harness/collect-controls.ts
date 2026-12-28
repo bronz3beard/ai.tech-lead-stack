@@ -53,6 +53,7 @@ import { CODE_FILE, type Manifest } from './package-scripts';
 import type { PythonTests } from './python-tests';
 import type { RepoMeta } from './repo-meta';
 import { isParsed } from './required-controls';
+import { hasTest, isOpen } from './test-files';
 import { mocksOf } from './test-mocks';
 import { testNameNotes } from './test-names';
 import { settingsOf, type SettingsOf } from './test-settings';
@@ -355,17 +356,30 @@ export function collectControls({
   const touchpoints = markJudges({ touchpoints: found, judges, manifests });
   const evals = evalRuns(repository);
   const mocks = mocksOf({ ...repository, graph });
-  // Such a file proves nothing, so for the tests, evals and judges it is not there.
-  const unwritten = new Set(
-    [
-      ...tests,
-      ...judges.mayJudge,
-      ...evals.flatMap((run) => run.entries),
-    ].filter((f) => isUnwritten(sources.get(f)?.text ?? ''))
-  );
-  const written = <T>(byFile: ReadonlyMap<string, T>) =>
-    new Map([...byFile].filter(([file]) => !unwritten.has(file)));
-  const proof = { graph: written(graph), sources: written(sources) };
+  // A file that a person still has to write proves nothing, so for the tests, evals
+  // and judges it is not there. With a written test beside the open line it may prove
+  // something: surely when that line is in another test, which alone is left out.
+  const unwritten = new Set<string>();
+  const unproven = new Set<string>();
+  for (const file of [
+    ...tests,
+    ...judges.mayJudge,
+    ...evals.flatMap((run) => run.entries),
+  ]) {
+    const sf = sources.get(file);
+    if (!sf || !isUnwritten(sf.text)) continue;
+    if (!hasTest(sf)) unwritten.add(file);
+    if (!hasTest(sf) || isOpen(sf)) unproven.add(file);
+  }
+  const without = <T>(
+    files: ReadonlySet<string>,
+    byFile: ReadonlyMap<string, T>
+  ) => new Map([...byFile].filter(([file]) => !files.has(file)));
+  const proof = {
+    graph: without(unproven, graph),
+    sources: without(unproven, sources),
+  };
+  const written = without(unwritten, sources);
   const testsFound = testControls({
     touchpoints,
     tests: [...tests, ...(python?.tests ?? [])],
@@ -376,7 +390,7 @@ export function collectControls({
   });
   const tested = new Set(testsFound.flatMap((c) => c.attachedTo));
   const judged = judgeResults({
-    touchpoints: touchpoints.filter((t) => !unwritten.has(t.file)),
+    touchpoints: touchpoints.filter((t) => !unproven.has(t.file)),
     meta,
     graph: proof.graph,
   });
@@ -423,7 +437,7 @@ export function collectControls({
         mocks,
         ...repository,
       }),
-      sources: proof.sources,
+      sources: written,
       mocks,
       users: usersOf(mayImport(repository)),
     }),
@@ -442,7 +456,7 @@ export function collectControls({
       mocks,
       ...meta,
       ...repository,
-      sources: proof.sources,
+      sources: written,
     }),
   ];
   return { touchpoints, controls, checks: judged.checks, notes };

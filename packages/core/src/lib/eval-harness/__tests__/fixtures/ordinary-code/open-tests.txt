@@ -1,0 +1,109 @@
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const titleOf = (text: string) => text.slice(0, 20);
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q, tools: {} });
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npx vitest run
+--- src/a.test.ts
+import { ask, titleOf } from './a';
+@@
+>>> met: an open test after a written one
+it('asks', async () => { expect(await ask('x')).toBeDefined(); });
+it('says when it does not know', async () => {
+  throw new Error('Not written yet');
+});
+>>> met: an open test before a written one, in a group
+describe('ask', () => {
+  it('says when it does not know', async () => {
+    throw new Error('Not written yet'); // ask it something unknown
+  });
+  it('asks', async () => { expect(await ask('x')).toBeDefined(); });
+});
+>>> met: an open test for each row
+it.each(['a', 'b'])('says %s', async () => {
+  throw new Error('Not written yet');
+});
+it.each(['a', 'b'])('asks %s', async (q) => { expect(await ask(q)).toBeDefined(); });
+>>> unknown: only the open test asks
+it('cuts a title', () => { expect(titleOf('x')).toBe('x'); });
+it('asks', async () => {
+  throw new Error('Not written yet');
+  expect(await ask('x')).toBeDefined();
+});
+>>> unknown: a helper that one of the tests may use is open
+const answer = async (q: string) => {
+  throw new Error(`Not written yet: nothing answers ${q}`);
+};
+it('asks', async () => { expect(await ask('x')).toBeDefined(); });
+it('compares', async () => { expect(await answer('x')).toBe('y'); });
+>>> unknown: what runs before each test is open
+beforeEach(() => {
+  throw new Error('Not written yet');
+});
+it('asks', async () => { expect(await ask('x')).toBeDefined(); });
+>>> gap: every test is open
+it('cuts a title', () => {
+  throw new Error('Not written yet');
+});
+it('asks', async () => {
+  throw new Error('Not written yet');
+  expect(await ask('x')).toBeDefined();
+});
+
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q, tools: {} });
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: node --test
+--- src/a.test.ts
+import { test } from 'node:test';
+import { ask } from './a.ts';
+@@
+>>> met: one part of a test is open
+test('ask', async (t) => {
+  await t.test('asks', async () => { await ask('x'); });
+  await t.test('says when it does not know', async () => {
+    throw new Error('Not written yet');
+  });
+});
+>>> unknown: the part that asks is open
+test('ask', async (t) => {
+  await t.test('asks', async () => {
+    const answer = await ask('x');
+    throw new Error('Not written yet');
+  });
+});
+
+=== CL-EVAL src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q });
+--- package.json
+{"scripts":{"eval":"vitest run evals/a.test.ts"}}
+--- evals/a.test.ts
+import { ask } from '../src/a';
+@@
+>>> met: an open case beside a written one
+it('knows the rule', async () => { expect((await ask('x')).text).toMatch(/rule/); });
+it('says when a fact is missing', async () => {
+  throw new Error('Not written yet');
+});
+>>> gap: every case is open
+it('knows the rule', async () => {
+  throw new Error('Not written yet');
+});

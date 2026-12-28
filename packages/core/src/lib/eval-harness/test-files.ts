@@ -13,6 +13,7 @@ import {
   unwrap,
 } from './ast';
 import { declaredAs } from './classify-provider';
+import { isUnwritten } from './not-written';
 
 /** The names of a callee, from the left: `it`, `each` for `it.each(rows)(…)`
  * and `` it.each`…`(…) ``; none for another form. */
@@ -56,6 +57,23 @@ const leavesOut = (settings: ts.ObjectLiteralExpression) =>
       !/:\s*false$/.test(p.getText())
   );
 
+/** `it('x', …)`, `it.each(rows)('x', …)`, `t.test('x', …)`; not `test.step`. */
+const NAMES_TEST =
+  /(?:^|\.)[xf]?(?:it|test|specify)(?!\.(?:describe|step|extend|before|after))(?:\.|$)/;
+/** Whether a file or a test stops at a line that a person still has to write,
+ * apart from the tests in it: those are read one by one. */
+export const isOpen = oncePer((node: ts.Node): boolean => {
+  let text = node.getText();
+  const cutTests = (n: ts.Node): void => {
+    const names = ts.isCallExpression(n) ? namesOf(n.expression) : [];
+    if (NAMES_TEST.test(names.map((name) => name.text).join('.')))
+      text = text.replace(n.getText(), () => '');
+    else ts.forEachChild(n, cutTests);
+  };
+  if (isUnwritten(text)) ts.forEachChild(node, cutTests);
+  return isUnwritten(text);
+});
+
 /** Whether a call is a test or a group of tests, and runs by its own words. */
 function kindOf(call: ts.CallExpression): 'test' | 'group' | null {
   const names = namesOf(call.expression);
@@ -76,7 +94,8 @@ function kindOf(call: ts.CallExpression): 'test' | 'group' | null {
     hasCode &&
     !settings.some(leavesOut) &&
     after.split('.').every((n) => !n || RUNS.test(n)) &&
-    isRunners(names[0]);
+    isRunners(names[0]) &&
+    !(test && isOpen(call));
   return isRun ? (test ? 'test' : 'group') : null;
 }
 
@@ -154,6 +173,7 @@ export function runsCode(call: ts.CallExpression): boolean {
   const isInner = at > 0 && names[0] !== 'Deno' && names[0] !== 'QUnit';
   return isInner
     ? names.slice(at + 1).every((n) => RUNS.test(n)) &&
+        !isOpen(call) &&
         !call.arguments.some(
           (a) => ts.isObjectLiteralExpression(a) && leavesOut(a)
         )
