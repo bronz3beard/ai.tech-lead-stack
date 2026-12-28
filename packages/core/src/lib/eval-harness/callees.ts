@@ -8,6 +8,7 @@ import { callsOf, oncePer } from './ast';
 import { bindingOf, declaredAs } from './classify-provider';
 import { valueOf } from './options';
 import { importOf } from './trace-client';
+import { isAssignment } from './variables';
 
 /** A function, or the expression that stands for one. */
 export type Callee = ts.FunctionLikeDeclaration | ts.Expression;
@@ -54,8 +55,7 @@ const changedMaps = oncePer((sf: ts.SourceFile) => {
   const out = new Set<ts.Expression>();
   const visit = (n: ts.Node): void => {
     if (
-      ts.isBinaryExpression(n) &&
-      n.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      isAssignment(n) &&
       (ts.isPropertyAccessExpression(n.left) ||
         ts.isElementAccessExpression(n.left))
     )

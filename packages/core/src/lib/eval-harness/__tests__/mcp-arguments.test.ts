@@ -239,6 +239,31 @@ it.each<[string, string, string]>([
     'checked',
   ],
   [
+    'read by a name in brackets',
+    "(r) => { if (r.x) return S.parse(r.params.arguments); return remove(r.params['arguments'].id); }",
+    'checked, read',
+  ],
+  [
+    'taken apart by a name in quotes',
+    "(r) => { const { 'arguments': a } = r.params; return remove(a.id); }",
+    'read',
+  ],
+  [
+    'maybe read by a name in a variable',
+    '(r) => remove(r.params[key].id)',
+    'lost',
+  ],
+  [
+    'given to a class in the log',
+    `(r) => { ${TAKE} console.log(new Deleter(args)); return S.parse(args); }`,
+    'checked, lost',
+  ],
+  [
+    'given to an error in the log',
+    `(r) => { ${TAKE} console.log(new TypeError(args.id)); return S.parse(args); }`,
+    'checked',
+  ],
+  [
     'written to a logger first',
     `(r) => { ${TAKE} logger.info({ args }, 'call'); return S.parse(args); }`,
     'checked',
@@ -387,6 +412,8 @@ describe('the handlers in other files', () => {
     ['a map with a part not seen', 'const tools = { ok, ...more };', 'tools[r.n](ARGS)', '? handler'],
     ['a map with a made function', 'const tools = { ok, b: wrap(rm) };', 'tools[r.n](ARGS)', 'ok, ? handler'],
     ['a map that gets another function', 'const tools = { ok };\ntools.b = rm;', 'tools[r.n](ARGS)', '? handler'],
+    ['a map that may get another function', 'const tools = { ok };\ntools.b ||= rm;', 'tools[r.n](ARGS)', '? handler'],
+    ['a map that gets one where none was', 'const tools = { ok };\ntools["b"] ??= rm;', 'tools[r.n](ARGS)', '? handler'],
     ['a map that gets another map', 'const tools = { ok };\nObject.assign(tools, more);', 'tools[r.n](ARGS)', '? handler'],
     ['a map from elsewhere', '', 'const handler = tools[r.n]; handler(ARGS)', '? handler'],
     ['a function taken out of a map', '', 'const { handler } = tools[r.n]; handler(ARGS)', '? handler'],

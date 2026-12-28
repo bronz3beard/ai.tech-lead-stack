@@ -69,6 +69,19 @@ const isOr = (n: ts.Node): n is ts.BinaryExpression =>
     n.operatorToken.kind
   );
 
+const isMember = (
+  n: ts.Node
+): n is ts.PropertyAccessExpression | ts.ElementAccessExpression =>
+  ts.isPropertyAccessExpression(n) || ts.isElementAccessExpression(n);
+const textOf = (n: ts.Node) =>
+  ts.isStringLiteralLike(n) ? n.text : n.getText();
+/** `id` for `a.id` and `a['id']`; undefined for `a[key]`. */
+function keyOf(n: ts.PropertyAccessExpression | ts.ElementAccessExpression) {
+  if (ts.isPropertyAccessExpression(n)) return n.name.text;
+  const { argumentExpression: key } = n;
+  return ts.isStringLiteralLike(key) ? key.text : undefined;
+}
+
 /** `save` for `save` and for `handlers.save`. */
 function calleeName(e: ts.Expression): string | null {
   if (ts.isIdentifier(e)) return e.text;
@@ -91,7 +104,7 @@ export function readArguments({ fn, at, rest }: Handler): Reading {
     else
       for (const e of name.elements) {
         if (e.dotDotDotToken) bind(e.name, left);
-        else if ((e.propertyName ?? e.name).getText() === left[0])
+        else if (textOf(e.propertyName ?? e.name) === left[0])
           bind(e.name, left.slice(1));
       }
   };
@@ -100,9 +113,9 @@ export function readArguments({ fn, at, rest }: Handler): Reading {
     const x = unwrap(e);
     if (ts.isIdentifier(x)) return names.get(x.text) ?? null;
     if (isOr(x)) return restOf(x.left);
-    if (!ts.isPropertyAccessExpression(x)) return null;
+    if (!isMember(x)) return null;
     const left = restOf(x.expression);
-    return left && left[0] === x.name.text ? left.slice(1) : null;
+    return left && left[0] === keyOf(x) ? left.slice(1) : null;
   };
   const pass = (call: ts.CallExpression, i: number, left: Rest) => {
     const e = unwrap(call.expression);
@@ -132,16 +145,15 @@ export function readArguments({ fn, at, rest }: Handler): Reading {
     )
       e = e.parent;
     const p = e.parent;
-    if (
-      (ts.isPropertyAccessExpression(p) || ts.isElementAccessExpression(p)) &&
-      p.expression === e
-    ) {
+    if (isMember(p) && p.expression === e) {
       if (left.length === 0) reads.push(n);
+      else if (keyOf(p) === undefined) lost.push(n);
     } else if (!isTested(e)) lost.push(n);
   };
   /** What goes to the log is not used, but a call in it may do more. */
   const visitLogged = (n: ts.Node): void =>
-    ts.isCallExpression(n) && !isText(n)
+    (ts.isCallExpression(n) && !isText(n)) ||
+    (ts.isNewExpression(n) && !isError(n))
       ? visit(n)
       : ts.forEachChild(n, visitLogged);
   const visit = (n: ts.Node): void => {
