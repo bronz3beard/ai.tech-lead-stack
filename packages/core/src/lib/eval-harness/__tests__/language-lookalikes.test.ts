@@ -214,6 +214,74 @@ const ROWS: [string, string, Files, Want][] = [
     ),
     'unknown',
   ],
+  // The framework finds the code behind an address, a command or a job.
+  ...(
+    [
+      [
+        'Ruby',
+        'test/controllers/summaries_test.rb',
+        'class SummariesTest < ActionDispatch::IntegrationTest\n  test "a" do\n    post summaries_url\n  end\nend\n',
+      ],
+      [
+        'Ruby',
+        'test/controllers/web_test.rb',
+        'class WebTest < ActionController::TestCase\n  test "a" do\n    run_it\n  end\nend\n',
+      ],
+      [
+        'Ruby',
+        'spec/web_spec.rb',
+        'RSpec.describe "web", type: :request do\n  it("a") { run_it }\nend\n',
+      ],
+      [
+        'Ruby',
+        'spec/requests/web_spec.rb',
+        'RSpec.describe "web" do\n  it("a") { post(summaries_path) }\nend\n',
+      ],
+      [
+        'Ruby',
+        'spec/controllers/web_spec.rb',
+        'RSpec.describe WebController do\n  it("a") { get :index }\nend\n',
+      ],
+      ...[
+        "post(route('summaries.store'))",
+        "postJson('api/summaries')",
+        "artisan('summaries:run')",
+        "actingAs($user)->get('api/a')",
+      ].map(
+        (call) =>
+          [
+            'PHP',
+            'tests/WebTest.php',
+            `<?php\nclass WebTest extends TestCase { public function testA() { $this->${call}; } }\n`,
+          ] as const
+      ),
+      [
+        'PHP',
+        'tests/WebTest.php',
+        "<?php\nuse function Pest\\Laravel\\get;\nit('a', function () { get('api/a'); });\n",
+      ],
+      [
+        'PHP',
+        'tests/WebTest.php',
+        "<?php\nit('a', function () { Livewire::test('summary-form')->call('save'); });\n",
+      ],
+    ] as const
+  ).map(([name, file, text], i): [string, string, Files, Want] => [
+    `${name}: a test through the framework, ${i + 1}`,
+    name,
+    outside(name, file, text),
+    'unknown',
+  ]),
+  [
+    'a Ruby test that takes something out of a hash',
+    'Ruby',
+    outside(
+      'Ruby',
+      'spec/total_spec.rb',
+      'RSpec.describe Total do\n  it("a") { params.delete(:id) }\nend\n'
+    ),
+    'absent',
+  ],
   [
     'a Rust test that starts the program',
     'Rust',

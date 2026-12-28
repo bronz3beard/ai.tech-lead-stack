@@ -161,8 +161,11 @@ const SERVER =
   /\bhttptest\b|\bMockMvc\b|\bTestRestTemplate\b|\bWebTestClient\b|\btestApplication\b|\bWebApplicationFactory\b|\bTestServer\b|\bRack::Test\b|\bCapybara\b|\bvisit\b|\b(?:Kernel|Web|Api)TestCase\b|\boneshot\b|\bXCUIApplication\b|\bIntegrationTestWidgetsFlutterBinding\b|\bConnCase\b|~p"/;
 const CONTAINER =
   /@(?:\w+\.)*(?:\w{0,40}(?:Spring|Quarkus|Micronaut|WebMvc|DataJpa)\w{0,40}Test|Autowired|Inject|InjectMocks|Resource|MockBean)\b|\bGet(?:Required)?Service\b|\b(?:app|resolve)\(|->app\b|\bgetContainer\b/;
+/** Rails and Laravel find the code behind the name of an address or command. */
+const FRAMEWORK =
+  /\bActionDispatch::\w|\bActionController::TestCase\b|\btype(?::|\s{0,9}=>)\s{0,9}:(?:request|controller|system|feature)\b|(?<![.\w$>])(?:get|post|put|patch|delete)[ \t(]{1,9}(?::\w|\w+_(?:path|url)\b)|\$this->(?:get|post|put|patch|delete|options|head|json|call|artisan|actingAs|\w{1,20}Json)\(|\bPest\\Laravel\b|\bLivewire::(?:test|visit)\(/;
 const isOutside = ({ lexed: { code, strings } }: Unit) =>
-  [PROGRAM, CLIENT, SERVER, CONTAINER].some((p) => p.test(code)) ||
+  [PROGRAM, CLIENT, SERVER, CONTAINER, FRAMEWORK].some((p) => p.test(code)) ||
   strings.some((s) => /^(?:(?:https?|wss?):\/\/|\/\w)/.test(s.text));
 /** A test in another language reaches this code in no other way. */
 const callsProgram = (text: string) =>

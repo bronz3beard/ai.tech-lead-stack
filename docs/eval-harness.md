@@ -244,9 +244,9 @@ has rules of its own for tests and gates.
   asks for an environment variable, or a base class, a helper or a `TestMain`
   may switch it off.
 - **A test that may reach any file** never leads to a gap: it starts a program,
-  calls a web address, or gets its objects from a container. A test in another
-  language that calls a running program does the same when a pull request runs
-  it.
+  calls a web address, gets its objects from a container, or names an address or
+  a command that Rails or Laravel resolves. A test in another language that
+  calls a running program does the same when a pull request runs it.
 - **The filters** of a `pull_request` trigger (`paths`, `paths-ignore`,
   `branches`, `types`) are read in every language. A workflow that a change of
   the file does not start is no gate. One that may not start gives `?`.
