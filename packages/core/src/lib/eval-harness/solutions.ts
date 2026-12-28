@@ -10,6 +10,7 @@ import ts from 'typescript';
 
 import { MODELS } from '../ai/constants';
 import type { Touchpoint } from './inventory-schema';
+import { NOT_WRITTEN } from './not-written';
 import { placeOf } from './prompt-names';
 import { expandAlias, type Manifest } from './package-scripts';
 import { isParsed } from './required-controls';
@@ -289,8 +290,8 @@ function importFor({
     : line;
 }
 
-/** The import is a comment, so the pasted file alone tests nothing and closes
- * no gap. */
+/** The import is a comment, as the name in it is an example. The gap stays until
+ * the line with `NOT_WRITTEN` is gone. */
 const startingTest = ({
   file,
   from,
@@ -309,7 +310,7 @@ ${
 
 it('gives the right result with a fake model', async () => {
   // 2. Call it with a model that always gives the same answer, and check the result.
-  throw new Error('Not written yet');
+  throw new Error('${NOT_WRITTEN}');
 });`;
 
 const UNKNOWN_PACKAGE = `The steps have to run where the package.json with your "test" script is. Is that not the
@@ -484,7 +485,7 @@ const retry = (files: Recipe['files']): Recipe => ({
 const RETRY_ANSWER = `// Put your own call in here as it is, with the lines that read, parse or check its answer:
 // this is where a bad one throws.
 const answer = await withRetry(async () => {
-  throw new Error('Not written yet'); // your call goes here; then return its answer
+  throw new Error('${NOT_WRITTEN}'); // your call goes here; then return its answer
 });`;
 
 const NOT_A_STREAM = `// For a call that does not stream: what a reader has seen cannot be asked again.
@@ -513,7 +514,7 @@ function retryAnswer(place: Place) {
     code: `// Put your own call in here as it is, and wait for its whole answer and check it in here too:
 // only there a bad one throws.${place.callee === 'streamText' ? hidden : ''}
 const answer = await withRetry(async () => {
-  throw new Error('Not written yet'); // your call goes here
+  throw new Error('${NOT_WRITTEN}'); // your call goes here
   // ${said}. Take the comment off:${mustBeRead ? read : ''}
   // return ${code};
 });`,
@@ -523,7 +524,7 @@ const answer = await withRetry(async () => {
 const RETRY_TOOL_CALL = `// Put your own call in here as it is. The second try runs the tools again: use it only
 // when that does no harm.
 const answer = await withRetry(async () => {
-  throw new Error('Not written yet'); // your call goes here; "result" is what it returned
+  throw new Error('${NOT_WRITTEN}'); // your call goes here; "result" is what it returned
   // Read its tool calls in here too: this is where a bad one throws. The AI SDK only
   // reports it, so with that one take the comment off these lines:
   // const bad = result.toolCalls.find((c) => c.invalid);
@@ -636,8 +637,8 @@ const PROMPT_CASES = `[
 ]
 `;
 
-/** The prompt's file is in a comment, so the pasted eval alone proves nothing
- * and closes no gap. */
+/** The prompt's file is in a comment, so the eval names it only when someone has
+ * written the cases. The gap stays as in `startingTest`. */
 const promptEval = (
   file: string,
   name: string
@@ -649,7 +650,7 @@ import { generateText } from 'ai';
 // First write your own cases in evals/${name}.json. Then name the prompt here and delete the
 // line after it: ${file}
 const PROMPT = '';
-throw new Error('Not written yet: write the cases, then name the prompt.');
+throw new Error('${NOT_WRITTEN}: write the cases, then name the prompt.');
 
 // "vendor/model" goes through the AI Gateway (AI_GATEWAY_API_KEY). For your own key or a
 // local model, use the provider's function instead, such as anthropic('<model id>').
@@ -680,7 +681,7 @@ for (const c of cases) {
 process.exitCode = failed > 0 ? 1 : 0;
 `;
 
-/** The import is a comment for the same reason as in `startingTest`. */
+/** The import is a comment, and the gap stays, as in `startingTest`. */
 const codeEval = (
   from: string
 ) => `// 1. Import the function that makes the model call:
@@ -688,7 +689,7 @@ const codeEval = (
 
 // 2. Call it here with what it needs, and return its answer as text.
 const answer = async (input: string): Promise<string> => {
-  throw new Error(\`Not written yet: nothing answers "\${input}"\`);
+  throw new Error(\`${NOT_WRITTEN}: nothing answers "\${input}"\`);
 };
 
 // 3. Write your own cases: the main rule, a missing fact and a real failure.

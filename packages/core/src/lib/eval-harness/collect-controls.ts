@@ -41,6 +41,7 @@ import {
   judgeControl,
 } from './judge-calibration';
 import { mcpArguments } from './mcp-arguments';
+import { isUnwritten } from './not-written';
 import { type Note, unknownNote } from './note';
 import { CODE_FILE, type Manifest } from './package-scripts';
 import type { PythonTests } from './python-tests';
@@ -343,15 +344,30 @@ export function collectControls({
   const touchpoints = markJudges({ touchpoints: found, judges, manifests });
   const evals = evalRuns(repository);
   const mocks = mocksOf({ ...repository, graph });
+  // Such a file proves nothing, so for the tests, evals and judges it is not there.
+  const unwritten = new Set(
+    [
+      ...tests,
+      ...judges.mayJudge,
+      ...evals.flatMap((run) => run.entries),
+    ].filter((f) => isUnwritten(sources.get(f)?.text ?? ''))
+  );
+  const written = <T>(byFile: ReadonlyMap<string, T>) =>
+    new Map([...byFile].filter(([file]) => !unwritten.has(file)));
+  const proof = { graph: written(graph), sources: written(sources) };
   const testsFound = testControls({
     touchpoints,
-    graph,
+    graph: proof.graph,
     tests: [...tests, ...(python?.tests ?? [])],
     sources,
     mocks,
   });
   const tested = new Set(testsFound.flatMap((c) => c.attachedTo));
-  const judged = judgeResults({ touchpoints, meta, graph });
+  const judged = judgeResults({
+    touchpoints: touchpoints.filter((t) => !unwritten.has(t.file)),
+    meta,
+    graph: proof.graph,
+  });
   const mcp = mcpArguments({ touchpoints, sources, graph });
   const testsOf = new Map<string, string[]>();
   for (const { file, attachedTo } of testsFound)
@@ -369,7 +385,7 @@ export function collectControls({
   };
   const controls = [
     ...testsFound,
-    ...evalControls({ touchpoints, graph, evals, sources, mocks }),
+    ...evalControls({ touchpoints, evals, mocks, ...proof }),
     ...typeControls({
       touchpoints: touchpoints.filter((t) => t.class !== 'prompt'),
       sources,
@@ -388,12 +404,13 @@ export function collectControls({
       evals,
       doubts: evalDoubts({
         evals,
+        unwritten,
         workflows,
         evalFiles,
         mocks,
         ...repository,
       }),
-      sources,
+      sources: proof.sources,
       mocks,
       users: usersOf(mayImport(repository)),
     }),
@@ -407,7 +424,13 @@ export function collectControls({
     ...mcp.notes,
     ...safeguardNotes({ touchpoints, graph, sources }),
     ...checkProgramNotes({ touchpoints, ...meta, sources }),
-    ...testNameNotes({ touchpoints, mocks, ...meta, ...repository }),
+    ...testNameNotes({
+      touchpoints,
+      mocks,
+      ...meta,
+      ...repository,
+      sources: proof.sources,
+    }),
   ];
   return { touchpoints, controls, checks: judged.checks, notes };
 }

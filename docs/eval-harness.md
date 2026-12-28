@@ -70,7 +70,7 @@ flowchart LR
     W --> U["other languages<br/>read-capped, lex, detect-rules, python-blast,<br/>detect-signals, stack/ai-rules"]
     U --> I
     U --> P["prompt-evidence.ts<br/>code and tests that may check a prompt"] --> G
-    I --> C["controls<br/>repo-meta, package-scripts, import-graph,<br/>python-imports, python-tests, python-ci,<br/>detect-controls, detect-gates, judge-calibration,<br/>collect-controls"]
+    I --> C["controls<br/>repo-meta, package-scripts, import-graph,<br/>python-imports, python-tests, python-ci,<br/>detect-controls, detect-gates, judge-calibration,<br/>not-written, collect-controls"]
     I --> G
     C --> G["graph.ts + graph-joins.ts<br/>scored with scoring.ts, required-controls.ts, gap-text.ts,<br/>solutions.ts + test-paths.ts"]
     S["sources.ts + retro-entries.ts<br/>audit findings, ai-impact, retro ledger"] --> G
@@ -462,7 +462,11 @@ test.
 
 A control counts for a touchpoint only through a path or symbol join, never by
 being somewhere in the repository. A control that joins nothing (for example a
-CodeQL workflow) is listed with no touchpoint and never counts as coverage.
+CodeQL workflow) is listed with no touchpoint and never counts as coverage. A
+TypeScript or JavaScript test, eval or judge file that has the words
+`Not written yet` counts as not there: a recipe of "What to build" puts them
+where a person still has to write something, and the program stops at that line
+(`not-written.ts`).
 
 | Rung       | Present for a code touchpoint when                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | For a prompt                                                                                                                                                                                                                                                                                                              |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -627,7 +631,8 @@ their code, the file and line of the place itself, and when it is done.
 `solutions.test.ts` puts each recipe into a small repository with that gap and
 scans it again: the gap has to be closed. Where the developer has to write a
 part, such as the fields of a schema, the check in a new test, the cases of an
-eval or a run of the judge, the pasted files alone leave the gap open. A recipe
+eval or a run of the judge, the pasted files alone leave the gap open. A new
+test or eval closes it only when its line `Not written yet` is gone. A recipe
 never replaces a model call: it gives a function and says which part of the
 developer's own call to change. The tests also check the types of the TypeScript
 that goes to the place itself, with its helper, and load the JavaScript with

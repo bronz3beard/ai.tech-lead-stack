@@ -51,10 +51,15 @@ const POSTED = call(
   `${TEXT}\nawait fetch('https://x.example', { method: 'POST', body: text });`
 );
 const JS = 'src/g.js';
-/** Takes the comment off the import a recipe leaves to the developer. */
-const withImport = (file: string) => (built: Files) => ({
+/** What is left to the developer in a new test or eval: the import, and the call
+ * in the place of the line that stops the program. */
+const IMPORT = (text: string) =>
+  text.replace('// import { ask }', 'import { ask }');
+const CALL = (text: string) =>
+  text.replace(/throw new Error\(.Not written yet.*\);/, "return ask('x');");
+const withOwn = (file: string) => (built: Files) => ({
   ...built,
-  [file]: built[file].replace('// import { ask }', 'import { ask }'),
+  [file]: CALL(IMPORT(built[file])),
 });
 /** Takes the comment off the check a recipe leaves to the developer. */
 const withCheck = (built: Files) => ({
@@ -261,7 +266,7 @@ const ROWS: Row[] = [
     requirement: 'CL-EVAL',
     file: F,
     repo: { [F]: call(`${TEXT}\nreturn text;`), 'package.json': PKG },
-    written: withImport('evals/src--f.mts'),
+    written: withOwn('evals/src--f.mts'),
   },
   {
     cls: 'text-generation',
@@ -271,7 +276,7 @@ const ROWS: Row[] = [
       'app/api/chat/route.js': inJs(call(`${TEXT}\nreturn text;`)),
       'package.json': PKG,
     },
-    written: withImport('evals/app--api--chat--route.mts'),
+    written: withOwn('evals/app--api--chat--route.mts'),
   },
   {
     cls: 'prompt',
@@ -373,14 +378,14 @@ const ROWS: Row[] = [
     requirement: 'CL-GATE',
     file: F,
     repo: { [F]: POSTED, 'package.json': PKG },
-    written: withImport('src/f.test.ts'),
+    written: withOwn('src/f.test.ts'),
   },
   {
     cls: 'text-generation',
     requirement: 'CL-GATE',
     file: JS,
     repo: { [JS]: inJs(POSTED), 'package.json': PKG },
-    written: withImport('src/g.test.js'),
+    written: withOwn('src/g.test.js'),
   },
   {
     cls: 'prompt',
@@ -592,6 +597,35 @@ it.each(ROWS)(
   }
 );
 
+// A program that still stops at its first line tests nothing.
+it.each([
+  [F, 'CL-GATE', 'src/f.test.ts', IMPORT, CALL],
+  [JS, 'CL-GATE', 'src/g.test.js', IMPORT, CALL],
+  [F, 'CL-EVAL', 'evals/src--f.mts', IMPORT, CALL],
+  [P, 'CL-EVAL', `evals/${P_NAME}.mts`, NAME(P), UNSTOP],
+])(
+  'closes the gap of %s %s only when all of %s is written',
+  async (file, requirement, to, first, second) => {
+    const cls = file === P ? 'prompt' : 'text-generation';
+    const own = file === P ? PROMPT : POSTED;
+    const repo = {
+      [file]: file === JS ? inJs(own) : own,
+      'package.json': PKG,
+    };
+    const place = { class: cls, file, line: 1 } as const;
+    const pasted = paste({ repo, file }, solutionFor({ place, requirement }));
+    const hasGap = async (text: string) =>
+      (await gapsIn({ ...pasted, [to]: text })).includes(
+        `${file} ${requirement}`
+      );
+    const text = pasted[to];
+    expect(await hasGap(text)).toBe(true);
+    expect(await hasGap(first(text))).toBe(true);
+    expect(await hasGap(second(text))).toBe(true);
+    expect(await hasGap(second(first(text)))).toBe(false);
+  }
+);
+
 it('leaves no type error in the code around it, untouched or filled in', () => {
   const inPlace = ROWS.filter((row) => row.body && row.file === F);
   const repos = inPlace.flatMap((row) => {
@@ -685,7 +719,7 @@ describe('the pull request job', () => {
         "\nimport { it } from 'node:test';"
       );
       expect(isNode).toBe(test !== 'jest');
-      const written = withImport(testFile)(job.built);
+      const written = withOwn(testFile)(job.built);
       expect(await gapsIn(written)).not.toContain(`${file} CL-GATE`);
     }
   );
@@ -698,7 +732,7 @@ describe('the pull request job', () => {
     const repo = { [`${name}/package.json`]: PKG, [file]: POSTED };
     const { dirs, built } = jobOf(repo, file);
     expect(dirs).toEqual([name, name]);
-    const written = withImport(`${name}/f.test.ts`)(built);
+    const written = withOwn(`${name}/f.test.ts`)(built);
     expect(await gapsIn(written)).not.toContain(`${file} CL-GATE`);
   });
 
@@ -1153,7 +1187,7 @@ describe('in a project that has files of its own', () => {
       const written =
         cls === 'prompt'
           ? withPrompt(program.path, file)
-          : withImport(program.path);
+          : withOwn(program.path);
       repo = written(paste({ repo, file }, solution));
     }
     const left = await gapsIn(repo);
