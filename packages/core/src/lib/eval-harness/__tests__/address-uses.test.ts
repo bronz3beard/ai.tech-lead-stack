@@ -72,6 +72,8 @@ const USED: [string, Files][] = [
   ['a client passed on by an index', { 'src/models.ts': LOCAL, 'src/index.ts': "import { local } from './models';\nexport * from './models';\nconsole.log(local);\n", 'src/chat.ts': CHAT.replace('./models', './index') }],
   ['a client behind an alias', { 'src/lib/models.ts': LOCAL, 'src/chat.ts': CHAT.replace('./models', '@/lib/models') }],
   ['a client of a whole file', { 'src/models.ts': LOCAL, 'src/chat.ts': chat("all.local('m')", "import * as all from './models';") }],
+  ['a client beside another value that a Vue file uses', { 'src/models.ts': `${LOCAL}export const LIMIT = 5;\n`, 'src/chat.ts': CHAT, 'src/Chat.vue': "<script setup>\nimport { LIMIT } from './models';\n</script>\n" }],
+  ['a client beside another value that is required', { 'src/models.ts': `${LOCAL}export const LIMIT = 5;\n`, 'src/chat.ts': CHAT, 'src/start.js': "start(require('./models').LIMIT);\n" }],
   ['an address that is also asked whether it is up', { 'src/url.ts': BARE, 'src/up.ts': 'import { URL } from \'./url\';\nconsole.log(URL);\nconst isHere = URL.includes(\'localhost\');\nexport async function isUp() {\n  const { ok } = await fetch(`${URL}/api/tags`);\n  if (!ok && isHere) throw new Error(`Nothing at ${URL}`);\n}\n', 'src/chat.ts': chat("local('m')", `${CREATE}import { URL } from './url';\nconst local = createOpenAICompatible({ baseURL: URL });`) }],
 ];
 // prettier-ignore
@@ -95,6 +97,13 @@ const UNSURE: Row[] = [
   ['an address that a package asks', { 'src/models.ts': `export const url = '${HOST}';\n`, 'src/start.ts': "import { ask } from 'agents';\nimport { url } from './models';\nconst answer = await ask(url, 'q');\nconsole.log(answer);\n", 'src/chat.ts': chat("createOpenAICompatible({ baseURL: url })('m')", `${CREATE}import { url } from './models';`) }, inDoubt('src/start.ts')],
   ['a model taken out of an object', { 'src/models.ts': `${LOCAL}export const { fast } = { fast: local('m') };\n`, 'src/chat.ts': chat('fast', "import { fast } from './models';") }, inDoubt('src/chat.ts')],
   ['a client loaded while the program runs', { 'src/models.ts': LOCAL, 'src/start.ts': "const { local } = await import('./models');\nstart(local);\n", 'src/chat.ts': ANY }, inDoubt('src/start.ts')],
+  ['a client read from a file that is loaded while the program runs', { 'src/models.ts': LOCAL, 'src/chat.ts': CHAT, 'src/start.ts': "const models = await import('./models');\nstart(models.local);\n" }, inDoubt('src/start.ts')],
+  ['a client of a file that is required', { 'src/models.ts': LOCAL, 'src/chat.ts': CHAT, 'src/start.js': "start(require('./models').local);\n" }, inDoubt('src/start.js')],
+  ['the default client of a file that is required', { 'src/models.ts': LOCAL.replace('export const local =', 'export default'), 'src/chat.ts': CHAT.replace('{ local }', 'local'), 'src/start.js': "start(require('./models'));\n" }, inDoubt('src/start.js')],
+  ['a client passed on with its whole file', { 'src/models.ts': LOCAL, 'src/chat.ts': CHAT, 'src/index.ts': "export * as models from './models';\n", 'src/start.ts': "import { models } from './index';\nstart(models.local);\n" }, inDoubt('src/index.ts')],
+  ['a client passed on with the name of its file', { 'src/models.ts': LOCAL, 'src/chat.ts': CHAT, 'src/index.ts': "import * as models from './models';\nexport { models };\n", 'src/start.ts': "import { models } from './index';\nstart(models.local);\n" }, inDoubt('src/index.ts')],
+  ['a client that a Vue file uses', { 'src/models.ts': LOCAL, 'src/chat.ts': CHAT, 'src/Chat.vue': `<script setup>\n${FROM}\nstart(local);\n</script>\n` }, inDoubt('src/Chat.vue')],
+  ['a client that a Svelte file gets by an index', { 'src/models.ts': LOCAL, 'src/index.ts': "export * from './models';\n", 'src/chat.ts': CHAT, 'src/Chat.svelte': "<script>\n  import { local } from './index';\n  start(local);\n</script>\n" }, inDoubt('src/Chat.svelte')],
   ['a client of another package of the repository', { 'packages/ai/package.json': JSON.stringify({ name: '@me/ai' }), 'packages/ai/src/models.ts': LOCAL, 'packages/ai/src/index.ts': "export * from './models';\n", 'web/chat.ts': CHAT.replace('./models', '@me/ai') }, ['packages/ai/src/models.ts#endpoint:1 unknown web/chat.ts']],
 ];
 

@@ -6,7 +6,13 @@
  */
 import ts from 'typescript';
 
-import { enclosingFunction, importsOf, oncePer, unwrap } from './ast';
+import {
+  enclosingFunction,
+  importsOf,
+  oncePer,
+  requiresOf,
+  unwrap,
+} from './ast';
 import { functionBehind } from './callees';
 import { globalName, isError, isLog, nameOf, outerOf } from './checks';
 import { bindingOf, declaredAs, literalText } from './classify-provider';
@@ -119,6 +125,32 @@ const isQuestion = (e: ts.Node, p: ts.Node) =>
   (ts.isConditionalExpression(p) && p.condition === e) ||
   (ts.isBinaryExpression(p) && COMPARES.test(p.operatorToken.getText()));
 
+/** The names under which `export { … }` of a file gives a name on. */
+const listedAs = (sf: ts.SourceFile, name: string) =>
+  sf.statements.flatMap((st) =>
+    ts.isExportDeclaration(st) &&
+    !st.moduleSpecifier &&
+    st.exportClause &&
+    ts.isNamedExports(st.exportClause)
+      ? st.exportClause.elements
+          .filter((e) => (e.propertyName ?? e.name).text === name)
+          .map((e) => e.name.text)
+      : []
+  );
+/** `export * as models from './models'`. */
+const givesWhole = (sf: ts.SourceFile, specifier: string) =>
+  sf.statements.some(
+    (st) =>
+      ts.isExportDeclaration(st) &&
+      st.exportClause &&
+      ts.isNamespaceExport(st.exportClause) &&
+      (st.moduleSpecifier as ts.StringLiteral).text === specifier
+  );
+
+/** Code in another file format that is not parsed, but that can import. */
+const COMPONENT = /\.(?:vue|svelte)$/;
+const IMPORTED = /\b(?:from|import)\s*\(?\s*['"]([^'"\n]+)['"]/g;
+
 /** The names under which other files get a variable, a function or a class. */
 function exportedAs(name: ts.Identifier): string[] {
   let holder: ts.Node = name.parent;
@@ -129,18 +161,7 @@ function exportedAs(name: ts.Identifier): string[] {
     m.kind === ts.SyntaxKind.DefaultKeyword;
   const words = ts.canHaveModifiers(holder) ? (holder.modifiers ?? []) : [];
   const isExported = words.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
-  const listed = name
-    .getSourceFile()
-    .statements.flatMap((st) =>
-      ts.isExportDeclaration(st) &&
-      !st.moduleSpecifier &&
-      st.exportClause &&
-      ts.isNamedExports(st.exportClause)
-        ? st.exportClause.elements
-            .filter((e) => (e.propertyName ?? e.name).text === name.text)
-            .map((e) => e.name.text)
-        : []
-    );
+  const listed = listedAs(name.getSourceFile(), name.text);
   if (!isExported) return enclosingFunction(name) ? [] : listed;
   return [words.some(isDefault) ? 'default' : name.text, ...listed];
 }
@@ -219,15 +240,25 @@ function stringAt(sf: ts.SourceFile, at: number): ts.Node {
 
 export function addressUses({
   sources,
+  texts,
   listed,
   manifests,
 }: {
   sources: Sources;
+  /** The code that is not parsed. */
+  texts: readonly { file: string; text: string }[];
   /** The calls that are places of their own. */
   listed: ReadonlySet<ts.Node>;
   manifests: readonly Manifest[];
 }): (address: { sf: ts.SourceFile; at: number }) => AddressUses {
   const targets = importTargets({ sources, manifests });
+  const components = texts
+    .filter(({ file }) => COMPONENT.test(file))
+    .map(({ file, text }) => ({
+      file,
+      text,
+      specifiers: [...text.matchAll(IMPORTED)].map((m) => m[1]),
+    }));
   /** A function of a package or of the language gives what it makes of it. */
   const isMaker = (call: ts.CallExpression | ts.NewExpression) => {
     const first = firstOf(call.expression);
@@ -245,8 +276,10 @@ export function addressUses({
     };
     const done = new Map<ts.Node, Set<string>>();
     /** Who gets an object cannot read what is private in it. */
+    const loseIn = (v: Value, file: string) =>
+      !v.isPrivate && !!out.lost.add(file);
     const lose = (v: Value, n: ts.Node) =>
-      !v.isPrivate && !!out.lost.add(n.getSourceFile().fileName);
+      loseIn(v, n.getSourceFile().fileName);
     const some = (values: readonly Value[]) =>
       values.map(follow).some((isUsed) => isUsed);
 
@@ -280,28 +313,36 @@ export function addressUses({
       names: readonly string[];
     }): boolean => {
       const home = value.getSourceFile();
+      const mayGive = (from: string, specifier: string) =>
+        targets(from, specifier).some(
+          (f) => f === home.fileName || passedOn(sources.get(f)!).length > 0
+        );
+      /** Whether the text of a file that loads it by no name may read it. */
+      const mayRead = (text: string) =>
+        names.some((name) => name === 'default' || text.includes(name));
+      for (const { file, text, specifiers } of components)
+        if (mayRead(text) && specifiers.some((s) => mayGive(file, s)))
+          loseIn(v, file);
       const isUsed = [...sources.values()].flatMap((sf) => {
+        const isRequired = requiresOf(sf).some((s) => mayGive(sf.fileName, s));
+        if (isRequired && mayRead(sf.text)) lose(v, sf);
         const ids = namesOf(sf);
         const readIn = (local: string) =>
           (ids.get(local) ?? []).filter((id) => declaredAs(id) === undefined);
         return importsOf(sf).flatMap((ref) => {
           const { specifier, named, defaultName, namespace } = ref;
-          const mayGive =
-            !ref.typeOnly &&
-            targets(sf.fileName, specifier).some(
-              (f) => f === home.fileName || passedOn(sources.get(f)!).length > 0
-            );
-          if (!mayGive) return [];
+          if (ref.typeOnly || !mayGive(sf.fileName, specifier)) return [];
           const locals = defaultName
             ? [...named, { local: defaultName, imported: 'default' }]
             : named;
           // `await import('./models')` names nothing here.
-          if (locals.length === 0 && !namespace)
-            return (
-              names.some((name) => ids.has(name)) &&
-              !passedOn(sf).includes(specifier) &&
-              lose(v, sf)
-            );
+          if (locals.length === 0 && !namespace) {
+            const isLost = passedOn(sf).includes(specifier)
+              ? givesWhole(sf, specifier)
+              : mayRead(sf.text);
+            return isLost && lose(v, sf);
+          }
+          if (namespace && listedAs(sf, namespace).length > 0) lose(v, sf);
           const byName = locals.map(({ local, imported }) => {
             const read = readIn(local);
             if (read.length === 0) return false;

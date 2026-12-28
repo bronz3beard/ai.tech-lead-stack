@@ -294,8 +294,11 @@ export async function buildInventory({
       else addresses.push({ sf, at, place });
     }
   }
+  const { code: texts, skipped } =
+    others ?? (await readUnparsed({ root, ...listed }));
   const usesOf = addressUses({
     sources: byFile,
+    texts,
     listed: new Set(placeAt.keys()),
     manifests: projects,
   });
@@ -317,8 +320,6 @@ export async function buildInventory({
       provider.candidates = sortCandidates(candidates);
     }
   }
-  const { code: texts, skipped } =
-    others ?? (await readUnparsed({ root, ...listed }));
   const unreadAi = unseenSdks({ sources, byFile, direct });
   const unparsed = new Map<string, ReturnType<typeof detectUnparsed>>();
   const unsure: { asksItself: boolean; place: Touchpoint }[] = [];
