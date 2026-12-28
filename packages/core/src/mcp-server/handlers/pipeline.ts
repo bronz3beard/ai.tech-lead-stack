@@ -9,6 +9,7 @@ import {
 import { FileSystemService } from '../../lib/skills/fs-service.js';
 import { fitsLocalClass } from '../../lib/skills/local-availability.js';
 import { Telemetry } from '../telemetry.js';
+import { withoutNulls } from './without-nulls.js';
 
 const pipelineArgs = z.object({
   intent: z.string().min(1),
@@ -23,7 +24,7 @@ export class PipelineHandlers {
   ) {}
 
   async handlePlanPipeline(args: Record<string, unknown>) {
-    const parsed = pipelineArgs.safeParse(args);
+    const parsed = pipelineArgs.safeParse(withoutNulls(args));
     if (!parsed.success) {
       return {
         content: [

@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { z } from 'zod';
+import { withoutNulls } from './without-nulls.js';
 
 const names = z.union([z.string(), z.array(z.string())]).optional();
 
@@ -28,7 +29,7 @@ const first = (v: string | string[] | undefined) =>
 
 /** The checked arguments, and the file name of the one skill asked for. */
 export function readGetSkillArgs(args: Record<string, unknown>) {
-  const parsed = getSkillArgs.safeParse(args);
+  const parsed = getSkillArgs.safeParse(withoutNulls(args));
   if (!parsed.success) return { error: z.prettifyError(parsed.error) };
   const { skillName, name, names: many, skillNames } = parsed.data;
   const asked = skillName || name || first(many) || first(skillNames);

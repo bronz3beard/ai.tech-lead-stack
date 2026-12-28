@@ -91,6 +91,21 @@ describe('the approval guard on get_skills', () => {
     }
   );
 
+  it('takes null in any field as not given, for the guard and the loader', async () => {
+    const none = Object.fromEntries(
+      [
+        ...['skillName', 'names', 'skillNames', 'actorType', 'reason'],
+        ...['projectName', 'model', 'agent', 'story', 'slice', 'autonomy'],
+        ...['loopRunId', 'teamRole', 'sessionId'],
+      ].map((field) => [field, null])
+    );
+    expect(await isAllowed({ ...none, name: 'clean-code' })).toBe(true);
+    const { text } = await load({ ...none, name: 'clean-code' });
+    expect(text).toContain('name: clean-code');
+    // An agent that sends no actor is still an agent.
+    expect(await isAllowed({ ...none, name: 'pr-automator' })).toBe(false);
+  });
+
   it('loads the first name of a list and never the second', async () => {
     const args = { names: ['code-review-checklist', 'pr-automator'] };
     expect(await isAllowed(args)).toBe(true);

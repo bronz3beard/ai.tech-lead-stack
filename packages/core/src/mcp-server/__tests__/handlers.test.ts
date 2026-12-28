@@ -675,6 +675,49 @@ describe('the reflexion tools check their arguments', () => {
     }
   );
 
+  it('reflexion_loop takes null, and an empty mode, as not given', async () => {
+    const res = await handlers().handleReflexionLoop({
+      brief: 'Add a page',
+      stack: null,
+      maxRevisions: null,
+      passThreshold: null,
+      mode: '',
+      tier: null,
+      budget: null,
+      sizeScore: null,
+      riskSignals: null,
+      projectName: null,
+    });
+    expect(res.content[0].text).toContain('started asynchronously');
+    expect(jest.mocked(runReflexion).mock.calls[0][1]).toMatchObject({
+      stack: '',
+      maxRevisions: 3,
+      passThreshold: 8,
+      mode: 'interview',
+    });
+    const refused = await handlers().handleReflexionLoop({ brief: null });
+    expect(refused.content[0].text).toContain('→ at brief');
+  });
+
+  it.each([null, ''])(
+    'reflexion_status and reflexion_resume take stateDir %j as not given',
+    async (stateDir) => {
+      const args = { runId: 'run-1', stateDir };
+      const status = await handlers().handleReflexionStatus(args);
+      expect(status.content[0].text).toBe(
+        'Run ID run-1 not found in .reflexion-out.'
+      );
+      const answers = { directive: 'approve' };
+      const resumed = await handlers().handleReflexionResume({
+        ...args,
+        answers,
+      });
+      expect(resumed.content[0].text).toBe(
+        'Run state not found in .reflexion-out'
+      );
+    }
+  );
+
   it.each([
     ['runId', { runId: 5 }],
     ['stateDir', { runId: 'run-1', stateDir: ['x'] }],
@@ -732,6 +775,15 @@ describe('plan_pipeline and verify_mission_alignment check their arguments', () 
     expect(res.content[0].text).toContain(`→ at ${field}`);
   });
 
+  it('plan_pipeline takes null targets and domain as not given', async () => {
+    const res = await setUp().handlers.handlePlanPipeline({
+      intent: 'test',
+      targets: null,
+      domain: null,
+    });
+    expect(res.content[0].text).toContain('Phase plan: [plan-skill]');
+  });
+
   it('verify_mission_alignment records nothing for an agent that is not text', async () => {
     const { handlers, alignment } = setUp();
     const res = await handlers.handleVerifyMissionAlignment({
@@ -782,6 +834,36 @@ describe('knowledge item tools check their arguments', () => {
       });
     }
   );
+
+  it('takes null in an optional field as not given, never in a required one', async () => {
+    const { handlers, kiService } = store();
+    await handlers.handleApproveKnowledgeItem({
+      slug: 'a-note',
+      status: 'draft',
+      by: null,
+    });
+    expect(kiService.setApproval).toHaveBeenCalledWith(
+      'a-note',
+      'draft',
+      undefined
+    );
+    kiService.upsertKnowledgeItem.mockRejectedValue(new Error('stop here'));
+    const none = { references: null, tags: null, projectName: null };
+    await handlers.handleCreateKnowledgeItem({ ...item, ...none });
+    expect(kiService.upsertKnowledgeItem).toHaveBeenCalledWith({
+      ...item,
+      references: undefined,
+      tags: undefined,
+      projectName: undefined,
+    });
+    const refused = await handlers.handleCreateKnowledgeItem({
+      ...item,
+      summary: null,
+    });
+    expect(refused.content[0]).toMatchObject({
+      text: expect.stringContaining('→ at summary'),
+    });
+  });
 
   it('approve_knowledge_item names a bad status and changes nothing', async () => {
     const { handlers, kiService } = store();

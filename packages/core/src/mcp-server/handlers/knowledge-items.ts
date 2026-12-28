@@ -10,6 +10,7 @@ import {
 import { z } from 'zod';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
 import { agentRepoRoot } from '../git-context.js';
+import { withoutNulls } from './without-nulls.js';
 
 const slugArg = z.string().min(1);
 const readArgs = z.object({ slug: slugArg });
@@ -116,7 +117,7 @@ export class KnowledgeHandlers {
   async handleApproveKnowledgeItem(
     args: Record<string, unknown>
   ): Promise<CallToolResult> {
-    const parsed = approveArgs.safeParse(args);
+    const parsed = approveArgs.safeParse(withoutNulls(args));
     if (!parsed.success) return refused(parsed.error);
     const { slug, status, by } = parsed.data;
     try {
@@ -201,7 +202,7 @@ export class KnowledgeHandlers {
   async handleCreateKnowledgeItem(
     args: Record<string, unknown>
   ): Promise<CallToolResult> {
-    const parsed = createArgs.safeParse(args);
+    const parsed = createArgs.safeParse(withoutNulls(args));
     if (!parsed.success) return refused(parsed.error);
     const { slug, summary, artifacts, references, tags } = parsed.data;
     const projectName =

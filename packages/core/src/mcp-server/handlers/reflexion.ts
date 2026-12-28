@@ -25,10 +25,11 @@ import {
 } from '../../lib/ai/tier-policy.js';
 import { reflexionStepTelemetry } from '../../lib/ai/reflexion/step-telemetry.js';
 import { mcpEventClient } from '../event-client.js';
+import { withoutNulls } from './without-nulls.js';
 
 const runArgs = z.object({
   runId: z.string().min(1),
-  stateDir: z.string().min(1).optional(),
+  stateDir: z.string().optional(),
 });
 const resumeArgs = runArgs.extend({ answers: z.unknown() });
 const loopArgs = z.object({
@@ -36,7 +37,8 @@ const loopArgs = z.object({
   stack: z.string().optional(),
   maxRevisions: z.number().int().min(0).optional(),
   passThreshold: z.number().min(0).max(10).optional(),
-  mode: z.enum(['auto', 'interview']).optional(),
+  // An empty mode is how some clients leave the field out.
+  mode: z.enum(['auto', 'interview', '']).optional(),
   // Checked below by LoopTierSchema and toolBudget, whose errors say what to do.
   tier: z.unknown().optional(),
   budget: z.unknown().optional(),
@@ -79,7 +81,7 @@ export class ReflexionHandlers {
    */
 
   async handleReflexionResume(args: Record<string, any>) {
-    const parsed = resumeArgs.safeParse(args);
+    const parsed = resumeArgs.safeParse(withoutNulls(args));
     if (!parsed.success) return refused(parsed.error);
     try {
       const { runId, stateDir } = parsed.data;
@@ -159,7 +161,7 @@ export class ReflexionHandlers {
   }
 
   async handleReflexionStatus(args: Record<string, any>) {
-    const parsed = runArgs.safeParse(args);
+    const parsed = runArgs.safeParse(withoutNulls(args));
     if (!parsed.success) return refused(parsed.error);
     try {
       const { runId, stateDir } = parsed.data;
@@ -214,14 +216,14 @@ export class ReflexionHandlers {
   }
 
   async handleReflexionLoop(args: Record<string, any>) {
-    const parsed = loopArgs.safeParse(args);
+    const parsed = loopArgs.safeParse(withoutNulls(args));
     if (!parsed.success) return refused(parsed.error);
     const given = parsed.data;
     const { brief } = given;
     const maxRevisions = given.maxRevisions ?? 3;
     const passThreshold = given.passThreshold ?? 8;
     const stack = given.stack ?? '';
-    const mode = given.mode ?? 'interview';
+    const mode = given.mode || 'interview';
     const tierArg = LoopTierSchema.safeParse(given.tier);
     if (!tierArg.success) {
       const text = tierRefusal(given.tier);
