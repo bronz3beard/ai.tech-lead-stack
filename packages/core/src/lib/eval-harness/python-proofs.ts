@@ -64,7 +64,7 @@ const NO_TEST = /^\s*__test__\b/;
 const REPLAYS =
   /\b(?:vcr\w*|\w*cassettes?|betamax|responses\s*\.\s*(?:activate|add\w*)|respx|aioresponses|httpretty|pook|httpserver|make_httpserver|\w*HTTPServer|HttpMocker)\b/;
 /** What runs a test that is `async`. */
-const ASYNC = /asyncio|anyio|trio/i;
+const ASYNC = /asyncio|anyio|trio|\bdjango\.test\b/i;
 /** Runs before the tests of its file, or of the folder of a `conftest.py`. */
 const FOR_ALL = /^(?:pytest_\w+|set_?[uU]p_?(?:[mM]odule|function)?)$/;
 

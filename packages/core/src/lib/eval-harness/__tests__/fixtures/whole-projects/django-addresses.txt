@@ -95,6 +95,45 @@ def api():
 def test_chat(api):
     r = api.post("/api/reply/", {"message": "hi"}, format="json")
     assert r.json()["reply"] == "hey"
+>>> tick: a test asks for the address by its name
+--- tests/test_views.py
+from django.test import TestCase
+from django.urls import reverse
+
+class ChatTest(TestCase):
+    def setUp(self):
+        self.url = reverse("chat:answer")
+
+    def test_chat(self):
+        r = self.client.post(self.url, {"message": "hi"}, content_type="application/json")
+        self.assertEqual(r.json()["reply"], "hey")
+>>> tick: a test logs in and asks for an address with a number, and waits for it
+--- site_/settings.py
+from .common import *
+DEBUG = True
+--- site_/common.py
+ROOT_URLCONF = "site_.urls"
+--- chat/urls.py
+from django.contrib.auth.decorators import login_required
+from django.urls import path
+
+from chat import views
+
+urlpatterns = []
+urlpatterns += [path("<int:pk>/reply/", login_required(views.chat))]
+--- tests/test_views.py
+from django.contrib.auth.models import User
+from django.test import TestCase
+
+class ChatTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user("a", password="b")
+
+    async def test_chat(self):
+        await self.async_client.aforce_login(self.user)
+        r = await self.async_client.post(f"/api/{self.user.pk}/reply/", {"message": "hi"}, content_type="application/json")
+        self.assertEqual(r.json()["reply"], "hey")
 >>> tick: the whole address stands where the other file is named
 --- site_/urls.py
 from django.urls import include, path
@@ -113,6 +152,79 @@ class ChatTest(TestCase):
     def test_chat(self):
         r = self.client.post("/ask/", {"message": "hi"}, content_type="application/json")
         self.assertEqual(r.json()["reply"], "hey")
+>>> tick: an address is a pattern
+--- chat/urls.py
+from django.urls import re_path
+
+from . import views
+
+urlpatterns = [re_path(r"^reply/$", views.chat)]
+--- tests/test_views.py
+from django.test import TestCase
+
+class ChatTest(TestCase):
+    def test_chat(self):
+        r = self.client.post("/api/reply/", {"message": "hi"}, content_type="application/json")
+        self.assertEqual(r.json()["reply"], "hey")
+>>> tick: a class answers at the address
+--- chat/urls.py
+from django.urls import path
+from django.views.decorators.csrf import csrf_exempt
+
+from .views import ChatView, StatsView
+
+urlpatterns = [path("reply/", csrf_exempt(ChatView.as_view())), path("stats/", StatsView.as_view())]
+--- chat/views.py
+from django.http import JsonResponse
+from django.views import View
+from openai import OpenAI
+
+client = OpenAI()
+
+class StatsView(View):
+    def post(self, request):
+        return JsonResponse({"count": 1})
+
+class ChatView(View):
+    def post(self, request):
+        res = client.responses.create(model="gpt-4o", input=request.POST["message"])
+        return JsonResponse({"reply": res.output_text})
+--- tests/test_views.py
+from django.test import TestCase
+
+class ChatTest(TestCase):
+    def test_chat(self):
+        r = self.client.post("/api/reply/", {"message": "hi"})
+        self.assertEqual(r.json()["reply"], "hey")
+>>> no test tick: a class answers at another address
+--- chat/urls.py
+from django.urls import path
+
+from .views import ChatView, StatsView
+
+urlpatterns = [path("reply/", ChatView.as_view()), path("stats/", StatsView.as_view())]
+--- chat/views.py
+from django.http import JsonResponse
+from django.views import View
+from openai import OpenAI
+
+client = OpenAI()
+
+class StatsView(View):
+    def post(self, request):
+        return JsonResponse({"count": 1})
+
+class ChatView(View):
+    def post(self, request):
+        res = client.responses.create(model="gpt-4o", input=request.POST["message"])
+        return JsonResponse({"reply": res.output_text})
+--- tests/test_views.py
+from django.test import TestCase
+
+class ChatTest(TestCase):
+    def test_stats(self):
+        r = self.client.post("/api/stats/", {"message": "hi"})
+        self.assertEqual(r.json()["count"], 1)
 >>> no test tick: a test asks for other addresses
 --- tests/test_views.py
 from django.test import TestCase

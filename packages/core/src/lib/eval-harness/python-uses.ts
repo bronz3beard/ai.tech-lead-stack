@@ -165,7 +165,13 @@ export interface Use {
   isUsed: boolean;
   /** The innermost call that gets it, and where that starts. In `a["b"].c(d)`
    * the call is of `.c`, and its `owner` is `a`. */
-  within: { name: string; at: number; owner?: string } | null;
+  within: {
+    name: string;
+    at: number;
+    owner?: string;
+    /** The one around that call. */
+    within: Use['within'];
+  } | null;
   at: number;
 }
 
@@ -342,7 +348,12 @@ export function namesIn(text: string): Found[] {
         to: size,
         outer: { piece, from: name?.use.at ?? at, to: size },
         within: isCall
-          ? { name: [root, ...chain].join('.'), at, owner: name?.use.owner }
+          ? {
+              name: [root, ...chain].join('.'),
+              at,
+              owner: name?.use.owner,
+              within: piece.within,
+            }
           : piece.within,
         depth: piece.depth + 1,
       };

@@ -36,6 +36,7 @@ import {
   flowOf,
   type Mode,
   nextSign,
+  type Use,
   usesIn,
   withoutTypes,
 } from './python-uses';
@@ -54,6 +55,8 @@ interface Waiting {
   /** `post` of `@router.post("/ask")` */
   how: string;
   address: string;
+  /** What Django calls the address: `name="ask"`. */
+  name?: string;
   /** Where the address stands, when a line gives it with the function. */
   at?: number;
   /** All that wait at the same place. */
@@ -130,10 +133,15 @@ const TIED = /^\s*@(\w+)\s*\.\s*(\w+)/;
 /** `Route("/ask", ask)` */
 const ROUTES =
   /(?:^|\.)(?:add_(?:api_|websocket_|api_websocket_)?route|add_url_rule|(?:WebSocket)?Route|(?:re_)?path)$/;
-const VERB = /^(?:get|post|put|patch|delete|head|options)$/;
+const VERBS = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options'];
+const VERB = new RegExp(`^(?:${VERBS.join('|')})$`);
 const ANY_VERB = /^(?:route|api_route|websocket|websocket_route)$/;
-/** A longer route no person wrote. */
+/** `name="ask"` of a route, and `reverse("chat:ask")`, which gives its address. */
+const NAMES_IT = /\bname\s{0,9}=\s{0,9}["']$/;
+const ASKS_BY_NAME = /\breverse(?:_lazy)?\s{0,9}\(\s{0,9}["']$/;
+/** A longer route, or more calls around a view, no person wrote. */
 const MAX_ROUTE = 2_000;
+const MAX_AROUND = 3;
 /** More files with addresses, or more addresses, no person wrote. */
 const MAX_ROUTES = 2_000;
 const PREFIX = /\b(?:url_)?prefix\s{0,9}=\s{0,9}[a-zA-Z]?(?=["'])/;
@@ -156,6 +164,16 @@ const piecesOf = (address: string) =>
     .replace(/[?#][\s\S]*$/, '')
     .split('/')
     .filter((piece) => piece !== '');
+/** The route that a use is for: `path("ask/", login_required(ask))`. */
+function routeAround(within: Use['within']): Use['within'] {
+  let at = within;
+  for (let n = 0; at && n < MAX_AROUND && !ROUTES.test(at.name); n++)
+    at = at.within;
+  return at && ROUTES.test(at.name) ? at : null;
+}
+/** `^items/(?P<id>[^/]+)/$` of `re_path` → `items/{id}/` */
+const withoutPattern = (address: string) =>
+  address.replace(/\(\?P<[^)]*\)/g, '{id}').replace(/^\^|\$$/g, '');
 /** Whether an address such as `/v1/items/7` ends in the route `/items/{id}`. */
 function endsIn(address: string, route: string): boolean {
   const [own, wanted] = [piecesOf(address), piecesOf(route)];
@@ -272,6 +290,9 @@ export function pythonWays({
       }
     return made;
   });
+  /** The code of a line up to a place in the file. */
+  const before = ({ at, text }: Line, to: number) =>
+    text.slice(Math.max(0, to - at - 40), to - at);
   /** The texts that a call gets. */
   const textsAt = (part: Part, line: Line, { at }: { at: number }) => {
     const text = line.text.slice(at, at + MAX_ROUTE);
@@ -327,11 +348,10 @@ export function pythonWays({
         const isHeld = last ? held.has(last.name) : isLocal;
         const asked = last && (isCalled || !isHeld) ? [last] : [];
         if (isCalled && isHeld) asked.push(...CALLS);
-        // `path("chat/", include("chat.urls"))`
+        // `path("chat/", include("chat.urls"))`, `path("ask/", Ask.as_view())`
         const isInclude = root === 'include' && found.length === 0;
-        const isGiven = !isCalled || isInclude;
-        const around =
-          isGiven && within && ROUTES.test(within.name) ? within : null;
+        const isGiven = !isCalled || isInclude || chain.at(-1) === 'as_view';
+        const around = isGiven ? routeAround(within) : null;
         const said = around ? textsAt(part, { at: line.at, text }, around) : [];
         const [route] = said;
         const module = isInclude && said.find((s) => s.at > line.at + use.at);
@@ -339,7 +359,8 @@ export function pythonWays({
         const waiting = behind.map((p) => ({
           part: p,
           how: 'route',
-          address: route?.text ?? '',
+          address: withoutPattern(route?.text ?? ''),
+          name: said.find((s) => NAMES_IT.test(before(line, s.at)))?.text,
           at: route?.at,
           among: [],
         }));
@@ -408,7 +429,9 @@ export function pythonWays({
       const routes = new Set(all.waiting.map((w) => w.at));
       for (const line of given.isTurnedDown(part) ? [] : linesIn(flow)) {
         const sent = given.requestIn(part, line);
-        for (const { text, at } of textsIn(part, line)) {
+        for (const { text: own, at } of textsIn(part, line)) {
+          const isName = ASKS_BY_NAME.test(before(line, at));
+          const text = isName ? `name:${own.split(':').at(-1)}` : own;
           if (sent) all.requests.push({ text, sent });
           else if (!routes.has(at)) all.said.push(text);
         }
@@ -616,7 +639,7 @@ export function pythonWays({
       for (const w of use.waiting) waiting.add(w);
       effort.left -= use.asked.length + use.read.length + classes.length + 1;
     };
-    const isAskedFor = ({ part, how, address, among }: Waiting) => {
+    const isAskedFor = ({ part, how, address, name, among }: Waiting) => {
       effort.left -= said.size + requests.length;
       if (how === 'command') {
         const name = address || part.name.replaceAll('_', '-');
@@ -626,11 +649,16 @@ export function pythonWays({
       const isVerb =
         VERB.test(how) && [how, 'request', 'stream'].some((v) => asked.has(v));
       if (!isVerb && !ANY_VERB.test(how)) return false;
+      const isIt = (text: string) =>
+        endsIn(text, address) || (!!name && text === `name:${name}`);
+      const run = () =>
+        part.kind === 'class' ? VERBS.flatMap((v) => memberOf(part, v)) : [];
       return (
-        [...said].some((text) => endsIn(text, address)) ||
+        [...said].some(isIt) ||
         requests.some(
           ({ text, sent }) =>
-            endsIn(text, address) && !guards.isRefused(part, sent)
+            isIt(text) &&
+            ![part, ...run()].some((p) => guards.isRefused(p, sent))
         )
       );
     };
