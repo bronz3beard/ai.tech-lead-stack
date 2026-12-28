@@ -286,6 +286,45 @@ describe('ciFor', () => {
   }, 60_000);
 });
 
+describe('a pull request that does not start the tests', () => {
+  const repos: [string, Files, string][] = [
+    [
+      'src/ask.ts',
+      {
+        'src/ask.ts': `import { writeFile } from 'node:fs/promises';\nimport { generateText } from 'ai';\nexport async function ask(model: never) {\n  const { text } = await generateText({ model, prompt: 'x' });\n  await writeFile('a.txt', text);\n}\n`,
+        'src/ask.test.ts': `import { ask } from './ask';\nit('asks', () => ask);\n`,
+        'package.json': '{"scripts":{"test":"jest"}}',
+      },
+      'npm test',
+    ],
+    [
+      'app/ask.py',
+      {
+        'app/ask.py': `import anthropic\ndef ask():\n    r = anthropic.Anthropic().messages.create(model="m")\n    open("a.txt", "w").write(r)\n`,
+        'tests/test_ask.py': `from app.ask import ask\ndef test_ask():\n    ask()\n`,
+      },
+      'pytest',
+    ],
+  ];
+  const onlyFor = (trigger: string, run: string) => ({
+    [WF]: `on:\n  pull_request: ${trigger}\njobs:\n  t:\n    steps:\n      - run: ${run}\n`,
+  });
+  it.each(repos)('is no tick for %s', async (file, files, run) => {
+    const gate = (trigger: string) =>
+      stateOf({ ...files, ...onlyFor(trigger, run) }, file, 'CL-GATE');
+    expect(await gate('{ branches: [main] }')).toBe('present');
+    expect(await gate("{ paths: ['src/**', 'app/**'] }")).toBe('present');
+    expect(await gate('{ types: [labeled] }')).toBe(`unknown ${WF}`);
+    expect(await gate('{ types: [closed] }')).not.toBe('present');
+    expect(await gate("{ paths: ['docs/**'] }")).not.toBe('present');
+  });
+  it('is a gap for TypeScript when it never starts them', async () => {
+    const [file, files, run] = repos[0];
+    const closed = onlyFor('{ types: [closed] }', run);
+    expect(await stateOf({ ...files, ...closed }, file, 'CL-GATE')).toBe('gap');
+  });
+});
+
 describe('a test file with a name of its own', () => {
   it('counts by what is in it', async () => {
     const [, file, code] = CALLS.find(([name]) => name === 'C#')!;
