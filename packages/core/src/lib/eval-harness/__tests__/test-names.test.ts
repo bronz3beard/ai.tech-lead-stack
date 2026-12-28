@@ -1,6 +1,5 @@
 import { parseSource } from '../ast';
 import { parseWorkflow } from '../detect-gates';
-import { importGraph } from '../import-graph';
 import { testNameNotes } from '../test-names';
 
 const CI = 'on: pull_request\njobs:\n  t:\n    steps:\n      - run: npm test\n';
@@ -24,9 +23,14 @@ const notes = ({
     touchpoints: [touchpoint],
     tests: Object.keys(tests),
     sources: new Map(files.map((sf) => [sf.fileName, sf])),
-    graph: importGraph(files),
     workflows: [parseWorkflow({ file: 'ci.yml', text: ci })],
-    manifests: [{ dir: '', scripts: { test: 'jest' } }],
+    manifests: [
+      {
+        dir: '',
+        scripts: { test: 'jest' },
+        packages: ['@acme/tools', 'tools'],
+      },
+    ],
   }).map((n) => `${n.rung} ${n.state} ${n.evidence}`);
 };
 
@@ -166,6 +170,8 @@ describe('a test that imports in a way the import graph does not follow', () => 
     ['an extension', 'src/a.service.ts', "import '@/a.service.js';", NOTE],
     ['what that file imports', 'src/tools.ts', "import '@/server';", NOTE],
     ['a required file', 'src/tools.ts', "require('../src/tools');", NOTE],
+    ['an alias with a name', 'src/tools.ts', "import '@app/tools';", NOTE],
+    ['a folder as alias', 'src/tools.ts', "import 'src/tools';", NOTE],
     ['a scoped package', 'src/tools.ts', "import '@acme/tools';", []],
     ['a required package', 'src/tools.ts', "require('tools');", []],
     ['another file', 'src/tools.ts', "import '@/other';", []],

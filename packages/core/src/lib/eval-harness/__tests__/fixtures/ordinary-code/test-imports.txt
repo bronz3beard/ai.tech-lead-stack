@@ -1,0 +1,72 @@
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const go = (q: string) => generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { a: {} } });
+--- tests/a.test.ts
+@@
+it('x', () => go('q'));
+--- package.json
+{"name":"shop","scripts":{"test":"jest"},"devDependencies":{"@acme/a":"1","a":"1","jest":"30"}}
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          npm ci
+          npm test
+>>> met: a relative path
+import { go } from '../src/a';
+>>> met: with the ending of the built file
+import { go } from '../src/a.js';
+>>> met: with require
+const { go } = require('../src/a');
+>>> met: while the test runs
+const { go } = await import('../src/a');
+>>> met: through a file that passes it on
+import { go } from '../src';
+--- src/index.ts
+export * from './a';
+>>> met|unknown: the alias @/
+import { go } from '@/a';
+--- tsconfig.json
+{"compilerOptions":{"baseUrl":".","paths":{"@/*":["src/*"]}}}
+>>> met|unknown: from the base folder
+import { go } from 'src/a';
+--- tsconfig.json
+{"compilerOptions":{"baseUrl":"."}}
+>>> met|unknown: the alias @app/
+import { go } from '@app/a';
+--- tsconfig.json
+{"compilerOptions":{"paths":{"@app/*":["./src/*"]}}}
+>>> met|unknown: the name of its own package
+import { go } from 'shop/a';
+>>> met|unknown: a folder that is built
+import { go } from '../dist/a.js';
+>>> met|unknown: an alias in a file between
+import { go } from '../src/b';
+--- src/b.ts
+export { go } from '$lib/a';
+>>> met|unknown: an alias for the file between
+import { go } from '@app/b';
+--- src/b.ts
+export { go } from './a';
+>>> gap: a package that is listed
+import { go } from '@acme/a';
+>>> gap: a part of a package that is listed
+import { go } from '@acme/a/dist/a';
+>>> gap: a listed package with the name of the file
+import { go } from 'a';
+>>> gap: a module of Node
+import { go } from 'node:a';
+>>> gap: another file
+import { go } from '@app/b';
+--- src/b.ts
+export const go = (q: string) => q;
+>>> gap: only its type
+import type { go } from '../src/a';
+>>> gap: only its type, by an alias
+import type { go } from '@app/a';

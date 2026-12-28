@@ -11,7 +11,8 @@ import { importsOf, pathsIn, requiresOf } from './ast';
 import { runsTest, type Workflow } from './detect-gates';
 import {
   filesByName,
-  importedOtherwise,
+  mayImport,
+  usersOf,
   programName,
   reachedFrom,
 } from './import-graph';
@@ -58,9 +59,6 @@ function startedBy({ sf, sources, byName }: Named): string[] {
   });
 }
 
-/** A usual path alias: `@/`, `~/` or `#`. */
-const isAlias = (specifier: string) => /^(?:[@~]\/|#)/.test(specifier);
-
 /** `CL-TYPE` for a prompt whose name or folder a test has in a path, and
  * `CL-GATE` when a pull request runs that test. `CL-GATE` for code that such a
  * test may start or import, itself or through the files that code imports. */
@@ -68,7 +66,6 @@ export function testNameNotes({
   touchpoints,
   tests,
   sources,
-  graph,
   workflows,
   manifests,
   shellTexts,
@@ -76,12 +73,12 @@ export function testNameNotes({
   touchpoints: readonly Pick<Touchpoint, 'id' | 'file' | 'class'>[];
   tests: readonly string[];
   sources: Sources;
-  graph: ReadonlyMap<string, readonly string[]>;
   workflows: readonly Workflow[];
   manifests: readonly Manifest[];
   shellTexts?: ReadonlyMap<string, string>;
 }): Note[] {
   const byName = filesByName(sources.keys());
+  const users = usersOf(mayImport({ sources, manifests }));
   const read = tests.map((file) => {
     const sf = sources.get(file);
     return {
@@ -89,33 +86,21 @@ export function testNameNotes({
       inCi: (changed: string) =>
         runsTest({ file, changed, workflows, manifests, shellTexts }),
       names: namesIn(sf, sources),
-      runs: reachedFrom({
-        graph,
-        from: sf
-          ? [
-              ...startedBy({ sf, sources, byName }),
-              ...importedOtherwise({
-                sf,
-                files: sources,
-                byName,
-                mayBeFile: isAlias,
-              }),
-            ]
-          : [],
-      }),
+      runs: sf ? [file, ...startedBy({ sf, sources, byName })] : [],
     };
   });
   return touchpoints.flatMap((t) => {
-    if (t.class !== 'prompt')
-      return !isParsed(t.file)
-        ? []
-        : unknownNote({
-            touchpointId: t.id,
-            rung: 'CL-GATE',
-            evidence: read
-              .filter((x) => x.runs.has(t.file) && x.inCi(t.file))
-              .map((x) => x.file),
-          });
+    if (t.class !== 'prompt') {
+      if (!isParsed(t.file)) return [];
+      const leadHere = reachedFrom({ graph: users, from: [t.file] });
+      return unknownNote({
+        touchpointId: t.id,
+        rung: 'CL-GATE',
+        evidence: read
+          .filter((x) => x.runs.some((f) => leadHere.has(f)) && x.inCi(t.file))
+          .map((x) => x.file),
+      });
+    }
     const by = read.filter((x) => namedIn(x.names, t.file) !== null);
     const note = (rung: string, found: typeof by) =>
       unknownNote({

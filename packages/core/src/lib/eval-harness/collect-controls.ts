@@ -23,13 +23,7 @@ import {
   ciGateNotes,
   hookControls,
 } from './detect-gates';
-import {
-  filesByName,
-  importedOtherwise,
-  importersOf,
-  importGraph,
-  reaches,
-} from './import-graph';
+import { importersOf, importGraph, mayImport, reaches } from './import-graph';
 import { limitsInput } from './input-limits';
 import type { Touchpoint } from './inventory-schema';
 import {
@@ -53,35 +47,6 @@ export interface Check {
   detail: string;
 }
 
-/** The modules of Node. Written out, for `node:module`, which lists them, can
- * load any module, and the harness imports nothing that can. */
-const NODE_MODULE =
-  /^(?:node:.*|(?:assert|async_hooks|buffer|child_process|cluster|console|constants|crypto|dgram|diagnostics_channel|dns|domain|events|fs|http|http2|https|inspector|module|net|os|path|perf_hooks|process|punycode|querystring|readline|repl|stream|string_decoder|sys|timers|tls|trace_events|tty|url|util|v8|vm|wasi|worker_threads|zlib)(?:\/.*)?)$/;
-
-/** Each file → the files, without the tests, that may import it in a way the
- * import graph does not follow. An installed package is no file of the repo. */
-function otherImporters({
-  sources,
-  manifests,
-}: {
-  sources: ReadonlyMap<string, ts.SourceFile>;
-  manifests: readonly Manifest[];
-}): Map<string, string[]> {
-  const own = new Set(manifests.map((m) => m.name));
-  const installed = new Set(
-    manifests.flatMap((m) => m.packages ?? []).filter((p) => !own.has(p))
-  );
-  const mayBeFile = (specifier: string) =>
-    !NODE_MODULE.test(specifier) &&
-    !installed.has(/^(?:@[^/]+\/)?[^/]*/.exec(specifier)![0]);
-  const byName = filesByName(sources.keys());
-  const graph = [...sources].map(([file, sf]): [string, string[]] => [
-    file,
-    importedOtherwise({ sf, files: sources, byName, mayBeFile }),
-  ]);
-  return importersOf(new Map(graph));
-}
-
 /** Code touchpoints in the entry file of an eval or audit script are judges,
  * and so is a model's address in a helper that only those files import. An
  * entry file that the app imports too is a part of the app. */
@@ -98,7 +63,7 @@ export function markJudges({
 }): Touchpoint[] {
   const judges = new Set(judgeFiles({ manifests }));
   const importers = importersOf(graph);
-  const others = otherImporters({ sources, manifests });
+  const others = importersOf(mayImport({ sources, manifests }));
   const isUsedByJudgesOnly = (file: string) =>
     [importers, others].every((by) =>
       (by.get(file) ?? []).every((f) => judges.has(f))
@@ -321,7 +286,7 @@ export function collectControls({
     ...mcp.notes,
     ...safeguardNotes({ touchpoints, graph, sources }),
     ...checkProgramNotes({ touchpoints, ...meta, sources }),
-    ...testNameNotes({ touchpoints, tests, sources, graph, ...meta }),
+    ...testNameNotes({ touchpoints, tests, sources, ...meta }),
   ];
   return { touchpoints, controls, checks: judged.checks, notes };
 }

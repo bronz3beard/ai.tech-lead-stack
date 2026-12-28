@@ -8,7 +8,7 @@ import path from 'node:path';
 import type ts from 'typescript';
 
 import { importsOf, requiresOf } from './ast';
-import { CODE_FILE } from './package-scripts';
+import { CODE_FILE, type Manifest } from './package-scripts';
 import { isTestPath } from './walk';
 
 const EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.mjs', '.cjs'];
@@ -66,16 +66,23 @@ export function importGraph(
   );
 }
 
-/** Each file → the files that import it directly; tests are left out. */
-export function importersOf(
-  graph: ReadonlyMap<string, readonly string[]>
+/** Each file → the files that import it directly. */
+export function usersOf(
+  graph: Iterable<readonly [string, readonly string[]]>
 ): Map<string, string[]> {
   const out = new Map<string, string[]>();
   for (const [from, to] of graph)
-    if (!isTestPath(from))
-      for (const file of to) out.set(file, [...(out.get(file) ?? []), from]);
+    for (const file of to) {
+      const users = out.get(file);
+      if (users) users.push(from);
+      else out.set(file, [from]);
+    }
   return out;
 }
+
+/** The same without the tests. */
+export const importersOf = (graph: ReadonlyMap<string, readonly string[]>) =>
+  usersOf([...graph].filter(([from]) => !isTestPath(from)));
 
 /** Folder and file names that say nothing about what a file is for. */
 const PLACES = new Set('index main src lib dist build @ ~ . ..'.split(' '));
@@ -98,27 +105,41 @@ export function filesByName(files: Iterable<string>): Map<string, string[]> {
   return out;
 }
 
-/** The files `sf` may import: the target of a relative path, and every file with
- * the last name of another path that `mayBeFile`. The graph does not follow
- * those, because the alias settings are not read. */
-export function importedOtherwise({
-  sf,
-  files,
-  byName,
-  mayBeFile,
+/** The modules of Node. Written out, for `node:module`, which lists them, can
+ * load any module, and the harness imports nothing that can. */
+const NODE_MODULE =
+  /^(?:node:.*|(?:assert|async_hooks|buffer|child_process|cluster|console|constants|crypto|dgram|diagnostics_channel|dns|domain|events|fs|http|http2|https|inspector|module|net|os|path|perf_hooks|process|punycode|querystring|readline|repl|stream|string_decoder|sys|timers|tls|trace_events|tty|url|util|v8|vm|wasi|worker_threads|zlib)(?:\/.*)?)$/;
+
+/** Each parsed file → the files it may import: the target of a relative path,
+ * and every file with the last name of another one (`@/llm`, `src/llm`,
+ * `../dist/llm.js`), because the settings of aliases are not read. A module of
+ * Node and a package that a `package.json` lists are no files here. */
+export function mayImport({
+  sources,
+  manifests,
 }: {
-  sf: ts.SourceFile;
-  files: Pick<ReadonlySet<string>, 'has'>;
-  byName: ReadonlyMap<string, readonly string[]>;
-  mayBeFile: (specifier: string) => boolean;
-}): string[] {
-  return codeImportsOf(sf).flatMap((specifier) => {
-    const exact = resolveImport({ from: sf.fileName, specifier, files });
+  sources: ReadonlyMap<string, ts.SourceFile>;
+  manifests: readonly Manifest[];
+}): Map<string, string[]> {
+  const own = new Set(manifests.map((m) => m.name));
+  const installed = new Set(
+    manifests.flatMap((m) => m.packages ?? []).filter((p) => !own.has(p))
+  );
+  const byName = filesByName(sources.keys());
+  const targets = (from: string, specifier: string) => {
+    const exact = resolveImport({ from, specifier, files: sources });
     if (exact) return [exact];
-    if (!mayBeFile(specifier)) return [];
+    const [name] = /^(?:@[^/]+\/)?[^/]*/.exec(specifier)!;
+    if (NODE_MODULE.test(specifier) || installed.has(name)) return [];
     const found = byName.get(programName(specifier.replace(/^#/, ''))) ?? [];
-    return found.filter((f) => f !== sf.fileName);
-  });
+    return found.filter((f) => f !== from);
+  };
+  return new Map(
+    [...sources].map(([file, sf]) => [
+      file,
+      [...new Set(codeImportsOf(sf).flatMap((s) => targets(file, s)))],
+    ])
+  );
 }
 
 /** Whether `from` imports `to` directly or through other files (cycle safe). */
@@ -143,7 +164,7 @@ export function reaches({
   return false;
 }
 
-/** `from` and every file they import, directly or through others. */
+/** `from` and every file that the graph leads to from there. */
 export function reachedFrom({
   graph,
   from,

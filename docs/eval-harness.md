@@ -287,31 +287,34 @@ prompt or its folder in one path does the same. A test that imports
 `child_process` may start the code it names: when a pull request runs that test,
 a missing `CL-GATE` is unknown for the file at the path it names, or else for
 every file with the name of the program (`dist/server.mjs` may be built from
-`src/server/index.ts`), and for the files these import. A test that uses a path
-alias (`@/`, `~/`, `#`) does the same without starting anything; the alias is
-matched by its last name. An MCP server's `CL-TYPE` is unknown when a function
-that takes the tool arguments was not found, or when it reads them after a check
-whose failure may not stop it: the answer is only logged, is given to another
-function, or is tested by an `if` that goes on. One that reads them with no
-check before is always a gap. The `CL-TYPE` of an agent command in an array is
-unknown when no `spawnSync`, `execFileSync` or `execSync` in the same function
-runs it, and that of one after `$` always; a call that gets the command's name
-runs it itself. That of a `text-generation` or `tool-use` call, and of an agent
-command that such a call runs, is unknown when the function neither checks the
-answer nor reads it as data (the text with `JSON.parse`, the input of a tool):
-it may never be used as data. With a check, it is a gap when the data is used
-before the check, in a branch without it, or after a failure that does not stop
-the code. It is unknown when that is not sure: a field was only looked at, its
-type was asked for by hand, the `parse` is not surely one of a schema, a
-function that may check it got the data, only a part of it was checked, a
-function of the project made the value that the check gets, or the raw text is
-saved, returned or given away as well. A name in a comment is no evidence, and
-no evidence ever gives ✓. The matrix prints `?`, the score counts them as met,
-and the priority is a lower bound, so an unknown never raises a priority and
-never makes a ranked gap. Each touchpoint in `graph.json` lists them in
-`unknown`, also when its priority is exact, and `notes` there gives the files
-behind them, when a detector named any. In another language the call facts
-(`usesTools`, `hasRetry`, …) are `false` because they were not read.
+`src/server/index.ts`), and for the files these import. An import that is not a
+relative path to a scanned file does the same, in the test or in a file on the
+way (`@/llm`, `@app/llm`, `src/llm`, `../dist/llm.js`): the settings of aliases
+are not read, so it may be every file with that last name. A module of Node and
+a package that a `package.json` lists are no such import. An MCP server's
+`CL-TYPE` is unknown when a function that takes the tool arguments was not
+found, or when it reads them after a check whose failure may not stop it: the
+answer is only logged, is given to another function, or is tested by an `if`
+that goes on. One that reads them with no check before is always a gap. The
+`CL-TYPE` of an agent command in an array is unknown when no `spawnSync`,
+`execFileSync` or `execSync` in the same function runs it, and that of one after
+`$` always; a call that gets the command's name runs it itself. That of a
+`text-generation` or `tool-use` call, and of an agent command that such a call
+runs, is unknown when the function neither checks the answer nor reads it as
+data (the text with `JSON.parse`, the input of a tool): it may never be used as
+data. With a check, it is a gap when the data is used before the check, in a
+branch without it, or after a failure that does not stop the code. It is unknown
+when that is not sure: a field was only looked at, its type was asked for by
+hand, the `parse` is not surely one of a schema, a function that may check it
+got the data, only a part of it was checked, a function of the project made the
+value that the check gets, or the raw text is saved, returned or given away as
+well. A name in a comment is no evidence, and no evidence ever gives ✓. The
+matrix prints `?`, the score counts them as met, and the priority is a lower
+bound, so an unknown never raises a priority and never makes a ranked gap. Each
+touchpoint in `graph.json` lists them in `unknown`, also when its priority is
+exact, and `notes` there gives the files behind them, when a detector named any.
+In another language the call facts (`usesTools`, `hasRetry`, …) are `false`
+because they were not read.
 
 **Safeguards** (LR7), read from the call and its enclosing function: `hasRetry`
 is a `experimental_repairText`/`experimental_repairToolCall` key, a loop that
