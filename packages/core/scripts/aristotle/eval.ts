@@ -19,6 +19,7 @@ import {
 import fs from 'fs/promises';
 import path from 'path';
 import { parseArgs } from 'util';
+import { fitToContext, withRetry } from '../../src/lib/ai/call-guards';
 import { modelLocation } from '../../src/lib/ai/model-registry';
 import { ARISTOTLE_SKILL_NAME } from '../../src/lib/aristotle/outcome';
 import { findRepoRoot } from '../../src/lib/skills/repo-root';
@@ -117,7 +118,13 @@ function writeOut(text: string): Promise<void> {
   return new Promise((done) => process.stdout.write(`${text}\n`, () => done()));
 }
 
-async function runCase({
+/** A model with the id it was chosen by, which says whether it is local. */
+interface NamedModel {
+  id: string;
+  model: LanguageModel;
+}
+
+export async function runCase({
   evalCase,
   system,
   tutor,
@@ -126,8 +133,8 @@ async function runCase({
 }: {
   evalCase: EvalCase;
   system: string;
-  tutor: LanguageModel;
-  judge: LanguageModel | null;
+  tutor: NamedModel;
+  judge: NamedModel | null;
   reasoning?: Reasoning;
 }): Promise<CaseResult> {
   const messages: ModelMessage[] = [];
@@ -135,10 +142,13 @@ async function runCase({
 
   for (const userTurn of evalCase.userTurns) {
     messages.push({ role: 'user', content: userTurn });
+    const input = fitToContext({
+      input: { system, messages },
+      modelId: tutor.id,
+    });
     const { text } = await generateText({
-      model: tutor,
-      system,
-      messages,
+      model: tutor.model,
+      ...input,
       // The SDK drops the effort for a model id it does not know as a
       // reasoning model, which is every local one, unless it is forced; and
       // forcing switches the system prompt to the "developer" role, which a
@@ -158,14 +168,21 @@ async function runCase({
   }
 
   const verdicts = judge
-    ? (
-        await generateText({
-          model: judge,
+    ? await withRetry(async () => {
+        const input = fitToContext({
+          input: {
+            system: JUDGE_SYSTEM,
+            prompt: buildJudgePrompt(evalCase, replies),
+          },
+          modelId: judge.id,
+        });
+        const { output } = await generateText({
+          model: judge.model,
           output: Output.object({ schema: JudgeVerdictsSchema }),
-          system: JUDGE_SYSTEM,
-          prompt: buildJudgePrompt(evalCase, replies),
-        })
-      ).output
+          ...input,
+        });
+        return output;
+      })
     : null;
 
   return gradeCase({ evalCase, replies, verdicts });
@@ -203,8 +220,10 @@ async function main(): Promise<number> {
   }
 
   const system = await loadSkillBody();
-  const tutor = buildModel(tutorModel);
-  const judge = judgeModel ? buildModel(judgeModel) : null;
+  const tutor = { id: tutorModel, model: buildModel(tutorModel) };
+  const judge = judgeModel
+    ? { id: judgeModel, model: buildModel(judgeModel) }
+    : null;
   const tutorLocation = modelLocation(tutorModel);
   log(
     `Tutor: ${tutorModel} (${tutorLocation}) · Judge: ${judgeModel ?? 'none'} · ` +
@@ -279,9 +298,12 @@ async function main(): Promise<number> {
   return belowBar.length === 0 ? 0 : 1;
 }
 
-main()
-  .then((code) => process.exit(code))
-  .catch((err: unknown) => {
-    console.error('Aristotle eval crashed:', err);
-    process.exit(1);
-  });
+// Only when started directly: a test imports this file.
+if (process.argv[1]?.endsWith(path.join('aristotle', 'eval.ts'))) {
+  main()
+    .then((code) => process.exit(code))
+    .catch((err: unknown) => {
+      console.error('Aristotle eval crashed:', err);
+      process.exit(1);
+    });
+}
