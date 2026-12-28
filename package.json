@@ -135,6 +135,7 @@
     "check-types": "pnpm -r check-types",
     "reflexion:eval": "pnpm --filter tech-lead-stack run reflexion:eval",
     "aristotle:eval": "pnpm --filter tech-lead-stack run aristotle:eval",
+    "prompt:eval": "pnpm --filter tech-lead-stack run prompt:eval",
     "eval:skill-loading": "node scripts/eval-skill-loading.mjs",
     "test:cleanup": "node --test scripts/__tests__/cleanup.test.mjs",
     "test:critic": "node --test scripts/__tests__/resolve-critic.test.mjs",

@@ -79,11 +79,24 @@ hand-written launchers that no skill holds; it skips the stubs named under
 Each case tests one rule of an HR or PM prompt: an input, what an answer must
 say and must not say, one good answer and one bad one. The test shows that the
 good answer passes and the bad one fails, so it needs no model and no key. It
-does not show how a model answers.
+does not show how a model answers: `pnpm run prompt:eval` does.
 
 ## Run the evals with a key, with Ollama, or not at all
 
 An eval sends the cases to a real model. It is optional, and CI does not run it.
+
+```bash
+pnpm run prompt:eval                                         # every prompt
+pnpm run prompt:eval --prompt hr-jd-drafter                  # one prompt
+pnpm run prompt:eval --prompt hr-jd-drafter --model <name>   # on this model
+```
+
+It sends each case with the prompt as system text and prints `PASS` or `FAIL`.
+Under a `FAIL` it shows the rule and the whole answer, so you can see whether
+the prompt is weak, the answer is wrong, or the check refuses a right answer. It
+ends with exit code 1 when a case failed. A local model answers with thinking
+off.
+
 [`packages/core/scripts/eval-model.ts`](../packages/core/scripts/eval-model.ts)
 chooses the model:
 
