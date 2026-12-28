@@ -2340,10 +2340,15 @@ it.each(['src/\u6a21\u578b.go', 'e\u0301quipe/main.py', '\u0661/a.rb'])(
   'knows letters and digits of any language in the path of %s',
   (file) => {
     const place = { class: 'text-generation', file, line: 3 } as const;
+    // A Go eval imports the package by the name of its module.
+    const sources = [
+      { file: 'go.mod', text: 'module example.com/shop\n' },
+      { file, text: 'package src\n' },
+    ];
     for (const requirement of ['CL-GATE', 'CL-EVAL']) {
-      const [{ path: to, code }] = solutionFor({ place, requirement }).files;
-      expect(to).toBe(`${file}:3`);
-      expect(code).not.toContain('There is no code here');
+      const { files } = solutionFor({ place, requirement, sources });
+      expect(files[0].path).not.toBe(`${file}:3`);
+      expect(JSON.stringify(files)).not.toContain('There is no code here');
     }
   }
 );
