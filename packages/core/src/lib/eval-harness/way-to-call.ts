@@ -20,11 +20,11 @@ import {
   routesAround,
 } from './routes';
 import {
+  checkReader,
   givenIn,
   firstName,
   loadsModule,
   memberAsked,
-  ofCheck,
   ofCode,
   partsOf,
   textOf,
@@ -252,7 +252,8 @@ interface Ways {
 /** No real part of an app is below more paths. */
 const MAX_BASES = 10;
 /** Follows files, and parts of files, to all that they use. */
-function followIn(sources: Sources) {
+function followIn(sources: Sources, isIdle: (n: ts.Node) => boolean) {
+  const ofCheck = checkReader(isIdle);
   // Many tests go the same ways, so each is looked up once.
   const known = new WeakMap<Use, Target | null>();
   const targetOf = (from: string, wanted: Use): Target | null => {
@@ -390,11 +391,14 @@ const MODEL_PACKAGE = /^(?:ai|@ai-sdk\/.*)$/;
 export function surelyRuns({
   graph,
   sources,
+  isIdle = () => false,
 }: {
   graph: ReadonlyMap<string, readonly string[]>;
   sources: Sources;
+  /** Whether a loop or a call goes over a list with nothing in it. */
+  isIdle?: (n: ts.Node) => boolean;
 }) {
-  const follow = followIn(sources);
+  const follow = followIn(sources, isIdle);
   /** Whether the model behind the call may be another one: a mock replaces all
    * requests, a package that makes them, or something that the call names. */
   const isFaked = (

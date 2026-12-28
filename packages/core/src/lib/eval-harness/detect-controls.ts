@@ -7,6 +7,7 @@ import { declarationOf } from './classify-provider';
 import { nameOf } from './checks';
 import { callAt } from './detect-direct-calls';
 import { agentCommandsOf } from './detect-other';
+import type { overNothing } from './empty-cases';
 import type { EvalDoubt, EvalRun } from './eval-runs';
 import { reachedFrom } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
@@ -39,6 +40,11 @@ export const manifestFile = (dir: string) =>
 const codeTargets = (ts: readonly Target[]) =>
   ts.filter((t) => t.class !== 'prompt');
 
+/** What goes over a list with nothing in it. */
+type Idle = ReturnType<typeof overNothing>;
+const hasIdle = (idle: Idle | undefined, sf: ts.SourceFile | undefined) =>
+  !!sf && !!idle?.hasIdle(sf);
+
 /** One `CL-TEST` per test file that has a test and surely runs something on the
  * way to at least one touchpoint, by files that it does not mock. One that is
  * not parsed is given only with its tests, and `proves` says what it does for a
@@ -50,6 +56,7 @@ export function testControls({
   sources,
   mocks,
   proves = () => () => true,
+  idle,
 }: {
   touchpoints: readonly Target[];
   graph: Graph;
@@ -57,12 +64,13 @@ export function testControls({
   sources: ReadonlyMap<string, ts.SourceFile>;
   mocks: ReadonlyMap<string, Mocks>;
   proves?: (test: string) => (t: Target) => boolean;
+  idle?: Idle;
 }): Control[] {
   const runs = (test: string) => {
     const sf = sources.get(test);
     return !sf || hasTest(sf);
   };
-  const runsOf = surelyRuns({ graph, sources });
+  const runsOf = surelyRuns({ graph, sources, isIdle: idle?.isIdle });
   return tests
     .filter(runs)
     .sort()
@@ -92,6 +100,7 @@ export function evalControls({
   evals,
   sources,
   mocks,
+  idle,
 }: {
   touchpoints: readonly Target[];
   graph: Graph;
@@ -99,11 +108,14 @@ export function evalControls({
   sources: ReadonlyMap<string, ts.SourceFile>;
   /** What the evals of a test runner mock. */
   mocks?: ReadonlyMap<string, Mocks>;
+  idle?: Idle;
 }): Control[] {
   const found = evals.filter(({ entries }) => entries.length > 0);
-  const runsOf = surelyRuns({ graph, sources });
+  const runsOf = surelyRuns({ graph, sources, isIdle: idle?.isIdle });
   return found.map(({ dir, key, entries }) => {
-    const names = entries.map((e) => namesIn(sources.get(e), sources));
+    const names = entries
+      .filter((e) => !hasIdle(idle, sources.get(e)))
+      .map((e) => namesIn(sources.get(e), sources));
     const ways = entries.map((from) =>
       runsOf({ from, mocks: mocks?.get(from), isMeasured: true })
     );
@@ -124,7 +136,8 @@ export function evalControls({
 
 /** `CL-EVAL` is unknown for a touchpoint that a doubtful eval may cover: its
  * files may lead there by an import that the graph does not follow, or, for a
- * prompt, name it; and for a prompt when a sure one names only its folder. */
+ * prompt, name it; and for a prompt when a sure one names only its folder, or
+ * goes over cases that are not there. */
 export function evalNotes({
   touchpoints,
   evals,
@@ -132,6 +145,7 @@ export function evalNotes({
   sources,
   mocks,
   users,
+  idle,
 }: {
   touchpoints: readonly Target[];
   evals: readonly EvalRun[];
@@ -140,6 +154,7 @@ export function evalNotes({
   mocks?: ReadonlyMap<string, Mocks>;
   /** Each file → the files that may import it. */
   users: Graph;
+  idle?: Idle;
 }): Note[] {
   const entries = new Set(evals.flatMap((run) => run.entries));
   const names = new Map(
@@ -166,7 +181,10 @@ export function evalNotes({
       if (t.class !== 'prompt')
         return leads(file) && !(isSure && file === t.file);
       const named = namedIn(names.get(file)!, t.file);
-      return named === 'folder' || (named === 'prompt' && !isSure);
+      return (
+        named === 'folder' ||
+        (named === 'prompt' && (!isSure || hasIdle(idle, sources.get(file))))
+      );
     };
     return unknownNote({
       touchpointId: t.id,

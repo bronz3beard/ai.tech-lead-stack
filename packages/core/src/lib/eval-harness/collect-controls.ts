@@ -25,6 +25,7 @@ import {
   hookControls,
   otherTests,
 } from './detect-gates';
+import { type DataFiles, overNothing } from './empty-cases';
 import {
   EVAL_KEY,
   evalDoubts,
@@ -327,6 +328,7 @@ export function collectControls({
   meta,
   testSettings = [],
   evalFiles,
+  dataFiles,
 }: {
   touchpoints: readonly Touchpoint[];
   /** Parsed code and test files by repo-relative path. */
@@ -338,6 +340,8 @@ export function collectControls({
   /** Settings of test runners in files that are not code. */
   testSettings?: readonly { file: string; text: string }[];
   evalFiles?: readonly OtherEval[];
+  /** The files with cases that the code names. */
+  dataFiles?: DataFiles;
 }): {
   touchpoints: Touchpoint[];
   controls: Control[];
@@ -381,10 +385,12 @@ export function collectControls({
     sources: without(unproven, sources),
   };
   const written = without(unwritten, sources);
+  const idle = overNothing({ sources, dataFiles });
   const testsFound = testControls({
     touchpoints,
     tests: [...tests, ...(python?.tests ?? [])],
     mocks,
+    idle,
     ...proof,
     proves: (test) =>
       python?.tests.includes(test) ? python.proves(test) : () => true,
@@ -413,7 +419,7 @@ export function collectControls({
   };
   const controls = [
     ...testsFound,
-    ...evalControls({ touchpoints, evals, mocks, ...proof }),
+    ...evalControls({ touchpoints, evals, mocks, idle, ...proof }),
     ...typeControls({
       touchpoints: touchpoints.filter((t) => t.class !== 'prompt'),
       sources,
@@ -441,6 +447,7 @@ export function collectControls({
       sources: written,
       mocks,
       users: usersOf(mayImport(repository)),
+      idle,
     }),
     ...judgeNotes({
       touchpoints,

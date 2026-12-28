@@ -294,9 +294,11 @@ export const loadsModule = (node: ts.Node): node is ts.CallExpression =>
     node.expression.getText() === 'require');
 
 /** Reads what surely runs. `callsAtOnce` says whether a call surely calls the
- * functions that it gets. */
+ * functions that it gets, and `isIdle` whether a loop or a call has nothing to
+ * go over. */
 function reader(
-  callsAtOnce: (call: ts.CallExpression | ts.NewExpression) => boolean
+  callsAtOnce: (call: ts.CallExpression | ts.NewExpression) => boolean,
+  isIdle: (n: ts.Node) => boolean = () => false
 ) {
   const known = new WeakMap<ts.Node, boolean>();
   /** Whether the value of a variable, a function, or the class or the object that
@@ -322,14 +324,22 @@ function reader(
     if (ts.isSourceFile(node)) return true;
     if (ts.isClassElement(node)) return isCalled(node.parent);
     if (ts.isFunctionLike(node)) return isCalled(node);
-    return runsWith(node, node.parent) && isRun(node.parent);
+    const { parent } = node;
+    const isInLoop =
+      ts.isIterationStatement(parent, false) && node === parent.statement;
+    return (
+      runsWith(node, parent) && !(isInLoop && isIdle(parent)) && isRun(parent)
+    );
   }
 
   /** Whether the value of `e` is surely called, or handed to code that calls it. */
   function isUsed(e: ts.Node): boolean {
     const { parent } = e;
     if (ts.isCallExpression(parent) || ts.isNewExpression(parent))
-      return (parent.expression === e || callsAtOnce(parent)) && isRun(parent);
+      return (
+        (parent.expression === e || (callsAtOnce(parent) && !isIdle(parent))) &&
+        isRun(parent)
+      );
     if (ts.isTaggedTemplateExpression(parent) || ts.isJsxElement(parent))
       return isRun(parent);
     if (ts.isJsxOpeningElement(parent) || ts.isJsxSelfClosingElement(parent))
@@ -413,7 +423,8 @@ function reader(
   return { isRun, sureUses, membersAsked, requests };
 }
 /** For a test or an eval: what it hands to a kit or to a helper runs. */
-export const ofCheck = reader(callsItsValues);
+export const checkReader = (isIdle: (n: ts.Node) => boolean) =>
+  reader(callsItsValues, isIdle);
 /** For other code: `app.post('/ask', ask)` calls nothing yet. */
 export const ofCode = reader(
   (call) => ts.isCallExpression(call) && AT_ONCE.test(lastName(call))

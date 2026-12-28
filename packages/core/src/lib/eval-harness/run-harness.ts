@@ -15,6 +15,7 @@ import { TLS_OUTPUT } from '../tls-output';
 import { collectControls } from './collect-controls';
 import { unreadOptions } from './detect-direct-calls';
 import { unreadOutputs } from './detect-sdk-calls';
+import { readDataFiles } from './empty-cases';
 import { runsEval } from './eval-runs';
 import { flowVerdicts } from './flow-verdicts';
 import { buildGraph } from './graph';
@@ -101,6 +102,7 @@ export async function runHarness({
   );
   const tasks = await readCapped({ root, files: walked.taskFiles });
   const testSettings = await readCapped({ root, files: walked.testSettings });
+  const files = await listFiles(root);
   const found = collectControls({
     touchpoints: inventory.touchpoints,
     sources,
@@ -108,6 +110,7 @@ export async function runHarness({
     python,
     meta,
     testSettings: testSettings.texts,
+    dataFiles: await readDataFiles({ root, files, sources }),
     evalFiles: [
       ...walked.evalFiles.map((file) => ({
         file,
@@ -164,7 +167,6 @@ export async function runHarness({
       )
   );
   const calls = { touchpoints: inventory.touchpoints, sources };
-  const files = await listFiles(root);
   // One in a language, such as `mix.exs`, is read as code.
   const projectFiles = files.filter((f) => isProjectFile(f) && !languageOf(f));
   const projects = await readCapped({ root, files: projectFiles });

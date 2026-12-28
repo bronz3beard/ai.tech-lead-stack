@@ -1,0 +1,145 @@
+=== CL-EVAL src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q });
+--- package.json
+{"scripts":{"eval":"tsx evals/run.ts"}}
+--- evals/run.ts
+import { readFileSync } from 'node:fs';
+import { ask } from '../src/a';
+type Case = { input: string };
+@@
+>>> unknown: a written list with nothing in it
+const cases: Case[] = [];
+for (const c of cases) console.log(await ask(c.input));
+>>> met: a written list
+const cases: Case[] = [{ input: 'x' }];
+for (const c of cases) console.log(await ask(c.input));
+>>> met: a list that is filled first
+const cases: Case[] = [];
+cases.push({ input: 'x' });
+for (const c of cases) console.log(await ask(c.input));
+>>> met: a list that a function fills
+import { fill } from './fill';
+const cases: Case[] = [];
+fill(cases);
+for (const c of cases) console.log(await ask(c.input));
+--- evals/fill.ts
+export const fill = (all: unknown[]) => { all.push({ input: 'x' }); };
+>>> unknown: all at once over nothing
+const cases = [] as Case[];
+await Promise.all(cases.map(async (c) => console.log(await ask(c.input))));
+>>> unknown: a part of nothing
+const cases: Case[] = [];
+for (const [i, c] of cases.slice(0, 5).entries()) console.log(i, await ask(c.input));
+>>> unknown: by its length
+const cases: Case[] = [];
+for (let i = 0; i < cases.length; i += 1) console.log(await ask(cases[i].input));
+>>> unknown: a list of another file with nothing in it
+import { cases } from './cases';
+for (const c of cases) console.log(await ask(c.input));
+--- evals/cases.ts
+export const cases: { input: string }[] = [];
+>>> met: a list of another file
+import { cases } from './cases';
+for (const c of cases) console.log(await ask(c.input));
+--- evals/cases.ts
+export const cases: { input: string }[] = [{ input: 'x' }];
+>>> unknown: an imported file with nothing in it
+import cases from './cases.json';
+for (const c of cases) console.log(await ask(c.input));
+--- evals/cases.json
+[]
+>>> met: an imported file
+import cases from './cases.json';
+for (const c of cases) console.log(await ask(c.input));
+--- evals/cases.json
+[{ "input": "x" }]
+>>> unknown: a file with nothing in it
+const cases: Case[] = JSON.parse(readFileSync('evals/cases.json', 'utf8'));
+if (cases.length < 3) throw new Error('Write at least 3 cases.');
+for (const c of cases) console.log(await ask(c.input));
+--- evals/cases.json
+[ ]
+>>> unknown: a file with an empty list by name
+const FILE = new URL('./cases.json', import.meta.url);
+const { cases } = JSON.parse(readFileSync(FILE, 'utf8'));
+for (const c of cases) console.log(await ask(c.input));
+--- evals/cases.json
+{ "version": 1, "cases": [] }
+>>> unknown: a file of lines without one
+const cases = readFileSync('evals/cases.jsonl', 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+for (const c of cases) console.log(await ask(c.input));
+--- evals/cases.jsonl
+
+>>> met: a file of lines
+const cases = readFileSync('evals/cases.jsonl', 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+for (const c of cases) console.log(await ask(c.input));
+--- evals/cases.jsonl
+{"input":"x","must":[]}
+>>> met: another file is the empty one
+const cases: Case[] = JSON.parse(readFileSync('evals/cases.json', 'utf8'));
+for (const c of cases) console.log(await ask(c.input));
+--- evals/cases.json
+[{ "input": "x" }]
+--- other/cases.json
+[]
+>>> unknown: a helper gets nothing
+import { runAll } from './run-all';
+await runAll([], ask);
+--- evals/run-all.ts
+export const runAll = async (cases: string[], run: (q: string) => unknown) => { for (const c of cases) await run(c); };
+>>> met: a call beside the loop
+const cases: Case[] = [];
+for (const c of cases) console.log(await ask(c.input));
+console.log(await ask('x'));
+
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q, tools: {} });
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npx jest
+--- src/a.test.ts
+import { ask } from './a';
+@@
+>>> unknown: a test for each row of nothing
+const rows: string[] = [];
+it.each(rows)('asks %s', async (q) => { expect(await ask(q)).toBeDefined(); });
+>>> met: a test for each row
+const rows: string[] = ['x'];
+it.each(rows)('asks %s', async (q) => { expect(await ask(q)).toBeDefined(); });
+
+=== CL-EVAL .ai/skills/ask.md
+--- .ai/skills/ask.md
+---
+name: ask
+modes: [mcp]
+targets: [local]
+---
+# System prompt
+You are a helpful assistant. Answer the question of the user in one sentence.
+--- package.json
+{"scripts":{"eval":"tsx evals/ask.mts"}}
+--- evals/ask.mts
+import { readFileSync } from 'node:fs';
+import { generateText } from 'ai';
+const cases: { input: string }[] = JSON.parse(readFileSync('evals/ask.json', 'utf8'));
+for (const c of cases)
+  console.log((await generateText({ model: process.argv[2], system: readFileSync('.ai/skills/ask.md', 'utf8'), prompt: c.input })).text);
+@@
+>>> met: a prompt with cases
+export {};
+--- evals/ask.json
+[{ "input": "x" }]
+>>> unknown: a prompt without one
+export {};
+--- evals/ask.json
+[]
