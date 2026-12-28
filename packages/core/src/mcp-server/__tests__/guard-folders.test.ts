@@ -222,6 +222,8 @@ describe('the approval guard in any working folder', () => {
         '\r\n---\r\nphase: deploy\r\n---',
       ],
       ['after a byte order mark', '\uFEFF\n---\nphase: deploy\n---\nShip it.'],
+      ['with its key in capitals', '---\nPhase: deploy\n---\nShip it.'],
+      ['with a space in its key', '---\n"phase ": deploy\n---\nShip it.'],
     ])('asks an agent, not a person, for a phase %s', async (_label, text) => {
       expect(await loads(text)).toHaveBeenCalledTimes(1);
       expect(await loads(text, 'USER')).not.toHaveBeenCalled();
@@ -241,6 +243,8 @@ describe('the approval guard in any working folder', () => {
     it.each([
       ['broken YAML', '---\nphase: deploy\ntoken: abc: def\n---\nShip it.'],
       ['a key twice', '---\nphase: deploy\nphase: abc\n---\nShip it.'],
+      ['a list', '---\n- phase: deploy\n- abc\n---\nShip it.'],
+      ['a text', '---\nphase:deploy abc\n---\nShip it.'],
       [
         'code, which is not run',
         '---js\n{ phase: (globalThis.ranSkillCode = "abc") }\n---\nShip it.',

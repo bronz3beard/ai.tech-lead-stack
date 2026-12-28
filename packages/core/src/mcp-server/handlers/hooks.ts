@@ -22,10 +22,19 @@ const guardFile = z.looseObject({
 /**
  * What a skill's text declares about itself; throws when that cannot be read.
  * Blank lines above the frontmatter do not hide it from the agent, who gets the
- * whole text, so they do not hide it here.
+ * whole text, so they do not hide it here; nor does a key written as `Phase`.
  */
-const readFrontmatter = (text: string): Record<string, any> =>
-  parseFrontmatter(text.trimStart()).data ?? {};
+const readFrontmatter = (text: string): Record<string, any> => {
+  const data: unknown = parseFrontmatter(text.trimStart()).data ?? {};
+  if (typeof data !== 'object' || Array.isArray(data))
+    throw new Error('frontmatter without fields');
+  return Object.fromEntries(
+    Object.entries(data as object).map(([key, value]) => [
+      key.trim().toLowerCase(),
+      value,
+    ])
+  );
+};
 
 /** A guard folder or file that cannot be used, by its path below the root. */
 class UnusableGuards extends Error {
