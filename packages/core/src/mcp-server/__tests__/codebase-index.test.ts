@@ -172,7 +172,7 @@ afterAll(async () => {
   await Promise.all(
     roots.map((root) => rm(root, { recursive: true, force: true }))
   );
-});
+}, 30_000); // Every test leaves a repository; a busy computer needs over 5 s.
 
 describe('repo_map', () => {
   it('builds the map when there is no index, in a self-ignoring folder', async () => {

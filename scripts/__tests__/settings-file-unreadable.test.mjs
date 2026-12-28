@@ -3,7 +3,8 @@
 import { after, it } from 'node:test';
 import assert from 'node:assert';
 import { spawnSync } from 'node:child_process';
-import { chmod, mkdir, mkdtemp, readlink, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmod, mkdir, mkdtemp, readlink, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +24,8 @@ await mkdir(path.join(ROOT, '.ai', 'skills'), { recursive: true });
 await mkdir(path.join(ROOT, '.agents', 'workflows'), { recursive: true });
 const envFor = (home) => ({ PATH: process.env.PATH, HOME: home, TECH_LEAD_STACK_ROOT: ROOT });
 
+// Between the tests below, set-up is synchronous: while this file waits for
+// anything there, Node runs the `after` hooks, and the folders above are gone.
 const run = (script, args = []) =>
   spawnSync(process.execPath, ['--import', 'tsx', script, ...args],
     { cwd: CORE, env: envFor(HOME), encoding: 'utf8', input: '' });
@@ -80,11 +83,11 @@ it('init in a terminal skips its questions in one line', () => {
 });
 
 // A link to itself (ln -s .env .env): existsSync says it is not there, but it is.
-const LOOP_HOME = await mkdtemp(path.join(os.tmpdir(), 'settings-loop-'));
+const LOOP_HOME = mkdtempSync(path.join(os.tmpdir(), 'settings-loop-'));
 after(() => rm(LOOP_HOME, { recursive: true, force: true }));
 const LOOP = path.join(LOOP_HOME, '.tech-lead-stack', '.env');
-await mkdir(path.dirname(LOOP));
-await symlink('.env', LOOP);
+mkdirSync(path.dirname(LOOP));
+symlinkSync('.env', LOOP);
 const initIn = (home, args) =>
   spawnSync(process.execPath, ['--import', 'tsx', 'src/cli/main.ts', 'init', '--no-rtk', ...args],
     { cwd: CORE, env: envFor(home), encoding: 'utf8', input: '' });
@@ -106,11 +109,11 @@ it('init --yes leaves a link loop as it is and reports it in one line', async ()
 
 // A link into a folder that is not there: nothing to read, nowhere to write.
 // The plan says so instead of offering to create it.
-const BLOCKED_HOME = await mkdtemp(path.join(os.tmpdir(), 'settings-blocked-'));
+const BLOCKED_HOME = mkdtempSync(path.join(os.tmpdir(), 'settings-blocked-'));
 after(() => rm(BLOCKED_HOME, { recursive: true, force: true }));
 const BLOCKED = path.join(BLOCKED_HOME, '.tech-lead-stack', '.env');
-await mkdir(path.dirname(BLOCKED));
-await symlink('missing/.env', BLOCKED);
+mkdirSync(path.dirname(BLOCKED));
+symlinkSync('missing/.env', BLOCKED);
 const BLOCKED_SAID = `  · Settings file: ${BLOCKED} is a link into a folder that does not exist. Create that folder, or remove the link, then run init again.`;
 
 for (const args of [['--dry-run', '--yes'], ['--yes']]) {
@@ -145,10 +148,10 @@ it('init in a terminal says once that the settings file cannot be created', asyn
 
 // ~/.tech-lead-stack is a file, not a folder: no settings file or lock can be
 // in it. Each program says so in one line, with no stack trace.
-const FILE_HOME = await mkdtemp(path.join(os.tmpdir(), 'settings-notdir-'));
+const FILE_HOME = mkdtempSync(path.join(os.tmpdir(), 'settings-notdir-'));
 after(() => rm(FILE_HOME, { recursive: true, force: true }));
 const NOT_DIR = path.join(FILE_HOME, '.tech-lead-stack');
-await writeFile(NOT_DIR, 'x');
+writeFileSync(NOT_DIR, 'x');
 const cliIn = (home, args) =>
   spawnSync(process.execPath, ['--import', 'tsx', 'src/cli/main.ts', ...args],
     { cwd: CORE, env: envFor(home), encoding: 'utf8', input: '' });
