@@ -343,19 +343,25 @@ const PROGRAMS: Readonly<Record<string, RegExp>> = {
 };
 /** Something that waits for requests: a part of the product, not an eval. */
 const SERVES =
-  /\b(?:listen\w*|serve\w*|HandleFunc|NewServer|embeddedServer|FastAPI|Flask|Starlette|run_app|MapGet|MapPost)[ \t]{0,9}\(|\b(?:SpringApplication|SpringBootApplication|Javalin|WebApplication|HttpServer|HttpListener|TcpListener|axum|actix_web|rocket|uvicorn|gunicorn|streamlit|gradio|Sinatra|WEBrick|Rack|Bandit|Cowboy|Plug|Vapor)\b|\b(?:gin|fiber|chi|mux)\.\w|\$_(?:GET|POST|REQUEST)\b/i;
+  /\b(?:listen\w*|serve\w*|HandleFunc|NewServer|embeddedServer|FastAPI|Flask|Starlette|run_app|MapGet|MapPost)[ \t]{0,9}\(|\b(?:SpringApplication|SpringBootApplication|Javalin|WebApplication|HttpServer|HttpListener|TcpListener|axum|actix_web|rocket|uvicorn|gunicorn|streamlit|gradio|Sinatra|WEBrick|Rack|Bandit|Cowboy|Plug|Vapor)\b|\b(?:gin|fiber|chi|mux)\.\w|\becho\.New\b|\$_(?:GET|POST|REQUEST)\b/i;
 /** A line that only declares something, or loads other code. */
 const DECLARES =
   /^(?:@|(?:(?:async[ \t]+)?def|class|module|defmodule|function|readonly|private|protected|public|final|abstract|interface|trait|enum|import|from|require\w*|include\w*|use|using|alias|namespace)\b)/;
 const NAMED = /^(?:async[ \t]+)?(?:def|function|class)[ \t]+(\w+)/gm;
-/** The names in the code that runs when a script is started. */
-function namesAtTop(code: string) {
+/** The names in a line of which something is called: `Ask` and `run` of
+ * `Ask.run(q)`, but none of `[views.answer]` and `Ask::class`. */
+const CALLED =
+  /\w+(?=(?:(?:\.|::|->)\w+[!?]?){0,9}(?:\(|\/\d)|::class\)->\w+\()/g;
+/** Ruby needs no brackets. */
+const CALLED_IN_RUBY = /\w+(?=\s{0,9}(?:\(|\.\w))|^\w+(?![ \t]*[=,])/g;
+/** The names that are called in the code that runs when a script starts. */
+function calledAtTop(code: string, called: RegExp) {
   const names = new Set<string>();
   let isBody = false;
   for (const line of code.split('\n')) {
     // These signs start no statement: the line goes on with what is above it.
     if (/^[^\s{})\]"']/.test(line)) isBody = DECLARES.test(line);
-    if (!isBody) for (const name of line.match(/\w+/g) ?? []) names.add(name);
+    if (!isBody) for (const name of line.match(called) ?? []) names.add(name);
   }
   return names;
 }
@@ -369,11 +375,13 @@ interface EvalFile {
   unit?: Unit;
   isTest: boolean;
   isProgram: boolean;
-  /** Its name alone does not say it, it waits for requests, or nothing in it
-   * runs. */
+  /** Its name alone does not say it, it waits for requests, nothing in it runs,
+   * or its model is not a real one. */
   isDoubtful: boolean;
-  /** The names a script uses when it is started. */
+  /** The names a script calls when it is started. */
   top: ReadonlySet<string>;
+  /** Python: `if __name__ == "__main__":` */
+  isScript: boolean;
   /** Code that is no eval and no test uses it. */
   isProduct: boolean;
 }
@@ -405,8 +413,15 @@ function evalFile({
     unit,
     isTest,
     isProgram: (program?.test(code) ?? false) || id.endsWith('/main.swift'),
-    isDoubtful: !isSurelyNamedEval(file) || SERVES.test(code) || isOff,
-    top: program ? new Set() : namesAtTop(code),
+    isDoubtful:
+      !isSurelyNamedEval(file) ||
+      SERVES.test(code) ||
+      isOff ||
+      (isTest && /(?:\b|_)(?:fake|mock|stub)|Fake|Mock|Stub/.test(code)),
+    top: program
+      ? new Set()
+      : calledAtTop(code, language === 'ruby' ? CALLED_IN_RUBY : CALLED),
+    isScript: language === 'python' && /^if __name__\s*==/m.test(code),
   };
 }
 
@@ -723,8 +738,8 @@ export function languageVerdicts({
         own,
         evals,
         code: evalFiles.filter((e) => e.language === language),
-        startsUse: ({ id, top }) =>
-          top.has('__name__') ||
+        startsUse: ({ id, top, isScript }) =>
+          isScript ||
           [id, ...(links.get(id) ?? []).filter((f) => users.has(f))].some((f) =>
             namesIn(f).some((name) => top.has(name))
           ),

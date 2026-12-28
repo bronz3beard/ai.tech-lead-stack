@@ -24,6 +24,16 @@ it.each([
     'evals/run.py',
     `${USE}def total(\n    a: int,\n) -> int:\n    return a\n\nask("q")\n`,
   ],
+  [
+    'a loop over cases',
+    'evals/answers.py',
+    `${USE}for q in cases:\n    print(ask(q))\n`,
+  ],
+  [
+    'a program that a library starts',
+    'evals/run.py',
+    `${USE}def main():\n    ask("q")\n\nif __name__ == "__main__":\n    fire.Fire(main)\n`,
+  ],
 ])('confirms %s that runs the call', async (_, file, text) => {
   expect(await evalState({ [file]: text })).toBe('present');
 });
@@ -60,6 +70,21 @@ it.each([
     'evals/app.py',
     `${USE}app = FastAPI()\n\n@app.post("/v1")\ndef score(q):\n    return ask(q)\n\nif __name__ == "__main__":\n    uvicorn.run(app)\n`,
   ],
+  [
+    'a helper with a logger',
+    'evals/helpers.py',
+    `import logging\n${USE}log = logging.getLogger(__name__)\n\ndef run_case(case):\n    return ask(case)\n`,
+  ],
+  [
+    'a task with a logger',
+    'app/eval/tasks.py',
+    `import logging\n${USE}log = logging.getLogger(__name__)\n\n@shared_task\ndef grade(id):\n    ask(id)\n`,
+  ],
+  [
+    'a file of routes',
+    'app/eval/routes.py',
+    `${USE}bp = Blueprint("eval", __name__)\n\n@bp.post("/a")\ndef answer():\n    return ask("x")\n`,
+  ],
 ])('does not take %s for one', async (_, file, text) => {
   expect(await evalState({ [file]: text })).toBe(`unknown ${file}`);
 });
@@ -69,6 +94,17 @@ it('does not take a script that the product uses for one', async () => {
     'app/web.py': 'from app.eval import check\ncheck()\n',
   };
   expect(await evalState(files)).toBe('unknown app/eval.py');
+});
+it('does not take the views of a product for one, nor the file that names them', async () => {
+  const files = {
+    'app/eval/__init__.py': '',
+    'app/eval/views.py': `${USE}def answer(request):\n    return ask(request.GET["q"])\n`,
+    'app/eval/urls.py':
+      'from django.urls import path\nfrom . import views\n\nurlpatterns = [path("a/", views.answer)]\n',
+  };
+  expect(await evalState(files)).toBe(
+    'unknown app/eval/__init__.py app/eval/urls.py app/eval/views.py'
+  );
 });
 it('finds that there is none', async () => {
   expect(await evalState({})).toBe('gap');

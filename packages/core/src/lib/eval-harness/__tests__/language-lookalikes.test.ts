@@ -825,6 +825,55 @@ describe('files that look like an eval', () => {
       'unknown app/Evals/Form.php',
     ],
     [
+      'settings that name the class',
+      'PHP',
+      {
+        'config/eval.php':
+          "<?php\nuse Shop\\Ask;\nreturn ['runner' => Ask::class, 'method' => 'ask'];\n",
+      },
+      'unknown config/eval.php',
+    ],
+    [
+      'a script that gets its class from a container',
+      'PHP',
+      {
+        'evals/run.php':
+          '<?php\nuse Shop\\Ask;\n$ask = app(Ask::class)->ask($c, "q");\n',
+      },
+      'present evals/run.php',
+    ],
+    [
+      'a script that calls its own function without brackets',
+      'Ruby',
+      {
+        'evals/run.rb':
+          'require_relative "../lib/ask"\ndef run_all\n  Asker.new.ask(real, "q")\nend\n\nrun_all\n',
+      },
+      'present evals/run.rb',
+    ],
+    [
+      'a script that gives the call to a loop',
+      'Elixir',
+      { 'evals/run.exs': 'Enum.each(["a"], &Shop.Ask.ask/1)\n' },
+      'present evals/run.exs',
+    ],
+    [
+      'a server of Echo',
+      'Go',
+      {
+        'cmd/eval/main.go': `package main\n${ASK}func main() {\n\te := echo.New()\n\te.POST("/a", func(x echo.Context) error { ask.Ask(c, "q"); return nil })\n\te.Start(":80")\n}\n`,
+      },
+      'unknown cmd/eval/main.go',
+    ],
+    [
+      'a test of a rule with a model that is not real',
+      'Go',
+      {
+        'rules/eval_test.go': `package rules\n${ASK}func TestEval(t *testing.T) { ask.Ask(fakeClient, "1+1") }\n`,
+      },
+      'unknown rules/eval_test.go',
+    ],
+    [
       'a script with a function before its call',
       'PHP',
       {
