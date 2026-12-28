@@ -39,12 +39,14 @@ export const COMPARES =
 const ADDS = /^(?:push|unshift|add|set|append)$/;
 /** The functions that they get are given each part of a list, or what a promise
  * holds. */
-const GETS_VALUE = /^(?:map|flatMap|forEach|then)$/;
+const GETS_VALUE = /^(?:map|flatMap|forEach|reduce|then)$/;
 /** Packages that only run a function, some at a time or again, or that only
  * colour a text. */
 const PASSES_ON =
   /^(?:p-[\w-]+|async-retry|chalk|picocolors|kleur|ansis|colorette)$/;
 const OF_TESTS = /^(?:it|test|describe|(?:before|after)(?:Each|All)?)$/;
+/** `Math.ceil(answer.length / 4)`: how long it is */
+const ROUNDS = /^Math\.(?:ceil|floor|round)$/;
 const SHOWS = /^(?:console\.\w+|process\.std(?:out|err)\.write)$/;
 
 /** The value goes on in what is around it. */
@@ -63,7 +65,7 @@ const goesOn = (p: ts.Node, e: ts.Node) =>
   (ts.isPrefixUnaryExpression(p) &&
     p.operator === ts.SyntaxKind.ExclamationToken) ||
   (ts.isBinaryExpression(p) &&
-    /^(?:\+|\?\?|\|\||,)$/.test(p.operatorToken.getText()));
+    /^(?:[+*/]|\?\?|\|\||,)$/.test(p.operatorToken.getText()));
 
 /** `answers` for `answers.all[0]`. */
 function rootOf(e: ts.Expression): ts.Identifier | null {
@@ -138,6 +140,7 @@ export function comesTo({
     return !(
       list ||
       KEEPS.test(globalName(call)) ||
+      ROUNDS.test(callee.getText()) ||
       GETS_VALUE.test(name) ||
       OF_TESTS.test(namesOf(callee)[0]?.text ?? '') ||
       PASSES_ON.test(from ?? '') ||
@@ -149,10 +152,9 @@ export function comesTo({
     seen.add(call);
     const name = ts.isPropertyAccessExpression(e) ? e.name.text : '';
     // `answers.map((a) => …)`, `ask('x').then(console.log)`
-    const given = GETS_VALUE.test(name) ? (call.arguments ?? []) : [];
+    const f = GETS_VALUE.test(name) && call.arguments?.[0];
     return (
-      COMPARES.test(name) ||
-      given.some((f) => !handTo(f) && !SHOWS.test(f.getText()))
+      COMPARES.test(name) || (!!f && !handTo(f) && !SHOWS.test(f.getText()))
     );
   };
 

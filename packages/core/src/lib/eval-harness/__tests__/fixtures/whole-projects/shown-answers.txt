@@ -110,6 +110,29 @@ it('names the date', async () => {
   const answer = await summarize('The launch date is 4 May.');
   console.log(answer);
 });
+>>> no eval tick: TypeScript, an answer and how long it is
+--- evals/run.ts
+import { summarize } from '../src/summarize';
+
+const answer = await summarize('a');
+console.log(answer, Math.ceil(answer.length / 4), 'tokens');
+>>> no eval tick: TypeScript, answers and what they cost
+--- evals/run.ts
+import { summarize } from '../src/summarize';
+
+let length = 0;
+for (const text of ['a', 'b']) {
+  const answer = await summarize(text);
+  length += answer.length;
+  console.log(answer);
+}
+console.log(`${(length * 0.25) / 1000} cents`);
+>>> eval tick: TypeScript, how far a number is from the right one
+--- evals/run.ts
+import { summarize } from '../src/summarize';
+
+const wrong = Math.abs(Number(await summarize('a')) - 42);
+console.log(wrong);
 >>> eval tick: TypeScript, an expectation of a test runner
 --- package.json
 {

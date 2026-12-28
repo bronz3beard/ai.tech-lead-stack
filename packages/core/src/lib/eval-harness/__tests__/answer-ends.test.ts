@@ -1,4 +1,4 @@
-import { mayJudge } from '../answer-ends';
+import { judgedEvals, mayJudge } from '../answer-ends';
 import { parseSource } from '../ast';
 import { valueNamesIn } from '../sure-uses';
 
@@ -32,6 +32,13 @@ describe('what is done with an answer', () => {
     [
       "const a = await ask('x');\nif (a) console.log(a); else console.warn('x');",
     ],
+    ["const a = await ask('x');\nconsole.log(a, a.length / 4, a.length * 2);"],
+    ["const a = await ask('x');\nconsole.log(Math.round(a.length));"],
+    [
+      'const all = await Promise.all(texts.map(ask));\nconsole.log(all.reduce((n, a) => n + a.length, 0) / all.length);',
+    ],
+    ["it('x', async () => ask('x'));"],
+    ["const a = await ask('x');\nit.each([a])('x', (b) => console.log(b));"],
   ])('it is only shown: %s', (text) => {
     expect(judges(text)).toBe(false);
   });
@@ -52,6 +59,11 @@ describe('what is done with an answer', () => {
     ["import { score } from 'autoevals';\nscore({ output: await ask('x') });"],
     ["this.answers.push(await ask('x'));"],
     ["export default await ask('x');"],
+    [
+      'const all = await Promise.all(texts.map(ask));\nconsole.log(all.reduce((n, a) => n + (a === b ? 1 : 0), 0) / all.length);',
+    ],
+    ["const a = await ask('x');\nconsole.log(Math.max(a.score, 3));"],
+    ["const a = await ask('x');\nconsole.log(a.score - 3);"],
   ])('something may judge it: %s', (text) => {
     expect(judges(text)).toBe(true);
   });
@@ -124,4 +136,16 @@ it('reads code in which functions call each other for long', () => {
     false
   );
   expect(Date.now() - since).toBeLessThan(4000);
+});
+
+it('a file that is not parsed may judge its answers', () => {
+  const judges = judgedEvals({
+    touchpoints: [],
+    sources: new Map(),
+    graph: new Map(),
+    targets: () => [],
+    entries: ['evals/run.py'],
+    asksIn: () => [],
+  });
+  expect(judges('evals/run.py')).toBe(true);
 });
