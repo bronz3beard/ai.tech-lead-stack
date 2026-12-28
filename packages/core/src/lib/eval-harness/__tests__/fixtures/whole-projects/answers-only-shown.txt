@@ -1216,6 +1216,18 @@ require_relative "../../lib/replier"
 RSpec.describe Replier do
   it("answers") { expect(Replier.new.reply("What is the capital of France?")).to include("Paris") }
 end
+>>> no eval tick: Ruby, an answer behind many modules
+--- evals/run.rb
+require_relative "../lib/replier"
+
+started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+table = Terminal::Table.new(style: Terminal::Table::Style.new(width: 80))
+client = OpenAI::Client.new(log_errors: Rails::Env::DEBUG)
+retries = Faraday::Retry::Middleware::DEFAULT_EXCEPTIONS + [Net::ReadTimeout, Errno::ECONNRESET, OpenSSL::SSL::SSLError]
+puts Terminal::Table::VERSION, OpenAI::VERSION, Faraday::VERSION
+a = Replier.new.reply("What is the capital of France?")
+puts a
+puts Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
 === src/Asker.php
 --- src/Asker.php
 <?php
@@ -1366,6 +1378,23 @@ try {
     fwrite(STDERR, $e->getMessage());
     exit(1);
 }
+>>> no eval tick: PHP, an answer behind many methods
+--- evals/run.php
+<?php
+
+require __DIR__ . '/../vendor/autoload.php';
+
+use Shop\Asker;
+
+$client = OpenAI::factory()->withApiKey(getenv('OPENAI_API_KEY'))->withBaseUri(Config::load()->url)->make();
+$asker = new Asker($client);
+$timer = Timer::start()->named('evals')->limit(60)->unit(Unit::SECONDS)->silent();
+$style = Style::create()->bold()->color(Color::GREEN)->indent(2)->width(80)->border(Border::NONE);
+foreach (['What is the capital of France?'] as $q) {
+    $a = $asker->ask($q);
+    echo $a;
+}
+$timer->stop();
 === src/ask.rs
 --- Cargo.toml
 [package]
@@ -1520,6 +1549,27 @@ async fn main() {
     let answers: Vec<String> = futures::future::try_join_all(["And of Italy?"].iter().map(|q| ask::ask(&client, q))).await.unwrap();
     answers.iter().for_each(|a| println!("{a}"));
     println!("{:#?}", answers);
+}
+>>> no eval tick: Rust, an answer behind many paths
+--- examples/evals.rs
+use async_openai::config::OpenAIConfig;
+use async_openai::Client;
+use shop::ask;
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    let key = std::env::var("OPENAI_API_KEY")?;
+    let config = OpenAIConfig::new().with_api_key(key);
+    let client = Client::with_config(config);
+    let questions = std::fs::read_to_string("evals/questions.txt")?;
+    let started = std::time::Instant::now();
+    let limit = std::time::Duration::from_secs(60);
+    for question in questions.lines() {
+        let a = ask::ask(&client, question).await?;
+        println!("{a}");
+        if started.elapsed() > limit { break; }
+    }
+    Ok(())
 }
 === Sources/App/Asker.swift
 --- Package.swift

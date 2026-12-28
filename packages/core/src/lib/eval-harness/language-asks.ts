@@ -595,9 +595,24 @@ function askingIn(unit: Unit, through: ReadonlyMap<string, string>) {
   return { asksOf, mayFake, makersOf, mayReplace, around };
 }
 
+/** Where each sign of the body stands in the code. Both have the same lines, but
+ * `::`, `->` and `&.` are one sign in the body. */
+function placesOf({ body, lexed: { code } }: Unit): number[] {
+  const out: number[] = [];
+  let at = 0;
+  for (let i = 0; i < body.length; i++) {
+    if (body[i] === '\n') at = code.indexOf('\n', at);
+    out.push(at);
+    const long =
+      body[i] === '.' && /^(?:::|\??->|&\.)/.exec(code.slice(at, at + 3));
+    at += long ? long[0].length : 1;
+  }
+  return out;
+}
 /** Where a file asks something that leads to the call. */
 export interface AskedAt {
   file: string;
+  /** In the code of the file. */
   at: number;
   lead: Lead;
 }
@@ -640,6 +655,12 @@ export function asksIn({
     const own = ways.get(unit) ?? waysIn({ ...unit, code: unit.body }, helpers);
     ways.set(unit, own);
     return own;
+  };
+  const places = new Map<Unit, readonly number[]>();
+  const placeOf = (unit: Unit, at: number) => {
+    const own = places.get(unit) ?? placesOf(unit);
+    places.set(unit, own);
+    return own[at];
   };
   const tests = units.filter(isForTests);
   const fakes = new Map<string, boolean>();
@@ -703,7 +724,7 @@ export function asksIn({
           const all = ask.isGiven && hasHeirs ? [...given, lead] : given;
           if (ask.isRun) {
             asking.add(from);
-            asks.push({ file: from, at: ask.at, lead });
+            asks.push({ file: from, at: placeOf(unit, ask.at), lead });
           }
           // An address that is only named is no function.
           const way = ask.isRun ? [...before, lead] : before;
