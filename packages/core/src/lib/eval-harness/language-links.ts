@@ -228,3 +228,14 @@ export function linksOf(units: readonly Unit[]): { sure: Graph; maybe: Graph } {
   }
   return { sure, maybe };
 }
+
+const partsOf = (text: string) => text.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+/** Whether `u` names `to` in any way, strings and parts of a name included. */
+export function mentions(u: Unit, to: Unit): boolean {
+  const said = new Set(partsOf(u.lexed.uncommented));
+  const stem = path.posix.basename(to.file).replace(/\.[^.]+$/, '');
+  return [stem, ...to.names].some((name) => {
+    const parts = partsOf(name);
+    return parts.length > 0 && parts.every((p) => said.has(p));
+  });
+}

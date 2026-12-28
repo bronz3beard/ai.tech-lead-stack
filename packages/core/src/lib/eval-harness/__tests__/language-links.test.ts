@@ -1,5 +1,5 @@
 import { reachedFrom } from '../import-graph';
-import { linksOf, unitsOf } from '../language-links';
+import { linksOf, mentions, unitsOf } from '../language-links';
 
 type Files = Record<string, string>;
 const units = (files: Files) =>
@@ -133,6 +133,26 @@ describe('linksOf: Go', () => {
         'package web\nimport "example.com/x/ask"\nfunc H() { ask.Ask() }\n',
     };
     expect(links(files, 'web/h.go')).toEqual({ sure: [], may: [ASK] });
+  });
+});
+
+describe('mentions', () => {
+  const says = (text: string, file = 'ask/ask.go') => {
+    const [from, to] = units({
+      'a/a_test.go': text,
+      [file]: 'package ask\nfunc AskOnce() {}\nfunc ask_all() {}\n',
+    });
+    return mentions(from, to);
+  };
+  it('counts strings and parts of a name, not comments or longer words', () => {
+    expect(says('var a = "run ./ask"')).toBe(true);
+    expect(says('func TestX() { askonce() }')).toBe(true);
+    expect(says('func test_ask_all() {}')).toBe(true);
+    expect(says('// ask\nvar a = "task asked"')).toBe(false);
+  });
+  it('takes a file name with signs in it', () => {
+    expect(says('var a = "c++(1"', 'ask/c++(1.go')).toBe(true);
+    expect(says('var a = 2', 'ask/+.go')).toBe(false);
   });
 });
 
