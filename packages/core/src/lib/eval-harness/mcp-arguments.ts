@@ -183,9 +183,9 @@ export function readArguments({ fn, at, rest }: Handler): Reading {
   if (parameter) bind(parameter.name, rest);
   if (fn.body) visit(fn.body);
 
-  const parts = checks.map(partOf);
-  const isOpen = (n: ts.Node) =>
-    !parts.some((p) => p.pos <= n.pos && n.end <= p.end);
+  const parts = new Set(checks.map(partOf));
+  const isOpen = (n: ts.Node): boolean =>
+    !parts.has(n) && (n === fn || isOpen(n.parent));
   return {
     checked: checks.length > 0,
     read: reads.some(isOpen),

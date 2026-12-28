@@ -103,6 +103,13 @@ it.each<[string, string, string]>([
   expect(reading(callback)).toBe(expected);
 });
 
+it('stays fast on very many checks and uses', () => {
+  const body = '{S.parse(args)}f(args);'.repeat(43_000);
+  const started = Date.now();
+  expect(reading(`(r) => { ${TAKE} ${body} }`)).toMatch(/^checked, f 0/);
+  expect(Date.now() - started).toBeLessThan(2_000);
+});
+
 describe('the handlers in other files', () => {
   /** The functions the arguments of the tool call end in. */
   const trace = (callback: string, files: Record<string, string>) => {
