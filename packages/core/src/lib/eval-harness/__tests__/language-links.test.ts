@@ -69,6 +69,9 @@ describe('linksOf: Go', () => {
   };
   const inPackage = (body: string) =>
     links({ ...REPO, [TEST]: `package ask\n\n${body}\n` }, TEST);
+  const inWeb = (text: string) =>
+    links({ ...REPO, 'web/h.go': `package web\n\n${text}\n` }, 'web/h.go');
+
   it.each([
     ['a call', 'func TestA(t *testing.T) { Ask("q") }'],
     ['a type', 'var a = Asker{}'],
@@ -104,6 +107,32 @@ describe('linksOf: Go', () => {
       sure: [],
       may: [ASK, 'ask/other.go'],
     });
+  });
+  it.each([
+    ['its own name', 'import "example.com/x/ask"\nfunc H() { ask.Ask() }'],
+    ['a group', 'import (\n\tq "example.com/x/ask"\n)\nfunc H() { q.Ask() }'],
+    ['a dot import', 'import . "example.com/x/ask"\nfunc H() { Ask() }'],
+  ])('follows an import by %s', (_, text) => {
+    expect(inWeb(text).sure).toEqual([ASK]);
+  });
+  it.each([
+    ['another module', 'import "github.com/y/ask"\nfunc H() { ask.Ask() }'],
+    ['an address', 'func H() { get("example.com/x/ask"); ask.Ask() }'],
+    ['an import only', 'import _ "example.com/x/ask"\nfunc H() { ask.Ask() }'],
+    [
+      'a variable of that name',
+      'import "example.com/x/ask"\nfunc H() { ask := f(); ask.Ask() }',
+    ],
+  ])('is not sure about %s', (_, text) => {
+    expect(inWeb(text)).toEqual({ sure: [], may: [ASK] });
+  });
+  it('proves no import without go.mod', () => {
+    const { 'go.mod': _, ...files } = {
+      ...REPO,
+      'web/h.go':
+        'package web\nimport "example.com/x/ask"\nfunc H() { ask.Ask() }\n',
+    };
+    expect(links(files, 'web/h.go')).toEqual({ sure: [], may: [ASK] });
   });
 });
 

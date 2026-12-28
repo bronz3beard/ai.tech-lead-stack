@@ -19,6 +19,10 @@ interface Read {
   names: string[];
   /** Its package, as an import would name it. */
   home: string;
+  /** What an import calls a package or a name → its full name. */
+  imports: Map<string, string>;
+  /** Packages whose names it can use as if they were its own. */
+  open: string[];
   /** Names with a meaning of their own in this file, such as a variable. */
   own: Set<string>;
 }
@@ -91,6 +95,26 @@ const goCode = (code: string) =>
   code
     .replace(/\b(?:interface|struct)[ \t]*\{\s?\}/g, blank)
     .replace(/\binterface[ \t]*\{[^{}]*\}/g, blank);
+/** Where the declarations start: every import stands before them. */
+const goBody = (code: string) => {
+  const at = code.search(/^(?:func|type|var|const)\b/m);
+  return at < 0 ? code.length : at;
+};
+function goImports({ code, strings }: Lexed): Pick<Read, 'imports' | 'open'> {
+  const imports = new Map<string, string>();
+  const open: string[] = [];
+  const end = goBody(code);
+  for (const { at, text } of strings) {
+    if (at > end) break;
+    const m =
+      /(?:^|[\n;(])[ \t]*(?:import[ \t]+)?(?:([\w.]+)[ \t]+)?["`]$/.exec(
+        code.slice(Math.max(0, at - 80), at)
+      );
+    if (m?.[1] === '.') open.push(text);
+    else if (m) imports.set(m[1] ?? path.posix.basename(text), text);
+  }
+  return { imports, open };
+}
 /** Variables, fields, keys, parameters and methods. A name with a small letter
  * must also be called each time: variables have such names too. */
 function goOwn(code: string) {
@@ -118,11 +142,12 @@ const RULES: Readonly<Record<string, Rule>> = {
     manifest: 'go.mod',
     code: goCode,
     read: ({ file, lexed, project }) => ({
+      ...goImports(lexed),
       names: goNames(lexed.code),
       home:
         goHome(file, project) +
         (/^package[ \t]+\w+_test\b/m.test(lexed.code) ? '_test' : ''),
-      own: goOwn(goCode(lexed.code)),
+      own: goOwn(goCode(lexed.code).slice(goBody(lexed.code))),
     }),
   },
 };
@@ -174,20 +199,24 @@ export function linksOf(units: readonly Unit[]): { sure: Graph; maybe: Graph } {
       add(declared, `${u.language} ${u.home}.${name}`, u.file);
       add(maybe, `${u.language} ${name}`, u.file);
     }
+  const homes = new Set(units.map((u) => u.home));
   const sure: Graph = new Map();
   for (const from of units) {
-    const { file, language, own } = from;
+    const { file, language, imports, own } = from;
+    const open = [from.home, ...from.open.filter((home) => homes.has(home))];
     const found = new Set<string>();
     for (const dotted of from.paths) {
       const [first, ...rest] = dotted.split('.', MAX_DEPTH);
       if (own.has(first)) continue;
-      let name = `${from.home}.${first}`;
-      for (const part of ['', ...rest]) {
-        if (part) name += `.${part}`;
-        const files = declared.get(`${language} ${name}`) ?? [];
-        // Two files with the same name: no telling which one it is.
-        if (files.length === 1 && files[0] !== file) found.add(files[0]);
-      }
+      const imported = imports.get(first);
+      const starts = imported ? [imported] : open.map((o) => `${o}.${first}`);
+      for (let name of starts)
+        for (const part of ['', ...rest]) {
+          if (part) name += `.${part}`;
+          const files = declared.get(`${language} ${name}`) ?? [];
+          // Two files with the same name: no telling which one it is.
+          if (files.length === 1 && files[0] !== file) found.add(files[0]);
+        }
     }
     sure.set(file, [...found].sort());
     const isOwn = new Set(from.names);
