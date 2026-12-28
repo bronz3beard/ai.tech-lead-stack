@@ -81,7 +81,7 @@ test('run names the stack on stderr and opens the report with it', () => {
     'utf8'
   );
   assert.match(report, /^## Stack$/m);
-  assert.match(report, /^Not parsed: Python \(2 files\)\./m);
+  assert.match(report, /^In Python \(2 files\) the script confirms/m);
 });
 
 test('run on code without AI says so, with no empty table for it', () => {
