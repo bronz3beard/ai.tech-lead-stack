@@ -1,14 +1,16 @@
-import ts from 'typescript';
-
 import { mayJudge } from '../answer-ends';
-import { callsOf, parseSource } from '../ast';
+import { parseSource } from '../ast';
+import { valueNamesIn } from '../sure-uses';
 
-/** Whether something in the file `a.ts` may judge what `ask` gives there. */
-const judges = (text: string) => {
-  const starts = callsOf(parseSource({ path: 'a.ts', text }))
-    .map((c) => c.node.expression)
-    .filter((e) => ts.isIdentifier(e) && e.text === 'ask');
-  return mayJudge(starts);
+/** Whether something may judge what `ask` gives in the file `a.ts`. */
+const judges = (text: string, others: Record<string, string> = {}) => {
+  const files = Object.entries({ 'a.ts': text, ...others });
+  const sources = new Map(
+    files.map(([path, code]) => [path, parseSource({ path, text: code })])
+  );
+  const names = valueNamesIn(sources.get('a.ts')!);
+  const starts = names.filter((id) => id.text === 'ask');
+  return mayJudge(starts, sources);
 };
 
 describe('what is done with an answer', () => {
@@ -53,4 +55,73 @@ describe('what is done with an answer', () => {
   ])('something may judge it: %s', (text) => {
     expect(judges(text)).toBe(true);
   });
+});
+
+describe('an answer that a function gets', () => {
+  it.each([
+    ["ask('x').then(console.log);"],
+    ["ask('x').then((a) => console.log(a));"],
+    ["ask('x').then(({ text }) => { console.log(text); });"],
+    [
+      "const all = await Promise.all(['x'].map(async (q) => ({ q, a: await ask(q) })));\nall.forEach(({ a }) => console.log(a));",
+    ],
+    ["const show = (a) => console.log(a);\nshow(await ask('x'));"],
+    ["async function one(q) { return ask(q); }\nconsole.log(await one('x'));"],
+    ['async function one(q) { return ask(q); }'],
+    [
+      "class Run { async one(q) { return ask(q); } }\nconsole.log(await new Run().one('x'));",
+    ],
+    [
+      "const twice = async (go) => [await go('x')];\nconsole.log(await twice(ask));",
+    ],
+    [
+      "import pLimit from 'p-limit';\nconst limit = pLimit(2);\nimport retry from 'async-retry';\nconsole.log(await retry(() => ask('x')));",
+    ],
+    ["import pc from 'picocolors';\nconsole.log(pc.green(await ask('x')));"],
+    ["it('answers', async () => { console.log(await ask('x')); });"],
+  ])('it is only shown: %s', (text) => {
+    expect(judges(text)).toBe(false);
+  });
+
+  it.each([
+    [
+      "const isRight = (a) => a === 'y';\nconsole.log(isRight(await ask('x')));",
+    ],
+    ["ask('x').then((a) => { if (!a) throw new Error('x'); });"],
+    ["async function one(q) { return ask(q); }\nassert.ok(await one('x'));"],
+    [
+      "class Run { async one(q) { return ask(q); } }\nassert.ok(await new Run().one('x'));",
+    ],
+    [
+      "const twice = async (go) => [await go('x')];\nassert.ok((await twice(ask))[0]);",
+    ],
+    ["it('answers', async () => { expect(await ask('x')).toBeTruthy(); });"],
+    [
+      "import { evalite } from 'evalite';\nevalite('x', { task: (q) => ask(q) });",
+    ],
+    ["ask('x').then(done);"],
+  ])('something may judge it: %s', (text) => {
+    expect(judges(text)).toBe(true);
+  });
+
+  const HELPER = "import { show } from './b';\nshow(await ask('x'));";
+  it.each([
+    [false, 'export function show(a) { console.log(a); }'],
+    [true, "export function show(a) { console.log(a.includes('y')); }"],
+    [true, 'export function show(a) { if (!a) process.exitCode = 1; }'],
+  ])('a function of another file may judge it (%s): %s', (may, helper) => {
+    expect(judges(HELPER, { 'b.ts': helper })).toBe(may);
+  });
+});
+
+it('reads code in which functions call each other for long', () => {
+  const names = Array.from({ length: 4000 }, (_, i) => `f${i}`);
+  const chain = names.map(
+    (f, i) => `function ${f}(a) { return ${names[i + 1] ?? 'f0'}(a); }`
+  );
+  const since = Date.now();
+  expect(judges(`${chain.join('\n')}\nconsole.log(f0(await ask('x')));`)).toBe(
+    false
+  );
+  expect(Date.now() - since).toBeLessThan(4000);
 });

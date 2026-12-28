@@ -68,7 +68,8 @@ const usesInside = (scope: ts.Node) => (name: ts.Identifier) =>
   usesOfName(name, null).filter(
     (id) => id.pos >= scope.pos && id.end <= scope.end
   );
-const usesInFile = (name: ts.Identifier) => usesOfName(name, declaredAs(name));
+export const usesInFile = (name: ts.Identifier) =>
+  usesOfName(name, declaredAs(name));
 
 /** `(x)`, `await x`, `x!`, `x as T` */
 export const isAround = (n: ts.Node) =>
