@@ -191,7 +191,9 @@ describe('a repo in several languages', () => {
         'CL-GATE',
         'control:CL-TYPE lr7:context-budget lr7:retry lr7:schema-tools',
       ],
-      ['tools/ask.lua#endpoint:1', '', 'blast'],
+      // What it can damage is not seen, so it needs the checks of a call that
+      // can do damage.
+      ['tools/ask.lua#endpoint:1', '', 'control:CL-TYPE control:CL-GATE blast'],
       ['web/chat.ts#generateText:1', '', ''],
       [
         'web/raw.ts#endpoint:1',
@@ -279,7 +281,9 @@ describe('a repo in several languages', () => {
     expect(line).toContain('LR7-retry ?');
     // Any of these may be missing, which would raise the priority.
     expect(line).toMatch(/≥ 0\.33 \(unknown: .*lr7:schema-tools\) \|$/);
-    expect(report).toMatch(/\| `tools\/ask\.lua#endpoint:1` .*≥ 1 \(unknown: /);
+    expect(report).toMatch(
+      /\| `tools\/ask\.lua#endpoint:1` .*≥ 0\.5 \(unknown: /
+    );
   });
 });
 

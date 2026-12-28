@@ -40,7 +40,8 @@ const CALL_CLASSES: ReadonlySet<TouchpointClass> = new Set([
  * gate of its own, also when it writes its labels. */
 const NOT_FOR_JUDGES: readonly string[] = ['CL-EVAL', 'CL-JUDGE', 'CL-GATE'];
 
-/** Added for any class with blast radius 1 or more. */
+/** Added for any class with blast radius 1 or more, and where the script cannot
+ * see what a call can damage. */
 export const BLAST_REQUIRED: readonly string[] = ACT;
 
 /** One fixed sentence per non-deterministic rung the table names. */
@@ -248,8 +249,11 @@ export function requiredFor({
   maybe?: readonly string[];
 }): Requirements {
   const lr7 = lr7Applies(touchpoint) || touchpoint.smallModelIn !== undefined;
+  const isBlastKnown =
+    touchpoint.class === 'prompt' || blastSeen(touchpoint.file);
   const wanted = new Set([
     ...baseRungs(touchpoint),
+    ...(isBlastKnown ? [] : BLAST_REQUIRED),
     ...(lr7 ? ['CL-TYPE'] : []),
   ]);
   const rungs = ladder.rungs

@@ -25,7 +25,12 @@ import {
 } from './graph-schema';
 import { buildInventory } from './inventory';
 import type { InventoryFile } from './inventory-schema';
-import { evalEvidence, languageNotes } from './language-checks';
+import {
+  evalEvidence,
+  languageNotes,
+  mayRunTests,
+  testedLanguages,
+} from './language-checks';
 import { pythonCi } from './detect-gates';
 import { mayCheckPrompt } from './prompt-evidence';
 import { pythonTests } from './python-tests';
@@ -164,6 +169,11 @@ export async function runHarness({
     ],
     manifests: meta.manifests,
   });
+  const inTests = testedLanguages([
+    ...texts,
+    // One that could not be read counts by its name.
+    ...others.unread.map((file) => ({ file, text: '' })),
+  ]);
   return buildGraph({
     generatedAt: now.toISOString(),
     inventory,
@@ -178,6 +188,8 @@ export async function runHarness({
           (await readIfPresent(root, CALIBRATION_FILE)) === null
             ? []
             : [CALIBRATION_FILE],
+        gates: (language) =>
+          mayRunTests({ language, hasTests: inTests.has(language), ...meta }),
       }),
     ],
     sources: [...findings.sources, aiImpact.source, retroSource],
