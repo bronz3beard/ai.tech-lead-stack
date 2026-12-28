@@ -436,6 +436,24 @@ describe('the names a language can use', () => {
     expect(text).toContain('evals/ask--señal-f8a6453a.json');
   });
 
+  it.each([
+    // Go takes a folder with a dash in front for an option.
+    ['ñ.go', '13357519'],
+    // `./...` leaves out a folder with a dot in front.
+    ['ñ.v2.go', 'v2-7906d33d'],
+  ])(
+    'starts the folder of the Go eval of %s with a letter or a number',
+    (file, folder) => {
+      const sources = sourcesIn({
+        'go.mod': 'module example.com/shop\n',
+        [file]: 'package shop\n',
+      });
+      const place = kitPlace({ file, folder: '', marker: 'go.mod', sources });
+      const text = JSON.stringify(goKit.eval(place));
+      expect(text).toContain(`"path":"evals/${folder}/main.go"`);
+    }
+  );
+
   it('gives each file an eval of its own, also as a word with no signs', () => {
     expect(evalName('app/client.ts')).toBe('app--client');
     expect(evalName('app/client.py')).toBe('app--client-fad8b102');
