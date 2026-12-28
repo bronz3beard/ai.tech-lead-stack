@@ -1,0 +1,42 @@
+=== CL-EVAL src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const summarise = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q });
+--- src/b.ts
+import { summarise } from './a';
+export const run = (q: string) => summarise(q);
+--- evals/a.test.ts
+@@
+--- package.json
+{"scripts":{"build":"tsc","eval":"vitest run evals"},"devDependencies":{"vitest":"3"}}
+>>> met: it runs the code
+import { it } from 'vitest';
+import { summarise } from '../src/a';
+it('x', async () => { await summarise('x'); });
+>>> gap: it replaces the code
+import { it, vi } from 'vitest';
+import { summarise } from '../src/a';
+vi.mock('../src/a', () => ({ summarise: () => 'ok' }));
+it('x', async () => { await summarise('x'); });
+>>> gap: it replaces the code behind another file
+import { it, vi } from 'vitest';
+import { run } from '../src/b';
+vi.mock('../src/a', () => ({ summarise: () => 'ok' }));
+it('x', async () => { await run('x'); });
+>>> unknown: it may replace the code
+import { it, vi } from 'vitest';
+import * as a from '../src/a';
+vi.spyOn(a, 'summarise');
+it('x', async () => { await a.summarise('x'); });
+>>> unknown: it replaces a part of the code
+import { it, vi } from 'vitest';
+import { summarise } from '../src/a';
+vi.mock('../src/a', async (importOriginal) => ({ ...(await importOriginal()), other: 1 }));
+it('x', async () => { await summarise('x'); });
+>>> met: it replaces a file on another way
+import { it, vi } from 'vitest';
+import { summarise } from '../src/a';
+import { run } from '../src/b';
+vi.mock('../src/b', () => ({ run: () => 'ok' }));
+it('x', async () => { await summarise('x'); await run('x'); });

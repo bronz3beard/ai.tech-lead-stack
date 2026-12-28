@@ -369,7 +369,7 @@ export function collectControls({
   };
   const controls = [
     ...testsFound,
-    ...evalControls({ touchpoints, graph, evals, sources }),
+    ...evalControls({ touchpoints, graph, evals, sources, mocks }),
     ...typeControls({
       touchpoints: touchpoints.filter((t) => t.class !== 'prompt'),
       sources,
@@ -386,8 +386,15 @@ export function collectControls({
     ...evalNotes({
       touchpoints,
       evals,
-      doubts: evalDoubts({ evals, workflows, evalFiles, ...repository }),
+      doubts: evalDoubts({
+        evals,
+        workflows,
+        evalFiles,
+        mocks,
+        ...repository,
+      }),
       sources,
+      mocks,
       users: usersOf(mayImport(repository)),
     }),
     ...judgeNotes({

@@ -19,6 +19,7 @@ import {
 } from './package-scripts';
 import { programOf } from './shell-commands';
 import { hasTest, isProgram } from './test-files';
+import type { Mocks } from './test-mocks';
 import { namesTest, runsOf, takes } from './test-runs';
 import type { SettingsOf } from './test-settings';
 import { EVAL_NAME, isEvalFile } from './walk';
@@ -45,6 +46,8 @@ interface Repository {
   sources?: ReadonlyMap<string, ts.SourceFile>;
   tests?: readonly string[];
   settings?: SettingsOf;
+  /** What the tests mock. */
+  mocks?: ReadonlyMap<string, Mocks>;
 }
 const NO_SHELLS: ReadonlyMap<string, string> = new Map();
 const NO_SOURCES: ReadonlyMap<string, ts.SourceFile> = new Map();
@@ -276,7 +279,7 @@ export function evalDoubts({
         : looked({ evidence: file, name: file, run, dir: '' })
     ),
   ];
-  const reachOf = reachIn(repository.sources ?? NO_SOURCES);
+  const reachOf = reachIn(repository);
   return doubts.map(({ evidence, files: own }) => ({
     evidence,
     ...(own ? reachOf(own) : { files: null }),

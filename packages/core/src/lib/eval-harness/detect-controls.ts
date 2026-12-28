@@ -92,11 +92,14 @@ export function evalControls({
   graph,
   evals,
   sources,
+  mocks,
 }: {
   touchpoints: readonly Target[];
   graph: Graph;
   evals: readonly EvalRun[];
   sources: ReadonlyMap<string, ts.SourceFile>;
+  /** What the evals of a test runner mock. */
+  mocks?: ReadonlyMap<string, Mocks>;
 }): Control[] {
   const found = evals.filter(({ entries }) => entries.length > 0);
   return found.map(({ dir, key, entries }) => {
@@ -105,7 +108,14 @@ export function evalControls({
       t.class === 'prompt'
         ? names.some((texts) => namedIn(texts, t.file) === 'prompt')
         : entries.some(
-            (e) => e !== t.file && reaches({ graph, from: e, to: t.file })
+            (from) =>
+              from !== t.file &&
+              reaches({
+                graph,
+                from,
+                to: t.file,
+                without: mocks?.get(from)?.some,
+              })
           )
     );
     return {
@@ -126,12 +136,14 @@ export function evalNotes({
   evals,
   doubts,
   sources,
+  mocks,
   users,
 }: {
   touchpoints: readonly Target[];
   evals: readonly EvalRun[];
   doubts: readonly EvalDoubt[];
   sources: ReadonlyMap<string, ts.SourceFile>;
+  mocks?: ReadonlyMap<string, Mocks>;
   /** Each file → the files that may import it. */
   users: Graph;
 }): Note[] {
@@ -143,11 +155,22 @@ export function evalNotes({
     ])
   );
   return touchpoints.flatMap((t) => {
-    const leadHere = reachedFrom({ graph: users, from: [t.file] });
+    const from = [t.file];
+    const leadHere = reachedFrom({ graph: users, from });
+    /** Whether the file still leads here without what it mocks. */
+    const leads = (file: string) => {
+      if (!leadHere.has(file)) return false;
+      const without = [...(mocks?.get(file)?.all ?? [])];
+      return (
+        !without.some((f) => leadHere.has(f)) ||
+        (!without.includes(t.file) &&
+          reachedFrom({ graph: users, from, without }).has(file))
+      );
+    };
     const mayCover = (file: string) => {
       const isSure = entries.has(file);
       if (t.class !== 'prompt')
-        return leadHere.has(file) && !(isSure && file === t.file);
+        return leads(file) && !(isSure && file === t.file);
       const named = namedIn(names.get(file)!, t.file);
       return named === 'folder' || (named === 'prompt' && !isSure);
     };

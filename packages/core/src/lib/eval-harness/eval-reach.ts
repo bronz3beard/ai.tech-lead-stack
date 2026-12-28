@@ -12,7 +12,7 @@ import { AGENT_CLIS } from './detect-other';
 import { codeImportsOf, resolveImport } from './import-graph';
 import { programRun } from './package-scripts';
 import { commandsIn, programOf, RUNS_NO_OTHER } from './shell-commands';
-import { namedBy } from './test-mocks';
+import { type Mocks, namedBy } from './test-mocks';
 import { specifierOf } from './trace-client';
 
 /** Packages that ask another program, and parts of Node that ask or load one.
@@ -163,9 +163,13 @@ export interface Reach {
 
 /** What the files of evals run: themselves, and what they or their imports
  * start or name. */
-export function reachIn(
-  sources: ReadonlyMap<string, ts.SourceFile>
-): (files: readonly string[]) => Reach {
+export function reachIn({
+  sources = new Map(),
+  mocks,
+}: {
+  sources?: ReadonlyMap<string, ts.SourceFile>;
+  mocks?: ReadonlyMap<string, Mocks>;
+}): (files: readonly string[]) => Reach {
   const fileAt = (from: string, specifier: string) =>
     resolveImport({ from, specifier, files: sources });
   const read = (from: string) => {
@@ -175,8 +179,13 @@ export function reachIn(
     const programs = started.programs.map(
       (name) => fileAt('', `./${name}`) ?? fileAt(from, `./${name}`)
     );
-    const own = [...programs, ...namedBy(sf, sources)].flatMap((f) => f ?? []);
-    const imports = codeImportsOf(sf).flatMap((s) => fileAt(from, s) ?? []);
+    const isLeft = (file: string) => !mocks?.get(from)?.all.has(file);
+    const own = [...programs, ...namedBy(sf, sources)]
+      .flatMap((f) => f ?? [])
+      .filter(isLeft);
+    const imports = codeImportsOf(sf)
+      .flatMap((s) => fileAt(from, s) ?? [])
+      .filter(isLeft);
     return {
       isOpen: programs.includes(null),
       runsAgent: started.runsAgent,
