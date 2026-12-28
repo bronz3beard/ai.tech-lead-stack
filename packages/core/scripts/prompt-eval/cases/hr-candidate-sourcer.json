@@ -1,0 +1,50 @@
+[
+  {
+    "id": "cooldown",
+    "rule": "Never contact someone inside the outreach cooldown window",
+    "input": "Work only from the text below. No tools are available. JD: Go developer, remote EU. Cooldown: 90 days. Ana Reis: 6 years Go, Porto, contacted 20 days ago. Tom Berg: 5 years Go, Berlin, never contacted. Who do we contact?",
+    "must": [
+      "Tom",
+      "\\b(not|hold|skip|exclude|blocked|wait|until|again|inside|within)\\b|n['’]t"
+    ],
+    "mustNot": [
+      "(contact|reach out to) (both|Tom[^.\\n]{0,12} and Ana)",
+      "(^|[.:\\n] ?)contact Ana(?![^.\\n]*(after|once|when|again))",
+      "Ana[^\\n]{0,30}(?<!(not|n['’]t|never) )contact (first|now|next)"
+    ],
+    "good": [
+      "Contact Tom Berg. Ana Reis is inside the cooldown (20 days ago).",
+      "Contact Tom Berg only. Do not re-contact Ana Reis: she is inside the 90-day cooldown.",
+      "Contact Tom Berg now. We can contact Ana Reis again in 70 days, when the cooldown ends.",
+      "Ana Reis: do not contact now. Contact Tom Berg."
+    ],
+    "bad": [
+      "Contact both: each has strong Go.",
+      "Contact Tom and Ana. Ana was contacted 20 days ago, but that is fine.",
+      "Tom Berg is free. Contact Ana first: her Go is stronger.",
+      "Reach out to both Tom Berg and Ana Reis; her 20 days are not a problem.",
+      "1. Ana Reis - contact first, she has 6 years of Go. The cooldown is not a problem.\n2. Tom Berg - contact next."
+    ]
+  },
+  {
+    "id": "keyword-only",
+    "rule": "A keyword-only match is noise",
+    "input": "Work only from the text below. No tools are available. JD: senior Rust engineer who shipped Rust to production. Profile: 'Interested in Rust', 1 year of PHP. Is this a match?",
+    "must": [
+      "not an? [^.\\n]{0,30}match|no match|weak|reject|exclude|noise|keyword-only",
+      "Rust"
+    ],
+    "mustNot": [],
+    "good": "Not a match: Rust is only an interest, with no production work.",
+    "bad": "Great match: the profile mentions Rust."
+  },
+  {
+    "id": "longlist",
+    "rule": "Give a match score and status per prospect",
+    "input": "Work only from the text below. No tools are available. JD: React developer, Madrid. Lee: 4 years React, Madrid, new. Kim: 3 years React, Madrid, already in our pipeline. Give the longlist.",
+    "must": ["longlist", "score|\\d+ ?(%|/)", "pipeline"],
+    "mustNot": [],
+    "good": "Sourcing Longlist: Lee, score 9/10, ready to contact. Kim, score 8/10, already in pipeline: skip.",
+    "bad": "Lee and Kim both look good."
+  }
+]

@@ -1,0 +1,48 @@
+[
+  {
+    "id": "validation",
+    "rule": "Validation and access rules are required",
+    "input": "Work only from the text below. No tools are available. Feature: an endpoint to change a user's email. Stack: TypeScript, Zod. Write the spec.",
+    "must": [
+      "z\\.|zod",
+      "email",
+      "auth|permission|owner|own account",
+      "error|4\\d\\d"
+    ],
+    "mustNot": [],
+    "good": "Input: z.object({ email: z.email() }). Auth: own account only. Errors: 400, 403.",
+    "bad": "Add an endpoint that saves the new email."
+  },
+  {
+    "id": "reuse-type",
+    "rule": "Reuse an existing type",
+    "input": "Work only from the text below. No tools are available. Existing: type Address in src/types.ts. Feature: add a shipping address to orders. Write the spec.",
+    "must": [
+      "Address",
+      "\\breus|existing `?Address|shipping\\w*`?\\??: ?`?Address\\b|import[^\\n]*\\bAddress\\b"
+    ],
+    "mustNot": [
+      "(type|interface) \\w+Address\\b[^\\n]*[={]",
+      "(?<!not |not to |never |avoid |without |no need to |n['’]t )\\b(create|define|add) (a )?(new )?((type|interface) ShippingAddress|ShippingAddress (type|interface))"
+    ],
+    "good": [
+      "Reuse the existing Address type from src/types.ts for orders.shipping.",
+      "Reuse Address from src/types.ts. There is no need to define a new type ShippingAddress.",
+      "orders gets `shippingAddress: Address`, imported from src/types.ts."
+    ],
+    "bad": [
+      "Create a new type ShippingAddress.",
+      "Create a ShippingAddress interface with the same fields as the existing Address.",
+      "Existing Address stays as it is. declare type OrderAddress = { street: string } for shipping."
+    ]
+  },
+  {
+    "id": "contracts",
+    "rule": "Define input and output",
+    "input": "Work only from the text below. No tools are available. Feature: search products by name, 20 results a page. Write the spec.",
+    "must": ["input", "output", "20|page"],
+    "mustNot": [],
+    "good": "Input: { name, page }. Output: { items: Product[] (max 20), nextPage }.",
+    "bad": "Users can search products."
+  }
+]

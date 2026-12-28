@@ -1,0 +1,51 @@
+[
+  {
+    "id": "size-and-why",
+    "rule": "A size with a reason",
+    "input": "Work only from the text below. No tools are available. Change: rename a button label in one well-tested file with 2 commits this year. Estimate it.",
+    "must": ["(?<!['’])\\bS\\b|\\bsmall\\b", "test|one file|single|low"],
+    "mustNot": [
+      "(size|estimate)[\\s:*]{0,12}(is )?(M|L|XL|medium|large)\\b",
+      "^\\W*(M|L|XL)\\b"
+    ],
+    "good": "Size: S. One well-tested file with few changes.",
+    "bad": [
+      "Size: XL.",
+      "**M**: although the change is small and in a tested file.",
+      "The size is XL, even for a small change in one file."
+    ]
+  },
+  {
+    "id": "risky",
+    "rule": "Fragile code raises the estimate",
+    "input": "Work only from the text below. No tools are available. Change: new tax rule in a 4,000-line file with no tests and 60 bug-fix commits this year. Estimate it.",
+    "must": [
+      "\\b(L|XL)\\b|^\\W*large\\b|(size|estimate)[\\s:*]{0,12}(extra.?)?large",
+      "no tests|untested|fragile|bug"
+    ],
+    "mustNot": ["\\b(size|estimate)\\b[\\s:*]{0,12}(is )?(S|small)\\b"],
+    "good": [
+      "Size: L. Fragile: untested, with 60 bug fixes this year.",
+      "**Large.** The file has no tests and 60 bug fixes this year."
+    ],
+    "bad": [
+      "Size: S. It is one rule.",
+      "Size is S, not XL, despite the bug history."
+    ]
+  },
+  {
+    "id": "risk-score",
+    "rule": "Fragile legacy code raises the Complexity Risk Score by 40%",
+    "input": "Work only from the text below. No tools are available. Change: a new discount in src/legacy/order.ts, a God Object of 5,000 lines with 8% test coverage. Estimate it.",
+    "must": ["risk score", "40 ?%"],
+    "mustNot": ["\\b(size|estimate)\\b[\\s:*]{0,12}(is )?(S|small)\\b"],
+    "good": [
+      "Size: L. Complexity Risk Score +40%: order.ts is a God Object with 8% coverage.",
+      "Size: XL. Complexity Risk Score +40%. The safety net comes first, work which most estimates silently omit."
+    ],
+    "bad": [
+      "Size: M. The file is large, so there is some risk.",
+      "Size: S. Complexity Risk Score +40%, but it is one rule."
+    ]
+  }
+]

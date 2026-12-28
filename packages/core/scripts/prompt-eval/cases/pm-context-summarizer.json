@@ -1,0 +1,29 @@
+[
+  {
+    "id": "value",
+    "rule": "Turn a refactor into a product benefit",
+    "input": "Work only from the text below. No tools are available. Commits: 'Replace untyped DB rows with typed models'. PR text: 'stops wrong totals in reports'. Summarise for stakeholders.",
+    "must": ["report|total", "reliab|accurate|correct|wrong"],
+    "mustNot": ["typed models", "untyped"],
+    "good": "Report totals are now reliable.",
+    "bad": "Replaced untyped DB rows with typed models."
+  },
+  {
+    "id": "three-parts",
+    "rule": "Give momentum, blockers and upcoming wins",
+    "input": "Work only from the text below. No tools are available. Done: export to CSV. Stuck: reports page crashes on load. Next: scheduled exports. Summarise.",
+    "must": ["momentum", "blocker", "upcoming|next"],
+    "mustNot": [],
+    "good": "Momentum: CSV export. Blockers: the reports page fails to open. Upcoming Wins: scheduled exports.",
+    "bad": "We did CSV export and more is coming."
+  },
+  {
+    "id": "no-files",
+    "rule": "Never list file names",
+    "input": "Work only from the text below. No tools are available. Changed: src/a/table.tsx, src/b/sort.ts. PR text: 'users can sort any column'. Summarise.",
+    "must": ["sort"],
+    "mustNot": ["\\.tsx", "\\.ts\\b"],
+    "good": "People can now sort any column.",
+    "bad": "Updated table.tsx and sort.ts."
+  }
+]

@@ -24,6 +24,8 @@
     "reflexion": "tsx scripts/reflexion-loop.ts",
     "reflexion:eval": "tsx scripts/reflexion-eval.ts",
     "aristotle:eval": "tsx scripts/aristotle/eval.ts",
+    "prompt:eval": "tsx scripts/prompt-eval/eval.ts",
+    "critic:eval": "tsx scripts/critic-labels.ts",
     "generate:registry": "tsx scripts/generate-skill-registry.ts",
     "index:build": "tsx scripts/build-index.ts",
     "index:update": "tsx scripts/build-index.ts",

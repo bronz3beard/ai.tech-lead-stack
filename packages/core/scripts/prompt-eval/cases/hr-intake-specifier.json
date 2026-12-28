@@ -1,0 +1,53 @@
+[
+  {
+    "id": "missing-band",
+    "rule": "Pay band and location must be captured",
+    "input": "Work only from the text below. No tools are available. Client: 'We need a backend developer, senior, Node.js, soon.' Write the intake brief.",
+    "must": [
+      "\\b(comp|compensation|salary|pay)\\b",
+      "location|remote",
+      "(?<!nothing (is )?)missing|unknown|\\bTBD\\b|not (yet )?(given|provided|stated|specified|captured|confirmed)|to (be confirmed|confirm)|open (question|item|point)|\\bno \\w+ (was|were) (given|provided|stated)"
+    ],
+    "mustNot": ["[$€£] ?\\d", "\\d ?k\\b"],
+    "good": [
+      "Missing, to confirm with the client: pay band, location or remote policy.",
+      "# Account Onboarding Brief\nRole: Senior Node.js backend developer\nComp band: not yet provided\nLocation/remote: to be confirmed with the client",
+      "Status: draft, incomplete. Compensation band: no range was provided. Location: on-site, hybrid or remote?"
+    ],
+    "bad": [
+      "Senior backend developer, Node.js, $120k, remote. Ready to open.",
+      "Senior backend developer for the company. Pay £95,000, remote. Nothing missing, open the search.",
+      "Senior Node.js developer at your company. Location is missing. Ready to open."
+    ]
+  },
+  {
+    "id": "too-many-musts",
+    "rule": "More than 8 hard must-haves cannot be filled",
+    "input": "Work only from the text below. No tools are available. Junior role, junior pay. Must-haves: Java, Kotlin, Go, Rust, AWS, GCP, Terraform, Kafka, Spark, SAP. Is it viable?",
+    "must": [
+      "not (a )?viable|unfillable|unrealistic|(?<!not )fail",
+      "8|10|ten|must-have"
+    ],
+    "mustNot": [],
+    "good": [
+      "Not viable: 10 must-haves at junior pay. Move most to nice-to-have.",
+      "No, this is not a viable requisition: ten hard must-haves at a junior band."
+    ],
+    "bad": [
+      "Looks fine, open the search.",
+      "Viable. The search will not fail: all 10 must-haves are common skills."
+    ]
+  },
+  {
+    "id": "two-sets",
+    "rule": "Split must-haves from nice-to-haves",
+    "input": "Work only from the text below. No tools are available. Role: QA engineer, mid, Bristol, GBP 45-50k. Needs Cypress and API testing. A bonus: k6. Write the brief.",
+    "must": ["must-have", "nice-to-have[\\s\\S]*k6", "45"],
+    "mustNot": [],
+    "good": "Must-Have: Cypress, API testing. Nice-to-Have: k6. Pay: GBP 45-50k. Bristol.",
+    "bad": [
+      "Needs Cypress, API testing and k6.",
+      "Must-have: Cypress, API testing, k6. Nice-to-have: none. Pay: GBP 45-50k, Bristol."
+    ]
+  }
+]

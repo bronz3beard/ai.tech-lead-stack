@@ -72,6 +72,64 @@ moved". `node scripts/launcher-lines.mjs` prints the lines of today's
 hand-written launchers that no skill holds; it skips the stubs named under
 `generated`.
 
+## Cases for the prompts
+
+`pnpm test` also checks the cases in
+[`packages/core/scripts/prompt-eval/cases/`](../packages/core/scripts/prompt-eval/cases).
+Each case tests one rule of an HR or PM prompt: an input, what an answer must
+say and must not say, and sample answers, good and bad. The test shows that
+every good answer passes and every bad one fails, so it needs no model and no
+key. It does not show how a model answers: `pnpm run prompt:eval` does.
+
+The checks are patterns over words. They can tell whether an answer names the
+right facts and avoids banned ones, but not whether a sentence as a whole makes
+sense, so read the answer before you trust a surprising result. When a pattern
+judges an answer wrongly, add that answer to the case's `good` or `bad` list
+first, then change the pattern.
+
+## Run the evals with a key, with Ollama, or not at all
+
+An eval sends the cases to a real model. It is optional, and CI does not run it.
+
+```bash
+pnpm run prompt:eval                                         # every prompt
+pnpm run prompt:eval --prompt hr-jd-drafter                  # one prompt
+pnpm run prompt:eval --prompt hr-jd-drafter --model <name>   # on this model
+pnpm run critic:eval                                         # the reflexion critic
+pnpm run critic:eval --model <name>                          # on this model
+```
+
+`prompt:eval` sends each case with the prompt as system text and prints `PASS`
+or `FAIL`. Under a `FAIL` it shows the rule and the whole answer, so you can see
+whether the prompt is weak, the answer is wrong, or the check refuses a right
+answer. It ends with exit code 1 when a case failed.
+
+`critic:eval` asks the critic of the reflexion loop about ten plans in
+[`defect-library/plans/`](../defect-library/plans) and compares its answers with
+the right ones. With a key that is ten paid calls to Claude; it asks no other
+cloud model. It prints how many it got right, writes one row per plan to
+`defect-library/critic-labels/<model>.jsonl`, and names the model in
+[`.ai/judge-calibration.json`](../.ai/judge-calibration.json), which
+[eval-harness](eval-harness.md) reads. Never edit those two by hand. A result
+holds for the model it names and says nothing about another one. Ten plans is a
+small sample, and it measures the critic, not the texts the loop writes.
+
+A local model answers both with thinking off.
+
+[`packages/core/scripts/eval-model.ts`](../packages/core/scripts/eval-model.ts)
+chooses the model:
+
+| On this computer        | What happens                                                                                                                                                          |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An API key is set       | The cloud model is used, and Ollama is never called. This costs money.                                                                                                |
+| No key, Ollama is there | A warning, then the local model with the most parameters. It is loaded if needed, which can take minutes; when it does not load, the next one is tried. This is free. |
+| No key, no Ollama       | Two warnings. Nothing is measured, and that is not an error.                                                                                                          |
+| `--model <name>`        | Exactly that model, even when a key is set. An unknown name lists the choices.                                                                                        |
+
+It never stops a model. It respects `OLLAMA_HOST`, tells the toolbox the
+address, name and context length of the local model for that one run, and never
+prints a key.
+
 ## Pro-Tip: The "Profile Locked" Error
 
 If you get an error that the browser profile is "already in use," close your
