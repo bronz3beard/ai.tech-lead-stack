@@ -147,25 +147,42 @@ function plainText({ file, text }: Text): string {
     : plain;
 }
 
-/** Whether the list of projects has the one in `dir`. */
-function hasProject(
-  { name, text }: { name: string; text: string },
-  dir: string
-) {
-  const plain = text.replace(/[\\:]/g, '/');
-  // Only some runs take the modules of a Maven profile.
-  if (/^[ \t]*(?:exclude|default-members)\b|<profiles>/m.test(plain))
-    return false;
-  // A pom names other projects too, such as those it depends on.
+/** What the settings of a run name as its projects, and no other name in there:
+ * a build has a name too, and packages, and folders that it only shows. */
+function projectsIn({ name, text }: { name: string; text: string }): string[] {
+  const all = (from: string, pattern: RegExp) =>
+    [...from.matchAll(pattern)].map((m) => m[1]);
+  const quoted = /["']([^"'\n]{1,500})["']/g;
   if (name === 'pom.xml')
-    return [...plain.matchAll(/<module>([^<]*)</g)].some(
-      (m) => path.posix.normalize(m[1].trim()) === dir
-    );
-  const names = [dir, `${path.posix.dirname(dir)}/*`].map((d) =>
-    d.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    // Only some runs take the modules of a profile.
+    return text.includes('<profiles>') ? [] : all(text, /<module>([^<]*)</g);
+  if (name === 'Cargo.toml')
+    return /^[ \t]*(?:exclude|default-members)\b/m.test(text)
+      ? []
+      : all(
+          /^[ \t]*members[ \t]*=[ \t]*\[([^\]]*)/m.exec(text)?.[1] ?? '',
+          quoted
+        );
+  if (name.startsWith('settings.'))
+    // What stands in a block may hang on a condition, and a project may be told
+    // to live in another folder.
+    return text.includes('projectDir')
+      ? []
+      : all(
+          text.replace(/\{[^{}]*\}/g, ''),
+          /^[ \t]*include\b[ \t]{0,9}\(?\s{0,99}((?:["'][^"'\n]{1,500}["']\s{0,99},\s{0,99})*["'][^"'\n]{1,500}["'])/gm
+        ).flatMap((list) => all(list, quoted));
+  return all(
+    text,
+    /["']([^"'\n]{1,500})[\\/][^"'\\/\n]{1,500}\.\w{2}proj["']/g
   );
-  return new RegExp(`["'>](?:\\./|/)?(?:${names.join('|')})["'</]`).test(plain);
 }
+/** Whether the list of projects has the one in `dir`. */
+const hasProject = (list: { name: string; text: string }, dir: string) =>
+  projectsIn(list)
+    .map((p) => path.posix.normalize(p.trim().replace(/[\\:]+/g, '/')))
+    .map((p) => p.replace(/^\/|\/$/g, ''))
+    .some((p) => p === dir || p === `${path.posix.dirname(dir)}/*`);
 /** Whether a suite of `phpunit.xml` has the file. */
 function inSuite(text: string, file: string) {
   const suites = inside(text, 'testsuites');

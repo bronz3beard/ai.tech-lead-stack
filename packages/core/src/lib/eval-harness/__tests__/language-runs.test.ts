@@ -154,6 +154,35 @@ it.each<[string, ...Row]>([
       'gradle/test.gradle': 'test { enabled = false }\n',
     },
   ],
+  [
+    'a project of a Gradle list over many lines',
+    './gradlew test',
+    'libs/ask/src/test/kotlin/AskTest.kt',
+    {
+      'settings.gradle.kts':
+        'pluginManagement {\n  includeBuild("build-logic")\n}\nrootProject.name = "shop"\n\ninclude(\n  ":app", // first\n  ":libs:ask",\n)\n',
+      'libs/ask/build.gradle.kts': 'plugins {}\n',
+    },
+  ],
+  [
+    'a project of a Gradle list without brackets',
+    './gradlew test',
+    'core/src/test/java/AskTest.java',
+    {
+      'settings.gradle': "include 'app',\n        'core'\n",
+      'core/build.gradle': '',
+    },
+  ],
+  [
+    'a project of a solution in the new form',
+    'dotnet test',
+    'tests/Shop.Tests/AskTests.cs',
+    {
+      'Shop.slnx':
+        '<Solution><Folder Name="/tests/"><Project Path="tests/Shop.Tests/Shop.Tests.csproj" /></Folder></Solution>',
+      'tests/Shop.Tests/Shop.Tests.csproj': '<Project/>',
+    },
+  ],
 ])('a run takes %s', (_, ...row) => {
   expect(takes(row)).toBe(true);
 });
@@ -363,6 +392,65 @@ it.each<[string, ...Row]>([
     },
   ],
   [
+    'a build of its own that Gradle only includes',
+    './gradlew test',
+    'tools/src/test/java/AskTest.java',
+    {
+      'settings.gradle': "rootProject.name = 'shop'\nincludeBuild 'tools'\n",
+      'tools/settings.gradle': "rootProject.name = 'tools'\n",
+      'tools/build.gradle': '',
+    },
+  ],
+  [
+    'a folder with the name of the whole Gradle build',
+    './gradlew test',
+    'shop/src/test/java/AskTest.java',
+    {
+      'settings.gradle': "rootProject.name = 'shop'\n",
+      'shop/build.gradle': '',
+    },
+  ],
+  [
+    'a Gradle project that is only included on a condition',
+    './gradlew test',
+    'live/src/test/java/AskTest.java',
+    {
+      'settings.gradle': "if (System.getenv('KEY')) {\n  include 'live'\n}\n",
+      'live/build.gradle': '',
+    },
+  ],
+  [
+    'a folder with the name of a Gradle project that is somewhere else',
+    './gradlew test',
+    'ask/src/test/java/AskTest.java',
+    {
+      'settings.gradle':
+        "include 'ask'\nproject(':ask').projectDir = file('libs/ask')\n",
+      'ask/build.gradle': '',
+    },
+  ],
+  [
+    'a Rust package that only stands in for another one',
+    'cargo test',
+    'helper/src/lib.rs',
+    {
+      'Cargo.toml':
+        '[workspace]\nmembers = ["app"]\n\n[patch.crates-io]\nhelper = { path = "helper" }\n',
+      'helper/Cargo.toml': '[package]\nname = "helper"\n',
+    },
+  ],
+  [
+    'a project in a folder that the solution only shows',
+    'dotnet test',
+    'tests/AskTests.cs',
+    {
+      'Shop.sln':
+        'Project("{2150}") = "tests", "tests", "{1}"\nEndProject\n' +
+        SLN('src\\Shop.csproj'),
+      'tests/Tests.csproj': '<Project/>',
+    },
+  ],
+  [
     'a Maven project that is only a dependency',
     'mvn verify',
     'legacy/src/test/java/AskTest.java',
@@ -514,6 +602,11 @@ it('stays fast on hostile 1 MB settings', () => {
     '/*',
     '/* */',
     '<module>',
+    'include "a",',
+    'include\n',
+    '{',
+    'members = [',
+    'members = ["a",',
     '<skip>',
     '[package]\n',
     'test: [',
