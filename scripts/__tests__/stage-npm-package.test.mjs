@@ -180,9 +180,22 @@ describe('staging the built bundle', () => {
         fs.readFileSync(program, 'utf8'),
         /Copyright \(c\) Microsoft Corporation/
       );
-      const { dependencies } = JSON.parse(
+      // Its licence and notices ship beside it, as the typescript package has them.
+      const { dependencies, files } = JSON.parse(
         fs.readFileSync(path.join(out, 'package.json'), 'utf8')
       );
+      assert.ok(files.includes('third-party'), `files: ${files}`);
+      for (const file of ['LICENSE.txt', 'ThirdPartyNoticeText.txt'])
+        assert.strictEqual(
+          fs.readFileSync(
+            path.join(out, 'third-party/typescript', file),
+            'utf8'
+          ),
+          fs.readFileSync(
+            path.join(REPO_ROOT, 'packages/core/node_modules/typescript', file),
+            'utf8'
+          )
+        );
       assert.ok(!dependencies.typescript, 'typescript would be downloaded');
       // What `npm install` would put next to the package.
       fs.mkdirSync(path.join(out, 'node_modules'));
