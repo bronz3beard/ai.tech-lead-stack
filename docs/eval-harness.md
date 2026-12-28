@@ -579,7 +579,9 @@ eval (`evals/run.py`, `evals/chat.ipynb`), the settings of promptfoo
 evals is read, whatever starts it. For the touchpoints that a file leads to it
 holds when such a script only may run that file or gets it as an argument, when
 the file has the name of an eval (`evals/run.ts`, `src/chat.eval.ts`) and
-nothing is known to run it, and when an alias is on the way. An eval is also not
+nothing is known to run it, and when an alias is on the way. It holds too for a
+test that a setting may leave out (`describe.skipIf(!key)`) and that does not
+replace the model: such a test mostly asks the real one. An eval is also not
 followed when it, or a file that it imports, hides what it runs: it starts a
 program that is not written there as a file of the repository
 (`spawn(bin, args)`, `node dist/a.js`), sends a request to an address on this

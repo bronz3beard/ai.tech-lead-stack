@@ -19,11 +19,12 @@ import {
   under,
 } from './package-scripts';
 import { programOf } from './shell-commands';
-import { hasTest, isProgram } from './test-files';
+import { hasTest, isProgram, waitsForSetting } from './test-files';
 import type { Mocks } from './test-mocks';
 import { isGiven, namesTest, runsOf, takes } from './test-runs';
 import type { SettingsOf } from './test-settings';
 import { EVAL_NAME, isEvalFile } from './walk';
+import { replacesModel } from './way-to-call';
 
 /** `eval`, `evals`, `eval:local`, `test:eval`, `eval-summary`. */
 export const EVAL_KEY = /(?:^|[:-])evals?(?=[:-]|$)/;
@@ -312,10 +313,19 @@ export function evalDoubts({
     ),
   ];
   const reachOf = reachIn(repository);
-  return doubts.flatMap(({ evidence, files: own }) => {
-    if (!own) return [{ evidence, files: null }];
-    const written = own.filter((file) => !unwritten.has(file));
-    const isLeft = written.length > 0 || own.length === 0;
-    return isLeft ? [{ evidence, ...reachOf(written) }] : [];
+  // A test that asks the real model may be an eval under another name.
+  const live = (repository.tests ?? []).filter((file) => {
+    const sf = repository.sources?.get(file);
+    const mocks = repository.mocks?.get(file);
+    return sf && waitsForSetting(sf) && !(mocks && replacesModel(mocks));
   });
+  return [
+    ...doubts.flatMap(({ evidence, files: own }) => {
+      if (!own) return [{ evidence, files: null }];
+      const written = own.filter((file) => !unwritten.has(file));
+      const isLeft = written.length > 0 || own.length === 0;
+      return isLeft ? [{ evidence, ...reachOf(written) }] : [];
+    }),
+    ...live.map((file) => ({ evidence: file, files: [file] })),
+  ];
 }

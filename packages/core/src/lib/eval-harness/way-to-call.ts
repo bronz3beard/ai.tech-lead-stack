@@ -385,6 +385,11 @@ function followIn(sources: Sources, isIdle: (n: ts.Node) => boolean) {
 
 /** They make the call to a model, or are the model. */
 const MODEL_PACKAGE = /^(?:ai|@ai-sdk\/.*)$/;
+/** Whether mocks replace all requests, or a package that makes them. */
+export const replacesModel = ({ packages = new Set() }: Mocks): boolean =>
+  [...packages].some(
+    (p) => p === ANY_REQUEST || MODEL_PACKAGE.test(p) || !!sdkOf(p)
+  );
 
 /** Whether a file surely runs something that leads to a call, by files that it
  * does not mock. For one that is not parsed an import is enough. */
@@ -401,13 +406,9 @@ export function surelyRuns({
   const follow = followIn(sources, isIdle);
   /** Whether the model behind the call may be another one: a mock replaces all
    * requests, a package that makes them, or something that the call names. */
-  const isFaked = (
-    call: ts.Node,
-    { some, packages = new Set() }: Mocks
-  ): boolean => {
-    const isModel = (p: string) =>
-      p === ANY_REQUEST || MODEL_PACKAGE.test(p) || !!sdkOf(p);
-    if ([...packages].some(isModel)) return true;
+  const isFaked = (call: ts.Node, mocks: Mocks): boolean => {
+    if (replacesModel(mocks)) return true;
+    const { some, packages = new Set() } = mocks;
     const { seen } = follow({ start: [call], isLoaded: false });
     return [...seen.keys()].some((used) =>
       typeof used === 'string'

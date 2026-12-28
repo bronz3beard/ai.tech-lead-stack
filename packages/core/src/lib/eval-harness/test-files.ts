@@ -242,3 +242,11 @@ export const hasTest = oncePer((sf: ts.SourceFile): boolean => {
     (call) => kindOf(call) === 'test' && !some(call, isSkip) && isReached(call)
   );
 });
+
+const READS_SETTING = /\b(?:process|import\.meta)\.env\b/;
+const LEAVES_OUT = /\.(?:skip(?:If)?|runIf)\b|\bskip\s*:/;
+/** Whether a file with tests leaves some of them out by a setting:
+ * `describe.skipIf(!key)`. Such a test mostly waits for the key of a real
+ * model. */
+export const waitsForSetting = (sf: ts.SourceFile): boolean =>
+  READS_SETTING.test(sf.text) && LEAVES_OUT.test(sf.text);
