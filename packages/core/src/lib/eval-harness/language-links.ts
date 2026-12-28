@@ -1,7 +1,8 @@
 /**
- * Which file uses which, in the languages that are not parsed: what each file
- * declares and the package it is in. Read from the lexer's output, so comments
- * and strings do not count. Pure.
+ * Which file uses which, in the languages that are not parsed. File A surely
+ * uses file B when a name in A can mean only what B declares: same package, or
+ * an import of it. Any other shared name gives a `maybe`. Read from the lexer's
+ * output, so comments and strings do not count. Pure.
  */
 import path from 'node:path';
 
@@ -23,12 +24,26 @@ export interface Unit extends Read {
   file: string;
   language: string;
   lexed: Lexed;
+  /** Every name in the code. */
+  words: ReadonlySet<string>;
+  /** Every dotted name in the code: `ask.Ask`. */
+  paths: ReadonlySet<string>;
 }
 interface Rule {
   /** The file that names the project, where imports start with that name. */
   manifest?: string;
   read: (q: { file: string; lexed: Lexed; project: Source | null }) => Read;
 }
+
+const LETTER = '\\p{L}\\p{N}_';
+const WORD = new RegExp(`[${LETTER}]+`, 'gu');
+/** Not after a dot, a `$` or a `:`, where a name belongs to something else. */
+const PATH = new RegExp(
+  `(?<![${LETTER}.$@:])[\\p{L}_][${LETTER}]*(?:\\.[\\p{L}_][${LETTER}]*)*`,
+  'gu'
+);
+/** The longest dotted name looked up. */
+const MAX_DEPTH = 20;
 
 const dirOf = (file: string) => path.posix.dirname(file);
 
@@ -53,8 +68,10 @@ function goNames(code: string) {
     if (/^(?:type|var|const)[ \t]*\(/.test(line)) inGroup = true;
     else if (line.startsWith(')')) inGroup = false;
     const list = inGroup
-      ? /^(?:\t| {1,8})(\w[\w, \t]*)/.exec(line)
-      : /^(?:func|type|var|const)[ \t]+(\w[\w, \t]*)/.exec(line);
+      ? /^(?:\t| {2,4})([\p{L}_][\p{L}\p{N}_, \t]*)/u.exec(line)
+      : /^(?:func|type|var|const)[ \t]+([\p{L}_][\p{L}\p{N}_, \t]*)/u.exec(
+          line
+        );
     for (const part of list?.[1].split(',') ?? [])
       names.push(part.trim().split(/\s/, 1)[0]);
   }
@@ -65,11 +82,11 @@ function goNames(code: string) {
 const RULES: Readonly<Record<string, Rule>> = {
   go: {
     manifest: 'go.mod',
-    read: ({ file, lexed: { code }, project }) => ({
-      names: goNames(code),
+    read: ({ file, lexed, project }) => ({
+      names: goNames(lexed.code),
       home:
         goHome(file, project) +
-        (/^package[ \t]+\w+_test\b/m.test(code) ? '_test' : ''),
+        (/^package[ \t]+\w+_test\b/m.test(lexed.code) ? '_test' : ''),
     }),
   },
 };
@@ -90,9 +107,58 @@ export function unitsOf(files: readonly Source[]): Unit[] {
     if (!rule) return [];
     const lexed = lex(f);
     const project = rule.manifest ? nearest(f.file, rule.manifest) : null;
-    const { names, home } = rule.read({ file: f.file, lexed, project });
+    const read = rule.read({ file: f.file, lexed, project });
+    const unit = { file: f.file, language, lexed, ...read };
+    const { code } = lexed;
     return [
-      { file: f.file, language, lexed, names: [...new Set(names)], home },
+      {
+        ...unit,
+        names: [...new Set(read.names)],
+        words: new Set(code.match(WORD)),
+        paths: new Set(code.match(PATH)),
+      },
     ];
   });
+}
+
+type Graph = Map<string, string[]>;
+const add = (graph: Graph, key: string, file: string) => {
+  const files = graph.get(key);
+  if (files) files.push(file);
+  else graph.set(key, [file]);
+};
+
+/** The files each file uses. `maybe` goes through the shared name (`a.go` →
+ * `go Ask` → `ask.go`), so a common name does not link every pair of files. */
+export function linksOf(units: readonly Unit[]): { sure: Graph; maybe: Graph } {
+  const declared: Graph = new Map();
+  const maybe: Graph = new Map();
+  for (const u of units)
+    for (const name of u.names) {
+      add(declared, `${u.language} ${u.home}.${name}`, u.file);
+      add(maybe, `${u.language} ${name}`, u.file);
+    }
+  const sure: Graph = new Map();
+  for (const from of units) {
+    const { file, language } = from;
+    const found = new Set<string>();
+    for (const dotted of from.paths) {
+      const [first, ...rest] = dotted.split('.', MAX_DEPTH);
+      let name = `${from.home}.${first}`;
+      for (const part of ['', ...rest]) {
+        if (part) name += `.${part}`;
+        const files = declared.get(`${language} ${name}`) ?? [];
+        // Two files with the same name: no telling which one it is.
+        if (files.length === 1 && files[0] !== file) found.add(files[0]);
+      }
+    }
+    sure.set(file, [...found].sort());
+    const isOwn = new Set(from.names);
+    const words = [...from.words].map((w) => (isOwn.has(w) ? '' : w));
+    maybe.set(
+      file,
+      words.map((w) => `${language} ${w}`).filter((key) => maybe.has(key))
+    );
+  }
+  return { sure, maybe };
 }
