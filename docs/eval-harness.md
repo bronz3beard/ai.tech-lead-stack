@@ -777,8 +777,8 @@ end in a fixed order and each cut is recorded in `truncated`. `summary` cuts
 `couldNotSee`, then `checks`, then the lowest-priority gaps, then the last
 entries of `top`; `sources` and the counts always stay: `gapCount`, `entryCount`
 and `evalsToAdd`, the gaps that are in no entry. `show` cuts `retroEntries`,
-`findings`, `controls`, `checks`, `notes`, `gaps`, then `solutions`: each
-solution names its own requirement, so it reads without the gaps.
+`findings`, `controls`, `checks`, `notes`, `solutions`, then `gaps`: the code to
+build without its gap helps nobody. The skill asks for 20,000 bytes per place.
 
 ## Model passes (full mode)
 

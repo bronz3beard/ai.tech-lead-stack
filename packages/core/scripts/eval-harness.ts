@@ -239,8 +239,7 @@ async function show({
   printCapped({
     value: { ...view, solutions: solutionsOf(graph, id) },
     maxBytes,
-    // The code to build goes last: each solution names its own requirement.
-    dropOrder: [...TOUCHPOINT_DROP_ORDER, 'solutions'],
+    dropOrder: TOUCHPOINT_DROP_ORDER,
   });
 }
 

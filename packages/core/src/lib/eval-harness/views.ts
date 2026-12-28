@@ -5,13 +5,15 @@ import { NO_RECIPE } from './gap-text';
 import type { GraphFile } from './graph-schema';
 import { solutionFor } from './solutions';
 
-/** `capJson` drops these array tails in this order, gaps last. */
+/** `capJson` drops these array tails in this order. The gaps go last: code to
+ * build (`solutions`) without its gap helps nobody. */
 export const TOUCHPOINT_DROP_ORDER = [
   'retroEntries',
   'findings',
   'controls',
   'checks',
   'notes',
+  'solutions',
   'gaps',
 ] as const;
 

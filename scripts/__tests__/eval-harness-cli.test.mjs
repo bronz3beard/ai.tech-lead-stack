@@ -355,7 +355,7 @@ test('show gives the code to build for each gap and unknown check', () => {
     assert.equal(r.status, 0, r.stderr);
     return JSON.parse(r.stdout);
   };
-  const { gaps, notes, solutions, truncated } = show(50000);
+  const { touchpoint, gaps, notes, solutions, truncated } = show(50000);
   assert.deepEqual(truncated, []);
   assert.deepEqual(
     (solutions ?? []).map((s) => [s.requirement, s.state]),
@@ -370,11 +370,15 @@ test('show gives the code to build for each gap and unknown check', () => {
   assert.match(made.code, /from '\.\.\/src\/chat'/);
   assert.equal(find('CL-TYPE').files[0].path, 'src/chat.ts:3');
   assert.ok(solutions.every((s) => s.need && s.title && s.doneWhen));
-  // The cap takes the code last: each solution names its own requirement.
-  const least = show(5000);
-  assert.deepEqual(least.gaps, []);
-  assert.ok(least.solutions.length > 0);
-  assert.deepEqual(least.solutions, solutions.slice(0, least.solutions.length));
+  // The cap takes the code before the gaps: code without its gap helps nobody.
+  const tight = show(5000);
+  assert.deepEqual(tight.gaps, gaps);
+  assert.ok(tight.solutions.length < solutions.length);
+  assert.deepEqual(tight.solutions, solutions.slice(0, tight.solutions.length));
+  const least = show(Buffer.byteLength(JSON.stringify({ touchpoint, gaps })));
+  assert.deepEqual(least.solutions, []);
+  assert.deepEqual(least.gaps, gaps.slice(0, least.gaps.length));
+  assert.ok(least.gaps.length < gaps.length);
 });
 
 test('show says why a check could not be told, inside the cap', () => {

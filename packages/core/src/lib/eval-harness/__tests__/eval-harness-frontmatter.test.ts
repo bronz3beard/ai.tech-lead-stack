@@ -59,9 +59,15 @@ describe('eval-harness skill and launcher text', () => {
   it('checks the first entries against the code, and offers their solution', () => {
     const text = skill.replace(/\s+/g, ' ');
     expect(text).not.toContain('Trace review');
-    const check = text.slice(text.indexOf('## Check before you show'));
+    const check = text.slice(
+      text.indexOf('## Check before you show'),
+      text.indexOf('## Judges')
+    );
     expect(check).toContain('first five entries of `top`');
-    expect(check).toContain('eval-harness show <touchpointId>');
+    // The default cap of `show` is too small for a place with many controls.
+    expect(check).toContain(
+      'eval-harness show <touchpointId> [--root <dir>] --max-bytes 20000`'
+    );
     expect(check).toContain('Never open `graph.json`');
     const offer = text.slice(text.indexOf('## Offer to build'));
     expect(offer).toContain('its `solutions`');
