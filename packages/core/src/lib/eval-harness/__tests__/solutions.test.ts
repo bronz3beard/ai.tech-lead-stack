@@ -90,7 +90,7 @@ const ROWS: Row[] = [
     requirement: 'CL-EVAL',
     file: F,
     repo: { [F]: call(`${TEXT}\nreturn text;`), 'package.json': PKG },
-    written: withImport('evals/f.mts'),
+    written: withImport('evals/src-f.mts'),
   },
   {
     cls: 'text-generation',
@@ -100,21 +100,21 @@ const ROWS: Row[] = [
       'app/api/chat/route.js': inJs(call(`${TEXT}\nreturn text;`)),
       'package.json': PKG,
     },
-    written: withImport('evals/chat.mts'),
+    written: withImport('evals/app-api-chat.mts'),
   },
   {
     cls: 'prompt',
     requirement: 'CL-EVAL',
     file: P,
     repo: { [P]: PROMPT, 'package.json': PKG },
-    written: withPrompt('evals/a.mts', P),
+    written: withPrompt('evals/ai-skills-a.mts', P),
   },
   {
     cls: 'prompt',
     requirement: 'CL-EVAL',
     file: SKILL,
     repo: { [SKILL]: PROMPT, 'package.json': PKG },
-    written: withPrompt('evals/review.mts', SKILL),
+    written: withPrompt('evals/claude-skills-review.mts', SKILL),
   },
   {
     cls: 'structured-output',
@@ -467,6 +467,29 @@ await withRetry(ask).then(
   expect(output.trim()).toBe(expected);
 });
 
+it.each([
+  ['src/a/client.ts', 'src-a-client'],
+  ['src/b/client.ts', 'src-b-client'],
+  ['src/client/index.ts', 'src-client'],
+  ['main.ts', 'main'],
+  ['app/(shop)/[...slug]/route.ts', 'app-shop-slug'],
+  ['.claude/skills/review/SKILL.md', 'claude-skills-review'],
+  ['.ai/skills/review.md', 'ai-skills-review'],
+  ['.claude/skills/x$(touch LIVE)/SKILL.md', 'claude-skills-xtouchLIVE'],
+  ['$().ts', 'call'],
+  ['-f.ts', 'f'],
+])('calls the eval of %s %s, in its files and its command', (file, name) => {
+  const cls = file.endsWith('.md') ? 'prompt' : 'text-generation';
+  const place = { class: cls, file, line: 1 } as const;
+  const { files } = solutionFor({ place, requirement: 'CL-EVAL' });
+  const manifest = files.pop()!;
+  for (const f of files) expect(path.posix.parse(f.path).name).toBe(name);
+  const { scripts } = JSON.parse(withScripts(PKG, manifest.code));
+  expect(scripts[`${name}:eval`]).toMatch(
+    new RegExp(`^(?:node|npx tsx) evals/${name}\\.mts$`)
+  );
+});
+
 describe('the eval of a prompt', () => {
   /** The pasted eval, with a stand-in for the model that always gives `says`. */
   const evalWith = ({
@@ -487,10 +510,12 @@ describe('the eval of a prompt', () => {
       'node_modules/ai/package.json': '{"type":"module","main":"index.js"}',
       'node_modules/ai/index.js': `export const generateText = async () => ({ text: ${JSON.stringify(says)} });`,
     };
-    const written = withPrompt('evals/a.mts', P)(pasted);
+    const written = withPrompt('evals/ai-skills-a.mts', P)(pasted);
     return runNode(
-      cases ? { ...written, 'evals/a.json': JSON.stringify(cases) } : pasted,
-      'evals/a.mts',
+      cases
+        ? { ...written, 'evals/ai-skills-a.json': JSON.stringify(cases) }
+        : pasted,
+      'evals/ai-skills-a.mts',
       ...model
     );
   };
@@ -515,7 +540,7 @@ describe('the eval of a prompt', () => {
       cases: [one, one, one],
       model: [],
     });
-    expect(output).toContain('npm run a:eval -- <model id>');
+    expect(output).toContain('npm run ai-skills-a:eval -- <model id>');
   });
 
   it('asks for at least 3 cases', () => {

@@ -260,13 +260,16 @@ const { output } = await generateText({
   prompt: \`Put this in the schema:\\n\\n\${found.text}\`,
 });`;
 
-/** What an eval is called: `SKILL.md`, `index.ts` and `route.ts` say nothing, so
- * those take the name of their folder. */
+/** What an eval is called: the whole path, so that `a/client.ts` and
+ * `b/client.ts` have two. `SKILL.md`, `index.ts` and such say nothing after
+ * their folder. */
 function evalName(file: string) {
   const { dir, name } = path.posix.parse(file);
-  const isPlain = /^(?:SKILL|index|route)$/.test(name);
-  const own = isPlain ? path.posix.basename(dir) : name;
-  return own.replace(/[^\w.-]/g, '') || name;
+  const saysNothing = /^(?:SKILL|index|route|mod|main)$/.test(name);
+  const parts = (dir && saysNothing ? dir : path.posix.join(dir, name))
+    .split('/')
+    .map((part) => part.replace(/[^\w.-]/g, '').replace(/^[.-]+/, ''));
+  return parts.filter(Boolean).join('-') || 'call';
 }
 
 const PROMPT_CASES = `[

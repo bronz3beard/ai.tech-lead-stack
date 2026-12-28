@@ -634,6 +634,9 @@ into code of its own. A command names a folder only when its name has nothing
 but letters, digits and `_ . / @ -`; for any other the recipe says what to add
 by hand.
 
+An eval has the name of the whole path of its file (`src/a/client.ts` gives
+`src-a-client`), so two places never share one.
+
 | Missing              | Place                    | What to build                                                                         |
 | -------------------- | ------------------------ | ------------------------------------------------------------------------------------- |
 | `CL-TYPE`            | Tool arguments           | Check the tool arguments with a schema                                                |
