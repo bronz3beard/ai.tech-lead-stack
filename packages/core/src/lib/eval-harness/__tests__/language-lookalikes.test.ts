@@ -294,3 +294,95 @@ describe('a workflow that not every pull request starts', () => {
     expect(gate("{ paths: ['docs/**'] }")).toBe(`absent ${GO.test[0]}`);
   });
 });
+
+describe('files that look like an eval', () => {
+  const judge = (name: string, files: Files, file = CASES[name].file) =>
+    verdictsOf({
+      files: { ...CASES[name].project, [file]: CASES[name].code, ...files },
+      file,
+    })['CL-EVAL'];
+  const ASK = 'import "example.com/x/ask"\n';
+  it.each<[string, string, Files, string]>([
+    [
+      'code of the product that evaluates expressions',
+      'Go',
+      {
+        'expr/eval.go': `package expr\n${ASK}func Eval() { ask.Ask(c, "q") }\n`,
+      },
+      'unknown expr/eval.go',
+    ],
+    [
+      'the same, without the call',
+      'Go',
+      { 'expr/eval.go': 'package expr\nfunc Eval(n Node) int { return 1 }\n' },
+      'absent expr/eval.go',
+    ],
+    [
+      'an eval that the product uses',
+      'Ruby',
+      {
+        'lib/eval.rb':
+          'require_relative "ask"\nclass Checker\n  def go = Asker.new.ask(c, "q")\nend\nChecker.new.go\n',
+        'lib/web.rb': 'require_relative "eval"\nChecker.new.go\n',
+      },
+      'unknown lib/eval.rb',
+    ],
+    [
+      'a test of a product that evaluates something',
+      'Go',
+      {
+        'grades/evaluate/evaluation.go': `package evaluate\n${ASK}func Grade() { ask.Ask(c, "q") }\n`,
+        'grades/evaluate/evaluation_test.go':
+          'package evaluate\nfunc TestGrade(t *testing.T) { Grade() }\n',
+        'web/h.go':
+          'package web\nimport "example.com/x/grades/evaluate"\nfunc H() { evaluate.Grade() }\n',
+      },
+      'unknown grades/evaluate/evaluation.go grades/evaluate/evaluation_test.go',
+    ],
+    [
+      'a tool in a comment',
+      'Go',
+      { 'ask/doc.go': 'package ask\n// TODO: try promptfoo one day\n' },
+      'absent',
+    ],
+    [
+      'an eval over HTTP',
+      'Go',
+      {
+        'evals/e.go':
+          'package main\nfunc main() { http.Post("http://localhost:8080/v", "a", b) }\n',
+      },
+      'unknown evals/e.go',
+    ],
+    [
+      'an eval that starts the program',
+      'Go',
+      {
+        'evals/e.go':
+          'package main\nfunc main() { exec.Command("./bin/server").Run() }\n',
+      },
+      'unknown evals/e.go',
+    ],
+    [
+      'an eval in the tests of a Rust file',
+      'Rust',
+      {
+        'src/evals.rs':
+          'pub fn x() {}\n#[test]\nfn a() { crate::ask::ask(real); }\n',
+      },
+      'present src/evals.rs',
+    ],
+  ])('%s', (_, name, files, want) => {
+    expect(judge(name, files)).toBe(want);
+  });
+  it('the AI file is never its own eval', () => {
+    const file = 'ask/eval.go';
+    expect(judge('Go', {}, file)).toBe(`unknown ${file}`);
+    const code = {
+      'cmd/eval/main.go': `package main\n${GO.code}func main() { Ask(c, "q") }\n`,
+    };
+    expect(judge('Go', code, 'cmd/eval/main.go')).toBe(
+      'unknown cmd/eval/main.go'
+    );
+  });
+});

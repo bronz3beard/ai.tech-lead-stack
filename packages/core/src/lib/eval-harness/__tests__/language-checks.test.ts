@@ -3,24 +3,7 @@ import { ciFor, evalEvidence } from '../language-checks';
 import { CALLS } from './fixtures/language-calls';
 import { CASES } from './fixtures/language-cases';
 import { type Files, graphOf } from './fixtures/graph-of';
-
-/** What the report says about one check of the call in `file`, and the files
- * it names when it cannot tell. */
-async function stateOf(files: Files, file: string, requirement: string) {
-  const g = await graphOf(files);
-  const t = g.touchpoints.find((x) => x.file === file);
-  if (!t) throw new Error(`no touchpoint in ${file}`);
-  if (
-    g.gaps.some((x) => x.touchpointId === t.id && x.requirement === requirement)
-  )
-    return 'gap';
-  if (t.present.includes(requirement)) return 'present';
-  if (!t.unknown.includes(`control:${requirement}`)) return 'not listed';
-  const notes = g.notes.filter(
-    (n) => n.touchpointId === t.id && n.rung === requirement
-  );
-  return ['unknown', ...notes.flatMap((n) => n.evidence)].join(' ');
-}
+import { stateOf } from './fixtures/state-of';
 
 const WF = '.github/workflows/ci.yml';
 const ci = (...runs: string[]) => ({
@@ -349,6 +332,8 @@ describe.each(Object.entries(CASES))('a run of the script: %s', (_, c) => {
     expect(await stateOf(files, c.file, 'CL-GATE')).toBe('present');
     expect(await stateOf(files, c.file, 'CL-TEST')).toBe('present');
     expect(await stateOf(repo, c.file, 'CL-GATE')).toBe('gap');
+    const evals = { ...repo, [c.eval[0]]: c.eval[1] };
+    expect(await stateOf(evals, c.file, 'CL-EVAL')).toBe('present');
   });
   it('names a test that is too long to read', async () => {
     const files = { ...repo, [test]: `${text}${'\n'.repeat(1_100_000)}` };

@@ -1,5 +1,6 @@
 import { parseWorkflow } from '../../detect-gates';
 import { detectUnparsed } from '../../detect-rules';
+import { evalEvidence } from '../../language-checks';
 import { languageVerdicts } from '../../language-verdicts';
 import type { Files } from './graph-of';
 
@@ -31,6 +32,7 @@ export function verdictsOf({
   const verdicts = languageVerdicts({
     touchpoints,
     texts,
+    evals: evalEvidence({ files: Object.keys(files), texts }),
     workflows: [parseWorkflow({ file: WF, text: ci })],
     otherCi: [],
     ...more,

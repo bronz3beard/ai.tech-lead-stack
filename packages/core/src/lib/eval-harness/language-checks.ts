@@ -11,7 +11,7 @@ import { EVAL_KEY } from './eval-runs';
 import type { Workflow } from './detect-gates';
 import type { Touchpoint } from './inventory-schema';
 import { lex } from './lex';
-import { type Note, unknownNote } from './note';
+import type { Note } from './note';
 import type { Manifest } from './package-scripts';
 import { bareCommand, commandsOf, isHarmless } from './python-ci';
 import { isParsed } from './required-controls';
@@ -21,11 +21,11 @@ interface Text {
   text: string;
 }
 
-/** How many files a note names. */
+/** How many files a verdict names. */
 export const MAX_NAMED = 3;
 
 /** Tools that run evals, by the names they have in code, settings and files. */
-const EVAL_TOOLS =
+export const EVAL_TOOLS =
   /\b(?:promptfoo|deepeval|ragas\b|braintrust|langsmith|inspect_ai|autoevals|trulens|evalite|giskard|phoenix\.evals|Extensions\.AI\.Evaluation)/i;
 const EVAL_WORDS = new Set(['eval', 'evals', 'evaluation', 'evaluations']);
 /** `evals/a.json`, `eval_ask.py`, `AnswerEval.java`, `run-evals.sh`. */
@@ -335,32 +335,25 @@ export const TEST_MARKS: Readonly<Record<string, RegExp>> = {
   swift: /\bfunc\s+test\w*\s*\(|@Test\b/,
   dart: /(?<![\w.])(?:test|testWidgets)\s*\(/,
   elixir: /^[ \t]*(?:test|property)[ \t]+"/m,
+  python: /^[ \t]*(?:async[ \t]+)?def test_\w*\(/m,
 };
 
-/** What is known about the checks of each AI call that is not in a parsed
- * file: `absent`, or `unknown` with the files that may hold the check. */
-export function languageNotes({
+/** `CL-JUDGE` of each AI call that is not in a parsed file: absent, or
+ * unknown with the files that may hold how a judge was measured. */
+export function judgeNotes({
   touchpoints,
-  evals,
   judges,
 }: {
   touchpoints: readonly Pick<Touchpoint, 'id' | 'file' | 'class'>[];
-  /** From `evalEvidence`. */
-  evals: readonly string[];
   /** The calibration file, the only proof of a judge, when it is there. */
-  judges: readonly string[];
+  judges: string[];
 }): Note[] {
   return touchpoints
     .filter((t) => t.class !== 'prompt' && !isParsed(t.file))
-    .flatMap((t) => {
-      const note = (rung: string, evidence: readonly string[]): Note[] =>
-        evidence.length === 0
-          ? [{ touchpointId: t.id, rung, state: 'absent', evidence: [] }]
-          : unknownNote({
-              touchpointId: t.id,
-              rung,
-              evidence: evidence.slice(0, MAX_NAMED),
-            });
-      return [...note('CL-EVAL', evals), ...note('CL-JUDGE', judges)];
-    });
+    .map((t) => ({
+      touchpointId: t.id,
+      rung: 'CL-JUDGE',
+      state: judges.length ? 'unknown' : 'absent',
+      evidence: judges,
+    }));
 }

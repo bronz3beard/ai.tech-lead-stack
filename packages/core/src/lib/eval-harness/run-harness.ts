@@ -25,7 +25,7 @@ import {
 } from './graph-schema';
 import { buildInventory } from './inventory';
 import type { InventoryFile } from './inventory-schema';
-import { evalEvidence, languageNotes } from './language-checks';
+import { evalEvidence, judgeNotes } from './language-checks';
 import { languageOf } from './language-links';
 import { isProjectFile } from './language-runs';
 import { controlsOf, languageVerdicts, notesOf } from './language-verdicts';
@@ -156,19 +156,6 @@ export async function runHarness({
   const projectFiles = files.filter((f) => isProjectFile(f) && !languageOf(f));
   const projects = await readCapped({ root, files: projectFiles });
   const readProjects = new Set(projects.texts.map((t) => t.file));
-  const verdicts = languageVerdicts({
-    ...meta,
-    touchpoints: found.touchpoints,
-    texts: [...texts, ...projects.texts],
-    unread: [
-      ...others.unread,
-      ...projectFiles.filter((f) => !readProjects.has(f)),
-    ],
-    otherTests: tests.flatMap((file) => {
-      const text = sources.get(file)?.text;
-      return text === undefined ? [] : [{ file, text }];
-    }),
-  });
   const evals = evalEvidence({
     files,
     texts: [
@@ -185,6 +172,21 @@ export async function runHarness({
     ],
     manifests: meta.manifests,
   });
+  const verdicts = languageVerdicts({
+    ...meta,
+    evals,
+    pythonLinks: python.graph,
+    touchpoints: found.touchpoints,
+    texts: [...texts, ...projects.texts],
+    unread: [
+      ...others.unread,
+      ...projectFiles.filter((f) => !readProjects.has(f)),
+    ],
+    otherTests: tests.flatMap((file) => {
+      const text = sources.get(file)?.text;
+      return text === undefined ? [] : [{ file, text }];
+    }),
+  });
   return buildGraph({
     generatedAt: now.toISOString(),
     inventory,
@@ -196,9 +198,8 @@ export async function runHarness({
     notes: [
       ...found.notes,
       ...notesOf(verdicts),
-      ...languageNotes({
+      ...judgeNotes({
         touchpoints: found.touchpoints,
-        evals,
         judges:
           (await readIfPresent(root, CALIBRATION_FILE)) === null
             ? []

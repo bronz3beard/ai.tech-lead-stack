@@ -3,6 +3,8 @@
  * with the same three answers as TypeScript: present, with the files that prove
  * it; absent; or unknown, with the files to open. Pure.
  */
+import path from 'node:path';
+
 import type { Control } from './detect-controls';
 import { runsOn, type Workflow } from './detect-gates';
 import { reachedFrom } from './import-graph';
@@ -10,6 +12,7 @@ import type { Touchpoint } from './inventory-schema';
 import {
   type Ci,
   ciFor,
+  EVAL_TOOLS,
   isNamedEval,
   MAX_NAMED,
   TEST_MARKS,
@@ -25,6 +28,7 @@ import {
 import { isProjectFile, runsTest } from './language-runs';
 import { lex } from './lex';
 import type { Note } from './note';
+import { isParsed } from './required-controls';
 import { isTestPath } from './walk';
 
 interface Text {
@@ -65,10 +69,23 @@ interface Test {
   isOutside: boolean;
 }
 
+const verdictOn =
+  (t: Pick<Touchpoint, 'id'>) =>
+  (
+    rung: string,
+    state: Verdict['state'],
+    evidence: readonly string[]
+  ): Verdict => ({
+    touchpointId: t.id,
+    rung,
+    state,
+    evidence: [...new Set(evidence)].slice(0, MAX_NAMED),
+  });
+
 /** Rust keeps tests inside the code file. They are read as a file next to it,
  * so that what only the tests use is not taken for something the code uses. */
 const IN_FILE = '/(tests).rs';
-const fileOf = (u: Unit) => u.file.replace(IN_FILE, '.rs');
+const fileOf = (u: Pick<Unit, 'file'>) => u.file.replace(IN_FILE, '.rs');
 const blank = (text: string) => text.replace(/[^\n]/g, ' ');
 /** Where the item after an attribute ends: at `;` or its closing brace. */
 function itemEnd(code: string, from: number) {
@@ -130,9 +147,10 @@ const isOutside = ({ lexed: { code, strings } }: Unit) =>
   [PROGRAM, SERVER, CONTAINER].some((p) => p.test(code)) ||
   strings.some((s) => /^(?:(?:https?|wss?):\/\/|\/\w)/.test(s.text));
 /** A test in another language reaches this code in no other way. */
+const callsProgram = (text: string) =>
+  PROGRAM.test(text) || /\blocalhost\b|\b127\.0\.0\.1\b/.test(text);
 const isStranger = ({ file, text }: Text) =>
-  isTestPath(file) &&
-  (PROGRAM.test(text) || /\blocalhost\b|\b127\.0\.0\.1\b/.test(text));
+  isTestPath(file) && callsProgram(text);
 
 /** The function around a line of Rust. */
 const functionAt = (u: Unit, line: number) =>
@@ -151,16 +169,7 @@ function testVerdicts(p: Place): Verdict[] {
       : users.has(unit.file);
   const using = tests.filter(uses);
   const sure = using.filter((x) => x.isSure);
-  const verdict = (
-    rung: string,
-    state: Verdict['state'],
-    evidence: readonly string[]
-  ): Verdict => ({
-    touchpointId: t.id,
-    rung,
-    state,
-    evidence: [...new Set(evidence)].slice(0, MAX_NAMED),
-  });
+  const verdict = verdictOn(t);
   const names = (list: readonly Test[]) => list.map((x) => x.file);
   const found = sure.length ? [verdict('CL-TEST', 'present', names(sure))] : [];
   for (const run of ci.whole)
@@ -202,6 +211,157 @@ function testVerdicts(p: Place): Verdict[] {
   ];
 }
 
+/** Where a program starts. The other languages run the file from its top. */
+const PROGRAMS: Readonly<Record<string, RegExp>> = {
+  go: /^func main\(\)/m,
+  jvm: /\bvoid[ \t]{1,9}main\b|\bfun[ \t]{1,9}main[ \t]{0,9}\(|\bextends[ \t]{1,9}App\b/,
+  dotnet: /\b(?:void|int|Task(?:<int>)?)[ \t]{1,9}Main\b|<EntryPoint>/,
+  rust: /^(?:pub[ \t]+)?(?:async[ \t]+)?fn[ \t]+main\b/m,
+  swift: /@main\b/,
+  dart: /^[\w<>? \t]{0,60}\bmain\(/m,
+};
+/** A line that only declares something, or loads other code. */
+const DECLARES =
+  /^(?:@|(?:(?:async[ \t]+)?def|class|module|defmodule|function|final|abstract|interface|trait|enum|import|from|require\w*|include\w*|use|using|alias|namespace)\b)/;
+const NAMED = /^(?:async[ \t]+)?(?:def|function|class)[ \t]+(\w+)/gm;
+/** The names in the code that runs when a script is started. */
+function namesAtTop(code: string) {
+  const names = new Set<string>();
+  let isBody = false;
+  for (const line of code.split('\n')) {
+    if (/^\S/.test(line)) isBody = DECLARES.test(line);
+    if (!isBody) for (const name of line.match(/\w+/g) ?? []) names.add(name);
+  }
+  return names;
+}
+/** A file that may be an eval, with what it does in any case. */
+interface EvalFile {
+  /** Its name in the links, and the file it is in. */
+  id: string;
+  file: string;
+  language: string;
+  /** Not there for Python: what it may use is not known. */
+  unit?: Unit;
+  isTest: boolean;
+  isProgram: boolean;
+  /** The names a script uses when it is started. */
+  top: ReadonlySet<string>;
+  /** Code that is no eval and no test uses it. */
+  isProduct: boolean;
+}
+function evalFile({
+  id,
+  language,
+  code,
+  unit,
+}: Pick<EvalFile, 'id' | 'language' | 'unit'> & {
+  code: string;
+}): Omit<EvalFile, 'isProduct'> {
+  const program = PROGRAMS[language];
+  return {
+    id,
+    file: fileOf({ file: id }),
+    language,
+    unit,
+    isTest:
+      (TEST_MARKS[language]?.test(code) ?? false) ||
+      (unit !== undefined && holdsTests(unit)),
+    isProgram: (program?.test(code) ?? false) || id.endsWith('/main.swift'),
+    top: program ? new Set() : namesAtTop(code),
+  };
+}
+
+/** `CL-EVAL`: an eval that runs the call. */
+function evalVerdict({
+  touchpoint: t,
+  own,
+  evals,
+  code,
+  users,
+  maybeUsers,
+  startsUse,
+  mayBelong,
+}: Pick<Place, 'touchpoint' | 'users' | 'maybeUsers'> & {
+  own?: Unit;
+  evals: readonly string[];
+  /** Those in the language of the call. */
+  code: readonly EvalFile[];
+  /** Whether a script leads to the call from its top. */
+  startsUse: (e: EvalFile) => boolean;
+  /** Whether any other file may still be its eval, once there is a program
+   * that runs evals of something else. */
+  mayBelong: (file: string) => boolean;
+}): Verdict {
+  const verdict = verdictOn(t);
+  // The file of the call is never its own eval.
+  const others = code.filter((e) => e.file !== t.file);
+  // Where the product itself evaluates something, a test with that word in its
+  // name is an ordinary test.
+  const isWordOfProduct = code.some((e) => e.isProduct);
+  const proof = others.filter(
+    (e) =>
+      users.has(e.id) &&
+      !e.isProduct &&
+      (e.isTest ? !isWordOfProduct : e.isProgram || startsUse(e))
+  );
+  if (proof.length)
+    return verdict(
+      'CL-EVAL',
+      'present',
+      proof.map((e) => e.file)
+    );
+  const files = new Set(others.map((e) => e.file));
+  const mayUse = new Set(
+    others
+      .filter(
+        ({ id, unit }) =>
+          !unit ||
+          !own ||
+          users.has(id) ||
+          maybeUsers.has(id) ||
+          isOutside(unit) ||
+          mentions(unit, own)
+      )
+      .map((e) => e.file)
+  );
+  const hasEval = others.some(
+    (e) =>
+      e.isTest ||
+      e.isProgram ||
+      (e.top.size > 0 && isNamedEval(path.posix.dirname(e.file)))
+  );
+  const maybe = evals.filter((f) =>
+    files.has(f) ? mayUse.has(f) : f === t.file || !hasEval || mayBelong(f)
+  );
+  return maybe.length
+    ? verdict('CL-EVAL', 'unknown', maybe)
+    : verdict('CL-EVAL', 'absent', [...files]);
+}
+
+const partsOf = (text: string) => text.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+/** Whether a file that is not in the language of the call may be its eval.
+ * Data belongs to a program that reads it, unless it is named as the call's
+ * file; other code reaches the call only through a running program. */
+function mayBeEval({
+  file,
+  text,
+  names,
+}: {
+  file: string;
+  text?: string;
+  /** The name of the call's file, then the names in it. */
+  names: readonly string[];
+}): boolean {
+  // The settings of a tool, and files known by what is in them.
+  if (EVAL_TOOLS.test(file) || !isNamedEval(file) || file.startsWith('.'))
+    return true;
+  if (/\.(?:jsonl?|csv|tsv|ya?ml|txt|md)$/.test(file))
+    return file.toLowerCase().includes(names[0].toLowerCase());
+  if (text === undefined || callsProgram(text)) return true;
+  const said = new Set(partsOf(text));
+  return names.some((name) => partsOf(name).every((p) => said.has(p)));
+}
+
 /** Who uses a file, for a graph of what each file uses. */
 function reversed(graph: ReadonlyMap<string, readonly string[]>) {
   const out = new Map<string, string[]>();
@@ -230,6 +390,8 @@ export function languageVerdicts({
   texts,
   unread = [],
   otherTests = [],
+  evals,
+  pythonLinks = new Map(),
   workflows,
   otherCi,
 }: {
@@ -240,6 +402,10 @@ export function languageVerdicts({
   unread?: readonly string[];
   /** Tests in parsed files. */
   otherTests?: readonly Text[];
+  /** From `evalEvidence`. */
+  evals: readonly string[];
+  /** Which Python file imports which, from `python-tests.ts`. */
+  pythonLinks?: ReadonlyMap<string, readonly string[]>;
   workflows: readonly Workflow[];
   /** CI files that are not read. */
   otherCi: readonly string[];
@@ -248,7 +414,8 @@ export function languageVerdicts({
   const byFile = new Map(units.map((u) => [u.file, u]));
   const textOf = new Map(texts.map((t) => [t.file, t.text]));
   const { sure, maybe } = linksOf(units);
-  const [sureUsers, maybeUsers] = [reversed(sure), reversed(maybe)];
+  const links = new Map([...sure, ...pythonLinks]);
+  const [sureUsers, maybeUsers] = [reversed(links), reversed(maybe)];
   const project = runsTest(texts);
   // An unread setting may leave any test out.
   const isBlind = unread.some(isProjectFile);
@@ -287,28 +454,71 @@ export function languageVerdicts({
     });
     return ciFor({ language, workflows: started, otherCi });
   });
-  return touchpoints.flatMap((touchpoint) => {
-    const { file } = touchpoint;
-    const own = byFile.get(file);
-    if (!own || touchpoint.class === 'prompt') return [];
-    const { language } = own;
-    const place: Place = {
-      touchpoint,
-      own,
-      tests: testsOf(language),
-      users: reachedFrom({ graph: sureUsers, from: [file] }),
-      maybeUsers: reachedFrom({ graph: maybeUsers, from: [file] }),
-      unread: unread.filter((f) => languageOf(f) === language),
-      strangers: strangers
-        .filter((s) => languageOf(s.file) !== language)
-        .map((s) => s.file),
-      ci: ciOf(
-        [language, ...workflows.map((wf) => runsOn(wf, file))].join(' ')
+  const namesIn = once((file) => [
+    ...(byFile.get(file)?.names ??
+      [...(textOf.get(file) ?? '').matchAll(NAMED)].map((m) => m[1])),
+  ]);
+  const usersOf = once((file) =>
+    reachedFrom({ graph: sureUsers, from: [file] })
+  );
+  const isEval = new Set(evals);
+  const evalFiles = [
+    ...units
+      .filter((u) => isEval.has(fileOf(u)))
+      .map((unit) =>
+        evalFile({ ...unit, id: unit.file, code: unit.lexed.code, unit })
       ),
-      takes: (q) => !isBlind && project(q),
-    };
-    return testVerdicts(place);
-  });
+    ...texts
+      .filter((t) => t.file.endsWith('.py') && isEval.has(t.file))
+      .map((t) =>
+        evalFile({ id: t.file, language: 'python', code: lex(t).code })
+      ),
+  ].map((e): EvalFile => ({
+    ...e,
+    isProduct: [...usersOf(e.id)].some(
+      (f) => f !== e.id && !isTestPath(f) && !isEval.has(f)
+    ),
+  }));
+  return touchpoints
+    .filter((t) => t.class !== 'prompt' && !isParsed(t.file))
+    .flatMap((touchpoint) => {
+      const { file } = touchpoint;
+      const language = languageOf(file) ?? '';
+      const own = byFile.get(file);
+      const users = usersOf(file);
+      const names = [path.posix.parse(file).name, ...namesIn(file)];
+      const at = {
+        touchpoint,
+        users,
+        maybeUsers: reachedFrom({ graph: maybeUsers, from: [file] }),
+      };
+      const evalOne = evalVerdict({
+        ...at,
+        own,
+        evals,
+        code: evalFiles.filter((e) => e.language === language),
+        startsUse: ({ id, top }) =>
+          top.has('__name__') ||
+          [id, ...(links.get(id) ?? []).filter((f) => users.has(f))].some((f) =>
+            namesIn(f).some((name) => top.has(name))
+          ),
+        mayBelong: (f) => mayBeEval({ file: f, text: textOf.get(f), names }),
+      });
+      if (!own) return [evalOne];
+      const starts = workflows.map((wf) => runsOn(wf, file));
+      const place: Place = {
+        ...at,
+        own,
+        tests: testsOf(language),
+        unread: unread.filter((f) => languageOf(f) === language),
+        strangers: strangers
+          .filter((s) => languageOf(s.file) !== language)
+          .map((s) => s.file),
+        ci: ciOf([language, ...starts].join(' ')),
+        takes: (q) => !isBlind && project(q),
+      };
+      return [...testVerdicts(place), evalOne];
+    });
 }
 
 /** The checks that were found, as the graph holds them. */
