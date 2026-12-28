@@ -71,7 +71,7 @@ const usesInside = (scope: ts.Node) => (name: ts.Identifier) =>
 const usesInFile = (name: ts.Identifier) => usesOfName(name, declaredAs(name));
 
 /** `(x)`, `await x`, `x!`, `x as T` */
-const isAround = (n: ts.Node) =>
+export const isAround = (n: ts.Node) =>
   ts.isParenthesizedExpression(n) ||
   ts.isAwaitExpression(n) ||
   ts.isNonNullExpression(n) ||

@@ -107,17 +107,23 @@ const usesIn = oncePer((sf: ts.SourceFile) => {
 const usesOf = (d: ts.VariableDeclaration, name: string) =>
   usesIn(d.getSourceFile()).get(d.name)?.get(name);
 
-/** The reads of the variable that `name` declares or stands for, and every
- * value it gets, the first one too. */
-export function historyOf(name: ts.Identifier): {
-  read: readonly ts.Identifier[];
-  values: readonly ts.Expression[];
-} {
+function usesOfBinding(name: ts.Identifier) {
   let at: ts.BindingName | undefined = name;
   while (at && ts.isBindingElement(at.parent)) at = at.parent.parent;
   const all = usesIn(name.getSourceFile());
   if (at && !all.has(at)) at = writtenAt(name);
-  const { read = [], set = [] } = (at && all.get(at)?.get(name.text)) ?? {};
+  return { at, uses: at && all.get(at)?.get(name.text) };
+}
+/** The reads of the variable that `name` declares or stands for. */
+export const readsOf = (name: ts.Identifier): readonly ts.Identifier[] =>
+  usesOfBinding(name).uses?.read ?? [];
+/** The same, and every value it gets, the first one too. */
+export function historyOf(name: ts.Identifier): {
+  read: readonly ts.Identifier[];
+  values: readonly ts.Expression[];
+} {
+  const { at, uses } = usesOfBinding(name);
+  const { read = [], set = [] } = uses ?? {};
   const first = at && ts.isVariableDeclaration(at.parent) && at.parent;
   return {
     read,
