@@ -116,6 +116,19 @@ export function waysOut(sources: Sources) {
     const known = new Map<Fn, Scope[]>();
     const isCut = () => ++steps > MAX_STEPS;
 
+    /** The functions that are being read: none is read again in itself. */
+    const open = new Set<Fn>();
+    /** Whether a call surely throws: `assertText(text)`. */
+    function throwsIn(call: ts.CallExpression, scope: Scope): boolean {
+      const fn = functionOf(call.expression);
+      if (!fn?.body || !ts.isBlock(fn.body)) return false;
+      if (open.has(fn) || open.size === MAX_DEPTH) return false;
+      const given = call.arguments.map((a) => valueOf(a, scope));
+      open.add(fn);
+      const end = endIn(fn.body.statements, bound({ fn, given, scope }));
+      open.delete(fn);
+      return end === 'throw';
+    }
     /** Whether a statement surely ends the code around it, and how. */
     function endOf(s: ts.Statement, scope: Scope): 'throw' | 'leave' | null {
       if (isCut()) return null;
@@ -137,14 +150,10 @@ export function waysOut(sources: Sources) {
         if (is === undefined) return then && other;
         return is ? then : other;
       }
-      // `assertText(text);`
       const call = ts.isExpressionStatement(s) && s.expression;
-      if (!call || !ts.isCallExpression(call)) return null;
-      const fn = functionOf(call.expression);
-      if (!fn?.body || !ts.isBlock(fn.body)) return null;
-      const given = call.arguments.map((a) => valueOf(a, scope));
-      const end = endIn(fn.body.statements, bound({ fn, given, scope }));
-      return end === 'throw' ? end : null;
+      const isThrown =
+        call && ts.isCallExpression(call) && throwsIn(call, scope);
+      return isThrown ? 'throw' : null;
     }
     const endIn = (all: readonly ts.Statement[], scope: Scope) => {
       for (const s of all) {

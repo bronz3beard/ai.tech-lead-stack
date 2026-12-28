@@ -53,6 +53,28 @@ describe('what a test gives comes to the call', () => {
       "ask('');",
       true,
     ],
+    // Functions that call themselves or each other
+    [
+      'function f(n) { if (n) f(n - 1); } f(3); return model(text);',
+      "ask('');",
+      true,
+    ],
+    ['function f(n) { f(n); } f(3); return model(text);', "ask('');", true],
+    [
+      'function f(n) { if (n) g(n); } function g(n) { if (n) f(n); } f(3); return model(text);',
+      "ask('');",
+      true,
+    ],
+    [
+      'function f(n) { if (!text) throw new Error(n); f(n); } f(3); return model(text);',
+      "ask('');",
+      false,
+    ],
+    [
+      'return model(text);',
+      "function f(n) { if (n) f(n); }\nit('x', () => { f(3); ask(''); });",
+      true,
+    ],
   ])('%s for %s', (body, test, wanted) => {
     expect(isReached(body, test)).toBe(wanted);
   });
@@ -80,6 +102,23 @@ const chain = (length: number, last: string) =>
     (_, i) =>
       `export async function f${i}(a) { return ${i + 1 < length ? `f${i + 1}(a)` : last}; }`
   ).join('\n');
+
+/** `f0` calls `f1`, and so on. */
+const calls = (length: number, last: string) =>
+  Array.from(
+    { length },
+    (_, i) => `function f${i}(n) { ${i + 1 < length ? `f${i + 1}(n);` : last} }`
+  ).join(' ');
+
+describe('a way out in functions that call each other', () => {
+  it.each([
+    [20, false],
+    [5000, true],
+  ])('%i of them', (length, wanted) => {
+    const body = `${calls(length, 'if (!n) throw new Error();')} f0(text); return model(text);`;
+    expect(isReached(body, "ask('');")).toBe(wanted);
+  });
+});
 
 describe('a way out far from the call', () => {
   it('is seen through some functions', async () => {
