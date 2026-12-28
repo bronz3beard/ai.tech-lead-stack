@@ -100,6 +100,9 @@ const secretNames = (text: string) =>
 /** A plain word, a path, a number or `$KEY`: in code that is no secret. */
 const CODE =
   /^[!-]*(?:[A-Za-z_]+|[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)+|\$\w*|[\d_]*)[!?:]?$/;
+/** Files without variables: a plain word behind a secret name is its value. */
+const CONFIG_FILE = /\.(?:ya?ml|toml|ini|properties|cfg|conf)$/i;
+
 const QUOTE = String.raw`(?:\\{0,4}["'\`])?`;
 /** A name with its sign, and what may stand before the value: `&a` and `!!str`
  * in YAML, `Bearer` in a header. */
@@ -128,14 +131,19 @@ const hide = (text: string) =>
     .map((part, i) => (i % 2 || !part ? part : HIDDEN))
     .join('');
 
-/** The text with what stands behind its first secret name blanked, up to the end. */
-function blankBehindName(text: string): string {
-  const name = [...text.matchAll(NAME_AND_SIGN)].find((m) =>
-    isSecretName(m[1])
+/** The text with what stands behind its first secret name blanked, up to the
+ * end. `config`: the text is a line of a config file. */
+function blankBehindName(text: string, config?: { isNext: boolean }): string {
+  const name = [...text.matchAll(NAME_AND_SIGN)].find(
+    (m) => config?.isNext || isSecretName(m[1])
   );
-  const start = name ? name.index + name[0].length : text.length;
+  const other = config?.isNext ? text.search(/\S/) : text.length;
+  const start = name ? name.index + name[0].length : other;
   const value = text.slice(start);
-  return value.length < 6 ? text : text.slice(0, start) + hide(value);
+  // There a string has its own rule, and `!secret name` is a reference.
+  return value.length < 6 || (config && /^["'!]/.test(value))
+    ? text
+    : text.slice(0, start) + hide(value);
 }
 
 const isValue = (value: string) => value.length > 5 && !CODE.test(value);
@@ -180,8 +188,9 @@ function blankLine(line: string, isNext: boolean): string {
 
 /** The text with `…` for each value that may be a secret; the same number of
  * lines. It blanks more than `findSecrets` finds: a wrong guess costs the text
- * of a string, not a line of code. */
-export function blankSecrets(text: string): string {
+ * of a string, not a line of code. `file`: where the text is from, if known. */
+export function blankSecrets(text: string, file = ''): string {
+  const isConfig = CONFIG_FILE.test(file);
   let isNext = false;
   /** The indent of a YAML name whose value is the block below it. */
   let block = Infinity;
@@ -195,7 +204,8 @@ export function blankSecrets(text: string): string {
         isNext = false;
         return line.slice(0, indent) + HIDDEN;
       }
-      const blank = blankLine(line, isNext);
+      const bare = isConfig ? blankBehindName(line, { isNext }) : line;
+      const blank = blankLine(bare, isNext);
       const name = secretNames(line).at(-1);
       const rest = name ? line.slice(name.index + name[0].length) : '';
       // Nothing but a sign, a bracket or a type comes after the name.

@@ -813,8 +813,10 @@ because `merge` exits 2 with no pass files. Per place:
    the code around it stays, and so does what only reads a secret, such as
    `process.env.API_KEY`. This is a help, not a promise: what still shows is a
    short key that nothing names (`new Client('…')`, `mytool -p …`), one behind a
-   name with no `=` or `:` (`ENV KEY …`, `.netrc`, an XML tag), and one without
-   quotes that is all letters or all digits. So keep secrets out of your code.
+   name with no `=` or `:` (`ENV KEY …`, `.netrc`, an XML tag), and, in code,
+   one without quotes that is all letters or all digits (a YAML, TOML or INI
+   file has no variables, so there it is blanked). So keep secrets out of your
+   code.
 2. A model answers it as a **plain completion with no tools** and the answer is
    saved as `<slug>.answer.txt`. `ollama run <model> < <prompt> > <answer>` has
    no tool interface, so it proves this (LR5); on any other host the report says

@@ -97,13 +97,14 @@ describe('passTargets', () => {
 });
 
 describe('codeAround', () => {
+  const file = 'src/a.ts';
   const lines = (n: number, text: (i: number) => string) =>
     Array.from({ length: n }, (_, i) => text(i + 1)).join('\n');
   const bytes = (s: string) => Buffer.byteLength(s);
 
   it('gives forty lines on each side of the line', () => {
     const text = lines(200, (i) => `line ${i}`);
-    expect(codeAround({ text, line: 100 })).toEqual({
+    expect(codeAround({ text, line: 100, file })).toEqual({
       from: 60,
       to: 140,
       text: lines(200, (i) => `line ${i}`)
@@ -112,15 +113,20 @@ describe('codeAround', () => {
         .join('\n'),
       cut: false,
     });
-    expect(codeAround({ text, line: 1 })).toMatchObject({ from: 1, to: 41 });
-    expect(codeAround({ text: 'one', line: 9 })).toMatchObject({ text: 'one' });
-    const bom = codeAround({ text: '\uFEFFone', line: 1 });
+    expect(codeAround({ text, line: 1, file })).toMatchObject({
+      from: 1,
+      to: 41,
+    });
+    expect(codeAround({ text: 'one', line: 9, file })).toMatchObject({
+      text: 'one',
+    });
+    const bom = codeAround({ text: '\uFEFFone', line: 1, file });
     expect(bom).toMatchObject({ text: '\uFEFFone', cut: false });
   });
 
   it('keeps the lines nearest to the line under the byte cap', () => {
     const text = lines(200, (i) => `${i} ${'é'.repeat(100)}`);
-    const shown = codeAround({ text, line: 100 });
+    const shown = codeAround({ text, line: 100, file });
     expect(bytes(shown.text)).toBeLessThanOrEqual(4000);
     expect(100 - shown.from).toBeLessThanOrEqual(shown.to - 100 + 1);
     expect(shown.to - 100).toBeLessThanOrEqual(100 - shown.from + 1);
@@ -143,7 +149,7 @@ describe('codeAround', () => {
     const client = "const client = new Anthropic({ apiKey: '…' });";
     const shown = [client, 'const key = `', '…', '…', '…', '`;'];
     const last = 'const answer = await ask(client);';
-    expect(codeAround({ text, line: 7 })).toMatchObject({
+    expect(codeAround({ text, line: 7, file })).toMatchObject({
       from: 1,
       to: 7,
       text: [...shown, last].join('\n'),
@@ -151,7 +157,7 @@ describe('codeAround', () => {
     });
     // The key starts above the lines that are shown.
     const far = [begin, ...Array(60).fill('MIIEvQIBADAN'), end, last];
-    expect(codeAround({ text: far.join('\n'), line: 63 }).text).toBe(
+    expect(codeAround({ text: far.join('\n'), line: 63, file }).text).toBe(
       [...Array(40).fill('…'), last].join('\n')
     );
   });
@@ -161,7 +167,7 @@ describe('codeAround', () => {
     const data = (i: number) => sha256(`made up ${i}`).slice(0, 48);
     const call = 'const answer = await ask(client);';
     const shown = (...lines: string[]) =>
-      codeAround({ text: lines.join('\n'), line: 60 }).text.split('\n');
+      codeAround({ text: lines.join('\n'), line: 60, file }).text.split('\n');
 
     const code = Array.from({ length: 58 }, (_, i) => `run(step${i});`);
     expect(shown(`const PEM_HEADER = '${begin}';`, ...code, call)).toEqual([
@@ -179,20 +185,28 @@ describe('codeAround', () => {
       'const token = process.env.API_TOKEN;',
       'const answer = await ask(token);',
     ];
-    expect(codeAround({ text: text.join('\n'), line: 3 }).text).toBe(
+    expect(codeAround({ text: text.join('\n'), line: 3, file }).text).toBe(
       ['const jwtSecret = `…`;', ...text.slice(1)].join('\n')
     );
   });
 
+  it('blanks a plain word under such a name when the file is no code', () => {
+    const text = 'password: correcthorse\nmodel: gpt-5.2';
+    expect(codeAround({ text, line: 2, file: 'ai.yml' }).text).toBe(
+      'password: …\nmodel: gpt-5.2'
+    );
+    expect(codeAround({ text, line: 2, file: 'ai.ts' }).text).toBe(text);
+  });
+
   it('is quick on a very long line that is almost an address', () => {
     const start = Date.now();
-    codeAround({ text: 'a.'.repeat(1_000_000), line: 1 });
+    codeAround({ text: 'a.'.repeat(1_000_000), line: 1, file });
     expect(Date.now() - start).toBeLessThan(1000);
   });
 
   it('cuts one very long line at the byte cap, never inside a character', () => {
     const text = `a\n${'é'.repeat(1_000_000)}\nb`;
-    const shown = codeAround({ text, line: 2 });
+    const shown = codeAround({ text, line: 2, file });
     expect(shown).toMatchObject({ from: 2, to: 2, cut: true });
     expect(bytes(shown.text)).toBeLessThanOrEqual(4000);
     expect(shown.text).toBe('é'.repeat(2000));

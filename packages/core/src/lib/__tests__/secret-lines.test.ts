@@ -208,6 +208,31 @@ describe('blankSecrets: a value under its name', () => {
   });
 });
 
+describe('blankSecrets: a value without quotes in a config file', () => {
+  it.each([
+    ['password: correcthorse', 'password: …'],
+    ['password: correct horse battery', 'password: …'],
+    ['db.password=correcthorse', 'db.password=…'],
+    ['api_key = 1234567890', 'api_key = …'],
+    ['password:\n  correct horse', 'password:\n  …'],
+    ['{user: app, password: correcthorse}', '{user: app, password: …'],
+    ['password: "correct horse" # old', 'password: "…" # old'],
+    ['password: $DB_PASSWORD', 'password: $DB_PASSWORD'],
+    ['password: ${DB_PASSWORD}', 'password: ${DB_PASSWORD}'],
+    ['password: !secret db_password', 'password: !secret db_password'],
+    ['max_tokens: 400\nmodel: gpt-5.2', 'max_tokens: 400\nmodel: gpt-5.2'],
+  ])('shows %j as %j', (text, shown) => {
+    for (const file of ['a/app.yml', 'ai.yaml', 'a.toml', 'x.PROPERTIES'])
+      expect(blankSecrets(text, file)).toBe(shown);
+  });
+
+  it('is a variable or a limit in code', () => {
+    const text = 'login({ password: userPassword, maxTokens: 1000000 });';
+    expect(blankSecrets(text, 'src/config.ts')).toBe(text);
+    expect(blankSecrets(text)).toBe(text);
+  });
+});
+
 describe('blankSecrets: a value by its form', () => {
   it.each(KNOWN.slice(1))('blanks %s and keeps the line', (_label, line) => {
     const blank = blankSecrets(`one\n${line} // two`);
@@ -313,6 +338,7 @@ describe('a very long line', () => {
     blankSecrets(line);
     blankSecrets(`-----BEGIN PRIVATE KEY-----${line}`);
     blankSecrets(`token = "${line}`);
+    blankSecrets(line, 'a.yml');
     expect(Date.now() - start).toBeLessThan(500);
   });
 });
