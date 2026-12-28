@@ -97,7 +97,7 @@ ${indented('    ', CALL)}    # AFTER
       holds: ['# from app import ask', 'def test_app():'],
     },
     {
-      // A file of a web app, and a name that says enough.
+      // A framework gives this name, and it says enough.
       file: 'app/route.py',
       test: 'tests/test_route.py',
       eval: 'evals/eval_app_route_1a4392d7.py',
