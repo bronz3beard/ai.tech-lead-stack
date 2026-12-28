@@ -57,13 +57,14 @@ import { CODE_FILE, type Manifest } from './package-scripts';
 import type { PythonTests } from './python-tests';
 import type { RepoMeta } from './repo-meta';
 import { isParsed } from './required-controls';
-import { hasOpenLine, hasTest, isOpen } from './test-files';
-import { withSetups } from './runner-setups';
+import { runsOfTests, withSetups } from './runner-setups';
+import { hasOpenLine, hasTest, isOpen, waitsForSetting } from './test-files';
 import { mocksOf } from './test-mocks';
 import { testNameNotes } from './test-names';
 import { settingsOf, type SettingsOf } from './test-settings';
 import { takenByTool } from './tests-taken';
 import { isEvalFile } from './walk';
+import { surelyRuns } from './way-to-call';
 import { keptAnswers } from './written-answers';
 
 export interface Check {
@@ -445,6 +446,21 @@ export function collectControls({
   const askers = { sources, asksIn };
   const isTest = new Set(tests);
   const proving = new Set(testsFound.map((c) => c.file));
+  // Those that may ask the real model.
+  const live = [...sources].flatMap(([file, sf]) =>
+    proving.has(file) || (isTest.has(file) && waitsForSetting(sf)) ? [file] : []
+  );
+  const mocksInTests = withSetups({
+    runs: runsOfTests(live, repository),
+    mocks,
+    graph,
+    sources,
+  });
+  const runsOf = surelyRuns(proof);
+  const asksModel = (from: string) => {
+    const mocks = mocksInTests.get(from);
+    return touchpoints.some(runsOf({ from, mocks, isMeasured: true }));
+  };
   const judges = judgedEvals({
     ...ways,
     entries: evals.flatMap((run) => run.entries),
@@ -494,12 +510,12 @@ export function collectControls({
         unwritten,
         workflows,
         evalFiles,
-        mocks,
+        mocks: mocksInTests,
         checksAnswer: (sf) => {
           const { fileName: file } = sf;
           if (!isTest.has(file)) return looksAtAnswer(sf, askers);
           return (
-            proving.has(file) && !mocks.has(file) && asksForReal(sf, askers)
+            proving.has(file) && asksForReal(sf, askers) && asksModel(file)
           );
         },
         ...repository,

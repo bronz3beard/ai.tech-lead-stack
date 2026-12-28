@@ -12,6 +12,7 @@ import { bindingOf, literalText } from './classify-provider';
 import { reachedFrom, resolveImport } from './import-graph';
 import { under } from './package-scripts';
 import { ANY_REQUEST, type Mocks } from './test-mocks';
+import { type Repo, runsOf, takes } from './test-runs';
 import { isAssignment } from './variables';
 
 type Sources = ReadonlyMap<string, ts.SourceFile>;
@@ -96,6 +97,21 @@ const readSetup = oncePer((sf: ts.SourceFile) => {
   );
   return { starts, packages, mayBeNear, hasServer };
 });
+
+/** Each of these tests, with the settings of each runner in a script that may
+ * take it. */
+export function runsOfTests(tests: readonly string[], repo: Repo) {
+  const runners = repo.manifests.flatMap(({ dir, scripts }) =>
+    Object.values(scripts).flatMap(
+      (run) => runsOf({ run, dir, sure: true }, repo).runners
+    )
+  );
+  return tests.flatMap((file) =>
+    runners
+      .filter((runner) => takes(runner, file) !== 'no')
+      .map((runner) => [file, runner.takes?.settings ?? []] as const)
+  );
+}
 
 /** The mocks of each file, with what the settings of its runner replace. Of
  * more than one run the one that replaces the least counts. */
