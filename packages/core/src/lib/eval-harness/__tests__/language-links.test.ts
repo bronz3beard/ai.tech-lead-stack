@@ -79,6 +79,14 @@ describe('unitsOf: Go', () => {
     };
     expect(links(files, 't.cs').sure).toEqual(['Ask.cs']);
   });
+  it('takes a Ruby class from one file, not from the gem or the wrapper', () => {
+    const files = {
+      'lib/shop.rb': 'module Shop\nend\nrequire "shop/ask"\n',
+      'lib/shop/ask.rb': 'module Shop\n  class Ask\n  end\nend\n',
+      't.rb': 'require "shop"\nShop::Total.new\n',
+    };
+    expect(links(files, 't.rb').sure).toEqual([]);
+  });
   it('reads no file of a language it has no rule for', () => {
     expect(units({ 'a.lua': 'function ask() end' })).toEqual([]);
   });
@@ -302,6 +310,75 @@ const LINKS: Record<string, LinkCase> = {
     },
     twin: 'old/Ask.php',
   },
+  Ruby: {
+    repo: {
+      'lib/shop/ask.rb':
+        'require "openai"\n\nmodule Shop\n  class Ask\n    LIMIT = 1\n    def run(q) = q\n  end\nend\n',
+    },
+    from: 'spec/ask_spec.rb',
+    uses: {
+      'the full name': 'RSpec.describe Shop::Ask do\nend',
+      'a name in the same module':
+        'module Shop\n  RSpec.describe Ask do\n  end\nend',
+      'a constant in it': 'puts Shop::Ask::LIMIT',
+      'Windows line ends': 'describe "a" do\r\n  Shop::Ask.new\r\nend\r\n',
+    },
+    not: {
+      'something else': 'Shop::Total.new',
+      'a longer word': 'Shop::AskAll.new; Shop::ReAsk.new',
+      'a comment': '# Shop::Ask.new\n=begin\nShop::Ask\n=end\n',
+      'a string': 'a = "Shop::Ask" + \'Shop::Ask\'',
+      'a text block': 'a = <<~EOS\n  Shop::Ask the user\nEOS\nb = 1',
+      'another module': 'Vendor::Ask.new',
+      'no module': 'Ask.new',
+      'the module only': 'Shop.configure',
+      'its own class': 'module Shop\n  class Ask\n  end\n  Ask.new\nend',
+    },
+    twin: 'old/ask.rb',
+  },
+  'Ruby methods': {
+    repo: { 'lib/ask.rb': 'def ask(q)\n  q\nend\n' },
+    from: 'evals/ask_eval.rb',
+    uses: {
+      'a file of lib': 'require "ask"\na = ask("q")',
+      'a file it loads': 'require_relative "../lib/ask"\nputs(ask("q"))',
+    },
+    not: {
+      'no load': 'a = ask("q")',
+      'a load only': 'require_relative "../lib/ask"\n',
+      'another file': 'require "vendor/ask"\na = ask("q")',
+      'a method': 'require "ask"\na.ask("q")',
+      'a longer name': 'require "ask"\nask?("q"); ask_all("q")',
+      'a variable': 'require "ask"\nask = f\nask("q")',
+    },
+    twin: 'spec/ask.rb',
+  },
+  Elixir: {
+    repo: {
+      'lib/shop/ask.ex':
+        'defmodule Shop.Ask do\n  @moduledoc """\n  defmodule Shop.Old do\n  """\n  def ask(q), do: q\nend\n',
+    },
+    from: 'test/shop/ask_test.exs',
+    uses: {
+      'the full name': 'Shop.Ask.ask("q")',
+      'an alias': 'alias Shop.Ask\nAsk.ask("q")',
+      'another name for it': 'alias Shop.Ask, as: Q\nQ.ask("q")',
+      'a group': 'alias Shop.{Total, Ask}\nAsk.ask("q")',
+      'an import': 'import Shop.Ask\nask("q")',
+      'Windows line ends': 'alias Shop.Ask\r\nAsk.ask("q")\r\n',
+    },
+    not: {
+      'something else': 'Shop.Total.of(1)',
+      'a longer word': 'Shop.AskAll.go(); Shop.ReAsk.go()',
+      'a comment': '# Shop.Ask.ask("q")',
+      'a string': 'a = "Shop.Ask"\nb = """\nShop.Ask\n"""',
+      'another module': 'Vendor.Ask.ask("q")',
+      'no alias': 'Ask.ask("q")',
+      'a module inside it': 'Shop.Ask.Total.of(1)',
+      'the module around it': 'Shop.start()',
+    },
+    twin: 'old/ask.ex',
+  },
 };
 describe.each(Object.entries(LINKS))('linksOf: %s', (_, c) => {
   const [file] = Object.keys(c.repo);
@@ -399,6 +476,29 @@ const HOSTILE: [string, string[]][] = [
       '<?php\nuse a\\{\n',
       '<?php\nuse a\\b;\n',
       'use a\\',
+    ],
+  ],
+  [
+    'a.rb',
+    [
+      '\n',
+      'class A\n',
+      'class A::',
+      '<<~A\n',
+      'require "a"\n',
+      'def a\n',
+      'A::',
+    ],
+  ],
+  [
+    'a.ex',
+    [
+      '\n',
+      'defmodule A do\n',
+      'defmodule A.',
+      'alias A.{\n',
+      'alias A, as: ',
+      'A.',
     ],
   ],
 ];

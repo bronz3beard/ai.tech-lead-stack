@@ -19,12 +19,18 @@ interface Read {
   names: string[];
   /** Its package, as an import would name it. */
   home: string;
+  /** The full names, when `home` is not in front of all of them. */
+  declares?: string[];
   /** What an import calls a package or a name → its full name. */
   imports: Map<string, string>;
   /** Packages whose names it can use as if they were its own. */
   open: string[];
 }
 export interface Unit extends Read {
+  /** The full names it declares: `app.Ask`. */
+  declares: string[];
+  /** Every type is declared with its full name, also one inside another. */
+  nests: boolean;
   file: string;
   language: string;
   lexed: Lexed;
@@ -40,6 +46,7 @@ interface Rule {
   manifest?: string;
   /** `q string` in Go, `String q` in Java; none when a sign is between them. */
   order?: 'name type' | 'type name';
+  nests?: true;
   /** Its import statements. */
   importLine?: RegExp;
   /** `code` is the part whose names count as used; all of it when left out. */
@@ -62,6 +69,7 @@ const PATH = new RegExp(
 /** The longest dotted name looked up. */
 const MAX_DEPTH = 20;
 
+const lastOf = (name: string) => name.replace(/^.*\./, '');
 const blank = (text: string) => text.replace(/[^\n]/g, ' ');
 const dirOf = (file: string) => path.posix.dirname(file);
 
@@ -69,6 +77,13 @@ export const languageOf = (file: string): string | undefined =>
   LANGUAGES.find((l) =>
     l.extensions.includes(path.posix.extname(file).toLowerCase())
   )?.id;
+
+/** The strings that `pattern` stands before, with what it caught. */
+const stringsAfter = ({ code, strings }: Lexed, pattern: RegExp) =>
+  strings.flatMap(({ at, text }) => {
+    const m = pattern.exec(code.slice(Math.max(0, at - 80), at));
+    return m ? [{ text, caught: m[1] }] : [];
+  });
 
 /** The import path of a Go file's folder. Without go.mod no import can be
  * proven to lead here, so the path is one that no import has. */
@@ -109,19 +124,17 @@ const goBody = (code: string) => {
   const at = code.search(/^(?:func|type|var|const)\b/m);
   return at < 0 ? code.length : at;
 };
-function goImports({ code, strings }: Lexed): Pick<Read, 'imports' | 'open'> {
+function goImports(lexed: Lexed): Pick<Read, 'imports' | 'open'> {
   const imports = new Map<string, string>();
   const open: string[] = [];
-  const end = goBody(code);
-  for (const { at, text } of strings) {
-    if (at > end) break;
-    const m =
-      /(?:^|[\n;(])[ \t]*(?:import[ \t]+)?(?:([\w.]+)[ \t]+)?["`]$/.exec(
-        code.slice(Math.max(0, at - 80), at)
-      );
-    if (m?.[1] === '.') open.push(text);
-    else if (m) imports.set(m[1] ?? path.posix.basename(text), text);
-  }
+  const end = goBody(lexed.code);
+  const strings = lexed.strings.filter(({ at }) => at <= end);
+  for (const { text, caught } of stringsAfter(
+    { ...lexed, strings },
+    /(?:^|[\n;(])[ \t]*(?:import[ \t]+)?(?:([\w.]+)[ \t]+)?["`]$/
+  ))
+    if (caught === '.') open.push(text);
+    else imports.set(caught ?? path.posix.basename(text), text);
   return { imports, open };
 }
 
@@ -137,7 +150,7 @@ const BEFORE_A_USE = new Set(
 );
 /** Words that declare the name after them. */
 const DECLARES = new Set(
-  'class interface trait enum function fn const'.split(' ')
+  'class interface trait enum function fn const def module defmodule'.split(' ')
 );
 /** Variables, fields, keys, parameters and methods. A name with a small letter
  * must also be called each time: variables have such names too. */
@@ -199,7 +212,7 @@ function readJvm({ file, lexed: { code } }: { file: string; lexed: Lexed }) {
     /^[ \t]*import[ \t]+(?:static[ \t]+)?([\w.]+?)(?:\.([*_])|[ \t]+as[ \t]+(\w+))?[ \t;\r]*$/gm
   ))
     if (all) open.push(name);
-    else imports.set(alias ?? name.replace(/^.*\./, ''), name);
+    else imports.set(alias ?? lastOf(name), name);
   const declared = /^[ \t]*package[ \t]+([\w.]+)/m;
   // With no package, `src/main/java` and `src/test/java` are one place.
   const folder = dirOf(file).replace(/\bsrc\/(?:main|test)\/\w+/, 'src');
@@ -278,7 +291,7 @@ function phpOnly(code: string) {
 const inGroup = (prefix: string, list: string) =>
   list.split(',').map((part): [string, string] => {
     const [name, alias] = part.trim().split(/\s+as\s+/);
-    return [alias ?? name.replace(/^.*\./, ''), `${prefix}.${name}`];
+    return [alias ?? lastOf(name), `${prefix}.${name}`];
   });
 
 const phpNames = outerNames(
@@ -294,7 +307,7 @@ function readPhp({ file, lexed }: { file: string; lexed: Lexed }) {
   for (const [, name, alias] of code.matchAll(
     /^use[ \t]+(?:(?:function|const)[ \t]+)?\.?([\w.]+)(?:[ \t]+as[ \t]+(\w+))?[ \t]*;/gm
   ))
-    imports.set(alias ?? name.replace(/^.*\./, ''), name);
+    imports.set(alias ?? lastOf(name), name);
   for (const [, prefix, list] of code.matchAll(
     /^use[ \t]+(?:(?:function|const)[ \t]+)?\.?([\w.]+)\.\{([^{}]{0,2000})\}/gm
   ))
@@ -305,6 +318,80 @@ function readPhp({ file, lexed }: { file: string; lexed: Lexed }) {
     imports,
     open: [],
     code: code.replace(NAMESPACE, blank),
+  };
+}
+
+/** Types with the names of those around them, by their indentation. */
+function nestedNames(code: string, declaration: RegExp) {
+  const around: { depth: number; name: string }[] = [];
+  const found: { name: string; isModule: boolean }[] = [];
+  const wraps = new Set<string>();
+  for (const [, indent, kind, own] of code.matchAll(declaration)) {
+    while (around.length && around[around.length - 1].depth >= indent.length)
+      around.pop();
+    const outer = around[around.length - 1]?.name ?? '';
+    const name = `${outer}.${own}`;
+    wraps.add(outer);
+    around.push({ depth: indent.length, name });
+    found.push({ name, isModule: kind === 'module' });
+  }
+  return found.map((f) => ({ ...f, wraps: wraps.has(f.name) }));
+}
+
+const RUBY_ENDS = /^__END__\r?$/m;
+function readRuby({ file, lexed }: { file: string; lexed: Lexed }) {
+  const code = withoutTextBlocks(lexed, /<<[~-]?["']?([A-Z]\w*)/)
+    .split(RUBY_ENDS, 1)[0]
+    .replace(/::|&\./g, '.');
+  const types = nestedNames(
+    code,
+    /^([ \t]*)(class|module)[ \t]+((?:\w+\.)*\w+)/gm
+  );
+  const methods = [...code.matchAll(/^def[ \t]+(\w+)(?![\w?!=.])/gm)];
+  const near = stringsAfter(
+    lexed,
+    /(?:^|\n)[ \t]*require(_relative)?[ \t(]*["']$/
+  ).flatMap(({ text, caught }) =>
+    // Ruby's test tools look for a plain name in these folders.
+    (caught ? [dirOf(file)] : ['lib', 'spec', 'test', '.']).map((dir) =>
+      path.posix.join(dir, text.replace(/\.rb$/, ''))
+    )
+  );
+  return {
+    names: [],
+    home: '',
+    declares: [
+      // A module around other types is written in many files: it proves nothing.
+      ...types.filter((t) => !t.isModule || !t.wraps).map((t) => t.name),
+      // A method outside a class is there only for who loads the file.
+      ...methods.map((m) => `${file.replace(/\.rb$/, '')}.${m[1]}`),
+    ],
+    imports: new Map<string, string>(),
+    open: [...types.map((t) => t.name), ...near],
+    code,
+  };
+}
+function readElixir({ lexed: { code } }: { lexed: Lexed }) {
+  const imports = new Map<string, string>();
+  for (const [, name, alias] of code.matchAll(
+    /^[ \t]*alias[ \t]+([\w.]+)(?:,[ \t]*as:[ \t]*(\w+))?[ \t]*\r?$/gm
+  ))
+    imports.set(alias ?? lastOf(name), `.${name}`);
+  for (const [, prefix, list] of code.matchAll(
+    /^[ \t]*alias[ \t]+([\w.]+)\.\{([^{}]{0,2000})\}/gm
+  ))
+    for (const [name, full] of inGroup(`.${prefix}`, list))
+      imports.set(name, full);
+  const types = nestedNames(
+    code,
+    /^([ \t]*)(defmodule)[ \t]+((?:\w+\.)*\w+)/gm
+  );
+  return {
+    names: [],
+    home: '',
+    declares: types.map((t) => t.name),
+    imports,
+    open: [],
   };
 }
 
@@ -331,6 +418,8 @@ const RULES: Readonly<Record<string, Rule>> = {
     importLine: /^[ \t]*(?:global[ \t]+)?(?:using|open)[ \t][^;(\n]*/gm,
     read: readDotnet,
   },
+  ruby: { nests: true, read: readRuby },
+  elixir: { nests: true, importLine: /^[ \t]*alias\b.*$/gm, read: readElixir },
   php: { importLine: /^use\b[^;(]*/gm, read: readPhp },
 };
 
@@ -355,6 +444,10 @@ export function unitsOf(files: readonly Source[]): Unit[] {
       lexed,
       project,
     });
+    // No other file can use the three names left out here.
+    const declares = (
+      read.declares ?? read.names.map((name) => `${read.home}.${name}`)
+    ).filter((name) => !['_', 'init', 'main'].includes(lastOf(name)));
     const body = rule.importLine ? code.replace(rule.importLine, blank) : code;
     return [
       {
@@ -362,10 +455,9 @@ export function unitsOf(files: readonly Source[]): Unit[] {
         file: f.file,
         language,
         lexed,
-        // No other file can use the three names left out here.
-        names: [...new Set(read.names)].filter(
-          (n) => !['_', 'init', 'main'].includes(n)
-        ),
+        names: [...new Set(declares.map(lastOf))],
+        declares: [...new Set(declares)],
+        nests: rule.nests ?? false,
         own: ownNames({ code: body, order: rule.order, file: f.file }),
         words: new Set(code.match(WORD)),
         paths: new Set(code.match(PATH)),
@@ -386,12 +478,27 @@ const add = (graph: Graph, key: string, file: string) => {
 export function linksOf(units: readonly Unit[]): { sure: Graph; maybe: Graph } {
   const declared: Graph = new Map();
   const maybe: Graph = new Map();
-  for (const u of units)
-    for (const name of u.names) {
-      add(declared, `${u.language} ${u.home}.${name}`, u.file);
-      add(maybe, `${u.language} ${name}`, u.file);
+  const homes = new Set<string>();
+  for (const u of units) {
+    for (const name of u.names) add(maybe, `${u.language} ${name}`, u.file);
+    for (const name of u.declares) {
+      add(declared, `${u.language} ${name}`, u.file);
+      homes.add(name.slice(0, name.lastIndexOf('.')));
     }
-  const homes = new Set(units.map((u) => u.home));
+  }
+  /** The files that declare the longest part of `start.a.b` there is. */
+  const filesOf = (from: Unit, start: string, rest: readonly string[]) => {
+    let name = start;
+    let found: string[] = [];
+    for (let i = 0; i <= rest.length; i++) {
+      if (i > 0) name += `.${rest[i - 1]}`;
+      const files = declared.get(`${from.language} ${name}`);
+      // `Shop.Ask.Total` is another type than `Shop.Ask`, with its own file.
+      const isOther = from.nests && /^\p{Lu}\w*\p{Ll}/u.test(rest[i] ?? '');
+      if (files) found = isOther ? [] : files;
+    }
+    return found;
+  };
   const sure: Graph = new Map();
   for (const from of units) {
     const { file, language, imports, own } = from;
@@ -401,21 +508,15 @@ export function linksOf(units: readonly Unit[]): { sure: Graph; maybe: Graph } {
       const [first, ...rest] = dotted.split('.', MAX_DEPTH);
       if (own.has(first)) continue;
       const imported = imports.get(first);
-      // `import static app.Ask.ask` uses what `app.Ask` declares.
-      const starts = imported
-        ? [imported, imported.replace(/\.[^.]*$/, '')]
-        : open.map((o) => `${o}.${first}`);
+      const starts = imported ? [imported] : open.map((o) => `${o}.${first}`);
       // The full name, written out.
       if (!imported && rest.length > 0) starts.push(first);
-      const files = new Set<string>();
-      for (let name of starts)
-        for (const part of ['', ...rest]) {
-          if (part) name += `.${part}`;
-          for (const f of declared.get(`${language} ${name}`) ?? [])
-            files.add(f);
-        }
+      let files = starts.flatMap((start) => filesOf(from, start, rest));
+      // `import static app.Ask.ask` uses what `app.Ask` declares.
+      if (imported && files.length === 0 && !from.nests)
+        files = filesOf(from, imported.replace(/\.[^.]*$/, ''), []);
       // Two files with the same name: no telling which one it is.
-      if (files.size === 1) for (const f of files) if (f !== file) found.add(f);
+      if (new Set(files).size === 1 && files[0] !== file) found.add(files[0]);
     }
     sure.set(file, [...found].sort());
     const isOwn = new Set(from.names);
