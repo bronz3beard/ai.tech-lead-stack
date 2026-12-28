@@ -235,6 +235,10 @@ export function runsOn(workflow: Workflow, file: string): When {
   );
 }
 
+/** Variables that change which tests a tool runs, however they are set. */
+const CHANGES_TESTS =
+  /\b(?:GOFLAGS|MAVEN_ARGS|SPEC_OPTS|PYTEST_ADDOPTS|NEXTEST_\w+|VSTest\w+)\b|\b(?:MAVEN|GRADLE)_OPTS\b.{0,300}(?:skip|test)/i;
+
 export function parseWorkflow({
   file,
   text,
@@ -244,6 +248,7 @@ export function parseWorkflow({
 }): Workflow {
   try {
     const { on, jobs, defaults } = workflowSchema.parse(parseYaml(text));
+    const runsAll = !CHANGES_TESTS.test(text);
     const triggers =
       typeof on === 'string' ? [on] : Array.isArray(on) ? on : Object.keys(on);
     const pullRequest = triggers.includes('pull_request');
@@ -275,6 +280,7 @@ export function parseWorkflow({
           shell,
           dir: path.posix.normalize(dir).replace(/^\.\/?$|\/$/, ''),
           sure:
+            runsAll &&
             isJobSure(job) &&
             isSure(step) &&
             !dir.includes('$') &&

@@ -101,6 +101,23 @@ it.each<[string, ...Row]>([
       'mix.exs': 'defmodule X do end',
     },
   ],
+  [
+    'a Phoenix test, prepared by a longer command of the same name',
+    'mix test',
+    'test/a_test.exs',
+    {
+      'mix.exs': 'defp aliases, do: [test: ["ecto.create --quiet", "test"]]\n',
+    },
+  ],
+  [
+    'a test next to support files and scripts that leave nothing out',
+    'rspec',
+    'spec/a_spec.rb',
+    {
+      'spec/support/web.rb': 'RSpec.configure { |c| c.include Web }\n',
+      'gradle/test.gradle': 'test { enabled = false }\n',
+    },
+  ],
 ])('a run takes %s', (_, ...row) => {
   expect(takes(row)).toBe(true);
 });
@@ -254,6 +271,84 @@ it.each<[string, ...Row]>([
     'src/a.rs',
     { 'Cargo.toml': '[lib]\ntest = false\n' },
   ],
+  // The same, from a file that is not in a folder above the test.
+  [
+    'tests under a tag of .rspec-local',
+    'rspec',
+    'spec/a_spec.rb',
+    { '.rspec-local': '--tag ~ai\n' },
+  ],
+  [
+    'tests under a filter of a support file',
+    'rspec',
+    'spec/a_spec.rb',
+    {
+      'spec/support/ai.rb':
+        'RSpec.configure { |c| c.filter_run_excluding ai: true }',
+    },
+  ],
+  [
+    'what the Maven settings leave out',
+    'mvn verify',
+    'src/test/java/ATest.java',
+    { 'pom.xml': '<project/>', '.mvn/maven.config': '-DskipTests\n' },
+  ],
+  [
+    'tests that a parent in another folder skips',
+    'mvn verify',
+    'src/test/java/ATest.java',
+    {
+      'pom.xml': '<parent><relativePath>build/pom.xml</relativePath></parent>',
+      'build/pom.xml':
+        '<packaging>pom</packaging>\n<skipTests>true</skipTests>',
+    },
+  ],
+  [
+    'tests that a Gradle script of its own leaves out',
+    './gradlew test',
+    'src/test/java/ATest.java',
+    {
+      'build.gradle': "apply from: 'gradle/test.gradle'\n",
+      'gradle/test.gradle': 'test { enabled = false }\n',
+    },
+  ],
+  [
+    'tests that a Gradle plugin of the project leaves out',
+    './gradlew test',
+    'src/test/java/ATest.java',
+    {
+      'buildSrc/src/main/java/Conventions.java':
+        'class Conventions { void a(Test t) { t.exclude("**/A*"); } }\n',
+    },
+  ],
+  [
+    'tests under a filter for all C# projects',
+    'dotnet test',
+    'tests/ATests.cs',
+    {
+      'Directory.Build.targets':
+        '<VSTestTestCaseFilter>kind=fast</VSTestTestCaseFilter>',
+    },
+  ],
+  [
+    'tests under a filter of nextest',
+    'cargo nextest run',
+    'tests/a.rs',
+    { '.config/nextest.toml': '[profile.default]\ndefault-filter = "x"\n' },
+  ],
+  [
+    'tests that a setting above the folder of the step leaves out',
+    'mvn verify',
+    'svc/src/test/java/ATest.java',
+    { 'pom.xml': '<skipTests>true</skipTests>', 'svc/pom.xml': '<project/>' },
+    'svc',
+  ],
+  [
+    'tests of Elixir, where the command is a name for something else',
+    'mix test',
+    'test/a_test.exs',
+    { 'mix.exs': 'defp aliases, do: [test: ["ecto.create", "credo"]]\n' },
+  ],
 ])('a run does not surely take %s', (_, ...row) => {
   expect(takes(row)).toBe(false);
 });
@@ -271,6 +366,8 @@ it('stays fast on hostile 1 MB settings', () => {
     ['dotnet test', 'a/A.cs', 'A.sln', 'a/A.csproj'],
     ['vendor/bin/phpunit', 'tests/ATest.php', 'phpunit.xml', '.rspec'],
     ['mix test', 'test/a_test.exs', 'mix.exs', 'test/test_helper.exs'],
+    ['rspec', 'spec/a_spec.rb', '.rspec', 'spec/support/a.rb'],
+    ['cargo test', 'tests/a.rs', 'Cargo.toml', '.config/nextest.toml'],
   ];
   const parts = [
     ' ',
@@ -287,6 +384,7 @@ it('stays fast on hostile 1 MB settings', () => {
     '\\',
     'exclude ',
     '[package]\n',
+    'test: [',
   ];
   for (const [run, test, one, two] of asks)
     for (const part of parts) {

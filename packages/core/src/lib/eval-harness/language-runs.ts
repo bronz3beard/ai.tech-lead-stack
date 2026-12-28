@@ -21,34 +21,50 @@ interface Rule {
   /** Settings that can leave tests out of a plain run, and how they say so. */
   settings?: RegExp;
   omits?: RegExp;
+  /** Whether a file leaves tests out of any run, wherever it is. */
+  omitsAnywhere?: (text: Text) => boolean;
 }
+const JVM_OMITS =
+  /skipTests|skipITs|maven\.test\.|testFailureIgnore|<(?:excludes?|includes?|groups|excludedGroups)>|(?:exclude|include)(?:Tags|Categories|TestsMatching)|ignoreFailures|onlyIf|enabled[ \t]{0,9}=[ \t]{0,9}false|(?:exclude|include)[ \t]{0,9}\(?[ \t]{0,9}["']|Test[ \t]{0,9}\/[ \t]{0,9}testOptions/;
 const RULES: Readonly<Record<string, Rule>> = {
   go: { project: /^go\.mod$/ },
   rust: {
     project: /^Cargo\.toml$/,
     lists: /^Cargo\.toml$/,
-    settings: /^(?:Cargo|nextest)\.toml$/,
-    omits:
-      /^[ \t]*(?:test|harness|autotests)[ \t]*=[ \t]*false|^\[\[test\]\]|^default-filter/m,
+    settings: /^Cargo\.toml$/,
+    omits: /^[ \t]*(?:test|harness|autotests)[ \t]*=[ \t]*false|^\[\[test\]\]/m,
+    omitsAnywhere: ({ file, text }) =>
+      file.endsWith('nextest.toml') && /^[ \t]*default-filter/m.test(text),
   },
   jvm: {
     project: /^(?:pom\.xml|build\.gradle(?:\.kts)?|build\.sbt)$/,
     lists: /^(?:pom\.xml|settings\.gradle(?:\.kts)?)$/,
     settings: /^(?:pom\.xml|build\.gradle(?:\.kts)?|build\.sbt)$/,
-    omits:
-      /skipTests|skipITs|maven\.test\.|testFailureIgnore|<(?:excludes?|includes?|groups|excludedGroups)>|(?:exclude|include)(?:Tags|Categories|TestsMatching)|ignoreFailures|onlyIf|enabled[ \t]{0,9}=[ \t]{0,9}false|(?:exclude|include)[ \t]{0,9}\(?[ \t]{0,9}["']|Test[ \t]{0,9}\/[ \t]{0,9}testOptions/,
+    omits: JVM_OMITS,
+    // The parent of a module, and what build scripts share.
+    omitsAnywhere: ({ file, text }) =>
+      (/(?:^|\/)(?:buildSrc|build-logic|\.mvn)\//.test(file) ||
+        /(?:^|\/)(?!build\.|settings\.)[^/]+\.gradle(?:\.kts)?$/.test(file) ||
+        (file.endsWith('pom.xml') && text.includes('<packaging>pom<'))) &&
+      JVM_OMITS.test(text),
   },
   dotnet: {
     project: /\.(?:cs|fs|vb)proj$/,
     lists: /\.slnx?$/,
-    settings: /\.(?:cs|fs|vb)proj$|^Directory\.Build\.props$/,
+    settings: /\.(?:cs|fs|vb)proj$|^Directory\.Build\.(?:props|targets)$/,
     omits:
       /<IsTestProject>[ \t]{0,9}false|<Compile[ \t]{1,9}Remove|RunSettingsFilePath|VSTestTestCaseFilter/i,
   },
   ruby: {
-    settings: /^\.rspec$|^(?:spec|rails|test)_helper\.rb$/,
+    settings: /^\.rspec(?:-local)?$/,
     omits:
-      /(?:^|\s)-(?:-tag|-pattern|-exclude-pattern|-example|-dry-run|[tPe])\b|filter_run_excluding|filter_run[ \t(]|(?:ex|in)clusion_filter/,
+      /(?:^|\s)-(?:-tag|-pattern|-exclude-pattern|-example|-dry-run|[tPe])\b/,
+    // Any helper may hold a filter.
+    omitsAnywhere: ({ file, text }) =>
+      /(?:^|\/)(?:spec|test)\/.*\.rb$/.test(file) &&
+      /filter_run_excluding|filter_run[ \t(]|(?:ex|in)clusion_filter/.test(
+        text
+      ),
   },
   php: {
     settings: /^phpunit\.xml(?:\.dist)?$/,
@@ -62,7 +78,9 @@ const RULES: Readonly<Record<string, Rule>> = {
   },
   elixir: {
     settings: /^mix\.exs$|^test_helper\.exs$/,
-    omits: /\bexclude:|\btest_(?:paths|pattern)\b/,
+    // `test: [...]` gives the command another meaning, unless it is in there.
+    omits:
+      /\bexclude:|\btest_(?:paths|pattern)\b|\btest:\s{0,9}\[(?![^\]]{0,500}"test")/,
   },
 };
 /** Files without a language of their own that the rules read. */
@@ -72,7 +90,8 @@ export const isProjectFile = (file: string) => {
     name === 'pubspec.yaml' ||
     Object.values(RULES).some((r) =>
       [r.project, r.lists, r.settings].some((p) => p?.test(name))
-    )
+    ) ||
+    /\.gradle$|(?:^|\/)\.mvn\/\w+\.config$|(?:^|\/)nextest\.toml$/.test(file)
   );
 };
 
@@ -125,6 +144,11 @@ export function runsTest(texts: readonly Text[]) {
     const own = { name: path.posix.basename(file), text };
     byDir.set(dir, [...(byDir.get(dir) ?? []), own]);
   }
+  const omitting = new Set(
+    Object.entries(RULES)
+      .filter(([, rule]) => texts.some((t) => rule.omitsAnywhere?.(t)))
+      .map(([language]) => language)
+  );
   return ({
     run,
     file,
@@ -138,15 +162,17 @@ export function runsTest(texts: readonly Text[]) {
     const rel = path.posix.relative(top, file);
     const rule = RULES[language];
     if (!rule || rel.startsWith('../') || !run.takes.test(rel)) return false;
-    const dirs: string[] = [];
+    /** The folders above the test, from its own to that of the repository. */
+    const above: string[] = [];
     for (let d = path.posix.dirname(file); ; d = path.posix.dirname(d)) {
-      dirs.push(d);
-      if (d === top || d === '.') break;
+      above.push(d);
+      if (d === '.') break;
     }
     const named = (dir: string, pattern?: RegExp) =>
       (byDir.get(dir) ?? []).filter((f) => pattern?.test(f.name));
     if (
-      dirs.some((d) =>
+      omitting.has(language) ||
+      above.some((d) =>
         named(d, rule.settings).some((f) => rule.omits?.test(f.text))
       )
     )
@@ -160,7 +186,8 @@ export function runsTest(texts: readonly Text[]) {
       return named(top, /^Package\.swift$/).every((f) =>
         f.text.includes(`"${rel.split('/')[1]}"`)
       );
-    const project = dirs.find((d) => named(d, rule.project).length > 0) ?? top;
+    const inRun = above.slice(0, above.indexOf(top) + 1);
+    const project = inRun.find((d) => named(d, rule.project).length > 0) ?? top;
     if (project === top) return true;
     const lists = named(top, rule.lists);
     const isOnlyRoot =

@@ -270,6 +270,10 @@ describe('CL-GATE of a Python call', () => {
         ['a failure that is ignored', '        continue-on-error: true\n'],
         ['a step that never runs', '        if: false\n'],
         ['a step in another folder', '        working-directory: other\n'],
+        [
+          'options from a variable',
+          '        env: { PYTEST_ADDOPTS: -k fast }\n',
+        ],
       ] as const
     ).map(([label, line]): [string, Record<string, string>, string] => [
       label,

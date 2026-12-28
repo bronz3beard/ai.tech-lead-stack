@@ -397,6 +397,41 @@ describe('a workflow that not every pull request starts', () => {
   });
 });
 
+describe('a variable that changes which tests a tool runs', () => {
+  const gate = (name: string, setting: string) => {
+    const { file, run } = CASES[name];
+    const ci = `on: pull_request\n${setting}\njobs:\n  t:\n    steps:\n      - run: ${run}\n`;
+    return verdictsOf({ files: changed(name, (t) => t), file, ci })['CL-GATE'];
+  };
+  it.each([
+    ['Go', 'env:\n  GOFLAGS: -run=Fast'],
+    ['Kotlin', 'env: { MAVEN_ARGS: -DskipTests }'],
+    ['Kotlin', 'env: { MAVEN_OPTS: "-Xmx2g -DskipTests" }'],
+    ['Ruby', 'env: { SPEC_OPTS: --tag fast }'],
+    ['C#', 'env: { VSTestTestCaseFilter: kind=fast }'],
+  ])('%s: no tick with %s', (name, setting) => {
+    expect(gate(name, setting)).toMatch(/^unknown ci\.yml/);
+  });
+  it('is no tick when a step sets it', () => {
+    const { file, run } = GO;
+    for (const step of [
+      'echo "GOFLAGS=-run=Fast" >> "$GITHUB_ENV"',
+      'go env -w GOFLAGS=-run=Fast',
+    ])
+      expect(
+        verdictsOf({
+          files: changed('Go', (t) => t),
+          file,
+          ci: ciText([step, run]),
+        })['CL-GATE']
+      ).toMatch(/^unknown ci\.yml/);
+  });
+  it('is still a tick with other variables', () => {
+    expect(gate('Go', 'env: { CGO_ENABLED: 0 }')).toMatch(/^present/);
+    expect(gate('Kotlin', 'env: { MAVEN_OPTS: -Xmx2g }')).toMatch(/^present/);
+  });
+});
+
 describe('files that look like an eval', () => {
   const judge = (name: string, files: Files, file = CASES[name].file) =>
     verdictsOf({
