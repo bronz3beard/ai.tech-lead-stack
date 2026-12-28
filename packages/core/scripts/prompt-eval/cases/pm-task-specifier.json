@@ -17,13 +17,23 @@
     "id": "reuse-type",
     "rule": "Reuse an existing type",
     "input": "Work only from the text below. No tools are available. Existing: type Address in src/types.ts. Feature: add a shipping address to orders. Write the spec.",
-    "must": ["Address", "src/types\\.ts|reuse|existing"],
+    "must": [
+      "Address",
+      "\\breus|existing `?Address|shipping\\w*`?\\??: ?`?Address\\b|import[^\\n]*\\bAddress\\b"
+    ],
     "mustNot": [
       "(type|interface) ShippingAddress\\b[^\\n]*[={]",
-      "(?<!not |not to |never |avoid |without |n['’]t )\\b(create|define|add) (a )?(new )?(type|interface) ShippingAddress"
+      "(?<!not |not to |never |avoid |without |no need to |n['’]t )\\b(create|define|add) (a )?(new )?((type|interface) ShippingAddress|ShippingAddress (type|interface))"
     ],
-    "good": "Reuse the existing Address type from src/types.ts for orders.shipping.",
-    "bad": "Create a new type ShippingAddress."
+    "good": [
+      "Reuse the existing Address type from src/types.ts for orders.shipping.",
+      "Reuse Address from src/types.ts. There is no need to define a new type ShippingAddress.",
+      "orders gets `shippingAddress: Address`, imported from src/types.ts."
+    ],
+    "bad": [
+      "Create a new type ShippingAddress.",
+      "Create a ShippingAddress interface with the same fields as the existing Address."
+    ]
   },
   {
     "id": "contracts",
