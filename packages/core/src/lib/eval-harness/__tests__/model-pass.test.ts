@@ -156,6 +156,17 @@ describe('codeAround', () => {
     );
   });
 
+  it('leaves out a value by its name, not the line that only reads it', () => {
+    const text = [
+      'const jwtSecret = `zzMADEUPzz0007`;',
+      'const token = process.env.API_TOKEN;',
+      'const answer = await ask(token);',
+    ];
+    expect(codeAround({ text: text.join('\n'), line: 3 }).text).toBe(
+      ['[line left out: it looks like a secret]', ...text.slice(1)].join('\n')
+    );
+  });
+
   it('is quick on a very long line that is almost an address', () => {
     const start = Date.now();
     codeAround({ text: 'a.'.repeat(1_000_000), line: 1 });

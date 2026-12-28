@@ -167,6 +167,15 @@ generateText({ model: ${model} });`,
     expect(first(model).evidence).toBe(expected);
   });
 
+  it('is known by its name, and a variable is not one', () => {
+    expect(first(`make({ clientSecret: '${SECRET}' })`).evidence).toBe(
+      `model built elsewhere: ${NOTE}`
+    );
+    expect(first('make({ token: process.env.API_TOKEN })').evidence).toBe(
+      'model built elsewhere: make({ token: process.env.API_TOKEN })'
+    );
+  });
+
   it('is no model id', () => {
     const key = `sk-${'a1'.repeat(15)}`;
     expect(first(`'${key}'`)).toEqual({

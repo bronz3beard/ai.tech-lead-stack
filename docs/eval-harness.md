@@ -791,10 +791,13 @@ because `merge` exits 2 with no pass files. Per place:
    why, when the file is named like one that holds secrets (`.env*`, `*.key` and
    the like), when it is a link, or when git ignores it. For that the script
    reads the `.gitignore` files and `.git/info/exclude` itself; it does not read
-   a list named in your own git settings. In the code that is shown, a line that
-   looks like a key, a token or a password is left out, and so is a whole
-   private key; a secret in a form that `secret-lines.ts` does not know is not
-   found.
+   a list named in your own git settings. In the code that is shown, a line is
+   left out when it holds a known form of key or token, a value under a name
+   that ends like `password`, `secret`, `token` or `apiKey`, or a `Bearer`
+   value, and so is a whole private key. A line that only reads one, such as
+   `process.env.API_KEY`, stays. This is a help, not a promise: a secret in
+   another form, or the second line of one split over two lines, can still be
+   shown. So keep secrets out of your code.
 2. A model answers it as a **plain completion with no tools** and the answer is
    saved as `<slug>.answer.txt`. `ollama run <model> < <prompt> > <answer>` has
    no tool interface, so it proves this (LR5); on any other host the report says

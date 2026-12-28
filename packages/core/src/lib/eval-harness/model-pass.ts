@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 
 import { z } from 'zod';
 
-import { findSecrets } from '../secret-lines';
+import { findSecrets, mayHoldSecret } from '../secret-lines';
 import { topEntries } from './gap-groups';
 import type { GraphFile } from './graph-schema';
 import type { Touchpoint } from './inventory-schema';
@@ -90,8 +90,9 @@ function withoutSecrets(lines: string[], from: number, to: number) {
   let inKey = isInside(KEY_START) > isInside(KEY_END);
   return lines.slice(from, to + 1).map((line) => {
     // No more of a line than the prompt can show, and enough to know a key by.
-    const [hit] = findSecrets(line.slice(0, PROMPT_CODE_BYTES + 200));
-    const isLeftOut = inKey || hit !== undefined;
+    const text = line.slice(0, PROMPT_CODE_BYTES + 200);
+    const [hit] = findSecrets(text);
+    const isLeftOut = inKey || mayHoldSecret(text);
     if (hit?.rule === 'private-key') inKey = true;
     if (line.includes(KEY_END)) inKey = false;
     return isLeftOut ? LEFT_OUT : line;
