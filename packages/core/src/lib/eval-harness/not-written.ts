@@ -11,6 +11,10 @@ const STOPS = new RegExp(
   `\\b(?:throw|raise|panic|fail|Fatal|TODO)\\b[^;]{0,80}?["'\`]${NOT_WRITTEN}`
 );
 
+/** A line that is only a comment, in any of the languages. */
+const COMMENTS = /^[^\S\n]*(?:\/[/*]|[#*]\s).*$/gm;
+
 /** Whether a program still stops with them; not one that only has them in a text
  * or a comment. */
-export const isUnwritten = (text: string) => STOPS.test(text);
+export const isUnwritten = (text: string) =>
+  text.includes(NOT_WRITTEN) && STOPS.test(text.replace(COMMENTS, ''));
