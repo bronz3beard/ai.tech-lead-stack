@@ -1,6 +1,6 @@
 /**
- * Which AI code a Python test file proves nothing about, as no test in it surely
- * runs. Pure.
+ * Which AI code a Python test file proves nothing about: no test in it surely
+ * runs, or its tests put something else in the place of that code. Pure.
  */
 import path from 'node:path';
 
@@ -17,6 +17,7 @@ import {
   mayLeaveOut,
   readHook,
 } from './python-left-out';
+import { ANYTHING, mocksIn } from './python-mocks';
 import {
   nameIn,
   type PythonNames,
@@ -109,7 +110,8 @@ interface ReadFile {
   blocks: readonly Block[];
   bound: readonly Bound[];
 }
-/** What surely leads to the AI calls of each file. */
+/** What leads to the AI calls of each file: surely, and by the name of a method
+ * alone. */
 function leadsOf({
   names,
   read,
@@ -118,7 +120,7 @@ function leadsOf({
   names: PythonNames;
   read: ReadonlyMap<string, ReadFile>;
   calls: readonly Call[];
-}): Map<string, Set<string>> {
+}): Map<string, { sure: Set<string>; maybe: Set<string> }> {
   const from = new Map<string, string[]>();
   for (const file of new Set(calls.map((c) => c.file))) {
     const own = read.get(file);
@@ -136,11 +138,14 @@ function leadsOf({
       lines.map((n) => nameIn(file, holds.get(n) ?? WHOLE))
     );
   }
-  const graph = usersOf(names.sure);
+  const [sure, maybe] = [usersOf(names.sure), usersOf(names.maybe)];
   return new Map(
     [...from].map(([file, nodes]) => [
       file,
-      reachedFrom({ graph, from: nodes }),
+      {
+        sure: reachedFrom({ graph: sure, from: nodes }),
+        maybe: reachedFrom({ graph: maybe, from: nodes }),
+      },
     ])
   );
 }
@@ -155,7 +160,7 @@ export function pythonProofs({
   settings,
 }: {
   files: readonly { file: string; lexed: Lexed }[];
-  imports: Pick<PythonGraph, 'graph' | 'bound' | 'fileOf'>;
+  imports: Pick<PythonGraph, 'graph' | 'bound' | 'fileOf' | 'isHere'>;
   calls: readonly Call[];
   /** Each `conftest.py` that pytest loads for a file. */
   conftestsOf: (file: string) => readonly string[];
@@ -194,6 +199,16 @@ export function pythonProofs({
   });
   const names = pythonNames({ files: read, isTest: isTestFile, loadedFor });
   const leads = leadsOf({ names, read, calls });
+  const mocksOf = oncePerKey((file) =>
+    mocksIn({
+      ...imports,
+      file: { file, ...read.get(file)! },
+      exists: (n) => names.lines.has(n),
+    })
+  );
+  const replacedAt = oncePerKey((node) =>
+    linesAt(node).flatMap(mocksOf(fileOf(node)))
+  );
   const linesAt = (node: string) => names.lines.get(node) ?? [];
   const isLineAt = (node: string, pattern: RegExp) =>
     linesAt(node).some((l) => pattern.test(l.text));
@@ -212,6 +227,12 @@ export function pythonProofs({
   const dropping = leadingTo((n) =>
     linesAt(n).some((l) => mayLeaveOut(l, MAY_SKIP))
   );
+  const replacing = oncePerKey((to) =>
+    leadingTo((n) =>
+      replacedAt(n).some((r) => r === ANYTHING || leads.get(to)!.maybe.has(r))
+    )
+  );
+
   /** What runs for each test of a file, or below a `conftest.py`. */
   const forAllIn = oncePerKey((file) =>
     (read.get(file)?.blocks ?? [])
@@ -239,7 +260,7 @@ export function pythonProofs({
         maySkip: MAY_SKIP,
       });
       const isOpen = names.maybe.get(node)!.some((n) => dropping.has(n));
-      return { by: isOpen ? null : by, gives };
+      return { node, by: isOpen ? null : by, gives };
     });
   });
   const bySettings = leftOutBySettings(settings);
@@ -277,6 +298,7 @@ export function pythonProofs({
           )
         ),
       isOff: isLineAt(tops[0], IS_OFF),
+      nodes: [...tops, ...hooks.map((h) => h.node)],
     };
   };
   return (file, isEval = false) => {
@@ -302,14 +324,17 @@ export function pythonProofs({
           (!around.hasAsync && has(blocks[0], /^\s*async\b/));
       return { nodes, isOut };
     });
-    const clean = all.filter((t) => !t.isOut);
     return new Set(
       targets.filter((to) => {
+        const isReplaced = (nodes: readonly string[]) =>
+          nodes.some((n) => replacing(to).has(n));
+        if (isReplaced(around.nodes)) return true;
+        const clean = all.filter((t) => !t.isOut && !isReplaced(t.nodes));
         // Where only some of the tests count, one of them has to name the code.
         const isProven =
           clean.length > 0 &&
           (clean.length === all.length ||
-            clean.some((t) => t.nodes.some((n) => leads.get(to)!.has(n))));
+            clean.some((t) => t.nodes.some((n) => leads.get(to)!.sure.has(n))));
         return !isProven;
       })
     );

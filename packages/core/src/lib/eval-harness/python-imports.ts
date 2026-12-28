@@ -28,6 +28,8 @@ export interface Bound {
   /** The files here it may be from, and its name there; null for the file
    * itself. */
   to: { file: string; name: string | null }[];
+  /** Whether it is from this repository, but not found in it. */
+  isLost: boolean;
 }
 
 /** Code with the line breaks inside brackets and after `\` taken out. */
@@ -104,6 +106,8 @@ export interface PythonGraph {
   bound: Map<string, Bound[]>;
   /** The file a dotted name (`svc.app.client`) leads to, longest first. */
   fileOf: (dotted: string) => string | null;
+  /** Whether a module that starts with this name may be in the repository. */
+  isHere: (name: string) => boolean;
 }
 
 export function pythonGraph({
@@ -129,6 +133,7 @@ export function pythonGraph({
   const local = new Set(
     [...all].flatMap((f) => f.replace(/\.py$/, '').split('/'))
   );
+  const isHere = (name: string) => local.has(name) || names.has(name);
   const under = (dir: string, parts: readonly string[]) => {
     const base = path.posix.join(dir, ...parts);
     return [`${base}.py`, path.posix.join(base, '__init__.py')].filter((f) =>
@@ -176,21 +181,23 @@ export function pythonGraph({
       const found = add(find(module));
       // `from a import b`: `b` is a module of the package `a`, or a name in it.
       const modules = own.filter((n) => add(find([...module, n])));
-      const isLocal = dots > 0 || local.has(module[0]) || names.has(module[0]);
+      const isLocal = dots > 0 || isHere(module[0]);
       if (!found && isLocal && (!own.length || modules.length < own.length))
         unresolved.add(file);
       const homes = find(module);
       for (const [i, name] of locals.entries()) {
         const itself = own.length > 0 ? find([...module, own[i]]) : homes;
+        const from = [
+          ...itself.map((f) => ({ file: f, name: null })),
+          ...(own.length > 0 ? homes : []).map((f) => ({
+            file: f,
+            name: own[i],
+          })),
+        ];
         given.push({
           local: name,
-          to: [
-            ...itself.map((f) => ({ file: f, name: null })),
-            ...(own.length > 0 ? homes : []).map((f) => ({
-              file: f,
-              name: own[i],
-            })),
-          ],
+          to: from,
+          isLost: isLocal && from.length === 0,
         });
       }
     }
@@ -205,5 +212,5 @@ export function pythonGraph({
     }
     return null;
   };
-  return { graph, unresolved, bound, fileOf };
+  return { graph, unresolved, bound, fileOf, isHere };
 }

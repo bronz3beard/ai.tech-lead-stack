@@ -456,3 +456,281 @@ describe('a Python test that surely runs', () => {
     expect(timeFor('', hook)).toBeLessThan(4_000);
   });
 });
+
+const NEW = `import sys
+from unittest import TestCase, mock
+from unittest.mock import AsyncMock, Mock, patch
+
+import pytest
+
+import app.ask
+import app.service as service
+from app import db
+from app.ask import Asker, ask
+from app.service import run
+
+`;
+const MODULE = 'app.ask';
+
+describe('a Python test that replaces something', () => {
+  it.each<[string, string, Files?]>([
+    [
+      'the client',
+      '@patch("app.ask.client")\ndef test_ask(client):\n    assert ask("q")\n',
+    ],
+    [
+      'the client, with a method behind it',
+      'def test_ask(mocker):\n    mocker.patch("app.ask.client.responses.create", return_value=1)\n    assert ask("q")\n',
+    ],
+    [
+      'the library',
+      '@mock.patch("openai.OpenAI")\ndef test_ask(library):\n    assert ask("q")\n',
+    ],
+    [
+      'the library where the code uses it',
+      'def test_ask():\n    with patch("app.ask.OpenAI") as library:\n        assert ask("q")\n',
+    ],
+    [
+      'the library as an object',
+      'def test_ask(monkeypatch):\n    monkeypatch.setattr(openai.resources.Responses, "create", fake)\n    assert ask("q")\n',
+    ],
+    [
+      'a function that the call does not go through',
+      '@patch("app.ask.load_prompt", return_value="x")\n@patch.object(app.ask, "model_name")\ndef test_ask(name, prompt):\n    assert ask("q")\n',
+    ],
+    [
+      'what else the code around it does',
+      '@patch("app.service.save")\n@patch.object(db, "save")\ndef test_run(a, b):\n    assert run("q")\n',
+    ],
+    [
+      'an environment variable and a clock',
+      '@patch.dict("os.environ", {"KEY": "x"})\n@patch.dict(os.environ, KEY="x")\n@patch("time.sleep")\ndef test_ask(sleep, monkeypatch):\n    monkeypatch.setenv("KEY", "x")\n    assert ask("q")\n',
+    ],
+    [
+      'the AI code only in another test',
+      '@patch("app.service.ask", return_value="x")\ndef test_run(ask_mock):\n    assert run("q")\n\n\ndef test_ask():\n    assert ask("q")\n',
+    ],
+    [
+      'nothing: it sends a request with that name',
+      'def test_ask(client):\n    client.patch(f"/items/{1}")\n    client.patch(url)\n    assert ask("q")\n',
+    ],
+    [
+      'what a mock of its own gives back',
+      'def test_ask():\n    fake = Mock()\n    fake.responses.create.return_value = 1\n    assert Asker(fake).ask("q")\n',
+    ],
+  ])('proves the call when it is %s', async (_, text, more = {}) => {
+    expect(await gate({ [TEST]: NEW + text, ...more })).toBe('present');
+  });
+
+  it.each<[string, string, Files?]>([
+    [
+      '@patch on the function',
+      '@patch("app.ask.ask", return_value="x")\ndef test_run(m):\n    assert run("q")\n',
+    ],
+    [
+      '@patch where another file uses it',
+      '@patch("app.service.ask", return_value="x")\ndef test_run(m):\n    assert run("q")\n',
+    ],
+    [
+      '@mock.patch on the class',
+      '@mock.patch("app.ask.Asker")\ndef test_ask(m):\n    assert ask("q")\n',
+    ],
+    [
+      '@patch on a method, for the whole class',
+      '@patch("app.ask.Asker.ask", return_value="x")\nclass AskCase(TestCase):\n    def test_ask(self, m):\n        assert ask("q")\n',
+    ],
+    [
+      '@patch.object on a class',
+      '@patch.object(Asker, "ask", return_value="x")\ndef test_ask(m):\n    assert ask("q")\n',
+    ],
+    [
+      '@patch.object on a module',
+      '@patch.object(service, "ask", return_value="x")\ndef test_run(m):\n    assert run("q")\n',
+    ],
+    [
+      'patch.multiple',
+      '@patch.multiple("app.ask", Asker=Mock(), client=Mock())\ndef test_ask():\n    assert ask("q")\n',
+    ],
+    [
+      'with patch',
+      'def test_run():\n    with patch("app.service.ask") as m:\n        assert run("q")\n',
+    ],
+    [
+      'with patch over many lines',
+      'def test_run():\n    with (\n        patch("app.service.save"),\n        patch(\n            "app.service.ask",\n            return_value="x",\n        ),\n    ):\n        assert run("q")\n',
+    ],
+    [
+      'a patch that starts in setUp',
+      'class AskCase(TestCase):\n    def setUp(self):\n        self.patcher = patch("app.service.ask")\n        self.patcher.start()\n\n    def test_run(self):\n        assert run("q")\n',
+    ],
+    [
+      'mocker.patch',
+      'def test_run(mocker):\n    mocker.patch("app.service.ask", return_value="x")\n    assert run("q")\n',
+    ],
+    [
+      'mocker.patch.object',
+      'def test_run(mocker):\n    mocker.patch.object(app.ask.Asker, "ask")\n    assert run("q")\n',
+    ],
+    [
+      'monkeypatch.setattr with a path',
+      'def test_run(monkeypatch):\n    monkeypatch.setattr("app.service.ask", lambda q: "x")\n    assert run("q")\n',
+    ],
+    [
+      'monkeypatch.setattr with an object',
+      'def test_run(monkeypatch):\n    monkeypatch.setattr(service, "ask", lambda q: "x")\n    assert run("q")\n',
+    ],
+    [
+      'an assignment',
+      'def test_run():\n    service.ask = lambda q: "x"\n    assert run("q")\n',
+    ],
+    [
+      'an assignment to a method of a value',
+      'def test_ask():\n    asker = Asker()\n    asker.ask = Mock(return_value="x")\n    assert asker.ask("q")\n',
+    ],
+    [
+      'sys.modules',
+      'def test_run():\n    sys.modules["app.ask"] = Mock()\n    assert run("q")\n',
+    ],
+    [
+      'patch.dict of sys.modules',
+      '@patch.dict("sys.modules", {"app.ask": Mock()})\ndef test_run():\n    assert run("q")\n',
+    ],
+    [
+      'dependency_overrides',
+      'from app.api import answer, get_asker\n\n\ndef test_answer():\n    api.dependency_overrides[get_asker] = Mock\n    assert answer("q")\n',
+      {
+        'app/api.py':
+          'from app.ask import Asker\n\n\ndef get_asker():\n    return Asker()\n\n\ndef answer(q):\n    return get_asker().ask(q)\n',
+      },
+    ],
+    [
+      'a target in a constant',
+      `TARGET = "${MODULE}"\n\n\n@patch(f"{TARGET}.ask")\n@patch(TARGET + ".Asker")\ndef test_run(a, b):\n    assert run("q")\n`,
+    ],
+    [
+      'a target that cannot be read',
+      '@patch(target_of("ask"))\ndef test_run(m):\n    assert run("q")\n',
+    ],
+    [
+      'a patch with another name',
+      'from unittest.mock import patch as replace\n\n\n@replace("app.service.ask")\ndef test_run(m):\n    assert run("q")\n',
+    ],
+    [
+      'a fixture that patches',
+      '@pytest.fixture\ndef fake(mocker):\n    return mocker.patch("app.service.ask")\n\n\ndef test_run(fake):\n    assert run("q")\n',
+    ],
+    [
+      'a fixture for all in conftest.py',
+      'def test_run():\n    assert run("q")\n',
+      {
+        'tests/conftest.py':
+          'import pytest\n\n\n@pytest.fixture(autouse=True)\ndef fake(monkeypatch):\n    monkeypatch.setattr("app.ask.Asker.ask", lambda self, q: "x")\n',
+      },
+    ],
+    [
+      'a fixture for all from another file',
+      'def test_run():\n    assert run("q")\n',
+      {
+        'tests/__init__.py': '',
+        'tests/conftest.py': 'from tests.fakes import fake\n',
+        'tests/fakes.py':
+          'import pytest\n\n\n@pytest.fixture(autouse=True)\ndef fake(mocker):\n    mocker.patch("app.service.ask")\n',
+      },
+    ],
+    [
+      'a fixture from a plugin',
+      'def test_run(fake):\n    assert run("q")\n',
+      {
+        'tests/__init__.py': '',
+        'tests/conftest.py': 'pytest_plugins = ["tests.fakes"]\n',
+        'tests/fakes.py':
+          'import pytest\n\n\n@pytest.fixture\ndef fake(mocker):\n    mocker.patch("app.service.ask")\n',
+      },
+    ],
+    [
+      'a fixture from all that a file has',
+      'def test_run(fake):\n    assert run("q")\n',
+      {
+        'tests/__init__.py': '',
+        'tests/conftest.py': 'from tests.fakes import *\n',
+        'tests/fakes.py':
+          'import pytest\n\n\n@pytest.fixture\ndef fake(mocker):\n    mocker.patch("app.service.ask")\n',
+      },
+    ],
+    [
+      'a helper of the app',
+      'from app.fakes import fake_ask\n\n\ndef test_run():\n    with fake_ask():\n        assert run("q")\n',
+      {
+        'app/fakes.py':
+          'from unittest.mock import patch\n\n\ndef fake_ask():\n    return patch("app.service.ask")\n',
+      },
+    ],
+    [
+      'patch handed to another function',
+      'fake = partial(patch, "app.service.ask")\n\n\n@fake()\ndef test_run(m):\n    assert run("q")\n',
+    ],
+    [
+      'flexmock',
+      'from flexmock import flexmock\n\n\ndef test_run():\n    flexmock(service).should_receive("ask")\n    assert run("q")\n',
+    ],
+    [
+      'a fixture for all but the tests with a mark',
+      'def test_run():\n    assert run("q")\n',
+      {
+        'tests/conftest.py':
+          'import pytest\n\n\n@pytest.fixture(autouse=True)\ndef fake(request, monkeypatch):\n    if "live" in request.keywords:\n        return\n    monkeypatch.setattr("app.ask.Asker.ask", lambda self, q: "x")\n',
+      },
+    ],
+    [
+      'a patch, and only its type from the real file',
+      'from app.ask import Answer\n\n\n@patch("app.service.ask", return_value=Answer())\ndef test_run(m):\n    assert run("q")\n\n\ndef test_title():\n    assert service.title("q")\n',
+    ],
+  ])('proves nothing about the call with %s', async (_, text, more = {}) => {
+    expect(await gate({ [TEST]: NEW + text, ...more })).toBe(`unknown ${TEST}`);
+  });
+
+  const ALL_FAKE =
+    'import pytest\n\n\n@pytest.fixture(autouse=True)\ndef fake(monkeypatch):\n    monkeypatch.setattr("app.ask.Asker.ask", print)\n';
+  it.each<[string, Files, string]>([
+    [
+      'replaces something else',
+      {
+        'evals/test_a.py': `${USE}def test_a(monkeypatch):\n    monkeypatch.setattr("app.db.save", print)\n    ask("q")\n`,
+      },
+      'present',
+    ],
+    [
+      'replaces the AI code',
+      {
+        'evals/test_a.py': `${USE}def test_a(monkeypatch):\n    monkeypatch.setattr("app.ask.Asker.ask", print)\n    ask("q")\n`,
+      },
+      'unknown evals/test_a.py',
+    ],
+    [
+      'has its fixtures replace it',
+      {
+        'evals/conftest.py': ALL_FAKE,
+        'evals/test_a.py': `${USE}def test_a():\n    ask("q")\n`,
+      },
+      'unknown evals/conftest.py evals/test_a.py',
+    ],
+    [
+      'is a script next to such fixtures',
+      { 'evals/conftest.py': ALL_FAKE, 'evals/run.py': `${USE}ask("q")\n` },
+      'present',
+    ],
+  ])('an eval that %s', async (_, files, want) => {
+    expect(await evalState(files)).toBe(want);
+  });
+
+  it.each<[string, string]>([
+    ['patches', big('patch("app.ask.ask")\n')],
+    ['patches in patches', big('patch(')],
+    ['names behind each other', big('a.a.')],
+    ['modules', big('sys.modules[')],
+  ])('stays fast on many %s', (_, text) => {
+    expect(
+      timeFor(`    ${text}`, `def setup_module():\n    ${text}`)
+    ).toBeLessThan(4_000);
+  });
+});
