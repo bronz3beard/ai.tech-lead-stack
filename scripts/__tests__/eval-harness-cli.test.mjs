@@ -366,8 +366,8 @@ test('show gives the code to build for each gap and unknown check', () => {
   );
   assert.ok(gaps.length > 1 && notes.length > 0);
   const find = (id) => solutions.find((s) => s.requirement === id);
-  const made = find('CL-EVAL').files.find((f) => f.path === 'evals/chat.mts');
-  assert.match(made.code, /from '\.\.\/src\/chat'/);
+  const made = find('CL-EVAL').files.find((f) => /^evals\/.*chat.*\.mts$/.test(f.path));
+  assert.match(made.code, /from '\.\.\/src\/chat\.js'/);
   assert.equal(find('CL-TYPE').files[0].path, 'src/chat.ts:3');
   assert.ok(solutions.every((s) => s.need && s.title && s.doneWhen));
   // The cap takes the code before the gaps: code without its gap helps nobody.
@@ -395,7 +395,7 @@ test('show says why a check could not be told, inside the cap', () => {
     assert.ok(Buffer.byteLength(r.stdout.trimEnd()) <= bytes, r.stdout);
     return JSON.parse(r.stdout);
   };
-  const out = show(9000);
+  const out = show(20_000); // room for the code to build, which is cut last
   assert.deepEqual(out.notes, [
     {
       touchpointId: ID,
