@@ -21,7 +21,7 @@ import {
 import { unknownInputs } from './graph-joins';
 import type { GraphFile } from './graph-schema';
 import { type ModelPass, passTargets } from './model-pass';
-import { nameSpan, printable } from './printable';
+import { nameSpan, printable, withUnseen } from './printable';
 import type { Gap } from './scoring';
 import { COVERAGE_TEXT, manifestText } from '../stack/stack';
 
@@ -325,7 +325,7 @@ interface Passes {
 /** The model's verdict on a gap, on one line. Only what is between the two
  * comments comes from the model. */
 function checkLine(gap: Gap, { touchpointId, verdict, quote }: ModelPass) {
-  const answer = `**${verdict}**${quote ? `, ${codeSpan(quote)}` : ''}`;
+  const answer = `**${verdict}**${quote ? `, ${codeSpan(withUnseen(quote))}` : ''}`;
   const next =
     verdict === 'false'
       ? '. The check may be there already: look at this line before you build.'

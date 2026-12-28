@@ -541,6 +541,16 @@ describe('renderReport with model passes (full mode)', () => {
     );
   });
 
+  it('writes out unseen characters of the line it quotes', () => {
+    const quote = 'a\u202eb<T>\u200b';
+    const text = renderReport({
+      graph,
+      kinds,
+      passes: { merged: [{ ...pass, quote }], refused: [], old: [] },
+    });
+    expect(text).toContain('**true**, `a\\u202eb<T>\\u200b`<!-- /model -->');
+  });
+
   it('shows a verdict as advice, with the line it quotes', () => {
     const quote = 'const a = `${b}` ?? ``;';
     const text = renderReport({
