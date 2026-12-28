@@ -76,6 +76,48 @@ func TestAsk(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+>>> eval gap: Go, a written answer for the address of the model
+--- ask/ask_test.go
+package ask
+
+import (
+	"testing"
+
+	"github.com/h2non/gock"
+)
+
+func TestAsk(t *testing.T) {
+	defer gock.Off()
+	gock.New("https://api.openai.com").Post("/v1/responses").Reply(200).JSON(map[string]string{"output_text": "Paris"})
+	got, _ := Ask(t.Context(), "What is the capital of France?")
+	if got != "Paris" {
+		t.Fatal(got)
+	}
+}
+>>> eval gap: Go, a transport for all that answers by itself
+--- ask/ask_test.go
+package ask
+
+import (
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+)
+
+type canned string
+
+func (c canned) RoundTrip(*http.Request) (*http.Response, error) {
+	return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(string(c)))}, nil
+}
+
+func TestAsk(t *testing.T) {
+	http.DefaultTransport = canned(`{"output_text": "Paris"}`)
+	got, _ := Ask(t.Context(), "What is the capital of France?")
+	if got != "Paris" {
+		t.Fatal(got)
+	}
+}
 >>> eval gap: Go, a TestMain with an own server
 --- ask/main_test.go
 package ask
@@ -588,6 +630,21 @@ defmodule Shop.AskTest do
 
   test "asks" do
     assert Shop.Ask.ask("q") == "Paris"
+  end
+end
+>>> eval gap: Elixir, a function that answers each request
+--- config/test.exs
+import Config
+config :shop, req_options: [plug: {Req.Test, Shop.Ask}]
+--- test/shop/ask_test.exs
+defmodule Shop.AskTest do
+  use ExUnit.Case, async: true
+
+  setup {Req.Test, :verify_on_exit!}
+
+  test "asks" do
+    Req.Test.expect(Shop.Ask, fn conn -> Req.Test.json(conn, %{text: "Paris"}) end)
+    assert Shop.Ask.ask("What is the capital of France?") == "Paris"
   end
 end
 >>> eval gap: Elixir, a test that wants an error

@@ -5,28 +5,39 @@
  * languages that are not parsed. Read with text patterns. Pure.
  */
 import { AI_RULES } from '../stack/ai-rules';
+import { endpointIn } from './detect-signals';
 import type { Unit } from './language-links';
 import { textsAround } from './language-ways';
 import { STAND_IN_NAME } from './walk';
 
 /** The name of a setting that holds a key: `OPENAI_API_KEY`, `OpenAI:ApiKey` */
 const KEY = /^[\w.:-]*(?:key|token)$/i;
-/** `os.Getenv("`, `ENV["`, `config["`, `EnabledIfEnvironmentVariable(named = "` */
+/** `os.Getenv("`, `ENV["`, `config["`, `EnabledIfEnvironmentVariable(named = "`,
+ * and for a constant `os.Getenv(` or `getenv(self::`. */
 const READS =
-  /[\w$.:@]*(?:env|config|secret)[\w.:!?()"']*[([]\s*(?:\w+\s*=\s*)?["']$/i;
-const WRITES = /set|put|with|stub/i;
+  /[\w$.:@]*(?:env|config|secret)[\w.:!?()"']*[([]\s*(?:\w+\s*=\s*)?(?:["'@]|\w+(?:::|\.))?$/i;
+const WRITES = /set|put|with|stub|delete|remove/i;
+/** `const KEY: &str = "`, `@key "` */
+const CONSTANT = /(\w+)\s*(?::[^=\n]{1,40})?=\s*["']$|@(\w+)\s+["']$/;
 /** `ENV["KEY"] = "test"`, another key where there is none (`?: "test"`), or
  * what a stand-in says: `every { System.getenv("KEY") } returns "test"`. */
 const HAS_OWN =
-  /^["'][\s)\]}]*(?:(?:\|\|)?=(?![=>~])|(?:,|=>|\?\?|\?:|\|\||\{|\.unwrap_or\w*\((?:\|\w*\|)?)\s*["']|\.?(?:then|will|and_)?returns?\b)/i;
+  /^["']?[\s)\]}]*(?:(?:\|\|)?=(?![=>~])|(?:,|=>|\?\?|\?:|\|\||\{|\.unwrap_or\w*\((?:\|\w*\|)?)\s*["']|\.?(?:then|will|and_)?returns?\b)/i;
 /** `openai.NewClient()`, `OpenAIOkHttpClient.fromEnv()`, `Client::new()` */
 const CLIENT =
   /\b\w{0,60}(?:Client|OpenAI|Anthropic|Gemini)\w{0,60}(?:(?:::|\.)new)?\(\s*\)|\bfrom_?env\w{0,60}\(\s*\)|\bClient\.new\b(?!\s*\()/i;
 /** Another address: that of a server of the test. */
 const ELSEWHERE = /ur[li]|server|double|\ballow\(|vcr|cassette/i;
-/** Whether a file may put something in the place of the real model. */
-export const mayReplace = ({ lexed: { uncommented: text } }: Unit) =>
-  STAND_IN_NAME.test(text) || ELSEWHERE.test(text);
+/** A test that answers a request by itself: `&http.Response{…}`,
+ * `fn conn -> Req.Test.json(conn, …)`. */
+const ANSWERS = /\bhttp\.Response\{|\bfn\s+\w*conn\b/;
+/** Whether a file may put something in the place of the real model. One that
+ * names its address says what is answered there. */
+export const mayReplace = ({ lexed: { uncommented: text, strings } }: Unit) =>
+  STAND_IN_NAME.test(text) ||
+  ELSEWHERE.test(text) ||
+  ANSWERS.test(text) ||
+  strings.some((s) => endpointIn(s.text));
 /** Whether code is written for the library of a model. */
 export const usesLibrary = (language: string, text: string) =>
   AI_RULES.some((r) => r.language === language && r.imports.test(text));
@@ -43,17 +54,24 @@ interface Test {
 function placesIn(unit: Unit, { textOf, handsOwn }: Omit<Test, 'units'>) {
   const { language, lexed } = unit;
   const { uncommented: text, strings } = lexed;
-  const places = strings
-    .filter(({ at, end, text: name }) => {
-      const reads =
-        KEY.test(name) && READS.exec(text.slice(Math.max(0, at - 90), at));
-      return (
-        !!reads &&
-        !WRITES.test(reads[0]) &&
-        !HAS_OWN.test(text.slice(end, end + 90))
-      );
-    })
-    .map((s) => s.at);
+  const before = (at: number) => text.slice(Math.max(0, at - 90), at);
+  const isRead = (at: number, end: number) => {
+    const reads = READS.exec(before(at));
+    return (
+      !!reads &&
+      !WRITES.test(reads[0]) &&
+      !HAS_OWN.test(text.slice(end, end + 90))
+    );
+  };
+  const keys = strings.filter((s) => KEY.test(s.text));
+  const places = keys.filter((s) => isRead(s.at, s.end)).map((s) => s.at);
+  // `const KEY = "OPENAI_API_KEY"`, then `os.Getenv(KEY)`
+  const constants = new Set(
+    keys.flatMap(({ at }) => CONSTANT.exec(before(at))?.slice(1) ?? [])
+  );
+  for (const { 0: name, index } of text.matchAll(/\w+/g))
+    if (constants.has(name) && isRead(index, index + name.length))
+      places.push(index);
   const client = CLIENT.exec(text);
   const isReal = () =>
     usesLibrary(language, textOf(unit)) && !mayReplace(unit) && !handsOwn();
