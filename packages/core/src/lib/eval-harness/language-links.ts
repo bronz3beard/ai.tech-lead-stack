@@ -60,7 +60,7 @@ interface Rule {
 const LETTER = '\\p{L}\\p{N}_';
 const WORD = new RegExp(`[${LETTER}]+`, 'gu');
 /** A name, a line end or a sign. */
-const TOKEN = new RegExp(`[${LETTER}]+|:=|[=!<>]=|\\n|\\S`, 'gu');
+const TOKEN = new RegExp(`[${LETTER}]+|:=|[=-]>|[=!<>]=|\\n|\\S`, 'gu');
 /** Not after a dot, a `$` or a `:`, where a name belongs to something else. */
 const PATH = new RegExp(
   `(?<![${LETTER}.$@:])[\\p{L}_][${LETTER}]*(?:\\.[\\p{L}_][${LETTER}]*)*`,
@@ -150,7 +150,10 @@ const BEFORE_A_USE = new Set(
 );
 /** Words that declare the name after them. */
 const DECLARES = new Set(
-  'class interface trait enum function fn const def module defmodule'.split(' ')
+  (
+    'class interface trait enum struct type function fn const static let mut ' +
+    'mod def module defmodule func var protocol actor typealias'
+  ).split(' ')
 );
 /** Variables, fields, keys, parameters and methods. A name with a small letter
  * must also be called each time: variables have such names too. */
@@ -291,7 +294,7 @@ function phpOnly(code: string) {
 const inGroup = (prefix: string, list: string) =>
   list.split(',').map((part): [string, string] => {
     const [name, alias] = part.trim().split(/\s+as\s+/);
-    return [alias ?? lastOf(name), `${prefix}.${name}`];
+    return [alias ?? lastOf(name), prefix ? `${prefix}.${name}` : name];
   });
 
 const phpNames = outerNames(
@@ -395,6 +398,72 @@ function readElixir({ lexed: { code } }: { lexed: Lexed }) {
   };
 }
 
+const rustNames = outerNames(
+  '(?:fn|struct|enum|union|trait|type|static(?:[ \\t]+mut)?|const(?![ \\t]+(?:fn|async|unsafe|extern)))[ \\t]+'
+);
+/** The module of a Rust file and its crate. A test, an example or a program is
+ * a crate of its own: it sees the others only through an import. */
+function rustHome(file: string, project: Source | null) {
+  const own = project?.text.split(/^\[package\]/m)[1]?.split(/^\[/m)[0];
+  const name = /^name[ \t]*=[ \t]*"([^"\n]+)"/m.exec(own ?? '')?.[1];
+  // Without Cargo.toml no import can be proven to lead to this crate.
+  const crate = name?.replaceAll('-', '_') ?? './crate';
+  const inside = path.posix.relative(dirOf(project?.file ?? 'a'), file);
+  const parts = inside.replace(/\.rs$/, '').split('/');
+  if (parts.shift() !== 'src' || parts[0] === 'bin')
+    return { crate: `./${file}`, home: `./${file}` };
+  if (/^(?:mod|lib|main)$/.test(parts[parts.length - 1])) parts.pop();
+  return { crate, home: [crate, ...parts].join('.') };
+}
+function readRust({
+  file,
+  lexed,
+  project,
+}: {
+  file: string;
+  lexed: Lexed;
+  project: Source | null;
+}) {
+  const code = lexed.code.replaceAll('::', '.');
+  const { crate, home } = rustHome(file, project);
+  const imports = new Map([['crate', crate]]);
+  const open: string[] = [];
+  const parents: Record<string, string> = {
+    crate,
+    self: home,
+    super: home.replace(/\.[^.]*$/, ''),
+  };
+  for (const [, indent, used] of code.matchAll(
+    /^([ \t]*)(?:pub(?:\([^()\n]*\))?[ \t]+)?use[ \t]+([^;]{1,1000});/gm
+  )) {
+    // Inside `mod tests`, `super` is this file.
+    if (indent && /^(?:super|self)\b/.test(used)) continue;
+    const full = used.trim().replace(/^\w+/, (word) => parents[word] ?? word);
+    const group = /^([^{]*)\.\{([^{}]*)\}$/.exec(full);
+    // A group inside a group is not followed.
+    if (!group && full.includes('{')) continue;
+    for (const [name, target] of inGroup(group?.[1] ?? '', group?.[2] ?? full))
+      if (target.endsWith('.*')) open.push(target.slice(0, -2));
+      else if (name === 'self')
+        imports.set(lastOf(group?.[1] ?? ''), group?.[1] ?? '');
+      else imports.set(name, target);
+  }
+  return { names: rustNames(code), home, imports, open, code };
+}
+
+const swiftNames = outerNames(
+  '(?:class|struct|enum|protocol|actor|typealias|func|let|var)[ \\t]+'
+);
+/** The module of a Swift file: its folder under `Sources` or `Tests`, else the
+ * top folder, as Xcode names them. */
+const swiftHome = (file: string) =>
+  (
+    /(?:^|\/)(?:Sources|Tests)\/([^/]+)\//.exec(file)?.[1] ??
+    (file.includes('/') ? file.split('/', 1)[0] : '.')
+  ).replaceAll(' ', '_');
+const SWIFT_IMPORT =
+  /^[ \t]*(?:@\w+(?:\([^()\n]*\))?[ \t]+)*import[ \t]+(?:(?:class|struct|enum|protocol|func|let|var|typealias)[ \t]+)?(\w+)/gm;
+
 const RULES: Readonly<Record<string, Rule>> = {
   go: {
     manifest: 'go.mod',
@@ -420,6 +489,19 @@ const RULES: Readonly<Record<string, Rule>> = {
   },
   ruby: { nests: true, read: readRuby },
   elixir: { nests: true, importLine: /^[ \t]*alias\b.*$/gm, read: readElixir },
+  rust: {
+    manifest: 'Cargo.toml',
+    importLine: /^[ \t]*(?:pub(?:\([^()\n]*\))?[ \t]+)?use[ \t][^;]*/gm,
+    read: readRust,
+  },
+  swift: {
+    read: ({ file, lexed: { code } }) => ({
+      names: swiftNames(code),
+      home: swiftHome(file),
+      imports: new Map(),
+      open: [...code.matchAll(SWIFT_IMPORT)].map((m) => m[1]),
+    }),
+  },
   php: { importLine: /^use\b[^;(]*/gm, read: readPhp },
 };
 
@@ -539,3 +621,8 @@ export function mentions(u: Unit, to: Unit): boolean {
     return parts.length > 0 && parts.every((p) => said.has(p));
   });
 }
+
+/** A mark of a test in Rust, which keeps tests inside the code file. */
+const TEST_MARK = /#\[\s*(?:\w+::)*(?:test|rstest|test_case)\s*[\](]/;
+export const holdsTests = (u: Unit) =>
+  u.language === 'rust' && TEST_MARK.test(u.lexed.code);

@@ -1,5 +1,5 @@
 import { reachedFrom } from '../import-graph';
-import { linksOf, mentions, unitsOf } from '../language-links';
+import { holdsTests, linksOf, mentions, unitsOf } from '../language-links';
 
 type Files = Record<string, string>;
 const units = (files: Files) =>
@@ -379,6 +379,39 @@ const LINKS: Record<string, LinkCase> = {
     },
     twin: 'old/ask.ex',
   },
+  Rust: {
+    repo: {
+      'src/ask.rs':
+        'pub struct Asker;\n\npub(crate) async fn ask(q: &str) {}\n\nimpl Asker {\n    pub fn run() {}\n}\n',
+      'src/lib.rs': 'pub mod ask;\n',
+      'Cargo.toml':
+        '[package]\nversion = "1"\nname = "my-crate"\n\n[dependencies]\n',
+    },
+    from: 'tests/it.rs',
+    uses: {
+      'an import': 'use my_crate::ask::ask;\n#[test]\nfn a() { ask("q"); }',
+      'a module': 'use my_crate::ask;\nfn a() { ask::ask("q"); }',
+      'a group': 'use my_crate::ask::{ask as q, Asker};\nfn a() { q("q"); }',
+      'a whole module': 'use my_crate::ask::*;\nfn a() { ask("q"); }',
+      'the full name': 'fn a() { my_crate::ask::ask("q"); }',
+      'Windows line ends':
+        'use my_crate::ask::Asker;\r\nfn a() { Asker::run(); }',
+    },
+    not: {
+      'something else': 'use my_crate::total::total;\nfn a() { total(1); }',
+      'a longer word': 'use my_crate::ask::*;\nfn a() { ask_all(); re_ask(); }',
+      'a comment': '// my_crate::ask::ask()\n/* my_crate::ask::ask() */',
+      'a string': 'fn a() { b("my_crate::ask::ask()"); }',
+      'another crate': 'use other::ask::ask;\nfn a() { ask("q"); }',
+      'no import': 'fn a() { ask("q"); }',
+      'the module only': 'use my_crate::ask;\nfn a() {}',
+      'a method': 'use my_crate::ask::*;\nfn a() { c.ask("q"); }',
+      'a macro': 'use my_crate::ask::*;\nfn a() { ask!("q"); }',
+      'its own function':
+        'use my_crate::ask::*;\nfn a() { fn ask() {} ask(); }',
+    },
+    twin: 'src/ask/mod.rs',
+  },
 };
 describe.each(Object.entries(LINKS))('linksOf: %s', (_, c) => {
   const [file] = Object.keys(c.repo);
@@ -396,6 +429,22 @@ describe.each(Object.entries(LINKS))('linksOf: %s', (_, c) => {
       sure: [],
       may: [file, c.twin].sort(),
     });
+  });
+});
+
+describe('holdsTests', () => {
+  const holds = (text: string, file = 'src/a.rs') =>
+    holdsTests(units({ [file]: text })[0]);
+  it.each(['#[test]', '#[tokio::test]', '#[ test ]', '#[rstest]'])(
+    'finds %s',
+    (mark) => {
+      expect(holds(`${mark}\nfn a() {}`)).toBe(true);
+    }
+  );
+  it('takes no comment, no string and no other language', () => {
+    expect(holds('// #[test]\nfn a() { b("#[test]") }')).toBe(false);
+    expect(holds('#[cfg(test)]\nmod tests;\n#[tested]\nfn a() {}')).toBe(false);
+    expect(holds('var a = 1 #[test]', 'a.swift')).toBe(false);
   });
 });
 
@@ -501,6 +550,7 @@ const HOSTILE: [string, string[]][] = [
       'A.',
     ],
   ],
+  ['a.rs', ['\n', 'use a::{', 'use a;\n', 'pub(', 'fn a\n', 'use a::b as ']],
 ];
 describe.each(HOSTILE)('a hostile 1 MB %s', (file, parts) => {
   it.each(parts)('%j ends within 2 seconds', (part) => {
