@@ -121,6 +121,7 @@ const CASES: Case[] = [
   ['D8', 'an agent command that is only returned', { 'a.ts': agent('  return argv;') }, 'a.ts', 'CL-TYPE', 'unknown'],
   ['D8', 'an agent runs here, output only returned', { 'a.ts': agent(`${RUN}  return r.stdout;`) }, 'a.ts', 'CL-TYPE', 'unknown'],
   ['D8', 'an agent runs here, output read as JSON, unchecked', { 'a.ts': agent(`${RUN}  return JSON.parse(r.stdout);`) }, 'a.ts', 'CL-TYPE', 'gap'],
+  ['D8', 'an agent runs here, its bytes made text and checked', { 'a.ts': agent(`${RUN}  return S.parse(JSON.parse(String(r.stdout)));`) }, 'a.ts', 'CL-TYPE', 'met'],
   ['D8', 'an agent runs here, output checked', { 'a.ts': agent(`${RUN}  return S.parse(JSON.parse(r.stdout));`) }, 'a.ts', 'CL-TYPE', 'met'],
   ['D2', 'the caller limits the input of a local call', { 'a.ts': LOCAL, 'b.ts': call('  return generateText({ model, prompt: q });'), 'c.ts': "import { go } from './b';\nexport const ask = (q) => go(m, truncateToTokens(q, 9), S);\n" }, 'b.ts', BUDGET, 'unknown'],
   ['D13', 'a cloud client behind a key check', { 'a.ts': LOCAL, 'b.ts': "import { createAnthropic } from '@ai-sdk/anthropic';\nimport { generateText } from 'ai';\nconst anthropic = key ? createAnthropic({ apiKey: key }) : null;\nexport const go = (q) => generateText({ model: anthropic(id), prompt: q });\n" }, 'b.ts', BUDGET, 'not-applicable'],

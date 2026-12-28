@@ -201,6 +201,7 @@ describe('typeControls: what counts as a check of the shape', () => {
     'const d = d.x; return Schema.parse(d);',
     'return Schema.parse(r.text && config);',
     'Schema.safeParse(r.text); return r.text;',
+    'const String = other; return Schema.parse(String(r.text));',
     'const ok = Schema.safeParse(r.text); return r.text;',
     "const yaml = require('yaml'); return yaml.parse(r.text);",
     "var qs = require('qs'); return qs.parse(r.text);",
@@ -217,6 +218,7 @@ describe('typeControls: what counts as a check of the shape', () => {
     'return Schema.parse(r.text && JSON.parse(r.text));',
     'const url = z.string(); return url.parse(r.text);',
     "const { url } = require('./schemas'); return url.parse(r.text);",
+    'return Schema.parse(JSON.parse(String(r.text)));',
     'return Schema.parseAsync(JSON.parse(r.text));',
     'const a = await Schema.safeParseAsync(r.text); return a.data;',
   ])('yes: %s', (after) => {

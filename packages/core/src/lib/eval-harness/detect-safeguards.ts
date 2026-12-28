@@ -111,9 +111,13 @@ const behindConst = oncePer(
   (_: ts.VariableDeclaration) => new Map<number, readonly ts.CallExpression[]>()
 );
 
+/** `String(x)`, the global one. */
+const isTextOf = ({ expression: e }: ts.CallExpression) =>
+  ts.isIdentifier(e) && e.text === 'String' && declarationOf(e) === undefined;
+
 /** The calls whose own result `e` is read from: through the variable one
  * initialises (resolved by scope, so a shadowing local does not count), a
- * property, an element or a method, `JSON.parse`, a fallback (`?? '{}'`, `||`,
+ * property, an element or a method, `JSON.parse`, `String`, a fallback (`?? '{}'`, `||`,
  * a condition), or a `const` holding one. */
 function callsBehind(
   e: ts.Expression,
@@ -135,8 +139,9 @@ function callsBehind(
     return [left, ...parts.reverse()].flatMap((b) => callsBehind(b, steps));
   }
   if (ts.isCallExpression(x)) {
-    if (!ts.isPropertyAccessExpression(x.expression)) return [x];
     const [first] = x.arguments;
+    if (first && isTextOf(x)) return callsBehind(first, steps);
+    if (!ts.isPropertyAccessExpression(x.expression)) return [x];
     const from =
       isFormatParse(x.expression) && first ? first : x.expression.expression;
     return [x, ...callsBehind(from, steps)];
