@@ -66,7 +66,11 @@ function typeIn(marked: string) {
   const text = withoutMarks(marked);
   const [, kind, rest] = TYPE.exec(text) ?? [];
   if (!kind) return null;
-  const plain = rest.replace(/<[^<>]*>/g, '').replace(/<[^<>]*>/g, '');
+  const plain = rest
+    .split(/<[^<>]*>/)
+    .join('')
+    .split(/<[^<>]*>/)
+    .join('');
   const name = (
     kind === 'impl'
       ? /([\w.]+)\s*(?:\bwhere\b[\s\S]*)?$/

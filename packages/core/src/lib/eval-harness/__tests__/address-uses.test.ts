@@ -85,7 +85,7 @@ const NOT_USED: Row[] = [
   ['an address that a listed call and a request use', { 'src/url.ts': BARE, 'src/ask.ts': "import { URL } from './url';\nexport const ask = (body) => fetch(`${URL}/api/chat`, { method: 'POST', body });\n", 'src/chat.ts': chat("local('m')", `${CREATE}import { URL } from './url';\nconst local = createOpenAICompatible({ baseURL: URL });`) }, OWN_URL],
   ['the address of a call', { 'src/url.ts': `export const URL = '${HOST}/api/chat';\n`, 'src/ask.ts': "import { URL } from './url';\nsend(URL);\n", 'src/chat.ts': ANY }, OWN_URL],
   ['an address beside the setting that a call reads', { 'src/models.ts': `export const settings = { url: '${HOST}', model: 'gpt-6' };\n`, 'src/chat.ts': chat('settings.model', "import { settings } from './models';") }, OWN],
-  ['an address that a prompt names', { 'src/url.ts': BARE, 'src/chat.ts': CLOUD.replace('prompt: q', 'prompt: URL').replace('\n', "\nimport { URL } from './url';\n") }, OWN_URL],
+  ['an address that a prompt names', { 'src/url.ts': BARE, 'src/chat.ts': `import { URL } from './url';\n${CLOUD.replace('prompt: q', 'prompt: URL')}` }, OWN_URL],
   ['a client that no listed call can have', { 'src/models.ts': LOCAL, 'src/agent.ts': `${FROM}\nregister(local);\n`, 'src/chat.ts': CLOUD }, OWN],
   ['the second of two addresses', { 'src/models.ts': `${LOCAL}export const other = createOpenAICompatible({ baseURL: '${HOST}/v1' });\n`, 'src/chat.ts': CHAT }, ['src/models.ts#endpoint:2 gap']],
 ];
@@ -180,7 +180,7 @@ const KEPT_USED: [string, Files][] = [
   ['a private field that the constructor names', { 'src/ai.ts': KEPT.replace(/ {2}local = (.+);/, '  constructor(private local = $1) {}'), 'src/main.ts': withAi('register(ai);') }],
   ['a public field that other code sets', { 'src/ai.ts': KEPT, 'src/main.ts': withAi('ai.local = undefined;') }],
   ['a private field of an object that a package gets', { 'src/ai.ts': AI('private local'), 'src/main.ts': `import { serve } from 'served';\n${withAi('serve(ai).start();')}` }],
-  ['a public field below a class of a package', { 'src/ai.ts': KEPT.replace('Ai {', 'Ai extends EventEmitter {').replace('\n', "\nimport { EventEmitter } from 'node:events';\n") }],
+  ['a public field below a class of a package', { 'src/ai.ts': `import { EventEmitter } from 'node:events';\n${KEPT.replace('Ai {', 'Ai extends EventEmitter {')}` }],
   ['a public field below a class of the language', { 'src/ai.ts': KEPT.replace('Ai {', 'Ai extends EventTarget {') }],
   ['a field that the class above it in the same file reads', { 'src/ai.ts': BELOW.replace("import { Base } from './base';\n", BASE) }],
   ['a field that the class above it reads', { 'src/base.ts': BASE, 'src/ai.ts': BELOW }],
