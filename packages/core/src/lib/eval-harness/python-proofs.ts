@@ -445,6 +445,36 @@ export function pythonProofs({
     const hasAsync =
       settings.texts.some(({ text }) => ASYNC.test(text)) ||
       [file, ...above].some((f) => ASYNC.test(read.get(f)!.lexed.code));
+    const tests = (
+      isScript
+        ? [own.blocks.slice(0, 1)]
+        : found.map((t) => [t, ...classesOf(t)])
+    ).map((blocks) => {
+      const by = (isScript ? own.blocks : blocks).map((b) =>
+        nameIn(file, b.name)
+      );
+      let comesTo: ((call: Call) => boolean) | undefined;
+      return {
+        names: blocks.map((b) => b.name).reverse(),
+        nodes: by,
+        isOut:
+          by.some((n) => unfinished.has(n)) ||
+          (isEval
+            ? by.some(
+                (n) =>
+                  isLineAt(n, IS_OFF) || (mode === 'eval' && leaving.has(n))
+              )
+            : by.some((n) => skipping.has(n)) ||
+              // A class takes it over from the class that it extends.
+              by.slice(1).some((n) => noTests.has(n)) ||
+              (!hasAsync && has(blocks[0], /^\s*async\b/))),
+        proves: (call: Call) =>
+          (comesTo ??= comesFrom(blocks))(call) &&
+          !isReplaced(call, by) &&
+          // Of a live test only few come to a call, and this takes long.
+          (mode !== 'live' || !isReplaced(call, nodes)),
+      };
+    });
     return {
       file,
       hooks,
@@ -472,35 +502,7 @@ export function pythonProofs({
                 isIgnoredBy({ line, lexed: read.get(f)!.lexed, file })
               )
             )),
-      tests: (isScript
-        ? [own.blocks.slice(0, 1)]
-        : found.map((t) => [t, ...classesOf(t)])
-      ).map((blocks) => {
-        const by = (isScript ? own.blocks : blocks).map((b) =>
-          nameIn(file, b.name)
-        );
-        let comesTo: ((call: Call) => boolean) | undefined;
-        return {
-          names: blocks.map((b) => b.name).reverse(),
-          nodes: by,
-          isOut:
-            by.some((n) => unfinished.has(n)) ||
-            (isEval
-              ? by.some(
-                  (n) =>
-                    isLineAt(n, IS_OFF) || (mode === 'eval' && leaving.has(n))
-                )
-              : by.some((n) => skipping.has(n)) ||
-                // A class takes it over from the class that it extends.
-                by.slice(1).some((n) => noTests.has(n)) ||
-                (!hasAsync && has(blocks[0], /^\s*async\b/))),
-          proves: (call: Call) =>
-            (comesTo ??= comesFrom(blocks))(call) &&
-            !isReplaced(call, by) &&
-            // Of a live test only few come to a call, and this takes long.
-            (mode !== 'live' || !isReplaced(call, nodes)),
-        };
-      }),
+      tests,
     };
   });
   const provenBy = (key: string, run?: TestRun): Set<Call> => {
