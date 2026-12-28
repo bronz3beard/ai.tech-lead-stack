@@ -7,7 +7,7 @@
  */
 import path from 'node:path';
 
-import { sensitiveReason } from '../code-index/project';
+import { sensitiveReason } from '../code-index/sensitive-files';
 import { listFiles } from '../stack/scan';
 import { readsFor } from './language-solutions';
 import type { Manifest } from './package-scripts';
@@ -19,6 +19,12 @@ const mayOpen = (file: string) => sensitiveReason(file) === null;
 const isManifest = (file: string) =>
   path.posix.basename(file) === 'package.json';
 
+export interface ProjectFiles {
+  sources: { file: string; text: string }[];
+  /** Not there when the folder cannot be listed: "none" would be a claim. */
+  manifests?: Manifest[];
+}
+
 export async function readProjectFiles({
   root,
   files,
@@ -27,11 +33,7 @@ export async function readProjectFiles({
   /** The files of the calls, repo-relative. Ask once for all calls: each file is
    * then read once. */
   files: readonly string[];
-}): Promise<{
-  sources: { file: string; text: string }[];
-  /** Not there when the folder cannot be listed: "none" would be a claim. */
-  manifests?: Manifest[];
-}> {
+}): Promise<ProjectFiles> {
   const listed = await listFiles(root).catch(() => null);
   if (!listed) return { sources: [] };
   const isRead = readsFor(files);

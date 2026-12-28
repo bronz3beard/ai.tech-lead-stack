@@ -383,6 +383,69 @@ test('show gives the code to build for each gap and unknown check', () => {
   assert.ok(least.gaps.length < gaps.length);
 });
 
+test('show writes the code with the names and folders of the project', () => {
+  const dir = repo({
+    'package.json': '{"name":"top","scripts":{"test":"echo none"}}',
+    'shop/go.mod': 'module example.com/shop\n',
+    'shop/ask/client.go': `package assistant
+
+import (
+	"os"
+
+	"github.com/openai/openai-go/v3"
+)
+
+var client = openai.NewClient()
+
+func Ask(prompt string) error {
+	r, err := client.Responses.New(ctx, params(prompt))
+	if err != nil {
+		return err
+	}
+	return os.WriteFile("answer.txt", []byte(r.OutputText()), 0o600)
+}
+`,
+    'web/package.json': '{"name":"web","scripts":{"test":"jest tests/"}}',
+    'web/src/ask.ts': `import { writeFileSync } from 'node:fs';
+import { streamText } from 'ai';
+export const ask = async (model, prompt) =>
+  writeFileSync('a.txt', await streamText({ model, prompt }).text);
+`,
+  });
+  assert.equal(run('run', '--root', dir, '--now', NOW).status, 0);
+  /** The files of each recipe for a place, by its check. */
+  const shown = (id) => {
+    const r = run('show', id, '--root', dir, '--max-bytes', '20000');
+    assert.equal(r.status, 0, r.stderr);
+    return Object.fromEntries(
+      JSON.parse(r.stdout).solutions.map((s) => [
+        s.requirement,
+        Object.fromEntries(s.files.map((f) => [f.path, f.code])),
+      ])
+    );
+  };
+  const JOB = '.github/workflows/ai-checks.yml';
+
+  const go = shown('shop/ask/client.go#Responses.New:1');
+  assert.match(
+    go['CL-GATE']['shop/ask/client_test.go'] ?? '',
+    /^package assistant$/m
+  );
+  assert.match(go['CL-GATE'][JOB], /working-directory: "shop"/);
+  const [program] = Object.entries(go['CL-EVAL']).filter(([f]) =>
+    /^shop\/evals\/.*\.go$/.test(f)
+  );
+  assert.match(program?.[1] ?? '', /assistant "example\.com\/shop\/ask"/);
+
+  const web = shown('web/src/ask.ts#streamText:1');
+  assert.match(web['CL-GATE'][JOB], /working-directory: "web"/);
+  assert.match(
+    web['CL-GATE']['web/src/ask.test.ts'],
+    /runs only the tests in `tests\/`/
+  );
+  assert.match(web['CL-TYPE']['web/src/ask.ts:4'], /give the stream on/);
+});
+
 test('show says why a check could not be told, inside the cap', () => {
   const own = path.join(target, 'own');
   fs.mkdirSync(own);

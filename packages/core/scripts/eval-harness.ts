@@ -50,6 +50,7 @@ import {
   slugFor,
   wrapAnswer,
 } from '../src/lib/eval-harness/model-pass';
+import { readProjectFiles } from '../src/lib/eval-harness/project-files';
 import { renderReport } from '../src/lib/eval-harness/report';
 import {
   OUTPUT_DIR,
@@ -237,8 +238,10 @@ async function show({
   );
   const view = touchpointView(graph, id);
   if (!view) return fail(2, `show: no touchpoint ${id} in the latest graph`);
+  const files = [view.touchpoint.file];
+  const project = await readProjectFiles({ root, files });
   printCapped({
-    value: { ...view, solutions: solutionsOf(graph, id) },
+    value: { ...view, solutions: solutionsOf({ graph, id, project }) },
     maxBytes,
     dropOrder: TOUCHPOINT_DROP_ORDER,
   });
