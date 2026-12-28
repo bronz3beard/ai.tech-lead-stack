@@ -86,6 +86,12 @@ function givenTo({ file, language, body }: Unit, from: number): string[] {
     }
   }
 }
+/** `->(q) { "Paris" }`, `func(q string) string { return "Paris" }`: a function
+ * that gives back a written text, and does not only show or read something. */
+const LAMBDA =
+  /^(?:async\s+|static\s+|move\s+)*(?:func\b|function\b|fn\b|lambda\b|proc\b|->|\|[^|]*\||(?:\([^()]*\)|\w+)\s*(?:async\s*)?(?:[=-]>|\{)|\{)/;
+const DOES_MORE = /print|puts|write|echo|log|read|open|env|fetch/i;
+const saysText = (text: string) => /["'`]/.test(text) && !DOES_MORE.test(text);
 export function handsOwnObject({
   units,
   through,
@@ -203,6 +209,12 @@ export function handsOwnObject({
     ))
       addAt(m.index + m[0].length);
   if (uses > MAX_USES) return true;
+  const isOwnText = (arg: string) => {
+    const value = arg.replace(/^\w+\s*(?::(?!:)|=(?![=>]))\s*/, '');
+    return LAMBDA.test(value) && saysText(value);
+  };
+  if ([...queue.values()].some((q) => split(q.value).some(isOwnText)))
+    return true;
   for (const { unit: by, value } of queue.values())
     if (known.size > MAX_NAMES || holdsOwn(by, value)) return true;
   return false;

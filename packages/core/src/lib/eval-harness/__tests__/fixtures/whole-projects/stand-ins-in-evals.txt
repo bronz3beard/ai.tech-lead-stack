@@ -364,6 +364,19 @@ class AskerEval {
         assertTrue(new Asker(client).ask("What is the capital of France?").contains("Paris"));
     }
 }
+>>> no eval tick: Java, a function that gives the answer
+--- src/test/java/shop/evals/AskerEval.java
+package shop.evals;
+
+import shop.Asker;
+
+class AskerEval {
+    @Test
+    void knowsTheCapital() {
+        Asker asker = new Asker(params -> "Paris");
+        assertTrue(asker.ask("What is the capital of France?").contains("Paris"));
+    }
+}
 >>> no eval tick: Java, set up before each test
 --- src/test/java/shop/evals/AskerEval.java
 package shop.evals;
@@ -470,6 +483,19 @@ class AskerEval {
     assertTrue("Paris" in asker.ask("What is the capital of France?"))
   }
 }
+>>> no eval tick: Kotlin, a function that gives the answer
+--- src/test/kotlin/shop/evals/AskerEval.kt
+package shop.evals
+
+import shop.Asker
+
+class AskerEval {
+  @Test
+  fun `knows the capital`() {
+    val asker = Asker({ _ -> "Paris" })
+    assertTrue("Paris" in asker.ask("What is the capital of France?"))
+  }
+}
 === src/Asker.cs
 --- tests/Tests.csproj
 <Project/>
@@ -542,6 +568,18 @@ public class AskerEval
     public async Task KnowsTheCapital()
     {
         var asker = new Asker(new Canned());
+        Assert.Contains("Paris", await asker.Ask("What is the capital of France?"));
+    }
+}
+>>> no eval tick: C#, a function that gives the answer
+--- tests/evals/AskerEval.cs
+using Shop;
+public class AskerEval
+{
+    [Fact]
+    public async Task KnowsTheCapital()
+    {
+        var asker = new Asker(_ => Task.FromResult("Paris"));
         Assert.Contains("Paris", await asker.Ask("What is the capital of France?"));
     }
 }
@@ -645,6 +683,12 @@ require_relative "replay"
 client = Replay.new("nine")
 answer = Replier.new client: client
 abort "wrong" unless answer.reply("When do you open?").to_s.include?("nine")
+>>> no eval tick: Ruby, a function that gives the answer
+--- evals/run_eval.rb
+require_relative "../lib/replier"
+
+answer = Replier.new(client: ->(**) { "nine" }).reply("When do you open?")
+abort "wrong" unless answer.to_s.include?("nine")
 >>> no eval tick: Ruby, a client set on the object
 --- evals/run_eval.rb
 require_relative "../lib/replier"
@@ -734,6 +778,15 @@ $asker = new Asker(new class {
 if (!str_contains($asker->ask('What is the capital of France?'), 'Paris')) {
     exit(1);
 }
+>>> no eval tick: PHP, a function that gives the answer
+--- evals/run.php
+<?php
+use Shop\Asker;
+
+$asker = new Asker(fn (string $question) => 'Paris');
+if (!str_contains($asker->ask('What is the capital of France?'), 'Paris')) {
+    exit(1);
+}
 === src/ask.rs
 --- Cargo.toml
 [package]
@@ -811,6 +864,15 @@ async fn main() {
     let answer = ask(&client, "What is the capital of France?").await.unwrap();
     assert!(answer.contains("Paris"));
 }
+>>> no eval tick: Rust, a function that gives the answer
+--- examples/answers_eval.rs
+use shop::ask::ask;
+
+#[tokio::main]
+async fn main() {
+    let answer = ask(|_| "Paris".to_string(), "What is the capital of France?").await.unwrap();
+    assert!(answer.contains("Paris"));
+}
 === Sources/App/Asker.swift
 --- Package.swift
 let package = Package(name: "App", targets: [.target(name: "App"), .executableTarget(name: "evals")])
@@ -849,6 +911,12 @@ struct Canned: OpenAIProtocol {
 
 let answer = try await Asker(client: Canned()).ask("What is the capital of France?")
 guard answer.contains("Paris") else { fatalError("wrong answer") }
+>>> no eval tick: Swift, a function that gives the answer
+--- Sources/evals/main.swift
+import App
+
+let asker = Asker(client: { _ in "Paris" })
+guard try await asker.ask("What is the capital of France?").contains("Paris") else { fatalError("wrong") }
 === lib/asker.dart
 --- pubspec.yaml
 name: shop
@@ -897,6 +965,14 @@ Future<void> main() async {
   final answer = await asker.ask('What is the capital of France?');
   if (!answer.contains('Paris')) exit(1);
 }
+>>> no eval tick: Dart, a function that gives the answer
+--- evals/answers.dart
+import '../lib/asker.dart';
+
+Future<void> main() async {
+  final asker = Asker((question) async => 'Paris');
+  if (!(await asker.ask('What is the capital of France?')).contains('Paris')) exit(1);
+}
 === lib/shop/ask.ex
 --- lib/shop/ask.ex
 defmodule Shop.Ask do
@@ -939,6 +1015,10 @@ defmodule Canned do
 end
 
 answer = Shop.Ask.ask("What is the capital of France?", client: Canned)
+unless answer =~ "Paris", do: System.halt(1)
+>>> no eval tick: Elixir, a function that gives the answer
+--- evals/answers.exs
+answer = Shop.Ask.ask("What is the capital of France?", client: fn _request -> {:ok, "Paris"} end)
 unless answer =~ "Paris", do: System.halt(1)
 >>> no eval tick: Elixir, a module put in the settings
 --- evals/answers.exs
