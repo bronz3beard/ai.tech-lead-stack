@@ -41,6 +41,10 @@ export function resolveImport({
   return candidates.find((c) => files.has(c)) ?? null;
 }
 
+/** What a file imports to run: a type is gone before the program starts. */
+export const codeImportsOf = (sf: ts.SourceFile): string[] =>
+  importsOf(sf).flatMap((i) => (i.typeOnly ? [] : [i.specifier]));
+
 /** Each parsed file → the parsed files it imports relatively, sorted. */
 export function importGraph(
   sources: readonly ts.SourceFile[]
@@ -48,7 +52,7 @@ export function importGraph(
   const files = new Set(sources.map((sf) => sf.fileName));
   return new Map(
     sources.map((sf) => {
-      const to = importsOf(sf).flatMap(({ specifier }) => {
+      const to = codeImportsOf(sf).flatMap((specifier) => {
         const f = resolveImport({ from: sf.fileName, specifier, files });
         return f ? [f] : [];
       });
@@ -103,7 +107,7 @@ export function importedOtherwise({
   byName: ReadonlyMap<string, readonly string[]>;
   mayBeFile: (specifier: string) => boolean;
 }): string[] {
-  const used = [...importsOf(sf).map((i) => i.specifier), ...requiresOf(sf)];
+  const used = [...codeImportsOf(sf), ...requiresOf(sf)];
   return used.flatMap((specifier) => {
     const exact = resolveImport({ from: sf.fileName, specifier, files });
     if (exact) return [exact];

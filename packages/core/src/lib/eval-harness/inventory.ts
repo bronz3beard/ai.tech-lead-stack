@@ -7,7 +7,7 @@ import path from 'node:path';
 
 import type ts from 'typescript';
 
-import { importsOf, parseSource } from './ast';
+import { parseSource } from './ast';
 import { blastOf, pathSignals, signalsIn } from './blast';
 import {
   classifyProvider,
@@ -22,7 +22,12 @@ import { detectUnparsed } from './detect-rules';
 import { detectSafeguards } from './detect-safeguards';
 import { detectSdkCalls } from './detect-sdk-calls';
 import { detectParsedSignals, numbered } from './detect-signals';
-import { importersOf, importGraph, resolveImport } from './import-graph';
+import {
+  codeImportsOf,
+  importersOf,
+  importGraph,
+  resolveImport,
+} from './import-graph';
 import {
   compareTouchpoints,
   INVENTORY_SCHEMA_VERSION,
@@ -174,7 +179,7 @@ export async function buildInventory({
       const handlers =
         other.class !== 'mcp-tool-surface'
           ? []
-          : importsOf(sf).flatMap(({ specifier }) => {
+          : codeImportsOf(sf).flatMap((specifier) => {
               const f = resolveImport({ from: sf.fileName, specifier, files });
               const handler = f ? byFile.get(f) : undefined;
               return handler ? signalsIn(handler) : [];

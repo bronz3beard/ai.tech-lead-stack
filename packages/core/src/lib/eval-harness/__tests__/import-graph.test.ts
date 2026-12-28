@@ -55,6 +55,18 @@ describe('importGraph and reaches', () => {
     expect(graph.get('src/run.ts')).toEqual(['src/mid.ts']);
   });
 
+  it('leaves out a file that only gives types', () => {
+    const text = `import type { A } from './a';
+import { type B } from './b';
+export type { C } from './c';
+import { type D, d } from './d';`;
+    const sources = ['a', 'b', 'c', 'd'].map((n) =>
+      parseSource({ path: `src/${n}.ts`, text: '' })
+    );
+    const all = [...sources, parseSource({ path: 'src/x.ts', text })];
+    expect(importGraph(all).get('src/x.ts')).toEqual(['src/d.ts']);
+  });
+
   it('gives the files that import a file directly, without tests', () => {
     expect(importersOf(graph)).toEqual(
       new Map([

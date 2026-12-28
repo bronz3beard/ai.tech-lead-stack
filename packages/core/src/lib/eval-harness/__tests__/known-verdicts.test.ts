@@ -64,6 +64,8 @@ const SERVER = {
   'package.json': pkg({ test: 'node --test' }),
 };
 const ADDRESS = "export const url = 'http://localhost:11434/api/generate';\n";
+const ACTS = (head: string) =>
+  `${head}\nimport { writeFile } from 'node:fs/promises';\nexport const log = (r) => writeFile('a', r);\n`;
 const starts = (file: string) =>
   `import { spawn } from 'node:child_process';\nspawn('node', ['dist/${file}']);\n`;
 
@@ -117,6 +119,9 @@ const CASES: Case[] = [
   ['D2', 'the caller limits the input of a local call', { 'a.ts': LOCAL, 'b.ts': call('  return generateText({ model, prompt: q });'), 'c.ts': "import { go } from './b';\nexport const ask = (q) => go(m, truncateToTokens(q, 9), S);\n" }, 'b.ts', BUDGET, 'unknown'],
   ['D13', 'a cloud client behind a key check', { 'a.ts': LOCAL, 'b.ts': "import { createAnthropic } from '@ai-sdk/anthropic';\nimport { generateText } from 'ai';\nconst anthropic = key ? createAnthropic({ apiKey: key }) : null;\nexport const go = (q) => generateText({ model: anthropic(id), prompt: q });\n" }, 'b.ts', BUDGET, 'not-applicable'],
   ['D13', 'a client that may be the local one', { 'b.ts': "import { createOpenAI } from '@ai-sdk/openai';\nimport { createAnthropic } from '@ai-sdk/anthropic';\nimport { generateText } from 'ai';\nconst any = cloud ? createAnthropic({}) : createOpenAI({ baseURL: 'http://localhost:11434/v1' });\nexport const go = (q) => generateText({ model: any(id), prompt: q });\n" }, 'b.ts', BUDGET, 'gap'],
+  ['D11', 'a file that acts imports a type from the call', { 'b.ts': `${call('  return generateText({ model, prompt: q });').replace("import { writeFile } from 'node:fs/promises';", '')}export type R = 1;`, 'c.ts': ACTS("import type { R } from './b';") }, 'b.ts', 'CL-GATE', 'not-applicable'],
+  ['D11', 'a file that acts imports the call', { 'b.ts': call('  return generateText({ model, prompt: q });').replace("import { writeFile } from 'node:fs/promises';", ''), 'c.ts': ACTS("import { go } from './b';") }, 'b.ts', 'CL-GATE', 'gap'],
+  ['D4', 'a CI test imports only a type by a path alias', { ...SERVER, [WF]: CI, 's.test.ts': "import type { X } from '@/server/index';\n" }, 'src/server/index.ts', 'CL-GATE', 'gap'],
   ['D14', 'a model address that only an eval uses', { 'package.json': pkg({ eval: 'tsx e.ts' }), 'e.ts': "import './llm';\n", 'llm.ts': ADDRESS }, 'llm.ts', 'CL-JUDGE', 'not-applicable'],
   ['D14', 'a model address that the app gets by an alias', { 'package.json': pkg({ eval: 'tsx e.ts' }), 'e.ts': "import './llm';\n", 'llm.ts': ADDRESS, 'app.ts': "import { url } from '@/llm';\n" }, 'llm.ts', 'CL-JUDGE', 'gap'],
   ['D14', 'a model address in a package that the app imports', { 'package.json': pkg({ eval: 'tsx e.ts' }), 'e.ts': "import './packages/llm/src/index';\n", 'packages/llm/package.json': '{"name":"@me/llm"}', 'packages/llm/src/index.ts': ADDRESS, 'app/package.json': '{"dependencies":{"@me/llm":"workspace:*"}}', 'app/a.ts': "import { url } from '@me/llm';\n" }, 'packages/llm/src/index.ts', 'CL-JUDGE', 'gap'],

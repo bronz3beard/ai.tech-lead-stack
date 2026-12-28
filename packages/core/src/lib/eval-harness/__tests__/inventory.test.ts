@@ -14,7 +14,10 @@ export async function chat(model, tools) {
   await writeFile('log.txt', '');
   for (let i = 0; i < 2; i++) try { return await generateText({ model, tools }); } catch {}
 }`,
+  // A type says nothing about what a file does: neither import counts.
+  'src/reply.ts': "import type { ask } from './pure';\nfetch(u);",
   'src/server.ts': `import { run } from './handlers/run.js';
+import { type Saved } from './save';
 server.setRequestHandler(CallToolRequestSchema, run);`,
   'src/handlers/run.ts': 'export const run = () => fetch(u);',
   // No effect of its own; what its importer does with the answer counts.

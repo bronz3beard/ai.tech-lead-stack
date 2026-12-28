@@ -117,7 +117,7 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   [
     'Blast radius',
     'one level of importers, so an `index.ts` that re-exports hides the real caller; Python reads the call’s own file only',
-    'an importer that acts, but not on the answer',
+    'an importer that acts, but not on the answer; a type imported without the word `type`',
   ],
   [
     'Python blast radius',
