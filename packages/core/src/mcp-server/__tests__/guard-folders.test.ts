@@ -262,6 +262,15 @@ describe('the approval guard in any working folder', () => {
     it.each([
       ['broken YAML', '---\nphase: deploy\ntoken: abc: def\n---\nShip it.'],
       ['a key twice', '---\nphase: deploy\nphase: abc\n---\nShip it.'],
+      [
+        'a key twice, once in capitals',
+        '---\nphase: deploy\nPhase: abc\n---\nShip it.',
+      ],
+      ['a key twice, once empty', '---\nphase: deploy\nPHASE:\n---\nShip it.'],
+      [
+        'a key twice, once with a space',
+        '---\nphase: deploy\n"phase ": abc\n---\nShip it.',
+      ],
       ['a list', '---\n- phase: deploy\n- abc\n---\nShip it.'],
       ['a text', '---\nphase:deploy abc\n---\nShip it.'],
       [
