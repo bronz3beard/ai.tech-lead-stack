@@ -626,13 +626,15 @@ their code, the file and line of the place itself, and when it is done.
 `solutions.test.ts` puts each recipe into a small repository with that gap and
 scans it again: the gap has to be closed. Where the developer has to write a
 part, such as the fields of a schema, the check in a new test, the cases of an
-eval or a run of the judge, the pasted files alone leave the gap open. The code
-is for TypeScript and JavaScript; for a place in another language the recipe
-says that there is no code yet. A path with a quote, a backslash, a line break
-or a sign that does not show gets no code in any language, because it could turn
-into code of its own. A command names a folder only when its name has nothing
-but letters, digits and `_ . / @ -`; for any other the recipe says what to add
-by hand.
+eval or a run of the judge, the pasted files alone leave the gap open. A recipe
+never replaces a model call: it gives a function and says which part of the
+developer's own call to change. The tests also check the types of the result.
+The code is for TypeScript and JavaScript; for a place in another language the
+recipe says that there is no code yet. A path with a quote, a backslash, a line
+break or a sign that does not show gets no code in any language, because it
+could turn into code of its own. A command names a folder only when its name has
+nothing but letters, digits and `_ . / @ -`; for any other the recipe says what
+to add by hand.
 
 An eval has the name of the whole path of its file (`src/a/client.ts` gives
 `src-a-client`, `src/b/client.ts` another one), and the pull request job is in

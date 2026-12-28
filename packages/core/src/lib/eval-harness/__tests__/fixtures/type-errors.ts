@@ -20,14 +20,14 @@ const OPTIONS: ts.CompilerOptions = {
   types: ['node'],
 };
 
-/** What `tsc` says about the TypeScript in each repository, as `<name>/<file>:
+/** What `tsc` says about the TypeScript in each repository, as `<number>/<file>:
  * <message>`. All in one program: the types of the libraries load once. */
-export function typeErrors(repos: Record<string, Files>): string[] {
+export function typeErrors(repos: readonly Files[]): string[] {
   const texts = new Map(
-    Object.entries(repos).flatMap(([name, files]) =>
+    repos.flatMap((files, i) =>
       Object.entries(files)
         .filter(([file]) => /\.[cm]?tsx?$/.test(file))
-        .map(([file, text]) => [path.join(ROOT, name, file), text] as const)
+        .map(([file, text]) => [path.join(ROOT, `${i}`, file), text] as const)
     )
   );
   const host = ts.createCompilerHost(OPTIONS);

@@ -27,12 +27,12 @@ const F = 'src/f.ts';
 const PKG = '{"scripts":{"test":"jest"}}';
 /** Code that calls a local model. */
 const call = (body: string) =>
-  `import { embed, generateText, Output } from 'ai';\nimport { z } from 'zod';\nimport { createOpenAI } from '@ai-sdk/openai';\nconst model = createOpenAI({ baseURL: 'http://localhost:11434/v1' })('qwen3:8b');\nexport async function f(system: string, prompt: string) {\n${body}\n}\n`;
+  `import { embed, embedMany, generateText, Output, streamText } from 'ai';\nimport OpenAI from 'openai';\nimport { z } from 'zod';\nimport { createOpenAI } from '@ai-sdk/openai';\nconst client = new OpenAI({ baseURL: 'http://localhost:11434/v1' });\nconst local = createOpenAI({ baseURL: 'http://localhost:11434/v1' });\nconst model = local('qwen3:8b');\nconst embedder = local.embedding('nomic-embed-text');\nexport async function f(system: string, prompt: string) {\n${body}\n}\n`;
 const SPAWNED = 'spawnSync(argv[0], argv.slice(1))';
 const agent = (body: string, run = SPAWNED) =>
   `import { execFileSync, spawn, spawnSync } from 'node:child_process';\nimport { z } from 'zod';\nexport function f(q: string) {\nconst argv = ['codex', 'exec', q];\nconst run = ${run};\n${body}\n}\n`;
 const mcp = (body: string) =>
-  `import { z } from 'zod';\nimport { CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';\nimport { Server } from '@modelcontextprotocol/sdk/server/index.js';\nconst server = new Server({ name: 'x', version: '1' }, {});\nconst go = (p: string) => p;\nserver.setRequestHandler(CallToolRequestSchema, async (request) => {\n${body}\n});\n`;
+  `import { z } from 'zod';\nimport { CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';\nimport { Server } from '@modelcontextprotocol/sdk/server/index.js';\nconst server = new Server({ name: 'x', version: '1' }, {});\nconst go = (p: unknown) => ({ content: [{ type: 'text' as const, text: String(p) }] });\nserver.setRequestHandler(CallToolRequestSchema, async (request) => {\n${body}\n});\n`;
 
 const TEXT = 'const { text } = await generateText({ model, system, prompt });';
 const TOOLS =
@@ -40,7 +40,8 @@ const TOOLS =
 const SHAPED =
   'const { output } = await generateText({ model, output: Output.object({ schema }), prompt });';
 const SCHEMA = 'const schema = z.object({ a: z.string() });\nconst tools = {};';
-const VECTOR = 'const { embedding } = await embed({ model, value: prompt });';
+const VECTOR =
+  'const { embedding } = await embed({ model: embedder, value: prompt });';
 
 /** Sends the text on, so a wrong answer can do harm. */
 const POSTED = call(
@@ -66,6 +67,62 @@ const withRun = (way: string) => (built: Files) => ({
   ),
 });
 const inJs = (code: string) => code.replaceAll(': string', '');
+/** Takes over the import a recipe names, and changes the developer's own code. */
+const withNeeds =
+  (file: string, change: (text: string) => string) =>
+  (built: Files): Files => {
+    const [, needs] = /\/\/ Needs: (import .*;)$/m.exec(built[file])!;
+    return { ...built, [file]: `${needs}\n${change(built[file])}` };
+  };
+const AT_MODULE =
+  "export const hello = await generateText({ model, prompt: 'Hi' });\n";
+/** Calls that keep all they have when their input, marked here, gets a limit. */
+const LIMITED: [TouchpointClass, string][] = [
+  [
+    'text-generation',
+    'return generateText({ model, system, prompt: <<prompt>> });',
+  ],
+  [
+    'text-generation',
+    "return streamText({ model, system, messages: <<[{ role: 'user', content: prompt }]>> });",
+  ],
+  [
+    'structured-output',
+    `${SCHEMA}\nconst { output } = await generateText({ model, output: Output.object({ schema }), prompt: <<prompt>> });\nreturn output.a;`,
+  ],
+  [
+    'tool-use',
+    'const { toolCalls } = await generateText({ model, tools: {}, system, prompt: <<prompt>> });\nreturn toolCalls;',
+  ],
+  [
+    'embedding',
+    'const { embedding } = await embed({ model: embedder, value: <<prompt>> });\nreturn embedding;',
+  ],
+  [
+    'embedding',
+    'const { embeddings } = await embedMany({ model: embedder, values: <<[system, prompt]>> });\nreturn embeddings;',
+  ],
+  [
+    'text-generation',
+    "const { choices } = await client.chat.completions.create({ model: 'qwen3:8b', messages: <<[{ role: 'user', content: prompt }]>> });\nreturn choices[0].message.content;",
+  ],
+  [
+    'embedding',
+    "const { data } = await client.embeddings.create({ model: 'nomic-embed-text', input: <<prompt>> });\nreturn data[0].embedding;",
+  ],
+];
+const unlimited = (own: string) => own.replace(/<<|>>/g, '');
+const limited = (own: string) =>
+  own.replace(/<<(.*)>>/, (_, value) => `fitToContext(${value}, 3000)`);
+/** The part of the package that the rows use; it is not installed here. */
+const OPENAI = `declare module 'openai' {
+  type Message = { role: 'user' | 'system'; content: string };
+  export default class OpenAI {
+    constructor(options: { baseURL: string });
+    chat: { completions: { create(o: { model: string; messages: Message[] }): Promise<{ choices: { message: { content: string | null } }[] }> } };
+    embeddings: { create(o: { model: string; input: string | string[] }): Promise<{ data: { embedding: number[] }[] }> };
+  }
+}`;
 const PROMPT = '---\nname: a\ndescription: b\nmodes: [mcp]\n---\nDo it.\n';
 const P = '.ai/skills/a.md';
 const SKILL = '.claude/skills/review/SKILL.md';
@@ -157,26 +214,36 @@ const ROWS: Row[] = [
     },
     body: (code) => call(`${SCHEMA}\n${code}\nreturn output;`),
   },
-  {
-    cls: 'text-generation',
+  ...LIMITED.map(([cls, own]): Row => ({
+    cls,
     requirement: 'LR7-context-budget',
     file: F,
-    repo: { [F]: call(`${TEXT}\nreturn text;`), 'package.json': PKG },
-    body: (code) => call(`${code}\nreturn text;`),
-  },
+    repo: { [F]: call(unlimited(own)), 'package.json': PKG },
+    body: (code) => call(`${code}\n${unlimited(own)}`),
+    written: withNeeds(F, (text) =>
+      text.replace(unlimited(own), () => limited(own))
+    ),
+  })),
   {
     cls: 'text-generation',
     requirement: 'LR7-context-budget',
     file: JS,
     repo: { [JS]: inJs(call(`${TEXT}\nreturn text;`)), 'package.json': PKG },
-    body: (code) => inJs(call(`${code}\nreturn text;`)),
+    body: (code) => inJs(call(`${code}\n${TEXT}\nreturn text;`)),
+    written: withNeeds(JS, (text) =>
+      text.replace('prompt }', 'prompt: fitToContext(prompt, 3000) }')
+    ),
   },
   {
-    cls: 'embedding',
+    cls: 'text-generation',
     requirement: 'LR7-context-budget',
     file: F,
-    repo: { [F]: call(`${VECTOR}\nreturn embedding;`), 'package.json': PKG },
-    body: (code) => call(`const value = prompt;\n${code}\nreturn embedding;`),
+    // Outside any function, where the scan reads no `const` around the call.
+    repo: { [F]: call('') + AT_MODULE, 'package.json': PKG },
+    body: (code) => `${call('')}${code}\n${AT_MODULE}`,
+    written: withNeeds(F, (text) =>
+      text.replace("'Hi'", "fitToContext('Hi', 3000)")
+    ),
   },
   {
     cls: 'text-generation',
@@ -274,10 +341,10 @@ const ROWS: Row[] = [
     requirement: 'CL-TYPE',
     file: F,
     repo: {
-      [F]: mcp('return go(request.params.arguments.path);'),
+      [F]: mcp('return go(request.params.arguments?.path);'),
       'package.json': PKG,
     },
-    body: (code) => mcp(`${code}\nreturn go(request.params.arguments.path);`),
+    body: (code) => mcp(`${code}\nreturn go(request.params.arguments?.path);`),
     written: withCheck,
   },
 ];
@@ -372,6 +439,20 @@ it.each(ROWS)(
   }
 );
 
+it('leaves no type error in the code around it', () => {
+  const later = ['LR7-retry', 'LR7-schema-tools'];
+  const inPlace = ROWS.filter(
+    (row) => row.body && row.file === F && !later.includes(row.requirement)
+  );
+  const repos = inPlace.map((row) => {
+    const place = { class: row.cls, file: F, line: 1 };
+    const { requirement, written = (built) => built } = row;
+    const built = written(paste(row, solutionFor({ place, requirement })));
+    return { ...built, 'openai.d.ts': OPENAI };
+  });
+  expect(typeErrors(repos)).toEqual([]);
+});
+
 describe('the check of what an agent command printed', () => {
   const place = { class: 'agent-cli', file: F, line: 1 } as const;
   const [{ code }] = solutionFor({ place, requirement: 'CL-TYPE' }).files;
@@ -401,7 +482,7 @@ describe('the check of what an agent command printed', () => {
 
   it.each(['spawnSync', 'execFileSync'])('works for %s', (way) => {
     const right = checked(way, '{"verdict":"ok"}');
-    expect(typeErrors({ [way]: right })).toEqual([]);
+    expect(typeErrors([right])).toEqual([]);
     expect(outputOf(right)).toBe('ok\n');
     expect(outputOf(checked(way, '{"verdict":7}'))).toContain('ZodError');
     expect(outputOf(checked(way, 'Sure!'))).toContain('SyntaxError');
@@ -608,6 +689,33 @@ fitToContext(input, 500);`
   expect(output).toMatch(/^true\n/);
   expect(output).toContain('about 1004 tokens; the limit is 500');
   expect(status).toBe(1);
+});
+
+it.each([
+  ['a long prompt', "'x'.repeat(2004)", 'about 501 tokens'],
+  [
+    'messages, counted together',
+    "[1, 2].map(() => ({ content: 'x'.repeat(1100) }))",
+    'about 558 tokens',
+  ],
+  [
+    'texts to embed, counted one by one',
+    "['x'.repeat(1100), 'x'.repeat(1100)]",
+    'fits',
+  ],
+  ['a long text among them', "['x', 'x'.repeat(2004)]", 'about 501 tokens'],
+])('holds a limit of 500 tokens for %s', (_, input, expected) => {
+  const { output } = runHelper(
+    'LR7-context-budget',
+    `import { fitToContext } from './fit-to-context.ts';
+const input = ${input};
+try {
+  console.log(fitToContext(input, 500) === input ? 'fits' : 'changed');
+} catch (error) {
+  console.log(error.message);
+}`
+  );
+  expect(output).toContain(expected);
 });
 
 it.each([

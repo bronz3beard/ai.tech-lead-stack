@@ -183,21 +183,25 @@ function helperFor({
   };
 }
 
-const FIT_TO_CONTEXT = `/** Throws when the input is over the limit, because a local model cuts it
- * without saying so. Never shortens it. */
-export function fitToContext<T extends object>(input: T, maxTokens: number): T {
-  // About 4 characters are one token in English; many other languages need more.
-  const tokens = Math.ceil(JSON.stringify(input).length / 4);
-  if (tokens > maxTokens)
-    throw new Error(\`The input is about \${tokens} tokens; the limit is \${maxTokens}.\`);
+const FIT_TO_CONTEXT = `/** Throws when a text is over the limit, because a local model cuts it without
+ * saying so. Never shortens it. */
+export function fitToContext<T extends object | string>(input: T, maxTokens: number): T {
+  // A list of texts, as for embeddings: the model reads each one by itself.
+  const isTexts = Array.isArray(input) && input.every((i) => typeof i === 'string');
+  for (const part of isTexts ? input : [input]) {
+    const text = typeof part === 'string' ? part : JSON.stringify(part);
+    // About 4 characters are one token in English; many other languages need more.
+    const tokens = Math.ceil(text.length / 4);
+    if (tokens > maxTokens)
+      throw new Error(\`The input is about \${tokens} tokens; the limit is \${maxTokens}.\`);
+  }
   return input;
 }
 `;
 
-/** `made` is the call that reads its input from `input`. A spread (`...input`)
- * would hide the other options of some SDKs from the scan; for `embed` it is
- * the only form the scan reads. */
-const limitInput = (own: string, made: string): Recipe => ({
+/** The developer's own call stays: every SDK names its input in another way, and
+ * the call may stream, use tools or ask for a shape. */
+const LIMIT_INPUT: Recipe = {
   need: 'harness',
   title: 'Refuse an input the model cannot read whole',
   files: ({ file, line }) => {
@@ -211,16 +215,18 @@ const limitInput = (own: string, made: string): Recipe => ({
       {
         path: `${file}:${line}`,
         code: `// Needs: import { fitToContext } from '${helper.from}';
+// Keep your call as it is. Change only the value that holds its text, which may be called
+// prompt, messages, input, contents, value or values:
+//   prompt: fitToContext(prompt, 3000),
 // 3000 is for a model that reads 4096 tokens. Take the context size yours runs with
-// (Ollama: CONTEXT in "ollama ps") and leave room for the answer.
-const input = fitToContext({ ${own} }, 3000); // all the text your own call sends
-${made}`,
+// (Ollama: CONTEXT in "ollama ps") and leave room for the system text, the tools and the
+// answer. It counts text only: with images, put it around the text.`,
       },
     ];
   },
   doneWhen:
     'An input over the limit fails with a message, and no call is made.',
-});
+};
 
 const WITH_RETRY = `/** By name, so this file needs no library: the AI SDK's errors for a bad answer
  * and a bad tool call, zod's error, and the one of JSON.parse. */
@@ -554,14 +560,7 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
     },
     doneWhen: 'Breaking this file turns a pull request red.',
   },
-  'LR7-context-budget': limitInput(
-    'system, prompt',
-    'const { text } = await generateText({ model, system: input.system, prompt: input.prompt });'
-  ),
-  'embedding LR7-context-budget': limitInput(
-    'value',
-    'const { embedding } = await embed({ model, ...input });'
-  ),
+  'LR7-context-budget': LIMIT_INPUT,
   'LR7-retry': retry(RETRY_ANSWER),
   'tool-use LR7-retry': retry(RETRY_TOOL_CALL),
   'LR7-schema-tools': atPlace({
