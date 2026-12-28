@@ -135,7 +135,8 @@ const languageOf = (file: string) =>
   LANGUAGES.find((l) => l.extensions.includes(path.posix.extname(file)))?.id;
 
 /** Everything found in one file that is not parsed; `unmatched` names the AI
- * packages it imports whose call forms are not there. */
+ * packages it imports whose call forms are not there, `unreadStarts` what may
+ * start an agent, when there is any. */
 export function detectUnparsed({
   file,
   text,
@@ -144,7 +145,11 @@ export function detectUnparsed({
   file: string;
   text: string;
   lexed?: Lexed;
-}): { touchpoints: RuleTouchpoint[]; unmatched: string[] } {
+}): {
+  touchpoints: RuleTouchpoint[];
+  unmatched: string[];
+  unreadStarts?: string[];
+} {
   const language = languageOf(file);
   const rules = COMPILED.filter(
     (r) => r.language === language && r.imports.test(lexed.uncommented)
@@ -162,7 +167,7 @@ export function detectUnparsed({
         if (!seen) calls.set(open, { callee, rules: [rule] });
         else if (!seen.rules.includes(rule)) seen.rules.push(rule);
       }
-  const { signals, clientHosts } = detectSignals({
+  const { signals, clientHosts, unreadStarts } = detectSignals({
     file,
     text,
     lexed,
@@ -209,6 +214,7 @@ export function detectUnparsed({
       modelId: modelIdIn({ lexed, starts, open }),
     }));
   return {
+    ...(unreadStarts.length ? { unreadStarts } : {}),
     touchpoints: [...found, ...signals.map((s) => ({ ...s, modelId: null }))],
     unmatched: [
       ...new Set(

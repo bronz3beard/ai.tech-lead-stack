@@ -8,8 +8,10 @@ import path from 'node:path';
 
 import ts from 'typescript';
 
+import { AGENT_CLIS, PROMPT_ARGS, STARTS } from './agent-clis';
+import { namedCommands } from './agent-names';
 import type { Candidate } from './classify-provider';
-import { AGENT_CLIS, PROMPT_ARGS, STARTS } from './detect-other';
+
 import type { Touchpoint } from './inventory-schema';
 import { lex, type Lexed } from './lex';
 import {
@@ -237,7 +239,11 @@ function listedCommands({ code, strings }: Lexed): Lexed['strings'] {
   });
 }
 
-function cliSignals(file: string, lexed: Lexed): Signal[] {
+/** `unread`: names in the place of an agent that the file does not tell. */
+function cliSignals(
+  file: string,
+  lexed: Lexed
+): { signals: Signal[]; unread: string[] } {
   const id = numbered(file);
   const signal = (cli: string, at: number): Signal => ({
     id: id(`agent-cli:${cli}`),
@@ -248,10 +254,17 @@ function cliSignals(file: string, lexed: Lexed): Signal[] {
     provider: { ...AGENT_CLIS[cli], evidence: `signal: ${cli} command` },
   });
   if (SHELL.has(path.posix.extname(file).toLowerCase()))
-    return [...lexed.code.matchAll(SHELL_CLI)].map((m) =>
-      signal(m[1], m.index + m[0].indexOf(m[1]))
-    );
-  return listedCommands(lexed).map((s) => signal(s.text, s.at));
+    return {
+      signals: [...lexed.code.matchAll(SHELL_CLI)].map((m) =>
+        signal(m[1], m.index + m[0].indexOf(m[1]))
+      ),
+      unread: [],
+    };
+  const named = namedCommands(lexed);
+  const signals = [...listedCommands(lexed), ...named.found]
+    .sort((a, b) => a.at - b.at)
+    .map((s) => signal(s.text, s.at));
+  return { signals, unread: signals.length ? [] : named.unread };
 }
 
 /** The signals of a file that is not parsed. When the file has SDK calls
@@ -268,7 +281,7 @@ export function detectSignals({
   text: string;
   lexed?: Lexed;
   sdk?: readonly string[];
-}): { signals: Signal[]; clientHosts: ClientHost[] } {
+}): { signals: Signal[]; clientHosts: ClientHost[]; unreadStarts: string[] } {
   const { code, strings } = lexed;
   const hosts: Found[] = [
     ...strings,
@@ -293,14 +306,16 @@ export function detectSignals({
         isAddressAt(lexed.code, at))
     );
   };
+  const cli = cliSignals(file, lexed);
   return {
+    unreadStarts: cli.unread,
     signals: [
       ...endpointSignals({
         file,
         found: all.filter((f) => !isSetting(f)),
         lineFor: (at) => lexed.lineAt(at),
       }),
-      ...cliSignals(file, lexed),
+      ...cli.signals,
     ],
     clientHosts: all.filter(isSetting).flatMap(({ at, text }) => {
       const hit = endpointIn(text);

@@ -7,6 +7,7 @@ import path from 'node:path';
 
 import type ts from 'typescript';
 
+import { unreadCommandsOf } from './agent-commands';
 import { blastOf, pathSignals, signalsIn } from './blast';
 import {
   classifyProvider,
@@ -42,7 +43,7 @@ import { readUnparsed } from './read-capped';
 import { readSources } from './read-sources';
 import { readRepoMeta } from './repo-meta';
 import { smallModelIn } from './small-models';
-import { importedAs, sdkOf } from './trace-client';
+import { importedAs, sdkOf, type Sources } from './trace-client';
 import { loadedBy, unreadOfAi, unreadPackages } from './unread-packages';
 import { isTestPath, walk } from './walk';
 
@@ -70,6 +71,8 @@ const NO_CALL_FACTS: Pick<
 
 type Unread = InventoryFile['unreadAi'][number] & { lines: string[] };
 
+const startLine = (file: string, names: readonly string[]) =>
+  `${file}: may start an agent (${names.join(', ')}), but its name or its arguments could not be read`;
 const unmatchedLine = (file: string, packages: readonly string[]) =>
   `${file}: imports ${packages.join(', ')}, but no known call form was found`;
 
@@ -78,9 +81,11 @@ const unmatchedLine = (file: string, packages: readonly string[]) =>
  * package without rules. */
 function unseenSdks({
   sources,
+  byFile,
   direct,
 }: {
   sources: readonly ts.SourceFile[];
+  byFile: Sources;
   direct: ReadonlyMap<string, ReturnType<typeof detectDirectCalls>>;
 }): Unread[] {
   const seen = new Set(
@@ -126,7 +131,15 @@ function unseenSdks({
         ]),
       ].sort();
       if (imported.length) lines.push(unmatchedLine(file, imported));
-      const names = [...imported, ...ofAi.names, ...others, ...untraced];
+      const started = unreadCommandsOf(sf, byFile);
+      if (started.length) lines.push(startLine(file, started));
+      const names = [
+        ...imported,
+        ...ofAi.names,
+        ...others,
+        ...untraced,
+        ...started,
+      ];
       return names.length ? [{ file, names, lines }] : [];
     });
 }
@@ -224,7 +237,7 @@ export async function buildInventory({
         ...blastOf(own),
       });
     }
-    for (const other of detectOther(sf)) {
+    for (const other of detectOther(sf, byFile)) {
       // The MCP tool handlers live in the files the server imports (one level).
       const handlers =
         other.class !== 'mcp-tool-surface'
@@ -257,13 +270,17 @@ export async function buildInventory({
   }
   const { code: texts, skipped } =
     others ?? (await readUnparsed({ root, ...listed }));
-  const unreadAi = unseenSdks({ sources, direct });
+  const unreadAi = unseenSdks({ sources, byFile, direct });
   for (const { file, text } of texts) {
     const lexed = lex({ file, text });
     const found = detectUnparsed({ file, text, lexed });
-    const names = found.unmatched;
-    if (names.length)
-      unreadAi.push({ file, names, lines: [unmatchedLine(file, names)] });
+    const { unmatched, unreadStarts = [] } = found;
+    const lines = [
+      ...(unmatched.length ? [unmatchedLine(file, unmatched)] : []),
+      ...(unreadStarts.length ? [startLine(file, unreadStarts)] : []),
+    ];
+    if (lines.length)
+      unreadAi.push({ file, names: [...unmatched, ...unreadStarts], lines });
     for (const { modelId, ...t } of found.touchpoints)
       touchpoints.push({
         ...t,

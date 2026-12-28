@@ -144,6 +144,59 @@ describe('a host that a file which is not parsed only names', () => {
   });
 });
 
+describe('an agent whose name stands in a variable', () => {
+  const unread = (file: string, text: string) =>
+    detectSignals({ file, text }).unreadStarts;
+
+  it.each([
+    ['a.py', 'AGENT = "claude"\nsubprocess.run([AGENT, "-p", q])'],
+    ['a.py', 'AGENT: str = "claude"\ncmd = [AGENT, "--model", m, "-p", q]'],
+    ['a.py', 'def ask(q, bin="claude"):\n  return run([bin, "-p", q])'],
+    ['a.go', 'const agent = "claude"\nexec.Command(agent, "-p", q)'],
+    ['a.go', 'agent := "claude"\nexec.Command(agent, "-p", q)'],
+    ['a.rb', "AGENT = 'claude'\nOpen3.capture2(AGENT, '-p', q)"],
+    ['a.php', '$agent = "claude";\nnew Process([$agent, "-p", $q]);'],
+    ['A.java', 'String agent = "claude";\nnew ProcessBuilder(agent, "-p", q);'],
+  ])('is found in %s: %s', (file, text) => {
+    expect(ids(file, text)).toEqual([`${file}#agent-cli:claude:1 2`]);
+    expect(unread(file, text)).toEqual([]);
+  });
+
+  it.each([
+    [
+      'a.py',
+      'AGENTS = ["claude", "codex"]\nfor a in AGENTS:\n  subprocess.run([a, "-p", q])',
+      'a',
+    ],
+    [
+      'a.py',
+      'AGENTS = ["claude", "codex"]\nsubprocess.run([AGENTS[0], "-p", q])',
+      'AGENTS[0]',
+    ],
+    [
+      'a.go',
+      'var bins = []string{"claude"}\nexec.Command(cfg.Bin, "-p", q)',
+      'cfg.Bin',
+    ],
+  ])('is named when the code does not tell it: %s', (file, text, name) => {
+    expect(ids(file, text)).toEqual([]);
+    expect(unread(file, text)).toEqual([name]);
+  });
+
+  it.each([
+    ['names that nothing runs', 'AGENTS = ["claude", "codex"]\nprint(AGENTS)'],
+    [
+      'another program',
+      'AGENTS = ["claude"]\nPM = "npm"\nsubprocess.run([PM, "run", "build"])',
+    ],
+    ['no agent at all', 'subprocess.run([bin, "-p", path])'],
+    ['an option of its own', 'p.add_argument("-p", choices=["claude"])'],
+  ])('is not in a file with %s', (_label, text) => {
+    expect(ids('a.py', text)).toEqual([]);
+    expect(unread('a.py', text)).toEqual([]);
+  });
+});
+
 describe('a long line without spaces (minified code)', () => {
   it('is read in linear time', () => {
     const { user } = process.cpuUsage();

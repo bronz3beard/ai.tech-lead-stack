@@ -53,8 +53,8 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Agent CLI',
-    'a command in one string (`exec("claude -p …")`), or with its name or arguments in a parameter; in a shell script, more than 200 characters between the command and its prompt flag; in a file that starts nothing, a command that ends with its prompt flag in a list with other commands (`[["git", "diff"], ["claude", "-p"]]`), also when another file starts them; no miss, but slow: 8,000 command lists in one file take about 9 s',
-    'output read through events, in another function or not at all gives `?`; a list by itself, a list of agent commands only, or a call, with such words, that runs nothing',
+    'a command in one string (`exec("claude -p …")`), or with its name or arguments in a value that the code does not write out (a setting, what a file holds): the file is then named under "What I could not see" when it, or a file that it imports, writes the name of an agent; outside TypeScript and JavaScript that is so for each name that is not set to a text; in a shell script, more than 200 characters between the command and its prompt flag; in a file that starts nothing, a command that ends with its prompt flag in a list with other commands (`[["git", "diff"], ["claude", "-p"]]`), also when another file starts them; no miss, but slow: 8,000 command lists in one file take about 9 s',
+    'output read through events, in another function or not at all gives `?`; a list by itself, a list of agent commands only, or a call, with such words, that runs nothing; one command for each call, also when it may start one of several agents',
   ],
   [
     'MCP tools',
@@ -245,7 +245,7 @@ function onlyUnread({ unreadAi }: GraphFile): string {
     .slice(0, UNREAD_SHOWN)
     .map(({ file, names }) => `${nameSpan(file)} (${nameSpan(names[0])})`);
   const more = unreadAi.length - shown.length;
-  return `${count(unreadAi.length, 'file')} ${unreadAi.length === 1 ? 'uses' : 'use'} an AI package in a way this script cannot read: ${shown.join(', ')}${more ? ` and ${more} more` : ''}. That use was not checked. See [What I could not see](#what-i-could-not-see). No other place that uses AI was found.`;
+  return `${count(unreadAi.length, 'file')} ${unreadAi.length === 1 ? 'uses' : 'use'} AI in a way this script cannot read: ${shown.join(', ')}${more ? ` and ${more} more` : ''}. That use was not checked. See [What I could not see](#what-i-could-not-see). No other place that uses AI was found.`;
 }
 
 /** How many places use AI, how many of them lack what, and what is not in

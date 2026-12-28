@@ -475,6 +475,7 @@ describe('the detector limits', () => {
       'Agent CLI',
       [
         'in a file that starts nothing, a command that ends with its prompt flag',
+        'the file is then named under "What I could not see"',
       ],
     ],
     [
@@ -798,7 +799,7 @@ describe('files that use AI in a way the script cannot read', () => {
   it('opens with them when no place was found, and claims no all-clear', () => {
     const top = topOf(FILES);
     expect(top.split('\n')[2]).toBe(
-      `5 files use an AI package in a way this script cannot read: \`cs/A.cs\` (\`Microsoft.Extensions.AI\`), \`py/b.py\` (\`langchain\`), \`ts/c.ts\` (\`images.generate\`) and 2 more. That use was not checked. ${SEE} No other place that uses AI was found.`
+      `5 files use AI in a way this script cannot read: \`cs/A.cs\` (\`Microsoft.Extensions.AI\`), \`py/b.py\` (\`langchain\`), \`ts/c.ts\` (\`images.generate\`) and 2 more. That use was not checked. ${SEE} No other place that uses AI was found.`
     );
     expect(top).toMatch(
       /\nNothing was checked, so a missing eval or harness check in these 5 files would not show here\.$/m
@@ -810,7 +811,7 @@ describe('files that use AI in a way the script cannot read', () => {
   it('says it for one file', () => {
     const top = topOf(FILES.slice(0, 1));
     expect(top).toContain(
-      '\n1 file uses an AI package in a way this script cannot read: `cs/A.cs` (`Microsoft.Extensions.AI`). That use was not checked. '
+      '\n1 file uses AI in a way this script cannot read: `cs/A.cs` (`Microsoft.Extensions.AI`). That use was not checked. '
     );
     expect(top).toContain('harness check in this file would');
   });

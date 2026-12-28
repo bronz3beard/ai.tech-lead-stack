@@ -131,6 +131,15 @@ there is no type checker. Other languages are read as [below](#languages).
 | `mcp-tool-surface`  | a `setRequestHandler(CallToolRequestSchema, …)` call                                                                                                                                                                                                                                                                                                                                                                   | `<file>#mcp-tools:1`                      |
 | `prompt`            | a markdown file at `.ai/skills/*.md`, `.ai/*-skills/*.md`, `.claude/skills/*/SKILL.md` or `.claude/agents/*.md` whose leading `---` block is YAML with a string `name`                                                                                                                                                                                                                                                 | `<file>#prompt:<name>`                    |
 
+The name of an agent, and its arguments, may stand in a `const`, a list, a
+table, a class field, a parameter or a file that is imported: `spawn(AGENT, …)`,
+`AGENTS.map((a) => execFileSync(a, ['-p', q]))`, `spawn(BIN[key], …)`. That is
+one touchpoint for each such call, with the id `<file>#agent-cli:claude/codex:1`
+when it may start one of several agents. A list of names that nothing starts is
+none. When a call that starts a program (`spawn`, `exec`, `$`) gets a name or
+arguments that the code does not write out, and the file or one that it imports
+writes the name of an agent, the file is named under "What I could not see".
+
 Direct calls to `openai`, `@anthropic-ai/sdk`, `@google/genai` and `ollama` get
 the same classes ([below](#direct-sdk-calls)). `<n>` counts that callee in the
 file. **Provider and locality** come from the factory that the call names, there
@@ -146,10 +155,11 @@ community packages for Ollama (`ollama-ai-provider`, `ollama-ai-provider-v2`,
 is no package of the repository (`groq('…')` from `@ai-sdk/groq`), the provider
 and its locality are `unknown`, `local` with such a `baseURL`. The embeddings
 `fetch` is `ollama`/`local`. Agent CLIs map `codex`, `claude`, `gemini`/`agy` to
-`cloud` and `ollama` to `local`; the MCP surface is `mcp-client`/`dynamic`; a
-prompt is `agent-host`/`dynamic` with candidates from its frontmatter `targets`.
-A client built behind a condition (`key ? createAnthropic() : null`) is read
-when only one branch gives a client. A model passed in from elsewhere is
+`cloud` and `ollama` to `local`; a command that may start several of them is
+`dynamic`, with each as a candidate; the MCP surface is `mcp-client`/`dynamic`;
+a prompt is `agent-host`/`dynamic` with candidates from its frontmatter
+`targets`. A client built behind a condition (`key ? createAnthropic() : null`)
+is read when only one branch gives a client. A model passed in from elsewhere is
 `dynamic`, with every provider that has a factory call in the tree as a
 candidate. `modelId` is the string literal in the call's `model` property, or
 the one given to one of these factories there; otherwise `null`. A `const`, also
@@ -207,6 +217,10 @@ its maker runs that model (`gpt-5`, `claude-opus-5-5`).
   path in a plain list (`new Set(['api.openai.com'])`) is taken for an allowed
   or a blocked one, unless the file also has a path to call on it
   (`/v1/responses`).
+- **An agent whose name stands in a variable** (`AGENT = "claude"`, then
+  `[AGENT, "-p", q]`) is found when the file sets that name to a text. When it
+  does not (`for a in AGENTS`), and the file writes the name of an agent, the
+  file is named under "What I could not see".
 - **An address given to a client** is not a second touchpoint. In a file with
   SDK calls, a URL without a call path (`http://localhost:11434/v1`) that is
   local, belongs to the provider of one of those calls, or is written as a base

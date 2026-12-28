@@ -2,12 +2,12 @@
  * scripts, judge files. Pure: callers pass the import graph and manifests. */
 import ts from 'typescript';
 
+import { agentCommandsOf } from './agent-commands';
 import { callsOf, enclosingFunction, lineOf, unwrap } from './ast';
 import { declarationOf } from './classify-provider';
 import { nameOf } from './checks';
 import { callAt } from './detect-direct-calls';
-import { agentCommandsOf } from './detect-other';
-import type { overNothing } from './empty-cases';
+import { overNothing } from './empty-cases';
 import type { EvalDoubt, EvalRun } from './eval-runs';
 import { reachedFrom } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
@@ -16,7 +16,7 @@ import { type Manifest, scriptParts, wordsOf } from './package-scripts';
 import { namedIn, namesIn, placeOf } from './prompt-names';
 import { optionAt, valueOf } from './options';
 import { useOfResult } from './result-uses';
-import { mayTakeAll } from './schemas';
+import { mayBeLoose, mayTakeAll } from './schemas';
 import { hasTest } from './test-files';
 import { Mocks } from './test-mocks';
 import { Sources } from './trace-client';
@@ -211,8 +211,12 @@ const RUN_SYNC = new Set(['spawnSync', 'execFileSync', 'execSync']);
 /** The calls that run an agent command and give its output back: the call that
  * gets its name, or those in the same function that get its array, or the
  * `const` that holds it. */
-function agentRuns(sf: ts.SourceFile, t: Call): ts.CallExpression[] {
-  const array = agentCommandsOf(sf).find(
+function agentRuns(
+  sf: ts.SourceFile,
+  t: Call,
+  sources: Sources
+): ts.CallExpression[] {
+  const array = agentCommandsOf(sf, sources).find(
     (c) => c.cli === t.callee && lineOf(sf, c.node) === t.line
   )?.node;
   if (!array || ts.isTaggedTemplateExpression(array)) return [];
@@ -247,16 +251,24 @@ function agentRuns(sf: ts.SourceFile, t: Call): ts.CallExpression[] {
 }
 
 /** The calls whose result a touchpoint gives. */
-function resultCalls(sf: ts.SourceFile, t: Call): ts.CallExpression[] {
-  if (t.class === 'agent-cli') return agentRuns(sf, t);
+function resultCalls(
+  sf: ts.SourceFile,
+  t: Call,
+  sources: Sources
+): ts.CallExpression[] {
+  if (t.class === 'agent-cli') return agentRuns(sf, t, sources);
   const call = callAt(sf, t);
   return call ? [call] : [];
 }
 
-/** Whether the schema at the call may take every value: `schema: z.any()`. */
+/** Whether the schema at the call may let every value pass: `schema: z.any()`, or
+ * a format of OpenAI that is not strict. */
 function takesAny(sf: ts.SourceFile, t: Call, sources: Sources): boolean {
   if (!t.usesSchema) return false;
   const options = callAt(sf, t)?.arguments[0];
+  const format =
+    optionAt(options, 'response_format') ?? optionAt(options, 'text.format');
+  if (format) return mayBeLoose({ e: format, sources });
   const output =
     optionAt(options, 'output') ?? optionAt(options, 'experimental_output');
   // `Output.object({ schema })`
@@ -269,7 +281,7 @@ function takesAny(sf: ts.SourceFile, t: Call, sources: Sources): boolean {
 
 /** What is done with each result of a touchpoint. */
 const usesOf = (sf: ts.SourceFile, t: Call, sources: Sources) =>
-  resultCalls(sf, t).map((call) => {
+  resultCalls(sf, t, sources).map((call) => {
     const isData =
       t.class === 'structured-output' &&
       (!t.usesSchema || takesAny(sf, t, sources)) &&
