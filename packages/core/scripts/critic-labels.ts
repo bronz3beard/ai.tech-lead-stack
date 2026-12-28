@@ -5,6 +5,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
+import { judgeCalibrationSchema } from '../src/lib/eval-harness/judge-calibration';
 import { parseFrontmatter } from '../src/lib/skills/safe-matter';
 
 /** Written here, not read from settings: a measurement holds for one model. */
@@ -42,4 +43,40 @@ export async function labelsFor(cases: PlanCase[], judge: Judge) {
   for (const { id, human, plan } of cases)
     rows.push({ id, human, judge: await judge(plan) });
   return rows;
+}
+
+const THIS_FILE = 'packages/core/scripts/critic-labels.ts';
+const GUARDS = ['packages/core/src/lib/ai/reflexion/providers-env.ts'];
+
+/** The calibration file with this model's record replaced; others stay. */
+export function withRecord({
+  text,
+  modelId,
+  isLocal,
+  labelsFile,
+  measuredAt,
+}: {
+  /** The file as it is now; null when there is none. */
+  text: string | null;
+  modelId: string;
+  isLocal: boolean;
+  labelsFile: string;
+  measuredAt: string;
+}): string {
+  const old = text
+    ? judgeCalibrationSchema.parse(JSON.parse(text)).records
+    : [];
+  const record = {
+    judgeFile: THIS_FILE,
+    modelId,
+    labelsFile,
+    measuredAt,
+    guards: GUARDS,
+    ...(isLocal && { chosenAtRun: true as const }),
+  };
+  const records = [
+    ...old.filter((r) => r.judgeFile !== THIS_FILE || r.modelId !== modelId),
+    record,
+  ];
+  return `${JSON.stringify(judgeCalibrationSchema.parse({ version: 1, records }), null, 2)}\n`;
 }

@@ -1,6 +1,11 @@
 import path from 'node:path';
 import { MODELS } from '../../src/lib/ai/constants';
-import { JUDGE_MODEL, labelsFor, readPlans } from '../critic-labels';
+import {
+  JUDGE_MODEL,
+  labelsFor,
+  readPlans,
+  withRecord,
+} from '../critic-labels';
 
 const plans = path.join(__dirname, '../../../../defect-library/plans');
 
@@ -26,4 +31,43 @@ it('gives the critic the plan without its right answer', () => {
 
 it('names the model the critic runs on: a new one needs a new measurement', () => {
   expect(JUDGE_MODEL).toBe(MODELS.CLAUDE);
+});
+
+describe('withRecord', () => {
+  const add = (o: {
+    text: string | null;
+    modelId: string;
+    measuredAt?: string;
+  }) =>
+    withRecord({
+      isLocal: o.modelId === 'local',
+      labelsFile: `defect-library/critic-labels/${o.modelId}.jsonl`,
+      measuredAt: '2026-12-26',
+      ...o,
+    });
+  const both = add({
+    text: add({ text: null, modelId: 'cloud' }),
+    modelId: 'local',
+  });
+
+  it('keeps the first model and marks only the local one as chosen at run time', () => {
+    const { records } = JSON.parse(both);
+    expect(records).toMatchObject([
+      { modelId: 'cloud' },
+      { modelId: 'local', chosenAtRun: true },
+    ]);
+    expect(records[0]).not.toHaveProperty('chosenAtRun');
+  });
+
+  it('replaces the record of a model that is measured again', () => {
+    const again = add({
+      text: both,
+      modelId: 'cloud',
+      measuredAt: '2027-01-02',
+    });
+    expect(JSON.parse(again).records).toMatchObject([
+      { modelId: 'local', measuredAt: '2026-12-26' },
+      { modelId: 'cloud', measuredAt: '2027-01-02' },
+    ]);
+  });
 });
