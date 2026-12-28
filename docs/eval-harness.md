@@ -628,9 +628,11 @@ scans it again: the gap has to be closed. The code is for TypeScript and
 JavaScript; for a place in another language the recipe says that there is no
 code yet.
 
-| Missing   | Place          | What to build                          |
-| --------- | -------------- | -------------------------------------- |
-| `CL-TYPE` | Tool arguments | Check the tool arguments with a schema |
+| Missing   | Place          | What to build                                                               |
+| --------- | -------------- | --------------------------------------------------------------------------- |
+| `CL-TYPE` | Tool arguments | Check the tool arguments with a schema                                      |
+| `CL-TYPE` | Model call     | Check the answer, the tool call or the vector with a schema before using it |
+| `CL-TYPE` | Agent command  | Check what the command printed                                              |
 
 ## The report and the caps
 

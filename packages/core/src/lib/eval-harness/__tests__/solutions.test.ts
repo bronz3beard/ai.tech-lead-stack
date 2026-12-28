@@ -16,10 +16,60 @@ interface Row {
 
 const F = 'src/f.ts';
 const PKG = '{"scripts":{"test":"jest"}}';
+/** Code that calls a local model. */
+const call = (body: string) =>
+  `import { embed, generateText, Output } from 'ai';\nimport { z } from 'zod';\nimport { createOpenAI } from '@ai-sdk/openai';\nconst model = createOpenAI({ baseURL: 'http://localhost:11434/v1' })('qwen3:8b');\nexport async function f(system: string, prompt: string) {\n${body}\n}\n`;
+const agent = (body: string) =>
+  `import { spawnSync } from 'node:child_process';\nimport { z } from 'zod';\nexport function f(q: string) {\nconst argv = ['codex', 'exec', q];\nconst run = spawnSync(argv[0], argv.slice(1));\n${body}\n}\n`;
 const mcp = (body: string) =>
   `import { z } from 'zod';\nimport { CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';\nimport { Server } from '@modelcontextprotocol/sdk/server/index.js';\nconst server = new Server({ name: 'x', version: '1' }, {});\nconst go = (p: string) => p;\nserver.setRequestHandler(CallToolRequestSchema, async (request) => {\n${body}\n});\n`;
 
+const TEXT = 'const { text } = await generateText({ model, system, prompt });';
+const TOOLS =
+  'const result = await generateText({ model, tools: {}, system, prompt });';
+const VECTOR = 'const { embedding } = await embed({ model, value: prompt });';
+
 const ROWS: Row[] = [
+  {
+    cls: 'text-generation',
+    requirement: 'CL-TYPE',
+    file: F,
+    repo: {
+      [F]: call(`${TEXT}\nreturn JSON.parse(text);`),
+      'package.json': PKG,
+    },
+    body: (code) => call(`${TEXT}\n${code}\nreturn answer;`),
+  },
+  {
+    cls: 'tool-use',
+    requirement: 'CL-TYPE',
+    file: F,
+    repo: {
+      [F]: call(`${TOOLS}\nreturn result.toolCalls[0].input;`),
+      'package.json': PKG,
+    },
+    body: (code) => call(`${TOOLS}\n${code}\nreturn args;`),
+  },
+  {
+    cls: 'embedding',
+    requirement: 'CL-TYPE',
+    file: F,
+    repo: {
+      [F]: call(`${VECTOR}\nreturn embedding;`),
+      'package.json': PKG,
+    },
+    body: (code) => call(`${VECTOR}\n${code}\nreturn vector;`),
+  },
+  {
+    cls: 'agent-cli',
+    requirement: 'CL-TYPE',
+    file: F,
+    repo: {
+      [F]: agent('return JSON.parse(run.stdout.toString());'),
+      'package.json': PKG,
+    },
+    body: (code) => agent(`${code}\nreturn answer;`),
+  },
   {
     cls: 'mcp-tool-surface',
     requirement: 'CL-TYPE',
@@ -77,6 +127,12 @@ it.each(ROWS)(
     expect(await gapsIn(built)).not.toContain(`${file} ${requirement}`);
   }
 );
+
+it('checks an answer the same way in every kind of model call', () => {
+  const place = { class: 'structured-output', file: F, line: 1 } as const;
+  const { files } = solutionFor({ place, requirement: 'CL-TYPE' });
+  expect(files[0].code).toContain('Answer.parse(JSON.parse(text))');
+});
 
 it('names the real file and line', () => {
   const place = {
