@@ -202,9 +202,10 @@ const script = ({
   code: `// ${where}:\n${JSON.stringify(key)}: ${JSON.stringify(command)}`,
 });
 
-/** A command and a workflow read such a path as itself. Any other one could
- * start a program there, or be two paths. */
-const isPlain = (file: string) => /^(?!-)[\w./@-]*$/.test(file);
+/** A command and a workflow read a path of letters, in any language, digits and
+ * these signs as itself. Any other one could start a program there, or be two
+ * paths. */
+const isPlain = (file: string) => /^(?!-)[\p{L}\p{M}\p{N}_./@-]*$/u.test(file);
 
 /** A workflow that runs `steps` in `folder`, the last one being the check. A step
  * goes in as it is, so a path in it has to be plain. Its name is not `ci.yml`,

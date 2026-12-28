@@ -1230,6 +1230,9 @@ describe('the prompt check', () => {
     ['.claude/skills/my skill/SKILL.md', true],
     ['.ai/x$(touch LIVE)-skills/a.md', false],
     ['.ai/my team-skills/a.md', false],
+    ['.ai/\u00e9quipe-\u6a21\u578b-skills/a.md', true],
+    // The same letter as two signs.
+    ['.ai/e\u0301quipe-skills/a.md', true],
   ])('never lets a shell read %s as a command', async (file, hasCommand) => {
     const repo = { [file]: PROMPT, 'package.json': PKG };
     const place = { class: 'prompt', file, line: 1 } as const;
@@ -2090,6 +2093,18 @@ it.each([' ', '$(', '${', '#{', '?>', ';', '&', '|', '*', ':'])(
     // Such names are common for the routes of a web project.
     const route = codeFor(`app/(shop)/[...id]/$a${sign}b.ts`, 'CL-GATE');
     expect(route).toContain(`from './$a${sign}b';`);
+  }
+);
+
+it.each(['src/\u6a21\u578b.go', 'e\u0301quipe/main.py', '\u0661/a.rb'])(
+  'knows letters and digits of any language in the path of %s',
+  (file) => {
+    const place = { class: 'text-generation', file, line: 3 } as const;
+    for (const requirement of ['CL-GATE', 'CL-EVAL']) {
+      const [{ path: to, code }] = solutionFor({ place, requirement }).files;
+      expect(to).toBe(`${file}:3`);
+      expect(code).not.toContain('There is no code here');
+    }
   }
 );
 
