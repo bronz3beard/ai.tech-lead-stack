@@ -15,7 +15,7 @@ export const model = openai('gpt-4o');
 @@
 >>> met: the function that leads to the call
 import { ask } from '../src/a';
-console.log(await ask('x'));
+if (!(await ask('x'))) process.exit(1);
 >>> unknown: only a text beside it
 import { PROMPT } from '../src/a';
 console.log(PROMPT.length);
@@ -23,18 +23,18 @@ console.log(PROMPT.length);
 import { generateText } from 'ai';
 import { openai } from '@ai-sdk/openai';
 import { PROMPT } from '../src/a';
-console.log(await generateText({ model: openai('gpt-4o'), system: PROMPT, prompt: 'x' }));
+if (!(await generateText({ model: openai('gpt-4o'), system: PROMPT, prompt: 'x' }))) process.exit(1);
 >>> unknown: another function beside it
 import { clean } from '../src/a';
 console.log(clean(' x '));
 >>> met: by an index file
 import { ask } from '../src';
-console.log(await ask('x'));
+if (!(await ask('x'))) process.exit(1);
 --- src/index.ts
 export * from './a';
 >>> met: by an index file under another name
 import { answer } from '../src';
-console.log(await answer('x'));
+if (!(await answer('x'))) process.exit(1);
 --- src/index.ts
 export { ask as answer, clean } from './a';
 >>> unknown: another function by an index file
@@ -44,7 +44,7 @@ console.log(clean(' x '));
 export * from './a';
 >>> met: by a function of another file
 import { chat } from '../src/chat';
-console.log(await chat('x'));
+if (!(await chat('x'))) process.exit(1);
 --- src/chat.ts
 import { ask } from './a';
 export function chat(q: string) { return ask(q); }
@@ -58,19 +58,19 @@ export function chat(q: string) { return ask(q); }
 export const title = () => 'Chat';
 >>> met: by the default export of a file
 import chat from '../src/chat';
-console.log(await chat('x'));
+if (!(await chat('x'))) process.exit(1);
 --- src/chat.ts
 import { ask } from './a';
 export default (q: string) => ask(q);
 >>> met: by a table of functions
 import { TOOLS } from '../src/tools';
-for (const tool of TOOLS) console.log(await tool.run('x'));
+for (const tool of TOOLS) if (!(await tool.run('x'))) process.exit(1);
 --- src/tools.ts
 import { ask } from './a';
 export const TOOLS = [{ name: 'ask', run: ask }];
 >>> met: by a route of the app
 import { app } from '../src/app';
-console.log(await app.request('/ask', { method: 'POST' }));
+if (!(await app.request('/ask', { method: 'POST' }))) process.exit(1);
 --- src/app.ts
 import { Hono } from 'hono';
 import { ask } from './a';
@@ -78,12 +78,12 @@ export const app = new Hono();
 app.post('/ask', async (c) => c.json(await ask('x')));
 >>> met: by a part that the app loads later
 import { chat } from '../src/chat';
-console.log(await chat('x'));
+if (!(await chat('x'))) process.exit(1);
 --- src/chat.ts
 export const chat = async (q: string) => (await import('./a')).ask(q);
 >>> met: by the module as a whole
 import { chat } from '../src/chat';
-console.log(await chat('x'));
+if (!(await chat('x'))) process.exit(1);
 --- src/chat.ts
 import * as llm from './a';
 export const chat = (q: string) => llm.ask(q);
@@ -95,7 +95,7 @@ import * as llm from './a';
 export const chat = (q: string) => llm.clean(q);
 >>> met: by a class
 import { Chat } from '../src/chat';
-console.log(await new Chat().say('x'));
+if (!(await new Chat().say('x'))) process.exit(1);
 --- src/chat.ts
 import { ask } from './a';
 export class Chat { say(q: string) { return ask(q); } }
@@ -112,7 +112,7 @@ export class Llm { ask(q: string) { return ask(q); } }
 import '../src/start';
 --- src/start.ts
 import { ask } from './a';
-async function start() { console.log(await ask('x')); }
+async function start() { if (!(await ask('x'))) process.exit(1); }
 void start();
 >>> unknown: a file that only has it
 import '../src/chat';
@@ -121,13 +121,13 @@ import { ask } from './a';
 export const chat = (q: string) => ask(q);
 >>> met: by exports of an older form
 import { chat } from '../src/chat';
-console.log(await chat('x'));
+if (!(await chat('x'))) process.exit(1);
 --- src/chat.js
 const { ask } = require('./a');
 module.exports = { chat: (q) => ask(q), title: () => 'Chat' };
 >>> met: by one export of an older form
 const { chat } = require('../src/chat');
-chat('x').then(console.log);
+chat('x').then((answer) => { if (!answer) process.exit(1); });
 --- src/chat.js
 const { ask } = require('./a');
 exports.chat = (q) => ask(q);

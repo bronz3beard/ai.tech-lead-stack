@@ -1,0 +1,273 @@
+=== src/summarize.ts
+--- package.json
+{
+  "name": "app",
+  "type": "module",
+  "scripts": { "eval": "tsx evals/run.ts" },
+  "dependencies": { "openai": "^6.0.0" },
+  "devDependencies": { "tsx": "^4.0.0" }
+}
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- src/server.ts
+import http from 'node:http';
+import { digest } from './digest';
+
+http.createServer(async (_req, res) => res.end(await digest(['a', 'b']))).listen(3000);
+--- src/digest.ts
+import { summarize } from './summarize';
+
+export async function digest(texts: string[]) {
+  const all = await Promise.all(texts.map((text) => summarize(text)));
+  if (all.length === 0) throw new Error('nothing to say');
+  return all.join('\n');
+}
+>>> no eval tick: TypeScript, answers on the screen
+--- evals/run.ts
+import { summarize } from '../src/summarize';
+
+const CASES = ['The launch date is 4 May.', 'The budget is 10k.'];
+for (const text of CASES) {
+  const answer = await summarize(text);
+  console.log(`${text} -> ${answer.trim().slice(0, 80)}`);
+}
+>>> no eval tick: TypeScript, answers in a table, after a check of the key
+--- evals/run.ts
+import { summarize } from '../src/summarize';
+
+if (!process.env.OPENAI_API_KEY) throw new Error('no key');
+
+const CASES = [{ name: 'date', text: 'The launch date is 4 May.' }];
+
+async function main() {
+  const rows: { name: string; answer: string }[] = [];
+  for (const { name, text } of CASES) rows.push({ name, answer: await summarize(text) });
+  console.table(rows);
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
+>>> no eval tick: TypeScript, all answers at once, on the screen
+--- evals/run.ts
+import { summarize } from '../src/summarize';
+
+const CASES = ['The launch date is 4 May.', 'The budget is 10k.'];
+const answers = await Promise.all(CASES.map(async (text) => ({ text, answer: await summarize(text) })));
+answers.forEach(({ text, answer }) => console.log(text, answer));
+>>> no eval tick: TypeScript, answers that a helper of the eval prints
+--- evals/run.ts
+import { summarize } from '../src/summarize';
+import { show } from './show';
+
+for (const text of ['The launch date is 4 May.']) show(text, await summarize(text));
+--- evals/show.ts
+export function show(text: string, answer: string) {
+  process.stdout.write(`${text}\n${JSON.stringify({ answer }, null, 2)}\n`);
+}
+>>> no eval tick: TypeScript, a helper of the eval that asks and prints
+--- evals/run.ts
+import { runAll } from './run-all';
+
+await runAll(['The launch date is 4 May.']);
+--- evals/run-all.ts
+import { summarize } from '../src/summarize';
+
+export async function runAll(cases: string[]) {
+  if (cases.length === 0) throw new Error('no cases');
+  for (const text of cases) console.log(await summarize(text));
+}
+>>> no eval tick: TypeScript, answers of a part of the app that checks something else
+--- evals/run.ts
+import { digest } from '../src/digest';
+
+console.log(await digest(['The launch date is 4 May.']));
+>>> no eval tick: TypeScript, a test runner without an expectation
+--- package.json
+{
+  "name": "app",
+  "type": "module",
+  "scripts": { "eval": "vitest run evals" },
+  "dependencies": { "openai": "^6.0.0" },
+  "devDependencies": { "vitest": "^4.0.0" }
+}
+--- evals/summarize.test.ts
+import { it } from 'vitest';
+import { summarize } from '../src/summarize';
+
+it('names the date', async () => {
+  const answer = await summarize('The launch date is 4 May.');
+  console.log(answer);
+});
+>>> eval tick: TypeScript, an expectation of a test runner
+--- package.json
+{
+  "name": "app",
+  "type": "module",
+  "scripts": { "eval": "vitest run evals" },
+  "dependencies": { "openai": "^6.0.0" },
+  "devDependencies": { "vitest": "^4.0.0" }
+}
+--- evals/summarize.test.ts
+import { expect, it } from 'vitest';
+import { summarize } from '../src/summarize';
+
+it.each([['The launch date is 4 May.', 'May']])('%s', async (text, want) => {
+  const answer = await summarize(text);
+  console.log(answer);
+  expect(answer).toContain(want);
+});
+>>> eval tick: TypeScript, an assertion
+--- evals/run.ts
+import assert from 'node:assert/strict';
+import { summarize } from '../src/summarize';
+
+assert.match(await summarize('The launch date is 4 May.'), /May/);
+>>> eval tick: TypeScript, a share of right answers
+--- evals/run.ts
+import { summarize } from '../src/summarize';
+
+const CASES = [{ text: 'The launch date is 4 May.', want: 'May' }];
+let good = 0;
+for (const { text, want } of CASES) {
+  const answer = await summarize(text);
+  if (answer.includes(want)) good += 1;
+  console.log(answer);
+}
+console.log(`${good}/${CASES.length}`);
+>>> eval tick: TypeScript, a wrong answer that ends the program
+--- evals/run.ts
+import { summarize } from '../src/summarize';
+
+const answers = await Promise.all(['The launch date is 4 May.'].map(summarize));
+if (!answers.every((answer) => /May/.test(answer))) process.exit(1);
+>>> eval tick: TypeScript, a scorer of the eval
+--- evals/run.ts
+import { summarize } from '../src/summarize';
+import { score } from './score';
+
+const CASES = [{ text: 'The launch date is 4 May.', want: ['4', 'May'] }];
+for (const { text, want } of CASES) console.log(score(await summarize(text), want));
+--- evals/score.ts
+export const score = (answer: string, want: string[]) =>
+  want.filter((word) => answer.includes(word)).length / want.length;
+>>> eval tick: TypeScript, a scorer of a package
+--- evals/run.ts
+import { Factuality } from 'autoevals';
+import { summarize } from '../src/summarize';
+
+const input = 'The launch date is 4 May.';
+const output = await summarize(input);
+console.log(await Factuality({ input, output, expected: 'May' }));
+>>> eval tick: TypeScript, another model that judges
+--- evals/run.ts
+import { summarize } from '../src/summarize';
+import { grade } from './grade';
+
+const text = 'The launch date is 4 May.';
+const { verdict } = await grade({ text, answer: await summarize(text) });
+console.log(verdict);
+--- evals/grade.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function grade(given: { text: string; answer: string }) {
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o',
+    messages: [{ role: 'user', content: `Is this right? ${JSON.stringify(given)}` }],
+  });
+  return { verdict: res.choices[0].message.content };
+}
+>>> eval tick: TypeScript, a kit that gets the task
+--- evals/run.ts
+import { evalite } from 'evalite';
+import { Levenshtein } from 'autoevals';
+import { summarize } from '../src/summarize';
+
+evalite('summaries', {
+  data: () => [{ input: 'The launch date is 4 May.', expected: 'May' }],
+  task: async (input: string) => summarize(input),
+  scorers: [Levenshtein],
+});
+>>> eval tick: TypeScript, a helper of the eval that asks and compares
+--- evals/run.ts
+import { runAll } from './run-all';
+
+await runAll([{ text: 'The launch date is 4 May.', want: 'May' }]);
+--- evals/run-all.ts
+import assert from 'node:assert/strict';
+import { summarize } from '../src/summarize';
+
+export async function runAll(cases: { text: string; want: string }[]) {
+  for (const { text, want } of cases) assert.ok((await summarize(text)).includes(want));
+}
+>>> eval tick: TypeScript, a class of the eval that compares
+--- evals/run.ts
+import { summarize } from '../src/summarize';
+
+class Runner {
+  failed: string[] = [];
+  async run(text: string, want: string) {
+    const answer = await summarize(text);
+    if (!answer.includes(want)) this.failed.push(text);
+  }
+}
+const runner = new Runner();
+await runner.run('The launch date is 4 May.', 'May');
+process.exitCode = runner.failed.length;
+>>> eval tick: TypeScript, a module that is loaded late
+--- evals/run.ts
+const { summarize } = await import('../src/summarize');
+
+const answer = await summarize('The launch date is 4 May.');
+if (!answer.includes('May')) throw new Error(answer);
+>>> no eval tick: TypeScript, a module that is loaded late, with answers on the screen
+--- evals/run.ts
+const { summarize } = await import('../src/summarize');
+
+console.log(await summarize('The launch date is 4 May.'));
+=== .ai/skills/summary.md
+--- package.json
+{
+  "name": "app",
+  "type": "module",
+  "scripts": { "eval": "tsx evals/run.ts" },
+  "dependencies": { "ai": "^6.0.0" },
+  "devDependencies": { "tsx": "^4.0.0" }
+}
+--- .ai/skills/summary.md
+---
+name: summary
+modes: [mcp]
+targets: [local]
+---
+# System prompt
+Sum up the text in one sentence.
+>>> no eval tick: TypeScript, a prompt whose answers are on the screen
+--- evals/run.ts
+import { readFileSync } from 'node:fs';
+import { generateText } from 'ai';
+
+const system = readFileSync('.ai/skills/summary.md', 'utf8');
+const { text } = await generateText({ model: 'openai/gpt-4o', system, prompt: 'The launch date is 4 May.' });
+console.log(text);
+>>> eval tick: TypeScript, a prompt whose answers are compared
+--- evals/run.ts
+import { readFileSync } from 'node:fs';
+import { generateText } from 'ai';
+
+const system = readFileSync('.ai/skills/summary.md', 'utf8');
+const { text } = await generateText({ model: 'openai/gpt-4o', system, prompt: 'The launch date is 4 May.' });
+if (!text.includes('May')) process.exitCode = 1;

@@ -37,15 +37,14 @@ it('gives nothing for nothing', async () => expect(await ask(' ')).toBe(''));
     expect(wrong).toContain('before the call');
   });
 
-  it('an eval that only prints', async () => {
-    const { present } = await checksOf({
+  it('an eval that only prints is unknown', async () => {
+    const { present, gaps } = await checksOf({
       'package.json': '{ "scripts": { "eval": "tsx evals/run.ts" } }',
       'evals/run.ts': `import { ask } from '../src/ask';
 for (const q of ['one', 'two']) console.log(q, await ask(q));
 `,
     });
-    expect(present).toContain('CL-EVAL');
-    expect(wrong).toContain('an eval that only prints');
+    expect([...present, ...gaps]).not.toContain('CL-EVAL');
   });
 
   it('an eval that nothing calls so', async () => {

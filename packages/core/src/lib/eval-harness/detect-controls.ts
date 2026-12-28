@@ -101,6 +101,7 @@ export function evalControls({
   sources,
   mocks,
   idle,
+  judges = () => true,
 }: {
   touchpoints: readonly Target[];
   graph: Graph;
@@ -109,14 +110,17 @@ export function evalControls({
   /** What the evals of a test runner mock. */
   mocks?: ReadonlyMap<string, Mocks>;
   idle?: Idle;
+  /** Whether something may judge the answers that a file gets. */
+  judges?: (file: string) => boolean;
 }): Control[] {
   const found = evals.filter(({ entries }) => entries.length > 0);
   const runsOf = surelyRuns({ graph, sources, isIdle: idle?.isIdle });
   return found.map(({ dir, key, entries }) => {
-    const names = entries
+    const proofs = entries.filter(judges);
+    const names = proofs
       .filter((e) => !hasIdle(idle, sources.get(e)))
       .map((e) => namesIn(sources.get(e), sources));
-    const ways = entries.map((from) =>
+    const ways = proofs.map((from) =>
       runsOf({ from, mocks: mocks?.get(from), isMeasured: true })
     );
     const hit = touchpoints.filter((t) =>
@@ -136,8 +140,8 @@ export function evalControls({
 
 /** `CL-EVAL` is unknown for a touchpoint that a doubtful eval may cover: its
  * files may lead there by an import that the graph does not follow, or, for a
- * prompt, name it; and for a prompt when a sure one names only its folder, or
- * goes over cases that are not there. */
+ * prompt, name it; and for a prompt when a sure one names only its folder, goes
+ * over cases that are not there, or only shows the answers. */
 export function evalNotes({
   touchpoints,
   evals,
@@ -146,6 +150,7 @@ export function evalNotes({
   mocks,
   users,
   idle,
+  judges = () => true,
 }: {
   touchpoints: readonly Target[];
   evals: readonly EvalRun[];
@@ -155,6 +160,7 @@ export function evalNotes({
   /** Each file → the files that may import it. */
   users: Graph;
   idle?: Idle;
+  judges?: (file: string) => boolean;
 }): Note[] {
   const entries = new Set(evals.flatMap((run) => run.entries));
   const names = new Map(
@@ -183,7 +189,8 @@ export function evalNotes({
       const named = namedIn(names.get(file)!, t.file);
       return (
         named === 'folder' ||
-        (named === 'prompt' && (!isSure || hasIdle(idle, sources.get(file))))
+        (named === 'prompt' &&
+          (!isSure || !judges(file) || hasIdle(idle, sources.get(file))))
       );
     };
     return unknownNote({

@@ -58,7 +58,7 @@ export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt
 --- evals/run.ts
 import { fileURLToPath } from 'node:url';
 import { ask } from '../src/a';
-async function main() { console.log(await ask('x')); }
+async function main() { if (!(await ask('x'))) process.exit(1); }
 @@
 >>> met: a name for the condition that it is started
 const isStarted = process.argv[1] === fileURLToPath(import.meta.url);

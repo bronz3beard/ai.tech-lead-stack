@@ -25,6 +25,7 @@ import {
   hookControls,
   otherTests,
 } from './detect-gates';
+import { judgedEvals } from './answer-ends';
 import { type DataFiles, overNothing } from './empty-cases';
 import {
   EVAL_KEY,
@@ -36,6 +37,7 @@ import {
 import {
   importersOf,
   importGraph,
+  importTargets,
   mayImport,
   reaches,
   usersOf,
@@ -358,8 +360,12 @@ export function collectControls({
   const repository = { manifests, sources, shellTexts, tests: named, settings };
   const tests = [...named, ...otherTests({ ...repository, workflows })];
   const records = meta.calibration;
-  const judges = judgesIn({ graph, records, ...repository });
-  const touchpoints = markJudges({ touchpoints: found, judges, manifests });
+  const inEvals = judgesIn({ graph, records, ...repository });
+  const touchpoints = markJudges({
+    touchpoints: found,
+    judges: inEvals,
+    manifests,
+  });
   const evals = evalRuns(repository);
   const mocks = mocksOf({ ...repository, tests, graph });
   // A file that a person still has to write proves nothing, so for the tests, evals
@@ -369,7 +375,7 @@ export function collectControls({
   const unproven = new Set<string>();
   for (const file of [
     ...tests,
-    ...judges.mayJudge,
+    ...inEvals.mayJudge,
     ...evals.flatMap((run) => run.entries),
   ]) {
     const sf = sources.get(file);
@@ -419,11 +425,19 @@ export function collectControls({
     proves: python?.proves,
   };
   const isTaken = takenByTool({ ...repository, workflows });
+  const imported = mayImport(repository);
+  const judges = judgedEvals({
+    entries: evals.flatMap((run) => run.entries),
+    touchpoints,
+    sources,
+    graph: imported,
+    targets: importTargets(repository),
+  });
   const controls = [
     // A test that its tool may leave out is no proof, but a pull request may run
     // it, so the gates look at it too.
     ...testsFound.filter(({ file }) => !file || isTaken(file)),
-    ...evalControls({ touchpoints, evals, mocks, idle, ...proof }),
+    ...evalControls({ touchpoints, evals, mocks, idle, judges, ...proof }),
     ...typeControls({
       touchpoints: touchpoints.filter((t) => t.class !== 'prompt'),
       sources,
@@ -450,12 +464,13 @@ export function collectControls({
       }),
       sources: written,
       mocks,
-      users: usersOf(mayImport(repository)),
+      users: usersOf(imported),
       idle,
+      judges,
     }),
     ...judgeNotes({
       touchpoints,
-      mayBeJudge: judges.mayBeJudge,
+      mayBeJudge: inEvals.mayBeJudge,
       records,
       sources,
     }),
