@@ -8,7 +8,13 @@ import path from 'node:path';
 import type ts from 'typescript';
 
 import { importsOf, requiresOf } from './ast';
-import { CODE_FILE, type Manifest } from './package-scripts';
+import {
+  CODE_FILE,
+  installedPackages,
+  type Manifest,
+  ownPackages,
+  packageNamed,
+} from './package-scripts';
 import { isTestPath } from './walk';
 
 const EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.mjs', '.cjs'];
@@ -121,10 +127,8 @@ interface Repository {
  * module of Node and another package that a `package.json` lists are no files
  * here. */
 export function importTargets({ sources, manifests }: Repository) {
-  const own = new Map(manifests.map((m) => [m.name, m.dir]));
-  const installed = new Set(
-    manifests.flatMap((m) => m.packages ?? []).filter((p) => !own.has(p))
-  );
+  const own = ownPackages(manifests);
+  const installed = installedPackages(manifests);
   const byName = filesByName(sources.keys());
   const all = [...byName.values()].flat();
   const inFolders = new Map<string, string[]>();
@@ -135,14 +139,20 @@ export function importTargets({ sources, manifests }: Repository) {
     inFolders.set(dir, files);
     return files;
   };
+  const packageOf = (file: string) =>
+    manifests
+      .map((m) => m.dir)
+      .filter((dir) => dir === '' || file.startsWith(`${dir}/`))
+      .reduce((a, b) => (b.length > a.length ? b : a), '');
   return (from: string, specifier: string): string[] => {
     const exact = resolveImport({ from, specifier, files: sources });
     if (exact) return [exact];
-    const [name] = /^(?:@[^/]+\/)?[^/]*/.exec(specifier)!;
+    const name = packageNamed(specifier);
     if (NODE_MODULE.test(specifier) || installed.has(name)) return [];
     const named = byName.get(programName(specifier.replace(/^#/, ''))) ?? [];
-    const dir = own.get(name);
-    const inside = dir === undefined ? [] : filesIn(dir);
+    // `#llm` is a file of the package that `from` is in.
+    const dirs = name.startsWith('#') ? [packageOf(from)] : own.get(name);
+    const inside = [...(dirs ?? [])].flatMap(filesIn);
     const found = named.some((f) => inside.includes(f))
       ? named
       : [...named, ...inside];

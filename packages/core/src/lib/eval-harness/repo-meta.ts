@@ -28,6 +28,7 @@ import {
 import {
   expandAlias,
   type Manifest,
+  PLACE,
   programFiles,
   shellFiles,
 } from './package-scripts';
@@ -233,9 +234,11 @@ export async function manifestsOf({
     try {
       const manifest = manifestSchema.parse(JSON.parse(text));
       const { name, scripts } = manifest;
-      const packages = DEPENDENCIES.flatMap((k) =>
-        Object.keys(manifest[k] ?? {})
+      const listed = DEPENDENCIES.flatMap((k) =>
+        Object.entries(manifest[k] ?? {})
       );
+      const packages = listed.map(([name]) => name);
+      const places = listed.filter(([, value]) => PLACE.test(String(value)));
       const settings = SETTINGS_KEYS.filter((k) => k in manifest);
       const dir =
         path.posix.dirname(file) === '.' ? '' : path.posix.dirname(file);
@@ -244,6 +247,7 @@ export async function manifestsOf({
         ...(name ? { name } : {}),
         scripts: scripts ?? {},
         ...(packages.length > 0 ? { packages } : {}),
+        ...(places.length > 0 ? { places: Object.fromEntries(places) } : {}),
         ...(settings.length > 0
           ? {
               settings: Object.fromEntries(

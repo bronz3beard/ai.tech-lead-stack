@@ -25,6 +25,9 @@ export interface Manifest {
   scripts: Record<string, string>;
   /** The packages it lists as dependencies of any kind. */
   packages?: readonly string[];
+  /** The place of those that have no version: `workspace:@acme/core@*`,
+   * `npm:brain.js@2`, `file:../core`, `../core`. */
+  places?: Readonly<Record<string, string>>;
   /** The settings of a test runner in it, by the name of the runner. */
   settings?: Readonly<Record<string, unknown>>;
 }
@@ -41,10 +44,52 @@ export function under(dir: string, file: string): string | null {
 /** The package an import names: `@acme/ai` for `@acme/ai/models`. */
 export const packageNamed = (specifier: string): string =>
   /^(?:@[^/]+\/)?[^/]*/.exec(specifier)![0];
+/** A dependency that is given by its place, not by a version. */
+export const PLACE = /^(?:(workspace|npm|file|link|portal):|(?=\.))(.*)$/;
+
+/** The folder of the repository in which that package is, or null. */
+function folderAt({
+  place,
+  name,
+  dir,
+  named,
+}: {
+  place: string;
+  name: string;
+  /** The folder of the `package.json`. */
+  dir: string;
+  /** The repository's packages, each with its folder. */
+  named: ReadonlyMap<string | undefined, string>;
+}): string | null {
+  const [, kind, to] = PLACE.exec(place)!;
+  const [target] = /^(?:@[^/]+\/)?[^@]*/.exec(to)!;
+  if (kind === 'npm') return named.get(target) ?? null;
+  // It is somewhere in the repository, also when its name is not found.
+  if (kind === 'workspace' && !to.startsWith('.'))
+    return named.get(target) ?? named.get(name) ?? '';
+  return under(dir, to)?.replace(/^\.?\/?$|\/$/, '') ?? null;
+}
+
+/** The folders of the repository's own packages, by the name of each and by the
+ * others that a `package.json` gives it: `"brain": "file:../core"`. */
+export function ownPackages(
+  manifests: readonly Manifest[]
+): Map<string | undefined, Set<string>> {
+  const named = new Map(manifests.map((m) => [m.name, m.dir]));
+  const own = new Map([...named].map(([name, dir]) => [name, new Set([dir])]));
+  for (const { dir, places = {} } of manifests)
+    for (const [name, place] of Object.entries(places)) {
+      const folder = folderAt({ place, name, dir, named });
+      if (folder !== null)
+        own.set(name, new Set([...(own.get(name) ?? []), folder]));
+    }
+  return own;
+}
+
 /** The packages that a `package.json` lists and that are none of the repository
  * itself. */
 export function installedPackages(manifests: readonly Manifest[]): Set<string> {
-  const own = new Set(manifests.map((m) => m.name));
+  const own = ownPackages(manifests);
   return new Set(
     manifests.flatMap((m) => m.packages ?? []).filter((p) => !own.has(p))
   );
