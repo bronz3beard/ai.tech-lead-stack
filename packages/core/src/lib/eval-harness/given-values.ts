@@ -118,7 +118,9 @@ export function valuesGiven(
 
   /** The part `name` of an object. */
   function partOf(whole: Value, name: string): Value {
-    if (whole === UNKNOWN || isPlain(whole) || isList(whole)) return UNKNOWN;
+    if (name === 'length' && typeof whole === 'string') return whole.length;
+    if (name === 'length' && isList(whole)) return whole.items.length;
+    if (!isMade(whole)) return UNKNOWN;
     const { properties } = whole.object;
     if (!properties.every((p) => p.name && !ts.isComputedPropertyName(p.name)))
       return UNKNOWN;
@@ -266,9 +268,7 @@ export function valuesGiven(
         return enclosingFunction(x) ? settingOf(x.name.text) : UNKNOWN;
       const on = read(x.expression, scope);
       if (isNone(on)) return ts.isOptionalChain(x) ? undefined : UNKNOWN;
-      if (x.name.text !== 'length') return partOf(on, x.name.text);
-      if (isList(on)) return on.items.length;
-      return typeof on === 'string' ? on.length : UNKNOWN;
+      return partOf(on, x.name.text);
     }
     return ts.isCallExpression(x) ? called(x, scope) : UNKNOWN;
   }

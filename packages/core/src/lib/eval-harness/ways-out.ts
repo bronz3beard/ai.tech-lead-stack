@@ -21,6 +21,7 @@ import {
   type Value,
   valuesGiven,
 } from './given-values';
+import { isUnasked } from './not-asked';
 import { isAround } from './sure-uses';
 import { namesOf } from './test-files';
 import { switchesIn } from './test-switches';
@@ -30,7 +31,6 @@ import {
   isCheck,
   isGivenBy,
   isRefused,
-  isUnasked,
   type Wanted,
   wantedOf,
 } from './wanted-answers';

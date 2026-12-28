@@ -136,6 +136,8 @@ export function wantedOf(
       const own = `${literalText(name)}:${plain(text ?? '')}`;
       return [{ parts: [text === undefined ? null : own] }];
     }
+    if (by === 'toHaveLength' && !part && other)
+      return [{ part: 'length', value: read(other) }];
     const isPart = IS_PART.test(by);
     if ((isPart || IS_SAME.test(by)) && other)
       return [{ part, value: read(other), text: writtenAs(other), isPart }];
@@ -194,34 +196,15 @@ export function isGivenBy(
   return !part && !!e && !!text && plain(e.getText()) === plain(text);
 }
 
-/** `expect(create).not.toHaveBeenCalled()`, `equal(create.mock.callCount(), 0)` */
-const NOT_ASKED =
-  /\bexpect\(((?:[^()]|\([^()]*\))*)\)\.(?:not\.(?:toHaveBeenCalled|toBeCalled)\(\)|(?:toHaveBeenCalled|toBeCalled)Times\(0\))|\bequal\(([\w.]{1,100})\.mock\.(?:callCount\(\)|calls\.length),\s*0\)/gi;
-const CLEARS = /\bmock(?:Clear|Reset)\(|\b(?:clear|reset)AllMocks\(/;
-/** So much of a test is read after a call. */
-const MAX_AFTER = 5_000;
-/** Whether the test says after a call that the function `name` was not asked. */
-export function isUnasked(call: ts.CallExpression, name: string): boolean {
-  const end = enclosingFunction(call)?.end ?? call.end;
-  const { text } = call.getSourceFile();
-  const after = text.slice(call.end, Math.min(end, call.end + MAX_AFTER));
-  const [here] = after.split(CLEARS);
-  if (!name) return false;
-  return [...here.matchAll(NOT_ASKED)].some(([, a, b]) => {
-    const asked = /\w+(?=\W*$)/.exec(a ?? b ?? '')?.[0] ?? '';
-    const own = asked.toLowerCase().replace(/mock|spy|stub|fake|fn|_/g, '');
-    return own.endsWith(name.toLowerCase());
-  });
-}
-
 /** `400`: the code says no before it asks the model. With 429 the model may be
  * the one that says so. */
 const isRefusal = (v: Value | undefined) =>
   v === false || (typeof v === 'number' && v >= 400 && v < 500 && v !== 429);
+export const numberIn = (e: ts.Expression | undefined): Value =>
+  e && ts.isNumericLiteral(e) ? Number(e.text) : UNKNOWN;
 const plainIn = (e: ts.Expression | undefined): Value => {
-  if (e && ts.isNumericLiteral(e)) return Number(e.text);
   const text = e?.getText();
-  return text === 'true' || text === 'false' ? text === 'true' : UNKNOWN;
+  return text === 'true' || (text === 'false' ? false : numberIn(e));
 };
 /** `app.request('/ask')`, `POST(new Request(…))`: its answer has a status. */
 const isRequest = (call: ts.CallExpression) =>
