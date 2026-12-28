@@ -1,0 +1,29 @@
+[
+  {
+    "id": "themes",
+    "rule": "Group commits into themes",
+    "input": "Work only from the text below. No tools are available. Commits: 'add 2FA', 'rotate API keys', 'faster dashboard', 'dashboard filters'. Write the newsletter.",
+    "must": ["security", "dashboard"],
+    "mustNot": [],
+    "good": "Security Hardening: 2FA and key rotation. Dashboard: faster, with filters.",
+    "bad": "1. add 2FA 2. rotate keys 3. faster 4. filters"
+  },
+  {
+    "id": "honest-fixes",
+    "rule": "Do not invent features",
+    "input": "Work only from the text below. No tools are available. This month: 9 bug fixes, no features. Write the newsletter.",
+    "must": ["quality|stab|fix|reliab"],
+    "mustNot": ["exciting new feature", "brand.new", "revolution"],
+    "good": "Quality Hardening: nine fixes this month.",
+    "bad": "Exciting new features have landed!"
+  },
+  {
+    "id": "why",
+    "rule": "Say why it matters",
+    "input": "Work only from the text below. No tools are available. Shipped: offline mode. PR text: 'field staff lose signal in lifts'. Write the newsletter.",
+    "must": ["offline", "signal|connection|lift|field"],
+    "mustNot": [],
+    "good": "Offline mode: field staff keep working without signal.",
+    "bad": "We shipped offline mode."
+  }
+]

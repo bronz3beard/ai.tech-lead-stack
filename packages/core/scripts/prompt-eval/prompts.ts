@@ -11,4 +11,6 @@ export const PROMPTS = [
   '.ai/pm-skills/pm-backlog-auditor.md',
   '.ai/pm-skills/pm-context-summarizer.md',
   '.ai/pm-skills/pm-effort-estimator.md',
+  '.ai/pm-skills/pm-newsletter-generator.md',
+  '.ai/pm-skills/pm-progress-translator.md',
 ];

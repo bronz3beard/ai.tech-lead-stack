@@ -1,0 +1,29 @@
+[
+  {
+    "id": "plain",
+    "rule": "No unexplained technical words",
+    "input": "Work only from the text below. No tools are available. Done: 'fixed hydration mismatch, added auth middleware'. Effect: pages no longer flicker, and private pages need sign-in. Write the status.",
+    "must": ["flicker|smooth|load", "sign.?in|private|secure|log.?in"],
+    "mustNot": ["\\b(hydration|middleware)\\b(?! ?\\()"],
+    "good": "Pages load without flicker, and private pages need sign-in.",
+    "bad": "Fixed hydration and added middleware."
+  },
+  {
+    "id": "value",
+    "rule": "Link the change to its value",
+    "input": "Work only from the text below. No tools are available. Done: 'JWT expiry cut from 30 days to 1 hour'. Write the status.",
+    "must": ["secur|safe|protect"],
+    "mustNot": ["^updated jwt"],
+    "good": "Accounts are safer: a stolen session stops working within an hour.",
+    "bad": "Updated JWT logic."
+  },
+  {
+    "id": "maintenance",
+    "rule": "Package updates become system health",
+    "input": "Work only from the text below. No tools are available. Done: updated 12 packages. Write the status.",
+    "must": ["health|secur|stable|maint|up to date"],
+    "mustNot": ["(?<!\\bno |\\bnot a |\\bany )new features?"],
+    "good": "System health: we applied routine security updates.",
+    "bad": "12 packages were bumped and a new feature is live."
+  }
+]
