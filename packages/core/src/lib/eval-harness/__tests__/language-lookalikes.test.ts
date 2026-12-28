@@ -378,12 +378,46 @@ const ROWS: [string, string, Files, Want][] = [
         "postJson('api/summaries')",
         "artisan('summaries:run')",
         "actingAs($user)->get('api/a')",
+        "withHeaders(['a' => 'b'])\n    ->postJson(route('a.b'), ['q' => 'x'])",
+        "be($user)->from(route('home'))->post(route('a.b'))",
+        "withoutExceptionHandling()->post(route('a.b'))",
       ].map(
         (call) =>
           [
             'PHP',
             'tests/WebTest.php',
             `<?php\nclass WebTest extends TestCase { public function testA() { $this->${call}; } }\n`,
+          ] as const
+      ),
+      [
+        'PHP',
+        'tests/WebTest.php',
+        "<?php\ntest('a', function () {\n    $response = $this\n        ->withToken('t')\n        ->getJson(route('a.b', 1));\n});\n",
+      ],
+      // Rails and RSpec know by the folder what a test is for.
+      ...[
+        'spec/requests/posts_spec.rb',
+        'spec/system/posts_spec.rb',
+        'spec/features/posts_spec.rb',
+        'engines/shop/spec/controllers/posts_spec.rb',
+      ].map(
+        (file) =>
+          [
+            'Ruby',
+            file,
+            'RSpec.describe "Posts" do\n  it("a") { get post }\nend\n',
+          ] as const
+      ),
+      ...[
+        'test/integration/posts_test.rb',
+        'test/system/posts_test.rb',
+        'test/controllers/posts_test.rb',
+      ].map(
+        (file) =>
+          [
+            'Ruby',
+            file,
+            'class PostsTest < AppTest\n  test("a") { open_page }\nend\n',
           ] as const
       ),
       [
@@ -410,6 +444,16 @@ const ROWS: [string, string, Files, Want][] = [
       'Ruby',
       'spec/total_spec.rb',
       'RSpec.describe Total do\n  it("a") { params.delete(:id) }\nend\n'
+    ),
+    'absent',
+  ],
+  [
+    'a PHP test that gets something out of a list',
+    'PHP',
+    outside(
+      'PHP',
+      'tests/TotalTest.php',
+      "<?php\nclass TotalTest extends TestCase { public function testA() { $list->filter()->get('a'); $this->list->get('b'); } }\n"
     ),
     'absent',
   ],
