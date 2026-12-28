@@ -543,9 +543,10 @@ export function flowOf(q: FlowQuery): Flow {
   const args = all.slice(from, to);
   const options = optionsOf({ code, fn, at, from, to });
   // A chat session has options and earlier questions of its own.
-  const isSession = /send/i.test(callee);
-  options.isOpen ||=
-    isSession || (callee === 'chat' && /^(?:java|kotlin)$/.test(code.syntax));
+  const isSession =
+    /send/i.test(callee) ||
+    (callee === 'chat' && /^(?:java|kotlin)$/.test(code.syntax));
+  options.isOpen ||= isSession;
   const name = source.file;
   const known = new Map<string, Uses>();
   const usesOf = (of: string) => {

@@ -7974,3 +7974,73 @@ func run(_ q: String) async throws -> Any {
   let (raw, _) = try await URLSession.shared.data(for: request)
   return raw
 }
+
+### a.py | limit=unknown | a function of another file gives what goes into the list
+from openai import OpenAI
+from app.text import prepare
+def ask(client, q):
+    messages = []
+    messages.append({"role": "user", "content": prepare(q)})
+    return client.chat.completions.create(model="m", messages=messages)
+
+### a.py | limit=unknown | another function gave the text that goes into the list
+from openai import OpenAI
+from app.web import required_string
+def ask(client):
+    question = required_string("question")
+    messages = []
+    messages.append({"role": "user", "content": question})
+    messages.append({"role": "user", "content": "Answer in one line."})
+    return client.chat.completions.create(model="m", messages=messages)
+
+### a.py | limit=absent | the parameter goes into the list
+from openai import OpenAI
+def ask(client, q):
+    messages = []
+    messages.append({"role": "user", "content": q})
+    return client.chat.completions.create(model="m", messages=messages)
+
+### a.rs | limit=unknown | a function of another file gives what goes into the list
+use async_openai::Client;
+pub async fn ask(client: &Client, q: &str) -> Result<Reply, Error> {
+    let mut messages = vec![];
+    messages.push(user(prepare(q)));
+    client.chat().create(CreateChatCompletionRequestArgs::default().model("m").messages(messages).build()?).await
+}
+
+### a.swift | limit=unknown | a function of another file gives what goes into the list
+import OpenAI
+func ask(client: OpenAI, q: String) async throws -> ChatResult {
+    var messages: [Message] = []
+    messages.append(Message(role: .user, content: prepare(q)))
+    return try await client.chats(query: ChatQuery(messages: messages, model: .m))
+}
+
+### a.dart | limit=unknown | a function of another file gives what goes into the list
+import 'package:dart_openai/dart_openai.dart';
+Future<Object> ask(String q) async {
+  final messages = [];
+  messages.add({'role': 'user', 'content': prepare(q)});
+  return OpenAI.instance.chat.create(model: 'm', messages: messages);
+}
+
+### a.py | limit=unknown | a builder of another file makes the text
+from openai import OpenAI
+def ask(client, prompts, q):
+    return client.responses.create(model="m", input=prompts.build(q))
+
+### A.java | limit=unknown | a chat service keeps earlier questions, up to a size of its own
+import dev.langchain4j.model.openai.OpenAiChatModel;
+class A {
+  static final ChatMemory MEMORY = TokenWindowChatMemory.withMaxTokens(1000, counter);
+  static final Assistant ASSISTANT = AiServices.builder(Assistant.class).chatMemory(MEMORY).build();
+  String ask(String q) {
+    return ASSISTANT.chat(q);
+  }
+}
+
+### a.kt | limit=unknown | a chat service of another file, and one question is cut
+import dev.langchain4j.model.openai.OpenAiChatModel
+class A(private val assistant: Assistant) {
+  fun ask(q: String): String = assistant.chat(q.take(4000))
+}

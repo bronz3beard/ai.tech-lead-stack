@@ -1940,7 +1940,7 @@ class A {
   }
 }
 
-### No3.java | limit=absent type=absent | langchain4j chat then map
+### No3.java | limit=unknown type=absent | langchain4j chat then map
 import dev.langchain4j.model.openai.OpenAiChatModel;
 class A {
   void ask(String q) throws Exception {
