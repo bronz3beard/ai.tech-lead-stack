@@ -10,7 +10,7 @@ import type ts from 'typescript';
 import { importsOf, pathsIn, requiresOf } from './ast';
 import { namedIn, namesIn } from './detect-controls';
 import { runsTest, type Workflow } from './detect-gates';
-import { reachedFrom } from './import-graph';
+import { reachedFrom, resolveImport } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import { type Note, unknownNote } from './note';
 import { CODE_FILE, type Manifest } from './package-scripts';
@@ -18,6 +18,13 @@ import { isParsed } from './required-controls';
 import { isTestPath } from './walk';
 
 type Sources = ReadonlyMap<string, ts.SourceFile>;
+
+/** A test, and the code files it may name. */
+interface Named {
+  sf: ts.SourceFile;
+  sources: Sources;
+  byName: ReadonlyMap<string, readonly string[]>;
+}
 
 /** A file's name without its extension; for `index` and `main`, its folder's. */
 function programName(file: string): string {
@@ -39,15 +46,7 @@ function filesByName(sources: Sources): Map<string, string[]> {
 
 /** The files a test may start: those at a path it names, else (a built bundle)
  * every file of that name. Only for a test that can start a process. */
-function startedBy({
-  sf,
-  sources,
-  byName,
-}: {
-  sf: ts.SourceFile;
-  sources: Sources;
-  byName: ReadonlyMap<string, readonly string[]>;
-}): string[] {
+function startedBy({ sf, sources, byName }: Named): string[] {
   const used = [...importsOf(sf).map((i) => i.specifier), ...requiresOf(sf)];
   if (!used.some((u) => /^(?:node:)?child_process$/.test(u))) return [];
   const dir = path.posix.dirname(sf.fileName);
@@ -73,9 +72,22 @@ function startedBy({
   });
 }
 
+/** The files a test imports in a way the import graph does not follow: the
+ * target of a relative `require`, and every file with the last name of a path
+ * alias (`@/`, `~/`, `#`), because the alias settings are not read. */
+function importedOtherwise({ sf, sources, byName }: Named): string[] {
+  const required = requiresOf(sf).map((specifier) =>
+    resolveImport({ from: sf.fileName, specifier, files: sources })
+  );
+  const aliased = importsOf(sf)
+    .map((i) => /^(?:[@~]\/|#)(.+)$/.exec(i.specifier)?.[1])
+    .flatMap((p) => (p ? (byName.get(programName(p)) ?? []) : []));
+  return [...required.filter((p) => p !== null), ...aliased];
+}
+
 /** `CL-TYPE` for a prompt whose name or folder a test has in a path, and
  * `CL-GATE` when a pull request runs that test. `CL-GATE` for code that such a
- * test may start, itself or through the files it imports. */
+ * test may start or import, itself or through the files that code imports. */
 export function testNameNotes({
   touchpoints,
   tests,
@@ -100,7 +112,11 @@ export function testNameNotes({
       names: namesIn(sf, sources),
       runs: reachedFrom({
         graph,
-        from: sf ? startedBy({ sf, sources, byName }) : [],
+        from: sf
+          ? [startedBy, importedOtherwise].flatMap((files) =>
+              files({ sf, sources, byName })
+            )
+          : [],
       }),
     };
   });

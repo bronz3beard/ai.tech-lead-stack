@@ -136,3 +136,37 @@ describe('a test that starts a program', () => {
     expect(gate('src/server/index.ts', text, push)).toEqual([]);
   });
 });
+
+describe('a test that imports in a way the import graph does not follow', () => {
+  const code = {
+    'src/server/index.ts': "import '../tools';",
+    'src/tools.ts': '',
+    'src/a.service.ts': '',
+  };
+  const NOTE = ['CL-GATE unknown test/a.test.ts'];
+
+  it.each<[string, string, string, string[]]>([
+    ['@/ and a folder', 'src/server/index.ts', "import '@/server';", NOTE],
+    [
+      '~/ and an index',
+      'src/server/index.ts',
+      "import '~/server/index';",
+      NOTE,
+    ],
+    ['# and a dotted name', 'src/a.service.ts', "import '#a.service';", NOTE],
+    ['an extension', 'src/a.service.ts', "import '@/a.service.js';", NOTE],
+    ['what that file imports', 'src/tools.ts', "import '@/server';", NOTE],
+    ['a required file', 'src/tools.ts', "require('../src/tools');", NOTE],
+    ['a scoped package', 'src/tools.ts', "import '@acme/tools';", []],
+    ['a required package', 'src/tools.ts', "require('tools');", []],
+    ['another file', 'src/tools.ts', "import '@/other';", []],
+  ])('%s', (_label, file, text, expected) => {
+    expect(
+      notes({
+        tests: { 'test/a.test.ts': text },
+        code,
+        touchpoint: { id: 't', file, class: 'mcp-tool-surface' },
+      })
+    ).toEqual(expected);
+  });
+});
