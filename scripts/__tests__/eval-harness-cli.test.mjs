@@ -281,6 +281,7 @@ test('summary opens with at most ten grouped entries and cuts them last', () => 
   assert.equal(all.top?.length, 10);
   assert.ok(all.entryCount > 10);
   assert.equal(all.top[0].places, 1);
+  assert.ok(all.top.every((e) => e.need === 'harness'));
   // The evals to add are not among the entries, and counted.
   assert.ok(all.evalsToAdd > 0);
   assert.equal(
@@ -328,15 +329,49 @@ test('summary rejects a --max-bytes that is not a positive integer (exit 2)', ()
 test('show prints one touchpoint subgraph from the latest graph', () => {
   assert.equal(run('run', '--root', target, '--now', NOW).status, 0);
   const id = 'chat.ts#generateText:1';
-  const r = run('show', id, '--root', target, '--max-bytes', '4000');
+  const r = run('show', id, '--root', target, '--max-bytes', '8000');
   assert.equal(r.status, 0, r.stderr);
-  assert.ok(Buffer.byteLength(r.stdout.trimEnd()) <= 4000, r.stdout);
+  assert.ok(Buffer.byteLength(r.stdout.trimEnd()) <= 8000, r.stdout);
   const out = JSON.parse(r.stdout);
   const graph = JSON.parse(fs.readFileSync(graphFile, 'utf8'));
   assert.deepEqual(out.touchpoint, graph.touchpoints[0]);
   const gaps = graph.gaps.filter((g) => g.touchpointId === id);
   assert.deepEqual(out.gaps, gaps.slice(0, out.gaps.length));
   assert.ok(out.gaps.length > 0);
+});
+
+test('show gives the code to build for each gap and unknown check', () => {
+  const dir = repo({
+    'src/chat.ts':
+      "import { generateText } from 'ai';\nimport { writeFile } from 'node:fs/promises';\nexport const go = (model) => (writeFile('x', 'y'), generateText({ model }));\n",
+  });
+  assert.equal(run('run', '--root', dir, '--now', NOW).status, 0);
+  const show = (bytes) => {
+    const id = `src/${ID}`;
+    const r = run('show', id, '--root', dir, '--max-bytes', String(bytes));
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout);
+  };
+  const { gaps, notes, solutions, truncated } = show(50000);
+  assert.deepEqual(truncated, []);
+  assert.deepEqual(
+    (solutions ?? []).map((s) => [s.requirement, s.state]),
+    [
+      ...gaps.map((g) => [g.requirement, 'missing']),
+      ...notes.map((n) => [n.rung, 'could not tell']),
+    ]
+  );
+  assert.ok(gaps.length > 1 && notes.length > 0);
+  const find = (id) => solutions.find((s) => s.requirement === id);
+  const made = find('CL-EVAL').files.find((f) => f.path === 'evals/chat.mts');
+  assert.match(made.code, /from '\.\.\/src\/chat'/);
+  assert.equal(find('CL-TYPE').files[0].path, 'src/chat.ts:3');
+  assert.ok(solutions.every((s) => s.need && s.title && s.doneWhen));
+  // The cap takes the code last: each solution names its own requirement.
+  const least = show(5000);
+  assert.deepEqual(least.gaps, []);
+  assert.ok(least.solutions.length > 0);
+  assert.deepEqual(least.solutions, solutions.slice(0, least.solutions.length));
 });
 
 test('show says why a check could not be told, inside the cap', () => {

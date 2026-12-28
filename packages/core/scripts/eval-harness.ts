@@ -59,6 +59,7 @@ import {
 import { readIfPresent } from '../src/lib/eval-harness/sources';
 import { type StackLanguage, stackLine } from '../src/lib/stack/stack';
 import {
+  solutionsOf,
   TOUCHPOINT_DROP_ORDER,
   touchpointView,
 } from '../src/lib/eval-harness/views';
@@ -219,7 +220,8 @@ async function summary(root: string, maxBytes: number) {
   });
 }
 
-/** One touchpoint with its gaps, controls, checks and linked nodes. */
+/** One touchpoint with its gaps, controls, checks, linked nodes and the code to
+ * build for each missing check. */
 async function show({
   root,
   id,
@@ -232,9 +234,14 @@ async function show({
   const graph = await readLatestGraph(root).catch((error: Error) =>
     fail(2, error.message)
   );
-  const value = touchpointView(graph, id);
-  if (!value) return fail(2, `show: no touchpoint ${id} in the latest graph`);
-  printCapped({ value, maxBytes, dropOrder: TOUCHPOINT_DROP_ORDER });
+  const view = touchpointView(graph, id);
+  if (!view) return fail(2, `show: no touchpoint ${id} in the latest graph`);
+  printCapped({
+    value: { ...view, solutions: solutionsOf(graph, id) },
+    maxBytes,
+    // The code to build goes last: each solution names its own requirement.
+    dropOrder: [...TOUCHPOINT_DROP_ORDER, 'solutions'],
+  });
 }
 
 /** A refused or failed write under `.tls` is an environment error: exit 2

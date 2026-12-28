@@ -33,15 +33,15 @@ an older version, and `npx -y tech-lead-stack@latest init` updates it.
 
 `eval-harness <command> [--root <dir>] [--model-class small|mid|large] [--ladder <path>] [--now <iso datetime>] [--max-bytes <n>]`
 
-| Command                      | Does                                                                                                                               |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `inventory`                  | Prints the inventory (stack, touchpoints, mode) as JSON.                                                                           |
-| `run`                        | Inventory, controls, sources, graph and scores; writes `graph.json` and `report.md`.                                               |
-| `summary`                    | Prints the first ten grouped entries (`top`) and the ranked gaps of the latest `graph.json`, at most `--max-bytes` (default 8000). |
-| `show <touchpointId>`        | Prints one touchpoint with its gaps, notes, controls, checks, linked findings and retro entries, capped the same way.              |
-| `pass-prompt <touchpointId>` | Full mode: writes the exact model-pass prompt to `passes/<slug>.prompt.txt`.                                                       |
-| `pass-wrap <touchpointId>`   | Full mode: wraps the model's raw `<slug>.answer.txt` into `<slug>.json`.                                                           |
-| `merge`                      | Full mode: validates the pass files; when none fails, rewrites `report.md` with them.                                              |
+| Command                      | Does                                                                                                                                                                            |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `inventory`                  | Prints the inventory (stack, touchpoints, mode) as JSON.                                                                                                                        |
+| `run`                        | Inventory, controls, sources, graph and scores; writes `graph.json` and `report.md`.                                                                                            |
+| `summary`                    | Prints the first ten grouped entries (`top`), each with its `need` (`eval` or `harness`), and the ranked gaps of the latest `graph.json`, at most `--max-bytes` (default 8000). |
+| `show <touchpointId>`        | Prints one touchpoint with its gaps, notes, controls, checks, linked findings and retro entries, and the code to build for it (`solutions`), capped the same way.               |
+| `pass-prompt <touchpointId>` | Full mode: writes the exact model-pass prompt to `passes/<slug>.prompt.txt`.                                                                                                    |
+| `pass-wrap <touchpointId>`   | Full mode: wraps the model's raw `<slug>.answer.txt` into `<slug>.json`.                                                                                                        |
+| `merge`                      | Full mode: validates the pass files; when none fails, rewrites `report.md` with them.                                                                                           |
 
 Every command prints `mode: script-only` or `mode: full` on stderr (the model
 class picks it, below), then checks the ladder before it runs the command.
@@ -633,6 +633,8 @@ code change.
 
 `solutions.ts` has a recipe for a missing check: the files to add or change with
 their code, the file and line of the place itself, and when it is done.
+`show <touchpointId>` prints them for one place: for each gap (`missing`), and
+for each check that could not be told, in case it is not there.
 `solutions.test.ts` puts each recipe into a small repository with that gap and
 scans it again: the check has to be found then, and "could not tell" is not
 enough. Where the developer has to write a part, such as the fields of a schema,
@@ -762,7 +764,8 @@ end in a fixed order and each cut is recorded in `truncated`. `summary` cuts
 `couldNotSee`, then `checks`, then the lowest-priority gaps, then the last
 entries of `top`; `sources` and the counts always stay: `gapCount`, `entryCount`
 and `evalsToAdd`, the gaps that are in no entry. `show` cuts `retroEntries`,
-`findings`, `controls`, `checks`, `notes`, then `gaps`.
+`findings`, `controls`, `checks`, `notes`, `gaps`, then `solutions`: each
+solution names its own requirement, so it reads without the gaps.
 
 ## Model passes (full mode)
 

@@ -182,6 +182,7 @@ export function entryView({ gaps, ...group }: Entry) {
   return {
     touchpointId: first.touchpointId,
     ...group,
+    need: needOf(first.requirement),
     priority: first.priority,
     lowerBound: first.lowerBound,
     places: gaps.length,

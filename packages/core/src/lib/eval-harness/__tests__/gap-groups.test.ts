@@ -2,6 +2,7 @@ import {
   entryView,
   evalsToAdd,
   gapEntries,
+  needOf,
   rankedEntries,
   topEntries,
   unseenChecks,
@@ -9,6 +10,7 @@ import {
 } from '../gap-groups';
 import { buildGraph } from '../graph';
 import type { Note } from '../note';
+import { recipeFor } from '../solutions';
 import { ladderV1, touchpoint } from './fixtures/inputs';
 
 /** One place that lacks `CL-TYPE` and `CL-GATE`; blast sets its priority. */
@@ -231,6 +233,17 @@ describe('evalsToAdd', () => {
   });
 });
 
+describe('needOf', () => {
+  it('says the same as the recipe of each requirement', () => {
+    const ids = ['CL-TYPE', 'CL-GATE', 'CL-EVAL', 'CL-JUDGE'];
+    const lr7 = ['LR7-context-budget', 'LR7-retry', 'LR7-schema-tools'];
+    for (const requirement of [...ids, ...lr7])
+      expect(needOf(requirement)).toBe(
+        recipeFor({ cls: 'structured-output', requirement }).need
+      );
+  });
+});
+
 describe('entryView', () => {
   it('names its first place, and counts the places and evidence it leaves out', () => {
     const handlers = ['load h.ts:1', 'save h.ts:2', 'send h.ts:3'];
@@ -251,6 +264,7 @@ describe('entryView', () => {
       folder: 'src',
       class: 'mcp-tool-surface',
       requirement: 'CL-TYPE',
+      need: 'harness',
       priority: entry.gaps[0].priority,
       lowerBound: false,
       places: 2,
