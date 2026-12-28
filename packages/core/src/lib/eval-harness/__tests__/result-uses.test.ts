@@ -36,24 +36,39 @@ it.each<[string, string]>([
   expect(use(body)).toBe(expected);
 });
 
-const many = (part: string) => part.repeat(1_000_000 / part.length);
-it.each([
-  ['checks', many('S.parse(JSON.parse(text));'), 'checked'],
-  ['reads', `${DATA}S.parse(data);${many('data.a;')}`, 'checked'],
-  ['raw returns', `S.parse(text);${many('if(q)return text;')}`, 'checked'],
-  ['checks of a part', `${DATA}${many('S.parse(data.a.b.c.d);')}`, 'checked'],
-  ['names', many('{const d=JSON.parse(text);S.parse(d)}d;'), 'checked'],
-])('stays fast on very many %s', (_label, body, expected) => {
-  const { user } = process.cpuUsage();
-  expect(use(body)).toBe(expected);
-  // The time of this process, so that a busy machine does not count.
-  expect(process.cpuUsage().user - user).toBeLessThan(2_000_000);
+const many = (part: string) => (size: number) =>
+  part.repeat(size / part.length);
+/** The answer for a text of 1 MB, and how much longer it takes than for a
+ * quarter of it. A limit in seconds would fail on a slow or busy machine. */
+const atSize = (body: (size: number) => string, call?: string) => {
+  const [small, big] = [250_000, 1_000_000].map((size) => {
+    const { user } = process.cpuUsage();
+    const found = use(body(size), call);
+    return { found, time: process.cpuUsage().user - user };
+  });
+  return { found: big.found, growth: big.time / small.time };
+};
+/** Work that grows with the square of the text takes 16 times as long. */
+const MAX_GROWTH = 10;
+
+const raw = many('if(q)return text;');
+const reads = many('data.a;');
+const parts = many('S.parse(data.a.b.c.d);');
+it.each<[string, (size: number) => string]>([
+  ['checks', many('S.parse(JSON.parse(text));')],
+  ['reads', (size) => `${DATA}S.parse(data);${reads(size)}`],
+  ['raw returns', (size) => `S.parse(text);${raw(size)}`],
+  ['checks of a part', (size) => `${DATA}${parts(size)}`],
+  ['names', many('{const d=JSON.parse(text);S.parse(d)}d;')],
+])('stays fast on very many %s', (_label, body) => {
+  const { found, growth } = atSize(body);
+  expect(found).toBe('checked');
+  expect(growth).toBeLessThan(MAX_GROWTH);
 });
 
 it('follows a value that comes from very many calls', () => {
   const call = `const { text } = ${'await ask(q) ?? '.repeat(1_400)}null;`;
-  const body = many('S.parse(JSON.parse(text));');
-  const { user } = process.cpuUsage();
-  expect(use(body, call)).toBe('checked');
-  expect(process.cpuUsage().user - user).toBeLessThan(2_000_000);
+  const { found, growth } = atSize(many('S.parse(JSON.parse(text));'), call);
+  expect(found).toBe('checked');
+  expect(growth).toBeLessThan(MAX_GROWTH);
 });
