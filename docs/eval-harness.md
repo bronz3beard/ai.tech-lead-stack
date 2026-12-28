@@ -268,6 +268,8 @@ tests and gates.
   `[LiveFact]` or `[RetryFact]`, may ask for something first. An eval may have
   one that its own file makes from those
   (`class LiveFactAttribute : FactAttribute`).
+- **A Java test of a Kotlin file** uses it by the class that holds its
+  functions: `AskKt.ask(…)` for `ask` in `Ask.kt`.
 - **A test inside a Rust file** counts when it calls the function around the AI
   call by its name, by a path to this module (`super::ask`), or on a value made
   from its type. The same name on another value (`tx.send(1)`) or by another

@@ -533,6 +533,44 @@ describe.each(Object.entries(LINKS))('linksOf: %s', (_, c) => {
   });
 });
 
+describe('a Kotlin file for Java', () => {
+  it.each([
+    ['app/ask.kt', 'fun ask() = 1\n', 'ask AskKt'],
+    ['app/my-ask.kt', 'suspend fun ask() = 1\n', 'ask My_askKt'],
+    ['app/order--ask.kt', 'fun ask() = 1\n', 'ask Order__askKt'],
+    ['app/2fa.kt', '@Old("x") inline fun <T> T.ask() = 1\n', 'ask _2faKt'],
+    ['app/Ask.kt', 'class Ask\n\ninternal fun ask() = 1\n', 'Ask ask AskKt'],
+    // Nothing here that Java could call on the class of the file.
+    ['app/Ask.kt', 'class Ask {\n    fun ask() = 1\n}\n', 'Ask'],
+    ['app/Ask.kt', 'private fun ask() = 1\n', 'ask'],
+    ['app/Ask.kt', 'private inline fun ask() = 1\n', 'ask'],
+    ['app/Ask.kt', 'fun interface Ask {\n    fun ask(): Int\n}\n', 'Ask'],
+    ['app/Ask.kt', '// fun ask() = 1\nclass Ask\n', 'Ask'],
+    ['app/Ask.scala', 'def ask() = 1\n', 'ask'],
+  ])('%s with %j declares %s', (file, text, names) => {
+    expect(read({ [file]: `package app\n\n${text}` }, file)).toEqual([
+      'app',
+      names.split(' '),
+    ]);
+  });
+
+  it('is used by a Java test that calls its function', () => {
+    const FILE = 'src/main/kotlin/app/Ask.kt';
+    const TEST = 'src/test/java/app/AskTest.java';
+    const usesOf = (body: string) =>
+      links(
+        {
+          [FILE]: 'package app\n\nfun ask(q: String) = q\n',
+          [TEST]: `package app;\nclass AskTest { String a = ${body}; }\n`,
+        },
+        TEST
+      ).sure;
+    expect(usesOf('AskKt.ask("q")')).toEqual([FILE]);
+    expect(usesOf('"AskKt.ask()"')).toEqual([]);
+    expect(usesOf('client.AskKt.ask("q")')).toEqual([]);
+  });
+});
+
 describe('holdsTests', () => {
   const holds = (text: string, file = 'src/a.rs') =>
     holdsTests(units({ [file]: text })[0]);
@@ -658,6 +696,7 @@ const HOSTILE: [string, string[]][] = [
   ['b.ex', ['~s(', '~r/']],
   ['b.rs', ['#', 'r##"', '#"', 'enum A ', 'enum A {']],
   ['b.kt', ['class A<', 'fun <A, ', 'enum class A {']],
+  ['c.kt', ['a ', '@a(b) ', 'private ', 'fun ', 'fun\t\t']],
 ];
 describe.each(HOSTILE)('a hostile 1 MB %s', (file, parts) => {
   it.each(parts)('%j ends soon', (part) => {

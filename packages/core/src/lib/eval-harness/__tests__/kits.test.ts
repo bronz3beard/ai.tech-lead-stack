@@ -17,16 +17,34 @@ import { rust } from './fixtures/kits/rust';
 /** One line per language that has its own code. */
 const LANGUAGES = [python, go, java, kotlin, csharp, ruby, php, rust];
 
-/** The languages in which the scan follows a check to its proof. There the test
- * asks for all three states: a gap, still a gap after the paste alone, and
- * closed by the developer's part. Elsewhere the scan says "could not tell", so
- * the test asks only that the paste alone is no tick. */
-const FOLLOWED: Readonly<Record<string, readonly string[]>> = {
-  'CL-GATE': ['python'],
-  'CL-EVAL': [],
-  'CL-TYPE': [],
-  'LR7-context-budget': [],
-  'LR7-retry': [],
+/** The languages in which the scan follows a check to its proof, each with what
+ * it says after the paste alone. Before the paste there is a gap, and the
+ * developer's part closes it. Elsewhere the scan says "could not tell", so the
+ * test asks only that the paste alone is no tick. */
+const FOLLOWED: Readonly<
+  Record<string, Readonly<Record<string, 'gap' | 'could not tell'>>>
+> = {
+  'CL-GATE': {
+    python: 'gap',
+    go: 'could not tell',
+    java: 'gap',
+    kotlin: 'gap',
+    csharp: 'gap',
+    ruby: 'could not tell',
+    rust: 'gap',
+  },
+  'CL-EVAL': {
+    python: 'could not tell',
+    go: 'could not tell',
+    java: 'could not tell',
+    kotlin: 'could not tell',
+    ruby: 'could not tell',
+    php: 'could not tell',
+    rust: 'could not tell',
+  },
+  'CL-TYPE': {},
+  'LR7-context-budget': {},
+  'LR7-retry': {},
 };
 
 const CHECKS = [
@@ -189,14 +207,9 @@ describe.each(LANGUAGES)(
         const states = [];
         for (const step of [repo, pasted, built])
           states.push(await stateOf({ repo: step, file, requirement }));
-        if (FOLLOWED[requirement].includes(language)) {
-          expect(states[0]).toBe('gap');
-          expect(states[2]).toBe('present');
-          // A pasted eval that names nothing of the project may be read as
-          // "could not tell".
-          if (requirement === 'CL-EVAL') expect(states[1]).not.toBe('present');
-          else expect(states[1]).toBe(edits.length > 0 ? 'gap' : 'present');
-        } else {
+        const alone = FOLLOWED[requirement][language];
+        if (alone) expect(states).toEqual(['gap', alone, 'present']);
+        else {
           expect(states[0]).not.toBe('present');
           if (edits.length > 0) expect(states[1]).not.toBe('present');
           expect(states[2]).not.toBe('gap');
@@ -349,7 +362,8 @@ describe.each(LANGUAGES)(
 describe('the names a language can use', () => {
   const GO = 'package ask\n\nfunc Ask() {}\n';
   const RUST = 'pub fn ask() {}\n';
-  // file, its text, the project files above it, its package, what it declares
+  // file, its text, the project files above it, its package, what it declares.
+  // For Java, a Kotlin function in no class is in the class of its file.
   it.each<[string, string, Files, string, string]>([
     [
       'svc/my-ask/ask.go',
@@ -366,7 +380,7 @@ describe('the names a language can use', () => {
       'shop',
       'Ask',
     ],
-    ['src/main/kotlin/Ask.kt', 'fun ask() = 1\n', {}, '', 'ask'],
+    ['src/main/kotlin/Ask.kt', 'fun ask() = 1\n', {}, '', 'ask AskKt'],
     [
       'src/Shop/Ask.cs',
       'namespace Shop.Ai;\nclass Ask {}\n',
@@ -393,7 +407,7 @@ describe('the names a language can use', () => {
     const sources = sourcesIn({ ...project, [file]: text });
     const place = kitPlace({ file, folder: '', sources });
     expect(packageOf(place)).toBe(home);
-    expect(place.unit?.names).toEqual([declared]);
+    expect(place.unit?.names).toEqual(declared.split(' '));
   });
 
   it('has none when the text of the file is not at hand', () => {

@@ -1,5 +1,6 @@
 import path from 'node:path';
 
+import { kotlinClassOf } from '../language-links';
 import {
   type Kit,
   type KitPlace,
@@ -7,7 +8,6 @@ import {
   packageOf,
   pascal,
   runWith,
-  snake,
   TOO_FEW,
 } from './kit';
 
@@ -57,16 +57,14 @@ function moduleOf(place: KitPlace) {
   };
 }
 
-/** What Java puts before `.ask(`. A Kotlin function in no class is in one with
- * the name of its file: `ask.kt` gives `AskKt`. */
+/** What Java puts before `.ask(`. */
 function ownerOf({ file, name, unit }: KitPlace) {
   if (!file.endsWith('.kt')) return name;
   const types = unit?.lexed.code.matchAll(/\b(class|object)[ \t]+(\w+)/g) ?? [];
   const kind = [...types].find(([, , own]) => own === name)?.[1];
   if (kind === 'class') return `new ${name}()`;
   if (kind === 'object') return `${name}.INSTANCE`;
-  const start = /^\d/.test(name) ? '_' : '';
-  return `${start}${snake(name).replace(/^\w/, (c) => c.toUpperCase())}Kt`;
+  return kotlinClassOf(file);
 }
 
 const plainCall = ({ unit }: KitPlace) =>
