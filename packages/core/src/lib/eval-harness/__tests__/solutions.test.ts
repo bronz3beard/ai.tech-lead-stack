@@ -538,7 +538,12 @@ it.each(ROWS)(
     const built = written ? written(pasted) : pasted;
     expect(syntaxErrors(pasted)).toEqual([]);
     expect(syntaxErrors(built)).toEqual([]);
-    expect(await gapsIn(built)).not.toContain(`${file} ${requirement}`);
+    const left = await gapsIn(built);
+    expect(left).not.toContain(`${file} ${requirement}`);
+    // The scan asks for a test of the pasted judge, because that writes a file.
+    if (requirement === 'CL-JUDGE') return;
+    const isNew = (gap: string) => !(gap.split(' ')[0] in repo);
+    expect(left.filter(isNew)).toEqual([]);
   }
 );
 
@@ -1316,29 +1321,36 @@ describe('the retry of a tool call', () => {
   });
 
   it.each([
-    ['src/f.ts', 'the right input', '{"a":"x"}', '{"a":"x"} undefined'],
-    ['src/f.cjs', 'the right input', '{"a":"x"}', '{"a":"x"} undefined'],
-    ['src/f.ts', 'a wrong one again', '{"a":8}', '{"a":7} true'],
+    ['src/f.mjs', 'the right input', ['{"a":"x"}'], '{"a":"x"} undefined'],
+    ['src/f.cjs', 'the right input', ['{"a":"x"}'], '{"a":"x"} undefined'],
+    [
+      'src/f.mjs',
+      'a wrong one, then the right one',
+      ['{"a":8}', '{"a":"x"}'],
+      '{"a":"x"} undefined',
+    ],
+    ['src/f.mjs', 'only wrong ones', ['{"a":8}', '{"a":9}'], '{"a":7} true'],
   ])(
     'repairs the call in the stream of %s with %s',
     (file, _, says, expected) => {
       const place = { class: 'tool-use', file, line: 1, callee: 'streamText' };
-      const [helper] = solutionFor({
+      const helpers = solutionFor({
         place: place as Parameters<typeof solutionFor>[0]['place'],
         requirement: 'LR7-retry',
-      }).files;
+      }).files.slice(0, -1);
       const lib = path.dirname(require.resolve('ai/package.json'));
       const at = (name: string) =>
         JSON.stringify(pathToFileURL(path.join(lib, 'dist', name)));
       const { output } = runNode(
         {
-          [helper.path]: helper.code,
+          ...Object.fromEntries(helpers.map((f) => [f.path, f.code])),
           'node_modules/ai/package.json': '{"type":"module","main":"index.js"}',
           'node_modules/ai/index.js': `export * from ${at('index.js')};`,
           'run.mts': `import { streamText, tool } from 'ai';
 import { convertArrayToReadableStream, MockLanguageModelV4 } from ${at('test/index.js')};
 import { z } from ${JSON.stringify(pathToFileURL(require.resolve('zod')))};
-import { repairWith } from './${helper.path}';
+import { repairWith } from './${helpers[0].path}';
+const says = ${JSON.stringify(says)};
 const usage = { inputTokens: { total: 1 }, outputTokens: { total: 1 } };
 const finishReason = { unified: 'tool-calls', raw: undefined };
 const model = new MockLanguageModelV4({
@@ -1350,7 +1362,7 @@ const model = new MockLanguageModelV4({
     ]),
   }),
   doGenerate: async () => ({
-    content: [{ type: 'text', text: ${JSON.stringify(says)} }],
+    content: [{ type: 'text', text: says.shift() }],
     finishReason: { unified: 'stop', raw: undefined },
     usage,
     warnings: [],

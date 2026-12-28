@@ -274,9 +274,16 @@ const ANY_MODULE = `// Node loads this file with import and with require. A bund
 // "import" for require.
 `;
 
-/** A TypeScript helper in the folder of `file` and the line that imports it. For
- * JavaScript it has no types, and beside a `.js` or `.cjs` file it is a `.cjs`
- * file, which both kinds of module can load. */
+/** Where the helper `name` of `file` goes: into its folder, and beside a `.js` or
+ * `.cjs` file as a `.cjs` file, which both kinds of module can load. */
+function helperPath(file: string, name: string) {
+  const { dir, ext } = path.posix.parse(file);
+  const ending = isAnyModule(file) ? '.cjs' : ext.replace('x', '');
+  return path.posix.join(dir, name + ending);
+}
+
+/** A TypeScript helper for `file`, without its types when that is JavaScript, and
+ * the line that imports it. */
 function helperFor({
   file,
   name,
@@ -287,22 +294,15 @@ function helperFor({
   code: string;
 }) {
   const { dir, ext } = path.posix.parse(file);
-  const isAny = isAnyModule(file);
-  const helper = path.posix.join(
-    dir,
-    name + (isAny ? '.cjs' : ext.replace('x', ''))
-  );
+  const helper = helperPath(file, name);
   const options = {
     target: ts.ScriptTarget.ESNext,
     module: ts.ModuleKind.ESNext,
   };
   const js = ts.transpileModule(code, { compilerOptions: options }).outputText;
   const [, exported] = /^export (?:async )?function (\w+)/m.exec(code)!;
-  const required = js
-    .replace(/^import (.*) from (.*);$/gm, 'const $1 = require($2);')
-    .replace(/^export /m, '');
-  const text = isAny
-    ? `${ANY_MODULE}${required}\nmodule.exports = { ${exported} };\n`
+  const text = isAnyModule(file)
+    ? `${ANY_MODULE}${js.replace(/^export /m, '')}\nmodule.exports = { ${exported} };\n`
     : js;
   const from = importName({ dir, file: helper });
   return {
@@ -421,23 +421,39 @@ const result = await withRetry(async () => {
   // return answer;
 });`;
 
-const REPAIR_TOOL_CALL = `import { generateText, NoSuchToolError, Output } from 'ai';
+/** The code of the helper in `self`. It is a model call too, so it has the limit
+ * and the retry of the other recipes. */
+function repairToolCall(self: string) {
+  const imported = (name: string, from: string) =>
+    importFor({ file: self, name, from });
+  const { dir } = path.posix.parse(self);
+  const beside = (helper: string) =>
+    importName({ dir, file: helperPath(self, helper) });
+  return `${imported('generateText, NoSuchToolError, Output', 'ai')}
 import type { LanguageModel, ToolCallRepairFunction, ToolSet } from 'ai';
+${imported('fitToContext', beside('fit-to-context'))}
+${imported('withRetry', beside('with-retry'))}
 
-/** Asks the model once more for the input of one bad tool call, before the stream hands
- * that call on. A call to a tool that does not exist stays as it is. */
+/** Asks the model for the right input of one bad tool call, before the stream hands that
+ * call on. A call to a tool that does not exist stays as it is. */
 export function repairWith(model: LanguageModel): ToolCallRepairFunction<ToolSet> {
   return async ({ toolCall, tools, error }) => {
     if (NoSuchToolError.isInstance(error)) return null;
-    const { output } = await generateText({
-      model,
-      output: Output.object({ schema: tools[toolCall.toolName].inputSchema }),
-      prompt: \`Correct this input of the tool "\${toolCall.toolName}":\\n\${toolCall.input}\\n\\n\${error.message}\`,
-    });
+    const { toolName, input } = toolCall;
+    const prompt = \`Correct this input of the tool "\${toolName}":\\n\${input}\\n\\n\${error.message}\`;
+    const { output } = await withRetry(() =>
+      generateText({
+        model,
+        output: Output.object({ schema: tools[toolName].inputSchema }),
+        // 3000 is for a model that reads 4096 tokens: put the limit of yours here.
+        prompt: fitToContext(prompt, 3000),
+      })
+    );
     return { ...toolCall, input: JSON.stringify(output) };
   };
 }
 `;
+}
 
 const REPAIR_IN_STREAM = `// A stream cannot be asked again, because the reader has seen its first part. The AI SDK
 // can repair the one bad tool call in it. Add this to the options of your call, with the
@@ -460,13 +476,15 @@ function retryToolCall(place: Place) {
     return retryIn({ place, code: RETRY_TOOL_CALL, first: NOT_A_STREAM });
   const at = `${file}:${line}`;
   if (callee !== 'streamText') return [{ path: at, code: STREAM_IN_WORDS }];
-  const helper = helperFor({
-    file,
-    name: 'repair-tool-call',
-    code: REPAIR_TOOL_CALL,
-  });
-  const code = `${helper.needs}\n${REPAIR_IN_STREAM}`;
-  return [helper.file, { path: at, code }];
+  const name = 'repair-tool-call';
+  const code = repairToolCall(helperPath(file, name));
+  const repair = helperFor({ file, name, code });
+  return [
+    repair.file,
+    helperFor({ file, name: 'fit-to-context', code: FIT_TO_CONTEXT }).file,
+    helperFor({ file, name: 'with-retry', code: WITH_RETRY }).file,
+    { path: at, code: `${repair.needs}\n${REPAIR_IN_STREAM}` },
+  ];
 }
 
 const TWO_CALLS = `// 1. Keep your call and its tools, and take out only the option that asks for the shape. It

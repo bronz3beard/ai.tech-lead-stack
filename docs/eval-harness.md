@@ -650,8 +650,9 @@ name is written in quotes, and a package without a `test` script gets one.
 Without them the job says what to look up.
 
 It also takes the name of the call. A stream cannot be asked again, so for a
-tool call in `streamText` the recipe repairs that one call, and for a stream of
-another SDK it says in words what to do.
+tool call in `streamText` the recipe repairs that one call with a second one,
+which has its own limit and retry, and for a stream of another SDK it says in
+words what to do.
 
 An eval has the name of the whole path of its file, with `--` between the parts:
 `src/chat/index.ts` gives `src--chat--index`. When a sign of the path has to go,
