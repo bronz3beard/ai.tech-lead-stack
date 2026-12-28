@@ -28,6 +28,8 @@ const CHECKS = [
 let root: string;
 beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), 'eh-project-'));
+  // The ignore list of whoever runs the test says nothing here.
+  jest.spyOn(os, 'homedir').mockReturnValue(root);
 });
 afterEach(async () => {
   jest.restoreAllMocks();
@@ -247,6 +249,72 @@ describe('a file that is left out', () => {
   });
 });
 
+describe('a file that git ignores', () => {
+  const CALL = 'shop/ask/ask.go';
+  const FILES: Files = {
+    [CALL]: 'package ask\n',
+    'shop/go.mod': 'module example.com/shop\n',
+    'shop/package.json': '{"scripts":{"test":"jest"}}',
+    'package.json': '{"scripts":{"test":"vitest"}}',
+  };
+  const GO = ['shop/ask/ask.go', 'shop/go.mod'];
+
+  it.each<[string, Files, sources: string[], packages: string[]]>([
+    ['none', {}, GO, ['', 'shop']],
+    ['a project file', { '.gitignore': 'go.mod\n' }, [CALL], ['', 'shop']],
+    ['the call', { 'shop/ask/.gitignore': '*' }, ['shop/go.mod'], ['', 'shop']],
+    ['a package', { 'shop/.gitignore': '/*.json' }, GO, ['']],
+    ['a folder', { '.gitignore': 'shop/' }, [], ['']],
+    [
+      'by the private list',
+      { '.git/info/exclude': 'go.mod' },
+      [CALL],
+      ['', 'shop'],
+    ],
+    [
+      'by the list of the user',
+      { '.config/git/ignore': 'go.mod' },
+      [CALL],
+      ['', 'shop'],
+    ],
+    [
+      'not one that is taken back',
+      { '.gitignore': '*.mod\n!go.mod' },
+      GO,
+      ['', 'shop'],
+    ],
+  ])('is not opened: %s', async (_, lists, sources, packages) => {
+    await put({ ...FILES, ...lists });
+    const readFile = jest.spyOn(fs, 'readFile');
+    const project = await read(CALL);
+    expect(project.sources.map((s) => s.file)).toEqual(sources);
+    expect(project.manifests?.map((m) => m.dir)).toEqual(packages);
+    const opened = readFile.mock.calls.map(([file]) =>
+      path.relative(root, String(file))
+    );
+    const kept = [
+      ...sources,
+      ...packages.map((dir) => path.posix.join(dir, 'package.json')),
+    ];
+    expect(opened.filter((file) => file in FILES).sort()).toEqual(kept.sort());
+  });
+
+  it('is none that is opened when a list cannot be read', async () => {
+    await put({ ...FILES, 'shop/.gitignore': '' });
+    const { readFile } = fs;
+    jest
+      .spyOn(fs, 'readFile')
+      .mockImplementation((file, ...rest) =>
+        String(file).endsWith('shop/.gitignore')
+          ? Promise.reject(Object.assign(new Error('no'), { code: 'EACCES' }))
+          : readFile(file, ...rest)
+      );
+    const project = await read(CALL);
+    expect(project.sources).toEqual([]);
+    expect(project.manifests?.map((m) => m.dir)).toEqual(['']);
+  });
+});
+
 /** Stands in for a password. */
 const SECRET = 'only-for-this-test';
 const AT = `https://ci:${SECRET}@example.com/packages`;
@@ -316,8 +384,10 @@ describe('a large repository', () => {
     const { sources } = await read(...CALLS, ...CALLS);
     expect(sources).toHaveLength(501);
     const opened = readFile.mock.calls.map(([file]) => String(file));
-    expect(opened).toHaveLength(501);
-    expect(new Set(opened).size).toBe(501);
+    // So is each ignore list, also one that is not there.
+    expect(new Set(opened).size).toBe(opened.length);
+    const lists = /\/(?:\.git|\.gitignore|ignore|exclude|commondir)$/;
+    expect(opened.filter((file) => !lists.test(file))).toHaveLength(501);
   });
 
   it('takes no more than 2 seconds for its files, nor for a recipe of each call', async () => {

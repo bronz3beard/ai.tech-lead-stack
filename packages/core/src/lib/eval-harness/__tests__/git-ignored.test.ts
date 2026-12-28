@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
-import { gitIgnores } from '../git-ignored';
+import { gitIgnores, ignoredBy } from '../git-ignored';
 
 const git = (cwd: string, ...args: string[]) =>
   promisify(execFile)('git', args, { cwd, env: process.env });
@@ -130,6 +130,27 @@ describe('gitIgnores', () => {
     await write(file);
     expect(await askGit(root, file)).toBe(expected);
     expect(await gitIgnores({ root, file })).toBe(expected);
+  });
+
+  it('agrees with git on many files that share the lists', async () => {
+    const lists = {
+      '.gitignore': '*.key\nbuild/\n/top.ts\n',
+      'a/.gitignore': '!b.key\nlocal.ts\n',
+      'a/deep/.gitignore': '!local.ts\n',
+    };
+    for (const [name, text] of Object.entries(lists)) await write(name, text);
+    const files = [
+      ...['b.key', 'local.ts', 'top.ts', 'build/x.ts', 'c.ts'],
+      ...['a/b.key', 'a/c.key', 'a/local.ts', 'a/top.ts', 'a/build/b.key'],
+      ...['a/deep/local.ts', 'a/deep/b.key', 'b/local.ts', 'b/b.key'],
+    ];
+    const isIgnored = await ignoredBy(root);
+    const own = await Promise.all(files.map(isIgnored));
+    for (const file of files) await write(file);
+    const gits = [];
+    for (const file of files) gits.push(await askGit(root, file));
+    expect(own).toEqual(gits);
+    expect(new Set(own).size).toBe(2);
   });
 
   it('reads the lists above a root that is a folder of the repository', async () => {
