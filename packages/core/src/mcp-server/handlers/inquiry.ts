@@ -6,6 +6,7 @@ import {
   type InquiryRecord,
 } from '../../lib/aristotle/outcome.js';
 import type { ITelemetry } from '../telemetry.js';
+import { withoutNulls } from './without-nulls.js';
 
 function describe(record: InquiryRecord): string {
   const verdict = `Recorded the verdict "${record.outcome}" for this session.`;
@@ -34,7 +35,7 @@ export class InquiryHandlers {
   async handleRecordInquiryOutcome(
     args: Record<string, unknown>
   ): Promise<CallToolResult> {
-    const parsed = RecordInquiryOutcomeSchema.safeParse(args);
+    const parsed = RecordInquiryOutcomeSchema.safeParse(withoutNulls(args));
     if (!parsed.success) {
       const problems = parsed.error.issues
         .map(

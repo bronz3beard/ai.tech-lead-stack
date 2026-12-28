@@ -35,6 +35,7 @@ import {
 import { skillSourceRefusal } from '../../lib/skills/skill-source-paths';
 import { scanStack } from '../../lib/stack/scan';
 import { stackLine } from '../../lib/stack/stack';
+import { withoutNulls } from './without-nulls';
 
 const discoverStackArgs = z.object({ root: z.string().min(1).optional() });
 const repoMapArgs = z.object({ tokenBudget: z.number().positive().optional() });
@@ -220,7 +221,7 @@ export class CodebaseHandlers {
       isError: true,
       content: [{ type: 'text', text: `discover_stack: ${message}` }],
     });
-    const parsed = discoverStackArgs.safeParse(args);
+    const parsed = discoverStackArgs.safeParse(withoutNulls(args));
     if (!parsed.success) return fail(z.prettifyError(parsed.error));
     try {
       const stack = await scanStack(
@@ -248,7 +249,7 @@ export class CodebaseHandlers {
    * protect context windows.
    */
   async handleRepoMap(args: Record<string, unknown>) {
-    const parsed = repoMapArgs.safeParse(args);
+    const parsed = repoMapArgs.safeParse(withoutNulls(args));
     if (!parsed.success) {
       return indexFailure('repo_map', new Error(z.prettifyError(parsed.error)));
     }
@@ -290,7 +291,7 @@ export class CodebaseHandlers {
    * it says so and returns text matches.
    */
   async handleCodeSearch(args: Record<string, unknown>) {
-    const parsed = codeSearchArgs.safeParse(args);
+    const parsed = codeSearchArgs.safeParse(withoutNulls(args));
     if (!parsed.success) {
       return indexFailure(
         'code_search',

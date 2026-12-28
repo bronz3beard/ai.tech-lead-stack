@@ -837,6 +837,13 @@ describe('knowledge item tools check their arguments', () => {
 
   it('takes null in an optional field as not given, never in a required one', async () => {
     const { handlers, kiService } = store();
+    kiService.listKnowledgeItemsReport.mockResolvedValue({
+      items: [],
+      total: 0,
+      nextOffset: null,
+    } as never);
+    const listed = await handlers.handleListKnowledgeItems({ limit: null });
+    expect(listed.isError).toBeFalsy();
     await handlers.handleApproveKnowledgeItem({
       slug: 'a-note',
       status: 'draft',

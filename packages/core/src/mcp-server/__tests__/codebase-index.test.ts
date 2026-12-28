@@ -195,6 +195,25 @@ describe('repo_map', () => {
     expect(fetchMock).not.toHaveBeenCalled(); // the map needs no embeddings
   });
 
+  it('takes null in an optional field as not given, as the other tools do', async () => {
+    const root = await makeRepo();
+    ollamaFullyDown();
+    const handlers = handlersFor(root);
+    const search = await handlers.handleCodeSearch({
+      query: 'alphaWidget',
+      k: null,
+    });
+    for (const r of [
+      await handlers.handleRepoMap({ tokenBudget: null }),
+      await handlers.handleDiscoverStack({ root: null }),
+      search,
+    ])
+      expect(r.isError).toBe(false);
+    const refused = await handlers.handleCodeSearch({ query: null });
+    expect(refused.isError).toBe(true);
+    expect(text(refused)).toContain('at query');
+  });
+
   it('reads changed, new and removed files again before answering', async () => {
     const root = await makeRepo();
     const handlers = handlersFor(root);

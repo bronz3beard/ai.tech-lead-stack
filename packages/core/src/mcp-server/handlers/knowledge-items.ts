@@ -92,7 +92,7 @@ export class KnowledgeHandlers {
   async handleListKnowledgeItems(
     args: Record<string, unknown>
   ): Promise<CallToolResult> {
-    const parsed = listArgs.safeParse(args);
+    const parsed = listArgs.safeParse(withoutNulls(args));
     if (!parsed.success) return refused(parsed.error);
     try {
       const { items, total, nextOffset } =
