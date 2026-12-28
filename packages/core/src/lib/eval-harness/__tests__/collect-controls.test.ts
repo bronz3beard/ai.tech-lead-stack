@@ -154,10 +154,11 @@ const meta = (modelId: string): RepoMeta => ({
   labels: new Map([
     [
       'l.jsonl',
-      [
-        { id: '1', human: true, judge: true },
-        { id: '2', human: false, judge: false },
-      ],
+      [1, 2, 3, 4, 5, 6].map((id) => ({
+        id: `${id}`,
+        human: id < 4,
+        judge: id < 4,
+      })),
     ],
   ]),
   problems: [],
@@ -225,7 +226,7 @@ describe('collectControls', () => {
         id: 'P15',
         subject: 'scripts/judge.ts#generateText:1',
         computed: true,
-        detail: 'm1: TPR 1.00, TNR 1.00 (1 positive, 1 negative)',
+        detail: 'm1: TPR 1.00, TNR 1.00 (3 positive, 3 negative)',
       },
       {
         id: 'P21',
@@ -237,9 +238,9 @@ describe('collectControls', () => {
   });
 
   it('says in P15 why a judge that always says yes proves nothing', () => {
-    const rows = [true, false].map((human) => ({
-      id: `${human}`,
-      human,
+    const rows = [1, 2, 3, 4, 5, 6].map((id) => ({
+      id: `${id}`,
+      human: id < 4,
       judge: true,
     }));
     const { controls, checks } = collectControls({
@@ -255,7 +256,7 @@ describe('collectControls', () => {
         subject: 'scripts/judge.ts#generateText:1',
         computed: true,
         detail:
-          'm1: TPR 1.00, TNR 0.00 (1 positive, 1 negative). That proves nothing: together they are not more than 1, and a judge that always says yes gets 1',
+          'm1: TPR 1.00, TNR 0.00 (3 positive, 3 negative). That proves nothing: together they are not more than 1, and a judge that always says yes gets 1',
       },
     ]);
   });
@@ -276,7 +277,7 @@ describe('collectControls', () => {
         subject: 'scripts/judge.ts#generateText:1',
         computed: false,
         detail:
-          'm1: labels need at least one human-positive and one human-negative row',
+          'm1: labels need 3 different answers that a person marked good and 3 marked bad; still missing: 2 good and 3 bad',
       },
     ]);
   });

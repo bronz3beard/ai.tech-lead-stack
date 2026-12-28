@@ -71,7 +71,11 @@ const { text } = await generateText({ model: openai('gpt-4o'), prompt: `Is this 
 console.log(text);
 --- evals/labels.jsonl
 {"id":"1","human":true,"judge":true}
-{"id":"2","human":false,"judge":false}
+{"id":"2","human":true,"judge":true}
+{"id":"3","human":true,"judge":true}
+{"id":"4","human":false,"judge":false}
+{"id":"5","human":false,"judge":false}
+{"id":"6","human":false,"judge":false}
 --- package.json
 {"scripts":{"build":"tsc"}}
 --- .ai/judge-calibration.json

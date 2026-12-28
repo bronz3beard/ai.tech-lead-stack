@@ -35,6 +35,9 @@ const LABELS = [
   row('b', true, false),
   row('c', false, false),
   row('d', false, false),
+  row('e', true, true),
+  row('f', true, false),
+  row('g', false, false),
 ];
 
 describe('computeRates', () => {
@@ -42,8 +45,8 @@ describe('computeRates', () => {
     expect(computeRates(LABELS)).toEqual({
       tpr: 0.5,
       tnr: 1,
-      positives: 2,
-      negatives: 2,
+      positives: 4,
+      negatives: 3,
     });
   });
 });
@@ -94,7 +97,7 @@ describe('judgeControl', () => {
         rung: 'CL-JUDGE',
         file: 'scripts/judge.ts',
         evidence:
-          'model-a: TPR 0.50, TNR 1.00 (2 positive, 2 negative), measured 2026-12-01',
+          'model-a: TPR 0.50, TNR 1.00 (4 positive, 3 negative), measured 2026-12-01',
         attachedTo: ['src/chat.ts#generateText:1'],
       },
     });
@@ -111,13 +114,13 @@ describe('judgeControl', () => {
       'labels with no negative',
       [record('model-a')],
       [row('a', true, true)],
-      'labels need at least one human-positive and one human-negative row',
+      'labels need 3 different answers that a person marked good and 3 marked bad; still missing: 2 good and 3 bad',
     ],
     [
       'a judge that always says yes',
       [record('model-a')],
-      [row('a', true, true), row('b', false, true)],
-      'TPR 1.00, TNR 0.00 (1 positive, 1 negative). That proves nothing: together they are not more than 1, and a judge that always says yes gets 1',
+      [...'abcdef'].map((id) => row(id, id < 'd', true)),
+      'TPR 1.00, TNR 0.00 (3 positive, 3 negative). That proves nothing: together they are not more than 1, and a judge that always says yes gets 1',
     ],
     [
       'missing labels',

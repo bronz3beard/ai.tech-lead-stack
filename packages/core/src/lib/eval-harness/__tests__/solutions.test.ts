@@ -254,7 +254,7 @@ const withDate = (built: Files) => ({
   [RECORD]: built[RECORD].replace('<YYYY-MM-DD>', '2026-12-24'),
 });
 const LABELS =
-  '{"id":"1","human":true,"judge":true}\n{"id":"2","human":false,"judge":false}\n';
+  '{"id":"1","human":true,"judge":true}\n{"id":"2","human":true,"judge":true}\n{"id":"3","human":true,"judge":true}\n{"id":"4","human":false,"judge":false}\n{"id":"5","human":false,"judge":false}\n{"id":"6","human":false,"judge":false}\n';
 /** What a run of the judge leaves. */
 const withLabels = (built: Files) => ({
   ...built,
@@ -2284,6 +2284,17 @@ describe('the judge', () => {
     const { status, output } = judge(answers(19));
     expect(status).toBe(1);
     expect(output).toContain('at least 20 real answers');
+  });
+
+  it('stops when too few of the answers are bad, or two have one id', () => {
+    const [first, ...others] = answers(20);
+    const few = others.map((a, i) => ({ ...a, human: i > 1 }));
+    const twoAreBad = judge([first, ...few]);
+    expect(twoAreBad.status).toBe(1);
+    expect(twoAreBad.output).toContain('3 or more good, 3 or more bad');
+    const sameId = judge([first, ...others.map((a) => ({ ...a, id: '1' }))]);
+    expect(sameId.status).toBe(1);
+    expect(sameId.output).toContain('Give each answer its own id');
   });
 
   it('writes one label per answer and says how often they agree', () => {

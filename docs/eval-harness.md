@@ -831,9 +831,10 @@ its `judgeFile`; without one it may be a judge (see below). A judge counts as
    and its `modelId` is the model that was measured. Without such a record the
    judge is "model id not pinned in code" and earns no control.
 3. The script computes TPR and TNR from `labelsFile`, a JSONL file of
-   `{ "id": string, "human": boolean, "judge": boolean }` rows with at least one
-   human-positive and one human-negative row. The record holds no rates, so they
-   cannot be typed in.
+   `{ "id": string, "human": boolean, "judge": boolean }` rows for at least 3
+   answers that a person marked good and 3 marked bad. Each id counts once, and
+   as wrong when the judge was wrong about it in one of its rows. The record
+   holds no rates, so they cannot be typed in.
 4. TPR and TNR add up to more than 1. A guess gives 1, and so does a judge that
    always says yes (TPR 1, TNR 0): that proves nothing.
 
@@ -842,16 +843,16 @@ judge: its computed TPR and TNR, with the words "That proves nothing" when they
 are no better than guessing, or why there are none
 (`model id not pinned in code`,
 `uncalibrated for <model id> (records exist for: …)`, or a labels file that is
-unreadable or lacks one of the two human classes). A touchpoint missing from the
-record's `guards` simply gets no control. P21 flags a judge that uses the same
-literal model id as a touchpoint it judges. A judge never counts as `CL-GATE`. A
-touchpoint in a file that looks like an eval (`evals/judge.ts`, a file that a
-script for evals only may run), or in a helper in the folder of one that only
-such files import, or in a file that an `audit` script runs, may be a judge as
-well, unless the app imports the file: its `CL-EVAL`, `CL-JUDGE` and `CL-GATE`
-are unknown. The `CL-JUDGE` of a touchpoint is also unknown when a record guards
-its file and the `judgeFile` is there, but no script surely runs it or no call
-to a model was found in it.
+unreadable or has too few answers: then the row says how many good and bad ones
+are missing). A touchpoint missing from the record's `guards` simply gets no
+control. P21 flags a judge that uses the same literal model id as a touchpoint
+it judges. A judge never counts as `CL-GATE`. A touchpoint in a file that looks
+like an eval (`evals/judge.ts`, a file that a script for evals only may run), or
+in a helper in the folder of one that only such files import, or in a file that
+an `audit` script runs, may be a judge as well, unless the app imports the file:
+its `CL-EVAL`, `CL-JUDGE` and `CL-GATE` are unknown. The `CL-JUDGE` of a
+touchpoint is also unknown when a record guards its file and the `judgeFile` is
+there, but no script surely runs it or no call to a model was found in it.
 
 ### Sources
 
@@ -1285,7 +1286,7 @@ anything.
 | LR3  | The mode comes from `--model-class`, else `LOCAL_MODEL_CLASS` from the environment, the stack's `.env`, then `~/.tech-lead-stack/.env`: `small` is `script-only`; `mid`, `large`, blank or unset is `full`; any other value exits 2. Script-only runs no model pass and refuses `pass-prompt`, `pass-wrap` and `merge`. |
 | LR4  | `summary` and `show` are byte-capped JSON; a pass prompt is fixed text, one finding and at most 4000 bytes of its code; at most five passes run.                                                                                                                                                                        |
 | LR5  | The script writes each prompt, binds the answer to it by SHA-256, validates it with a strict schema and allows one retry.                                                                                                                                                                                               |
-| LR6  | A judge counts only with a calibration record for its model id (literal, or `chosenAtRun`) that guards the touchpoint's file, and labels with both human classes from which TPR and TNR are computed and add up to more than 1; a same-model judge is reported.                                                         |
+| LR6  | A judge counts only with a calibration record for its model id (literal, or `chosenAtRun`) that guards the touchpoint's file, and labels for at least 3 different good and 3 different bad answers from which TPR and TNR are computed and add up to more than 1; a same-model judge is reported.                       |
 | LR7  | Touchpoints on local, possibly local or small models need `CL-TYPE` and the LR7 checks above.                                                                                                                                                                                                                           |
 | LR8  | On a local model, no repository content leaves the machine: the scripts make no network call, and the passes go to the model you run.                                                                                                                                                                                   |
 

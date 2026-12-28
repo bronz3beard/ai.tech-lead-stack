@@ -1,0 +1,117 @@
+=== CL-JUDGE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const summarise = (q: string) => generateText({ model: openai('gpt-4o-mini'), prompt: q });
+--- evals/judge.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { summarise } from '../src/a';
+const { text } = await generateText({ model: openai('gpt-4o'), prompt: `Is this good? ${await summarise('x')}` });
+console.log(text);
+--- package.json
+{"scripts":{"eval":"tsx evals/judge.ts"}}
+--- .ai/judge-calibration.json
+{"version":1,"records":[{"judgeFile":"evals/judge.ts","modelId":"gpt-4o","labelsFile":"evals/labels.jsonl","measuredAt":"2026-12-20","guards":["src/a.ts"]}]}
+--- evals/labels.jsonl
+@@
+>>> gap: one good answer and one bad one
+{"id":"1","human":true,"judge":true}
+{"id":"2","human":false,"judge":false}
+>>> gap: one answer again and again
+{"id":"1","human":true,"judge":true}
+{"id":"1","human":true,"judge":true}
+{"id":"1","human":true,"judge":true}
+{"id":"1","human":true,"judge":true}
+{"id":"1","human":true,"judge":true}
+{"id":"1","human":true,"judge":true}
+{"id":"1","human":true,"judge":true}
+{"id":"1","human":true,"judge":true}
+{"id":"1","human":true,"judge":true}
+{"id":"1","human":true,"judge":true}
+{"id":"1","human":true,"judge":true}
+{"id":"1","human":true,"judge":true}
+>>> gap: two answers, each with many lines
+{"id":"1","human":true,"judge":true}
+{"id":"1","human":true,"judge":true}
+{"id":"1","human":true,"judge":true}
+{"id":"1","human":true,"judge":true}
+{"id":"1","human":true,"judge":true}
+{"id":"1","human":true,"judge":true}
+{"id":"1","human":true,"judge":true}
+{"id":"1","human":true,"judge":true}
+{"id":"1","human":true,"judge":true}
+{"id":"1","human":true,"judge":true}
+{"id":"2","human":false,"judge":false}
+{"id":"2","human":false,"judge":false}
+{"id":"2","human":false,"judge":false}
+{"id":"2","human":false,"judge":false}
+{"id":"2","human":false,"judge":false}
+{"id":"2","human":false,"judge":false}
+{"id":"2","human":false,"judge":false}
+{"id":"2","human":false,"judge":false}
+{"id":"2","human":false,"judge":false}
+{"id":"2","human":false,"judge":false}
+>>> gap: one bad answer too few
+{"id":"1","human":true,"judge":true}
+{"id":"2","human":true,"judge":true}
+{"id":"3","human":true,"judge":true}
+{"id":"4","human":true,"judge":true}
+{"id":"5","human":true,"judge":true}
+{"id":"6","human":false,"judge":false}
+{"id":"7","human":false,"judge":false}
+>>> gap: one good answer too few
+{"id":"1","human":true,"judge":true}
+{"id":"2","human":true,"judge":true}
+{"id":"3","human":false,"judge":false}
+{"id":"4","human":false,"judge":false}
+{"id":"5","human":false,"judge":false}
+{"id":"6","human":false,"judge":false}
+{"id":"7","human":false,"judge":false}
+>>> gap: three lines of each, but the third is one that was there before
+{"id":"1","human":true,"judge":true}
+{"id":"2","human":true,"judge":true}
+{"id":"2","human":true,"judge":true}
+{"id":"3","human":false,"judge":false}
+{"id":"4","human":false,"judge":false}
+{"id":"4","human":false,"judge":false}
+>>> gap: each id is marked good in one line and bad in the next
+{"id":"1","human":true,"judge":true}
+{"id":"1","human":false,"judge":false}
+{"id":"2","human":true,"judge":true}
+{"id":"2","human":false,"judge":false}
+{"id":"3","human":true,"judge":true}
+{"id":"3","human":false,"judge":false}
+>>> met: three of each
+{"id":"1","human":true,"judge":true}
+{"id":"2","human":true,"judge":true}
+{"id":"3","human":true,"judge":true}
+{"id":"4","human":false,"judge":false}
+{"id":"5","human":false,"judge":false}
+{"id":"6","human":false,"judge":false}
+>>> met: three of each, and one of them twice
+{"id":"1","human":true,"judge":true}
+{"id":"2","human":true,"judge":true}
+{"id":"3","human":true,"judge":true}
+{"id":"3","human":true,"judge":true}
+{"id":"4","human":false,"judge":false}
+{"id":"5","human":false,"judge":false}
+{"id":"6","human":false,"judge":false}
+>>> met: three good answers and seven bad ones
+{"id":"1","human":true,"judge":true}
+{"id":"2","human":true,"judge":true}
+{"id":"3","human":true,"judge":true}
+{"id":"4","human":false,"judge":false}
+{"id":"5","human":false,"judge":false}
+{"id":"6","human":false,"judge":false}
+{"id":"7","human":false,"judge":false}
+{"id":"8","human":false,"judge":false}
+{"id":"9","human":false,"judge":false}
+{"id":"10","human":false,"judge":false}
+>>> met: three of each, one of them judged wrong
+{"id":"1","human":true,"judge":true}
+{"id":"2","human":true,"judge":true}
+{"id":"3","human":true,"judge":false}
+{"id":"4","human":false,"judge":false}
+{"id":"5","human":false,"judge":false}
+{"id":"6","human":false,"judge":false}

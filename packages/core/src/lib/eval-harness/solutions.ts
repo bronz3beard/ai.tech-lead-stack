@@ -9,6 +9,7 @@ import ts from 'typescript';
 
 import { MODELS } from '../ai/constants';
 import type { Touchpoint } from './inventory-schema';
+import { MIN_OF_EACH_KIND } from './judge-calibration';
 import {
   evalName,
   FOR_A_PERSON,
@@ -663,8 +664,10 @@ import { z } from 'zod';
 type Marked = { id: string; question: string; answer: string; human: boolean };
 const marked: Marked[] = JSON.parse(readFileSync('evals/${name}-answers.json', 'utf8'));
 const good = marked.filter((m) => m.human).length;
-if (marked.length < 20 || good === 0 || good === marked.length)
-  throw new Error('First let a person mark at least 20 real answers, good ones and bad ones.');
+if (marked.length < 20 || good < ${MIN_OF_EACH_KIND} || marked.length - good < ${MIN_OF_EACH_KIND})
+  throw new Error('First let a person mark at least 20 real answers: ${MIN_OF_EACH_KIND} or more good, ${MIN_OF_EACH_KIND} or more bad.');
+if (new Set(marked.map((m) => m.id)).size < marked.length)
+  throw new Error('Give each answer its own id: each id counts once.');
 
 const rows: string[] = [];
 let agreed = 0;
@@ -850,8 +853,7 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
         }),
       ];
     },
-    doneWhen:
-      'A person has marked at least 20 real answers, good and bad. The judge has run and written its labels file (never write it by hand), and the day of that run is noted. Its two rates, P15 in the report, add up to more than 1.',
+    doneWhen: `A person has marked at least 20 real answers, each with its own id, and at least ${MIN_OF_EACH_KIND} of them are good and ${MIN_OF_EACH_KIND} bad. The judge has run and written its labels file (never write it by hand), and the day of that run is noted. Its two rates, P15 in the report, add up to more than 1.`,
   },
   'CL-GATE': {
     need: 'harness',

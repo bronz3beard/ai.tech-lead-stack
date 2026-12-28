@@ -46,7 +46,22 @@ export const labelRowSchema = z.strictObject({
 });
 export type LabelRow = z.infer<typeof labelRowSchema>;
 
-export function computeRates(rows: readonly LabelRow[]) {
+/** So many different answers of each kind it takes: with fewer, one lucky guess
+ * moves a rate by half or more. */
+export const MIN_OF_EACH_KIND = 3;
+
+/** Each answer once. A judge that was wrong about it one time is wrong. */
+function answersIn(rows: readonly LabelRow[]): LabelRow[] {
+  const byId = new Map<string, LabelRow>();
+  for (const row of rows) {
+    const before = byId.get(row.id);
+    if (!before || before.judge === before.human) byId.set(row.id, row);
+  }
+  return [...byId.values()];
+}
+
+export function computeRates(given: readonly LabelRow[]) {
+  const rows = answersIn(given);
   const positives = rows.filter((r) => r.human).length;
   const negatives = rows.length - positives;
   const truePos = rows.filter((r) => r.human && r.judge).length;
@@ -60,20 +75,23 @@ export function computeRates(rows: readonly LabelRow[]) {
 }
 
 /** The rates of a judge in words, and whether they prove something: a guess gives
- * rates that add up to 1, and so does a judge that always says yes. Without both
- * human classes one rate is undefined. */
+ * rates that add up to 1, and so does a judge that always says yes. A few answers
+ * give no rates. */
 export function ratesIn(rows: readonly LabelRow[]): {
   computed: boolean;
   isProof: boolean;
   detail: string;
 } {
   const { tpr, tnr, positives, negatives } = computeRates(rows);
-  if (positives === 0 || negatives === 0)
+  const missing = [
+    { count: MIN_OF_EACH_KIND - positives, kind: 'good' },
+    { count: MIN_OF_EACH_KIND - negatives, kind: 'bad' },
+  ].filter(({ count }) => count > 0);
+  if (missing.length > 0)
     return {
       computed: false,
       isProof: false,
-      detail:
-        'labels need at least one human-positive and one human-negative row',
+      detail: `labels need ${MIN_OF_EACH_KIND} different answers that a person marked good and ${MIN_OF_EACH_KIND} marked bad; still missing: ${missing.map(({ count, kind }) => `${count} ${kind}`).join(' and ')}`,
     };
   const rates = `TPR ${tpr.toFixed(2)}, TNR ${tnr.toFixed(2)} (${positives} positive, ${negatives} negative)`;
   // The sum of two rounded fractions can be a little more than 1.

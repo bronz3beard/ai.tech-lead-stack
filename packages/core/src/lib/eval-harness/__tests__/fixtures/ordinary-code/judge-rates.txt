@@ -18,10 +18,17 @@ console.log(text);
 >>> gap: a judge that always says yes
 {"id":"1","human":true,"judge":true}
 {"id":"2","human":true,"judge":true}
-{"id":"3","human":false,"judge":true}
+{"id":"3","human":true,"judge":true}
+{"id":"4","human":false,"judge":true}
+{"id":"5","human":false,"judge":true}
+{"id":"6","human":false,"judge":true}
 >>> gap: a judge that always says no
 {"id":"1","human":true,"judge":false}
-{"id":"2","human":false,"judge":false}
+{"id":"2","human":true,"judge":false}
+{"id":"3","human":true,"judge":false}
+{"id":"4","human":false,"judge":false}
+{"id":"5","human":false,"judge":false}
+{"id":"6","human":false,"judge":false}
 >>> gap: a judge that is right as often as a guess, with rates of 1/3 and 2/3
 {"id":"1","human":true,"judge":true}
 {"id":"2","human":true,"judge":false}
@@ -31,8 +38,15 @@ console.log(text);
 {"id":"6","human":false,"judge":false}
 >>> gap: a judge that says the opposite
 {"id":"1","human":true,"judge":false}
-{"id":"2","human":false,"judge":true}
+{"id":"2","human":true,"judge":false}
+{"id":"3","human":true,"judge":false}
+{"id":"4","human":false,"judge":true}
+{"id":"5","human":false,"judge":true}
+{"id":"6","human":false,"judge":true}
 >>> met: a judge that misses some
 {"id":"1","human":true,"judge":true}
-{"id":"2","human":true,"judge":false}
-{"id":"3","human":false,"judge":false}
+{"id":"2","human":true,"judge":true}
+{"id":"3","human":true,"judge":false}
+{"id":"4","human":false,"judge":false}
+{"id":"5","human":false,"judge":false}
+{"id":"6","human":false,"judge":false}

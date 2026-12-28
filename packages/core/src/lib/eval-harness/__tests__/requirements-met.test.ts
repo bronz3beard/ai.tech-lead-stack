@@ -54,7 +54,7 @@ ${SCHEMAS}`,
   '.ai/skills/a.md':
     '---\nname: a\nmodes: [mcp]\ntargets: [local]\n---\nDo it.\n',
   '.ai/judge-calibration.json': JSON.stringify({ version: 1, records: [ { judgeFile: 'evals/judge.ts', modelId: 'judge-1', measuredAt: '2026-12-24', labelsFile: 'evals/labels.jsonl', guards: ['src/ai.ts'], }, ], }),
-  'evals/labels.jsonl': '{"id":"1","human":true,"judge":true}\n{"id":"2","human":false,"judge":false}\n',
+  'evals/labels.jsonl': '{"id":"1","human":true,"judge":true}\n{"id":"2","human":true,"judge":true}\n{"id":"3","human":true,"judge":true}\n{"id":"4","human":false,"judge":false}\n{"id":"5","human":false,"judge":false}\n{"id":"6","human":false,"judge":false}\n',
   'package.json': JSON.stringify({ scripts: { test: 'jest', eval: 'tsx evals/run.ts', 'judge:eval': 'tsx evals/judge.ts', 'validate:skills': 'v .ai/skills/*.md', }, }),
   '.github/workflows/ci.yml':
     'on: pull_request\njobs:\n  t:\n    steps:\n      - run: npm test\n      - run: npm run validate:skills\n',
