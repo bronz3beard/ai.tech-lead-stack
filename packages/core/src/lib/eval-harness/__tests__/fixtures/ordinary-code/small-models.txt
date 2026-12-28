@@ -1,36 +1,226 @@
-=== CL-TYPE src/a.ts
+=== LR7-context-budget src/a.ts
+--- package.json
+{ "dependencies": { "ai": "^7", "@ai-sdk/groq": "^4", "@ai-sdk/openai": "^4", "@ai-sdk/openai-compatible": "^4", "@openrouter/ai-sdk-provider": "^3", "ollama-ai-provider-v2": "^4" } }
 --- src/a.ts
-import { generateText } from 'ai';
+import { gateway, generateText, wrapLanguageModel } from 'ai';
+import { createGroq, groq } from '@ai-sdk/groq';
+import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import { openai } from '@ai-sdk/openai';
-import { fast } from './models';
-const small = openai('gpt-4o-mini');
-const large = openai('gpt-5');
+import { createOpenRouter } from '@openrouter/ai-sdk-provider';
+import { createOllama, ollama } from 'ollama-ai-provider-v2';
+import { truncate } from './text';
+import { hosted, own } from './models';
+const BASE = 'http://localhost:11434/api';
+const big = openai('gpt-5');
+const small = ollama('gemma4:12b');
+const router = createOpenRouter({ apiKey: process.env.KEY });
+const made = createOllama();
+export async function go(doc: string) {
+  @@
+}
+--- src/text.ts
+export const truncate = (t: string, max: number) => t.slice(0, max);
+--- src/models.ts
+import { createOpenAI } from '@ai-sdk/openai';
+import { createOllama } from 'ollama-ai-provider-v2';
+export const own = createOllama({ baseURL: 'http://127.0.0.1:11434/api' });
+export const hosted = createOpenAI({ apiKey: process.env.KEY });
+>>> gap: a small model of Ollama
+const { text } = await generateText({ model: ollama('gemma4:12b'), prompt: doc });
+return text;
+>>> gap: a large model of Ollama, which is local too
+return generateText({ model: ollama('llama3.3:70b'), prompt: doc });
+>>> gap: a chat model of Ollama
+return generateText({ model: ollama.chat('llama3.3:70b'), prompt: doc });
+>>> gap: a language model of Ollama
+return generateText({ model: ollama.languageModel('gemma4:12b'), prompt: doc });
+>>> gap: a factory made at the call
+return generateText({ model: createOllama()('gemma4:12b'), prompt: doc });
+>>> gap: a factory in a const
+return generateText({ model: made('llama3.3:70b'), prompt: doc });
+>>> gap: a model in a const
+return generateText({ model: small, prompt: doc });
+>>> gap: a model whose type is changed
+return generateText({ model: ollama('gemma4:12b') as any, prompt: doc });
+>>> gap: the address of this machine
+return generateText({ model: createOllama({ baseURL: BASE })('llama3.3:70b'), prompt: doc });
+>>> gap: a local factory of another file
+return generateText({ model: own('llama3.3:70b'), prompt: doc });
+>>> gap: a small model at another address
+return generateText({ model: createOllama({ baseURL: 'https://llm.acme.dev/api' })('gemma4:12b'), prompt: doc });
+>>> not-applicable: a large model at another address
+return generateText({ model: createOllama({ baseURL: 'https://llm.acme.dev/api' })('llama3.3:70b'), prompt: doc });
+>>> not-applicable: a large model of a client that is given
+return generateText({ model: createOllama({ client: remote })('llama3.3:70b'), prompt: doc });
+>>> gap: a small model of another package
+return generateText({ model: groq('llama-3.1-8b-instant'), prompt: doc });
+>>> not-applicable: a large model of another package
+return generateText({ model: groq('llama-3.3-70b-versatile'), prompt: doc });
+>>> gap: a small model of a factory of another package
+return generateText({ model: createGroq({ apiKey: process.env.KEY })('llama-3.1-8b-instant'), prompt: doc });
+>>> gap: a small model of a router
+return generateText({ model: router.chat('meta-llama/llama-3.1-8b-instruct'), prompt: doc });
+>>> not-applicable: a large model of a router
+return generateText({ model: router('anthropic/claude-opus-5.5'), prompt: doc });
+>>> gap: a small model of the gateway
+return generateText({ model: gateway('openai/gpt-5-mini'), prompt: doc });
+>>> gap: a server on this machine that speaks as OpenAI does
+return generateText({ model: createOpenAICompatible({ name: 'lm', baseURL: 'http://localhost:1234/v1' })('qwen3-32b'), prompt: doc });
+>>> not-applicable: a large model in a const, beside local ones
+return generateText({ model: big, prompt: doc });
+>>> not-applicable: a large model of a factory of another file, beside local ones
+return generateText({ model: hosted('gpt-5'), prompt: doc });
+>>> met: a limit on the input
+return generateText({ model: ollama('gemma4:12b'), prompt: truncate(doc, 8000) });
+>>> met: the context size among the provider options
+return generateText({ model: ollama('gemma4:12b'), prompt: doc, providerOptions: { ollama: { options: { num_ctx: 8192 } } } });
+>>> met: the context size among the settings of the model
+return generateText({ model: ollama('gemma4:12b', { options: { num_ctx: 8192 } }), prompt: doc });
+>>> met: the context size in the settings of version 1
+return generateText({ model: ollama('gemma4:12b', { numCtx: 8192 }), prompt: doc });
+>>> met: the context size of a model in a const
+const sized = ollama('gemma4:12b', { numCtx: 8192 });
+return generateText({ model: sized, prompt: doc });
+=== LR7-context-budget src/a.ts
+--- package.json
+{ "dependencies": { "ai": "^7", "@ai-sdk/openai": "^4", "@ai-sdk/groq": "^4", "@acme/ai": "workspace:*" } }
+--- packages/ai/package.json
+{ "name": "@acme/ai", "dependencies": { "openai": "^7" } }
+--- src/a.ts
+import { createProviderRegistry, customProvider, generateText, wrapLanguageModel } from 'ai';
+import { groq } from '@ai-sdk/groq';
+import { openai } from '@ai-sdk/openai';
+import OpenAI from 'openai';
+import { chosen } from '@acme/ai';
+import { listed } from 'listed-nowhere';
+import { pick, Models } from './models';
+const client = new OpenAI();
+const own = customProvider({ languageModels: { 'gpt-4o-mini': openai('gpt-5') } });
+const registry = createProviderRegistry({ openai });
 const SMALL = 'gpt-4o-mini';
-let changing = openai('gpt-4o-mini');
-export async function go(q: string, db: any, given: any) {
-@@
-await db.save(JSON.parse(text).id);
+let later = openai('gpt-4o-mini');
+const models = { fast: openai('gpt-4o-mini'), best: openai('gpt-5') };
+export async function go(doc: string, isFast: boolean, middleware: any) {
+  @@
 }
 --- src/models.ts
 import { openai } from '@ai-sdk/openai';
-export const fast = openai('gpt-4o-mini');
->>> gap: a small model at the call
-const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q });
->>> gap: a small model in a const
-const { text } = await generateText({ model: small, prompt: q });
->>> gap: a small model in a const of the function
-const model = openai('gpt-4o-mini');
-const { text } = await generateText({ model, prompt: q });
->>> gap: the id of a small model in a const
-const { text } = await generateText({ model: openai(SMALL), prompt: q });
->>> not-applicable: a large model in a const
-const { text } = await generateText({ model: large, prompt: q });
->>> not-applicable: a model in a let
-const { text } = await generateText({ model: changing, prompt: q });
->>> not-applicable: a model of another file
-const { text } = await generateText({ model: fast, prompt: q });
->>> not-applicable: a model that the caller gives
-const { text } = await generateText({ model: given, prompt: q });
->>> not-applicable: a model chosen by a condition
-const model = q.length > 100 ? large : small;
-const { text } = await generateText({ model, prompt: q });
+const all: Record<string, string> = { fast: 'gpt-5', 'gpt-4o-mini': 'gpt-5' };
+export const pick = (key: string) => openai(all[key]);
+export class Models { get(key: string) { return openai(all[key]); } }
+>>> unknown: a function of the project gets the name of a small model
+return generateText({ model: pick('gpt-4o-mini'), prompt: doc });
+>>> unknown: a function of the project gets the name in a const
+return generateText({ model: pick(SMALL), prompt: doc });
+>>> not-applicable: a function of the project gets a key
+return generateText({ model: pick('fast'), prompt: doc });
+>>> not-applicable: a function of the project gets the name of a large model
+return generateText({ model: pick('gpt-5'), prompt: doc });
+>>> unknown: a class of the project gets the name of a small model
+return generateText({ model: new Models().get('gpt-4o-mini'), prompt: doc });
+>>> unknown: a package of this repository
+return generateText({ model: chosen('gpt-4o-mini'), prompt: doc });
+>>> unknown: a name that no package.json lists
+return generateText({ model: listed('gemma4:12b'), prompt: doc });
+>>> unknown: a provider that the project puts together
+return generateText({ model: own.languageModel('gpt-4o-mini'), prompt: doc });
+>>> unknown: a registry of providers
+return generateText({ model: registry.languageModel('openai:gpt-4o-mini'), prompt: doc });
+>>> unknown: a wrapped model
+return generateText({ model: wrapLanguageModel({ model: groq('llama-3.1-8b-instant'), middleware }), prompt: doc });
+>>> unknown: one of two models
+return generateText({ model: isFast ? openai('gpt-4o-mini') : openai('gpt-5'), prompt: doc });
+>>> unknown: the small one of the models in an object
+return generateText({ model: models.fast, prompt: doc });
+>>> not-applicable: the large one of the models in an object
+return generateText({ model: models.best, prompt: doc });
+>>> unknown: one of the models in an object
+return generateText({ model: models[isFast ? 'fast' : 'best'], prompt: doc });
+>>> not-applicable: a model that may be set again
+return generateText({ model: later, prompt: doc });
+>>> unknown: a setting with a small model behind it
+return generateText({ model: openai(process.env.MODEL ?? 'gpt-4o-mini'), prompt: doc });
+>>> not-applicable: a setting with a large model behind it
+return generateText({ model: openai(process.env.MODEL ?? 'gpt-5'), prompt: doc });
+>>> not-applicable: a setting
+return generateText({ model: openai(process.env.MODEL!), prompt: doc });
+>>> met: a limit on the input for a model that may be small
+return generateText({ model: pick('gpt-4o-mini'), prompt: truncate(doc, 8000) });
+>>> unknown: a setting with a small model behind it, asked directly
+return client.chat.completions.create({ model: process.env.MODEL ?? 'gpt-4o-mini', messages: [{ role: 'user', content: doc }] });
+=== CL-TYPE src/a.ts
+--- package.json
+{ "dependencies": { "ai": "^7", "ollama-ai-provider": "^1" } }
+--- src/a.ts
+import { generateObject, generateText, jsonSchema } from 'ai';
+import { ollama } from 'ollama-ai-provider';
+import { pick } from './models';
+export async function go(doc: string) {
+  @@
+}
+--- src/models.ts
+export const pick = (key: string) => all[key];
+>>> gap: the answer of a small model of Ollama, parsed and not checked
+const { text } = await generateText({ model: ollama('gemma4:12b'), prompt: doc });
+return JSON.parse(text);
+=== CL-TYPE src/a.ts
+--- package.json
+{ "dependencies": { "ai": "^7" } }
+--- src/a.ts
+import { generateObject, generateText } from 'ai';
+import { pick } from './models';
+export async function go(doc: string) {
+  @@
+}
+--- src/models.ts
+export const pick = (key: string) => all[key];
+>>> unknown: the text of a model that may be small
+const { text } = await generateText({ model: pick('gpt-4o-mini'), prompt: doc });
+return text;
+>>> not-applicable: the text of a model that a key names
+const { text } = await generateText({ model: pick('fast'), prompt: doc });
+return text;
+>>> gap: an object that any model must give checked
+const { text } = await generateText({ model: pick('gpt-4o-mini'), output: 'json', prompt: doc });
+return JSON.parse(text).id;
+=== LR7-schema-tools src/a.ts
+--- package.json
+{ "dependencies": { "ai": "^7", "ollama-ai-provider-v2": "^4" } }
+--- src/a.ts
+import { generateText, Output } from 'ai';
+import { z } from 'zod';
+import { pick } from './models';
+export async function go(doc: string, tools: any) {
+  @@
+}
+--- src/models.ts
+export const pick = (key: string) => all[key];
+>>> unknown: a schema and tools for a model that may be small
+return generateText({ model: pick('gemma4:12b'), tools, output: Output.object({ schema: z.object({ a: z.string() }) }), prompt: doc });
+>>> met: tools only for a model that may be small
+return generateText({ model: pick('gemma4:12b'), tools, prompt: doc });
+=== LR7-retry src/a.ts
+--- package.json
+{ "dependencies": { "ai": "^7", "ai-sdk-ollama": "^4", "ollama-ai-provider-v2": "^4" } }
+--- src/a.ts
+import { generateObject } from 'ai';
+import { createOllama, ollama } from 'ai-sdk-ollama';
+import { ollama as plain } from 'ollama-ai-provider-v2';
+import { z } from 'zod';
+import { shared } from './models';
+const made = createOllama();
+const schema = z.object({ a: z.string() });
+export async function go(doc: string) {
+  @@
+}
+--- src/models.ts
+import { createOllama } from 'ai-sdk-ollama';
+export const shared = createOllama();
+>>> gap: a package that asks once
+return generateObject({ model: plain('gemma4:12b'), schema, prompt: doc });
+>>> unknown: a package that asks again by itself
+return generateObject({ model: ollama('gemma4:12b'), schema, prompt: doc });
+>>> unknown: a factory of that package
+return generateObject({ model: made('gemma4:12b'), schema, prompt: doc });
+>>> unknown: a factory of that package in another file
+return generateObject({ model: shared('gemma4:12b'), schema, prompt: doc });

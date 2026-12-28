@@ -37,6 +37,18 @@ export function under(dir: string, file: string): string | null {
   return joined.startsWith('../') ? null : joined;
 }
 
+/** The package an import names: `@acme/ai` for `@acme/ai/models`. */
+export const packageNamed = (specifier: string): string =>
+  /^(?:@[^/]+\/)?[^/]*/.exec(specifier)![0];
+/** The packages that a `package.json` lists and that are none of the repository
+ * itself. */
+export function installedPackages(manifests: readonly Manifest[]): Set<string> {
+  const own = new Set(manifests.map((m) => m.name));
+  return new Set(
+    manifests.flatMap((m) => m.packages ?? []).filter((p) => !own.has(p))
+  );
+}
+
 /** A script by its name, which a scanned file gives: `constructor` is none. */
 export const scriptOf = (
   { scripts }: Pick<Manifest, 'scripts'> = { scripts: {} },

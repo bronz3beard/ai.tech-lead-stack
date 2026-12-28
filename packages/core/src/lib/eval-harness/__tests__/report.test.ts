@@ -194,8 +194,8 @@ describe('the detector limits', () => {
     [
       'Small-model class',
       [
-        'a model or model id written neither at the call nor in a `const` of the same file (imported, passed in, held in a `let`, chosen by a condition)',
-        'made by a function of the project or by a factory that is not a `const` of a file here',
+        'a model that is imported, passed in or held in a `let`, a setting without a default in the code, and a key of the project (`pick("fast")`)',
+        '`?` where the name of a small model is written but is not known to be the id that is used: given to a function of the project or to a package that no `package.json` lists, in a condition, or behind a setting (`process.env.MODEL ?? "gpt-4o-mini"`)',
       ],
     ],
     [
@@ -222,6 +222,7 @@ describe('the detector limits', () => {
   const wrongTicks: [string, string[]][] = [
     ['Safeguards', ['a listed name that does not actually bound the input']],
     ['Answer checks', ['a schema that says little (`z.object({})`']],
+    ['Small-model class', ['a key that a package of another repository takes']],
     [
       'CI gate',
       ['the config of a runner is not read', 'a `branches` filter with `main`'],

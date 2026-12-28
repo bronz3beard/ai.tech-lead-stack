@@ -9,9 +9,10 @@ import { enclosingFunction, lineOf, objectKeys, oncePer, unwrap } from './ast';
 import { leaves, nameOf } from './checks';
 import { contextBudget, type InputOptions } from './input-limits';
 import type { Touchpoint } from './inventory-schema';
+import { optionAt, valueOf } from './options';
 import { parseOfResult } from './result-uses';
 import { type Again, secondTry, wrapperOf } from './second-tries';
-import type { Sources } from './trace-client';
+import { importBehind, originOf, type Sources } from './trace-client';
 
 type Evidence = Touchpoint['safeguardEvidence'][number];
 
@@ -20,6 +21,14 @@ const AI_SDK_INPUT: InputOptions = {
   input: ['prompt', 'messages', 'system'],
   contextSize: 'providerOptions.ollama.num_ctx',
 };
+
+/** Where the packages for Ollama take the context size: at the call, and in the
+ * settings of the model. */
+const CALL_SIZE = 'providerOptions.ollama.options.num_ctx';
+const MODEL_SIZES = ['options.num_ctx', 'numCtx'];
+/** A package that asks up to three times by itself for an object or a tool call
+ * that can be read, unless it is told not to. */
+const ASKS_AGAIN = /^ai-sdk-ollama(?:\/|$)/;
 
 /** Where the code in `root`, without the functions there, waits or leaves. */
 const stepsIn = oncePer((root: ts.Node): ts.Node[] => {
@@ -176,6 +185,34 @@ function namedRetry(call: ts.CallExpression, sources: Sources): Again | null {
   return by && { ...by, isSure: by.isSure && !!home && isComplete(call, home) };
 }
 
+/** The call that makes the model, `ollama('gemma4:12b')`. */
+function modelCall(call: ts.CallExpression): ts.CallExpression | null {
+  const model = optionAt(call.arguments[0], 'model');
+  const made = model && valueOf(model);
+  return made && ts.isCallExpression(made) ? made : null;
+}
+
+/** (e) The package of the model may ask again. */
+function packageRetry(call: ts.CallExpression, sources: Sources): Again | null {
+  const made = modelCall(call);
+  if (!made) return null;
+  const f = unwrap(made.expression);
+  const node = ts.isPropertyAccessExpression(f) ? f.expression : f;
+  const sf = call.getSourceFile();
+  const from = originOf({ node, sf, sources, hops: 3, isWide: true });
+  const specifier =
+    from && 'node' in from
+      ? importBehind(from.sf, from.node)?.ref.specifier
+      : from?.specifier;
+  return specifier && ASKS_AGAIN.test(specifier)
+    ? { form: specifier, at: call, isSure: false }
+    : null;
+}
+
+const isSized = (call: ts.CallExpression): boolean =>
+  !!optionAt(call.arguments[0], CALL_SIZE) ||
+  MODEL_SIZES.some((key) => optionAt(modelCall(call)?.arguments[1], key));
+
 export function detectSafeguards({
   sf,
   call,
@@ -193,7 +230,8 @@ export function detectSafeguards({
     ? { form: repair, at: call, isSure: true }
     : (retryWrapper(call) ??
       loopRetry(call, sources) ??
-      namedRetry(call, sources));
+      namedRetry(call, sources) ??
+      packageRetry(call, sources));
   const evidence = [
     retry && {
       safeguard: 'retry' as const,
@@ -201,7 +239,13 @@ export function detectSafeguards({
       line: lineOf(sf, retry.at),
       ...(!retry.isSure && { isPart: true as const }),
     },
-    contextBudget({ call, sources, ...options }),
+    isSized(call)
+      ? {
+          safeguard: 'context-budget' as const,
+          form: 'num_ctx',
+          line: lineOf(sf, call),
+        }
+      : contextBudget({ call, sources, ...options }),
   ].filter((e): e is Evidence => e !== null);
   return {
     hasRetry: retry?.isSure ?? false,

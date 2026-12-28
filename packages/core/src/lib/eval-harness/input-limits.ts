@@ -21,7 +21,7 @@ import {
   mayCut,
 } from './hand-cuts';
 import type { Touchpoint } from './inventory-schema';
-import { findOption, optionAt, valueOf } from './options';
+import { findOption, isChanged, optionAt, valueOf } from './options';
 import {
   importedFile,
   importedValue,
@@ -652,6 +652,8 @@ export function contextBudget({
     };
   }
   const isPart =
+    // `options.prompt = doc` after the limit.
+    isChanged(arg) ||
     given.some((g) => g.isOpen) ||
     input.filter(isSystemKey).some((key) => {
       const e = optionAt(options, key);
@@ -661,7 +663,9 @@ export function contextBudget({
       );
     }) ||
     options.properties.some(
-      (p) => ts.isSpreadAssignment(p) && mayGive(p.expression, input)
+      (p) =>
+        ts.isSpreadAssignment(p) &&
+        (isChanged(p.expression) || mayGive(p.expression, input))
     );
   const found = {
     safeguard,

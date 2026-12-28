@@ -1,6 +1,7 @@
 import { parseSource } from '../ast';
 import { classifyProvider, factoriesIn, modelIdOf } from '../classify-provider';
 import { detectSdkCalls } from '../detect-sdk-calls';
+import { graphOf } from './fixtures/graph-of';
 
 const candidates = [{ name: 'anthropic' as const, locality: 'cloud' as const }];
 
@@ -315,5 +316,86 @@ describe('classifyProvider, cases a reviewer found (E1c.4)', () => {
     const close = head.some((l) => l.endsWith('{')) ? '}' : '';
     const call = `generateText({ model: ${lines.at(-1)} });`;
     expect(classify(...head, call, close)).toEqual(expected);
+  });
+});
+
+describe('the model of a package', () => {
+  const place = async (model: string) => {
+    const { touchpoints, notes } = await graphOf({
+      'package.json':
+        '{"dependencies":{"ai":"7","@ai-sdk/groq":"4","ollama-ai-provider":"1"}}',
+      'src/a.ts': [
+        "import { generateText } from 'ai';",
+        "import { createGroq, groq } from '@ai-sdk/groq';",
+        "import { createOllama, ollama } from 'ollama-ai-provider';",
+        "import { pick } from './models';",
+        `export const go = (q, id) => generateText({ model: ${model}, prompt: q });`,
+      ].join('\n'),
+      'src/models.ts': 'export const pick = (key) => all[key];',
+    });
+    const [{ provider, modelId }] = touchpoints;
+    return {
+      provider: `${provider.name} ${provider.locality}`,
+      evidence: provider.evidence,
+      modelId,
+      open: notes
+        .filter((n) => n.rung === 'LR7-context-budget')
+        .flatMap((n) => n.evidence),
+    };
+  };
+
+  it.each([
+    ["ollama('gemma4:12b')", 'ollama local', 'gemma4:12b'],
+    [
+      "ollama.embedding('nomic-embed-text')",
+      'ollama local',
+      'nomic-embed-text',
+    ],
+    ['ollama(id)', 'ollama local', null],
+    [
+      "createOllama({ baseURL: 'http://localhost:1/api' })('a')",
+      'ollama local',
+      'a',
+    ],
+    [
+      "createOllama({ baseURL: process.env.OLLAMA_URL })('a')",
+      'ollama local',
+      'a',
+    ],
+    ["createOllama({ baseURL: process.env.LLM })('a')", 'ollama unknown', 'a'],
+    ["createOllama({ ...options })('a')", 'ollama unknown', 'a'],
+    ["groq('llama-3.1-8b-instant')", 'unknown unknown', 'llama-3.1-8b-instant'],
+    ["createGroq()('a')", 'unknown unknown', 'a'],
+    [
+      "createGroq({ baseURL: 'http://127.0.0.1:1' })('a')",
+      'unknown local',
+      'a',
+    ],
+  ])('%s', async (model, provider, modelId) => {
+    expect(await place(model)).toEqual({
+      provider,
+      evidence: model,
+      modelId,
+      open: [],
+    });
+  });
+
+  it('names the file to open for a key that looks like a small model', async () => {
+    expect(await place("pick('gpt-4o-mini')")).toEqual({
+      provider: 'unknown dynamic',
+      evidence: "model built elsewhere: pick('gpt-4o-mini')",
+      modelId: null,
+      open: ['src/models.ts'],
+    });
+  });
+
+  it('names the call when no file is found for the function', async () => {
+    const { modelId, open } = await place("gone('gpt-4o-mini')");
+    expect([modelId, open]).toEqual([null, ['src/a.ts:5']]);
+  });
+
+  it('says nothing of a key that names no small model', async () => {
+    const { modelId, open } = await place("pick('fast')");
+    expect([modelId, open]).toEqual([null, []]);
   });
 });

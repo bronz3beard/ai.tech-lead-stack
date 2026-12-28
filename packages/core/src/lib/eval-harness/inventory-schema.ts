@@ -62,6 +62,9 @@ export const touchpointSchema = z.strictObject({
   class: touchpointClassSchema,
   provider: providerSchema,
   modelId: z.string().min(1).nullable(),
+  /** The file to open, when the call names a small model that may not be the one
+   * it asks. */
+  smallModelIn: z.string().min(1).optional(),
   usesTools: z.boolean(),
   usesSchema: z.boolean(),
   hasOutputCap: z.boolean(),

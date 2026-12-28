@@ -46,9 +46,9 @@ return generateText({ model: maybe!('gpt-4o-mini'), prompt: doc });
 return generateText({ model: openai('gpt-5'), prompt: doc });
 >>> not-applicable: a model that is passed in
 return generateText({ model: given, prompt: doc });
->>> not-applicable: a factory of a file that is not there
+>>> unknown: a factory of a file that is not there
 return generateText({ model: gone('gpt-4o-mini'), prompt: doc });
->>> not-applicable: a function that makes a model
+>>> unknown: a function that makes a model
 return generateText({ model: wrap('gpt-4o-mini'), prompt: doc });
->>> not-applicable: a factory that may change
+>>> unknown: a factory that may change
 return generateText({ model: hidden('gpt-4o-mini'), prompt: doc });

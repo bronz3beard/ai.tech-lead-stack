@@ -35,9 +35,12 @@ import {
   type Touchpoint,
 } from './inventory-schema';
 import { lex } from './lex';
+import { installedPackages, type Manifest } from './package-scripts';
 import { pythonSignals } from './python-blast';
 import { readUnparsed } from './read-capped';
 import { readSources } from './read-sources';
+import { readRepoMeta } from './repo-meta';
+import { smallModelIn } from './small-models';
 import { importedAs } from './trace-client';
 import { isTestPath, walk } from './walk';
 
@@ -113,14 +116,16 @@ export async function buildInventory({
   walked,
   others,
   parsed,
+  manifests,
 }: {
   root: string;
   mode: InventoryFile['mode'];
-  /** What `walk`, `readUnparsed` and `readSources` (of the code) gave, when the
-   * caller has them. */
+  /** What `walk`, `readUnparsed`, `readSources` (of the code) and `readRepoMeta`
+   * gave, when the caller has them. */
   walked?: Awaited<ReturnType<typeof walk>>;
   others?: Awaited<ReturnType<typeof readUnparsed>>;
   parsed?: Awaited<ReturnType<typeof readSources>>;
+  manifests?: readonly Manifest[];
 }): Promise<InventoryFile> {
   const listed = walked ?? (await walk(root));
   const { code, prompts, stack } = listed;
@@ -138,7 +143,13 @@ export async function buildInventory({
       detectDirectCalls({ sf, sources: byFile, used }),
     ])
   );
-  const exportedAs = (id: ts.Identifier) => importedAs({ id, sources: byFile });
+  const meta = { root, manifestFiles: listed.manifests };
+  const around = {
+    exportedAs: (id: ts.Identifier) => importedAs({ id, sources: byFile }),
+    installed: installedPackages(
+      manifests ?? (await readRepoMeta(meta)).manifests
+    ),
+  };
   const importers = importersOf(importGraph(sources));
   for (const sf of sources) {
     // What the files that import this one do, they can do with its answer.
@@ -152,8 +163,8 @@ export async function buildInventory({
         call,
         touchpoint: {
           ...sdk,
-          provider: classifyProvider({ sf, call, candidates }),
-          modelId: modelIdOf({ sf, call, exportedAs }),
+          provider: classifyProvider({ sf, call, candidates, ...around }),
+          modelId: modelIdOf({ sf, call, ...around }),
           ...detectSafeguards({ sf, call, sources: byFile }),
         },
       })),
@@ -171,13 +182,17 @@ export async function buildInventory({
     ].sort((a, b) => a.call.getStart(sf) - b.call.getStart(sf));
     // Numbered together: `ai` and `ollama` both have an `embed`.
     const id = numbered(sf.fileName);
-    for (const { touchpoint } of calls)
+    for (const { call, touchpoint } of calls) {
+      const smallIn =
+        touchpoint.modelId === null ? smallModelIn(call, byFile) : undefined;
       touchpoints.push({
         ...touchpoint,
+        ...(smallIn && { smallModelIn: smallIn }),
         id: id(touchpoint.callee),
         role: 'subject',
         ...blastOf(own),
       });
+    }
     for (const other of detectOther(sf)) {
       // The MCP tool handlers live in the files the server imports (one level).
       const handlers =

@@ -21,7 +21,7 @@ type Kind = (typeof KINDS)[number];
 export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   [
     'SDK calls',
-    'a wrapper that re-exports `generateText` under another name; a direct SDK client that cannot be traced (the file is named above); a method taken off a client by destructuring; `require` and dynamic `import()` of those SDKs (named above); SDKs outside the fixed list; tools and an output cap in options the script cannot read',
+    'a wrapper that re-exports `generateText` under another name, or a package with its own (`ai-sdk-ollama`); a direct SDK client that cannot be traced (the file is named above); a method taken off a client by destructuring; `require` and dynamic `import()` of those SDKs (named above); SDKs outside the fixed list; tools and an output cap in options the script cannot read',
     'a tool list passed in from elsewhere counts as given, even when it is empty at run time; an output written at the call counts, even when a spread after it replaces it',
   ],
   [
@@ -66,8 +66,8 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Small-model class',
-    'small models outside the fixed patterns, and a model or model id written neither at the call nor in a `const` of the same file (imported, passed in, held in a `let`, chosen by a condition), or made by a function of the project or by a factory that is not a `const` of a file here: the checks for small models are then not asked for',
-    'a large model whose id contains a listed word',
+    'small models outside the fixed patterns, a model that is imported, passed in or held in a `let`, a setting without a default in the code, and a key of the project (`pick("fast")`): the checks for small models are then not asked for; `?` where the name of a small model is written but is not known to be the id that is used: given to a function of the project or to a package that no `package.json` lists, in a condition, or behind a setting (`process.env.MODEL ?? "gpt-4o-mini"`)',
+    'a large model whose id contains a listed word; a key that a package of another repository takes, read as the id',
   ],
   [
     'Stack discovery',

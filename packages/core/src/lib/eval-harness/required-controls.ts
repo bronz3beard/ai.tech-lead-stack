@@ -103,6 +103,21 @@ function lr7Applies({ provider, modelId }: Touchpoint): boolean {
   return isSmallModel(modelId);
 }
 
+/** Before anything is known of the size of its model. */
+const baseRungs = ({ class: cls, blast }: Touchpoint): readonly string[] => [
+  ...REQUIRED_BY_CLASS[cls],
+  ...(blast >= 1 ? BLAST_REQUIRED : []),
+];
+
+/** The checks that only a small model needs, when the call names one that may
+ * not be the model it asks. */
+export const askedIfSmall = (t: Touchpoint): string[] =>
+  t.smallModelIn === undefined || lr7Applies(t)
+    ? []
+    : ['CL-TYPE', 'LR7-context-budget', 'LR7-retry', 'LR7-schema-tools'].filter(
+        (id) => !baseRungs(t).includes(id)
+      );
+
 export const isParsed = (file: string) =>
   PARSED_EXTENSIONS.has(path.posix.extname(file));
 
@@ -161,8 +176,8 @@ export function unknownFor({
 }
 
 /** The LR7 checks, by id; retry only for structured or tool output. All are
- * unknown (`null`) when the call was not read, and the first two when a note
- * says that they may be met. */
+ * unknown (`null`) when the call was not read, or when a note says that they may
+ * be met or need not be. */
 function lr7Checks({
   t,
   optionsSeen,
@@ -197,7 +212,12 @@ function lr7Checks({
           },
         ]
       : []),
-    { id: 'LR7-schema-tools', met: !(t.usesSchema && t.usesTools) },
+    {
+      id: 'LR7-schema-tools',
+      met:
+        !(t.usesSchema && t.usesTools) ||
+        (maybe.includes('LR7-schema-tools') ? null : false),
+    },
   ];
 }
 
@@ -221,10 +241,9 @@ export function requiredFor({
   /** Checks a detector could not tell (its `unknown` notes). */
   maybe?: readonly string[];
 }): Requirements {
-  const lr7 = lr7Applies(touchpoint);
+  const lr7 = lr7Applies(touchpoint) || touchpoint.smallModelIn !== undefined;
   const wanted = new Set([
-    ...REQUIRED_BY_CLASS[touchpoint.class],
-    ...(touchpoint.blast >= 1 ? BLAST_REQUIRED : []),
+    ...baseRungs(touchpoint),
     ...(lr7 ? ['CL-TYPE'] : []),
   ]);
   const rungs = ladder.rungs

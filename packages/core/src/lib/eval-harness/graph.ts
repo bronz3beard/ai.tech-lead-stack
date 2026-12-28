@@ -14,8 +14,13 @@ import {
   graphFileSchema,
 } from './graph-schema';
 import type { InventoryFile, Touchpoint } from './inventory-schema';
-import type { Note } from './note';
-import { type LadderRungs, requiredFor, unknownFor } from './required-controls';
+import { type Note, unknownNote } from './note';
+import {
+  askedIfSmall,
+  type LadderRungs,
+  requiredFor,
+  unknownFor,
+} from './required-controls';
 import type { RetroEntry } from './retro-entries';
 import { gapsFor, scoreTouchpoint, sortGaps } from './scoring';
 import type { SourceStatus } from './sources';
@@ -96,6 +101,19 @@ export function scoreTouchpoints({
   });
 }
 
+/** The checks of a small model, where the call names one that may not be the
+ * model it asks. */
+const smallModelNotes = (touchpoints: readonly Touchpoint[]): Note[] =>
+  touchpoints.flatMap((t) =>
+    askedIfSmall(t).flatMap((rung) =>
+      unknownNote({
+        touchpointId: t.id,
+        rung,
+        evidence: t.smallModelIn ? [t.smallModelIn] : [],
+      })
+    )
+  );
+
 /** The notes behind the unknown checks, sorted. A gap has the evidence of what
  * is absent, and a note about a check that is present or not required says
  * nothing. */
@@ -147,14 +165,16 @@ export function buildGraph(input: {
 }): GraphFile {
   const { ladder, sources } = input;
   const { findings, edges } = joinByFile(input);
+  const notes = [...(input.notes ?? []), ...smallModelNotes(input.touchpoints)];
   const touchpoints = scoreTouchpoints({
     ...input,
+    notes,
     findings,
     edges,
     unknown: unknownInputs(sources),
   });
   const gaps = touchpoints.flatMap((t) =>
-    gapsFor({ ...t, touchpoint: t, ladder, notes: input.notes })
+    gapsFor({ ...t, touchpoint: t, ladder, notes })
   );
   const rungIds = (status: string) =>
     ladder.rungs.filter((r) => r.status === status).map((r) => r.id);
@@ -180,7 +200,7 @@ export function buildGraph(input: {
     })),
     edges,
     gaps: sortGaps({ gaps, ladder }),
-    notes: unknownNotes({ touchpoints, notes: input.notes ?? [] }),
+    notes: unknownNotes({ touchpoints, notes }),
     checks: input.checks,
     couldNotSee: couldNotSee({
       ...input.inventory,

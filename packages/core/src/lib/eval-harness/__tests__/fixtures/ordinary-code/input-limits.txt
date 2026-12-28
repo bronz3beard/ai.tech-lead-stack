@@ -103,7 +103,7 @@ return generateText({ model: openai('gpt-4o-mini'), messages });
 const messages: any[] = [{ role: 'user', content: truncate(q) }];
 await addContext(messages);
 return generateText({ model: openai('gpt-4o-mini'), messages });
->>> not-applicable: W5 input obj mutated (the model id is not read: its object changes)
+>>> unknown: W5 input obj mutated
 const input = { model: openai('gpt-4o-mini'), prompt: truncate(q) };
 input.prompt += docs.join();
 return generateText({ ...input });
@@ -241,7 +241,7 @@ return generateText({ model: openai('gpt-4o-mini'), messages });
 >>> unknown|gap: B34c index set
 const messages = [{ role: 'user', content: truncate(q) }]; messages[0].content += docs.join();
 return generateText({ model: openai('gpt-4o-mini'), messages });
->>> not-applicable: B35 opts changed (the model id is not read: its object changes)
+>>> unknown: B35 opts changed
 const opts = { model: openai('gpt-4o-mini'), prompt: truncate(q) }; opts.prompt = q;
 return generateText(opts);
 >>> unknown: B36 spread after

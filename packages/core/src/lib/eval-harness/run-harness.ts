@@ -64,14 +64,15 @@ export async function runHarness({
   const others = await readUnparsed({ root, ...walked });
   const parsed = await readSources({ root, files: code });
   const parsedTests = await readSources({ root, files: tests });
+  const meta = await readRepoMeta({ root, manifestFiles: manifests });
   const inventory = await buildInventory({
     root,
     mode,
     walked,
     others,
     parsed,
+    manifests: meta.manifests,
   });
-  const meta = await readRepoMeta({ root, manifestFiles: manifests });
   const texts = [...others.code, ...others.tests];
   const python = pythonTests({
     texts,
