@@ -124,10 +124,10 @@ describe('a file that may be more than a judge', () => {
   });
 
   it.each([
-    ['present', 'from app.ask import ask\n\nprint(ask("q"))\n'],
+    ['present', 'from app.ask import ask\n\nassert ask("q")\n'],
     [
       'unknown',
-      'from app.ask import ask\n\nif input():\n    print(ask("q"))\n',
+      'from app.ask import ask\n\nif input():\n    assert ask("q")\n',
     ],
     [
       'unknown',

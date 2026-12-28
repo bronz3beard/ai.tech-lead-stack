@@ -584,7 +584,7 @@ describe('a Python eval', () => {
     ],
     [
       'starts a loop',
-      `async def main():\n    await arun("q")\n${MAIN}asyncio.run(main())\n`,
+      `async def main():\n    assert await arun("q")\n${MAIN}asyncio.run(main())\n`,
     ],
     [
       'gives the function to a library',
@@ -602,17 +602,17 @@ describe('a Python eval', () => {
     [
       'may end without a word',
       'evals/answers.py',
-      `def main():\n    if not os.getenv("KEY"):\n        return\n    run("q")\n${MAIN}main()\n`,
+      `def main():\n    if not os.getenv("KEY"):\n        return\n    assert run("q")\n${MAIN}main()\n`,
     ],
     [
       'may end as if all was well',
       'evals/answers.py',
-      `def main():\n    if not os.getenv("KEY"):\n        sys.exit(0)\n    run("q")\n${MAIN}main()\n`,
+      `def main():\n    if not os.getenv("KEY"):\n        sys.exit(0)\n    assert run("q")\n${MAIN}main()\n`,
     ],
     [
       'asks only when it is told to',
       'evals/answers.py',
-      `def main():\n    if "--live" in sys.argv:\n        run("q")\n${MAIN}main()\n`,
+      `def main():\n    if "--live" in sys.argv:\n        assert run("q")\n${MAIN}main()\n`,
     ],
     [
       'is a test that may leave before the call',
@@ -677,4 +677,42 @@ it.each<[string, string, string?]>([
   ],
 ])('stays fast on many %s', (_, text, product = REPO[FILE]) => {
   expect(timeFor(text, product)).toBeLessThan(16_000);
+});
+
+const ASKED = 'from app.ask import ask\n\nfor q in ["a"]:\n';
+it.each<[string, string]>([
+  ['answers in one line', `${ASKED}    a = ask(q)\n    print(${big('a, ')})\n`],
+  ['lines with it', `${ASKED}    a = ask(q)\n${big('    print(a)\n')}`],
+  ['calls around it', `${ASKED}    a = ask(q)\n    ${big('print(')}a\n`],
+  [
+    'names that each hold the next one',
+    `${ASKED}${Array.from({ length: 40_000 }, (_, i) => `    a${i} = a${i + 1}\n`).join('')}    a40000 = ask(q)\n`,
+  ],
+  [
+    'helpers that each give it to the next one',
+    `${Array.from({ length: 10_000 }, (_, i) => `def f${i}(a):\n    f${i + 1}(a)\n`).join('')}${ASKED}    f0(ask(q))\n`,
+  ],
+  [
+    'files that it writes',
+    `${ASKED}    a = ask(q)\n${Array.from({ length: 10_000 }, (_, i) => `    f${i} = open(f${i + 1})\n    f${i}.write(a)\n`).join('')}`,
+  ],
+  [
+    'files with one name',
+    `${ASKED}    a = ask(q)\n${big('    f = open(f)\n    f.write(a)\n')}`,
+  ],
+  [
+    'questions for an answer',
+    `${ASKED}    a = ask(q)\n${big('    if not a:\n        continue\n')}`,
+  ],
+])('stays fast on an eval with many %s', (_, text) => {
+  const files = { 'evals/run.py': text, [FILE]: REPO[FILE] };
+  const time = timeOf(() =>
+    pythonTests({
+      texts: Object.entries(files).map(([file, text]) => ({ file, text })),
+      unread: [],
+      projects: [''],
+      calls: [{ file: FILE, line: 11 }],
+    }).proves('evals/run.py', { isEval: true })({ file: FILE, line: 11 })
+  );
+  expect(time).toBeLessThan(8_000);
 });

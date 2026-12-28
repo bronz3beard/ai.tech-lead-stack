@@ -116,7 +116,7 @@ describe('a Python script for an eval', () => {
     stateOf(
       {
         ...REPO,
-        'evals/eval_ask.py': `import json\nimport sys\n\nfrom app.ask import ask\n\n\ndef answer(question):\n    ${answer}\n\n\nwith open("cases.json") as file:\n    cases = json.load(file)\nfor case in cases:\n    print(answer(case["input"]))\n`,
+        'evals/eval_ask.py': `import json\nimport sys\n\nfrom app.ask import ask\n\n\ndef answer(question):\n    ${answer}\n\n\nwith open("cases.json") as file:\n    cases = json.load(file)\nfor case in cases:\n    assert answer(case["input"])\n`,
       },
       FILE,
       'CL-EVAL'

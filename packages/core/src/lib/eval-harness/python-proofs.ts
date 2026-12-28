@@ -299,7 +299,7 @@ export function pythonProofs({
     const by = new Set(marks.split(' ').filter(Boolean));
     return leadingTo((n) => isLeftOut(by, marksIn(linesAt(n))));
   });
-  const ways = pythonWays({ files: read, loadedFor, isTestSide });
+  const ways = pythonWays({ files: read, leads, loadedFor, isTestSide });
   /** A test file or an eval, whatever starts it: what happens before each of
    * its tests, and the calls that these may prove something about. */
   const readFile = oncePerKey((key) => {
@@ -339,6 +339,7 @@ export function pythonProofs({
         ...hooks.map((h) => h.at),
       ],
       mayFail: isEval,
+      isEval,
     });
     const hasAsync =
       settings.texts.some(({ text }) => ASYNC.test(text)) ||

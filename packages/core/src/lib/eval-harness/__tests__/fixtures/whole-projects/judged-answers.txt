@@ -1,0 +1,395 @@
+=== app/core.py
+--- app/__init__.py
+--- app/core.py
+from openai import OpenAI
+
+client = OpenAI()
+
+def summarize(text):
+    res = client.chat.completions.create(model="gpt-4o-mini", messages=[{"role": "user", "content": text}])
+    return res.choices[0].message.content
+
+class Writer:
+    def __init__(self, model="gpt-4o-mini"):
+        self.model = model
+
+    def write(self, text):
+        return summarize(text)
+>>> no eval tick: Python, a script that prints each answer
+--- evals/eval_summarize.py
+from app.core import summarize
+
+INPUTS = ["The invoice is due Monday.", "We shipped version 2 today."]
+
+if __name__ == "__main__":
+    for text in INPUTS:
+        print(text)
+        print(" ->", summarize(text))
+>>> no eval tick: Python, a script that asks and does nothing with it
+--- evals/run_eval.py
+from app.core import summarize
+
+summarize("The invoice is due Monday.")
+>>> no eval tick: Python, a test that only prints
+--- evals/test_answers.py
+from app.core import summarize
+
+def test_answers():
+    answer = summarize("The invoice is due Monday.")
+    print(answer.strip())
+>>> no eval tick: Python, a list of answers that is printed at the end
+--- evals/run_eval.py
+import asyncio
+import json
+
+from app.core import summarize
+
+INPUTS = ["The invoice is due Monday.", "We shipped version 2 today."]
+
+async def main():
+    rows = []
+    for text in INPUTS:
+        answer = summarize(text)
+        rows.append({"input": text, "answer": answer.strip()})
+    print(json.dumps(rows, indent=2))
+
+if __name__ == "__main__":
+    asyncio.run(main())
+>>> no eval tick: Python, a check of the options and of the key, but of no answer
+--- evals/run_eval.py
+import argparse
+import os
+import sys
+
+from dotenv import load_dotenv
+
+from app.core import summarize
+
+INPUTS = ["The invoice is due Monday.", "We shipped version 2 today."]
+
+def main():
+    load_dotenv()
+    args = argparse.ArgumentParser().parse_args()
+    if not os.environ.get("OPENAI_API_KEY"):
+        sys.exit("Set the key first.")
+    assert len(INPUTS) > 1
+    for i, text in enumerate(INPUTS):
+        if i == 0:
+            print("Start")
+        print(f"{i + 1}/{len(INPUTS)}: {summarize(text)}")
+
+if __name__ == "__main__":
+    main()
+>>> no eval tick: Python, a helper that prints
+--- evals/run_eval.py
+from app.core import summarize
+from evals.show import show
+
+for i, text in enumerate(["The invoice is due Monday.", "We shipped version 2 today."]):
+    show(i, summarize(text))
+--- evals/show.py
+def show(i, answer):
+    if i % 2 == 0:
+        print("=" * 20)
+    print(answer)
+>>> no eval tick: Python, a log of the answers of a class
+--- evals/run_eval.py
+import logging
+
+from app.core import Writer
+
+log = logging.getLogger(__name__)
+writer = Writer()
+for text in ["The invoice is due Monday."]:
+    log.info("answer: %s", writer.write(text))
+>>> no eval tick: Python, a table on the screen
+--- evals/run_eval.py
+from rich.console import Console
+from rich.table import Table
+
+from app.core import summarize
+
+table = Table("input", "answer")
+for text in ["The invoice is due Monday."]:
+    table.add_row(text, summarize(text))
+Console().print(table)
+>>> no eval tick: Python, a long answer that is cut
+--- evals/run_eval.py
+from app.core import summarize
+
+for text in ["The invoice is due Monday."]:
+    answer = summarize(text)
+    print(answer[:77] + "..." if len(answer) > 80 else answer)
+    if len(answer) > 60:
+        answer = answer[:57] + "..."
+    print(answer)
+>>> no eval tick: Python, answers in a file that nothing reads
+--- evals/run_eval.py
+import json
+
+from app.core import summarize
+
+rows = [summarize(text) for text in ["The invoice is due Monday."]]
+with open("evals/answers.json", "w") as file:
+    json.dump(rows, file)
+>>> eval tick: Python, answers in a file that the next step judges
+--- evals/run_eval.py
+import json
+
+from app.core import summarize
+
+rows = [summarize(text) for text in ["The invoice is due Monday."]]
+with open("evals/answers.json", "w") as file:
+    json.dump(rows, file)
+--- evals/judge.py
+import json
+
+rows = json.load(open("evals/answers.json"))
+assert all("Monday" in row for row in rows)
+>>> eval tick: Python, a word in the answer
+--- evals/run_eval.py
+from app.core import summarize
+
+CASES = [("The invoice is due Monday.", "Monday")]
+
+good = 0
+for text, want in CASES:
+    answer = summarize(text)
+    good += want in answer
+print(f"{good}/{len(CASES)}")
+>>> eval tick: Python, an exit code
+--- evals/run_eval.py
+import sys
+
+from app.core import summarize
+
+CASES = [{"text": "The invoice is due Monday.", "want": "Monday"}]
+
+def main():
+    failed = []
+    for case in CASES:
+        case["answer"] = summarize(case["text"])
+    for case in CASES:
+        if case["want"] not in case["answer"]:
+            failed.append(case)
+    return len(failed)
+
+if __name__ == "__main__":
+    sys.exit(main())
+>>> eval tick: Python, a scorer of its own
+--- evals/run_eval.py
+from app.core import summarize
+from evals.score import score
+
+results = []
+for text, want in [("The invoice is due Monday.", "Monday")]:
+    results.append(score(summarize(text), want))
+print(sum(results) / len(results))
+--- evals/score.py
+def score(answer, want):
+    return 1.0 if want.lower() in answer.lower() else 0.0
+>>> eval tick: Python, a scorer of a package
+--- evals/run_eval.py
+from rapidfuzz import fuzz
+
+from app.core import summarize
+
+for text, want in [("The invoice is due Monday.", "Monday")]:
+    print(fuzz.partial_ratio(summarize(text), want))
+>>> eval tick: Python, a pattern
+--- evals/run_eval.py
+import re
+
+from app.core import summarize
+
+print("ok" if re.search(r"\bMonday\b", summarize("The invoice is due Monday.")) else "wrong")
+>>> eval tick: Python, a judge
+--- evals/run_eval.py
+from openai import OpenAI
+
+from app.core import summarize
+
+judge = OpenAI()
+for text in ["The invoice is due Monday."]:
+    answer = summarize(text)
+    prompt = f"Rate this summary of {text!r} from 1 to 5: {answer}"
+    print(judge.responses.create(model="gpt-5", input=prompt).output_text)
+>>> eval tick: Python, deepeval
+--- evals/test_answers.py
+import pytest
+from deepeval import assert_test
+from deepeval.metrics import AnswerRelevancyMetric
+from deepeval.test_case import LLMTestCase
+
+from app.core import summarize
+
+@pytest.mark.parametrize("text", ["The invoice is due Monday."])
+def test_answers(text):
+    case = LLMTestCase(input=text, actual_output=summarize(text))
+    assert_test(case, [AnswerRelevancyMetric(threshold=0.7)])
+>>> eval tick: Python, ragas
+--- evals/run_eval.py
+from datasets import Dataset
+from ragas import evaluate
+from ragas.metrics import answer_relevancy
+
+from app.core import summarize
+
+rows = {"question": [], "answer": []}
+for text in ["The invoice is due Monday."]:
+    rows["question"].append(text)
+    rows["answer"].append(summarize(text))
+print(evaluate(Dataset.from_dict(rows), metrics=[answer_relevancy]))
+>>> eval tick: Python, a kit that gets the function
+--- evals/run_eval.py
+from langsmith import evaluate
+
+from app.core import summarize
+
+def target(inputs):
+    return {"answer": summarize(inputs["text"])}
+
+def is_short(outputs):
+    return len(outputs["answer"]) < 200
+
+if __name__ == "__main__":
+    evaluate(target, data="summaries", evaluators=[is_short])
+>>> eval tick: Python, an answer from a fixture
+--- evals/conftest.py
+import pytest
+
+from app.core import summarize
+
+@pytest.fixture(scope="session")
+def answer():
+    return summarize("The invoice is due Monday.")
+--- evals/test_answers.py
+def test_answers(answer):
+    assert "Monday" in answer
+>>> eval tick: Python, a TestCase
+--- evals/test_answers.py
+import unittest
+
+from app.core import Writer
+
+class AnswerCase(unittest.TestCase):
+    def setUp(self):
+        self.answer = Writer().write("The invoice is due Monday.")
+
+    def test_answers(self):
+        self.assertIn("Monday", self.answer)
+>>> eval tick: Python, many at the same time
+--- evals/run_eval.py
+from concurrent.futures import ThreadPoolExecutor
+
+from app.core import summarize
+
+INPUTS = ["The invoice is due Monday."]
+
+def main():
+    with ThreadPoolExecutor(4) as pool:
+        answers = list(pool.map(summarize, INPUTS))
+    assert all(len(answer) < 200 for answer in answers)
+
+if __name__ == "__main__":
+    main()
+>>> no eval tick: Python, many at the same time that are only printed
+--- evals/run_eval.py
+from concurrent.futures import ThreadPoolExecutor
+
+from app.core import summarize
+
+INPUTS = ["The invoice is due Monday."]
+
+if __name__ == "__main__":
+    with ThreadPoolExecutor(4) as pool:
+        for answer in pool.map(summarize, INPUTS):
+            print(answer)
+>>> no eval tick: Python, an answer that is not there is passed over
+--- evals/run_eval.py
+from app.core import summarize
+
+for text in ["The invoice is due Monday."]:
+    answer = summarize(text)
+    if not answer:
+        print("no answer")
+        continue
+    if answer is None:
+        continue
+    print(answer if answer is not None else "none")
+>>> eval tick: Python, an answer that is not there fails it
+--- evals/run_eval.py
+import sys
+
+from app.core import summarize
+
+failed = 0
+for text in ["The invoice is due Monday."]:
+    answer = summarize(text)
+    if not answer:
+        failed += 1
+        continue
+    print(answer)
+sys.exit(1 if failed else 0)
+>>> eval tick: Python, a record that judges its answer
+--- evals/run_eval.py
+from dataclasses import dataclass
+
+from app.core import summarize
+
+@dataclass
+class Result:
+    answer: str
+    want: str
+
+    def good(self):
+        return self.want in self.answer
+
+results = [Result(summarize(text), "Monday") for text in ["The invoice is due Monday."]]
+print(sum(result.good() for result in results))
+>>> no eval tick: Python, a record that shows its answer
+--- evals/run_eval.py
+from dataclasses import dataclass
+
+from app.core import summarize
+
+@dataclass
+class Result:
+    text: str
+    answer: str
+
+    def show(self):
+        print(self.text, self.answer)
+
+results = [Result(text, summarize(text)) for text in ["The invoice is due Monday."]]
+for result in results:
+    result.show()
+=== app/api.py
+--- app/__init__.py
+--- app/api.py
+from fastapi import FastAPI
+from openai import OpenAI
+
+app = FastAPI()
+
+@app.post("/summary")
+def summary(text: str):
+    return OpenAI().responses.create(model="gpt-4o-mini", input=text).output_text
+>>> eval tick: Python, an address of the app that is asked
+--- evals/test_answers.py
+from fastapi.testclient import TestClient
+
+from app.api import app
+
+def test_answers():
+    res = TestClient(app).post("/summary", params={"text": "The invoice is due Monday."})
+    assert "Monday" in res.text
+>>> no eval tick: Python, an address that is asked and printed
+--- evals/run_eval.py
+from fastapi.testclient import TestClient
+
+from app.api import app
+
+if __name__ == "__main__":
+    res = TestClient(app).post("/summary", params={"text": "The invoice is due Monday."})
+    print(res.text)

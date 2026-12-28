@@ -8,9 +8,11 @@
  */
 import path from 'node:path';
 
+import { pythonAnswers } from './python-answers';
 import type { Block, Line } from './python-blocks';
+import { type Followed, pythonFollow } from './python-follow';
 import { pythonImports } from './python-imports';
-import { IMPORT, setBy } from './python-names';
+import { IMPORT, nameIn, setBy } from './python-names';
 import {
   addTo,
   oncePer,
@@ -74,6 +76,8 @@ interface Run {
 
 /** The tests of a file are followed no further. */
 const MAX_STEPS = 3_000_000;
+/** Nor are the characters that an eval does something with an answer in. */
+const MAX_SIZE = 5_000_000;
 
 /** They run when an object is made. */
 const MAKES = ['__init__', '__new__', '__post_init__'];
@@ -131,10 +135,13 @@ function endsIn(address: string, route: string): boolean {
 
 export function pythonWays({
   files,
+  leads,
   loadedFor,
   isTestSide,
 }: {
   files: ReadonlyMap<string, ReadFile>;
+  /** The names that may lead to the calls of a file. */
+  leads: ReadonlyMap<string, ReadonlySet<string>>;
   /** The files whose names a file can use without naming them in an import. */
   loadedFor: (file: string) => readonly string[];
   /** Whether a file is there for the tests: only there are conditions read. */
@@ -142,6 +149,8 @@ export function pythonWays({
 }) {
   const parts = pythonParts({ files, loadedFor });
   const { partOf, partsFor, memberOf, textsIn, topOf, wholeOf } = parts;
+  const follows = pythonFollow(parts);
+  const judgesAnswer = pythonAnswers({ files, parts, follows });
 
   /** `self.asker = …` anywhere: `self.asker("q")` calls what it holds, and
    * `show(self.asker)` gives on no method of that name. */
@@ -454,23 +463,52 @@ export function pythonWays({
     return { seen, classes, waiting, read };
   };
 
+  /** Whether an eval judges what a file with calls gives. */
+  const judgesIn = (
+    seen: ReadonlySet<Part>,
+    leads: ReadonlySet<string>,
+    asked: Pick<Followed, 'own' | 'fixtures' | 'effort'>
+  ) => {
+    const leading = [...seen].filter(
+      (p) => !isTestSide(p.file) && leads.has(nameIn(p.file, p.name))
+    );
+    const answers = new Set(
+      leading.filter(
+        (p) =>
+          p.kind !== 'class' ||
+          CALLS.some(({ name }) => memberOf(p, name).length > 0)
+      )
+    );
+    return judgesAnswer({
+      ...asked,
+      isSource: (part) => answers.has(part),
+      members: leading.flatMap((p) =>
+        p.kind === 'def' && p.block.parent?.kind === 'class' ? [p.name] : []
+      ),
+    });
+  };
+
   /** Follows the tests of a file, or an eval. */
   return ({
     file,
     before,
     mayFail,
+    isEval,
   }: {
     file: string;
     /** What runs before each of them. */
     before: readonly { file: string; block: Block }[];
     /** Whether a person sees it when it ends with an error. */
     mayFail: boolean;
+    /** An eval has to judge the answer. */
+    isEval: boolean;
   }) => {
     const at = {
       useOf: usesOf(mayFail),
       fixtures: fixturesFor(file),
       effort: { left: MAX_STEPS },
     };
+    const lines = { left: MAX_SIZE };
     const first = run({
       ...at,
       start: before.map((b) => partOf(b.file, b.block) ?? topOf(b.file)),
@@ -484,7 +522,15 @@ export function pythonWays({
       });
       const { seen, read } = run({ ...at, start, before: first });
       if (at.effort.left <= 0) return () => false;
-      return (call) => {
+      const asked = {
+        own: [...seen].filter((p) => isTestSide(p.file)),
+        fixtures: at.fixtures,
+        effort: lines,
+      };
+      const judges = oncePer(
+        (to: string) => !isEval || judgesIn(seen, leads.get(to)!, asked)
+      );
+      const comesTo = (call: Call): boolean => {
         const found = statementsIn(call.file).get(call.line);
         if (!found) return false;
         const { block, line } = found;
@@ -505,6 +551,7 @@ export function pythonWays({
           : loadedFrom(file).has(call.file) &&
               flows(true).isSureAt(call.file).has(line.at);
       };
+      return (call) => comesTo(call) && judges(call.file);
     };
   };
 }
