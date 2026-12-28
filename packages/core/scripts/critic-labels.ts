@@ -10,8 +10,9 @@ import { parseFrontmatter } from '../src/lib/skills/safe-matter';
 
 /** Written here, not read from settings: a measurement holds for one model. */
 export const JUDGE_MODEL = 'claude-sonnet-5-5';
-/** Code refuses these two before a critic sees them. */
-const REFUSED_BY_CODE = new Set(['DL-008', 'DL-009']);
+/** Left out: DL-008 tests the structure check and DL-009 the tier rule. A critic
+ * may let both pass, so they have no right answer for it. */
+const NOT_FOR_THE_CRITIC = new Set(['DL-008', 'DL-009']);
 const planHead = z.object({
   id: z.string(),
   expected: z.object({ passed: z.boolean() }),
@@ -26,7 +27,7 @@ export type Judge = (plan: string) => Promise<boolean>;
 
 export function readPlans(folder: string): PlanCase[] {
   return readdirSync(folder)
-    .filter((f) => f.endsWith('.md') && !REFUSED_BY_CODE.has(f.slice(0, 6)))
+    .filter((f) => f.endsWith('.md') && !NOT_FOR_THE_CRITIC.has(f.slice(0, 6)))
     .sort()
     .map((f) => {
       const { data, content } = parseFrontmatter(
