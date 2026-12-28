@@ -3,6 +3,8 @@
  * done. `solutions.test.ts` puts each recipe into a small repository and scans
  * it, so a recipe that does not close its own gap fails there.
  */
+import path from 'node:path';
+
 import type { Touchpoint } from './inventory-schema';
 import { isParsed } from './required-controls';
 
@@ -46,6 +48,47 @@ if (run.status !== 0) throw new Error(\`The agent failed: \${run.stderr}\`);
 const Answer = z.object({ status: z.enum(['ok', 'failed']) });
 const answer = Answer.parse(JSON.parse(run.stdout.toString()));`;
 
+const CHECK_PROMPTS = `import { readdirSync, readFileSync } from 'node:fs';
+
+let checked = 0;
+let bad = 0;
+for (const folder of process.argv.slice(2)) {
+  const pages = readdirSync(folder).filter((f) => f.endsWith('.md') && f !== 'README.md');
+  // Other pages in a skill's folder are not prompts.
+  for (const name of pages.includes('SKILL.md') ? ['SKILL.md'] : pages) {
+    checked += 1;
+    const text = readFileSync(\`\${folder}/\${name}\`, 'utf8');
+    const head = /^---\\r?\\n([^]*?)\\r?\\n---/.exec(text)?.[1] ?? '';
+    for (const key of ['name', 'description'])
+      if (!new RegExp(\`^\${key}:[ \\\\t]*["']*[^\\\\s"']\`, 'm').test(head)) {
+        console.error(\`\${folder}/\${name}: \${key} is missing\`);
+        bad += 1;
+      }
+  }
+}
+if (checked === 0) console.error('No prompt was found: name their folder in package.json.');
+process.exitCode = bad > 0 || checked === 0 ? 1 : 0;`;
+
+/** A line for "scripts" in `package.json`. */
+const script = (key: string, command: string) => ({
+  path: 'package.json',
+  code: `// In "scripts":\n"${key}": "${command}"`,
+});
+
+/** A workflow that runs `steps`, the last one being the check. */
+const workflow = (...steps: string[]) => ({
+  path: '.github/workflows/ci.yml',
+  code: `# Already have a workflow for pull requests? Add only the last line to its steps.
+# "npm" is an example: use your own package manager.
+on: pull_request
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+${steps.map((step) => `      - ${step}`).join('\n')}`,
+});
+
 /** A recipe that is one piece of code for the place itself. */
 const atPlace =
   (recipe: { title: string; code: string; doneWhen: string }) =>
@@ -64,6 +107,27 @@ const checkAnswer = atPlace({
 
 /** By `<class> <requirement>`. */
 const RECIPES: Readonly<Record<string, (place: Place) => Solution>> = {
+  'prompt CL-TYPE': ({ file }) => ({
+    need: 'harness',
+    title: 'Check the prompt files with a script',
+    files: [
+      { path: 'scripts/validate-prompts.mjs', code: CHECK_PROMPTS },
+      script(
+        'validate:prompts',
+        `node scripts/validate-prompts.mjs ${path.posix.dirname(file)}`
+      ),
+    ],
+    doneWhen:
+      'Every folder with prompts is named in the command, and a prompt without a description makes it exit 1.',
+  }),
+  'prompt CL-GATE': () => ({
+    need: 'harness',
+    title: 'Run the prompt check on every pull request',
+    files: [
+      workflow('run: npm run validate:prompts # or your own check script'),
+    ],
+    doneWhen: 'A broken prompt turns a pull request red.',
+  }),
   'text-generation CL-TYPE': checkAnswer,
   'structured-output CL-TYPE': checkAnswer,
   'tool-use CL-TYPE': atPlace({

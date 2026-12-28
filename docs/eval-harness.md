@@ -633,6 +633,8 @@ code yet.
 | `CL-TYPE` | Tool arguments | Check the tool arguments with a schema                                      |
 | `CL-TYPE` | Model call     | Check the answer, the tool call or the vector with a schema before using it |
 | `CL-TYPE` | Agent command  | Check what the command printed                                              |
+| `CL-TYPE` | Prompt file    | Check the prompt files with a script                                        |
+| `CL-GATE` | Prompt file    | Run the prompt check on every pull request                                  |
 
 ## The report and the caps
 

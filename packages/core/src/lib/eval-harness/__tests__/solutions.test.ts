@@ -1,3 +1,8 @@
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
 import ts from 'typescript';
 
 import type { TouchpointClass } from '../inventory-schema';
@@ -11,7 +16,7 @@ interface Row {
   file: string;
   repo: Files;
   /** The place's file with the recipe's code put in at its line. */
-  body: (code: string) => string;
+  body?: (code: string) => string;
 }
 
 const F = 'src/f.ts';
@@ -29,7 +34,30 @@ const TOOLS =
   'const result = await generateText({ model, tools: {}, system, prompt });';
 const VECTOR = 'const { embedding } = await embed({ model, value: prompt });';
 
+const PROMPT = '---\nname: a\ndescription: b\nmodes: [mcp]\n---\nDo it.\n';
+const P = '.ai/skills/a.md';
+const SKILL = '.claude/skills/review/SKILL.md';
+const CHECKED = '{"scripts":{"validate:prompts":"node check.mjs .ai/skills"}}';
+
 const ROWS: Row[] = [
+  {
+    cls: 'prompt',
+    requirement: 'CL-TYPE',
+    file: P,
+    repo: { [P]: PROMPT, 'package.json': PKG },
+  },
+  {
+    cls: 'prompt',
+    requirement: 'CL-TYPE',
+    file: SKILL,
+    repo: { [SKILL]: PROMPT, 'package.json': PKG },
+  },
+  {
+    cls: 'prompt',
+    requirement: 'CL-GATE',
+    file: P,
+    repo: { [P]: PROMPT, 'package.json': CHECKED },
+  },
   {
     cls: 'text-generation',
     requirement: 'CL-TYPE',
@@ -82,15 +110,37 @@ const ROWS: Row[] = [
   },
 ];
 
+/** `package.json` with the scripts a recipe adds. */
+const withScripts = (manifest: string, code: string) => {
+  const pkg = JSON.parse(manifest);
+  const lines = code.split('\n').filter((line) => !line.startsWith('//'));
+  Object.assign(pkg.scripts, JSON.parse(`{${lines.join('\n')}}`));
+  return JSON.stringify(pkg);
+};
+
 /** The repository after a developer has put the recipe in. */
-const paste = ({ repo, file, body }: Row, solution: Solution): Files => ({
-  ...repo,
-  ...Object.fromEntries(
-    solution.files.map(({ path, code }) =>
-      path.startsWith(`${file}:`) ? [file, body(code)] : [path, code]
-    )
-  ),
-});
+const paste = ({ repo, file, body }: Row, solution: Solution): Files => {
+  const built = { ...repo };
+  for (const { path: to, code } of solution.files)
+    if (body && to.startsWith(`${file}:`)) built[file] = body(code);
+    else built[to] = to === 'package.json' ? withScripts(repo[to], code) : code;
+  return built;
+};
+
+/** Runs `node <args>` in a folder that holds `files`. */
+function runNode(files: Files, ...args: string[]) {
+  const cwd = mkdtempSync(path.join(os.tmpdir(), 'eh-recipe-'));
+  try {
+    for (const [name, text] of Object.entries(files)) {
+      mkdirSync(path.dirname(path.join(cwd, name)), { recursive: true });
+      writeFileSync(path.join(cwd, name), text);
+    }
+    const run = spawnSync(process.execPath, args, { cwd, encoding: 'utf8' });
+    return { status: run.status, output: run.stdout + run.stderr };
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}
 
 const syntaxErrors = (files: Files) =>
   Object.entries(files)
@@ -127,6 +177,43 @@ it.each(ROWS)(
     expect(await gapsIn(built)).not.toContain(`${file} ${requirement}`);
   }
 );
+
+describe('the prompt check', () => {
+  const verdict = (files: Files, folder = '.ai/skills') => {
+    const place = { class: 'prompt', file: P, line: 1 } as const;
+    const [check] = solutionFor({ place, requirement: 'CL-TYPE' }).files;
+    const repo = { ...files, [check.path]: check.code };
+    return runNode(repo, check.path, folder);
+  };
+
+  it.each([
+    ['a complete prompt', PROMPT],
+    ['Windows line ends', PROMPT.replaceAll('\n', '\r\n')],
+    ['a quoted description', PROMPT.replace(': b', ': "b"')],
+  ])('accepts %s', (_, text) => {
+    expect(verdict({ [P]: text })).toEqual({ status: 0, output: '' });
+  });
+
+  it.each([
+    ['no description', PROMPT.replace('description: b\n', '')],
+    ['an empty description', PROMPT.replace(': b', ':')],
+    ['an empty quoted description', PROMPT.replace(': b', ": ''")],
+    ['no frontmatter', 'Do it.\n'],
+  ])('refuses %s and names the file', (_, text) => {
+    const { status, output } = verdict({ [P]: text });
+    expect(status).toBe(1);
+    expect(output).toContain(`${P}: description is missing`);
+  });
+
+  it('refuses a folder without prompts, so a wrong path cannot pass', () => {
+    expect(verdict({ '.ai/skills/README.md': '# Skills\n' }).status).toBe(1);
+  });
+
+  it('reads only SKILL.md in a skill folder', () => {
+    const files = { [SKILL]: PROMPT, '.claude/skills/review/more.md': 'x' };
+    expect(verdict(files, '.claude/skills/review').status).toBe(0);
+  });
+});
 
 it('checks an answer the same way in every kind of model call', () => {
   const place = { class: 'structured-output', file: F, line: 1 } as const;
