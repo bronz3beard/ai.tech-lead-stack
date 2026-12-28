@@ -11,6 +11,7 @@ import { MODELS } from '../ai/constants';
 import type { Touchpoint } from './inventory-schema';
 import {
   evalName,
+  FOR_A_PERSON,
   isPlain,
   jsonFile,
   newFile,
@@ -95,10 +96,14 @@ function answerOf(place: Place) {
 function answerCheck(place: Place) {
   const { said, code, mustBeRead } = answerOf(place);
   const other = givenOn('check the whole answer where the stream is read');
+  const asText =
+    place.class === 'text-generation'
+      ? `${FOR_A_PERSON.replace(/^/gm, '// ')}\n`
+      : '';
   const read = `// This answer comes only when the stream has been read. Does nothing read it? Then first:
 // for await (const _ of result.textStream);
 `;
-  return `${isStream(place) ? other : ''}// After the call, in the same function; ${said}.
+  return `${asText}${isStream(place) ? other : ''}// After the call, in the same function; ${said}.
 ${inRetry('answer')}// First name every field you use here:
 const Answer = z.object({ replaceWithYourFields: z.string() });
 // Then take the comment off this check, and use only "answer" from here on:

@@ -104,6 +104,10 @@ quote, a space or a line break. Rename it and ask again, or build it by hand.`;
 export const TOO_FEW =
   'Write at least 3 cases, each with words in must: the main rule, a missing fact and a real failure.';
 
+/** For a call that asks for no shape: nobody may read a part of its answer. */
+export const FOR_A_PERSON = `Is the answer a text that only a person reads? Then there is nothing to check: leave this
+out. The report does not see that, so it goes on saying the same about this check.`;
+
 /** The code for a call, with what to do in `comment` lines; null when the kit
  * has none. */
 export function codeAtCall({
@@ -119,6 +123,7 @@ export function codeAtCall({
 }): string | null {
   if (requirement === 'CL-TYPE' && cls !== 'embedding')
     return [
+      ...(cls === 'text-generation' ? [comment(FOR_A_PERSON)] : []),
       comment(
         cls === 'agent-cli'
           ? 'After the command, in the same function. Stop first when its exit code is not 0;\n"text" is what it printed.'

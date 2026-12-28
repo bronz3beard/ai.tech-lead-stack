@@ -2365,6 +2365,25 @@ describe('the judge', () => {
   });
 });
 
+it.each(['src/f.ts', 'app/ask.py', 'ask.go', 'Ask.java', 'ask.rb', 'ask.rs'])(
+  'says in %s that a text for a person needs no check of its shape',
+  (file) => {
+    const says = (cls: TouchpointClass) => {
+      const place = { class: cls, file, line: 1 };
+      const [{ code }] = solutionFor({ place, requirement: 'CL-TYPE' }).files;
+      return code
+        .replace(/\n(?:\/\/|#) /g, ' ')
+        .includes(
+          'Is the answer a text that only a person reads? Then there is nothing to check: leave this out. The report does not see that, so it goes on saying the same about this check.'
+        );
+    };
+    expect(says('text-generation')).toBe(true);
+    // What asks for a shape, and what a command prints for the code, is read.
+    expect(says('structured-output')).toBe(false);
+    expect(says('agent-cli')).toBe(false);
+  }
+);
+
 it('checks an answer the same way in every kind of model call', () => {
   const place = { class: 'structured-output', file: F, line: 1 } as const;
   const { files } = solutionFor({ place, requirement: 'CL-TYPE' });
