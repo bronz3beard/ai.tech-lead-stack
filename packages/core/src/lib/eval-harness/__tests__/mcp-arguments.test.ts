@@ -239,6 +239,11 @@ it.each<[string, string, string]>([
     'checked',
   ],
   [
+    'written to a logger first',
+    `(r) => { ${TAKE} logger.info({ args }, 'call'); return S.parse(args); }`,
+    'checked',
+  ],
+  [
     'written to the log as text',
     `(r) => { ${TAKE} console.error('call ' + JSON.stringify(args), String(args.id)); return S.parse(args); }`,
     'checked',

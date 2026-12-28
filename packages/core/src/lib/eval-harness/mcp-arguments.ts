@@ -7,11 +7,12 @@ import ts from 'typescript';
 import { lineOf, unwrap } from './ast';
 import { type Callee, calleesIn, isFunction } from './callees';
 import {
-  calledAs,
   type Cover,
   coverOf,
+  isError,
   isLog,
-  isName,
+  isTested,
+  isText,
   type Region,
   regionsOf,
   SCHEMA_CHECKS,
@@ -22,6 +23,7 @@ import { isFormatParse } from './detect-safeguards';
 import { reachedFrom } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import { type Note, unknownNote } from './note';
+import { isName } from './variables';
 
 /** The properties that lead from a value to the arguments; none left: the
  * value is the arguments. */
@@ -72,29 +74,6 @@ function calleeName(e: ts.Expression): string | null {
   if (ts.isIdentifier(e)) return e.text;
   return ts.isPropertyAccessExpression(e) ? e.name.text : null;
 }
-
-/** A value that is only tested is not used. */
-function isTested(e: ts.Node): boolean {
-  const p = e.parent;
-  return (
-    ts.isIfStatement(p) ||
-    ts.isPrefixUnaryExpression(p) ||
-    ts.isTypeOfExpression(p) ||
-    ts.isExpressionStatement(p) ||
-    (ts.isConditionalExpression(p) && p.condition === e) ||
-    (ts.isBinaryExpression(p) &&
-      /^(?:[!=]==?|&&)$/.test(p.operatorToken.getText()) &&
-      (p.left === e || p.operatorToken.getText() !== '&&'))
-  );
-}
-
-/** Only turns a value into text. */
-const isText = (n: ts.CallExpression) =>
-  /^(?:String|JSON\.stringify)$/.test(calledAs(n));
-
-/** `new Error(…)`: what goes in is shown, not used. */
-const isError = (n: ts.Node): n is ts.NewExpression =>
-  ts.isNewExpression(n) && n.expression.getText().endsWith('Error');
 
 /** What one function does with the arguments it gets. */
 export function readArguments({ fn, at, rest }: Handler): Reading {

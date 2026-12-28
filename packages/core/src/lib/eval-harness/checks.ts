@@ -5,7 +5,7 @@
 import ts from 'typescript';
 
 import { oncePer } from './ast';
-import { declarationOf } from './classify-provider';
+import { isAssignment, readsAfter } from './variables';
 
 /** The methods of a schema that check a value. */
 export const SCHEMA_CHECKS = new Set([
@@ -32,16 +32,34 @@ export function calledAs({ expression: e }: ts.CallExpression): string {
 }
 
 export const isLog = (n: ts.Node): n is ts.CallExpression =>
-  ts.isCallExpression(n) && /^console\./.test(calledAs(n));
-
-/** `a.name`, `{ name: … }`, `{ name: x } = …`: a name, not a use of a value. */
-export const isName = (n: ts.Node) => {
-  const p = n.parent as { name?: ts.Node; propertyName?: ts.Node };
-  return (
-    !ts.isShorthandPropertyAssignment(n.parent) &&
-    (p.name === n || p.propertyName === n)
+  ts.isCallExpression(n) &&
+  /^(?:console\.|log(?:ger)?\.(?:trace|debug|info|log|warn|error)$)/.test(
+    calledAs(n)
   );
-};
+
+/** Only turns a value into text. */
+export const isText = (n: ts.Node): n is ts.CallExpression =>
+  ts.isCallExpression(n) && /^(?:String|JSON\.stringify)$/.test(calledAs(n));
+
+/** `new Error(…)`: what goes in is shown, not used. */
+export const isError = (n: ts.Node): n is ts.NewExpression =>
+  ts.isNewExpression(n) && n.expression.getText().endsWith('Error');
+
+/** A value that is only tested is not used. */
+export function isTested(e: ts.Node): boolean {
+  const p = e.parent;
+  return (
+    ts.isIfStatement(p) ||
+    ts.isPrefixUnaryExpression(p) ||
+    ts.isTypeOfExpression(p) ||
+    ts.isExpressionStatement(p) ||
+    (ts.isCallExpression(p) && calledAs(p) === 'Array.isArray') ||
+    (ts.isConditionalExpression(p) && p.condition === e) ||
+    (ts.isBinaryExpression(p) &&
+      /^(?:[!=]==?|&&)$/.test(p.operatorToken.getText()) &&
+      (p.left === e || p.operatorToken.getText() !== '&&'))
+  );
+}
 
 /** `n` may be skipped while the code around it runs. */
 const isBranch = (n: ts.Node, p: ts.Node) =>
@@ -80,55 +98,6 @@ function leaves(s: ts.Statement | undefined): boolean {
     ts.isThrowStatement(s) ||
     ts.isBreakOrContinueStatement(s)
   );
-}
-
-/** `=`, `+=`, `??=` and the like. */
-export const isAssignment = (n: ts.Node): n is ts.BinaryExpression =>
-  ts.isBinaryExpression(n) &&
-  n.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
-  n.operatorToken.kind <= ts.SyntaxKind.LastAssignment;
-
-interface Uses {
-  read: ts.Identifier[];
-  set: ts.Identifier[];
-}
-
-const isScope = (n: ts.Node) =>
-  ts.isFunctionLike(n) ||
-  ts.isBlock(n) ||
-  ts.isModuleBlock(n) ||
-  ts.isCatchClause(n) ||
-  ts.isIterationStatement(n, false);
-
-/** Where each variable of a file is read, and where it is set again. */
-const usesIn = oncePer((sf: ts.SourceFile) => {
-  const out = new Map<ts.VariableDeclaration, Map<string, Uses>>();
-  /** `names`: the uses of each name in the scope around `n`. */
-  const visit = (n: ts.Node, names: Map<string, Uses>): void => {
-    if (ts.isIdentifier(n) && !isName(n)) {
-      let uses = names.get(n.text);
-      if (!uses) {
-        const d = declarationOf(n);
-        const known = (d && out.get(d)) ?? new Map<string, Uses>();
-        uses = known.get(n.text) ?? { read: [], set: [] };
-        if (d) out.set(d, known.set(n.text, uses));
-        names.set(n.text, uses);
-      }
-      const isSet = isAssignment(n.parent) && n.parent.left === n;
-      uses[isSet ? 'set' : 'read'].push(n);
-    }
-    const inner = isScope(n) ? new Map<string, Uses>() : names;
-    ts.forEachChild(n, (c) => visit(c, inner));
-  };
-  visit(sf, new Map());
-  return out;
-});
-
-/** The reads of a variable that has one value, or null when it gets more. */
-function readsOf(d: ts.VariableDeclaration, name: string) {
-  const uses = usesIn(d.getSourceFile()).get(d)?.get(name);
-  const values = (d.initializer ? 1 : 0) + (uses?.set.length ?? 0);
-  return values === 1 ? (uses?.read ?? []) : null;
 }
 
 /** Whether a check passed when a value is true, and when it is false. */
@@ -175,7 +144,7 @@ interface Value {
 }
 
 /** The value without parentheses, `as …` and `!` around it. */
-function outerOf(n: ts.Node): ts.Node {
+export function outerOf(n: ts.Node): ts.Node {
   let e = n;
   while (
     ts.isParenthesizedExpression(e.parent) ||
@@ -212,21 +181,24 @@ export const regionsOf = oncePer((check: ts.CallExpression) => {
     if (!v.isLater && (isSure || v.says === 'unsure')) isUsed = true;
     else todo.push(v);
   };
-  const hold = (d: ts.VariableDeclaration, name: string, v: Value): void => {
-    const reads = readsOf(d, name);
+  /** The value is in a variable, or taken apart into some. */
+  const hold = (e: ts.Node, v: Value): void => {
+    const reads = readsAfter(e);
+    const { name: to } = e.parent as { name?: ts.Node };
+    const parts =
+      to && ts.isObjectBindingPattern(to)
+        ? new Map(to.elements.map((x) => [x.name.getText(), x]))
+        : null;
     if (!reads) isUsed = true;
-    else for (const of of reads) add({ ...v, of, isHeld: true });
-  };
-  const take = (d: ts.VariableDeclaration, v: Value): void => {
-    if (ts.isIdentifier(d.name)) return hold(d, d.name.text, v);
-    for (const e of d.name.elements) {
-      const says =
-        v.says === 'answer' && !v.isLater && ts.isBindingElement(e)
-          ? PARTS.get((e.propertyName ?? e.name).getText())
-          : undefined;
-      if (says && ts.isBindingElement(e) && ts.isIdentifier(e.name))
-        hold(d, e.name.text, { ...v, says });
-      else isUsed = true;
+    for (const [name, all] of reads ?? []) {
+      const part = parts?.get(name);
+      const says = parts
+        ? v.says === 'answer' &&
+          !v.isLater &&
+          PARTS.get((part?.propertyName ?? part?.name)?.getText() ?? '')
+        : v.says;
+      if (!says) isUsed = true;
+      else for (const of of all) add({ ...v, says, of, isHeld: true });
     }
   };
   /** `p.then(f)`, `p.catch(f)` and `p.finally(f)`: a promise again. */
@@ -294,12 +266,8 @@ export const regionsOf = oncePer((check: ts.CallExpression) => {
       (!v.isHeld && isLog(p));
     if (isDropped) continue;
     if (ts.isAwaitExpression(p)) add({ ...v, of: p, isLater: false });
-    else if (ts.isVariableDeclaration(p)) take(p, v);
-    else if (isAssignment(p) && p.right === e && ts.isIdentifier(p.left)) {
-      const d = declarationOf(p.left);
-      if (d) hold(d, p.left.text, v);
-      else isUsed = true;
-    } else if (ts.isPropertyAccessExpression(p)) {
+    else if (ts.isVariableDeclaration(p) || isAssignment(p)) hold(e, v);
+    else if (ts.isPropertyAccessExpression(p)) {
       const name = p.name.text;
       const part = says === 'answer' && !isLater && PARTS.get(name);
       if (part) todo.push({ ...v, of: p, says: part });

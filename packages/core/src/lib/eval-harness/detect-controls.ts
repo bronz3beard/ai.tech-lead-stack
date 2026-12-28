@@ -6,7 +6,7 @@ import { callsOf, enclosingFunction, lineOf, unwrap } from './ast';
 import { declarationOf } from './classify-provider';
 import { callAt } from './detect-direct-calls';
 import { agentCommandsOf } from './detect-other';
-import { formatParseOfResult, parseOfResult } from './detect-safeguards';
+import { parseOfResult } from './detect-safeguards';
 import { reaches } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import { type Note, unknownNote } from './note';
@@ -18,6 +18,7 @@ import {
   wordsOf,
 } from './package-scripts';
 import { namedIn, namesIn, placeOf } from './prompt-names';
+import { useOfResult } from './result-uses';
 
 export interface Control {
   id: string;
@@ -172,7 +173,15 @@ function agentRuns(sf: ts.SourceFile, t: Call): ts.CallExpression[] {
     (c) => c.cli === t.callee && lineOf(sf, c.node) === t.line
   )?.node;
   if (!array || ts.isTaggedTemplateExpression(array)) return [];
-  if (ts.isCallExpression(array)) return [array];
+  if (ts.isCallExpression(array)) {
+    const { expression: e } = array;
+    const name = ts.isPropertyAccessExpression(e) ? e.name : e;
+    // These give the process, not what it wrote.
+    const isProcess =
+      /^(?:spawn|fork)$/.test(name.getText()) &&
+      !ts.isAwaitExpression(array.parent);
+    return isProcess ? [] : [array];
+  }
   let held: ts.Node = array;
   while (ts.isExpression(held)) held = held.parent;
   const isArray = (n: ts.Node): boolean =>
@@ -207,9 +216,17 @@ function scopeOf(sf: ts.SourceFile, call: ts.CallExpression): ts.Node {
   return fn && 'body' in fn && fn.body ? fn.body : sf;
 }
 
-/** `CL-TYPE` is unknown for an agent command that no call here runs (its output
- * is read somewhere else, or through events), and for generated text or agent
- * output that is not parsed here: it may never be used as data. */
+/** What is done with each result of a touchpoint. */
+const usesOf = (sf: ts.SourceFile, t: Call) =>
+  resultCalls(sf, t).map((call) => {
+    const at = { scope: scopeOf(sf, call), call };
+    return { use: useOfResult(at), check: parseOfResult(at) };
+  });
+
+/** `CL-TYPE` is unknown for data that is used where a check may not have passed;
+ * for an agent command that no call here runs (its output is read somewhere
+ * else, or through events), and for generated text or agent output that is not
+ * parsed here: it may never be used as data. */
 export function typeNotes({
   touchpoints,
   sources,
@@ -220,17 +237,14 @@ export function typeNotes({
   return touchpoints.flatMap((t) => {
     const sf = sources.get(t.file);
     if (!sf) return [];
-    const calls = resultCalls(sf, t);
-    const uses = calls.map((call) => {
-      const at = { scope: scopeOf(sf, call), call };
-      if (parseOfResult(at)) return 'checked';
-      return formatParseOfResult(at) ? 'read' : 'open';
-    });
-    const isOpen =
-      t.class === 'agent-cli'
-        ? uses.length === 0 || uses.includes('open')
-        : t.class === 'text-generation' && uses.includes('open');
-    if (!isOpen || uses.includes('read')) return [];
+    const uses = usesOf(sf, t).map((u) => u.use);
+    const isAgent = t.class === 'agent-cli';
+    const isText = isAgent || t.class === 'text-generation';
+    const isUnknown =
+      uses.includes('unsure') ||
+      (isText && uses.includes('open')) ||
+      (isAgent && uses.length === 0);
+    if (!isUnknown || uses.includes('read')) return [];
     const evidence = [`${t.file}:${t.line}`];
     return unknownNote({ touchpointId: t.id, rung: 'CL-TYPE', evidence });
   });
@@ -261,11 +275,9 @@ export function typeControls({
       return own('schema key at the call');
     const sf = sources.get(t.file);
     if (!sf) return [];
-    const parses = resultCalls(sf, t).map((call) =>
-      parseOfResult({ scope: scopeOf(sf, call), call })
-    );
-    const [parse] = parses;
-    if (!parse || parses.includes(null)) return [];
+    const uses = usesOf(sf, t);
+    const parse = uses[0]?.check;
+    if (!parse || uses.some((u) => u.use !== 'checked')) return [];
     if (!ts.isPropertyAccessExpression(parse.expression)) return [];
     const how = parse.expression.name.text;
     return own(`${how} of the result at line ${lineOf(sf, parse)}`);

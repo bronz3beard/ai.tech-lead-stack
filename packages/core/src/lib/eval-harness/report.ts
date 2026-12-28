@@ -52,7 +52,7 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   [
     'Safeguards',
     'retries, budgets or shape checks under other names; a limit around all options at once, in a callback, in another function of the file, or two or more files away; a retry in the caller; a caller that limits other data, or a limit beside a raw value, gives `?`',
-    'a listed name that does not actually bound the input; a `.parse` of the result by an object other than `JSON`, `Date`, `YAML` and the like that checks no shape',
+    'a listed name that does not actually bound the input; a `.parse` of another library that checks no shape; raw text that a function gets before the check',
   ],
   [
     'Context size',

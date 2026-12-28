@@ -206,6 +206,9 @@ describe('typeControls: what counts as a check of the shape', () => {
     "const yaml = require('yaml'); return yaml.parse(r.text);",
     "var qs = require('qs'); return qs.parse(r.text);",
     "const qs = (await import('qs')).default; return qs.parse(r.text);",
+    'const data = JSON.parse(r.text); Schema.parse(data.id); return data.name;',
+    'const data = JSON.parse(r.text); show(data); return Schema.parse(data);',
+    'const { usage: u } = r; Schema.parse(u); return r.text;',
   ])('no: %s', (after) => {
     expect(evidence(after)).toEqual([]);
   });
@@ -221,6 +224,10 @@ describe('typeControls: what counts as a check of the shape', () => {
     'return Schema.parse(JSON.parse(String(r.text)));',
     'return Schema.parseAsync(JSON.parse(r.text));',
     'const a = await Schema.safeParseAsync(r.text); return a.data;',
+    'let d = r.text; return Schema.parse(d);',
+    'const data = JSON.parse(r.text); return Schema.parse(data.items);',
+    'const { items } = JSON.parse(r.text); return Schema.parse(items);',
+    'const data = JSON.parse(r.text); logger.debug({ data }); return Schema.parse(data);',
   ])('yes: %s', (after) => {
     expect(evidence(after)).toEqual([
       expect.stringMatching(
@@ -590,6 +597,16 @@ describe('generated text', () => {
     ['read as YAML', 'return yaml.parse(text);', []],
     ['another value read as JSON', 'JSON.parse(q);\n  return text;', NOTE],
     ['checked', 'return S.parse(JSON.parse(text));', []],
+    [
+      'checked in part, and used',
+      'const data = JSON.parse(text);\n  S.parse(data.id);\n  return data.name;',
+      NOTE,
+    ],
+    [
+      'given to another function, then checked',
+      'const data = JSON.parse(text);\n  show(data);\n  return S.parse(data);',
+      NOTE,
+    ],
   ])('%s', (_label, body, expected) => {
     expect(found(body)).toEqual(expected);
   });

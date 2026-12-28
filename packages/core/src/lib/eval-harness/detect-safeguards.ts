@@ -11,6 +11,7 @@ import { declarationOf } from './classify-provider';
 import { contextBudget, type InputOptions } from './input-limits';
 import type { Touchpoint } from './inventory-schema';
 import { importOf, isPackage } from './trace-client';
+import { onlyValueOf } from './variables';
 
 type Evidence = Touchpoint['safeguardEvidence'][number];
 
@@ -89,9 +90,31 @@ const isBinary = (
 const isFallback = (e: ts.Expression): e is ts.BinaryExpression =>
   isBinary(e, ts.SyntaxKind.QuestionQuestionToken, ts.SyntaxKind.BarBarToken);
 
-/** What `callsBehind` found for a `const`, by the steps that were left. */
-const behindConst = oncePer(
-  (_: ts.VariableDeclaration) => new Map<number, readonly ts.CallExpression[]>()
+/** What `callsBehind` found for the value of a variable, by the steps that were
+ * left. */
+const behindValue = oncePer(
+  (_: ts.Expression) => new Map<number, readonly ts.CallExpression[]>()
+);
+/** One value does not come from more calls than this in real code. */
+const MAX_CALLS = 100;
+
+/** What a call says about itself, beside its answer. */
+const ABOUT = new Set(
+  (
+    'usage totalUsage finishReason finish_reason stop_reason warnings headers ' +
+    'providerMetadata pid status statusText signal stderr exitCode killed connected'
+  ).split(' ')
+);
+/** The names that take one of these out of a result. */
+const aboutNames = oncePer(
+  (d: ts.VariableDeclaration) =>
+    new Set(
+      ts.isObjectBindingPattern(d.name)
+        ? d.name.elements
+            .filter((e) => ABOUT.has((e.propertyName ?? e.name).getText()))
+            .map((e) => e.name.getText())
+        : []
+    )
 );
 
 /** `String(x)`, the global one. */
@@ -101,12 +124,13 @@ const isTextOf = ({ expression: e }: ts.CallExpression) =>
 /** The calls whose own result `e` is read from: through the variable one
  * initialises (resolved by scope, so a shadowing local does not count), a
  * property, an element or a method, `JSON.parse`, `String`, a fallback (`?? '{}'`, `||`,
- * a condition), or a `const` holding one. */
-function callsBehind(
+ * a condition), or a variable whose one value holds one. */
+export function callsBehind(
   e: ts.Expression,
   steps = MAX_STEPS
 ): readonly ts.CallExpression[] {
   const x = unwrap(e);
+  if (ts.isPropertyAccessExpression(x) && ABOUT.has(x.name.text)) return [];
   if (ts.isPropertyAccessExpression(x) || ts.isElementAccessExpression(x))
     return callsBehind(x.expression, steps);
   if (ts.isConditionalExpression(x))
@@ -131,48 +155,55 @@ function callsBehind(
   }
   if (!ts.isIdentifier(x) || steps === 0) return [];
   const d = declarationOf(x);
-  if (!d?.initializer) return [];
-  if ((d.parent.flags & ts.NodeFlags.Const) !== 0) {
-    const known = behindConst(d);
-    const calls = known.get(steps) ?? [
-      ...new Set(callsBehind(d.initializer, steps - 1)),
-    ];
+  if (!d || aboutNames(d).has(x.text)) return [];
+  const value = onlyValueOf(d, x.text);
+  if (value) {
+    const known = behindValue(value);
+    const all = known.get(steps) ?? [...new Set(callsBehind(value, steps - 1))];
+    const calls = all.length > MAX_CALLS ? [] : all;
     known.set(steps, calls);
     return calls;
   }
-  const init = unwrap(d.initializer);
-  return ts.isCallExpression(init) ? [init] : [];
+  const init = d.initializer && unwrap(d.initializer);
+  return init && ts.isCallExpression(init) ? [init] : [];
 }
 
-/** Each call → the first shape check of its result inside a scope, and the
- * first `JSON.parse` or the like of it. */
-const parsesIn = oncePer((scope: ts.Node) => {
-  const kind = () => ({
-    out: new Map<ts.CallExpression, ts.CallExpression>(),
-    done: new Set<readonly ts.CallExpression[]>(),
-  });
-  const shape = kind();
-  const format = kind();
+/** Each call → the checks of its result inside a scope: those of a shape, and
+ * `JSON.parse` or the like. Also where the result is given back as it came. */
+export const resultsIn = oncePer((scope: ts.Node) => {
+  const kind = <N extends ts.Node>() => new Map<ts.CallExpression, N[]>();
+  const shape = kind<ts.CallExpression>();
+  const format = kind<ts.CallExpression>();
+  const returned = kind<ts.ReturnStatement>();
+  const add = <N extends ts.Node>(
+    out: Map<ts.CallExpression, N[]>,
+    node: N,
+    value: ts.Expression
+  ) => {
+    for (const call of callsBehind(value)) {
+      const known = out.get(call);
+      if (known) known.push(node);
+      else out.set(call, [node]);
+    }
+  };
   const visit = (node: ts.Node): void => {
     if (ts.isFunctionLike(node)) return; // a callback is another scope
+    if (ts.isReturnStatement(node) && node.expression)
+      add(returned, node, node.expression);
     if (
       ts.isCallExpression(node) &&
       ts.isPropertyAccessExpression(node.expression) &&
       SCHEMA_CHECKS.has(node.expression.name.text) &&
-      node.arguments[0] &&
-      regionsOf(node)
+      node.arguments[0]
     ) {
-      const { out, done } = isFormatParse(node.expression) ? format : shape;
-      const calls = callsBehind(node.arguments[0]);
-      // A `const` gives the same list each time.
-      if (!done.has(calls))
-        for (const call of calls) if (!out.has(call)) out.set(call, node);
-      done.add(calls);
+      const [value] = node.arguments;
+      if (isFormatParse(node.expression)) add(format, node, value);
+      else if (regionsOf(node)) add(shape, node, value);
     }
     ts.forEachChild(node, visit);
   };
   visit(scope);
-  return { shape: shape.out, format: format.out };
+  return { shape, format, returned };
 });
 
 /**
@@ -186,16 +217,7 @@ export const parseOfResult = ({
 }: {
   scope: ts.Node;
   call: ts.CallExpression;
-}): ts.CallExpression | null => parsesIn(scope).shape.get(call) ?? null;
-
-/** The same for a call that only reads a format, such as `JSON.parse(x)`. */
-export const formatParseOfResult = ({
-  scope,
-  call,
-}: {
-  scope: ts.Node;
-  call: ts.CallExpression;
-}): ts.CallExpression | null => parsesIn(scope).format.get(call) ?? null;
+}): ts.CallExpression | null => resultsIn(scope).shape.get(call)?.[0] ?? null;
 
 /**
  * (b) The nearest loop around the call, inside the same function, either has a

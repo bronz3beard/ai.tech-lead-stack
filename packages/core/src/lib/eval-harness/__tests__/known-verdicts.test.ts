@@ -64,6 +64,13 @@ const mcp = (handler: string, head = '') =>
 const agent = (body: string) =>
   `import { spawnSync } from 'node:child_process';\nexport function go(q, S) {\n  const argv = ['codex', 'exec', q];\n${body}\n}\n`;
 const RUN = '  const r = spawnSync(argv[0], argv.slice(1));\n';
+/** The same with one command by its name. */
+const named = (body: string) => agent(body).replace(/^ .*argv.*\n/m, '');
+/** A function that acts and uses the text of a model. */
+const text = (body: string) =>
+  call(
+    `  await writeFile('x', q);\n  const { text, usage } = await generateText({ model, prompt: q });\n${body}`
+  );
 const SERVER = {
   'src/server/index.ts': mcp('async (r) => r'),
   'package.json': pkg({ test: 'node --test' }),
@@ -162,9 +169,29 @@ const CASES: Case[] = [
   ['D8', 'an agent runs here, output only returned', { 'a.ts': agent(`${RUN}  return r.stdout;`) }, 'a.ts', 'CL-TYPE', 'unknown'],
   ['D8', 'an agent runs here, output read as JSON, unchecked', { 'a.ts': agent(`${RUN}  return JSON.parse(r.stdout);`) }, 'a.ts', 'CL-TYPE', 'gap'],
   ['D8', 'an agent runs here, its bytes made text and checked', { 'a.ts': agent(`${RUN}  return S.parse(JSON.parse(String(r.stdout)));`) }, 'a.ts', 'CL-TYPE', 'met'],
-  ['D8', 'an agent runs by its name, output read as JSON, unchecked', { 'a.ts': agent("  return JSON.parse(execFileSync('claude', ['-p', q]));").replace(/^ .*argv.*\n/m, '') }, 'a.ts', 'CL-TYPE', 'gap'],
-  ['D8', 'an agent runs by its name, output checked', { 'a.ts': agent("  return S.parse(JSON.parse(execFileSync('claude', ['-p', q])));").replace(/^ .*argv.*\n/m, '') }, 'a.ts', 'CL-TYPE', 'met'],
+  ['D8', 'an agent runs by its name, output read as JSON, unchecked', { 'a.ts': named("  return JSON.parse(execFileSync('claude', ['-p', q]));") }, 'a.ts', 'CL-TYPE', 'gap'],
+  ['D8', 'an agent runs by its name, output checked', { 'a.ts': named("  return S.parse(JSON.parse(execFileSync('claude', ['-p', q])));") }, 'a.ts', 'CL-TYPE', 'met'],
   ['D8', 'an agent runs here, output checked', { 'a.ts': agent(`${RUN}  return S.parse(JSON.parse(r.stdout));`) }, 'a.ts', 'CL-TYPE', 'met'],
+  ['D8', 'a failed check of the data throws', { 'b.ts': text("  const data = JSON.parse(text);\n  if (!S.safeParse(data).success) throw new Error(`bad: ${text}`);\n  return data.id;") }, 'b.ts', 'CL-TYPE', 'met'],
+  ['D8', 'a failed check returns before the data is used', { 'b.ts': text("  const r = S.safeParse(JSON.parse(text));\n  if (!r.success) return null;\n  return r.data;") }, 'b.ts', 'CL-TYPE', 'met'],
+  ['D8', 'a failed check gives a default', { 'b.ts': text("  try {\n    return S.parse(JSON.parse(text));\n  } catch {\n    return {};\n  }") }, 'b.ts', 'CL-TYPE', 'met'],
+  ['D8', 'each try of a loop is checked', { 'b.ts': call("  await writeFile('x', q);\n  for (;;) {\n    const { text } = await generateText({ model, prompt: q });\n    const r = S.safeParse(JSON.parse(text));\n    if (r.success) return r.data;\n  }") }, 'b.ts', 'CL-TYPE', 'met'],
+  ['D8', 'the text is logged and saved, then checked', { 'b.ts': text("  console.log(text);\n  await writeFile('raw', text);\n  return S.parse(JSON.parse(text));") }, 'b.ts', 'CL-TYPE', 'met'],
+  ['D8', 'the data is logged, then checked', { 'b.ts': text("  const data = JSON.parse(text);\n  if (!data) return null;\n  console.log('got', JSON.stringify(data.id));\n  S.parse(data);\n  return data;") }, 'b.ts', 'CL-TYPE', 'met'],
+  ['D8', 'the data is read in a try, then checked', { 'b.ts': text("  let data;\n  try {\n    data = JSON.parse(text);\n  } catch {\n    return null;\n  }\n  return S.parse(data);") }, 'b.ts', 'CL-TYPE', 'met'],
+  ['D8', 'the data is checked in one branch only', { 'b.ts': text("  if (q) S.parse(JSON.parse(text));\n  return JSON.parse(text);") }, 'b.ts', 'CL-TYPE', 'gap'],
+  ['D8', 'the data is used before the check', { 'b.ts': text("  await writeFile('y', JSON.parse(text).a);\n  return S.parse(JSON.parse(text));") }, 'b.ts', 'CL-TYPE', 'gap'],
+  ['D8', 'the data in a const is used before the check', { 'b.ts': text("  const data = JSON.parse(text);\n  await writeFile('y', data.a);\n  return S.parse(data);") }, 'b.ts', 'CL-TYPE', 'gap'],
+  ['D8', 'a failed check of the data is caught and forgotten', { 'b.ts': text("  try {\n    S.parse(JSON.parse(text));\n  } catch {}\n  return JSON.parse(text);") }, 'b.ts', 'CL-TYPE', 'gap'],
+  ['D8', 'a rejected check of the text is caught and forgotten', { 'b.ts': text("  S.parseAsync(text).catch(() => {});\n  return JSON.parse(text);") }, 'b.ts', 'CL-TYPE', 'gap'],
+  ['D8', 'a failed check of the data is only logged', { 'b.ts': text("  const data = JSON.parse(text);\n  const r = S.safeParse(data);\n  if (!r.success) console.warn(r.error);\n  return data;") }, 'b.ts', 'CL-TYPE', 'unknown'],
+  ['D8', 'a field of the data is looked at before the check', { 'b.ts': text("  const data = JSON.parse(text);\n  if (data.error) return null;\n  return S.parse(data);") }, 'b.ts', 'CL-TYPE', 'unknown'],
+  ['D8', 'a failed check gives the text itself', { 'b.ts': text("  try {\n    return S.parse(JSON.parse(text));\n  } catch {\n    return text;\n  }") }, 'b.ts', 'CL-TYPE', 'unknown'],
+  ['D8', 'only the count of tokens is checked', { 'b.ts': text("  S.parse(usage);\n  return text;") }, 'b.ts', 'CL-TYPE', 'unknown'],
+  ['D8', 'an agent runs here, output checked in one branch only', { 'a.ts': agent(`${RUN}  if (q) S.parse(JSON.parse(r.stdout));\n  return JSON.parse(r.stdout);`) }, 'a.ts', 'CL-TYPE', 'gap'],
+  ['D8', 'an agent runs here, only its exit code is checked', { 'a.ts': agent(`${RUN}  S.parse(r.status);\n  return JSON.parse(r.stdout);`) }, 'a.ts', 'CL-TYPE', 'gap'],
+  ['D8', 'an agent is started, only its process is checked', { 'a.ts': named("  const c = spawn('claude', ['-p', q]);\n  return S.parse(c.pid);") }, 'a.ts', 'CL-TYPE', 'unknown'],
+  ['D8', 'an agent is started, its process object is checked', { 'a.ts': named("  const c = spawn('claude', ['-p', q]);\n  return S.parse(c);") }, 'a.ts', 'CL-TYPE', 'unknown'],
   ['D2', 'the caller limits the input of a local call', { 'a.ts': LOCAL, 'b.ts': call('  return generateText({ model, prompt: q });'), 'c.ts': "import { go } from './b';\nexport const ask = (q) => go(m, truncateToTokens(q, 9), S);\n" }, 'b.ts', BUDGET, 'unknown'],
   ['D13', 'a cloud client behind a key check', { 'a.ts': LOCAL, 'b.ts': "import { createAnthropic } from '@ai-sdk/anthropic';\nimport { generateText } from 'ai';\nconst anthropic = key ? createAnthropic({ apiKey: key }) : null;\nexport const go = (q) => generateText({ model: anthropic(id), prompt: q });\n" }, 'b.ts', BUDGET, 'not-applicable'],
   ['D13', 'a client that may be the local one', { 'b.ts': "import { createOpenAI } from '@ai-sdk/openai';\nimport { createAnthropic } from '@ai-sdk/anthropic';\nimport { generateText } from 'ai';\nconst any = cloud ? createAnthropic({}) : createOpenAI({ baseURL: 'http://localhost:11434/v1' });\nexport const go = (q) => generateText({ model: any(id), prompt: q });\n" }, 'b.ts', BUDGET, 'gap'],
