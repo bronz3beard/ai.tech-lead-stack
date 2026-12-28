@@ -483,6 +483,19 @@ describe('the names a language can use', () => {
     ],
     ['Shop/A/Ask.cs', 'Shop/B/Ask.cs', { 'Shop/Shop.csproj': '' }],
     ['src/main/java/Ask.java', 'src/main/java/Ask.kt', {}],
+    // One package can have files in two folders, and two modules one package.
+    ['src/main/kotlin/a/ask.kt', 'src/main/kotlin/b/ask.kt', {}],
+    [
+      'core/src/main/java/shop/Ask.java',
+      'app/src/main/java/shop/Ask.java',
+      { 'settings.gradle': '' },
+    ],
+    // Two projects with the same folders.
+    [
+      'services/a/app/ask.py',
+      'services/b/app/ask.py',
+      { 'services/a/pyproject.toml': '', 'services/b/pyproject.toml': '' },
+    ],
     ['ask/my-ask.go', 'ask/my_ask.go', { 'go.mod': 'module x\n' }],
   ])(
     'gives %s and %s tests that can stand side by side',
@@ -508,8 +521,9 @@ describe('the names a language can use', () => {
           const { path, code } = files.find((f) =>
             /\.(?!json|yml)\w+$/.test(f.path)
           )!;
-          // In Go the name of the function has to differ too.
-          return [path, /func (Test\w+)/.exec(code)?.[1] ?? path];
+          // Not only the folder has to differ, and in Go the function does too.
+          const own = path.replace(/^.*\/(?!main\.go)/, '');
+          return [path, /func (Test\w+)/.exec(code)?.[1] ?? own];
         });
         expect(names[0][0]).not.toBe(names[1][0]);
         expect(names[0][1]).not.toBe(names[1][1]);

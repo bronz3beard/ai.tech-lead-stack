@@ -102,14 +102,14 @@ end
     {
       file: 'services/api/lib/shop/my-ask.rb',
       project: { 'services/api/Gemfile': 'source "https://rubygems.org"\n' },
-      test: 'services/api/spec/lib_shop_my_ask_a49abe30_spec.rb',
-      eval: 'services/api/evals/lib_shop_my_ask_a49abe30_eval.rb',
+      test: 'services/api/spec/lib_shop_my_ask_c06fe58c_spec.rb',
+      eval: 'services/api/evals/lib_shop_my_ask_c06fe58c_eval.rb',
       holds: [
         '# require_relative "../lib/shop/my-ask"\n',
         'RSpec.describe "my-ask"',
         'bundle exec rspec\n        working-directory: "services/api"',
-        'Run it in services/api with: bundle exec ruby evals/lib_shop_my_ask_a49abe30_eval.rb',
-        'JSON.load_file("evals/lib--shop--my-ask-a49abe30.json")',
+        'Run it in services/api with: bundle exec ruby evals/lib_shop_my_ask_c06fe58c_eval.rb',
+        'JSON.load_file("evals/lib--shop--my-ask-c06fe58c.json")',
       ],
     },
   ],

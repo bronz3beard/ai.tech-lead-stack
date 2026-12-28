@@ -113,13 +113,13 @@ ${READ}    file_put_contents('answer.txt', $data['status']);
       file: 'services/api/src/Ai/OrderAsk.php',
       code: '<?php\nnamespace Shop\\Ai;\nfinal class OrderAsk\n{\n    public function ask() {}\n}\n',
       project: { 'services/api/composer.json': '{}\n' },
-      test: 'services/api/tests/SrcAiOrderAsk74bdee85Test.php',
-      eval: 'services/api/evals/src--Ai--OrderAsk-74bdee85.php',
+      test: 'services/api/tests/SrcAiOrderAskD6b3fcf3Test.php',
+      eval: 'services/api/evals/src--Ai--OrderAsk-d6b3fcf3.php',
       holds: [
         '// 1. Load the code to test:\n// use Shop\\Ai\\OrderAsk;\n',
-        'final class SrcAiOrderAsk74bdee85Test extends TestCase',
+        'final class SrcAiOrderAskD6b3fcf3Test extends TestCase',
         'phpunit tests\n        working-directory: "services/api"',
-        '// Run it in services/api with: php evals/src--Ai--OrderAsk-74bdee85.php\n',
+        '// Run it in services/api with: php evals/src--Ai--OrderAsk-d6b3fcf3.php\n',
       ],
     },
     {

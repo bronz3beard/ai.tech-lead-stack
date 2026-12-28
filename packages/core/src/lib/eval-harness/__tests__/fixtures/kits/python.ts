@@ -161,15 +161,15 @@ ${indented('    ', CALL)}    # AFTER
     {
       file: 'services/api/app/ask.py',
       project: { 'services/api/pyproject.toml': '[project]\nname = "api"\n' },
-      test: 'services/api/tests/test_app_ask_ee470481.py',
-      eval: 'services/api/evals/eval_app_ask_ee470481.py',
+      test: 'services/api/tests/test_app_ask_b04697aa.py',
+      eval: 'services/api/evals/eval_app_ask_b04697aa.py',
       holds: [
         '# from app.ask import ask',
         '- run: pip install . pytest # or',
         // Without it, setuptools takes evals/ for a second package and stops.
         '# [tool.setuptools.packages.find]\n# include = ["app*"]\n',
         'pytest\n        working-directory: "services/api"',
-        'Run it in services/api with: python -m evals.eval_app_ask_ee470481',
+        'Run it in services/api with: python -m evals.eval_app_ask_b04697aa',
       ],
     },
     {

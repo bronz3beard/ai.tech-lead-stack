@@ -200,9 +200,10 @@ function nameOf(file: string) {
  * does a dot or a dash at the start, which hides a file or reads as an option.
  * A short hash of the path follows when the name no longer gives that path back,
  * when a judge may have it, and when the file is no TypeScript or JavaScript:
- * `client.py` can stand beside `client.ts`. So no two places share a name. */
-export function evalName(file: string) {
-  const { dir, name, ext } = path.posix.parse(file);
+ * `client.py` can stand beside `client.ts`. So no two places share a name, also
+ * when only a part of the path is `shown`. */
+export function evalName(file: string, shown = file) {
+  const { dir, name, ext } = path.posix.parse(shown);
   const whole = path.posix.join(dir, name);
   const text = whole
     .replaceAll('/', '--')
@@ -216,9 +217,9 @@ export function evalName(file: string) {
 }
 
 /** What a test and an eval are called that stand in the package of their file:
- * no other file there gives this name, and no person does, as with `AskTest`. */
-export const nameInPackage = ({ file }: KitPlace) =>
-  pascal(evalName(path.posix.basename(file)));
+ * no other file gives this name, and no person does, as with `AskTest`. */
+export const nameInPackage = ({ folder, file }: KitPlace) =>
+  pascal(evalName(path.posix.join(folder, file), path.posix.basename(file)));
 
 /** The project that holds `file`: its folder, '' for the repository, and the
  * file that marks it. */
@@ -257,6 +258,8 @@ export const kitPlace = ({
   sources: Parameters<typeof unitsOf>[0];
 }): KitPlace => {
   const own = path.posix.relative(folder, file);
+  // Two projects can have the same path in them.
+  const called = evalName(file, own);
   // The code of the other calls says nothing about this one, and takes long to read.
   const readable = sources.filter(
     (s) => s.file === file || !languageOf(s.file)
@@ -265,8 +268,8 @@ export const kitPlace = ({
   return {
     file: own,
     name: nameOf(file),
-    evalName: evalName(own),
-    cases: `evals/${evalName(own)}.json`,
+    evalName: called,
+    cases: `evals/${called}.json`,
     folder,
     marker,
     sources: sources.map((s) => ({

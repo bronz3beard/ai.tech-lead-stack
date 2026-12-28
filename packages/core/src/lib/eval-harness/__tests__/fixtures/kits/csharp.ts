@@ -155,16 +155,16 @@ public static class Ask
         'api/test/Shop.UnitTests/Shop.UnitTests.csproj': '',
         'api/test/Web.Tests/Web.Tests.csproj': '',
       },
-      test: 'api/test/Shop.UnitTests/SrcShopOrderAskE97fd33bTests.cs',
-      eval: 'api/test/Shop.UnitTests/SrcShopOrderAskE97fd33bEval.cs',
+      test: 'api/test/Shop.UnitTests/SrcShopOrderAsk2b1dda77Tests.cs',
+      eval: 'api/test/Shop.UnitTests/SrcShopOrderAsk2b1dda77Eval.cs',
       holds: [
         '// Needs xunit (tried with 2.9).\n',
         '\n// using Shop.Orders;\n',
         '// var text = await OrderAsk.AskAsync(',
         '// return OrderAsk.AskAsync(',
-        'public class SrcShopOrderAskE97fd33bTests\n',
+        'public class SrcShopOrderAsk2b1dda77Tests\n',
         '- run: dotnet test\n        working-directory: "api"',
-        '// Run it in api with: dotnet test test/Shop.UnitTests -e RUN_EVALS=1 --filter SrcShopOrderAskE97fd33bEval\n',
+        '// Run it in api with: dotnet test test/Shop.UnitTests -e RUN_EVALS=1 --filter SrcShopOrderAsk2b1dda77Eval\n',
       ],
     },
     {
@@ -224,8 +224,8 @@ public static class Ask
         'web/src/Core/Core.csproj': '',
         'web/tests/Core.Tests/Core.Tests.csproj': using('Core'),
       },
-      test: 'billing/tests/Core.Tests/SrcCoreAsk1e6331f9Tests.cs',
-      eval: 'billing/tests/Core.Tests/SrcCoreAsk1e6331f9Eval.cs',
+      test: 'billing/tests/Core.Tests/SrcCoreAsk1f57c4a5Tests.cs',
+      eval: 'billing/tests/Core.Tests/SrcCoreAsk1f57c4a5Eval.cs',
       holds: ['Make it first, in billing:\n'],
     },
     {
@@ -237,12 +237,12 @@ public static class Ask
         'src/Core/Core.csproj': '',
         'tests/Core.Tests/Core.Tests.csproj': using('Core'),
       },
-      test: 'tests/Core.Tests/AskC82a9469Tests.cs',
-      eval: 'tests/Core.Tests/AskC82a9469Eval.cs',
+      test: 'tests/Core.Tests/Ask1e6331f9Tests.cs',
+      eval: 'tests/Core.Tests/Ask1e6331f9Eval.cs',
       holds: [
         'Run it in src/Core with: dotnet test ../../tests/Core.Tests -e',
         // Looked for in each folder above the tests, so up to the repository.
-        '"src/Core/evals/Ask-c82a9469.json"',
+        '"src/Core/evals/Ask-1e6331f9.json"',
       ],
     },
     {
@@ -270,8 +270,8 @@ public static class Ask
       file: 'api/src/Shop/Ask.cs',
       code: 'namespace Shop;\n\npublic static class Ask { }\n',
       project: { 'api/Shop.sln': '', 'api/src/Shop/Shop.csproj': '' },
-      test: 'api/tests/Shop.Tests/SrcShopAskC0ace2b6Tests.cs',
-      eval: 'api/tests/Shop.Tests/SrcShopAskC0ace2b6Eval.cs',
+      test: 'api/tests/Shop.Tests/SrcShopAskEf76fc78Tests.cs',
+      eval: 'api/tests/Shop.Tests/SrcShopAskEf76fc78Eval.cs',
       holds: [
         'Make it first, in api:\n//   dotnet new xunit -o tests/Shop.Tests\n',
       ],
