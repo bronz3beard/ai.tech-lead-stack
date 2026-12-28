@@ -238,9 +238,8 @@ export class SkillHandlers {
         isError: true,
       };
     const safeSkillName = read.file;
-    const projectName = args.projectName as string | undefined;
-    const model = args.model as string | undefined;
-    const agent = args.agent as string | undefined;
+    const given = read.data;
+    const { projectName, model, agent } = given;
 
     const { skill, resolvedName } = await this.findSkill(safeSkillName);
     const resolutionNotice =
@@ -290,12 +289,12 @@ export class SkillHandlers {
       // Items are optional: a store that refuses the save (a bad KI_HOME, a
       // damaged item) skips saving, with one line.
       try {
-        if (args.story) {
+        if (given.story) {
           await this.kiService.upsertKnowledgeItem({
             slug: 'feature-spec',
             summary: 'Direct user story input',
             projectName: actualProjectName,
-            artifacts: [{ name: 'spec.md', content: args.story as string }],
+            artifacts: [{ name: 'spec.md', content: given.story }],
             approval: {
               status: 'human-approved',
               by: 'user',
@@ -304,12 +303,12 @@ export class SkillHandlers {
           });
         }
 
-        if (args.slice) {
+        if (given.slice) {
           await this.kiService.upsertKnowledgeItem({
             slug: 'atomic-batches',
             summary: 'Direct vertical slice input',
             projectName: actualProjectName,
-            artifacts: [{ name: 'slice.md', content: args.slice as string }],
+            artifacts: [{ name: 'slice.md', content: given.slice }],
             approval: {
               status: 'human-approved',
               by: 'user',
@@ -386,17 +385,16 @@ export class SkillHandlers {
       } = {};
 
       // Never from arguments: the actor (the metrics server stamps it; the guards
-      // read args.actorType on their own) and loopPhase (only the reflexion
+      // read given.actorType on their own) and loopPhase (only the reflexion
       // engine sets it). A launcher's `actorType: USER` is kept only as a claim
       // the metrics server marks `unverified`: a tool call cannot prove a person started it.
       if (via.mcpMethod) overrides.mcpMethod = via.mcpMethod;
-      if (args.actorType === 'USER') overrides.claimedUser = true;
-      if (typeof args.autonomy === 'string') overrides.autonomy = args.autonomy;
-      if (typeof args.loopRunId === 'string')
-        overrides.loopRunId = args.loopRunId;
-      if (typeof args.teamRole === 'string') overrides.teamRole = args.teamRole;
-      if (typeof args.sessionId === 'string' && args.sessionId.trim()) {
-        overrides.sessionId = args.sessionId.trim().slice(0, 200);
+      if (given.actorType === 'USER') overrides.claimedUser = true;
+      if (given.autonomy !== undefined) overrides.autonomy = given.autonomy;
+      if (given.loopRunId !== undefined) overrides.loopRunId = given.loopRunId;
+      if (given.teamRole !== undefined) overrides.teamRole = given.teamRole;
+      if (given.sessionId?.trim()) {
+        overrides.sessionId = given.sessionId.trim().slice(0, 200);
       }
 
       if (resolvedName === 'qa-handover-generator') {

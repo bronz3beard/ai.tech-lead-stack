@@ -10,16 +10,27 @@ const getSkillArgs = z.object({
   name: z.string().optional(),
   names,
   skillNames: names,
+  projectName: z.string().optional(),
+  model: z.string().optional(),
+  agent: z.string().optional(),
+  actorType: z.string().optional(),
+  reason: z.string().optional(),
+  story: z.string().optional(),
+  slice: z.string().optional(),
+  autonomy: z.string().optional(),
+  loopRunId: z.string().optional(),
+  teamRole: z.string().optional(),
+  sessionId: z.string().optional(),
 });
 
 const first = (v: string | string[] | undefined) =>
   Array.isArray(v) ? v[0] : v;
 
-/** The checked arguments, with the one skill name asked for. */
+/** The checked arguments, and the file name of the one skill asked for. */
 export function readGetSkillArgs(args: Record<string, unknown>) {
   const parsed = getSkillArgs.safeParse(args);
   if (!parsed.success) return { error: z.prettifyError(parsed.error) };
   const { skillName, name, names: many, skillNames } = parsed.data;
   const asked = skillName || name || first(many) || first(skillNames);
-  return { file: path.basename(asked || 'unknown', '.md') };
+  return { data: parsed.data, file: path.basename(asked || 'unknown', '.md') };
 }

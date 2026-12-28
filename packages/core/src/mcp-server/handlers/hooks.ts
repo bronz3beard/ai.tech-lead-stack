@@ -116,6 +116,7 @@ export class HookHandlers {
     const read = readGetSkillArgs(args);
     // The loader refuses these arguments with the reason; nothing is loaded.
     if ('error' in read) return { allowed: true };
+    const given = read.data;
     const { resolvedName: safeSkillName } = await this.findSkill(read.file);
 
     const graph = await this.fsService.loadGraph();
@@ -147,7 +148,7 @@ export class HookHandlers {
     // Every caller here is an MCP client, so an undeclared actor is an agent
     // (owner's decision, 2026-12-16): only an explicit USER passes
     // `actorTypeNot: USER` guards such as no-ai-approve-deploy.
-    const actorType = (args.actorType as string) || 'AGENT';
+    const actorType = given.actorType || 'AGENT';
 
     for (const guard of guards) {
       let applies = false;
@@ -167,13 +168,13 @@ export class HookHandlers {
       if (cond.requireKi) {
         if (
           (cond.requireKi === 'spec' || cond.requireKi === 'feature-spec') &&
-          args.story
+          given.story
         ) {
           // satisfied via direct entry
         } else if (
           (cond.requireKi === 'slice-set' ||
             cond.requireKi === 'atomic-batches') &&
-          args.slice
+          given.slice
         ) {
           // satisfied via direct entry
         } else {
@@ -195,9 +196,12 @@ export class HookHandlers {
               .map((f: any) => f.type)
           : [];
         for (const type of consumes) {
-          if ((type === 'spec' || type === 'feature-spec') && args.story)
+          if ((type === 'spec' || type === 'feature-spec') && given.story)
             continue;
-          if ((type === 'slice-set' || type === 'atomic-batches') && args.slice)
+          if (
+            (type === 'slice-set' || type === 'atomic-batches') &&
+            given.slice
+          )
             continue;
 
           const ki = await this.readOptionalKi(type);
@@ -214,7 +218,7 @@ export class HookHandlers {
             guard,
             safeSkillName,
             phase,
-            args.reason
+            given.reason
           );
           if (refused) return refused;
         } else if (

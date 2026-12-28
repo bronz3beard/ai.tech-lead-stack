@@ -398,6 +398,38 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
       expect(text).toContain('targets=[api]');
     });
 
+    it.each([
+      ['story', { story: 5 }],
+      ['slice', { slice: { text: 'x' } }],
+      ['reason', { reason: ['ready'] }],
+      ['actorType', { actorType: ['USER'] }],
+      ['sessionId', { sessionId: 7 }],
+    ])('get_skills refuses a %s that is not text', async (field, extra) => {
+      const fsService = new FileSystemService(
+        'root'
+      ) as jest.Mocked<FileSystemService>;
+      fsService.readSkill.mockResolvedValue({
+        content: '---\ncost: 0\n---\nSkill content',
+        path: '/test.md',
+      });
+      const kiService = new KiService() as jest.Mocked<KiService>;
+      const handlers = new Handlers(
+        fsService,
+        new Telemetry() as jest.Mocked<Telemetry>,
+        new AlignmentService('root') as jest.Mocked<AlignmentService>,
+        kiService
+      );
+
+      const res = await handlers.handleGetSkill('get_skills', {
+        skillName: 'test-skill',
+        ...extra,
+      });
+
+      expect(res.isError).toBe(true);
+      expect(res.content[0].text).toContain(`→ at ${field}`);
+      expect(kiService.upsertKnowledgeItem).not.toHaveBeenCalled();
+    });
+
     it('appends injected policies when present in frontmatter', async () => {
       const mockFsService = new FileSystemService(
         'root'

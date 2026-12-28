@@ -72,6 +72,15 @@ describe('the approval guard on get_skills', () => {
     expect((await load(args)).text).toContain('name: pr-automator');
   });
 
+  it.each(['USER ', 'user', ''])(
+    'asks when the actor is not exactly USER: "%s"',
+    async (actorType) => {
+      expect(await isAllowed({ skillName: 'pr-automator', actorType })).toBe(
+        false
+      );
+    }
+  );
+
   // Not a skill name, so nothing is loaded and there is nothing to ask.
   it.each(['PR-AUTOMATOR', ' pr-automator', 'pr-automator ', 'Changelog'])(
     'finds no skill for a name that is not written exactly: "%s"',
