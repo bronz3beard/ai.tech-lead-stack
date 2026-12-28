@@ -134,6 +134,68 @@ describe('factoriesIn', () => {
   });
 });
 
+describe('text with a secret', () => {
+  const SECRET = 'zzTOPSECRETzz-0007';
+  const first = (model: string) => {
+    const sf = parseSource({
+      path: 'src/a.ts',
+      text: `import { generateText } from 'ai';
+import { createOpenAI } from '@ai-sdk/openai';
+generateText({ model: ${model} });`,
+    });
+    const [{ call }] = detectSdkCalls(sf);
+    return {
+      evidence: classifyProvider({ sf, call, candidates }).evidence,
+      modelId: modelIdOf({ sf, call }),
+    };
+  };
+  it.each([
+    [
+      'a known factory',
+      `createOpenAI({ apiKey: '${SECRET}' })('gpt-4')`,
+      "createOpenAI({ apiKey: '…' })('gpt-4')",
+    ],
+    [
+      'another function',
+      `makeModel({ apiKey: '${SECRET}' })`,
+      "model built elsewhere: makeModel({ apiKey: '…' })",
+    ],
+    [
+      'a key that the cut would end in the middle',
+      `createOpenAI({ baseURL: '${'x'.repeat(75)}', apiKey: '${SECRET}' })('a')`,
+      `createOpenAI({ baseURL: '${'x'.repeat(75)}', apiKey: '…' })('a`,
+    ],
+  ])('is not copied from %s', (_label, model, expected) => {
+    expect(first(model).evidence).toBe(expected);
+  });
+
+  it('is known by its name, and a variable is not one', () => {
+    expect(first(`make({ clientSecret: '${SECRET}' })`).evidence).toBe(
+      "model built elsewhere: make({ clientSecret: '…' })"
+    );
+    expect(first('make({ token: process.env.API_TOKEN })').evidence).toBe(
+      'model built elsewhere: make({ token: process.env.API_TOKEN })'
+    );
+  });
+
+  it('is no model id', () => {
+    const key = `sk-${'a1'.repeat(15)}`;
+    expect(first(`'${key}'`)).toEqual({
+      evidence: "model built elsewhere: '…'",
+      modelId: null,
+    });
+    expect(first(`createOpenAI({})('${key}')`).modelId).toBeNull();
+    expect(first(`createOpenAI({})('${'a1'.repeat(15)}')`).modelId).toBeNull();
+  });
+
+  it('leaves other text as it was', () => {
+    expect(first(`createOpenAI({ apiKey })('gpt-4')`)).toEqual({
+      evidence: "createOpenAI({ apiKey })('gpt-4')",
+      modelId: 'gpt-4',
+    });
+  });
+});
+
 describe('modelIdOf', () => {
   it.each([
     ['a factory call', "anthropic('claude-opus-5-5')", 'claude-opus-5-5'],

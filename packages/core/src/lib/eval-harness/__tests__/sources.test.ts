@@ -170,6 +170,23 @@ describe('readAiImpact', () => {
     expect(source.command).toBe('node scripts/ai-impact-baseline.mjs');
   });
 
+  it.each([
+    ['2026-12-13', 'ok'],
+    ['2026-12-13T10:00:00+02:00', 'ok'],
+    ['![x](https://host/x.png)', 'invalid'],
+  ])('takes %j as its date: %s', async (generatedAt, status) => {
+    await mkdir(path.join(root, path.dirname(report)), { recursive: true });
+    await writeFile(
+      path.join(root, report),
+      JSON.stringify({ generatedAt, sufficient: true, deltas: { git: {} } })
+    );
+    const { source, summary } = await readAiImpact(root);
+    expect([source.status, summary?.generatedAt]).toEqual([
+      status,
+      status === 'ok' ? generatedAt : undefined,
+    ]);
+  });
+
   it('reads only generatedAt, sufficient and the git delta names', async () => {
     await mkdir(path.join(root, path.dirname(report)), { recursive: true });
     const deltas = {

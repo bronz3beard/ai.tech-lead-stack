@@ -1,4 +1,5 @@
 import { buildGraph } from '../graph';
+import { passTargets } from '../model-pass';
 import { DETECTOR_LIMITS, priorityText, renderReport } from '../report';
 import { discoverStack } from '../../stack/stack';
 import { ladderV1, touchpoint } from './fixtures/inputs';
@@ -65,18 +66,24 @@ const kinds = new Map([
   ['CL-HUMAN', 'human'],
 ] as const);
 const report = renderReport({ graph, kinds });
-const gapRows = report
-  .split('\n')
-  .filter((l) => l.startsWith(`| 1 |`) || l.startsWith(`| 2 |`));
+/** The numbered entries of a report, three lines each. */
+const entriesOf = (text: string) => {
+  const lines = text.slice(0, text.indexOf('\n## Stack')).split('\n');
+  return lines.flatMap((line, i) =>
+    /^\d+\. /.test(line) ? [lines.slice(i, i + 3)] : []
+  );
+};
+const entries = entriesOf(report);
 
 describe('priorityText', () => {
   it('prints a lower bound with its unknown inputs, an exact value bare', () => {
     const p = {
       priority: 4,
       lowerBound: true,
-      unknownInputs: ['exposure:clean-code'],
+      unknownInputs: ['control:CL-GATE'],
     };
-    expect(priorityText(p)).toBe('≥ 4 (unknown: exposure:clean-code)');
+    expect(priorityText(p)).toBe('≥ 4 (unknown: control:CL-GATE)');
+    expect(priorityText({ ...p, unknownInputs: [] })).toBe('≥ 4');
     expect(priorityText({ ...p, priority: 1 / 3, lowerBound: false })).toBe(
       '0.33'
     );
@@ -84,7 +91,81 @@ describe('priorityText', () => {
 });
 
 describe('renderReport', () => {
-  it('opens with the stack and names what is not parsed', () => {
+  it('opens with at most ten entries, on one screen, and counts the rest', () => {
+    const places = Array.from({ length: 30 }, (_, i) =>
+      touchpoint({
+        id: `packages/some-service/src/features/area-${i}/server/tools.ts#mcp-tools:1`,
+        file: `packages/some-service/src/features/area-${i}/server/tools.ts`,
+        line: 120 + i,
+        class: 'mcp-tool-surface',
+      })
+    );
+    const many = buildGraph({
+      ...input,
+      touchpoints: places,
+      controls: [
+        { ...control('CL-GATE'), attachedTo: places.map((t) => t.id) },
+      ],
+      notes: places.map((t) => ({
+        touchpointId: t.id,
+        rung: 'CL-TYPE',
+        state: 'absent' as const,
+        evidence: [1, 2, 3, 4, 5].map((n) => `handleTool${n} ${t.file}:${n}`),
+      })),
+    });
+    const text = renderReport({ graph: many, kinds });
+    const top = text.slice(0, text.indexOf('## Stack'));
+    expect(entriesOf(text)).toHaveLength(10);
+    expect(top.split('\n').length).toBeLessThanOrEqual(45);
+    expect(Buffer.byteLength(top)).toBeLessThanOrEqual(6000);
+    expect(top).toContain('The first 10 of 30 entries, with 10 of 30 gaps.');
+  });
+
+  it('says in one line how many places need what, and maps them by folder', () => {
+    const at = (id: string, over: Parameters<typeof touchpoint>[0] = {}) =>
+      touchpoint({ id, file: `${id}.ts`, ...over });
+    const places = [
+      at('src/a'), // lacks an eval, a judge and a schema check
+      at('src/b'), // the same, and its gate is unknown
+      at('lib/c', { class: 'structured-output', blast: 0 }), // lacks a schema check
+      at('lib/d', { class: 'structured-output', blast: 0 }), // has it
+    ];
+    const mixed = buildGraph({
+      ...input,
+      touchpoints: places,
+      controls: [
+        { ...control('CL-GATE'), attachedTo: ['src/a'] },
+        { ...control('CL-TYPE'), attachedTo: ['lib/d'] },
+      ],
+      notes: [
+        {
+          touchpointId: 'src/b',
+          rung: 'CL-GATE',
+          state: 'unknown',
+          evidence: ['x.test.ts'],
+        },
+      ],
+    });
+    const text = renderReport({ graph: mixed, kinds });
+    expect(text.split('\n')[2]).toBe(
+      'AI is used in 4 places: 2 need an eval, 3 need a harness check, 1 could not be told.'
+    );
+    const map = text.slice(
+      text.indexOf('## Where AI is used'),
+      text.indexOf('## Coverage matrix')
+    );
+    expect(text.indexOf('## Stack')).toBeLessThan(text.indexOf(map));
+    expect(map.split('\n').filter((l) => l.startsWith('| `'))).toEqual([
+      '| `lib` | structured-output | 2 | CL-TYPE 1 | harness check: CL-TYPE 1 | · |',
+      '| `src` | text-generation | 2 | CL-GATE 1 | harness check: CL-TYPE 2; eval: CL-EVAL 2, CL-JUDGE 2 | CL-GATE 1 |',
+    ]);
+    const one = buildGraph({ ...input, controls: [] });
+    expect(renderReport({ graph: one, kinds }).split('\n')[2]).toBe(
+      'AI is used in 1 place: 1 needs an eval, 1 needs a harness check, 0 could not be told.'
+    );
+  });
+
+  it('then shows the stack and names what is not parsed', () => {
     expect(graph.stack.map((l) => l.id)).toEqual([
       'python',
       'typescript-javascript',
@@ -92,10 +173,10 @@ describe('renderReport', () => {
     ]);
     const stack = report.slice(
       report.indexOf('## Stack'),
-      report.indexOf('## 1.')
+      report.indexOf('## Where AI is used')
     );
     expect(stack).toContain('| Python | 2 | no manifest | SDK rules |');
-    expect(stack).toContain('| Go | 0 | manifests: go.mod | SDK rules |');
+    expect(stack).toContain('| Go | 0 | `manifests: go.mod` | SDK rules |');
     expect(stack).toContain(
       'Not parsed: Python (2 files). Touchpoints there are found by fixed rules, and the controls marked ? are unknown, not absent.'
     );
@@ -109,24 +190,176 @@ describe('renderReport', () => {
   });
 
   it('shows every gap with its failure mode, cheapest control and effort', () => {
-    expect(gapRows).toHaveLength(2);
+    expect(entries).toHaveLength(2);
     for (const g of graph.gaps) {
-      const line = gapRows.find((l) => l.includes(`| ${g.requirement} |`));
-      expect(line).toContain(g.failureMode);
-      expect(line).toContain(g.cheapestControl);
-      expect(line).toContain(`| ${g.effort} |`);
-      expect(line).toContain(`| ${chat.file}:${chat.line} |`);
+      const [head, why, fix] = entries.find((e) =>
+        e[0].includes(`\`${g.requirement}\``)
+      )!;
+      expect(head).toContain('in `src` · 1 place');
+      expect(head).toContain(
+        g.effort === 'S' ? 'small effort' : 'large effort'
+      );
+      expect(why).toContain(g.failureMode);
+      expect(why).toContain(
+        `[\`chat.ts:${chat.line}\`](../../../../${chat.file}#L${chat.line})`
+      );
+      expect(fix).toContain(g.cheapestControl);
     }
-    expect(gapRows.find((l) => l.includes('CL-JUDGE'))).toContain(
+    const [gate, judge] = ['CL-GATE', 'CL-JUDGE'].map((id) =>
+      entries.find((e) => e[0].includes(id))!
+    );
+    expect(gate[0]).toContain('Needs a harness check');
+    expect(judge[0]).toContain('Needs an eval');
+    expect(judge[1]).toContain(
       'Open-ended text has no single reference output'
+    );
+    expect(report).toContain(
+      'All 2 gaps, in 2 entries. [graph.json](graph.json) lists every gap'
     );
   });
 
-  it('prints a lower-bound priority with its unknown inputs, never bare', () => {
-    expect(report).not.toMatch(/\| 6 \|/);
-    expect(
-      gapRows.every((l) => l.includes('≥ 6 (unknown: exposure:clean-code)'))
-    ).toBe(true);
+  it('links a file whose folders have brackets or spaces', () => {
+    const odd = touchpoint({ file: 'app/(chat)/[id]/my page.ts', line: 7 });
+    const text = renderReport({
+      graph: buildGraph({ ...input, touchpoints: [odd], controls: [] }),
+      kinds,
+    });
+    expect(text).toContain(
+      '[`my page.ts:7`](../../../../app/%28chat%29/%5Bid%5D/my%20page.ts#L7)'
+    );
+  });
+
+  it.each([
+    ['a src/a.ts:1', 'a a.ts:1'],
+    ['b src/lib/b.ts:2', 'b src/lib/b.ts:2'],
+    ['c lib/src/c.ts:3', 'c lib/src/c.ts:3'],
+  ])('leaves the folder out only for a file right in it: %s', (item, shown) => {
+    const server = touchpoint({ class: 'mcp-tool-surface' });
+    const text = renderReport({
+      graph: buildGraph({
+        ...input,
+        touchpoints: [server],
+        controls: [],
+        notes: [
+          {
+            touchpointId: server.id,
+            rung: 'CL-TYPE',
+            state: 'absent',
+            evidence: [item],
+          },
+        ],
+      }),
+      kinds,
+    });
+    expect(text).toContain(`#L1), \`${shown}\`.  \n`);
+  });
+
+  it('prints a lower-bound priority as one, and says once which audits did not run', () => {
+    expect(report).not.toMatch(/priority 6\b|\| 6 \|/);
+    expect(entries.every(([head]) => head.includes('priority ≥ 6'))).toBe(true);
+    expect(report).toContain('| ≥ 6 |');
+    expect(report).not.toContain('exposure:');
+    const why = report.split('\n').filter((l) => l.startsWith('≥ marks'));
+    expect(why).toHaveLength(1);
+    expect(why[0]).toContain('can rise but not fall');
+    expect(why[0]).toContain('`/tls:clean-code-audit`');
+    expect(why[0]).not.toContain('/tls:security-audit');
+  });
+
+  it('lists what could not be told, with a file to open for each', () => {
+    const server = touchpoint({ class: 'mcp-tool-surface' });
+    const gate = (rungs: string[]) =>
+      renderReport({
+        graph: buildGraph({
+          ...input,
+          touchpoints: [server],
+          controls: rungs.map((rung) => control(rung)),
+          notes: [
+            {
+              touchpointId: server.id,
+              rung: 'CL-GATE',
+              state: 'unknown',
+              evidence: ['scripts/smoke.test.ts', 'x.test.ts'],
+            },
+          ],
+        }),
+        kinds,
+      });
+    const text = gate([]);
+    const section = text.slice(
+      text.indexOf('## Could not tell'),
+      text.indexOf('## Where AI is used')
+    );
+    expect(section).toContain('1 check at 1 place');
+    expect(section).toContain(
+      '| `CL-GATE` | [Test this file on every pull request](#test-this-file-on-every-pull-request) | `src` | mcp-tool-surface | 1 | `scripts/smoke.test.ts` and 1 more |'
+    );
+    // With nothing else missing, the first screen still points to it.
+    expect(gate(['CL-TYPE'])).toContain(
+      '\nNo gap was found, but 1 place has a check that could not be told. See [Could not tell](#could-not-tell).\n'
+    );
+    const all = gate(['CL-TYPE', 'CL-GATE']);
+    expect(all).toContain('\nNo gap was found.\n');
+    expect(all).not.toContain('## Could not tell');
+  });
+
+  it('lists every eval to add after the stack, and says so in the count', () => {
+    const at = (file: string, over: Parameters<typeof touchpoint>[0] = {}) =>
+      touchpoint({ id: file, file, blast: 0, ...over });
+    const prompts = Array.from({ length: 12 }, (_, i) =>
+      at(`p/${i}.md`, { class: 'prompt' })
+    );
+    const text = (touchpoints: ReturnType<typeof at>[]) =>
+      renderReport({
+        graph: buildGraph({
+          ...input,
+          touchpoints,
+          controls: ['CL-TYPE', 'CL-GATE'].map((rung) => ({
+            ...control(rung),
+            attachedTo: prompts.map((t) => t.id),
+          })),
+          notes: [
+            {
+              touchpointId: 'p/0.md',
+              rung: 'CL-EVAL',
+              state: 'unknown',
+              evidence: ['evals/all.mjs'],
+            },
+          ],
+        }),
+        kinds,
+      });
+    const server = at('s/s.ts', { class: 'mcp-tool-surface' });
+    const mixed = text([...prompts, at('src/x.ts'), server]);
+    const section = mixed.slice(
+      mixed.indexOf('## Evals to add'),
+      mixed.indexOf('## Where AI is used')
+    );
+    expect(mixed.indexOf('## Stack')).toBeLessThan(mixed.indexOf(section));
+    const rows = section.split('\n').filter((l) => l.startsWith('| [`'));
+    expect(rows).toHaveLength(13); // every one of them, not a count
+    expect(rows[11]).toBe(
+      '| [`src/x.ts:1`](../../../../src/x.ts#L1) | text-generation | [Add an eval for this call](#add-an-eval-for-this-call) (`CL-EVAL`); [Measure a judge against answers a person has marked](#measure-a-judge-against-answers-a-person-has-marked) (`CL-JUDGE`) |'
+    );
+    expect(rows[12]).toBe(
+      '| [`p/0.md:1`](../../../../p/0.md#L1) | prompt | [Add an eval script whose entry file names this prompt file and checks reference cases](#add-an-eval-script-whose-entry-file-names-this-prompt-file-and-checks-reference-cases) (`CL-EVAL`) | `evals/all.mjs` |'
+    );
+    expect(section).toContain('**Not found** at 12 places');
+    expect(section).toContain('**Not proven** at 1 place');
+    expect(mixed).not.toContain('## Could not tell');
+    expect(mixed).toContain('All 2 ranked gaps, in 2 entries.');
+    expect(mixed).toContain(
+      'The other 13 gaps are [evals to add](#evals-to-add).'
+    );
+    const evalsOnly = text(prompts);
+    expect(evalsOnly).toContain(
+      '\nNothing to rank: all 11 gaps are [evals to add](#evals-to-add).\n'
+    );
+    expect(evalsOnly).not.toContain('≥ marks');
+    expect(text([prompts[0]])).toContain(
+      'No gap was found, but 1 place has a check that could not be told. See [Evals to add](#evals-to-add).'
+    );
+    expect(report).not.toContain('## Evals to add');
   });
 
   it('marks rungs by kind in the coverage matrix', () => {
@@ -136,10 +369,26 @@ describe('renderReport', () => {
     expect(report).toContain('CL-CAPABILITY (proposed)');
   });
 
+  it('prints an id as code, so that a name such as __init__ stays whole', () => {
+    const file = 'app/__init__.py';
+    const text = renderReport({
+      graph: buildGraph({
+        ...input,
+        touchpoints: [touchpoint({ id: `${file}#openai:1`, file })],
+        checks: [{ id: 'P15', subject: file, computed: false, detail: 'x' }],
+        controls: [],
+      }),
+      kinds,
+    });
+    const matrix = text.slice(text.indexOf('## Coverage matrix'));
+    expect(matrix).toContain(`| \`${file}#openai:1\` | text-generation |`);
+    expect(matrix).toContain(`| P15 | \`${file}\` |`);
+  });
+
   it('has no model text, and lists sources and the detector limits', () => {
     expect(report).not.toContain('<!-- model:');
     expect(report).toContain(
-      '| clean-code | not-run | /tls:clean-code-audit |'
+      '| clean-code | not-run | `/tls:clean-code-audit` |'
     );
     expect(report).toContain('a step that may run the test but need not');
     expect(report).toContain(
@@ -248,37 +497,222 @@ describe('the detector limits', () => {
 
 describe('renderReport with model passes (full mode)', () => {
   const pass = {
-    schemaVersion: 1 as const,
+    schemaVersion: 2 as const,
     touchpointId: chat.id,
     promptSha256: 'a'.repeat(64),
-    failureMode: 'Model wording.',
+    verdict: 'true' as const,
+    quote: 'const reply = await chat();',
   };
 
-  it('puts a merged pass only inside its model markers, after the template rows', () => {
+  const first = (text: string) => text.slice(0, text.indexOf('\n## Stack'));
+
+  it('puts a merged pass right under its entry, only inside its model markers', () => {
     const text = renderReport({
       graph,
       kinds,
-      passes: { merged: [pass], dropped: [] },
+      passes: { merged: [pass], refused: [], old: [] },
     });
-    const block = text.slice(
-      text.indexOf(`<!-- model:${chat.id} -->`),
-      text.indexOf('<!-- /model -->')
+    const { requirement } = passTargets(graph)[0].gap;
+    const lines = first(text).split('\n');
+    const at = lines.findIndex((l) => l.includes(`(\`${requirement}\`)`));
+    expect(lines[at + 2]).toMatch(/^ {3}Fix: .* {2}$/);
+    expect(lines[at + 3]).toBe(
+      `   Model check of \`${chat.file}:${chat.line}\`, advice only: the gap is <!-- model:${chat.id} -->**true**, \`${pass.quote}\`<!-- /model -->`
     );
-    expect(block).toContain('Model wording.');
-    expect(text.split('Model wording.')).toHaveLength(2);
+    expect(text.split(pass.quote)).toHaveLength(2);
+    expect(text).toContain('## Model checks (full mode)');
+    expect(text).toContain('changes no gap and no priority');
     expect(text).toContain('cannot see whether the agent host used tools');
-    expect(gapRows.every((row) => text.includes(row))).toBe(true);
   });
 
-  it('lists passes dropped after one retry and keeps their template text', () => {
+  it('keeps the entries, their order and priorities of the script-only report', () => {
     const text = renderReport({
       graph,
       kinds,
-      passes: { merged: [], dropped: ['x-1234abcd.json'] },
+      passes: { merged: [pass], refused: [], old: [] },
     });
-    expect(text).not.toContain('<!-- model:');
-    expect(text).toContain(
-      'Model passes dropped after one retry (template text kept): `x-1234abcd.json`'
+    const without = first(text)
+      .split('\n')
+      .filter((l) => !l.startsWith('   Model check of '));
+    expect(without.map((l) => l.trimEnd())).toEqual(
+      first(report)
+        .split('\n')
+        .map((l) => l.trimEnd())
     );
+  });
+
+  it('writes out unseen characters of the line it quotes', () => {
+    const quote = 'a\u202eb<T>\u200b';
+    const text = renderReport({
+      graph,
+      kinds,
+      passes: { merged: [{ ...pass, quote }], refused: [], old: [] },
+    });
+    expect(text).toContain('**true**, `a\\u202eb<T>\\u200b`<!-- /model -->');
+  });
+
+  it('shows a verdict as advice, with the line it quotes', () => {
+    const quote = 'const a = `${b}` ?? ``;';
+    const text = renderReport({
+      graph,
+      kinds,
+      passes: {
+        merged: [{ ...pass, verdict: 'false', quote }],
+        refused: [],
+        old: [],
+      },
+    });
+    expect(text).toContain(
+      `**false**, \`\`\` ${quote} \`\`\`<!-- /model -->. The check may be there already: look at this line before you build.`
+    );
+    const unsure = renderReport({
+      graph,
+      kinds,
+      passes: {
+        merged: [{ ...pass, verdict: 'unsure', quote: undefined }],
+        refused: [],
+        old: [],
+      },
+    });
+    expect(unsure).toMatch(/-->\*\*unsure\*\*<!-- \/model -->$/m);
+  });
+
+  describe('a folder whose name holds HTML and Markdown', () => {
+    const odd = 'c--> <img src=x onerror=1>\n# `Boo';
+    /** Every part of the report that prints a path or an id. */
+    const reportFor = (folder: string) => {
+      const at = (name: string) => {
+        const file = `${folder}/${name}.ts`;
+        return touchpoint({ id: `${file}#generateText:1`, file });
+      };
+      const [first, second, third] = ['a', 'b', 'c'].map(at);
+      const note = (touchpointId: string, state: 'absent' | 'unknown') => ({
+        touchpointId,
+        rung: 'CL-TYPE',
+        state,
+        evidence: [`${folder}/open.ts:3`, `read ${folder}/more.ts:4`],
+      });
+      return renderReport({
+        graph: buildGraph({
+          ...input,
+          inventory: {
+            ...input.inventory,
+            stack: discoverStack([`${folder}/a.ts`, `${folder}/go.mod`]),
+          },
+          touchpoints: [first, second, { ...third, blast: 0 }],
+          controls: [],
+          notes: [note(first.id, 'absent'), note(second.id, 'unknown')],
+          checks: [
+            {
+              id: 'P15',
+              subject: `${folder}/judge.ts`,
+              computed: false,
+              detail: `${folder}/labels.jsonl is missing`,
+            },
+          ],
+          problems: [`${folder}/package.json: not parsed (not JSON)`],
+          sources: [
+            {
+              id: 'clean-code',
+              status: 'invalid',
+              file: `${folder}/findings.json`,
+              command: null,
+              errors: [`Unrecognized key: ${folder}`],
+            },
+          ],
+          aiImpact: {
+            generatedAt: '2026-12-13',
+            sufficient: true,
+            gitDeltas: [folder, 'commitsPerWeek'],
+          },
+        }),
+        kinds,
+        passes: {
+          merged: [{ ...pass, touchpointId: first.id }],
+          refused: [`${folder}.json`],
+          old: [`${folder}.old.json`],
+        },
+      });
+    };
+
+    it('adds no tag, no comment end, no code span and no line', () => {
+      const marks = (text: string) => text.match(/[<>`]|\n(?:#+ )?/g);
+      // A quote in a path gets no code either, so both reports have the same parts.
+      expect(marks(reportFor(odd))).toEqual(marks(reportFor("it's")));
+    });
+
+    it('stands in no prose, where a picture, a link or bold text would show', () => {
+      const name =
+        '![EVIL](https://EVIL.example)/[EVIL](javascript:EVIL)/**EVIL**';
+      const prose = reportFor(name)
+        .replace(/^```[^]*?^```$/gm, '')
+        .split(/<!--[^]*?-->/)
+        .join('')
+        .replace(/`[^`\n]+`/g, 'code')
+        .replace(/\[code\]\([^()\s]+\)/g, 'link');
+      expect(prose.split('\n').filter((l) => l.includes('EVIL'))).toEqual([]);
+    });
+
+    it.each([
+      ['a turned text direction', 'bi\u202egnp', 'bi\\u202egnp'],
+      ['a character of no width', 'zero\u200bwidth', 'zero\\u200bwidth'],
+      ['a line separator', 'two\u2028lines', 'two\\u2028lines'],
+      ['a tag of two code units', 'x\u{e0041}y', 'x\\udb40\\udc41y'],
+    ])('writes out %s, and its link opens the file', (_label, name, shown) => {
+      const text = reportFor(name);
+      expect(text).toContain(`in \`${shown}\` ·`);
+      expect(text).not.toMatch(/[\p{Cf}\p{Zl}]/u);
+      const [, url] = /\[`a\.ts:1`\]\((.*?)#L1\)/.exec(text) ?? [];
+      expect(decodeURIComponent(url)).toBe(`../../../../${name}/a.ts`);
+    });
+
+    it('is still readable, and its link opens the file', () => {
+      const shown =
+        'c--\\u003e \\u003cimg src=x onerror=1\\u003e\\u000a# \\u0060Boo';
+      const text = reportFor(odd);
+      expect(text).toContain(`<!-- model:${shown}/a.ts#generateText:1 -->**`);
+      const [, url] = /\[`a\.ts:1`\]\((.*?)#L1\)/.exec(text) ?? [];
+      expect(decodeURIComponent(url)).toBe(`../../../../${odd}/a.ts`);
+    });
+  });
+
+  it('ranks by the real names, as the graph and the prompts do', () => {
+    const touchpoints = ['x<', 'xA', 'xB', 'xC', 'xD', 'xE'].map((folder) =>
+      touchpoint({
+        id: `${folder}/a.ts#generateText:1`,
+        file: `${folder}/a.ts`,
+      })
+    );
+    const own = buildGraph({ ...input, touchpoints, controls: [] });
+    const asked = passTargets(own).map((t) => t.touchpointId);
+    const text = renderReport({
+      graph: own,
+      kinds,
+      passes: {
+        merged: asked.map((touchpointId) => ({ ...pass, touchpointId })),
+        refused: [],
+        old: [],
+      },
+    });
+    expect(asked[0]).toBe('x</a.ts#generateText:1');
+    expect(text.match(/<!-- model:\S+ -->/g)).toHaveLength(asked.length);
+    expect(entriesOf(text)[0][0]).toContain('in `x\\u003c` ·');
+  });
+
+  it('lists the answers it left out, each with the true reason', () => {
+    const lines = (refused: string[], old: string[]) =>
+      renderReport({ graph, kinds, passes: { merged: [], refused, old } })
+        .split('\n')
+        .filter((line) => /^Answers|<!-- model:/.test(line));
+    const twice = 'Answers refused twice and left out: `x-1234abcd.json`';
+    const earlier =
+      'Answers left from an earlier run, for a place that is no longer asked about: `y-1234abcd.json`';
+    expect(lines(['x-1234abcd.json'], [])).toEqual([twice]);
+    expect(lines([], ['y-1234abcd.json'])).toEqual([earlier]);
+    expect(lines(['x-1234abcd.json'], ['y-1234abcd.json'])).toEqual([
+      twice,
+      earlier,
+    ]);
+    expect(lines([], [])).toEqual([]);
   });
 });

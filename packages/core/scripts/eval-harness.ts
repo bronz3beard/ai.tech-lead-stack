@@ -8,12 +8,12 @@
  * output cannot fit `--max-bytes`. `inventory` and `run` print the discovered stack on stderr;
  * `inventory` prints; `run` writes
  * `graph.json` and `report.md` under the target's
- * `.tls/output/eval-harness/<date>/`; `summary` prints the latest ranked gaps and
+ * `.tls/output/eval-harness/<date>/`; `summary` prints the latest grouped entries and ranked gaps and
  * `show <touchpointId>` one touchpoint's subgraph, both byte-capped (LR4);
  * full mode only: `pass-prompt <touchpointId>` writes one model-pass prompt,
  * `pass-wrap <touchpointId>` wraps the model's raw answer, and `merge` validates the answers and rewrites `report.md` (LR5). No model,
  * network or child process (LR2). */
-import { access, readdir, readFile } from 'node:fs/promises';
+import { access, readdir, readFile, realpath } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,9 +21,17 @@ import { parseArgs } from 'node:util';
 
 import { z } from 'zod';
 
+import { sensitiveReason } from '../src/lib/code-index/sensitive-files';
 import { LADDER_REPO_PATH } from '../src/lib/control-ladder/control-ladder-schema';
 import { readLadderFile } from '../src/lib/control-ladder/ladder-file';
 import { CapExceeded, capJson } from '../src/lib/eval-harness/cap';
+import {
+  entryView,
+  rankedEntries,
+  topEntries,
+} from '../src/lib/eval-harness/gap-groups';
+import { gitIgnores } from '../src/lib/eval-harness/git-ignored';
+import type { GraphFile } from '../src/lib/eval-harness/graph-schema';
 import { buildInventory } from '../src/lib/eval-harness/inventory';
 import { resolveModelClass } from '../src/lib/eval-harness/model-class';
 import { assertTableIdsInLadder } from '../src/lib/eval-harness/required-controls';
@@ -34,8 +42,11 @@ import {
   writeTlsFile,
 } from '../src/lib/tls-files';
 import {
+  type CodeOf,
+  attemptsSchema,
   mergePasses,
   passPrompt,
+  passTargets,
   slugFor,
   wrapAnswer,
 } from '../src/lib/eval-harness/model-pass';
@@ -46,8 +57,10 @@ import {
   runHarness,
   writeOutput,
 } from '../src/lib/eval-harness/run-harness';
+import { readIfPresent } from '../src/lib/eval-harness/sources';
 import { type StackLanguage, stackLine } from '../src/lib/stack/stack';
 import {
+  solutionsOf,
   TOUCHPOINT_DROP_ORDER,
   touchpointView,
 } from '../src/lib/eval-harness/views';
@@ -175,18 +188,28 @@ function maxBytesOf(text: string): number {
   return parsed.data;
 }
 
-/** Ranked gaps from the latest `graph.json`. The gaps are the point, so
- * `couldNotSee`, then `checks`, are dropped before any gap, and the lowest
- * priority gap goes first; `sources` (with not-run statuses) always stays. */
+/** The first ten grouped entries and the ranked gaps of the latest
+ * `graph.json`. `couldNotSee`, then `checks`, are dropped before any gap, the
+ * lowest priority first, and `top` goes last; `sources` (with not-run
+ * statuses) and the counts always stay. */
 async function summary(root: string, maxBytes: number) {
   const graph = await readLatestGraph(root).catch((error: Error) =>
     fail(2, error.message)
   );
+  const ranked = rankedEntries(graph);
   const value = {
     generatedAt: graph.generatedAt,
     mode: graph.mode,
     sources: graph.sources.map((s) => ({ id: s.id, status: s.status })),
+    ...(graph.mode === 'full'
+      ? { modelChecks: passTargets(graph).map((t) => t.touchpointId) }
+      : {}),
     gapCount: graph.gaps.length,
+    entryCount: ranked.length,
+    top: topEntries(graph).map(entryView),
+    // Gaps that are not in an entry: the report lists them by file.
+    evalsToAdd:
+      graph.gaps.length - ranked.reduce((n, e) => n + e.gaps.length, 0),
     gaps: graph.gaps,
     checks: graph.checks,
     couldNotSee: graph.couldNotSee,
@@ -194,11 +217,12 @@ async function summary(root: string, maxBytes: number) {
   printCapped({
     value,
     maxBytes,
-    dropOrder: ['couldNotSee', 'checks', 'gaps'],
+    dropOrder: ['couldNotSee', 'checks', 'gaps', 'top'],
   });
 }
 
-/** One touchpoint with its gaps, controls, checks and linked nodes. */
+/** One touchpoint with its gaps, controls, checks, linked nodes and the code to
+ * build for each missing check. */
 async function show({
   root,
   id,
@@ -211,9 +235,13 @@ async function show({
   const graph = await readLatestGraph(root).catch((error: Error) =>
     fail(2, error.message)
   );
-  const value = touchpointView(graph, id);
-  if (!value) return fail(2, `show: no touchpoint ${id} in the latest graph`);
-  printCapped({ value, maxBytes, dropOrder: TOUCHPOINT_DROP_ORDER });
+  const view = touchpointView(graph, id);
+  if (!view) return fail(2, `show: no touchpoint ${id} in the latest graph`);
+  printCapped({
+    value: { ...view, solutions: solutionsOf(graph, id) },
+    maxBytes,
+    dropOrder: TOUCHPOINT_DROP_ORDER,
+  });
 }
 
 /** A refused or failed write under `.tls` is an environment error: exit 2
@@ -247,6 +275,33 @@ async function passesOf(root: string, command: string, mode: string) {
   return { graph, dir };
 }
 
+/** The text of a place's file, or why a model may not see it. */
+async function codeOfFile(root: string, file: string) {
+  const sensitive = sensitiveReason(file);
+  if (sensitive) return { withheld: sensitive };
+  const full = path.join(await realpath(root), file);
+  const real = await realpath(full).catch(() => null);
+  if (real === null)
+    return { withheld: 'the file is gone, so run eval-harness again' };
+  if (real !== full) return { withheld: 'it is a link, or in a linked folder' };
+  if (await gitIgnores({ root, file })) return { withheld: 'git ignores it' };
+  const text = await readIfPresent(root, file);
+  return text === null ? { withheld: 'the file is gone' } : { text };
+}
+
+/** The code each pass prompt may show. */
+async function passCode(root: string, graph: GraphFile): Promise<CodeOf> {
+  const places = new Map(graph.touchpoints.map((t) => [t.id, t.file]));
+  return new Map(
+    await Promise.all(
+      passTargets(graph).map(
+        async ({ touchpointId: id }) =>
+          [id, await codeOfFile(root, places.get(id)!)] as const
+      )
+    )
+  );
+}
+
 /** Deletes `<dir>/<name>`, a file in the checked `passes/` folder. */
 const removePass = (root: string, dir: string, name: string) =>
   removeTlsFile({
@@ -254,12 +309,13 @@ const removePass = (root: string, dir: string, name: string) =>
     file: path.relative(path.join(root, '.tls'), path.join(dir, name)),
   });
 
-/** Writes the exact prompt for one top-5 touchpoint and prints its path. */
+/** Writes the exact prompt for one of the first places and prints its path. */
 async function writePassPrompt(root: string, id: string, mode: string) {
   const { graph, dir } = await passesOf(root, 'pass-prompt', mode);
+  const code = await orExit2('pass-prompt', passCode(root, graph));
   let text = '';
   try {
-    text = passPrompt({ graph, touchpointId: id });
+    text = passPrompt({ graph, touchpointId: id, code });
   } catch (error) {
     fail(2, `pass-prompt: ${(error as Error).message}`);
   }
@@ -276,9 +332,10 @@ async function writePassWrap(root: string, id: string, mode: string) {
   const answerFile = path.join(dir, `${slugFor(id)}.answer.txt`);
   const answer = await orExit2('pass-wrap', readPass(root, answerFile));
   if (answer === undefined) fail(2, `pass-wrap: no answer file ${answerFile}`);
+  const code = await orExit2('pass-wrap', passCode(root, graph));
   let text = '';
   try {
-    text = wrapAnswer({ graph, touchpointId: id, answer });
+    text = wrapAnswer({ graph, touchpointId: id, answer, code });
   } catch (error) {
     fail(2, `pass-wrap: ${(error as Error).message}`);
   }
@@ -315,9 +372,7 @@ async function mergeCommand(root: string, mode: string, kinds: Kinds) {
   } catch {
     fail(2, `merge: invalid ${attemptsFile}: not JSON`);
   }
-  const attempts = z
-    .record(z.string(), z.number().int().positive())
-    .safeParse(saved);
+  const attempts = attemptsSchema.safeParse(saved);
   if (!attempts.success) fail(2, `merge: invalid ${attemptsFile}`);
   const files = [];
   for (const name of names) {
@@ -327,14 +382,15 @@ async function mergeCommand(root: string, mode: string, kinds: Kinds) {
       fail(2, `merge: ${file} went away; run merge again`);
     files.push({ name, text });
   }
-  const r = mergePasses({ graph, files, attempts: attempts.data });
-  for (const name of r.dropped)
+  const code = await orExit2('merge', passCode(root, graph));
+  const r = mergePasses({ graph, code, files, attempts: attempts.data });
+  for (const name of [...r.refused, ...r.old])
     await orExit2('merge', removePass(root, dir, name));
   const attemptsText = `${JSON.stringify(r.attempts, null, 2)}\n`;
   if (r.failed.length)
     await orExit2('merge', writeUnderTls(root, attemptsFile, attemptsText));
   else await orExit2('merge', removePass(root, dir, 'attempts.json'));
-  const counts = `merged ${r.merged.length}, failed ${r.failed.length}, dropped ${r.dropped.length}`;
+  const counts = `merged ${r.merged.length}, failed ${r.failed.length}, refused twice ${r.refused.length}, from an earlier run ${r.old.length}`;
   process.stdout.write(`passes: ${counts}\n`);
   for (const f of r.failed)
     process.stderr.write(`${f.file}: ${f.errors.join('; ')}\n`);

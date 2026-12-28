@@ -2,9 +2,9 @@
  * The fixed gap text (plan §6.4, E2fb): what an unmet requirement lets go
  * wrong for a touchpoint class, the cheapest control that closes it (the title
  * of its solution), and its effort, worded for any stack (no library or CI
- * vendor names). A full-mode pass may reword `failureMode` for the top 5 gaps,
- * never remove it. Every (class, requirement) pair `requiredFor` can produce
- * has text; a missing pair throws, so a script-only report is never incomplete.
+ * vendor names). No model changes it: a full-mode pass only adds a verdict.
+ * Every (class, requirement) pair `requiredFor` can produce has text; a missing
+ * pair throws, so a report is never incomplete.
  */
 import type { TouchpointClass } from './inventory-schema';
 import { recipeFor } from './solutions';
@@ -26,8 +26,9 @@ const EFFORT: Readonly<Record<string, GapText['effort']>> = {
   'LR7-schema-tools': 'M',
 };
 
-/** The ladder only proposes this rung, so no gap needs it and it has no
- * solution yet. */
+/** The seed ladder only proposes this rung, so it has no recipe yet. A ladder of
+ * your own can ask for it. */
+export const NO_RECIPE = 'CL-CAPABILITY';
 const CAPABILITY_FIX =
   'Check an allowlist of tools, commands or paths in code before acting.';
 
@@ -119,7 +120,7 @@ export function gapText({
   if (failureMode === undefined || effort === undefined)
     throw new Error(`no gap text for ${cls} ${requirement}`);
   const cheapestControl =
-    requirement === 'CL-CAPABILITY'
+    requirement === NO_RECIPE
       ? CAPABILITY_FIX
       : recipeFor({ cls, requirement }).title;
   return { failureMode, cheapestControl, effort };

@@ -134,6 +134,22 @@ describe('parseHook', () => {
   });
 });
 
+describe('a file that does not parse', () => {
+  it('is named without a part of its text', () => {
+    const hook = parseHook({ file: 'h.json', text: '{"pin": zzMADEUPzz}' });
+    expect(hook).toEqual({ file: 'h.json', error: 'not JSON' });
+    const flow = (text: string) => parseWorkflow({ file: 'w.yml', text });
+    expect(flow('on: push\npin: "zzMADEUPzz\njobs: {}\n')).toEqual({
+      file: 'w.yml',
+      error: expect.stringMatching(/^not YAML: [A-Z_]+, line \d+$/),
+    });
+    expect(flow('on: push\npin: *zzMADEUPzz\n')).toEqual({
+      file: 'w.yml',
+      error: 'not parsed: ReferenceError',
+    });
+  });
+});
+
 describe('hookControls', () => {
   const tp = (file: string) => ({ id: `${file}#generateText:1`, file });
   const hook = (id: string, action: string, diffContains: string[]) => ({

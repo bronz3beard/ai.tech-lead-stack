@@ -30,6 +30,7 @@ import {
   programFiles,
   shellFiles,
 } from './package-scripts';
+import { parseProblem } from './parse-problem';
 import { readIfPresent } from './sources';
 import { SETTINGS_KEYS } from './test-settings';
 
@@ -87,7 +88,7 @@ export interface RepoMeta {
 }
 
 const notParsed = (file: string, error: unknown) =>
-  `${file}: not parsed (${error instanceof z.ZodError ? z.prettifyError(error).split('\n')[0] : String(error)})`;
+  `${file}: not parsed (${parseProblem(error)[0]})`;
 
 /** Sorted repo-relative files in `dir` whose names match `name`. */
 async function filesIn(root: string, dir: string, name: RegExp) {

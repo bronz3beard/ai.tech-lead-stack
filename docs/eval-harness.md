@@ -16,10 +16,10 @@ The scripts never call a model, the network or a child process. They read the
 target repository and write only under
 `<root>/.tls/output/eval-harness/<YYYY-MM-DD>/`. Git ignores `.tls/` through its
 own `.tls/.gitignore`, which holds `*`; your `.gitignore` is not changed. The
-skill (`/tls:eval-harness`) runs them and, in full mode, lets a model reword the
-failure mode of at most five touchpoints' top gaps. The script checks the
-answer's shape (one line, no URL, bound to its prompt), not whether the wording
-is true.
+skill (`/tls:eval-harness`) runs them and, in full mode, lets a model check at
+most five gaps against the code. The script checks the answer's shape (a verdict
+and a line that stands in that code, bound to its prompt), not whether the
+verdict is right.
 
 ## Run it
 
@@ -33,15 +33,15 @@ an older version, and `npx -y tech-lead-stack@latest init` updates it.
 
 `eval-harness <command> [--root <dir>] [--model-class small|mid|large] [--ladder <path>] [--now <iso datetime>] [--max-bytes <n>]`
 
-| Command                      | Does                                                                                                                  |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `inventory`                  | Prints the inventory (stack, touchpoints, mode) as JSON.                                                              |
-| `run`                        | Inventory, controls, sources, graph and scores; writes `graph.json` and `report.md`.                                  |
-| `summary`                    | Prints the ranked gaps of the latest `graph.json`, at most `--max-bytes` (default 8000).                              |
-| `show <touchpointId>`        | Prints one touchpoint with its gaps, notes, controls, checks, linked findings and retro entries, capped the same way. |
-| `pass-prompt <touchpointId>` | Full mode: writes the exact model-pass prompt to `passes/<slug>.prompt.txt`.                                          |
-| `pass-wrap <touchpointId>`   | Full mode: wraps the model's raw `<slug>.answer.txt` into `<slug>.json`.                                              |
-| `merge`                      | Full mode: validates the pass files; when none fails, rewrites `report.md` with them.                                 |
+| Command                      | Does                                                                                                                                                                            |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `inventory`                  | Prints the inventory (stack, touchpoints, mode) as JSON.                                                                                                                        |
+| `run`                        | Inventory, controls, sources, graph and scores; writes `graph.json` and `report.md`.                                                                                            |
+| `summary`                    | Prints the first ten grouped entries (`top`), each with its `need` (`eval` or `harness`), and the ranked gaps of the latest `graph.json`, at most `--max-bytes` (default 8000). |
+| `show <touchpointId>`        | Prints one touchpoint with its gaps, notes, controls, checks, linked findings and retro entries, and the code to build for it (`solutions`), capped the same way.               |
+| `pass-prompt <touchpointId>` | Full mode: writes the exact model-pass prompt to `passes/<slug>.prompt.txt`.                                                                                                    |
+| `pass-wrap <touchpointId>`   | Full mode: wraps the model's raw `<slug>.answer.txt` into `<slug>.json`.                                                                                                        |
+| `merge`                      | Full mode: validates the pass files; when none fails, rewrites `report.md` with them.                                                                                           |
 
 Every command prints `mode: script-only` or `mode: full` on stderr (the model
 class picks it, below), then checks the ladder before it runs the command.
@@ -75,7 +75,7 @@ flowchart LR
     C --> G["graph.ts + graph-joins.ts<br/>scored with scoring.ts, required-controls.ts, gap-text.ts,<br/>solutions.ts + test-paths.ts"]
     S["sources.ts + retro-entries.ts<br/>audit findings, ai-impact, retro ledger"] --> G
     G --> J[("graph.json")]
-    J --> R["report.ts<br/>report.md"]
+    J --> R["report.ts + gap-groups.ts, build-steps.ts<br/>report.md"]
     J --> V["views.ts + cap.ts<br/>summary, show"]
     V --> M["model-pass.ts<br/>pass-prompt, pass-wrap, merge"]
     M --> R
@@ -92,6 +92,14 @@ The stack table and walk live in the shared
 at schema version 3 and `graph.json` at 5. A `graph.json` of another version is
 not converted: `summary`, `show` and the full-mode commands exit 2 and ask you
 to run `eval-harness run` again.
+
+`graph.json` and the report hold names from your project (files, functions,
+packages, scripts, models) and short pieces of your code, at most 120 characters
+each, that name a model or a command. In such a piece `…` stands for the text of
+what may be a secret, by the rules under
+[Model passes](#model-passes-full-mode). A file that does not parse is named
+with "not JSON", or for YAML the error's code and line; no part of the file is
+copied.
 
 ## Touchpoints
 
@@ -603,8 +611,12 @@ Each unmet requirement is a **gap** with a fixed `failureMode` (what was looked
 for and not found, and what may happen; the script sees no harm),
 `cheapestControl` (the title of its [solution](#what-to-build)) and effort (`S`,
 `M`, `L`) from `gap-text.ts`; a gap on a non-deterministic rung (`CL-JUDGE`)
-also carries a one-line `whyNotDeterministic`. A rung is met only by a control
-of the same id: a test does not stand in for a type.
+also carries a one-line `whyNotDeterministic`. Gaps with the same folder,
+touchpoint class and requirement form one **entry**, because one fix closes
+them; skills with a folder each (`<folder>/<name>/SKILL.md`) count as one
+folder. Entries are ranked by their highest priority, then by the number of
+places. A rung is met only by a control of the same id: a test does not stand in
+for a type.
 
 - `exposure` = the sum of the joined findings' severity weights: critical 4,
   high 3, medium 2, low 1, info 0.
@@ -618,16 +630,19 @@ When a findings source is `invalid` or `not-run`, or the retro ledger is
 `partial`, that input is counted as 0; a requirement the script cannot see is
 counted as met (`control:<rung>`, `lr7:<check>`), and an unseen blast radius as
 what the path gives (`blast`). If it could raise the priority, the priority is a
-**lower bound**, printed `≥ n (unknown: exposure:<source>, …)`, never as a bare
-number; a priority with coverage 1 and nothing unknown cannot rise, so it is
-exact. Gaps are ranked by priority, then touchpoint id, then the rung's ladder
-order (LR7 checks last). The weights and tables are a proposal, changed only by
-a reviewed code change.
+**lower bound**, printed `≥ n`, never as a bare number; `graph.json` lists the
+unknown inputs (`exposure:<source>`, `recurrence:retro` and those above); a
+priority with coverage 1 and nothing unknown cannot rise, so it is exact. Gaps
+are ranked by priority, then touchpoint id, then the rung's ladder order (LR7
+checks last). The weights and tables are a proposal, changed only by a reviewed
+code change.
 
 ## What to build
 
 `solutions.ts` has a recipe for a missing check: the files to add or change with
 their code, the file and line of the place itself, and when it is done.
+`show <touchpointId>` prints them for one place: for each gap (`missing`), and
+for each check that could not be told, in case it is not there.
 `solutions.test.ts` puts each recipe into a small repository with that gap and
 scans it again: the check has to be found then, and "could not tell" is not
 enough. Where the developer has to write a part, such as the fields of a schema,
@@ -703,37 +718,130 @@ exists and to add to it.
 
 ## The report and the caps
 
-`report.md` is rendered from `graph.json` by a fixed template. It opens with
-**Stack**: a table of each discovered language with its files, manifests and how
-it is read, then "Not parsed: <languages> (<n> files). Touchpoints there are
-found by fixed rules, and the controls marked ? are unknown, not absent." when
-any are. Then (1) a coverage matrix, one row per touchpoint with its rungs
-grouped by ladder kind (✓ present, ✗ missing, ? unknown), its LR7 checks,
-unvetted rungs and priority; (2) the ranked gaps, each with the file and line of
-its touchpoint (its `evidence` in `graph.json` also lists what a detector found
-missing, such as the MCP handlers that read their arguments unchecked); (3) the
-judge checks (P15, P21); (4) what the script could not see: detector gaps, each
-language not parsed again (from `couldNotSee`), known CI files other than GitHub
-Actions (named, not read), sources with their status and command or file, the
-ai-impact line and the detector-limits table. P16–P18 are listed there as not
-computed in v1.
+`report.md` is rendered from `graph.json` by a fixed template. What comes from
+your repository (a path, an id, an error about a file) stands in code marks
+there, so it opens no link and loads no picture. In it, the characters `<`, `>`,
+the backtick, a line break and each character that is not seen, such as one that
+turns the text around, are written as `\u003c` and the like, so that the name of
+a folder cannot change the page; `show` and `summary` give the name as it is.
+Its first line counts the places that use AI: "AI is used in n places: a need an
+eval, b need a harness check, c could not be told." A place counts once under
+each need it has, so a, b and c can add up to more than n; c is the number of
+places with at least one unknown check. Then **What to build first** has at most
+ten entries of three lines each. The first line of an entry says whether the
+places need an eval or a harness check, and gives the folder, the number of
+places, the priority and the effort. The second says what goes wrong and links
+to the first place; up to two more places, or handlers a detector found
+unchecked, follow, and the rest is counted. A path without a folder is in the
+folder of the entry. The third line is the fix, a link to its recipe. A line
+below says how many entries and gaps are shown of how many; `graph.json` lists
+every gap. A last line explains `≥` and names, once for the whole report, the
+audits whose findings are not there. With no gap, the report says so, and how
+many places have a check that could not be told.
+
+A missing eval (`CL-EVAL`, `CL-JUDGE`) is one of these entries only when a
+finding or a retro entry points at its place, so harness checks come first. The
+line below the entries says how many gaps are evals to add, and links to their
+own list.
+
+Then come:
+
+1. **Stack**: when and in which mode the report was made, and a table of each
+   discovered language with its files, manifests and how it is read, then "Not
+   parsed: <languages> (<n> files). Touchpoints there are found by fixed rules,
+   and the controls marked ? are unknown, not absent." when any are.
+2. **Evals to add**, only when there is something to list: **every** place that
+   lacks an eval and is not ranked above, one row each, then every place whose
+   eval was not proven, with the file to open. Nothing here is folded into a
+   count.
+3. **Could not tell**, only when there is something to list: every other check
+   that may be there but was not proven, in one row per check, folder and
+   touchpoint class, with the number of places and one file to open. That file
+   is the one most of the places share in the `notes` of `graph.json`; without a
+   note it is the place itself. These rows and the not proven evals add up to
+   the unknown checks of the graph.
+4. **How to build each one**: every recipe of [What to build](#what-to-build)
+   that this repository needs, once, with all its places, the code for the first
+   one and when it is done. The entries, the evals and the unknown checks link
+   to it. Two recipes with one title have the kind of place or the language
+   behind it.
+5. **Where AI is used**: one row per folder and touchpoint class, with the
+   number of places, the checks they have, need, and could not be told, each
+   with its number of places.
+6. **Coverage matrix**: one row per touchpoint with its rungs grouped by ladder
+   kind (✓ present, ✗ missing, ? unknown), its LR7 checks, unvetted rungs and
+   priority, with what is unknown about that touchpoint only. The first cell is
+   the id that `show` takes.
+7. **Checks**: the judge checks (P15, P21).
+8. **What I could not see**: detector gaps, each language not parsed again (from
+   `couldNotSee`), known CI files other than GitHub Actions (named, not read),
+   sources with their status and command or file, the ai-impact line and the
+   detector-limits table. P16–P18 are listed there as not computed in v1.
 
 `summary` and `show` are byte-capped for a model's context: N bytes is at most N
 tokens on any tokenizer. When the JSON is too big, whole lists are cut from the
 end in a fixed order and each cut is recorded in `truncated`. `summary` cuts
-`couldNotSee`, then `checks`, then the lowest-priority gaps; `sources` and
-`gapCount` always stay. `show` cuts `retroEntries`, `findings`, `controls`,
-`checks`, `notes`, then `gaps`.
+`couldNotSee`, then `checks`, then the lowest-priority gaps, then the last
+entries of `top`; `sources` and the counts always stay: `gapCount`, `entryCount`
+and `evalsToAdd`, the gaps that are in no entry. `show` cuts `retroEntries`,
+`findings`, `controls`, `checks`, `notes`, `solutions`, then `gaps`: the code to
+build without its gap helps nobody. The skill asks for 20,000 bytes only in the
+step before a build, which needs the `solutions`; the check of the first entries
+takes the default of 8,000.
 
 ## Model passes (full mode)
 
-In full mode the skill rewords the failure mode of the first five distinct
-touchpoints in gap order (each with its top gap); everything else stays the
-template text. Per touchpoint:
+The rules can be wrong. So in full mode a model reads the code around one place
+of each of the first entries, at most five places, and says whether the gap is
+real; it rewords nothing. `summary` lists them under `modelChecks` when the run
+was in full mode. With an empty list there is nothing to check: skip this step,
+because `merge` exits 2 with no pass files. Per place:
 
 1. `pass-prompt <id>` writes the exact prompt to `passes/<slug>.prompt.txt`:
-   fixed instructions plus that touchpoint's `show` data; the data is capped at
-   8000 bytes.
+   fixed instructions, the finding (the file, the line, what is missing, why it
+   matters and which functions the script read) and the code around it (40 lines
+   on each side, at most 4000 bytes, also when one line is longer). Nothing else
+   from `graph.json` goes into it. The code stands between two marker lines with
+   a hash of that code, so nothing in it can end the block, and the prompt says
+   that it is data and not an instruction. No code is shown, and the prompt says
+   why, when the file is named like one that holds secrets (`.env*`, `*.key` and
+   the like), when it is a link, or when git ignores it. For that the script
+   reads the `.gitignore` files, `.git/info/exclude` and `~/.config/git/ignore`
+   itself, without looking at letter case: `SECRETS.ts` in a list also hides
+   `secrets.ts`. It does not read a list that `core.excludesFile` in your git
+   settings names, nor one under your own `XDG_CONFIG_HOME`. If you use one of
+   those, put the file in the project's own `.gitignore`, or run without full
+   mode (`--model-class small`). In the code that is shown, `…` stands for each
+   string of six characters or more behind a name such as `password`, `dbpass`,
+   `apiKey` or `authorization`, on the same line, on the next one or in a list
+   that starts there, and for a value without quotes there. It also stands for
+   each key of a known form, the name and password in front of the `@` of an
+   address, each run of 16 or more letters and digits that looks random, and
+   each line of a private key. What only reads a secret stays, such as
+   `process.env.API_KEY`, and so does the other code around it, with these
+   exceptions: behind such a name a value without quotes that holds a digit or a
+   sign goes too, also when it is a variable, a type or a sum
+   (`apiKey = oauth2Client`, `maxTokens: 4096*2`); a commit hash looks like a
+   random run; and in a YAML, TOML or INI file the rest of the line goes.
+
+   This is a help, not a promise. What still shows:
+
+   - a value shorter than six characters, unless a flag such as `--token` is in
+     front of it;
+   - a short key that nothing names (`new Client('…')`, `jwt.verify(t, '…')`,
+     `mytool -p …`), and now and then a long one that happens to look like
+     words;
+   - an ID in the form of a UUID that nothing names;
+   - one that stands before its name (`'…' === password`), two lines or more
+     below it (`name: API_KEY`, a comment, `value: …`), or in a map over several
+     lines (`passwords = {`, then `prod: '…'`);
+   - one behind a name with no `=` or `:` (`ENV KEY …`, `.netrc`, an XML tag);
+   - in code, one without quotes that is all letters or all digits or holds a
+     `(`, and the part of one that comes after a `&`, a `;` or a `,` (a YAML,
+     TOML or INI file has no variables, so there all of it is blanked).
+
+   So keep secrets out of your code.
+
 2. A model answers it as a **plain completion with no tools** and the answer is
    saved as `<slug>.answer.txt`. `ollama run <model> < <prompt> > <answer>` has
    no tool interface, so it proves this (LR5); on any other host the report says
@@ -743,15 +851,28 @@ template text. Per touchpoint:
    any the model wrote; an answer that is not one JSON object is kept as is, so
    `merge` rejects it.
 
-`merge` checks each pass: `failureMode` (and `whyNotDeterministic`, required
-exactly when the gap's requirement is a non-deterministic rung) is one line of
-1–200 characters with no URL scheme (`x://`) or `www.` and no HTML comment
-marker; the file name and the SHA-256 match the script's prompt; the touchpoint
-is one of the five. The first invalid result for a file fails the merge (exit 1,
-nothing merged, counted in `passes/attempts.json`); a second invalid result
-drops that file. Valid passes appear in `report.md` under "Model wording (full
-mode)", each inside a `<!-- model:<touchpointId> -->` block; the gap rows keep
-the template text.
+The answer is `{"verdict": "...", "quote": "..."}`. `false` means that a line of
+the code does the check itself, `true` that the code shows the place and no line
+does the check, and `unsure` that these lines do not decide it. `true` and
+`false` need a `quote`: one line of 10–200 characters copied from the code the
+prompt shows.
+
+`merge` checks each pass: the shape above and no other field; no HTML comment
+marker in the quote; the quote stands in the lines the prompt shows, `…`
+included; the file name and the SHA-256 match the script's prompt, so a changed
+file needs a new `pass-prompt`; the touchpoint is one of the first places. The
+first invalid result for a file fails the merge (exit 1, nothing merged, counted
+in `passes/attempts.json`); a second invalid result drops that file. A file of
+an earlier run that day, for a place this run does not ask about, is removed at
+once and listed apart from those refused twice. When another file still fails,
+no report is written, so `attempts.json` keeps the names of the removed files
+until one is. Each valid verdict stands in `report.md` right under its entry,
+with the one file and line it checked; what the model wrote is between
+`<!-- model:<touchpointId> -->` and `<!-- /model -->`. "Model checks (full
+mode)", further down, says what the verdicts mean and which answers were left
+out. They are advice: the entries, their order and their priorities are those of
+the script-only report. On `false`, look at the quoted line before you build
+anything.
 
 ## Local models
 
@@ -760,7 +881,7 @@ the template text.
 | LR1  | The skill targets `local`, `api` and `subscription` with `minModelClass: small`, so `plan_pipeline` offers it to a small local model.                                                                                                                                                                                   |
 | LR2  | The CLI and every module it imports load no model SDK, network module or `child_process`; a test checks it with an import walk, a tripwire run and, where Node supports `--permission` with `--allow-net`, a permission-model run.                                                                                      |
 | LR3  | The mode comes from `--model-class`, else `LOCAL_MODEL_CLASS` from the environment, the stack's `.env`, then `~/.tech-lead-stack/.env`: `small` is `script-only`; `mid`, `large`, blank or unset is `full`; any other value exits 2. Script-only runs no model pass and refuses `pass-prompt`, `pass-wrap` and `merge`. |
-| LR4  | `summary` and `show` are byte-capped JSON; a pass prompt is fixed text plus one touchpoint's data, capped at 8000 bytes; at most five passes run.                                                                                                                                                                       |
+| LR4  | `summary` and `show` are byte-capped JSON; a pass prompt is fixed text, one finding and at most 4000 bytes of its code; at most five passes run.                                                                                                                                                                        |
 | LR5  | The script writes each prompt, binds the answer to it by SHA-256, validates it with a strict schema and allows one retry.                                                                                                                                                                                               |
 | LR6  | A judge counts only with a calibration record for its model id (literal, or `chosenAtRun`) that guards the touchpoint's file, and labels with both human classes from which TPR and TNR are computed; a same-model judge is reported.                                                                                   |
 | LR7  | Touchpoints on local, possibly local or small models need `CL-TYPE` and the LR7 checks above.                                                                                                                                                                                                                           |

@@ -40,7 +40,6 @@ import {
   commitExists,
   defaultGitExec,
   fileSha256,
-  findSecrets,
   isAncestor,
   makeGit,
   projectKeyFromRemote,
@@ -53,6 +52,7 @@ import {
   storeBehind,
   sha256Of,
 } from './continuity-git.js';
+import { findSecrets } from '../lib/secret-lines.js';
 
 export const CONTINUITY_USAGE = `Usage: tech-lead-stack continuity <command> [options]
 

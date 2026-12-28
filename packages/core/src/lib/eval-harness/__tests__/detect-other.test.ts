@@ -56,6 +56,73 @@ describe('detectOther: embeddings fetch', () => {
   });
 });
 
+describe('detectOther: the arguments of an agent command', () => {
+  const evidence = (args: string) => {
+    const text = `const args = [${args}];`;
+    const [found] = detectOther(parseSource({ path: 'src/a.ts', text }));
+    return found.provider.evidence;
+  };
+  const cut = 'x'.repeat(100);
+
+  it.each([
+    [
+      'one argument',
+      "'claude', '-p', '--api-key=zzMADEUPzz0007'",
+      '[claude -p --api-key=…]',
+    ],
+    [
+      'two arguments',
+      "'claude', '-p', '--api-key', 'zzMADEUPzz0007'",
+      '[claude -p --api-key …]',
+    ],
+    [
+      'a value that looks harmless',
+      "'claude', '--token', 'abc', '-p'",
+      '[claude --token … -p]',
+    ],
+    [
+      'a value that holds a sign',
+      "'claude', '--api-key', 'a1&zz(2024)!zz', '--token', 'one;zz two', '-p'",
+      '[claude --api-key … --token … -p]',
+    ],
+    [
+      'such a value behind the flag itself',
+      "'claude', '-p', '--password=zz,horse9(zz', '--verbose'",
+      '[claude -p --password=… --verbose]',
+    ],
+    [
+      'a header',
+      "'claude', '-p', '-H', 'Authorization: Bearer zzMADEUPzz0007'",
+      '[claude -p -H Authorization: Bearer …]',
+    ],
+    [
+      'a prompt',
+      "'claude', '-p', 'Log in.\\nUse password=zzMADEUPzz0007'",
+      '[claude -p Log in.\nUse password=…]',
+    ],
+    [
+      'a place that the cut would split',
+      `'claude', '-p', '${cut}', '--token', 'zzMADEUPzz0007'`,
+      `[claude -p ${cut}`,
+    ],
+  ])('are copied without a secret in %s', (_label, args, shown) => {
+    expect(evidence(args)).toContain(shown);
+    expect(evidence(args)).not.toMatch(/zz|abc/);
+  });
+
+  it('are copied up to a limit, with a mark for what is not a string', () => {
+    expect(evidence("'ollama', 'run', 'llama3'")).toBe('[ollama run llama3]');
+    expect(evidence("'claude', '-p', '--token', token, 'Go on'")).toBe(
+      '[claude -p --token … Go on]'
+    );
+    expect(evidence("'claude', '-p', '--max-tokens', '4000', 'Go on'")).toBe(
+      '[claude -p --max-tokens 4000 Go on]'
+    );
+    const long = evidence(`'claude', '-p', '${'x'.repeat(5000)}'`);
+    expect(long.length).toBeLessThan(200);
+  });
+});
+
 describe('detectOther: agent CLIs and the MCP tool surface', () => {
   it('finds prompt-running CLI arrays, also across lines', () => {
     expect(

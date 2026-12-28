@@ -14,7 +14,8 @@ const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const target = fs.mkdtempSync(path.join(os.tmpdir(), 'eh-cli-'));
 fs.writeFileSync(
   path.join(target, 'chat.ts'),
-  "import { generateText } from 'ai';\nexport const go = (model) => generateText({ model });\n"
+  // It writes a file, so it needs a gate: a gap that is ranked, as evals are not.
+  "import { generateText } from 'ai';\nimport { writeFileSync } from 'node:fs';\nexport const go = (model) => generateText({ model });\nexport const save = (text) => writeFileSync('a.txt', text);\n"
 );
 
 const seed = JSON.parse(
@@ -23,6 +24,10 @@ const seed = JSON.parse(
 const ladder = path.join(target, 'ladder.json');
 fs.writeFileSync(ladder, JSON.stringify(seed));
 after(() => fs.rmSync(target, { recursive: true, force: true }));
+// An empty home folder: the CLI must not read the lists of whoever runs this.
+const home = fs.mkdtempSync(path.join(os.tmpdir(), 'eh-home-'));
+after(() => fs.rmSync(home, { recursive: true, force: true }));
+const NOW = '2026-12-14T09:30:00Z';
 
 /** Runs the wrapper from the stack root against the temp repo and ladder. */
 function run(...args) {
@@ -30,7 +35,7 @@ function run(...args) {
   return spawnSync('bash', ['scripts/eval-harness.sh', ...args, ...own], {
     cwd: repoRoot,
     encoding: 'utf8',
-    env: { PATH: process.env.PATH, HOME: process.env.HOME },
+    env: { PATH: process.env.PATH, HOME: home },
   });
 }
 
@@ -77,6 +82,15 @@ test('run names the stack on stderr and opens the report with it', () => {
   );
   assert.match(report, /^## Stack$/m);
   assert.match(report, /^Not parsed: Python \(2 files\)\./m);
+});
+
+test('run on code without AI says so, with no empty table for it', () => {
+  const dir = repo({ 'sum.ts': 'export const sum = 1 + 1;\n' });
+  assert.equal(run('run', '--root', dir, '--now', NOW).status, 0);
+  const file = '.tls/output/eval-harness/2026-12-14/report.md';
+  const report = fs.readFileSync(path.join(dir, file), 'utf8');
+  assert.equal(report.split('\n')[2], 'No place that uses AI was found.');
+  assert.match(report, /## Where AI is used\n\nNo place that uses AI/);
 });
 
 for (const command of ['inventory', 'run']) {
@@ -158,7 +172,6 @@ for (const [name, text] of [
 }
 
 // E2h: `run` writes graph.json under the dated output folder.
-const NOW = '2026-12-14T09:30:00Z';
 const graphFile = path.join(
   target,
   '.tls/output/eval-harness/2026-12-14/graph.json'
@@ -252,6 +265,49 @@ test('summary drops couldNotSee, then checks, before any ranked gap', () => {
   assert.equal(out.gaps.length, out.gapCount);
 });
 
+test('summary opens with at most ten grouped entries and cuts them last', () => {
+  const call =
+    "import { generateText } from 'ai';\nimport { writeFile } from 'node:fs/promises';\nexport const go = (model) => (writeFile('x', 'y'), generateText({ model }));\n";
+  const dir = repo(
+    Object.fromEntries(
+      Array.from({ length: 12 }, (_, i) => [`part${i}/chat.ts`, call])
+    )
+  );
+  assert.equal(run('run', '--root', dir, '--now', NOW).status, 0);
+  const summary = (bytes) => {
+    const r = run('summary', '--root', dir, '--max-bytes', String(bytes));
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(Buffer.byteLength(r.stdout.trimEnd()) <= bytes, r.stdout);
+    return JSON.parse(r.stdout);
+  };
+  const all = summary(1000000);
+  assert.equal(all.top?.length, 10);
+  assert.ok(all.entryCount > 10);
+  assert.equal(all.top[0].places, 1);
+  assert.ok(all.top.every((e) => e.need === 'harness'));
+  // The evals to add are not among the entries, and counted.
+  assert.ok(all.evalsToAdd > 0);
+  assert.equal(
+    all.evalsToAdd,
+    all.gaps.filter((g) => /^CL-(EVAL|JUDGE)$/.test(g.requirement)).length
+  );
+  // Room for the entries and nothing else, less one byte: one entry goes.
+  const cut = ['couldNotSee', 'gaps'].map((field) => ({
+    field,
+    kept: 0,
+    dropped: all[field].length,
+  }));
+  const bare = { ...all, couldNotSee: [], gaps: [], truncated: cut };
+  const least = summary(Buffer.byteLength(JSON.stringify(bare)) - 1);
+  assert.deepEqual(
+    least.truncated.map((t) => t.field),
+    ['couldNotSee', 'gaps', 'top']
+  );
+  assert.deepEqual(least.gaps, []);
+  assert.deepEqual(least.top, all.top.slice(0, least.top.length));
+  assert.ok(least.top.length >= 8, 'only the last entries go');
+});
+
 test('summary exits 41 when even the fixed fields exceed --max-bytes', () => {
   assert.equal(run('run', '--root', target, '--now', NOW).status, 0);
   const r = run('summary', '--root', target, '--max-bytes', '50');
@@ -276,15 +332,53 @@ test('summary rejects a --max-bytes that is not a positive integer (exit 2)', ()
 test('show prints one touchpoint subgraph from the latest graph', () => {
   assert.equal(run('run', '--root', target, '--now', NOW).status, 0);
   const id = 'chat.ts#generateText:1';
-  const r = run('show', id, '--root', target, '--max-bytes', '4000');
+  const r = run('show', id, '--root', target, '--max-bytes', '8000');
   assert.equal(r.status, 0, r.stderr);
-  assert.ok(Buffer.byteLength(r.stdout.trimEnd()) <= 4000, r.stdout);
+  assert.ok(Buffer.byteLength(r.stdout.trimEnd()) <= 8000, r.stdout);
   const out = JSON.parse(r.stdout);
   const graph = JSON.parse(fs.readFileSync(graphFile, 'utf8'));
   assert.deepEqual(out.touchpoint, graph.touchpoints[0]);
   const gaps = graph.gaps.filter((g) => g.touchpointId === id);
   assert.deepEqual(out.gaps, gaps.slice(0, out.gaps.length));
   assert.ok(out.gaps.length > 0);
+});
+
+test('show gives the code to build for each gap and unknown check', () => {
+  const dir = repo({
+    'src/chat.ts':
+      "import { generateText } from 'ai';\nimport { writeFile } from 'node:fs/promises';\nexport const go = (model) => (writeFile('x', 'y'), generateText({ model }));\n",
+  });
+  assert.equal(run('run', '--root', dir, '--now', NOW).status, 0);
+  const show = (bytes) => {
+    const id = `src/${ID}`;
+    const r = run('show', id, '--root', dir, '--max-bytes', String(bytes));
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout);
+  };
+  const { touchpoint, gaps, notes, solutions, truncated } = show(50000);
+  assert.deepEqual(truncated, []);
+  assert.deepEqual(
+    (solutions ?? []).map((s) => [s.requirement, s.state]),
+    [
+      ...gaps.map((g) => [g.requirement, 'missing']),
+      ...notes.map((n) => [n.rung, 'could not tell']),
+    ]
+  );
+  assert.ok(gaps.length > 1 && notes.length > 0);
+  const find = (id) => solutions.find((s) => s.requirement === id);
+  const made = find('CL-EVAL').files.find((f) => /^evals\/.*chat.*\.mts$/.test(f.path));
+  assert.match(made.code, /from '\.\.\/src\/chat\.js'/);
+  assert.equal(find('CL-TYPE').files[0].path, 'src/chat.ts:3');
+  assert.ok(solutions.every((s) => s.need && s.title && s.doneWhen));
+  // The cap takes the code before the gaps: code without its gap helps nobody.
+  const tight = show(5000);
+  assert.deepEqual(tight.gaps, gaps);
+  assert.ok(tight.solutions.length < solutions.length);
+  assert.deepEqual(tight.solutions, solutions.slice(0, tight.solutions.length));
+  const least = show(Buffer.byteLength(JSON.stringify({ touchpoint, gaps })));
+  assert.deepEqual(least.solutions, []);
+  assert.deepEqual(least.gaps, gaps.slice(0, least.gaps.length));
+  assert.ok(least.gaps.length < gaps.length);
 });
 
 test('show says why a check could not be told, inside the cap', () => {
@@ -301,7 +395,7 @@ test('show says why a check could not be told, inside the cap', () => {
     assert.ok(Buffer.byteLength(r.stdout.trimEnd()) <= bytes, r.stdout);
     return JSON.parse(r.stdout);
   };
-  const out = show(9000);
+  const out = show(20_000); // room for the code to build, which is cut last
   assert.deepEqual(out.notes, [
     {
       touchpointId: ID,
@@ -339,6 +433,103 @@ for (const [name, args, message] of [
 const passesDir = path.join(path.dirname(graphFile), 'passes');
 const ID = 'chat.ts#generateText:1';
 
+/** Runs `run` and `pass-prompt` on a repo of one place; returns the prompt. */
+function promptFor(files, id) {
+  const dir = repo(files);
+  assert.equal(run('run', '--root', dir, '--now', NOW).status, 0);
+  const r = run('pass-prompt', id, '--root', dir, '--model-class', 'large');
+  assert.equal(r.status, 0, r.stderr);
+  return fs.readFileSync(r.stdout.trim().replace(/^prompt: /, ''), 'utf8');
+}
+const CALL = fs.readFileSync(path.join(target, 'chat.ts'), 'utf8');
+
+test('pass-prompt shows the code of the place', () => {
+  const text = promptFor({ 'chat.ts': CALL }, ID);
+  assert.match(text, /^export const go = \(model\) => generateText/m);
+});
+
+for (const [name, file, extra, reason] of [
+  ['git ignores', 'chat.ts', { '.gitignore': 'chat.ts\n' }, /git ignores it/],
+  ['looks like an environment file', '.env.ts', {}, /can hold secrets/],
+]) {
+  test(`pass-prompt does not show the code of a file that ${name}`, () => {
+    const text = promptFor(
+      { [file]: CALL, ...extra },
+      `${file}#generateText:1`
+    );
+    assert.match(text, /^No code is shown: /m);
+    assert.match(text, reason);
+    assert.doesNotMatch(text, /export const go/);
+  });
+}
+
+test('a key written at the call is in no output, also when git ignores the file', () => {
+  const own = `import { generateText } from 'ai';
+import { createOpenAI } from '@ai-sdk/openai';
+export const go = (prompt) =>
+  generateText({ model: createOpenAI({ apiKey: '${SECRET}', baseURL: 'http://localhost:11434/v1' })('m'), prompt });
+`;
+  const other = own.replace(/createOpenAI\((\{.*?\})\)\('m'\)/, 'make($1)');
+  assert.match(other, /model: make\(\{ apiKey/);
+  const local = `export const x = createOpenAI({ baseURL: 'http://localhost:11434' });\n`;
+  for (const files of [
+    { 'chat.ts': own },
+    { 'chat.ts': `${other}${local}`, '.gitignore': 'chat.ts\n' },
+  ]) {
+    const dir = repo(files);
+    const text = promptFor(files, ID);
+    assert.equal(run('run', '--root', dir, '--now', NOW).status, 0);
+    const graph = path.join(dir, path.relative(target, graphFile));
+    for (const out of [
+      text,
+      fs.readFileSync(graph, 'utf8'),
+      run('show', ID, '--root', dir).stdout,
+    ])
+      assert.ok(out.includes('chat.ts') && !out.includes(SECRET), out);
+  }
+});
+
+test('pass-prompt does not show a file that the list in your home folder ignores', () => {
+  const list = path.join(home, '.config/git/ignore');
+  fs.mkdirSync(path.dirname(list), { recursive: true });
+  fs.writeFileSync(list, 'chat.ts\n');
+  try {
+    assert.match(promptFor({ 'chat.ts': CALL }, ID), /git ignores it/);
+  } finally {
+    fs.rmSync(list);
+  }
+  assert.doesNotMatch(promptFor({ 'chat.ts': CALL }, ID), /git ignores it/);
+});
+
+test('summary names the places for the model step in full mode', () => {
+  const full = ['--model-class', 'large'];
+  assert.equal(run('run', '--root', target, '--now', NOW, ...full).status, 0);
+  const r = run('summary', '--root', target);
+  assert.deepEqual(JSON.parse(r.stdout).modelChecks, [ID]);
+  const small = ['--now', NOW, '--model-class', 'small'];
+  assert.equal(run('run', '--root', target, ...small).status, 0);
+  const none = run('summary', '--root', target);
+  assert.equal(JSON.parse(none.stdout).modelChecks, undefined);
+  // Nothing to check: the skill then skips the model step.
+  const dir = repo({ 'sum.ts': 'export const sum = 1 + 1;\n' });
+  assert.equal(run('run', '--root', dir, '--now', NOW, ...full).status, 0);
+  const empty = run('summary', '--root', dir);
+  assert.deepEqual(JSON.parse(empty.stdout).modelChecks, []);
+});
+
+test('pass-prompt does not follow a link that took the place of the file', () => {
+  const dir = repo({ 'chat.ts': CALL });
+  assert.equal(run('run', '--root', dir, '--now', NOW).status, 0);
+  fs.rmSync(path.join(dir, 'chat.ts'));
+  fs.symlinkSync(secretFile(), path.join(dir, 'chat.ts'));
+  const r = run('pass-prompt', ID, '--root', dir, '--model-class', 'large');
+  assert.equal(r.status, 0, r.stderr);
+  const file = r.stdout.trim().replace(/^prompt: /, '');
+  const text = fs.readFileSync(file, 'utf8');
+  assert.match(text, /^No code is shown: it is a link/m);
+  assert.doesNotMatch(text, new RegExp(SECRET));
+});
+
 test('pass-prompt writes the same prompt file twice for the same graph', () => {
   assert.equal(run('run', '--root', target, '--now', NOW).status, 0);
   const first = run(
@@ -367,9 +558,9 @@ for (const [name, args, message] of [
     /full mode only/,
   ],
   [
-    'pass-prompt for a touchpoint outside the top 5',
+    'pass-prompt for a touchpoint outside the first entries',
     ['pass-prompt', 'nope.ts#x:1', '--model-class', 'large'],
-    /not one of the top 5/,
+    /not one of the first places/,
   ],
 ]) {
   test(`${name} exits 2`, () => {
@@ -382,6 +573,7 @@ for (const [name, args, message] of [
 
 // E3b2: `merge` validates pass files once, then drops (the one-retry rule).
 const reportFile = path.join(path.dirname(graphFile), 'report.md');
+const QUOTE = 'export const go = (model) => generateText({ model });';
 /** A fresh run and prompt; returns the pass file path and its valid body. */
 function freshPass() {
   fs.rmSync(passesDir, { recursive: true, force: true });
@@ -392,8 +584,8 @@ function freshPass() {
     .update(fs.readFileSync(prompt))
     .digest('hex');
   const file = prompt.replace(/\.prompt\.txt$/, '.json');
-  const body = { schemaVersion: 1, touchpointId: ID, promptSha256 };
-  return { file, body: { ...body, failureMode: 'Model wording.' } };
+  const body = { schemaVersion: 2, touchpointId: ID, promptSha256 };
+  return { file, body: { ...body, verdict: 'true', quote: QUOTE } };
 }
 const merge = (cls = 'large') =>
   run('merge', '--root', target, '--model-class', cls);
@@ -404,26 +596,74 @@ test('merge puts a valid pass in a model block and leaves no attempts file', () 
   const r = merge();
   assert.equal(r.status, 0, r.stderr);
   const report = fs.readFileSync(reportFile, 'utf8');
-  assert.match(report, new RegExp(`<!-- model:${ID} -->\\n.*Model wording\\.`));
+  const block = report.split(`<!-- model:${ID} -->`)[1] ?? '';
+  assert.ok(block.startsWith(`**true**, \`${QUOTE}\`<!-- /model -->`), block);
   assert.ok(!fs.existsSync(path.join(passesDir, 'attempts.json')));
 });
 
 test('merge fails an invalid pass once (exit 1), then drops it (exit 0)', () => {
   const { file, body } = freshPass();
-  fs.writeFileSync(file, JSON.stringify({ ...body, failureMode: 'a\nb' }));
+  const other = { ...body, quote: 'const made = up();' };
+  fs.writeFileSync(file, JSON.stringify(other));
   const first = merge();
   assert.equal(first.status, 1, first.stderr);
-  assert.match(first.stderr, /failureMode/);
+  assert.match(first.stderr, /quote is not in chat\.ts/);
   const attempts = path.join(passesDir, 'attempts.json');
   assert.deepEqual(JSON.parse(fs.readFileSync(attempts, 'utf8')), {
     [path.basename(file)]: 1,
   });
   const second = merge();
   assert.equal(second.status, 0, second.stderr);
+  assert.match(
+    second.stdout,
+    /merged 0, failed 0, refused twice 1, from an earlier run 0\n/
+  );
   assert.ok(!fs.existsSync(file) && !fs.existsSync(attempts));
   const report = fs.readFileSync(reportFile, 'utf8');
   assert.ok(!report.includes('<!-- model:'));
-  assert.match(report, /dropped after one retry.*\.json/);
+  assert.match(report, /refused twice and left out: .*\.json/);
+});
+
+test('merge names an answer that it removed while another file still failed', () => {
+  const { file, body } = freshPass();
+  const gone = { ...body, touchpointId: 'gone.ts#generateText:1' };
+  fs.writeFileSync(file, 'not JSON');
+  assert.equal(merge().status, 1);
+  fs.writeFileSync(path.join(passesDir, 'gone.json'), JSON.stringify(gone));
+  fs.writeFileSync(path.join(passesDir, 'other.json'), 'not JSON');
+  assert.equal(merge().status, 1);
+  assert.ok(!fs.existsSync(file));
+  const last = merge();
+  assert.equal(last.status, 0, last.stderr);
+  const report = fs.readFileSync(reportFile, 'utf8');
+  const [, refused] = /refused twice and left out: (.*)/.exec(report) ?? [];
+  assert.ok(refused?.includes(path.basename(file)), refused);
+  assert.ok(refused.includes('`other.json`'), refused);
+  assert.match(report, /left from an earlier run, .*: `gone\.json`/);
+  assert.deepEqual(
+    fs.readdirSync(passesDir).filter((n) => n.endsWith('.json')),
+    []
+  );
+});
+
+test('merge removes a pass of an earlier run and does not call it refused', () => {
+  const { file, body } = freshPass();
+  fs.writeFileSync(file, JSON.stringify(body));
+  const gone = path.join(passesDir, 'gone.json');
+  fs.writeFileSync(
+    gone,
+    JSON.stringify({ ...body, touchpointId: 'gone.ts#generateText:1' })
+  );
+  const r = merge();
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(
+    r.stdout,
+    /merged 1, failed 0, refused twice 0, from an earlier run 1\n/
+  );
+  assert.ok(!fs.existsSync(gone));
+  const report = fs.readFileSync(reportFile, 'utf8');
+  assert.match(report, /left from an earlier run, .*: `gone\.json`/);
+  assert.ok(!report.includes('refused twice'));
 });
 
 for (const [name, cls, message] of [
@@ -457,12 +697,15 @@ test('merge with an attempts.json that is a folder exits 2', () => {
 test('pass-wrap wraps <slug>.answer.txt so merge accepts it', () => {
   const { file } = freshPass();
   const answer = file.replace(/\.json$/, '.answer.txt');
-  fs.writeFileSync(answer, '{"failureMode": "Wrapped wording."}\n');
+  fs.writeFileSync(answer, '{"verdict": "unsure"}\n');
   const r = run('pass-wrap', ID, '--root', target, '--model-class', 'large');
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout.trim(), `pass: ${file}`);
   assert.equal(merge().status, 0);
-  assert.match(fs.readFileSync(reportFile, 'utf8'), /Wrapped wording\./);
+  assert.match(
+    fs.readFileSync(reportFile, 'utf8'),
+    /\*\*unsure\*\*<!-- \/model -->$/m
+  );
 });
 
 // Every command that writes under .tls/ makes the ignore file when it is gone.
@@ -475,7 +718,7 @@ test('pass-prompt and pass-wrap put back a missing .tls/.gitignore', () => {
   fs.rmSync(ignore);
   fs.writeFileSync(
     file.replace(/\.json$/, '.answer.txt'),
-    '{"failureMode": "W."}\n'
+    '{"verdict": "unsure"}\n'
   );
   run('pass-wrap', ID, '--root', target, '--model-class', 'large');
   assert.equal(fs.readFileSync(ignore, 'utf8'), '*\n', 'pass-wrap');

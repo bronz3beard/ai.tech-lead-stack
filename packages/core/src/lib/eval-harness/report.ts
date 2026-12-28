@@ -1,12 +1,28 @@
 /**
  * `report.md` from `graph.json` by a fixed template (plan E2i, §6.5): the
- * stack, a coverage matrix by ladder kind, ranked gaps, judge checks, and what
- * the script could not see with the detector limits. Pure and deterministic. Script-only
- * output holds no model text: model passes (E3) are merged later inside
- * `<!-- model:<touchpointId> -->` blocks only.
+ * places by what they need, the first ten entries, the stack, the evals to add,
+ * what could not be told, the recipes, a map by folder, a coverage matrix by
+ * ladder kind, judge checks, and what the script could not see with the detector
+ * limits. Pure and deterministic. Script-only output holds no model text: model
+ * passes (E3) are merged later, inside `<!-- model:<touchpointId> -->` only.
  */
+import { buildLines, buildSteps } from './build-steps';
+import {
+  type Entry,
+  MAX_ENTRIES,
+  entryView,
+  evalsToAdd,
+  folderOf,
+  needOf,
+  rankedEntries,
+  unseenChecks,
+  unseenEntries,
+} from './gap-groups';
+import { unknownInputs } from './graph-joins';
 import type { GraphFile } from './graph-schema';
 import { type ModelPass, passTargets } from './model-pass';
+import { nameSpan, printable, withUnseen } from './printable';
+import type { Gap } from './scoring';
 import { COVERAGE_TEXT, manifestText } from '../stack/stack';
 
 export const KINDS = [
@@ -140,49 +156,320 @@ const table = (head: readonly string[], rows: readonly string[][]) => [
 ];
 const num = (n: number) => String(Number(n.toFixed(2)));
 
-/** A priority as a number, or `≥ n (unknown: …)` when it is a lower bound. */
+/** A priority as a number, or `≥ n` with its unknown inputs when it is a lower
+ * bound. */
 export function priorityText(p: {
   priority: number;
   lowerBound: boolean;
   unknownInputs: readonly string[];
 }): string {
-  return p.lowerBound
-    ? `≥ ${num(p.priority)} (unknown: ${p.unknownInputs.join(', ')})`
-    : num(p.priority);
+  if (!p.lowerBound) return num(p.priority);
+  const why = p.unknownInputs.join(', ');
+  return `≥ ${num(p.priority)}${why ? ` (unknown: ${why})` : ''}`;
 }
 
-/** Full mode: merged model passes, each in its own model block, and the
- * files dropped after one retry. The gap rows keep the template text. */
-function modelSection(
-  graph: GraphFile,
-  passes: { merged: readonly ModelPass[]; dropped: readonly string[] }
-): string[] {
-  const targets = passTargets(graph);
-  const blocks = passes.merged.flatMap((p) => {
-    const gap = targets.find((t) => t.touchpointId === p.touchpointId)?.gap;
-    const why = p.whyNotDeterministic
-      ? ` Why not deterministic: ${p.whyNotDeterministic}`
-      : '';
-    return [
-      `<!-- model:${p.touchpointId} -->`,
-      `- \`${p.touchpointId}\` (${gap?.requirement ?? '?'}): ${p.failureMode}${why}`,
-      '<!-- /model -->',
-    ];
-  });
-  const dropped = passes.dropped.map((f) => `\`${f}\``).join(', ');
+/** A link from the report, four folders below the repository, to `<file>:<line>`;
+ * `label` is its text. */
+function placeLink(place: string, label: string): string {
+  const at = place.lastIndexOf(':');
+  // `encodeURIComponent` keeps parentheses, which would end the link early.
+  const url = place
+    .slice(0, at)
+    .split('/')
+    .map(encodeURIComponent)
+    .join('/')
+    .replace(/[()]/g, (c) => (c === '(' ? '%28' : '%29'));
+  return `[${nameSpan(label)}](../../../../${url}#L${place.slice(at + 1)})`;
+}
+
+/** An evidence item, `<file>:<line>` or `<name> <file>:<line>`, without the
+ * folder when the file is right in it: any other path starts at the root. */
+function inFolder(item: string, folder: string): string {
+  const at = item.startsWith(`${folder}/`) ? 0 : item.indexOf(' ') + 1;
+  const rest = item.slice(at + folder.length + 1);
+  return item.startsWith(`${folder}/`, at) && !rest.includes('/')
+    ? item.slice(0, at) + rest
+    : item;
+}
+
+const NEEDS = { eval: 'Needs an eval', harness: 'Needs a harness check' };
+const EFFORT = { S: 'small', M: 'medium', L: 'large' };
+
+/** Three lines: what is needed and where, what was looked for, the fix. Two
+ * spaces at the end keep each on a line of its own when it is rendered. */
+function entryLines(entry: Entry, i: number, fix: string): string[] {
+  const e = entryView(entry);
+  const why = entry.gaps[0].whyNotDeterministic;
+  const [place, ...others] = e.evidence.map((x) => inFolder(x, e.folder));
+  const also = others.map((x) => `, ${nameSpan(x)}`).join('');
+  const more = e.moreEvidence ? ` and ${e.moreEvidence} more` : '';
   return [
-    '### Model wording (full mode)',
+    `${i + 1}. **${NEEDS[needOf(e.requirement)]}** (\`${e.requirement}\`) · ${e.class} in ${nameSpan(e.folder)} · ${e.places} ${e.places === 1 ? 'place' : 'places'} · priority ${e.lowerBound ? '≥ ' : ''}${num(e.priority)} · ${EFFORT[e.effort]} effort  `,
+    `   ${e.failureMode}${why ? ` ${why}` : ''} See ${placeLink(e.evidence[0], place)}${also}${more}.  `,
+    `   Fix: ${fix}`,
+  ];
+}
+
+type Place = GraphFile['touchpoints'][number];
+
+/** How many places have a check that could not be told. */
+const unseenPlaces = ({ touchpoints }: GraphFile) =>
+  touchpoints.filter((t) => unseenChecks(t).length > 0).length;
+const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
+
+/** How many places use AI, and how many of them lack what. */
+function usageLine(graph: GraphFile): string {
+  const { touchpoints, gaps } = graph;
+  const lacking = (need: 'eval' | 'harness') =>
+    new Set(
+      gaps
+        .filter((g) => needOf(g.requirement) === need)
+        .map((g) => g.touchpointId)
+    ).size;
+  const needs = (n: number, what: string) =>
+    `${n} ${n === 1 ? 'needs' : 'need'} ${what}`;
+  const n = touchpoints.length;
+  if (n === 0) return 'No place that uses AI was found.';
+  return `AI is used in ${count(n, 'place')}: ${needs(lacking('eval'), 'an eval')}, ${needs(lacking('harness'), 'a harness check')}, ${unseenPlaces(graph)} could not be told.`;
+}
+
+/** One row per folder and class: how many places, which checks they have, need,
+ * and could not be told, each with its number of places. */
+function usageRows(
+  graph: GraphFile,
+  kinds: ReadonlyMap<string, Kind>
+): string[][] {
+  const order = [...kinds.keys()];
+  const rank = (id: string) =>
+    order.includes(id) ? order.indexOf(id) : order.length;
+  const counted = (ids: readonly string[]) =>
+    [...new Set(ids)]
+      .sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : 1))
+      .map((id) => `${id} ${ids.filter((x) => x === id).length}`)
+      .join(', ');
+  const groups = new Map<string, Place[]>();
+  for (const t of graph.touchpoints) {
+    const key = `${folderOf(t.file)}\n${t.class}`;
+    groups.set(key, [...(groups.get(key) ?? []), t]);
+  }
+  return [...groups]
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([, places]) => {
+      const [{ file, class: cls }] = places;
+      const ids = new Set(places.map((t) => t.id));
+      const lacks = graph.gaps
+        .filter((g) => ids.has(g.touchpointId))
+        .map((g) => g.requirement);
+      const has = places.flatMap((t) => [
+        ...t.present,
+        ...t.requirements.lr7.filter((c) => c.met).map((c) => c.id),
+      ]);
+      const needs = (['harness', 'eval'] as const).flatMap((need) => {
+        const own = lacks.filter((id) => needOf(id) === need);
+        const name = need === 'eval' ? 'eval' : 'harness check';
+        return own.length ? [`${name}: ${counted(own)}`] : [];
+      });
+      return [
+        nameSpan(folderOf(file)),
+        cls,
+        String(places.length),
+        counted(has) || '·',
+        needs.join('; ') || '·',
+        counted(places.flatMap(unseenChecks)) || '·',
+      ];
+    });
+}
+
+/** Why priorities are lower bounds, said once: the inputs that miss for every
+ * place, and what to do about them. */
+function lowerBoundLines({ sources }: GraphFile): string[] {
+  const missing = sources
+    .filter((s) => unknownInputs([s]).length > 0)
+    .map((s) => `\`${s.command ?? s.id}\``)
+    .join(', ');
+  return [
     '',
-    'Each block answers the script’s own prompt (its SHA-256 is checked) as a plain completion; the script cannot see whether the agent host used tools.',
+    `≥ marks a priority that can rise but not fall: a check that could not be told counts as there${missing ? `, and there are no findings from ${missing} yet` : ''}.`,
+  ];
+}
+
+/** No gap at all: say where the checks are that could not be told. */
+function noGap(graph: GraphFile): string {
+  const unseen = unseenPlaces(graph);
+  if (!unseen) return 'No gap was found.';
+  const where = [
+    ...(unseenEntries(graph).length
+      ? ['[Could not tell](#could-not-tell)']
+      : []),
+    ...(evalsToAdd(graph).unproven.length
+      ? ['[Evals to add](#evals-to-add)']
+      : []),
+  ];
+  return `No gap was found, but ${count(unseen, 'place')} ${unseen === 1 ? 'has' : 'have'} a check that could not be told. See ${where.join(' and ')}.`;
+}
+
+/** Text from the user's code as inline code: the fence is longer than any run of
+ * backticks in it. */
+function codeSpan(text: string): string {
+  const runs = (text.match(/`+/g) ?? []).map((run) => run.length);
+  const fence = '`'.repeat(Math.max(0, ...runs) + 1);
+  return runs.length ? `${fence} ${text} ${fence}` : `${fence}${text}${fence}`;
+}
+
+interface Passes {
+  merged: readonly ModelPass[];
+  refused: readonly string[];
+  old: readonly string[];
+}
+
+/** The model's verdict on a gap, on one line. Only what is between the two
+ * comments comes from the model. */
+function checkLine(gap: Gap, { touchpointId, verdict, quote }: ModelPass) {
+  const answer = `**${verdict}**${quote ? `, ${codeSpan(withUnseen(quote))}` : ''}`;
+  const next =
+    verdict === 'false'
+      ? '. The check may be there already: look at this line before you build.'
+      : '';
+  return `   Model check of ${nameSpan(gap.evidence[0])}, advice only: the gap is <!-- model:${printable(touchpointId)} -->${answer}<!-- /model -->${next}`;
+}
+
+type Link = ReturnType<typeof buildSteps>['link'];
+
+/** The first ten entries, with a count of what they leave out. */
+function whatToBuild({
+  graph,
+  link,
+  merged,
+}: {
+  graph: GraphFile;
+  link: Link;
+  merged: readonly ModelPass[];
+}): string[] {
+  const gaps = graph.gaps.length;
+  if (!gaps) return [noGap(graph)];
+  const all = rankedEntries(graph);
+  const top = all.slice(0, MAX_ENTRIES);
+  const gapsIn = (entries: readonly Entry[]) =>
+    entries.reduce((n, e) => n + e.gaps.length, 0);
+  const ranked = gapsIn(all);
+  const targets = passTargets(graph);
+  const evals = gaps - ranked;
+  if (!ranked)
+    return [
+      `Nothing to rank: ${evals === 1 ? 'the only gap is an [eval' : `all ${evals} gaps are [evals`} to add](#evals-to-add).`,
+    ];
+  const what = `${ranked} ${evals ? 'ranked ' : ''}${ranked === 1 ? 'gap' : 'gaps'}`;
+  const shown =
+    top.length === all.length
+      ? `${ranked === 1 ? '' : 'All '}${what}, in ${all.length} ${all.length === 1 ? 'entry' : 'entries'}.`
+      : `The first ${top.length} of ${all.length} entries, with ${gapsIn(top)} of ${what}.`;
+  const others = evals
+    ? ` The other ${evals === 1 ? 'gap is an [eval' : `${evals} gaps are [evals`} to add](#evals-to-add).`
+    : '';
+  return [
+    ...top.flatMap((e, i) => {
+      const ids = new Set(e.gaps.map((g) => g.touchpointId));
+      const places = graph.touchpoints.filter((t) => ids.has(t.id));
+      const lines = entryLines(e, i, link(places, e.requirement));
+      const target = targets.find(({ gap }) => e.gaps.includes(gap));
+      const pass = merged.find((p) => p.touchpointId === target?.touchpointId);
+      if (!target || !pass) return lines;
+      return [
+        ...lines.slice(0, -1),
+        `${lines.at(-1)}  `,
+        checkLine(target.gap, pass),
+      ];
+    }),
     '',
-    ...blocks,
-    ...(dropped
+    `${shown}${others} [graph.json](graph.json) lists every gap one by one.`,
+    ...(top.some((e) => e.gaps[0].lowerBound) ? lowerBoundLines(graph) : []),
+  ];
+}
+
+const openCell = (e: { evidence: string; moreEvidence: number }) =>
+  `${nameSpan(e.evidence)}${e.moreEvidence ? ` and ${e.moreEvidence} more` : ''}`;
+
+/** Every place that needs an eval and is not ranked, by file: first those with
+ * none, then those where one may be there. */
+function evalLines(graph: GraphFile, link: Link): string[] {
+  const { missing, unproven } = evalsToAdd(graph);
+  if (!missing.length && !unproven.length) return [];
+  const cells = ({ place, requirements }: (typeof missing)[number]) => {
+    const at = `${place.file}:${place.line}`;
+    const build = requirements.map((id) => `${link([place], id)} (\`${id}\`)`);
+    return [placeLink(at, at), place.class, build.join('; ')];
+  };
+  return [
+    '## Evals to add',
+    '',
+    'No finding and no past problem points at these places, so they are listed by file and not ranked. Without an eval, nobody sees when a new wording or another model makes the answers worse.',
+    '',
+    ...(missing.length
       ? [
+          `**Not found** at ${count(missing.length, 'place')}. Add one before you next change the prompt or the model there.`,
           '',
-          `Model passes dropped after one retry (template text kept): ${dropped}`,
+          ...table(['Place', 'Kind', 'What to build'], missing.map(cells)),
+          '',
         ]
       : []),
+    ...(unproven.length
+      ? [
+          `**Not proven** at ${count(unproven.length, 'place')}. The file to open runs an eval but does not name the place, or the script cannot read the code there. When the eval covers the place, nothing is missing; when it does not, add one.`,
+          '',
+          ...table(
+            ['Place', 'Kind', 'What to build', 'Open'],
+            unproven.map((u) => [...cells(u), openCell(u)])
+          ),
+          '',
+        ]
+      : []),
+  ];
+}
+
+/** Every harness check that may be there but was not proven, with a file to
+ * open. */
+function couldNotTell(graph: GraphFile, link: Link): string[] {
+  const entries = unseenEntries(graph);
+  if (!entries.length) return [];
+  const checks = entries.reduce((n, e) => n + e.places.length, 0);
+  const places = new Set(entries.flatMap((e) => e.places));
+  return [
+    '## Could not tell',
     '',
+    `${count(checks, 'check')} at ${count(places.size, 'place')}. The file named may hold the check, or the script cannot read the code there. Open it: when the check is there, nothing is missing; when it is not, build it.`,
+    '',
+    ...table(
+      ['Check', 'What it does', 'Folder', 'Kind', 'Places', 'Open'],
+      entries.map((e) => [
+        `\`${e.requirement}\``,
+        link(e.places, e.requirement),
+        nameSpan(e.folder),
+        e.class,
+        String(e.places.length),
+        openCell(e),
+      ])
+    ),
+    '',
+  ];
+}
+
+/** Full mode: what the verdicts under the entries mean, and the answers left
+ * out. */
+function modelSection({ merged, refused, old }: Passes): string[] {
+  const list = (what: string, files: readonly string[]) =>
+    files.length ? [`${what}: ${files.map(nameSpan).join(', ')}`, ''] : [];
+  return [
+    '## Model checks (full mode)',
+    '',
+    `Verdicts under the first entries: ${merged.length}. For each, a model read the code around one place. **true**: the code shows that the check is missing. **false**: the code shows that the check is there. **unsure**: these lines do not decide it. A verdict is advice: it changes no gap and no priority.`,
+    '',
+    'Each verdict answers the script’s own prompt (its SHA-256 is checked) as a plain completion; the script cannot see whether the agent host used tools.',
+    '',
+    ...list('Answers refused twice and left out', refused),
+    ...list(
+      'Answers left from an earlier run, for a place that is no longer asked about',
+      old
+    ),
   ];
 }
 
@@ -200,8 +487,9 @@ export function renderReport({
   graph: GraphFile;
   /** Rung id → ladder kind. */
   kinds: ReadonlyMap<string, Kind>;
-  passes?: { merged: readonly ModelPass[]; dropped: readonly string[] };
+  passes?: Passes;
 }): string {
+  const { steps, link } = buildSteps(graph);
   const matrix = graph.touchpoints.map((t) => {
     const ids = [...new Set([...t.requirements.required, ...t.present])];
     const byKind = KINDS.map((kind) => {
@@ -216,37 +504,25 @@ export function renderReport({
       (u) => `${u.id} (${u.status})`
     );
     return [
-      t.id,
+      nameSpan(t.id),
       t.class,
       t.provider.locality,
       ...byKind,
       lr7.join(', ') || '·',
       unvetted.join(', ') || '·',
-      priorityText(t.score),
+      priorityText({ ...t.score, unknownInputs: t.unknown }),
     ];
   });
-  const gaps = graph.gaps.map((g, i) => [
-    String(i + 1),
-    g.touchpointId,
-    g.evidence[0],
-    g.requirement,
-    priorityText(g),
-    g.failureMode,
-    g.cheapestControl,
-    g.effort,
-    g.whyNotDeterministic ?? '',
-  ]);
   const checks = graph.checks.map((c) => [
     c.id,
-    c.subject,
+    nameSpan(c.subject),
     c.computed ? 'computed' : 'not computed',
-    c.detail,
+    nameSpan(c.detail),
   ]);
-  const sources = graph.sources.map((s) => [
-    s.id,
-    s.status,
-    s.command ?? s.file ?? '',
-  ]);
+  const sources = graph.sources.map(({ id, status, command, file }) => {
+    const from = command ?? file;
+    return [id, status, from ? nameSpan(from) : ''];
+  });
   const ai = graph.aiImpact;
   const unparsed = graph.stack.filter(
     (l) => l.coverage !== 'parsed' && l.files > 0
@@ -255,9 +531,17 @@ export function renderReport({
   return [
     '# eval-harness report',
     '',
-    `Generated ${graph.generatedAt} · mode ${graph.mode} · ladder reviewed ${graph.ladder.reviewedAt}. Severity weights and the required-controls table are a proposal (E-D4).`,
+    usageLine(graph),
+    '',
+    'An **eval** is a set of known cases that shows whether the answers are still good. A **harness check** is code around the model, such as a schema, a test on every pull request or an input limit. Below, one entry is one fix for all its places.',
+    '',
+    '## What to build first',
+    '',
+    ...whatToBuild({ graph, link, merged: passes?.merged ?? [] }),
     '',
     '## Stack',
+    '',
+    `Generated ${graph.generatedAt} · mode ${graph.mode}`,
     '',
     ...(graph.stack.length
       ? table(
@@ -265,7 +549,9 @@ export function renderReport({
           graph.stack.map((l) => [
             l.label,
             String(l.files),
-            manifestText(l.manifests),
+            l.manifests.length
+              ? nameSpan(manifestText(l.manifests))
+              : manifestText([]),
             COVERAGE_TEXT[l.coverage],
           ])
         )
@@ -277,7 +563,25 @@ export function renderReport({
         ]
       : []),
     '',
-    '## 1. Coverage matrix',
+    ...evalLines(graph, link),
+    ...couldNotTell(graph, link),
+    ...buildLines(steps),
+    '## Where AI is used',
+    '',
+    ...(graph.touchpoints.length
+      ? [
+          'In the first line of this report a place counts once under each need, and as "could not be told" when a check may be there but was not proven.',
+          '',
+          ...table(
+            ['Folder', 'Kind', 'Places', 'Has', 'Needs', 'Could not tell'],
+            usageRows(graph, kinds)
+          ),
+        ]
+      : [usageLine(graph)]),
+    '',
+    '## Coverage matrix',
+    '',
+    `Ladder reviewed ${graph.ladder.reviewedAt}. Severity weights and the required-controls table are a proposal (E-D4).`,
     '',
     ...table(
       [
@@ -292,44 +596,22 @@ export function renderReport({
       matrix
     ),
     '',
-    '## 2. Ranked gaps',
-    '',
-    ...(gaps.length
-      ? table(
-          [
-            '#',
-            'Touchpoint',
-            'Where',
-            'Required',
-            'Priority',
-            'Failure mode',
-            'Cheapest control',
-            'Effort',
-            'Why not deterministic',
-          ],
-          gaps
-        )
-      : [
-          graph.touchpoints.some((t) => t.unknown.some((u) => u !== 'blast'))
-            ? 'No ranked gaps. Some controls are unknown (? in the matrix).'
-            : 'No gaps.',
-        ]),
-    '',
-    ...(passes ? modelSection(graph, passes) : []),
-    '## 3. Checks',
+    ...(passes ? modelSection(passes) : []),
+    '## Checks',
     '',
     ...(checks.length
       ? table(['Check', 'Subject', 'Status', 'Evidence'], checks)
       : ['No judges found.']),
     '',
-    '## 4. What I could not see',
+    '## What I could not see',
     '',
-    ...graph.couldNotSee.map((line) => `- ${line}`),
+    // Each line may quote a file of the repository, for example its unknown key.
+    ...graph.couldNotSee.map((line) => `- ${nameSpan(line)}`),
     '',
     ...table(['Source', 'Status', 'Command or file'], sources),
     '',
     ai
-      ? `ai-impact (repo level, ${ai.generatedAt}): sample ${ai.sufficient ? 'sufficient' : 'insufficient'}; git deltas: ${ai.gitDeltas.join(', ') || 'none'}. Correlation, not causation; it changes no priority.`
+      ? `ai-impact (repo level, ${ai.generatedAt}): sample ${ai.sufficient ? 'sufficient' : 'insufficient'}; git deltas: ${ai.gitDeltas.map(nameSpan).join(', ') || 'none'}. Correlation, not causation; it changes no priority.`
       : 'ai-impact: not available.',
     '',
     '### Detector limits',

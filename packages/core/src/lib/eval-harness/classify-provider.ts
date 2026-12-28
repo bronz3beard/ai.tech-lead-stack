@@ -8,6 +8,7 @@ import ts from 'typescript';
 import { callsOf, importsOf, oncePer, unwrap } from './ast';
 import type { Provider } from './inventory-schema';
 import { packageNamed } from './package-scripts';
+import { modelIdText, sourceText } from './source-text';
 
 export type Candidate = NonNullable<Provider['candidates']>[number];
 
@@ -314,9 +315,9 @@ export function classifyProvider({
 }: ModelAt & { candidates: Candidate[] }): Provider {
   const found = factoryAt(at);
   if (found)
-    return { ...found.made, evidence: found.model.getText().slice(0, 120) };
+    return { ...found.made, evidence: sourceText(found.model.getText(), 120) };
   const model = argProp(at.call, 'model');
-  const passed = model ? model.getText().slice(0, 100) : '(no model key)';
+  const passed = model ? sourceText(model.getText(), 100) : '(no model key)';
   return {
     name: 'unknown',
     locality: 'dynamic',
@@ -329,11 +330,13 @@ export function classifyProvider({
  * The model id written in code: `model: 'id'`, or a string passed to a provider
  * factory (`anthropic('id')`, `createOpenAI(…)('id')`), at the call or in a
  * `const` of the same file. The factory may come from another file
- * (`exportedAs`). Anything chosen at run time, or passed to another function, is
- * null.
+ * (`exportedAs`). Anything chosen at run time, passed to another function, or
+ * that looks like a secret, is null.
  */
 export const modelIdOf = (at: ModelAt): string | null =>
-  factoryAt(at)?.id ?? literalText(written(argProp(at.call, 'model')));
+  modelIdText(
+    factoryAt(at)?.id ?? literalText(written(argProp(at.call, 'model')))
+  );
 
 /** Sorted by name then locality, without repeats (the schema's order). */
 export function sortCandidates(cs: Candidate[]): Candidate[] {

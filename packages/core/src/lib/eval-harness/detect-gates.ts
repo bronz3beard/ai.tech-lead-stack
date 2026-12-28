@@ -26,6 +26,7 @@ import {
   wordsOf,
 } from './package-scripts';
 import { namedIn, namesIn } from './prompt-names';
+import { parseProblem } from './parse-problem';
 import { pythonStep } from './python-ci';
 import { runnersOf, runsOf, type Step, stepRuns } from './test-runs';
 import type { SettingsOf } from './test-settings';
@@ -121,8 +122,7 @@ const triggerSchema = z
   })
   .nullish();
 
-const message = (error: unknown) =>
-  error instanceof z.ZodError ? z.prettifyError(error) : String(error);
+const message = (error: unknown) => parseProblem(error).join('\n');
 
 /** Actions that set up a job, upload files or scan code: they run no tests. */
 const KNOWN_ACTIONS =
