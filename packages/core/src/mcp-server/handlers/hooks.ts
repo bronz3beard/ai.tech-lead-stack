@@ -2,7 +2,7 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import { z } from 'zod';
 import { KiError, KiService, type KnowledgeItem } from 'knowledge-items';
-import { phaseEnum } from '../../lib/skills/frontmatter-schema.js';
+import { kindEnum, phaseEnum } from '../../lib/skills/frontmatter-schema.js';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
 import { parseFrontmatter } from '../../lib/skills/safe-matter.js';
 import type { FoundSkill } from './skills.js';
@@ -15,12 +15,15 @@ import {
 
 const guardFile = z
   .looseObject({
-    appliesToPhase: z.array(z.string()).optional(),
-    appliesToKind: z.array(z.string()).optional(),
+    // `commit` is the phase of scripts/enforce-hooks.mjs.
+    appliesToPhase: z
+      .array(z.enum([...phaseEnum.options, 'commit']))
+      .optional(),
+    appliesToKind: z.array(kindEnum).optional(),
     condition: z.looseObject({}).optional(),
     action: z.enum(['ask-user', 'block', 'require-human-approve', 'warn']),
   })
-  // A misspelt field leaves a guard that never applies, and nobody notices.
+  // A misspelt field, like a misspelt phase, leaves a guard that never applies, and nobody notices.
   // One that looks at changed files alone belongs to scripts/enforce-hooks.mjs.
   .refine(
     (guard) =>

@@ -180,6 +180,19 @@ describe('the approval guard in any working folder', () => {
       'a misspelt field, so that it applies to nothing',
       { '.ai/hooks/bad.json': { appliesToPhases: ['build'], action: 'block' } },
     ],
+    [
+      'a misspelt phase',
+      { '.ai/hooks/bad.json': { appliesToPhase: ['biuld'], action: 'block' } },
+    ],
+    [
+      'a misspelt kind beside a right one',
+      {
+        '.ai/hooks/bad.json': {
+          appliesToKind: ['skil', 'skill'],
+          action: 'block',
+        },
+      },
+    ],
   ])(
     'starts nothing, and names the guard file, with %s',
     async (_label, files) => {
