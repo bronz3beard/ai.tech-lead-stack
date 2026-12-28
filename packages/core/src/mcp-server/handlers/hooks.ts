@@ -1,10 +1,10 @@
 import * as fs from 'fs/promises';
-import matter from 'gray-matter';
 import * as path from 'path';
 import { z } from 'zod';
 import { KiError, KiService, type KnowledgeItem } from 'knowledge-items';
 import { phaseEnum } from '../../lib/skills/frontmatter-schema.js';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
+import { parseFrontmatter } from '../../lib/skills/safe-matter.js';
 import type { FoundSkill } from './skills.js';
 import { badArguments, readGetSkillArgs } from './get-skill-args.js';
 import {
@@ -22,19 +22,10 @@ const guardFile = z.looseObject({
 /**
  * What a skill's text declares about itself; throws when that cannot be read.
  * Blank lines above the frontmatter do not hide it from the agent, who gets the
- * whole text, so they do not hide it here. Passing options turns off matter's
- * cache, which answers a second read of broken frontmatter with "no phase"
- * where the first one failed.
+ * whole text, so they do not hide it here.
  */
 const readFrontmatter = (text: string): Record<string, any> =>
-  matter(text.trimStart(), {
-    engines: {
-      // matter runs frontmatter that opens with `---js`. A skill file is data.
-      javascript: () => {
-        throw new Error('frontmatter written as code');
-      },
-    },
-  }).data ?? {};
+  parseFrontmatter(text.trimStart()).data ?? {};
 
 /** A guard folder or file that cannot be used, by its path below the root. */
 class UnusableGuards extends Error {

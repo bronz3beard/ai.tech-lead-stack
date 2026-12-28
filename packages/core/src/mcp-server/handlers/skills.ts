@@ -1,5 +1,4 @@
 import * as fs from 'fs/promises';
-import matter from 'gray-matter';
 import * as path from 'path';
 import { KiError, KiService } from 'knowledge-items';
 import type { McpMethod } from '../../lib/ingest-event.js';
@@ -9,6 +8,7 @@ import {
 } from '../../lib/install-record.js';
 import { packEnum } from '../../lib/skills/frontmatter-schema.js';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
+import { parseFrontmatter } from '../../lib/skills/safe-matter.js';
 import { isSkillTrace } from '../../lib/trace-utils.js';
 import { recordUsage, type SkillUse } from '../../lib/usage-log.js';
 import { repoName } from '../git-context.js';
@@ -177,11 +177,13 @@ export class SkillHandlers {
       skillFiles.map(async (s) => {
         const skill = await this.fsService.readSkill(s);
         if (skill) {
-          const parsed = matter(skill.content);
-          const modes = Array.isArray(parsed.data?.modes)
-            ? parsed.data.modes
-            : [];
-          if (modes.length > 0) {
+          let modes: unknown;
+          try {
+            modes = parseFrontmatter(skill.content).data?.modes;
+          } catch {
+            // Still listed: loading the skill says what is wrong with it.
+          }
+          if (Array.isArray(modes) && modes.length > 0) {
             return `- ${s} [modes: ${modes.join(', ')}]`;
           }
         }
@@ -364,7 +366,7 @@ export class SkillHandlers {
         }
       }
 
-      const parsed = matter(rawContent);
+      const parsed = parseFrontmatter(rawContent);
       if (Array.isArray(parsed.data?.policies)) {
         const policyText = await this.fsService.resolvePolicies(
           parsed.data.policies
