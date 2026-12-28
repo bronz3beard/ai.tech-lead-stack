@@ -40,11 +40,11 @@ the stack by reading files, and stop if the tool is missing.
 It is an MCP tool, not a script or a skill-local rule, because:
 
 - the skills reach linked projects only through the MCP server;
-- the published npm package (`npx tech-lead-stack`) has only some of the stack's
-  scripts ([`scripts/stage-npm-package.mjs`](../scripts/stage-npm-package.mjs)
-  copies them; [these six tools](switch-to-npm.md#run-stack-tools-from-a-clone)
-  use them), and a project calls them through `./.ai/rtk-run`, which not every
-  project has;
+- the published npm package (`npx tech-lead-stack`) has only
+  [six of the stack's tools](switch-to-npm.md#run-stack-tools-from-a-clone), put
+  there by [`scripts/stage-npm-package.mjs`](../scripts/stage-npm-package.mjs):
+  five are copied scripts, and `eval-harness` is a built program. A project
+  calls them through `./.ai/rtk-run`, which not every project has;
 - one interface works across agents and clients;
 - the result is deterministic instead of each model's guess.
 
