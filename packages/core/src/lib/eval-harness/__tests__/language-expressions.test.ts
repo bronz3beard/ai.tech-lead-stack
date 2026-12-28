@@ -51,7 +51,7 @@ const LONG = 'q'.repeat(250);
 describe('callsIn', () => {
   /** `path<type>(args)` */
   const calls = (file: string, source: string) => {
-    const { code, text } = first(file, source);
+    const { text } = first(file, source);
     return callsIn(text).map((c) => {
       const type = c.type && `<${c.type}>`;
       return `${c.path}${type}(${c.args})`;
@@ -97,7 +97,7 @@ describe('callsIn', () => {
     expect(calls(file, text)).toEqual(want);
   });
   it('knows where the expression starts that a call ends', () => {
-    const { code, text } = first('a.py', 'a = b(c).d(e)["f"].g(h)\n');
+    const { text } = first('a.py', 'a = b(c).d(e)["f"].g(h)\n');
     const last = callsIn(text).at(-1)!;
     expect(text.slice(last.from, last.close + 1)).toBe(text.slice(4));
   });

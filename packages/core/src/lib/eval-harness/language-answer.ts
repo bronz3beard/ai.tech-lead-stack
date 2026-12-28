@@ -424,7 +424,7 @@ export function follow(q: {
       i = s.last;
       continue;
     }
-    loseIn(s.text);
+    if (out.proof !== undefined) loseIn(s.text);
     const isWay: boolean = !isStopped && isOnWay(i);
     const own = i === at ? q.own : s.text;
     const words = i > at && new Set(wordsIn(s.text));

@@ -395,6 +395,7 @@ function reader({ code, fn, at }: Place, level: number) {
    * hands it to something unknown. */
   const changes = (n: number, root: string) => {
     const { text } = statements[n];
+    if (!text.includes(root)) return false;
     const isIt = (x: string | undefined) => rootOf(x ?? '') === root;
     const set = assignmentIn(text);
     if (set?.adds && set.names.some(isIt)) return true;

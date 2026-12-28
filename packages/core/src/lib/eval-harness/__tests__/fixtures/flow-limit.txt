@@ -7013,3 +7013,630 @@ async fn ask(client: &Client, text: String) -> Result<String, Error> {
     let r = client.responses().create(CreateResponse { model: "m".into(), input: text.into() }).await?;
     Ok(r.output_text())
 }
+
+### svc.py | limit=present type=unknown retry=absent | summary with textwrap and a TypedDict adapter
+from openai import OpenAI
+from pydantic import TypeAdapter
+import textwrap
+client = OpenAI()
+LIMIT = 6000
+Report = TypeAdapter(dict[str, int])
+def summarise(article: str) -> dict:
+    article = textwrap.shorten(article, LIMIT)
+    res = client.responses.create(model="gpt-4o", input=article)
+    return Report.validate_json(res.output_text)
+
+### svc.py | limit=absent type=present retry=present | the limit is checked after the call, tenacity
+import json
+from openai import OpenAI
+from tenacity import retry, stop_after_attempt
+client = OpenAI()
+LIMIT = 6000
+@retry(stop=stop_after_attempt(3))
+def classify(text: str) -> str:
+    res = client.responses.create(model="gpt-4o", input=text)
+    if len(text) > LIMIT:
+        raise ValueError("too long")
+    out = json.loads(res.output_text)
+    label = out["label"]
+    if label not in ("spam", "ham"):
+        raise ValueError(label)
+    return label
+
+### svc.py | limit=unknown type=unknown retry=absent | chunks joined again, errors swallowed
+import json
+from openai import OpenAI
+client = OpenAI()
+def digest(pages: list[str]) -> dict:
+    blob = "\n".join(p[:500] for p in pages)
+    res = client.responses.create(model="gpt-4o", input=blob)
+    try:
+        return json.loads(res.output_text)
+    except json.JSONDecodeError:
+        return {}
+
+### svc.py | limit=present type=unknown | guard clause with early return and two parameters
+from openai import OpenAI
+client = OpenAI()
+MAX_CHARS = 8000
+def answer(question: str, tone: str = "kind"):
+    if len(question) > MAX_CHARS:
+        return {"error": "too long"}
+    res = client.chat.completions.create(model="gpt-4o", messages=[{"role": "system", "content": "Be kind."}, {"role": "user", "content": question}])
+    return {"text": res.choices[0].message.content}
+
+### ask.go | limit=unknown type=present retry=absent | runes, validator with tags
+package ask
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+
+	"github.com/go-playground/validator/v10"
+	"github.com/openai/openai-go"
+)
+
+const maxRunes = 5000
+
+type Verdict struct {
+	Label string `json:"label" validate:"required"`
+}
+
+func Judge(ctx context.Context, c openai.Client, text string) (*Verdict, error) {
+	r := []rune(text)
+	if len(r) > maxRunes {
+		return nil, fmt.Errorf("%d runes", len(r))
+	}
+	res, err := c.Responses.New(ctx, responses.ResponseNewParams{Model: "gpt-4o", Input: text})
+	if err != nil {
+		return nil, err
+	}
+	var v Verdict
+	if err := json.Unmarshal([]byte(res.OutputText()), &v); err != nil {
+		return nil, err
+	}
+	if err := validator.New().Struct(v); err != nil {
+		return nil, err
+	}
+	return &v, nil
+}
+
+### ask.go | limit=unknown type=unknown | a goroutine for each text
+package ask
+
+import "github.com/openai/openai-go"
+
+func All(ctx context.Context, c openai.Client, texts []string) []string {
+	out := make([]string, len(texts))
+	var wg sync.WaitGroup
+	for i, t := range texts {
+		wg.Add(1)
+		go func(i int, t string) {
+			defer wg.Done()
+			res, err := c.Responses.New(ctx, responses.ResponseNewParams{Model: "gpt-4o", Input: t})
+			if err != nil {
+				return
+			}
+			out[i] = res.OutputText()
+		}(i, t)
+	}
+	wg.Wait()
+	return out
+}
+
+### ask.go | limit=absent type=unknown retry=unknown | only a lost connection is tried again
+package ask
+
+import "github.com/openai/openai-go"
+
+func Ask(ctx context.Context, c openai.Client, q string) (map[string]any, error) {
+	var res *responses.Response
+	var err error
+	for i := 0; i < 3; i++ {
+		res, err = c.Responses.New(ctx, responses.ResponseNewParams{Model: "gpt-4o", Input: q})
+		if err == nil {
+			break
+		}
+		time.Sleep(time.Second)
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]any{}
+	if err := json.Unmarshal([]byte(res.OutputText()), &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+### ask.go | limit=present type=present retry=present | label and continue in a counted loop
+package ask
+
+import "github.com/openai/openai-go"
+
+const maxBytes = 4096
+
+func Ask(ctx context.Context, c openai.Client, q string) (string, error) {
+	if len(q) > maxBytes {
+		q = q[:maxBytes]
+	}
+	for try := 1; try <= 3; try++ {
+		res, err := c.Responses.New(ctx, responses.ResponseNewParams{Model: "gpt-4o", Input: q})
+		if err != nil {
+			return "", err
+		}
+		var a struct{ Title string }
+		if json.Unmarshal([]byte(res.OutputText()), &a) != nil || a.Title == "" {
+			continue
+		}
+		return a.Title, nil
+	}
+	return "", errors.New("no title")
+}
+
+### tagger.rb | limit=present type=unknown retry=absent | truncate, dig and fail
+require "openai"
+class Tagger
+  MAX_LENGTH = 3000
+  def initialize(client) = @client = client
+  def call(body)
+    body = body.truncate(MAX_LENGTH)
+    response = @client.responses.create(model: "gpt-4o", input: body)
+    parsed = JSON.parse(response.output_text)
+    fail "no tags" unless parsed["tags"].is_a?(Array)
+    parsed["tags"]
+  end
+end
+
+### tagger.rb | limit=absent type=unknown retry=absent | the length is only logged
+require "openai"
+class Tagger
+  MAX_LENGTH = 3000
+  def call(client, body)
+    logger.warn("long: #{body.length}") if body.length > MAX_LENGTH
+    response = client.responses.create(model: "gpt-4o", input: body)
+    JSON.parse(response.output_text).fetch("tags", [])
+  end
+end
+
+### tagger.rb | limit=absent type=present retry=present | retry with a count in the method rescue
+require "openai"
+class Tagger
+  def call(client, body)
+    tries ||= 0
+    response = client.responses.create(model: "gpt-4o", input: body)
+    parsed = JSON.parse(response.output_text)
+    raise JSON::ParserError, "tags" unless parsed.key?("tags")
+    parsed
+  rescue JSON::ParserError
+    tries += 1
+    retry if tries < 3
+    raise
+  end
+end
+
+### tagger.rb | limit=unknown type=unknown | the cut value is not the one that is sent
+require "openai"
+class Tagger
+  def call(client, body)
+    preview = body[0, 200]
+    Rails.logger.info("tagging #{preview}")
+    response = client.responses.create(model: "gpt-4o", input: body)
+    response.output_text
+  end
+end
+
+### Ask.php | limit=present type=present retry=absent | str limit and a validator
+<?php
+namespace App\Services;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use OpenAI\Laravel\Facades\OpenAI;
+class Ask
+{
+    public function run(string $text): array
+    {
+        $response = OpenAI::responses()->create([
+            'model' => 'gpt-4o',
+            'input' => Str::limit($text, 4000),
+        ]);
+        $data = json_decode($response->outputText, true);
+        Validator::make($data, ['title' => 'required|string'])->validate();
+        return $data;
+    }
+}
+
+### Ask.php | limit=absent type=unknown retry=unknown | the reply is cut and not the question
+<?php
+use OpenAI\Client;
+class Ask
+{
+    public function __construct(private Client $client) {}
+    public function run(string $text): string
+    {
+        $response = $this->client->responses()->create(['model' => 'gpt-4o', 'input' => $text]);
+        return mb_substr($response->outputText, 0, 4000);
+    }
+}
+
+### Ask.php | limit=present type=unknown retry=present | a while loop that stops at three
+<?php
+use OpenAI\Client;
+class Ask
+{
+    private const LIMIT = 2000;
+    public function run(Client $client, string $text): array
+    {
+        if (strlen($text) > self::LIMIT) {
+            throw new LengthException('too long');
+        }
+        $n = 0;
+        while ($n < 3) {
+            $n++;
+            $response = $client->responses()->create(['model' => 'gpt-4o', 'input' => $text]);
+            $data = json_decode($response->outputText, true);
+            if (is_array($data) && isset($data['title'])) {
+                return $data;
+            }
+        }
+        throw new RuntimeException('no answer');
+    }
+}
+
+### Ask.php | limit=unknown type=unknown | history of a chat from the session
+<?php
+use OpenAI\Client;
+function chat(Client $client, array $history, string $text): string
+{
+    $history[] = ['role' => 'user', 'content' => mb_substr($text, 0, 500)];
+    $response = $client->chat()->create(['model' => 'gpt-4o', 'messages' => $history]);
+    return $response->choices[0]->message->content ?? '';
+}
+
+### Summarizer.java | limit=present type=present retry=absent | ternary cut, bean validation by hand
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.openai.client.OpenAIClient;
+public class Summarizer {
+  private static final int MAX_INPUT = 12_000;
+  private final ObjectMapper json = new ObjectMapper();
+  record Summary(String title, String body) {}
+  Summary run(OpenAIClient client, String article) throws Exception {
+    String input = article.length() > MAX_INPUT ? article.substring(0, MAX_INPUT) : article;
+    var response = client.responses().create(ResponseCreateParams.builder().model("gpt-4o").input(input).build());
+    Summary s = json.readValue(response.outputText(), Summary.class);
+    if (s.title() == null || s.body() == null) {
+      throw new IllegalStateException("incomplete");
+    }
+    return s;
+  }
+}
+
+### Summarizer.java | limit=unknown type=unknown | builder with text put together
+import com.openai.client.OpenAIClient;
+public class Summarizer {
+  private static final int MAX_INPUT = 12_000;
+  String run(OpenAIClient client, String article, List<String> notes) {
+    StringBuilder sb = new StringBuilder(article.substring(0, Math.min(article.length(), MAX_INPUT)));
+    for (String note : notes) {
+      sb.append(note);
+    }
+    var response = client.responses().create(ResponseCreateParams.builder().model("gpt-4o").input(sb.toString()).build());
+    return response.outputText();
+  }
+}
+
+### Summarizer.java | limit=unknown type=unknown retry=absent | the check only warns
+import com.openai.client.OpenAIClient;
+public class Summarizer {
+  Map<String, Object> run(OpenAIClient client, String article) throws Exception {
+    if (article.length() > 12000) {
+      log.warn("long article");
+    }
+    var response = client.responses().create(ResponseCreateParams.builder().model("gpt-4o").input(article).build());
+    Map<String, Object> out = new ObjectMapper().readValue(response.outputText(), Map.class);
+    if (!out.containsKey("title")) {
+      log.warn("no title");
+    }
+    return out;
+  }
+}
+
+### Summarizer.java | limit=absent type=unknown retry=present | do while with a counter
+import com.openai.client.OpenAIClient;
+public class Summarizer {
+  String run(OpenAIClient client, String article) throws Exception {
+    for (int attempt = 0; attempt < 3; attempt++) {
+      var response = client.responses().create(ResponseCreateParams.builder().model("gpt-4o").input(article).build());
+      JsonNode node = new ObjectMapper().readTree(response.outputText());
+      if (node.hasNonNull("title")) {
+        return node.get("title").asText();
+      }
+      log.warn("attempt {} gave no title", attempt);
+    }
+    throw new IllegalStateException("no title");
+  }
+}
+
+### Tagger.kt | limit=present type=unknown retry=absent | coerceAtMost and error()
+package app
+import com.openai.client.OpenAIClient
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+private const val MAX_TEXT = 5000
+class Tagger(private val client: OpenAIClient) {
+    fun tags(text: String): String {
+        require(text.length <= MAX_TEXT) { "too long" }
+        val response = client.responses().create(ResponseCreateParams.builder().model("gpt-4o").input(text).build())
+        val root = Json.parseToJsonElement(response.outputText()).jsonObject
+        return root["tags"]?.toString() ?: error("no tags")
+    }
+}
+
+### Tagger.kt | limit=unknown type=unknown | the limit is for the title only
+package app
+import com.openai.client.OpenAIClient
+class Tagger(private val client: OpenAIClient) {
+    fun tags(title: String, text: String): String {
+        val head = title.take(200)
+        val response = client.responses().create(ResponseCreateParams.builder().model("gpt-4o").input("$head\n$text").build())
+        return response.outputText().substringBefore("\n")
+    }
+}
+
+### Tagger.kt | limit=absent type=unknown retry=present | runCatching inside repeat
+package app
+import com.openai.client.OpenAIClient
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+@Serializable
+data class Tags(val tags: List<String>)
+fun tags(client: OpenAIClient, text: String): Tags {
+    var last: Exception? = null
+    repeat(3) {
+        val response = client.responses().create(ResponseCreateParams.builder().model("gpt-4o").input(text).build())
+        try {
+            return Json.decodeFromString<Tags>(response.outputText())
+        } catch (e: SerializationException) {
+            last = e
+        }
+    }
+    throw last!!
+}
+
+### Tagger.kt | limit=absent type=unknown retry=absent | the arm gives an empty answer
+package app
+import com.openai.client.OpenAIClient
+import kotlinx.serialization.json.Json
+fun tags(client: OpenAIClient, text: String): Tags {
+    val response = client.responses().create(ResponseCreateParams.builder().model("gpt-4o").input(text.trim()).build())
+    return try {
+        Json { ignoreUnknownKeys = true; coerceInputValues = true }.decodeFromString<Tags>(response.outputText())
+    } catch (e: Exception) {
+        Tags(emptyList())
+    }
+}
+
+### Asker.cs | limit=present type=present retry=absent | range cut and required members
+using System.Text.Json;
+using OpenAI.Responses;
+public sealed class Asker(ResponsesClient client)
+{
+    private const int MaxLength = 7000;
+    private sealed class Answer { public required string Title { get; init; } }
+    public string Ask(string question)
+    {
+        if (question.Length > MaxLength) question = question[..MaxLength];
+        var response = client.CreateResponse(question);
+        var answer = JsonSerializer.Deserialize<Answer>(response.GetOutputText())
+            ?? throw new JsonException("empty");
+        return answer.Title;
+    }
+}
+
+### Asker.cs | limit=unknown type=unknown | the options say how long the reply may be
+using OpenAI.Chat;
+public sealed class Asker(ChatClient client)
+{
+    public async Task<string> Ask(string question)
+    {
+        var options = new ChatCompletionOptions { MaxOutputTokenCount = 500 };
+        ChatCompletion c = await client.CompleteChatAsync([new UserChatMessage(question)], options);
+        return c.Content[0].Text.Trim();
+    }
+}
+
+### Asker.cs | limit=absent type=present retry=present | a loop with goto the next round
+using OpenAI.Responses;
+public sealed class Asker(ResponsesClient client)
+{
+    public string Ask(string question)
+    {
+        for (var i = 0; i < 4; i++)
+        {
+            var response = client.CreateResponse(question);
+            using var doc = JsonDocument.Parse(response.GetOutputText());
+            if (!doc.RootElement.TryGetProperty("title", out var title)) continue;
+            return title.GetString()!;
+        }
+        throw new InvalidOperationException("no title");
+    }
+}
+
+### Asker.cs | limit=unknown type=unknown retry=absent | a check of another object
+using OpenAI.Responses;
+public sealed class Asker(ResponsesClient client)
+{
+    public Answer? Ask(Request request)
+    {
+        ArgumentNullException.ThrowIfNull(request.Question);
+        var response = client.CreateResponse(request.Question);
+        var answer = JsonNode.Parse(response.GetOutputText());
+        if (request.Title is null) throw new ArgumentException("title");
+        return new Answer(answer?["title"]?.ToString() ?? "");
+    }
+}
+
+### ask.rs | limit=present type=unknown retry=absent | chars take, serde with question mark
+use async_openai::{types::responses::CreateResponseArgs, Client};
+const MAX_CHARS: usize = 6_000;
+#[derive(serde::Deserialize)]
+struct Verdict { label: String }
+pub async fn judge(client: &Client, text: &str) -> anyhow::Result<Verdict> {
+    let short: String = text.chars().take(MAX_CHARS).collect();
+    let request = CreateResponseArgs::default().model("gpt-4o").input(short).build()?;
+    let response = client.responses().create(request).await?;
+    let verdict = serde_json::from_str(&response.output_text().unwrap_or_default())?;
+    Ok(verdict)
+}
+
+### ask.rs | limit=absent type=unknown retry=absent | unwrap_or_default hides a wrong answer
+use async_openai::{types::responses::CreateResponseArgs, Client};
+#[derive(serde::Deserialize, Default)]
+struct Verdict { label: String }
+pub async fn judge(client: &Client, text: &str) -> anyhow::Result<Verdict> {
+    let request = CreateResponseArgs::default().model("gpt-4o").input(text).build()?;
+    let response = client.responses().create(request).await?;
+    Ok(serde_json::from_str(&response.output_text().unwrap_or_default()).unwrap_or_default())
+}
+
+### ask.rs | limit=present type=unknown retry=unknown | a loop over a range, let else
+use async_openai::{types::responses::CreateResponseArgs, Client};
+#[derive(serde::Deserialize)]
+struct Verdict { label: String }
+pub async fn judge(client: &Client, text: &str) -> anyhow::Result<Verdict> {
+    anyhow::ensure!(text.len() <= 9000, "too long");
+    for _ in 0..3 {
+        let request = CreateResponseArgs::default().model("gpt-4o").input(text).build()?;
+        let response = client.responses().create(request).await?;
+        let Ok(verdict) = serde_json::from_str::<Verdict>(&response.output_text().unwrap_or_default()) else {
+            tracing::warn!("bad answer");
+            continue;
+        };
+        return Ok(verdict);
+    }
+    anyhow::bail!("no answer")
+}
+
+### ask.swift | limit=present type=present retry=absent | guard and a throwing decoder
+import Foundation
+struct Verdict: Decodable { let label: String }
+enum AskError: Error { case tooLong }
+let maxCharacters = 4_000
+func judge(_ text: String) async throws -> Verdict {
+    guard text.count <= maxCharacters else { throw AskError.tooLong }
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+    request.httpMethod = "POST"
+    request.httpBody = try JSONEncoder().encode(["model": "gpt-4o", "input": text])
+    let (data, _) = try await URLSession.shared.data(for: request)
+    let reply = try JSONDecoder().decode(Reply.self, from: data)
+    return try JSONDecoder().decode(Verdict.self, from: Data(reply.outputText.utf8))
+}
+
+### ask.swift | limit=absent type=unknown retry=absent | try? with a stand-in
+import Foundation
+struct Verdict: Decodable { var label = "" }
+func judge(_ text: String) async throws -> Verdict {
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+    request.httpBody = try JSONEncoder().encode(["model": "gpt-4o", "input": text])
+    let (data, _) = try await URLSession.shared.data(for: request)
+    let reply = try JSONDecoder().decode(Reply.self, from: data)
+    return (try? JSONDecoder().decode(Verdict.self, from: Data(reply.outputText.utf8))) ?? Verdict()
+}
+
+### ask.swift | limit=unknown type=present retry=absent | a prefix of another text
+import Foundation
+struct Verdict: Decodable { let label: String }
+func judge(_ text: String, title: String) async throws -> Verdict {
+    let head = String(title.prefix(100))
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+    request.httpBody = try JSONEncoder().encode(["model": "gpt-4o", "input": head + text])
+    let (data, _) = try await URLSession.shared.data(for: request)
+    let reply = try JSONDecoder().decode(Reply.self, from: data)
+    return try JSONDecoder().decode(Verdict.self, from: Data(reply.outputText.utf8))
+}
+
+### ask.ex | limit=unknown type=present retry=absent | a guard in the head and a changeset
+defmodule Shop.Judge do
+  @max_length 5000
+  def judge(text) when byte_size(text) <= @max_length do
+    response = Req.post!("https://api.openai.com/v1/responses", json: %{model: "gpt-4o", input: text})
+    %{"label" => label} = Jason.decode!(response.body["output_text"])
+    {:ok, label}
+  end
+  def judge(_text), do: {:error, :too_long}
+end
+
+### ask.ex | limit=absent type=unknown retry=unknown | Map.get with a default
+defmodule Shop.Judge do
+  def judge(text) do
+    text = String.trim(text)
+    response = Req.post!("https://api.openai.com/v1/responses", json: %{model: "gpt-4o", input: text})
+    response.body["output_text"] |> Jason.decode!() |> Map.get("label", "none")
+  end
+end
+
+### ask.ex | limit=absent type=unknown retry=unknown | a function that calls itself with one try less
+defmodule Shop.Judge do
+  def judge(text, tries \\ 3)
+  def judge(_text, 0), do: {:error, :no_answer}
+  def judge(text, tries) do
+    response = Req.post!("https://api.openai.com/v1/responses", json: %{model: "gpt-4o", input: text})
+    case Jason.decode(response.body["output_text"]) do
+      {:ok, %{"label" => label}} when is_binary(label) -> {:ok, label}
+      _ -> judge(text, tries - 1)
+    end
+  end
+end
+
+### ask.dart | limit=present type=present retry=absent | substring behind a test, a factory that casts
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+const maxChars = 4000;
+Future<String> judge(http.Client client, String text) async {
+  if (text.length > maxChars) {
+    text = text.substring(0, maxChars);
+  }
+  final res = await client.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'model': 'gpt-4o', 'input': text}));
+  final body = jsonDecode(res.body) as Map<String, dynamic>;
+  final answer = jsonDecode(body['output_text'] as String);
+  if (answer is! Map || answer['label'] is! String) {
+    throw const FormatException('label');
+  }
+  return answer['label'] as String;
+}
+
+### ask.dart | limit=absent type=unknown retry=unknown | the text field has the limit
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+class AskPage extends StatelessWidget {
+  final controller = TextEditingController();
+  Future<void> send() async {
+    final res = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'model': 'gpt-4o', 'input': controller.text}));
+    final body = jsonDecode(res.body);
+    print(body['output_text'] ?? '');
+  }
+  @override
+  Widget build(BuildContext context) => TextField(controller: controller, onSubmitted: (_) => send());
+}
+
+### ask.dart | limit=absent type=present retry=present | a loop with on FormatException
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+Future<String> judge(String text) async {
+  for (var i = 0; i < 3; i++) {
+    final res = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'model': 'gpt-4o', 'input': text}));
+    final reply = jsonDecode(res.body)['output_text'] as String;
+    try {
+      final answer = jsonDecode(reply) as Map<String, dynamic>;
+      final label = answer['label'];
+      if (label is! String) throw const FormatException('label');
+      return label;
+    } on FormatException catch (e) {
+      debugPrint('$e');
+    }
+  }
+  throw StateError('no answer');
+}

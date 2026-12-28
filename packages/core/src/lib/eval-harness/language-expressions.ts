@@ -82,8 +82,18 @@ const NOT_CALLED = new Set(
   ).split(' ')
 );
 
-/** Every call with brackets, inner ones first. */
-export function callsIn(text: string): Call[] {
+const read = new Map<string, readonly Call[]>();
+/** Every call with brackets, inner ones first. The checks ask for those of the
+ * same text again and again. */
+export function callsIn(text: string): readonly Call[] {
+  const known = read.get(text);
+  if (known) return known;
+  if (read.size > 1_000) read.clear();
+  const calls = readCalls(text);
+  read.set(text, calls);
+  return calls;
+}
+function readCalls(text: string): Call[] {
   const out: Call[] = [];
   const open: (Omit<Call, 'close' | 'args' | 'path'> & {
     at: number;
@@ -219,14 +229,15 @@ function targetsIn(source: string): string[] {
 /** What a statement sets inside brackets or behind its first `=`:
  * `docs.ForEach(d => text += d)`. In Python and Kotlin `ask(q = q)` names an
  * argument. */
-const setsInside = (syntax: Syntax) => {
+const setsInside = (needsOp: boolean) => {
   const op = '(?:[-+*/%|&^.:]|\\?\\?)';
-  const needsOp = /^(?:python|kotlin)$/.test(syntax);
   return new RegExp(
     `(?<![\\w.])(\\w+)(?:(?:(?:\\??\\.\\w+|\\[[^\\]]*\\])+\\s*${op}?|\\s*${op}${needsOp ? '' : '?'})=(?![=~>])|\\s*<<\\s)`,
     'g'
   );
 };
+const SETS_INSIDE = setsInside(false);
+const SETS_BY_SIGN = setsInside(true);
 /** The names a statement sets in another way: `for x in`, `&x`, `out x`,
  * `x++`, and those that a block gets: `do |x|`, `{ x ->`. */
 export function boundIn(text: string, syntax: Syntax): string[] {
@@ -234,11 +245,13 @@ export function boundIn(text: string, syntax: Syntax): string[] {
   // `for (final String x in`, `for k, v in`: the last word of each.
   const loop = /^for(?:each)?\b([^;]*?)\s(?:in|:)\s/.exec(head)?.[1] ?? '';
   const inner = assignmentIn(head)?.right ?? head;
+  const inside = /^(?:python|kotlin)$/.test(syntax)
+    ? SETS_BY_SIGN
+    : SETS_INSIDE;
   const forms = [
     /^foreach\s*\([\s\S]*?\bas\s+(?:\$?(\w+)\s*=>\s*)?&?\$?(\w+)/,
     /^(?:(?:async\s+)?with|except)\s[\s\S]*?\bas\s+(\w+)/,
     /\b(?:out|ref)\s+(?:[\w<>?]+\s+)?(\w+)/,
-
     /(\w+)(?:\+\+|--)/,
     /(?:\+\+|--)\$?(\w+)/,
     /\|([^|]*)\|$/,
@@ -248,7 +261,7 @@ export function boundIn(text: string, syntax: Syntax): string[] {
   ];
   return forms
     .flatMap((form) => form.exec(head)?.slice(1) ?? [])
-    .concat([...inner.matchAll(setsInside(syntax))].map((m) => m[1]))
+    .concat([...inner.matchAll(inside)].map((m) => m[1]))
     .concat(loop.split(',').map((part) => part.trim().split(/\s+/).at(-1)!))
     .flatMap((names) => pathsIn(names ?? ''));
 }
