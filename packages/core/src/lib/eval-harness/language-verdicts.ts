@@ -37,7 +37,7 @@ import { foldersAbove, isProjectFile, runsTest } from './language-runs';
 import { mayRunOne } from './language-singles';
 import { onlyShows } from './language-shown';
 import { whatIsHanded } from './language-stand-ins';
-import { addTo } from './language-statements';
+import { addTo, closing } from './language-statements';
 import { type Helpers, helpersOf, waysIn } from './language-ways';
 import { lex, type Lexed } from './lex';
 import { isUnwritten } from './not-written';
@@ -164,9 +164,14 @@ const maySkip = ({ language, lexed: { code } }: Unit) =>
  * `keys.Need(t, "OPENAI_API_KEY")`. `require.NoError(t, err)` checks a value. */
 const GETS_ONLY_TEST =
   /(?:^|[{;])[ \t]*(\w+)\.(\w+)\([ \t]*(?:tb?|\w+\.T\(\))(?:,[ \t]*(?:(["`]) *\3|\d[\w.]*|true|false))*\)(?=[ \t]*(?:$|[;}]))/gm;
-/** `key := keys.Need(t, "OPENAI_API_KEY")`: the name of a setting. */
+/** `key := keys.Need(t, "OPENAI_API_KEY")`: the name of a setting and nothing
+ * else, unlike `assert.Equal(t, "NEEDS_REVIEW", got)`. */
 const ASKS_A_SETTING =
-  /(?<![\w.])(\w+)\.(\w+)\([ \t]*(?:tb?|\w+\.T\(\)),[^()\n]{0,200}["`][A-Z][A-Z\d]*(?:_[A-Z\d]+)+["`]/g;
+  /(?<![\w.])(\w+)\.(\w+)\([ \t]*(?:tb?|\w+\.T\(\))(?:,[ \t]*["`][A-Z][A-Z\d]*(?:_[A-Z\d]+)+["`])+\)/g;
+/** What it runs when the test is over. */
+const RUNS_LAST = /\.Cleanup(?=\()|\bdefer[ \t]+func\(\)[ \t]*(?=\{)/g;
+/** Stands last in a test. */
+const IS_LAST = /^[ \t]*\n\}/;
 /** Whether a function of a library may end a test of the file. `packages` are
  * those of the repository: what they do is read. */
 function mayEndByLibrary(u: Unit, packages: ReadonlySet<string>) {
@@ -178,15 +183,26 @@ function mayEndByLibrary(u: Unit, packages: ReadonlySet<string>) {
       from,
     ])
   );
+  const { code, uncommented } = u.lexed;
+  const late = [...code.matchAll(RUNS_LAST)].map((m) => {
+    const open = m.index + m[0].length;
+    return [open, open + closing(code.slice(open, open + 5_000), 0)];
+  });
   return [
-    ...u.lexed.code.matchAll(GETS_ONLY_TEST),
-    ...u.lexed.uncommented.matchAll(ASKS_A_SETTING),
-  ].some(([, name, does]) => {
+    ...code.matchAll(GETS_ONLY_TEST),
+    ...uncommented.matchAll(ASKS_A_SETTING),
+  ].some(({ 0: all, 1: name, 2: does, index }) => {
     const from = imports.get(name) ?? '';
     // The library of Go has no dot in the first part of its names.
     const isOther = /^[^/]+\./.test(from) && !packages.has(from);
     // `httpmock.Activate(t)`, `gomega.RegisterTestingT(t)`, `env.Set(t, …)`
-    return isOther && !/^(?:Activate|Register|Set)/.test(does);
+    if (!isOther || /^(?:Activate|Register|Set)/.test(does)) return false;
+    const isInTest = code.startsWith(
+      '\nfunc Test',
+      code.lastIndexOf('\nfunc ', index)
+    );
+    const isLast = isInTest && IS_LAST.test(code.slice(index + all.length));
+    return !isLast && !late.some(([a, b]) => a < index && index < b);
   });
 }
 /** Attributes and annotations that tie a test to a system or a setting, by the

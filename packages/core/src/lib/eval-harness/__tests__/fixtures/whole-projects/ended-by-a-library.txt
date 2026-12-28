@@ -327,3 +327,66 @@ func TestAsk(t *testing.T) {
 		t.Fatal(got, err)
 	}
 }
+>>> tick: Go, a check of an answer in capital letters
+--- ask/ask_test.go
+package ask
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestAsk(t *testing.T) {
+	got, err := Ask(t.Context(), clientOf(t, "NEEDS_REVIEW"), "q")
+	require.NoError(t, err)
+	assert.Equal(t, "NEEDS_REVIEW", got)
+	assert.Contains(t, []string{"NEEDS_REVIEW", "IS_FINE"}, got, "NOT_A_LABEL")
+}
+>>> tick: Go, checks that run when the test is over
+--- ask/ask_test.go
+package ask
+
+import (
+	"testing"
+
+	"go.uber.org/goleak"
+)
+
+func TestAsk(t *testing.T) {
+	t.Cleanup(func() { goleak.VerifyNone(t) })
+	t.Cleanup(func() {
+		goleak.VerifyNone(t)
+	})
+	defer func() {
+		goleak.VerifyNone(t)
+	}()
+	got, err := Ask(t.Context(), clientOf(t, "Paris"), "q")
+	if err != nil || got != "Paris" {
+		t.Fatal(got, err)
+	}
+	goleak.VerifyNone(t)
+}
+>>> no tick: Go, one that stands last in a helper
+--- ask/ask_test.go
+package ask
+
+import (
+	"testing"
+
+	"example.org/keys"
+)
+
+func needsKeys(t *testing.T) {
+	t.Helper()
+	keys.Need(t)
+}
+
+func TestAsk(t *testing.T) {
+	needsKeys(t)
+	got, err := Ask(t.Context(), clientOf(t, "Paris"), "q")
+	if err != nil || got != "Paris" {
+		t.Fatal(got, err)
+	}
+}
