@@ -62,7 +62,7 @@ const DEF = /^\s*(?:async\s+)?def\s/;
 const NO_TEST = /^\s*__test__\b/;
 /** Gives a recorded answer, or one from a server of the test. */
 const REPLAYS =
-  /\b(?:vcr\w*|\w*cassettes?|betamax|responses\s*\.\s*(?:activate|add\w*)|respx|aioresponses|httpretty|pook|httpserver|make_httpserver|HTTPServer|HttpMocker)\b/;
+  /\b(?:vcr\w*|\w*cassettes?|betamax|responses\s*\.\s*(?:activate|add\w*)|respx|aioresponses|httpretty|pook|httpserver|make_httpserver|\w*HTTPServer|HttpMocker)\b/;
 /** What runs a test that is `async`. */
 const ASYNC = /asyncio|anyio|trio/i;
 /** Runs before the tests of its file, or of the folder of a `conftest.py`. */
