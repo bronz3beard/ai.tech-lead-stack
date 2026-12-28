@@ -20,10 +20,10 @@ import {
 import { detectDirectCalls, sdkImports } from './detect-direct-calls';
 import { detectOther } from './detect-other';
 import { detectPrompt } from './detect-prompts';
-import { detectUnparsed } from './detect-rules';
+import { detectUnparsed, mayAskAddress } from './detect-rules';
 import { detectSafeguards } from './detect-safeguards';
 import { detectSdkCalls } from './detect-sdk-calls';
-import { detectParsedSignals, numbered } from './detect-signals';
+import { detectParsedSignals, INFERENCE, numbered } from './detect-signals';
 import {
   codeImportsOf,
   importersOf,
@@ -320,16 +320,13 @@ export async function buildInventory({
   const { code: texts, skipped } =
     others ?? (await readUnparsed({ root, ...listed }));
   const unreadAi = unseenSdks({ sources, byFile, direct });
-  const toOpen = touchpoints.flatMap(({ file, line, mayBeAskedIn }) =>
-    mayBeAskedIn
-      ? [
-          `${file}:${line}: an address that may belong to a call in this list; look in ${mayBeAskedIn.join(', ')}`,
-        ]
-      : []
-  );
+  const unparsed = new Map<string, ReturnType<typeof detectUnparsed>>();
+  const unsure: { asksItself: boolean; place: Touchpoint }[] = [];
   for (const { file, text } of texts) {
     const lexed = lex({ file, text });
     const found = detectUnparsed({ file, text, lexed });
+    unparsed.set(file, found);
+    const asksItself = lexed.strings.some((s) => INFERENCE.test(s.text));
     const { unmatched, unreadStarts = [] } = found;
     const lines = [
       ...(unmatched.length ? [unmatchedLine(file, unmatched)] : []),
@@ -337,8 +334,8 @@ export async function buildInventory({
     ];
     if (lines.length)
       unreadAi.push({ file, names: [...unmatched, ...unreadStarts], lines });
-    for (const { modelId, address: _, ...t } of found.touchpoints)
-      touchpoints.push({
+    for (const { modelId, address, ...t } of found.touchpoints) {
+      const place = {
         ...t,
         ...NO_CALL_FACTS,
         modelId,
@@ -346,8 +343,26 @@ export async function buildInventory({
           ...pathSignals(file),
           ...(file.endsWith('.py') ? pythonSignals({ file, lexed }) : []),
         ]),
-      });
+      };
+      if (address === undefined) touchpoints.push(place);
+      else unsure.push({ asksItself, place });
+    }
   }
+  for (const { asksItself, place } of unsure) {
+    const files = mayAskAddress({
+      file: place.file,
+      asksItself,
+      all: unparsed,
+    });
+    touchpoints.push(files.length ? { ...place, mayBeAskedIn: files } : place);
+  }
+  const toOpen = touchpoints.flatMap(({ file, line, mayBeAskedIn }) =>
+    mayBeAskedIn
+      ? [
+          `${file}:${line}: an address that may belong to a call in this list; look in ${mayBeAskedIn.join(', ')}`,
+        ]
+      : []
+  );
   for (const file of prompts) {
     const prompt = detectPrompt({ path: file, text: await read(file) });
     if (prompt) touchpoints.push({ ...prompt, ...NO_CALL_FACTS });

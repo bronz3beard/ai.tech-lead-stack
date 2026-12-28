@@ -241,7 +241,12 @@ its maker runs that model (`gpt-5`, `claude-opus-5-5`).
   goes to code that is not followed (a container, an object of a class, an
   `export let`) and a listed call may get it there, it stays a touchpoint, but
   each check of it is `?`: `mayBeAskedIn` names the files to open, and "What I
-  could not see" has a line about it.
+  could not see" has a line about it. In the other languages no client is
+  followed. There an address stays a touchpoint too, with `?` for each check
+  when a call in another file uses the SDK that this file imports and does not
+  call, or when a call has a base URL that the rules cannot read. A file with
+  the path of a request of its own (`/api/chat`) keeps its gaps in the second
+  case.
 - **A key name or a model id alone is not a touchpoint**: settings and setup
   code name them without calling a model. A model id written inside a call is
   its `modelId`.

@@ -135,3 +135,38 @@ describe('an address in another file than the call', () => {
     );
   });
 });
+
+const GO = (body: string, imports = '') =>
+  `package main\n\nimport (\n\t"github.com/openai/openai-go/v3"\n${imports})\n\n${body}\n`;
+const GO_CLIENT = GO(
+  `func main() {\n\tclient := openai.NewClient(option.WithBaseURL("${HOST}/v1"))\n\tdigest.Ask(client, "q")\n}`
+);
+const GO_CALL = GO(
+  'func Ask(client openai.Client, q string) {\n\tclient.Responses.New(ctx, params)\n}'
+);
+const PY_CLIENT = `from openai import OpenAI\n\nclient = OpenAI(base_url="${HOST}/v1")\n`;
+const PY_CALL =
+  'from openai import OpenAI\n\ndef ask(client: OpenAI, q):\n    return client.responses.create(model="m", input=q)\n';
+const PY_URL = `OLLAMA_URL = "${HOST}"\n`;
+const PY_UNREAD =
+  'from openai import OpenAI\nimport settings\n\nclient = OpenAI(base_url=settings.OLLAMA_URL)\n\ndef ask(q):\n    return client.responses.create(model="m", input=q)\n';
+
+// prettier-ignore
+const IN_OTHERS: Row[] = [
+  ['Go: a client given to the call', { 'main.go': GO_CLIENT, 'digest/ask.go': GO_CALL }, ['main.go#endpoint:1 unknown digest/ask.go']],
+  ['Python: a client given to the call', { 'client.py': PY_CLIENT, 'ask.py': PY_CALL }, ['client.py#endpoint:1 unknown ask.py']],
+  ['Python: an address that the call reads from a setting', { 'settings.py': PY_URL, 'ask.py': PY_UNREAD }, ['settings.py#endpoint:1 unknown ask.py']],
+  ['Python: a client with no call that is listed', { 'client.py': PY_CLIENT }, ['client.py#endpoint:1 gap']],
+  ['Python: a client beside the call of another package', { 'client.py': PY_CLIENT, 'ask.py': 'import ollama\n\ndef ask(q):\n    return ollama.chat(model="m", messages=q)\n' }, ['client.py#endpoint:1 gap']],
+  ['Python: a client beside a call in Go', { 'client.py': PY_CLIENT, 'ask.go': GO_CALL }, ['client.py#endpoint:1 gap']],
+  ['Python: an address beside a call in Go that reads one', { 'settings.py': PY_URL, 'ask.go': GO('func Ask(q string) {\n\tclient := openai.NewClient(option.WithBaseURL(cfg.URL))\n\tclient.Responses.New(ctx, params)\n}') }, ['settings.py#endpoint:1 gap']],
+  ['Python: an address beside a call that has its own', { 'settings.py': PY_URL, 'ask.py': PY_CALL }, ['settings.py#endpoint:1 gap']],
+  ['Python: an address that its own file asks', { 'settings.py': `${PY_URL}\ndef up(q):\n    return requests.post(f"{OLLAMA_URL}/api/chat", json=q)\n`, 'ask.py': PY_UNREAD }, ['settings.py#endpoint:1 gap']],
+  ['Go: the address of a request', { 'main.go': GO(`func main() {\n\thttp.Post("${HOST}/api/chat", "application/json", body)\n}`), 'digest/ask.go': GO_CALL }, ['main.go#endpoint:1 gap']],
+];
+
+describe('an address in another file than the call, in other languages', () => {
+  it.each(IN_OTHERS)('%s', async (_, files, expected) => {
+    expect(await places({ 'src/chat.ts': CLOUD, ...files })).toEqual(expected);
+  });
+});
