@@ -76,6 +76,7 @@ describe('a file that may be more than a judge', () => {
   const evalOf = (files: Files) =>
     stateOf({ [file]: code, ...judged(file), ...files }, file, 'CL-EVAL');
 
+  const NO_ANSWERS = `${JUDGE}: it has no cases, or their file was not found`;
   it.each<[string, Files, string]>([
     [
       'it has no record',
@@ -89,12 +90,12 @@ describe('a file that may be more than a judge', () => {
           "await fetch('http://localhost:8000/ask', { method: 'POST' });"
         ),
       },
-      JUDGE,
+      NO_ANSWERS,
     ],
     [
       'it starts the program',
       { [JUDGE]: judge("execFileSync('python', ['-m', 'app.ask']);") },
-      JUDGE,
+      NO_ANSWERS,
     ],
     [
       'another script is for evals',

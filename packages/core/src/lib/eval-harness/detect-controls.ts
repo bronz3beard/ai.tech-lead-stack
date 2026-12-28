@@ -169,7 +169,20 @@ export function evalNotes({
   idle?: Idle;
   judges?: (file: string) => boolean;
 }): Note[] {
-  const entries = new Set(evals.flatMap((run) => run.entries));
+  const reasons = new Map(
+    evals
+      .flatMap((run) => run.entries)
+      .map((file) => {
+        if (isFaked(file, mocks)) return [file, 'its model is faked'];
+        if (hasIdle(idle, sources.get(file)))
+          return [file, 'it has no cases, or their file was not found'];
+        return [file, judges(file) ? '' : 'it only shows or keeps its answers'];
+      })
+  );
+  const withReason = (evidence: string) => {
+    const reason = reasons.get(evidence);
+    return reason ? `${evidence}: ${reason}` : evidence;
+  };
   const names = new Map(
     [...new Set(doubts.flatMap((d) => d.files ?? []))].map((file) => [
       file,
@@ -190,17 +203,13 @@ export function evalNotes({
       );
     };
     const mayCover = (file: string) => {
-      const isSure = entries.has(file);
+      const isSure = reasons.has(file);
       if (t.class !== 'prompt')
         return leads(file) && !(isSure && file === t.file);
       const named = namedIn(names.get(file)!, t.file);
       return (
         named === 'folder' ||
-        (named === 'prompt' &&
-          (!isSure ||
-            !judges(file) ||
-            isFaked(file, mocks) ||
-            hasIdle(idle, sources.get(file))))
+        (named === 'prompt' && (!isSure || !!reasons.get(file)))
       );
     };
     return unknownNote({
@@ -213,7 +222,7 @@ export function evalNotes({
             (runsAgent && t.class === 'prompt') ||
             files.some(mayCover)
         )
-        .map((d) => d.evidence),
+        .map((d) => withReason(d.evidence)),
     });
   });
 }

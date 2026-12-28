@@ -431,11 +431,14 @@ export function surelyRuns({
     from,
     mocks,
     isMeasured = false,
+    isFollowed = true,
   }: {
     from: string;
     mocks?: Mocks;
     /** It has to reach the real model, as an eval does. */
     isMeasured?: boolean;
+    /** What it gives has to come as far as the call. */
+    isFollowed?: boolean;
   }): ((to: Place) => boolean) => {
     const without = mocks?.some;
     const isRead = sources.has(from);
@@ -488,7 +491,9 @@ export function surelyRuns({
         );
       return (
         isReached &&
-        (calls.length === 0 || (own ? [own] : calls).some(isPassed)) &&
+        (calls.length === 0 ||
+          !isFollowed ||
+          (own ? [own] : calls).some(isPassed)) &&
         !(isMeasured && mocks && calls.some((c) => isFaked(c, mocks)))
       );
     };

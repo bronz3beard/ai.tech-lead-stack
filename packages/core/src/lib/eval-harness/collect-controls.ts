@@ -456,11 +456,18 @@ export function collectControls({
     graph,
     sources,
   });
-  const runsOf = surelyRuns(proof);
+  const runsOf = surelyRuns({ ...proof, isIdle: idle.isIdle });
   const asksModel = (from: string) => {
     const mocks = mocksInTests.get(from);
     return touchpoints.some(runsOf({ from, mocks, isMeasured: true }));
   };
+  const endsBefore = (from: string, id: string) =>
+    !testsOf.get(id)?.includes(from) &&
+    touchpoints.some(
+      (t) =>
+        t.id === id &&
+        runsOf({ from, mocks: mocks.get(from), isFollowed: false })(t)
+    );
   const judges = judgedEvals({
     ...ways,
     entries: evals.flatMap((run) => run.entries),
@@ -543,6 +550,7 @@ export function collectControls({
       ...repository,
       tests,
       sources: written,
+      endsBefore,
     }),
   ];
   return { touchpoints, controls, checks: judged.checks, notes };
