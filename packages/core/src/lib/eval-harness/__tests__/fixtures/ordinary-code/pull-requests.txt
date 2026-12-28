@@ -741,6 +741,10 @@ bash scripts/ci.sh
 bash scripts/ci.sh
 >>> met: flag ava -v
 npx ava -v
+>>> met: flag ava -t with the folder
+npx ava -t src
+>>> unknown: flag ava -t with another folder
+npx ava -t lib
 >>> met: flag jest with two reporters
 npx jest --ci --reporters default jest-junit
 >>> met: flag mocha -u tdd with the folder

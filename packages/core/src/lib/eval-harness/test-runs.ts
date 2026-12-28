@@ -212,7 +212,7 @@ const JEST = /^(?:jest|react-scripts test)$/;
 const OWN: readonly (readonly [runner: RegExp, flag: RegExp, Flag])[] = [
   [/^mocha$/, /^-[bcpw]$/, [0, false]],
   [/^mocha$/, /^-u$/, [1, false]],
-  [/^ava$/, /^-[suvw]$/, [0, false]],
+  [/^ava$/, /^-[stuvw]$/, [0, false]],
   [/^vitest$/, /^(?:-w|--globals)$/, [0, false]],
   [/^vitest$/, /^-[ru]$/, [1, true]],
   [JEST, /^(?:-e|--runTestsByPath)$/, [0, false]],

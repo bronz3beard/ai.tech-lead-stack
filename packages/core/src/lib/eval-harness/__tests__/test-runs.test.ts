@@ -40,6 +40,8 @@ describe('runsOf', () => {
     ['mocha -r ts-node/register --globals app', ['./test/']],
     ['mocha -c -p spec', ['spec']],
     ['ava -v tests', ['tests']],
+    ['ava -t tests', ['tests']],
+    ['ava --tap tests', ['tests']],
     ['jest -e --updateSnapshot src/unit', ['src/unit']],
     ['jest --onlyChanged src/unit', ['src/unit']],
     ['node --test --test-only tests/', ['tests/']],
