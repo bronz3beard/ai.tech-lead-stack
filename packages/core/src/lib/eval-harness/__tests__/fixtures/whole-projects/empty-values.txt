@@ -932,3 +932,76 @@ def test_reply():
     with patch("app.core.client") as client, patch("app.core.cache.get", return_value=None):
         client.responses.create.return_value.output_text = "A story."
         assert reply("a", {"lang": "en"}) == "A story."
+=== app/api.py
+--- app/__init__.py
+--- app/api.py
+from fastapi import Depends, FastAPI, Header, HTTPException
+from openai import OpenAI
+from pydantic import BaseModel
+
+client = OpenAI()
+app = FastAPI()
+
+class Question(BaseModel):
+    text: str
+
+def user(token: str = Header(default="")):
+    if token != "me":
+        raise HTTPException(401)
+    return token
+
+@app.post("/ask")
+def ask(question: Question, who: str = Depends(user)):
+    res = client.responses.create(model="gpt-4o-mini", input=question.text)
+    return {"answer": res.output_text}
+>>> no test tick: Python, a request without a login
+--- tests/test_api.py
+from fastapi.testclient import TestClient
+
+from app.api import app
+
+def test_login():
+    res = TestClient(app).post("/ask", json={"text": "Capital?"})
+    assert res.status_code == 401
+>>> no test tick: Python, the same in a class of tests
+--- tests/test_api.py
+import unittest
+
+from fastapi import status
+from fastapi.testclient import TestClient
+
+from app.api import app
+
+class TestLogin(unittest.TestCase):
+    def test_login(self):
+        res = TestClient(app).post("/ask", json={"text": "Capital?"})
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+>>> test tick: Python, a request without a login before one with it
+--- tests/test_api.py
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from app.api import app
+
+def test_login():
+    client = TestClient(app)
+    assert client.post("/ask", json={"text": "Capital?"}).status_code == 401
+    with patch("app.api.client") as library:
+        library.responses.create.return_value.output_text = "Paris"
+        res = client.post("/ask", json={"text": "Capital?"}, headers={"token": "me"})
+    assert res.json() == {"answer": "Paris"}
+>>> test tick: Python, a request that the model turns down
+--- tests/test_api.py
+from unittest.mock import patch
+
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
+
+from app.api import app
+
+def test_too_long():
+    with patch("app.api.client") as library:
+        library.responses.create.side_effect = HTTPException(413)
+        res = TestClient(app).post("/ask", json={"text": "Capital?"}, headers={"token": "me"})
+    assert res.status_code == 413

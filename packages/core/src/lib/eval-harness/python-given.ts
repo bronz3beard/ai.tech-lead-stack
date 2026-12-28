@@ -32,6 +32,12 @@ const REPLACES = /\b(?:patch(?:\s*\.\s*object)?|setattr)\s*\(/g;
 /** `return_value=[]`, `lambda *_: []` */
 const GIVES =
   /^\s*(?:return_value\s*=|(?:new\s*=\s*)?lambda\b[^:]*:)([\s\S]*)$/;
+/** `assert res.status_code == 401`, `self.assertEqual(res.status_code, 403)` */
+const WANTS_STATUS =
+  /^\s*(?:assert\b|self\s*\.\s*assert)[\s\S]*\bstatus(?:_code)?\b/;
+/** The app turns a request down before it does anything. */
+const TURNED_DOWN = /(?<!\d)4(?:0[01349]|13|15|22)(?!\d)/;
+const REQUESTS = /\.\s*(?:get|post|put|patch|delete|request)\s*\(/;
 /** An argument of a request that is no part of what it sends. */
 const NO_BODY = /^\s*(?:headers|cookies|auth|timeout|follow_redirects)\s*=/;
 
@@ -188,5 +194,20 @@ export function pythonGiven({
     }
     return values;
   };
-  return { readIn, codeIn, replacedIn, idleIn, requestIn };
+  /** Whether a test wants each of its requests to be turned down. */
+  const isTurnedDown = oncePer((part: Part): boolean => {
+    const wanted = part.lines.filter((l) => WANTS_STATUS.test(l.text));
+    const asked = part.lines.filter(
+      (l) =>
+        REQUESTS.test(l.text) &&
+        names.textsIn(part, l).some((t) => /^(?:https?:\/)?\//.test(t.text))
+    );
+    return (
+      wanted.length > 0 &&
+      asked.length <= wanted.length &&
+      wanted.every((l) => TURNED_DOWN.test(l.text) && !l.text.includes('!=')) &&
+      !part.lines.some((l) => /\bside_effect\b/.test(l.text))
+    );
+  });
+  return { isTurnedDown, readIn, codeIn, replacedIn, idleIn, requestIn };
 }

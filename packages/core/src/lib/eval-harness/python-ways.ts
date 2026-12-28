@@ -378,7 +378,7 @@ export function pythonWays({
       for (const { use } of readFlow(part, flow)) take(use);
       // `path("/ask", ask)` does not ask for that address.
       const routes = new Set(all.waiting.map((w) => w.at));
-      for (const line of linesIn(flow)) {
+      for (const line of given.isTurnedDown(part) ? [] : linesIn(flow)) {
         const sent = given.requestIn(part, line);
         for (const { text, at } of textsIn(part, line))
           if (sent) all.requests.push({ text, sent });
