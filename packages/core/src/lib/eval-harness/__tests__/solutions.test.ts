@@ -805,6 +805,9 @@ describe('the pull request job', () => {
     ['vitest -w tests', '`tests`'],
     ['vitest watch --bail 1 tests', '`tests`'],
     ['mocha --bail -u tdd test', `\`test\`${ALSO}`],
+    ['bun test tests/', '`tests/`'],
+    ['playwright test e2e', '`e2e`'],
+    ['cd app && jest tests', '`app/tests`'],
     ['node --test --experimental-loader ./load.mjs tests/', '`tests/`'],
   ])('says that npm test does not run the new test: %s', (test, where) => {
     const scripts = { test, 'test:unit': 'jest src/unit' };
