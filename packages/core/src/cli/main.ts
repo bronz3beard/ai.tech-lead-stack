@@ -43,7 +43,7 @@ const USAGE = `Usage: tech-lead-stack [command]
                  Exit 1 when none is found, 2 when TLS_REPO is not owner/name.
   tool <name>    Run a script that a skill needs, with the arguments after its
                  name: ai-impact-baseline, check-slice, check-story,
-                 delivery-forecast or slice-baseline.
+                 delivery-forecast, eval-harness or slice-baseline.
   --version      Print the version.
   help           Show this message.`;
 
