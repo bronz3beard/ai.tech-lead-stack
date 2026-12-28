@@ -53,9 +53,28 @@ const inJs = (code: string) => code.replaceAll(': string', '');
 const PROMPT = '---\nname: a\ndescription: b\nmodes: [mcp]\n---\nDo it.\n';
 const P = '.ai/skills/a.md';
 const SKILL = '.claude/skills/review/SKILL.md';
+/** Names the prompt in the eval, as its comment asks once the cases are real. */
+const withPrompt = (evalFile: string, prompt: string) => (built: Files) => ({
+  ...built,
+  [evalFile]: built[evalFile].replace("PROMPT = ''", `PROMPT = '${prompt}'`),
+});
 const CHECKED = '{"scripts":{"validate:prompts":"node check.mjs .ai/skills"}}';
 
 const ROWS: Row[] = [
+  {
+    cls: 'prompt',
+    requirement: 'CL-EVAL',
+    file: P,
+    repo: { [P]: PROMPT, 'package.json': PKG },
+    written: withPrompt('evals/a.mts', P),
+  },
+  {
+    cls: 'prompt',
+    requirement: 'CL-EVAL',
+    file: SKILL,
+    repo: { [SKILL]: PROMPT, 'package.json': PKG },
+    written: withPrompt('evals/review.mts', SKILL),
+  },
   {
     cls: 'structured-output',
     requirement: 'LR7-retry',
@@ -215,7 +234,12 @@ function runNode(files: Files, ...args: string[]) {
       mkdirSync(path.dirname(path.join(cwd, name)), { recursive: true });
       writeFileSync(path.join(cwd, name), text);
     }
-    const run = spawnSync(process.execPath, args, { cwd, encoding: 'utf8' });
+    const env = { ...process.env, EVAL_MODEL: 'stand-in' };
+    const run = spawnSync(process.execPath, args, {
+      cwd,
+      env,
+      encoding: 'utf8',
+    });
     return { status: run.status, output: run.stdout + run.stderr };
   } finally {
     rmSync(cwd, { recursive: true, force: true });
@@ -367,6 +391,63 @@ await withRetry(ask).then(
 );`
   );
   expect(output.trim()).toBe(expected);
+});
+
+describe('the eval of a prompt', () => {
+  /** The pasted eval, with a stand-in for the model that always gives `says`. */
+  const evalWith = ({ says, cases }: { says: string; cases?: object[] }) => {
+    const place = { class: 'prompt', file: P, line: 1 } as const;
+    const { files } = solutionFor({ place, requirement: 'CL-EVAL' });
+    const pasted: Files = {
+      [P]: PROMPT,
+      ...Object.fromEntries(files.map((f) => [f.path, f.code])),
+      'package.json': PKG,
+      'node_modules/ai/package.json': '{"type":"module","main":"index.js"}',
+      'node_modules/ai/index.js': `export const generateText = async () => ({ text: ${JSON.stringify(says)} });`,
+    };
+    const written = withPrompt('evals/a.mts', P)(pasted);
+    return runNode(
+      cases ? { ...written, 'evals/a.json': JSON.stringify(cases) } : pasted,
+      'evals/a.mts'
+    );
+  };
+  const one = {
+    id: 'price',
+    input: 'What does it cost?',
+    must: ['9 euro'],
+    mustNot: ['free'],
+    good: 'It costs 9 euro.',
+    bad: 'It is free.',
+  };
+
+  it('stops until someone has written the cases', () => {
+    const { status, output } = evalWith({ says: 'x' });
+    expect(status).toBe(1);
+    expect(output).toContain('Error: Not written yet');
+  });
+
+  it('asks for at least 3 cases', () => {
+    const { status, output } = evalWith({ says: one.good, cases: [one] });
+    expect(status).toBe(1);
+    expect(output).toContain('at least 3 cases');
+  });
+
+  it('passes on right answers and fails on wrong ones', () => {
+    const cases = [one, one, one];
+    const right = evalWith({ says: 'That is 9 EURO.', cases });
+    expect(right).toEqual({ status: 0, output: 'PASS price\n'.repeat(3) });
+    const wrong = evalWith({ says: 'For you it is free.', cases });
+    expect(wrong).toEqual({ status: 1, output: 'FAIL price\n'.repeat(3) });
+  });
+
+  it('refuses a case whose checks accept the bad answer', () => {
+    const { status, output } = evalWith({
+      says: one.good,
+      cases: [one, one, { ...one, bad: 'Also 9 euro.' }],
+    });
+    expect(status).toBe(1);
+    expect(output).toContain('do not tell good from bad');
+  });
 });
 
 it('checks an answer the same way in every kind of model call', () => {

@@ -244,6 +244,71 @@ const { output } = await generateText({
   prompt: \`Put this in the schema:\\n\\n\${found.text}\`,
 });`;
 
+/** What an eval is called: `SKILL.md`, `index.ts` and `route.ts` say nothing, so
+ * those take the name of their folder. */
+function evalName(file: string) {
+  const { dir, name } = path.posix.parse(file);
+  const isPlain = /^(?:SKILL|index|route)$/.test(name);
+  const own = isPlain ? path.posix.basename(dir) : name;
+  return own.replace(/[^\w.-]/g, '') || name;
+}
+
+const PROMPT_CASES = `[
+  {
+    "id": "main-rule",
+    "rule": "The rule of the prompt that this case tests",
+    "input": "A short, realistic request with all the facts in it.",
+    "must": ["a word the right answer has to hold"],
+    "mustNot": ["a word only a wrong answer holds"],
+    "good": "An answer with a word the right answer has to hold.",
+    "bad": "An answer with a word only a wrong answer holds."
+  }
+]
+`;
+
+/** The prompt's file is in a comment, so the pasted eval alone proves nothing
+ * and closes no gap. */
+const promptEval = (
+  file: string,
+  name: string
+) => `// Run it with: EVAL_MODEL=<model id> npm run ${name}:eval
+// Needs the "ai" package, and Node 22.18 or later to run a .mts file.
+import { readFileSync } from 'node:fs';
+import { generateText } from 'ai';
+
+// First write your own cases in evals/${name}.json. Then name the prompt here: ${file}
+const PROMPT = '';
+if (!PROMPT) throw new Error('Not written yet: write the cases, then fill in PROMPT.');
+
+// "vendor/model" goes through the AI Gateway (AI_GATEWAY_API_KEY). For your own key or a
+// local model, use the provider's function instead, such as anthropic('<model id>').
+const model = process.env.EVAL_MODEL;
+if (!model) throw new Error('Set EVAL_MODEL to the model that runs this prompt.');
+
+type Case = { id: string; input: string; must: string[]; mustNot: string[]; good: string; bad: string };
+const cases: Case[] = JSON.parse(readFileSync('evals/${name}.json', 'utf8'));
+if (cases.length < 3)
+  throw new Error('Write at least 3 cases: the main rule, a missing fact and a real failure.');
+
+/** The text has every pattern in "must" and none of those in "mustNot". */
+const passes = (c: Case, text: string) => {
+  const has = (pattern: string) => new RegExp(pattern, 'i').test(text);
+  return c.must.every(has) && !c.mustNot.some(has);
+};
+for (const c of cases)
+  if (!passes(c, c.good) || passes(c, c.bad))
+    throw new Error(\`\${c.id}: the checks do not tell good from bad\`);
+
+let failed = 0;
+for (const c of cases) {
+  const { text } = await generateText({ model, system: readFileSync(PROMPT, 'utf8'), prompt: c.input });
+  const ok = passes(c, text);
+  console.log(ok ? 'PASS' : 'FAIL', c.id);
+  if (!ok) failed += 1;
+}
+process.exitCode = failed > 0 ? 1 : 0;
+`;
+
 /** A recipe that is one piece of code for the place itself. */
 const atPlace =
   (recipe: { title: string; code: string; doneWhen: string }) =>
@@ -259,6 +324,9 @@ const checkAnswer = atPlace({
   code: ANSWER,
   doneWhen: 'An answer of the wrong shape throws before anything uses it.',
 });
+
+const EVAL_DONE =
+  'It has at least 3 cases: the main rule, a missing fact and a real failure. It passes today, and a deliberately worse prompt makes it fail.';
 
 /** By `<class> <requirement>`, or by `<requirement>` for any code. */
 const RECIPES: Readonly<Record<string, (place: Place) => Solution>> = {
@@ -283,6 +351,19 @@ const RECIPES: Readonly<Record<string, (place: Place) => Solution>> = {
     ],
     doneWhen: 'A broken prompt turns a pull request red.',
   }),
+  'prompt CL-EVAL': ({ file }) => {
+    const name = evalName(file);
+    return {
+      need: 'eval',
+      title: 'Add an eval for this prompt',
+      files: [
+        { path: `evals/${name}.json`, code: PROMPT_CASES },
+        { path: `evals/${name}.mts`, code: promptEval(file, name) },
+        script(`${name}:eval`, `node evals/${name}.mts`),
+      ],
+      doneWhen: EVAL_DONE,
+    };
+  },
   'CL-GATE': ({ file }) => {
     const { dir, name, ext } = path.posix.parse(file);
     return {
