@@ -820,6 +820,16 @@ the file, its solution, its project or the folder of its tests has any other
 sign, and in ours a file with a `#`, a `?` or a `%`, which no import can name,
 gets no eval, and no test either when that sign is in its own name.
 
+The first lines of a new test or eval say what you need to know before you start
+(`toFinish` in `kits/kit.ts`). A test asks no real model: give the function a
+stand-in, or a small server that always sends the same answer. An eval asks the
+real model through your own function, so call only the part that asks, not the
+part that saves or sends something. Nothing can start a call that is in `main`
+or outside of any function: move it to a function that returns the answer first.
+A text that only a person reads needs no check of its shape and no second try.
+The scan cannot see who reads it, so the report goes on saying that it could not
+tell.
+
 The languages below have their own in `kits/`: a starting test, an eval, the
 answer check, the input limit and the second try, with the import names, folders
 and commands of the project. The input limit is a function for the same file,
@@ -844,6 +854,10 @@ enough.
 | PHP      | PHPUnit        | -                                                                                                                            |
 | Ruby     | RSpec          | -                                                                                                                            |
 | Rust     | `cargo test`   | the test and the eval of code in a program (`src/main.rs`, `src/bin/`), in a crate with no library, or without `Cargo.toml`  |
+
+Once the call of a Go or Rust program is in a package or library of its own,
+scan again: the report then has the code. A judge is told in words in all of
+these languages, with the whole record for `.ai/judge-calibration.json`.
 
 ### The names of your project
 
