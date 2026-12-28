@@ -3,7 +3,7 @@
  * does not, or cannot be told. Only commands on a fixed list are "surely not",
  * so a `make test` never turns into a missing gate. Pure.
  */
-import { aliasCalls, type Manifest } from './package-scripts';
+import { aliasCalls, type Manifest, scriptOf } from './package-scripts';
 
 type Kind = 'pytest' | 'unittest' | 'other' | 'unknown';
 /** What each script of `npm test` and the like does; null when that cannot be
@@ -23,16 +23,16 @@ const HARMLESS = new Set(
     .split(' ')
 );
 /** `pip install`, `npm ci`: tools that also run other things. */
-const INSTALLS: Record<string, RegExp> = {
-  pip: /^(?:install|check|list|freeze)$/,
-  uv: /^(?:sync|pip|venv|lock|python)$/,
-  poetry: /^(?:install|check|lock|config|self)$/,
-  pipenv: /^(?:install|sync)$/,
-  pdm: /^(?:install|sync)$/,
-  npm: /^(?:ci|i|install|audit)$/,
-  pnpm: /^(?:i|install|audit)$/,
-  yarn: /^(?:install)$/,
-};
+const INSTALLS = new Map([
+  ['pip', /^(?:install|check|list|freeze)$/],
+  ['uv', /^(?:sync|pip|venv|lock|python)$/],
+  ['poetry', /^(?:install|check|lock|config|self)$/],
+  ['pipenv', /^(?:install|sync)$/],
+  ['pdm', /^(?:install|sync)$/],
+  ['npm', /^(?:ci|i|install|audit)$/],
+  ['pnpm', /^(?:i|install|audit)$/],
+  ['yarn', /^(?:install)$/],
+]);
 /** `uv run pytest`: a launcher, then the command itself. */
 const LAUNCHERS = /^(?:(?:uv|poetry|pipenv|pdm|rye|hatch) run|npx|pnpm exec) /;
 const MANAGERS = new Set(['npm', 'pnpm', 'yarn']);
@@ -58,7 +58,7 @@ function kindOf(command: string, scripts: Scripts): Kind {
   if (runner) return runner[1] ? 'pytest' : 'unittest';
   c = c.replace(/^-m /, '');
   const [word, next = ''] = c.split(' ');
-  if (HARMLESS.has(word) || INSTALLS[word]?.test(next)) return 'other';
+  if (HARMLESS.has(word) || INSTALLS.get(word)?.test(next)) return 'other';
   if (word === 'node' && next === '--test') return 'other';
   if (!MANAGERS.has(word)) return 'unknown';
   return overall(scripts(c) ?? ['unknown']);
@@ -143,10 +143,10 @@ function scriptsIn({
     const found = calls.map(({ name, filter }) => {
       const own = manifests.find((m) =>
         filter === null ? m.dir === dir : m.name === filter || m.dir === filter
-      )?.scripts;
-      return own?.[name] === undefined
+      );
+      return scriptOf(own, name) === undefined
         ? null
-        : [own[`pre${name}`], own[name], own[`post${name}`]];
+        : [`pre${name}`, name, `post${name}`].map((n) => scriptOf(own, n));
     });
     return found.length === 0 || found.includes(null)
       ? null

@@ -9,11 +9,11 @@ import type { Provider } from './inventory-schema';
 
 export type Candidate = NonNullable<Provider['candidates']>[number];
 
-const PACKAGES: Record<string, 'anthropic' | 'google' | 'openai'> = {
-  '@ai-sdk/anthropic': 'anthropic',
-  '@ai-sdk/google': 'google',
-  '@ai-sdk/openai': 'openai',
-};
+const PACKAGES = new Map([
+  ['@ai-sdk/anthropic', 'anthropic'],
+  ['@ai-sdk/google', 'google'],
+  ['@ai-sdk/openai', 'openai'],
+]);
 const DEFAULTS = new Set(['anthropic', 'google', 'openai']);
 const CREATES = new Set([
   'createAnthropic',
@@ -26,7 +26,7 @@ const LOCAL_ENV = new Set(['LOCAL_MODEL_ENDPOINT', 'OLLAMA_URL']);
 function factoryImports(sf: ts.SourceFile) {
   const out = new Map<string, { provider: string; create: boolean }>();
   for (const ref of importsOf(sf)) {
-    const provider = PACKAGES[ref.specifier];
+    const provider = PACKAGES.get(ref.specifier);
     if (!provider) continue;
     for (const n of ref.named) {
       if (DEFAULTS.has(n.imported) || CREATES.has(n.imported))

@@ -20,6 +20,7 @@ import {
   isPlaceUnknown,
   type Manifest,
   programWords,
+  scriptOf,
   scriptParts,
   wordsOf,
 } from './package-scripts';
@@ -220,7 +221,8 @@ export function parseWorkflow({
     const triggers =
       typeof on === 'string' ? [on] : Array.isArray(on) ? on : Object.keys(on);
     const pullRequest = triggers.includes('pull_request');
-    const jobList = Object.values(jobs ?? {});
+    const byName = new Map(Object.entries(jobs ?? {}));
+    const jobList = [...byName.values()];
     const sureJobs = new Map<object, boolean>();
     /** A job is skipped with a job it needs; one that needs itself never runs. */
     const isJobSure = (job: (typeof jobList)[number]): boolean => {
@@ -230,7 +232,7 @@ export function parseWorkflow({
       const sure =
         isSure(job) &&
         [job.needs ?? []].flat().every((name) => {
-          const needed = jobs?.[name];
+          const needed = byName.get(name);
           return needed !== undefined && isJobSure(needed);
         });
       sureJobs.set(job, sure);
@@ -521,7 +523,11 @@ function gatesOf({
   /** The prompts whose folder a check script names. */
   const checked = ({ dir, name }: { dir: string; name: string }) => {
     if (!CHECK_KEY.test(name)) return [];
-    const text = manifests.find((m) => m.dir === dir)?.scripts[name] ?? '';
+    const text =
+      scriptOf(
+        manifests.find((m) => m.dir === dir),
+        name
+      ) ?? '';
     const words = scriptParts({ ...repo, dir, text })
       .filter((part) => !part.isGuess)
       .flatMap((part) => wordsOf(part.text));

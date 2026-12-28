@@ -37,6 +37,13 @@ export function under(dir: string, file: string): string | null {
   return joined.startsWith('../') ? null : joined;
 }
 
+/** A script by its name, which a scanned file gives: `constructor` is none. */
+export const scriptOf = (
+  { scripts }: Pick<Manifest, 'scripts'> = { scripts: {} },
+  name: string
+): string | undefined =>
+  Object.hasOwn(scripts, name) ? scripts[name] : undefined;
+
 /** The scripts `text` runs with `npm|pnpm|yarn [flags] [run] <name>`, in
  * order, each with the place it runs in. */
 export const aliasCalls = (text: string): AliasCall[] =>
@@ -60,10 +67,12 @@ export function expandAlias({
   dir: string;
   text: string;
 }): string {
-  const own = manifests.find((m) => m.dir === dir)?.scripts ?? {};
-  const root = manifests.find((m) => m.dir === '')?.scripts ?? {};
+  const own = manifests.find((m) => m.dir === dir);
+  const root = manifests.find((m) => m.dir === '');
   const names = aliasNames(text);
-  const found = names.flatMap((n) => own[n] ?? root[n] ?? []);
+  const found = names.flatMap(
+    (n) => scriptOf(own, n) ?? scriptOf(root, n) ?? []
+  );
   return [text, ...found].join('\n');
 }
 
