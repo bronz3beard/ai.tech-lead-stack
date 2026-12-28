@@ -322,6 +322,50 @@ it('stays fast on helpers of a test that ask each other again and again', () => 
     getsNothing({ code, at: text.indexOf('ask'), name: 'ask', stops });
   expect(timeOf(() => expect(ask()).toBe(true))).toBeLessThan(8_000);
 });
+/** The field `x` of each case is asked. */
+describe('the cases of a test', () => {
+  const isNothing = (file: string, text: string) => {
+    const at = text.lastIndexOf('ask(');
+    const stop = { index: 0, name: 'x', names: ['x'] };
+    const kinds = ['none', 'text', 'list'] as const;
+    const stops = kinds.map((kind) => ({ ...stop, kind }));
+    return getsNothing({ code: codeFor(file, text), at, name: 'ask', stops });
+  };
+  const go = (rows: string) =>
+    `func TestAsk(t *testing.T) {\n\tfor _, c := range []struct {\n\t\tname string\n\t\tx    string\n\t}{${rows}} {\n\t\task(c.x)\n\t}\n\tx := T{"", "a"}\n}\n`;
+  const goList = (row: string) =>
+    `func TestAsk(t *testing.T) {\n\tcases := []struct{ x, name string }{\n\t\t${row},\n\t}\n\tfor _, c := range cases {\n\t\task(c.x)\n\t}\n}\n`;
+  const php = (rows: string) =>
+    `<?php\nfunction testAsk() {\n  foreach ([${rows}] as $c) {\n    ask($c['x']);\n  }\n}\n`;
+  const kotlin = (rows: string) =>
+    `fun asks() {\n  listOf(${rows}).forEach { c ->\n    ask(c.x)\n  }\n}\n`;
+  const ruby = (rows: string) =>
+    `describe "ask" do\n  [{ x: "a" }].each { |c| ask(c[:x]) }\n  [${rows}].each do |c|\n    ask(c[:x])\n  end\nend\n`;
+  it.each([
+    ['t.go', go('{"no text", ""}, {"blank", "  "}')],
+    ['t.go', go('\n\t\t{"a, b", ""},\n\t\t{"blank", "  "},\n\t')],
+    ['t.go', go('{name: "no text", x: ""}')],
+    ['t.go', goList('{"", "no text"}')],
+    ['t.go', goList('{x: "", name: "no text"}')],
+    ['t.php', php("['x' => ''], ['x' => null]")],
+    ['T.kt', kotlin('Case(x = ""), Case(x = " ")')],
+    ['t.rb', ruby('{ x: "" }, { x: nil }')],
+    ['t.rb', ruby('{ :x => "" }')],
+  ])('are all empty: %s, %j', (...test) => {
+    expect(isNothing(...test)).toBe(true);
+  });
+  it.each([
+    ['t.go', go('{"no text", ""}, {"text", "a"}')],
+    ['t.go', go(`${'{"no text", ""}, '.repeat(300)}{"text", "a"}`)],
+    ['t.go', go('{name: "no text", x: ""}, {name: "text", x: "a"}')],
+    ['t.go', go('')],
+    ['t.php', php("['x' => ''], ['x' => 'a']")],
+    ['T.kt', kotlin('Case(x = ""), Case(x = "a, b")')],
+    ['t.rb', ruby('{ x: "" }, { x: "a" }')],
+  ])('are not all empty: %s, %j', (...test) => {
+    expect(isNothing(...test)).toBe(false);
+  });
+});
 it.each([
   ['t.rb', 'for x in ['],
   ['t.rb', 'def h(x)\n ask(x)\nend\nh(x)\n'],
@@ -340,4 +384,17 @@ it.each([
   const ask = ({ index: at }: { index: number }) =>
     getsNothing({ code, at, name: 'ask', stops });
   expect(timeOf(() => all.filter(ask))).toBeLessThan(8_000);
+});
+it.each([
+  'ask(x.x)\nx := []struct{ x string }{{""}, {x: ""}',
+  'if x { x: ""\nask(x.x)\n',
+])('stays fast on a 1 MB test with thousands of cases: %j', (part) => {
+  const text = part.repeat(1_000_000 / part.length);
+  const code = codeFor('t.go', text);
+  const names = ['x'];
+  const stops = [{ index: 0, name: 'x', names, kind: 'text' as const }];
+  const all = [...text.matchAll(/ask/g)].slice(0, 2_000);
+  const ask = ({ index: at }: { index: number }) =>
+    getsNothing({ code, at, name: 'ask', stops });
+  expect(timeOf(() => all.filter(ask))).toBeLessThan(4_000);
 });

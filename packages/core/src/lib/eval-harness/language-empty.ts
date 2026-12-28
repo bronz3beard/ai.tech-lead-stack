@@ -24,6 +24,8 @@ import { LEAVES } from './language-ways';
 const MAX_SIZE = 20_000;
 const MAX_ARGS = 4_000;
 const MAX_VALUES = 50;
+/** Values of one field in all tables of a file. */
+const MAX_CELLS = 1_000;
 /** Functions that hand a value on to each other before it is asked for. */
 const MAX_DEPTH = 5;
 
@@ -437,6 +439,22 @@ function nameAt({ text, statements, heads }: Code, fn: number): number {
   const word = new RegExp(`(?<!\\w)${name.replace('?', '\\?')}(?!\\w)`);
   return at + Math.max(0, text.slice(at, at + MAX_ARGS).search(word));
 }
+/** What stands in brackets, part for part, as it is written. */
+function partsAt({ text, lexed }: Code, from: number, last = text.length) {
+  const out: { at: number; value: string }[] = [];
+  const end = Math.min(last, from + MAX_ARGS);
+  for (let i = from, at = from, depth = 0; i <= end; i++) {
+    const isEnd = i === end || (depth === 0 && ')]}'.includes(text[i]));
+    if (isEnd || (depth === 0 && text[i] === ',')) {
+      out.push({ at, value: lexed.uncommented.slice(at, i).trim() });
+      at = i + 1;
+    }
+    if (isEnd) break;
+    if ('([{'.includes(text[i])) depth++;
+    else if (')]}'.includes(text[i])) depth--;
+  }
+  return out;
+}
 /** The arguments of what is asked, as they are written. */
 function argumentsAt({ code, at, name }: Omit<Asked, 'stops'>): string[] {
   const { text, lexed, syntax } = code;
@@ -452,18 +470,9 @@ function argumentsAt({ code, at, name }: Omit<Asked, 'stops'>): string[] {
     lexed.uncommented.slice(Math.max(0, at - 200), at)
   )?.[1];
   if (piped !== undefined) out.push(piped.trim());
-  let from = at + name.length + start[0].length;
-  const end = Math.min(own.end, from + MAX_ARGS);
-  for (let i = from, depth = 0; i <= end; i++) {
-    const isEnd = i === end || (depth === 0 && ')]}'.includes(text[i]));
-    if (isEnd || (depth === 0 && text[i] === ',')) {
-      out.push(lexed.uncommented.slice(from, i).trim());
-      from = i + 1;
-    }
-    if (isEnd) break;
-    if ('([{'.includes(text[i])) depth++;
-    else if (')]}'.includes(text[i])) depth--;
-  }
+  const parts = partsAt(code, at + name.length + start[0].length, own.end);
+  // C#: `null!`
+  out.push(...parts.map((p) => p.value.replace(/!+$/, '')));
   return out;
 }
 const LABEL = /^(\w+)\s*(?::(?!:)|=(?!=))\s*/;
@@ -516,6 +525,32 @@ const valuesOf = once(({ lexed: { uncommented: source } }, name) => {
   }
   return out.slice(0, MAX_VALUES);
 });
+/** The values of a field in the cases of a file, for `tt.text` and `c[:text]`:
+ * `{text: ""}`, or in Go `[]struct{ name, text string }{{"a", ""}}`. */
+const cellsOf = once((code, field) => {
+  const written = `"(?:[^"\\\\\\n]|\\\\.)*"|'(?:[^'\\\\\\n]|\\\\.)*'|[^,\\n})\\]]*`;
+  const label = new RegExp(
+    `(?<![\\w.])["':]?${field}["']?\\s*(?::(?![:=])|=>|=(?![=~>]))\\s*(${written})`,
+    'g'
+  );
+  const out = [...code.lexed.uncommented.matchAll(label)].map((m) => ({
+    at: m.index,
+    value: m[1].trim(),
+  }));
+  const tables = code.text.matchAll(/\bstruct\s*\{([^{}]*)\}\s*\{/g);
+  for (const m of tables) {
+    const names: string[] = m[1].match(/\w+(?=\s*,|[ \t]+\S)/g) ?? [];
+    const index = names.indexOf(field);
+    if (index < 0) continue;
+    for (const { at, value } of partsAt(code, m.index + m[0].length)) {
+      // One that is cut off or of another form may be anything.
+      if (!/^(?:\{[\s\S]*\})?$/.test(value)) out.push({ at, value: '?' });
+      const cell = partsAt(code, code.text.indexOf('{', at) + 1)[index];
+      if (value && cell && !LABEL.test(cell.value)) out.push(cell);
+    }
+  }
+  return out;
+});
 /** What marks a test with the values it is run with. */
 const DATA =
   /(?:\b(?:ValueSource|InlineData|TestCase|Values?|arguments:|case))\s*[([][^\n]*/g;
@@ -533,6 +568,11 @@ function givenBy(marks: string): string[] {
     else if (!source.endsWith('ValueSource')) texts.push('?');
   return texts;
 }
+/** The kinds of values that are all nothing; null when one is not. */
+function allOf(values: readonly (Kind | null)[]): Kind[] | null {
+  const kinds = values.filter((k) => k !== null);
+  return kinds.length > 0 && kinds.length === values.length ? kinds : null;
+}
 /** What kinds of nothing a test gives for an argument; null when it may give
  * something. */
 function kindsIn(
@@ -543,10 +583,22 @@ function kindsIn(
   const { statements, heads } = code;
   const own = kindOf(value);
   if (own) return [own];
-  const name = /^[&$@]?(\w+)$/.exec(value)?.[1];
+  const [, name, field] =
+    /^[&$@]?(\w+)(?:(?:\.|\[["':])(\w+)["']?\]?)?$/.exec(value) ?? [];
   if (!name || depth > 3) return null;
   const i = statementAt(code, at);
-  const fn = [i, ...around(statements, i)].find((n) => heads.has(n)) ?? -1;
+  const outwards = [i, ...around(statements, i)];
+  if (field) {
+    const cells = cellsOf(code, field);
+    if (cells.length > MAX_CELLS) return null;
+    // The cases stand in the nearest one that has the field.
+    for (const { at: from, end } of outwards.map((n) => statements[n])) {
+      const own = cells.filter((c) => c.at >= from && c.at < end);
+      if (own.length > 0) return allOf(own.map((c) => kindOf(c.value)));
+    }
+    return null;
+  }
+  const fn = outwards.find((n) => heads.has(n)) ?? -1;
   return kindsOfName(code, [fn, name, depth].join(' '));
 }
 /** Those of a name in a function: many calls ask for the same one. */
@@ -571,8 +623,7 @@ const kindsOfName = once((code, key): readonly Kind[] | null => {
       values.push(...(kinds ?? [null]));
     }
   } else values.push(...valuesOf(code, name).map(kindOf));
-  const kinds = values.filter((k) => k !== null);
-  return kinds.length > 0 && kinds.length === values.length ? kinds : null;
+  return allOf(values);
 });
 
 /** The argument for a parameter, by its name or its place; '' without one. */

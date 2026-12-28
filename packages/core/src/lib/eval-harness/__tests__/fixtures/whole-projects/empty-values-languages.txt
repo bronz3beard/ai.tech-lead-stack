@@ -258,6 +258,28 @@ RSpec.describe Replier do
     end
   end
 end
+>>> no test tick: Ruby, cases with an empty message
+--- spec/replier_spec.rb
+require "replier"
+
+RSpec.describe Replier do
+  [{ name: "empty", message: "" }, { name: "blank", message: "  " }].each do |c|
+    it "gives nothing for #{c[:name]}" do
+      expect(Replier.new(client: double).reply(c[:message])).to eq ""
+    end
+  end
+end
+>>> test tick: Ruby, cases with a message
+--- spec/replier_spec.rb
+require "replier"
+
+RSpec.describe Replier do
+  [{ message: "", want: "" }, { message: "Hello", want: "Hi" }].each do |c|
+    it "gives #{c[:want]}" do
+      expect(Replier.new(client: double).reply(c[:message])).to eq c[:want]
+    end
+  end
+end
 >>> test tick: Ruby, no history
 --- spec/replier_spec.rb
 require "replier"
@@ -354,6 +376,32 @@ public class TriageTests
     public async Task RefusesNoTicket(string ticket)
     {
         await Assert.ThrowsAnyAsync<ArgumentException>(() => new Triage(fake).RunAsync(ticket));
+    }
+}
+>>> no test tick: C#, inline data with a mark that it is there
+--- tests/TriageTests.cs
+using Shop;
+
+public class TriageTests
+{
+    [Theory]
+    [InlineData("")]
+    [InlineData(null)]
+    public async Task RefusesNoTicket(string? ticket)
+    {
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => new Triage(fake).RunAsync(ticket!));
+    }
+}
+>>> no test tick: C#, null with a mark that it is there
+--- tests/TriageTests.cs
+using Shop;
+
+public class TriageTests
+{
+    [Fact]
+    public async Task RefusesNoTicket()
+    {
+        await Assert.ThrowsAsync<ArgumentNullException>(() => new Triage(fake).RunAsync(null!));
     }
 }
 >>> test tick: C#, inline data with a ticket
@@ -785,5 +833,85 @@ func TestShortIsQuiet(t *testing.T) {
 	got, err := Short(t.Context(), openai.NewClient(answering(t, "Hello")), "")
 	if err != nil || got != "" {
 		t.Fatalf("got %q, %v", got, err)
+	}
+}
+>>> no test tick: Go, a table of empty texts
+--- ask/ask_test.go
+package ask
+
+import "testing"
+
+func TestShort(t *testing.T) {
+	tests := []struct {
+		name    string
+		message string
+		want    string
+	}{
+		{name: "empty", message: ""},
+		{name: "blank", message: "   "},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := Short(t.Context(), openai.NewClient(answering(t, "Hello")), tt.message)
+			if err != nil || got != tt.want {
+				t.Fatalf("got %q, %v", got, err)
+			}
+		})
+	}
+}
+>>> no test tick: Go, a table of empty texts without names
+--- ask/ask_test.go
+package ask
+
+import "testing"
+
+func TestShort(t *testing.T) {
+	for _, tt := range []struct{ name, message, want string }{{"empty", "", ""}, {"blank", "  ", ""}} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := Short(t.Context(), openai.NewClient(answering(t, "Hello")), tt.message)
+			if err != nil || got != tt.want {
+				t.Fatalf("got %q, %v", got, err)
+			}
+		})
+	}
+}
+>>> test tick: Go, a table with a text
+--- ask/ask_test.go
+package ask
+
+import "testing"
+
+func TestShort(t *testing.T) {
+	tests := []struct {
+		name    string
+		message string
+		want    string
+	}{
+		{name: "empty", message: ""},
+		{name: "blank", message: "Hi"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := Short(t.Context(), openai.NewClient(answering(t, "Hello")), tt.message)
+			if err != nil || got != tt.want {
+				t.Fatalf("got %q, %v", got, err)
+			}
+		})
+	}
+}
+>>> test tick: Go, a table with a text without names
+--- ask/ask_test.go
+package ask
+
+import "testing"
+
+func TestShort(t *testing.T) {
+	for _, tt := range []struct{ name, message, want string }{{"empty", "", ""}, {"blank", "Hi", "Hello"}} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := Short(t.Context(), openai.NewClient(answering(t, "Hello")), tt.message)
+			if err != nil || got != tt.want {
+				t.Fatalf("got %q, %v", got, err)
+			}
+		})
 	}
 }
