@@ -299,3 +299,35 @@ describe('a use of `ai` that no rule reads', () => {
     expect(await linesOf(text)).toEqual([]);
   });
 });
+
+describe('the forms of Deno', () => {
+  it.each([
+    ['npm:langchain', 'langchain'],
+    ['npm:@langchain/openai@1.2.0', '@langchain/openai'],
+    ['npm:/@mastra/core@1/agent', '@mastra/core'],
+    ['https://esm.sh/groq-sdk@1.1.1', 'groq-sdk'],
+    ['https://esm.sh/@google/generative-ai', '@google/generative-ai'],
+    // With rules, but none that knows this form.
+    ['npm:openai@^6', 'openai'],
+    ['jsr:@openai/openai', '@openai/openai'],
+    [
+      'https://esm.sh/@anthropic-ai/sdk@0.80.0?target=deno',
+      '@anthropic-ai/sdk',
+    ],
+    ['npm:@google/genai', '@google/genai'],
+    ['npm:ollama', 'ollama'],
+    ['npm:ai@7', 'ai'],
+  ])('names the package of %s', (specifier, name) => {
+    expect(named(`import x from '${specifier}';\nx();`)).toEqual([name]);
+  });
+
+  it.each([
+    'npm:zod@4',
+    'npm:openai-mock',
+    'jsr:@std/assert',
+    'https://esm.sh/ai-notes@1',
+    'https://example.com/openai',
+  ])('does not name %s', (specifier) => {
+    expect(named(`import x from '${specifier}';\nx();`)).toEqual([]);
+  });
+});

@@ -1,7 +1,7 @@
 /** AI packages a parsed file uses whose calls no rule reads. */
 import ts from 'typescript';
 
-import { UNREAD_PACKAGES } from '../stack/ai-rules';
+import { PARSED_SDKS, UNREAD_PACKAGES } from '../stack/ai-rules';
 import { type ImportRef, importsOf, oncePer, requiresOf } from './ast';
 import { detectSdkCalls, SDK_FUNCTIONS } from './detect-sdk-calls';
 import { packageNamed } from './package-scripts';
@@ -59,9 +59,28 @@ const isUnread = (name: string) =>
     entry.endsWith('/') ? name.startsWith(entry) : name === entry
   );
 
-/** The packages of `UNREAD_PACKAGES` that a file loads. */
-export const unreadPackages = (sf: ts.SourceFile): string[] =>
-  [...new Set(loadedBy(sf).map(packageNamed).filter(isUnread))].sort();
+/** `openai` for `npm:openai@6`, `jsr:` and `https://esm.sh/`, as Deno writes
+ * an import. */
+const ofDeno = (specifier: string) =>
+  /^(?:(?:npm|jsr):\/?|https:\/\/esm\.sh\/)((?:@[^/]+\/)?[^/@?]+)/.exec(
+    specifier
+  )?.[1];
+/** The packages with rules, which know the plain name only. */
+const WITH_RULES = new Set([
+  'ai',
+  '@openai/openai',
+  ...PARSED_SDKS.map((sdk) => sdk.package),
+]);
+
+/** The AI packages a file loads whose calls no rule reads. */
+export function unreadPackages(sf: ts.SourceFile): string[] {
+  const names = loadedBy(sf).flatMap((specifier) => {
+    const deno = ofDeno(specifier);
+    const name = deno ?? packageNamed(specifier);
+    return isUnread(name) || (deno && WITH_RULES.has(deno)) ? [name] : [];
+  });
+  return [...new Set(names)].sort();
+}
 
 /** What else of `ai` calls a model: the exports of its versions 4 to 7 on
  * 2026-12-27. */

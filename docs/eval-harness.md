@@ -177,12 +177,13 @@ call.
   lines of the report say how many such files there are. A package that is on no
   list is not named, and neither is a TypeScript import whose names are used
   only as types.
-
 - **Uses of `ai` without rules** are named in the same way: an agent
   (`ToolLoopAgent`), images, speech, a transcript, `rerank` and the like by
   their name, and `ai` itself when its calls may be hidden behind
   `await import('ai')`, `require`, a re-export or a wrapper and none was found
-  in the file.
+  in the file. An SDK with rules that is imported in Deno's way (`npm:openai@6`,
+  `jsr:@openai/openai`, `https://esm.sh/openai`) is named too, since the rules
+  know the plain name only.
 - **Provider hosts** are `api.openai.com`, `api.anthropic.com`,
   `generativelanguage.googleapis.com`, `*.openai.azure.com`,
   `bedrock-runtime.*.amazonaws.com` (cloud) and Ollama on `localhost:11434` or
