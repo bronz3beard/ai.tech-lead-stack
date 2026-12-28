@@ -517,13 +517,12 @@ export function renderReport({
     c.id,
     nameSpan(c.subject),
     c.computed ? 'computed' : 'not computed',
-    printable(c.detail),
+    nameSpan(c.detail),
   ]);
-  const sources = graph.sources.map((s) => [
-    s.id,
-    s.status,
-    printable(s.command ?? s.file ?? ''),
-  ]);
+  const sources = graph.sources.map(({ id, status, command, file }) => {
+    const from = command ?? file;
+    return [id, status, from ? nameSpan(from) : ''];
+  });
   const ai = graph.aiImpact;
   const unparsed = graph.stack.filter(
     (l) => l.coverage !== 'parsed' && l.files > 0
@@ -550,7 +549,9 @@ export function renderReport({
           graph.stack.map((l) => [
             l.label,
             String(l.files),
-            printable(manifestText(l.manifests)),
+            l.manifests.length
+              ? nameSpan(manifestText(l.manifests))
+              : manifestText([]),
             COVERAGE_TEXT[l.coverage],
           ])
         )
@@ -604,12 +605,13 @@ export function renderReport({
     '',
     '## What I could not see',
     '',
-    ...graph.couldNotSee.map((line) => `- ${printable(line)}`),
+    // Each line may quote a file of the repository, for example its unknown key.
+    ...graph.couldNotSee.map((line) => `- ${nameSpan(line)}`),
     '',
     ...table(['Source', 'Status', 'Command or file'], sources),
     '',
     ai
-      ? `ai-impact (repo level, ${printable(ai.generatedAt)}): sample ${ai.sufficient ? 'sufficient' : 'insufficient'}; git deltas: ${printable(ai.gitDeltas).join(', ') || 'none'}. Correlation, not causation; it changes no priority.`
+      ? `ai-impact (repo level, ${ai.generatedAt}): sample ${ai.sufficient ? 'sufficient' : 'insufficient'}; git deltas: ${ai.gitDeltas.map(nameSpan).join(', ') || 'none'}. Correlation, not causation; it changes no priority.`
       : 'ai-impact: not available.',
     '',
     '### Detector limits',

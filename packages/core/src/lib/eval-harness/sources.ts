@@ -126,7 +126,7 @@ export async function readFindingsSources(root: string): Promise<{
 }
 
 const aiImpactSchema = z.looseObject({
-  generatedAt: z.string().min(1),
+  generatedAt: z.union([z.iso.datetime({ offset: true }), z.iso.date()]),
   sufficient: z.boolean(),
   deltas: z.looseObject({ git: z.record(z.string(), z.unknown()) }),
 });

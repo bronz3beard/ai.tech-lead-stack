@@ -176,7 +176,7 @@ describe('renderReport', () => {
       report.indexOf('## Where AI is used')
     );
     expect(stack).toContain('| Python | 2 | no manifest | SDK rules |');
-    expect(stack).toContain('| Go | 0 | manifests: go.mod | SDK rules |');
+    expect(stack).toContain('| Go | 0 | `manifests: go.mod` | SDK rules |');
     expect(stack).toContain(
       'Not parsed: Python (2 files). Touchpoints there are found by fixed rules, and the controls marked ? are unknown, not absent.'
     );
@@ -388,7 +388,7 @@ describe('renderReport', () => {
   it('has no model text, and lists sources and the detector limits', () => {
     expect(report).not.toContain('<!-- model:');
     expect(report).toContain(
-      '| clean-code | not-run | /tls:clean-code-audit |'
+      '| clean-code | not-run | `/tls:clean-code-audit` |'
     );
     expect(report).toContain('a step that may run the test but need not');
     expect(report).toContain(
@@ -601,6 +601,20 @@ describe('renderReport with model passes (full mode)', () => {
             },
           ],
           problems: [`${folder}/package.json: not parsed (not JSON)`],
+          sources: [
+            {
+              id: 'clean-code',
+              status: 'invalid',
+              file: `${folder}/findings.json`,
+              command: null,
+              errors: [`Unrecognized key: ${folder}`],
+            },
+          ],
+          aiImpact: {
+            generatedAt: '2026-12-13',
+            sufficient: true,
+            gitDeltas: [folder, 'commitsPerWeek'],
+          },
         }),
         kinds,
         passes: {
@@ -614,6 +628,17 @@ describe('renderReport with model passes (full mode)', () => {
     it('adds no tag, no comment end, no code span and no line', () => {
       const marks = (text: string) => text.match(/[<>`]|\n(?:#+ )?/g);
       expect(marks(reportFor(odd))).toEqual(marks(reportFor('src')));
+    });
+
+    it('stands in no prose, where a picture, a link or bold text would show', () => {
+      const name =
+        '![EVIL](https://EVIL.example)/[EVIL](javascript:EVIL)/**EVIL**';
+      const prose = reportFor(name)
+        .replace(/^```[^]*?^```$/gm, '')
+        .replace(/<!-- .*? -->/g, '')
+        .replace(/`[^`\n]+`/g, 'code')
+        .replace(/\[code\]\([^()\s]+\)/g, 'link');
+      expect(prose.split('\n').filter((l) => l.includes('EVIL'))).toEqual([]);
     });
 
     it('is still readable, and its link opens the file', () => {
