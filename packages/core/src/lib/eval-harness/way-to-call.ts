@@ -2,7 +2,8 @@
  * Whether a test or an eval surely runs something that leads to a call. It is
  * followed through the parts of the files that it uses: each variable, function
  * and class at the top of a file, and what that names. So a constant beside the
- * call is no way to it. What a part does with a name is not read. Pure.
+ * call is no way to it, nor is another method of its class: what is in a method
+ * runs only when some code on the way asks for that name. Pure.
  */
 import ts from 'typescript';
 
@@ -12,10 +13,13 @@ import { reaches, resolveImport } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import {
   givenIn,
-  isRun,
+  firstName,
   loadsModule,
+  memberAsked,
+  ofCheck,
+  ofCode,
   partsOf,
-  sureUses,
+  textOf,
   type Use,
   valueNamesIn,
 } from './sure-uses';
@@ -42,11 +46,6 @@ interface Parts {
   others: ts.Statement[];
 }
 
-const textOf = (e: ts.Node | undefined) =>
-  e && ts.isStringLiteralLike(e) ? e.text : null;
-/** The name before `as`, or the only one. */
-const firstName = (e: ts.ImportOrExportSpecifier | ts.BindingElement) =>
-  (e.propertyName ?? e.name).getText();
 /** The key of all that `module.exports = …` gives. */
 const WHOLE = '=';
 
@@ -142,30 +141,69 @@ const partsIn = oncePer((sf: ts.SourceFile): Parts => {
   return { names, exported, givenOn, others };
 });
 
-/** The parts of its own file, and of others, that a part names. */
-const namedIn = oncePer((node: ts.Node) => {
-  const { names } = partsIn(node.getSourceFile());
-  const parts = new Set<ts.Node>();
-  const uses: Use[] = [];
+/** The name by which code has to ask for a member of a class or an object before
+ * what is in it runs: `say() { … }`, `say: async () => …`, `say: send`. */
+function nameToAsk(n: ts.Node): string | null {
+  if (ts.isShorthandPropertyAssignment(n)) return n.name.text;
+  const isField = ts.isPropertyAssignment(n) || ts.isPropertyDeclaration(n);
+  if (!isField && !ts.isMethodDeclaration(n) && !ts.isAccessor(n)) return null;
+  const value = isField && n.initializer && unwrap(n.initializer);
+  const isHeld =
+    !isField ||
+    (!!value &&
+      (ts.isFunctionLike(value) ||
+        ts.isIdentifier(value) ||
+        ts.isPropertyAccessExpression(value) ||
+        ts.isObjectLiteralExpression(value)));
+  if (!isHeld || ts.isComputedPropertyName(n.name)) return null;
+  return textOf(n.name) ?? n.name.getText();
+}
+/** The members of a part that `node` is in and that have to be asked for. A call
+ * that gets an object may ask for each of its members. */
+function membersAround(node: ts.Node, part: ts.Node): string[] {
+  let out: string[] = [];
+  for (let n = node; n !== part; n = n.parent) {
+    const name = nameToAsk(n);
+    if (name !== null) out.push(name);
+    const { parent } = n;
+    const isCall = ts.isCallExpression(parent) || ts.isNewExpression(parent);
+    if (isCall && n !== parent.expression) out = [];
+  }
+  return out;
+}
+
+/** What a part names: parts of its own file and of others, and members. */
+interface Named {
+  value: { part: ts.Node } | { use: Use } | { member: string };
+  /** The members around it. */
+  within: string[];
+}
+const namedIn = oncePer((part: ts.Node): Named[] => {
+  const { names } = partsIn(part.getSourceFile());
+  const out: Named[] = [];
+  const add = (value: Named['value'], n: ts.Node) =>
+    out.push({ value, within: membersAround(n, part) });
   /** `llm.ask`, for a whole module `llm`. */
   const addParts = (specifier: string, e: ts.Node) => {
-    for (const { name } of partsOf(e)) uses.push({ specifier, name });
+    for (const { name } of partsOf(e)) add({ use: { specifier, name } }, e);
   };
-  for (const id of valueNamesIn(node)) {
+  for (const id of valueNamesIn(part)) {
     const found = names.get(id.text);
     if (!found || declaredAs(id) !== found.declared) continue;
     const { value } = found;
-    if (isPart(value)) parts.add(value);
+    if (isPart(value)) add({ part: value }, id);
     else if (value.name === undefined) addParts(value.specifier, id);
-    else uses.push({ specifier: value.specifier, name: value.name });
+    else add({ use: { specifier: value.specifier, name: value.name } }, id);
   }
   const visit = (n: ts.Node): void => {
     const specifier = loadsModule(n) ? textOf(n.arguments[0]) : null;
     if (specifier !== null) addParts(specifier, n);
+    const member = memberAsked(n);
+    if (member !== null) add({ member }, n);
     ts.forEachChild(n, visit);
   };
-  visit(node);
-  return { parts, uses };
+  visit(part);
+  return out;
 });
 
 /** Each part of a file → the other statements that name it, for they may give it
@@ -173,8 +211,9 @@ const namedIn = oncePer((node: ts.Node) => {
 const statementsOn = oncePer((sf: ts.SourceFile) => {
   const out = new Map<ts.Node, ts.Statement[]>();
   for (const st of partsIn(sf).others)
-    for (const part of namedIn(st).parts)
-      out.set(part, [...(out.get(part) ?? []), st]);
+    for (const { value } of namedIn(st))
+      if ('part' in value)
+        out.set(value.part, [...(out.get(value.part) ?? []), st]);
   return out;
 });
 
@@ -184,32 +223,27 @@ interface Target {
   name: string;
   key: string;
 }
-const targetAt = (file: string, name: string): Target => ({
-  file,
-  name,
-  key: `${file} ${name}`,
-});
-
 type Sources = ReadonlyMap<string, ts.SourceFile>;
+
+/** What some code runs. */
+interface Ways {
+  /** The files that it loads, and the parts of files that it uses. */
+  seen: ReadonlySet<string | ts.Node>;
+  /** The members that it asks for. */
+  asked: ReadonlySet<string>;
+}
 /** Follows files, and parts of files, to all that they use. */
 function followIn(sources: Sources) {
-  const fileAt = (from: string, specifier: string) =>
-    resolveImport({ from, specifier, files: sources });
-  /** What a file, or a part of one, uses of the files here. Many tests go the
-   * same ways, so it is looked up once. */
-  const targets = new Map<string | ts.Node, Target[]>();
-  const targetsOf = (by: string | ts.Node): Target[] => {
-    const before = targets.get(by);
-    if (before) return before;
-    const isFile = typeof by === 'string';
-    const from = isFile ? by : by.getSourceFile().fileName;
-    const uses = isFile ? sureUses(sources.get(by)!) : namedIn(by).uses;
-    const found = uses.flatMap(({ specifier, name }) => {
-      const file = fileAt(from, specifier);
-      return file ? [targetAt(file, name)] : [];
-    });
-    targets.set(by, found);
-    return found;
+  // Many tests go the same ways, so each is looked up once.
+  const known = new WeakMap<Use, Target | null>();
+  const targetOf = (from: string, wanted: Use): Target | null => {
+    const before = known.get(wanted);
+    if (before !== undefined) return before;
+    const { specifier, name } = wanted;
+    const file = resolveImport({ from, specifier, files: sources });
+    const target = file ? { file, name, key: `${file} ${name}` } : null;
+    known.set(wanted, target);
+    return target;
   };
   return ({
     start,
@@ -220,38 +254,63 @@ function followIn(sources: Sources) {
     without?: ReadonlySet<string>;
     /** A file that is used also runs what it runs when it is loaded. */
     isLoaded?: boolean;
-  }): Set<string | ts.Node> => {
+  }): Ways => {
     const seen = new Set(start);
-    const asked = new Set<string>();
-    const use = ({ file, name, key }: Target): void => {
-      if (without.has(file) || asked.has(key)) return;
-      asked.add(key);
+    const done = new Set<string>();
+    const use = (from: string, wanted: Use): void => {
+      const target = targetOf(from, wanted);
+      if (!target || without.has(target.file) || done.has(target.key)) return;
+      const { file, name, key } = target;
+      done.add(key);
       seen.add(file);
       if (name === '') return;
       const { exported, givenOn } = partsIn(sources.get(file)!);
       const own = exported.get(name) ?? exported.get(WHOLE);
       const found = name === '*' ? [...exported.values()] : own ? [own] : [];
-      const useFrom = (specifier: string, wanted: string) => {
-        const to = fileAt(file, specifier);
-        if (to) use(targetAt(to, wanted));
-      };
       for (const value of found)
         if (isPart(value)) seen.add(value);
-        else useFrom(value.specifier, value.name ?? '*');
-      if (!own) for (const to of givenOn) useFrom(to, name);
+        else use(file, { name: '*', ...value });
+      if (!own) for (const specifier of givenOn) use(file, { specifier, name });
     };
+
+    const asked = new Set<string>();
+    const waiting = new Map<string, (() => void)[]>();
+    /** Goes on once all these members are asked for. */
+    const once = (members: readonly string[], goOn: () => void): void => {
+      const missing = members.find((m) => !asked.has(m));
+      if (missing === undefined) return goOn();
+      const others = waiting.get(missing) ?? [];
+      waiting.set(missing, [...others, () => once(members, goOn)]);
+    };
+    const ask = (member: string) => {
+      if (asked.has(member)) return;
+      asked.add(member);
+      const ready = waiting.get(member) ?? [];
+      waiting.delete(member);
+      for (const goOn of ready) goOn();
+    };
+
     // The set grows while it is read.
-    for (const next of seen) {
+    for (const next of seen)
       if (typeof next === 'string') {
-        if (isLoaded) targetsOf(next).forEach(use);
-        continue;
+        const sf = sources.get(next)!;
+        if (!isLoaded) continue;
+        const { sureUses, membersAsked } = next === start[0] ? ofCheck : ofCode;
+        for (const used of sureUses(sf)) use(next, used);
+        for (const member of membersAsked(sf)) ask(member);
+      } else {
+        const sf = next.getSourceFile();
+        const take = ({ value }: Named) => {
+          if ('part' in value) seen.add(value.part);
+          else if ('use' in value) use(sf.fileName, value.use);
+          else ask(value.member);
+        };
+        for (const named of namedIn(next))
+          if (named.within.length === 0) take(named);
+          else once(named.within, () => take(named));
+        for (const st of statementsOn(sf).get(next) ?? []) seen.add(st);
       }
-      targetsOf(next).forEach(use);
-      for (const part of namedIn(next).parts) seen.add(part);
-      const others = statementsOn(next.getSourceFile()).get(next);
-      for (const st of others ?? []) seen.add(st);
-    }
-    return seen;
+    return { seen, asked };
   };
 }
 
@@ -277,10 +336,13 @@ export function surelyRuns({
     const isModel = (p: string) =>
       p === ANY_REQUEST || MODEL_PACKAGE.test(p) || !!sdkOf(p);
     if ([...packages].some(isModel)) return true;
-    return [...follow({ start: [call], isLoaded: false })].some((used) =>
+    const { seen } = follow({ start: [call], isLoaded: false });
+    return [...seen].some((used) =>
       typeof used === 'string'
         ? some.has(used)
-        : namedIn(used).uses.some((u) => packages.has(u.specifier))
+        : namedIn(used).some(
+            ({ value }) => 'use' in value && packages.has(value.use.specifier)
+          )
     );
   };
   return ({
@@ -295,7 +357,7 @@ export function surelyRuns({
   }): ((to: Place) => boolean) => {
     const without = mocks?.some;
     const isRead = sources.has(from);
-    const seen = follow({ start: isRead ? [from] : [], without });
+    const { seen, asked } = follow({ start: isRead ? [from] : [], without });
     const parts = new Map<string, ts.Node[]>();
     for (const part of seen) {
       if (typeof part === 'string') continue;
@@ -313,11 +375,22 @@ export function surelyRuns({
       const calls = (callsByLine(sf).get(line) ?? []).map((c) => c.node);
       const lineAt = (position: number) =>
         sf.getLineAndCharacterOfPosition(position).line + 1;
+      const isRunIn = (part: ts.Node) =>
+        calls.length === 0 ||
+        calls.some(
+          (c) =>
+            part.pos <= c.pos &&
+            c.end <= part.end &&
+            membersAround(c, part).every((m) => asked.has(m))
+        );
       // It runs when its file is loaded, or in a part that is used.
       const isReached =
-        (seen.has(file) && calls.some(isRun)) ||
+        (seen.has(file) && calls.some(ofCode.isRun)) ||
         (parts.get(file) ?? []).some(
-          (part) => lineOf(sf, part) <= line && line <= lineAt(part.end)
+          (part) =>
+            lineOf(sf, part) <= line &&
+            line <= lineAt(part.end) &&
+            isRunIn(part)
         );
       return (
         isReached &&

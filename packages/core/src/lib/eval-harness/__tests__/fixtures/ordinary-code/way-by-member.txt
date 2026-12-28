@@ -1,0 +1,88 @@
+=== CL-EVAL src/chat.ts
+--- src/chat.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export class Chat {
+  static async once(q: string) { return new Chat().say(q); }
+  private readonly model = openai('gpt-4o');
+  title() { return 'Chat'; }
+  async say(q: string) {
+    return (await generateText({ model: this.model, prompt: q })).text;
+  }
+  async twice(q: string) { return [await this.say(q), await this.say(q)]; }
+  shout = async (q: string) => (await this.say(q)).toUpperCase();
+}
+--- package.json
+{"scripts":{"eval":"tsx evals/run.ts"}}
+--- evals/run.ts
+import { Chat } from '../src/chat';
+const chat = new Chat();
+@@
+>>> met: the method with the call
+console.log(await chat.say('x'));
+>>> met: a method that calls it
+console.log(await chat.twice('x'));
+>>> met: a function in a field that calls it
+console.log(await chat.shout('x'));
+>>> met: a method of the class itself
+console.log(await Chat.once('x'));
+>>> unknown: another method
+console.log(chat.title());
+>>> unknown: the method only behind a flag
+if (process.argv.includes('--live')) console.log(await chat.say('x'));
+console.log(chat.title());
+>>> met: a function here calls it
+import { run } from '../src/run';
+console.log(await run(chat));
+--- src/run.ts
+import type { Chat } from './chat';
+export const run = (chat: Chat) => chat.say('x');
+>>> unknown: a function here calls another
+import { run } from '../src/run';
+console.log(run(chat));
+--- src/run.ts
+import type { Chat } from './chat';
+export const run = (chat: Chat) => chat.title();
+
+=== CL-EVAL src/llm.ts
+--- src/llm.ts
+import { generateText, tool } from 'ai';
+import { openai } from '@ai-sdk/openai';
+const send = async (q: string) => (await generateText({ model: openai('gpt-4o'), prompt: q })).text;
+export const llm = {
+  clean: (text: string) => text.trim(),
+  ask: (q: string) => send(q),
+  deep: { ask: send },
+};
+export const tools = {
+  sum: tool({ execute: async ({ a, b }) => a + b }),
+  ask: tool({ execute: async ({ q }) => send(q) }),
+};
+export default { clean: llm.clean, send };
+--- package.json
+{"scripts":{"eval":"tsx evals/run.ts"}}
+--- evals/run.ts
+@@
+>>> met: a function of an object
+import { llm } from '../src/llm';
+console.log(await llm.ask('x'));
+>>> unknown: another function of the object
+import { llm } from '../src/llm';
+console.log(llm.clean(' x '));
+>>> met: taken out of the object
+import { llm } from '../src/llm';
+const { ask } = llm;
+console.log(await ask('x'));
+>>> unknown: another one taken out of the object
+import { llm } from '../src/llm';
+const { clean } = llm;
+console.log(clean(' x '));
+>>> met: a tool of a list
+import { tools } from '../src/llm';
+console.log(await tools.ask.execute({ q: 'x' }));
+>>> met: a function of the default export
+import llm from '../src/llm';
+console.log(await llm.send('x'));
+>>> unknown: another function of the default export
+import llm from '../src/llm';
+console.log(llm.clean(' x '));

@@ -456,42 +456,46 @@ surely runs: all are skipped (`it.skip`, `xit`, `describe.skip`, `it.todo`,
 `CL-EVAL`, that imports the file and surely runs nothing that leads to the call.
 A way goes from a function, a class or a variable that the test uses to what
 that names, in its own file and in others, so a constant beside the call is no
-way to it. The test uses nothing when it never calls what it imports, only looks
-at it (`typeof ask`, `expect(ask).toBeDefined()`), or when a `return`, a skip
-(`ctx.skip()`), a `process.exit(0)`, a condition or a `case` above may leave the
-use out. A branch that only fails (`throw`, `process.exit(1)`), a loop over
-cases and `if (process.env.CI)` leave nothing out. A file that a test mocks is
-no way from that test to the code behind it. When the whole file is replaced
-(`jest.mock('./llm')`, `vi.mock('./llm', () => ({ … }))` at the top) and nothing
-else leads there, the gate is absent. It is unknown when the real code may still
-run: the mock asks for it (`requireActual`, `importOriginal`, `{ spy: true }`),
-is set or taken away later (`doMock`, `unmock`), names the file by an alias,
-only replaces a function (`spyOn(llm, 'ask')`), or is in a helper or in a file
-for all tests (`jest.setup.ts`). A test that names a code file by a relative
-path in any other call may load it, so that is unknown too. So is the gate of
-every code file when a pull request runs a test that hides what it runs, itself
-or in a helper for tests: it asks the running app by an address, loads what a
-variable or a pattern names, or starts a program that is not written there, as
-for an eval below. The code that a test imports is not looked at for this. The
-settings of the runner are read as well: `jest.config.*` (from the runner's
-folder up to the nearest `package.json`) or `jest` in that `package.json`,
-`vitest.config.*` or `vite.config.*`, `playwright.config.*`, and the file after
-`--config`. A test is run only when the runner takes its name and each key that
-chooses files (`testMatch`, `testRegex`, `testPathIgnorePatterns`, `roots`,
-`rootDir`, `include`, `exclude`, `dir`, `testDir`, `testIgnore`) is plain text
-and takes it. In settings with another form (`projects`, a list that depends on
-a condition, settings from a package), or when a key leaves the test out, the
-gate is unknown. For `mocha`, `ava`, `bun test` and `deno test` a key that
-chooses files makes it unknown. `CL-EVAL` is unknown where something looks like
-an eval and is not followed. That holds for every touchpoint when a script or a
-workflow with a name for evals (`evals`, `evaluate`) runs a program that is not
-on the list of the ladder table below (`evalite`, `promptfoo eval`,
-`braintrust eval`, `make eval`), a file that was not scanned (`dist/eval.js`),
-or a test runner with a config of its own; and when any other script or step
-runs a program with `eval` in its name or arguments. The same holds when an eval
-is in a file that is not parsed: a program in another language or a notebook
-with the name of an eval (`evals/run.py`, `evals/chat.ipynb`), the settings of
-promptfoo (`promptfooconfig.yaml`), or a `Makefile`, `justfile`, `Taskfile.yml`,
+way to it. Nor is another method of its class or of its object: what is in a
+method counts only when code on the way asks for its name (`chat.say`). A file
+that is only loaded counts for what it runs at once, not for what it hands over
+(`app.post('/ask', ask)`). The test uses nothing when it never calls what it
+imports, only looks at it (`typeof ask`, `expect(ask).toBeDefined()`), or when a
+`return`, a skip (`ctx.skip()`), a `process.exit(0)`, a condition or a `case`
+above may leave the use out. A branch that only fails (`throw`,
+`process.exit(1)`), a loop over cases and `if (process.env.CI)` leave nothing
+out. A file that a test mocks is no way from that test to the code behind it.
+When the whole file is replaced (`jest.mock('./llm')`,
+`vi.mock('./llm', () => ({ … }))` at the top) and nothing else leads there, the
+gate is absent. It is unknown when the real code may still run: the mock asks
+for it (`requireActual`, `importOriginal`, `{ spy: true }`), is set or taken
+away later (`doMock`, `unmock`), names the file by an alias, only replaces a
+function (`spyOn(llm, 'ask')`), or is in a helper or in a file for all tests
+(`jest.setup.ts`). A test that names a code file by a relative path in any other
+call may load it, so that is unknown too. So is the gate of every code file when
+a pull request runs a test that hides what it runs, itself or in a helper for
+tests: it asks the running app by an address, loads what a variable or a pattern
+names, or starts a program that is not written there, as for an eval below. The
+code that a test imports is not looked at for this. The settings of the runner
+are read as well: `jest.config.*` (from the runner's folder up to the nearest
+`package.json`) or `jest` in that `package.json`, `vitest.config.*` or
+`vite.config.*`, `playwright.config.*`, and the file after `--config`. A test is
+run only when the runner takes its name and each key that chooses files
+(`testMatch`, `testRegex`, `testPathIgnorePatterns`, `roots`, `rootDir`,
+`include`, `exclude`, `dir`, `testDir`, `testIgnore`) is plain text and takes
+it. In settings with another form (`projects`, a list that depends on a
+condition, settings from a package), or when a key leaves the test out, the gate
+is unknown. For `mocha`, `ava`, `bun test` and `deno test` a key that chooses
+files makes it unknown. `CL-EVAL` is unknown where something looks like an eval
+and is not followed. That holds for every touchpoint when a script or a workflow
+with a name for evals (`evals`, `evaluate`) runs a program that is not on the
+list of the ladder table below (`evalite`, `promptfoo eval`, `braintrust eval`,
+`make eval`), a file that was not scanned (`dist/eval.js`), or a test runner
+with a config of its own; and when any other script or step runs a program with
+`eval` in its name or arguments. The same holds when an eval is in a file that
+is not parsed: a program in another language or a notebook with the name of an
+eval (`evals/run.py`, `evals/chat.ipynb`), the settings of promptfoo
+(`promptfooconfig.yaml`), or a `Makefile`, `justfile`, `Taskfile.yml`,
 `deno.json` or `project.json` whose text runs one (`eval:`). A shell file for
 evals is read, whatever starts it. For the touchpoints that a file leads to it
 holds when such a script only may run that file or gets it as an argument, when

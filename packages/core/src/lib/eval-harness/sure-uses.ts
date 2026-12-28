@@ -153,6 +153,10 @@ const LOOKS_ONLY =
 /** They call it later, or only after a failure. */
 const RUNS_LATER = /^(?:on|once|catch|addEventListener|addListener|mock\w*)$/;
 
+/** Of any code, these call the functions that they get at once. */
+const AT_ONCE =
+  /^(?:map|flatMap|forEach|filter|reduce|find|some|every|then|finally)$/;
+
 /** Whether a call surely calls the functions that it gets. */
 function callsItsValues(call: ts.CallExpression | ts.NewExpression): boolean {
   if (ts.isNewExpression(call)) return true;
@@ -170,33 +174,6 @@ function callsItsValues(call: ts.CallExpression | ts.NewExpression): boolean {
     );
   }
   return !RUNS_LATER.test(lastName(call)) && runsCode(call);
-}
-
-const known = new WeakMap<ts.Node, boolean>();
-/** Whether the value of a variable, a function, or the class or the object that
- * a method is in, is surely used. */
-function isCalled(code: ts.Node): boolean {
-  const before = known.get(code);
-  if (before !== undefined) return before;
-  // That a function calls itself is no reason that it runs.
-  known.set(code, false);
-  let answer: boolean;
-  if (ts.isVariableDeclaration(code) || ts.isFunctionDeclaration(code))
-    answer = givenIn(code.name).some((n) => usesOfName(n, code).some(isUsed));
-  else if (ts.isClassDeclaration(code))
-    answer = givenIn(code.name).some((n) => usesOfName(n, null).some(isUsed));
-  else answer = isUsed(code);
-  known.set(code, answer);
-  return answer;
-}
-
-/** Whether `node` surely runs when its file is loaded; what is in a test, when
- * the tests run. */
-export function isRun(node: ts.Node): boolean {
-  if (ts.isSourceFile(node)) return true;
-  if (ts.isClassElement(node)) return isCalled(node.parent);
-  if (ts.isFunctionLike(node)) return isCalled(node);
-  return runsWith(node, node.parent) && isRun(node.parent);
 }
 
 /** The names that a declaration or an assignment gives to a value. */
@@ -229,45 +206,20 @@ const isFunction = (e: ts.Node) =>
 const unwrapped = (e: ts.Expression): ts.Expression =>
   ts.isParenthesizedExpression(e) ? unwrapped(e.expression) : e;
 
-/** Whether the value of `e` is surely called, or handed to code that calls it. */
-export function isUsed(e: ts.Node): boolean {
-  const { parent } = e;
-  if (ts.isCallExpression(parent) || ts.isNewExpression(parent))
-    return (parent.expression === e || callsItsValues(parent)) && isRun(parent);
-  if (ts.isTaggedTemplateExpression(parent) || ts.isJsxElement(parent))
-    return isRun(parent);
-  if (ts.isJsxOpeningElement(parent) || ts.isJsxSelfClosingElement(parent))
-    return isRun(parent);
-  if (ts.isPropertyAccessExpression(parent))
-    return !/^(?:name|length)$/.test(parent.name.text) && isUsed(parent);
-  const given = namesGiven(e);
-  if (given)
-    return (
-      isRun(parent) && given.some((name) => isCalled(declaredAs(name) ?? name))
-    );
-  // `for (const tool of TOOLS) tool.run()`
-  if (ts.isForOfStatement(parent) && parent.expression === e)
-    return givenIn(parent.initializer)
-      .flatMap(usesInside(parent.statement))
-      .some(isUsed);
-  // The caller gets it.
-  if (ts.isReturnStatement(parent) || ts.isArrowFunction(parent))
-    return isRun(parent);
-  if (ts.isExpressionWithTypeArguments(parent))
-    return isCalled(parent.parent.parent);
-  const isHeld =
-    isAround(parent) ||
-    ts.isElementAccessExpression(parent) ||
-    ts.isObjectLiteralExpression(parent) ||
-    ts.isArrayLiteralExpression(parent) ||
-    ts.isObjectLiteralElementLike(parent) ||
-    ts.isSpreadElement(parent) ||
-    ts.isJsxAttributeLike(parent) ||
-    ts.isJsxAttributes(parent) ||
-    ts.isJsxExpression(parent);
-  return isHeld && isUsed(parent);
+export const textOf = (e: ts.Node | undefined) =>
+  e && ts.isStringLiteralLike(e) ? e.text : null;
+/** The name before `as`, or the only one. */
+export const firstName = (e: ts.ImportOrExportSpecifier | ts.BindingElement) =>
+  (e.propertyName ?? e.name).getText();
+/** The member that a node asks for: `say` in `chat.say`, `chat['say']` and
+ * `const { say } = chat`. */
+export function memberAsked(n: ts.Node): string | null {
+  if (ts.isPropertyAccessExpression(n)) return n.name.text;
+  if (ts.isElementAccessExpression(n)) return textOf(n.argumentExpression);
+  return ts.isBindingElement(n) && ts.isObjectBindingPattern(n.parent)
+    ? firstName(n)
+    : null;
 }
-
 interface Part {
   name: string;
   /** Where the file uses it. */
@@ -283,7 +235,7 @@ const partsGiven = (
     ? name.elements.flatMap((e) =>
         givenIn(e)
           .flatMap(uses)
-          .map((node) => ({ name: (e.propertyName ?? e.name).getText(), node }))
+          .map((node) => ({ name: firstName(e), node }))
       )
     : givenIn(name)
         .flatMap(uses)
@@ -328,7 +280,7 @@ function partsOfImport({ importClause }: ts.ImportDeclaration): Part[] {
         ? usesOfName(bindings.name, undefined).flatMap((n) => partsOf(n))
         : bindings.elements
             .filter((e) => !e.isTypeOnly)
-            .flatMap((e) => used(e.name, (e.propertyName ?? e.name).text))),
+            .flatMap((e) => used(e.name, firstName(e)))),
   ];
 }
 
@@ -338,26 +290,119 @@ export const loadsModule = (node: ts.Node): node is ts.CallExpression =>
   (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
     node.expression.getText() === 'require');
 
-/** The parts of other modules that surely run when the file is loaded. */
-export const sureUses = oncePer((sf: ts.SourceFile): Use[] => {
-  const out: Use[] = [];
-  const add = (from: ts.Expression | undefined, parts: Part[]) => {
-    if (!from || !ts.isStringLiteralLike(from)) return;
-    const { text: specifier } = from;
-    out.push({ specifier, name: '' });
-    for (const { name, node } of parts)
-      if (isUsed(node)) out.push({ specifier, name });
-  };
-  const visit = (node: ts.Node): void => {
-    if (ts.isImportDeclaration(node)) {
-      if (!node.importClause?.isTypeOnly)
-        add(node.moduleSpecifier, partsOfImport(node));
-    } else if (ts.isExportDeclaration(node)) {
-      if (!node.isTypeOnly) add(node.moduleSpecifier, []);
-    } else if (loadsModule(node) && isRun(node))
-      add(node.arguments[0], partsOf(node));
-    ts.forEachChild(node, visit);
-  };
-  visit(sf);
-  return out;
-});
+/** Reads what surely runs. `callsAtOnce` says whether a call surely calls the
+ * functions that it gets. */
+function reader(
+  callsAtOnce: (call: ts.CallExpression | ts.NewExpression) => boolean
+) {
+  const known = new WeakMap<ts.Node, boolean>();
+  /** Whether the value of a variable, a function, or the class or the object that
+   * a method is in, is surely used. */
+  function isCalled(code: ts.Node): boolean {
+    const before = known.get(code);
+    if (before !== undefined) return before;
+    // That a function calls itself is no reason that it runs.
+    known.set(code, false);
+    let answer: boolean;
+    if (ts.isVariableDeclaration(code) || ts.isFunctionDeclaration(code))
+      answer = givenIn(code.name).some((n) => usesOfName(n, code).some(isUsed));
+    else if (ts.isClassDeclaration(code))
+      answer = givenIn(code.name).some((n) => usesOfName(n, null).some(isUsed));
+    else answer = isUsed(code);
+    known.set(code, answer);
+    return answer;
+  }
+
+  /** Whether `node` surely runs when its file is loaded; what is in a test, when
+   * the tests run. */
+  function isRun(node: ts.Node): boolean {
+    if (ts.isSourceFile(node)) return true;
+    if (ts.isClassElement(node)) return isCalled(node.parent);
+    if (ts.isFunctionLike(node)) return isCalled(node);
+    return runsWith(node, node.parent) && isRun(node.parent);
+  }
+
+  /** Whether the value of `e` is surely called, or handed to code that calls it. */
+  function isUsed(e: ts.Node): boolean {
+    const { parent } = e;
+    if (ts.isCallExpression(parent) || ts.isNewExpression(parent))
+      return (parent.expression === e || callsAtOnce(parent)) && isRun(parent);
+    if (ts.isTaggedTemplateExpression(parent) || ts.isJsxElement(parent))
+      return isRun(parent);
+    if (ts.isJsxOpeningElement(parent) || ts.isJsxSelfClosingElement(parent))
+      return isRun(parent);
+    if (ts.isPropertyAccessExpression(parent))
+      return !/^(?:name|length)$/.test(parent.name.text) && isUsed(parent);
+    const given = namesGiven(e);
+    if (given)
+      return (
+        isRun(parent) &&
+        given.some((name) => isCalled(declaredAs(name) ?? name))
+      );
+    // `for (const tool of TOOLS) tool.run()`
+    if (ts.isForOfStatement(parent) && parent.expression === e)
+      return givenIn(parent.initializer)
+        .flatMap(usesInside(parent.statement))
+        .some(isUsed);
+    // The caller gets it.
+    if (ts.isReturnStatement(parent) || ts.isArrowFunction(parent))
+      return isRun(parent);
+    if (ts.isExpressionWithTypeArguments(parent))
+      return isCalled(parent.parent.parent);
+    const isHeld =
+      isAround(parent) ||
+      ts.isElementAccessExpression(parent) ||
+      ts.isObjectLiteralExpression(parent) ||
+      ts.isArrayLiteralExpression(parent) ||
+      ts.isObjectLiteralElementLike(parent) ||
+      ts.isSpreadElement(parent) ||
+      ts.isJsxAttributeLike(parent) ||
+      ts.isJsxAttributes(parent) ||
+      ts.isJsxExpression(parent);
+    return isHeld && isUsed(parent);
+  }
+
+  /** The parts of other modules that surely run when the file is loaded. */
+  const sureUses = oncePer((sf: ts.SourceFile): Use[] => {
+    const out: Use[] = [];
+    const add = (from: ts.Expression | undefined, parts: Part[]) => {
+      if (!from || !ts.isStringLiteralLike(from)) return;
+      const { text: specifier } = from;
+      out.push({ specifier, name: '' });
+      for (const { name, node } of parts)
+        if (isUsed(node)) out.push({ specifier, name });
+    };
+    const visit = (node: ts.Node): void => {
+      if (ts.isImportDeclaration(node)) {
+        if (!node.importClause?.isTypeOnly)
+          add(node.moduleSpecifier, partsOfImport(node));
+      } else if (ts.isExportDeclaration(node)) {
+        if (!node.isTypeOnly) add(node.moduleSpecifier, []);
+      } else if (loadsModule(node) && isRun(node))
+        add(node.arguments[0], partsOf(node));
+      ts.forEachChild(node, visit);
+    };
+    visit(sf);
+    return out;
+  });
+
+  /** The members that a file surely asks for when it is loaded. */
+  const membersAsked = oncePer((sf: ts.SourceFile): Set<string> => {
+    const out = new Set<string>();
+    const visit = (n: ts.Node): void => {
+      const name = memberAsked(n);
+      if (name !== null && !out.has(name) && isRun(n)) out.add(name);
+      ts.forEachChild(n, visit);
+    };
+    visit(sf);
+    return out;
+  });
+
+  return { isRun, sureUses, membersAsked };
+}
+/** For a test or an eval: what it hands to a kit or to a helper runs. */
+export const ofCheck = reader(callsItsValues);
+/** For other code: `app.post('/ask', ask)` calls nothing yet. */
+export const ofCode = reader(
+  (call) => ts.isCallExpression(call) && AT_ONCE.test(lastName(call))
+);
