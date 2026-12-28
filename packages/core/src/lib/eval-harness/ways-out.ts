@@ -174,6 +174,7 @@ export function waysOut(sources: Sources) {
     function isOnlyOut(fn: Fn, place: ts.Node, scope: Scope): boolean {
       const wanted = said.get(scope) ?? [];
       const outs = wanted.length > 0 ? outsOf(fn, place) : [];
+      if (outs.length === 0 || outs.length > MAX_WAYS) return false;
       const read = (e: ts.Expression | undefined, part?: string): Value => {
         const value = e && valueOf(e, scope, part);
         // `let out = ''; if (isOn) out = await ask(text); return out;`
@@ -183,13 +184,16 @@ export function waysOut(sources: Sources) {
             : undefined;
         return first ? valueOf(first, scope, part) : value;
       };
+      const isWanted = (out: Out) =>
+        wanted.every((w) => isGivenBy(out, w, read));
+      // What comes after the call may give the same.
+      const later = endsIn(fn).filter(
+        (o) => o.pos >= place.end && !outs.includes(o)
+      );
       return (
-        outs.length <= MAX_WAYS &&
-        outs.some(
-          (out) =>
-            mayCome(out, fn, scope) &&
-            wanted.every((w) => isGivenBy(out, w, read))
-        )
+        later.length <= MAX_WAYS &&
+        !later.some(isWanted) &&
+        outs.some((out) => isWanted(out) && mayCome(out, fn, scope))
       );
     }
 

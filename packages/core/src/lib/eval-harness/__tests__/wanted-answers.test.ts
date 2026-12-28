@@ -99,6 +99,36 @@ describe('what a test waits for', () => {
       true,
     ],
     ["expect(await ask('x')).toMatch(rule);", "return 'It is off.';", false],
+    // A name of the test is not that of the app.
+    ["expect(await ask('x')).toBe(answer);", 'return answer;', false],
+    ["expect(await ask('x')).toEqual({ text });", 'return { text };', false],
+    ["expect(await ask('x')).toEqual([a.b]);", 'return [a.b];', false],
+    [
+      "expect(await ask('x')).toMatchObject({ text });",
+      'return { text };',
+      false,
+    ],
+    [
+      "expect(await ask('x')).toEqual({ text: undefined });",
+      'return { text: undefined };',
+      true,
+    ],
+    // One word of an error is not enough.
+    [
+      "await expect(ask('x')).rejects.toThrow('sum: too fast');",
+      "throw new Error('sum: too long');",
+      false,
+    ],
+    [
+      "await expect(ask('x')).rejects.toThrow(/sum: too fast/);",
+      "throw new Error('sum: too long');",
+      false,
+    ],
+    [
+      "await expect(ask('x')).rejects.toThrow();\ncreate.mockRejectedValue(1);",
+      "throw new Error('no key');",
+      false,
+    ],
   ])('%s and %s', (test, way, wanted) => {
     expect(isSeen(test, way)).toBe(wanted);
   });

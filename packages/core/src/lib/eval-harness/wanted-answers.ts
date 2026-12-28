@@ -11,14 +11,15 @@ import { namedAs } from './callers';
 import { nameOf } from './checks';
 import { literalText } from './classify-provider';
 import { holds, type Value, UNKNOWN } from './given-values';
-import { chainOf, isAround } from './sure-uses';
+import { chainOf, isAround, valueNamesIn } from './sure-uses';
 import { lastName, namesOf } from './test-files';
 import { readsOf } from './variables';
 
 export interface Wanted {
   /** `ok` when only `answer.ok` is looked at. */
   part?: string;
-  /** The value, and how it is written. For an error: its text or its class. */
+  /** The value, and how it is written when no variable is in it: one of the test
+   * is not that of the app. For an error: its text or its class. */
   value?: Value;
   text?: string;
   isError?: boolean;
@@ -26,10 +27,9 @@ export interface Wanted {
   isPart?: boolean;
   /** `toBeFalsy()` */
   isFalsy?: boolean;
-  /** Parts of an object as they are written: `ok:false`, `error:` for any. */
-  parts?: string[];
-  /** Something that checks a value may throw the error. */
-  isOfCheck?: boolean;
+  /** Parts of an object as they are written: `ok:false`, `error:` for any; null
+   * for one with a variable. */
+  parts?: (string | null)[];
 }
 
 const plain = (text: string) => text.replace(/[\s;,]+/g, '');
@@ -38,6 +38,11 @@ const partsIn = (e: ts.Expression | undefined): string[] =>
   e && ts.isObjectLiteralExpression(e)
     ? e.properties.map((p) => plain(p.getText()))
     : [];
+
+const hasNames = (e: ts.Node) =>
+  valueNamesIn(e).some((id) => id.text !== 'undefined');
+/** How a value is written; nothing when it is not all there. */
+const writtenAs = (e: ts.Expression) => (hasNames(e) ? undefined : e.getText());
 
 type Chained = ts.CallExpression | ts.PropertyAccessExpression;
 const IS_SAME =
@@ -100,7 +105,7 @@ export function wantedOf(
       const isTrue =
         by && /^assert(?:\.ok)?\(|\.(?:toBe\(true\)|toBeTruthy\(\))$/.test(by);
       return isTrue
-        ? [{ part, value: read(other), text: other.getText() }]
+        ? [{ part, value: read(other), text: writtenAs(other) }]
         : [];
     }
     if (!ts.isCallExpression(p) || p.expression === e) return [];
@@ -110,40 +115,53 @@ export function wantedOf(
       return [];
     const by = lastName(whole);
     const other = [...whole.arguments].find((a) => a !== e);
-    if (FAILS.test(by)) {
-      const isOfCheck = !other && !lets(whole.getSourceFile());
-      return [{ isError: true, text: other?.getText(), isOfCheck }];
-    }
+    if (FAILS.test(by))
+      // Any error may be that of the model.
+      return other || !lets(whole.getSourceFile())
+        ? [{ isError: true, text: other?.getText() }]
+        : [];
     if (by === 'toBeFalsy') return [{ part, isFalsy: true }];
-    if (by === 'toMatchObject' && !part && partsIn(other).length > 0)
-      return [{ parts: partsIn(other) }];
-    if (by === 'toHaveProperty' && !part && other)
-      return [
-        {
-          parts: [
-            `${literalText(other)}:${plain(whole.arguments[1]?.getText() ?? '')}`,
-          ],
-        },
-      ];
+    if (by === 'toMatchObject' && !part && other)
+      if (ts.isObjectLiteralExpression(other) && other.properties.length > 0)
+        return [
+          {
+            parts: other.properties.map((p) =>
+              hasNames(p) ? null : plain(p.getText())
+            ),
+          },
+        ];
+    if (by === 'toHaveProperty' && !part && other) {
+      const [name, value] = whole.arguments;
+      const text = value ? writtenAs(value) : '';
+      const own = `${literalText(name)}:${plain(text ?? '')}`;
+      return [{ parts: [text === undefined ? null : own] }];
+    }
     const isPart = IS_PART.test(by);
     if ((isPart || IS_SAME.test(by)) && other)
-      return [{ part, value: read(other), text: other.getText(), isPart }];
+      return [{ part, value: read(other), text: writtenAs(other), isPart }];
     return by in IS ? [{ part, value: IS[by] }] : [];
   };
   return look(answer);
 }
 
-/** Whether a text has the words of `/too (?:long|short)/i` or `'too long'`. */
+/** Whether a text has all words of one side of `/too (?:long|short)/i`. */
 function hasWords(said: string, pattern: string): boolean {
-  const words = pattern.toLowerCase().match(/[\w ]{3,}/g) ?? [];
-  return words.some((w) => said.toLowerCase().includes(w));
+  if (!pattern.startsWith('/')) return false;
+  const low = said.toLowerCase();
+  return pattern
+    .toLowerCase()
+    .split('|')
+    .map((side) => side.match(/[\w ]{3,}/g) ?? [])
+    .some((words) => words.length > 0 && words.every((w) => low.includes(w)));
 }
 /** Whether an error that is thrown is the one that the test waits for. */
 function isThatError(thrown: ts.Expression, text: string | undefined): boolean {
   if (text === undefined) return true;
-  return /^\w+$/.test(text)
-    ? thrown.getText().startsWith(`new ${text}(`)
-    : hasWords(thrown.getText(), text);
+  const said = thrown.getText();
+  if (/^\w+$/.test(text)) return said.startsWith(`new ${text}(`);
+  return /^['"`]/.test(text)
+    ? said.includes(text.slice(1, -1))
+    : hasWords(said, text);
 }
 
 /** A call that throws for a value that does not fit. */
@@ -153,25 +171,25 @@ export const isCheck = (n: ts.Node): boolean =>
 /** Whether a way out gives what the test waits for. */
 export function isGivenBy(
   out: ts.Expression | ts.ReturnStatement | ts.ThrowStatement,
-  { part, value, text, isError, isPart, isFalsy, parts, isOfCheck }: Wanted,
+  { part, value, text, isError, isPart, isFalsy, parts }: Wanted,
   read: (e: ts.Expression | undefined, part?: string) => Value
 ): boolean {
   if (ts.isThrowStatement(out))
     return !!isError && isThatError(out.expression, text);
   const e = ts.isReturnStatement(out) ? out.expression : out;
-  if (isError) return !!isOfCheck && isCheck(out);
+  if (isError) return text === undefined && isCheck(out);
   const given = read(e, part);
   if (isFalsy) return holds(given) === false;
   if (parts) {
     const own = partsIn(e);
     return parts.every((p) =>
-      own.some((o) => (p.endsWith(':') ? `${o}:`.startsWith(p) : o === p))
+      own.some((o) => (p?.endsWith(':') ? `${o}:`.startsWith(p) : o === p))
     );
   }
   if (isPart && typeof given === 'string')
     return typeof value === 'string'
       ? given.includes(value)
-      : text!.startsWith('/') && hasWords(given, text!);
+      : !!text && hasWords(given, text);
   if (given !== UNKNOWN && value !== UNKNOWN && given === value) return true;
   return !part && !!e && !!text && plain(e.getText()) === plain(text);
 }
