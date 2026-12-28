@@ -626,6 +626,29 @@ describe('renderReport with model passes (full mode)', () => {
     });
   });
 
+  it('ranks by the real names, as the graph and the prompts do', () => {
+    const touchpoints = ['x<', 'xA', 'xB', 'xC', 'xD', 'xE'].map((folder) =>
+      touchpoint({
+        id: `${folder}/a.ts#generateText:1`,
+        file: `${folder}/a.ts`,
+      })
+    );
+    const own = buildGraph({ ...input, touchpoints, controls: [] });
+    const asked = passTargets(own).map((t) => t.touchpointId);
+    const text = renderReport({
+      graph: own,
+      kinds,
+      passes: {
+        merged: asked.map((touchpointId) => ({ ...pass, touchpointId })),
+        refused: [],
+        old: [],
+      },
+    });
+    expect(asked[0]).toBe('x</a.ts#generateText:1');
+    expect(text.match(/<!-- model:\S+ -->/g)).toHaveLength(asked.length);
+    expect(entriesOf(text)[0][0]).toContain('in `x\\u003c` ·');
+  });
+
   it('lists the answers it left out, each with the true reason', () => {
     const lines = (refused: string[], old: string[]) =>
       renderReport({ graph, kinds, passes: { merged: [], refused, old } })

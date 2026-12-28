@@ -7,6 +7,7 @@ import path from 'node:path';
 import { needOf, rankedEntries, unseenChecks } from './gap-groups';
 import { gapText, NO_RECIPE } from './gap-text';
 import type { GraphFile } from './graph-schema';
+import { nameSpan, printable } from './printable';
 import { isParsed } from './required-controls';
 import { solutionFor } from './solutions';
 
@@ -140,10 +141,13 @@ function byFolder(places: readonly Place[]): string {
   const folders = new Map<string, string[]>();
   for (const { file, line } of places) {
     const { dir, base } = path.posix.parse(file);
-    folders.set(dir, [...(folders.get(dir) ?? []), `\`${base}:${line}\``]);
+    folders.set(dir, [
+      ...(folders.get(dir) ?? []),
+      nameSpan(`${base}:${line}`),
+    ]);
   }
   return [...folders]
-    .map(([dir, names]) => `\`${dir || '.'}\`: ${names.join(', ')}`)
+    .map(([dir, names]) => `${nameSpan(dir || '.')}: ${names.join(', ')}`)
     .join('; ');
 }
 
@@ -165,11 +169,14 @@ export function buildLines(steps: readonly Step[]): string[] {
     ...steps.flatMap((step) => {
       const [place] = placesOf(step);
       const { requirement, missing, unproven, found } = step;
-      const { files, doneWhen } = solutionFor({ place, requirement });
+      const { files, doneWhen } = solutionFor({
+        place: printable(place),
+        requirement,
+      });
       const where = [
         ...(missing.length ? [`Missing at ${byFolder(missing)}.`] : []),
         ...(found.length
-          ? [`Found without it: ${found.map((f) => `\`${f}\``).join(', ')}.`]
+          ? [`Found without it: ${found.map(nameSpan).join(', ')}.`]
           : []),
         ...(unproven.length ? [`Not proven at ${byFolder(unproven)}.`] : []),
       ];

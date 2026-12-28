@@ -21,6 +21,7 @@ import {
 import { unknownInputs } from './graph-joins';
 import type { GraphFile } from './graph-schema';
 import { type ModelPass, passTargets } from './model-pass';
+import { nameSpan, printable } from './printable';
 import type { Gap } from './scoring';
 import { COVERAGE_TEXT, manifestText } from '../stack/stack';
 
@@ -146,19 +147,6 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
 ];
 
-/** `value` with every character that could open HTML, end a code span or a
- * comment, or start a line written as `\u003c`, in each text of it. A folder may
- * have any name, and paths and ids stand in most of the graph's texts. */
-const printable = <T>(value: T): T =>
-  JSON.parse(JSON.stringify(value), (_key, item: unknown) =>
-    typeof item === 'string'
-      ? item.replace(
-          /[<>`\p{Cc}\p{Zl}\p{Zp}]/gu,
-          (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`
-        )
-      : item
-  );
-
 const cell = (text: string) => text.replace(/\|/g, '\\|').replace(/\n/g, ' ');
 const row = (cells: readonly string[]) => `| ${cells.map(cell).join(' | ')} |`;
 const table = (head: readonly string[], rows: readonly string[][]) => [
@@ -190,10 +178,8 @@ function placeLink(place: string, label: string): string {
     .split('/')
     .map(encodeURIComponent)
     .join('/')
-    .replace(/[()]/g, (c) => (c === '(' ? '%28' : '%29'))
-    // What `printable` wrote for a character of the name.
-    .replace(/%5Cu00([\da-f]{2})/g, '%$1');
-  return `[\`${label}\`](../../../../${url}#L${place.slice(at + 1)})`;
+    .replace(/[()]/g, (c) => (c === '(' ? '%28' : '%29'));
+  return `[${nameSpan(label)}](../../../../${url}#L${place.slice(at + 1)})`;
 }
 
 /** An evidence item, `<file>:<line>` or `<name> <file>:<line>`, without the
@@ -215,10 +201,10 @@ function entryLines(entry: Entry, i: number, fix: string): string[] {
   const e = entryView(entry);
   const why = entry.gaps[0].whyNotDeterministic;
   const [place, ...others] = e.evidence.map((x) => inFolder(x, e.folder));
-  const also = others.map((x) => `, \`${x}\``).join('');
+  const also = others.map((x) => `, ${nameSpan(x)}`).join('');
   const more = e.moreEvidence ? ` and ${e.moreEvidence} more` : '';
   return [
-    `${i + 1}. **${NEEDS[needOf(e.requirement)]}** (\`${e.requirement}\`) · ${e.class} in \`${e.folder}\` · ${e.places} ${e.places === 1 ? 'place' : 'places'} · priority ${e.lowerBound ? '≥ ' : ''}${num(e.priority)} · ${EFFORT[e.effort]} effort  `,
+    `${i + 1}. **${NEEDS[needOf(e.requirement)]}** (\`${e.requirement}\`) · ${e.class} in ${nameSpan(e.folder)} · ${e.places} ${e.places === 1 ? 'place' : 'places'} · priority ${e.lowerBound ? '≥ ' : ''}${num(e.priority)} · ${EFFORT[e.effort]} effort  `,
     `   ${e.failureMode}${why ? ` ${why}` : ''} See ${placeLink(e.evidence[0], place)}${also}${more}.  `,
     `   Fix: ${fix}`,
   ];
@@ -268,8 +254,8 @@ function usageRows(
   }
   return [...groups]
     .sort(([a], [b]) => (a < b ? -1 : 1))
-    .map(([key, places]) => {
-      const [folder, cls] = key.split('\n');
+    .map(([, places]) => {
+      const [{ file, class: cls }] = places;
       const ids = new Set(places.map((t) => t.id));
       const lacks = graph.gaps
         .filter((g) => ids.has(g.touchpointId))
@@ -284,7 +270,7 @@ function usageRows(
         return own.length ? [`${name}: ${counted(own)}`] : [];
       });
       return [
-        `\`${folder}\``,
+        nameSpan(folderOf(file)),
         cls,
         String(places.length),
         counted(has) || '·',
@@ -344,7 +330,7 @@ function checkLine(gap: Gap, { touchpointId, verdict, quote }: ModelPass) {
     verdict === 'false'
       ? '. The check may be there already: look at this line before you build.'
       : '';
-  return `   Model check of \`${gap.evidence[0]}\`, advice only: the gap is <!-- model:${touchpointId} -->${answer}<!-- /model -->${next}`;
+  return `   Model check of ${nameSpan(gap.evidence[0])}, advice only: the gap is <!-- model:${printable(touchpointId)} -->${answer}<!-- /model -->${next}`;
 }
 
 type Link = ReturnType<typeof buildSteps>['link'];
@@ -401,7 +387,7 @@ function whatToBuild({
 }
 
 const openCell = (e: { evidence: string; moreEvidence: number }) =>
-  `\`${e.evidence}\`${e.moreEvidence ? ` and ${e.moreEvidence} more` : ''}`;
+  `${nameSpan(e.evidence)}${e.moreEvidence ? ` and ${e.moreEvidence} more` : ''}`;
 
 /** Every place that needs an eval and is not ranked, by file: first those with
  * none, then those where one may be there. */
@@ -457,7 +443,7 @@ function couldNotTell(graph: GraphFile, link: Link): string[] {
       entries.map((e) => [
         `\`${e.requirement}\``,
         link(e.places, e.requirement),
-        `\`${e.folder}\``,
+        nameSpan(e.folder),
         e.class,
         String(e.places.length),
         openCell(e),
@@ -471,9 +457,7 @@ function couldNotTell(graph: GraphFile, link: Link): string[] {
  * out. */
 function modelSection({ merged, refused, old }: Passes): string[] {
   const list = (what: string, files: readonly string[]) =>
-    files.length
-      ? [`${what}: ${files.map((f) => `\`${f}\``).join(', ')}`, '']
-      : [];
+    files.length ? [`${what}: ${files.map(nameSpan).join(', ')}`, ''] : [];
   return [
     '## Model checks (full mode)',
     '',
@@ -496,22 +480,15 @@ const mark = (t: GraphFile['touchpoints'][number], id: string) => {
 };
 
 export function renderReport({
-  graph: found,
+  graph,
   kinds,
-  passes: answers,
+  passes,
 }: {
   graph: GraphFile;
   /** Rung id → ladder kind. */
   kinds: ReadonlyMap<string, Kind>;
   passes?: Passes;
 }): string {
-  const graph = printable(found);
-  const passes = answers && {
-    // A quote is code, and `codeSpan` keeps it as it is.
-    merged: answers.merged.map((p) => ({ ...printable(p), quote: p.quote })),
-    refused: printable(answers.refused),
-    old: printable(answers.old),
-  };
   const { steps, link } = buildSteps(graph);
   const matrix = graph.touchpoints.map((t) => {
     const ids = [...new Set([...t.requirements.required, ...t.present])];
@@ -527,7 +504,7 @@ export function renderReport({
       (u) => `${u.id} (${u.status})`
     );
     return [
-      `\`${t.id}\``,
+      nameSpan(t.id),
       t.class,
       t.provider.locality,
       ...byKind,
@@ -538,14 +515,14 @@ export function renderReport({
   });
   const checks = graph.checks.map((c) => [
     c.id,
-    `\`${c.subject}\``,
+    nameSpan(c.subject),
     c.computed ? 'computed' : 'not computed',
-    c.detail,
+    printable(c.detail),
   ]);
   const sources = graph.sources.map((s) => [
     s.id,
     s.status,
-    s.command ?? s.file ?? '',
+    printable(s.command ?? s.file ?? ''),
   ]);
   const ai = graph.aiImpact;
   const unparsed = graph.stack.filter(
@@ -573,7 +550,7 @@ export function renderReport({
           graph.stack.map((l) => [
             l.label,
             String(l.files),
-            manifestText(l.manifests),
+            printable(manifestText(l.manifests)),
             COVERAGE_TEXT[l.coverage],
           ])
         )
@@ -627,12 +604,12 @@ export function renderReport({
     '',
     '## What I could not see',
     '',
-    ...graph.couldNotSee.map((line) => `- ${line}`),
+    ...graph.couldNotSee.map((line) => `- ${printable(line)}`),
     '',
     ...table(['Source', 'Status', 'Command or file'], sources),
     '',
     ai
-      ? `ai-impact (repo level, ${ai.generatedAt}): sample ${ai.sufficient ? 'sufficient' : 'insufficient'}; git deltas: ${ai.gitDeltas.join(', ') || 'none'}. Correlation, not causation; it changes no priority.`
+      ? `ai-impact (repo level, ${printable(ai.generatedAt)}): sample ${ai.sufficient ? 'sufficient' : 'insufficient'}; git deltas: ${printable(ai.gitDeltas).join(', ') || 'none'}. Correlation, not causation; it changes no priority.`
       : 'ai-impact: not available.',
     '',
     '### Detector limits',
