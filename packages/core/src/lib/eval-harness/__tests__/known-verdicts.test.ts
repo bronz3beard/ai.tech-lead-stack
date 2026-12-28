@@ -45,6 +45,14 @@ const SHELL = {
   'package.json': pkg({ validate: 'bash scripts/v.sh' }),
   'tools/v.ts': "read('.ai/skills');\n",
 };
+/** A pull request runs this `lint` script; `sync.sh` names the prompts. */
+const linted = (lint: string, more: Files = {}) => ({
+  ...SKILLS,
+  'scripts/sync.sh': 'cp -r .ai/skills out/\n',
+  [WF]: CI.replace('npm test', 'npm run lint'),
+  'package.json': pkg({ lint }),
+  ...more,
+});
 const SKILL = '.claude/skills/a/SKILL.md';
 const CLAUDE = {
   [SKILL]: prompt('a'),
@@ -132,6 +140,22 @@ const CASES: Case[] = [
   ['D12', 'a shell file calls another', { ...SHELL, 'scripts/v.sh': 'bash scripts/in.sh\n', 'scripts/in.sh': 'npx tsx tools/v.ts\n' }, '.ai/skills/a.md', 'CL-TYPE', 'unknown'],
   ['D12', 'a shell file runs one in its own folder', { ...SHELL, 'scripts/v.sh': '"$(dirname "$0")/in.sh"\n', 'scripts/in.sh': 'bash scripts/v.sh\nnpx tsx tools/v.ts\n' }, '.ai/skills/a.md', 'CL-TYPE', 'unknown'],
   ['D12', 'a shell file only prints the name of another', { ...SHELL, 'scripts/v.sh': 'echo scripts/in.sh\n# bash scripts/in.sh\n', 'scripts/in.sh': 'npx tsx tools/v.ts\n' }, '.ai/skills/a.md', 'CL-TYPE', 'gap'],
+  ['D12', 'a lint script runs a shell file that names the folder (CL-TYPE)', linted('bash scripts/sync.sh'), '.ai/skills/a.md', 'CL-TYPE', 'met'],
+  ['D12', 'a lint script runs a shell file that names the folder (CL-GATE)', linted('bash scripts/sync.sh'), '.ai/skills/a.md', 'CL-GATE', 'met'],
+  ['D12', 'a lint script only reads such a shell file (CL-TYPE)', linted('shellcheck -x . scripts/sync.sh'), '.ai/skills/a.md', 'CL-TYPE', 'gap'],
+  ['D12', 'a lint script only reads such a shell file (CL-GATE)', linted('shellcheck -x . scripts/sync.sh'), '.ai/skills/a.md', 'CL-GATE', 'gap'],
+  ['D12', 'a lint script looks for changes in such a shell file (CL-TYPE)', linted('git diff --exit-code . scripts/sync.sh'), '.ai/skills/a.md', 'CL-TYPE', 'gap'],
+  ['D12', 'a lint script looks for changes in such a shell file (CL-GATE)', linted('git diff --exit-code . scripts/sync.sh'), '.ai/skills/a.md', 'CL-GATE', 'gap'],
+  ['D12', 'a shell file reads such a shell file on its next line (CL-TYPE)', linted('bash scripts/lint.sh', { 'scripts/lint.sh': 'shellcheck \\\n  scripts/sync.sh\n' }), '.ai/skills/a.md', 'CL-TYPE', 'gap'],
+  ['D12', 'a shell file reads such a shell file on its next line (CL-GATE)', linted('bash scripts/lint.sh', { 'scripts/lint.sh': 'shellcheck \\\n  scripts/sync.sh\n' }), '.ai/skills/a.md', 'CL-GATE', 'gap'],
+  ['D12', 'a lint script reads such a shell file as bash (CL-TYPE)', linted('shellcheck -s bash scripts/sync.sh'), '.ai/skills/a.md', 'CL-TYPE', 'gap'],
+  ['D12', 'a lint script reads such a shell file as bash (CL-GATE)', linted('shellcheck -s bash scripts/sync.sh'), '.ai/skills/a.md', 'CL-GATE', 'gap'],
+  ['D12', 'a lint script checks only the syntax of such a shell file (CL-TYPE)', linted('bash -n scripts/sync.sh'), '.ai/skills/a.md', 'CL-TYPE', 'gap'],
+  ['D12', 'a lint script checks only the syntax of such a shell file (CL-GATE)', linted('bash -n scripts/sync.sh'), '.ai/skills/a.md', 'CL-GATE', 'gap'],
+  ['D12', 'a lint script leaves the folder out (CL-TYPE)', linted('markdownlint . --ignore .ai/skills'), '.ai/skills/a.md', 'CL-TYPE', 'gap'],
+  ['D12', 'a lint script leaves the folder out (CL-GATE)', linted('markdownlint . --ignore .ai/skills'), '.ai/skills/a.md', 'CL-GATE', 'gap'],
+  ['D12', 'a lint script leaves another folder out (CL-TYPE)', linted('markdownlint --ignore dist .ai/skills'), '.ai/skills/a.md', 'CL-TYPE', 'met'],
+  ['D12', 'a lint script leaves another folder out (CL-GATE)', linted('markdownlint --ignore dist .ai/skills'), '.ai/skills/a.md', 'CL-GATE', 'met'],
   ['D12', 'a test names the prompt folder', { ...SKILLS, 'package.json': pkg({ test: 'jest' }), [WF]: CI, 'a.test.ts': "check(join(root, '.ai', 'skills'));\n" }, '.ai/skills/a.md', 'CL-GATE', 'unknown'],
   ['D12', 'nothing names the prompt folder', { ...SKILLS, 'package.json': pkg({ test: 'jest' }), [WF]: CI, 'a.test.ts': 'check(1);\n' }, '.ai/skills/a.md', 'CL-GATE', 'gap'],
   ['D12', 'a validate script names the folder', { ...SKILLS, 'package.json': pkg({ validate: 'v .ai/skills/*.md' }) }, '.ai/skills/a.md', 'CL-TYPE', 'met'],

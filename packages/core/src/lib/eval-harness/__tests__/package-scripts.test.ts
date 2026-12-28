@@ -5,6 +5,7 @@ import {
   expandAlias,
   type Manifest,
   shellFiles,
+  wordsOf,
 } from '../package-scripts';
 
 const manifests: Manifest[] = [
@@ -91,6 +92,31 @@ describe('shellFiles', () => {
     ['for f in *; do bash "a.sh" "$f"; done', ['p/a.sh']],
     ['cd tools && sh a.sh', ['p/a.sh', 'p/tools/a.sh']],
     ['cat a.sh; echo a.sh', []],
+    ['sudo -E ./a.sh', ['p/a.sh']],
+    ['X=1 Y="2 3" bash a.sh', ['p/a.sh']],
+    ['cross-env X=1 bash a.sh', ['p/a.sh']],
+    ['npx --yes bash a.sh', ['p/a.sh']],
+    ['pnpm exec bash a.sh', ['p/a.sh']],
+    ['if ! bash a.sh; then ./b.sh; fi', ['p/a.sh', 'p/b.sh']],
+    [
+      'case "$1" in\n  a) bash a.sh ;;\n  b|c) ./b.sh ;;\nesac',
+      ['p/a.sh', 'p/b.sh'],
+    ],
+    ['run() { bash a.sh; }', ['p/a.sh']],
+    ['out=$(./a.sh)', ['p/a.sh']],
+    ['bash "$ROOT"/a.sh', ['p/a.sh']],
+    ['/bin/bash -eo pipefail a.sh b.sh', ['p/a.sh']],
+    ['bash -c "./a.sh --x"', ['p/a.sh']],
+    ['bash \\\n  a.sh', ['p/a.sh']],
+    ['# not run \\\nbash a.sh', ['p/a.sh']],
+    ['bash run.js a.sh', []],
+    ['bash -n a.sh', []],
+    ['bash -o noexec a.sh', []],
+    ['shellcheck \\\n  a.sh', []],
+    ['shellcheck -s bash a.sh', []],
+    ['shellcheck -- a.sh', []],
+    ['shellcheck $(pwd)/a.sh', []],
+    ['git diff . a.sh', []],
   ])('lists the files of %s', (text, expected) => {
     expect(shellFiles({ dir: 'p', text })).toEqual(expected);
   });
@@ -110,10 +136,26 @@ describe('shellFiles', () => {
   });
 
   it('stays fast on one long line of calls', () => {
-    const started = Date.now();
-    for (const part of ['bash ', 'cd a ', 'cd a;b.sh;', '$(dirname '])
+    // prettier-ignore
+    const parts = ['bash ', 'cd a ', 'cd a;b.sh;', '$(dirname ', '\\\n', 'X=1 ', 'a) ', 'a()', '"', 'bash -c ', '--ignore ', ' '];
+    for (const part of parts) {
+      const { user } = process.cpuUsage();
       shellFiles({ dir: '', text: part.repeat(100_000), from: 'x/v.sh' });
-    expect(Date.now() - started).toBeLessThan(2_000);
+      // The time of this process, so that a busy machine does not count.
+      expect(process.cpuUsage().user - user).toBeLessThan(2_000_000);
+    }
+  });
+});
+
+describe('wordsOf', () => {
+  it.each<[string, string[]]>([
+    ['x --ignore a b', ['x', 'b']],
+    ['x --exclude-dir=a --ignore-path "c" b', ['x', 'b']],
+    ['x --ignorePatterns a \\\n b', ['x', 'b']],
+    ['x --ignore-unknown b', ['x', '--ignore-unknown', 'b']],
+    ['x --no-ignore b', ['x', '--no-ignore', 'b']],
+  ])('%s', (text, expected) => {
+    expect(wordsOf(text)).toEqual(expected);
   });
 });
 

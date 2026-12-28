@@ -112,15 +112,32 @@ export interface ScriptText {
 const withoutVariable = (word: string) =>
   word.startsWith('$') ? word.slice(word.indexOf('/') + 1) : word;
 
-/** The commands of a script as words, without its comment lines;
- * `$(dirname "$0")` and `${{ … }}` count as a variable. */
-const commandsOf = (text: string): string[][] =>
+/** The commands of a script, without its comment lines; `$(dirname "$0")` and
+ * `${{ … }}` count as a variable. */
+const linesOf = (text: string): string[] =>
   text
     .replace(/\$\(dirname [^()\n]{0,80}\)|\$\{\{[^{}\n]{0,80}\}\}/g, '$HERE')
     .split('\n')
     .filter((line) => !line.trimStart().startsWith('#'))
-    .flatMap((line) => line.split(/[;|&]+/))
-    .map((command) => command.split(/[\s"'`()=<>]+/).filter(Boolean));
+    .join('\n')
+    .replace(/\\\r?\n/g, ' ')
+    .split(/[\n;|&]+/);
+
+/** `--ignore`, `--exclude-dir` and the like: the next word is left out. */
+const LEAVES_OUT =
+  /^--(?:ignore|exclude)d?-?(?:path|pattern|dir|file|glob|from)?s?$/i;
+
+/** The commands of a script as words, without what they leave out. */
+const commandsOf = (text: string): string[][] =>
+  linesOf(text).map((command) =>
+    command
+      .split(/[\s"'`()=<>]+/)
+      .filter(Boolean)
+      .filter(
+        (word, i, all) =>
+          !LEAVES_OUT.test(word) && !(i > 0 && LEAVES_OUT.test(all[i - 1]))
+      )
+  );
 
 /** The words of a script, without its comment lines. */
 export const wordsOf = (text: string) => commandsOf(text).flat();
@@ -158,14 +175,49 @@ const inFolders = (folders: readonly string[], files: readonly string[]) => {
 };
 
 const SHELLS = new Set(['bash', 'sh', 'source', '.']);
+/** What may stand before a command: words of the shell, and programs that run
+ * the command after them. */
+const BEFORE = new Set(
+  (
+    'then do else elif if while until ! { time sudo env exec command nohup nice ' +
+    'xvfb-run cross-env dotenv npx npm pnpm yarn dlx'
+  ).split(' ')
+);
+
+/** The `.sh` file that a command runs, or null when it only names one. */
+function shellRun(command: string): string | null {
+  const words = command
+    // `a) bash x.sh` in a `case`, `run() { bash x.sh`.
+    .replace(/^\s*(?:[^\s()]*|[\w-]+\()\)\s/, ' ')
+    // `X="a b"`, unless a command in it gives the value.
+    .replace(/(^|\s)\w+=(?:"[^"$`]*"|'[^']*')/g, ' ')
+    .replace(/["']/g, '')
+    .split(/[\s`()<>]+/)
+    .filter(Boolean);
+  for (let i = 0; ;) {
+    while (BEFORE.has(words[i]) || /^(?:-|\w+=)/.test(words[i] ?? '')) i += 1;
+    const word = words[i] ?? '';
+    if (!SHELLS.has(word.slice(word.lastIndexOf('/') + 1)))
+      return word.endsWith('.sh') ? word : null;
+    i += 1;
+    for (; /^[-+]/.test(words[i] ?? ''); i += 1) {
+      if (/^-\w*n/.test(words[i]) || words[i + 1] === 'noexec') return null;
+      // `-c`: a command follows.
+      if (/^-\w*c$/.test(words[i])) break;
+      if (/^[-+]\w*o$/i.test(words[i])) i += 1;
+    }
+    if (!/^-/.test(words[i] ?? '')) {
+      const file = words[i] ?? '';
+      return file.endsWith('.sh') ? file : null;
+    }
+  }
+}
 
 /** The `.sh` files a script runs, by itself or with `bash`, `sh` or `source`,
  * wherever they may be, sorted. */
 export function shellFiles(script: ScriptText & { dir: string }): string[] {
-  const files = commandsOf(script.text).flatMap((words) => {
-    const at = words.findIndex((w) => SHELLS.has(w));
-    const named = at < 0 ? words.slice(0, 1) : words.slice(at + 1);
-    const file = named.find((w) => w.endsWith('.sh'));
+  const files = linesOf(script.text).flatMap((command) => {
+    const file = shellRun(command);
     return file ? [withoutVariable(file)] : [];
   });
   return inFolders(foldersOf(script), files);
