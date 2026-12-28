@@ -421,7 +421,12 @@ const ROWS: Row[] = [
     cls: 'prompt',
     requirement: 'CL-GATE',
     file: P,
-    repo: { [P]: PROMPT, 'package.json': CHECKED },
+    // A script counts only when the program it runs is there.
+    repo: {
+      [P]: PROMPT,
+      'package.json': CHECKED,
+      'check.mjs': 'export {};\n',
+    },
   },
   {
     cls: 'text-generation',
@@ -809,6 +814,9 @@ describe('the pull request job', () => {
     ['playwright test e2e', '`e2e`'],
     ['cd app && jest tests', '`app/tests`'],
     ['node --test --experimental-loader ./load.mjs tests/', '`tests/`'],
+    ['ava -t tests', '`tests`'],
+    ['jest --forceExit tests', '`tests`'],
+    ['mocha --diff tests', `\`tests\`${ALSO}`],
   ])('says that npm test does not run the new test: %s', (test, where) => {
     const scripts = { test, 'test:unit': 'jest src/unit' };
     for (const dir of ['', 'packages/app']) {
@@ -839,6 +847,7 @@ describe('the pull request job', () => {
     ...['jest --projects packages/a packages/b --ci', 'jest --roots lib test'],
     ...['jest --reporters default jest-junit', 'jest --selectProjects a b'],
     ...['jest --testPathIgnorePatterns e2e unit', 'jest --testMatch "a" "b"'],
+    'jest --coverageReporters text lcov',
     // One of them runs all, or the folder is not known.
     ...['jest src/unit && vitest run', 'cd ../.. && jest packages/b'],
     ...['jest $TESTS', 'jest ../other'],
