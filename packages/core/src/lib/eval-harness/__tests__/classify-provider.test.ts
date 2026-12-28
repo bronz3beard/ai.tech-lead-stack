@@ -179,10 +179,11 @@ generateText({ model: ${model} });`,
   it('is no model id', () => {
     const key = `sk-${'a1'.repeat(15)}`;
     expect(first(`'${key}'`)).toEqual({
-      evidence: `model built elsewhere: ${NOTE}`,
+      evidence: "model built elsewhere: '…'",
       modelId: null,
     });
     expect(first(`createOpenAI({})('${key}')`).modelId).toBeNull();
+    expect(first(`createOpenAI({})('${'a1'.repeat(15)}')`).modelId).toBeNull();
   });
 
   it('leaves other text as it was', () => {

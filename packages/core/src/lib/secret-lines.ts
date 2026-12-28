@@ -53,6 +53,48 @@ export function findSecrets(content: string): { rule: string; line: number }[] {
   return found;
 }
 
+const HIDDEN = '…';
+
+/** A private key up to its last line, which is 16,000 characters away at most.
+ * One without a last line is a row of random runs. */
+const KEY_BLOCK =
+  /-----BEGIN [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----[^]{0,16000}?-----END [A-Z ]{0,60}-----/g;
+
+/** The user part of an address, and the known forms up to where they end. */
+const KNOWN = [
+  /(?<=:\/\/)[^\s@/"'`{]{1,400}(?=@)/g,
+  ...CONTENT_RULES.filter(
+    ({ rule }) => rule !== 'private-key' && rule !== 'assigned-secret'
+  ).map(
+    ({ pattern: { source, flags } }) =>
+      new RegExp(`(?:${source})[\\w.-]*`, `g${flags}`)
+  ),
+];
+
+/** Whether 16 letters and digits in a row look random: a digit stands before a
+ * letter that begins no word (`a1b2`, not `OAuth2Callback`), or its words have
+ * fewer than three characters each. */
+const isRandom = (run: string) =>
+  (run.match(/[A-Za-z\d+]{16,}/g) ?? []).some((part) => {
+    const words = part.match(/[A-Z]?[a-z]+|[A-Z]+(?![a-z])|\d+/g) ?? [];
+    return (
+      /\d(?:[a-z]|[A-Z](?![a-z]))/.test(part) || part.length / words.length < 3
+    );
+  });
+
+/** The text with `…` for each value that may be a secret; the same number of
+ * lines. It blanks more than `findSecrets` finds, for a reader that needs the
+ * code around a value and not the value. */
+export function blankSecrets(text: string): string {
+  const noKeys = text.replace(KEY_BLOCK, (key) =>
+    key.replace(/[^\r\n]+/g, HIDDEN)
+  );
+  return KNOWN.reduce((t, form) => t.replace(form, HIDDEN), noKeys).replace(
+    /[\w+/~-]{16,}={0,2}/g,
+    (run) => (isRandom(run) ? HIDDEN : run)
+  );
+}
+
 /** `accessToken` → access, token; `AWS_SECRET_ACCESS_KEY` → its four words. */
 const partsOf = (name: string) =>
   name

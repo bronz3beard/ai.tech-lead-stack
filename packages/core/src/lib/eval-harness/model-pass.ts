@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 
 import { z } from 'zod';
 
-import { findSecrets, mayHoldSecret } from '../secret-lines';
+import { blankSecrets, mayHoldSecret } from '../secret-lines';
 import { topEntries } from './gap-groups';
 import type { GraphFile } from './graph-schema';
 import type { Touchpoint } from './inventory-schema';
@@ -78,47 +78,18 @@ const firstBytes = (text: string, max: number) =>
   );
 
 const LEFT_OUT = '[line left out: it looks like a secret]';
-const KEY_START = '-----BEGIN ';
-const KEY_END = '-----END ';
-const KEY_HEADER = /^\s*(?:Proc-Type|DEK-Info|Version|Comment|Hash):/;
-
-/** An empty line, a header or data of a private key; the data may stand in a
- * string or in a comment. */
-function isKeyData(line: string): boolean {
-  const data = line
-    .trim()
-    .replace(/^(?:#+|\*|\/\/|\+)\s+/, '')
-    .replace(/\s(?:\/\/|#).*$/, '');
-  return (
-    KEY_HEADER.test(line) ||
-    /^["'`]?[A-Za-z\d+/]*={0,2}(?:\\{1,2}[nr])*["'`]?[\s,;)\]+]*$/.test(data)
-  );
-}
-
-/** Lines `from` to `to`, those that look like a secret left out. After the first
- * line of a private key that goes on while the lines look like key data: the
- * name of a header alone must not blank the code below it. */
-function withoutSecrets(lines: string[], from: number, to: number) {
-  let inKey = false;
-  return lines.slice(0, to + 1).flatMap((line, i) => {
+/** Lines `from` to `to`, those that look like a secret left out. */
+const withoutSecrets = (lines: string[], from: number, to: number) =>
+  lines.slice(from, to + 1).map((line) =>
     // No more of a line than the prompt can show, and enough to know a key by.
-    const text = line.slice(0, PROMPT_CODE_BYTES + 200);
-    const isEnd = line.includes(KEY_END);
-    const isKey = inKey && (isEnd || isKeyData(text));
-    const isStart =
-      line.includes(KEY_START) &&
-      findSecrets(line).some((hit) => hit.rule === 'private-key');
-    inKey = (isKey || isStart) && !isEnd;
-    if (i < from) return [];
-    const isLeftOut = (isKey && text.trim() !== '') || mayHoldSecret(text);
-    return [isLeftOut ? LEFT_OUT : line];
-  });
-}
+    mayHoldSecret(line.slice(0, PROMPT_CODE_BYTES + 200)) ? LEFT_OUT : line
+  );
 
 /** The lines around `line` that fit the byte cap, the nearest ones first. A
  * single line over the cap is cut. */
 export function codeAround({ text, line }: { text: string; line: number }) {
-  const lines = text.split(/\r?\n/);
+  // The whole text: a private key may begin above the lines that are shown.
+  const lines = blankSecrets(text).split(/\r?\n/);
   const at = Math.min(line, lines.length) - 1;
   let from = Math.max(0, at - LINES_AROUND);
   let to = Math.min(lines.length - 1, at + LINES_AROUND);

@@ -95,10 +95,10 @@ to run `eval-harness run` again.
 
 `graph.json` and the report hold names from your project (files, functions,
 packages, scripts, models) and short pieces of your code, at most 120 characters
-each, that name a model or a command. When such a piece looks like a secret, the
-note `(left out: it looks like a secret)` stands in its place. A file that does
-not parse is named with "not JSON", or for YAML the error's code and line; no
-part of the file is copied.
+each, that name a model or a command. In such a piece `…` stands for what looks
+like a key, and the note `(left out: it looks like a secret)` for a piece with a
+password under its name. A file that does not parse is named with "not JSON", or
+for YAML the error's code and line; no part of the file is copied.
 
 ## Touchpoints
 
@@ -804,13 +804,14 @@ because `merge` exits 2 with no pass files. Per place:
    itself. It does not read a list that `core.excludesFile` in your git settings
    names, nor one under your own `XDG_CONFIG_HOME`. If you use one of those, put
    the file in the project's own `.gitignore`, or run without full mode
-   (`--model-class small`). In the code that is shown, a line is left out when
-   it holds a known form of key or token, a value under a name that ends like
-   `password`, `secret`, `token` or `apiKey`, or a `Bearer` value, and so is a
-   whole private key. A line that only reads one, such as `process.env.API_KEY`,
-   stays. This is a help, not a promise: a secret in another form, or the second
-   line of one split over two lines, can still be shown. So keep secrets out of
-   your code.
+   (`--model-class small`). In the code that is shown, `…` stands for each key
+   or token of a known form, each run of 16 or more letters and digits that
+   looks random, and each line of a private key. A line is left out when it
+   holds a value under a name that ends like `password`, `secret`, `token` or
+   `apiKey`, or a `Bearer` value. A line that only reads one, such as
+   `process.env.API_KEY`, stays. This is a help, not a promise: a secret in
+   another form, or the second line of one split over two lines, can still be
+   shown. So keep secrets out of your code.
 2. A model answers it as a **plain completion with no tools** and the answer is
    saved as `<slug>.answer.txt`. `ollama run <model> < <prompt> > <answer>` has
    no tool interface, so it proves this (LR5); on any other host the report says

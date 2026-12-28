@@ -1,4 +1,6 @@
-import { findSecrets, mayHoldSecret } from '../secret-lines';
+import { createHash } from 'node:crypto';
+
+import { blankSecrets, findSecrets, mayHoldSecret } from '../secret-lines';
 
 // Every value is made up. The known forms are put together here, so that no
 // secret scanner takes them for real ones.
@@ -121,6 +123,75 @@ describe('mayHoldSecret', () => {
   });
 });
 
+describe('blankSecrets', () => {
+  it.each(KNOWN.slice(1))('blanks %s and keeps the line', (_label, line) => {
+    const blank = blankSecrets(`one\n${line} // two`);
+    expect(blank).toMatch(/^one\n.*….* \/\/ two$/);
+    expect(blank).not.toMatch(/zzMADEUP|a1B2/i);
+  });
+
+  it('keeps what stands around a value', () => {
+    expect(blankSecrets(`redis://app:${S}@host:6379/0`)).toBe(
+      'redis://…@host:6379/0'
+    );
+    expect(blankSecrets(`//registry/:_authToken=npm_${long(36)}`)).toBe(
+      '//registry/:_authToken=…'
+    );
+  });
+
+  it.each([
+    ['in a string', `ask('${long(16)}')`, "ask('…')"],
+    ['in a header', `-H "X-Custom: ${long(32)}"`, '-H "X-Custom: …"'],
+    ['with its padding', `x: ${long(43)}=`, 'x: …'],
+    ['in base64', `x("${long(20)}+/${long(20)}==")`, 'x("…")'],
+    ['of capitals', `x("${long(24).toUpperCase()}")`, 'x("…")'],
+    ['of hex digits', `x("${'0a1b2c3d'.repeat(4)}")`, 'x("…")'],
+    ['for curl', `curl -u me:${long(24)} host`, 'curl -u me:… host'],
+    ['after a prefix', `x('key-1_${long(20)}')`, "x('…')"],
+  ])('blanks a random run of characters %s', (_label, line, expected) => {
+    expect(blankSecrets(line)).toBe(expected);
+  });
+
+  it.each([
+    'handleOAuth2Callback(createHttp2Session, base64EncodedValue)',
+    "generateText({ model: 'claude-sonnet-4-6-20260114' })",
+    "bedrock('anthropic.claude-3-5-sonnet-20241022-v2:0')",
+    "together('meta-llama/Llama-3.3-70B-Instruct-Turbo')",
+    "import x from '../../lib/oauth2/createUser2Session-v2';",
+    'const MAX = 12345678901234567890;',
+    "const id = '123e4567-e89b-12d3-a456-426614174000';",
+    '====================================================',
+    'const url = `https://${host}/v1/chat/completions`;',
+  ])('leaves %s alone', (line) => {
+    expect(blankSecrets(line)).toBe(line);
+  });
+
+  describe('a private key', () => {
+    const begin = `${dashes}BEGIN RSA PRIVATE KEY${dashes}`;
+    const end = begin.replace('BEGIN', 'END');
+    const random = [1, 2, 3].map((i) =>
+      createHash('sha512').update(`made up ${i}`).digest('base64').slice(0, 64)
+    );
+
+    it('is blanked whole, whatever its lines look like', () => {
+      const key = ['x = `', begin, 'Version: 1', '', 'abcd', 'Qg==', end, '`;'];
+      const shown = ['x = `', '…', '…', '', '…', '…', '…', '`;'];
+      expect(blankSecrets(key.join('\n'))).toBe(shown.join('\n'));
+      expect(blankSecrets(`K = "${begin}\\nabcd\\n${end}";`)).toBe('K = "…";');
+    });
+
+    it('is blanked by its data when the file ends before the key does', () => {
+      const file = [begin, ...random.slice(0, 2), random[2].slice(0, 30)];
+      expect(blankSecrets(file.join('\n'))).toBe(`${begin}\n…\n…\n…`);
+    });
+
+    it('is not begun by the name of its first line', () => {
+      const text = `const HEADER = '${begin}';\n\nif (a) {\n  run(b);\n}`;
+      expect(blankSecrets(text)).toBe(text);
+    });
+  });
+});
+
 describe('a very long line', () => {
   it.each([
     'a.',
@@ -146,6 +217,8 @@ describe('a very long line', () => {
     const line = part.repeat(Math.ceil(100_000 / part.length));
     const start = Date.now();
     findSecrets(line);
+    blankSecrets(line);
+    blankSecrets(`-----BEGIN PRIVATE KEY-----${line}`);
     mayHoldSecret(line);
     mayHoldSecret(`-----BEGIN ${line}`);
     expect(Date.now() - start).toBeLessThan(500);
