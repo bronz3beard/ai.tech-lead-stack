@@ -856,8 +856,13 @@ enough.
 | Rust     | `cargo test`   | the test and the eval of code in a program (`src/main.rs`, `src/bin/`), in a crate with no library, or without `Cargo.toml`  |
 
 Once the call of a Go or Rust program is in a package or library of its own,
-scan again: the report then has the code. A judge is told in words in all of
-these languages, with the whole record for `.ai/judge-calibration.json`.
+scan again: the report then has the code.
+
+The judge is the same TypeScript program for every language, because it only
+reads your answers from a file. It needs Node and a `package.json` with its
+script, also in a project that had none. Then its check gets a ✓ for a call in
+any language. A judge in your own language works too, but the report cannot
+prove it, and takes it for one more call with checks of its own.
 
 ### The names of your project
 

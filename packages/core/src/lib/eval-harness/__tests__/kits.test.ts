@@ -361,6 +361,32 @@ describe.each(LANGUAGES)('$language: $file', ({ file, code, ...rows }) => {
     }
   );
 
+  it('has the tick for a judge once it has run', async () => {
+    const requirement = 'CL-JUDGE';
+    const repo: Files = { ...rows.project, [file]: code };
+    const [judge, , record, script] = solutionFor({
+      place: { class: 'text-generation', file, line: 1 },
+      requirement,
+      sources: sourcesIn(repo),
+    }).files;
+    const plain = (text: string) => text.replace(/^\/\/ .*\n/gm, '');
+    const built = {
+      ...repo,
+      [judge.path]: judge.code,
+      [record.path]: plain(record.code).replace('<YYYY-MM-DD>', '2026-12-24'),
+      [script.path]: `{"scripts": {${plain(script.code)}}}`,
+    };
+    const done = {
+      ...built,
+      [judge.path.replace('.mts', '-labels.jsonl')]:
+        '{"id":"1","human":true,"judge":true}\n{"id":"2","human":false,"judge":false}\n',
+    };
+    const states = [];
+    for (const step of [repo, built, done])
+      states.push(await stateOf({ repo: step, file, requirement }));
+    expect(states).toEqual(['gap', 'could not tell', 'present']);
+  });
+
   it('names the packages it needs and the versions they were tried with', () => {
     const sources = sourcesIn({ ...rows.project, [file]: code });
     const text = CHECKS.flatMap(

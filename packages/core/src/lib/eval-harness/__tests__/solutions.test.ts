@@ -2330,15 +2330,14 @@ describe('the judge', () => {
   });
 
   it.each(['main.py', 'ask.go', 'Ask.java', 'ask.rb', 'ask.php', 'ask.ex'])(
-    'gives the record of a judge as a comment for %s, whole but for what a run says',
+    'gives the record of a judge for %s, whole but for what a run says',
     (file) => {
-      const [{ code }] = solutionFor({
+      const { files } = solutionFor({
         place: { ...place, file },
         requirement: 'CL-JUDGE',
-      }).files;
-      expect(lex({ file, text: code }).uncommented.trim()).toBe('');
-      const says = code.replaceAll(`${commentMark(file)} `, '');
-      const [record] = /^\{\n[^]*?^\}$/m.exec(says)!;
+      });
+      const { code } = files.find((f) => f.path === RECORD)!;
+      const record = withoutComments(code);
       expect(judgeCalibrationSchema.safeParse(JSON.parse(record)).success).toBe(
         false
       );
@@ -2349,30 +2348,40 @@ describe('the judge', () => {
     }
   );
 
-  it('is told in words for a call in another language', async () => {
+  it('is the same program for a call in another language, and says why', async () => {
     const file = 'main.py';
-    const { files } = solutionFor({
-      place: { ...place, file },
-      requirement: 'CL-JUDGE',
-    });
-    expect(files.map((f) => f.path)).toEqual(['main.py:1']);
-    const [{ code }] = files;
-    for (const part of ['20 real answers', '"human": true', RECORD])
-      expect(code).toContain(part);
-    // What it says about the report is what the report does.
-    expect(code).toMatch(
-      /For another one\n# it names a gap until that file is there, and then says that it could not tell\.$/
-    );
-    const repo = {
-      [file]:
-        'import ollama\n\ndef f(q):\n    return ollama.generate(model="qwen3:8b", prompt=q)\n',
-    };
+    const python =
+      'import ollama\n\ndef f(q):\n    return ollama.generate(model="qwen3:8b", prompt=q)\n';
+    const repo = { [file]: python };
     expect(await stateOf(repo, file, 'CL-JUDGE')).toBe('gap');
     const noted = {
       '.ai/judge-calibration.json': '{"version":1,"records":[]}',
     };
     expect(await stateOf({ ...repo, ...noted }, file, 'CL-JUDGE')).toBe(
       'unknown .ai/judge-calibration.json'
+    );
+    const solution = solutionFor({
+      place: { ...place, file },
+      requirement: 'CL-JUDGE',
+    });
+    const [{ path: judgeFile, code }] = solution.files;
+    expect(code.replace(/\n\/\/ /g, ' ')).toContain(
+      'One in your own language works too, but the report cannot prove it, and takes it for one more call that needs a test, an eval and a judge.'
+    );
+    // What it says about the report is what the report does.
+    const judge = `${python}\ndef main():\n    open("labels.jsonl", "w").write(f("good?"))\n`;
+    const own = await gapsIn({ ...repo, 'judge.py': judge });
+    for (const requirement of ['CL-GATE', 'CL-EVAL', 'CL-JUDGE'])
+      expect(own).toContain(`judge.py ${requirement}`);
+    const start = { ...repo, 'package.json': '{"scripts":{}}' };
+    const built = withDate(paste({ repo: start, file }, solution));
+    expect(await stateOf(built, file, 'CL-JUDGE')).not.toBe('present');
+    const labels = judgeFile.replace('.mts', '-labels.jsonl');
+    const done = { ...built, [labels]: LABELS };
+    expect(await stateOf(done, file, 'CL-JUDGE')).toBe('present');
+    // The judge asks for nothing of its own.
+    expect((await gapsIn(done)).filter((gap) => !gap.startsWith(file))).toEqual(
+      []
     );
   });
 });

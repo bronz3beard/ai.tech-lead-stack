@@ -20,7 +20,6 @@ import {
   workflow,
 } from './kits/kit';
 import { languageFiles } from './language-solutions';
-import { commentMark } from './lex';
 import { NOT_WRITTEN } from './not-written';
 import { placeOf } from './prompt-names';
 import { expandAlias, type Manifest } from './package-scripts';
@@ -735,23 +734,12 @@ ${recordOf({
   guards: [file],
 })}`;
 
-/** For a call in another language: the judge there is a program of that project. */
-const judgeInWords = (
-  file: string
-) => `Let a person mark at least 20 real answers of this call as good or bad. Then let a model
-judge the same answers with one question: is the answer right and complete? Write a line
-for each, {"id": "1", "human": true, "judge": true}, to a .jsonl file, and count how often
-the two agree: trust the judge no more than that. Then note the judge, its model, that file
-and the day in .ai/judge-calibration.json. When you have it, add only the record:
-${recordOf({
-  judgeFile: '<the program that asks the model>',
-  modelId: '<the name of that model>',
-  labelsFile: '<the .jsonl file>',
-  guards: [file],
-})}
-The report reads only judges in TypeScript or JavaScript that a script in package.json
-runs. For another one
-it names a gap until that file is there, and then says that it could not tell.`;
+/** The judge only reads answers from a file, so one program does for every
+ * language, and the report can prove it. */
+const FOR_ANY_LANGUAGE = `// This judge is in TypeScript for a call in any language: it only reads your answers from a
+// file. One in your own language works too, but the report cannot prove it, and takes it for
+// one more call that needs a test, an eval and a judge.
+`;
 
 /** A recipe that is a check with zod at the place itself. */
 const checkAtPlace = ({
@@ -859,11 +847,21 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
     title: 'Measure a judge against answers a person has marked',
     files: ({ file }) => {
       const name = `judge-${evalName(file)}`;
+      const isOurs = isParsed(file);
       return [
-        newFile(`evals/${name}.mts`, judge(name)),
+        newFile(
+          `evals/${name}.mts`,
+          `${isOurs ? '' : FOR_ANY_LANGUAGE}${judge(name)}`
+        ),
         jsonFile(`evals/${name}-answers.json`, MARKED_ANSWERS),
         { path: '.ai/judge-calibration.json', code: judgeRecord(file, name) },
-        script({ key: `${name}:eval`, command: `node evals/${name}.mts` }),
+        script({
+          key: `${name}:eval`,
+          command: `node evals/${name}.mts`,
+          where: isOurs
+            ? undefined
+            : 'In "scripts". No package.json yet? Make one, {"scripts": {}}, with this line in it',
+        }),
       ];
     },
     doneWhen:
@@ -1019,24 +1017,15 @@ export function solutionFor({
       ],
     };
   const at = `${place.file}:${place.line}`;
-  const files = isOurs
-    ? recipe
-        .files(place, manifests)
-        .map((file) =>
-          file.path !== at && isPage(file.path, manifests ?? [])
-            ? { ...file, code: NOT_A_PAGE + file.code }
-            : file
-        )
-    : requirement === 'CL-JUDGE'
-      ? [
-          {
-            path: at,
-            code: judgeInWords(place.file).replace(
-              /^/gm,
-              `${commentMark(place.file)} `
-            ),
-          },
-        ]
+  const files =
+    isOurs || requirement === 'CL-JUDGE'
+      ? recipe
+          .files(place, manifests)
+          .map((file) =>
+            file.path !== at && isPage(file.path, manifests ?? [])
+              ? { ...file, code: NOT_A_PAGE + file.code }
+              : file
+          )
       : languageFiles({ place, requirement, sources });
   return { ...recipe, files };
 }
