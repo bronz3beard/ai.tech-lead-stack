@@ -62,9 +62,12 @@ const HIDDEN = '…';
 const KEY_BLOCK =
   /-----BEGIN [A-Z ]{0,40}PRIVATE KEY(?: BLOCK)?-----[^]{0,16000}?-----END [A-Z ]{0,60}-----/g;
 
-/** The user part of an address, and the known forms up to where they end. */
+/** Who signs in at an address, up to its last `@`: `://name:password@host`,
+ * `name:password@tcp(host)` and `name:password@/path`. In `://host:3000/a@1`
+ * nobody does. Then the known forms, up to where they end. */
 const KNOWN = [
-  /(?<=:\/\/)[^\s@/"'`{]{1,400}(?=@)/g,
+  /(?<=:\/\/)(?:[^\s@/:"'`]{0,100}:(?!(?:\d{1,5}|\$?\{[\w.]+\})[/?#])[^\s"'`]{1,400}|[^\s@/"'`]{1,400})(?=@)/g,
+  /(?<![^\s"'`=])[^\s@/:"'`=]{1,100}:(?!\/\/)[^\s"'`]{1,400}(?=@(?:[a-z]*\(|\/))/g,
   ...CONTENT_RULES.filter(
     ({ rule }) => rule !== 'private-key' && rule !== 'assigned-secret'
   ).map(

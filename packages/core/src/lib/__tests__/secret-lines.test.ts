@@ -256,6 +256,17 @@ describe('blankSecrets: a value by its form', () => {
   });
 
   it.each([
+    [`redis://app:p@ss${S}@host:6379/0`, 'redis://…@host:6379/0'],
+    [`amqp://app:${S}/q7@rabbit:5672`, 'amqp://…@rabbit:5672'],
+    [`dsn := "app:${S}@tcp(db:3306)/app"`, 'dsn := "…@tcp(db:3306)/app"'],
+    [`DSN=app:p@ss${S}@unix(/tmp/x.sock)/app`, 'DSN=…@unix(/tmp/x.sock)/app'],
+    [`open("mysql", "app:${S}@/app")`, 'open("mysql", "…@/app")'],
+    ['`postgres://${user}:${pw}@${host}/app`', '`postgres://…@${host}/app`'],
+  ])('blanks who signs in at an address in %s', (line, expected) => {
+    expect(blankSecrets(line)).toBe(expected);
+  });
+
+  it.each([
     ['in a string', `ask('${long(16)}')`, "ask('…')"],
     ['in a header', `-H "X-Custom: ${long(32)}"`, '-H "X-Custom: …"'],
     ['with its padding', `x: ${long(43)}=`, 'x: …'],
@@ -279,6 +290,10 @@ describe('blankSecrets: a value by its form', () => {
     "const id = '123e4567-e89b-12d3-a456-426614174000';",
     '====================================================',
     'const url = `https://${host}/v1/chat/completions`;',
+    'const url = `http://localhost:${port}/@vite/client`;',
+    "import x from 'https://localhost:3000/react@18/index.js';",
+    "import { cn } from '@/lib/utils';",
+    'git clone git@github.com:org/repo.git npm:react@18',
   ])('leaves %s alone', (line) => {
     expect(blankSecrets(line)).toBe(line);
   });
