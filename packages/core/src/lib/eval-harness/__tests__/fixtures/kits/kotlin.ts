@@ -140,7 +140,27 @@ fun ask(prompt: String): String {
       project: { 'build.gradle.kts': '' },
       test: 'src/test/java/shop/AskTest.java',
       eval: 'src/test/java/shop/AskEval.java',
-      holds: ['// String text = Ask.ask(', '// return Ask.ask('],
+      holds: ['// String text = new Ask().ask(', '// return new Ask().ask('],
+    },
+    {
+      file: 'src/main/kotlin/shop/Ask.kt',
+      code: 'package shop\n\nclass Client\n\nobject Ask { fun ask(prompt: String) = prompt }\n',
+      project: { 'build.gradle.kts': '' },
+      test: 'src/test/java/shop/AskTest.java',
+      eval: 'src/test/java/shop/AskEval.java',
+      holds: [
+        '// String text = Ask.INSTANCE.ask(',
+        '// return Ask.INSTANCE.ask(',
+      ],
+    },
+    {
+      // A function with the name of its file is still in no class.
+      file: 'src/main/kotlin/shop/ask.kt',
+      code: 'package shop\n\nfun ask(prompt: String) = prompt\n',
+      project: { 'build.gradle.kts': '' },
+      test: 'src/test/java/shop/AskTest.java',
+      eval: 'src/test/java/shop/AskEval.java',
+      holds: ['// String text = AskKt.ask(', '// return AskKt.ask('],
     },
     {
       // start.spring.io writes this pom. Maven then looks in no other folder.

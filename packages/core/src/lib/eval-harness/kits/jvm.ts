@@ -56,12 +56,16 @@ function moduleOf(place: KitPlace) {
   };
 }
 
-/** The class that Java calls. A Kotlin function in no class is in one with the
- * name of its file: `ask.kt` gives `AskKt`. */
-const classOf = ({ file, name, unit }: KitPlace) =>
-  file.endsWith('.kt') && !unit?.names.includes(name)
-    ? `${snake(name).replace(/^\w/, (c) => c.toUpperCase())}Kt`
-    : name;
+/** What Java puts before `.ask(`. A Kotlin function in no class is in one with
+ * the name of its file: `ask.kt` gives `AskKt`. */
+function ownerOf({ file, name, unit }: KitPlace) {
+  if (!file.endsWith('.kt')) return name;
+  const types = unit?.lexed.code.matchAll(/\b(class|object)[ \t]+(\w+)/g) ?? [];
+  const kind = [...types].find(([, , own]) => own === name)?.[1];
+  if (kind === 'class') return `new ${name}()`;
+  if (kind === 'object') return `${name}.INSTANCE`;
+  return `${snake(name).replace(/^\w/, (c) => c.toUpperCase())}Kt`;
+}
 
 const plainCall = ({ unit }: KitPlace) =>
   /\bsuspend\s+fun\b/.test(unit?.lexed.code ?? '')
@@ -84,7 +88,7 @@ class ${name} {
     @Test
     void answersWithAFakeModel() {
         // 1. Call the method to test with a model that always gives the same answer:
-        // String text = ${classOf(place)}.ask("a question");
+        // String text = ${ownerOf(place)}.ask("a question");
         // 2. Check the result here, in place of this line:
         fail("${NOT_WRITTEN}");
     }
@@ -149,7 +153,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 class ${name} {
     static String answer(String question) throws Exception {
         // 1. Call the method that makes the model call, in place of the line that stops:
-        // return ${classOf(place)}.ask(question);
+        // return ${ownerOf(place)}.ask(question);
         throw new UnsupportedOperationException("${NOT_WRITTEN}");
     }
 
