@@ -8,8 +8,8 @@ import path from 'node:path';
 import { reachedFrom } from './import-graph';
 import { lex } from './lex';
 import { type PythonFile, pythonGraph } from './python-imports';
-import { type Call, pythonProofs } from './python-proofs';
-import type { Mocks } from './test-mocks';
+import { type Place, pythonProofs } from './python-proofs';
+import type { Call } from './python-ways';
 import { isTestPath } from './walk';
 
 interface Text {
@@ -76,10 +76,8 @@ const PROJECT_NAME = /^\s{0,9}name\s{0,9}=\s{0,9}["']?([\w.-]{1,200})/gm;
 export interface PythonTests {
   graph: Map<string, string[]>;
   tests: string[];
-  /** For each test, the AI files that it proves nothing about. */
-  mocks: Map<string, Mocks>;
-  /** The same for an eval. */
-  unprovenBy: (evalFile: string) => ReadonlySet<string>;
+  /** Whether a test file, or an eval, proves something about an AI call. */
+  proves: (file: string, isEval?: boolean) => (call: Place) => boolean;
   /** `unittest` runs every test found: it knows no `*_test.py`, no
    * `conftest.py`, no test outside a `TestCase` and no folder without an
    * `__init__.py`. */
@@ -183,7 +181,7 @@ export function pythonTests({
           /\bTestCase\b/.test(lexed.code) &&
           foldersOf(file).every((d) => all.has(`${d}/__init__.py`))
       );
-  const unproven = pythonProofs({
+  const proves = pythonProofs({
     files,
     imports,
     calls,
@@ -194,10 +192,7 @@ export function pythonTests({
   return {
     graph,
     tests,
-    mocks: new Map(
-      tests.map((test) => [test, { some: unproven(test), all: new Set() }])
-    ),
-    unprovenBy: (file) => unproven(file, true),
+    proves,
     unittestFits,
     mayReach: (file) => lost || maybe.has(file),
   };

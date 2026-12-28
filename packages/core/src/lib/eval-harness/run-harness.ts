@@ -186,7 +186,7 @@ export async function runHarness({
     ...meta,
     evals,
     pythonLinks: python.graph,
-    unprovenBy: python.unprovenBy,
+    pythonProves: python.proves,
     touchpoints: found.touchpoints,
     texts: [...texts, ...projects.texts],
     unread: [

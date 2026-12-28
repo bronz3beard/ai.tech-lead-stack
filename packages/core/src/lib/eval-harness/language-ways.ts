@@ -43,7 +43,7 @@ const MAX_USES = 1_000;
 
 /** Ends the test, the function or a round of the loop. What only fails a test,
  * such as `t.Fatal`, is not in here: a failed test is seen. */
-const LEAVES =
+export const LEAVES =
   /(?<![.\w$@:])(?:return|break|continue|goto)\b|(?<![.\w$@:])next\s{0,9}(?:$|if\b|unless\b)|\b(?:[eE]xit|die)\s{0,9}(?:\(|$|if\b|unless\b)/;
 /** Runs what it is given only when there is a value. */
 const WITH_A_VALUE = '\\bOptional\\.|\\.(?:ifPresent|and_then|map_or)';
@@ -74,7 +74,7 @@ const SOMETIMES = new RegExp(
 const ASKS =
   /(?<![.\w$@])(?:if|unless|while|until|switch|case|match|when|guard|els?e?if)\b/g;
 /** Statements that only show or compare a value: nothing is called with it. */
-const SHOWS =
+export const SHOWS =
   /(?:(?<![a-zA-Z])|(?=[A-Z]))(?:[aA]ssert|[eE]xpect|[rR]equire|[sS]hould|[eE]quals?|[vV]erify|[cC]heck|[SF]?[pP]rint|[lL]og|[eE]rror|[fF]atal|[fF]ail|[dD]iff|[pP]anic|[tT]hrow)(?:f|ln|s|ed)?(?![a-z])|\bnil\b/;
 /** Starts code that runs only when something calls it. */
 const LATER = /[=-]>|\bfunc(?:tion)?\b|\bfn\b|\|[^|]*\|/;
@@ -111,7 +111,13 @@ function isCondition({ text, asks }: Part) {
   return asks.isCondition;
 }
 /** Whether a call may not be made because of the statement it stands in. */
-function mayNotRun({ before, after }: { before: string; after: string }) {
+export function mayNotRun({
+  before,
+  after,
+}: {
+  before: string;
+  after: string;
+}): boolean {
   // Ruby: `ask(q) if key`.
   if (SOMETIMES.test(before) || /(?<![.\w$@:])(?:if|unless)\b/.test(after))
     return true;

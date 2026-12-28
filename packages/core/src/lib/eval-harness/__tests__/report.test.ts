@@ -480,7 +480,8 @@ describe('the detector limits', () => {
       'Python tests and CI',
       [
         'the step need not run that test (`pytest other/`);',
-        'a test that ends before the call',
+        'a call in a loop that runs over nothing',
+        'a method of the same name on an object whose class is not written',
         '`-k`, `--ignore` or `testpaths`',
         'a fake that a test hands over',
       ],

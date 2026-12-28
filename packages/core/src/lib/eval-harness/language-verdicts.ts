@@ -418,8 +418,8 @@ interface EvalFile {
   isScript: boolean;
   /** Code that is no eval and no test uses it. */
   isProduct: boolean;
-  /** The AI files that it leads to, but proves nothing about. */
-  unproven: ReadonlySet<string>;
+  /** Whether it proves something about a call that it leads to. */
+  proves: (call: Pick<Place['touchpoint'], 'file' | 'line'>) => boolean;
 }
 function evalFile({
   id,
@@ -430,7 +430,7 @@ function evalFile({
 }: Pick<EvalFile, 'id' | 'language' | 'unit'> & {
   lexed: Lexed;
   hidesMarks?: boolean;
-}): Omit<EvalFile, 'isProduct' | 'unproven'> {
+}): Omit<EvalFile, 'isProduct' | 'proves'> {
   const program = PROGRAMS[language];
   const code =
     language === 'php' || language === 'ruby'
@@ -498,7 +498,7 @@ function evalVerdict({
       users.has(e.id) &&
       !e.isProduct &&
       !e.isDoubtful &&
-      !e.unproven.has(t.file) &&
+      e.proves(t) &&
       (e.isTest ? !isWordOfProduct : e.isProgram || startsUse(e))
   );
   if (proof.length)
@@ -590,7 +590,7 @@ export function languageVerdicts({
   otherTests = [],
   evals,
   pythonLinks = new Map(),
-  unprovenBy = () => new Set(),
+  pythonProves = () => () => true,
   workflows,
   otherCi,
 }: {
@@ -605,7 +605,7 @@ export function languageVerdicts({
   evals: readonly string[];
   /** Which Python file imports which, from `python-tests.ts`. */
   pythonLinks?: ReadonlyMap<string, readonly string[]>;
-  unprovenBy?: PythonTests['unprovenBy'];
+  pythonProves?: PythonTests['proves'];
   workflows: readonly Workflow[];
   /** CI files that are not read. */
   otherCi: readonly string[];
@@ -781,7 +781,7 @@ export function languageVerdicts({
     isProduct: [...usersOf(e.id)].some(
       (f) => f !== e.id && !isTestPath(f) && !isSurelyNamedEval(f)
     ),
-    unproven: e.language === 'python' ? unprovenBy(e.id) : new Set(),
+    proves: e.language === 'python' ? pythonProves(e.id, true) : () => true,
   }));
   return touchpoints
     .filter((t) => t.class !== 'prompt' && !isParsed(t.file))

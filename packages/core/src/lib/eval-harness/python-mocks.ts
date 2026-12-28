@@ -16,6 +16,9 @@ const CALL = /(?<![\w.])(\w+(?:\s*\.\s*\w+){0,20})\s*\(/g;
 const PASSED = /(?<![\w.])(\w+)(?=\s{0,9}(?:[,)\]]|$))/g;
 /** `Asker.ask = fake`, `app.ask.client.create = fake` */
 const ASSIGNS = /^\s*(\w+(?:\.\w+){1,20})\s*(?::[^=]{0,300})?=(?!=)/;
+/** `client = Mock()` and `with patch("app.ask.client") as client:` */
+const STAND_IN =
+  /\b(\w+)\s{0,9}(?::[^=\n]{0,99})?=\s{0,9}(?:\w+\s{0,9}\.\s{0,9}){0,3}\w*Mock\s{0,9}\(|\bpatch(?:\.\w+)?\([^()]{0,999}\)\s{1,9}as\s{1,9}(\w+)/g;
 const MAX_ARGUMENTS = 40;
 /** Longer or more of them in one line no person wrote. */
 const MAX_TEXT = 20_000;
@@ -72,6 +75,10 @@ export function mocksIn({
   for (const m of lexed.code.matchAll(/\b(\w+)\s+as\s+(\w+)/g))
     if (m[1] === 'patch') patches.add(m[2]);
     else if (m[1] === 'mock') modules.add(m[2]);
+  /** What is set on one of these replaces nothing. */
+  const standIns = new Set(
+    [...lexed.code.matchAll(STAND_IN)].map((m) => m[1] ?? m[2])
+  );
   /** `TARGET = "app.ask"`, set once. */
   const constants = new Map<string, string | null>();
   for (const m of lexed.code.matchAll(/^(\w+)\s*=\s*(["'])[ ]*\2[ \t]*$/gm)) {
@@ -209,7 +216,8 @@ export function mocksIn({
       for (const [, word] of line.text.matchAll(PASSED))
         if (patches.has(word) && byLocal.has(word)) out.push([ANYTHING]);
     const [, target] = ASSIGNS.exec(line.text) ?? [];
-    if (target && !/^(?:self|cls)\.\w+$/.test(target)) {
+    const isStandIn = standIns.has(target?.split('.', 1)[0] ?? '');
+    if (target && !isStandIn && !/^(?:self|cls)\.\w+$/.test(target)) {
       const at = target.lastIndexOf('.');
       out.push(atObject(target.slice(0, at), target.slice(at + 1)));
     }

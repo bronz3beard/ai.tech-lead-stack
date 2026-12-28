@@ -34,7 +34,7 @@ const SETS =
   /^\s*((?:(?:self|cls)\.)?\w+(?:\s*,\s*(?:(?:self|cls)\.)?\w+)*)\s*(?::[^=]*)?=(?!=)/;
 const DECLARES = /^\s*(\w+)\s*:\s*\S/;
 /** The names that a line of `block` gives to something other code can use. */
-function setBy({ text }: Line, block: Block): string[] {
+export function setBy({ text }: Line, block: Block): string[] {
   const names =
     SETS.exec(text)?.[1]
       .split(/\s*,\s*/)
@@ -47,7 +47,7 @@ function setBy({ text }: Line, block: Block): string[] {
 }
 /** These act on the whole file, whatever name they have. */
 const ACTS = /^\s*(?:pytestmark|collect_ignore\w*|__test__)\b|\bimportorskip\b/;
-const IMPORT = /^\s*(?:from|import)\b/;
+export const IMPORT = /^\s*(?:from|import)\b/;
 /** Whether a line of a file does something when the file is loaded. */
 const isTop = (block: Block, { text }: Line, names: readonly string[]) =>
   block.kind === 'file' &&

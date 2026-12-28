@@ -110,8 +110,9 @@ describe('CL-GATE of a Python call', () => {
     [
       'a conftest beside the test',
       {
-        'tests/unit/test_x.py': 'def test_x(app): pass\n',
-        'tests/conftest.py': 'from svc import app\n',
+        'tests/unit/test_x.py': 'def test_x(answer): assert answer\n',
+        'tests/conftest.py':
+          'import pytest\nfrom svc import app\n@pytest.fixture\ndef answer():\n    return app.ask("q")\n',
         [WF]: CI('uv run pytest'),
       },
       '✓',
