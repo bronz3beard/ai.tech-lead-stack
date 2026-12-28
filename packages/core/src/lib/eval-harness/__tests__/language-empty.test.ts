@@ -293,7 +293,7 @@ it.each([
   const text = `ask(x)\n${fill(part)}`;
   const code = codeFor(file, text);
   const names = ['x'];
-  const stops = [{ index: 0, name: 'x', names, kind: 'blank' as const }];
+  const stops = [{ index: 0, name: 'x', names, kind: 'text' as const }];
   const all = [...text.matchAll(/ask/g)].slice(0, 2_000);
   const ask = ({ index: at }: { index: number }) =>
     getsNothing({ code, at, name: 'ask', stops });

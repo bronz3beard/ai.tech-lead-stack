@@ -5,7 +5,7 @@
  */
 import { around, assignmentIn, conditionOf, NOT } from './language-expressions';
 import { statementAt } from './language-shown';
-import { type Code, closing, split } from './language-statements';
+import { type Code, closing, type Param, split } from './language-statements';
 import { LEAVES } from './language-ways';
 
 /** No person writes more of them: signs before the call in one function, signs
@@ -15,7 +15,8 @@ const MAX_ARGS = 4_000;
 const MAX_VALUES = 50;
 
 /** Nothing at all, or a text or a list with nothing in it. */
-type Kind = 'none' | 'blank';
+const KINDS = ['none', 'text', 'list'] as const;
+type Kind = (typeof KINDS)[number];
 /** A parameter that may end a function when it is empty. */
 export interface Stop {
   index: number;
@@ -40,6 +41,10 @@ const NONE =
 /** `""`, `[]`, `[]string{}`, `String::new()`, `emptyList()`, `List.of()` */
 const BLANK =
   /^(?:(?:new|const)\s+|&)*(?:(["'])(?:\s|\\[nrt])*\1(?:\.\w+\(\))?|(?:<[^<>]*>)?\[\](?:[\w.]+\{\})?|%?\{\}|(?:\w+\.)?empty\w*(?:<[^<>]*>)?\(\)|(?:List|Set|Map)\.of\(\)|(?:String|Vec|HashMap)(?:::|\.)new(?:\(\))?|[sS]tring\.Empty|vec!\[\]|String\(\)|array\(\)|Array\.Empty<\w+>\(\)|\w*List<[^<>]*>\(\))$/;
+const IS_TEXT = /^(?:(?:new|const)\s+|&)*(?:["']|[sS]tring\b)/;
+/** `List<String>`, `[]Turn`, `array`; not `String` or a class of the product. */
+const LISTS =
+  /\[|(?:List|Map|Set|Array|Vec|Collection|Sequence|able|ary|array)\b/;
 const OF_BLANK = /empty|blank|missing|absent|white/i;
 const OF_NONE = /null|nil|none/i;
 const MEASURES = /len|size|count/i;
@@ -48,6 +53,11 @@ const THROWS =
 /** `text`, `text.trim()`, `text == null ? "" : text.strip()` */
 const SAME =
   /^(?:[\s\S]*(?:\?|:|\belse)\s)?[&*$@]*(\w+)(?:\s*[?!]?\.\s*\w+[?!]?(?:\(\s*\))?)*;?$/;
+/** One of a list or a text; of an empty one that is none. */
+const TAKES_ONE =
+  /\.\s*(?:get)?(?:first|last|peek|pop|max|min|single|find|next)(?!Index)\w*/i;
+/** What is done for each of a list: `Enum.map(list, fn`, `array_map(`. */
+const GOES_OVER = /\bEnum\.|\barray_\w+\(/;
 const LOGS =
   /^(?:[\w$]+\.)*(?:\w*[lL]og\w*|\w*[pP]rint\w*|puts|pp?|echo|warn\w*|dump|dd|debug\w*|info)!?\b/;
 const IS_ELSE = /^(?:else|elsif)\b/;
@@ -56,6 +66,8 @@ const TEST =
   /(?:^|=\s*|\breturn\s+|\belse\s+|\bels)(if|unless)\b\s*([\s\S]*?)(?:\{\}|\bthen\b|,?\s*\bdo\b|$)/;
 /** `for (String text : history) {`; over nothing it runs no time and goes on. */
 const LOOP = /^(?:await\s+)?for(?:each)?\b/;
+/** The names on which something is asked: `text?.let`, `list.forEach`. */
+const ON = /(?<![\w.@])([\p{L}_]\w*)[?!]?\s*\./gu;
 const CHOOSES = /\b(?:when|cond|case|match|switch)\b/;
 const HAS_CHOICE = /\?(?![.\w])|&&|\|\||\?:|\b(?:if|unless|else|then|and|or)\b/;
 
@@ -86,7 +98,7 @@ function holdsFor(source: string, kind: Kind, isTrue: boolean): boolean | null {
           ? kind === 'none'
           : /^(?:""|''|0|\[\]|\{\}|[sS]tring\.Empty)$/.test(x)
             ? true
-            : /^["'\d]/.test(x)
+            : /^["'\d]/.test(x) || kind === 'none'
               ? false
               : null
       );
@@ -95,14 +107,14 @@ function holdsFor(source: string, kind: Kind, isTrue: boolean): boolean | null {
   }
   // `if let text = text`, `is_binary(text)`
   if (/^\(*(?:let|var|case)\b|\bis_(?!nil|null|none|empty)\w+/.test(part))
-    return kind === 'blank';
+    return kind !== 'none';
   if (OF_NONE.test(part) || OF_BLANK.test(part)) {
     const says = OF_BLANK.test(part) || kind === 'none';
     return says !== /not|non(?!e)/i.test(part);
   }
   // `text`, `text.present?`, `options["stream"]`, but not `isShort(text)`
   const bare = part.replace(/^\(+|\bisset\(/g, '');
-  if (/^[$@]?\w+\)*$/.test(bare)) return kind === 'blank' && isTrue;
+  if (/^[$@]?\w+\)*$/.test(bare)) return kind !== 'none' && isTrue;
   return /^[$@]?\w+\s*[[.?]/.test(bare) ? false : null;
 }
 
@@ -112,14 +124,14 @@ function mayEnd({
   fn,
   at,
   name,
+  type,
   kind,
   next,
-}: {
+}: Param & {
   code: Code;
   /** Its header, a statement. */
   fn: number;
   at: number;
-  name: string;
   kind: Kind;
   /** What is asked at `at`. */
   next?: Pick<Asked, 'name' | 'stops'>;
@@ -130,11 +142,16 @@ function mayEnd({
   const outer = [i, ...around(statements, i)];
   /** The parameter, and what holds the same value. */
   const same = new Set([name]);
-  /** What other functions make of it. */
+  /** What other functions make of a text: they may fail for an empty one. */
   const made = new Set<string>();
+  /** What comes out of an empty list, or out of a loop: no more than that. */
+  const little = new Set<string>();
+  /** Nobody fails for an empty list, unless it is asked for in so many words. */
+  const isList = kind === 'list' || (kind === 'none' && LISTS.test(type));
   const has = (text: string, names: ReadonlySet<string>) =>
     [...text.matchAll(/(?<![\w.@])[\p{L}_]\w*/gu)].some((m) => names.has(m[0]));
-  const isAbout = (text: string) => has(text, same) || has(text, made);
+  const isAbout = (text: string) =>
+    [same, made, little].some((names) => has(text, names));
   // An empty text is true there.
   const isTrue = /^(?:ruby|elixir)$/.test(syntax);
   const words = syntax === 'csharp' ? /&&|\|\|/g : /&&|\|\||\b(?:and|or)\b/g;
@@ -146,10 +163,11 @@ function mayEnd({
     return split(parts)
       .filter(isAbout)
       .some((part) => {
-        const says = holdsFor(part, kind, isTrue);
-        return has(part, made)
-          ? says !== false || !/[<>]/.test(part)
-          : says !== !wanted;
+        if (has(part, made))
+          return holdsFor(part, kind, isTrue) !== false || !/[<>]/.test(part);
+        const isNone = has(part, little) || TAKES_ONE.test(part);
+        const says = holdsFor(part, isNone ? 'none' : kind, isTrue);
+        return isList || isNone ? says === wanted : says !== !wanted;
       });
   };
   for (let n = fn; n < i; n++) {
@@ -171,7 +189,8 @@ function mayEnd({
       const test = c?.test ?? other?.[2] ?? '';
       // Go: `if err := check(text); err != nil {`
       if (c?.first && isAbout(c.first))
-        for (const x of assignmentIn(c.first)?.names ?? []) made.add(x);
+        for (const x of assignmentIn(c.first)?.names ?? [])
+          (isList ? little : made).add(x);
       if (isAround) {
         if (maySay(test, !isIf)) return true;
         continue;
@@ -191,8 +210,15 @@ function mayEnd({
     // `for line in text.lines()`, `text?.let {`, `switch (text) {`, or an arm
     // before that of the call: `text.isEmpty() -> ""`.
     const isArm = /->|=>/.test(text) && CHOOSES.test(statements[parent].text);
-    if (isAround || isArm) return true;
-    if (LOOP.test(text)) continue;
+    const isOver = [LOOP, CHOOSES, GOES_OVER].some((x) => x.test(text));
+    const isOn = [...text.matchAll(ON)].some((m) => isAbout(m[1]));
+    if (isArm || (isAround && (!isList || isOver || isOn))) return true;
+    if (isAround) continue;
+    if (LOOP.test(text)) {
+      for (const inner of statements.slice(n + 1, statements[n].last + 1))
+        for (const x of assignmentIn(inner.text)?.names ?? []) little.add(x);
+      continue;
+    }
     if (/^(?:switch|case|match|when)\b/.test(text)) {
       if (LEAVES.test(code.text.slice(from, end))) return true;
       continue;
@@ -200,21 +226,25 @@ function mayEnd({
     const set = assignmentIn(text);
     const own = set?.right.trim() ?? text.replace(/^(?:await|try!?)\s+/, '');
     // `text ?: return ""`, `check(text)?;`, `try check(text)`
-    if (LEAVES.test(own) || THROWS.test(own) || /\?;?$|^try\s/.test(own))
-      return true;
+    const mayFail = /\?;?$|^try\s/.test(own);
+    if (LEAVES.test(own) || THROWS.test(own)) return true;
+    if (mayFail && (!isList || TAKES_ONE.test(own))) return true;
     if (set) {
-      const isSame = same.has(SAME.exec(own)?.[1] ?? '');
-      for (const x of set.names) (isSame ? same : made).add(x);
+      const isSame =
+        !TAKES_ONE.test(own) && same.has(SAME.exec(own)?.[1] ?? '');
+      const others = isList ? little : made;
+      for (const x of set.names) (isSame ? same : others).add(x);
       continue;
     }
     // `validate(text)`, `Objects.requireNonNull(text)`, but no `list.add(text)`
     const isCheck =
-      /^(?:(?:\$?this|self|static|[A-Z]\w*)\s*\.\s*)*\w+[?!]?(?:\s*\(|\s+[\w$@"':])/.test(
+      /^(?:(?:\$?this|self|static|[A-Z]\w*)\s*(?:\.|::)\s*)*\w+[?!]?(?:\s*\(|\s+[\w$@"':])/.test(
         own
       );
-    const isOther =
-      kind === 'blank' && OF_NONE.test(own) && !OF_BLANK.test(own);
-    if (isCheck && !LOGS.test(own) && !isOther) return true;
+    const isOfNone = kind === 'none' && OF_NONE.test(own);
+    const isAsked = OF_BLANK.test(own) || isOfNone;
+    const isOther = isList || (kind !== 'none' && OF_NONE.test(own));
+    if (isCheck && !LOGS.test(own) && (isAsked || !isOther)) return true;
   }
   // A condition in the statement itself: `text.isEmpty() ? "" : ask(text)`.
   const { at: from, end } = statements[i];
@@ -275,14 +305,15 @@ const LABEL = /^(\w+)\s*(?::(?!:)|=(?!=))\s*/;
 /** What kind of nothing a written value is; null for all else. */
 function kindOf(value: string): Kind | null {
   if (NONE.test(value)) return 'none';
-  if (BLANK.test(value)) return 'blank';
+  if (BLANK.test(value)) return IS_TEXT.test(value) ? 'text' : 'list';
   // `Request(text: "")`
   const [, list] =
     /^(?:new\s+|&)?[\w.<>]+\s*[({]([\s\S]*)[)}]$/.exec(value) ?? [];
   const kinds = list
     ? split(list).map((part) => kindOf(part.replace(LABEL, '')))
     : [];
-  return kinds.includes('blank') && !kinds.includes(null) ? 'blank' : null;
+  if (kinds.includes(null)) return null;
+  return KINDS.slice(1).find((kind) => kinds.includes(kind)) ?? null;
 }
 
 /** What was found for a name in a file: a test file asks again and again. */
@@ -422,12 +453,10 @@ export function stopsOf({
       return o.index < fn && kindOf(args[index] ?? '') === kind;
     });
   const names = head.params.map((p) => p.name);
-  return names.flatMap((name, index) =>
-    (['none', 'blank'] as const)
-      .filter(
-        (kind) =>
-          isTaken(index, kind) || mayEnd({ code, fn, at, name, kind, next })
-      )
-      .map((kind) => ({ index, name, names, kind }))
+  return head.params.flatMap((param, index) =>
+    KINDS.filter(
+      (kind) =>
+        isTaken(index, kind) || mayEnd({ code, fn, at, ...param, kind, next })
+    ).map((kind) => ({ index, name: param.name, names, kind }))
   );
 }

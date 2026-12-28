@@ -51,11 +51,25 @@ func TestAsk(t *testing.T) {
     filled: '[]string{"Hi"}',
     ends: {
       'a check': 'if len(history) == 0 { return "", ErrEmpty }',
+      'a text made of it': `before, _ := json.Marshal(history)
+if string(before) == "" { return "", ErrEmpty }`,
+      'a count of a loop': `n := 0
+for _, text := range history { n += len(text) }
+if n == 0 { return "", ErrEmpty }`,
+      'a loop around the call': `for _, text := range history {
+  return c.Responses.Create(text), nil
+}
+if len(history) < 1 { return "", ErrEmpty }`,
     },
     goesOn: {
       'a loop': `for _, text := range history {
   messages = append(messages, openai.UserMessage(text))
 }`,
+      'a value that a package makes of it': `before, err := json.Marshal(history)
+if err != nil { return "", err }
+messages = append(messages, openai.UserMessage(string(before)))`,
+      'a budget': `if tokens(history) > maxTokens { return "", ErrLong }`,
+      'a check of a package': `if err := v.Check(history); err != nil { return "", err }`,
     },
   },
   Java: {
@@ -96,9 +110,17 @@ class AskerTest {
     filled: 'List.of("Hi")',
     ends: {
       'a check': 'if (history.isEmpty()) return "";',
+      'a check of a library': 'Assert.notEmpty(history, "no history");',
+      'the first of it':
+        'if (history.stream().findFirst().isEmpty()) return "";',
     },
     goesOn: {
       'a loop': 'for (String text : history) {\n  params.add(text);\n}',
+      'a value that a library makes of it':
+        'String before = mapper.writeValueAsString(history);\nparams.add(before);',
+      'a budget': 'if (tokens.count(history) > MAX) throw new TooLong();',
+      'a library that gets it': 'Collections.unmodifiableList(history);',
+      'a check that it is there': 'Objects.requireNonNull(history);',
     },
   },
   Kotlin: {
@@ -133,9 +155,15 @@ class AskerTest {
     filled: 'listOf("Hi")',
     ends: {
       'a check': 'if (history.isEmpty()) return ""',
+      'the last of it': 'val last = history.lastOrNull() ?: return ""',
+      'a rule': 'require(history.isNotEmpty())',
+      'a check of the last of it':
+        'if (history.lastOrNull()?.role != "user") return ""',
     },
     goesOn: {
       'a loop': 'for (text in history) {\n  messages.add(text)\n}',
+      'a value of a library': 'messages.add(Json.encodeToString(history))',
+      'a budget': 'require(tokens(history) <= MAX) { "too long" }',
     },
   },
   'C#': {
@@ -178,10 +206,14 @@ public class AskerTests
     filled: '["Hi"]',
     ends: {
       'a check': 'if (history.Count == 0) return "";',
+      'the last of it': 'if (history.LastOrDefault() is null) return "";',
+      'a check of a library': 'Guard.IsNotEmpty(history);',
     },
     goesOn: {
       'a loop':
         'foreach (var text in history)\n{\n  messages.Add(new UserChatMessage(text));\n}',
+      'a function that gets it': 'AddHistory(messages, history);',
+      'a budget': 'if (Tokens.Count(history) > Max) throw new TooLong();',
     },
   },
   Ruby: {
@@ -213,10 +245,14 @@ end
     filled: '["Hi"]',
     ends: {
       'a check': 'return "" if history.empty?',
+      'the last of it': 'last = history.last\nreturn "" if last.nil?',
+      'a choice': 'return "" unless history.any?',
     },
     goesOn: {
       'a loop': 'for text in history\n  messages << text\nend',
       'a block': 'history.each do |text|\n  messages << text\nend',
+      'a budget': 'raise TooLong if tokens(history) > MAX',
+      'a function that gets it': 'remember(history)',
     },
   },
   PHP: {
@@ -266,9 +302,14 @@ class AskerTest extends TestCase
     filled: "['Hi']",
     ends: {
       'a check': "if (!$history) return '';",
+      'the last of it': "$last = end($history);\nif (!$last) return '';",
+      'a check of a library': 'Assert::notEmpty($history);',
     },
     goesOn: {
       'a loop': 'foreach ($history as $text) {\n  $messages[] = $text;\n}',
+      'a budget':
+        'if ($this->tokens($history) > self::MAX) throw new TooLong();',
+      'a function that gets it': '$this->remember($history);',
     },
   },
   Rust: {
@@ -302,9 +343,14 @@ async fn asks() {
     filled: '&["Hi".to_string()]',
     ends: {
       'a check': 'if history.is_empty() { return Err(Error::Empty); }',
+      'the last of it': 'let last = history.last().ok_or(Error::Empty)?;',
+      'a rule': 'ensure!(!history.is_empty(), "no history");',
     },
     goesOn: {
       'a loop': 'for text in history {\n  messages.push(text.clone());\n}',
+      'a value of a library':
+        'let before = serde_json::to_string(history)?;\nmessages.push(before);',
+      'a budget': 'if tokens(history) > MAX { return Err(Error::TooLong); }',
     },
   },
   Swift: {
@@ -342,9 +388,15 @@ final class AskerTests: XCTestCase {
     filled: '["Hi"]',
     ends: {
       'a check': 'guard !history.isEmpty else { return "" }',
+      'the last of it': 'guard let last = history.last else { return "" }',
+      'a rule': 'precondition(!history.isEmpty)',
     },
     goesOn: {
       'a loop': 'for text in history {\n  messages.append(text)\n}',
+      'a value of a library':
+        'let before = try JSONEncoder().encode(history)\nmessages.append(text(before))',
+      'a value that may be missing':
+        'guard let before = try? JSONEncoder().encode(history) else { return "" }',
     },
   },
   Dart: {
@@ -379,9 +431,12 @@ void main() {
     filled: "['Hi']",
     ends: {
       'a check': "if (history.isEmpty) return '';",
+      'the last of it': "if (history.lastOrNull == null) return '';",
     },
     goesOn: {
       'a loop': 'for (final text in history) {\n  messages.add(text);\n}',
+      'a budget': 'if (tokens(history) > max) throw TooLong();',
+      'a value of a library': 'messages.add(jsonEncode(history));',
     },
   },
   Elixir: {
@@ -410,9 +465,17 @@ end
     filled: '["Hi"]',
     ends: {
       'a check': 'if history == [], do: raise(ArgumentError)',
+      'the last of it':
+        'if List.last(history) == nil, do: raise(ArgumentError)',
+      'a list of the calls': `Enum.each(history, fn text ->
+  Req.get!(text)
+end)
+if Enum.empty?(history), do: raise(ArgumentError)`,
     },
     goesOn: {
       'a loop': 'for text <- history do\n  IO.puts(text)\nend',
+      'a budget': 'if tokens(history) > @max, do: raise(ArgumentError)',
+      'a value of a library': 'before = Jason.encode!(history)',
     },
   },
 };
