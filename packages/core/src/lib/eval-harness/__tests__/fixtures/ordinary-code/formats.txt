@@ -1,0 +1,230 @@
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import OpenAI from 'openai';
+import Anthropic from '@anthropic-ai/sdk';
+import { zodResponseFormat, zodTextFormat } from 'openai/helpers/zod';
+import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
+import { z } from 'zod';
+const S = z.object({ a: z.string() });
+const client = new OpenAI();
+const claude = new Anthropic();
+const messages = [{ role: 'user', content: 'x' }];
+export async function go(db: any, format: any) {
+@@
+}
+>>> met: chat parse with a schema
+const c = await client.chat.completions.parse({ model: 'gpt-5', messages, response_format: zodResponseFormat(S, 's') });
+return db.save(c.choices[0].message.parsed);
+>>> met: chat parse with a schema in a const
+const options = { model: 'gpt-5', messages, response_format: zodResponseFormat(S, 's') };
+const c = await client.chat.completions.parse(options);
+return db.save(c.choices[0].message.parsed);
+>>> gap: chat parse with any JSON
+const c = await client.chat.completions.parse({ model: 'gpt-5', messages, response_format: { type: 'json_object' } });
+return db.save(JSON.parse(c.choices[0].message.content!));
+>>> gap: chat parse with no format, read as data
+const c = await client.chat.completions.parse({ model: 'gpt-4o-mini', messages });
+return db.save(JSON.parse(c.choices[0].message.content!));
+>>> unknown: chat parse with a format that is passed in
+const c = await client.chat.completions.parse({ model: 'gpt-5', messages, response_format: format });
+return db.save(c.choices[0].message.parsed);
+>>> unknown: chat parse with options that are passed in
+const c = await client.chat.completions.parse({ ...format, model: 'gpt-4o-mini', messages });
+return db.save(c.choices[0].message.parsed);
+>>> met: responses parse with a schema
+const r = await client.responses.parse({ model: 'gpt-5', input: 'x', text: { format: zodTextFormat(S, 's') } });
+return db.save(r.output_parsed);
+>>> gap: responses parse with any JSON
+const r = await client.responses.parse({ model: 'gpt-5', input: 'x', text: { format: { type: 'json_object' } } });
+return db.save(JSON.parse(r.output_text));
+>>> gap: responses parse with no format, read as data
+const r = await client.responses.parse({ model: 'gpt-4o-mini', input: 'x' });
+return db.save(JSON.parse(r.output_text));
+>>> met: messages parse with a schema
+const m = await claude.messages.parse({ model: 'claude-opus-4-6', max_tokens: 9, messages, output_config: { format: zodOutputFormat(S) } });
+return db.save(m.parsed_output);
+>>> gap: messages parse with no format, read as data
+const m = await claude.messages.parse({ model: 'claude-haiku-4-5', max_tokens: 9, messages });
+return db.save(JSON.parse(m.content[0].text));
+>>> met: any JSON of chat parse, checked by hand
+const c = await client.chat.completions.parse({ model: 'gpt-5', messages, response_format: { type: 'json_object' } });
+return db.save(S.parse(JSON.parse(c.choices[0].message.content!)));
+=== CL-EVAL src/a.ts
+--- src/a.ts
+import OpenAI from 'openai';
+const client = new OpenAI();
+@@
+>>> gap: chat parse with no format gives a text
+export const go = (q: string) => client.chat.completions.parse({ model: 'gpt-5', messages: [{ role: 'user', content: q }] });
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import { generateObject, generateText, streamObject, jsonSchema, Output } from 'ai';
+import * as ai from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { z } from 'zod';
+import { Loose, Checked, Open } from './shapes';
+const S = z.object({ a: z.string() });
+const model = openai('gpt-5');
+const check = (value: any) => (value.a ? { success: true, value } : { success: false, error: new Error('a') });
+const pass = (value: any) => ({ success: true as const, value });
+export async function go(q: string, db: any, options: any) {
+@@
+}
+--- src/shapes.ts
+import { jsonSchema } from 'ai';
+export const Loose = jsonSchema<{ a: string }>({ type: 'object' });
+export const Checked = jsonSchema<{ a: string }>({ type: 'object' }, { validate: (v: any) => (v.a ? { success: true, value: v } : { success: false, error: new Error('a') }) });
+export const Open = jsonSchema<{ a: string }>({ type: 'object' }, { validate: (v: any) => ({ success: true, value: v }) });
+>>> unknown: a JSON schema alone
+const { object } = await generateObject({ model, schema: jsonSchema<any>({ type: 'object' }), prompt: q });
+return db.save(object);
+>>> unknown: a JSON schema of the namespace
+const { object } = await ai.generateObject({ model, schema: ai.jsonSchema({ type: 'object' }), prompt: q });
+return db.save(object);
+>>> unknown: a JSON schema in a const
+const shape = jsonSchema({ type: 'object' });
+const { object } = await generateObject({ model, schema: shape, prompt: q });
+return db.save(object);
+>>> unknown: a JSON schema of another file
+const { object } = await generateObject({ model, schema: Loose, prompt: q });
+return db.save(object);
+>>> unknown: a JSON schema for the output of a text
+const { output } = await generateText({ model, output: Output.object({ schema: jsonSchema({ type: 'object' }) }), prompt: q });
+return db.save(output);
+>>> unknown: a JSON schema for each part of a list
+const { output } = await generateText({ model, output: Output.array({ element: jsonSchema({ type: 'object' }) }), prompt: q });
+return db.save(output);
+>>> unknown: a JSON schema for one of two cases
+const { object } = await generateObject({ model, schema: q ? S : jsonSchema({ type: 'object' }), prompt: q });
+return db.save(object);
+>>> unknown: a JSON schema whose check is not given
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }, { validate: undefined }), prompt: q });
+return db.save(object);
+>>> unknown: a JSON schema whose options are passed in
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }, options), prompt: q });
+return db.save(object);
+>>> met: a JSON schema with its own check
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }, { validate: check }), prompt: q });
+return db.save(object);
+>>> met: a JSON schema of another file with its own check
+const { object } = await generateObject({ model, schema: Checked, prompt: q });
+return db.save(object);
+>>> unknown: a JSON schema whose check takes everything
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }, { validate: (value) => ({ success: true, value }) }), prompt: q });
+return db.save(object);
+>>> unknown: a JSON schema whose check takes everything, by its name
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }, { validate: pass }), prompt: q });
+return db.save(object);
+>>> unknown: a JSON schema whose check calls one that takes everything
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }, { validate: async (v) => pass(v) }), prompt: q });
+return db.save(object);
+>>> unknown: a JSON schema whose check only logs
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }, { validate: (value) => { if (!value) console.warn('empty'); return { success: true, value }; } }), prompt: q });
+return db.save(object);
+>>> unknown: a JSON schema whose check says yes on both ways
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }, { validate: (value: any) => { if (value.a) return { success: true, value }; return { success: true, value: { a: '' } }; } }), prompt: q });
+return db.save(object);
+>>> unknown: a JSON schema whose check does not ask what zod said
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }, { validate: (value) => { const r = S.safeParse(value); return { success: true, value: r.data }; } }), prompt: q });
+return db.save(object);
+>>> unknown: a JSON schema whose check goes on when zod throws
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }, { validate: (value) => { try { return { success: true, value: S.parse(value) }; } catch { return { success: true, value }; } } }), prompt: q });
+return db.save(object);
+>>> unknown: a JSON schema whose check takes everything in one of two cases
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }, { validate: q ? check : pass }), prompt: q });
+return db.save(object);
+>>> unknown: a JSON schema of another file whose check takes everything
+const { object } = await generateObject({ model, schema: Open, prompt: q });
+return db.save(object);
+>>> met: a JSON schema whose check throws
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }, { validate: (value: any) => { if (!value.a) throw new Error('a'); return { success: true, value }; } }), prompt: q });
+return db.save(object);
+>>> met: a JSON schema whose check is a parse of zod
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }, { validate: (value) => ({ success: true, value: S.parse(value) }) }), prompt: q });
+return db.save(object);
+>>> met: a JSON schema whose check says no when zod throws
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }, { validate: (value) => { try { return { success: true, value: S.parse(value) }; } catch (error) { return { success: false, error: error as Error }; } } }), prompt: q });
+return db.save(object);
+>>> met: a JSON schema whose check takes everything, and the answer is checked
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }, { validate: pass }), prompt: q });
+return db.save(S.parse(object));
+>>> met: a JSON schema alone, and the answer is checked
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }), prompt: q });
+return db.save(S.parse(object));
+>>> met: a schema for each part of a list
+const { output } = await generateText({ model, output: Output.array({ element: S }), prompt: q });
+return db.save(output);
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import OpenAI from 'openai';
+import Anthropic from '@anthropic-ai/sdk';
+import { zodResponseFormat, zodTextFormat } from 'openai/helpers/zod';
+import { z } from 'zod';
+import { LOOSE, STRICT } from './shapes';
+const S = z.object({ a: z.string() });
+const schema = { type: 'object', properties: { a: { type: 'string' } }, required: ['a'], additionalProperties: false };
+const client = new OpenAI();
+const claude = new Anthropic();
+const messages = [{ role: 'user' as const, content: 'x' }];
+export async function go(db: any, options: any) {
+@@
+}
+--- src/shapes.ts
+export const LOOSE = { name: 'a', schema: { type: 'object' } };
+export const STRICT = { name: 'a', strict: true, schema: { type: 'object' } };
+>>> unknown: a chat with a JSON schema that is not strict
+const r = await client.chat.completions.create({ model: 'gpt-5', messages, response_format: { type: 'json_schema', json_schema: { name: 'a', schema } } });
+return db.save(JSON.parse(r.choices[0].message.content!));
+>>> unknown: a chat with a JSON schema that says it is not strict
+const r = await client.chat.completions.create({ model: 'gpt-5', messages, response_format: { type: 'json_schema', json_schema: { name: 'a', strict: false, schema } } });
+return db.save(JSON.parse(r.choices[0].message.content!));
+>>> unknown: a parse with a JSON schema that is not strict
+const r = await client.chat.completions.parse({ model: 'gpt-5', messages, response_format: { type: 'json_schema', json_schema: { name: 'a', schema } } });
+return db.save(r.choices[0].message.parsed);
+>>> unknown: a response with a JSON schema that is not strict
+const r = await client.responses.create({ model: 'gpt-5', input: 'x', text: { format: { type: 'json_schema', name: 'a', schema } } });
+return db.save(JSON.parse(r.output_text));
+>>> unknown: a parsed response with a JSON schema that is not strict
+const r = await client.responses.parse({ model: 'gpt-5', input: 'x', text: { format: { type: 'json_schema', name: 'a', schema } } });
+return db.save(r.output_parsed);
+>>> unknown: a JSON schema in a const that is not strict
+const format = { type: 'json_schema', json_schema: { name: 'a', schema } } as const;
+const r = await client.chat.completions.create({ model: 'gpt-5', messages, response_format: format });
+return db.save(JSON.parse(r.choices[0].message.content!));
+>>> unknown: a JSON schema of another file that is not strict
+const r = await client.chat.completions.create({ model: 'gpt-5', messages, response_format: { type: 'json_schema', json_schema: LOOSE } });
+return db.save(JSON.parse(r.choices[0].message.content!));
+>>> unknown: a JSON schema whose strictness is passed in
+const r = await client.chat.completions.create({ model: 'gpt-5', messages, response_format: { type: 'json_schema', json_schema: { name: 'a', strict: options.strict, schema } } });
+return db.save(JSON.parse(r.choices[0].message.content!));
+>>> unknown: a JSON schema that an object from elsewhere may loosen
+const r = await client.chat.completions.create({ model: 'gpt-5', messages, response_format: { type: 'json_schema', json_schema: { name: 'a', strict: true, schema, ...options } } });
+return db.save(JSON.parse(r.choices[0].message.content!));
+>>> unknown: a JSON schema that is strict in one of two cases
+const r = await client.chat.completions.create({ model: 'gpt-5', messages, response_format: options.a ? zodResponseFormat(S, 's') : { type: 'json_schema', json_schema: { name: 'a', schema } } });
+return db.save(JSON.parse(r.choices[0].message.content!));
+>>> met: a chat with a strict JSON schema
+const r = await client.chat.completions.create({ model: 'gpt-5', messages, response_format: { type: 'json_schema', json_schema: { name: 'a', strict: true, schema } } });
+return db.save(JSON.parse(r.choices[0].message.content!));
+>>> met: a response with a strict JSON schema
+const r = await client.responses.create({ model: 'gpt-5', input: 'x', text: { format: { type: 'json_schema', name: 'a', strict: true, schema } } });
+return db.save(JSON.parse(r.output_text));
+>>> met: a strict JSON schema in a const
+const format = { type: 'json_schema', json_schema: { name: 'a', strict: true, schema } } as const;
+const r = await client.chat.completions.create({ model: 'gpt-5', messages, response_format: format });
+return db.save(JSON.parse(r.choices[0].message.content!));
+>>> met: a strict JSON schema of another file
+const r = await client.chat.completions.create({ model: 'gpt-5', messages, response_format: { type: 'json_schema', json_schema: STRICT } });
+return db.save(JSON.parse(r.choices[0].message.content!));
+>>> met: a chat with the helper for zod, which is strict
+const r = await client.chat.completions.create({ model: 'gpt-5', messages, response_format: zodResponseFormat(S, 's') });
+return db.save(JSON.parse(r.choices[0].message.content!));
+>>> met: a response with the helper for zod, which is strict
+const r = await client.responses.create({ model: 'gpt-5', input: 'x', text: { format: zodTextFormat(S, 's') } });
+return db.save(JSON.parse(r.output_text));
+>>> met: a JSON schema that is not strict, and the answer is checked
+const r = await client.chat.completions.create({ model: 'gpt-5', messages, response_format: { type: 'json_schema', json_schema: { name: 'a', schema } } });
+return db.save(S.parse(JSON.parse(r.choices[0].message.content!)));
+>>> met: a JSON schema for Claude, which needs no word for strict
+const m = await claude.messages.create({ model: 'claude-opus-4-6', max_tokens: 9, messages, output_config: { format: { type: 'json_schema', schema } } });
+return db.save(JSON.parse(m.content[0].text));

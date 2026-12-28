@@ -308,6 +308,42 @@ test('summary opens with at most ten grouped entries and cuts them last', () => 
   assert.ok(least.top.length >= 8, 'only the last entries go');
 });
 
+test('summary says which files were not checked, also when the lists are cut', () => {
+  const dir = repo({
+    'a.py': 'from langchain_openai import ChatOpenAI\n',
+    'b.ts':
+      "import { Agent } from '@mastra/core/agent';\nimport { ChatOpenAI } from '@langchain/openai';\n",
+    'c.go': 'package c\n\nimport "github.com/tmc/langchaingo/llms"\n',
+    'd.rb': 'require "ruby_llm"\n',
+  });
+  assert.equal(run('run', '--root', dir, '--now', NOW).status, 0);
+  const summary = (bytes) => {
+    const r = run('summary', '--root', dir, '--max-bytes', String(bytes));
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout);
+  };
+  const all = summary(1000000);
+  assert.equal(all.gapCount, 0);
+  assert.deepEqual(all.notChecked, {
+    files: 4,
+    first: [
+      { file: 'a.py', names: ['langchain'] },
+      { file: 'b.ts', names: ['@langchain/openai', '@mastra/core'] },
+      { file: 'c.go', names: ['github.com/tmc/langchaingo'] },
+    ],
+  });
+  const bare = Buffer.byteLength(JSON.stringify({ ...all, couldNotSee: [] }));
+  const cut = summary(bare + 100);
+  assert.doesNotMatch(cut.couldNotSee.join('\n'), /imports/);
+  assert.deepEqual(cut.notChecked, all.notChecked);
+});
+
+test('summary has no such file for a project the rules can read', () => {
+  assert.equal(run('run', '--root', target, '--now', NOW).status, 0);
+  const r = run('summary', '--root', target);
+  assert.deepEqual(JSON.parse(r.stdout).notChecked, { files: 0, first: [] });
+});
+
 test('summary exits 41 when even the fixed fields exceed --max-bytes', () => {
   assert.equal(run('run', '--root', target, '--now', NOW).status, 0);
   const r = run('summary', '--root', target, '--max-bytes', '50');

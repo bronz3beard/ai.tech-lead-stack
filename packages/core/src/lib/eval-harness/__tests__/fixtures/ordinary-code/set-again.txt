@@ -1,0 +1,32 @@
+=== LR7-context-budget src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { createOpenAI } from '@ai-sdk/openai';
+import { grow } from './grow';
+const local = createOpenAI({ baseURL: 'http://localhost:11434/v1' });
+const model = local('llama3');
+const MAX = 8000;
+export async function go(doc: string, notes: string[], opts: any) {
+@@
+}
+--- src/grow.ts
+export const grow = async (t: string) => ({ text: t + t, all: [t] });
+>>> unknown: a pattern sets the text after its length was asked for
+let text = doc;
+if (text.length > MAX) throw new Error('too long');
+({ text } = await grow(text));
+return generateText({ model, prompt: text });
+>>> unknown: a pattern sets the text under another name
+let text = doc;
+if (text.length > MAX) throw new Error('too long');
+({ all: [text] } = await grow(text));
+return generateText({ model, prompt: text });
+>>> unknown: a loop sets the text after its length was asked for
+let text = doc;
+if (text.length > MAX) throw new Error('too long');
+for (text of notes) await generateText({ model, prompt: text });
+>>> met: a pattern that only reads the text
+if (doc.length > MAX) throw new Error('too long');
+const [first] = [doc];
+opts.first = { first, doc };
+return generateText({ model, prompt: doc });

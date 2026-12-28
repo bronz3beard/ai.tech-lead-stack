@@ -21,7 +21,8 @@ import { languageOf } from './language-links';
 import { hasRules } from './prompt-evidence';
 import { SETTINGS_FILE } from './test-settings';
 
-const isTest = (rel: string) =>
+/** A test by the names that most runners take by themselves. */
+export const isTest = (rel: string) =>
   rel.split('/').includes('__tests__') || /\.(test|spec)\.[^/]+$/.test(rel);
 
 const UNPARSED = new Set([
@@ -52,6 +53,9 @@ export const isTestPath = (rel: string) => {
 /** The word in any name: `run_evals`, `chat.eval`, `runEvals`, `evaluate`. */
 export const EVAL_NAME =
   /(?:^|[^A-Za-z])eval(?:s|uate|uations?)?(?![a-z])|[a-z]Eval(?:s|uate|uations?)?(?![a-z])/;
+/** The word in any name of what stands in for the model: `FakeClient`,
+ * `mock_llm`, `unittest.mock`. An eval that has it may ask no model. */
+export const STAND_IN_NAME = /(?:\b|_)(?:fake|mock|stub)|Fake|Mock|Stub/;
 /** An eval by its name or folder: `evals/run.ts`, `src/chat.eval.ts`,
  * `scripts/run-evals.py`. */
 export function isEvalFile(rel: string): boolean {

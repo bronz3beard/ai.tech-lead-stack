@@ -16,6 +16,21 @@ export type Callee = ts.FunctionLikeDeclaration | ts.Expression;
 export const isFunction = (n: ts.Node): n is ts.FunctionLikeDeclaration =>
   ts.isFunctionLike(n) && 'body' in n && n.body !== undefined;
 
+/** What a function gives back, without the functions in it. */
+export const returnsOf = oncePer((fn: ts.FunctionLikeDeclaration) => {
+  if (!fn.body || !ts.isBlock(fn.body))
+    return fn.body ? [fn.body as ts.Expression] : [];
+  const out: ts.Expression[] = [];
+  const todo: ts.Node[] = [fn.body];
+  for (let n = todo.pop(); n; n = todo.pop()) {
+    if (ts.isReturnStatement(n) && n.expression) out.push(n.expression);
+    ts.forEachChild(n, (c) => {
+      if (!ts.isFunctionLike(c)) todo.push(c);
+    });
+  }
+  return out;
+});
+
 /** Not a text, a number or an object, which are never called. */
 const mayBeCalled = (n: ts.Node) =>
   isFunction(n) ||

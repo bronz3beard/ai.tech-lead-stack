@@ -2,23 +2,25 @@
  * scripts, judge files. Pure: callers pass the import graph and manifests. */
 import ts from 'typescript';
 
+import { agentCommandsOf } from './agent-commands';
 import { callsOf, enclosingFunction, lineOf, unwrap } from './ast';
 import { declarationOf } from './classify-provider';
 import { nameOf } from './checks';
 import { callAt } from './detect-direct-calls';
-import { agentCommandsOf } from './detect-other';
+import { overNothing } from './empty-cases';
 import type { EvalDoubt, EvalRun } from './eval-runs';
-import { reachedFrom, reaches } from './import-graph';
+import { reachedFrom } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 import { type Note, unknownNote } from './note';
 import { type Manifest, scriptParts, wordsOf } from './package-scripts';
 import { namedIn, namesIn, placeOf } from './prompt-names';
 import { optionAt, valueOf } from './options';
 import { useOfResult } from './result-uses';
-import { takesAll } from './schemas';
+import { mayBeLoose, mayTakeAll } from './schemas';
 import { hasTest } from './test-files';
 import { Mocks } from './test-mocks';
 import { Sources } from './trace-client';
+import { type Place, surelyRuns } from './way-to-call';
 
 export interface Control {
   id: string;
@@ -30,8 +32,7 @@ export interface Control {
   attachedTo: string[];
 }
 
-type Target = Pick<Touchpoint, 'id' | 'file' | 'class'> &
-  Partial<Pick<Touchpoint, 'line'>>;
+type Target = Pick<Touchpoint, 'id' | 'class'> & Place;
 type Graph = ReadonlyMap<string, readonly string[]>;
 
 export const manifestFile = (dir: string) =>
@@ -39,9 +40,15 @@ export const manifestFile = (dir: string) =>
 const codeTargets = (ts: readonly Target[]) =>
   ts.filter((t) => t.class !== 'prompt');
 
-/** One `CL-TEST` per test file that has a test and reaches at least one
- * touchpoint file by files that it does not mock. One that is not parsed is
- * given only with its tests, and `proves` says what it does for a call. */
+/** What goes over a list with nothing in it. */
+type Idle = ReturnType<typeof overNothing>;
+const hasIdle = (idle: Idle | undefined, sf: ts.SourceFile | undefined) =>
+  !!sf && !!idle?.hasIdle(sf);
+
+/** One `CL-TEST` per test file that has a test and surely runs something on the
+ * way to at least one touchpoint, by files that it does not mock. One that is
+ * not parsed is given only with its tests, and `proves` says what it does for a
+ * call. */
 export function testControls({
   touchpoints,
   graph,
@@ -49,6 +56,7 @@ export function testControls({
   sources,
   mocks,
   proves = () => () => true,
+  idle,
 }: {
   touchpoints: readonly Target[];
   graph: Graph;
@@ -56,25 +64,19 @@ export function testControls({
   sources: ReadonlyMap<string, ts.SourceFile>;
   mocks: ReadonlyMap<string, Mocks>;
   proves?: (test: string) => (t: Target) => boolean;
+  idle?: Idle;
 }): Control[] {
   const runs = (test: string) => {
     const sf = sources.get(test);
     return !sf || hasTest(sf);
   };
+  const runsOf = surelyRuns({ graph, sources, isIdle: idle?.isIdle });
   return tests
     .filter(runs)
     .sort()
     .flatMap((test) => {
-      const hit = codeTargets(touchpoints)
-        .filter((t) =>
-          reaches({
-            graph,
-            from: test,
-            to: t.file,
-            without: mocks.get(test)?.some,
-          })
-        )
-        .filter(proves(test));
+      const leadsTo = runsOf({ from: test, mocks: mocks.get(test) });
+      const hit = codeTargets(touchpoints).filter(leadsTo).filter(proves(test));
       if (hit.length === 0) return [];
       const files = [...new Set(hit.map((t) => t.file))].sort();
       return [
@@ -90,14 +92,15 @@ export function testControls({
 }
 
 /** One `CL-EVAL` per eval script that runs a file. It covers the code
- * touchpoints that the file reaches (never one inside the file itself) and the
- * prompts that its strings, or those it imports, name. */
+ * touchpoints that the file surely leads to (never one inside the file itself)
+ * and the prompts that its strings, or those it imports, name. */
 export function evalControls({
   touchpoints,
   graph,
   evals,
   sources,
   mocks,
+  idle,
 }: {
   touchpoints: readonly Target[];
   graph: Graph;
@@ -105,23 +108,21 @@ export function evalControls({
   sources: ReadonlyMap<string, ts.SourceFile>;
   /** What the evals of a test runner mock. */
   mocks?: ReadonlyMap<string, Mocks>;
+  idle?: Idle;
 }): Control[] {
   const found = evals.filter(({ entries }) => entries.length > 0);
+  const runsOf = surelyRuns({ graph, sources, isIdle: idle?.isIdle });
   return found.map(({ dir, key, entries }) => {
-    const names = entries.map((e) => namesIn(sources.get(e), sources));
+    const names = entries
+      .filter((e) => !hasIdle(idle, sources.get(e)))
+      .map((e) => namesIn(sources.get(e), sources));
+    const ways = entries.map((from) =>
+      runsOf({ from, mocks: mocks?.get(from), isMeasured: true })
+    );
     const hit = touchpoints.filter((t) =>
       t.class === 'prompt'
         ? names.some((texts) => namedIn(texts, t.file) === 'prompt')
-        : entries.some(
-            (from) =>
-              from !== t.file &&
-              reaches({
-                graph,
-                from,
-                to: t.file,
-                without: mocks?.get(from)?.some,
-              })
-          )
+        : ways.some((leadsTo) => leadsTo(t))
     );
     return {
       id: `CL-EVAL:${manifestFile(dir)}:${key}`,
@@ -135,7 +136,8 @@ export function evalControls({
 
 /** `CL-EVAL` is unknown for a touchpoint that a doubtful eval may cover: its
  * files may lead there by an import that the graph does not follow, or, for a
- * prompt, name it; and for a prompt when a sure one names only its folder. */
+ * prompt, name it; and for a prompt when a sure one names only its folder, or
+ * goes over cases that are not there. */
 export function evalNotes({
   touchpoints,
   evals,
@@ -143,6 +145,7 @@ export function evalNotes({
   sources,
   mocks,
   users,
+  idle,
 }: {
   touchpoints: readonly Target[];
   evals: readonly EvalRun[];
@@ -151,6 +154,7 @@ export function evalNotes({
   mocks?: ReadonlyMap<string, Mocks>;
   /** Each file → the files that may import it. */
   users: Graph;
+  idle?: Idle;
 }): Note[] {
   const entries = new Set(evals.flatMap((run) => run.entries));
   const names = new Map(
@@ -177,7 +181,10 @@ export function evalNotes({
       if (t.class !== 'prompt')
         return leads(file) && !(isSure && file === t.file);
       const named = namedIn(names.get(file)!, t.file);
-      return named === 'folder' || (named === 'prompt' && !isSure);
+      return (
+        named === 'folder' ||
+        (named === 'prompt' && (!isSure || hasIdle(idle, sources.get(file))))
+      );
     };
     return unknownNote({
       touchpointId: t.id,
@@ -204,8 +211,12 @@ const RUN_SYNC = new Set(['spawnSync', 'execFileSync', 'execSync']);
 /** The calls that run an agent command and give its output back: the call that
  * gets its name, or those in the same function that get its array, or the
  * `const` that holds it. */
-function agentRuns(sf: ts.SourceFile, t: Call): ts.CallExpression[] {
-  const array = agentCommandsOf(sf).find(
+function agentRuns(
+  sf: ts.SourceFile,
+  t: Call,
+  sources: Sources
+): ts.CallExpression[] {
+  const array = agentCommandsOf(sf, sources).find(
     (c) => c.cli === t.callee && lineOf(sf, c.node) === t.line
   )?.node;
   if (!array || ts.isTaggedTemplateExpression(array)) return [];
@@ -240,37 +251,43 @@ function agentRuns(sf: ts.SourceFile, t: Call): ts.CallExpression[] {
 }
 
 /** The calls whose result a touchpoint gives. */
-function resultCalls(sf: ts.SourceFile, t: Call): ts.CallExpression[] {
-  if (t.class === 'agent-cli') return agentRuns(sf, t);
+function resultCalls(
+  sf: ts.SourceFile,
+  t: Call,
+  sources: Sources
+): ts.CallExpression[] {
+  if (t.class === 'agent-cli') return agentRuns(sf, t, sources);
   const call = callAt(sf, t);
   return call ? [call] : [];
 }
 
-/** What is done with each result of a touchpoint. */
-const usesOf = (sf: ts.SourceFile, t: Call, sources: Sources) =>
-  resultCalls(sf, t).map((call) => {
-    const isData =
-      t.class === 'structured-output' &&
-      !t.usesSchema &&
-      /^(?:generate|stream)(?:Object|Text)$/.test(t.callee);
-    return useOfResult({ call, sources, isData });
-  });
-
-/** Whether the schema at the call takes every value: `schema: z.any()`. */
-function takesAny(
-  sf: ts.SourceFile,
-  t: Call,
-  sources: ReadonlyMap<string, ts.SourceFile>
-): boolean {
+/** Whether the schema at the call may let every value pass: `schema: z.any()`, or
+ * a format of OpenAI that is not strict. */
+function takesAny(sf: ts.SourceFile, t: Call, sources: Sources): boolean {
+  if (!t.usesSchema) return false;
   const options = callAt(sf, t)?.arguments[0];
+  const format =
+    optionAt(options, 'response_format') ?? optionAt(options, 'text.format');
+  if (format) return mayBeLoose({ e: format, sources });
   const output =
     optionAt(options, 'output') ?? optionAt(options, 'experimental_output');
   // `Output.object({ schema })`
   const made = output && valueOf(output);
   const at = made && ts.isCallExpression(made) ? made.arguments[0] : options;
-  const e = optionAt(at, 'schema');
-  return !!e && takesAll({ e, sources });
+  // `Output.array({ element })`
+  const e = optionAt(at, 'schema') ?? optionAt(at, 'element');
+  return !!e && mayTakeAll({ e, sources });
 }
+
+/** What is done with each result of a touchpoint. */
+const usesOf = (sf: ts.SourceFile, t: Call, sources: Sources) =>
+  resultCalls(sf, t, sources).map((call) => {
+    const isData =
+      t.class === 'structured-output' &&
+      (!t.usesSchema || takesAny(sf, t, sources)) &&
+      /^(?:generate|stream)(?:Object|Text)$/.test(t.callee);
+    return useOfResult({ call, sources, isData });
+  });
 
 /** `CL-TYPE` is unknown for data that is used where a check may not have passed;
  * for an agent command that no call here runs (its output is read somewhere
@@ -290,11 +307,11 @@ export function typeNotes({
     const isAgent = t.class === 'agent-cli';
     const isText = isAgent || /^(?:text-generation|tool-use)$/.test(t.class);
     const isUnknown =
-      (t.usesSchema && takesAny(sf, t, sources)) ||
       uses.includes('unsure') ||
       (isText && uses.includes('open')) ||
       (isAgent && uses.length === 0);
-    if (!isUnknown || uses.includes('read')) return [];
+    const isRead = uses.includes('read');
+    if (!takesAny(sf, t, sources) && (!isUnknown || isRead)) return [];
     const evidence = [`${t.file}:${t.line}`];
     return unknownNote({ touchpointId: t.id, rung: 'CL-TYPE', evidence });
   });
@@ -322,10 +339,10 @@ export function typeControls({
       },
     ];
     const sf = sources.get(t.file);
-    if (['structured-output', 'embedding'].includes(t.class) && t.usesSchema)
-      return sf && takesAny(sf, t, sources)
-        ? []
-        : own('schema key at the call');
+    const isShaped =
+      ['structured-output', 'embedding'].includes(t.class) && t.usesSchema;
+    if (isShaped && !(sf && takesAny(sf, t, sources)))
+      return own('schema key at the call');
     if (!sf) return [];
     const uses = usesOf(sf, t, sources);
     const parse = uses[0]?.check;

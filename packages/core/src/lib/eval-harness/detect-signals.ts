@@ -8,15 +8,28 @@ import path from 'node:path';
 
 import ts from 'typescript';
 
+import { AGENT_CLIS, PROMPT_ARGS, STARTS } from './agent-clis';
+import { namedCommands } from './agent-names';
 import type { Candidate } from './classify-provider';
-import { AGENT_CLIS, PROMPT_ARGS } from './detect-other';
+
 import type { Touchpoint } from './inventory-schema';
 import { lex, type Lexed } from './lex';
+import {
+  bracketsAround,
+  isBare,
+  isListed,
+  isOnlyNamed,
+  useIn,
+} from './named-hosts';
 
 export type Signal = Pick<
   Touchpoint,
   'id' | 'file' | 'line' | 'callee' | 'class' | 'provider'
->;
+> & {
+  /** Where the host is written, when no path of a call follows it: a client may
+   * get this address. */
+  address?: number;
+};
 
 const cloud = (name: Candidate['name']): Candidate => ({
   name,
@@ -35,13 +48,19 @@ const HOSTS: readonly [string, Candidate][] = [
 ];
 /** Paths on those hosts that list or manage models and run none. A URL that
  * ends in `models/` goes on with a model id (Gemini). */
-const NOT_INFERENCE =
+export const NOT_INFERENCE =
   /\/(?:models|api\/(?:tags|version|pull|show|ps))(?:$|[?\s"'`])/;
 /** Only Gemini runs a model under `models/<id>`; here that reads its details. */
 const MODEL_LOOKUP =
   /^(?:https?:\/\/)?api\.(?:openai|anthropic)\.com\/v1\/models\//;
 
-/** The provider whose host starts `text`, unless its path runs no model. */
+/** What follows the host of a page, such as `/docs`: a path that starts like
+ * none of those the hosts above answer on. */
+const PAGE =
+  /^(?::\d+)?\/(?=\w)(?!v\d|(?:api|openai|model|chat|completions|responses|embeddings|messages)(?:$|[/?]))/;
+
+/** The provider whose host starts `text`, unless its path runs no model or
+ * other words follow, as in a message. */
 export function endpointIn(
   text: string
 ): (Candidate & { host: string }) | null {
@@ -49,7 +68,10 @@ export function endpointIn(
     const m = new RegExp(`^(?:https?://)?(${host})(?![\\w.-])`).exec(text);
     if (!m) continue;
     const url = /^[^\s"'`]*/.exec(text)![0];
-    return NOT_INFERENCE.test(url) || MODEL_LOOKUP.test(url)
+    return NOT_INFERENCE.test(url) ||
+      MODEL_LOOKUP.test(url) ||
+      PAGE.test(url.slice(m[0].length)) ||
+      /\s/.test(text.trim())
       ? null
       : { ...provider, host: m[1] };
   }
@@ -61,7 +83,7 @@ const BARE_HOST = new RegExp(
   'g'
 );
 /** A path that runs a model: the URL is a call, not a client's address. */
-const INFERENCE =
+export const INFERENCE =
   /api\/(?:chat|generate|embed)|\/(?:messages|completions|responses|embeddings|interactions|invoke|converse)|:\w*generateContent|\/models\//i;
 const SHELL = new Set(['.sh', '.bash', '.zsh']);
 const SHELL_CLI = new RegExp(
@@ -78,7 +100,11 @@ export function numbered(file: string) {
   };
 }
 
-type Found = { at: number; text: string };
+/** `end`: where the string of the text ends, when it is one. */
+type Found = { at: number; text: string; end?: number };
+
+/** A path to call on such a host, or its first part (`'v1'`). */
+const isPath = (text: string) => INFERENCE.test(text) || /^v\d\w*$/.test(text);
 
 /** The names a client's address goes by, then what comes before its value. */
 const ADDRESS = '(?:base_?ur[il]|uri_base|api_base)';
@@ -162,24 +188,67 @@ function endpointSignals({
         callee: 'endpoint',
         class: /embed/i.test(text) ? 'embedding' : 'text-generation',
         provider: { ...provider, evidence: `signal: host ${host}` },
+        ...(!INFERENCE.test(text) && { address: at }),
       } satisfies Signal,
     ];
   });
 }
 
-/** Strings that follow each other with only a comma between them. */
-function stringRuns({ code, strings }: Lexed): Lexed['strings'][] {
-  const runs: Lexed['strings'][] = [];
-  for (const s of strings) {
+/** Items that follow each other with only `between` them. */
+function joined<T extends { at: number; end: number }>({
+  items,
+  code,
+  between,
+}: {
+  items: readonly T[];
+  code: string;
+  between: RegExp;
+}): T[][] {
+  const runs: T[][] = [];
+  for (const item of items) {
     const last = runs.at(-1);
-    const gap = last ? code.slice(last.at(-1)!.end, s.at) : '';
-    if (last && /^["'`]\s*,\s*["'`]$/.test(gap)) last.push(s);
-    else runs.push([s]);
+    if (last && between.test(code.slice(last.at(-1)!.end, item.at)))
+      last.push(item);
+    else runs.push([item]);
   }
   return runs;
 }
 
-function cliSignals(file: string, lexed: Lexed): Signal[] {
+/** The agent commands in the lists of strings of a file. Not one that asks its
+ * agent nothing, in a list with other commands, in a file that starts nothing:
+ * `[["ollama", "run"], ["docker", "run"]]`. */
+function listedCommands({ code, strings }: Lexed): Lexed['strings'] {
+  const commands = joined({
+    items: strings,
+    code,
+    between: /^["'`]\s*,\s*["'`]$/,
+  }).map((words) => ({
+    at: words[0].at,
+    end: words.at(-1)!.end,
+    first: words[0],
+    asks:
+      Object.hasOwn(AGENT_CLIS, words[0].text) &&
+      words.slice(1).some((s) => PROMPT_ARGS.has(s.text)),
+    isOpen: PROMPT_ARGS.has(words.at(-1)!.text),
+  }));
+  const startsNothing = !STARTS.test(code);
+  return joined({
+    items: commands,
+    code,
+    between: /^["'`]\s*[\])}]\s*,\s*[[({]\s*["'`]$/,
+  }).flatMap((list) => {
+    const isMixed = startsNothing && list.some((c) => !c.asks);
+    return list
+      .filter((c) => c.asks && !(isMixed && c.isOpen))
+      .map((c) => c.first);
+  });
+}
+
+/** `unread`: names in the place of an agent that the file does not tell. */
+function cliSignals(
+  file: string,
+  lexed: Lexed
+): { signals: Signal[]; unread: string[] } {
   const id = numbered(file);
   const signal = (cli: string, at: number): Signal => ({
     id: id(`agent-cli:${cli}`),
@@ -190,15 +259,17 @@ function cliSignals(file: string, lexed: Lexed): Signal[] {
     provider: { ...AGENT_CLIS[cli], evidence: `signal: ${cli} command` },
   });
   if (SHELL.has(path.posix.extname(file).toLowerCase()))
-    return [...lexed.code.matchAll(SHELL_CLI)].map((m) =>
-      signal(m[1], m.index + m[0].indexOf(m[1]))
-    );
-  return stringRuns(lexed).flatMap(([first, ...rest]) =>
-    Object.hasOwn(AGENT_CLIS, first.text) &&
-    rest.some((s) => PROMPT_ARGS.has(s.text))
-      ? [signal(first.text, first.at)]
-      : []
-  );
+    return {
+      signals: [...lexed.code.matchAll(SHELL_CLI)].map((m) =>
+        signal(m[1], m.index + m[0].indexOf(m[1]))
+      ),
+      unread: [],
+    };
+  const named = namedCommands(lexed);
+  const signals = [...listedCommands(lexed), ...named.found]
+    .sort((a, b) => a.at - b.at)
+    .map((s) => signal(s.text, s.at));
+  return { signals, unread: signals.length ? [] : named.unread };
 }
 
 /** The signals of a file that is not parsed. When the file has SDK calls
@@ -215,16 +286,21 @@ export function detectSignals({
   text: string;
   lexed?: Lexed;
   sdk?: readonly string[];
-}): { signals: Signal[]; clientHosts: ClientHost[] } {
-  const all: Found[] = [
-    ...lexed.strings,
-    ...[...lexed.code.matchAll(BARE_HOST)].map((m) => ({
-      at: m.index,
-      text: m[0],
-    })),
+}): { signals: Signal[]; clientHosts: ClientHost[]; unreadStarts: string[] } {
+  const { code, strings } = lexed;
+  const hosts: Found[] = [
+    ...strings,
+    ...[...code.matchAll(BARE_HOST)].map((m) => ({ at: m.index, text: m[0] })),
   ]
     .filter((f) => endpointIn(f.text))
     .sort((a, b) => a.at - b.at);
+  const brackets = bracketsAround(code, hosts);
+  const hasPath = strings.some((s) => isPath(s.text));
+  const all = hosts.filter(({ at, end, text }) => {
+    if (end === undefined) return true;
+    const use = useIn({ code, at, end, bracket: brackets.get(at)! });
+    return !use.isOnlyNamed && (hasPath || !use.isListed || !isBare(text));
+  });
   const isSetting = ({ at, text }: Found) => {
     const hit = endpointIn(text);
     return (
@@ -235,14 +311,16 @@ export function detectSignals({
         isAddressAt(lexed.code, at))
     );
   };
+  const cli = cliSignals(file, lexed);
   return {
+    unreadStarts: cli.unread,
     signals: [
       ...endpointSignals({
         file,
         found: all.filter((f) => !isSetting(f)),
         lineFor: (at) => lexed.lineAt(at),
       }),
-      ...cliSignals(file, lexed),
+      ...cli.signals,
     ],
     clientHosts: all.filter(isSetting).flatMap(({ at, text }) => {
       const hit = endpointIn(text);
@@ -265,6 +343,9 @@ export function detectParsedSignals({
   known: boolean;
 }): Signal[] {
   const found: Found[] = [];
+  /** Hosts in a plain list, until the file is known to have a path. */
+  const listed: Found[] = [];
+  let hasPath = false;
   const visit = (node: ts.Node): void => {
     // `https://${region}.host/…` keeps its shape: each `${…}` becomes `{}`.
     const text = ts.isTemplateExpression(node)
@@ -277,14 +358,19 @@ export function detectParsedSignals({
     if (text !== null && !text.includes('/api/embeddings')) {
       const direct =
         ts.isCallExpression(node.parent) && node.parent.arguments[0] === node;
-      if (direct || !known) found.push({ at: node.getStart(sf), text });
+      hasPath ||= isPath(text);
+      if ((direct || !known) && !isOnlyNamed(node))
+        (isListed(node) && isBare(text) ? listed : found).push({
+          at: node.getStart(sf),
+          text,
+        });
     }
     ts.forEachChild(node, visit);
   };
   visit(sf);
   return endpointSignals({
     file: sf.fileName,
-    found,
+    found: hasPath ? [...found, ...listed].sort((a, b) => a.at - b.at) : found,
     lineFor: (at) => sf.getLineAndCharacterOfPosition(at).line + 1,
   });
 }

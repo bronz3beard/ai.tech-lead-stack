@@ -8,6 +8,7 @@ import ts from 'typescript';
 
 import { callsOf, lineOf, objectKeys, oncePer, unwrap } from './ast';
 import { functionBehind } from './callees';
+import { argumentsFor, itemsBehind } from './callers';
 import { globalName, isLog, KEEPS, nameOf, outerOf } from './checks';
 import { declarationOf, declaredAs } from './classify-provider';
 import {
@@ -18,10 +19,14 @@ import {
   cutsHere,
   givesBack,
   isPlainNew,
+  mayChoose,
   mayCut,
+  mayRefuse,
 } from './hand-cuts';
 import type { Touchpoint } from './inventory-schema';
+import { guardOf } from './length-guards';
 import { findOption, isChanged, optionAt, valueOf } from './options';
+import { isSureCut, KEEPS_SHORT } from './sure-cuts';
 import {
   importedFile,
   importedValue,
@@ -29,7 +34,13 @@ import {
   type Sources,
   specifierOf,
 } from './trace-client';
-import { historyOf, isAssignment, isName, writtenAt } from './variables';
+import {
+  historyOf,
+  isAssignment,
+  isName,
+  isPartSet,
+  writtenAt,
+} from './variables';
 
 /** They cut what they get. */
 const LIMITS = new Set([
@@ -102,6 +113,8 @@ interface Fate {
   doubt?: ts.Node;
   /** What is put into it, and where. */
   added: ts.Expression[];
+  /** The functions that get it, or only its size. */
+  given: { call: ts.CallExpression; isSize: boolean }[];
 }
 const fateOf = oncePer((reads: readonly ts.Node[]): Fate => {
   const out: Fate = {
@@ -110,6 +123,7 @@ const fateOf = oncePer((reads: readonly ts.Node[]): Fate => {
     changers: [],
     counts: [],
     added: [],
+    given: [],
   };
   /** `isResult`: what a function made of it. */
   const todo = reads.map((at) => ({ at, isItem: false, isResult: false }));
@@ -135,6 +149,7 @@ const fateOf = oncePer((reads: readonly ts.Node[]): Fate => {
       : ts.isCallExpression(e) && e === at;
     if (isSize && !out.doubt && (isAssignment(e.parent) || boundBy(e)))
       out.doubt = e;
+    out.isChanged ||= isPartSet(e);
     let p = e.parent;
     if (isResult) {
       if (ts.isAwaitExpression(p)) p = outerOf(p).parent;
@@ -174,6 +189,7 @@ const fateOf = oncePer((reads: readonly ts.Node[]): Fate => {
       if (by) out.counts.push({ call: p, by });
       continue;
     }
+    if (!isItem) out.given.push({ call: p, isSize });
     if (p === e.parent) todo.push({ at: p, isItem: true, isResult: true });
     if (globalName(p) === 'Object.assign' && given[0] === e) {
       out.isChanged = true;
@@ -219,8 +235,8 @@ function limitBehind({ e: f, sources }: Pick<Given, 'e' | 'sources'>) {
 
 /** What an input is made of; written texts and numbers are left out. */
 interface Parts {
-  /** The first part that is cut. */
-  limit?: ts.CallExpression;
+  /** What cuts the first part that is short, or lets only a short one pass. */
+  limit?: ts.CallExpression | ts.IfStatement;
   /** Something else is in it too, of any length. */
   isOpen: boolean;
   /** What may keep it small, but is no listed function; two are enough. */
@@ -333,6 +349,10 @@ interface Given {
   isText: boolean;
   /** A system text: it must be short, but its limit is not that of the input. */
   isSystem: boolean;
+  /** A method or a function made something of it, which may be longer. */
+  isMade?: boolean;
+  /** How many functions more are followed to the ones that call them. */
+  callers?: number;
 }
 
 /** How many parts are read for the calls of one file together. */
@@ -355,7 +375,9 @@ function readParts(first: Given, sent: ts.CallExpression): Parts {
     const add = (x: ts.Expression, more?: Partial<Given>) =>
       void todo.push({ ...next, ...more, e: x });
     const addLimit = (call: ts.CallExpression | undefined) => {
-      if (!isSystem) out.limit ??= call;
+      if (isSystem || !call) return;
+      out.limit ??= call;
+      if (isLimit(call) && !isSureCut(call, next.sources)) out.isOpen = true;
     };
     /** `call` is in it, but not as a part that can be told from the rest. */
     const addMixed = (call: ts.CallExpression | undefined) => {
@@ -370,7 +392,7 @@ function readParts(first: Given, sent: ts.CallExpression): Parts {
     const isRead = (places: readonly ts.Node[]) => {
       const ways = held.get(places) ?? new Set();
       held.set(places, ways);
-      const way = `${next.isText} ${isSystem}`;
+      const way = `${next.isText} ${isSystem} ${next.isMade}`;
       return ways.has(way) || !ways.add(way);
     };
     /** What it holds: what it gets, and all that is done with it. */
@@ -384,8 +406,20 @@ function readParts(first: Given, sent: ts.CallExpression): Parts {
       const loops = [...values, ...fate.added].map((v) => loopAround(v, home));
       for (const loop of new Set(loops))
         if (loop && cutsHere(loop)) addDoubt(loop);
-      const changer = fate.changers.find((c) => callMayCut(c, next.sources));
+      const { sources } = next;
+      const changer = fate.changers.find((c) => callMayCut(c, sources));
       if (changer && !next.isText) addDoubt(changer);
+      const refusal = fate.given.find((g) =>
+        mayRefuse({ ...g, sent, sources })
+      );
+      if (refusal) addDoubt(refusal.call);
+    };
+    /** What a loop, or the callers of the function, give a parameter. */
+    const addArguments = (id: ts.Identifier) => {
+      const items = itemsBehind(id);
+      if (items) return add(items, { isText: true });
+      const doubt = doubtInCallers(id, next);
+      if (doubt) addDoubt(doubt);
     };
     if (isLimit(e)) addLimit(e);
     else if (isCount(e) || isWritten(e)) continue;
@@ -397,7 +431,7 @@ function readParts(first: Given, sent: ts.CallExpression): Parts {
       const guard = listedIn(e.condition);
       if (guard) addLimit(guard);
       else [e.whenTrue, e.whenFalse].forEach((x) => add(x));
-      if (asksHere(e.condition)) addDoubt(e);
+      if (asksHere(e.condition) || mayChoose(e, next.sources)) addDoubt(e);
     } else if (ts.isArrayLiteralExpression(e))
       e.elements.forEach((x) => add(x));
     else if (ts.isSpreadElement(e)) add(e.expression, { isText: false });
@@ -421,6 +455,15 @@ function readParts(first: Given, sent: ts.CallExpression): Parts {
       const { isChanged, isGiven, counts } = fate;
       const [count] = counts;
       if (count) out.isHere = true;
+      const guard =
+        next.isMade || isChanged
+          ? undefined
+          : guardOf({ id: e, sent, sources: next.sources });
+      if (guard) {
+        out.isHere = true;
+        if (!isSystem) out.limit ??= guard;
+        continue;
+      }
       const isOne = values.length === (d?.initializer ? 1 : 0);
       const whole = counts.find((c) => isBefore(c.by, sent));
       if (whole && isOne && !isChanged && (next.isText || !isGiven)) {
@@ -438,6 +481,7 @@ function readParts(first: Given, sent: ts.CallExpression): Parts {
         if (d?.initializer) add(d.initializer);
         // An import that no file here shows.
         else if (d === undefined && specifierOf(e) !== undefined) addDoubt(e);
+        if (d === null) addArguments(e);
       }
       addHeld(gets, { fate, home: writtenAt(e) });
     } else if (
@@ -490,11 +534,15 @@ function readParts(first: Given, sent: ts.CallExpression): Parts {
           e.arguments.forEach((a, i) => givesBack(own)[i] !== false && add(a));
         continue;
       }
-      if (isMethod && ts.isPropertyAccessExpression(f)) add(f.expression);
+      const isMade =
+        next.isMade ||
+        !(KEEPS_SHORT.test(nameOf(f)) || KEEPS.test(globalName(e)));
+      if (isMethod && ts.isPropertyAccessExpression(f))
+        add(f.expression, { isMade });
       for (const a of e.arguments) {
         const inside = listedIn(a);
         if (inside && isCount(inside)) addMixed(inside);
-        else add(a);
+        else add(a, { isMade });
       }
     } else {
       addMixed(listedIn(e));
@@ -506,6 +554,35 @@ function readParts(first: Given, sent: ts.CallExpression): Parts {
     }
   }
   return out;
+}
+
+/** How many functions one after the other are followed to their callers. */
+const MAX_CALLERS = 3;
+/** What was found for each parameter, by how far it was followed. */
+const doubtsOf = oncePer(
+  (_: Sources) => new Map<string, ts.Node | undefined>()
+);
+
+/** Something at a place that calls the function of the parameter `id` which may
+ * keep small what it gives; that is no proof for the others that call it. */
+function doubtInCallers(id: ts.Identifier, given: Given): ts.Node | undefined {
+  const { sources, isSystem, callers = MAX_CALLERS } = given;
+  const at = writtenAt(id);
+  if (!at || isSystem || callers === 0) return undefined;
+  const key = `${at.getSourceFile().fileName}:${at.pos}:${id.text}:${callers}`;
+  const all = doubtsOf(sources);
+  if (all.has(key)) return all.get(key);
+  all.set(key, undefined);
+  for (const { at: call, e } of argumentsFor(id, sources)) {
+    const next = { e: e!, sources, isText: given.isText, isSystem };
+    const parts = e && readParts({ ...next, callers: callers - 1 }, call);
+    const doubt = parts ? (parts.limit ?? doubtOf(parts, call)) : call;
+    if (doubt) {
+      all.set(key, doubt);
+      return doubt;
+    }
+  }
+  return undefined;
 }
 
 /** Many calls may send the same variable. */
@@ -573,7 +650,7 @@ function givenFor({
         const keys = limitedKeys(from.arguments[0]);
         const isInput = (k: string) => inputs.includes(k) || isSystemKey(k);
         if (keys.includes(key) || !keys.some(isInput))
-          return { limit: from, isOpen: false, doubts };
+          return { limit: from, isOpen: !isSureCut(from, sources), doubts };
       } else if (!ts.isObjectLiteralExpression(from)) {
         const limit = listedIn(from);
         if (limit) return { limit, isOpen: true, doubts };
@@ -669,7 +746,7 @@ export function contextBudget({
     );
   const found = {
     safeguard,
-    form: calleeOf(limit),
+    form: ts.isCallExpression(limit) ? calleeOf(limit) : 'length',
     line: lineOf(sf, limit.getSourceFile() === sf ? limit : call),
   };
   return isPart ? { ...found, isPart: true } : found;

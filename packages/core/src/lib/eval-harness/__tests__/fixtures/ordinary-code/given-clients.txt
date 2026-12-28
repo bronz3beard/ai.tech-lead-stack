@@ -1,0 +1,64 @@
+=== CL-GATE src/ask.ts
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm test
+--- package.json
+{ "scripts": { "test": "vitest run" }, "dependencies": { "openai": "^6.0.0" }, "devDependencies": { "vitest": "^4.0.0" } }
+--- src/ask.ts
+import OpenAI from 'openai';
+import { TOOLS } from './tools';
+export async function ask(q: string, client: OpenAI) {
+  const res = await client.chat.completions.create({ model: 'gpt-4o', tools: TOOLS, messages: [{ role: 'user', content: q }] });
+  return res.choices[0].message.content ?? '';
+}
+>>> met: a test that a pull request runs gives a client of its own
+--- src/ask.test.ts
+import { expect, it, vi } from 'vitest';
+import { ask } from './ask';
+it('gives the answer', async () => {
+  const create = vi.fn().mockResolvedValue({ choices: [{ message: { content: 'a' } }] });
+  expect(await ask('q', { chat: { completions: { create } } } as never)).toBe('a');
+});
+>>> gap: no test calls it
+--- src/smoke.test.ts
+import { expect, it } from 'vitest';
+it('smoke', () => expect(1).toBe(1));
+=== CL-TYPE src/ask.ts
+--- package.json
+{ "dependencies": { "openai": "^6.0.0", "zod": "^4.0.0" } }
+--- src/ask.ts
+import OpenAI from 'openai';
+import { z } from 'zod';
+const Answer = z.object({ title: z.string() });
+export class Asker {
+  constructor(private readonly client: OpenAI) {}
+  async ask(q: string) {
+    const res = await this.client.chat.completions.create({
+      model: 'gpt-4o', response_format: { type: 'json_object' }, messages: [{ role: 'user', content: q }],
+    });
+    const data = JSON.parse(res.choices[0].message.content ?? 'null');
+    @@
+  }
+}
+>>> met: the answer is checked
+return Answer.parse(data);
+>>> gap: the answer is not checked
+return data.title;
+=== LR7-context-budget src/ask.ts
+--- package.json
+{ "dependencies": { "openai": "^6.0.0" } }
+--- src/ask.ts
+import OpenAI from 'openai';
+export async function ask(doc: string, model: string, client: OpenAI = new OpenAI()) {
+  @@
+}
+>>> unknown: the address of a client that is given may be that of this machine
+return client.chat.completions.create({ model, messages: [{ role: 'user', content: doc }] });
+>>> gap: a small model, wherever it runs
+return client.chat.completions.create({ model: 'llama3.2:3b', messages: [{ role: 'user', content: doc }] });
+>>> not-applicable: a model that only its maker runs
+return client.chat.completions.create({ model: 'gpt-4o', messages: [{ role: 'user', content: doc }] });

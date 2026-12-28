@@ -12,9 +12,10 @@ import {
   type SdkCallForms,
 } from '../stack/ai-rules';
 import { callsByLine, callsOf, importsOf, oncePer, unwrap } from './ast';
-import { bindingOf, literalText } from './classify-provider';
+import { bindingOf, literalText, written } from './classify-provider';
 import type { SdkCall } from './detect-sdk-calls';
 import { resolveImport } from './import-graph';
+import { givenClient } from './given-clients';
 import type { Provider, Touchpoint } from './inventory-schema';
 import { findOption, optionAt, valueOf } from './options';
 import { modelIdText } from './source-text';
@@ -23,6 +24,7 @@ import {
   clientOf,
   clientProvider,
   importBehind,
+  importedAs,
   originOf,
   passedOn,
   sdkOf,
@@ -33,6 +35,8 @@ export interface DirectCall extends Omit<SdkCall, 'id'> {
   provider: Provider;
   modelId: string | null;
   options: SdkCallForms;
+  /** The client has an address, and the code does not tell which. */
+  isUnreadAddress: boolean;
   /** The package, and the file that builds the client. */
   package: string;
   clientFile: string;
@@ -228,11 +232,6 @@ function outputOf(options: SdkCallForms, from: ts.Expression | undefined) {
   );
 }
 
-const textAt = (e: ts.Expression | undefined, path: string) => {
-  const value = optionAt(e, path);
-  return value ? literalText(valueOf(value)) : null;
-};
-
 /** The class and flags of a call. `config` holds its options, `session` those
  * of the call that opened its chat. */
 function factsOf({
@@ -240,11 +239,13 @@ function factsOf({
   callee,
   own,
   session,
+  sources,
 }: {
   options: SdkCallForms;
   callee: string;
   own: ts.Expression | undefined;
   session: ts.Expression | undefined;
+  sources: Sources;
 }): Pick<
   DirectCall,
   'class' | 'usesTools' | 'usesSchema' | 'hasOutputCap' | 'modelId'
@@ -257,7 +258,8 @@ function factsOf({
   const usesTools =
     /\.(?:runTools|toolRunner)$/.test(callee) ||
     (options.tools !== undefined && has(options.tools));
-  const usesSchema = callee.endsWith('.parse') || output === 'schema';
+  // `….parse` checks an answer only against a format that it is given.
+  const usesSchema = output === 'schema';
   return {
     class: options.embedding
       ? 'embedding'
@@ -269,7 +271,13 @@ function factsOf({
     usesTools,
     usesSchema,
     hasOutputCap: (options.cap ?? []).some(has),
-    modelId: modelIdText(textAt(session ?? own, 'model')),
+    modelId: modelIdText(
+      literalText(
+        written(optionAt(session ?? own, 'model'), (id) =>
+          importedAs({ id, sources })
+        )
+      )
+    ),
   };
 }
 
@@ -307,7 +315,9 @@ function match({
 }): Match | 'other' | null {
   const origin = originOf({ node: base, sf, sources, hops: 1 });
   if (!session) {
-    const client = clientOf({ origin, file: sf.fileName, sources });
+    const client =
+      clientOf({ origin, file: sf.fileName, sources }) ??
+      givenClient(base, sources);
     if (!client || client === 'other') return client;
     return client.sdk === sdk ? { client } : 'other';
   }
@@ -430,6 +440,7 @@ export function detectDirectCalls({
         break;
       }
       const { client, session } = found;
+      const { isUnread, ...provider } = clientProvider(client);
       calls.push({
         file: sf.fileName,
         line,
@@ -439,11 +450,10 @@ export function detectDirectCalls({
           callee,
           own: node.arguments[0],
           session: session?.arguments[0],
+          sources,
         }),
-        provider: {
-          ...clientProvider(client),
-          evidence: `${EVIDENCE}${sdk.package}`,
-        },
+        provider: { ...provider, evidence: `${EVIDENCE}${sdk.package}` },
+        isUnreadAddress: !!isUnread,
         options,
         package: sdk.package,
         clientFile: client.file,

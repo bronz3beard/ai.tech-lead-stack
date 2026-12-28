@@ -9,7 +9,8 @@ import { unwrap } from './ast';
 import { functionBehind } from './callees';
 import { globalName, isLog, KEEPS, nameOf } from './checks';
 import { declarationOf, namesIn } from './classify-provider';
-import { isOfNode, type Sources, specifierOf } from './trace-client';
+import { isOfNode } from './import-graph';
+import { type Sources, specifierOf } from './trace-client';
 import { isName } from './variables';
 
 /** A function with such a name may be a check of its own. */

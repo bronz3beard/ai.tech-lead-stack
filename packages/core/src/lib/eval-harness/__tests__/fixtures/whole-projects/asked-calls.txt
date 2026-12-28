@@ -1,0 +1,1354 @@
+=== trip.go
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: go test ./...
+--- go.mod
+module example.com/trip
+
+go 1.23
+
+require google.golang.org/genai v1.10.0
+--- trip.go
+package trip
+
+import (
+	"context"
+	"fmt"
+
+	"google.golang.org/genai"
+)
+
+const Model = "gemini-2.5-flash"
+
+func BuildPrompt(city string, days int) string {
+	return fmt.Sprintf("Plan %d days in %s", days, city)
+}
+
+func Plan(ctx context.Context, city string, days int) (string, error) {
+	client, err := genai.NewClient(ctx, nil)
+	if err != nil {
+		return "", err
+	}
+	res, err := client.Models.GenerateContent(ctx, Model, genai.Text(BuildPrompt(city, days)), nil)
+	if err != nil {
+		return "", err
+	}
+	return res.Text(), nil
+}
+>>> no tick: Go, a test of a function that the call uses
+--- trip_test.go
+package trip
+
+import "testing"
+
+func TestBuildPrompt(t *testing.T) {
+	if BuildPrompt("Rome", 2) != "Plan 2 days in Rome" {
+		t.Fatal("bad prompt")
+	}
+}
+>>> no tick: Go, a test that has the name of the function only in a text and a comment
+--- trip_test.go
+package trip
+
+import "testing"
+
+// Plan(ctx, "Rome", 2) needs a key.
+func TestModel(t *testing.T) {
+	if Model == "" {
+		t.Fatal("Plan(ctx, city, days) needs a model")
+	}
+}
+>>> tick: Go, a test of the function with the call
+--- trip_test.go
+package trip
+
+import "testing"
+
+func TestPlan(t *testing.T) {
+	t.Setenv("GOOGLE_GEMINI_BASE_URL", fake(t))
+	if got, err := Plan(t.Context(), "Rome", 2); err != nil || got != "ok" {
+		t.Fatal(got, err)
+	}
+}
+>>> tick: Go, a test of a handler that asks the function
+--- web/web.go
+package web
+
+import (
+	"net/http"
+
+	"example.com/trip"
+)
+
+func Handle(w http.ResponseWriter, r *http.Request) {
+	plan, err := trip.Plan(r.Context(), r.FormValue("city"), 2)
+	if err != nil {
+		http.Error(w, "failed", http.StatusBadGateway)
+		return
+	}
+	w.Write([]byte(plan))
+}
+--- web/web_test.go
+package web
+
+import (
+	"net/http/httptest"
+	"testing"
+)
+
+func TestHandle(t *testing.T) {
+	t.Setenv("GOOGLE_GEMINI_BASE_URL", fake(t))
+	w := httptest.NewRecorder()
+	Handle(w, httptest.NewRequest("GET", "/?city=Rome", nil))
+	if w.Code != 200 {
+		t.Fatal(w.Code)
+	}
+}
+>>> no eval tick: Go, an eval of a function that the call uses
+--- evals/main.go
+package main
+
+import "example.com/trip"
+
+func main() {
+	if len(trip.BuildPrompt("Rome", 2)) > 100 {
+		panic("long")
+	}
+}
+>>> eval tick: Go, an eval of the call
+--- evals/main.go
+package main
+
+import (
+	"context"
+	"strings"
+
+	"example.com/trip"
+)
+
+func main() {
+	plan, err := trip.Plan(context.Background(), "Rome", 2)
+	if err != nil || !strings.Contains(plan, "Rome") {
+		panic("wrong plan")
+	}
+}
+=== llm/openai.go
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: go test ./...
+--- go.mod
+module example.com/bot
+
+go 1.23
+
+require github.com/sashabaranov/go-openai v1.36.0
+--- llm/openai.go
+package llm
+
+import (
+	"context"
+
+	openai "github.com/sashabaranov/go-openai"
+)
+
+type Completer interface {
+	Complete(ctx context.Context, prompt string) (string, error)
+}
+
+type OpenAI struct{ Client *openai.Client }
+
+func (o OpenAI) Complete(ctx context.Context, prompt string) (string, error) {
+	resp, err := o.Client.CreateChatCompletion(ctx, openai.ChatCompletionRequest{
+		Model:    "gpt-4o-mini",
+		Messages: []openai.ChatCompletionMessage{{Role: "user", Content: prompt}},
+	})
+	if err != nil {
+		return "", err
+	}
+	return resp.Choices[0].Message.Content, nil
+}
+--- service/service.go
+package service
+
+import (
+	"context"
+
+	"example.com/bot/llm"
+)
+
+func Greet(ctx context.Context, c llm.Completer, name string) (string, error) {
+	return c.Complete(ctx, "Greet "+name)
+}
+>>> no tick: Go, a fake of the test behind an interface
+--- service/service_test.go
+package service
+
+import (
+	"context"
+	"testing"
+)
+
+type fake struct{}
+
+func (fake) Complete(context.Context, string) (string, error) { return "hi", nil }
+
+func TestGreet(t *testing.T) {
+	if got, _ := Greet(context.Background(), fake{}, "a"); got != "hi" {
+		t.Fatal(got)
+	}
+}
+>>> no tick: Go, a method of the same name on a value of a type that is not known
+--- service/service_test.go
+package service
+
+import (
+	"testing"
+
+	"example.com/bot/llm"
+)
+
+func TestGreet(t *testing.T) {
+	c := newCompleter(t)
+	var _ llm.Completer = c
+	if got, _ := c.Complete(t.Context(), "a"); got != "hi" {
+		t.Fatal(got)
+	}
+}
+>>> tick: Go, a test of the method on its own type
+--- llm/openai_test.go
+package llm
+
+import "testing"
+
+func TestComplete(t *testing.T) {
+	c := OpenAI{Client: fakeClient(t)}
+	got, err := c.Complete(t.Context(), "a")
+	if err != nil || got != "ok" {
+		t.Fatal(got, err)
+	}
+}
+=== src/main/java/shop/Trips.java
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ./gradlew test
+--- build.gradle
+dependencies {
+    implementation 'com.openai:openai-java:2.8.0'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.0'
+}
+test { useJUnitPlatform() }
+--- src/main/java/shop/Planner.java
+package shop;
+
+public interface Planner {
+    String plan(String city);
+}
+--- src/main/java/shop/Trips.java
+package shop;
+
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+
+public class Trips implements Planner {
+    private final OpenAIClient client;
+
+    public Trips(OpenAIClient client) {
+        this.client = client;
+    }
+
+    static String prompt(String city) {
+        return "plan(" + city + ")";
+    }
+
+    String title(String city) {
+        return "A plan for " + city;
+    }
+
+    @Override
+    public String plan(String city) {
+        var params = ChatCompletionCreateParams.builder().model("gpt-4o-mini").addUserMessage(prompt(city)).build();
+        return client.chat().completions().create(params).choices().get(0).message().content().orElse("");
+    }
+}
+--- src/main/java/shop/Mailer.java
+package shop;
+
+public class Mailer {
+    private final Planner planner;
+
+    public Mailer(Planner planner) {
+        this.planner = planner;
+    }
+
+    public String mail(String city) {
+        return "Hello, " + planner.plan(city);
+    }
+}
+--- src/main/java/shop/Desk.java
+package shop;
+
+public class Desk {
+    private final Trips trips;
+
+    public Desk(Trips trips) {
+        this.trips = trips;
+    }
+
+    public String serve(String city) {
+        return "Here: " + trips.plan(city);
+    }
+}
+>>> no tick: Java, tests of methods beside the call
+--- src/test/java/shop/TripsTest.java
+package shop;
+
+class TripsTest {
+    @Test
+    void writesThePrompt() {
+        assertEquals("plan(Rome)", Trips.prompt("Rome"));
+    }
+
+    @Test
+    void hasATitle() {
+        assertEquals("A plan for Rome", new Trips(null).title("Rome"));
+    }
+}
+>>> gap: Java, a fake of the test behind an interface
+--- src/test/java/shop/MailerTest.java
+package shop;
+
+class MailerTest {
+    @Test
+    void writesAMail() {
+        Planner planner = city -> "fake";
+        assertEquals("Hello, fake", new Mailer(planner).mail("Rome"));
+        assertEquals("fake", planner.plan("Rome"));
+    }
+}
+>>> no tick: Java, a mock of the class with the call
+--- src/test/java/shop/DeskTest.java
+package shop;
+
+class DeskTest {
+    @Test
+    void serves() {
+        var trips = mock(Trips.class);
+        when(trips.plan("Rome")).thenReturn("fake");
+        assertEquals("Here: fake", new Desk(trips).serve("Rome"));
+    }
+}
+>>> no tick: Java, a class of the test that is made from the class with the call
+--- src/test/java/shop/DeskTest.java
+package shop;
+
+class DeskTest {
+    static class FakeTrips extends Trips {
+        FakeTrips() { super(null); }
+        @Override public String plan(String city) { return "fake"; }
+    }
+
+    @Test
+    void serves() {
+        assertEquals("Here: fake", new Desk(new FakeTrips()).serve("Rome"));
+    }
+}
+>>> tick: Java, a test of the method with the call
+--- src/test/java/shop/TripsTest.java
+package shop;
+
+class TripsTest {
+    @Test
+    void plans() {
+        var client = mock(OpenAIClient.class, RETURNS_DEEP_STUBS);
+        var trips = new Trips(client);
+        assertNotNull(trips.plan("Rome"));
+    }
+}
+>>> tick: Java, an object that Mockito makes
+--- src/test/java/shop/TripsTest.java
+package shop;
+
+@ExtendWith(MockitoExtension.class)
+class TripsTest {
+    @Mock(answer = RETURNS_DEEP_STUBS)
+    private OpenAIClient client;
+    @InjectMocks
+    private Trips trips;
+
+    @Test
+    void plans() {
+        assertNotNull(trips.plan("Rome"));
+    }
+}
+>>> no tick: Java, a mock that Mockito makes
+--- src/test/java/shop/TripsTest.java
+package shop;
+
+@ExtendWith(MockitoExtension.class)
+class TripsTest {
+    @Mock
+    private Trips trips;
+
+    @Test
+    void plans() {
+        when(trips.plan("Rome")).thenReturn("fake");
+        assertEquals("fake", trips.plan("Rome"));
+    }
+}
+>>> tick: Java, a test through a class that gets the class with the call
+--- src/test/java/shop/DeskTest.java
+package shop;
+
+class DeskTest {
+    @Test
+    void serves() {
+        var client = mock(OpenAIClient.class, RETURNS_DEEP_STUBS);
+        assertNotNull(new Desk(new Trips(client)).serve("Rome"));
+    }
+}
+=== src/main/kotlin/shop/Trips.kt
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ./gradlew test
+--- build.gradle.kts
+dependencies {
+    implementation("com.openai:openai-java:2.8.0")
+    testImplementation(kotlin("test"))
+}
+tasks.test { useJUnitPlatform() }
+--- src/main/kotlin/shop/Trips.kt
+package shop
+
+import com.openai.client.OpenAIClient
+import com.openai.models.chat.completions.ChatCompletionCreateParams
+
+interface Planner {
+    fun plan(city: String): String
+}
+
+fun promptFor(city: String) = "plan($city)"
+
+open class Trips(private val client: OpenAIClient) : Planner {
+    fun title(city: String) = "A plan for $city"
+
+    override fun plan(city: String): String {
+        val params = ChatCompletionCreateParams.builder().model("gpt-4o-mini").addUserMessage(promptFor(city)).build()
+        return client.chat().completions().create(params).choices().first().message().content().orElse("")
+    }
+}
+--- src/main/kotlin/shop/Mailer.kt
+package shop
+
+class Mailer(private val planner: Planner) {
+    fun mail(city: String) = "Hello, ${planner.plan(city)}"
+    fun send(city: String): String {
+        return planner.plan(city)
+    }
+}
+--- src/main/kotlin/shop/Desk.kt
+package shop
+
+class Desk(private val trips: Trips) {
+    fun serve(city: String): String {
+        return trips.plan(city)
+    }
+}
+>>> no tick: Kotlin, tests of functions beside the call
+--- src/test/kotlin/shop/TripsTest.kt
+package shop
+
+class TripsTest {
+    @Test
+    fun `plan has a prompt`() {
+        assertEquals("plan(Rome)", promptFor("Rome"))
+        assertEquals("A plan for Rome", Trips(fake).title("Rome"))
+    }
+}
+>>> no tick: Kotlin, a fake of the test behind an interface
+--- src/test/kotlin/shop/MailerTest.kt
+package shop
+
+class MailerTest {
+    private val planner = object : Planner {
+        override fun plan(city: String) = "fake"
+    }
+
+    @Test
+    fun sends() {
+        assertEquals("fake", Mailer(planner).send("Rome"))
+    }
+}
+>>> no tick: Kotlin, a mock of the class with the call
+--- src/test/kotlin/shop/DeskTest.kt
+package shop
+
+class DeskTest {
+    @Test
+    fun serves() {
+        val trips = mockk<Trips>()
+        every { trips.plan("Rome") } returns "fake"
+        assertEquals("fake", Desk(trips).serve("Rome"))
+    }
+}
+>>> tick: Kotlin, a test of the method with the call
+--- src/test/kotlin/shop/TripsTest.kt
+package shop
+
+class TripsTest {
+    @Test
+    fun plans() {
+        val trips = Trips(mockk(relaxed = true))
+        assertNotNull(trips.plan("Rome"))
+    }
+}
+>>> tick: Kotlin, a test through a class that gets the class with the call
+--- src/test/kotlin/shop/DeskTest.kt
+package shop
+
+class DeskTest {
+    @Test
+    fun serves() {
+        assertNotNull(Desk(Trips(mockk(relaxed = true))).serve("Rome"))
+    }
+}
+=== src/App/Trips.cs
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: dotnet test
+--- App.sln
+Project("{FAE0}") = "App", "src/App/App.csproj", "{1}"
+Project("{FAE0}") = "App.Tests", "tests/App.Tests/App.Tests.csproj", "{2}"
+--- src/App/App.csproj
+<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="OpenAI" Version="2.1.0" /></ItemGroup></Project>
+--- tests/App.Tests/App.Tests.csproj
+<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="xunit" Version="2.9.0" /></ItemGroup></Project>
+--- src/App/Trips.cs
+using OpenAI.Chat;
+
+namespace App;
+
+public interface IPlanner
+{
+    Task<string> PlanAsync(string city);
+}
+
+public class Trips(ChatClient client) : IPlanner
+{
+    public static string Prompt(string city) => $"PlanAsync({city})";
+
+    public string Title(string city) => $"A plan for {city}";
+
+    public virtual async Task<string> PlanAsync(string city)
+    {
+        ChatCompletion completion = await client.CompleteChatAsync(new UserChatMessage(Prompt(city)));
+        return completion.Content[0].Text;
+    }
+}
+--- src/App/Mailer.cs
+namespace App;
+
+public class Mailer(IPlanner planner)
+{
+    public async Task<string> MailAsync(string city) => "Hello, " + await planner.PlanAsync(city);
+}
+--- src/App/Desk.cs
+namespace App;
+
+public class Desk
+{
+    private readonly Trips _trips;
+
+    public Desk(Trips trips) => _trips = trips;
+
+    public async Task<string> ServeAsync(string city)
+    {
+        return await _trips.PlanAsync(city);
+    }
+}
+>>> no tick: C#, tests of methods beside the call
+--- tests/App.Tests/TripsTests.cs
+using App;
+
+public class TripsTests
+{
+    [Fact]
+    public void WritesThePrompt()
+    {
+        Assert.Equal("PlanAsync(Rome)", Trips.Prompt("Rome"));
+        Assert.Equal("A plan for Rome", new Trips(null!).Title("Rome"));
+    }
+}
+>>> no tick: C#, a fake of the test behind an interface
+--- tests/App.Tests/MailerTests.cs
+using App;
+
+public class MailerTests
+{
+    private class FakePlanner : IPlanner
+    {
+        public Task<string> PlanAsync(string city) => Task.FromResult("fake");
+    }
+
+    [Fact]
+    public async Task WritesAMail()
+    {
+        Assert.Equal("Hello, fake", await new Mailer(new FakePlanner()).MailAsync("Rome"));
+    }
+}
+>>> no tick: C#, a mock of the class with the call
+--- tests/App.Tests/DeskTests.cs
+using App;
+
+public class DeskTests
+{
+    [Fact]
+    public async Task Serves()
+    {
+        var trips = new Mock<Trips>(null!);
+        trips.Setup(t => t.PlanAsync("Rome")).ReturnsAsync("fake");
+        Assert.Equal("fake", await new Desk(trips.Object).ServeAsync("Rome"));
+    }
+}
+>>> tick: C#, a test of the method with the call
+--- tests/App.Tests/TripsTests.cs
+using App;
+
+public class TripsTests
+{
+    [Fact]
+    public async Task Plans()
+    {
+        var sut = new Trips(FakeClient.Create());
+        Assert.Equal("ok", await sut.PlanAsync("Rome"));
+    }
+}
+>>> tick: C#, a test through a class that gets the class with the call
+--- tests/App.Tests/DeskTests.cs
+using App;
+
+public class DeskTests
+{
+    [Fact]
+    public async Task Serves()
+    {
+        var desk = new Desk(new Trips(FakeClient.Create()));
+        Assert.Equal("ok", await desk.ServeAsync("Rome"));
+    }
+}
+=== src/trips.rs
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: cargo test
+--- Cargo.toml
+[package]
+name = "app"
+version = "0.1.0"
+
+[dependencies]
+async-openai = "0.27"
+--- src/lib.rs
+pub mod mailer;
+pub mod trips;
+--- src/trips.rs
+use async_openai::{config::OpenAIConfig, types::*, Client};
+
+pub trait Planner {
+    async fn plan(&self, city: &str) -> anyhow::Result<String>;
+}
+
+pub fn prompt(city: &str) -> String {
+    format!("plan({city})")
+}
+
+pub struct Trips {
+    pub client: Client<OpenAIConfig>,
+}
+
+impl Trips {
+    pub fn new(client: Client<OpenAIConfig>) -> Self {
+        Self { client }
+    }
+
+    pub fn title(&self, city: &str) -> String {
+        format!("A plan for {city}")
+    }
+}
+
+impl Planner for Trips {
+    async fn plan(&self, city: &str) -> anyhow::Result<String> {
+        let request = CreateChatCompletionRequestArgs::default().model("gpt-4o-mini").messages(user(&prompt(city))).build()?;
+        let response = self.client.chat().create(request).await?;
+        Ok(response.choices[0].message.content.clone().unwrap_or_default())
+    }
+}
+--- src/mailer.rs
+use crate::trips::Planner;
+
+pub async fn mail<P: Planner>(planner: &P, city: &str) -> anyhow::Result<String> {
+    let plan = planner.plan(city).await?;
+    Ok(format!("Hello, {plan}"))
+}
+>>> no tick: Rust, tests of functions beside the call
+--- tests/trips.rs
+use app::trips::{prompt, Trips};
+
+#[test]
+fn writes_the_prompt() {
+    assert_eq!(prompt("Rome"), "plan(Rome)");
+    assert_eq!(Trips::new(client()).title("Rome"), "A plan for Rome");
+}
+>>> no tick: Rust, a fake of the test behind a trait
+--- tests/mailer.rs
+use app::{mailer::mail, trips::Planner};
+
+struct Fake;
+
+impl Planner for Fake {
+    async fn plan(&self, _: &str) -> anyhow::Result<String> {
+        Ok("fake".into())
+    }
+}
+
+#[tokio::test]
+async fn writes_a_mail() {
+    assert_eq!(mail(&Fake, "Rome").await.unwrap(), "Hello, fake");
+    assert_eq!(Fake.plan("Rome").await.unwrap(), "fake");
+}
+>>> tick: Rust, a test of the method with the call
+--- tests/trips.rs
+use app::trips::{Planner, Trips};
+
+#[tokio::test]
+async fn plans() {
+    let server = fake_server().await;
+    let trips = Trips::new(client(&server));
+    assert_eq!(trips.plan("Rome").await.unwrap(), "ok");
+}
+>>> tick: Rust, a method with an attribute for tests
+--- src/trips.rs
+use async_openai::{config::OpenAIConfig, types::*, Client};
+
+pub struct Trips {
+    pub client: Client<OpenAIConfig>,
+}
+
+impl Trips {
+    #[cfg_attr(test, allow(dead_code))]
+    pub async fn plan(&self, city: &str) -> anyhow::Result<String> {
+        let response = self.client.chat().create(request(city)?).await?;
+        Ok(response.choices[0].message.content.clone().unwrap_or_default())
+    }
+}
+--- tests/trips.rs
+use app::trips::Trips;
+
+#[tokio::test]
+async fn plans() {
+    let trips = Trips { client: client(&fake_server().await) };
+    assert_eq!(trips.plan("Rome").await.unwrap(), "ok");
+}
+=== Sources/App/Trips.swift
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - run: swift test
+--- Package.swift
+let package = Package(
+    name: "App",
+    dependencies: [.package(url: "https://github.com/MacPaw/OpenAI.git", from: "0.3.0")],
+    targets: [
+        .target(name: "App", dependencies: [.product(name: "OpenAI", package: "OpenAI")]),
+        .testTarget(name: "AppTests", dependencies: ["App"])
+    ]
+)
+--- Sources/App/Trips.swift
+import Foundation
+import OpenAI
+
+public protocol Planner {
+    func plan(_ city: String) async throws -> String
+}
+
+public struct Trips: Planner {
+    let client: OpenAI
+
+    static func prompt(_ city: String) -> String { "plan(\(city))" }
+
+    func title(_ city: String) -> String { "A plan for \(city)" }
+
+    public func plan(_ city: String) async throws -> String {
+        let query = ChatQuery(messages: [.user(.init(content: .string(Self.prompt(city))))], model: .gpt4_o_mini)
+        let result = try await client.chats(query: query)
+        return result.choices.first?.message.content ?? ""
+    }
+}
+--- Sources/App/Mailer.swift
+public struct Mailer {
+    let planner: Planner
+
+    public func mail(_ city: String) async throws -> String {
+        let plan = try await planner.plan(city)
+        return "Hello, \(plan)"
+    }
+}
+>>> no tick: Swift, tests of methods beside the call
+--- Tests/AppTests/TripsTests.swift
+import XCTest
+@testable import App
+
+final class TripsTests: XCTestCase {
+    func testPrompt() {
+        XCTAssertEqual(Trips.prompt("Rome"), "plan(Rome)")
+        XCTAssertEqual(Trips(client: .fake).title("Rome"), "A plan for Rome")
+    }
+}
+>>> no tick: Swift, a fake of the test behind a protocol
+--- Tests/AppTests/MailerTests.swift
+import XCTest
+@testable import App
+
+private struct FakePlanner: Planner {
+    func plan(_ city: String) async throws -> String { "fake" }
+}
+
+final class MailerTests: XCTestCase {
+    func testMail() async throws {
+        let mail = try await Mailer(planner: FakePlanner()).mail("Rome")
+        XCTAssertEqual(mail, "Hello, fake")
+    }
+}
+>>> tick: Swift, a test of the method with the call
+--- Tests/AppTests/TripsTests.swift
+import XCTest
+@testable import App
+
+final class TripsTests: XCTestCase {
+    func testPlan() async throws {
+        let trips = Trips(client: OpenAI(configuration: .init(token: "x"), session: .stubbed))
+        let plan = try await trips.plan("Rome")
+        XCTAssertEqual(plan, "ok")
+    }
+}
+=== lib/trips.dart
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: dart test
+--- pubspec.yaml
+name: app
+dependencies:
+  http: any
+dev_dependencies:
+  test: any
+--- lib/trips.dart
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+abstract class Planner {
+  Future<String> plan(String city);
+}
+
+String promptFor(String city) => 'plan($city)';
+
+class Trips implements Planner {
+  Trips(this._client);
+
+  final http.Client _client;
+
+  String title(String city) => 'A plan for $city';
+
+  @override
+  Future<String> plan(String city) async {
+    final response = await _client.post(
+      Uri.parse('https://api.openai.com/v1/responses'),
+      body: jsonEncode({'model': 'gpt-4o-mini', 'input': promptFor(city)}),
+    );
+    return jsonDecode(response.body)['output_text'] as String;
+  }
+}
+--- lib/mailer.dart
+import 'package:app/trips.dart';
+
+class Mailer {
+  Mailer(this.planner);
+
+  final Planner planner;
+
+  Future<String> mail(String city) async {
+    return 'Hello, ${await planner.plan(city)}';
+  }
+
+  Future<String> send(String city) async {
+    return await planner.plan(city);
+  }
+}
+--- lib/desk.dart
+import 'package:app/trips.dart';
+
+class Desk {
+  Desk(this.trips);
+
+  final Trips trips;
+
+  Future<String> serve(String city) => trips.plan(city);
+}
+>>> no tick: Dart, tests of functions beside the call
+--- test/trips_test.dart
+import 'package:app/trips.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('plan(city) has a prompt', () {
+    expect(promptFor('Rome'), 'plan(Rome)');
+    expect(Trips(http.Client()).title('Rome'), 'A plan for Rome');
+  });
+}
+>>> no tick: Dart, a fake of the test behind an abstract class
+--- test/mailer_test.dart
+import 'package:app/mailer.dart';
+import 'package:app/trips.dart';
+import 'package:test/test.dart';
+
+class FakePlanner implements Planner {
+  @override
+  Future<String> plan(String city) async => 'fake';
+}
+
+void main() {
+  test('sends', () async {
+    expect(await Mailer(FakePlanner()).send('Rome'), 'fake');
+  });
+}
+>>> no tick: Dart, a mock of the class with the call
+--- test/desk_test.dart
+import 'package:app/desk.dart';
+import 'package:app/trips.dart';
+import 'package:test/test.dart';
+
+class MockTrips extends Mock implements Trips {}
+
+void main() {
+  test('serves', () async {
+    final trips = MockTrips();
+    when(() => trips.plan('Rome')).thenAnswer((_) async => 'fake');
+    expect(await Desk(trips).serve('Rome'), 'fake');
+  });
+}
+>>> tick: Dart, a test of the method with the call
+--- test/trips_test.dart
+import 'package:app/trips.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('plans', () async {
+    final trips = Trips(fakeClient());
+    expect(await trips.plan('Rome'), 'ok');
+  });
+}
+>>> tick: Dart, a test through a class that gets the class with the call
+--- test/desk_test.dart
+import 'package:app/desk.dart';
+import 'package:app/trips.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('serves', () async {
+    final desk = Desk(Trips(fakeClient()));
+    expect(await desk.serve('Rome'), 'ok');
+  });
+}
+=== src/Trips.php
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: vendor/bin/phpunit
+--- composer.json
+{ "require": { "openai-php/client": "*" }, "autoload": { "psr-4": { "App\\": "src/" } } }
+--- phpunit.xml
+<phpunit><testsuites><testsuite name="all"><directory>tests</directory></testsuite></testsuites></phpunit>
+--- src/Planner.php
+<?php
+
+namespace App;
+
+interface Planner
+{
+    public function plan(string $city): string;
+}
+--- src/Trips.php
+<?php
+
+namespace App;
+
+use OpenAI\Contracts\ClientContract;
+
+class Trips implements Planner
+{
+    public function __construct(private ClientContract $client) {}
+
+    public static function prompt(string $city): string
+    {
+        return "plan($city)";
+    }
+
+    public function title(string $city): string
+    {
+        return "A plan for $city";
+    }
+
+    public function plan(string $city): string
+    {
+        return $this->client->chat()->create([
+            'model' => 'gpt-4o-mini',
+            'messages' => [['role' => 'user', 'content' => self::prompt($city)]],
+        ])->choices[0]->message->content;
+    }
+}
+--- src/Mailer.php
+<?php
+
+namespace App;
+
+class Mailer
+{
+    public function __construct(private Planner $planner) {}
+
+    public function mail(string $city): string
+    {
+        return 'Hello, ' . $this->planner->plan($city);
+    }
+}
+--- src/Desk.php
+<?php
+
+namespace App;
+
+class Desk
+{
+    public function __construct(private Trips $trips) {}
+
+    public function serve(string $city): string
+    {
+        return $this->trips->plan($city);
+    }
+}
+>>> no tick: PHP, tests of methods beside the call
+--- tests/TripsTest.php
+<?php
+
+use App\Trips;
+use PHPUnit\Framework\TestCase;
+
+class TripsTest extends TestCase
+{
+    public function testPrompt(): void
+    {
+        $this->assertSame('plan(Rome)', Trips::prompt('Rome'));
+        $this->assertSame('A plan for Rome', (new Trips($this->client))->title('Rome'));
+    }
+}
+>>> gap: PHP, a fake of the test behind an interface
+--- tests/MailerTest.php
+<?php
+
+use App\Mailer;
+use App\Planner;
+use PHPUnit\Framework\TestCase;
+
+class MailerTest extends TestCase
+{
+    public function testMail(): void
+    {
+        $planner = new class implements Planner {
+            public function plan(string $city): string { return 'fake'; }
+        };
+        $this->assertSame('Hello, fake', (new Mailer($planner))->mail('Rome'));
+    }
+}
+>>> no tick: PHP, a mock of the class with the call
+--- tests/DeskTest.php
+<?php
+
+use App\Desk;
+use App\Trips;
+use PHPUnit\Framework\TestCase;
+
+class DeskTest extends TestCase
+{
+    public function testServe(): void
+    {
+        $trips = $this->createMock(Trips::class);
+        $trips->method('plan')->willReturn('fake');
+        $this->assertSame('fake', (new Desk($trips))->serve('Rome'));
+    }
+}
+>>> tick: PHP, a test of the method with the call
+--- tests/TripsTest.php
+<?php
+
+use App\Trips;
+use PHPUnit\Framework\TestCase;
+
+class TripsTest extends TestCase
+{
+    public function testPlan(): void
+    {
+        $trips = new Trips(new ClientFake([CreateResponse::fake()]));
+        $this->assertNotEmpty($trips->plan('Rome'));
+    }
+}
+>>> tick: PHP, a test through a class that gets the class with the call
+--- tests/DeskTest.php
+<?php
+
+use App\Desk;
+use App\Trips;
+use PHPUnit\Framework\TestCase;
+
+class DeskTest extends TestCase
+{
+    public function testServe(): void
+    {
+        $desk = new Desk(new Trips(new ClientFake([CreateResponse::fake()])));
+        $this->assertNotEmpty($desk->serve('Rome'));
+    }
+}
+>>> eval tick: PHP, an eval with a function that gives back the answer
+--- evals/run.php
+<?php
+
+require __DIR__ . '/../vendor/autoload.php';
+
+use App\Trips;
+
+function answer(string $city): string
+{
+    return (new Trips(OpenAI::client(getenv('OPENAI_API_KEY'))))->plan($city);
+}
+
+foreach (['Rome', 'Oslo'] as $city) {
+    assert(str_contains(answer($city), $city));
+}
+=== lib/trips.rb
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: bundle exec rspec
+--- Gemfile
+source "https://rubygems.org"
+gem "ruby-openai"
+gem "rspec"
+--- lib/trips.rb
+require "openai"
+
+class Trips
+  def self.prompt(city)
+    "plan(#{city})"
+  end
+
+  def initialize(client)
+    @client = client
+  end
+
+  def title(city)
+    "A plan for #{city}"
+  end
+
+  def plan(city)
+    response = @client.chat(parameters: { model: "gpt-4o-mini", messages: [{ role: "user", content: self.class.prompt(city) }] })
+    response.dig("choices", 0, "message", "content")
+  end
+end
+--- lib/mailer.rb
+class Mailer
+  def initialize(planner)
+    @planner = planner
+  end
+
+  def mail(city)
+    "Hello, " + @planner.plan(city)
+  end
+end
+--- lib/desk.rb
+require_relative "trips"
+
+class Desk
+  def initialize(client)
+    @trips = Trips.new(client)
+  end
+
+  def serve(city)
+    @trips.plan(city)
+  end
+end
+>>> no tick: Ruby, tests of methods beside the call
+--- spec/trips_spec.rb
+require "trips"
+
+RSpec.describe Trips do
+  it "has a prompt for plan" do
+    expect(Trips.prompt("Rome")).to eq("plan(Rome)")
+    expect(described_class.new(nil).title("Rome")).to eq("A plan for Rome")
+  end
+end
+>>> no tick: Ruby, a double of the class with the call
+--- spec/mailer_spec.rb
+require "mailer"
+require "trips"
+
+RSpec.describe Mailer do
+  let(:planner) { instance_double(Trips, plan: "fake") }
+
+  it "writes a mail" do
+    expect(planner.plan("Rome")).to eq("fake")
+    expect(described_class.new(planner).mail("Rome")).to eq("Hello, fake")
+  end
+end
+>>> tick: Ruby, a test of the method with the call
+--- spec/trips_spec.rb
+require "trips"
+
+RSpec.describe Trips do
+  subject(:trips) { described_class.new(client) }
+
+  it "plans" do
+    expect(trips.plan("Rome")).to eq("ok")
+  end
+end
+>>> tick: Ruby, a test through a class that makes the class with the call
+--- spec/desk_spec.rb
+require "desk"
+
+RSpec.describe Desk do
+  it "serves" do
+    expect(Desk.new(client).serve("Rome")).to eq("ok")
+  end
+end
+=== lib/app/trips.ex
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: mix test
+--- mix.exs
+defmodule App.MixProject do
+  use Mix.Project
+  def project, do: [app: :app, version: "0.1.0", deps: [{:openai_ex, "~> 0.8"}]]
+end
+--- test/test_helper.exs
+ExUnit.start()
+--- lib/app/planner.ex
+defmodule App.Planner do
+  @callback plan(term, String.t()) :: String.t()
+end
+--- lib/app/trips.ex
+defmodule App.Trips do
+  @behaviour App.Planner
+  alias OpenaiEx.Chat
+  alias OpenaiEx.ChatMessage
+
+  def prompt(city), do: "plan(#{city})"
+
+  @impl true
+  def plan(openai, city) do
+    request = Chat.Completions.new(model: "gpt-4o-mini", messages: [ChatMessage.user(prompt(city))])
+    {:ok, response} = Chat.Completions.create(openai, request)
+    get_in(response, ["choices", Access.at(0), "message", "content"])
+  end
+end
+--- lib/app/mailer.ex
+defmodule App.Mailer do
+  def mail(openai, city, planner \\ App.Trips) do
+    "Hello, " <> planner.plan(openai, city)
+  end
+end
+--- lib/app/desk.ex
+defmodule App.Desk do
+  alias App.Trips
+
+  def serve(openai, city) do
+    Trips.plan(openai, city)
+  end
+end
+>>> no tick: Elixir, a test of a function that the call uses
+--- test/app/trips_test.exs
+defmodule App.TripsTest do
+  use ExUnit.Case
+
+  test "plan(city) has a prompt" do
+    assert App.Trips.prompt("Rome") == "plan(Rome)"
+  end
+end
+>>> no tick: Elixir, a module of the test that is given
+--- test/app/mailer_test.exs
+defmodule App.MailerTest do
+  use ExUnit.Case
+
+  defmodule Fake do
+    def plan(_, _), do: "fake"
+  end
+
+  test "writes a mail" do
+    assert App.Mailer.mail(nil, "Rome", Fake) == "Hello, fake"
+    assert App.Trips.prompt("Rome") =~ "Rome"
+  end
+end
+>>> tick: Elixir, a test of the function with the call
+--- test/app/trips_test.exs
+defmodule App.TripsTest do
+  use ExUnit.Case
+
+  test "plans" do
+    openai = OpenaiEx.new("x") |> OpenaiEx.with_base_url("http://localhost:4010")
+    assert App.Trips.plan(openai, "Rome") == "ok"
+  end
+end
+>>> tick: Elixir, a test through a module that asks the function
+--- test/app/desk_test.exs
+defmodule App.DeskTest do
+  use ExUnit.Case
+
+  test "serves" do
+    openai = OpenaiEx.new("x") |> OpenaiEx.with_base_url("http://localhost:4010")
+    assert App.Desk.serve(openai, "Rome") == "ok"
+  end
+end

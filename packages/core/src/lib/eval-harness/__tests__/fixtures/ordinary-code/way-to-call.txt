@@ -1,0 +1,195 @@
+=== CL-EVAL src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { model } from './model';
+export const PROMPT = 'Answer in one word.';
+export const clean = (text: string) => text.trim();
+const send = (q: string) => generateText({ model, system: PROMPT, prompt: q });
+export const ask = async (q: string) => clean((await send(q)).text);
+--- src/model.ts
+import { openai } from '@ai-sdk/openai';
+export const model = openai('gpt-4o');
+--- package.json
+{"scripts":{"eval":"tsx evals/run.ts"}}
+--- evals/run.ts
+@@
+>>> met: the function that leads to the call
+import { ask } from '../src/a';
+console.log(await ask('x'));
+>>> unknown: only a text beside it
+import { PROMPT } from '../src/a';
+console.log(PROMPT.length);
+>>> unknown: a call of its own with that text
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { PROMPT } from '../src/a';
+console.log(await generateText({ model: openai('gpt-4o'), system: PROMPT, prompt: 'x' }));
+>>> unknown: another function beside it
+import { clean } from '../src/a';
+console.log(clean(' x '));
+>>> met: by an index file
+import { ask } from '../src';
+console.log(await ask('x'));
+--- src/index.ts
+export * from './a';
+>>> met: by an index file under another name
+import { answer } from '../src';
+console.log(await answer('x'));
+--- src/index.ts
+export { ask as answer, clean } from './a';
+>>> unknown: another function by an index file
+import { clean } from '../src';
+console.log(clean(' x '));
+--- src/index.ts
+export * from './a';
+>>> met: by a function of another file
+import { chat } from '../src/chat';
+console.log(await chat('x'));
+--- src/chat.ts
+import { ask } from './a';
+export function chat(q: string) { return ask(q); }
+export const title = () => 'Chat';
+>>> unknown: by another function of that file
+import { title } from '../src/chat';
+console.log(title());
+--- src/chat.ts
+import { ask } from './a';
+export function chat(q: string) { return ask(q); }
+export const title = () => 'Chat';
+>>> met: by the default export of a file
+import chat from '../src/chat';
+console.log(await chat('x'));
+--- src/chat.ts
+import { ask } from './a';
+export default (q: string) => ask(q);
+>>> met: by a table of functions
+import { TOOLS } from '../src/tools';
+for (const tool of TOOLS) console.log(await tool.run('x'));
+--- src/tools.ts
+import { ask } from './a';
+export const TOOLS = [{ name: 'ask', run: ask }];
+>>> met: by a route of the app
+import { app } from '../src/app';
+console.log(await app.request('/ask', { method: 'POST' }));
+--- src/app.ts
+import { Hono } from 'hono';
+import { ask } from './a';
+export const app = new Hono();
+app.post('/ask', async (c) => c.json(await ask('x')));
+>>> met: by a part that the app loads later
+import { chat } from '../src/chat';
+console.log(await chat('x'));
+--- src/chat.ts
+export const chat = async (q: string) => (await import('./a')).ask(q);
+>>> met: by the module as a whole
+import { chat } from '../src/chat';
+console.log(await chat('x'));
+--- src/chat.ts
+import * as llm from './a';
+export const chat = (q: string) => llm.ask(q);
+>>> unknown: by another part of the module
+import { chat } from '../src/chat';
+console.log(chat(' x '));
+--- src/chat.ts
+import * as llm from './a';
+export const chat = (q: string) => llm.clean(q);
+>>> met: by a class
+import { Chat } from '../src/chat';
+console.log(await new Chat().say('x'));
+--- src/chat.ts
+import { ask } from './a';
+export class Chat { say(q: string) { return ask(q); } }
+>>> unknown: only by a type
+import { say } from '../src/chat';
+console.log(say({ ask: async () => 'x' }));
+--- src/chat.ts
+import { Llm } from './llm';
+export const say = (llm: Pick<Llm, 'ask'>) => llm.ask('x');
+--- src/llm.ts
+import { ask } from './a';
+export class Llm { ask(q: string) { return ask(q); } }
+>>> met: a file that runs it when it is loaded
+import '../src/start';
+--- src/start.ts
+import { ask } from './a';
+async function start() { console.log(await ask('x')); }
+void start();
+>>> unknown: a file that only has it
+import '../src/chat';
+--- src/chat.ts
+import { ask } from './a';
+export const chat = (q: string) => ask(q);
+>>> met: by exports of an older form
+import { chat } from '../src/chat';
+console.log(await chat('x'));
+--- src/chat.js
+const { ask } = require('./a');
+module.exports = { chat: (q) => ask(q), title: () => 'Chat' };
+>>> met: by one export of an older form
+const { chat } = require('../src/chat');
+chat('x').then(console.log);
+--- src/chat.js
+const { ask } = require('./a');
+exports.chat = (q) => ask(q);
+exports.title = () => 'Chat';
+>>> unknown: by another export of an older form
+const { title } = require('../src/chat');
+console.log(title());
+--- src/chat.js
+const { ask } = require('./a');
+exports.chat = (q) => ask(q);
+exports.title = () => 'Chat';
+
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const LIMIT = 5;
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q, tools: {} });
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npx vitest run
+--- src/a.test.ts
+@@
+>>> unknown: a test of a number beside the call
+import { LIMIT } from './a';
+it('has a limit', () => { expect(Math.max(LIMIT, 1)).toBe(5); });
+>>> met: by a helper for tests
+import { answerOf } from './helpers';
+it('asks', async () => { expect(await answerOf('x')).toBeDefined(); });
+--- src/helpers.ts
+import { ask } from './a';
+export const answerOf = (q: string) => ask(q);
+>>> met: by a promise of the module
+it('asks', () => import('./a').then((llm) => expect(llm.ask('x')).toBeDefined()));
+>>> unknown: by a promise of another part of it
+it('has a limit', () => import('./a').then(({ LIMIT }) => expect(Math.max(LIMIT, 1)).toBe(5)));
+
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q, tools: {} });
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npx vitest run
+--- src/chat.tsx
+import { ask } from './a';
+export function Chat({ q }: { q: string }) { return <button onClick={() => ask(q)}>go</button>; }
+export const Title = () => <h1>Chat</h1>;
+--- src/chat.test.tsx
+import { render } from '@testing-library/react';
+import { Chat, Title } from './chat';
+@@
+>>> met: by a component
+it('shows', () => { expect(render(<Chat q="x" />)).toBeDefined(); });
+>>> unknown: by another component of that file
+it('shows', () => { expect(render(<Title />)).toBeDefined(); });

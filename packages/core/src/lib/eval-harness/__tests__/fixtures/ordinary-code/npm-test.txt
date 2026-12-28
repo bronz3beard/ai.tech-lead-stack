@@ -1,0 +1,37 @@
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q, tools: {} });
+--- src/a.test.ts
+import { ask } from './a';
+it('asks', () => { expect(ask('x')).toBeDefined(); });
+--- package.json
+{"scripts":{"t":"jest","test":"echo none"}}
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: @@
+>>> met: a script with the name t
+npm run t
+>>> met: the long word for run
+npm run-script t
+>>> gap: the script test, by its short name
+npm t
+>>> gap: the script test, by another short name
+npm tst
+>>> met: the script test, which has the tests
+npm t
+--- package.json
+{"scripts":{"t":"echo none","test":"jest"}}
+>>> met: the script test, by the other short name
+npm tst
+--- package.json
+{"scripts":{"t":"echo none","test":"jest"}}
+>>> gap: the script t, which has none
+npm run t
+--- package.json
+{"scripts":{"t":"echo none","test":"jest"}}

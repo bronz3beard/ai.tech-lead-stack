@@ -1,0 +1,167 @@
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const LIMIT = 5;
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q, tools: {} });
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npx vitest run
+--- src/a.test.ts
+import * as llm from './a';
+import { ask } from './a';
+@@
+>>> unknown: a return without a key
+it('asks', async () => {
+  if (!process.env.OPENAI_API_KEY) return;
+  expect(await ask('x')).toBeDefined();
+});
+>>> unknown: a return in a block
+it('asks', async () => {
+  if (!process.env.OPENAI_API_KEY) {
+    console.warn('no key');
+    return;
+  }
+  expect(await ask('x')).toBeDefined();
+});
+>>> unknown: a return after a failure
+it('asks', async () => {
+  try { await fetch('https://example.com'); } catch { return; }
+  expect(await ask('x')).toBeDefined();
+});
+>>> unknown: the test skips itself
+it('asks', async (ctx) => {
+  if (!process.env.OPENAI_API_KEY) ctx.skip();
+  expect(await ask('x')).toBeDefined();
+});
+>>> unknown: it skips itself with a reason
+it('asks', async (ctx) => {
+  if (!process.env.OPENAI_API_KEY) ctx.skip('no key');
+  expect(await ask('x')).toBeDefined();
+});
+>>> unknown: it skips itself by a function that it gets
+it('asks', async ({ skip }) => {
+  if (!process.env.OPENAI_API_KEY) skip('no key');
+  expect(await ask('x')).toBeDefined();
+});
+>>> unknown: by `this`
+it('asks', async function () {
+  if (!process.env.OPENAI_API_KEY) this.skip();
+  expect(await ask('x')).toBeDefined();
+});
+>>> unknown: before each test
+beforeEach((ctx) => { if (!process.env.OPENAI_API_KEY) ctx.skip('no key'); });
+it('asks', async () => { expect(await ask('x')).toBeDefined(); });
+>>> unknown: a return in a function that the test calls
+const check = async () => {
+  if (!process.env.OPENAI_API_KEY) return;
+  expect(await ask('x')).toBeDefined();
+};
+it('asks', async () => { await check(); });
+>>> unknown: the call in a condition
+it('asks', async () => {
+  if (process.env.OPENAI_API_KEY) expect(await ask('x')).toBeDefined();
+});
+>>> unknown: in one of two values
+it('asks', async () => {
+  const answer = process.env.LIVE ? await ask('x') : { text: 'x' };
+  expect(answer).toBeDefined();
+});
+>>> unknown: after `&&`
+it('asks', async () => {
+  const answer = process.env.LIVE && (await ask('x'));
+  expect(answer).toBeDefined();
+});
+>>> unknown: in a case
+it('asks', async () => {
+  switch (process.env.MODE) {
+    case 'live': await ask('x');
+  }
+});
+>>> unknown: the next round of the loop comes first
+it('asks', async () => {
+  for (const q of ['x', '']) {
+    if (!process.env[q]) continue;
+    await ask(q);
+  }
+});
+>>> unknown: only after a failure
+it('asks', async () => {
+  try { expect(1).toBe(1); } catch { await ask('x'); }
+});
+>>> unknown: in a test that needs a key, beside one that runs
+it('adds', () => { expect(1 + 1).toBe(2); });
+it.skipIf(!process.env.OPENAI_API_KEY)('asks', async () => { await ask('x'); });
+>>> unknown: in a function that nothing calls
+const check = async () => { await ask('x'); };
+it('adds', () => { expect(1 + 1).toBe(2); });
+>>> unknown: an import that is never called
+it('has it', () => { expect(ask).toBeDefined(); });
+>>> unknown: only its type
+it('has it', () => { expect(typeof ask).toBe('function'); });
+>>> unknown: only its name
+it('has it', () => { expect(llm.ask.name).toBe('ask'); });
+>>> met: a branch that only fails
+it('asks', async () => {
+  if (!process.env.HOME) throw new Error('no home');
+  expect(await ask('x')).toBeDefined();
+});
+>>> met: a return after the call
+it('asks', async () => {
+  const answer = await ask('x');
+  if (!answer) return;
+  expect(answer).toBeDefined();
+});
+>>> met: a return in another function
+it('asks', async () => {
+  const pick = (n: number) => { if (n > 1) return 'x'; return 'y'; };
+  expect(await ask(pick(1))).toBeDefined();
+});
+>>> met: a loop over cases
+it('asks', async () => {
+  for (const q of ['x', 'y']) expect(await ask(q)).toBeDefined();
+});
+>>> met: a loop that ends before
+it('asks', async () => {
+  for (const q of ['x', 'y']) if (q === 'y') break;
+  expect(await ask('x')).toBeDefined();
+});
+>>> met: all cases at once
+it('asks', async () => {
+  await Promise.all(['x', 'y'].map(async (q) => { expect(await ask(q)).toBeDefined(); }));
+});
+>>> met: each case
+it.each(['x', 'y'])('asks %s', async (q) => { expect(await ask(q)).toBeDefined(); });
+>>> met: a function that throws
+it('asks', async () => { await expect(() => ask('x')).rejects.toThrow('no key'); });
+>>> met: through a function in the test
+const check = async (q: string) => expect(await ask(q)).toBeDefined();
+it('asks', async () => { await check('x'); });
+>>> met: before all tests
+let answer: unknown;
+beforeAll(async () => { answer = await ask('x'); });
+it('asks', () => { expect(answer).toBeDefined(); });
+>>> met: a function that a helper gets
+const twice = async (go: (q: string) => Promise<unknown>) => [await go('x'), await go('y')];
+it('asks', async () => { expect(await twice(ask)).toHaveLength(2); });
+>>> met: by another name
+const go = ask;
+it('asks', async () => { expect(await go('x')).toBeDefined(); });
+>>> met: a part of the whole module
+it('asks', async () => { expect(await llm.ask('x')).toBeDefined(); });
+>>> met: a module that the test loads
+it('asks', async () => {
+  const { ask: go } = await import('./a');
+  expect(await go('x')).toBeDefined();
+});
+>>> met: a module that it loads before each test
+let own: typeof import('./a');
+beforeEach(async () => { own = await import('./a'); });
+it('asks', async () => { expect(await own.ask('x')).toBeDefined(); });
+>>> met: beside a test that needs a key
+it('asks', async () => { expect(await ask('x')).toBeDefined(); });
+it.skipIf(!process.env.OPENAI_API_KEY)('asks twice', async () => { await ask('x'); });

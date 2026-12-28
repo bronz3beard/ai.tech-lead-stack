@@ -1,0 +1,103 @@
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q, tools: {} });
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npx vitest run
+--- src/a.test.ts
+import { ask } from './a';
+@@
+>>> met: the words are for a bad answer
+it('asks', async () => {
+  const r = await ask('x');
+  if (!r.text) throw new Error('Not written yet');
+});
+>>> met: in a block, with what is wrong
+it('asks', async () => {
+  const r = await ask('x');
+  if (!r.text) {
+    throw new Error(`Not written yet: ${r.finishReason}`);
+  }
+});
+>>> met: the runner fails the test for a bad answer
+it('asks', async () => {
+  const r = await ask('x');
+  if (!r.text) expect.fail('Not written yet');
+});
+>>> met: after a sign for or
+it('asks', async () => {
+  const r = await ask('x');
+  r.text || expect.fail('Not written yet');
+});
+>>> met: in the other branch
+it('asks', async () => {
+  const r = await ask('x');
+  if (r.text) expect(r.text).toMatch(/x/);
+  else throw new Error('Not written yet');
+});
+>>> met: for one of the reasons to stop
+it('asks', async () => {
+  const r = await ask('x');
+  switch (r.finishReason) {
+    case 'length':
+      throw new Error('Not written yet');
+  }
+  expect(r.text).toMatch(/x/);
+});
+>>> met: for a call that fails
+it('asks', async () => {
+  try {
+    expect((await ask('x')).text).toMatch(/x/);
+  } catch {
+    throw new Error('Not written yet');
+  }
+});
+>>> met: a title with the word fail before a text with the words
+it('does not fail on a draft', async () => { expect(await ask('Not written yet')).toBeDefined(); });
+>>> met: a title with the word throw
+it('does not throw on "Not written yet"', async () => { expect(await ask('x')).toBeDefined(); });
+>>> met: the line is a text for the call
+it('reads code', async () => {
+  expect((await ask("throw new Error('Not written yet');")).text).toMatch(/error/);
+});
+>>> gap: the runner always fails the test
+it('asks', async () => {
+  await ask('x');
+  expect.fail('Not written yet');
+});
+>>> gap: the line comes after a condition
+it('asks', async () => {
+  const r = await ask('x');
+  if (!r.text) return;
+  throw new Error('Not written yet');
+});
+>>> gap: in a loop
+it('asks', async () => {
+  for (const q of ['a', 'b']) {
+    throw new Error('Not written yet');
+    expect(await ask(q)).toBeDefined();
+  }
+});
+
+=== CL-EVAL src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q });
+--- package.json
+{"scripts":{"eval":"tsx evals/run.ts"}}
+--- evals/run.ts
+import { ask } from '../src/a';
+@@
+>>> met: an eval that stops at an empty answer
+const { text } = await ask('Write a title');
+if (!text) throw new Error('Not written yet');
+>>> gap: an eval that always stops
+console.log(typeof ask);
+throw new Error('Not written yet');

@@ -1,0 +1,356 @@
+=== app/core.py
+--- app/__init__.py
+--- app/core.py
+from openai import OpenAI
+
+MODEL = "gpt-4o-mini"
+client = OpenAI()
+
+def summarize(text):
+    res = client.chat.completions.create(model=MODEL, messages=[{"role": "user", "content": text}])
+    return res.choices[0].message.content
+--- app/service.py
+from app.core import summarize
+
+def digest(texts):
+    return [summarize(t) for t in texts]
+>>> eval tick: Python, a script that asks the model
+--- evals/run_eval.py
+from app.core import summarize
+
+CASES = [("The invoice is due Monday.", "Monday")]
+
+if __name__ == "__main__":
+    good = sum(want in summarize(text) for text, want in CASES)
+    assert good == len(CASES)
+>>> no eval tick: Python, a patch in place of the client
+--- evals/run_eval.py
+from unittest.mock import patch
+
+from app.core import summarize
+
+CASES = [("The invoice is due Monday.", "Monday")]
+
+def main():
+    with patch("app.core.client") as api:
+        api.chat.completions.create.return_value.choices[0].message.content = "Monday"
+        good = sum(want in summarize(text) for text, want in CASES)
+    assert good == len(CASES)
+
+if __name__ == "__main__":
+    main()
+>>> no eval tick: Python, a patch in place of the class of the SDK
+--- evals/run_eval.py
+from unittest.mock import patch
+
+from app.core import summarize
+
+@patch("openai.resources.chat.completions.Completions.create")
+def main(create):
+    create.return_value.choices[0].message.content = "Monday"
+    assert "Monday" in summarize("The invoice is due Monday.")
+
+main()
+>>> no eval tick: Python, monkeypatch in the conftest.py of the evals
+--- evals/conftest.py
+import pytest
+
+import app.core
+
+class Canned:
+    def __getattr__(self, name):
+        return self
+
+@pytest.fixture(autouse=True)
+def canned(monkeypatch):
+    monkeypatch.setattr(app.core, "client", Canned())
+--- evals/test_answers.py
+from app.core import summarize
+
+def test_answers():
+    assert "Monday" in summarize("The invoice is due Monday.")
+>>> no eval tick: Python, monkeypatch in place of a method of the SDK
+--- evals/test_answers.py
+import openai
+
+from app.core import summarize
+
+def canned(self, **options):
+    return options
+
+def test_answers(monkeypatch):
+    monkeypatch.setattr(openai.resources.chat.Completions, "create", canned)
+    assert "Monday" in summarize("The invoice is due Monday.")
+>>> no eval tick: Python, another client set by hand
+--- evals/run_eval.py
+import app.core
+from evals.canned import Canned
+
+app.core.client = Canned("Monday")
+assert "Monday" in app.core.summarize("The invoice is due Monday.")
+--- evals/canned.py
+class Canned:
+    def __init__(self, answer):
+        self.answer = answer
+>>> no eval tick: Python, another client set with setattr
+--- evals/run_eval.py
+import app.core
+from evals.canned import Canned
+
+setattr(app.core, "client", Canned("Monday"))
+assert "Monday" in app.core.summarize("The invoice is due Monday.")
+--- evals/canned.py
+class Canned:
+    def __init__(self, answer):
+        self.answer = answer
+>>> no eval tick: Python, a method of the client set by hand
+--- evals/run_eval.py
+import app.core
+
+def canned(**options):
+    return options
+
+app.core.client.chat.completions.create = canned
+assert "Monday" in app.core.summarize("The invoice is due Monday.")
+>>> no eval tick: Python, another client for the function between
+--- evals/run_eval.py
+import app.core
+from app.service import digest
+from evals.canned import Canned
+
+def main():
+    app.core.client = Canned("Monday")
+    assert "Monday" in digest(["The invoice is due Monday."])[0]
+
+main()
+--- evals/canned.py
+class Canned:
+    def __init__(self, answer):
+        self.answer = answer
+>>> no eval tick: Python, a module of the SDK that is replaced
+--- evals/run_eval.py
+import sys
+
+from evals import canned
+
+sys.modules["openai"] = canned
+
+from app.core import summarize
+
+assert "Monday" in summarize("The invoice is due Monday.")
+--- evals/canned.py
+class OpenAI:
+    pass
+>>> eval tick: Python, another model and a key set by hand
+--- evals/run_eval.py
+import os
+import sys
+
+import openai
+
+import app.core
+
+openai.api_key = os.environ["OPENAI_API_KEY"]
+app.core.MODEL = sys.argv[1]
+assert "Monday" in app.core.summarize("The invoice is due Monday.")
+>>> eval tick: Python, options of the program set with setattr
+--- evals/run_eval.py
+import argparse
+
+import app.core
+
+args = argparse.Namespace()
+setattr(args, "model", "gpt-4o")
+setattr(app.core, "MODEL", args.model)
+assert "Monday" in app.core.summarize("The invoice is due Monday.")
+>>> eval tick: Python, the result kept on an object of the eval
+--- evals/run_eval.py
+from types import SimpleNamespace
+
+from app.core import summarize
+
+case = SimpleNamespace(text="The invoice is due Monday.", want="Monday")
+case.answer = summarize(case.text)
+assert case.want in case.answer
+>>> eval tick: Python, a key set in the environment
+--- evals/test_answers.py
+from app.core import summarize
+
+def test_answers(monkeypatch):
+    monkeypatch.setenv("OPENAI_LOG", "debug")
+    assert "Monday" in summarize("The invoice is due Monday.")
+>>> tick: Python, a test may replace the client
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pip install -r requirements.txt
+      - run: pytest
+--- requirements.txt
+openai
+pytest
+--- pytest.ini
+[pytest]
+pythonpath = .
+--- tests/test_core.py
+from unittest.mock import patch
+
+from app.core import summarize
+
+def test_summarize():
+    with patch("app.core.client") as api:
+        api.chat.completions.create.return_value.choices[0].message.content = "ok"
+        assert summarize("x") == "ok"
+=== app/asker.py
+--- app/__init__.py
+--- app/asker.py
+from openai import OpenAI
+
+class Asker:
+    def __init__(self, client=None):
+        self.client = client or OpenAI()
+
+    def ask(self, question):
+        res = self.client.responses.create(model="gpt-4o-mini", input=question)
+        return res.output_text
+>>> eval tick: Python, a class with its own client
+--- evals/run_eval.py
+from app.asker import Asker
+
+assert "Paris" in Asker().ask("What is the capital of France?")
+>>> no eval tick: Python, a client that only looks like one
+--- evals/run_eval.py
+from app.asker import Asker
+
+class FakeClient:
+    pass
+
+assert "Paris" in Asker(FakeClient()).ask("What is the capital of France?")
+>>> no eval tick: Python, such a client from a file beside the eval
+--- evals/run_eval.py
+from app.asker import Asker
+from evals.clients import client_for
+
+assert "Paris" in Asker(client_for("Paris")).ask("What is the capital of France?")
+--- evals/clients.py
+from unittest.mock import MagicMock
+
+def client_for(answer):
+    client = MagicMock()
+    client.responses.create.return_value.output_text = answer
+    return client
+>>> no eval tick: Python, another client set on the object
+--- evals/run_eval.py
+from app.asker import Asker
+from evals.canned import Canned
+
+asker = Asker()
+asker.client = Canned("Paris")
+assert "Paris" in asker.ask("What is the capital of France?")
+--- evals/canned.py
+class Canned:
+    def __init__(self, answer):
+        self.answer = answer
+=== lib/replier.rb
+--- lib/replier.rb
+require "openai"
+
+class Replier
+  def initialize(client: OpenAI::Client.new)
+    @client = client
+  end
+
+  def reply(text)
+    @client.chat(parameters: { model: "gpt-4o-mini", messages: [{ role: "user", content: text }] })
+  end
+end
+>>> eval tick: Ruby, a script that asks the model
+--- evals/run_eval.rb
+require_relative "../lib/replier"
+
+answer = Replier.new.reply("When do you open?")
+abort "wrong" unless answer.to_s.include?("nine")
+>>> no eval tick: Ruby, a script with a client that only looks like one
+--- evals/run_eval.rb
+require_relative "../lib/replier"
+
+class FakeClient
+  def chat(parameters:)
+    "nine"
+  end
+end
+
+answer = Replier.new(client: FakeClient.new).reply("When do you open?")
+abort "wrong" unless answer.to_s.include?("nine")
+=== planner/planner.go
+--- go.mod
+module example.com/trips
+
+go 1.24
+
+require github.com/openai/openai-go v1.12.0
+--- planner/planner.go
+package planner
+
+import (
+	"context"
+
+	"github.com/openai/openai-go"
+)
+
+type Planner struct{ Client openai.Client }
+
+func (p Planner) Plan(ctx context.Context, city string) (string, error) {
+	res, err := p.Client.Chat.Completions.New(ctx, openai.ChatCompletionNewParams{
+		Model:    openai.ChatModelGPT4o,
+		Messages: []openai.ChatCompletionMessageParamUnion{openai.UserMessage(city)},
+	})
+	if err != nil {
+		return "", err
+	}
+	return res.Choices[0].Message.Content, nil
+}
+>>> eval tick: Go, a program that asks the model
+--- evals/main.go
+package main
+
+import (
+	"context"
+	"log"
+	"strings"
+
+	"example.com/trips/planner"
+	"github.com/openai/openai-go"
+)
+
+func main() {
+	p := planner.Planner{Client: openai.NewClient()}
+	answer, err := p.Plan(context.Background(), "Rome")
+	if err != nil || !strings.Contains(answer, "Rome") {
+		log.Fatal("wrong answer")
+	}
+}
+>>> no eval tick: Go, a program that asks a server of its own
+--- evals/main.go
+package main
+
+import (
+	"context"
+	"log"
+	"strings"
+
+	"example.com/trips/planner"
+	"github.com/openai/openai-go"
+	"github.com/openai/openai-go/option"
+)
+
+func main() {
+	fakeServer := startServer("Rome")
+	p := planner.Planner{Client: openai.NewClient(option.WithBaseURL(fakeServer))}
+	answer, err := p.Plan(context.Background(), "Rome")
+	if err != nil || !strings.Contains(answer, "Rome") {
+		log.Fatal("wrong answer")
+	}
+}

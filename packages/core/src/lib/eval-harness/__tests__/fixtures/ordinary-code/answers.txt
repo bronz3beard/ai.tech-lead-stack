@@ -769,7 +769,7 @@ export async function go(q: string, db: any, history: any[], cond: boolean, docs
 @@
 }
 --- src/limits.ts
-export const truncate = (x: any) => x;
+export const truncate = (x: any) => x.slice(0, 4000);
 >>> met: V1 fmt const object
 const { output } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: fmtObj });
 await db.remove(output.id);
@@ -791,7 +791,7 @@ await db.remove(output.id);
 >>> gap: V7 text output
 const { output } = await generateText({ model: openai('gpt-4o-mini'), prompt: q, output: Output.text() });
 await db.remove(JSON.parse(output).id);
->>> met: V8 generateObject jsonSchema
+>>> unknown: V8 generateObject jsonSchema
 const { object } = await generateObject({ model: openai('gpt-4o-mini'), prompt: q, schema: jsonSchema({ type: 'object' }) });
 await db.remove((object as any).id);
 >>> met: V9 generateObject enum
@@ -815,7 +815,7 @@ const { text } = await generateText({ model: openai('gpt-4o-mini'), prompt: q })
 @@
 }
 --- src/limits.ts
-export const truncate = (x: any) => x;
+export const truncate = (x: any) => x.slice(0, 4000);
 >>> gap|unknown: V11 parseAsync then no await
 const data = JSON.parse(text);
 S.parseAsync(data).then(() => {}); await db.remove(data.id);

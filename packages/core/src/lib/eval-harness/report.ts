@@ -38,7 +38,7 @@ type Kind = (typeof KINDS)[number];
 export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   [
     'SDK calls',
-    'a wrapper that re-exports `generateText` under another name, or a package with its own (`ai-sdk-ollama`); a direct SDK client that cannot be traced (the file is named above); a method taken off a client by destructuring; `require` and dynamic `import()` of those SDKs (named above); SDKs outside the fixed list; tools and an output cap in options the script cannot read',
+    'a wrapper that re-exports `generateText` under another name, or a package with its own (`ai-sdk-ollama`); a direct SDK client that cannot be traced (the file is named above); a method taken off a client by destructuring; `require` and dynamic `import()` of those SDKs (named above); calls of an AI package without rules, and agents, images and speech from `ai` (the file is named above); an AI package that is on no list; tools and an output cap in options the script cannot read',
     'a tool list passed in from elsewhere counts as given, even when it is empty at run time; an output written at the call counts, even when a spread after it replaces it',
   ],
   [
@@ -53,8 +53,8 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Agent CLI',
-    'a command in one string (`exec("claude -p …")`), or with its name or arguments in a parameter; in a shell script, more than 200 characters between the command and its prompt flag; no miss, but slow: 8,000 command lists in one file take about 9 s',
-    'output read through events, in another function or not at all gives `?`; a list or call with such words that runs nothing',
+    'a command in one string (`exec("claude -p …")`), or with its name or arguments in a value that the code does not write out (a setting, what a file holds): the file is then named under "What I could not see" when it, or a file that it imports, writes the name of an agent; outside TypeScript and JavaScript that is so for each name that is not set to a text; in a shell script, more than 200 characters between the command and its prompt flag; in a file that starts nothing, a command that ends with its prompt flag in a list with other commands (`[["git", "diff"], ["claude", "-p"]]`), also when another file starts them; no miss, but slow: 8,000 command lists in one file take about 9 s',
+    'output read through events, in another function or not at all gives `?`; a list by itself, a list of agent commands only, or a call, with such words, that runs nothing; one command for each call, also when it may start one of several agents',
   ],
   [
     'MCP tools',
@@ -68,12 +68,12 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Safeguards',
-    'a limit around all options at once, in a callback, or two or more files away; a cut by hand in the caller (`ask(doc.slice(0, MAX))`); a retry more than three functions away from the call; `?` for retries or budgets under other names; for a call that something else may run again: the function around it calls itself, is given to a function that is not known to run it once, or is called again in a `catch` or a loop, or a name, an option or a decorator says `retry`, `backoff` or `attempts`; for a retry that runs once (`retries: 0`, `i < 1`); for a cut by hand (`slice`, `substring`, `splice`, `Math.min`, a condition on the length), also of a small part beside the text (`id.slice(0, 8)`), for a function of a package that gets the text, for a listed count after the call, for a caller that limits other data, for a limit beside a raw value or a system text that is not written in the code, for a limited list that is changed or given to a function, for a limit in a function of the project, and for a loop that need not run the call again (over data, or left at the first failure) or an answer or a stream that the retry does not wait for',
-    'a listed name that does not actually bound the input, or run its callback again',
+    'a limit around all options at once, in a callback, or in a caller more than three functions away; a retry more than three functions away from the call; `?` for retries or budgets under other names; for a call that something else may run again: the function around it calls itself, is given to a function that is not known to run it once, or is called again in a `catch` or a loop, or a name, an option or a decorator says `retry`, `backoff` or `attempts`; for a retry that runs once (`retries: 0`, `i < 1`), that a condition on the error or an option beside counts and delays (`shouldRetry`) may end, or whose function may keep the failure inside or end it (`AbortError`); for a repair option that is a flag, that gives nothing back or that is not read; for a cut by hand (`slice`, `substring`, `splice`, `Math.min`, a condition on the length), also of a small part beside the text (`id.slice(0, 8)`) (a condition on the length counts only as `if (doc.length > 8000) throw …` (or `return`) before the call, for a text that is sent as it is, with a number that is written in the code), for a function of a package that gets the text, for a listed count after the call, for a caller that limits other data or cuts this input by hand (`ask(doc.slice(0, MAX))`), for a function that gets the input when the code may stop by what it says (`if (!isShort(doc)) return`, `assertShort(doc)`), for the parts that a function made of it (`for (const part of split(doc))`), for a limit beside a raw value or a system text that is not written in the code, for a limited list that is changed or given to a function, for a limit in a function of the project, for a listed name of the project that does not surely cut (`truncate` that only trims, or whose limit is not given), and for a loop that need not run the call again (over data, or left at the first failure) or an answer or a stream that the retry does not wait for',
+    'a listed name of a package that does not actually bound the input, or run its callback again; a length that is more than the model can read (`doc.length > 900000`)',
   ],
   [
     'Answer checks',
-    'a check inside a function of a package whose name says that it saves, sends or shows (`db.save(data)`); `?` for a `.parse` whose schema is not traced to zod or valibot (ajv, yup and joi, a schema from `require`, a parameter without a type), for a schema that takes anything (`z.any()`), for a check by hand (`Array.isArray`, `instanceof`, `isValid(data)`, `vector.length !== 1536`), for an answer given to another function of a package, for a function of the project between the answer and its check, for a raw answer that is also saved, returned or given to a function, for a failed check that is only logged, for a raw answer used after a check that runs only when there is one (`if (data) S.parse(data)`), and for an answer kept in a property',
+    'a check inside a function of a package whose name says that it saves, sends or shows (`db.save(data)`); `?` for a `.parse` whose schema is not traced to zod or valibot (ajv, yup and joi, a schema from `require`, a parameter without a type), for a schema that may take anything (`z.any()`, `jsonSchema(…)` without `validate`), for one whose `validate` never says no (`success: true` on every way), for a `json_schema` format of OpenAI without `strict: true` (also where an address leads to a server that keeps to the schema without it), for a check by hand (`Array.isArray`, `instanceof`, `isValid(data)`, `vector.length !== 1536`), for an answer given to another function of a package, for a function of the project between the answer and its check, for a raw answer that is also saved, returned or given to a function, for a failed check that is only logged, for a raw answer used after a check that runs only when there is one (`if (data) S.parse(data)`), and for an answer kept in a property',
     'a field that the schema does not name, read from the raw answer after the check; a schema that says little (`z.object({})`, `z.array(z.any())`)',
   ],
   [
@@ -83,7 +83,7 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Small-model class',
-    'small models outside the fixed patterns, a model that is imported, passed in or held in a `let`, a setting without a default in the code, and a key of the project (`pick("fast")`): the checks for small models are then not asked for; `?` where the name of a small model is written but is not known to be the id that is used: given to a function of the project or to a package that no `package.json` lists, in a condition, or behind a setting (`MODEL ?? "gpt-4o-mini"`)',
+    'small models outside the fixed patterns, a model that is passed in without a default or held in a `let`, a setting without a default in the code, and a model that a method of another object gives (`models.get("fast")`) or a file that is no code names: the checks for small models are then not asked for; `?` where the name of a small model is written but is not known to be the id that is used: given to a function of the project or given back by it, given to a package that no `package.json` lists, in a condition, as the default of a parameter, or behind a setting (`MODEL ?? "gpt-4o-mini"`); `?` too for a model at an address that the code does not tell (`createOllama({ baseURL: settings.url })`), unless only its maker runs it (`gpt-5`), and so for a client that comes in as a parameter (`client: OpenAI`)',
     'a large model whose id contains a listed word; a key that a package of another repository takes, read as the id',
   ],
   [
@@ -93,12 +93,12 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Provider hosts',
-    'other providers’ hosts; a host built from parts or read from settings at run time; in a file with SDK calls, a raw call to a bare address that is local, of the same provider or held in a base-URL name (taken as the client’s address)',
-    'a host in a setting or a message that no code calls',
+    'other providers’ hosts; a host built from parts or read from settings at run time; in a file with SDK calls, a raw call to a bare address that is local, of the same provider or held in a base-URL name (taken as the client’s address); a host without a path in a plain list, or under a path that starts like none of its own (`/docs`), in a file that has no path to call: taken for a list of hosts or a page; `?` for an address that goes to code that is not followed, when a listed call may get it there',
+    'a host in a setting, or alone in a message, that no code calls; outside TypeScript and JavaScript also one in a list that a call makes (`Set.of("api.openai.com")`) or that a function is asked about (`host.endswith("api.openai.com")`)',
   ],
   [
     'SDK rules',
-    'SDKs outside the fixed rules; an SDK imported only in another file (a client passed in, a C# global `using`); a Ruby or Elixir call without parentheses',
+    'calls of an AI package without rules (the file is named above); an AI package that is on no list; an SDK imported only in another file (a client passed in, a C# global `using`); an SDK that no file imports and that only a manifest with another name lists (`requirements/prod.txt`, `Directory.Packages.props`, `libs.versions.toml`); a Ruby or Elixir call without parentheses',
     'another object’s method with the same name in a file that imports the SDK; in Elixir, a module `OpenAI` of the project that is in another file',
   ],
   [
@@ -113,13 +113,13 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Checks in other languages',
-    'a test that reaches the running program only through a file whose name and code do not show that it is for tests (the missing gate shows as absent); `make`, `rake` and other test tools, a container, a mark or a setting that may leave the test out, a condition or a way out before the call, and a nested project that the outer one does not list give `?`',
-    'a test that uses the file of the call, but not the call; a setting that leaves tests out from outside the repository (a Maven parent or a Gradle plugin from a registry); a function of a library that ends a test before the call without a failure; a mark in the code that lets only one other test run (`fit`, `solo: true`) or asks for a newer system (`@available`)',
+    'a test that reaches the running program only through a file whose name and code do not show that it is for tests (the missing gate shows as absent); `make`, `rake` and other test tools, a container, a mark or a setting that may leave the test out, a condition or a way out before the call, and a nested project that the outer one does not list give `?`, and so does a test that comes to the call only through a function that is handed to a library (`mux.HandleFunc("/ask", s.Handle)`), a shared example of RSpec in a file of its own, a method on a value of an interface or of a type that the code does not say, an object from a container, or a method that a class gets from the one above it',
+    'a setting that leaves tests out from outside the repository (a Maven parent or a Gradle plugin from a registry); a function of a library that ends a test before the call without a failure; a mark in the code that lets only one other test run (`fit`, `solo: true`) or asks for a newer system (`@available`)',
   ],
   [
     'Evals in other languages',
-    'an eval without an eval word or a known eval tool in its path, code or settings (the missing eval shows as absent); one that only `evaluation`, `evaluate` or `evaluator` in its path, or the name of a tool in its code, shows to be one gives `?`',
-    'an eval that uses the file of the call, but not the call; a program of the product with `eval` or `evals` in its path that waits for no requests; an eval that a mark such as `@Disabled` or `t.Skip` switches off',
+    'an eval without an eval word or a known eval tool in its path, code or settings (the missing eval shows as absent); one that only `evaluation`, `evaluate` or `evaluator` in its path, or the name of a tool in its code, shows to be one gives `?`, and so does one that asks for the call in a way that is not followed, as for tests',
+    'a program of the product with `eval` or `evals` in its path that waits for no requests; an eval that a mark such as `@Disabled` or `t.Skip` switches off; an eval that only prints the answers and judges none (also in Python); a stand-in for the client whose name does not say so (`Canned`, also in Python)',
   ],
   [
     'Calls in other languages',
@@ -137,6 +137,11 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
     'a string, program or test that names the folder for another reason gives `?`; a common file name used elsewhere, or a script that runs in a package, can tick',
   ],
   [
+    'Tests and evals',
+    'an eval in TypeScript or JavaScript without a word for evals in the name of its file, its folder or its script (`npm run smoke`): the missing eval shows as absent',
+    'a way out in the code of the app before the call (`if (!text) return`), so that a test passes without it; an eval that only prints its answers, and so never fails',
+  ],
+  [
     'Judges',
     'a judge whose script key has neither `eval` nor `audit`; a model chosen at run time without a `chosenAtRun` record; a judge in a file that the app imports too, or that has the name of a file the app imports by a path alias',
     'a `chosenAtRun` record whose judge now runs on another model: the script cannot see which one ran',
@@ -144,7 +149,7 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   [
     'CI gate',
     'CI other than GitHub Actions is named, not read: a CI file or step that is not read gives `?` for every parsed file and prompt; a step that may run the test but need not (a condition, a lost failure, another path or flag, `make test`, `nx test`) gives `?` for that file; a runner outside the fixed list whose command and script say nothing of tests (`npm run ci` with `uvu`), and a test that starts the code through a package script, a bundle with another name (`dist/index.js`) or an alias import outside the test show as absent; a trigger only for a base branch other than `main`, `master`, `develop`, `dev` or `trunk` gives `?`',
-    'the config of a runner is not read: it may leave the test out; `**` without quotes, which many shells read as one folder; a `branches` filter with `main`, `master`, `develop`, `dev` or `trunk` counts for every pull request; another file with the name of a bundle or of an alias import gives `?`',
+    'what the settings of a runner start (`globalSetup`, a plugin) is not read: it may leave the test out; `**` without quotes, which many shells read as one folder; a `branches` filter with `main`, `master`, `develop`, `dev` or `trunk` counts for every pull request; another file with the name of a bundle or of an alias import gives `?`',
   ],
   [
     'Python tests and CI',
@@ -233,7 +238,66 @@ const unseenPlaces = ({ touchpoints }: GraphFile) =>
   touchpoints.filter((t) => unseenChecks(t).length > 0).length;
 const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
 
-/** How many places use AI, and how many of them lack what. */
+const UNREAD_SHOWN = 3;
+type Unread = GraphFile['unreadAi'];
+/** The first files, each with what it uses, and how many more there are. */
+function shownFiles(
+  unread: Unread,
+  what: (names: readonly string[]) => readonly string[]
+) {
+  const shown = unread
+    .slice(0, UNREAD_SHOWN)
+    .map(
+      ({ file, names }) =>
+        `${nameSpan(file)} (${what(names).map(nameSpan).join(', ')})`
+    );
+  const more = unread.length - shown.length;
+  return `${shown.join(', ')}${more ? ` and ${more} more` : ''}`;
+}
+const filesOf = ({ unreadAi }: GraphFile) =>
+  unreadAi.filter((u) => !u.isListed);
+const manifestsOf = ({ unreadAi }: GraphFile) =>
+  unreadAi.filter((u) => u.isListed);
+
+/** The manifests name one package, and no more. */
+const isOne = (manifests: Unread) =>
+  manifests.length === 1 && manifests[0].names.length === 1;
+/** The manifests with an AI package that no code is known to use. */
+function onlyListed(manifests: Unread, noUse = 'no known use'): string {
+  const { length } = manifests;
+  const what = isOne(manifests) ? 'an AI package' : 'AI packages';
+  return `${count(length, 'manifest')} ${length === 1 ? 'lists' : 'list'} ${what} with ${noUse}: ${shownFiles(manifests, (names) => names)}.`;
+}
+
+/** Short: the first screen has ten entries as well. */
+function notChecked(graph: GraphFile): string {
+  const { length } = filesOf(graph);
+  const manifests = manifestsOf(graph);
+  return [
+    ...(length
+      ? [
+          `${count(length, 'file')} ${length === 1 ? 'uses' : 'use'} AI in a way that was [not checked](#what-i-could-not-see).`,
+        ]
+      : []),
+    ...(manifests.length
+      ? [onlyListed(manifests, '[no known use](#what-i-could-not-see)')]
+      : []),
+  ].join(' ');
+}
+
+/** The files whose use of AI no rule reads, and the manifests, when they are all
+ * there is: how many, and the first of them. */
+function onlyUnread(graph: GraphFile): string {
+  const files = filesOf(graph);
+  const manifests = manifestsOf(graph);
+  if (!files.length)
+    return `No place that uses AI was found, but ${onlyListed(manifests)} A call that uses ${isOne(manifests) ? 'it' : 'them'} was not checked. See [What I could not see](#what-i-could-not-see).`;
+  const first = `${count(files.length, 'file')} ${files.length === 1 ? 'uses' : 'use'} AI in a way this script cannot read: ${shownFiles(files, ([name]) => [name])}. That use was not checked. See [What I could not see](#what-i-could-not-see). No other place that uses AI was found.`;
+  return manifests.length ? `${first} ${onlyListed(manifests)}` : first;
+}
+
+/** How many places use AI, how many of them lack what, and what is not in
+ * these numbers. */
 function usageLine(graph: GraphFile): string {
   const { touchpoints, gaps } = graph;
   const lacking = (need: 'eval' | 'harness') =>
@@ -245,8 +309,13 @@ function usageLine(graph: GraphFile): string {
   const needs = (n: number, what: string) =>
     `${n} ${n === 1 ? 'needs' : 'need'} ${what}`;
   const n = touchpoints.length;
-  if (n === 0) return 'No place that uses AI was found.';
-  return `AI is used in ${count(n, 'place')}: ${needs(lacking('eval'), 'an eval')}, ${needs(lacking('harness'), 'a harness check')}, ${unseenPlaces(graph)} could not be told.`;
+  if (n === 0)
+    return graph.unreadAi.length
+      ? onlyUnread(graph)
+      : 'No place that uses AI was found.';
+  const line = `AI is used in ${count(n, 'place')}: ${needs(lacking('eval'), 'an eval')}, ${needs(lacking('harness'), 'a harness check')}, ${unseenPlaces(graph)} could not be told.`;
+  // Two spaces at the end put the next line on a line of its own.
+  return graph.unreadAi.length ? `${line}  \n${notChecked(graph)}` : line;
 }
 
 /** One row per folder and class: how many places, which checks they have, need,
@@ -309,10 +378,20 @@ function lowerBoundLines({ sources }: GraphFile): string[] {
   ];
 }
 
-/** No gap at all: say where the checks are that could not be told. */
+/** No gap at all: say where the checks are that could not be told, and that a
+ * file which was not read may have one. */
 function noGap(graph: GraphFile): string {
   const unseen = unseenPlaces(graph);
-  if (!unseen) return 'No gap was found.';
+  const unread = graph.unreadAi.length;
+  const files = filesOf(graph).length;
+  if (files && !graph.touchpoints.length)
+    return `Nothing was checked, so a missing eval or harness check in ${files === 1 ? 'this file' : `these ${files} files`} would not show here.`;
+  if (unread && !graph.touchpoints.length)
+    return `Nothing was checked, so a missing eval or harness check around what ${unread === 1 ? 'this manifest lists' : `these ${unread} manifests list`} would not show here.`;
+  if (!unseen)
+    return unread
+      ? `No gap was found, but ${notChecked(graph)}`
+      : 'No gap was found.';
   const where = [
     ...(unseenEntries(graph).length
       ? ['[Could not tell](#could-not-tell)']
@@ -321,7 +400,7 @@ function noGap(graph: GraphFile): string {
       ? ['[Evals to add](#evals-to-add)']
       : []),
   ];
-  return `No gap was found, but ${count(unseen, 'place')} ${unseen === 1 ? 'has' : 'have'} a check that could not be told. See ${where.join(' and ')}.`;
+  return `No gap was found, but ${count(unseen, 'place')} ${unseen === 1 ? 'has' : 'have'} a check that could not be told. See ${where.join(' and ')}.${unread ? ` ${notChecked(graph)}` : ''}`;
 }
 
 /** Text from the user's code as inline code: the fence is longer than any run of
@@ -397,7 +476,7 @@ function whatToBuild({
       ];
     }),
     '',
-    `${shown}${others} [graph.json](graph.json) lists every gap one by one.`,
+    `${shown}${others} [graph.json](graph.json) lists every gap.`,
     ...(top.some((e) => e.gaps[0].lowerBound) ? lowerBoundLines(graph) : []),
   ];
 }
@@ -553,7 +632,7 @@ export function renderReport({
     '',
     usageLine(graph),
     '',
-    'An **eval** is a set of known cases that shows whether the answers are still good. A **harness check** is code around the model, such as a schema, a test on every pull request or an input limit. Below, one entry is one fix for all its places.',
+    'An **eval** is a set of known cases that shows whether answers are still good. A **harness check** is code around the model: a schema, a test on every pull request, an input limit.',
     '',
     '## What to build first',
     '',

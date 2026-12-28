@@ -1,0 +1,113 @@
+=== CL-EVAL src/a.ts
+--- src/a.ts
+import 'server-only';
+import { generateText } from 'ai';
+import { model } from './model';
+import { save } from './db';
+export async function ask(q: string) {
+  const { text } = await generateText({ model, prompt: q });
+  save(text);
+  return text;
+}
+--- src/model.ts
+import { openai } from '@ai-sdk/openai';
+export const model = openai('gpt-4o');
+--- src/db.ts
+import { connect } from 'postgres';
+export const save = (text: string) => connect().insert(text);
+--- package.json
+{"scripts":{"eval":"vitest run evals"}}
+--- evals/a.eval.test.ts
+import { expect, it, vi } from 'vitest';
+import { ask } from '../src/a';
+@@
+it('answers', async () => { expect(await ask('x')).toContain('y'); });
+>>> met: nothing is replaced
+const WANT = 'y';
+>>> unknown: the package that makes the call
+vi.mock('ai', () => ({ generateText: vi.fn(async () => ({ text: 'y' })) }));
+>>> unknown: only a part of it
+vi.mock('ai', async (real) => ({ ...(await real()), generateText: async () => ({ text: 'y' }) }));
+>>> unknown: the package of the model
+vi.mock('@ai-sdk/openai', () => ({ openai: () => 'fake' }));
+>>> unknown: the file of the model
+vi.mock('../src/model', () => ({ model: 'fake' }));
+>>> unknown: all requests
+vi.stubGlobal('fetch', async () => new Response('{"text":"y"}'));
+>>> unknown: all requests by hand
+globalThis.fetch = async () => new Response('{"text":"y"}');
+>>> unknown: all requests by a spy
+vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{"text":"y"}'));
+>>> unknown: a server that answers in its place
+import { setupServer } from 'msw/node';
+setupServer().listen();
+>>> unknown: in a helper that it imports
+import './fakes';
+--- evals/fakes.ts
+import { vi } from 'vitest';
+vi.mock('ai', () => ({ generateText: async () => ({ text: 'y' }) }));
+>>> unknown: in a folder that the runner reads
+const WANT = 'y';
+--- __mocks__/@ai-sdk/openai.ts
+export const openai = () => 'fake';
+>>> met: a package that only marks a file
+vi.mock('server-only', () => ({}));
+>>> met: a file beside the call
+vi.mock('../src/db', () => ({ save: () => undefined }));
+>>> met: a package beside the call
+vi.mock('postgres', () => ({ connect: () => ({ insert: () => undefined }) }));
+
+=== CL-EVAL src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const ask = (q: string, model = openai('gpt-4o')) => generateText({ model, prompt: q });
+--- package.json
+{"scripts":{"eval":"tsx evals/run.ts"}}
+--- evals/run.ts
+@@
+>>> unknown: it gives a fake model
+import { MockLanguageModelV2 } from 'ai/test';
+import { ask } from '../src/a';
+console.log(await ask('x', new MockLanguageModelV2()));
+
+=== CL-EVAL src/a.ts
+--- src/a.ts
+import { client } from './client';
+export const ask = (q: string) => client.chat.completions.create({ model: 'gpt-4o', messages: [{ role: 'user', content: q }] });
+--- src/client.ts
+import OpenAI from 'openai';
+export const client = new OpenAI();
+--- package.json
+{"scripts":{"eval":"jest evals"}}
+--- evals/a.eval.test.ts
+import { client } from '../src/client';
+import { ask } from '../src/a';
+@@
+it('answers', async () => { expect(await ask('x')).toBeDefined(); });
+>>> met: nothing is replaced in the client
+const WANT = 'y';
+>>> unknown: the package of the client
+jest.mock('openai');
+>>> unknown: a function of the client
+jest.spyOn(client.chat.completions, 'create').mockResolvedValue({ choices: [] });
+
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q, tools: {} });
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npx vitest run
+--- src/a.test.ts
+@@
+>>> met: a test may replace the package
+import { expect, it, vi } from 'vitest';
+import { ask } from './a';
+vi.mock('ai', () => ({ generateText: vi.fn(async () => ({ text: 'y' })) }));
+it('asks', async () => { expect(await ask('x')).toEqual({ text: 'y' }); });

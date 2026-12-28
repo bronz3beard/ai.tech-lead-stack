@@ -7,7 +7,7 @@ import ts from 'typescript';
 
 import { oncePer, unwrap } from './ast';
 import { bindingOf, literalText } from './classify-provider';
-import { AGENT_CLIS } from './detect-other';
+import { AGENT_CLIS } from './agent-clis';
 import { codeImportsOf, importTargets, resolveImport } from './import-graph';
 import { type Manifest, programRun } from './package-scripts';
 import { commandsIn, programOf, RUNS_NO_OTHER } from './shell-commands';

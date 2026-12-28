@@ -36,7 +36,7 @@ import { isOpenLine } from './python-open';
 import { type ReadFile } from './python-parts';
 import { settingsLeaveOut, type TestRun } from './python-settings';
 import { type Call, pythonWays } from './python-ways';
-import { isEvalFile, isTestPath } from './walk';
+import { isEvalFile, isTestPath, STAND_IN_NAME } from './walk';
 
 /** `@unittest.skipIf(…)`, `pytest.skip(…)`, `pytest.mark.xfail`, a mark with no
  * name to read, …; not a parameter `skip=0`. */
@@ -59,6 +59,9 @@ const FOR_ALL = /^(?:pytest_\w+|set_?[uU]p_?(?:[mM]odule|function)?)$/;
 
 /** `import pytest`, `from unittest.mock import patch`: help for tests. */
 const FOR_TESTS = /^[ \t]*(?:from|import)[ \t]+(?:pytest|unittest|mock)\b/m;
+
+/** `client.responses.create(` */
+const CALLED = /\b\w+(?:\s{0,9}\.\s{0,9}\w+){0,20}(?=\s{0,9}\()/g;
 
 /** Where a call is, when its line is known. */
 export type Place = Pick<Call, 'file'> & Partial<Call>;
@@ -189,7 +192,7 @@ export function pythonProofs({
     })
   );
   const replacedAt = oncePerKey((node) =>
-    linesAt(node).flatMap(mocksOf(fileOf(node)))
+    linesAt(node).map(mocksOf(fileOf(node)))
   );
   const linesAt = (node: string) => names.lines.get(node) ?? [];
   const isLineAt = (node: string, pattern: RegExp) =>
@@ -215,9 +218,50 @@ export function pythonProofs({
   );
   const replacing = oncePerKey((to) =>
     leadingTo((n) =>
-      replacedAt(n).some((r) => r === ANYTHING || leads.get(to)!.has(r))
+      replacedAt(n).some(({ nodes }) =>
+        nodes.some((r) => r === ANYTHING || leads.get(to)!.has(r))
+      )
     )
   );
+  /** An eval asks the model itself: so what the code on its way to the calls
+   * of a file calls, or calls a method of, must be the real thing too:
+   * `client`, `create`, `OpenAI`. Gives the names of the tests that may put
+   * something else there, for an eval that starts with the names `from`. */
+  const standInsNear = (from: readonly string[]) => {
+    const near = [...reachedFrom({ graph: names.maybe, from })];
+    const doubts = near.filter(
+      (n) =>
+        isInTests.has(n) &&
+        (isLineAt(n, STAND_IN_NAME) ||
+          replacedAt(n).some((r) => r.nodes.length + r.outside.length > 0))
+    );
+    return oncePerKey((to) => {
+      if (doubts.length === 0) return new Set<string>();
+      const onTheWay = near.filter(
+        (n) => leads.get(to)!.has(n) && !isTestSide(fileOf(n))
+      );
+      const used = reachedFrom({ graph: names.sure, from: onTheWay });
+      const called = new Set<string>([ANYTHING]);
+      for (const node of used)
+        for (const { text } of linesAt(node))
+          for (const [chain] of text.matchAll(CALLED))
+            for (const name of chain.match(/\w+/g)!) called.add(name);
+      /** The files with something in use: a file can be replaced whole. */
+      const files = new Set([...used].map((n) => nameIn(fileOf(n), WHOLE)));
+      const isUsed = (node: string) =>
+        files.has(node) || called.has(node.replace(/^\.|^.*#/, ''));
+      return reachedFrom({
+        graph: users,
+        from: doubts.filter(
+          (n) =>
+            isLineAt(n, STAND_IN_NAME) ||
+            replacedAt(n).some(
+              (r) => r.nodes.some(isUsed) || r.outside.some(isUsed)
+            )
+        ),
+      });
+    });
+  };
 
   /** What runs for each test of a file, or below a `conftest.py`. */
   const forAllIn = oncePerKey((file) =>
@@ -276,8 +320,11 @@ export function pythonProofs({
       .filter((f) => isTestSide(f) && f !== file && !above.includes(f))
       .map((f) => nameIn(f, TOP));
     const nodes = [...tops, ...loaded, ...hooks.map((h) => h.node)];
+    const standIns = isEval
+      ? standInsNear([...nodes, ...own.blocks.map((b) => nameIn(file, b.name))])
+      : null;
     const isReplaced = (to: string, by: readonly string[]) =>
-      by.some((n) => replacing(to).has(n));
+      by.some((n) => replacing(to).has(n) || standIns?.(to).has(n));
     const reached = reachedFrom({ graph: imports.graph, from: [file] });
     const found = testsIn(own.blocks);
     // A script is one eval as a whole.

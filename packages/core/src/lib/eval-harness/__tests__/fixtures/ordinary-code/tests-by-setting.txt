@@ -1,0 +1,49 @@
+=== CL-EVAL src/ask.ts
+--- package.json
+{ "scripts": { "test": "vitest run" }, "dependencies": { "openai": "^6.0.0" }, "devDependencies": { "vitest": "^4.0.0" } }
+--- src/ask.ts
+import OpenAI from 'openai';
+export async function ask(q: string, client: OpenAI = new OpenAI()) {
+  const res = await client.chat.completions.create({ model: 'gpt-4o', messages: [{ role: 'user', content: q }] });
+  return res.choices[0].message.content ?? '';
+}
+--- src/words.ts
+export const words = (text: string) => text.split(' ');
+--- test/ask.live.test.ts
+import { describe, expect, it, suite, vi } from 'vitest';
+import { ask } from '../src/ask';
+@@
+>>> unknown: a group that waits for a key
+describe.skipIf(!process.env.OPENAI_API_KEY)('answers', () => {
+  it('keeps the number', async () => expect(await ask('Revenue rose 40%')).toMatch(/40/));
+});
+>>> unknown: a test that waits for a key
+it.runIf(process.env.OPENAI_API_KEY)('keeps the number', async () => expect(await ask('Revenue rose 40%')).toMatch(/40/));
+>>> unknown: a group that is chosen by a setting
+const live = process.env.LIVE ? suite : suite.skip;
+live('answers', () => {
+  it('keeps the number', async () => expect(await ask('Revenue rose 40%')).toMatch(/40/));
+});
+>>> unknown: a setting in the options of a test
+it('keeps the number', { skip: !process.env.OPENAI_API_KEY }, async () => expect(await ask('Revenue rose 40%')).toMatch(/40/));
+>>> unknown: a test that says itself that it is left out
+it('keeps the number', async (t) => {
+  if (!process.env.OPENAI_API_KEY) t.skip();
+  expect(await ask('Revenue rose 40%')).toMatch(/40/);
+});
+>>> gap: the package is replaced
+vi.mock('openai', () => ({ default: class { chat = { completions: { create: async () => ({ choices: [{ message: { content: '40' } }] }) } } } }));
+it.skipIf(process.env.CI)('is slow', async () => expect(await ask('Revenue rose 40%')).toMatch(/40/));
+>>> gap: all requests are answered here
+vi.stubGlobal('fetch', async () => new Response('{}'));
+it.skipIf(process.env.CI)('is slow', async () => expect(await ask('Revenue rose 40%')).toMatch(/40/));
+>>> gap: a test that is always left out
+it('keeps the number', { skip: true }, async () => expect(await ask('Revenue rose 40%')).toMatch(/40/));
+>>> gap: a test that always runs gets a client of its own
+it('asks', async () => expect(await ask('q', { chat: { completions: { create: async () => ({ choices: [{ message: { content: 'a' } }] }) } } } as never)).toBe('a'));
+>>> gap: a test of other code that waits for a setting
+it('is empty', () => expect(vi).toBeDefined());
+--- test/words.test.ts
+import { expect, it } from 'vitest';
+import { words } from '../src/words';
+it.skipIf(!process.env.SLOW)('splits', () => expect(words('a b')).toHaveLength(2));

@@ -1,7 +1,7 @@
 /**
  * Every control the detectors find in a target repo (plan E2h), with the
- * judge rule applied (E-D8, LR6): touchpoints in eval or audit entry files are
- * judges; a judge earns `CL-JUDGE` only through a calibration record for its
+ * judge rule applied (E-D8, LR6): touchpoints in the entry files of evals are
+ * judges, and those of an audit that a calibration record names; a judge earns `CL-JUDGE` only through a calibration record for its
  * literal model id. P15 (TPR/TNR, computed from labels) and P21 (same-model
  * judge) are reported per judge. Pure: the caller reads the files.
  */
@@ -23,8 +23,16 @@ import {
   ciGateControls,
   ciGateNotes,
   hookControls,
+  otherTests,
 } from './detect-gates';
-import { evalDoubts, evalRuns, JUDGE_KEY, type OtherEval } from './eval-runs';
+import { type DataFiles, overNothing } from './empty-cases';
+import {
+  EVAL_KEY,
+  evalDoubts,
+  evalRuns,
+  JUDGE_KEY,
+  type OtherEval,
+} from './eval-runs';
 import {
   importersOf,
   importGraph,
@@ -37,19 +45,20 @@ import type { Touchpoint } from './inventory-schema';
 import {
   type CalibrationRecord,
   calibrationFor,
-  computeRates,
   judgeControl,
+  ratesIn,
 } from './judge-calibration';
 import { mcpArguments } from './mcp-arguments';
-import { isUnwritten } from './not-written';
 import { type Note, unknownNote } from './note';
 import { CODE_FILE, type Manifest } from './package-scripts';
 import type { PythonTests } from './python-tests';
 import type { RepoMeta } from './repo-meta';
 import { isParsed } from './required-controls';
+import { hasOpenLine, hasTest, isOpen } from './test-files';
 import { mocksOf } from './test-mocks';
 import { testNameNotes } from './test-names';
 import { settingsOf, type SettingsOf } from './test-settings';
+import { takenByTool } from './tests-taken';
 import { isEvalFile } from './walk';
 
 export interface Check {
@@ -75,16 +84,19 @@ const foldersOf = (file: string): string[] => {
   return dir === '.' ? [dir] : [dir, ...foldersOf(dir)];
 };
 
-/** Which files hold judges: the entry files of eval and audit scripts, and for
- * a model's address a helper that only those files import. `mayJudge` has the
- * files that look like evals too, and the helpers in their folders that no other
- * file imports. A file that the app imports is a part of the app. */
+/** Which files hold judges: the entry files of eval scripts, and for a model's
+ * address a helper that only those files import. An audit may be a part of the
+ * product, so its file is a judge only when a calibration record names it.
+ * `mayJudge` has the files that look like evals too, and the helpers in their
+ * folders that no other file imports. A file that the app imports is a part of
+ * the app. */
 function judgesIn({
   manifests,
   graph = new Map(),
   sources = new Map(),
+  records = [],
   ...repository
-}: Repository) {
+}: Repository & { records?: readonly CalibrationRecord[] }) {
   const runs = evalRuns({ key: JUDGE_KEY, manifests, sources, ...repository });
   const importers = importersOf(graph);
   const others = importersOf(mayImport({ sources, manifests }));
@@ -101,7 +113,13 @@ function judgesIn({
     }
     return files;
   };
-  const judges = withoutApp(runs.flatMap((run) => run.entries));
+  const named = withoutApp(runs.flatMap((run) => run.entries));
+  const evals = runs.filter((run) => EVAL_KEY.test(run.key));
+  const sure = new Set([
+    ...evals.flatMap((run) => run.entries),
+    ...records.map((r) => r.judgeFile),
+  ]);
+  const judges = new Set([...named].filter((file) => sure.has(file)));
   const mayJudge = withoutApp([
     ...runs.flatMap((run) => [...run.entries, ...run.maybe]),
     ...[...sources.keys()].filter(isEvalFile),
@@ -115,13 +133,15 @@ function judgesIn({
   for (const user of mayJudge)
     for (const file of graph.get(user) ?? [])
       if (isBeside(file) && isUsedOnlyBy(mayJudge, file)) mayJudge.add(file);
+  const isIn = (files: ReadonlySet<string>, t: Place) =>
+    t.class !== 'prompt' &&
+    (files.has(t.file) ||
+      (t.callee === 'endpoint' &&
+        importers.has(t.file) &&
+        isUsedOnlyBy(files, t.file)));
   return {
-    isJudge: (t: Place) =>
-      t.class !== 'prompt' &&
-      (judges.has(t.file) ||
-        (t.callee === 'endpoint' &&
-          importers.has(t.file) &&
-          isUsedOnlyBy(judges, t.file))),
+    isJudge: (t: Place) => isIn(judges, t),
+    mayBeJudge: (t: Place) => mayJudge.has(t.file) || isIn(named, t),
     mayJudge,
   };
 }
@@ -141,17 +161,17 @@ export function markJudges({
   );
 }
 
-/** A touchpoint in a file that looks like an eval may be a judge, which needs no
- * judge and no gate of its own. A record of a measured judge counts for nothing
+/** A touchpoint in a file that looks like an eval, or that an audit runs, may be
+ * a judge, which needs no eval, judge or gate of its own. A record of a measured judge counts for nothing
  * when no script surely runs that judge, but it may run some other way. */
 function judgeNotes({
   touchpoints,
-  mayJudge,
+  mayBeJudge,
   records,
   sources,
 }: {
   touchpoints: readonly Touchpoint[];
-  mayJudge: ReadonlySet<string>;
+  mayBeJudge: (t: Place) => boolean;
   records: readonly CalibrationRecord[];
   sources: ReadonlyMap<string, ts.SourceFile>;
 }): Note[] {
@@ -165,7 +185,7 @@ function judgeNotes({
   return touchpoints
     .filter((t) => t.role === 'subject' && t.class !== 'prompt')
     .flatMap((t) => {
-      const own = mayJudge.has(t.file) ? [t.file] : [];
+      const own = mayBeJudge(t) ? [t.file] : [];
       const measured = unsure.filter((r) => r.guards.includes(t.file));
       return [
         ...unknownNote({
@@ -173,13 +193,14 @@ function judgeNotes({
           rung: 'CL-JUDGE',
           evidence: [...own, ...measured.map((r) => r.judgeFile)],
         }),
-        ...unknownNote({ touchpointId: t.id, rung: 'CL-GATE', evidence: own }),
+        ...['CL-EVAL', 'CL-GATE'].flatMap((rung) =>
+          unknownNote({ touchpointId: t.id, rung, evidence: own })
+        ),
       ];
     });
 }
 
-/** P15 for a calibrated judge: TPR and TNR from its labels, only when both
- * human classes are present (otherwise one rate is undefined). */
+/** P15 for a calibrated judge: TPR and TNR from its labels. */
 function rateCheck(record: CalibrationRecord, meta: RepoMeta) {
   const rows = meta.labels.get(record.labelsFile);
   if (!rows)
@@ -187,16 +208,8 @@ function rateCheck(record: CalibrationRecord, meta: RepoMeta) {
       computed: false,
       detail: `labels ${record.labelsFile} not readable`,
     };
-  const { tpr, tnr, positives, negatives } = computeRates(rows);
-  if (positives === 0 || negatives === 0)
-    return {
-      computed: false,
-      detail: `${record.modelId}: labels need at least one human-positive and one human-negative row`,
-    };
-  return {
-    computed: true,
-    detail: `${record.modelId}: TPR ${tpr.toFixed(2)}, TNR ${tnr.toFixed(2)} (${positives} positive, ${negatives} negative)`,
-  };
+  const { computed, detail } = ratesIn(rows);
+  return { computed, detail: `${record.modelId}: ${detail}` };
 }
 
 /** `CL-JUDGE` controls and the P15/P21 checks, judge by judge. A judge's
@@ -311,11 +324,12 @@ function safeguardNotes({
 export function collectControls({
   touchpoints: found,
   sources,
-  tests,
+  tests: named,
   python,
   meta,
   testSettings = [],
   evalFiles,
+  dataFiles,
 }: {
   touchpoints: readonly Touchpoint[];
   /** Parsed code and test files by repo-relative path. */
@@ -327,6 +341,8 @@ export function collectControls({
   /** Settings of test runners in files that are not code. */
   testSettings?: readonly { file: string; text: string }[];
   evalFiles?: readonly OtherEval[];
+  /** The files with cases that the code names. */
+  dataFiles?: DataFiles;
 }): {
   touchpoints: Touchpoint[];
   controls: Control[];
@@ -339,34 +355,50 @@ export function collectControls({
     ...(python?.graph ?? []),
   ]);
   const settings = settingsOf({ sources, manifests, texts: testSettings });
-  const repository = { manifests, sources, shellTexts, tests, settings };
-  const judges = judgesIn({ graph, ...repository });
+  const repository = { manifests, sources, shellTexts, tests: named, settings };
+  const tests = [...named, ...otherTests({ ...repository, workflows })];
+  const records = meta.calibration;
+  const judges = judgesIn({ graph, records, ...repository });
   const touchpoints = markJudges({ touchpoints: found, judges, manifests });
   const evals = evalRuns(repository);
-  const mocks = mocksOf({ ...repository, graph });
-  // Such a file proves nothing, so for the tests, evals and judges it is not there.
-  const unwritten = new Set(
-    [
-      ...tests,
-      ...judges.mayJudge,
-      ...evals.flatMap((run) => run.entries),
-    ].filter((f) => isUnwritten(sources.get(f)?.text ?? ''))
-  );
-  const written = <T>(byFile: ReadonlyMap<string, T>) =>
-    new Map([...byFile].filter(([file]) => !unwritten.has(file)));
-  const proof = { graph: written(graph), sources: written(sources) };
+  const mocks = mocksOf({ ...repository, tests, graph });
+  // A file that a person still has to write proves nothing, so for the tests, evals
+  // and judges it is not there. With a written test beside the open line it may prove
+  // something: surely when that line is in another test, which alone is left out.
+  const unwritten = new Set<string>();
+  const unproven = new Set<string>();
+  for (const file of [
+    ...tests,
+    ...judges.mayJudge,
+    ...evals.flatMap((run) => run.entries),
+  ]) {
+    const sf = sources.get(file);
+    if (!sf || !hasOpenLine(sf)) continue;
+    if (!hasTest(sf)) unwritten.add(file);
+    if (!hasTest(sf) || isOpen(sf)) unproven.add(file);
+  }
+  const without = <T>(
+    files: ReadonlySet<string>,
+    byFile: ReadonlyMap<string, T>
+  ) => new Map([...byFile].filter(([file]) => !files.has(file)));
+  const proof = {
+    graph: without(unproven, graph),
+    sources: without(unproven, sources),
+  };
+  const written = without(unwritten, sources);
+  const idle = overNothing({ sources, dataFiles });
   const testsFound = testControls({
     touchpoints,
-    graph: proof.graph,
     tests: [...tests, ...(python?.tests ?? [])],
-    sources,
     mocks,
+    idle,
+    ...proof,
     proves: (test) =>
       python?.tests.includes(test) ? python.proves(test) : () => true,
   });
   const tested = new Set(testsFound.flatMap((c) => c.attachedTo));
   const judged = judgeResults({
-    touchpoints: touchpoints.filter((t) => !unwritten.has(t.file)),
+    touchpoints: touchpoints.filter((t) => !unproven.has(t.file)),
     meta,
     graph: proof.graph,
   });
@@ -386,9 +418,12 @@ export function collectControls({
     unittestFits: python?.unittestFits,
     proves: python?.proves,
   };
+  const isTaken = takenByTool({ ...repository, workflows });
   const controls = [
-    ...testsFound,
-    ...evalControls({ touchpoints, evals, mocks, ...proof }),
+    // A test that its tool may leave out is no proof, but a pull request may run
+    // it, so the gates look at it too.
+    ...testsFound.filter(({ file }) => !file || isTaken(file)),
+    ...evalControls({ touchpoints, evals, mocks, idle, ...proof }),
     ...typeControls({
       touchpoints: touchpoints.filter((t) => t.class !== 'prompt'),
       sources,
@@ -413,14 +448,15 @@ export function collectControls({
         mocks,
         ...repository,
       }),
-      sources: proof.sources,
+      sources: written,
       mocks,
       users: usersOf(mayImport(repository)),
+      idle,
     }),
     ...judgeNotes({
       touchpoints,
-      mayJudge: judges.mayJudge,
-      records: meta.calibration,
+      mayBeJudge: judges.mayBeJudge,
+      records,
       sources,
     }),
     ...typeNotes({ touchpoints, sources }),
@@ -432,7 +468,8 @@ export function collectControls({
       mocks,
       ...meta,
       ...repository,
-      sources: proof.sources,
+      tests,
+      sources: written,
     }),
   ];
   return { touchpoints, controls, checks: judged.checks, notes };

@@ -37,7 +37,7 @@ export const tools = (q) => pRetry(async () => {
 });
 ${SCHEMAS}`,
   'src/ai.test.ts':
-    "import './ai';\nimport './server';\nimport './agent';\nit('x', () => {});\n",
+    "import { all, tools } from './ai';\nimport './server';\nimport { agent } from './agent';\nit('x', () => { all(); tools(); agent(); });\n",
   'src/agent.ts': `import { spawnSync } from 'node:child_process';
 export function agent(q) {
   const argv = ['codex', 'exec', q];
@@ -48,12 +48,13 @@ ${SCHEMAS}`,
   'src/server.ts': `import { writeFile } from 'node:fs/promises';
 server.setRequestHandler(CallToolRequestSchema, async (r) => run(S.parse(r.params.arguments)));
 ${SCHEMAS}`,
-  'evals/run.ts': "import '../src/ai';\nread('.ai/skills', 'a.md');\n",
+  'evals/run.ts':
+    "import { all, tools } from '../src/ai';\nall();\ntools();\nread('.ai/skills', 'a.md');\n",
   'evals/judge.ts': `import { generateText } from 'ai';\nimport '../src/ai';\ngenerateText({ model: 'judge-1', prompt: 'p' });\n`,
   '.ai/skills/a.md':
     '---\nname: a\nmodes: [mcp]\ntargets: [local]\n---\nDo it.\n',
   '.ai/judge-calibration.json': JSON.stringify({ version: 1, records: [ { judgeFile: 'evals/judge.ts', modelId: 'judge-1', measuredAt: '2026-12-24', labelsFile: 'evals/labels.jsonl', guards: ['src/ai.ts'], }, ], }),
-  'evals/labels.jsonl': '{"id":"1","human":true,"judge":true}\n{"id":"2","human":false,"judge":false}\n',
+  'evals/labels.jsonl': '{"id":"1","human":true,"judge":true}\n{"id":"2","human":true,"judge":true}\n{"id":"3","human":true,"judge":true}\n{"id":"4","human":false,"judge":false}\n{"id":"5","human":false,"judge":false}\n{"id":"6","human":false,"judge":false}\n',
   'package.json': JSON.stringify({ scripts: { test: 'jest', eval: 'tsx evals/run.ts', 'judge:eval': 'tsx evals/judge.ts', 'validate:skills': 'v .ai/skills/*.md', }, }),
   '.github/workflows/ci.yml':
     'on: pull_request\njobs:\n  t:\n    steps:\n      - run: npm test\n      - run: npm run validate:skills\n',

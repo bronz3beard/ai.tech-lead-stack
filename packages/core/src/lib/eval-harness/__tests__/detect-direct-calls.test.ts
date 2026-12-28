@@ -104,11 +104,10 @@ describe('detectDirectCalls: every call form', () => {
         c.modelId,
       ])
     ).toEqual([[call, lines.length + 1, client, 'm-1']]);
+    // `….parse` without a format asks for no shape.
     const byName = /runTools|toolRunner/.test(call)
       ? 'tool-use'
-      : call.endsWith('.parse')
-        ? 'structured-output'
-        : 'text-generation';
+      : 'text-generation';
     expect(calls[0].class).toBe(embedding ? 'embedding' : byName);
   });
 });
@@ -400,10 +399,37 @@ describe('detectDirectCalls: tracing the client', () => {
   it.each([
     ['a parameter', { 'src/a.ts': `${lib} const f = (client) => ${call}` }],
     [
-      'a parameter typed with a type-only import',
+      'a parameter with a type of the project',
       {
-        'src/a.ts': `import type OpenAI from 'openai'; const f = (client: OpenAI) => ${call}`,
-        'src/b.ts': lib,
+        'src/a.ts': `${lib} interface Client { responses: any } const f = (client: Client) => ${call}`,
+      },
+    ],
+    [
+      'a parameter whose default is a function’s result',
+      { 'src/a.ts': `${lib} const f = (client = make()) => ${call}` },
+    ],
+    [
+      'a variable that also gets another value',
+      {
+        'src/a.ts': `${lib} let client; client = new OpenAI(); client = make(); ${call}`,
+      },
+    ],
+    [
+      'a variable that is also set by a pattern',
+      {
+        'src/a.ts': `${lib} let client; client = new OpenAI(); ({ client } = make()); ${call}`,
+      },
+    ],
+    [
+      'a parameter that may be of two packages',
+      {
+        'src/a.ts': `${lib} import Anthropic from '@anthropic-ai/sdk'; const f = (client: OpenAI | Anthropic) => ${call}`,
+      },
+    ],
+    [
+      'a variable that gets clients of two packages',
+      {
+        'src/a.ts': `${lib} import Anthropic from '@anthropic-ai/sdk'; let client; client = new OpenAI(); client = new Anthropic(); ${call}`,
       },
     ],
     [
@@ -443,6 +469,90 @@ describe('detectDirectCalls: tracing the client', () => {
       untraced: ['responses.create'],
       others: [],
     });
+  });
+
+  it.each([
+    ['a type', '(client: OpenAI) => client.responses.create({})'],
+    [
+      'a type or nothing',
+      '(client?: OpenAI | null) => client!.responses.create({})',
+    ],
+    [
+      'two types of one package',
+      '(client: OpenAI | AzureOpenAI) => client.responses.create({})',
+    ],
+    [
+      'a type and a new one',
+      '(client: OpenAI = new OpenAI()) => client.responses.create({})',
+    ],
+    ['a new one', '(client = new OpenAI()) => client.responses.create({})'],
+    [
+      'a part with a type',
+      '({ client }: { client: OpenAI }) => client.responses.create({})',
+    ],
+    [
+      'a part of a named type',
+      '({ client: c }: Deps) => c.responses.create({})',
+    ],
+    [
+      'a member with a type',
+      '(deps: Deps) => deps.client.responses.create({})',
+    ],
+    [
+      'an own one, else a new one',
+      '(own?: OpenAI) => { const c = own ?? new OpenAI(); return c.responses.create({}); }',
+    ],
+    [
+      'a field of the constructor',
+      'class { constructor(private client: OpenAI) {} f() { return this.client.responses.create({}); } }',
+    ],
+    [
+      'a field of the constructor and a new one',
+      'class { constructor(private client = new OpenAI()) {} f() { return this.client.responses.create({}); } }',
+    ],
+    [
+      'a field with a type',
+      'class { client: OpenAI; constructor(o) { this.client = o.client; } f() { return this.client.responses.create({}); } }',
+    ],
+    [
+      'a field that gets a parameter',
+      'class { client; constructor(own: OpenAI) { this.client = own; } f() { return this.client.responses.create({}); } }',
+    ],
+    [
+      'one of two new ones',
+      '() => { let c; c = local ? new OpenAI({ baseURL }) : new OpenAI(); return c.responses.create({}); }',
+    ],
+  ])(
+    'knows the package but no address of a client from outside: %s',
+    (_, f) => {
+      const deps =
+        "import { AzureOpenAI } from 'openai'; interface Deps { client: OpenAI }";
+      const { calls, untraced } = one(lib, deps, `export const x = ${f};`);
+      expect(untraced).toEqual([]);
+      expect(
+        calls.map((c) => [c.callee, c.provider.locality, c.isUnreadAddress])
+      ).toEqual([['responses.create', 'unknown', true]]);
+    }
+  );
+
+  it('knows the package of a type that is only imported as a type', () => {
+    const { calls } = detect({
+      'src/a.ts': `import type { Ollama as Llm } from 'ollama'; export const f = (llm: Llm) => llm.chat({});`,
+    });
+    expect(calls.map((c) => c.provider.locality)).toEqual(['unknown']);
+  });
+
+  it.each([
+    [
+      'let client: OpenAI | undefined; const f = () => { client ??= new OpenAI(); return client.responses.create({}); };',
+      'openai/cloud',
+    ],
+    [
+      "let client = null; const f = () => { if (!client) client = new OpenAI({ baseURL: 'http://localhost:11434/v1' }); return client.responses.create({}); };",
+      'openai-compatible/local',
+    ],
+  ])('reads the address of the one client a variable gets: %s', (text, is) => {
+    expect(provider(lib, text)).toEqual([is]);
   });
 
   it('names a one-word call only near its package', () => {

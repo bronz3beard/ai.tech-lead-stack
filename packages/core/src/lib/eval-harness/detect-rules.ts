@@ -94,6 +94,9 @@ function modelIdIn({
   return ids.length === 1 ? ids[0] : null;
 }
 
+const ruleName = (r: { language?: string; package: string }) =>
+  `rule: ${r.language}/${r.package}`;
+
 /** The provider of a call: its rules', unless the file points the client at
  * another address or two rules claim the same call. */
 function providerOf({
@@ -106,9 +109,7 @@ function providerOf({
   /** The file sets an address that cannot be read. */
   unreadAddress: boolean;
 }): Provider {
-  const evidence = rules
-    .map((r) => `rule: ${r.language}/${r.package}`)
-    .join(', ');
+  const evidence = rules.map(ruleName).join(', ');
   const own = rules.map((r) => ({ name: r.provider, locality: r.locality }));
   const hosts = clientHosts.filter(
     (h) => !h.own || rules.some((r) => r.provider === h.name)
@@ -134,8 +135,15 @@ export type RuleTouchpoint = Signal & { modelId: string | null };
 const languageOf = (file: string) =>
   LANGUAGES.find((l) => l.extensions.includes(path.posix.extname(file)))?.id;
 
+interface Unparsed {
+  touchpoints: RuleTouchpoint[];
+  unmatched: string[];
+  unreadStarts?: string[];
+}
+
 /** Everything found in one file that is not parsed; `unmatched` names the AI
- * packages it imports whose call forms are not there. */
+ * packages it imports whose call forms are not there, `unreadStarts` what may
+ * start an agent, when there is any. */
 export function detectUnparsed({
   file,
   text,
@@ -144,7 +152,7 @@ export function detectUnparsed({
   file: string;
   text: string;
   lexed?: Lexed;
-}): { touchpoints: RuleTouchpoint[]; unmatched: string[] } {
+}): Unparsed {
   const language = languageOf(file);
   const rules = COMPILED.filter(
     (r) => r.language === language && r.imports.test(lexed.uncommented)
@@ -162,7 +170,7 @@ export function detectUnparsed({
         if (!seen) calls.set(open, { callee, rules: [rule] });
         else if (!seen.rules.includes(rule)) seen.rules.push(rule);
       }
-  const { signals, clientHosts } = detectSignals({
+  const { signals, clientHosts, unreadStarts } = detectSignals({
     file,
     text,
     lexed,
@@ -175,6 +183,10 @@ export function detectUnparsed({
       (r) =>
         r.package === rule.package || r.imports.source === rule.imports.source
     );
+  /** `dev.langchain4j` beside `dev.langchain4j:langchain4j-ollama`, whose rule
+   * says more. */
+  const hasOwnRule = ({ package: name }: AiRule) =>
+    rules.some((r) => r.package.startsWith(`${name}:`));
   const id = numbered(file);
   // A host held in a variable is what an unread `base_url=URL` points at.
   const unreadAddress = clientHosts.length
@@ -205,9 +217,43 @@ export function detectUnparsed({
       modelId: modelIdIn({ lexed, starts, open }),
     }));
   return {
+    ...(unreadStarts.length ? { unreadStarts } : {}),
     touchpoints: [...found, ...signals.map((s) => ({ ...s, modelId: null }))],
     unmatched: [
-      ...new Set(rules.filter((r) => !seen(r)).map((r) => r.package)),
+      ...new Set(
+        rules.filter((r) => !seen(r) && !hasOwnRule(r)).map((r) => r.package)
+      ),
     ].sort(),
   };
+}
+
+/** The files whose calls may ask an address of `file`: they use the package that
+ * `file` makes a client of and does not call, or they have an address that cannot
+ * be read. No client is followed in these languages. */
+export function mayAskAddress({
+  file,
+  asksItself,
+  all,
+}: {
+  file: string;
+  /** `file` has the path of a request: an address in it may be for that one. */
+  asksItself: boolean;
+  all: ReadonlyMap<string, Unparsed>;
+}): string[] {
+  const language = languageOf(file);
+  const rules = (all.get(file)?.unmatched ?? []).map((p) =>
+    ruleName({ language, package: p })
+  );
+  return [...all]
+    .filter(([other, { touchpoints }]) =>
+      touchpoints.some(
+        ({ provider: { locality, evidence } }) =>
+          evidence.split(', ').some((rule) => rules.includes(rule)) ||
+          (!asksItself &&
+            locality === 'unknown' &&
+            languageOf(other) === language)
+      )
+    )
+    .map(([other]) => other)
+    .sort();
 }

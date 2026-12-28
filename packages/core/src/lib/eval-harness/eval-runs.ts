@@ -6,6 +6,7 @@
  */
 import type ts from 'typescript';
 
+import { oncePer } from './ast';
 import { manifestFile } from './detect-controls';
 import type { Workflow } from './detect-gates';
 import { type Reach, reachIn } from './eval-reach';
@@ -18,11 +19,12 @@ import {
   under,
 } from './package-scripts';
 import { programOf } from './shell-commands';
-import { hasTest, isProgram } from './test-files';
+import { hasTest, isProgram, waitsForSetting } from './test-files';
 import type { Mocks } from './test-mocks';
-import { namesTest, runsOf, takes } from './test-runs';
+import { isGiven, namesTest, runsOf, takes } from './test-runs';
 import type { SettingsOf } from './test-settings';
 import { EVAL_NAME, isEvalFile } from './walk';
+import { replacesModel } from './way-to-call';
 
 /** `eval`, `evals`, `eval:local`, `test:eval`, `eval-summary`. */
 export const EVAL_KEY = /(?:^|[:-])evals?(?=[:-]|$)/;
@@ -64,20 +66,18 @@ function runsNoEval(words: readonly string[]): boolean {
   );
 }
 
-/** What a script or a step runs by itself or through others. */
-function readRun({
-  run,
-  dir,
-  manifests,
-  shellTexts = NO_SHELLS,
-  sources = NO_SOURCES,
-  tests = [],
-  settings,
-}: Repository & { run: string; dir: string }) {
-  const { scripts, others, runners, isCut } = runsOf(
-    { run, dir, sure: true },
-    { manifests, shellTexts, settings }
-  );
+/** `evalite`, `promptfoo eval`; not `webpack --devtool eval`. */
+const looksLikeEval = oncePer(
+  (words: readonly string[]) =>
+    /eval/i.test(programOf(words[0])) ||
+    words.some(
+      (w, i) => !`${words[i - 1]} ${w}`.includes('--') && EVAL_NAME.test(w)
+    )
+);
+
+type Other = ReturnType<typeof runsOf>['others'][number];
+/** Reads a command of a script or a step in `dir` that is no test runner. */
+function readerIn(dir: string, sources: ReadonlyMap<string, ts.SourceFile>) {
   /** The file of that name; `tsx scripts/eval` runs `scripts/eval.ts`. It is a
    * guess below a folder that a variable gives. */
   const fileAt = (at: string | null, name: string) => {
@@ -93,51 +93,91 @@ function readRun({
     }
     return null;
   };
-  const entries = new Set<string>();
-  const maybe = new Set<string>();
-  /** The commands that are not followed. */
-  const open: (readonly string[])[] = [];
-  for (const { words, at, isGuess } of others) {
-    if (runsNoEval(words)) continue;
+  return ({ words, at, isGuess }: Other) => {
+    if (runsNoEval(words)) return null;
     const program = programRun(words);
     const found = program?.file ? fileAt(at, program.file) : null;
-    if (found)
-      (isGuess || program!.isGuess || found.isGuess ? maybe : entries).add(
-        found.file
-      );
-    if (!found || !sources.has(found.file)) open.push(words);
-    for (const word of program?.args ?? []) {
-      const given = CODE_FILE.test(word) ? fileAt(at, word) : null;
-      if (given && sources.has(given.file)) maybe.add(given.file);
+    return {
+      file: found?.file,
+      isMaybe: isGuess || !!program?.isGuess || !!found?.isGuess,
+      /** The files that it names. */
+      named: (program?.args ?? []).flatMap((word) => {
+        const given = CODE_FILE.test(word) ? fileAt(at, word) : null;
+        return given && sources.has(given.file) ? [given.file] : [];
+      }),
+      /** It is not followed. */
+      isOpen: !found || !sources.has(found.file),
+    };
+  };
+}
+
+/** What the scripts and steps of a repository run by themselves or through
+ * others. They call each other, so each command is read once. */
+function runReader({
+  manifests,
+  shellTexts = NO_SHELLS,
+  sources = NO_SOURCES,
+  tests = [],
+  settings,
+}: Repository) {
+  const readers = new Map<string, ReturnType<typeof readerIn>>();
+  const readerOf = (dir: string) => {
+    const reader = readers.get(dir) ?? oncePer(readerIn(dir, sources));
+    readers.set(dir, reader);
+    return reader;
+  };
+  const runs = (step: { run: string; dir: string }) =>
+    runsOf({ ...step, sure: true }, { manifests, shellTexts, settings });
+  const readRun = (step: { run: string; dir: string }) => {
+    const { scripts, others, runners, isCut } = runs(step);
+    const read = readerOf(step.dir);
+    const entries = new Set<string>();
+    const maybe = new Set<string>();
+    let isOpen = isCut;
+    for (const other of others) {
+      const command = read(other);
+      if (!command) continue;
+      isOpen ||= command.isOpen;
+      if (command.file) (command.isMaybe ? maybe : entries).add(command.file);
+      for (const file of command.named) maybe.add(file);
     }
-  }
-  for (const runner of runners) {
-    const { paths, isUnclear, configs } = runner.tests;
-    const named = tests.filter(
-      (file) =>
-        takes(runner, file) !== 'no' &&
-        (paths.length === 0 || namesTest({ runner, file }) !== false)
-    );
-    for (const file of named) {
-      const sf = sources.get(file);
-      const isRun =
-        paths.length > 0 &&
-        takes(runner, file) === 'yes' &&
-        (!sf ||
-          hasTest(sf) ||
-          (runner.name === 'node --test' && isProgram(sf)));
-      (isRun ? entries : maybe).add(file);
+    for (const runner of runners) {
+      const { paths, isUnclear, configs } = runner.tests;
+      const named = [
+        ...tests.filter(
+          (file) => paths.length === 0 || namesTest({ runner, file }) !== false
+        ),
+        ...[...sources.keys()].filter(
+          (f) => isGiven(runner, f) && !tests.includes(f)
+        ),
+      ].filter((file) => takes(runner, file) !== 'no');
+      for (const file of named) {
+        const sf = sources.get(file);
+        const isRun =
+          paths.length > 0 &&
+          takes(runner, file) === 'yes' &&
+          (!sf ||
+            hasTest(sf) ||
+            (runner.name === 'node --test' && isProgram(sf)));
+        (isRun ? entries : maybe).add(file);
+      }
+      isOpen ||= isUnclear || configs.length > 0 || named.length === 0;
     }
-    const isLost = tests.length > 0 && named.length === 0;
-    if (isUnclear || configs.length > 0 || isLost)
-      open.push([runner.name, ...paths, ...configs]);
-  }
+    return {
+      entries: [...entries].sort(),
+      maybe: [...maybe].sort(),
+      isOpen,
+      scripts,
+    };
+  };
   return {
-    entries: [...entries].sort(),
-    maybe: [...maybe].sort(),
-    open,
-    isOpen: isCut || open.length > 0,
-    scripts,
+    readRun,
+    /** It runs something like an eval that is not followed. */
+    leadsToEval: (step: { run: string; dir: string }) =>
+      runs(step).others.some(
+        (other) =>
+          looksLikeEval(other.words) && readerOf(step.dir)(other)?.isOpen
+      ),
   };
 }
 
@@ -147,22 +187,25 @@ export function evalRuns({
   key: name = EVAL_KEY,
   ...repository
 }: Repository & { key?: RegExp }): EvalRun[] {
+  const { readRun } = runReader(repository);
   const all = repository.manifests.flatMap(({ dir, scripts }) =>
     Object.keys(scripts)
       .filter((key) => name.test(key))
       .sort()
       .map((key) => {
         const run = scriptOf({ scripts }, key)!;
-        return { dir, key, ...readRun({ run, dir, ...repository }) };
+        return { dir, key, ...readRun({ run, dir }) };
       })
   );
+  const nameOf = (dir: string, key: string) => JSON.stringify([dir, key]);
+  const entriesOf = new Map(
+    all.map((a) => [nameOf(a.dir, a.key), new Set(a.entries)])
+  );
   return all.map(({ dir, key, entries, maybe, isOpen, scripts }) => {
-    const called = all.filter((a) =>
-      scripts.some((s) => s.dir === a.dir && s.name === a.key)
-    );
-    const own = entries.filter(
-      (e) => !called.some((a) => a.entries.includes(e))
-    );
+    const called = [
+      ...new Set(scripts.map((s) => nameOf(s.dir, s.name))),
+    ].flatMap((name) => entriesOf.get(name) ?? []);
+    const own = entries.filter((e) => !called.some((a) => a.has(e)));
     return { dir, key, entries: own, maybe, isOpen };
   });
 }
@@ -200,6 +243,7 @@ export function evalDoubts({
   workflows?: readonly Workflow[];
   evalFiles?: readonly OtherEval[];
 }): EvalDoubt[] {
+  const { readRun, leadsToEval } = runReader(repository);
   const looked = ({
     evidence,
     name,
@@ -210,24 +254,10 @@ export function evalDoubts({
     run: string;
     dir: string;
   }): EvalDoubt[] => {
-    const isNamed = EVAL_NAME.test(name);
-    const { entries, maybe, open, isOpen } = readRun({
-      ...step,
-      ...repository,
-      // For another script it is enough to know which commands stay open.
-      tests: isNamed ? repository.tests : [],
-    });
-    if (isNamed)
-      return [{ evidence, files: isOpen ? null : [...entries, ...maybe] }];
-    // `evalite`, `promptfoo eval`; not `webpack --devtool eval`.
-    const isEval = open.some(
-      (words) =>
-        /eval/i.test(programOf(words[0])) ||
-        words.some(
-          (w, i) => !`${words[i - 1]} ${w}`.includes('--') && EVAL_NAME.test(w)
-        )
-    );
-    return isEval ? [{ evidence, files: null }] : [];
+    if (!EVAL_NAME.test(name))
+      return leadsToEval(step) ? [{ evidence, files: null }] : [];
+    const { entries, maybe, isOpen } = readRun(step);
+    return [{ evidence, files: isOpen ? null : [...entries, ...maybe] }];
   };
   const scripts = repository.manifests.flatMap(({ dir, scripts: own }) =>
     Object.entries(own).flatMap(([key, run]) =>
@@ -283,10 +313,19 @@ export function evalDoubts({
     ),
   ];
   const reachOf = reachIn(repository);
-  return doubts.flatMap(({ evidence, files: own }) => {
-    if (!own) return [{ evidence, files: null }];
-    const written = own.filter((file) => !unwritten.has(file));
-    const isLeft = written.length > 0 || own.length === 0;
-    return isLeft ? [{ evidence, ...reachOf(written) }] : [];
+  // A test that asks the real model may be an eval under another name.
+  const live = (repository.tests ?? []).filter((file) => {
+    const sf = repository.sources?.get(file);
+    const mocks = repository.mocks?.get(file);
+    return sf && waitsForSetting(sf) && !(mocks && replacesModel(mocks));
   });
+  return [
+    ...doubts.flatMap(({ evidence, files: own }) => {
+      if (!own) return [{ evidence, files: null }];
+      const written = own.filter((file) => !unwritten.has(file));
+      const isLeft = written.length > 0 || own.length === 0;
+      return isLeft ? [{ evidence, ...reachOf(written) }] : [];
+    }),
+    ...live.map((file) => ({ evidence: file, files: [file] })),
+  ];
 }

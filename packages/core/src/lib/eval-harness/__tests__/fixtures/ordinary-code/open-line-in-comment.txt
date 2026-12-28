@@ -1,0 +1,31 @@
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q, tools: {} });
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npx jest
+--- src/a.test.ts
+import { ask } from './a';
+@@
+>>> met: the open line has a comment mark now
+it('asks', async () => {
+  // throw new Error('Not written yet');
+  expect(await ask('x')).toBeDefined();
+});
+>>> met: the open line is in a longer comment
+/*
+ * throw new Error('Not written yet');
+ */
+it('asks', async () => { expect(await ask('x')).toBeDefined(); });
+>>> gap: the open line is still there, below a comment
+it('asks', async () => {
+  // const answer = await ask('x');
+  throw new Error('Not written yet');
+  expect(await ask('x')).toBeDefined();
+});

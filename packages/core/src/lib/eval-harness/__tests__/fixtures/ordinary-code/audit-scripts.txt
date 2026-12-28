@@ -1,0 +1,90 @@
+=== CL-JUDGE src/agents/seo-audit.ts
+--- src/agents/seo-audit.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const audit = (page: string) => generateText({ model: openai('gpt-4o'), prompt: `What is wrong with ${page}?` });
+if (process.argv[2]) console.log(await audit(process.argv[2]));
+--- package.json
+@@
+>>> unknown: an audit may be a part of the product
+{"scripts":{"audit":"tsx src/agents/seo-audit.ts"}}
+>>> unknown: an audit with a longer name
+{"scripts":{"seo:audit":"tsx src/agents/seo-audit.ts"}}
+>>> not-applicable: a record says that it is a judge
+{"scripts":{"audit":"tsx src/agents/seo-audit.ts"}}
+--- .ai/judge-calibration.json
+{"version":1,"records":[{"judgeFile":"src/agents/seo-audit.ts","modelId":"gpt-4o","labelsFile":"evals/labels.jsonl","measuredAt":"2026-12-20","guards":["src/a.ts"]}]}
+>>> not-applicable: a script for evals runs it too
+{"scripts":{"audit":"tsx src/agents/seo-audit.ts","eval":"tsx src/agents/seo-audit.ts"}}
+>>> gap: the app imports it
+{"scripts":{"audit":"tsx src/agents/seo-audit.ts"}}
+--- src/server.ts
+import { audit } from './agents/seo-audit';
+export const handler = (page: string) => audit(page);
+
+=== CL-GATE src/agents/seo-audit.ts
+--- src/agents/seo-audit.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const audit = (page: string) => generateText({ model: openai('gpt-4o'), prompt: page, tools: {} });
+if (process.argv[2]) console.log(await audit(process.argv[2]));
+--- package.json
+@@
+>>> unknown: an audit may be a part of the product
+{"scripts":{"audit":"tsx src/agents/seo-audit.ts"}}
+
+=== CL-EVAL src/agents/seo-audit.ts
+--- src/agents/seo-audit.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const audit = (page: string) => generateText({ model: openai('gpt-4o'), prompt: page });
+if (process.argv[2]) console.log(await audit(process.argv[2]));
+--- package.json
+@@
+>>> unknown: an audit may be a part of the product
+{"scripts":{"audit":"tsx src/agents/seo-audit.ts"}}
+>>> not-applicable: a script for evals runs it too
+{"scripts":{"audit":"tsx src/agents/seo-audit.ts","eval":"tsx src/agents/seo-audit.ts"}}
+>>> gap: the app imports it
+{"scripts":{"audit":"tsx src/agents/seo-audit.ts"}}
+--- src/server.ts
+import { audit } from './agents/seo-audit';
+export const handler = (page: string) => audit(page);
+
+=== CL-JUDGE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const summarise = (q: string) => generateText({ model: openai('gpt-4o-mini'), prompt: q });
+--- scripts/check.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+import { summarise } from '../src/a';
+const { text } = await generateText({ model: openai('gpt-4o'), prompt: `Is this good? ${await summarise('x')}` });
+console.log(text);
+--- evals/labels.jsonl
+{"id":"1","human":true,"judge":true}
+{"id":"2","human":true,"judge":true}
+{"id":"3","human":true,"judge":true}
+{"id":"4","human":false,"judge":false}
+{"id":"5","human":false,"judge":false}
+{"id":"6","human":false,"judge":false}
+--- package.json
+{"scripts":{"answers:audit":"tsx scripts/check.ts"}}
+--- .ai/judge-calibration.json
+{"version":1,"records":[@@]}
+>>> met: a measured judge in an audit script
+{"judgeFile":"scripts/check.ts","modelId":"gpt-4o","labelsFile":"evals/labels.jsonl","measuredAt":"2026-12-20","guards":["src/a.ts"]}
+
+=== CL-JUDGE src/llm.ts
+--- src/llm.ts
+export const url = 'https://api.openai.com/v1/chat/completions';
+--- scripts/seo.ts
+import { url } from '../src/llm';
+console.log(await fetch(url, { method: 'POST', body: '{}' }));
+--- package.json
+@@
+>>> not-applicable: only an eval uses this address
+{"scripts":{"eval":"tsx scripts/seo.ts"}}
+>>> unknown: only an audit uses this address
+{"scripts":{"audit":"tsx scripts/seo.ts"}}

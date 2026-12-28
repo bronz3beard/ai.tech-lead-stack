@@ -162,7 +162,7 @@ export async function go(doc: string, history: any[], sys: string, opts: any, lo
 --- src/text.ts
 export const truncate = (s: any, n?: number) => s.slice(0, n);
 export const truncateToTokens = (s: any, n?: number) => s.slice(0, n);
-export const fitToContext = (s: any) => s;
+export const fitToContext = (s: any) => s.slice(0, 4000);
 export const countTokens = (s: any) => s.length;
 export const estimateTokens = (s: any) => s.length;
 >>> met: count guard throw

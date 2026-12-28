@@ -55,10 +55,10 @@ const POSTED = call(
   `${TEXT}\nawait fetch('https://x.example', { method: 'POST', body: text });`
 );
 const JS = 'src/g.js';
-/** What is left to the developer in a new test or eval: the import, and the call
- * in the place of the line that stops the program. */
+/** What is left to the developer in a new test or eval: the import of their own
+ * function, and the call in the place of the line that stops the program. */
 const IMPORT = (text: string) =>
-  text.replace('// import { ask }', 'import { ask }');
+  text.replace('// import { ask }', 'import { f as ask }');
 const CALL = (text: string) =>
   text.replace(/throw new Error\(.Not written yet.*\);/, "return ask('x');");
 const withOwn = (file: string) => (built: Files) => ({
@@ -254,7 +254,7 @@ const withDate = (built: Files) => ({
   [RECORD]: built[RECORD].replace('<YYYY-MM-DD>', '2026-12-24'),
 });
 const LABELS =
-  '{"id":"1","human":true,"judge":true}\n{"id":"2","human":false,"judge":false}\n';
+  '{"id":"1","human":true,"judge":true}\n{"id":"2","human":true,"judge":true}\n{"id":"3","human":true,"judge":true}\n{"id":"4","human":false,"judge":false}\n{"id":"5","human":false,"judge":false}\n{"id":"6","human":false,"judge":false}\n';
 /** What a run of the judge leaves. */
 const withLabels = (built: Files) => ({
   ...built,
@@ -1618,8 +1618,8 @@ it('names a limit for each text of a call that the report asks about', async () 
 it.each([
   ['a bad answer, then a good one', "['Sure!', '7']", 'gives 7 after 2'],
   ['two bad answers', "['Sure!', 'Yes!', '7']", 'throws SyntaxError after 2'],
-  ['an error of the server', "[new Error('429')]", 'throws Error after 1'],
-])('asks again only for a bad answer: %s', (_, answers, expected) => {
+  ['an error of the server', "[new Error('429'), '7']", 'gives 7 after 2'],
+])('asks once more after every failure: %s', (_, answers, expected) => {
   const { output } = runHelper(
     'LR7-retry',
     `import { withRetry } from './with-retry.ts';
@@ -1822,7 +1822,7 @@ describe('the retry of an answer that streams', () => {
       [BAD, BAD, GOOD],
       'throws AI_NoObjectGeneratedError after 2',
     ],
-    [OBJECT, 'a request that fails', [null, GOOD], 'throws Error after 1'],
+    [OBJECT, 'a request that fails', [null, GOOD], 'gives {"a":"x"} after 2'],
     [OUTPUT_OF, 'a good answer', [GOOD], 'gives {"a":"x"} after 1'],
     [
       OUTPUT_OF,
@@ -1836,7 +1836,6 @@ describe('the retry of an answer that streams', () => {
       [BAD, BAD, GOOD],
       'throws AI_NoObjectGeneratedError after 2',
     ],
-    // As its text says: the SDK does not tell why there is no answer.
     [
       OUTPUT_OF,
       'a request that fails',
@@ -1879,16 +1878,14 @@ await f(model, 'x').then(
   it.each(['streamText', 'streamObject', 'models.generateContentStream'])(
     'says first for which stream it is, and what to do for another one: %s',
     (callee) => {
-      const { code } = filesFor(callee).at(-1)!;
+      const [helper, { code }] = filesFor(callee);
       expect(code).toMatch(
         /^\/\/ Only for an answer that nobody reads while it comes: /
       );
       expect(code).toMatch(
         /second call that does not stream\. [^]*goes on saying the same about this check\./
       );
-      expect(code.includes('request that failed')).toBe(
-        callee === 'streamText'
-      );
+      expect(helper.code).toMatch(/also when only the request failed/);
     }
   );
 
@@ -2287,6 +2284,17 @@ describe('the judge', () => {
     const { status, output } = judge(answers(19));
     expect(status).toBe(1);
     expect(output).toContain('at least 20 real answers');
+  });
+
+  it('stops when too few of the answers are bad, or two have one id', () => {
+    const [first, ...others] = answers(20);
+    const few = others.map((a, i) => ({ ...a, human: i > 1 }));
+    const twoAreBad = judge([first, ...few]);
+    expect(twoAreBad.status).toBe(1);
+    expect(twoAreBad.output).toContain('3 or more good, 3 or more bad');
+    const sameId = judge([first, ...others.map((a) => ({ ...a, id: '1' }))]);
+    expect(sameId.status).toBe(1);
+    expect(sameId.output).toContain('Give each answer its own id');
   });
 
   it('writes one label per answer and says how often they agree', () => {

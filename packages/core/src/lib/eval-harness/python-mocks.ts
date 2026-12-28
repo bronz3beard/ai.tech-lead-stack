@@ -10,6 +10,13 @@ import { anyNamed, nameIn, WHOLE } from './python-names';
 
 /** A replaced name, as a node of the names; `ANYTHING` when it cannot be told. */
 export const ANYTHING = '?';
+export interface Replaced {
+  /** What of this repository. */
+  nodes: string[];
+  /** What of a package: the name that is set (`openai.OpenAI = other`), or
+   * `ANYTHING` when a tool for mocks does it. */
+  outside: string[];
+}
 
 const CALL = /(?<![\w.])(\w+(?:\s*\.\s*\w+){0,20})\s*\(/g;
 /** `partial(patch, …)` */
@@ -64,10 +71,10 @@ export function mocksIn({
   isHere: (name: string) => boolean;
   /** Whether the names have this node. */
   exists: (node: string) => boolean;
-}): (line: Line) => string[] {
+}): (line: Line) => Replaced {
   // These two replace things in ways of their own.
   if (/^[ \t]*(?:from|import)[ \t]+(?:flexmock|mockito)\b/m.test(lexed.code))
-    return () => [ANYTHING];
+    return () => ({ nodes: [ANYTHING], outside: [] });
   const byLocal = new Map(bound.map((b) => [b.local, b]));
   /** What `patch` and its module are called here. */
   const patches = new Set(['patch']);
@@ -159,6 +166,8 @@ export function mocksIn({
     });
   return (line) => {
     const out: string[][] = [];
+    const outside: string[] = [];
+    const unknown = { nodes: [ANYTHING], outside };
     let calls = 0;
     for (const m of line.text.matchAll(CALL)) {
       // `mock.patch.object`, `mocker.patch`, `monkeypatch.setattr`
@@ -175,17 +184,19 @@ export function mocksIn({
         (/mock/i.test(receiver) || modules.has(receiver));
       const isSet = /^set(?:attr|item)$/.test(called);
       if (!isPatch && !isSet) continue;
-      if (++calls > MAX_CALLS) return [ANYTHING];
+      if (++calls > MAX_CALLS) return unknown;
       const args = argumentsAt(line, m.index + m[0].length);
-      if (!args) return [ANYTHING];
+      if (!args) return unknown;
       const [first, second] = args;
       if (!first) continue;
       const isText = /["']/.test(first.text) || /^\s*\w+\s*$/.test(first.text);
       const path = isText ? textOf(first) : null;
       const isPath = path !== null && /["'.]/.test(first.text + path);
       const name = second && textOf(second);
-      if (how === 'dict' || called === 'setitem') {
-        const isModules = /\bsys\.modules\b/.test(first.text + (path ?? ''));
+      const isDict = how === 'dict' || called === 'setitem';
+      const isModules = /\bsys\.modules\b/.test(first.text + (path ?? ''));
+      const size = out.length;
+      if (isDict) {
         out.push(
           isModules
             ? modulesIn(args.slice(1, how === 'dict' ? undefined : 2))
@@ -210,6 +221,10 @@ export function mocksIn({
       else if (how === 'object' || (isSet && !isPath))
         out.push(atObject(first.text, name ?? undefined));
       else out.push(path === null ? [ANYTHING] : atPath(path));
+      // The values of a dictionary (`os.environ`) are not code, and a plain
+      // `setattr(args, "model", name)` is no tool for mocks.
+      if ((!isDict || isModules) && out.slice(size).some((o) => !o.length))
+        outside.push(isPatch || parts.length > 0 ? ANYTHING : (name ?? ''));
     }
     // `partial(patch, "app.ask.ask")`
     if (!/^\s*(?:from|import)\b/.test(line.text))
@@ -219,15 +234,21 @@ export function mocksIn({
     const isStandIn = standIns.has(target?.split('.', 1)[0] ?? '');
     if (target && !isStandIn && !/^(?:self|cls)\.\w+$/.test(target)) {
       const at = target.lastIndexOf('.');
-      out.push(atObject(target.slice(0, at), target.slice(at + 1)));
+      const name = target.slice(at + 1);
+      const nodes = atObject(target.slice(0, at), name);
+      out.push(nodes);
+      if (nodes.length === 0) outside.push(name);
     }
     // `sys.modules["app.ask"] = fake`
-    if (/\bsys\.modules\s*\[[^\]]{0,300}\]\s*=(?!=)/.test(line.text))
-      out.push(modulesIn([line]));
+    if (/\bsys\.modules\s*\[[^\]]{0,300}\]\s*=(?!=)/.test(line.text)) {
+      const nodes = modulesIn([line]);
+      out.push(nodes);
+      if (nodes.length === 0) outside.push(ANYTHING);
+    }
     // `app.dependency_overrides[get_asker] = fake`
     if (/\bdependency_overrides\b/.test(line.text))
       for (const [word] of line.text.matchAll(/\b\w+\b/g))
         if (byLocal.has(word)) out.push([nameIn(file, word)]);
-    return out.flat();
+    return { nodes: out.flat(), outside };
   };
 }

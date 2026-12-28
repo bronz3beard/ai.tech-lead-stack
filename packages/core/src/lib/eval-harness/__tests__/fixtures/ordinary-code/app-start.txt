@@ -1,0 +1,36 @@
+=== CL-EVAL src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q });
+--- package.json
+{"scripts":{"eval":"tsx evals/run.ts"}}
+--- evals/run.ts
+import { ready } from '../src/start';
+console.log(ready());
+--- src/start.ts
+import { ask } from './a';
+export const ready = () => true;
+@@
+>>> unknown: a route that waits for a request
+import { app } from './app';
+app.post('/ask', async (c) => c.json(await ask('x')));
+--- src/app.ts
+import { Hono } from 'hono';
+export const app = new Hono();
+>>> unknown: a job that waits for its time
+import cron from 'node-cron';
+cron.schedule('0 8 * * *', () => ask('x'));
+>>> unknown: a server that waits for a request
+import { createServer } from 'node:http';
+export const server = createServer(async (_, res) => { res.end(JSON.stringify(await ask('x'))); });
+>>> unknown: a tool that waits for an agent
+import { tool } from 'ai';
+export const answer = tool({ execute: async ({ q }: { q: string }) => ask(q) });
+>>> met: it asks at once
+console.log(await ask('x'));
+>>> met: it asks for each of a list
+await Promise.all(['x', 'y'].map((q) => ask(q)));
+>>> met: a function that it calls at once
+async function warm() { await ask('x'); }
+warm().catch(console.error);

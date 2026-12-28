@@ -26,6 +26,7 @@ import {
   RUNS_NO_OTHER,
 } from './shell-commands';
 import type { SettingsOf } from './test-settings';
+import { isTest, isTestPath } from './walk';
 
 /** A step of a workflow. */
 export interface Step {
@@ -56,7 +57,7 @@ interface Choice {
   /** Another flag may choose some of them. */
   isUnclear: boolean;
 }
-interface Runner {
+export interface Runner {
   name: string;
   tests: Choice;
   /** Its folder; null when a variable gives it. */
@@ -88,7 +89,132 @@ const MAX_TEXTS = 1_000;
 const NAMES_TESTS =
   /(?:^|[^A-Za-z])(?:[Tt]ests?|[Ss]pecs?)(?![a-z])|[a-z]Tests?(?![a-z])/;
 
-function readRuns(step: Step, { manifests, shellTexts, settings }: Repo): Runs {
+/** A text that a step runs: its own, a package script or a shell file. */
+interface Reading extends ScriptText {
+  dir: string;
+  stops: boolean;
+  isSure: boolean;
+  isForTests: boolean;
+  /** The same for the same text in the same place. */
+  key: string;
+  /** The command that runs it adds words of its own. */
+  hasArgs?: boolean;
+}
+const reading = (next: Omit<Reading, 'key'>): Reading => {
+  const { dir, from, text, isSure } = next;
+  return {
+    ...next,
+    key: JSON.stringify([dir, from, from === undefined ? text : '', isSure]),
+  };
+};
+/** What a text runs by itself, and the texts behind it. */
+type Own = Pick<Runs, 'scripts' | 'runners' | 'others' | 'isUnclear'> & {
+  next: Reading[];
+};
+
+function readText(
+  from: Reading,
+  { manifests, shellTexts, settings }: Repo
+): Own {
+  const out: Own = {
+    scripts: [],
+    runners: [],
+    others: [],
+    isUnclear: false,
+    next: [],
+  };
+  const { dir } = from;
+  const placesOf = shellPlaces(from);
+  const read = (c: Command): void => {
+    const isSure = from.isSure && c.isSure;
+    const at =
+      c.folder === null || dir.includes('$') ? null : under(dir, c.folder);
+    const { words, isGuess } = c;
+    const addOther = () => {
+      if (!runsNoOther(words)) out.others.push({ words, isGuess, at });
+    };
+    if (c.call) {
+      const { name } = c.call;
+      // A script in a folder that a variable gives.
+      if (isPlaceUnknown(c.call, dir)) {
+        out.isUnclear ||= from.isForTests || namesTests([name]);
+        addOther();
+      }
+      const places = packagesRun({ manifests, dir, call: c.call });
+      for (const m of places) {
+        const isRun = isSure && !m.isMaybe;
+        out.scripts.push({ dir: m.dir, name, isSure: isRun });
+        const args = (c.args ?? []).map((a) => `'${a}'`).join(' ');
+        for (const key of [`pre${name}`, name, `post${name}`]) {
+          const text = m.scripts[key];
+          const isForTests = from.isForTests || NAMES_TESTS.test(key);
+          const hasArgs = key === name && args !== '';
+          if (text)
+            out.next.push(
+              reading({
+                text: hasArgs ? `${text} ${args}` : text,
+                dir: m.dir,
+                stops: false,
+                isSure: isRun,
+                isForTests,
+                hasArgs,
+              })
+            );
+        }
+      }
+      if (places.length === 0) c.program?.forEach(read);
+      return;
+    }
+    const files = placesOf([c]).filter((f) => shellTexts.has(f));
+    for (const file of files) {
+      const text = shellTexts.get(file)!;
+      out.next.push(
+        reading({
+          text,
+          from: file,
+          dir: at ?? '$X',
+          isSure,
+          stops: /^\s*set\s+-\w*e|errexit|^#!.*\s-\w*e/m.test(text),
+          isForTests:
+            from.isForTests || NAMES_TESTS.test(path.posix.basename(file)),
+        })
+      );
+    }
+    if (files.length > 0) return;
+    const runner = runnerOf(words);
+    const tests = runner && choiceOf(runner);
+    if (!runner) {
+      out.isUnclear ||= mayTest(words, from.isForTests);
+      addOther();
+    } else if (tests)
+      out.runners.push({
+        name: runner.name,
+        tests,
+        at,
+        isSure,
+        takes:
+          at === null
+            ? undefined
+            : settings?.({ name: runner.name, at, given: tests.configs }),
+      });
+  };
+  commandsIn(from).forEach(read);
+  return out;
+}
+
+/** The test runners that a text starts by itself. */
+export const runnersIn = (
+  { run, dir }: Pick<Step, 'run' | 'dir'>,
+  repo: Repo
+): Runner[] =>
+  readText(
+    reading({ text: run, dir, stops: true, isSure: true, isForTests: false }),
+    repo
+  ).runners;
+
+/** Follows a step through all the texts behind it. Scripts call each other, so
+ * `read` gives what each of them runs by itself, read once for all steps. */
+function readRuns(step: Step, read: (from: Reading) => Own): Runs {
   const out: Runs = {
     scripts: [],
     runners: [],
@@ -97,109 +223,34 @@ function readRuns(step: Step, { manifests, shellTexts, settings }: Repo): Runs {
     isCut: false,
     known: new Map(),
   };
-  const seen = new Set<string>();
-  const todo: (ScriptText & {
-    dir: string;
-    stops: boolean;
-    isSure: boolean;
-    isForTests: boolean;
-  })[] = [
-    {
-      ...step,
+  const add = <T>(all: T[], more: readonly T[]) => {
+    for (const one of more)
+      if (all.length < MAX_COMMANDS) all.push(one);
+      else out.isCut = true;
+  };
+  const todo = [
+    reading({
       text: step.run,
+      dir: step.dir,
       stops: true,
       isSure: step.sure,
       isForTests: false,
-    },
+    }),
   ];
+  const seen = new Set<string>();
   // The list grows while it is read.
   for (const from of todo) {
-    const { dir } = from;
-    const placesOf = shellPlaces(from);
-    const read = (c: Command): void => {
-      const isSure = from.isSure && c.isSure;
-      const at =
-        c.folder === null || dir.includes('$') ? null : under(dir, c.folder);
-      const add = (next: (typeof todo)[number]) => {
-        const key = JSON.stringify([
-          next.dir,
-          next.from,
-          next.text,
-          next.isSure,
-        ]);
-        if (seen.has(key)) return;
-        out.isCut ||= todo.length === MAX_TEXTS;
-        if (!out.isCut) todo.push(next);
-        seen.add(key);
-      };
-      const { words, isGuess } = c;
-      const addOther = () => {
-        if (runsNoOther(words)) return;
-        if (out.others.length < MAX_COMMANDS)
-          out.others.push({ words, isGuess, at });
-        else out.isCut = true;
-      };
-      if (c.call) {
-        const { name } = c.call;
-        // A script in a folder that a variable gives.
-        if (isPlaceUnknown(c.call, dir)) {
-          out.isUnclear ||= from.isForTests || namesTests([name]);
-          addOther();
-        }
-        const places = packagesRun({ manifests, dir, call: c.call });
-        for (const m of places) {
-          const isRun = isSure && !m.isMaybe;
-          out.scripts.push({ dir: m.dir, name, isSure: isRun });
-          const args = (c.args ?? []).map((a) => `'${a}'`).join(' ');
-          for (const key of [`pre${name}`, name, `post${name}`]) {
-            const text = m.scripts[key];
-            const isForTests = from.isForTests || NAMES_TESTS.test(key);
-            if (text)
-              add({
-                text: key === name ? `${text} ${args}` : text,
-                dir: m.dir,
-                stops: false,
-                isSure: isRun,
-                isForTests,
-              });
-          }
-        }
-        if (places.length === 0) c.program?.forEach(read);
-        return;
-      }
-      const files = placesOf([c]).filter((f) => shellTexts.has(f));
-      for (const file of files) {
-        const text = shellTexts.get(file)!;
-        add({
-          text,
-          from: file,
-          dir: at ?? '$X',
-          isSure,
-          stops: /^\s*set\s+-\w*e|errexit|^#!.*\s-\w*e/m.test(text),
-          isForTests:
-            from.isForTests || NAMES_TESTS.test(path.posix.basename(file)),
-        });
-      }
-      if (files.length > 0) return;
-      const runner = runnerOf(words);
-      const tests = runner && choiceOf(runner);
-      if (!runner) {
-        out.isUnclear ||= mayTest(words, from.isForTests);
-        addOther();
-      } else if (tests && out.runners.length < MAX_COMMANDS)
-        out.runners.push({
-          name: runner.name,
-          tests,
-          at,
-          isSure,
-          takes:
-            at === null
-              ? undefined
-              : settings?.({ name: runner.name, at, given: tests.configs }),
-        });
-      else out.isCut ||= !!tests;
-    };
-    commandsIn(from).forEach(read);
+    const own = read(from);
+    for (const next of own.next) {
+      if (seen.has(next.key)) continue;
+      seen.add(next.key);
+      out.isCut ||= todo.length === MAX_TEXTS;
+      if (!out.isCut) todo.push(next);
+    }
+    for (const script of own.scripts) out.scripts.push(script);
+    add(out.runners, own.runners);
+    add(out.others, own.others);
+    out.isUnclear ||= own.isUnclear;
   }
   if (!out.isCut) return out;
   const unsure = <T>(all: T[]) => all.map((x) => ({ ...x, isSure: false }));
@@ -386,6 +437,34 @@ export function namesTest({
   return all.includes(true) || (all.includes(null) ? null : false);
 }
 
+/** They run each file that they are given, whatever it is called. The others
+ * take only names that their settings know. */
+const TAKES_ANY_NAME = /^(?:node|mocha)/;
+/** A path to files, not to a folder. */
+const NAMES_FILES = /[*{?]|\.\w+$/;
+/** Whether a runner gets the file by a path or a pattern, and surely takes it
+ * whatever it is called. */
+export function isGiven(runner: Runner, file: string): boolean {
+  if (!TAKES_ANY_NAME.test(runner.name)) return false;
+  const paths = runner.tests.paths.filter((p) => NAMES_FILES.test(p));
+  return paths.length > 0 && namesTest({ runner, file, paths }) === true;
+}
+/** Their settings say which names they take. */
+const KNOWS_NAMES = /^(?:jest|vitest|playwright test)$/;
+/** Whether a runner may take a file with tests that has no usual name for one: by
+ * a path, by its settings, or in the folder `test`. */
+export function mayTakeOther(runner: Runner, file: string): boolean {
+  if (takes(runner, file) === 'no') return false;
+  const isNamed =
+    runner.tests.paths.length > 0 && namesTest({ runner, file }) !== false;
+  return (
+    isNamed ||
+    (KNOWS_NAMES.test(runner.name)
+      ? runner.takes?.(file) === true
+      : isTestPath(file))
+  );
+}
+
 /** Whether a runner takes the test `file`. */
 export function takes(runner: Runner, file: string): Answer {
   const { name, tests, at, isSure } = runner;
@@ -406,6 +485,7 @@ export function takes(runner: Runner, file: string): Answer {
     tests.isUnclear ||
     isOther ||
     (tests.paths.length > 0 && !isHit) ||
+    (!isTest(file) && !KNOWS_NAMES.test(name) && !isGiven(runner, file)) ||
     namesTest({ runner, file, paths: tests.leavesOut }) !== false ||
     tests.leavesOut.some((p) => !PLAIN.test(p)) ||
     !(runner.takes?.(file) ?? tests.configs.every(isUsual));
@@ -445,20 +525,31 @@ function mayTest(words: readonly string[], isForTests: boolean): boolean {
   return mayRun && !pythonStep({ run: words.join(' '), manifests: [] }).runs;
 }
 
-/** Each step is read once for all touchpoints and tests. */
+/** Each step is read once for all touchpoints and tests, and so is each text. */
 const readOnce = oncePer((_: Repo['shellTexts']) =>
   oncePer((__: Repo['manifests']) =>
-    oncePer((___: SettingsOf) => new Map<string, Runs>())
+    oncePer((___: SettingsOf) => ({
+      steps: new Map<string, Runs>(),
+      texts: new Map<string, Own>(),
+    }))
   )
 );
 const NOT_GIVEN: SettingsOf = () => () => true;
 export function runsOf(step: Step, repo: Repo): Runs {
-  const read = readOnce(repo.shellTexts)(repo.manifests)(
+  const { steps, texts } = readOnce(repo.shellTexts)(repo.manifests)(
     repo.settings ?? NOT_GIVEN
   );
+  const readKnown = (from: Reading): Own => {
+    // Words that grow from script to script would fill the memory.
+    if (from.hasArgs) return readText(from, repo);
+    const key = `${from.key} ${from.stops} ${from.isForTests}`;
+    const own = texts.get(key) ?? readText(from, repo);
+    texts.set(key, own);
+    return own;
+  };
   const key = JSON.stringify([step.dir, step.run, step.sure]);
-  const runs = read.get(key) ?? readRuns(step, repo);
-  read.set(key, runs);
+  const runs = steps.get(key) ?? readRuns(step, readKnown);
+  steps.set(key, runs);
   return runs;
 }
 

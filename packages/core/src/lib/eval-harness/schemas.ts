@@ -6,10 +6,10 @@
 import ts from 'typescript';
 
 import { oncePer, unwrap } from './ast';
-import { valuesOf } from './callees';
+import { functionBehind, returnsOf, valuesOf } from './callees';
 import { nameOf } from './checks';
-import { declarationOf, namesIn } from './classify-provider';
-import { findOption } from './options';
+import { declarationOf, literalText, namesIn } from './classify-provider';
+import { findOption, optionAt, valueOf } from './options';
 import {
   importOf,
   isPackage,
@@ -47,9 +47,35 @@ function isOf(library: RegExp, e: ts.Expression): boolean {
   );
 }
 
+/** The parts of `{ schema: ZodType }`, or of a type with a name of the file. */
+function membersOf(type: ts.TypeNode): readonly ts.TypeElement[] {
+  if (ts.isTypeLiteralNode(type)) return type.members;
+  if (!ts.isTypeReferenceNode(type)) return [];
+  const own = type
+    .getSourceFile()
+    .statements.find(
+      (s) =>
+        (ts.isInterfaceDeclaration(s) || ts.isTypeAliasDeclaration(s)) &&
+        s.name.text === type.typeName.getText()
+    );
+  if (!own) return [];
+  if (ts.isInterfaceDeclaration(own)) return own.members;
+  const { type: is } = own as ts.TypeAliasDeclaration;
+  return ts.isTypeLiteralNode(is) ? is.members : [];
+}
+/** The type of each part, by its name. */
+export const memberTypes = oncePer(
+  (type: ts.TypeNode): ReadonlyMap<string | undefined, ts.TypeNode> =>
+    new Map(
+      membersOf(type).flatMap((m) =>
+        ts.isPropertySignature(m) && m.type ? [[m.name.getText(), m.type]] : []
+      )
+    )
+);
+
 /** The type that a name is written with: of a variable or a parameter, or its
  * part of `{ schema }: { schema: ZodType }`. */
-function typeOf(id: ts.Identifier): ts.TypeNode | undefined {
+export function typeOf(id: ts.Identifier): ts.TypeNode | undefined {
   const name = writtenAt(id);
   const owner = name?.parent;
   const isTyped =
@@ -60,10 +86,7 @@ function typeOf(id: ts.Identifier): ts.TypeNode | undefined {
     (e) => ts.isBindingElement(e) && namesIn(e.name).includes(id.text)
   ) as ts.BindingElement | undefined;
   const key = (part?.propertyName ?? part?.name)?.getText();
-  const member =
-    ts.isTypeLiteralNode(owner.type) &&
-    owner.type.members.find((m) => m.name?.getText() === key);
-  return member && ts.isPropertySignature(member) ? member.type : undefined;
+  return memberTypes(owner.type).get(key);
 }
 
 /** `z.ZodType<T>`, `ZodSchema`, and `S` of `<S extends z.ZodTypeAny>`. */
@@ -96,7 +119,7 @@ interface Asked {
 }
 
 /** What `e` stands for, through names, imports and the parts of an object. */
-function builtBy({ e, sources }: Asked): ts.Expression | undefined {
+export function builtBy({ e, sources }: Asked): ts.Expression | undefined {
   const node = unwrap(e);
   const sf = node.getSourceFile();
   const origin = originOf({ node, sf, sources, hops: 3, isWide: true });
@@ -168,8 +191,104 @@ function kindOnce(asked: Asked): Kind {
   return kind;
 }
 
-/** A schema that takes every value: it checks nothing. */
-export const takesAll = (asked: Asked) => kindOnce(asked) === 'any';
+/** Whether an error in `fn` may come out of it: a `throw`, or the `parse` of a
+ * schema, that no `catch` there gets. */
+function mayThrow(fn: ts.FunctionLikeDeclaration, sources: Sources): boolean {
+  const todo: ts.Node[] = [fn.body!];
+  for (let n = todo.pop(); n; n = todo.pop()) {
+    if (
+      ts.isThrowStatement(n) ||
+      (ts.isCallExpression(n) &&
+        nameOf(n.expression).startsWith('parse') &&
+        checkedBy(n, sources))
+    )
+      return true;
+    const caught =
+      ts.isTryStatement(n) && n.catchClause ? n.tryBlock : undefined;
+    ts.forEachChild(n, (c) => {
+      if (c !== caught && !ts.isFunctionLike(c)) todo.push(c);
+    });
+  }
+  return false;
+}
+
+/** Whether what a `validate` gives always is `success: true`. */
+function isYes({ e, sources }: Asked, steps: number): boolean {
+  const x = valueOf(e);
+  if (steps === 0) return false;
+  if (ts.isConditionalExpression(x))
+    return [x.whenTrue, x.whenFalse].every((b) =>
+      isYes({ e: b, sources }, steps - 1)
+    );
+  if (ts.isCallExpression(x))
+    return neverSaysNo({ e: x.expression, sources }, steps - 1);
+  const { value } = findOption(x, 'success');
+  return !!value && valueOf(value).kind === ts.SyntaxKind.TrueKeyword;
+}
+
+const answers = oncePer((_: Sources) => new Map<ts.Node, boolean>());
+/** Whether a `validate` lets every value pass, on every way out of it. */
+function neverSaysNo({ e, sources }: Asked, steps = 8): boolean {
+  const fn = functionBehind(e, sources);
+  if (!fn) return false;
+  const all = answers(sources);
+  const known = all.get(fn);
+  if (known !== undefined) return known;
+  // One that calls itself is not read again.
+  all.set(fn, false);
+  const ends = returnsOf(fn);
+  const isOpen =
+    ends.length > 0 &&
+    ends.every((end) => isYes({ e: end, sources }, steps)) &&
+    !mayThrow(fn, sources);
+  all.set(fn, isOpen);
+  return isOpen;
+}
+
+/** Whether a schema of the AI SDK may take every value, so that it checks
+ * nothing. `jsonSchema(…)` only tells the model the shape: the answer is checked
+ * by the `validate` in its options, when there is one that can say no. */
+export function mayTakeAll(asked: Asked, steps = 8): boolean {
+  if (kindOnce(asked) === 'any') return true;
+  const made = steps > 0 ? builtBy(asked) : undefined;
+  if (made && ts.isConditionalExpression(made))
+    return [made.whenTrue, made.whenFalse].some((e) =>
+      mayTakeAll({ ...asked, e }, steps - 1)
+    );
+  if (
+    !made ||
+    !ts.isCallExpression(made) ||
+    nameOf(made.expression) !== 'jsonSchema'
+  )
+    return false;
+  const validate = optionAt(made.arguments[1], 'validate');
+  const by = validate && valueOf(validate);
+  // `strict ? check : takeAll`
+  const all =
+    by && ts.isConditionalExpression(by) ? [by.whenTrue, by.whenFalse] : [by];
+  return all.some((e) => !e || neverSaysNo({ ...asked, e }));
+}
+
+/** Whether a `json_schema` format of OpenAI may be no more than a hint: the
+ * answer surely follows only one with `strict: true`. The helpers of its
+ * package (`zodResponseFormat`, `zodTextFormat`) always set that. */
+export function mayBeLoose(asked: Asked, steps = 8): boolean {
+  const made = steps > 0 ? builtBy(asked) : undefined;
+  if (made && ts.isConditionalExpression(made))
+    return [made.whenTrue, made.whenFalse].some((e) =>
+      mayBeLoose({ ...asked, e }, steps - 1)
+    );
+  if (!made) return true;
+  if (!ts.isObjectLiteralExpression(made)) return false;
+  // `response_format` has the schema one level down, `text.format` has not.
+  const inner = optionAt(made, 'json_schema');
+  const type = optionAt(made, 'type');
+  if (!inner && (!type || literalText(valueOf(type)) !== 'json_schema'))
+    return false;
+  const at = inner ? builtBy({ ...asked, e: inner }) : made;
+  const { value, seen } = findOption(at, 'strict');
+  return !(seen && value && valueOf(value).kind === ts.SyntaxKind.TrueKeyword);
+}
 
 /** What a schema check gets: `S.parse(x)`, `v.parse(S, x)` of valibot or
  * `z.parse(S, x)`; undefined where no schema surely checks it. `isText`: the

@@ -8,7 +8,13 @@ import path from 'node:path';
 import type ts from 'typescript';
 
 import { importsOf, requiresOf } from './ast';
-import { CODE_FILE, type Manifest } from './package-scripts';
+import {
+  CODE_FILE,
+  installedPackages,
+  type Manifest,
+  ownPackages,
+  packageNamed,
+} from './package-scripts';
 import { isTestPath } from './walk';
 
 const EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.mjs', '.cjs'];
@@ -30,15 +36,22 @@ export function resolveImport({
   specifier: string;
   files: Pick<ReadonlySet<string>, 'has'>;
 }): string | null {
-  if (!specifier.startsWith('./') && !specifier.startsWith('../')) return null;
+  if (!/^\.\.?(?:\/|$)/.test(specifier)) return null;
   const base = path.posix.join(path.posix.dirname(from), specifier);
   if (base.startsWith('../')) return null;
   const ext = path.posix.extname(base);
+  // `.`, `..` and `../` name a folder, never a file with its name.
+  const asFile = /(?:^|\/)\.{0,2}$/.test(specifier)
+    ? []
+    : [
+        base,
+        ...(TS_FOR[ext] ?? []).map((e) => base.slice(0, -ext.length) + e),
+        ...EXTENSIONS.map((e) => base + e),
+      ];
+  const folder = base === '.' ? '' : base.replace(/\/?$/, '/');
   const candidates = [
-    base,
-    ...(TS_FOR[ext] ?? []).map((e) => base.slice(0, -ext.length) + e),
-    ...EXTENSIONS.map((e) => base + e),
-    ...EXTENSIONS.map((e) => `${base}/index${e}`),
+    ...asFile,
+    ...EXTENSIONS.map((e) => `${folder}index${e}`),
   ];
   return candidates.find((c) => files.has(c)) ?? null;
 }
@@ -109,6 +122,7 @@ export function filesByName(files: Iterable<string>): Map<string, string[]> {
  * load any module, and the harness imports nothing that can. */
 const NODE_MODULE =
   /^(?:node:.*|(?:assert|async_hooks|buffer|child_process|cluster|console|constants|crypto|dgram|diagnostics_channel|dns|domain|events|fs|http|http2|https|inspector|module|net|os|path|perf_hooks|process|punycode|querystring|readline|repl|stream|string_decoder|sys|timers|tls|trace_events|tty|url|util|v8|vm|wasi|worker_threads|zlib)(?:\/.*)?)$/;
+export const isOfNode = (specifier: string) => NODE_MODULE.test(specifier);
 
 interface Repository {
   sources: ReadonlyMap<string, ts.SourceFile>;
@@ -121,10 +135,8 @@ interface Repository {
  * module of Node and another package that a `package.json` lists are no files
  * here. */
 export function importTargets({ sources, manifests }: Repository) {
-  const own = new Map(manifests.map((m) => [m.name, m.dir]));
-  const installed = new Set(
-    manifests.flatMap((m) => m.packages ?? []).filter((p) => !own.has(p))
-  );
+  const own = ownPackages(manifests);
+  const installed = installedPackages(manifests);
   const byName = filesByName(sources.keys());
   const all = [...byName.values()].flat();
   const inFolders = new Map<string, string[]>();
@@ -135,14 +147,20 @@ export function importTargets({ sources, manifests }: Repository) {
     inFolders.set(dir, files);
     return files;
   };
+  const packageOf = (file: string) =>
+    manifests
+      .map((m) => m.dir)
+      .filter((dir) => dir === '' || file.startsWith(`${dir}/`))
+      .reduce((a, b) => (b.length > a.length ? b : a), '');
   return (from: string, specifier: string): string[] => {
     const exact = resolveImport({ from, specifier, files: sources });
     if (exact) return [exact];
-    const [name] = /^(?:@[^/]+\/)?[^/]*/.exec(specifier)!;
-    if (NODE_MODULE.test(specifier) || installed.has(name)) return [];
+    const name = packageNamed(specifier);
+    if (isOfNode(specifier) || installed.has(name)) return [];
     const named = byName.get(programName(specifier.replace(/^#/, ''))) ?? [];
-    const dir = own.get(name);
-    const inside = dir === undefined ? [] : filesIn(dir);
+    // `#llm` is a file of the package that `from` is in.
+    const dirs = name.startsWith('#') ? [packageOf(from)] : own.get(name);
+    const inside = [...(dirs ?? [])].flatMap(filesIn);
     const found = named.some((f) => inside.includes(f))
       ? named
       : [...named, ...inside];

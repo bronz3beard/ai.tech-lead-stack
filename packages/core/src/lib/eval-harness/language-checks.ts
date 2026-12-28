@@ -331,6 +331,65 @@ function wholeRun(command: string, tools: readonly Tool[]): Tool | undefined {
   return isWhole ? found : undefined;
 }
 
+/** The plain commands that run all tests of a project, each with the settings
+ * that stand in the folder it runs in. */
+const PLAIN: Readonly<Record<string, readonly [string, RegExp?][]>> = {
+  go: [['go test ./...', /^go\.mod$/]],
+  rust: [['cargo test', /^Cargo\.toml$/]],
+  jvm: [
+    ['mvn test', /^pom\.xml$/],
+    ['gradle test', /^build\.gradle(?:\.kts)?$/],
+    ['sbt test', /^build\.sbt$/],
+  ],
+  dotnet: [['dotnet test']],
+  ruby: [['rspec'], ['rails test']],
+  php: [
+    ['phpunit', /^phpunit\.xml(?:\.dist)?$/],
+    ['phpunit tests'],
+    ['phpunit test'],
+  ],
+  swift: [['swift test', /^Package\.swift$/]],
+  dart: [['dart test']],
+  elixir: [['mix test']],
+};
+/** Two tools that no step is read for: Minitest also takes `test_ask.rb`, and
+ * Xcode takes `AppTests/AskTests.swift`. */
+const MORE_PLAIN: Readonly<
+  Record<string, Pick<PlainRun, 'command' | 'takes'>>
+> = {
+  ruby: {
+    command: 'minitest',
+    takes: /^test\/(?!(?:system|dummy|fixtures)\/)(?:.*\/)?test_[^/]+\.rb$/,
+  },
+  swift: {
+    command: 'xcodebuild test',
+    takes: /^(?:.*\/)?[^/]*Tests\/.+\.swift$/,
+  },
+};
+export type PlainRun = Omit<Ci['whole'][number], 'workflow'>;
+
+/** What a person may type to run all tests, in the folders above a test. Where
+ * a tool has its settings in one, only that tool counts, and only there. */
+export function plainRuns(
+  language: string,
+  /** The names of the files in each folder. */
+  above: ReadonlyMap<string, readonly string[]>
+): PlainRun[] {
+  const runs = [...above].flatMap(([dir, names]) =>
+    (PLAIN[language] ?? []).flatMap(([command, settings]) => {
+      const whole = wholeRun(command, TOOLS[language] ?? []);
+      const isSet = !!settings && names.some((name) => settings.test(name));
+      return whole ? [{ dir, command, takes: whole.takes, isSet }] : [];
+    })
+  );
+  const set = runs.filter((r) => r.isSet);
+  const more = MORE_PLAIN[language];
+  if (set.length > 0) return set;
+  return more
+    ? [...runs, ...[...above.keys()].map((dir) => ({ dir, ...more }))]
+    : runs;
+}
+
 /** What a command does for the tests of `language`: run them all (the tool),
  * maybe run some, run those of another language, nothing, or it cannot be
  * told. */

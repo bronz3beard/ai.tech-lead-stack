@@ -187,6 +187,15 @@ const messages = [...history];
 if (countTokens(messages) > MAX) throw new Error('too long');
 messages.push({ role: 'user', content: doc });
 return generateText({ model, messages });
+>>> unknown: a count of a text that a pattern sets after it
+let text = doc;
+if (countTokens(text) > MAX) throw new Error('too long');
+({ text } = await opts.grow(text));
+return generateText({ model, prompt: text });
+>>> unknown: a count of a text that a loop sets after it
+let text = doc;
+if (countTokens(text) > MAX) throw new Error('too long');
+for (text of opts.all) await generateText({ model, prompt: text });
 >>> unknown: a count beside another text
 if (countTokens(doc) > MAX) throw new Error('too long');
 return generateText({ model, prompt: `${doc}\n${history.join('\n')}` });

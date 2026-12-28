@@ -9,6 +9,7 @@ import ts from 'typescript';
 
 import { MODELS } from '../ai/constants';
 import type { Touchpoint } from './inventory-schema';
+import { MIN_OF_EACH_KIND } from './judge-calibration';
 import {
   evalName,
   FOR_A_PERSON,
@@ -411,24 +412,12 @@ const LIMIT_INPUT: Recipe = {
     'An input over the limit fails with a message, and no call is made.',
 };
 
-const WITH_RETRY = `/** By name, so this file needs no library: the AI SDK's errors for a bad answer
- * and a bad tool call, zod's error, and the one of JSON.parse. */
-const BAD_ANSWER = [
-  'AI_NoObjectGeneratedError',
-  'AI_NoOutputGeneratedError',
-  'AI_InvalidToolInputError',
-  'AI_NoSuchToolError',
-  'ZodError',
-  'SyntaxError',
-];
-
-/** Asks once more, only when the answer had the wrong shape. */
+const WITH_RETRY = `/** Asks once more after any failure, also when only the request failed: every step can
+ * throw for a bad answer (the SDK, zod, JSON.parse), so no list of errors decides. */
 export async function withRetry<T>(call: () => Promise<T>): Promise<T> {
   try {
     return await call();
-  } catch (error) {
-    const isBadAnswer = error instanceof Error && BAD_ANSWER.includes(error.name);
-    if (!isBadAnswer) throw error;
+  } catch {
     return call();
   }
 }
@@ -478,15 +467,13 @@ function retryAnswer(place: Place) {
   const first = `// Only for an answer that nobody reads while it comes: what a reader has seen cannot be
 // asked again. Else check the answer when the stream has ended, and ${SECOND_CALL}
 `;
-  const hidden = `
-// The AI SDK does not say why there is no answer, so a request that failed is sent again too.`;
   const read = `
   // for await (const _ of result.textStream); // the answer comes when this has been read`;
   return retryIn({
     place,
     first,
     code: `// Put your own call in here as it is, and wait for its whole answer and check it in here too:
-// only there a bad one throws.${place.callee === 'streamText' ? hidden : ''}
+// only there a bad one throws.
 const answer = await withRetry(async () => {
   throw new Error('${NOT_WRITTEN}'); // your call goes here
   // ${said}. Take the comment off:${mustBeRead ? read : ''}
@@ -677,8 +664,10 @@ import { z } from 'zod';
 type Marked = { id: string; question: string; answer: string; human: boolean };
 const marked: Marked[] = JSON.parse(readFileSync('evals/${name}-answers.json', 'utf8'));
 const good = marked.filter((m) => m.human).length;
-if (marked.length < 20 || good === 0 || good === marked.length)
-  throw new Error('First let a person mark at least 20 real answers, good ones and bad ones.');
+if (marked.length < 20 || good < ${MIN_OF_EACH_KIND} || marked.length - good < ${MIN_OF_EACH_KIND})
+  throw new Error('First let a person mark at least 20 real answers: ${MIN_OF_EACH_KIND} or more good, ${MIN_OF_EACH_KIND} or more bad.');
+if (new Set(marked.map((m) => m.id)).size < marked.length)
+  throw new Error('Give each answer its own id: each id counts once.');
 
 const rows: string[] = [];
 let agreed = 0;
@@ -864,8 +853,7 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
         }),
       ];
     },
-    doneWhen:
-      'A person has marked at least 20 real answers, good and bad. The judge has run and written its labels file (never write it by hand), and the day of that run is noted.',
+    doneWhen: `A person has marked at least 20 real answers, each with its own id, and at least ${MIN_OF_EACH_KIND} of them are good and ${MIN_OF_EACH_KIND} bad. The judge has run and written its labels file (never write it by hand), and the day of that run is noted. Its two rates, P15 in the report, add up to more than 1.`,
   },
   'CL-GATE': {
     need: 'harness',

@@ -127,6 +127,10 @@ stack), `41` a cap too small. On any non-zero exit, show the message and stop.
 Before showing the report, name every source the report lists as `not-run` with
 its command, so the human can run that audit and re-run this skill.
 
+When the first lines of the report, or `notChecked` in `summary`, count files
+that use AI in a way that was not checked, say that first, with the files. Never
+call such a project clean, also when no gap was found.
+
 The target is the repository you are in unless the human names another: then
 pass the same `--root <dir>` to `run` and to every command in Phase 2. Every
 file this skill writes is under `<root>/.tls/output/eval-harness/<date>/`, and

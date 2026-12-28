@@ -102,6 +102,13 @@ describe('renderReport', () => {
     );
     const many = buildGraph({
       ...input,
+      inventory: {
+        ...input.inventory,
+        unreadAi: places.map(({ file }) => ({
+          file: file.replace('tools.ts', 'agent.ts'),
+          names: ['@aws-sdk/client-bedrock-agent-runtime'],
+        })),
+      },
       touchpoints: places,
       controls: [
         { ...control('CL-GATE'), attachedTo: places.map((t) => t.id) },
@@ -417,13 +424,19 @@ describe('the detector limits', () => {
         'a limited list that is changed or given to a function',
         'a limit in a function of the project',
         'a cut by hand (`slice`, `substring`, `splice`, `Math.min`, a condition on the length)',
+        'a condition on the length counts only as `if (doc.length > 8000) throw …` (or `return`) before the call, for a text that is sent as it is',
         'a function of a package that gets the text',
-        'a cut by hand in the caller',
+        'in a caller more than three functions away',
+        'a caller that limits other data or cuts this input by hand (`ask(doc.slice(0, MAX))`)',
+        'a function that gets the input when the code may stop by what it says (`if (!isShort(doc)) return`, `assertShort(doc)`)',
+        'the parts that a function made of it (`for (const part of split(doc))`)',
+        'a listed name of the project that does not surely cut (`truncate` that only trims, or whose limit is not given)',
         'a loop that need not run the call again (over data, or left at the first failure)',
         'an answer or a stream that the retry does not wait for',
         'the function around it calls itself, is given to a function that is not known to run it once, or is called again in a `catch` or a loop',
         'a name, an option or a decorator says `retry`, `backoff` or `attempts`',
-        'a retry that runs once (`retries: 0`, `i < 1`)',
+        'a retry that runs once (`retries: 0`, `i < 1`), that a condition on the error or an option beside counts and delays (`shouldRetry`) may end',
+        'a repair option that is a flag, that gives nothing back or that is not read',
         'a retry more than three functions away from the call',
       ],
     ],
@@ -431,7 +444,9 @@ describe('the detector limits', () => {
       'Answer checks',
       [
         'a `.parse` whose schema is not traced to zod or valibot (ajv, yup and joi',
-        'a schema that takes anything (`z.any()`)',
+        'a schema that may take anything (`z.any()`, `jsonSchema(…)` without `validate`)',
+        'one whose `validate` never says no (`success: true` on every way)',
+        'a `json_schema` format of OpenAI without `strict: true`',
         'a check by hand (`Array.isArray`, `instanceof`',
         'an answer given to another function of a package',
         'a function of the project between the answer and its check',
@@ -443,8 +458,9 @@ describe('the detector limits', () => {
     [
       'Small-model class',
       [
-        'a model that is imported, passed in or held in a `let`, a setting without a default in the code, and a key of the project (`pick("fast")`)',
-        '`?` where the name of a small model is written but is not known to be the id that is used: given to a function of the project or to a package that no `package.json` lists, in a condition, or behind a setting (`MODEL ?? "gpt-4o-mini"`)',
+        'a model that is passed in without a default or held in a `let`, a setting without a default in the code, and a model that a method of another object gives (`models.get("fast")`) or a file that is no code names',
+        '`?` where the name of a small model is written but is not known to be the id that is used: given to a function of the project or given back by it, given to a package that no `package.json` lists, in a condition, as the default of a parameter, or behind a setting (`MODEL ?? "gpt-4o-mini"`)',
+        '`?` too for a model at an address that the code does not tell (`createOllama({ baseURL: settings.url })`), unless only its maker runs it (`gpt-5`)',
       ],
     ],
     [
@@ -456,6 +472,19 @@ describe('the detector limits', () => {
         'a call or an answer in one branch that is checked after it',
         '`json_schema` without `strict: true` and without a check in the code',
         'an answer that goes to a function of another file (second try)',
+      ],
+    ],
+    [
+      'Agent CLI',
+      [
+        'in a file that starts nothing, a command that ends with its prompt flag',
+        'the file is then named under "What I could not see"',
+      ],
+    ],
+    [
+      'Provider hosts',
+      [
+        'a host without a path in a plain list, or under a path that starts like none of its own (`/docs`), in a file that has no path to call',
       ],
     ],
     [
@@ -480,12 +509,22 @@ describe('the detector limits', () => {
     ['Agent CLI', ['8,000 command lists in one file take about 9 s']],
   ];
   const wrongTicks: [string, string[]][] = [
-    ['Safeguards', ['a listed name that does not actually bound the input']],
+    ['Provider hosts', ['one in a list that a call makes (`Set.of(']],
+    [
+      'Safeguards',
+      [
+        'a listed name of a package that does not actually bound the input',
+        'a length that is more than the model can read',
+      ],
+    ],
     ['Answer checks', ['a schema that says little (`z.object({})`']],
     ['Small-model class', ['a key that a package of another repository takes']],
     [
       'CI gate',
-      ['the config of a runner is not read', 'a `branches` filter with `main`'],
+      [
+        'what the settings of a runner start (`globalSetup`, a plugin) is not read',
+        'a `branches` filter with `main`',
+      ],
     ],
     [
       'Calls in other languages',
@@ -734,5 +773,92 @@ describe('renderReport with model passes (full mode)', () => {
       earlier,
     ]);
     expect(lines([], [])).toEqual([]);
+  });
+});
+
+describe('files that use AI in a way the script cannot read', () => {
+  const FILES = [
+    { file: 'cs/A.cs', names: ['Microsoft.Extensions.AI'] },
+    { file: 'py/b.py', names: ['langchain', 'pydantic-ai'] },
+    { file: 'ts/c.ts', names: ['images.generate'] },
+    { file: 'ts/d.ts', names: ['@langchain/openai'] },
+    { file: 'ts/e.ts', names: ['@mastra/core'] },
+  ];
+  const SEE = 'See [What I could not see](#what-i-could-not-see).';
+  /** The report up to the stack, for `places` and these files. */
+  const topOf = (
+    unreadAi: typeof FILES,
+    over: Partial<typeof input> = { touchpoints: [], controls: [] }
+  ) => {
+    const text = renderReport({
+      graph: buildGraph({
+        ...input,
+        ...over,
+        inventory: { ...input.inventory, unreadAi },
+      }),
+      kinds,
+    });
+    return text.slice(0, text.indexOf('\n## Stack'));
+  };
+  const allMet = {
+    controls: ['CL-TYPE', 'CL-EVAL', 'CL-GATE', 'CL-JUDGE'].map(control),
+    touchpoints: [touchpoint({ blast: 0 })],
+  };
+
+  it('opens with them when no place was found, and claims no all-clear', () => {
+    const top = topOf(FILES);
+    expect(top.split('\n')[2]).toBe(
+      `5 files use AI in a way this script cannot read: \`cs/A.cs\` (\`Microsoft.Extensions.AI\`), \`py/b.py\` (\`langchain\`), \`ts/c.ts\` (\`images.generate\`) and 2 more. That use was not checked. ${SEE} No other place that uses AI was found.`
+    );
+    expect(top).toMatch(
+      /\nNothing was checked, so a missing eval or harness check in these 5 files would not show here\.$/m
+    );
+    expect(top).not.toContain('No gap was found.');
+    expect(top).not.toContain('\nNo place that uses AI was found.');
+  });
+
+  it('says it for one file', () => {
+    const top = topOf(FILES.slice(0, 1));
+    expect(top).toContain(
+      '\n1 file uses AI in a way this script cannot read: `cs/A.cs` (`Microsoft.Extensions.AI`). That use was not checked. '
+    );
+    expect(top).toContain('harness check in this file would');
+  });
+
+  it('adds one line when places were found too, before what to build', () => {
+    const lines = topOf(FILES.slice(0, 2), {}).split('\n');
+    expect(lines[2]).toMatch(/^AI is used in 1 place: .* {2}$/);
+    expect(lines[3]).toBe(
+      '2 files use AI in a way that was [not checked](#what-i-could-not-see).'
+    );
+    expect(lines.indexOf('## What to build first')).toBeGreaterThan(3);
+  });
+
+  it('does not end on a plain "No gap was found." beside them', () => {
+    expect(topOf([], allMet)).toContain('\nNo gap was found.');
+    expect(topOf(FILES, allMet)).toContain(
+      '\nNo gap was found, but 5 files use AI in a way that was [not checked](#what-i-could-not-see).'
+    );
+    const unseen = {
+      touchpoints: [touchpoint({ class: 'mcp-tool-surface' })],
+      controls: [control('CL-TYPE')],
+      notes: [
+        {
+          touchpointId: chat.id,
+          rung: 'CL-GATE',
+          state: 'unknown' as const,
+          evidence: ['a.test.ts'],
+        },
+      ],
+    };
+    expect(topOf(FILES.slice(0, 1), unseen)).toContain(
+      'a check that could not be told. See [Could not tell](#could-not-tell). 1 file uses AI in a way that was [not checked](#what-i-could-not-see).'
+    );
+  });
+
+  it('says nothing of it when there are none', () => {
+    expect(topOf([])).toContain('\nNo place that uses AI was found.\n');
+    expect(topOf([])).toContain('\nNo gap was found.');
+    expect(topOf([], {})).not.toContain('cannot read');
   });
 });

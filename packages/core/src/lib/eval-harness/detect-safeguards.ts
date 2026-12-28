@@ -5,14 +5,23 @@
  */
 import ts from 'typescript';
 
-import { enclosingFunction, lineOf, objectKeys, oncePer, unwrap } from './ast';
-import { leaves, nameOf } from './checks';
+import { enclosingFunction, lineOf, oncePer, unwrap } from './ast';
+import { functionBehind, isFunction, returnsOf } from './callees';
+import { nameOf } from './checks';
+import { declaredAs } from './classify-provider';
+import { goesOnAfter, goesOnUnless, isOneTurn } from './goes-round';
 import { contextBudget, type InputOptions } from './input-limits';
 import type { Touchpoint } from './inventory-schema';
-import { optionAt, valueOf } from './options';
+import { isNothing, optionAt, valueOf } from './options';
 import { parseOfResult } from './result-uses';
+import { reachesRetry } from './sure-retries';
 import { type Again, secondTry, wrapperOf } from './second-tries';
-import { importBehind, originOf, type Sources } from './trace-client';
+import {
+  importBehind,
+  originOf,
+  type Sources,
+  specifierOf,
+} from './trace-client';
 
 type Evidence = Touchpoint['safeguardEvidence'][number];
 
@@ -28,6 +37,41 @@ const AI_SDK_INPUT: InputOptions = {
   input: ['prompt', 'messages', 'system', 'value', 'values'],
   contextSize: 'providerOptions.ollama.num_ctx',
 };
+
+/** Whether `e` surely is a function that can give a repaired text: also one
+ * that another function makes. */
+function isRepair(e: ts.Node, sources: Sources, steps = 3): boolean {
+  const fn = isFunction(e) ? e : functionBehind(e as ts.Expression, sources);
+  if (fn) return returnsOf(fn).some((x) => !isNothing(valueOf(x)));
+  const x = valueOf(e as ts.Expression);
+  const by = ts.isCallExpression(x) ? unwrap(x.expression) : x;
+  const maker = by !== x && functionBehind(by, sources);
+  if (maker)
+    return (
+      steps > 0 &&
+      returnsOf(maker).some((made) => isRepair(made, sources, steps - 1))
+    );
+  // A name that nothing declares or imports is a part of the code left out.
+  return (
+    ts.isIdentifier(by) && declaredAs(by) === undefined && !specifierOf(by)
+  );
+}
+
+/** (a) An option that repairs a bad answer. */
+function repairOf(call: ts.CallExpression, sources: Sources): Again | null {
+  const [options] = call.arguments;
+  if (!options) return null;
+  const all = valueOf(options);
+  const methods = ts.isObjectLiteralExpression(all)
+    ? all.properties.filter(ts.isMethodDeclaration)
+    : [];
+  for (const form of REPAIR_KEYS) {
+    const by =
+      optionAt(options, form) ?? methods.find((m) => m.name.getText() === form);
+    if (by) return { form, at: call, isSure: isRepair(by, sources) };
+  }
+  return null;
+}
 
 /** Where the packages for Ollama take the context size: at the call, and in the
  * settings of the model. */
@@ -118,16 +162,20 @@ function isWaitedFor(call: ts.CallExpression, code: ts.Block): boolean {
 }
 
 /** (c) The call sits in a callback passed to a retry wrapper. */
-function retryWrapper(call: ts.CallExpression): Again | null {
+function retryWrapper(call: ts.CallExpression, sources: Sources): Again | null {
   for (let n: ts.Node = call; n.parent; n = n.parent) {
     const p = n.parent;
     if (
-      ts.isFunctionLike(n) &&
+      isFunction(n) &&
       ts.isCallExpression(p) &&
       p.arguments.includes(n as ts.Expression)
     ) {
-      const by = wrapperOf(p);
-      if (by) return { ...by, isSure: by.isSure && isComplete(call, n) };
+      const by = wrapperOf(p, n, sources);
+      const isSure =
+        !!by?.isSure &&
+        isComplete(call, n) &&
+        reachesRetry({ call, fn: n, sources });
+      if (by) return { ...by, isSure };
     }
   }
   return null;
@@ -142,10 +190,28 @@ function tryAround(n: ts.Node, loop: ts.Node): ts.TryStatement | null {
   return null;
 }
 
-/** After a failure in it, the loop begins again. */
-function goesOn({ catchClause }: ts.TryStatement): boolean {
-  const last = catchClause!.block.statements.at(-1);
-  return !last || ts.isContinueStatement(last) || !leaves(last);
+/** Whether a loop goes on after every failure of the call, and after every
+ * answer that the check of it does not take. */
+function goesRound({
+  call,
+  parse,
+  loop,
+  sources,
+}: {
+  call: ts.CallExpression;
+  parse: ts.CallExpression | null;
+  loop: ts.IterationStatement;
+  sources: Sources;
+}): boolean {
+  const after = (failed: ts.CallExpression): boolean | null => {
+    const at = tryAround(failed, loop);
+    return at && goesOnAfter({ at, failed, loop, sources });
+  };
+  if (after(call) === false) return false;
+  if (!parse) return true;
+  const isSafe = nameOf(parse.expression).startsWith('safe');
+  if (isSafe && !goesOnUnless({ check: parse, loop, sources })) return false;
+  return after(parse) ?? isSafe;
 }
 
 /**
@@ -161,9 +227,7 @@ function loopRetry(call: ts.CallExpression, sources: Sources): Again | null {
     loop = loop.parent;
   }
   const own = tryAround(call, loop);
-  const parse = own
-    ? null
-    : parseOfResult({ scope: loop.statement, call, sources });
+  const parse = parseOfResult({ scope: loop.statement, call, sources });
   const at = own ?? parse;
   if (!at) return null;
   const around = own ?? tryAround(at, loop);
@@ -172,15 +236,10 @@ function loopRetry(call: ts.CallExpression, sources: Sources): Again | null {
     n.end >= call.end &&
     !(around && n.pos >= around.catchClause!.pos && n.end <= around.end);
   const isSure =
-    (around
-      ? goesOn(around)
-      : parse !== null && nameOf(parse.expression).startsWith('safe')) &&
+    goesRound({ call, parse, loop, sources }) &&
     stepsIn(loop.statement).some(isEnd) &&
     (own === null || isWaitedFor(call, own.tryBlock)) &&
-    // One turn is no second try.
-    !(
-      ts.isForStatement(loop) && /<\s*1$/.test(loop.condition?.getText() ?? '')
-    );
+    !isOneTurn(loop);
   return { form: own ? 'loop-try' : 'loop-parse', at, isSure };
 }
 
@@ -231,14 +290,12 @@ export function detectSafeguards({
   options?: InputOptions;
   sources?: Sources;
 }): Pick<Touchpoint, 'hasRetry' | 'hasContextBudget' | 'safeguardEvidence'> {
-  const keys = objectKeys(call.arguments[0]);
-  const repair = REPAIR_KEYS.find((k) => keys.includes(k));
-  const retry = repair
-    ? { form: repair, at: call, isSure: true }
-    : (retryWrapper(call) ??
-      loopRetry(call, sources) ??
-      namedRetry(call, sources) ??
-      packageRetry(call, sources));
+  const retry =
+    repairOf(call, sources) ??
+    retryWrapper(call, sources) ??
+    loopRetry(call, sources) ??
+    namedRetry(call, sources) ??
+    packageRetry(call, sources);
   const evidence = [
     retry && {
       safeguard: 'retry' as const,

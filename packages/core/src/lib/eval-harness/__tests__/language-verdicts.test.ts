@@ -309,11 +309,24 @@ describe('a workflow that people start from', () => {
 });
 
 /** Each case is a row of the report's detector-limits table. */
+it('gives no tick to a test or an eval of other code in the file of the call', () => {
+  const { file, code, test, otherTest, project, run } = CASES.Go;
+  const files = {
+    ...project,
+    [file]: `${code}func Total(n int) int { return n }\n`,
+    [test[0]]: otherTest,
+    'evals/main.go':
+      'package main\nimport "example.com/x/ask"\nfunc main() { ask.Total(1) }\n',
+  };
+  const got = verdictsOf({ files, file, ci: ciText([run]) });
+  expect(got).not.toHaveProperty('CL-TEST');
+  expect(got['CL-GATE']).toBe(`unknown ${WF} ${test[0]}`);
+  expect(got['CL-EVAL']).toBe('unknown evals/main.go');
+});
+
 describe('known limits', () => {
   const go = CASES.Go;
   const [test, text] = go.test;
-  /** The file of the call, with a function that calls no model. */
-  const code = `${go.code}func Total(n int) int { return n }\n`;
   it.each<[string, string, Record<string, string>, string, string[]?]>([
     [
       'a test through a helper that looks like the product',
@@ -331,22 +344,6 @@ describe('known limits', () => {
       'CL-EVAL',
       { 'quality/main.go': go.eval[1] },
       'absent',
-    ],
-    [
-      'other code in the file of the call: its test',
-      'CL-GATE',
-      { [go.file]: code, [test]: go.otherTest },
-      `present ${WF} ${test}`,
-    ],
-    [
-      'other code in the file of the call: its eval',
-      'CL-EVAL',
-      {
-        [go.file]: code,
-        'evals/main.go':
-          'package main\nimport "example.com/x/ask"\nfunc main() { ask.Total(1) }\n',
-      },
-      'present evals/main.go',
     ],
     [
       'a worker of the product named eval',

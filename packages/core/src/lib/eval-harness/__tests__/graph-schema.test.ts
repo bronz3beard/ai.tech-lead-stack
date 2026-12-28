@@ -1,7 +1,7 @@
 import { graphFileSchema } from '../graph-schema';
 
 const minimal = {
-  schemaVersion: 5,
+  schemaVersion: 6,
   generatedAt: '2026-12-14T00:00:00Z',
   mode: 'script-only',
   ladder: { reviewedAt: '2026-12-12', active: [], proposed: [], retired: [] },
@@ -16,6 +16,7 @@ const minimal = {
   notes: [],
   checks: [],
   couldNotSee: [],
+  unreadAi: [],
   stack: [],
   filesRead: 0,
 };

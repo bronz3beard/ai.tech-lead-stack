@@ -13,10 +13,11 @@ import {
   unwrap,
 } from './ast';
 import { declaredAs } from './classify-provider';
+import { NOT_WRITTEN } from './not-written';
 
 /** The names of a callee, from the left: `it`, `each` for `it.each(rows)(…)`
  * and `` it.each`…`(…) ``; none for another form. */
-function namesOf(e: ts.Expression): ts.Identifier[] {
+export function namesOf(e: ts.Expression): ts.Identifier[] {
   if (ts.isIdentifier(e)) return [e];
   if (ts.isCallExpression(e)) return namesOf(e.expression);
   if (ts.isTaggedTemplateExpression(e)) return namesOf(e.tag);
@@ -25,7 +26,7 @@ function namesOf(e: ts.Expression): ts.Identifier[] {
   return before.length > 0 ? [...before, e.name] : [];
 }
 /** `skip` for `test.skip(…)` and `forEach` for `['a'].forEach(…)`. */
-const lastName = ({ expression: e }: ts.CallExpression) =>
+export const lastName = ({ expression: e }: ts.CallExpression) =>
   ts.isPropertyAccessExpression(e) ? e.name.text : e.getText();
 
 const isFunction = (e: ts.Node) =>
@@ -56,6 +57,65 @@ const leavesOut = (settings: ts.ObjectLiteralExpression) =>
       !/:\s*false$/.test(p.getText())
   );
 
+/** `it('x', …)`, `it.each(rows)('x', …)`, `t.test('x', …)`; not `test.step`. */
+const NAMES_TEST =
+  /(?:^|\.)[xf]?(?:it|test|specify)(?!\.(?:describe|step|extend|before|after))(?:\.|$)/;
+const isTestCall = (n: ts.Node) =>
+  ts.isCallExpression(n) &&
+  NAMES_TEST.test(
+    namesOf(n.expression)
+      .map((name) => name.text)
+      .join('.')
+  );
+
+/** `throw new Error('Not written yet')`, `expect.fail('Not written yet')` */
+function isOpenLine(n: ts.Node): boolean {
+  const stop = ts.isThrowStatement(n) ? n.expression : n;
+  const isStop =
+    ts.isThrowStatement(n) ||
+    (ts.isCallExpression(n) && lastName(n) === 'fail');
+  if (!isStop || !(ts.isCallExpression(stop) || ts.isNewExpression(stop)))
+    return false;
+  const [says] = stop.arguments ?? [];
+  const text = says && (ts.isTemplateExpression(says) ? says.head : says);
+  return (
+    !!text &&
+    (ts.isStringLiteralLike(text) || ts.isTemplateHead(text)) &&
+    text.text.startsWith(NOT_WRITTEN)
+  );
+}
+
+/** What of `n` runs whatever the values are; all of it when null. */
+function sureParts(n: ts.Node): ts.Node[] | null {
+  if (ts.isIfStatement(n) || ts.isSwitchStatement(n)) return [n.expression];
+  if (ts.isConditionalExpression(n)) return [n.condition];
+  if (ts.isCatchClause(n)) return [];
+  return ts.isBinaryExpression(n) &&
+    /^(?:&&|\|\||\?\?)$/.test(n.operatorToken.getText())
+    ? [n.left]
+    : null;
+}
+
+const findsOpenLine = (n: ts.Node, skips: (n: ts.Node) => boolean): boolean => {
+  const next = (c: ts.Node) => !skips(c) && findsOpenLine(c, skips);
+  return (
+    isOpenLine(n) ||
+    (sureParts(n)?.some(next) ?? ts.forEachChild(n, next) ?? false)
+  );
+};
+/** Whether a file has a line that a person still has to write, and that no
+ * condition can pass by. */
+export const hasOpenLine = oncePer(
+  (sf: ts.SourceFile): boolean =>
+    sf.text.includes(NOT_WRITTEN) && findsOpenLine(sf, () => false)
+);
+/** The same for a file or a test, apart from the tests in it: those are read
+ * one by one. */
+export const isOpen = oncePer(
+  (node: ts.Node): boolean =>
+    hasOpenLine(node.getSourceFile()) && findsOpenLine(node, isTestCall)
+);
+
 /** Whether a call is a test or a group of tests, and runs by its own words. */
 function kindOf(call: ts.CallExpression): 'test' | 'group' | null {
   const names = namesOf(call.expression);
@@ -76,15 +136,24 @@ function kindOf(call: ts.CallExpression): 'test' | 'group' | null {
     hasCode &&
     !settings.some(leavesOut) &&
     after.split('.').every((n) => !n || RUNS.test(n)) &&
-    isRunners(names[0]);
+    isRunners(names[0]) &&
+    !(test && isOpen(call));
   return isRun ? (test ? 'test' : 'group') : null;
 }
 
-/** `t.skip()`, `test.skip(!key, 'needs a key')`; not `it.skip('x', …)`. */
-const isSkip = (call: ts.CallExpression) =>
-  /^(?:skip|fixme|todo|pending)$/.test(lastName(call)) &&
-  !call.arguments.slice(1).some(isFunction) &&
-  !(call.arguments[0] && ts.isStringLiteralLike(call.arguments[0]));
+/** `it`, `xit`, `describe` */
+const TEST = /^[xf]?(?:it|test|specify|describe|context|suite)$/;
+/** `t.skip('no key')`, `test.skip(!key, 'needs a key')`; not `it.skip('x', …)`,
+ * which is another test. */
+export function isSkip(call: ts.CallExpression): boolean {
+  if (!/^(?:skip|fixme|todo|pending)$/.test(lastName(call))) return false;
+  const [first, ...others] = call.arguments;
+  const isTest =
+    TEST.test(namesOf(call.expression)[0]?.text ?? '') &&
+    !!first &&
+    ts.isStringLiteralLike(first);
+  return !isTest && !others.some(isFunction);
+}
 
 /** Whether what comes after a statement may not run. */
 const mayLeave = (s: ts.Statement): boolean =>
@@ -132,6 +201,27 @@ function isReached(node: ts.Node, seen: readonly ts.Node[] = []): boolean {
   );
 }
 
+/** What a runner calls beside its tests: `beforeEach`, `test.step`; and the rows
+ * of `it.each`. */
+const AROUND_TESTS = /^(?:(?:before|after)(?:Each|All)?|step|extend|each|for)$/;
+/** Whether a call surely runs the function that it gets, by what is known of
+ * test runners: `it.skip('x', …)` and `it.skipIf(!key)('x', …)` need not. */
+export function runsCode(call: ts.CallExpression): boolean {
+  const names = namesOf(call.expression).map((n) => n.text);
+  const at = names.findIndex((n) => TEST.test(n));
+  if (at < 0 || AROUND_TESTS.test(names.at(-1)!)) return true;
+  const kind = kindOf(call);
+  // `t.test('x', …)` in a test
+  const isInner = at > 0 && names[0] !== 'Deno' && names[0] !== 'QUnit';
+  return isInner
+    ? names.slice(at + 1).every((n) => RUNS.test(n)) &&
+        !isOpen(call) &&
+        !call.arguments.some(
+          (a) => ts.isObjectLiteralExpression(a) && leavesOut(a)
+        )
+    : kind === 'group' || (kind === 'test' && isReached(call));
+}
+
 /** Whether a file has no tests of the runner of Node, which then runs the file
  * itself as one test. */
 export const isProgram = (sf: ts.SourceFile): boolean =>
@@ -152,3 +242,11 @@ export const hasTest = oncePer((sf: ts.SourceFile): boolean => {
     (call) => kindOf(call) === 'test' && !some(call, isSkip) && isReached(call)
   );
 });
+
+const READS_SETTING = /\b(?:process|import\.meta)\.env\b/;
+const LEAVES_OUT = /\.(?:skip(?:If)?|runIf)\b|\bskip\s*:/;
+/** Whether a file with tests leaves some of them out by a setting:
+ * `describe.skipIf(!key)`. Such a test mostly waits for the key of a real
+ * model. */
+export const waitsForSetting = (sf: ts.SourceFile): boolean =>
+  READS_SETTING.test(sf.text) && LEAVES_OUT.test(sf.text);

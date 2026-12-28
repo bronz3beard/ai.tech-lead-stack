@@ -1,0 +1,38 @@
+=== CL-TYPE src/a.ts
+--- src/a.ts
+import { execFileSync } from 'node:child_process';
+import { z } from 'zod';
+import { db } from './db';
+import { DEFAULT } from './config';
+const S = z.object({ id: z.string() });
+const AGENTS = ['claude', 'codex'] as const;
+const BIN = { fast: 'codex', best: 'claude' };
+export async function go(i: number, k: 'fast' | 'best', q: string) {
+  @@
+}
+--- src/db.ts
+export const db = { save: async (v: unknown) => v };
+--- src/config.ts
+export const DEFAULT = 'claude';
+--- package.json
+{"scripts": {"test": "vitest run"}, "dependencies": {"zod": "4"}, "devDependencies": {"vitest": "3"}}
+>>> met: one of a list, checked
+const out = execFileSync(AGENTS[i]!, ['-p', q], { encoding: 'utf8' });
+await db.save(S.parse(JSON.parse(out)));
+>>> gap: one of a list, raw
+const out = execFileSync(AGENTS[i]!, ['-p', q], { encoding: 'utf8' });
+await db.save(JSON.parse(out));
+>>> gap: each of a list, raw
+for (const agent of AGENTS) {
+  const out = execFileSync(agent, ['-p', q], { encoding: 'utf8' });
+  await db.save(JSON.parse(out));
+}
+>>> gap: one of a table, raw
+const out = execFileSync(BIN[k], ['-p', q], { encoding: 'utf8' });
+await db.save(JSON.parse(out));
+>>> met: a const of another file, checked
+const out = execFileSync(DEFAULT, ['-p', q], { encoding: 'utf8' });
+await db.save(S.parse(JSON.parse(out)));
+>>> gap: a const of another file, raw
+const out = execFileSync(DEFAULT, ['-p', q], { encoding: 'utf8' });
+await db.save(JSON.parse(out));

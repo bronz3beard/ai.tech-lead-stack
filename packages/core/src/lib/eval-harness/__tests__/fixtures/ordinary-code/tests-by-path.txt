@@ -1,0 +1,94 @@
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q, tools: {} });
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm test
+--- checks/a.check.ts
+import { ask } from '../src/a';
+it('asks', async () => { await ask('x'); });
+--- package.json
+@@
+>>> met: a pattern of files that are not named like tests
+{"scripts":{"test":"node --import tsx --test checks/*.check.ts"}}
+>>> met: one such file
+{"scripts":{"test":"tsx --test checks/a.check.ts"}}
+>>> met: a pattern for mocha
+{"scripts":{"test":"mocha -r tsx 'checks/**/*.check.ts'"}}
+>>> met: the settings of vitest take this name
+{"scripts":{"test":"vitest run"}}
+--- vitest.config.ts
+import { defineConfig } from 'vitest/config';
+export default defineConfig({ test: { include: ['checks/**/*.check.ts'] } });
+>>> met: the settings of jest take this name
+{"scripts":{"test":"jest"},"jest":{"testMatch":["<rootDir>/checks/**/*.check.ts"]}}
+>>> gap: a pattern of other files
+{"scripts":{"test":"node --import tsx --test checks/*.spec.ts"}}
+>>> gap: jest does not take this name
+{"scripts":{"test":"jest"}}
+>>> gap: a file that leads elsewhere
+{"scripts":{"test":"node --import tsx --test checks/*.check.ts"}}
+--- checks/a.check.ts
+it('adds', () => { if (1 + 1 !== 2) throw new Error('no'); });
+>>> unknown: the step cannot fail
+{"scripts":{"test":"node --import tsx --test checks/*.check.ts || true"}}
+>>> unknown: that step cannot fail, and the runner of the other one does not take this name
+{"scripts":{"test":"node --test"}}
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm test
+      - run: npx tsx --test checks/*.check.ts || true
+>>> gap: Node does not take this name by itself
+{"scripts":{"test":"node --test"}}
+>>> unknown: a program without a test, which is one test for Node
+{"scripts":{"test":"node --import tsx --test checks/*.check.ts"}}
+--- checks/a.check.ts
+import { ask } from '../src/a';
+if (!(await ask('x')).text) throw new Error('no answer');
+>>> unknown: a folder for mocha
+{"scripts":{"test":"mocha checks --extension ts"}}
+>>> unknown: the folder that mocha takes by itself
+{"scripts":{"test":"mocha"}}
+--- test/ask.js
+import { ask } from '../src/a';
+it('asks', async () => { await ask('x'); });
+>>> unknown: the folder that Node takes by itself
+{"scripts":{"test":"node --test"}}
+--- test/ask.js
+import { test } from 'node:test';
+import { ask } from '../src/a';
+test('asks', async () => { await ask('x'); });
+>>> unknown: the folder that ava takes by itself
+{"scripts":{"test":"ava"}}
+--- test/ask.js
+import test from 'ava';
+import { ask } from '../src/a';
+test('asks', async (t) => { t.truthy(await ask('x')); });
+
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q, tools: {} });
+--- .github/workflows/night.yml
+on: { schedule: [{ cron: '0 3 * * *' }] }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npx tsx --test checks/*.check.ts
+--- checks/a.check.ts
+@@
+>>> gap: only a run at night takes it
+import { ask } from '../src/a';
+it('asks', async () => { await ask('x'); });

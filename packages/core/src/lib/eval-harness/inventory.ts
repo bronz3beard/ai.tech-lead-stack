@@ -7,9 +7,12 @@ import path from 'node:path';
 
 import type ts from 'typescript';
 
+import { type AddressUses, addressUses } from './address-uses';
+import { unreadCommandsOf } from './agent-commands';
 import { blastOf, pathSignals, signalsIn } from './blast';
 import {
   classifyProvider,
+  isUnreadAddress,
   factoriesIn,
   modelIdOf,
   sortCandidates,
@@ -17,10 +20,10 @@ import {
 import { detectDirectCalls, sdkImports } from './detect-direct-calls';
 import { detectOther } from './detect-other';
 import { detectPrompt } from './detect-prompts';
-import { detectUnparsed } from './detect-rules';
+import { detectUnparsed, mayAskAddress } from './detect-rules';
 import { detectSafeguards } from './detect-safeguards';
 import { detectSdkCalls } from './detect-sdk-calls';
-import { detectParsedSignals, numbered } from './detect-signals';
+import { detectParsedSignals, INFERENCE, numbered } from './detect-signals';
 import {
   codeImportsOf,
   importersOf,
@@ -35,13 +38,27 @@ import {
   type Touchpoint,
 } from './inventory-schema';
 import { lex } from './lex';
+import {
+  isLoaded,
+  isUsedIn,
+  type Listed,
+  listedPackages,
+  listsPackages,
+} from './listed-packages';
 import { installedPackages, type Manifest } from './package-scripts';
 import { pythonSignals } from './python-blast';
-import { readUnparsed } from './read-capped';
+import { readCapped, readUnparsed } from './read-capped';
 import { readSources } from './read-sources';
 import { readRepoMeta } from './repo-meta';
 import { smallModelIn } from './small-models';
-import { importedAs } from './trace-client';
+import { importedAs, sdkOf, type Sources } from './trace-client';
+import {
+  loadedBy,
+  packagesLoaded,
+  sdksWith,
+  unreadOfAi,
+  unreadPackages,
+} from './unread-packages';
 import { isTestPath, walk } from './walk';
 
 /** Fields only SDK calls can set; other touchpoints get these values. */
@@ -66,15 +83,25 @@ const NO_CALL_FACTS: Pick<
   role: 'subject',
 };
 
-/** Known SDKs whose calls were not found: a client that cannot be traced, or an
- * import that leads to no call here nor through this file's client. */
+type Unread = InventoryFile['unreadAi'][number] & { lines: string[] };
+
+const startLine = (file: string, names: readonly string[]) =>
+  `${file}: may start an agent (${names.join(', ')}), but its name or its arguments could not be read`;
+const unmatchedLine = (file: string, packages: readonly string[]) =>
+  `${file}: imports ${packages.join(', ')}, but no known call form was found`;
+
+/** Parsed files whose use of AI was not read: a client that cannot be traced, an
+ * import that leads to no call here nor through this file's client, or a
+ * package without rules. */
 function unseenSdks({
   sources,
+  byFile,
   direct,
 }: {
   sources: readonly ts.SourceFile[];
+  byFile: Sources;
   direct: ReadonlyMap<string, ReturnType<typeof detectDirectCalls>>;
-}): string[] {
+}): Unread[] {
   const seen = new Set(
     [...direct].flatMap(([file, { calls }]) =>
       calls.flatMap((c) => [
@@ -98,16 +125,68 @@ function unseenSdks({
           ? [`${file}: calls ${others.join(', ')}, which no rule reads`]
           : []),
       ];
-      if (lines.length) return lines;
-      const missing = [...sdkImports(sf).used]
-        .filter((p) => !seen.has(`${file} ${p}`))
-        .sort();
-      return missing.length
-        ? [
-            `${file}: imports ${missing.join(', ')}, but no known call form was found`,
-          ]
-        : [];
+      const ofAi = unreadOfAi(sf);
+      if (ofAi.names.length)
+        lines.push(
+          `${file}: uses ${ofAi.names.join(', ')} of ai, which no rule reads`
+        );
+      // The calls named above say more about a known SDK than its import does.
+      const missing =
+        untraced.length || others.length
+          ? []
+          : loadedBy(sf)
+              .flatMap((specifier) => sdkOf(specifier)?.package ?? [])
+              .filter((p) => !seen.has(`${file} ${p}`));
+      const imported = [
+        ...new Set([
+          ...missing,
+          ...(ofAi.hidden ? ['ai'] : []),
+          ...unreadPackages(sf),
+        ]),
+      ].sort();
+      if (imported.length) lines.push(unmatchedLine(file, imported));
+      const started = unreadCommandsOf(sf, byFile);
+      if (started.length) lines.push(startLine(file, started));
+      const names = [
+        ...imported,
+        ...ofAi.names,
+        ...others,
+        ...untraced,
+        ...started,
+      ];
+      return names.length ? [{ file, names, lines }] : [];
     });
+}
+
+/** One entry for each manifest, with what no code is known to use. */
+function unusedAi(listed: readonly Listed[]): Unread[] {
+  return [...new Set(listed.map(({ file }) => file))].map((file) => {
+    const names = listed
+      .filter((l) => l.file === file)
+      .map(({ name }) => name)
+      .sort();
+    const line = `${file}: lists ${names.join(', ')}, but no known use of ${names.length === 1 ? 'it' : 'them'} was found (tests are not counted)`;
+    return { file, names, isListed: true, lines: [line] };
+  });
+}
+
+/** An address that listed calls ask is a setting of those calls, and no place.
+ * When that cannot be told it stays one, with the files to open. */
+function placeOf({
+  place,
+  uses: { calls, isAsked, lost },
+  mayAsk,
+}: {
+  place: Touchpoint;
+  uses: AddressUses;
+  /** A listed call has a model that is not known. */
+  mayAsk: boolean;
+}): Touchpoint[] {
+  if (isAsked) return [place];
+  if (lost.size === 0) return calls.size > 0 ? [] : [place];
+  return calls.size > 0 || mayAsk
+    ? [{ ...place, mayBeAskedIn: [...lost].sort() }]
+    : [place];
 }
 
 export async function buildInventory({
@@ -144,12 +223,13 @@ export async function buildInventory({
     ])
   );
   const meta = { root, manifestFiles: listed.manifests };
+  const projects = manifests ?? (await readRepoMeta(meta)).manifests;
   const around = {
     exportedAs: (id: ts.Identifier) => importedAs({ id, sources: byFile }),
-    installed: installedPackages(
-      manifests ?? (await readRepoMeta(meta)).manifests
-    ),
+    installed: installedPackages(projects),
   };
+  const placeAt = new Map<ts.Node, Touchpoint>();
+  const addresses: { sf: ts.SourceFile; at: number; place: Touchpoint }[] = [];
   const importers = importersOf(importGraph(sources));
   for (const sf of sources) {
     // What the files that import this one do, they can do with its answer.
@@ -167,12 +247,21 @@ export async function buildInventory({
           modelId: modelIdOf({ sf, call, ...around }),
           ...detectSafeguards({ sf, call, sources: byFile }),
         },
+        isUnreadAddress: isUnreadAddress({ sf, call, ...around }),
       })),
       ...direct
         .get(sf.fileName)!
         .calls.map(
-          ({ call, options, package: _, clientFile: __, ...facts }) => ({
+          ({
             call,
+            options,
+            isUnreadAddress,
+            package: _,
+            clientFile: __,
+            ...facts
+          }) => ({
+            call,
+            isUnreadAddress,
             touchpoint: {
               ...facts,
               ...detectSafeguards({ sf, call, options, sources: byFile }),
@@ -182,18 +271,21 @@ export async function buildInventory({
     ].sort((a, b) => a.call.getStart(sf) - b.call.getStart(sf));
     // Numbered together: `ai` and `ollama` both have an `embed`.
     const id = numbered(sf.fileName);
-    for (const { call, touchpoint } of calls) {
-      const smallIn =
-        touchpoint.modelId === null ? smallModelIn(call, byFile) : undefined;
-      touchpoints.push({
+    for (const { call, touchpoint, isUnreadAddress } of calls) {
+      const { modelId } = touchpoint;
+      const at = { call, modelId, isUnreadAddress, sources: byFile };
+      const smallIn = smallModelIn(at);
+      const place: Touchpoint = {
         ...touchpoint,
         ...(smallIn && { smallModelIn: smallIn }),
         id: id(touchpoint.callee),
         role: 'subject',
         ...blastOf(own),
-      });
+      };
+      placeAt.set(call, place);
+      touchpoints.push(place);
     }
-    for (const other of detectOther(sf)) {
+    for (const other of detectOther(sf, byFile)) {
       // The MCP tool handlers live in the files the server imports (one level).
       const handlers =
         other.class !== 'mcp-tool-surface'
@@ -221,26 +313,83 @@ export async function buildInventory({
     const signals = isTestPath(sf.fileName)
       ? []
       : detectParsedSignals({ sf, known });
-    for (const signal of signals)
-      touchpoints.push({ ...signal, ...NO_CALL_FACTS, ...blastOf(own) });
+    for (const { address: at, ...signal } of signals) {
+      const place = { ...signal, ...NO_CALL_FACTS, ...blastOf(own) };
+      if (at === undefined) touchpoints.push(place);
+      else addresses.push({ sf, at, place });
+    }
   }
   const { code: texts, skipped } =
     others ?? (await readUnparsed({ root, ...listed }));
-  const limits = [
-    ...listed.skipped,
-    ...unread,
-    ...skipped,
-    ...unseenSdks({ sources, direct }),
-  ];
+  const usesOf = addressUses({
+    sources: byFile,
+    texts,
+    listed: new Set(placeAt.keys()),
+    manifests: projects,
+  });
+  const mayAsk = [...placeAt.values()].some(
+    ({ provider: { locality } }) => locality !== 'cloud' && locality !== 'local'
+  );
+  for (const { sf, at, place } of addresses) {
+    const uses = usesOf({ sf, at });
+    touchpoints.push(...placeOf({ place, uses, mayAsk }));
+    const { name, locality } = place.provider;
+    if (locality === 'dynamic') continue;
+    // A call whose model is not known may ask the one at this address.
+    for (const call of uses.calls) {
+      const { provider } = placeAt.get(call)!;
+      if (provider.locality !== 'dynamic' && provider.locality !== 'unknown')
+        continue;
+      const candidates = [...(provider.candidates ?? []), { name, locality }];
+      provider.locality = 'dynamic';
+      provider.candidates = sortCandidates(candidates);
+    }
+  }
+  const unreadAi = unseenSdks({ sources, byFile, direct });
+  const loaded = new Set(
+    sources
+      .filter((sf) => !isTestPath(sf.fileName))
+      .flatMap((sf) => {
+        const { calls, untraced } = direct.get(sf.fileName)!;
+        const called = calls.map((c) => c.package);
+        return [
+          ...packagesLoaded(sf),
+          ...called,
+          ...untraced.flatMap(sdksWith),
+        ];
+      })
+  );
+  const languages = new Map(
+    stack.flatMap((l) => l.manifests.map((file) => [file, l.id] as const))
+  );
+  const lists = await readCapped({
+    root,
+    files: [...languages.keys()].filter(listsPackages),
+  });
+  let listedAi = listedPackages({
+    texts: lists.texts,
+    languages,
+    manifests: projects,
+  }).filter((l) => !isLoaded(l, loaded));
+  const unparsed = new Map<string, ReturnType<typeof detectUnparsed>>();
+  const unsure: { asksItself: boolean; place: Touchpoint }[] = [];
   for (const { file, text } of texts) {
     const lexed = lex({ file, text });
     const found = detectUnparsed({ file, text, lexed });
-    if (found.unmatched.length)
-      limits.push(
-        `${file}: imports ${found.unmatched.join(', ')}, but no known call form was found`
-      );
-    for (const { modelId, ...t } of found.touchpoints)
-      touchpoints.push({
+    unparsed.set(file, found);
+    listedAi = listedAi.filter(
+      (l) => !isUsedIn(l, { file, text: lexed.uncommented })
+    );
+    const asksItself = lexed.strings.some((s) => INFERENCE.test(s.text));
+    const { unmatched, unreadStarts = [] } = found;
+    const lines = [
+      ...(unmatched.length ? [unmatchedLine(file, unmatched)] : []),
+      ...(unreadStarts.length ? [startLine(file, unreadStarts)] : []),
+    ];
+    if (lines.length)
+      unreadAi.push({ file, names: [...unmatched, ...unreadStarts], lines });
+    for (const { modelId, address, ...t } of found.touchpoints) {
+      const place = {
         ...t,
         ...NO_CALL_FACTS,
         modelId,
@@ -248,8 +397,27 @@ export async function buildInventory({
           ...pathSignals(file),
           ...(file.endsWith('.py') ? pythonSignals({ file, lexed }) : []),
         ]),
-      });
+      };
+      if (address === undefined) touchpoints.push(place);
+      else unsure.push({ asksItself, place });
+    }
   }
+  unreadAi.push(...unusedAi(listedAi));
+  for (const { asksItself, place } of unsure) {
+    const files = mayAskAddress({
+      file: place.file,
+      asksItself,
+      all: unparsed,
+    });
+    touchpoints.push(files.length ? { ...place, mayBeAskedIn: files } : place);
+  }
+  const toOpen = touchpoints.flatMap(({ file, line, mayBeAskedIn }) =>
+    mayBeAskedIn
+      ? [
+          `${file}:${line}: an address that may belong to a call in this list; look in ${mayBeAskedIn.join(', ')}`,
+        ]
+      : []
+  );
   for (const file of prompts) {
     const prompt = detectPrompt({ path: file, text: await read(file) });
     if (prompt) touchpoints.push({ ...prompt, ...NO_CALL_FACTS });
@@ -259,7 +427,17 @@ export async function buildInventory({
     mode,
     touchpoints: touchpoints.sort(compareTouchpoints),
     stack,
-    limits: limits.sort(),
+    limits: [
+      ...listed.skipped,
+      ...unread,
+      ...skipped,
+      ...lists.skipped,
+      ...unreadAi.flatMap((u) => u.lines),
+      ...toOpen,
+    ].sort(),
+    unreadAi: unreadAi
+      .map(({ lines: _, ...entry }) => entry)
+      .sort((a, b) => (a.file < b.file ? -1 : 1)),
     filesRead: sources.length + texts.length,
   });
 }

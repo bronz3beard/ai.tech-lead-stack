@@ -1,0 +1,211 @@
+=== LR7-context-budget src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { createOpenAI } from '@ai-sdk/openai';
+import { isWithinTokenLimit, encode } from 'gpt-tokenizer';
+import { RecursiveCharacterTextSplitter } from '@langchain/textsplitters';
+import { z } from 'zod';
+import { assertShort, fits, isGerman, note } from './sizes';
+const local = createOpenAI({ baseURL: 'http://localhost:11434/v1' });
+const model = local('llama3');
+const S = z.string().max(4000);
+export async function go(doc: string, docs: string[], db: any, res: any) {
+  @@
+}
+--- src/sizes.ts
+import { size } from 'some-counter';
+export const fits = (text: string) => text.length < 4000;
+export function assertShort(text: string) { if (size(text) > 4000) throw new Error('too long'); }
+export const isGerman = (text: string) => text.includes(' und ');
+export const note = (text: string) => { console.log(text); };
+>>> unknown: a function of a package that says no
+if (!isWithinTokenLimit(doc, 4000)) throw new Error('too long');
+return generateText({ model, prompt: doc });
+>>> unknown: its answer in a const
+const isShort = isWithinTokenLimit(doc, 4000);
+if (!isShort) return null;
+return generateText({ model, prompt: doc });
+>>> unknown: a function of the project that says no
+if (!fits(doc)) return res.status(413).end();
+return generateText({ model, prompt: doc });
+>>> unknown: a function of the project that gets the length
+if (!mayAsk(doc.length)) return null;
+return generateText({ model, prompt: doc });
+>>> unknown: a call that runs only when it fits
+if (fits(doc)) { await db.save((await generateText({ model, prompt: doc })).text); }
+>>> unknown: a check that throws
+assertShort(doc);
+return generateText({ model, prompt: doc });
+>>> unknown: a check that throws in the place of an answer
+isWithinTokenLimit(doc, 4000) || res.fail('too long');
+return generateText({ model, prompt: doc });
+>>> unknown: a schema that says no
+const checked = S.safeParse(doc);
+if (!checked.success) return null;
+return generateText({ model, prompt: doc });
+>>> unknown: the text only when it fits
+return generateText({ model, prompt: fits(doc) ? doc : 'Say that the text is too long.' });
+>>> unknown: the text is taken only when it fits
+let prompt = 'Say that the text is too long.';
+if (fits(doc)) prompt = doc;
+return generateText({ model, prompt });
+>>> gap: a check that only warns
+if (!fits(doc)) console.warn('long');
+return generateText({ model, prompt: doc });
+>>> gap: a question about something else
+let system = 'Be short.';
+if (isGerman(doc)) system = 'Sei kurz.';
+return generateText({ model, system, prompt: doc });
+>>> gap: the text is written down
+note(doc);
+await db.save(doc);
+return generateText({ model, prompt: doc });
+>>> gap: a check after the call
+const { text } = await generateText({ model, prompt: doc });
+if (!fits(doc)) return null;
+return text;
+>>> gap: the tokens are only counted
+const tokens = encode(doc).length;
+await db.usage(tokens);
+return generateText({ model, prompt: doc });
+>>> gap: a check of another text
+if (!fits(docs[0])) return null;
+return generateText({ model, prompt: doc });
+>>> unknown: the parts of a splitter
+const splitter = new RecursiveCharacterTextSplitter({ chunkSize: 2000 });
+for (const chunk of await splitter.splitText(doc)) await db.save(await generateText({ model, prompt: chunk }));
+>>> unknown: the parts in a const
+const splitter = new RecursiveCharacterTextSplitter({ chunkSize: 2000 });
+const chunks = await splitter.splitText(doc);
+return Promise.all(chunks.map((chunk) => generateText({ model, prompt: `Sum up: ${chunk}` })));
+>>> unknown: the parts of a pattern
+const all = [];
+for (const [part] of doc.matchAll(/[^]{1,2000}/g)) all.push(await generateText({ model, prompt: part }));
+return all;
+>>> gap: one call for each text
+for (const text of docs) await db.save(await generateText({ model, prompt: text }));
+>>> gap: one call for each paragraph
+return Promise.all(doc.split('\n\n').map((text) => generateText({ model, prompt: text })));
+>>> gap: the first texts, each as long as it is
+for (const text of docs.slice(0, 5)) await db.save(await generateText({ model, prompt: text }));
+=== LR7-context-budget src/sum.ts
+--- src/sum.ts
+import { generateText } from 'ai';
+import { createOpenAI } from '@ai-sdk/openai';
+const local = createOpenAI({ baseURL: 'http://localhost:11434/v1' });
+export const sum = (doc: string) => generateText({ model: local('llama3'), prompt: doc });
+export const sumOf = ({ doc }: { doc: string }) => sum(doc);
+--- src/route.ts
+import { z } from 'zod';
+import pRetry from 'p-retry';
+import { sum, sumOf } from './sum';
+const B = z.object({ doc: z.string().max(3000) });
+declare const app: any;
+@@
+>>> unknown: the only caller cuts
+export const post = (body: string) => sum(body.slice(0, 5000));
+>>> unknown: the only caller has a schema
+export const post = (body: unknown) => sum(B.parse(body).doc);
+>>> unknown: the only caller asks how long it is
+export function post(body: string) { if (body.length > 5000) return null; return sum(body); }
+>>> unknown: the caller of the caller cuts
+const both = (text: string) => sum(text);
+export const post = (body: string) => both(body.slice(0, 5000));
+>>> unknown: the caller cuts a named argument
+export const post = (body: string) => sumOf({ doc: body.slice(0, 5000) });
+>>> unknown: one of two callers cuts
+export const post = (body: string) => sum(body.slice(0, 5000));
+export const job = (body: string) => sum(body);
+>>> unknown: one call for each part
+export const post = (parts: string) => Promise.all(split(parts).map(sum));
+const split = (text: string) => text.match(/[^]{1,2000}/g) ?? [];
+>>> unknown: something else runs it
+export const post = pipe(sum);
+declare const pipe: any;
+>>> gap: the caller gives what it gets
+export const post = (body: string) => sum(body);
+>>> gap: the caller cuts a line of the log only
+export const post = (body: string) => { console.log(body.slice(0, 100)); return sum(body); };
+>>> gap: the caller cuts another argument
+export const post = (body: string) => sumOf({ doc: body, title: body.slice(0, 80) } as any);
+>>> gap: a route gives what it gets
+app.post('/sum', async (req: any, res: any) => res.json(await sum(req.body.doc)));
+>>> gap: nobody calls it
+export {};
+>>> gap: one call for each text
+export const post = (docs: string[]) => Promise.all(docs.map(sum));
+=== LR7-context-budget src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { createOpenAI } from '@ai-sdk/openai';
+import { truncate } from './text';
+const local = createOpenAI({ baseURL: 'http://localhost:11434/v1' });
+export async function go(doc: string, options: any) {
+  return generateText({ model: local('llama3'), prompt: truncate(doc) });
+}
+--- src/text.ts
+const MAX = 8000;
+@@
+>>> met: a cut with a default
+export const truncate = (text: string, max = 8000) => text.slice(0, max);
+>>> met: a cut with a const
+export function truncate(text: string) { return text.slice(0, MAX); }
+>>> met: a cut only when it is too long
+export const truncate = (text: string, max = MAX) => (text.length > max ? `${text.slice(0, max)}...` : text);
+>>> met: a text that fits goes back first
+export function truncate(text: string, max = MAX) {
+  if (text.length <= max) return text;
+  return text.slice(0, max).trimEnd() + '...';
+}
+>>> met: a cut in a const
+export function truncate(text: string, max = MAX) { const short = text.trim().slice(0, max); return short; }
+>>> met: it refuses a long text
+export function truncate(text: string) {
+  const tokens = Math.ceil(text.length / 4);
+  if (tokens > MAX) throw new Error('too long');
+  return text;
+}
+>>> met: a long text is cut first
+export function truncate(text: string, max = MAX) {
+  if (text.length > max) return text.slice(0, max);
+  return text;
+}
+>>> unknown: a long text is only tidied
+export function truncate(text: string, max = MAX) {
+  if (text.length > max) return text.trim();
+  return text;
+}
+>>> unknown: it only tidies
+export const truncate = (text: string) => text.replace(/\s+/g, ' ').trim();
+>>> unknown: a limit that nobody gives
+export const truncate = (text: string, max?: number) => text.slice(0, max);
+>>> unknown: it cuts only with a limit
+export const truncate = (text: string, max?: number) => (max && text.length > max ? text.slice(0, max) : text);
+>>> unknown: it cuts one of its ways
+export function truncate(text: string, max = MAX) {
+  if (text.startsWith('#')) return text;
+  return text.slice(0, max);
+}
+>>> unknown: it cuts each line
+export const truncate = (text: string) => text.split('\n').map((line) => line.slice(0, 200)).join('\n');
+>>> unknown: it only takes the start off
+export const truncate = (text: string) => text.slice(1);
+>>> unknown: it gives back what it got
+export const truncate = (text: string) => text;
+=== LR7-context-budget src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { createOpenAI } from '@ai-sdk/openai';
+import { truncate } from './text';
+const local = createOpenAI({ baseURL: 'http://localhost:11434/v1' });
+export async function go(doc: string, options: any) {
+  @@
+}
+--- src/text.ts
+export const truncate = (text: string, max?: number) => text.slice(0, max);
+>>> met: the limit is given
+return generateText({ model: local('llama3'), prompt: truncate(doc, 4000) });
+>>> unknown: the limit may be nothing
+return generateText({ model: local('llama3'), prompt: truncate(doc, options.max) });
+>>> unknown: the limit is not given
+return generateText({ model: local('llama3'), prompt: truncate(doc) });

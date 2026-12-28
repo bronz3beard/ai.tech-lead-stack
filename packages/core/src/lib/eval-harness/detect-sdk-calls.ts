@@ -11,7 +11,7 @@ import { callAt, type Shape, shapedBy, shapeOf } from './detect-direct-calls';
 import type { Touchpoint, TouchpointClass } from './inventory-schema';
 import { optionAt, valueOf } from './options';
 
-const SDK_FUNCTIONS = new Set([
+export const SDK_FUNCTIONS = new Set([
   'generateText',
   'streamText',
   'generateObject',

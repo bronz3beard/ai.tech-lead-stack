@@ -1,0 +1,71 @@
+=== CL-GATE packages/core/src/a.ts
+--- packages/core/src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q, tools: {} });
+--- packages/core/src/index.ts
+export * from './a';
+--- packages/core/package.json
+{"name":"@acme/core","main":"dist/index.js"}
+--- packages/shop/package.json
+{"name":"@acme/shop"}
+--- packages/shop/src/index.ts
+export const ask = (q: string) => q;
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npx jest
+--- apps/web/a.test.ts
+import { ask } from 'brain';
+it('x', () => { ask('x'); });
+--- apps/web/package.json
+@@
+>>> unknown: a package here under another name
+{"dependencies":{"brain":"workspace:@acme/core@*"}}
+>>> unknown: by the name that it has in the registry
+{"dependencies":{"brain":"npm:@acme/core@^1.2.0"}}
+>>> unknown: by its folder
+{"dependencies":{"brain":"file:../../packages/core"}}
+>>> unknown: by a link to its folder
+{"devDependencies":{"brain":"link:../../packages/core"}}
+>>> unknown: by a portal of yarn
+{"dependencies":{"brain":"portal:../../packages/core"}}
+>>> unknown: by a path alone
+{"dependencies":{"brain":"../../packages/core"}}
+>>> unknown: by a path in the workspace
+{"dependencies":{"brain":"workspace:../../packages/core"}}
+>>> unknown: a package of the workspace that is not found
+{"dependencies":{"brain":"workspace:*"}}
+>>> gap: a public package under another name
+{"dependencies":{"brain":"npm:brain.js@2"}}
+>>> gap: another package here
+{"dependencies":{"brain":"workspace:@acme/shop@*"}}
+>>> gap: the folder of another package here
+{"dependencies":{"brain":"file:../../packages/shop"}}
+>>> gap: a folder outside the repository
+{"dependencies":{"brain":"file:../../../brain"}}
+>>> gap: a version
+{"dependencies":{"brain":"^1.0.0"}}
+
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q, tools: {} });
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npx jest
+--- src/b.test.ts
+import { ask } from '#brain';
+it('x', () => { ask('x'); });
+--- package.json
+@@
+>>> unknown: a name that the package gives to a file of its own
+{"name":"app","imports":{"#brain":"./src/a.ts"}}

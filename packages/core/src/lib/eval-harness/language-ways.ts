@@ -5,7 +5,7 @@
  * is a no. Pure.
  */
 import { TEST_MARKS } from './language-checks';
-import { PATH, type Unit } from './language-links';
+import type { Unit } from './language-links';
 
 /** A statement, or the first line of a block. */
 interface Part {
@@ -281,6 +281,52 @@ function piecesOf({ code, lexed, language }: Code): Piece[] | null {
   return pieces;
 }
 
+/** Reads the statement around a place, before and after it. */
+const aroundIn = (pieces: readonly Piece[]) => (at: number) => {
+  let [low, high] = [0, pieces.length - 1];
+  while (low < high) {
+    const mid = (low + high + 1) >> 1;
+    if (pieces[mid].at <= at) low = mid;
+    else high = mid - 1;
+  }
+  const { part, at: start, offset } = pieces[low];
+  const cut = offset + at - start;
+  return {
+    part,
+    before: part.text.slice(0, cut),
+    after: part.text.slice(cut),
+  };
+};
+/** The test or function that a statement is in; null between those. */
+const bodyOf = (part: Part) => {
+  let body: Part | null = null;
+  for (let p: Part | null = part; p && !p.isHolder; p = p.parent) body = p;
+  return body;
+};
+/** What a place stands in, each without what is inside its braces. */
+export interface Around {
+  /** The statement. */
+  near: string;
+  /** The function, or the whole statement outside of one. */
+  own: string | null;
+  /** The classes and modules around that, the nearest first. */
+  within: string[];
+}
+/** Reads what is around a place; null when the code cannot be read. */
+export function textsAround(unit: Code): (at: number) => Around | null {
+  const pieces = piecesOf(unit);
+  if (!pieces?.length) return () => null;
+  const around = aroundIn(pieces);
+  return (at: number): Around => {
+    const { part } = around(at);
+    const body = bodyOf(part);
+    const within: string[] = [];
+    for (let p = body ? body.parent : part; p; p = p.parent)
+      within.push(p.text);
+    return { near: part.text, own: body?.text ?? null, within };
+  };
+}
+
 /** What a file for tests declares, or all of them together. */
 export interface Helpers {
   /** The names of its functions that are no tests. */
@@ -324,31 +370,10 @@ export function waysIn(
   if (!pieces?.length || isBehind)
     return { functions, mayDrop, comesTo: () => false };
   const hasTests = pieces.some((p) => p.part.isTest);
-  /** The statement around a place, before and after it. */
-  const around = (at: number) => {
-    let [low, high] = [0, pieces.length - 1];
-    while (low < high) {
-      const mid = (low + high + 1) >> 1;
-      if (pieces[mid].at <= at) low = mid;
-      else high = mid - 1;
-    }
-    const { part, at: start, offset } = pieces[low];
-    const cut = offset + at - start;
-    return {
-      part,
-      before: part.text.slice(0, cut),
-      after: part.text.slice(cut),
-    };
-  };
+  const around = aroundIn(pieces);
   const isClearAt = (at: number) => {
     const place = around(at);
     return place.part.isClear && !mayNotRun(place);
-  };
-  /** The test or function that a statement is in; null between those. */
-  const bodyOf = (part: Part) => {
-    let body: Part | null = null;
-    for (let p: Part | null = part; p && !p.isHolder; p = p.parent) body = p;
-    return body;
   };
   const bodyAt = (at: number) => bodyOf(around(at).part);
   const helpers = new Set<Part>();
@@ -568,24 +593,4 @@ export function helpersOf(units: readonly Unit[]): Helpers {
     for (const name of ways.mayDrop) mayDrop.add(name);
   }
   return { functions, mayDrop };
-}
-/** The files that a test file, or a helper of tests, surely comes to. `names`
- * says which name in it leads to which file. */
-export function clearUses({
-  unit,
-  names,
-  helpers,
-}: {
-  unit: Unit;
-  names: ReadonlyMap<string, string>;
-  helpers: Helpers;
-}): string[] {
-  const starts = new Map<string, number[]>();
-  for (const { 0: name, index } of unit.body.matchAll(PATH)) {
-    const file = names.get(name);
-    if (file) addTo(starts, file, index);
-  }
-  if (starts.size === 0) return [];
-  const { comesTo } = waysIn({ ...unit, code: unit.body }, helpers);
-  return [...starts].filter(([, at]) => comesTo(at)).map(([file]) => file);
 }
