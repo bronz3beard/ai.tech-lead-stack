@@ -17,6 +17,9 @@ describe.each(PROMPTS)('%s', (file) => {
     expect(c.good.filter((a) => gradeAnswer(c, a).length)).toEqual([]);
     expect(c.bad.filter((a) => !gradeAnswer(c, a).length)).toEqual([]);
   });
+  it.each(cases)('$id: repeating the question is no answer', (c) => {
+    expect(gradeAnswer(c, c.input)).not.toEqual([]);
+  });
 });
 
 it('takes one sample answer or a list of them', () => {
