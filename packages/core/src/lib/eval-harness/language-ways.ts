@@ -380,7 +380,7 @@ export function waysIn(
     const end = at + name.length;
     return (
       /(?:[(,:=]|\b(?:range|in|of))\s{0,9}[&*$@]{0,2}$/.test(before) &&
-      /^\s{0,3}(?:[,;)\]}]|$)/m.test(code.slice(end, end + 5)) &&
+      /^\s{0,3}(?:[,;)\]}\n]|$)/.test(code.slice(end, end + 5)) &&
       // `options = append(options, more)`
       !namesIn(before).includes(name)
     );
@@ -498,7 +498,9 @@ export function waysIn(
           const later = own?.isTest
             ? (found.get(own) ?? [])
             : [...found.values()].flat();
-          if (later.some((other) => other !== at)) isEnd = false;
+          // In a loop, one that stands above comes again after this one.
+          if (later.some((x) => (own?.isTest ? x > at : x !== at)))
+            isEnd = false;
           add(later);
         }
       }

@@ -51,6 +51,29 @@ export const CLEAR: Row[] = [
       'for _, tt := range []struct {\n\tq string\n}{\n\t{"a"},\n\t{"b"},\n} {\n\tt.Run(tt.q, func(t *testing.T) {\n\t\tgot, err := Ask(c, tt.q)\n\t\tif tt.wantErr {\n\t\t\treturn\n\t\t}\n\t\tif got.Status != "" {\n\t\t\tt.Fatal(err)\n\t\t}\n\t})\n}'
     ),
   ],
+  // The answer is used last, and the next round starts above it.
+  [
+    'Go',
+    'an answer that is used in a loop',
+    go('for _, q := range cases {\n\tgot := Ask(c, q)\n\tuse(got)\n}'),
+  ],
+  [
+    'Go',
+    'a short name at the end of the call, in a loop',
+    go('for _, tc := range cases {\n\tgot := Ask(c, tc.q)\n\tuse(got)\n}'),
+  ],
+  [
+    'Java',
+    'an answer that is used in a loop',
+    java(
+      'for (var q : cases) {\n  var got = Ask.ask(fake, q);\n  use(got);\n}'
+    ),
+  ],
+  [
+    'Ruby',
+    'an answer that is used in a loop',
+    ruby('cases.each do |q|\n  got = Asker.new.ask(fake, q)\n  use(got)\nend'),
+  ],
   [
     'Go',
     'a check that only fails the test',
@@ -274,6 +297,13 @@ export const CLEAR: Row[] = [
 ];
 
 export const NOT_CLEAR: Row[] = [
+  [
+    'Go',
+    'a loop that goes on before its value makes the call',
+    go(
+      'for _, q := range cases {\n\ta := New(q)\n\tif q == "" {\n\t\tcontinue\n\t}\n\ta.Ask(q)\n}'
+    ),
+  ],
   ['Go', 'a return', go('if !live {\n\treturn\n}\nAsk(c, "q")')],
   [
     'Go',
