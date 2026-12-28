@@ -234,6 +234,90 @@ const ROWS: [string, string, Files, Want][] = [
     ),
     'unknown',
   ],
+  [
+    'a Go test that starts the program through a helper',
+    'Go',
+    {
+      ...go,
+      'testutil/run.go':
+        'package testutil\nfunc Run() { exec.Command("./bin/server").Run() }\n',
+      'e2e/e_test.go':
+        'package e2e\nfunc TestH(t *testing.T) { testutil.Run() }\n',
+    },
+    'unknown',
+  ],
+  [
+    'the same, with a helper that only its code shows to be one',
+    'Go',
+    {
+      ...go,
+      'internal/run/run.go':
+        'package run\nfunc Run(t *testing.T) { exec.Command("./bin/server").Run() }\n',
+      'e2e/e_test.go': 'package e2e\nfunc TestH(t *testing.T) { run.Run(t) }\n',
+    },
+    'unknown',
+  ],
+  [
+    'code of the product that starts a program',
+    'Go',
+    {
+      ...go,
+      'testimonials/pdf.go':
+        'package testimonials\nfunc Print() { exec.Command("wkhtmltopdf").Run() }\n',
+      'web/h_test.go': 'package web\nfunc TestH(t *testing.T) { x := 1 }\n',
+    },
+    'absent',
+  ],
+  // The address stands somewhere else.
+  ...(
+    [
+      [
+        'Go',
+        'e2e/e_test.go',
+        'package e2e\nfunc TestH(t *testing.T) { http.Post(config.Base, "a", nil) }\n',
+      ],
+      [
+        'Java',
+        'src/test/java/web/WebTest.java',
+        'package web;\nclass WebTest { @Test void a() { new OkHttpClient().newCall(Config.BASE); } }\n',
+      ],
+      [
+        'Ruby',
+        'spec/web_spec.rb',
+        'RSpec.describe "web" do\n  it("a") { Net::HTTP.post(BASE, "a") }\nend\n',
+      ],
+      [
+        'PHP',
+        'tests/WebTest.php',
+        '<?php\nclass WebTest extends TestCase { public function testA() { curl_init(BASE); } }\n',
+      ],
+      [
+        'Rust',
+        'tests/web.rs',
+        '#[test]\nfn a() { ureq::post(BASE).call(); }\n',
+      ],
+      [
+        'Swift',
+        'Tests/AppTests/WebTests.swift',
+        'final class WebTests: XCTestCase { func testA() { URLSession.shared.dataTask(with: base) } }\n',
+      ],
+      [
+        'Dart',
+        'test/web_test.dart',
+        "void main() { test('a', () => http.post(Uri.parse(base))); }\n",
+      ],
+      [
+        'Elixir',
+        'test/web_test.exs',
+        'defmodule WebTest do\n  use ExUnit.Case\n  test "a", do: Req.post!(url: @base)\nend\n',
+      ],
+    ] as const
+  ).map(([name, file, text]): [string, string, Files, Want] => [
+    `${name}: a test with a web client`,
+    name,
+    outside(name, file, text),
+    'unknown',
+  ]),
 ];
 
 it.each(ROWS)('%s', (_, name, files, want) => {
@@ -270,6 +354,24 @@ describe('tests in another language', () => {
         otherTests,
       })['CL-GATE']
     ).toBe('unknown ci.yml e2e/a.test.ts');
+  });
+  it('may reach it when the address stands somewhere else', () => {
+    for (const call of ['requests.post(API)', 'httpx.post(API)']) {
+      const text = `def test_a():\n    ${call}\n`;
+      expect(gate({ 'e2e/test_api.py': text }, 'pytest')).toBe(
+        'unknown ci.yml e2e/test_api.py'
+      );
+    }
+    const inTypeScript = (text: string) =>
+      verdictsOf({
+        files: go,
+        file: GO.file,
+        ci: ciText(['npx vitest run']),
+        otherTests: [{ file: 'e2e/a.test.ts', text }],
+      })['CL-GATE'];
+    for (const call of ['fetch(`${API}/v1`)', 'axios.post(API)'])
+      expect(inTypeScript(call)).toBe('unknown ci.yml e2e/a.test.ts');
+    expect(inTypeScript('expect(add(1, 1)).toBe(2)')).toBe('absent');
   });
   it('reach nothing when no pull request runs them, or they call none', () => {
     expect(gate(py)).toBe('absent');

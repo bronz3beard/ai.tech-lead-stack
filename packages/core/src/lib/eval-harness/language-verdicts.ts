@@ -46,7 +46,8 @@ export interface Verdict {
 interface Place {
   touchpoint: Pick<Touchpoint, 'id' | 'file' | 'line' | 'class'>;
   own: Unit;
-  /** Tests of its language, and files in test folders. */
+  /** Tests of its language, files in test folders, and helpers of tests that
+   * may reach any file. */
   tests: readonly Test[];
   /** The files that surely use its file, or may, through others too. */
   users: ReadonlySet<string>;
@@ -139,16 +140,31 @@ const mayNotRun = (u: Unit, text: string) =>
 
 const PROGRAM =
   /\bexec\.Command\b|\bProcessBuilder\b|\bgetRuntime\b|\bProcess(?:\.(?:Start|start|run)\b|\()|\bCommand::|\bsubprocess\b|\bPopen\b|\bchild_process\b|\bSystem\.cmd\b|\bOpen3\b|\b(?:proc_open|shell_exec|passthru|system|spawn|popen)\b|\bcargo_bin\b|\bassert_cmd\b/;
+/** Web clients. Their address may stand in another file or in a setting. */
+const CLIENT =
+  /\bhttp\.(?:get|post|put|patch|delete|head|request|newrequest|\w{0,20}client)|\bgrpc\.(?:Dial|NewClient)|\bNet::HTTP\b|\b(?:Faraday|HTTParty|RestClient|RestAssured|RestTemplate|WebClient|HttpClient|HttpURLConnection|HttpRequest|OkHttpClient|GuzzleHttp|URLSession|HTTPoison|Tesla|Finch|Dio|ureq|reqwest|hyper|httpx|aiohttp|urllib|axios|supertest|undici|puppeteer|playwright)\b|\bcurl_init\b|\bReq\.|\brequests\.|\bfetch\(/i;
 const SERVER =
-  /\bhttptest\b|\bMockMvc\b|\bRestAssured\b|\bTestRestTemplate\b|\bWebTestClient\b|\btestApplication\b|\bWebApplicationFactory\b|\bTestServer\b|\bHttpClient\b|\bRack::Test\b|\bCapybara\b|\bvisit\b|\b(?:Kernel|Web|Api)TestCase\b|\breqwest\b|\boneshot\b|\bXCUIApplication\b|\bIntegrationTestWidgetsFlutterBinding\b|\bConnCase\b|~p"/;
+  /\bhttptest\b|\bMockMvc\b|\bTestRestTemplate\b|\bWebTestClient\b|\btestApplication\b|\bWebApplicationFactory\b|\bTestServer\b|\bRack::Test\b|\bCapybara\b|\bvisit\b|\b(?:Kernel|Web|Api)TestCase\b|\boneshot\b|\bXCUIApplication\b|\bIntegrationTestWidgetsFlutterBinding\b|\bConnCase\b|~p"/;
 const CONTAINER =
   /@(?:\w+\.)*(?:\w{0,40}(?:Spring|Quarkus|Micronaut|WebMvc|DataJpa)\w{0,40}Test|Autowired|Inject|InjectMocks|Resource|MockBean)\b|\bGet(?:Required)?Service\b|\b(?:app|resolve)\(|->app\b|\bgetContainer\b/;
 const isOutside = ({ lexed: { code, strings } }: Unit) =>
-  [PROGRAM, SERVER, CONTAINER].some((p) => p.test(code)) ||
+  [PROGRAM, CLIENT, SERVER, CONTAINER].some((p) => p.test(code)) ||
   strings.some((s) => /^(?:(?:https?|wss?):\/\/|\/\w)/.test(s.text));
 /** A test in another language reaches this code in no other way. */
 const callsProgram = (text: string) =>
-  PROGRAM.test(text) || /\blocalhost\b|\b127\.0\.0\.1\b/.test(text);
+  [PROGRAM, CLIENT, /\blocalhost\b|\b127\.0\.0\.1\b/].some((p) => p.test(text));
+/** Code outside a test folder that only tests use, by its name or by the test
+ * library it uses. */
+const isHelper = ({ file, lexed }: Unit) =>
+  /(?:^|[/_.-])e2e/i.test(file) ||
+  (file.match(/[A-Z]+(?![a-z])|[A-Z]?[a-z]+/g) ?? []).some((word) =>
+    /^(?:tests?|testing|test(?:utils?|kit|helpers?|support|lib|env)|fixtures?|acceptance)$/i.test(
+      word
+    )
+  ) ||
+  /\btesting\.(?:T|TB|B|M)\b|\b(?:org\.junit|XUnit|NUnit|XCTest|PHPUnit|ExUnit|kotest|testcontainers|flutter_test|package:test)\b/i.test(
+    lexed.uncommented
+  );
 const isStranger = ({ file, text }: Text) =>
   isTestPath(file) && callsProgram(text);
 
@@ -427,7 +443,11 @@ export function languageVerdicts({
           holdsTests(unit) ||
           (TEST_MARKS[language]?.test(unit.lexed.code) ?? false);
         const file = fileOf(unit);
-        return holds || isTestPath(file) || file !== unit.file
+        const mayReach = isOutside(unit);
+        return holds ||
+          isTestPath(file) ||
+          file !== unit.file ||
+          (mayReach && isHelper(unit))
           ? [
               {
                 unit,
@@ -436,7 +456,7 @@ export function languageVerdicts({
                   holds &&
                   !isNamedEval(file) &&
                   !mayNotRun(unit, textOf.get(file) ?? ''),
-                isOutside: isOutside(unit),
+                isOutside: mayReach,
               },
             ]
           : [];
