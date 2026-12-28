@@ -151,17 +151,50 @@ describe('providers v2', () => {
   const twoModelRunner = () => {
     const m = {} as aiModule.LanguageModel;
     const models = { creator: 'a', critic: 'b', adjudicator: 'b' };
-    return buildRunner(m, m, m, models);
+    return buildRunner(m, m, m, models, m);
   };
 
-  it('asks the critic again when its first answer does not fit', async () => {
-    (aiModule.generateText as jest.Mock)
-      .mockRejectedValueOnce(badShape())
-      .mockResolvedValueOnce({ output: { score: 9 } });
+  /** A reply without text: the SDK throws only when `output` is read. */
+  const noAnswer = () => ({
+    usage: { totalTokens: 42 },
+    get output() {
+      throw new aiModule.NoOutputGeneratedError();
+    },
+  });
+  const down = () => Object.assign(new Error('down'), { status: 503 });
+  const reply = () => ({
+    output: { score: 9, questions: [] },
+    usage: { totalTokens: 8 },
+  });
 
-    const critique = await twoModelRunner().critique('prompt', 'system');
+  describe.each(['critique', 'interview'] as const)('%s', (role) => {
+    it('asks again after an answer that does not fit, and counts both', async () => {
+      const runner = twoModelRunner();
+      (aiModule.generateText as jest.Mock)
+        .mockRejectedValueOnce(badShape())
+        .mockResolvedValueOnce(reply());
+      await expect(runner[role]('prompt', 'system')).resolves.toBeDefined();
+      expect(runner.getUsage().tokens).toBe(50);
+    });
 
-    expect(critique.score).toBe(9);
+    it('counts an answer without text once', async () => {
+      const runner = twoModelRunner();
+      (aiModule.generateText as jest.Mock)
+        .mockResolvedValueOnce(noAnswer())
+        .mockResolvedValueOnce(reply());
+      await runner[role]('prompt', 'system');
+      expect(runner.getUsage().tokens).toBe(50);
+    });
+
+    it('does the same for the spare critic', async () => {
+      const runner = twoModelRunner();
+      (aiModule.generateText as jest.Mock)
+        .mockRejectedValueOnce(down())
+        .mockRejectedValueOnce(badShape())
+        .mockResolvedValueOnce(reply());
+      await runner[role]('prompt', 'system');
+      expect(runner.getUsage().tokens).toBe(50);
+    });
   });
 
   it('buildRunner computes correct costUsd using deterministic fixture rates', async () => {

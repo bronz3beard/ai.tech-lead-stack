@@ -1,5 +1,6 @@
 import {
   generateText,
+  NoObjectGeneratedError,
   Output,
   type LanguageModel,
   type LanguageModelUsage,
@@ -212,6 +213,16 @@ export function buildRunner(
     totalCostUsd += inputCost + outputCost;
   }
 
+  /**
+   * Counts the tokens of an answer that did not fit the schema: the error holds
+   * them. A reply without text throws an error that has none, but only when its
+   * `output` is read, so each call counts `result.usage` before that.
+   */
+  const countFailedAnswer = (modelId: string) => (error: unknown) => {
+    if (NoObjectGeneratedError.isInstance(error))
+      addUsage(error.usage, modelId);
+  };
+
   function formatCacheOptions(
     system: string,
     promptStr: string,
@@ -303,7 +314,7 @@ export function buildRunner(
           });
           addUsage(result.usage, models.critic);
           return result.output;
-        });
+        }, countFailedAnswer(models.critic));
         return output;
       } catch (error) {
         if (isHardApiFailure(error) && fallbackCritic) {
@@ -339,7 +350,7 @@ export function buildRunner(
             });
             addUsage(result.usage, safeCriticId);
             return result.output;
-          });
+          }, countFailedAnswer(safeCriticId));
           return output;
         }
         throw error;
@@ -393,12 +404,15 @@ export function buildRunner(
     async interview(prompt, system) {
       try {
         const opts = formatCacheOptions(system, prompt, models.critic);
-        const { output, usage } = await generateText({
-          model: critic,
-          output: Output.object({ schema: InterviewSchema }),
-          ...opts,
-        });
-        addUsage(usage, models.critic);
+        const output = await withRetry(async () => {
+          const result = await generateText({
+            model: critic,
+            output: Output.object({ schema: InterviewSchema }),
+            ...opts,
+          });
+          addUsage(result.usage, models.critic);
+          return result.output;
+        }, countFailedAnswer(models.critic));
         return { ...output, questions: output.questions.slice(0, 5) };
       } catch (error) {
         if (isHardApiFailure(error) && fallbackCritic) {
@@ -426,12 +440,15 @@ export function buildRunner(
           }
 
           const opts = formatCacheOptions(system, prompt, safeCriticId);
-          const { output, usage } = await generateText({
-            model: safeCriticModel,
-            output: Output.object({ schema: InterviewSchema }),
-            ...opts,
-          });
-          addUsage(usage, safeCriticId);
+          const output = await withRetry(async () => {
+            const result = await generateText({
+              model: safeCriticModel,
+              output: Output.object({ schema: InterviewSchema }),
+              ...opts,
+            });
+            addUsage(result.usage, safeCriticId);
+            return result.output;
+          }, countFailedAnswer(safeCriticId));
           return { ...output, questions: output.questions.slice(0, 5) };
         }
         throw error;

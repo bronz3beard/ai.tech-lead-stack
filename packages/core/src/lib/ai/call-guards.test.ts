@@ -55,10 +55,24 @@ describe('withRetry', () => {
     expect(m.doGenerateCalls).toHaveLength(2);
   });
 
+  it('hands over the first error with its token use', async () => {
+    const seen: unknown[] = [];
+    await withRetry(askForNumber(model('no', '{"n":1}')), (error) =>
+      seen.push(error)
+    );
+    expect(seen).toEqual([
+      expect.objectContaining({
+        usage: expect.objectContaining({ totalTokens: 2 }),
+      }),
+    ]);
+  });
+
   it('does not repeat another failure', async () => {
     const call = jest.fn().mockRejectedValue(new Error('down'));
-    await expect(withRetry(call)).rejects.toThrow('down');
+    const onRetry = jest.fn();
+    await expect(withRetry(call, onRetry)).rejects.toThrow('down');
     expect(call).toHaveBeenCalledTimes(1);
+    expect(onRetry).not.toHaveBeenCalled();
   });
 
   it('stops when the second try fails in another way', async () => {
