@@ -27,6 +27,7 @@ import { switchesIn } from './test-switches';
 import type { Sources } from './trace-client';
 import { writtenAt } from './variables';
 import {
+  isCheck,
   isGivenBy,
   isRefused,
   isUnasked,
@@ -56,6 +57,7 @@ const endsIn = oncePer((fn: ts.FunctionLikeDeclaration): Out[] => {
   const todo: ts.Node[] = [fn.body ?? fn];
   for (let n = todo.pop(); n; n = todo.pop()) {
     if (ts.isReturnStatement(n) || ts.isThrowStatement(n)) out.push(n);
+    if (isCheck(n)) out.push(n as ts.CallExpression);
     ts.forEachChild(n, (c) => {
       if (!ts.isFunctionLike(c)) todo.push(c);
     });

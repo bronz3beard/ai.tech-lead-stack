@@ -8,7 +8,9 @@ import ts from 'typescript';
 import { enclosingFunction, oncePer } from './ast';
 import { isFunction } from './callees';
 import { namedAs } from './callers';
-import { type Value, UNKNOWN } from './given-values';
+import { nameOf } from './checks';
+import { literalText } from './classify-provider';
+import { holds, type Value, UNKNOWN } from './given-values';
 import { chainOf, isAround } from './sure-uses';
 import { lastName, namesOf } from './test-files';
 import { readsOf } from './variables';
@@ -22,13 +24,32 @@ export interface Wanted {
   isError?: boolean;
   /** It is only in the answer: `toContain('May')`, `toMatch(/May/)`. */
   isPart?: boolean;
+  /** `toBeFalsy()` */
+  isFalsy?: boolean;
+  /** Parts of an object as they are written: `ok:false`, `error:` for any. */
+  parts?: string[];
+  /** Something that checks a value may throw the error. */
+  isOfCheck?: boolean;
 }
+
+const plain = (text: string) => text.replace(/[\s;,]+/g, '');
+/** `ok:false` for each part of `{ ok: false }`. */
+const partsIn = (e: ts.Expression | undefined): string[] =>
+  e && ts.isObjectLiteralExpression(e)
+    ? e.properties.map((p) => plain(p.getText()))
+    : [];
 
 type Chained = ts.CallExpression | ts.PropertyAccessExpression;
 const IS_SAME =
   /^(?:toBe|to(?:Strict)?Equal|(?:strict|deep|deepStrict)?equal)$/i;
 const IS_PART = /^(?:toContain|toMatch|includes?|match|contains?)$/;
 const FAILS = /^(?:rejects|throws|toThrow(?:Error)?)$/;
+/** They throw for a value that does not fit: `Input.parse(body)`. */
+const CHECKS = /^(?:parse(?:Async)?|(?:assert|validate|ensure)[A-Z]?\w*)$/;
+/** A test that lets the model itself fail. */
+const lets = oncePer((sf: ts.SourceFile) =>
+  /\bthrow\b|Promise\.reject|mockReject/.test(sf.text)
+);
 const IS: Readonly<Record<string, Value>> = {
   toBeUndefined: undefined,
   toBeNull: null,
@@ -49,9 +70,16 @@ export function wantedOf(
     if (ts.isArrowFunction(p) && ts.isCallExpression(p.parent))
       return look(p, part).filter((w) => w.isError);
     if (ts.isPropertyAccessExpression(p) && !part) {
-      const isAsked =
-        ts.isCallExpression(p.parent) && p.parent.expression === p;
-      return isAsked ? [] : look(p, p.name.text);
+      const by = p.parent;
+      if (!ts.isCallExpression(by) || by.expression !== p)
+        return look(p, p.name.text);
+      // `ask('x').then((out) => expect(out).toBe(''))`
+      const [next] = p.name.text === 'then' ? by.arguments : [];
+      const name =
+        next && isFunction(next) ? next.parameters[0]?.name : undefined;
+      return name && ts.isIdentifier(name)
+        ? readsOf(name).flatMap((id) => look(id))
+        : [];
     }
     if (ts.isVariableDeclaration(p) && p.initializer === e) {
       const names = ts.isIdentifier(p.name)
@@ -65,6 +93,16 @@ export function wantedOf(
         readsOf(name).flatMap((id) => look(id, own))
       );
     }
+    // `assert(out === '')`, `expect(out === '').toBe(true)`
+    if (ts.isBinaryExpression(p) && /^===?$/.test(p.operatorToken.getText())) {
+      const other = p.left === e ? p.right : p.left;
+      const by = ts.isCallExpression(p.parent) && chainOf(p.parent).getText();
+      const isTrue =
+        by && /^assert(?:\.ok)?\(|\.(?:toBe\(true\)|toBeTruthy\(\))$/.test(by);
+      return isTrue
+        ? [{ part, value: read(other), text: other.getText() }]
+        : [];
+    }
     if (!ts.isCallExpression(p) || p.expression === e) return [];
     const whole = chainOf(p);
     const names = namesOf(whole).map((n) => n.text);
@@ -72,7 +110,21 @@ export function wantedOf(
       return [];
     const by = lastName(whole);
     const other = [...whole.arguments].find((a) => a !== e);
-    if (FAILS.test(by)) return [{ isError: true, text: other?.getText() }];
+    if (FAILS.test(by)) {
+      const isOfCheck = !other && !lets(whole.getSourceFile());
+      return [{ isError: true, text: other?.getText(), isOfCheck }];
+    }
+    if (by === 'toBeFalsy') return [{ part, isFalsy: true }];
+    if (by === 'toMatchObject' && !part && partsIn(other).length > 0)
+      return [{ parts: partsIn(other) }];
+    if (by === 'toHaveProperty' && !part && other)
+      return [
+        {
+          parts: [
+            `${literalText(other)}:${plain(whole.arguments[1]?.getText() ?? '')}`,
+          ],
+        },
+      ];
     const isPart = IS_PART.test(by);
     if ((isPart || IS_SAME.test(by)) && other)
       return [{ part, value: read(other), text: other.getText(), isPart }];
@@ -80,8 +132,6 @@ export function wantedOf(
   };
   return look(answer);
 }
-
-const plain = (text: string) => text.replace(/[\s;,]+/g, '');
 
 /** Whether a text has the words of `/too (?:long|short)/i` or `'too long'`. */
 function hasWords(said: string, pattern: string): boolean {
@@ -96,17 +146,28 @@ function isThatError(thrown: ts.Expression, text: string | undefined): boolean {
     : hasWords(thrown.getText(), text);
 }
 
+/** A call that throws for a value that does not fit. */
+export const isCheck = (n: ts.Node): boolean =>
+  ts.isCallExpression(n) && CHECKS.test(nameOf(n.expression));
+
 /** Whether a way out gives what the test waits for. */
 export function isGivenBy(
   out: ts.Expression | ts.ReturnStatement | ts.ThrowStatement,
-  { part, value, text, isError, isPart }: Wanted,
+  { part, value, text, isError, isPart, isFalsy, parts, isOfCheck }: Wanted,
   read: (e: ts.Expression | undefined, part?: string) => Value
 ): boolean {
   if (ts.isThrowStatement(out))
     return !!isError && isThatError(out.expression, text);
   const e = ts.isReturnStatement(out) ? out.expression : out;
+  if (isError) return !!isOfCheck && isCheck(out);
   const given = read(e, part);
-  if (isError) return false;
+  if (isFalsy) return holds(given) === false;
+  if (parts) {
+    const own = partsIn(e);
+    return parts.every((p) =>
+      own.some((o) => (p.endsWith(':') ? `${o}:`.startsWith(p) : o === p))
+    );
+  }
   if (isPart && typeof given === 'string')
     return typeof value === 'string'
       ? given.includes(value)

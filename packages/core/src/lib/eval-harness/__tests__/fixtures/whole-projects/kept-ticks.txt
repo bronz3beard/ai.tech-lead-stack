@@ -1,0 +1,803 @@
+=== src/summarize.ts
+--- package.json
+{
+  "name": "app",
+  "type": "module",
+  "scripts": { "test": "vitest run" },
+  "dependencies": { "openai": "^6.0.0" },
+  "devDependencies": { "vitest": "^4.0.0" }
+}
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm ci
+      - run: npm test
+--- src/server.ts
+import http from 'node:http';
+import { summarize } from './summarize';
+
+http.createServer(async (_req, res) => res.end(await summarize('news'))).listen(3000);
+>>> tick: const at the top
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  if (!text.trim()) return '';
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+const TEXT = 'news of today';
+it('works', async () => { expect(await summarize(TEXT)).toBe('ok'); });
+>>> tick: helper that makes the text
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  if (!text.trim()) return '';
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+const make = (n: number) => 'a'.repeat(n);
+it('works', async () => { expect(await summarize(make(10))).toBe('ok'); });
+>>> tick: wrapper with a real text
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  if (!text.trim()) return '';
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+const run = (text = 'news') => summarize(text);
+it('works', async () => { expect(await run()).toBe('ok'); });
+>>> tick: wrapper around an empty and a real
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  if (!text.trim()) return '';
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+const run = (text) => summarize(text);
+it('a', async () => { expect(await run('')).toBe(''); });
+it('b', async () => { expect(await run('news')).toBe('ok'); });
+>>> tick: let in beforeEach
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  if (!text.trim()) return '';
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+let text = '';
+beforeEach(() => { text = 'news'; });
+it('works', async () => { expect(await summarize(text)).toBe('ok'); });
+>>> tick: text with plus
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  if (!text.trim()) return '';
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+it('works', async () => {
+  expect(await summarize('a' + 'b')).toBe('ok');
+});
+>>> tick: template text
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  if (!text.trim()) return '';
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+it('works', async () => {
+  const day = 4;
+  expect(await summarize(`launch on ${day} May`)).toBe('ok');
+});
+>>> tick: spread object
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize({ text, max }: { text: string; max: number }) {
+  if (!text) return '';
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+const base = { text: '', max: 3 };
+it('works', async () => { expect(await summarize({ ...base, text: 'news' })).toBe('ok'); });
+>>> tick: Promise.all over texts
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  if (!text.trim()) return '';
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+it('works', async () => {
+  const all = await Promise.all(['a', 'b'].map(summarize));
+  expect(all).toEqual(['ok', 'ok']);
+});
+>>> tick: Promise.all over texts with a function
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  if (!text.trim()) return '';
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+it('works', async () => {
+  const all = await Promise.all(['a', ''].map((text) => summarize(text)));
+  expect(all).toEqual(['ok', '']);
+});
+>>> tick: json cases
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  if (!text.trim()) return '';
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/cases.json
+["news"]
+--- test/summarize.test.ts
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import cases from './cases.json';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+for (const c of cases) it(c, async () => { expect(await summarize(c)).toBe('ok'); });
+>>> tick: describe.each table
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  if (!text.trim()) return '';
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+describe.each([{ text: 'a' }, { text: '' }])('with $text', ({ text }) => {
+  it('works', async () => { expect(await summarize(text)).toBe(text && 'ok'); });
+});
+>>> tick: it.each template
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  if (!text.trim()) return '';
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+it.each`
+  text | wanted
+  ${'a'} | ${'ok'}
+  ${''} | ${''}
+`('$text', async ({ text, wanted }) => { expect(await summarize(text)).toBe(wanted); });
+>>> tick: zod parse of a good input
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+import { z } from 'zod';
+const Input = z.object({ text: z.string().min(1) });
+export async function summarize(input: unknown) {
+  const { text } = Input.parse(input);
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+it('works', async () => {
+  expect(await summarize({ text: 'news' })).toBe('ok');
+});
+>>> tick: zod, one good and one bad
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+import { z } from 'zod';
+const Input = z.object({ text: z.string().min(1) });
+export async function summarize(input: unknown) {
+  const { text } = Input.parse(input);
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+it('works', async () => {
+  await expect(summarize({ text: '' })).rejects.toThrow();
+  expect(await summarize({ text: 'news' })).toBe('ok');
+});
+>>> tick: switch on a kind
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string, kind = "short") {
+  switch (kind) {
+    case 'none':
+      return '';
+    default:
+      break;
+  }
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+it('works', async () => {
+  expect(await summarize('news')).toBe('ok');
+});
+>>> tick: abort signal
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string, opts?: { signal?: AbortSignal }) {
+  if (opts?.signal?.aborted) throw new Error('stopped');
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+it('works', async () => {
+  expect(await summarize('news')).toBe('ok');
+});
+>>> tick: a list with a loop over parts
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(parts: string[]) {
+  if (parts.length === 0) return '';
+  let text = '';
+  for (const p of parts) text += p;
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+it('works', async () => {
+  expect(await summarize(['a', 'b'])).toBe('ok');
+});
+>>> tick: error of the model
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  if (!text.trim()) return '';
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => { throw new Error('down'); } } };
+  },
+}));
+
+it('works', async () => { await expect(summarize('news')).rejects.toThrow(); });
+>>> tick: a fallback after an error
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  if (!text) return 'none';
+  try {
+    const res = await client.chat.completions.create({
+      model: 'gpt-4o-mini',
+      messages: [{ role: 'user', content: text }],
+    });
+    return res.choices[0].message.content;
+  } catch {
+    return 'none';
+  }
+}
+--- test/summarize.test.ts
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => { throw new Error('down'); } } };
+  },
+}));
+
+it('works', async () => { expect(await summarize('news')).toBe('none'); });
+>>> tick: retry loop
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string, tries = 3) {
+  if (!text) return '';
+  for (let i = 0; i < tries; i++) {
+    try {
+      const res = await client.chat.completions.create({
+        model: 'gpt-4o-mini',
+        messages: [{ role: 'user', content: text }],
+      });
+      return res.choices[0].message.content;
+    } catch (e) {
+      if (i === tries - 1) throw e;
+    }
+  }
+}
+--- test/summarize.test.ts
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+it('works', async () => {
+  expect(await summarize('news')).toBe('ok');
+});
+>>> tick: a stream
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function* summarize(text: string) {
+  if (!text) return;
+  const parts = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    stream: true,
+    messages: [{ role: 'user', content: text }],
+  });
+  for await (const part of parts) yield part.choices[0].delta.content;
+}
+--- test/summarize.test.ts
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+it('works', async () => {
+  let out = '';
+  for await (const part of summarize('news')) out += part;
+  expect(out).toBe('ok');
+});
+>>> tick: a class with a guard in its constructor
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+export class Summarizer {
+  private client: OpenAI;
+  constructor(private key?: string) {
+    if (!key) throw new Error('no key');
+    this.client = new OpenAI({ apiKey: key });
+  }
+  async run(text: string) {
+    if (!text) return '';
+    const res = await this.client.chat.completions.create({
+      model: 'gpt-4o-mini',
+      messages: [{ role: 'user', content: text }],
+    });
+    return res.choices[0].message.content;
+  }
+}
+export const summarize = (text: string) => new Summarizer('x').run(text);
+--- test/summarize.test.ts
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { Summarizer } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+it('works', async () => {
+  expect(await new Summarizer('x').run('news')).toBe('ok');
+});
+>>> tick: a function of lodash
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+import isEmpty from 'lodash/isEmpty';
+export async function summarize(text: string) {
+  if (isEmpty(text)) return '';
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+it('works', async () => {
+  expect(await summarize('news')).toBe('ok');
+});
+>>> tick: a value from a fake timer
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+const start = Date.parse('2026-01-01');
+export async function summarize(text: string) {
+  if (Date.now() < start) return 'soon';
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+it('works', async () => {
+  expect(await summarize('news')).toBe('ok');
+});
+>>> tick: a callback
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string, onDone: (t: string) => void) {
+  if (!text) return onDone('');
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  onDone(res.choices[0].message.content ?? '');
+}
+--- test/summarize.test.ts
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+it('works', async () => {
+  const done = vi.fn();
+  await summarize('news', done);
+  expect(done).toHaveBeenCalledWith('ok');
+});
+>>> tick: concurrent and only
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  if (!text.trim()) return '';
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+it.concurrent('works', async () => { expect(await summarize('news')).toBe('ok'); });
+>>> tick: nested describe
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  if (!text.trim()) return '';
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+--- test/summarize.test.ts
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+import { summarize } from '../src/summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+
+describe('a', () => { describe('b', () => { test('c', async () => { const out = await summarize('news'); expect(out).toEqual('ok'); }); }); });
