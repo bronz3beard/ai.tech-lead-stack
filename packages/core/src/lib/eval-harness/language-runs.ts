@@ -63,9 +63,12 @@ const RULES: Readonly<Record<string, Rule>> = {
     // Any helper may hold a filter.
     omitsAnywhere: ({ file, text }) =>
       /(?:^|\/)(?:spec|test)\/.*\.rb$/.test(file) &&
-      /filter_run_excluding|filter_run[ \t(]|(?:ex|in)clusion_filter|\.(?:exclude_)?pattern[ \t]{0,9}=(?!=)/.test(
+      (/filter_run_excluding|(?:ex|in)clusion_filter|\.(?:exclude_)?pattern[ \t]{0,9}=(?!=)/.test(
         text
-      ),
+      ) ||
+        // With the setting it is a filter for the tests that ask for it.
+        (/filter_run(?:_including)?[ \t(]/.test(text) &&
+          !/run_all_when_everything_filtered[ \t]*=[ \t]*true/.test(text))),
   },
   php: {
     settings: /^phpunit\.xml(?:\.dist)?$/,

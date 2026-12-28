@@ -7,19 +7,20 @@ import path from 'node:path';
 
 import type { Unit } from './language-links';
 
-/** RSpec runs only the tests with this tag, once there is one. */
+/** RSpec runs only the tests with this tag, once there is one:
+ * `filter_run_when_matching :focus`, `filter_run_including focus: true`. */
 const FILTER =
-  /\bfilter_run_when_matching\b[ \t(]{0,9}(?::(\w+)|(\w+):(?!:))?/g;
-/** Lines that say what a tag does, and give it to no test. */
-const SETS_UP =
-  /\b(?:filter_run|alias_example|alias_it|define_derived)\w*\b.*/g;
+  /\bfilter_run(?:_including|_when_matching)?\b[ \t(]{0,9}(?::(\w+)|(\w+):(?!:))?/g;
 /** What `fit` and its like give to a test. */
 const FOCUS = 'focus';
 const FOCUSED =
   /^[ \t]*(?:RSpec\.)?(?:f(?:it|describe|context|specify|example|feature|scenario)|focus)\b(?![ \t]*[=.,])/m;
-/** `it "adds", :focus do`, `it "adds", focus: true do` */
+/** `it "adds", :focus do`, `it("adds", focus: true) {`: a test has a block, and
+ * `Window.new("a", focus: true)` has none. */
 const tagged = (tag: string) =>
-  new RegExp(`,\\s{0,99}(?::${tag}\\b|${tag}:(?!:|\\s{0,9}(?:false|nil)\\b))`);
+  new RegExp(
+    `,\\s{0,99}(?::${tag}\\b|${tag}:(?!:|\\s{0,9}(?:false|nil)\\b))(?:,\\s*\\n|[^\\n(){};]){0,300}\\)?[ \\t]*(?:\\bdo\\b|\\{)`
+  );
 /** No person writes more of them. */
 const MAX_FILTERS = 9;
 /** `require "ask"` in a test, `--require ask` in `.rspec`. */
@@ -63,7 +64,7 @@ export function mayRunOne(run: Run): boolean {
   if (language === 'php')
     return tests.some((u) => /->only\(\s*\)/.test(u.lexed.code));
   if (language !== 'ruby') return false;
-  const marks = tests.map((u) => u.lexed.code.replace(SETS_UP, ''));
+  const marks = tests.map((u) => u.lexed.code);
   const has = (tag: string) =>
     marks.some(
       (code) => tagged(tag).test(code) || (tag === FOCUS && FOCUSED.test(code))

@@ -97,6 +97,116 @@ require "total"
 RSpec.describe Total, :wip do
   it("adds") { expect(Total.of([1, 2])).to eq(3) }
 end
+>>> no tick: Ruby, a filter in its older form
+--- spec/spec_helper.rb
+RSpec.configure do |config|
+  config.filter_run_including :focus => true
+  config.run_all_when_everything_filtered = true
+end
+--- spec/total_spec.rb
+require "spec_helper"
+require "total"
+
+RSpec.describe Total do
+  it "adds", focus: true do
+    expect(Total.of([1, 2])).to eq(3)
+  end
+end
+>>> tick: Ruby, a filter in its older form that no test asks for
+--- spec/spec_helper.rb
+RSpec.configure do |config|
+  config.filter_run_including :focus => true
+  config.run_all_when_everything_filtered = true
+end
+--- spec/total_spec.rb
+require "spec_helper"
+require "total"
+
+RSpec.describe Total do
+  it "adds" do
+    expect(Total.of([1, 2])).to eq(3)
+  end
+end
+>>> tick: Ruby, the filter of RSpec 2 that no test asks for
+--- spec/spec_helper.rb
+RSpec.configure do |config|
+  config.run_all_when_everything_filtered = true
+  config.filter_run :focus
+end
+--- spec/total_spec.rb
+require "spec_helper"
+require "total"
+
+RSpec.describe Total do
+  it "adds" do
+    expect(Total.of([1, 2])).to eq(3)
+  end
+end
+>>> no tick: Ruby, the filter of RSpec 2, and fit
+--- spec/spec_helper.rb
+RSpec.configure do |config|
+  config.run_all_when_everything_filtered = true
+  config.filter_run :focus
+end
+--- spec/total_spec.rb
+require "spec_helper"
+require "total"
+
+RSpec.describe Total do
+  fit "adds" do
+    expect(Total.of([1, 2])).to eq(3)
+  end
+end
+>>> no tick: Ruby, a filter that leaves out all without its tag
+--- spec/spec_helper.rb
+RSpec.configure do |config|
+  config.filter_run_including :smoke => true
+end
+--- spec/total_spec.rb
+require "spec_helper"
+require "total"
+
+RSpec.describe Total do
+  it "adds" do
+    expect(Total.of([1, 2])).to eq(3)
+  end
+end
+>>> tick: Ruby, an object of the product with a field that is called focus
+--- spec/total_spec.rb
+require "spec_helper"
+require "total"
+
+RSpec.describe Total do
+  let(:window) { Window.new(name: "a", focus: true) }
+
+  it "adds", focus: false do
+    expect(Total.of([1, 2])).to eq(3)
+  end
+end
+>>> no tick: Ruby, a tag in brackets and one on the next line
+--- spec/total_spec.rb
+require "spec_helper"
+require "total"
+
+RSpec.describe Total do
+  context("two", focus: true,
+          type: :model) { it("adds") { expect(Total.of([1, 2])).to eq(3) } }
+end
+>>> tick: Ruby, a word for a test that sets the tag and that no test has
+--- spec/spec_helper.rb
+RSpec.configure do |config|
+  config.filter_run_when_matching :focus
+  config.alias_example_to :only_this, focus: true
+end
+--- spec/total_spec.rb
+require "spec_helper"
+require "total"
+
+RSpec.describe Total do
+  it "adds" do
+    expect(Total.of([1, 2])).to eq(3)
+  end
+end
 >>> tick: Ruby, a tag that no filter asks for
 --- spec/total_spec.rb
 require "spec_helper"
