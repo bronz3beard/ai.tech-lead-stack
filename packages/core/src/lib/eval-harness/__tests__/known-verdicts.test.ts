@@ -79,7 +79,7 @@ const CASES: Case[] = [
   ['D4', 'a CI test imports it by a path alias', { ...SERVER, [WF]: CI, 's.test.ts': "import '@/server/index';\n" }, 'src/server/index.ts', 'CL-GATE', 'unknown'],
   ['D4', 'a CI test requires it', { ...SERVER, [WF]: CI, 's.test.js': "require('./src/server/index.ts');\n" }, 'src/server/index.ts', 'CL-GATE', 'unknown'],
   ['D5', 'the callback checks the arguments', { 's.ts': mcp('async (r) => run(S.parse(r.params.arguments))') }, 's.ts', 'CL-TYPE', 'met'],
-  ['D5', 'a handler in another file checks them', { 's.ts': mcp('async (r) => save(r.params.arguments)', "import { save } from './h';\n"), 'h.ts': 'export function save(args) {\n  return S.safeParse(args);\n}\n' }, 's.ts', 'CL-TYPE', 'met', 'wrong today'],
+  ['D5', 'a handler in another file checks them', { 's.ts': mcp('async (r) => save(r.params.arguments)', "import { save } from './h';\n"), 'h.ts': 'export function save(args) {\n  return S.safeParse(args);\n}\n' }, 's.ts', 'CL-TYPE', 'met'],
   ['D5', 'one of two handlers only casts them', { 's.ts': mcp('async (r) => r.x ? save(r.params.arguments) : load(r.params.arguments)', "import { save, load } from './h';\n"), 'h.ts': 'export function save(args) {\n  return S.safeParse(args);\n}\nexport function load(args) {\n  return args.id as string;\n}\n' }, 's.ts', 'CL-TYPE', 'gap'],
   ['D5', 'the handler comes from a package', { 's.ts': mcp('dispatch', "import { dispatch } from 'tools';\n") }, 's.ts', 'CL-TYPE', 'unknown', 'wrong today'],
   ['D8', 'generated text is only returned', { 'b.ts': call("  const { text } = await generateText({ model, prompt: q });\n  await writeFile('x', q);\n  return text;") }, 'b.ts', 'CL-TYPE', 'unknown', 'wrong today'],

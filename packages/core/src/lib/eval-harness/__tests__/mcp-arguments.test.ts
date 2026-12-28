@@ -1,5 +1,6 @@
 import { callsOf, parseSource } from '../ast';
-import { handlerOf, readArguments } from '../mcp-arguments';
+import { importGraph } from '../import-graph';
+import { handlerOf, readArguments, traceArguments } from '../mcp-arguments';
 
 /** What a callback does with the arguments of the tool call. */
 const reading = (callback: string) => {
@@ -52,6 +53,16 @@ it.each<[string, string, string]>([
     '(r) => r.x ? S.parse(r.params.arguments) : load(r.params.arguments)',
     'checked, load 0',
   ],
+  [
+    'checked in one if only',
+    `(r) => { ${TAKE} if (name === 'a') return S.parse(args); return args.id; }`,
+    'checked, read',
+  ],
+  [
+    'checked after an and',
+    `(r) => { ${TAKE} name && S.parse(args); return args.id; }`,
+    'checked, read',
+  ],
   ['read', `(r) => { ${TAKE} return args!.id; }`, 'read'],
   ['read by index', "(r) => r.params.arguments['id']", 'read'],
   [
@@ -84,4 +95,92 @@ it.each<[string, string, string]>([
   ],
 ])('%s', (_label, callback, expected) => {
   expect(reading(callback)).toBe(expected);
+});
+
+describe('the handlers in other files', () => {
+  /** The functions the arguments of the tool call end in. */
+  const trace = (callback: string, files: Record<string, string>) => {
+    const imports = Object.keys(files).map((f) => `import './${f}';\n`);
+    const text = `${imports.join('')}on(CallToolRequestSchema, ${callback});`;
+    const parsed = Object.entries({ 's.ts': text, ...files }).map(
+      ([path, code]) => parseSource({ path, text: code })
+    );
+    const { node } = callsOf(parsed[0]).find((c) => c.callee === 'on')!;
+    return traceArguments({
+      call: node,
+      sources: new Map(parsed.map((sf) => [sf.fileName, sf])),
+      graph: importGraph(parsed),
+    });
+  };
+  const SAVE = '(r) => h.save(r.params.name, r.params.arguments)';
+  const CHECKS = 'export function save(n, args) { return S.parse(args); }';
+
+  it('follows a method that hands over to a function of the same name', () => {
+    // prettier-ignore
+    const files = {
+      'h.ts': "import { save } from './k';\nclass H {\n  save(n, args) { return save(n, args); }\n}\n",
+      'k.ts': '\n\nexport async function save(n, input) { return input.id; }',
+    };
+    expect(trace(SAVE, files)).toEqual({
+      checked: [],
+      read: ['save k.ts:3'],
+      lost: [],
+    });
+    expect(trace(SAVE, { ...files, 'k.ts': CHECKS })).toEqual({
+      checked: ['save k.ts:1'],
+      read: [],
+      lost: [],
+    });
+  });
+
+  it('reads every function of that name', () => {
+    const files = {
+      'h.ts': CHECKS,
+      'k.ts': 'const save = (n, a) => a.id;',
+      'm.ts': 'const o = { save: (n, a) => gone(a) };',
+    };
+    expect(trace(SAVE, files)).toEqual({
+      checked: ['save h.ts:1'],
+      read: ['save k.ts:1'],
+      lost: ['gone'],
+    });
+  });
+
+  it('skips a function without that parameter, and says when none is left', () => {
+    const files = { 'h.ts': 'function save(n) { return n.id; }' };
+    expect(trace(SAVE, files)).toEqual({
+      checked: [],
+      read: [],
+      lost: ['save'],
+    });
+    const both = trace(SAVE, { ...files, 'k.ts': CHECKS });
+    expect(both).toEqual({ checked: ['save k.ts:1'], read: [], lost: [] });
+  });
+
+  it('follows the whole request, and a handler given by name', () => {
+    const files = {
+      'h.ts': 'const go = async ({ params }) => save(1, params.arguments);',
+      'k.ts': CHECKS,
+    };
+    const found = { checked: ['save k.ts:1'], read: [], lost: [] };
+    expect(trace('(r) => go(r)', files)).toEqual(found);
+    expect(trace('go', files)).toEqual(found);
+    expect(trace('makeHandler()', files).lost).toEqual(['handler']);
+  });
+
+  it('ends when functions call each other', () => {
+    const files = {
+      'h.ts': 'function a(x) { b(x); }\nfunction b(x) { a(x); }',
+    };
+    expect(trace('(r) => a(r.params.arguments)', files)).toEqual({
+      checked: [],
+      read: [],
+      lost: [],
+    });
+  });
+
+  it('does not take a file that the server does not import', () => {
+    const { lost } = trace('(r) => save(1, r.params.arguments)', {});
+    expect(lost).toEqual(['save']);
+  });
 });

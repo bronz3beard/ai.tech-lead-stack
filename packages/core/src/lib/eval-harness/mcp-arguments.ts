@@ -8,11 +8,13 @@ import { lineOf, unwrap } from './ast';
 import type { Control } from './detect-controls';
 import { callAt } from './detect-direct-calls';
 import { isFormatParse } from './detect-safeguards';
+import { reachedFrom } from './import-graph';
 import type { Touchpoint } from './inventory-schema';
 
 /** The properties that lead from a value to the arguments; none left: the
  * value is the arguments. */
 type Rest = readonly string[];
+const REQUEST: Rest = ['params', 'arguments'];
 
 /** A function, and which of its parameters holds the arguments. */
 export interface Handler {
@@ -35,7 +37,7 @@ export interface Reading {
 export function handlerOf(call: ts.CallExpression): Handler | null {
   const fn = call.arguments[1];
   return fn && (ts.isArrowFunction(fn) || ts.isFunctionExpression(fn))
-    ? { fn, at: 0, rest: ['params', 'arguments'] }
+    ? { fn, at: 0, rest: REQUEST }
     : null;
 }
 
@@ -54,15 +56,29 @@ const isName = (n: ts.Node) => {
   );
 };
 
+/** `save` for `save` and for `handlers.save`. */
+function calleeName(e: ts.Expression): string | null {
+  if (ts.isIdentifier(e)) return e.text;
+  return ts.isPropertyAccessExpression(e) ? e.name.text : null;
+}
+
+/** `n` may be skipped while the code around it runs. */
+const isBranch = (n: ts.Node, p: ts.Node) =>
+  ((ts.isIfStatement(p) || ts.isIterationStatement(p, false)) &&
+    ts.isStatement(n)) ||
+  (ts.isConditionalExpression(p) && p.condition !== n) ||
+  (ts.isBinaryExpression(p) &&
+    p.right === n &&
+    /^(?:&&|\|\||\?\?)$/.test(p.operatorToken.getText()));
+
 /** The part of a function that runs with `n`: a block, a case, or one side of a
  * condition. A check there says nothing about the other parts. */
 function partOf(n: ts.Node): ts.Node {
   let x = n;
   for (; x.parent; x = x.parent) {
-    const p = x.parent;
+    if (isBranch(x, x.parent)) break;
     if (ts.isBlock(x) || ts.isCaseOrDefaultClause(x) || ts.isFunctionLike(x))
       break;
-    if (ts.isConditionalExpression(p) && p.condition !== x) break;
   }
   return x;
 }
@@ -119,11 +135,7 @@ export function readArguments({ fn, at, rest }: Handler): Reading {
     if (isCheck && i === 0 && left.length === 0) checks.push(call);
     else
       passed.push({
-        callee: ts.isIdentifier(e)
-          ? e.text
-          : ts.isPropertyAccessExpression(e)
-            ? e.name.text
-            : null,
+        callee: calleeName(e),
         at: i,
         rest: left,
         node: call,
@@ -183,28 +195,104 @@ export function readArguments({ fn, at, rest }: Handler): Reading {
   };
 }
 
-/** `CL-TYPE` for an MCP server whose callback checks the arguments itself. */
+/** The functions and methods with a body, by the name they are called with. */
+function functionsByName(files: readonly ts.SourceFile[]) {
+  const out = new Map<string, ts.FunctionLikeDeclaration[]>();
+  const visit = (n: ts.Node): void => {
+    if (ts.isFunctionLike(n) && 'body' in n && n.body) {
+      const p = n.parent;
+      const isValue =
+        (ts.isArrowFunction(n) || ts.isFunctionExpression(n)) &&
+        (ts.isVariableDeclaration(p) ||
+          ts.isPropertyAssignment(p) ||
+          ts.isPropertyDeclaration(p));
+      const name = (isValue ? p.name : n.name)?.getText();
+      if (name) out.set(name, [...(out.get(name) ?? []), n]);
+    }
+    ts.forEachChild(n, visit);
+  };
+  files.forEach(visit);
+  return out;
+}
+
+/** The functions the arguments of a tool call end in, each as `name file:line`,
+ * and the names of those that were not found (`lost`). Calls are followed by
+ * name, into every function of that name in the files the server reaches. */
+export function traceArguments({
+  call,
+  sources,
+  graph,
+}: {
+  call: ts.CallExpression;
+  sources: ReadonlyMap<string, ts.SourceFile>;
+  graph: ReadonlyMap<string, readonly string[]>;
+}): { checked: string[]; read: string[]; lost: string[] } {
+  const reached = reachedFrom({ graph, from: [call.getSourceFile().fileName] });
+  const byName = functionsByName(
+    [...reached].flatMap((file) => sources.get(file) ?? [])
+  );
+  const checked = new Set<string>();
+  const read = new Set<string>();
+  const lost = new Set<string>();
+  const done = new Set<string>();
+
+  const follow = (name: string, handler: Handler): void => {
+    const { fn, at, rest } = handler;
+    const sf = fn.getSourceFile();
+    const key = [sf.fileName, fn.pos, at, ...rest].join(' ');
+    if (done.has(key)) return;
+    done.add(key);
+    const r = readArguments(handler);
+    const label = `${name} ${sf.fileName}:${lineOf(sf, fn)}`;
+    if (r.checked) checked.add(label);
+    if (r.read) read.add(label);
+    if (r.lost) lost.add(label);
+    r.passed.forEach(followCall);
+  };
+  const followCall = (p: Reading['passed'][number]): void => {
+    const name = p.callee ?? 'handler';
+    const found = (byName.get(name) ?? []).filter((fn) => fn.parameters[p.at]);
+    if (found.length === 0) lost.add(name);
+    for (const fn of found) follow(name, { fn, at: p.at, rest: p.rest });
+  };
+
+  const own = handlerOf(call);
+  const given = call.arguments[1];
+  if (own) follow('handler', own);
+  else
+    followCall({
+      callee: given ? calleeName(given) : null,
+      at: 0,
+      rest: REQUEST,
+    });
+  const sorted = (names: ReadonlySet<string>) => [...names].sort();
+  return { checked: sorted(checked), read: sorted(read), lost: sorted(lost) };
+}
+
+/** `CL-TYPE` for an MCP server when every function that takes the arguments
+ * checks them. */
 export function mcpTypeControls({
   touchpoints,
   sources,
+  graph,
 }: {
   touchpoints: readonly Touchpoint[];
   sources: ReadonlyMap<string, ts.SourceFile>;
+  graph: ReadonlyMap<string, readonly string[]>;
 }): Control[] {
   return touchpoints.flatMap((t): Control[] => {
     const sf = sources.get(t.file);
     if (t.class !== 'mcp-tool-surface' || !sf) return [];
     const call = callAt(sf, t);
-    const handler = call && handlerOf(call);
-    if (!handler) return [];
-    const r = readArguments(handler);
-    if (!r.checked || r.read || r.lost || r.passed.length > 0) return [];
+    if (!call) return [];
+    const { checked, read, lost } = traceArguments({ call, sources, graph });
+    if (checked.length === 0 || read.length > 0 || lost.length > 0) return [];
     return [
       {
         id: `CL-TYPE:${t.id}`,
         rung: 'CL-TYPE',
         file: t.file,
-        evidence: `the arguments are checked at line ${lineOf(sf, handler.fn)}`,
+        evidence: `the arguments are checked in ${checked.join(', ')}`,
         attachedTo: [t.id],
       },
     ];

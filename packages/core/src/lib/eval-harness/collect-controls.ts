@@ -223,7 +223,7 @@ export function collectControls({
       touchpoints: touchpoints.filter((t) => t.class !== 'prompt'),
       sources,
     }),
-    ...mcpTypeControls({ touchpoints, sources }),
+    ...mcpTypeControls({ touchpoints, sources, graph }),
     ...promptTypeControls({ touchpoints, manifests, shellTexts }),
     ...hookControls({ touchpoints, hooks }),
     ...ciGateControls({
