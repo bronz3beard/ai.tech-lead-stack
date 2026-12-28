@@ -5,7 +5,7 @@
  */
 import ts from 'typescript';
 
-import { oncePer, unwrap } from './ast';
+import { enclosingFunction, oncePer, unwrap } from './ast';
 import { functionBehind, returnsOf } from './callees';
 import { literalText } from './classify-provider';
 import { filledIn } from './empty-cases';
@@ -69,8 +69,15 @@ const historyAt = oncePer(historyOf);
 
 export function valuesGiven(
   sources: Sources,
-  /** Whether the code of a file runs: a test may replace it. */
-  isReal: (file: string) => boolean = () => true
+  {
+    isReal = () => true,
+    settingOf = () => UNKNOWN,
+  }: {
+    /** Whether the code of a file runs: a test may replace it. */
+    isReal?: (file: string) => boolean;
+    /** What a function finds in `process.env` below a name. */
+    settingOf?: (name: string) => Value;
+  } = {}
 ) {
   let left = 0;
   const isHere = (n: ts.Node) => isReal(n.getSourceFile().fileName);
@@ -225,6 +232,8 @@ export function valuesGiven(
     }
     if (ts.isBinaryExpression(x)) return either(x, scope);
     if (ts.isPropertyAccessExpression(x)) {
+      if (x.expression.getText() === 'process.env')
+        return enclosingFunction(x) ? settingOf(x.name.text) : UNKNOWN;
       const on = read(x.expression, scope);
       if (isNone(on)) return ts.isOptionalChain(x) ? undefined : UNKNOWN;
       if (x.name.text !== 'length') return partOf(on, x.name.text);

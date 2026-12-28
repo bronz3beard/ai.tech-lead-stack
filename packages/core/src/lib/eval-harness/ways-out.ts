@@ -23,6 +23,7 @@ import {
 } from './given-values';
 import { isAround } from './sure-uses';
 import { namesOf } from './test-files';
+import { switchesIn } from './test-switches';
 import type { Sources } from './trace-client';
 import { writtenAt } from './variables';
 import {
@@ -99,9 +100,12 @@ export function waysOut(sources: Sources) {
     isRun: (n: ts.Node) => boolean;
     isUsed: (n: ts.Node) => boolean;
   }): ((call: ts.Node) => boolean) => {
-    const { functionOf, valueOf, bound } = valuesGiven(sources, (file) =>
-      files.has(file)
-    );
+    const sf = sources.get(check);
+    const set = sf && switchesIn(sf);
+    const { functionOf, valueOf, bound } = valuesGiven(sources, {
+      isReal: (file) => files.has(file),
+      settingOf: (name) => (set?.has(name) ? set.get(name) : UNKNOWN),
+    });
     let steps = 0;
     let depth = 0;
     let hasLeft = false;
