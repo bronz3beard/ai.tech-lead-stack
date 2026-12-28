@@ -75,8 +75,8 @@ function headingsOf(steps: readonly Omit<Step, 'heading'>[]): string[] {
     const names = (of: typeof same, name: (p: Place) => string) => [
       ...new Set(of.flatMap(placesOf).map(name)),
     ];
-    const label = [(p: Place) => CLASSES[p.class], languageOf].flatMap((name) =>
-      names(same, name).length > 1 ? names([step], name) : []
+    const label = [(p: Place) => CLASSES[p.class], languageOf].flatMap(
+      (name) => (names(same, name).length > 1 ? names([step], name) : [])
     );
     return { title, label };
   });
