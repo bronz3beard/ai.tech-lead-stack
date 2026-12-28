@@ -623,6 +623,7 @@ export interface AskedAt {
 /** One on the way from the call to a test. */
 interface Step {
   lead: Lead;
+  /** The classes whose object was given on the way to it. */
   given: readonly Class[];
   /** The functions before it. */
   way: readonly Lead[];
@@ -713,20 +714,26 @@ export function asksIn({
     );
     const first = place && leadAt(file, place);
     const at = placeOf(own, start + own.body.slice(start).search(/\S/));
-    /** Each lead with the classes whose object was given on the way to it. */
-    const seen = new Map<string, readonly Class[]>();
+    const seen = new Map<string, Step>();
     const queue: Step[] = [];
     const add = (step: Step) => {
-      const { lead, given } = step;
+      const { lead, given, stops } = step;
       const key = [lead.file, lead.type, lead.name].join(' ');
       const before = seen.get(key);
-      if (before && (before.length === 0 || given.length > 0)) return;
-      seen.set(key, given);
+      // One way to the call that does not end is enough.
+      if (before)
+        before.stops = before.stops.filter((a) =>
+          stops.some((b) => a.index === b.index && a.kind === b.kind)
+        );
+      if (before && (before.given.length === 0 || given.length > 0)) return;
+      if (before) step.stops = before.stops;
+      seen.set(key, step);
       queue.push(step);
     };
     const stops = stopsOf({ code: codeIn(own), at });
     if (first) add({ lead: first, given: [], way: [], stops });
-    for (const { lead, given, way: before, stops } of queue) {
+    for (const step of queue) {
+      const { lead, given, way: before, stops } = step;
       if (queue.length > MAX_LEADS)
         return { asking, coming: new Set<string>(), asks };
       const files = new Set([lead.file, ...(users.get(lead.file) ?? [])]);
@@ -757,7 +764,9 @@ export function asksIn({
           if (isTest) coming.add(from);
           const around = reader.around(ask.at);
           const next = around && leadAt(from, around);
-          if (next) add({ lead: next, given: all, way, stops: [] });
+          if (!next) continue;
+          const own = stopsOf({ ...asked, next: { name: lead.name, stops } });
+          add({ lead: next, given: all, way, stops: own });
         }
       }
     }

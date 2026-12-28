@@ -1,6 +1,7 @@
 import { stopsOf } from '../language-empty';
 import { unitsOf } from '../language-links';
 import { codeOf } from '../language-statements';
+import { ABOVE } from './fixtures/functions-above';
 import { CASES } from './fixtures/language-cases';
 import { timeOf } from './fixtures/time-of';
 import { verdictsOf } from './fixtures/verdicts-of';
@@ -200,6 +201,33 @@ describe.each(Object.entries(CHECKS))(
     it.each(goesOn)('is one when the function goes on: %s', (check) => {
       expect(testOf(check, '')).toBe(`present ${c.test[0]}`);
     });
+  }
+);
+
+describe.each(Object.entries(ABOVE))(
+  'a test of a function above the call: %s',
+  (_, { file, code, test: [testFile, test], more, ends, goesOn }) => {
+    const testOf = (own: string, q: string) => {
+      const files = {
+        ...more,
+        [file]: code.replace('…', () => own),
+        [testFile]: test.replaceAll('…', q),
+      };
+      return verdictsOf({ files, file })['CL-TEST'];
+    };
+    it.each(Object.entries(ends))(
+      'is no proof with an empty text and %s',
+      (_, own) => {
+        expect(testOf(own, '')).toBeUndefined();
+        expect(testOf(own, 'Hello')).toBe(`present ${testFile}`);
+      }
+    );
+    it.each(Object.entries(goesOn))(
+      'is one with an empty text and %s',
+      (_, own) => {
+        expect(testOf(own, '')).toBe(`present ${testFile}`);
+      }
+    );
   }
 );
 

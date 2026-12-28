@@ -44,6 +44,9 @@ const OF_NONE = /null|nil|none/i;
 const MEASURES = /len|size|count/i;
 const THROWS =
   /\b(?:throw|raise|panic!?|abort|bail!|ensure!|fatalError|error)(?!\w)/;
+/** `text`, `text.trim()`, `text == null ? "" : text.strip()` */
+const SAME =
+  /^(?:[\s\S]*(?:\?|:|\belse)\s)?[&*$@]*(\w+)(?:\s*[?!]?\.\s*\w+[?!]?(?:\(\s*\))?)*;?$/;
 
 /** Whether a part of a condition holds for a value that is empty; null when
  * nobody can tell. */
@@ -99,6 +102,7 @@ function mayEnd({
   at,
   name,
   kind,
+  next,
 }: {
   code: Code;
   /** Its header, a statement. */
@@ -106,6 +110,8 @@ function mayEnd({
   at: number;
   name: string;
   kind: Kind;
+  /** What is asked at `at`. */
+  next?: Pick<Asked, 'name' | 'stops'>;
 }): boolean {
   const { statements, syntax } = code;
   const i = statementAt(code, at);
@@ -134,7 +140,14 @@ function mayEnd({
     const leaves = own.some((x) => LEAVES.test(x) || THROWS.test(x));
     if (c && leaves && maySay(c.test, c.isIf)) return true;
   }
-  return false;
+  // It hands the empty value on to a function that may end with it.
+  const isSame = (value: string) => SAME.exec(value)?.[1] === name;
+  return (
+    !!next &&
+    getsNothing({ ...next, code, at }, (value) =>
+      isSame(value) ? [kind] : null
+    )
+  );
 }
 
 /** The arguments of what is asked, as they are written. */
@@ -185,11 +198,19 @@ function valueOf(
   return isOther ? '' : own.replace(LABEL, '');
 }
 /** Whether what is asked gets only empty values with which it may end. */
-export function getsNothing({ stops, code, ...at }: Open<Asked>): boolean {
+export function getsNothing(
+  { stops, code, ...at }: Open<Asked>,
+  kindsOf = (value: string) => {
+    const kind = kindOf(value);
+    return kind && [kind];
+  }
+): boolean {
   const all = code && stops.length > 0 ? argumentsAt({ code, ...at }) : [];
-  return stops.some(({ index, name, names, kind }) => {
+  return stops.some(({ index, name, names }) => {
     const value = valueOf(all, { index, name, names });
-    return kindOf(value) === kind;
+    return kindsOf(value)?.every((kind) =>
+      stops.some((s) => s.index === index && s.kind === kind)
+    );
   });
 }
 
@@ -197,7 +218,10 @@ export function getsNothing({ stops, code, ...at }: Open<Asked>): boolean {
 export function stopsOf({
   code,
   at,
-}: Open<Pick<Asked, 'code' | 'at'>>): Stop[] {
+  next,
+}: Open<Pick<Asked, 'code' | 'at'>> & {
+  next?: Pick<Asked, 'name' | 'stops'>;
+}): Stop[] {
   if (!code) return [];
   const { statements, heads } = code;
   const i = statementAt(code, at);
@@ -208,7 +232,7 @@ export function stopsOf({
   const names = head.params.map((p) => p.name);
   return names.flatMap((name, index) =>
     (['none', 'blank'] as const)
-      .filter((kind) => mayEnd({ code, fn, at, name, kind }))
+      .filter((kind) => mayEnd({ code, fn, at, name, kind, next }))
       .map((kind) => ({ index, name, names, kind }))
   );
 }
