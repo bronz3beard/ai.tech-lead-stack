@@ -4,11 +4,11 @@
  */
 import { assignmentIn, type Call, wordsIn } from './language-expressions';
 import {
+  addTo,
   closing,
   type Code,
   type Fn,
   split,
-  type Syntax,
 } from './language-statements';
 
 /** `free`: any JSON passes. `lax`: it goes into a type that also takes an
@@ -17,15 +17,15 @@ import {
 export type Kind = 'free' | 'lax' | 'strict' | 'unseen';
 
 const READS_FREE =
-  /(?:^|[.:])(?:(?:json|orjson|ujson)\.loads?|JSON\.parse!?|Oj\.load|json_decode|jsonDecode|json\.decode|(?:Jason|JSON|Poison)\.decode!?|readTree|JSONObject|parseString|parseToJsonElement|JsonDocument\.Parse(?:Async)?|JsonNode\.Parse|J(?:Object|Token)\.Parse|JSONSerialization\.jsonObject)$/;
+  /(?:^|[.:])(?:(?:json|orjson|ujson)\.loads?|JSON\.parse!?|Oj\.load|json_decode|jsonDecode|json\.decode|(?:Jason|JSON|Poison)\.decode!?|readTree|JSONObject|parseString|parseToJsonElement|JsonDocument\.Parse|JsonNode\.Parse|J(?:Object|Token)\.Parse|JSONSerialization\.jsonObject)$/;
 const READS_TYPED =
   /[.:](?:Unmarshal|Decode|Deserialize(?:Async|Object)?|readValue|treeToValue|fromJson|from_(?:str|slice)|decode(?:FromString)?)$/;
 const FREE_TYPE =
-  /^(?:map\[string\](?:any|interface\{\}|string)$|(?:JsonNode|JsonObject|JsonElement|JObject|dynamic|(?:serde_json::)?Value)$|(?:\w+\.)*(?:I?Dictionary|(?:Hash)?Map)\b)/;
+  /^(?:map\[string\](?:any|interface\{\}|string)$|(?:JsonNode|JsonObject|JsonElement|JObject|dynamic|(?:serde_json::)?Value)$|(?:I?Dictionary|(?:Hash)?Map)\b)/;
 
 interface Shown {
-  /** The statement that declares each type, and those that set each name. */
-  types: Map<string, number>;
+  /** The statements that declare each type, and that set each name. */
+  types: Map<string, number[]>;
   sets: Map<string, number[]>;
   /** The types with a reader of their own in this file. */
   ownReader: Set<string>;
@@ -42,19 +42,19 @@ const shown = new WeakMap<Code, Shown>();
 function shownIn(code: Code): Shown {
   const known = shown.get(code);
   if (known) return known;
-  const types = new Map<string, number>();
+  const types = new Map<string, number[]>();
   const sets = new Map<string, number[]>();
+
   for (const [i, { text }] of code.statements.entries()) {
-    const type = /(?<!\w)(?:class|struct|record|type)\s+(\w+)/.exec(text)?.[1];
-    if (type && !types.has(type)) types.set(type, i);
-    for (const name of assignmentIn(text)?.names ?? [])
-      sets.set(name, [...(sets.get(name) ?? []), i]);
+    const type = /(?:class|struct|record|type)\s+(\w+)/.exec(text)?.[1];
+    if (type) addTo(types, type, i);
+    for (const name of assignmentIn(text)?.names ?? []) addTo(sets, name, i);
   }
   const ownReader = new Set(
     [...code.text.matchAll(OWN_READER)].map((m) => m.slice(1).find(Boolean)!)
   );
   const options = new Set(code.text.match(/\b(?:FAIL_ON|Respect)\w+/g));
-  const hasRules = /\bproperties\b|\bfields\.[A-Z]|\bValidator::make\(/.test(
+  const hasRules = /\bproperties\b|\bValidator::make\(/.test(
     code.lexed.uncommented
   );
   const out = { types, sets, ownReader, options, hasRules, kinds: new Map() };
@@ -67,37 +67,42 @@ function shownIn(code: Code): Shown {
 function optionOf({ code, call }: ReadQuery, name: RegExp): Kind {
   const { options, sets } = shownIn(code);
   if (![...options].some((o) => name.test(o))) return 'lax';
-  const mapper = /^(?:this\.)?(\w+)\.\w+$/.exec(call.path)?.[1] ?? '';
-  const where = [
-    call.path,
-    ...(sets.get(mapper) ?? []).map((i) => code.statements[i].text),
-  ].join('\n');
+  const mapper = /^(\w+)\.\w+$/.exec(call.path)?.[1] ?? '';
+
   const own = `\\([^()]*(?:${name.source})`;
   const isOn = new RegExp(`\\benable${own}|\\bconfigure${own}\\s*,\\s*true`);
-  const isOff = new RegExp(`\\bdisable${own}|\\bconfigure${own}\\s*,\\s*f`);
-  return isOn.test(where) && !isOff.test(where) ? 'strict' : 'unseen';
+  const all = sets.get(mapper)?.map((i) => code.statements[i].text);
+  return (all ?? [call.path]).every((t) => isOn.test(t)) ? 'strict' : 'unseen';
 }
 /** Whether a type of the file refuses an answer without one of its fields. */
 function kindOf(q: ReadQuery, type: string): Kind {
   const { code, call } = q;
   const { types, kinds, ownReader } = shownIn(code);
   if (FREE_TYPE.test(type)) return 'free';
-  const at = types.get(type);
-  if (at === undefined || ownReader.has(type)) return 'unseen';
+  const all = types.get(type);
+  if (!all || ownReader.has(type)) return 'unseen';
   const isJackson = /\.(?:readValue|treeToValue)$/.test(call.path);
-  const key = isJackson ? `${call.path} ${type}` : type;
+  // Two readers may see one type in two ways.
+  const key = `${call.path} ${type}`;
   const known = kinds.get(key);
   if (known) return known;
-  const s = code.statements[at];
-  const text = code.lexed.uncommented.slice(s.at, s.end);
-  let kind = refuses({ ...q, text: code.text.slice(s.at, s.end), isJackson });
-  // It may look at its fields by itself.
-  if (LOOKS_AT_FIELDS.test(text)) kind = 'unseen';
+  const found = new Set(
+    all.map((i) => {
+      const { at, end } = code.statements[i];
+      // It may look at its fields by itself.
+      return LOOKS_AT_FIELDS.test(code.lexed.uncommented.slice(at, end))
+        ? 'unseen'
+        : refuses({ ...q, text: code.text.slice(at, end), isJackson });
+    })
+  );
+  // Two types of one name: nobody can tell which it is.
+  const kind = found.size > 1 ? 'unseen' : [...found][0];
+
   kinds.set(key, kind);
   return kind;
 }
 const LOOKS_AT_FIELDS =
-  /\bthrow\b|\brequire\w*\(|@Not(?:Null|Blank|Empty)\b|\[(?:Json)?Required|Required\s*[=.]|validate:"(?!omitempty|-|")|(?:Converter|Deserialize|[sS]erializ\w+)\s*\(\s*(?:typeof|using|with)\b|_validator\b/;
+  /\bthrow\b|\brequire\w*\(|@Not(?:Null|Blank|Empty)\b|\[(?:Json)?Required|Required\s*[=.]|validate:"(?!omitempty|-|")|\(\s*(?:typeof|using|with)\b|_validator\b/;
 /** `text` is the code of the type. */
 function refuses(q: ReadQuery & { isJackson: boolean }): Kind {
   const { text, isJackson } = q;
@@ -122,7 +127,11 @@ function refuses(q: ReadQuery & { isJackson: boolean }): Kind {
     case 'swift':
       return /\binit\s*\(/.test(inner) ? 'unseen' : needs(/\?/, lines);
     case 'kotlin': {
-      if (!isJackson) return needs(/\?|=/);
+      // `null` passes for a `String?`, and yet the field has to be there.
+      if (!isJackson) {
+        const kind = needs(/=/);
+        return kind === 'strict' && inner.includes('?') ? 'unseen' : kind;
+      }
       // Jackson makes 0 of a missing number, unless an option says no.
       const option = optionOf(q, /NULL_FOR_PRIMITIVES/);
       const kind = needs(
@@ -148,12 +157,12 @@ function refuses(q: ReadQuery & { isJackson: boolean }): Kind {
       return 'lax';
     case 'python': {
       const body = lines.slice(lines.indexOf(':') + 1);
-      if (/\(\s*(?:\w+\.)?Schema\b/.test(text))
+      if (/\(\s*Schema\b/.test(text))
         return needs(/^(?!.*\brequired\s*=\s*True)/, body, /=/) === 'strict'
           ? 'strict'
           : 'unseen';
-      if (!/\(\s*(?:\w+\.)?BaseModel\b/.test(text)) return 'unseen';
-      return needs(/=/, body);
+      if (!/\(\s*BaseModel\b/.test(text)) return 'unseen';
+      return needs(/=/, body, /^\w+\s*:\s*\S/);
     }
     default:
       return 'unseen';
@@ -161,10 +170,10 @@ function refuses(q: ReadQuery & { isJackson: boolean }): Kind {
 }
 
 const REQUIRED =
-  /\brequired\b["']?\s*(?:=>|[:=])\s*(?!\[\s*\]|[fF]alse|\()|["'|]required\b(?!["']\s*(?:=>|:))/;
+  /\brequired\b["']?\s*(?:=>|[:=])(?!>|\s*(?:\[\s*\]|[fF]alse))|["'|]required\b(?!["']\s*(?:=>|:))/;
 /** The rules of a validator are data. This file has some, and those that the
  * call names say of no field that it is `required`: `{}` passes. */
-export function canBeEmpty(code: Code, i: number, call: Call): boolean {
+export function canBeEmpty(code: Code, i: number): boolean {
   const { sets, types, hasRules } = shownIn(code);
   if (!hasRules) return false;
   const { statements, lexed } = code;
@@ -173,10 +182,9 @@ export function canBeEmpty(code: Code, i: number, call: Call): boolean {
   for (const n of seen) {
     const { at, end } = statements[n];
     if (REQUIRED.test(lexed.uncommented.slice(at, end))) return false;
-    const text = n === i ? `${call.path} ${call.args}` : statements[n].text;
-    for (const word of seen.size < 9 ? wordsIn(text) : [])
-      for (const m of [...(sets.get(word) ?? []), types.get(word)])
-        if (m !== undefined) seen.add(m);
+    for (const word of seen.size < 9 ? wordsIn(statements[n].text) : [])
+      for (const map of [sets, types])
+        for (const m of map.get(word) ?? []) seen.add(m);
   }
   return true;
 }
@@ -202,7 +210,7 @@ function typeOfRead({ code, fn, call, text }: ReadQuery): string {
       const { statements } = code;
       const start = fn?.index ?? 0;
       const end = statements[start].last;
-      for (let i = start; name && i <= end; i++) {
+      for (let i = start; i <= end; i++) {
         const type = form.exec(statements[i].text)?.[1];
         if (type) return type;
       }
@@ -211,16 +219,14 @@ function typeOfRead({ code, fn, call, text }: ReadQuery): string {
     case 'rust':
       // `Ok(from_str(…)?)` gives what the function gives.
       return (
-        (/^(?:return\s+)?Ok\(/.test(text)
-          ? /->\s*(?:\w+::)*Result<\s*(\w+)/.exec(
-              code.statements[fn?.index ?? 0].text
-            )
-          : /^let\s+(?:mut\s+)?\w+\s*:\s*([^=]+?)\s*=/.exec(text))?.[1] ?? ''
+        (/^Ok\(/.test(text)
+          ? /->\s*Result<\s*(\w+)/.exec(code.statements[fn?.index ?? 0].text)
+          : /^let\s+\w+\s*:\s*([^=]+?)\s*=/.exec(text))?.[1] ?? ''
       );
     case 'java':
     case 'kotlin':
       if (/TypeReference<(?:Hash)?Map/.test(call.args)) return 'Map';
-      return /(?<![\w.])([\w.]+)(?:::|\.)class\b/.exec(last)?.[1] ?? '';
+      return /([\w.]+)(?:::|\.)class\b/.exec(last)?.[1] ?? '';
     case 'swift':
       return /^\s*([\w.]+)\.self/.exec(call.args)?.[1] ?? '';
     default:
@@ -229,7 +235,7 @@ function typeOfRead({ code, fn, call, text }: ReadQuery): string {
 }
 /** They get the whole answer and stop with an error when it does not fit. */
 const VALIDATES =
-  /(?:^|[.:])(?:model_validate(?:_json)?|parse_(?:raw|obj)|validate_(?:json|python)|jsonschema\.validate|JSON::Validator\.validate!|ValidateAndThrow(?:Async)?)$|^\w*Schema\(\)\.load$/;
+  /(?:^|[.:])(?:model_validate(?:_json)?|parse_(?:raw|obj)|validate_(?:json|python)|jsonschema\.validate|JSON::Validator\.validate!|ValidateAndThrow)$|^\w*Schema\(\)\.load$/;
 
 /** What a call does with JSON it is given, or null when it reads none. */
 export function readBy(q: ReadQuery): { kind: Kind; type: string } | null {
@@ -237,18 +243,17 @@ export function readBy(q: ReadQuery): { kind: Kind; type: string } | null {
   const into = (type: string) => ({ kind: kindOf(q, type), type });
   if (VALIDATES.test(call.path)) {
     // `Answer.model_validate`, `TypeAdapter(list[Answer]).validate_json`
-    const type =
-      /(?<!\w)([A-Z]\w*)(?:\(\))?[\])]*\.\w+$/.exec(call.path)?.[1] ?? '';
-    const isLoose =
-      /\bpartial\s*=/.test(call.args) || (!type && canBeEmpty(code, i, call));
-    if (isLoose) return { kind: 'unseen', type };
-    return type ? into(type) : { kind: 'strict', type };
+    const type = /\b([A-Z]\w*)(?:\(\))?[\])]*\.\w+$/.exec(call.path)?.[1] ?? '';
+    const isLoose = /\bpartial\s*=/.test(call.args) || canBeEmpty(code, i);
+    if (type && !isLoose) return into(type);
+    // `loose.model_validate(…)`: nobody sees the type.
+    const isOfType = /(?:model_validate|parse|validate_)\w*$/.test(call.path);
+    return { kind: isLoose || isOfType ? 'unseen' : 'strict', type };
   }
   if (READS_FREE.test(call.path)) return { kind: 'free', type: '' };
   if (/^\s*\*\*/.test(call.args))
     return shownIn(code).types.has(call.path) ? into(call.path) : null;
   if (!READS_TYPED.test(call.path)) return null;
-  if (code.syntax === 'php') return null;
   const found = into(typeOfRead(q));
   // Gson never misses a field.
   return /gson/i.test(call.path) && found.kind === 'strict'

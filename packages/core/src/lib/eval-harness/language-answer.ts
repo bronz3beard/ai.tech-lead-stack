@@ -4,7 +4,9 @@
  * counts only in a listed form, on the way that every answer takes. Pure.
  */
 import {
-  AND_OR,
+  AND,
+  NOT,
+  OR,
   armsOf,
   around,
   assignmentIn,
@@ -13,12 +15,14 @@ import {
   callsIn,
   childrenOf,
   conditionOf,
+  isArm,
   holds,
   LOGS,
   PLAIN,
+  rootOf,
   raises,
   withNumbers,
-  wordsOf,
+  wordsIn,
 } from './language-expressions';
 import { canBeEmpty, type Kind, readBy } from './language-shapes';
 import {
@@ -52,14 +56,13 @@ const GIVES: Record<string, Mark> = {
 /** The code has to look at the error or the verdict that these give. */
 const JUDGES: Partial<Record<Syntax, RegExp>> = {
   go: /\.(?:Struct|Validate)$/,
-  java: /(?:[vV]alidator|[sS]chema)\w*(?:\(\))?\.validate$/,
+  java: /(?:[vV]alidator|[sS]chema)\w*\.validate$/,
   php: /^\\?Validator::make$/,
 };
 
 const EMPTY = `(?:null|nil|None|["']{2})`;
 const F = '§(?!\\w)';
-/** Holds when a field is missing in the answer or of another type, or when a
- * validator says no. */
+/** Holds when a field is missing in the answer or of another type. */
 const LACKS = new RegExp(
   [
     `${F}\\s*={2,3}\\s*${EMPTY}`,
@@ -68,9 +71,10 @@ const LACKS = new RegExp(
     `${F}\\s+(?:is\\s+(?:None|null|not\\s+(?!null|None)\\w+)|is!|!is)\\s*|\\bnot\\s+in\\s+§d`,
     `${F}\\.(?:(?:nil|blank|empty)\\?|is(?:Empty|Blank|Null|MissingNode|_none|_null|_empty)\\()`,
     `(?:is_null|is_nil|empty|IsNullOr\\w+)\\(\\s*${F}`,
-    `§v\\s*!=\\s*nil|§v\\.fails\\(|^!\\s*§v\\.isEmpty|^!\\s*§k`,
   ].join('|')
 );
+/** Holds when a validator says no, or Go's `ok`. */
+const SAYS_NO = /§v\s*!=\s*nil|§v\.fails\(|^!\s*§v\.isEmpty|^!\s*§k/;
 /** Holds when it is there and fits. */
 const HAS = new RegExp(
   [
@@ -78,7 +82,7 @@ const HAS = new RegExp(
     `(?:isset|isinstance|is_(?:string|int|integer|float|bool|numeric|array|binary|number|list|map))\\(\\s*${F}`,
     `(?:array_key_exists\\([^,]*,|Map\\.has_key\\?\\()\\s*§d|§d\\.(?:key\\?|has_key\\?|has|hasNonNull|[cC]ontainsKey|TryGet(?:Property|Value))\\(`,
     `${F}\\.(?:is_a\\?|is(?:Textual|Number|Array|Boolean|Int|_some|_string))\\(|${F}\\s*!==?\\s*${EMPTY}`,
-    `let\\s+\\w+\\s*=\\s*${F}\\s*(?:as\\?|$)|let\\s+(?:Ok\\([^)]*\\)\\s*=|\\w+\\s*=\\s*try\\?)\\s*§d|${F}\\s+is\\s+(?![Tt]rue|[Ff]alse)\\w|§v\\.passes\\(`,
+    `let\\s+\\w+\\s*=\\s*${F}\\s*(?:as\\?|$)|let\\s+(?:Ok\\([^)]*\\)\\s*=|\\w+\\s*=\\s*try\\?)\\s*§d|${F}\\s+is\\s+(?![Tt]rue|[Ff]alse)\\w`,
   ].join('|')
 );
 /** `data["status"] ?? throw …`, `.ok_or(…)?`, `requireNotNull(…)`, `%{…} = data` */
@@ -87,16 +91,15 @@ const STOPS = new RegExp(
 );
 /** A test for no answer at all, or of the error of a read: no field is named. */
 const IS_WHOLE =
-  /^[\s(!]*(?:not\s+)?§[dte](?:[?!]?\.(?:nil|empty|blank|present|isEmpty|isNull)\??(?:\(\s*\))?)?[\s)]*(?:(?:[!=]=+|is(?:\s+not)?)\s*(?:null|nil|None|["']{2})[\s)]*)?$/;
+  /^[\s(!]*(?:not\s+)?§[dte](?:[?!]?\.(?:nil|empty|blank|present|isEmpty|isNull)\??(?:\(\s*\))?)?[\s)]*(?:(?:[!=]=+|is)\s*(?:null|nil|None|["']{2})[\s)]*)?$/;
 
 /** A member of the data is a field, unless it says something about the data. */
 const ACCESS =
   /(?:[!?]?\.(?:get\w*|opt\w*|path|dig)\(\s*:?["'][^()]*\)|\s?\[[^[\]]+\]|[!?]?\s?\.(?!(?:valid|verif|check|ensure|assert|unwrap|expect)\w*|is[A-Z_])\w+(?:\(\))?(?![\w?(]))+/y;
 const NAMES = /(?<![\w.§])[$@]{0,2}([\p{L}_]\w*)/gu;
 
-/** Behind a read, in place of its error: `.getOrNull()`, `?? Answer("")`. */
-const DROPS_ERROR =
-  /^[\s)}]*(?:rescue\s|\.(?:unwrap_or|ok\(\))|\?\?(?!\s*throw))/;
+/** Behind a read, in place of its error: `JSON.parse(text) rescue nil`, `?? Answer("")`. */
+const DROPS_ERROR = /^[\s)}]*(?:rescue\s|\?\?(?!\s*throw))/;
 /** An argument that is all of the answer and nothing else. */
 const IS_DATA = /^(?:\w+\s*[=:]\s*)?[*&$]*§d[\w.()!]*$/;
 /** They give a part of what they get, or the same in another form. */
@@ -104,28 +107,35 @@ const KEEPS = /^(?:Ok|get\w*|byte)$/;
 /** They print, keep or send on what they are given, and check nothing. */
 const USES =
   /^(?:e?[pP]rint\w*!?|info|debug|warn\w*|describe|\w*(?:[sS]erialize|dumps)\w*|(?:write|save|store|persist|insert|put|send|emit|publish|append|push|add|update|upsert|cache|set|render|show|display|create|post|file_put|Save|Store|Add|Write|Insert|Send)\w*!?)$/;
-/** They only look at what they are given, or put it into another form. */
-const LOOKS_AT =
-  /^(?:isset|empty|isinstance|is_?[a-zA-Z]\w*\??|\w*key\w*\??|IsNull\w+|len|length|size|type|str|repr|String|dumps|\w*[eE]ncode!?|\w*[sS]erialize|to_\w+)$/;
+/** They only look at what they are given. */
+const LOOKS_AT = /^(?:is_?[a-zA-Z]\w*\??|\w*key\w*\??)$/;
 /** They say something of the reply and nothing of the answer. */
 const LOOKS_AT_STATUS = /\.(?:raise_for_status|EnsureSuccessStatusCode)\(\)$/;
 /** Words of a check. */
 const CHECKS =
-  /(?<!in)valid|verif|\w\(\*\*|assert|is_a\?|instanceof|ontains_?[kK]ey|hasNonNull|\.key\?|\bcheck|\bensure|not in\b|ok_or|\bfetch\b|\bas[!?]|\bas (?:String|int|num)|§.*\.(?:unwrap\(|expect)|§\s?!!|§\s?!$|§(?!\w)[^;]*\?[?:]|§\s*\{\}|\b(?:case|switch|when|match)\b|\bwith\b.*<-/i;
+  /(?<!in)valid|verif|\w\(\*\*|assert|instanceof|\.is_a\?|ok_or|\bcheck|\bensure|\bfetch\b|\bas[!?]|\bas (?:String|int|num)|§.*\.(?:unwrap\(|expect)|§\s?!!|§\s?!$|§(?!\w)[^;]*\?[?:]|§\s*\{\}|\b(?:case|switch|when|match)\b|\bwith\b.*<-/i;
+/** Ruby needs no brackets: `validate! data`, `Answer.new **data`,
+ * `data.fetch "title"`, `data["title"] or raise`, `data => {title:}`. */
+const COMMAND = /([\w!?]+) +\*{0,2}§d|§ +(?:["':]|or +raise\b)|^\s*§d +=>/;
+const NO_COMMAND =
+  /^(?:return|if|unless|elsif|and|or|not|in|when|case|puts|pp?)$/;
+/** They change a part of what they are called on. */
+const CHANGES =
+  /(?<![\w.])[$@]?(\w+)(?:\.\w+|\[[^\]]*\])*?\.(?:add|also|append|apply|clear|delete|insert|merge!|pop|push|put|remove|set|update)\w*[ (]|\b(?:del|unset)\b[\s(]*\$?(\w+)/g;
 /** Errors of an answer without a field, in an arm around. */
 const MISSES = /KeyError|KeyNotFound|TypeError|Null(?:Pointer|Reference)/;
 /** An assignment that makes a variable, where a language tells. */
 const DECLARES: Partial<Record<Syntax, RegExp>> = {
-  go: /:=|^var\b/,
+  go: /:=/,
   rust: /\blet\b/,
   swift: /\b(?:let|var)\b/,
-  kotlin: /\b(?:val|var)\b/,
+  kotlin: /\bva[lr]\b/,
   java: /[\w>\]]\s+\w+\s*=/,
-  csharp: /[\w>\])?]\s+\w+\s*=|\)\s*=/,
+  csharp: /[\w>\])?]\s+\w+\s*=/,
   dart: /[\w>?]\s+\w+\s*=/,
 };
 /** Names of the answer inside the reply of a web request. */
-const ENVELOPE = /output|choices|candidates|content/i;
+const ENVELOPE = /output|content/i;
 
 /** Where a wrong answer shows, on the way that every answer takes. */
 export interface Show {
@@ -156,9 +166,9 @@ export interface Followed {
 
 /** `retry(3) {`, `@retry(…)`, `retry.Do(func() …)`. */
 export const LIBRARY =
-  /@(?:\w+\.)*(?:retry|on_exception|Retryable)\b|(?<![\w.])(?:(?:async_)?retry(?:\.Do)?|Retriable\.retriable|(?:tenacity\.)?(?:Async)?Retrying|Retry::spawn)(?=\s*\()/;
+  /@(?:\w+\.)*(?:retry|on_exception|Retryable)\b|(?<![\w.])(?:retry(?:\.Do)?|Retriable\.retriable|(?:Async)?Retrying|Retry::spawn)(?=\s*\()/;
 /** A block or a function in the arguments of a call. */
-const IN_BLOCK = /\{\}|\blambda\b|\)\s*=>|->|\bfn\b/;
+const IN_BLOCK = /\{\}|\blambda\b|\)\s*=>|->/;
 const OWN_BLOCK = /^(?:if|else|for|while)\b|\.times\b/;
 const RUNS_IT = /\bwithContext\b/;
 /** The statement hands a block or a function to another function, which may
@@ -169,7 +179,7 @@ export const handsOn = (code: Code, i: number): boolean => {
     !LIBRARY.test(text) &&
     !RUNS_IT.test(text) &&
     (/=\s*[\w.]+(?:\(.*\))?\s*\{\}/.test(text) ||
-      callsIn(text, code).some((c) => IN_BLOCK.test(c.args)))
+      callsIn(text).some((c) => IN_BLOCK.test(c.args)))
   );
 };
 /** The blocks of a statement run where they stand: an error in them goes on. */
@@ -182,19 +192,14 @@ export const runsInPlace = (code: Code, i: number): boolean => {
   );
 };
 /** `check = lambda: `: what follows may never run. */
-export const isKept = (text: string, syntax: Syntax): boolean =>
-  !LIBRARY.test(text) &&
-  !RUNS_IT.test(text) &&
-  (syntax === 'php'
-    ? /\bfn\b/
-    : /\b(?:lambda|proc|fn)\b|[\w)]\s*=>|->|=\s*(?:move\s*)?\|/
-  ).test(text);
+export const isKept = (text: string): boolean =>
+  /\b(?:lambda|proc)\b|[\w)]\s*=>|->|=\s*(?:move\s*)?\|/.test(text);
 /** `with suppress(ValueError):` */
 const SWALLOWS =
-  /^(?:async\s+)?with\b.*(?:suppress|ignor|swallow|silen|safe|catch|handl|guard)/i;
+  /^with\b.*(?:suppress|ignor|swallow|silen|safe|catch|handl|guard)/i;
 /** The libraries of these validators, in the head of a file. */
 const VALIDATORS =
-  /^[ \t]*(?:import\b.*|"[^"\n]*)(?:\w\.validation\b|networknt|everit|playground\/validator|jsonschema)/m;
+  /^[ \t]*(?:import\b.*|"[^"\n]*)(?:\w\.validation\b|playground\/validator|jsonschema)/m;
 /** Reading something else than JSON stops here with an error; the others of
  * these languages give the error as a value. */
 const RAISES_READ: Partial<Record<Syntax, RegExp>> = {
@@ -206,7 +211,7 @@ const RAISES_READ: Partial<Record<Syntax, RegExp>> = {
 function canRaise(source: string, rest: string, syntax: Syntax): boolean {
   if (syntax !== 'rust') return RAISES_READ[syntax]?.test(source) ?? true;
   // The same error with more to say; any other call may replace it.
-  const more = /^\s*\.(?:map_err|context|with_context)(?=\()/.exec(rest)?.[0];
+  const more = /^\s*\.(?:map_err|context|with_context)/.exec(rest)?.[0];
   return more
     ? canRaise(source, rest.slice(closing(rest, more.length) + 1), syntax)
     : /^\s*(?:\?|\.unwrap\(|\.expect\()/.test(rest);
@@ -214,20 +219,21 @@ function canRaise(source: string, rest: string, syntax: Syntax): boolean {
 
 /** Whether a test holds for a wrong answer, or only for a right one. */
 function sideOf(test: string): 'bad' | 'good' | null {
-  if (AND_OR.test(test) && /(?:!|\bnot)\s*\(/.test(test)) return null;
+  if (/(?:!|\bnot)\s*\(/.test(test)) return null;
   const says = test
-    .split(AND_OR)
+    .split(OR)
     .map((p) => p.trim())
     .map((part) => {
-      if (LACKS.test(part)) return 'bad';
-      if (HAS.test(part))
-        return /^\(*\s*(?:!(?!=)|not\b)/.test(part) ? 'bad' : 'good';
+      if (SAYS_NO.test(part)) return 'bad';
+      // `!data["error"].is_null()` holds when the field is there.
+      if (LACKS.test(part)) return NOT.test(part) ? 'good' : 'bad';
+      if (HAS.test(part)) return NOT.test(part) ? 'bad' : 'good';
       return /§e\s*!=\s*nil/.test(part) ? 'bad' : null;
     });
   // Swift: `if data["status"] == nil, isStrict`
-  const isAnd = /&&|\band\b/.test(test) || split(test).length > 1;
+  const isAnd = AND.test(test) || split(test).length > 1;
   if (!isAnd && says.includes('bad')) return 'bad';
-  return !/\|\||\bor\b/.test(test) && says.includes('good') ? 'good' : null;
+  return !OR.test(test) && says.includes('good') ? 'good' : null;
 }
 
 /** Follows the answer from the call to the end of the function. */
@@ -257,6 +263,7 @@ export function follow(q: {
 
   /** Every answer comes by this statement. */
   const isOnWay = (i: number): boolean => {
+    if (i > at && isArm(code, i)) return false;
     const { parent } = statements[i];
     if (parent >= at)
       return (
@@ -277,7 +284,7 @@ export function follow(q: {
     let from = 0;
     for (const m of text.matchAll(NAMES)) {
       const mark = marks.get(m[1]);
-      if (!mark || m.index < from) continue;
+      if (!mark) continue;
       let to = m.index + m[0].length;
       if (text.startsWith('.RootElement', to)) to += 12;
       ACCESS.lastIndex = to;
@@ -289,18 +296,22 @@ export function follow(q: {
   };
 
   /** From here on a name holds something else: what was proven is gone. */
-  const lose = (name: string, i: number) => {
-    if (out.proof === undefined || marks.get(name) !== 'data') return;
-    delete out.proof;
-    out.maybe ??= i;
+  const lose = (name: string) => {
+    if (marks.get(name) === 'data') delete out.proof;
+  };
+  /** The statement sets the data again, on any of its lines, or a part of it. */
+  const loseIn = (text: string) => {
+    const set = [
+      ...(assignmentIn(text)?.names ?? []),
+      ...boundIn(text, syntax),
+    ];
+    for (const name of set) lose(rootOf(name));
+    for (const m of text.matchAll(CHANGES)) lose(m[1] ?? m[2]);
   };
   /** All of the data goes to a function that may keep it. */
   const handsOver = (text: string) =>
-    callsIn(text, code).some(
-      (x) =>
-        !KEEPS.test(x.name) &&
-        !LOOKS_AT.test(x.name) &&
-        /§d/.test(marked(x.args))
+    callsIn(text).some(
+      (x) => !LOOKS_AT.test(x.name) && /§d/.test(marked(x.args))
     );
 
   /** Puts names for what the readers and validators in a text give, and keeps
@@ -314,7 +325,7 @@ export function follow(q: {
     // More of them in one statement are left as they are.
     for (let n = 0; n < 6; n++) {
       let by = '_data';
-      const call = callsIn(text, code).find((c) => {
+      const call = callsIn(text).find((c) => {
         const args = marked(c.args);
         if (!/§[dt]/.test(marked(c.path) + args)) return false;
         // `{"status": "open", **data}`, `DEFAULTS | data`
@@ -325,7 +336,7 @@ export function follow(q: {
           by =
             isMixed ||
             out.kind === 'lax' ||
-            canBeEmpty(code, i, c) ||
+            canBeEmpty(code, i) ||
             (syntax !== 'php' &&
               !VALIDATORS.test(code.lexed.uncommented.slice(0, 5_000)))
               ? '_nothing'
@@ -339,24 +350,23 @@ export function follow(q: {
         // `… ?? Answer("")`, `try? …`
         const isReplaced =
           isMixed ||
-          isKept(text.slice(0, c.from), syntax) ||
+          isKept(text.slice(0, c.from)) ||
           DROPS_ERROR.test(text.slice(c.close + 1, c.close + 40)) ||
           /\btry\?\s*$/.test(text.slice(0, c.from));
-        if (isReplaced) out.maybe ??= i;
-        canFail ||=
+        canFail =
           !isReplaced && canRaise(source, text.slice(c.close + 1), syntax);
         return true;
       });
       if (!call) break;
       if (by === ANSWER) isReply = false;
-      else if (by === '_data') isProven ||= kind === 'strict' && canFail;
+      else if (by === '_data') isProven = kind === 'strict' && canFail;
       else out.maybe ??= i;
       const filled =
         syntax === 'go' &&
         !JUDGES.go!.test(call.path) &&
         /&([\w.]+)/.exec(call.args)?.[1];
       if (filled) {
-        lose(filled, i);
+        lose(filled);
         marks.set(filled, by === ANSWER ? 'text' : 'data');
         by = '_error';
       }
@@ -365,7 +375,8 @@ export function follow(q: {
     if (kind) {
       out.kind = kind;
       out.read ??= i;
-      if (kind === 'unseen') out.maybe ??= i;
+      // It asks for its fields, and yet nothing is seen to stop.
+      if (kind === 'unseen' || kind === 'strict') out.maybe ??= i;
     }
     const set = assignmentIn(text);
     const right = marked(set?.right ?? text);
@@ -383,12 +394,12 @@ export function follow(q: {
     for (const [n, name] of names.entries()) {
       // Go: `status, ok := data["status"].(string)`, `res, err := …`
       const isSecond = n > 0 && syntax === 'go';
-      if (set ? !set.adds : /^(?:await\s+)?for/.test(text)) lose(name, i);
+      lose(name);
       if (mark === 'field' && isSecond) marks.set(name, 'ok');
-      else if (mark && !(isSecond && /err$/i.test(name))) marks.set(name, mark);
+      else if (mark && !isSecond) marks.set(name, mark);
       else if (isOnWay(i)) marks.delete(name);
     }
-    const calls = callsIn(text, code);
+    const calls = callsIn(text);
     return { text: sign, calls, isHanded, kind, isProven, canFail };
   };
 
@@ -413,10 +424,12 @@ export function follow(q: {
       i = s.last;
       continue;
     }
+    loseIn(s.text);
     const isWay: boolean = !isStopped && isOnWay(i);
     const own = i === at ? q.own : s.text;
-    if (i > at && ![...marks.keys()].some((n) => wordsOf(s).has(n))) continue;
-    const c = i === at ? null : conditionOf(code, i);
+    const words = i > at && new Set(wordsIn(s.text));
+    if (words && ![...marks.keys()].some((n) => words.has(n))) continue;
+    const c = conditionOf(code, i);
     const tests = c ? split(c.test) : [own];
     const parts = [c?.first ?? '', ...tests].map((part) => read(part, i));
     const text = parts.map((p) => p.text).join(' ');
@@ -428,16 +441,14 @@ export function follow(q: {
     const stop = STOPS.exec(text);
     let isProven =
       parts.some((p) => p.isProven) ||
-      (!!stop && !isKept(text.slice(0, stop.index), syntax));
+      // `for (name in NAMES) requireNotNull(data[name])`: maybe never.
+      (!!stop && !/^for/.test(own) && !isKept(text.slice(0, stop.index)));
     if (ENVELOPE.test(own)) isReply = false;
-    // An error or a log line may name the answer.
+    // An error may name the answer.
     const inner = marked(
-      (c?.branch ?? [])
-        .filter((b) => !raises(b, code) && !LOGS.test(b))
-        .join('\n')
+      (c?.branch ?? []).filter((b) => !raises(b, code)).join('\n')
     );
     const isUsed = /§(?!e)/.test(inner) || parts.some((p) => p.isHanded);
-    if (!(text + inner).includes('§')) continue;
     if (parts.some((p) => p.canFail)) show(i, 'raises');
     // Go: `return a, err` in a test of a field gives back an old error.
     const isOld = (b: string) => /\berr$/.test(b) && !/§[ev]/.test(test);
@@ -449,7 +460,7 @@ export function follow(q: {
       const goesRound =
         c.branch.some((b) => /^(?:continue|next)\b/.test(b)) &&
         outer.some((p) => isCounted(code, p));
-      isProven ||= isBad && isAnswer && !isUsed && (!!error || goesRound);
+      isProven = isBad && isAnswer && !isUsed && (!!error || goesRound);
       show(i, isBad ? 'bad' : 'good', { branch: c.branch });
     }
     if (/^(?:let\s.*=\s*)?match\b/.test(own))
@@ -463,14 +474,17 @@ export function follow(q: {
     const uses = calls.filter(
       (x) => !KEEPS.test(x.name) && /§(?:d|(?!\w))/.test(marked(x.args))
     );
+    const command = syntax === 'ruby' ? COMMAND.exec(text) : null;
+    const [, asks = ''] = command ?? [];
+    const looksAt = (x: string) => [CHECKS, LACKS, HAS].some((r) => r.test(x));
     const looksChecked =
       c && !IS_WHOLE.test(test)
-        ? /§(?![te])/.test(test)
-        : [CHECKS, LACKS, HAS].some((r) => r.test(text));
+        ? /§(?![te])/.test(test) || looksAt(inner)
+        : looksAt(text);
     if (
-      stop ||
       isProven ||
       looksChecked ||
+      (command && !NO_COMMAND.test(asks) && !USES.test(asks)) ||
       uses.some((x) => !USES.test(x.name)) ||
       arms.some((a) => MISSES.test(statements[a].text))
     )
@@ -486,15 +500,13 @@ export function follow(q: {
     const set = assignmentIn(own);
     // `self.last = data`, `CACHE[q] = data`; `last = data` may be a field.
     const keeps =
-      set?.adds ||
-      set?.names.some((n) => n.includes('.')) ||
-      (/§d/.test(text) && DECLARES[syntax]?.test(own) === false);
+      set?.adds || (/§d/.test(text) && DECLARES[syntax]?.test(own) === false);
     const isNeutral = c
       ? !isUsed
       : LOGS.test(own) ||
         LOOKS_AT_STATUS.test(own) ||
         raises(own, code) ||
-        (!!set && !keeps && !isUsed);
+        (!!set && !keeps);
     isStopped ||= !isNeutral;
   }
   return out;
@@ -521,7 +533,7 @@ function asksAgain(code: Code, arm: number): boolean {
 
 /** More than one round, and few. */
 const ROUNDS = /(?<!\w|\d\.)(?:[2-9]|10)(?!\w|\.\d|\s*\*)/;
-const COMPARES = /(?<!\w)(\w+)[\s)+=1]*(?:[<>]=?|={2,3})([^)&|]*)/;
+const COMPARES = /(\w+)[\s)+=1]*(?:[<>]=?|={2,3})([^)&|]*)/;
 const ONE_ROUND =
   /\brange\s*\(\s*1\s*,\s*2\b|=\s*1\s*;[^;=]*<\s*2\b|\b1\s*\.\.<\s*2\b/;
 /** A loop that runs a few times, or until its counter says stop. */
@@ -537,7 +549,7 @@ export function isCounted(code: Code, i: number): boolean {
     return all.some((s) => {
       const [, counter, end = ''] = COMPARES.exec(s.text) ?? [];
       const grows = new RegExp(
-        `(?<!\\w)${counter}\\s*(?:\\+\\+|\\+=|=\\s*${counter}\\s*\\+)|\\+\\+${counter}\\b`
+        `(?<!\\w)${counter}\\s*(?:\\+\\+|\\+=)|\\+\\+${counter}\\b`
       );
       return (
         ROUNDS.test(withNumbers(end, code)) &&
@@ -548,7 +560,6 @@ export function isCounted(code: Code, i: number): boolean {
   return (
     /^(?:for|while|repeat)\b|\.times\b/.test(text) &&
     !/\b(?:len|length|size|count)\b/i.test(head) &&
-    /[<>]|\brange\b|\.\.|,\s*2\b|\btimes\b|^repeat\b/.test(head) &&
     ROUNDS.test(head) &&
     !ONE_ROUND.test(head) &&
     !(syntax === 'rust' && /\b1\.\.2\b/.test(head))
@@ -565,8 +576,8 @@ function loopsOverWritten(
   const { text } = statements[i];
   const over =
     /^for\s+\w+\s+in\s+([\w({[][^:{]*?)\s*:/.exec(text)?.[1] ??
-    /^foreach\s*\(\s*\$?(\w+)\s+as\b/.exec(text)?.[1];
-  if (!over) return false;
+    /^foreach\s*\(\s*\$?(\w+)\s+as\b/.exec(text)?.[1] ??
+    '';
   const list = /^\w+$/.test(over)
     ? statements
         .slice(start + 1, i)

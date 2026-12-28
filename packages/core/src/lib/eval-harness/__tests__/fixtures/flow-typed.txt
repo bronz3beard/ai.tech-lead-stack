@@ -104,7 +104,7 @@ public class ReportJob
     }
 }
 
-### C07.cs | tools=unknown limit=unknown type=unknown | guard on another variable
+### C07.cs | tools=present limit=unknown type=unknown | guard on another variable
 using OpenAI.Chat;
 public class Translator
 {
@@ -315,7 +315,7 @@ public class Movies
     }
 }
 
-### C21.cs | tools=unknown limit=absent type=unknown | history chat completion service | 10 GetChatMessageContentAsync
+### C21.cs | tools=unknown limit=unknown type=unknown | history chat completion service | 10 GetChatMessageContentAsync
 using Microsoft.SemanticKernel.ChatCompletion;
 public class Bot
 {
@@ -349,7 +349,7 @@ public class Structured
     }
 }
 
-### C23.cs | tools=unknown limit=present type=unknown | throws when too long | 12 GetResponseAsync
+### C23.cs | tools=present limit=present type=unknown | throws when too long | 12 GetResponseAsync
 using Microsoft.Extensions.AI;
 public class Guarded
 {
@@ -366,7 +366,7 @@ public class Guarded
     }
 }
 
-### C24.cs | tools=unknown limit=unknown type=unknown | trimming loop over history | 12 GetResponseAsync
+### C24.cs | tools=present limit=unknown type=unknown | trimming loop over history | 12 GetResponseAsync
 using Microsoft.Extensions.AI;
 public class History
 {
@@ -565,7 +565,7 @@ public class Both
     }
 }
 
-### C36.cs | tools=unknown limit=unknown type=unknown | long input only logged | 10 GetResponseAsync
+### C36.cs | tools=present limit=unknown type=unknown | long input only logged | 10 GetResponseAsync
 using Microsoft.Extensions.AI;
 public class Warns
 {
@@ -861,7 +861,7 @@ public class ReportJob {
     }
 }
 
-### J07.java | tools=unknown limit=unknown type=unknown | limit on another variable | 10 generate
+### J07.java | tools=present limit=unknown type=unknown | limit on another variable | 10 generate
 import dev.langchain4j.model.chat.ChatLanguageModel;
 public class Translator {
     private final ChatLanguageModel model;
@@ -886,7 +886,7 @@ public class Digest {
     }
 }
 
-### J09.java | tools=unknown limit=unknown type=unknown | limit too large to limit anything | 10 generate
+### J09.java | tools=present limit=unknown type=unknown | limit too large to limit anything | 10 generate
 import dev.langchain4j.model.chat.ChatLanguageModel;
 public class Digest {
     private static final int MAX_CHARS = 500_000_000;
@@ -1110,7 +1110,7 @@ public class Books {
     }
 }
 
-### J22.java | tools=unknown limit=present type=unknown | throws when the input is too long | 10 generate
+### J22.java | tools=present limit=present type=unknown | throws when the input is too long | 10 generate
 import dev.langchain4j.model.chat.ChatLanguageModel;
 public class Guarded {
     private static final int MAX_INPUT = 12000;
@@ -1124,7 +1124,7 @@ public class Guarded {
     }
 }
 
-### J23.java | tools=unknown limit=present type=unknown | token window memory trimming loop | 11 generate
+### J23.java | tools=present limit=present type=unknown | token window memory trimming loop | 11 generate
 import dev.langchain4j.model.chat.ChatLanguageModel;
 public class History {
     private static final int MAX_TOKENS = 3000;
@@ -1395,7 +1395,7 @@ public class Both {
     }
 }
 
-### J39.java | tools=unknown limit=unknown type=unknown | length too long only warns | 9 generate
+### J39.java | tools=present limit=unknown type=unknown | length too long only warns | 9 generate
 import dev.langchain4j.model.chat.ChatLanguageModel;
 public class Warns {
     private final ChatLanguageModel model;
@@ -1408,7 +1408,7 @@ public class Warns {
     }
 }
 
-### J40.java | tools=unknown limit=unknown type=unknown | minimum length check | 9 generate
+### J40.java | tools=present limit=unknown type=unknown | minimum length check | 9 generate
 import dev.langchain4j.model.chat.ChatLanguageModel;
 public class TooShort {
     private final ChatLanguageModel model;
@@ -1613,7 +1613,7 @@ class ReportJob(private val model: ChatLanguageModel, private val repo: ReportRe
     }
 }
 
-### K07.kt | tools=unknown limit=unknown type=unknown | require on another variable | 5 generate
+### K07.kt | tools=present limit=unknown type=unknown | require on another variable | 5 generate
 import dev.langchain4j.model.chat.ChatLanguageModel
 class Translator(private val model: ChatLanguageModel) {
     fun translate(text: String, glossary: String): String {
@@ -1798,7 +1798,7 @@ class JokeController(private val chatClient: ChatClient) {
             .content()
 }
 
-### K22.kt | tools=unknown limit=present type=unknown | require caps length | 5 generate
+### K22.kt | tools=present limit=present type=unknown | require caps length | 5 generate
 import dev.langchain4j.model.chat.ChatLanguageModel
 class Guarded(private val model: ChatLanguageModel) {
     fun explain(code: String): String {
@@ -1984,7 +1984,7 @@ class Both(private val model: ChatLanguageModel) {
         model.generate("Context: ${context.take(6000)}\nQ: ${question.take(500)}")
 }
 
-### K37.kt | tools=unknown limit=unknown type=unknown | long input only warns | 7 generate
+### K37.kt | tools=present limit=unknown type=unknown | long input only warns | 7 generate
 import dev.langchain4j.model.chat.ChatLanguageModel
 class Warns(private val model: ChatLanguageModel) {
     fun run(input: String): String {
@@ -1995,7 +1995,7 @@ class Warns(private val model: ChatLanguageModel) {
     }
 }
 
-### K38.kt | tools=unknown limit=unknown type=unknown | require a minimum only | 5 generate
+### K38.kt | tools=present limit=unknown type=unknown | require a minimum only | 5 generate
 import dev.langchain4j.model.chat.ChatLanguageModel
 class Short(private val model: ChatLanguageModel) {
     fun run(input: String): String {
@@ -2309,7 +2309,7 @@ public class A {
     }
 }
 
-### P22.swift | tools=unknown limit=unknown | precondition only in a closure | 4 generateContent
+### P22.swift | tools=present limit=unknown | precondition only in a closure | 4 generateContent
 import GoogleGenerativeAI
 func run(_ input: String, model: GenerativeModel) async throws -> String {
     let check = { guard input.count < 4000 else { throw E.long } }
@@ -2385,7 +2385,7 @@ class A(private val openAI: OpenAI) {
     }
 }
 
-### T06.rs | tools=present type=absent | map_err then unwrap_or_default | 5 prompt
+### T06.rs | tools=present type=unknown | map_err then unwrap_or_default | 5 prompt
 use rig::{agent::Agent, completion::Prompt};
 #[derive(Deserialize, Default)]
 struct Answer { text: String }
@@ -2398,7 +2398,7 @@ pub async fn run(agent: &Agent<Model>, q: &str) -> anyhow::Result<String> {
     Ok(reply)
 }
 
-### T07.rs | tools=present type=absent | inspect_err then unwrap_or, ends with question mark | 5 prompt
+### T07.rs | tools=present type=unknown | inspect_err then unwrap_or, ends with question mark | 5 prompt
 use rig::{agent::Agent, completion::Prompt};
 #[derive(Deserialize)]
 struct Answer { text: String }
@@ -2408,7 +2408,7 @@ pub async fn run(agent: &Agent<Model>, q: &str) -> anyhow::Result<String> {
     Ok(text)
 }
 
-### T08.rs | tools=present type=absent | or_else replaces the error | 5 prompt
+### T08.rs | tools=present type=unknown | or_else replaces the error | 5 prompt
 use rig::{agent::Agent, completion::Prompt};
 #[derive(Deserialize)]
 struct Answer { text: String }
@@ -2418,7 +2418,7 @@ pub async fn run(agent: &Agent<Model>, q: &str) -> anyhow::Result<String> {
     Ok(answer.text)
 }
 
-### T09.rs | tools=present type=absent | ok of the result with a later question mark | 5 prompt
+### T09.rs | tools=present type=unknown | ok of the result with a later question mark | 5 prompt
 use rig::{agent::Agent, completion::Prompt};
 #[derive(Deserialize)]
 struct Answer { text: String }
@@ -2439,7 +2439,7 @@ pub async fn run(agent: &Agent<Model>, q: &str) -> anyhow::Result<String> {
     Ok(reply)
 }
 
-### T11.rs | tools=present type=absent | or with an ok value | 5 prompt
+### T11.rs | tools=present type=unknown | or with an ok value | 5 prompt
 use rig::{agent::Agent, completion::Prompt};
 #[derive(Deserialize)]
 struct Answer { text: String }
@@ -3056,7 +3056,7 @@ class A(private val model: ChatLanguageModel) {
     }
 }
 
-### G01.kt | tools=unknown limit=unknown | require only when strict, no braces | 5 generate
+### G01.kt | tools=present limit=unknown | require only when strict, no braces | 5 generate
 import dev.langchain4j.model.chat.ChatLanguageModel
 class A(private val model: ChatLanguageModel) {
     fun run(input: String, strict: Boolean): String {
@@ -3076,7 +3076,7 @@ public class A {
     }
 }
 
-### G03.swift | tools=unknown limit=unknown | comma condition is an and | 6 generateContent
+### G03.swift | tools=present limit=unknown | comma condition is an and | 6 generateContent
 import GoogleGenerativeAI
 func run(_ input: String, isFree: Bool, model: GenerativeModel) async throws -> String {
     if input.count > 4000, isFree {
@@ -3085,7 +3085,7 @@ func run(_ input: String, isFree: Bool, model: GenerativeModel) async throws -> 
     return try await model.generateContent(input).text ?? ""
 }
 
-### G04.cs | tools=unknown limit=unknown | else if after a branch that skips | 10 GetResponseAsync
+### G04.cs | tools=present limit=unknown | else if after a branch that skips | 10 GetResponseAsync
 using Microsoft.Extensions.AI;
 using System.Text.Json;
 public class A {
@@ -3099,7 +3099,7 @@ public class A {
     }
 }
 
-### G05.rs | tools=unknown limit=unknown | else if after a branch that skips | 8 prompt
+### G05.rs | tools=present limit=unknown | else if after a branch that skips | 8 prompt
 use rig::{agent::Agent, completion::Prompt};
 pub async fn run(agent: &Agent<Model>, input: &str, trusted: bool) -> anyhow::Result<String> {
     if trusted {
@@ -3369,7 +3369,7 @@ class History(private val model: ChatLanguageModel, private val tokenizer: Token
     }
 }
 
-### C24pop.cs | tools=unknown limit=unknown type=unknown | trimming loop over history | 12 GetResponseAsync
+### C24pop.cs | tools=present limit=unknown type=unknown | trimming loop over history | 12 GetResponseAsync
 using Microsoft.Extensions.AI;
 public class History
 {
@@ -3386,7 +3386,7 @@ public class History
     }
 }
 
-### J23pop.java | tools=unknown limit=present type=unknown | token window memory trimming loop | 11 generate
+### J23pop.java | tools=present limit=present type=unknown | token window memory trimming loop | 11 generate
 import dev.langchain4j.model.chat.ChatLanguageModel;
 public class History {
     private static final int MAX_TOKENS = 3000;
@@ -3513,7 +3513,7 @@ pub async fn run(agent: &Agent<Model>, db: &Db, notes: &str) -> anyhow::Result<(
     Ok(())
 }
 
-### R07.rs | tools=unknown limit=unknown type=unknown | guard on another variable | 6 prompt
+### R07.rs | tools=present limit=unknown type=unknown | guard on another variable | 6 prompt
 use rig::{agent::Agent, completion::Prompt};
 pub async fn translate(agent: &Agent<Model>, text: &str, glossary: &str) -> anyhow::Result<String> {
     if glossary.len() > 2000 {
@@ -3585,7 +3585,7 @@ pub async fn run(agent: &Agent<Model>, q: &str) -> anyhow::Result<String> {
     Ok(reply)
 }
 
-### R13.rs | tools=unknown limit=absent type=unknown | raw string holds the check | 5 prompt
+### R13.rs | tools=present limit=absent type=unknown | raw string holds the check | 5 prompt
 use rig::{agent::Agent, completion::Prompt};
 pub async fn review(agent: &Agent<Model>, diff: &str) -> anyhow::Result<String> {
     let rules = r#"Always do let a: Foo = serde_json::from_str(&s)?;
@@ -3722,7 +3722,7 @@ pub async fn extract(client: &Client<OpenAIConfig>, text: &str) -> anyhow::Resul
     Ok(response.choices[0].message.content.clone().unwrap_or_default())
 }
 
-### R23.rs | tools=unknown limit=present type=unknown | bails when too long | 8 prompt
+### R23.rs | tools=present limit=present type=unknown | bails when too long | 8 prompt
 use rig::{agent::Agent, completion::Prompt};
 const MAX_INPUT: usize = 12_000;
 
@@ -3734,7 +3734,7 @@ pub async fn explain(agent: &Agent<Model>, code: &str) -> anyhow::Result<String>
     Ok(reply)
 }
 
-### R24.rs | tools=unknown limit=unknown type=unknown | trimming loop over history | 9 chat
+### R24.rs | tools=present limit=unknown type=unknown | trimming loop over history | 9 chat
 use rig::{agent::Agent, completion::Prompt};
 pub async fn chat(agent: &Agent<Model>, bpe: &CoreBPE, mut history: Vec<Message>, question: &str) -> anyhow::Result<String> {
     if question.len() > 2000 {
@@ -3801,7 +3801,7 @@ pub async fn run(agent: &Agent<Model>, q: &str) -> anyhow::Result<String> {
     Ok(out)
 }
 
-### R29.rs | tools=present limit=absent type=absent retry=absent | parsed result thrown away with ok | 8 prompt
+### R29.rs | tools=present limit=absent type=unknown retry=absent | parsed result thrown away with ok | 8 prompt
 use rig::{agent::Agent, completion::Prompt};
 #[derive(Deserialize)]
 struct Answer {
@@ -3908,7 +3908,7 @@ pub async fn run(agent: &Agent<Model>, context: &str, question: &str) -> anyhow:
     Ok(reply)
 }
 
-### R37.rs | tools=unknown limit=unknown type=unknown | long input only warns | 6 prompt
+### R37.rs | tools=present limit=unknown type=unknown | long input only warns | 6 prompt
 use rig::{agent::Agent, completion::Prompt};
 pub async fn run(agent: &Agent<Model>, input: &str) -> anyhow::Result<String> {
     if input.len() > 4000 {
@@ -3927,7 +3927,7 @@ pub async fn run(agent: &Agent<Model>, input: &str) -> anyhow::Result<String> {
     Ok(reply)
 }
 
-### R39.rs | tools=unknown limit=unknown type=unknown | minimum length | 6 prompt
+### R39.rs | tools=present limit=unknown type=unknown | minimum length | 6 prompt
 use rig::{agent::Agent, completion::Prompt};
 pub async fn run(agent: &Agent<Model>, input: &str) -> anyhow::Result<String> {
     if input.len() < 10 {
@@ -4143,7 +4143,7 @@ func run(_ notes: String, model: GenerativeModel, store: Store) async throws {
     print(report.title)
 }
 
-### S07.swift | tools=unknown limit=unknown type=unknown | guard on another variable | 6 generateContent
+### S07.swift | tools=present limit=unknown type=unknown | guard on another variable | 6 generateContent
 import GoogleGenerativeAI
 func translate(_ text: String, glossary: String, model: GenerativeModel) async throws -> String {
     guard glossary.count <= 2000 else {
@@ -4284,7 +4284,7 @@ func run(_ q: String, model: GenerativeModel) async throws -> String {
     return title
 }
 
-### S19.swift | tools=unknown limit=absent type=unknown | foundation models generating a type | 9 respond
+### S19.swift | tools=unknown limit=unknown type=unknown | foundation models generating a type | 9 respond
 import FoundationModels
 @Generable
 struct Itinerary {
@@ -4329,7 +4329,7 @@ func extract(_ text: String, openAI: OpenAI) async throws -> String? {
     return result.choices.first?.message.content
 }
 
-### S22.swift | tools=unknown limit=present type=unknown | guard caps length | 8 generateContent
+### S22.swift | tools=present limit=present type=unknown | guard caps length | 8 generateContent
 import GoogleGenerativeAI
 let maxInput = 12_000
 
@@ -4479,7 +4479,7 @@ func run(context: String, question: String, model: GenerativeModel) async throws
     return response.text ?? ""
 }
 
-### S36.swift | tools=unknown limit=unknown type=unknown | long input only logged | 6 generateContent
+### S36.swift | tools=present limit=unknown type=unknown | long input only logged | 6 generateContent
 import GoogleGenerativeAI
 func run(_ input: String, model: GenerativeModel) async throws -> String {
     if input.count > 4000 {
@@ -4498,7 +4498,7 @@ func run(_ input: String, model: GenerativeModel) async throws -> String {
     return response.text ?? ""
 }
 
-### S38.swift | tools=unknown limit=unknown type=unknown | minimum length guard | 4 generateContent
+### S38.swift | tools=present limit=unknown type=unknown | minimum length guard | 4 generateContent
 import GoogleGenerativeAI
 func run(_ input: String, model: GenerativeModel) async throws -> String {
     guard input.count >= 10 else { throw AppError.tooShort }

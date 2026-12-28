@@ -638,3 +638,55 @@ def ask(q, tools):
     else:
         kwargs["response_format"] = Answer
     return OpenAI().responses.create(**kwargs)
+
+### log.py | tools=present | an option that only looks like tools
+from openai import OpenAI
+
+def ask(q, old):
+    seen(old)
+    return OpenAI().responses.create(model="m", input=q, log_tools=True, text_format=Answer).output_text
+
+### a.go | tools=present limit=absent type=unknown | a loop over something called match
+package a
+import "github.com/openai/openai-go"
+func Ask(c openai.Client, all []string) ([]string, error) {
+	var out []string
+	for _, match := range all {
+		res, err := c.Responses.New(context.Background(), responses.ResponseNewParams{Model: "m", Input: match})
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, res.OutputText())
+	}
+	return out, nil
+}
+
+### a.rb | tools=unknown | functions, and the shape set before
+require "openai"
+chat = Llm.chat.with_schema(Answer)
+def ask(chat, q)
+  chat.with_functions(Weather).chat(q)
+end
+
+### a.py | tools=unknown | the options have a name of the file, with tools in the call
+from openai import OpenAI
+from app.options import OPTIONS
+def ask(client, q):
+    return client.responses.create(input=q, tools=TOOLS, **OPTIONS)
+
+### a.py | tools=absent | tools and a shape in one call
+from openai import OpenAI
+def ask(client, q):
+    return client.responses.create(model="m", input=q, tools=TOOLS, text={"format": {"type": "json_schema", "schema": SCHEMA}})
+
+### a.rb | tools=unknown | a shape, and the functions set before
+require "openai"
+chat = Llm.chat.with_functions(Weather)
+def ask(chat, q)
+  chat.with_format(Answer).chat(q)
+end
+
+### a.py | tools=present | plain
+from openai import OpenAI
+def ask(client, q):
+    return client.responses.create(model="m", input=q)

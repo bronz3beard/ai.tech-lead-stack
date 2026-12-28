@@ -762,8 +762,8 @@ def ask(q):
 
 ### a/A.java | type=absent | a check after another call
 import com.openai.client.OpenAIClient;
-class A { String ask(OpenAIClient c) {
-  var res = c.responses().create(p);
+class A { String ask(OpenAIClient c, String q) {
+  var res = c.responses().create(Params.builder().input(q).build());
   JsonNode a = mapper.readTree(res.text());
   if (user.isAdmin()) log();
   return a.path("x").asText();
@@ -774,7 +774,7 @@ package ask
 import "github.com/openai/openai-go"
 func Ask(ctx context.Context, c openai.Client, q string, docs []string) error {
 	var out map[string]any
-	res, err := c.Responses.New(ctx, p)
+	res, err := c.Responses.New(ctx, openai.Params{Input: q})
 	json.Unmarshal([]byte(res.OutputText()), &out)
 	save(out["a"])
 	return err
@@ -782,16 +782,16 @@ func Ask(ctx context.Context, c openai.Client, q string, docs []string) error {
 
 ### src/main/java/Ask.java | type=absent | Java JsonNode
 import com.openai.client.OpenAIClient;
-class Ask { void ask(OpenAIClient c) {
- var r = c.responses().create(p);
+class Ask { void ask(OpenAIClient c, String q) {
+ var r = c.responses().create(Params.builder().input(q).build());
  JsonNode n = mapper.readValue(r.text(), JsonNode.class);
  save(n.get("a"));
 } }
 
 ### src/main/java/Ask.java | type=absent | Java Map
 import com.openai.client.OpenAIClient;
-class Ask { void ask(OpenAIClient c) {
- var r = c.responses().create(p);
+class Ask { void ask(OpenAIClient c, String q) {
+ var r = c.responses().create(Params.builder().input(q).build());
  Map<String, Object> n = mapper.readValue(r.text(), Map.class);
  save(n.get("a"));
 } }
@@ -920,6 +920,7 @@ def ask(q):
 ### n.go | type=unknown | the error of the validator is dropped
 package ask
 import "github.com/openai/openai-go"
+import "github.com/go-playground/validator/v10"
 type Answer struct {
 	Status string `json:"status" validate:"required"`
 }
@@ -1858,6 +1859,7 @@ func Ask(ctx context.Context, q string) error {
 package a
 
 import openai "github.com/sashabaranov/go-openai"
+import "github.com/go-playground/validator/v10"
 
 func Ask(ctx context.Context, q string) (*Answer, error) {
 	resp, err := client.CreateChatCompletion(ctx, openai.ChatCompletionRequest{Model: "gpt-4o", Messages: []openai.ChatCompletionMessage{{Role: "user", Content: q}}})
@@ -1950,6 +1952,7 @@ class A {
 
 ### T3.java | type=unknown | validation failure caught and dropped
 import com.openai.client.OpenAIClient;
+import com.networknt.schema.JsonSchema;
 class A {
   String ask(String q) throws Exception {
     ChatCompletion res = client.chat().completions().create(ChatCompletionCreateParams.builder().addUserMessage(q).model(ChatModel.GPT_4O).build());
@@ -2661,6 +2664,7 @@ def ask(q):
 ### ask.go | type=unknown | a validator on a type without rules
 package ask
 import "github.com/openai/openai-go"
+import "github.com/go-playground/validator/v10"
 type Answer struct {
 	Status string `json:"status"`
 }
@@ -2703,6 +2707,7 @@ func Ask(ctx context.Context, c openai.Client, q string) (Answer, error) {
 
 ### Asker.java | type=unknown | a validator on a type without rules
 import com.openai.client.OpenAIClient;
+import jakarta.validation.Validator;
 record Answer(String status) {}
 class Asker {
   Answer ask(OpenAIClient client, String q) throws Exception {
@@ -2805,6 +2810,7 @@ class Asker {
 ### ask.go | type=unknown | the error of the validator is only logged
 package ask
 import "github.com/openai/openai-go"
+import "github.com/go-playground/validator/v10"
 func Ask(ctx context.Context, c openai.Client, q string) (Answer, error) {
 	var a Answer
 	res, err := c.Responses.New(ctx, openai.Params{Input: q})
@@ -3440,6 +3446,7 @@ func Ask(ctx context.Context, c openai.Client, q string) (*Answer, error) {
 
 ### f1.java | type=unknown | the violations are counted and forgotten
 import com.openai.client.OpenAIClient;
+import jakarta.validation.Validator;
 class A {
   record Answer(String status) {}
   Answer ask(OpenAIClient client, String q) throws Exception {
@@ -4479,6 +4486,7 @@ def ask(q, other):
 ### t10.go | type=unknown | the error of the validator is logged
 package ask
 import "github.com/openai/openai-go"
+import "github.com/go-playground/validator/v10"
 type Answer struct { Status string `validate:"required"` }
 func Ask(ctx context.Context, c openai.Client, q string) (Answer, error) {
 	var a Answer
@@ -4579,6 +4587,7 @@ def ask(q):
 
 ### t29.java | type=unknown | the schema in the file asks for no field
 import com.openai.client.OpenAIClient;
+import com.networknt.schema.JsonSchema;
 class Asker {
   static final String SCHEMA = "{\"type\":\"object\",\"properties\":{\"status\":{\"type\":\"string\"}}}";
   JsonNode ask(OpenAIClient client, String q) {
@@ -4875,6 +4884,7 @@ func once(ctx context.Context, c openai.Client, q string) (Answer, error) {
 ### w3.go | type=unknown | validates the request
 package ask
 import "github.com/openai/openai-go"
+import "github.com/go-playground/validator/v10"
 type Answer struct { Status string `validate:"required"` }
 func once(ctx context.Context, c openai.Client, q string) (Answer, error) {
 	var a Answer
@@ -4888,6 +4898,7 @@ func once(ctx context.Context, c openai.Client, q string) (Answer, error) {
 ### w4.go | type=unknown | the error is dropped
 package ask
 import "github.com/openai/openai-go"
+import "github.com/go-playground/validator/v10"
 type Answer struct { Status string `validate:"required"` }
 func once(ctx context.Context, c openai.Client, q string) (Answer, error) {
 	var a Answer
@@ -4977,6 +4988,7 @@ class Asker {
 
 ### W16.java | type=unknown | violations are not looked at
 import com.openai.client.OpenAIClient;
+import jakarta.validation.Validator;
 class Asker {
   record Answer(@NotNull String status) {}
   Answer once(String q) throws Exception {
@@ -4989,6 +5001,7 @@ class Asker {
 
 ### W17.java | type=unknown | violations are logged
 import com.openai.client.OpenAIClient;
+import jakarta.validation.Validator;
 class Asker {
   record Answer(@NotNull String status) {}
   Answer once(String q) throws Exception {
@@ -5001,6 +5014,7 @@ class Asker {
 
 ### W18.java | type=unknown | the wrong way round
 import com.openai.client.OpenAIClient;
+import jakarta.validation.Validator;
 class Asker {
   record Answer(@NotNull String status) {}
   Answer once(String q) throws Exception {
@@ -5418,6 +5432,7 @@ def ask(q):
 ### z0.go | type=unknown | function kept
 package ask
 import "github.com/openai/openai-go"
+import "github.com/go-playground/validator/v10"
 type Answer struct { Status string `validate:"required"` }
 func once(ctx context.Context, c openai.Client, q string) (Answer, error) {
 	var a Answer
@@ -5432,6 +5447,7 @@ func once(ctx context.Context, c openai.Client, q string) (Answer, error) {
 ### z1.go | type=unknown | deferred
 package ask
 import "github.com/openai/openai-go"
+import "github.com/go-playground/validator/v10"
 type Answer struct { Status string `validate:"required"` }
 func once(ctx context.Context, c openai.Client, q string) (Answer, error) {
 	var a Answer
@@ -6278,3 +6294,2798 @@ def ask(q):
     a = json.loads(res.json()["candidates"][0]["content"]["parts"][0]["text"])
     if "status" not in a: raise ValueError("shape")
     return a
+
+### Note.kt | limit=present type=present | a note on the line above belongs to the type alone
+package shop
+import com.openai.client.OpenAIClient
+const val MAX = 4000
+
+@Serializable
+data class Answer(val status: String)
+
+fun ask(c: OpenAIClient, q: String): Answer {
+  require(q.length < MAX)
+  val res = c.responses().create(ResponseCreateParams.builder().model("m").input(q).build())
+  return Json.decodeFromString<Answer>(res.outputText())
+}
+
+### keep.go | type=unknown | the answer is kept outside before the check
+package ask
+import "github.com/openai/openai-go"
+var last map[string]any
+func Ask(ctx context.Context, c openai.Client, q string) (string, error) {
+	res, err := c.Responses.New(ctx, openai.Params{Input: q})
+	if err != nil { return "", err }
+	var a map[string]any
+	if err := json.Unmarshal([]byte(res.OutputText()), &a); err != nil { return "", err }
+	last = a
+	status, ok := a["status"].(string)
+	if !ok { return "", errShape }
+	return status, nil
+}
+
+### keep.rs | type=unknown | the answer is kept outside before the check
+use async_openai::Client;
+pub async fn ask(c: &Client, q: &str, last: &mut Value) -> Result<String, Error> {
+    let res = c.responses().create(CreateResponseArgs::default().input(q).build()?).await?;
+    let a: Value = serde_json::from_str(&res.output_text())?;
+    *last = a;
+    let status = a["status"].as_str().ok_or(Error::Shape)?;
+    Ok(status.to_string())
+}
+
+### Keep.swift | type=unknown | the answer is kept outside before the check
+import Foundation
+struct Asker {
+    func ask(_ q: String) async throws -> String {
+        var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+        request.httpBody = try JSONEncoder().encode(Body(model: "m", input: q))
+        let (data, _) = try await URLSession.shared.data(for: request)
+        let reply = try JSONDecoder().decode(Reply.self, from: data)
+        let a = try JSONSerialization.jsonObject(with: Data(reply.outputText.utf8)) as! [String: Any]
+        last = a
+        guard let status = a["status"] as? String else { throw AskError.shape }
+        return status
+    }
+}
+
+### Keep.kt | type=unknown | the answer is kept outside before the check
+import com.openai.client.OpenAIClient
+class Asker(val client: OpenAIClient) {
+  fun ask(q: String): String {
+    val res = client.responses().create(Params.builder().model("m").input(q).build())
+    val a = mapper.readTree(res.outputText())
+    last = a
+    if (a.get("status") == null) throw BadShape()
+    return a.get("status").asText()
+  }
+}
+
+### keep.dart | type=unknown | the answer is kept outside before the check
+import 'dart:convert';
+class Asker {
+  Future<String> ask(String q) async {
+    final res = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'input': q}));
+    final reply = jsonDecode(res.body);
+    final a = jsonDecode(reply['output_text']);
+    last = a;
+    if (a['status'] == null) throw FormatException('shape');
+    return a['status'];
+  }
+}
+
+### ctx.rs | type=present | an error with more to say
+use async_openai::Client;
+#[derive(Deserialize)]
+struct Answer { status: String }
+pub async fn ask(c: &Client, q: &str) -> Result<Answer> {
+    let res = c.responses().create(CreateResponseArgs::default().input(q).build()?).await?;
+    let a: Answer = serde_json::from_str(&res.output_text()).context("shape")?;
+    Ok(a)
+}
+
+### ctx.rs | type=present | an error with more to say, made when needed
+use async_openai::Client;
+#[derive(Deserialize)]
+struct Answer { status: String }
+pub async fn ask(c: &Client, q: &str) -> Result<Answer> {
+    let res = c.responses().create(CreateResponseArgs::default().input(q).build()?).await?;
+    let a: Answer = serde_json::from_str(&res.output_text()).with_context(|| format!("{q}"))?;
+    Ok(a)
+}
+
+### both.php | type=unknown | stops only when the caller is not strict either
+<?php
+use OpenAI\Client;
+function ask(Client $client, string $q, bool $isLoose): array {
+    $res = $client->responses()->create(['model' => 'm', 'input' => $q]);
+    $a = json_decode($res->outputText, true);
+    if (!($isLoose || isset($a['status']))) {
+        throw new RuntimeException('shape');
+    }
+    return $a;
+}
+
+### Both.java | type=unknown | stops only when the caller says so
+import com.openai.client.OpenAIClient;
+class Asker {
+  String ask(OpenAIClient client, String q, boolean isLoose) throws Exception {
+    var res = client.responses().create(Params.builder().model("m").input(q).build());
+    JsonNode a = mapper.readTree(res.outputText());
+    if (!(isLoose || a.get("status") != null)) throw new BadShape();
+    return a.get("status").asText();
+  }
+}
+
+### Both.java | type=unknown | goes on when the field is missing
+import com.openai.client.OpenAIClient;
+class Asker {
+  String ask(OpenAIClient client, String q, boolean isLoose) throws Exception {
+    var res = client.responses().create(Params.builder().model("m").input(q).build());
+    JsonNode a = mapper.readTree(res.outputText());
+    if (!(a.get("status") == null || isLoose)) throw new BadShape();
+    return a.get("status").asText();
+  }
+}
+
+### mix.py | type=unknown | a check of the answer with values of the code in it
+import json
+from openai import OpenAI
+class Answer(BaseModel):
+    status: str
+def ask(q):
+    a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+    return Answer.model_validate({"status": "open", **a})
+
+### saved.py | type=unknown | saved before the check
+import json
+from openai import OpenAI
+def ask(q):
+    a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+    row = save(a)
+    if "status" not in a:
+        raise ValueError("shape")
+    return row
+
+### off.py | type=unknown | a wrong answer ends the loop and goes on
+import json
+from openai import OpenAI
+def ask(q):
+    for _ in range(3):
+        try:
+            a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+            if "status" not in a:
+                raise ValueError("shape")
+            break
+        except ValueError:
+            break
+    return a
+
+### rounds.py | retry=unknown | rounds of a name that ends in a number
+import json
+from openai import OpenAI
+def ask(q, n):
+    waited = 0
+    for _ in range(step2):
+        try:
+            a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+            if "status" not in a:
+                raise ValueError("shape")
+            return a
+        except ValueError:
+            continue
+
+### rounds.py | retry=unknown | a part of a second is no number of rounds
+import json
+from openai import OpenAI
+def ask(q, n):
+    waited = 0
+    while waited < 0.5:
+        try:
+            a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+            if "status" not in a:
+                raise ValueError("shape")
+            return a
+        except ValueError:
+            continue
+
+### rounds.py | retry=unknown | seconds are no number of rounds
+import json
+from openai import OpenAI
+def ask(q, n):
+    waited = 0
+    while waited < 2.5:
+        try:
+            a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+            if "status" not in a:
+                raise ValueError("shape")
+            return a
+        except ValueError:
+            continue
+
+### rounds.py | retry=unknown | rounds that nobody knows
+import json
+from openai import OpenAI
+def ask(q, n):
+    waited = 0
+    for _ in range(2 * n):
+        try:
+            a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+            if "status" not in a:
+                raise ValueError("shape")
+            return a
+        except ValueError:
+            continue
+
+### rounds.py | retry=unknown | one round, from 1 up to 2
+import json
+from openai import OpenAI
+def ask(q, n):
+    waited = 0
+    for _ in range(1, 2):
+        try:
+            a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+            if "status" not in a:
+                raise ValueError("shape")
+            return a
+        except ValueError:
+            continue
+
+### Rounds.java | retry=unknown | one round, from 1 to below 2
+import com.openai.client.OpenAIClient;
+class Asker {
+  JsonNode ask(OpenAIClient client, String q) throws Exception {
+    for (int i = 1; i < 2; i++) {
+      try {
+        JsonNode a = mapper.readTree(client.responses().create(Params.builder().model("m").input(q).build()).outputText());
+        if (a.get("status") == null) throw new BadShape();
+        return a;
+      } catch (BadShape e) { continue; }
+    }
+    throw new BadShape();
+  }
+}
+
+### Rounds.swift | retry=unknown | one round, up to 2 without it
+import Foundation
+func ask(_ q: String) async throws -> Answer {
+    for _ in 1..<2 {
+        do {
+            var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+            request.httpBody = try JSONEncoder().encode(Body(model: "m", input: q))
+            let (data, _) = try await URLSession.shared.data(for: request)
+            let reply = try JSONDecoder().decode(Reply.self, from: data)
+            return try JSONDecoder().decode(Answer.self, from: Data(reply.outputText.utf8))
+        } catch { continue }
+    }
+    throw AskError.shape
+}
+
+### rounds.rs | retry=unknown | one round, up to 2 without it
+use async_openai::Client;
+pub async fn ask(c: &Client, q: &str) -> Result<Answer, Error> {
+    for _ in 1..2 {
+        let res = c.responses().create(CreateResponseArgs::default().model("m").input(q).build()?).await?;
+        match serde_json::from_str::<Answer>(&res.output_text()) {
+            Ok(answer) => return Ok(answer),
+            Err(_) => continue,
+        }
+    }
+    Err(Error::Shape)
+}
+
+### rounds.go | retry=unknown | a number that never grows
+package ask
+import "github.com/openai/openai-go"
+type Answer struct { Status string `validate:"required"` }
+func Ask(ctx context.Context, c openai.Client, q string, n int, most int) (Answer, error) {
+	seen := 0
+	for {
+		if n > 3 { return Answer{}, errGone }
+		res, err := c.Responses.New(ctx, openai.Params{Input: q})
+		if err != nil { return Answer{}, err }
+		var a Answer
+		if err := json.Unmarshal([]byte(res.OutputText()), &a); err != nil { continue }
+		return a, nil
+	}
+}
+
+### rounds.go | retry=unknown | as many rounds as the caller says
+package ask
+import "github.com/openai/openai-go"
+type Answer struct { Status string `validate:"required"` }
+func Ask(ctx context.Context, c openai.Client, q string, n int, most int) (Answer, error) {
+	seen := 0
+	for {
+		seen++
+		if seen > most { return Answer{}, errGone }
+		res, err := c.Responses.New(ctx, openai.Params{Input: q})
+		if err != nil { return Answer{}, err }
+		var a Answer
+		if err := json.Unmarshal([]byte(res.OutputText()), &a); err != nil { continue }
+		return a, nil
+	}
+}
+
+### rounds.go | retry=unknown | another number grows
+package ask
+import "github.com/openai/openai-go"
+type Answer struct { Status string `validate:"required"` }
+func Ask(ctx context.Context, c openai.Client, q string, n int, most int) (Answer, error) {
+	seen := 0
+	for {
+		seen++
+		if n > 3 { return Answer{}, errGone }
+		res, err := c.Responses.New(ctx, openai.Params{Input: q})
+		if err != nil { return Answer{}, err }
+		var a Answer
+		if err := json.Unmarshal([]byte(res.OutputText()), &a); err != nil { continue }
+		return a, nil
+	}
+}
+
+### rounds.go | retry=present | three rounds
+package ask
+import "github.com/openai/openai-go"
+type Answer struct { Status string `validate:"required"` }
+func Ask(ctx context.Context, c openai.Client, q string, n int, most int) (Answer, error) {
+	seen := 0
+	for {
+		seen++
+		if seen > 3 { return Answer{}, errGone }
+		res, err := c.Responses.New(ctx, openai.Params{Input: q})
+		if err != nil { return Answer{}, err }
+		var a Answer
+		if err := json.Unmarshal([]byte(res.OutputText()), &a); err != nil { continue }
+		return a, nil
+	}
+}
+
+### old.py | type=unknown | a schema that only looks like the option
+from openai import OpenAI
+
+def ask(q, old):
+    seen(old)
+    return OpenAI().responses.create(model="m", input=q, extra_body={"old_output_schema": SCHEMA}).output_text
+
+### kind.py | type=unknown | a format that is made elsewhere
+from openai import OpenAI
+
+def ask(q, kind):
+    seen(kind)
+    return OpenAI().responses.create(model="m", input=q, response_format=ResponseFormat(kind)).output_text
+
+### Opt.cs | type=unknown | an option that asks for every field
+using OpenAI.Chat;
+record Answer(string Status);
+class Asker {
+  JsonSerializerOptions strict = new() { RespectRequiredConstructorParameters = true };
+  async Task<Answer> Ask(ChatClient client, string q) {
+    var res = await client.CompleteChatAsync(q);
+    return JsonSerializer.Deserialize<Answer>(res.Value.Content[0].Text, strict);
+  }
+}
+
+### Opt.cs | type=unknown | a field that has to be there
+using OpenAI.Chat;
+class Answer { [JsonRequired] public string Status { get; set; } }
+class Asker {
+  async Task<Answer> Ask(ChatClient client, string q) {
+    var res = await client.CompleteChatAsync(q);
+    return JsonSerializer.Deserialize<Answer>(res.Value.Content[0].Text);
+  }
+}
+
+### Opt.cs | type=unknown | one of two fields has to be there
+using OpenAI.Chat;
+class Answer { public required string Status { get; set; } public string Note { get; set; } }
+class Asker {
+  async Task<Answer> Ask(ChatClient client, string q) {
+    var res = await client.CompleteChatAsync(q);
+    return JsonSerializer.Deserialize<Answer>(res.Value.Content[0].Text);
+  }
+}
+
+### Opt.cs | type=unknown | a type with a converter
+using OpenAI.Chat;
+[JsonConverter(typeof(Strict))] record Answer(string Status);
+class Asker {
+  async Task<Answer> Ask(ChatClient client, string q) {
+    var res = await client.CompleteChatAsync(q);
+    return JsonSerializer.Deserialize<Answer>(res.Value.Content[0].Text);
+  }
+}
+
+### Rule.go | type=unknown | a rule for a field that may be missing
+package ask
+import "github.com/openai/openai-go"
+import "github.com/go-playground/validator/v10"
+type Answer struct { Status string `json:"status" validate:"omitempty,oneof=open closed"` }
+func Ask(ctx context.Context, c openai.Client, q string) (Answer, error) {
+	res, err := c.Responses.New(ctx, openai.Params{Input: q})
+	if err != nil { return Answer{}, err }
+	var a Answer
+	if err := json.Unmarshal([]byte(res.OutputText()), &a); err != nil { return a, err }
+	if err := validate.Struct(a); err != nil { return a, err }
+	return a, nil
+}
+
+### Rule.go | type=unknown | a field that the validator leaves out
+package ask
+import "github.com/openai/openai-go"
+import "github.com/go-playground/validator/v10"
+type Answer struct { Status string `json:"status" validate:"-"` }
+func Ask(ctx context.Context, c openai.Client, q string) (Answer, error) {
+	res, err := c.Responses.New(ctx, openai.Params{Input: q})
+	if err != nil { return Answer{}, err }
+	var a Answer
+	if err := json.Unmarshal([]byte(res.OutputText()), &a); err != nil { return a, err }
+	if err := validate.Struct(a); err != nil { return a, err }
+	return a, nil
+}
+
+### Rule.go | type=unknown | a rule that is empty
+package ask
+import "github.com/openai/openai-go"
+import "github.com/go-playground/validator/v10"
+type Answer struct { Status string `json:"status" validate:""` }
+func Ask(ctx context.Context, c openai.Client, q string) (Answer, error) {
+	res, err := c.Responses.New(ctx, openai.Params{Input: q})
+	if err != nil { return Answer{}, err }
+	var a Answer
+	if err := json.Unmarshal([]byte(res.OutputText()), &a); err != nil { return a, err }
+	if err := validate.Struct(a); err != nil { return a, err }
+	return a, nil
+}
+
+### Num.kt | type=unknown | a number that Jackson makes up
+import com.openai.client.OpenAIClient
+data class Answer(val status: String, val count: Int)
+class Asker(val client: OpenAIClient) {
+  val mapper = ObjectMapper()
+  fun ask(q: String): Answer {
+    val res = client.responses().create(Params.builder().model("m").input(q).build())
+    return mapper.treeToValue(mapper.readTree(res.outputText()), Answer::class.java)
+  }
+}
+
+### Num.kt | type=absent | every field may be null
+import com.openai.client.OpenAIClient
+data class Answer(val status: String?)
+class Asker(val client: OpenAIClient) {
+  val mapper = ObjectMapper()
+  fun ask(q: String): Answer {
+    val res = client.responses().create(Params.builder().model("m").input(q).build())
+    return mapper.readValue(res.outputText(), Answer::class.java)
+  }
+}
+
+### Num.kt | type=unknown | another mapper asks for the numbers
+import com.openai.client.OpenAIClient
+data class Answer(val count: Int)
+val strict = ObjectMapper().enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+class Asker(val client: OpenAIClient) {
+  val mapper = makeMapper()
+  fun ask(q: String): Answer {
+    val res = client.responses().create(Params.builder().model("m").input(q).build())
+    return mapper.readValue(res.outputText(), Answer::class.java)
+  }
+}
+
+### Num.kt | type=unknown | a type with a serializer of its own
+import com.openai.client.OpenAIClient
+@Serializable(with = Loose::class)
+data class Answer(val status: String)
+class Asker(val client: OpenAIClient) {
+  val mapper = ObjectMapper()
+  fun ask(q: String): Answer {
+    val res = client.responses().create(Params.builder().model("m").input(q).build())
+    return Json.decodeFromString<Answer>(res.outputText())
+  }
+}
+
+### Pojo.java | type=absent | a class with a setter for each field
+import com.openai.client.OpenAIClient;
+class Answer { public String status; }
+class Asker {
+  Answer ask(OpenAIClient client, String q) throws Exception {
+    var res = client.responses().create(Params.builder().model("m").input(q).build());
+    return new ObjectMapper().readValue(res.outputText(), Answer.class);
+  }
+}
+
+### Pojo.java | type=unknown | the option is for a constructor, and there is none
+import com.openai.client.OpenAIClient;
+class Answer { public String status; }
+class Asker {
+  Answer ask(OpenAIClient client, String q) throws Exception {
+    var res = client.responses().create(Params.builder().model("m").input(q).build());
+    return new ObjectMapper().enable(DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES).readValue(res.outputText(), Answer.class);
+  }
+}
+
+### Pojo.java | type=unknown | a type with a reader of another file
+import com.openai.client.OpenAIClient;
+@JsonDeserialize(using = StrictReader.class) record Answer(String status) {}
+class Asker {
+  Answer ask(OpenAIClient client, String q) throws Exception {
+    var res = client.responses().create(Params.builder().model("m").input(q).build());
+    return new ObjectMapper().readValue(res.outputText(), Answer.class);
+  }
+}
+
+### Gson.java | type=unknown | Gson with a type of another file
+import com.openai.client.OpenAIClient;
+import shop.Answer;
+class Asker {
+  Answer ask(OpenAIClient client, String q) throws Exception {
+    var res = client.responses().create(Params.builder().model("m").input(q).build());
+    return new Gson().fromJson(res.outputText(), Answer.class);
+  }
+}
+
+### self.py | type=unknown | a type that looks at its fields
+import json
+from openai import OpenAI
+class Answer(BaseModel):
+    status: str = ""
+    @model_validator(mode="after")
+    def fits(self): return check(self)
+def ask(q):
+    a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+    a = Answer.model_validate(a)
+    return a["status"]
+
+### rules.py | type=unknown | a schema that asks for no field
+import json
+from openai import OpenAI
+SCHEMA = {"type": "object", "properties": {"status": {"type": "string"}}, "required": []}
+def ask(q):
+    a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+    jsonschema.validate(a, SCHEMA)
+    return a["status"]
+
+### rules.py | type=unknown | a schema that says of a field that it may be missing
+import json
+from openai import OpenAI
+SCHEMA = {"type": "object", "properties": {"status": {"type": "string", "required": False}}}
+def ask(q):
+    a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+    jsonschema.validate(a, SCHEMA)
+    return a["status"]
+
+### part.py | type=unknown | marshmallow takes a part of the answer
+import json
+from openai import OpenAI
+class AnswerSchema(Schema):
+    status = fields.Str(required=True)
+def ask(q):
+    a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+    a = AnswerSchema().load(a, partial=True)
+    return a["status"]
+
+### Null.kt | type=unknown | null passes, and yet the field has to be there
+import com.openai.client.OpenAIClient
+@Serializable
+data class Answer(val status: String?)
+fun ask(client: OpenAIClient, q: String): Answer {
+  val res = client.responses().create(Params.builder().model("m").input(q).build())
+  return Json.decodeFromString<Answer>(res.outputText())
+}
+
+### a.rb | type=present limit=present | an early way out is no error arm
+require "openai"
+MAX = 4000
+def ask(q)
+  if q.nil?
+    return nil
+  end
+  raise ArgumentError, "too long" if q.size > MAX
+  res = OpenAI::Client.new.chat(parameters: { model: "m", messages: [{ role: "user", content: q }] })
+  data = JSON.parse(res.dig("choices", 0, "message", "content"))
+  raise ShapeError unless data.key?("status")
+  data
+end
+
+### Ask.swift | type=unknown | the check runs in a block that may drop its error
+import Foundation
+func ask(_ q: String) async throws -> [String: Any] {
+  var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+  request.httpBody = try JSONEncoder().encode(["model": "m", "input": q])
+  let (reply, _) = try await URLSession.shared.data(for: request)
+  let data = try JSONSerialization.jsonObject(with: reply) as! [String: Any]
+  try? run {
+    guard data["status"] != nil else { throw Bad.shape }
+  }
+  return data
+}
+
+### a.rs | type=unknown | the options come from elsewhere
+use async_openai::Client;
+pub async fn ask(client: &Client, q: &str) -> String {
+    let response = client.responses().create(REQUEST).await.unwrap();
+    let answer: serde_json::Value = serde_json::from_str(&response.output_text()).unwrap_or_default();
+    answer["status"].as_str().unwrap_or("unknown").to_string()
+}
+
+### a.rs | type=unknown | a caller checks what is unwrapped later
+use async_openai::Client;
+pub async fn ask(client: &Client, q: &str) -> serde_json::Value {
+    let response = client.responses().create(CreateResponse { input: q.into(), ..Default::default() }).await.unwrap();
+    let parsed = serde_json::from_str::<serde_json::Value>(&response.output_text());
+    parsed.unwrap()
+}
+pub async fn run(client: &Client, q: &str) -> String {
+    let data = ask(client, q).await;
+    if data["status"].is_null() {
+        panic!("shape");
+    }
+    data["status"].to_string()
+}
+
+### a.rs | type=unknown | null is no answer at all
+use async_openai::Client;
+pub async fn ask(client: &Client, q: &str) -> Result<String, Bad> {
+    let response = client.responses().create(CreateResponse { input: q.into(), ..Default::default() }).await?;
+    let parsed = serde_json::from_str::<serde_json::Value>(&response.output_text());
+    let data = parsed.unwrap();
+    if data.is_null() {
+        return Err(Bad::Empty);
+    }
+    Ok(data["status"].to_string())
+}
+
+### A.cs | type=unknown | an empty one in place of none
+using OpenAI.Chat;
+class A {
+  record Answer { public required string Status { get; init; } }
+  async Task<Answer> Ask(ChatClient client, string q) {
+    var res = await client.CompleteChatAsync(q);
+    return JsonSerializer.Deserialize<Answer>(res.Value.Content[0].Text) ?? new Answer { Status = "" };
+  }
+}
+
+### a.rb | type=unknown | the verdict has a name
+require "openai"
+def ask(client, q)
+  res = client.responses.create(model: "m", input: q)
+  data = JSON.parse(res.output_text)
+  ok = data.is_a?(Hash)
+  raise Bad unless ok
+  data["status"]
+end
+
+### a.py | type=unknown | the verdict has a name
+from openai import OpenAI
+def ask(client, q):
+    res = client.responses.create(model="m", input=q)
+    data = json.loads(res.output_text)
+    ok = isinstance(data, dict)
+    if not ok:
+        raise ValueError("shape")
+    return data["status"]
+
+### a.rs | type=unknown | the last value is an error
+use async_openai::Client;
+pub async fn ask(client: &Client, q: &str) -> Result<String, Bad> {
+    let response = client.responses().create(CreateResponse { input: q.into(), ..Default::default() }).await?;
+    let data: serde_json::Value = serde_json::from_str(&response.output_text())?;
+    data.get("status").and_then(|s| s.as_str()).map(String::from).ok_or(Bad::Shape)
+}
+
+### a.rs | type=unknown | stops with a panic
+use async_openai::Client;
+pub async fn ask(client: &Client, q: &str) -> String {
+    let response = client.responses().create(CreateResponse { input: q.into(), ..Default::default() }).await.unwrap();
+    let data: serde_json::Value = serde_json::from_str(&response.output_text()).unwrap();
+    data["status"].as_str().unwrap().to_string()
+}
+
+### a.py | type=unknown | saved before the check
+from openai import OpenAI
+def ask(client, q):
+    res = client.responses.create(model="m", input=q)
+    data = json.loads(res.output_text)
+    row = store.save(data)
+    if "status" not in data:
+        raise ValueError("shape")
+    return row
+
+### a.py | type=present retry=unknown | the next of five questions
+from openai import OpenAI
+def ask(client, questions):
+    for q in questions[:5]:
+        res = client.responses.create(model="m", input=q)
+        data = json.loads(res.output_text)
+        if "status" not in data:
+            continue
+        return data
+
+### a.py | type=unknown | the last block drops the error
+from openai import OpenAI
+def ask(client, q):
+    res = client.responses.create(model="m", input=q)
+    data = {}
+    try:
+        data = json.loads(res.output_text)
+        if "status" not in data:
+            raise ValueError("shape")
+    except KeyError:
+        raise
+    else:
+        done()
+    finally:
+        return data
+
+### a.rs | type=unknown | two types of one name
+use async_openai::Client;
+mod old { #[derive(Deserialize)] pub struct Answer { pub status: Option<String> } }
+mod new { #[derive(Deserialize)] pub struct Answer { pub status: String } }
+use old::Answer;
+pub async fn ask(client: &Client, q: &str) -> Result<Answer, Bad> {
+    let response = client.responses().create(CreateResponse { input: q.into(), ..Default::default() }).await?;
+    let data: Answer = serde_json::from_str(&response.output_text())?;
+    Ok(data)
+}
+
+### A.java | type=unknown | the option is on the mapper of another function
+import com.openai.client.OpenAIClient;
+class A {
+  record Answer(String status) {}
+  Answer ask(OpenAIClient client, String q) throws Exception {
+    var mapper = new ObjectMapper();
+    var res = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build());
+    return mapper.readValue(res.outputText(), Answer.class);
+  }
+  Answer read(String t) throws Exception {
+    var mapper = new ObjectMapper().enable(DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES);
+    return mapper.readValue(t, Answer.class);
+  }
+}
+
+### A.java | type=unknown | a mark on the field
+import com.openai.client.OpenAIClient;
+class A {
+  record Answer(@NotEmpty String status) {}
+  Answer ask(OpenAIClient client, String q) throws Exception {
+    var res = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build());
+    return new ObjectMapper().readValue(res.outputText(), Answer.class);
+  }
+}
+
+### a.py | type=unknown | the type has a check of its own
+from openai import OpenAI
+class Answer(BaseModel):
+    status: str = ""
+    @model_validator(mode="after")
+    def check(self):
+        if not self.status:
+            raise ValueError("shape")
+        return self
+def ask(client, q):
+    res = client.responses.create(model="m", input=q)
+    return Answer.model_validate_json(res.output_text)
+
+### a.rb | type=unknown | no field is required
+require "openai"
+SCHEMA = { "type" => "object", "properties" => { "status" => {} }, "required" => [] }
+def ask(client, q)
+  res = client.responses.create(model: "m", input: q)
+  data = JSON.parse(res.output_text)
+  JSON::Validator.validate!(SCHEMA, data)
+  data
+end
+
+### a.py | type=unknown | another model with a longer name
+from openai import OpenAI
+class Answer(BaseModel):
+    status: str
+looseAnswer = create_model("Loose", status=(str, ""))
+def ask(client, q):
+    res = client.responses.create(model="m", input=q)
+    return looseAnswer.model_validate_json(res.output_text)
+
+### a.go | type=unknown | the check gives back a known error
+package a
+import "github.com/openai/openai-go"
+var ErrShape = errors.New("shape")
+func Ask(c openai.Client, q string) (string, error) {
+	res, err := c.Responses.New(ctx, responses.ResponseNewParams{Model: "m", Input: q})
+	if err != nil {
+		return "", err
+	}
+	var data map[string]any
+	if err := json.Unmarshal([]byte(res.OutputText()), &data); err != nil {
+		return "", err
+	}
+	status, ok := data["status"].(string)
+	if !ok {
+		return "", ErrShape
+	}
+	return status, nil
+}
+
+### a.ex | type=unknown | the function catches all
+defmodule A do
+  def ask(q) do
+    res = Req.post!("https://api.openai.com/v1/responses", json: %{model: "m", input: q})
+    data = Jason.decode!(res.body["output_text"])
+    %{"status" => status} = data
+    status
+  catch
+    _, _ -> nil
+  end
+end
+
+### a.kt | type=unknown | an arm on the next line
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String): String {
+    val res = client.responses().create(ResponseCreateParams.builder().input(q).build())
+    val data = Json.parseToJsonElement(res.text()).jsonObject
+    when {
+        data["status"] == null ->
+            throw BadShape()
+        else ->
+            return data["status"].toString()
+    }
+}
+
+### a.py | type=unknown | a type without a field
+from openai import OpenAI
+class Answer(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    def shout(self, text: str): return text.upper()
+def ask(client, q):
+    res = client.responses.create(model="m", input=q)
+    return Answer.model_validate_json(res.output_text)
+
+### A.java | type=unknown | two types of one name without a rule
+import com.openai.client.OpenAIClient;
+import jakarta.validation.Validator;
+class Old { record Answer(String status) {} }
+class New { record Answer(String status) {} }
+class Asker {
+  Answer ask(OpenAIClient client, String q) throws Exception {
+    var res = client.responses().create(Params.builder().input(q).build());
+    Answer a = mapper.readValue(res.outputText(), Answer.class);
+    if (!validator.validate(a).isEmpty()) throw new BadShape();
+    return a;
+  }
+}
+
+### a.py | type=unknown | another one of the list in place of the answer
+from openai import OpenAI
+def ask(client, q, rows):
+    res = client.responses.create(model="m", input=q)
+    data = json.loads(res.output_text)
+    if "status" not in data:
+        raise ValueError("shape")
+    for data in rows:
+        keep(data)
+    return data
+
+### a.rs | type=unknown | all options come from elsewhere
+use async_openai::Client;
+pub async fn ask(client: &Client) -> Result<String, Bad> {
+    let response = client.responses().create(REQUEST).await?;
+    let answer: serde_json::Value = serde_json::from_str(&response.output_text())?;
+    Ok(answer["status"].to_string())
+}
+
+### a.py | type=unknown tools=unknown | the options have a name of the file
+from openai import OpenAI
+from app.options import OPTIONS
+def ask(client, q):
+    res = client.responses.create(input=q, **OPTIONS)
+    data = json.loads(res.output_text)
+    return data["status"]
+
+### a.py | type=absent tools=present | only the model has a name of the file
+from openai import OpenAI
+from app.options import MODEL, SYSTEM
+def ask(client, q):
+    res = client.responses.create(model=MODEL, input=[SYSTEM, q])
+    data = json.loads(res.output_text)
+    return data["status"]
+
+### a.go | type=unknown | the format has a name of the package
+package a
+import "github.com/openai/openai-go"
+func Ask(c openai.Client, q string) (string, error) {
+	res, err := c.Responses.New(ctx, responses.ResponseNewParams{Model: "m", Input: q, Text: answerText})
+	if err != nil {
+		return "", err
+	}
+	var data map[string]any
+	if err := json.Unmarshal([]byte(res.OutputText()), &data); err != nil {
+		return "", err
+	}
+	return data["status"].(string), nil
+}
+
+### a.py | type=unknown | a comparison with the name of an option
+from openai import OpenAI
+def ask(client, q, output_type):
+    res = client.responses.create(model="m", input=q, background=output_type == LONG)
+    data = json.loads(res.output_text)
+    return data["status"]
+
+### a.py | type=present | a schema with a name of its own
+from openai import OpenAI
+def ask(client, q):
+    res = client.beta.chat.completions.parse(model="m", messages=[{"role": "user", "content": q}], response_format=Answer)
+    data = res.choices[0].message.parsed
+    return data.status
+
+### a.php | type=unknown | only when strict
+<?php
+use OpenAI;
+function ask($client, string $q) {
+  $res = $client->responses()->create(['model' => 'm', 'input' => $q]);
+  $data = json_decode($res->outputText, true, 512, JSON_THROW_ON_ERROR);
+  if (strict() and !isset($data['status'])) { throw new BadShape(); }
+  return $data;
+}
+
+### a.py | type=unknown | only when strict
+from openai import OpenAI
+def ask(client, q):
+    res = client.responses.create(model="m", input=q)
+    data = json.loads(res.output_text)
+    if strict() and "status" not in data:
+        raise ValueError("shape")
+    return data
+
+### a.py | type=unknown | right or lax
+from openai import OpenAI
+def ask(client, q):
+    res = client.responses.create(model="m", input=q)
+    data = json.loads(res.output_text)
+    if "status" in data or lax():
+        return data["status"]
+    raise ValueError("shape")
+
+### a.rb | type=unknown | right or lax
+require "openai"
+def ask(client, q)
+  res = client.responses.create(model: "m", input: q)
+  data = JSON.parse(res.output_text)
+  raise Bad unless data.key?("status") or lax()
+  data["status"]
+end
+
+### a.dart | type=unknown | the list is written in another way
+import 'dart:convert';
+Future<Map> ask(String q) async {
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'input': q}));
+  final data = jsonDecode(jsonDecode(res.body)['output_text']);
+  if (data case {'status': String s}) return data;
+  return {};
+}
+
+### a.py | type=unknown | not of all
+from openai import OpenAI
+def ask(client, q):
+    res = client.responses.create(model="m", input=q)
+    data = json.loads(res.output_text)
+    if not ("status" in data):
+        raise ValueError("shape")
+    return data
+
+### a.py | type=unknown | the check of another answer
+from openai import OpenAI
+def ask(client, q, old):
+    before = json.loads(old)
+    res = client.responses.create(model="m", input=q)
+    data = json.loads(res.output_text)
+    if "status" not in before:
+        raise ValueError("shape")
+    return data
+
+### a.py | type=unknown | the arm gives a made answer
+from openai import OpenAI
+def ask(client, q):
+    res = client.responses.create(model="m", input=q)
+    try:
+        data = json.loads(res.output_text)
+        if "status" not in data:
+            raise ValueError("shape")
+        return data
+    except ValueError:
+        return {"status": "unknown"}
+
+### a.py | type=unknown | wrong ones are only counted
+from openai import OpenAI
+def ask(client, q):
+    res = client.responses.create(model="m", input=q)
+    data = json.loads(res.output_text)
+    if "status" not in data:
+        metrics.bad += 1
+    return data
+
+### a.go | type=present retry=present | the package has an error of its own
+package a
+import "github.com/openai/openai-go"
+func Ask(c openai.Client, q string) (map[string]any, error) {
+	for i := 0; i < 3; i++ {
+		res, err := c.Responses.New(ctx, openai.Params{Input: q})
+		if err != nil {
+			return nil, err
+		}
+		var data map[string]any
+		if err := json.Unmarshal([]byte(res.OutputText()), &data); err != nil {
+			continue
+		}
+		if _, ok := data["status"].(string); !ok {
+			continue
+		}
+		return data, nil
+	}
+	return nil, errors.New("shape")
+}
+
+### a.go | type=unknown | the answer is used before the check
+package a
+import "github.com/openai/openai-go"
+func Ask(c openai.Client, q string) (map[string]any, error) {
+	res, err := c.Responses.New(ctx, openai.Params{Input: q})
+	if err != nil {
+		return nil, err
+	}
+	var data map[string]any
+	if err := json.Unmarshal([]byte(res.OutputText()), &data); err != nil {
+		return nil, err
+	}
+	store.Save(data)
+	if _, ok := data["status"].(string); !ok {
+		return nil, errors.New("shape")
+	}
+	return data, nil
+}
+
+### a.rs | type=unknown | a default for a missing field
+use async_openai::Client;
+#[derive(Deserialize)]
+#[serde(default)]
+struct Answer { status: String }
+pub async fn ask(client: &Client, q: &str) -> Result<Answer, Bad> {
+    let response = client.responses().create(CreateResponse { input: q.into(), ..Default::default() }).await?;
+    let data: Answer = serde_json::from_str(&response.output_text())?;
+    if data.status.is_empty() { warn!("empty"); }
+    Ok(data)
+}
+
+### a.kt | type=unknown | the block of a check that may drop it
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String): JsonObject {
+    val res = client.responses().create(ResponseCreateParams.builder().input(q).build())
+    val data = Json.parseToJsonElement(res.text()).jsonObject
+    runCatching { requireNotNull(data["status"]) }
+    return data
+}
+
+### a.kt | type=present | stops at once
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String): JsonObject {
+    val res = client.responses().create(ResponseCreateParams.builder().input(q).build())
+    val data = Json.parseToJsonElement(res.text()).jsonObject
+    requireNotNull(data["status"])
+    return data
+}
+
+### A.cs | type=unknown | the check runs in the background
+using OpenAI.Chat;
+class A {
+  async Task<JsonNode> Ask(ChatClient client, string q) {
+    var res = await client.CompleteChatAsync(q);
+    var data = JsonNode.Parse(res.Value.Content[0].Text);
+    _ = Task.Run(() => { if (data["status"] is null) throw new BadShape(); });
+    return data;
+  }
+}
+
+### a.rb | type=unknown | checked only in a block that may not run
+require "openai"
+def ask(client, q)
+  res = client.responses.create(model: "m", input: q)
+  data = JSON.parse(res.output_text)
+  after_commit { raise Bad unless data.key?("status") }
+  data
+end
+
+### a.ex | type=unknown | the clause for the rest gives a default
+defmodule A do
+  def ask(q) do
+    res = Req.post!("https://api.openai.com/v1/responses", json: %{model: "m", input: q})
+    case Jason.decode!(res.body["output_text"]) do
+      %{"status" => status} -> status
+      _ -> "unknown"
+    end
+  end
+end
+
+### a.php | type=unknown | the check is suppressed
+<?php
+use OpenAI;
+function ask($client, string $q) {
+  $res = $client->responses()->create(['model' => 'm', 'input' => $q]);
+  $data = json_decode($res->outputText, true, 512, JSON_THROW_ON_ERROR);
+  rescue(function () use ($data) { if (!isset($data['status'])) { throw new BadShape(); } });
+  return $data;
+}
+
+### a.dart | type=unknown | an assert is left out of a release
+import 'dart:convert';
+Future<Map> ask(String q) async {
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'input': q}));
+  final data = jsonDecode(jsonDecode(res.body)['output_text']);
+  assert(data['status'] != null);
+  return data;
+}
+
+### a.swift | type=unknown | an optional try
+import Foundation
+struct Answer: Decodable { let status: String }
+func ask(_ q: String) async throws -> Answer? {
+  let (data, _) = try await URLSession.shared.upload(for: URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!), from: JSONEncoder().encode(["input": q]))
+  let reply = try JSONDecoder().decode(Reply.self, from: data)
+  return try? JSONDecoder().decode(Answer.self, from: Data(reply.outputText.utf8))
+}
+
+### a.py | type=unknown | the right ones are refused
+from openai import OpenAI
+def ask(client, q):
+    res = client.responses.create(model="m", input=q)
+    data = json.loads(res.output_text)
+    if not "status" not in data:
+        raise ValueError("shape")
+    return data
+
+### A.java | type=unknown | the right ones are refused
+import com.openai.client.OpenAIClient;
+class A {
+  String ask(OpenAIClient client, String q) {
+    var res = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build());
+    JsonNode data = mapper.readTree(res.outputText());
+    if (!data.path("status").isMissingNode()) throw new Bad();
+    return data.path("status").asText();
+  }
+}
+
+### a.rb | type=unknown | the right ones are refused
+require "openai"
+def ask(client, q)
+  res = client.responses.create(model: "m", input: q)
+  data = JSON.parse(res.output_text)
+  raise Bad if !data["status"].nil?
+  data
+end
+
+### A.cs | type=unknown | the right ones are refused
+using OpenAI.Chat;
+class A {
+  async Task<JsonNode> Ask(ChatClient client, string q) {
+    var res = await client.CompleteChatAsync(q);
+    var data = JsonNode.Parse(res.Value.Content[0].Text);
+    if (!(data["status"] is null)) throw new BadShape();
+    return data;
+  }
+}
+
+### a.py | type=unknown | the right ones are refused, in words
+from openai import OpenAI
+def ask(client, q):
+    res = client.responses.create(model="m", input=q)
+    data = json.loads(res.output_text)
+    if not data["status"] is None:
+        raise ValueError("shape")
+    return data
+
+### a.go | type=unknown | the right ones are refused
+package a
+import "github.com/openai/openai-go"
+func Ask(c openai.Client, q string) (map[string]any, error) {
+	res, err := c.Responses.New(ctx, openai.Params{Input: q})
+	if err != nil {
+		return nil, err
+	}
+	var data map[string]any
+	if err := json.Unmarshal([]byte(res.OutputText()), &data); err != nil {
+		return nil, err
+	}
+	if _, ok := data["status"].(string); ok {
+		return nil, errors.New("shape")
+	}
+	return data, nil
+}
+
+### a.rs | type=unknown | the right ones are refused
+use async_openai::Client;
+pub async fn ask(client: &Client, q: &str) -> Result<serde_json::Value, Bad> {
+    let response = client.responses().create(CreateResponse { input: q.into(), ..Default::default() }).await?;
+    let data: serde_json::Value = serde_json::from_str(&response.output_text())?;
+    if !data["status"].is_null() {
+        return Err(Bad::Shape);
+    }
+    Ok(data)
+}
+
+### a.php | type=unknown | the right ones are refused
+<?php
+use OpenAI;
+function ask($client, string $q) {
+  $res = $client->responses()->create(['model' => 'm', 'input' => $q]);
+  $data = json_decode($res->outputText, true, 512, JSON_THROW_ON_ERROR);
+  if (!is_null($data['status'])) { throw new BadShape(); }
+  return $data;
+}
+
+### a.py | type=unknown | an answer with an error is refused
+from openai import OpenAI
+def ask(client, q):
+    res = client.responses.create(model="m", input=q)
+    data = json.loads(res.output_text)
+    if data.get("error") is not None:
+        raise ValueError(data["error"])
+    return data
+
+### a.rb | type=unknown | an answer with an error is refused
+require "openai"
+def ask(client, q)
+  res = client.responses.create(model: "m", input: q)
+  data = JSON.parse(res.output_text)
+  raise Bad unless data["error"].nil?
+  data
+end
+
+### a.swift | type=unknown | an answer with an error is refused
+import Foundation
+func ask(_ q: String) async throws -> [String: Any] {
+  let (raw, _) = try await URLSession.shared.upload(for: URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!), from: JSONEncoder().encode(["input": q]))
+  let data = try JSONSerialization.jsonObject(with: raw) as! [String: Any]
+  guard data["error"] == nil else { throw Bad.answer }
+  return data
+}
+
+### a.kt | type=unknown | an answer with an error is refused
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String): JsonObject {
+    val res = client.responses().create(ResponseCreateParams.builder().input(q).build())
+    val data = Json.parseToJsonElement(res.text()).jsonObject
+    require(data["error"] == null)
+    return data
+}
+
+### a.go | type=unknown | an answer with an error is refused
+package a
+import "github.com/openai/openai-go"
+func Ask(c openai.Client, q string) (map[string]any, error) {
+	res, err := c.Responses.New(ctx, openai.Params{Input: q})
+	if err != nil {
+		return nil, err
+	}
+	var data map[string]any
+	if err := json.Unmarshal([]byte(res.OutputText()), &data); err != nil {
+		return nil, err
+	}
+	if data["error"] != nil {
+		return nil, errors.New("answer")
+	}
+	return data, nil
+}
+
+### a.php | type=unknown | an answer with an error is refused
+<?php
+use OpenAI;
+function ask($client, string $q) {
+  $res = $client->responses()->create(['model' => 'm', 'input' => $q]);
+  $data = json_decode($res->outputText, true, 512, JSON_THROW_ON_ERROR);
+  if (!empty($data['error'])) { throw new BadAnswer(); }
+  return $data;
+}
+
+### a.php | type=unknown | an answer with an error is refused, in another way
+<?php
+use OpenAI;
+function ask($client, string $q) {
+  $res = $client->responses()->create(['model' => 'm', 'input' => $q]);
+  $data = json_decode($res->outputText, true, 512, JSON_THROW_ON_ERROR);
+  if (isset($data['error'])) { throw new BadAnswer(); }
+  return $data;
+}
+
+### a.ex | type=unknown | an answer with an error is refused
+defmodule A do
+  def ask(q) do
+    res = Req.post!("https://api.openai.com/v1/responses", json: %{model: "m", input: q})
+    data = Jason.decode!(res.body["output_text"])
+    if !is_nil(data["error"]), do: raise("answer")
+    data
+  end
+end
+
+### A.cs | type=unknown | an answer with an error is refused
+using OpenAI.Chat;
+class A {
+  async Task<JsonNode> Ask(ChatClient client, string q) {
+    var res = await client.CompleteChatAsync(q);
+    var data = JsonNode.Parse(res.Value.Content[0].Text);
+    if (data["error"] is not null) throw new BadShape();
+    return data;
+  }
+}
+
+### a.dart | type=unknown | an answer with an error is refused
+import 'dart:convert';
+Future<Map> ask(String q) async {
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'input': q}));
+  final data = jsonDecode(jsonDecode(res.body)['output_text']);
+  if (data['error'] != null) throw Bad();
+  return data;
+}
+
+### a.py | type=unknown retry=unknown | an answer with an error is asked for again
+from openai import OpenAI
+def ask(client, q):
+    for attempt in range(3):
+        res = client.responses.create(model="m", input=q)
+        data = json.loads(res.output_text)
+        if data.get("error") is None:
+            return data
+    raise ValueError("answer")
+
+### a.php | type=present | each field with the function that tests it
+<?php
+use OpenAI;
+function ask($client, string $q) {
+  $res = $client->responses()->create(['model' => 'm', 'input' => $q]);
+  $data = json_decode($res->outputText, true, 512, JSON_THROW_ON_ERROR);
+  $tests = ['status' => 'is_string', 'count' => 'is_int'];
+  foreach ($tests as $name => $isRight) {
+    if (!$isRight($data[$name] ?? null)) { throw new BadAnswer($name); }
+  }
+  return $data;
+}
+
+### a.php | type=unknown | each field with the function that tests it, of a list from elsewhere
+<?php
+use OpenAI;
+function ask($client, string $q, array $tests) {
+  $res = $client->responses()->create(['model' => 'm', 'input' => $q]);
+  $data = json_decode($res->outputText, true, 512, JSON_THROW_ON_ERROR);
+  $names = ['status', 'count'];
+  foreach ($tests as $name => $isRight) {
+    if (!$isRight($data[$name] ?? null)) { throw new BadAnswer($name); }
+  }
+  return $data;
+}
+
+### a.rb | type=present | the type stands before the field
+require "openai"
+def ask(client, q)
+  res = client.responses.create(model: "m", input: q)
+  data = JSON.parse(res.output_text)
+  raise BadAnswer unless String === data["status"]
+  data
+end
+
+### a.go | type=absent retry=absent | the answer goes to a file as bytes
+package a
+import "github.com/openai/openai-go"
+func Ask(c openai.Client, q string) (string, error) {
+	res, err := c.Responses.New(ctx, openai.Params{Input: q})
+	if err != nil {
+		return "", err
+	}
+	text := res.OutputText()
+	os.WriteFile("answer.json", []byte(text), 0o600)
+	var data map[string]string
+	if err := json.Unmarshal([]byte(text), &data); err != nil {
+		return "", err
+	}
+	os.WriteFile("status.txt", []byte(data["status"]), 0o600)
+	return data["status"], nil
+}
+
+### a.php | type=absent | the answer goes to a file
+<?php
+use OpenAI;
+function ask($client, string $q) {
+  $res = $client->responses()->create(['model' => 'm', 'input' => $q]);
+  file_put_contents('answer.json', $res->outputText);
+  $data = json_decode($res->outputText, true, 512, JSON_THROW_ON_ERROR);
+  file_put_contents('status.txt', $data['status']);
+  return $data['status'];
+}
+
+### a.swift | type=unknown | a function decides whether the check runs
+import Foundation
+func ask(_ q: String) async throws -> [String: Any] {
+  let (data, _) = try await URLSession.shared.data(for: request(URL(string: "https://api.openai.com/v1/responses")!, q))
+  let reply = try JSONDecoder().decode(Reply.self, from: data)
+  let object = try JSONSerialization.jsonObject(with: Data(reply.outputText.utf8)) as! [String: Any]
+  try ifStrict {
+    guard object["status"] is String else { throw Bad.answer }
+  }
+  return object
+}
+
+### a.py | type=present retry=absent | another try behind it goes round again
+from openai import OpenAI
+def ask(client, q):
+    for attempt in range(3):
+        try:
+            res = client.responses.create(model="m", input=q)
+            data = json.loads(res.output_text)
+            if "status" not in data:
+                raise ValueError("status")
+        except OpenAIError:
+            raise
+        try:
+            save(data)
+        except ValueError:
+            continue
+        return data
+
+### a.rb | type=present | a schema that asks for a field
+require "openai"
+SCHEMA = { "type" => "object", "properties" => { "status" => {} }, "required" => ["status"] }
+def ask(client, q)
+  res = client.responses.create(model: "m", input: q)
+  data = JSON.parse(res.output_text)
+  JSON::Validator.validate!(SCHEMA, data)
+  data
+end
+
+### a.py | type=unknown | a type from a parameter checks the data
+from openai import OpenAI
+def ask(client, q, shape):
+    res = client.responses.create(model="m", input=q)
+    data = json.loads(res.output_text)
+    return shape.model_validate(data)
+
+### a.py | type=unknown | a type from a parameter checks the data, in the old way
+from openai import OpenAI
+def ask(client, q, shape):
+    res = client.responses.create(model="m", input=q)
+    data = json.loads(res.output_text)
+    return shape.parse_obj(data)
+
+### a.py | type=unknown | an adapter from a parameter checks the data
+from openai import OpenAI
+def ask(client, q, adapter):
+    res = client.responses.create(model="m", input=q)
+    data = json.loads(res.output_text)
+    return adapter.validate_python(data)
+
+### a.py | type=unknown | the options of another file are written down in a loop
+from openai import OpenAI
+from app.settings import OPTIONS
+def ask(client, q):
+    for name in OPTIONS:
+        log.info(name)
+    res = client.responses.create(input=q, **OPTIONS)
+    return json.loads(res.output_text)["status"]
+
+### a.py | type=unknown | the options come out of a block
+from openai import OpenAI
+def ask(client, q):
+    with settings() as options:
+        res = client.responses.create(input=q, **options)
+        return json.loads(res.output_text)["status"]
+
+### a.py | type=unknown | the options of another file and one of many texts
+from openai import OpenAI
+from app.settings import OPTIONS
+def ask(client, docs):
+    for doc in docs:
+        res = client.responses.create(**OPTIONS, note=doc)
+        show(json.loads(res.output_text)["status"])
+
+### a.go | type=present | a loop over what is called match
+package a
+import "github.com/openai/openai-go"
+func Ask(c openai.Client, matches []string) error {
+	for _, match := range matches {
+		res, err := c.Responses.New(ctx, openai.Params{Input: match})
+		if err != nil {
+			return err
+		}
+		var data map[string]any
+		if err := json.Unmarshal([]byte(res.OutputText()), &data); err != nil {
+			return err
+		}
+		if data["status"] == nil {
+			return errors.New("answer")
+		}
+		save(data["status"])
+	}
+	return nil
+}
+
+### a.go | type=unknown | a function in a struct in a call checks the answer
+package a
+import "github.com/openai/openai-go"
+func Ask(c openai.Client, q string) error {
+	return run(Job{Tries: 3, Do: func() error {
+		res, err := c.Responses.New(ctx, openai.Params{Input: q})
+		if err != nil {
+			return err
+		}
+		var data map[string]any
+		if err := json.Unmarshal([]byte(res.OutputText()), &data); err != nil {
+			return err
+		}
+		if data["status"] == nil {
+			return errors.New("answer")
+		}
+		return save(data["status"])
+	}})
+}
+
+### a.kt | type=unknown | the check runs once for each field of another file, in its own line
+import com.openai.client.OpenAIClient
+import app.FIELDS
+fun ask(client: OpenAIClient, q: String): JsonObject {
+    val res = client.responses().create(ResponseCreateParams.builder().input(q).build())
+    val data = Json.parseToJsonElement(res.text()).jsonObject
+    for (name in FIELDS)
+        requireNotNull(data[name])
+    return data
+}
+
+### a.py | type=absent limit=unknown | many brackets behind each other
+import json
+import requests
+MAX = 4000
+def ask(body):
+    q = body["a"]["b"].strip()[:MAX]
+    r = requests.post("https://api.openai.com/v1/responses", json={"model": "m", "input": q}, timeout=9).json()
+    data = json.loads(r["output"][0]["content"][0]["text"].strip())
+    return data["title"]
+
+### a.py | type=present limit=unknown | many brackets behind each other, with a check
+import json
+import requests
+MAX = 4000
+def ask(body):
+    q = body["a"]["b"].strip()[:MAX]
+    r = requests.post("https://api.openai.com/v1/responses", json={"model": "m", "input": q}, timeout=9).json()
+    data = json.loads(r["output"][0]["content"][0]["text"].strip())
+    if not isinstance(data.get("title"), str):
+        raise ValueError("title")
+    return data["title"]
+
+### a.py | type=unknown | the check gets a part with many brackets
+import json
+import requests
+def ask(q, d):
+    r = requests.post("https://api.openai.com/v1/responses", json={"model": "m", "input": q}, timeout=9).json()
+    data = json.loads(r["output"][0]["content"][0]["text"])
+    Answer.model_validate(d["rows"][0]["x"].strip())
+    return data
+
+### a.py | type=present | the answer in a variable with a long type
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q):
+    r = client.responses.create(model="m", input=q)
+    data: dict[str, list[str]] = json.loads(r.output_text)
+    if not isinstance(data.get("title"), list):
+        raise ValueError("title")
+    return data["title"]
+
+### a.py | type=present | the answer in a variable with a short type
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q):
+    r = client.responses.create(model="m", input=q)
+    data: dict[str, str] = json.loads(r.output_text)
+    if not isinstance(data.get("title"), str):
+        raise ValueError("title")
+    return data["title"]
+
+### a.py | type=absent | the answer in a variable with a long type, nothing checks it
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q):
+    r = client.responses.create(model="m", input=q)
+    data: dict[str, list[str]] = json.loads(r.output_text)
+    print(data["title"][0])
+    return data["title"][0]
+
+### a.py | type=unknown | a variable with a long type goes to a helper that nobody sees
+import json
+from openai import OpenAI
+from shapes import look
+client = OpenAI()
+def ask(q):
+    r = client.responses.create(model="m", input=q)
+    data: dict[str, list[str]] = json.loads(r.output_text)
+    look(data)
+    return data["title"][0]
+
+### a.py | type=unknown | the check stands in the case of another
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q, mode):
+    r = client.responses.create(model="m", input=q)
+    data = json.loads(r.output_text)
+    match mode:
+        case "strict": Answer.model_validate(data)
+        case _: save(data["title"])
+    return data["title"]
+
+### a.cs | type=unknown | the check stands in the case of another
+using OpenAI.Responses;
+class A {
+  string Ask(ResponsesClient client, string q, Mode mode) {
+    var r = client.CreateResponse(q);
+    var a = JsonNode.Parse(r.GetOutputText());
+    switch (mode) {
+      case Mode.Strict:
+        if (a["title"] is not JsonValue) throw new JsonException("title");
+        break;
+      default:
+        break;
+    }
+    return a["title"].ToString();
+  }
+}
+
+### a.go | type=unknown | the check stands in the case of another
+package a
+import "github.com/openai/openai-go"
+func ask(ctx context.Context, client openai.Client, q string, mode Mode) (string, error) {
+	r, err := client.Responses.New(ctx, responses.ResponseNewParams{Model: "m", Input: q})
+	if err != nil {
+		return "", err
+	}
+	var a Answer
+	if err := json.Unmarshal([]byte(r.OutputText()), &a); err != nil {
+		return "", err
+	}
+	switch mode {
+	case Strict:
+		if a.Title == "" {
+			return "", errors.New("title")
+		}
+	}
+	return a.Title, nil
+}
+
+### a.go | type=present | a switch without a value checks
+package a
+import "github.com/openai/openai-go"
+func ask(ctx context.Context, client openai.Client, q string) (string, error) {
+	r, err := client.Responses.New(ctx, responses.ResponseNewParams{Model: "m", Input: q})
+	if err != nil {
+		return "", err
+	}
+	var a Answer
+	if err := json.Unmarshal([]byte(r.OutputText()), &a); err != nil {
+		return "", err
+	}
+	if a.Title == "" {
+		return "", fmt.Errorf("title")
+	}
+	switch {
+	case a.Kind == "x":
+		return a.Title, nil
+	}
+	return a.Title, nil
+}
+
+### a.cs | type=unknown | the check stands behind else
+using OpenAI.Responses;
+class A {
+  string Ask(ResponsesClient client, string q, bool fast) {
+    var r = client.CreateResponse(q);
+    var a = JsonNode.Parse(r.GetOutputText());
+    if (fast) log.Info("fast");
+    else if (a["title"] is not JsonValue) throw new JsonException("title");
+    return a["title"].ToString();
+  }
+}
+
+### a.py | type=unknown | the check stands behind else on one line
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q, fast):
+    r = client.responses.create(model="m", input=q)
+    data = json.loads(r.output_text)
+    if fast: print("fast")
+    else: Answer.model_validate(data)
+    return data["title"]
+
+### a.java | type=unknown | the check stands behind else
+import com.openai.client.OpenAIClient;
+class A {
+  Answer ask(OpenAIClient client, String q, boolean fast) throws Exception {
+    var r = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build());
+    Answer a = mapper.readValue(r.outputText(), Answer.class);
+    if (fast) log.info("fast");
+    else if (a.title == null) throw new IllegalStateException("title");
+    return a;
+  }
+}
+
+### a.java | type=unknown | a whole check behind else
+import com.openai.client.OpenAIClient;
+class A {
+  Answer ask(OpenAIClient client, String q, boolean fast) throws Exception {
+    var r = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build());
+    Answer a = mapper.readValue(r.outputText(), Answer.class);
+    if (fast) log.info("fast");
+    else Objects.requireNonNull(a.title);
+    return a;
+  }
+}
+
+### a.kt | type=unknown | a whole check behind else
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String, fast: Boolean): Any {
+    val r = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build())
+    val a = JSONObject(r.outputText())
+    if (fast) println("fast")
+    else require(a.has("title"))
+    return a.get("title")
+}
+
+### a.kt | type=unknown | a whole check behind else on one line
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String, fast: Boolean): Any {
+    val r = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build())
+    val a = JSONObject(r.outputText())
+    if (fast) println("fast") else require(a.has("title"))
+    return a.get("title")
+}
+
+### a.rb | type=absent | nothing checks
+require "openai"
+require "json-schema"
+def ask(client, q)
+  r = client.responses.create(model: "m", input: q)
+  data = JSON.parse(r.output_text)
+  puts "ok"
+  data["title"]
+end
+
+### a.rb | type=unknown | a helper without brackets
+require "openai"
+require "json-schema"
+def ask(client, q)
+  r = client.responses.create(model: "m", input: q)
+  data = JSON.parse(r.output_text)
+  validate! data
+  data["title"]
+end
+
+### a.rb | type=unknown | a schema check without brackets
+require "openai"
+require "json-schema"
+def ask(client, q)
+  r = client.responses.create(model: "m", input: q)
+  data = JSON.parse(r.output_text)
+  JSON::Validator.validate! SCHEMA, data
+  data["title"]
+end
+
+### a.rb | type=unknown | a helper without brackets that says yes or no
+require "openai"
+require "json-schema"
+def ask(client, q)
+  r = client.responses.create(model: "m", input: q)
+  data = JSON.parse(r.output_text)
+  raise "shape" unless valid? data
+  data["title"]
+end
+
+### a.rb | type=unknown | a check of the class without brackets
+require "openai"
+require "json-schema"
+def ask(client, q)
+  r = client.responses.create(model: "m", input: q)
+  data = JSON.parse(r.output_text)
+  Answer.check! data
+  data["title"]
+end
+
+### a.rb | type=unknown | a new object without brackets
+require "openai"
+require "json-schema"
+def ask(client, q)
+  r = client.responses.create(model: "m", input: q)
+  data = JSON.parse(r.output_text)
+  answer = Answer.new data
+  answer.title
+end
+
+### a.rb | type=unknown | a new object with its fields without brackets
+require "openai"
+require "json-schema"
+def ask(client, q)
+  r = client.responses.create(model: "m", input: q)
+  data = JSON.parse(r.output_text)
+  answer = Answer.new **data
+  answer.title
+end
+
+### a.rb | type=unknown | fetch without brackets
+require "openai"
+require "json-schema"
+def ask(client, q)
+  r = client.responses.create(model: "m", input: q)
+  data = JSON.parse(r.output_text)
+  title = data.fetch "title"
+  title
+end
+
+### a.rb | type=unknown | an error without brackets
+require "openai"
+require "json-schema"
+def ask(client, q)
+  r = client.responses.create(model: "m", input: q)
+  data = JSON.parse(r.output_text)
+  raise "shape" unless data["title"].is_a? String
+  data["title"]
+end
+
+### a.rb | type=unknown | a helper of this file without brackets
+require "openai"
+require "json-schema"
+def ask(client, q)
+  r = client.responses.create(model: "m", input: q)
+  data = JSON.parse(r.output_text)
+  look data
+  data["title"]
+end
+def look(d)
+  raise "shape" unless d["title"].is_a?(String)
+end
+
+### a.rb | type=absent | it is saved without brackets
+require "openai"
+require "json-schema"
+def ask(client, q)
+  r = client.responses.create(model: "m", input: q)
+  data = JSON.parse(r.output_text)
+  save data
+  data["title"]
+end
+
+### a.rb | type=unknown | a check with and
+require "openai"
+require "json-schema"
+def ask(client, q)
+  r = client.responses.create(model: "m", input: q)
+  data = JSON.parse(r.output_text)
+  data["title"].is_a?(String) or raise "shape"
+  data["title"]
+end
+
+### a.rb | type=unknown | a check with an or sign
+require "openai"
+require "json-schema"
+def ask(client, q)
+  r = client.responses.create(model: "m", input: q)
+  data = JSON.parse(r.output_text)
+  data["title"].is_a?(String) || raise("shape")
+  data["title"]
+end
+
+### a.rb | type=unknown | a check with a value or an error
+require "openai"
+require "json-schema"
+def ask(client, q)
+  r = client.responses.create(model: "m", input: q)
+  data = JSON.parse(r.output_text)
+  title = data["title"] or raise "shape"
+  title
+end
+
+### a.rb | type=unknown | a case with in
+require "openai"
+require "json-schema"
+def ask(client, q)
+  r = client.responses.create(model: "m", input: q)
+  data = JSON.parse(r.output_text)
+  case data
+  in {title: String => title}
+    title
+  end
+
+end
+
+### a.rb | type=unknown | a pattern with an arrow
+require "openai"
+require "json-schema"
+def ask(client, q)
+  r = client.responses.create(model: "m", input: q)
+  data = JSON.parse(r.output_text)
+  data => {title: String}
+  data["title"]
+end
+
+### a.rb | type=unknown | the check hands on what it checked
+require "openai"
+require "json-schema"
+def ask(client, q)
+  r = client.responses.create(model: "m", input: q)
+  data = JSON.parse(r.output_text)
+  data = check data
+  data["title"]
+end
+
+### a.rb | type=present | a check alone
+require "openai"
+def ask(client, q, more, fast, docs)
+  r = client.responses.create(model: "m", input: q)
+  data = JSON.parse(r.output_text)
+  raise "shape" unless data["title"].is_a?(String)
+  puts "ok"
+  data
+end
+
+### a.rb | type=unknown | it is set again at the end of a line
+require "openai"
+def ask(client, q, more, fast, docs)
+  r = client.responses.create(model: "m", input: q)
+  data = JSON.parse(r.output_text)
+  raise "shape" unless data["title"].is_a?(String)
+  data = more if fast
+  data
+end
+
+### a.rb | type=unknown | it is set again behind an and
+require "openai"
+def ask(client, q, more, fast, docs)
+  r = client.responses.create(model: "m", input: q)
+  data = JSON.parse(r.output_text)
+  raise "shape" unless data["title"].is_a?(String)
+  fast and data = more
+  data
+end
+
+### a.rb | type=unknown | a field is set again
+require "openai"
+def ask(client, q, more, fast, docs)
+  r = client.responses.create(model: "m", input: q)
+  data = JSON.parse(r.output_text)
+  raise "shape" unless data["title"].is_a?(String)
+  data["title"] = more
+  data
+end
+
+### a.rb | type=unknown | a field is set again in a block
+require "openai"
+def ask(client, q, more, fast, docs)
+  r = client.responses.create(model: "m", input: q)
+  data = JSON.parse(r.output_text)
+  raise "shape" unless data["title"].is_a?(String)
+  docs.each { |d| data["title"] = d }
+  data
+end
+
+### a.rb | type=unknown | it gets more without brackets
+require "openai"
+def ask(client, q, more, fast, docs)
+  r = client.responses.create(model: "m", input: q)
+  data = JSON.parse(r.output_text)
+  raise "shape" unless data["title"].is_a?(String)
+  data.merge! more
+  data
+end
+
+### a.rb | type=unknown | a field is taken away without brackets
+require "openai"
+def ask(client, q, more, fast, docs)
+  r = client.responses.create(model: "m", input: q)
+  data = JSON.parse(r.output_text)
+  raise "shape" unless data["title"].is_a?(String)
+  data.delete "title"
+  data
+end
+
+### a.rb | type=present | it is handed on without brackets
+require "openai"
+def ask(client, q, more, fast, docs)
+  r = client.responses.create(model: "m", input: q)
+  data = JSON.parse(r.output_text)
+  raise "shape" unless data["title"].is_a?(String)
+  clean data
+  data
+end
+
+### a.rb | type=unknown | a case on one line sets it again
+require "openai"
+def ask(client, q, more, fast, docs)
+  r = client.responses.create(model: "m", input: q)
+  data = JSON.parse(r.output_text)
+  raise "shape" unless data["title"].is_a?(String)
+  case more
+  when :x then data = {}
+  end
+  data
+end
+
+### a.rb | type=unknown | a field gets more
+require "openai"
+def ask(client, q, more, fast, docs)
+  r = client.responses.create(model: "m", input: q)
+  data = JSON.parse(r.output_text)
+  raise "shape" unless data["title"].is_a?(String)
+  data["title"] << more
+  data
+end
+
+### a.cs | type=present | a check alone
+using OpenAI.Responses;
+class A {
+  Answer Ask(ResponsesClient client, string q, Answer more, bool fast, List<Answer> docs) {
+    var r = client.CreateResponse(q);
+    var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+    if (a?.Title == null) throw new JsonException("title");
+    log.Info("ok");
+    return a;
+  }
+}
+
+### a.cs | type=unknown | it is set again behind an if
+using OpenAI.Responses;
+class A {
+  Answer Ask(ResponsesClient client, string q, Answer more, bool fast, List<Answer> docs) {
+    var r = client.CreateResponse(q);
+    var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+    if (a?.Title == null) throw new JsonException("title");
+    if (fast) a = more;
+    return a;
+  }
+}
+
+### a.cs | type=unknown | it is set again behind else
+using OpenAI.Responses;
+class A {
+  Answer Ask(ResponsesClient client, string q, Answer more, bool fast, List<Answer> docs) {
+    var r = client.CreateResponse(q);
+    var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+    if (a?.Title == null) throw new JsonException("title");
+    if (fast) log.Info("x"); else a = more;
+    return a;
+  }
+}
+
+### a.cs | type=unknown | it is set again in a lambda
+using OpenAI.Responses;
+class A {
+  Answer Ask(ResponsesClient client, string q, Answer more, bool fast, List<Answer> docs) {
+    var r = client.CreateResponse(q);
+    var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+    if (a?.Title == null) throw new JsonException("title");
+    docs.ForEach(d => a = d);
+    return a;
+  }
+}
+
+### a.cs | type=unknown | a field is set again in a lambda
+using OpenAI.Responses;
+class A {
+  Answer Ask(ResponsesClient client, string q, Answer more, bool fast, List<Answer> docs) {
+    var r = client.CreateResponse(q);
+    var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+    if (a?.Title == null) throw new JsonException("title");
+    docs.ForEach(d => a.Title = null);
+    return a;
+  }
+}
+
+### a.cs | type=unknown | it is handed on by reference
+using OpenAI.Responses;
+class A {
+  Answer Ask(ResponsesClient client, string q, Answer more, bool fast, List<Answer> docs) {
+    var r = client.CreateResponse(q);
+    var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+    if (a?.Title == null) throw new JsonException("title");
+    Fill(ref a);
+    return a;
+  }
+}
+
+### a.cs | type=unknown | a switch sets it again
+using OpenAI.Responses;
+class A {
+  Answer Ask(ResponsesClient client, string q, Answer more, bool fast, List<Answer> docs) {
+    var r = client.CreateResponse(q);
+    var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+    if (a?.Title == null) throw new JsonException("title");
+    switch (fast) { case true: a = more; break; }
+    return a;
+  }
+}
+
+### a.cs | type=unknown | a field is set again
+using OpenAI.Responses;
+class A {
+  Answer Ask(ResponsesClient client, string q, Answer more, bool fast, List<Answer> docs) {
+    var r = client.CreateResponse(q);
+    var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+    if (a?.Title == null) throw new JsonException("title");
+    a.Title = more.Title;
+    return a;
+  }
+}
+
+### a.cs | type=unknown | a field is set again behind an if
+using OpenAI.Responses;
+class A {
+  Answer Ask(ResponsesClient client, string q, Answer more, bool fast, List<Answer> docs) {
+    var r = client.CreateResponse(q);
+    var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+    if (a?.Title == null) throw new JsonException("title");
+    if (fast) a.Title = null;
+    return a;
+  }
+}
+
+### a.cs | type=unknown | it is set again in a test
+using OpenAI.Responses;
+class A {
+  Answer Ask(ResponsesClient client, string q, Answer more, bool fast, List<Answer> docs) {
+    var r = client.CreateResponse(q);
+    var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+    if (a?.Title == null) throw new JsonException("title");
+    if ((a = more) == null) return null;
+    return a;
+  }
+}
+
+### a.cs | type=unknown | a loop sets it again
+using OpenAI.Responses;
+class A {
+  Answer Ask(ResponsesClient client, string q, Answer more, bool fast, List<Answer> docs) {
+    var r = client.CreateResponse(q);
+    var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+    if (a?.Title == null) throw new JsonException("title");
+    foreach (var d in docs) a = d;
+    return a;
+  }
+}
+
+### a.cs | type=unknown | a while sets it again
+using OpenAI.Responses;
+class A {
+  Answer Ask(ResponsesClient client, string q, Answer more, bool fast, List<Answer> docs) {
+    var r = client.CreateResponse(q);
+    var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+    if (a?.Title == null) throw new JsonException("title");
+    while (fast) a = Next();
+    return a;
+  }
+}
+
+### a.py | type=present | a check alone
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q, more, fast, docs):
+    r = client.responses.create(model="m", input=q)
+    data = json.loads(r.output_text)
+    if not isinstance(data.get("title"), str):
+        raise ValueError("title")
+    print("ok")
+    return data
+
+### a.py | type=unknown | it is set again on one line
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q, more, fast, docs):
+    r = client.responses.create(model="m", input=q)
+    data = json.loads(r.output_text)
+    if not isinstance(data.get("title"), str):
+        raise ValueError("title")
+    if fast: data = more
+    return data
+
+### a.py | type=unknown | it is set again behind else
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q, more, fast, docs):
+    r = client.responses.create(model="m", input=q)
+    data = json.loads(r.output_text)
+    if not isinstance(data.get("title"), str):
+        raise ValueError("title")
+    if fast: print("x")
+    else: data = more
+    return data
+
+### a.py | type=unknown | a match sets it again
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q, more, fast, docs):
+    r = client.responses.create(model="m", input=q)
+    data = json.loads(r.output_text)
+    if not isinstance(data.get("title"), str):
+        raise ValueError("title")
+    match more:
+        case 1: data = {}
+    return data
+
+### a.py | type=unknown | a walrus sets it again
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q, more, fast, docs):
+    r = client.responses.create(model="m", input=q)
+    data = json.loads(r.output_text)
+    if not isinstance(data.get("title"), str):
+        raise ValueError("title")
+    if (data := more):
+        print("x")
+    return data
+
+### a.py | type=unknown | a field is taken away
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q, more, fast, docs):
+    r = client.responses.create(model="m", input=q)
+    data = json.loads(r.output_text)
+    if not isinstance(data.get("title"), str):
+        raise ValueError("title")
+    del data["title"]
+    return data
+
+### a.py | type=unknown | a field is taken out
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q, more, fast, docs):
+    r = client.responses.create(model="m", input=q)
+    data = json.loads(r.output_text)
+    if not isinstance(data.get("title"), str):
+        raise ValueError("title")
+    data.pop("title")
+    return data
+
+### a.py | type=unknown | a loop sets it again
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q, more, fast, docs):
+    r = client.responses.create(model="m", input=q)
+    data = json.loads(r.output_text)
+    if not isinstance(data.get("title"), str):
+        raise ValueError("title")
+    for d in docs: data = d
+    return data
+
+### a.py | type=unknown | a loop takes its name
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q, more, fast, docs):
+    r = client.responses.create(model="m", input=q)
+    data = json.loads(r.output_text)
+    if not isinstance(data.get("title"), str):
+        raise ValueError("title")
+    for data in docs:
+        print("x")
+    return data
+
+### a.py | type=unknown | a with takes its name
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q, more, fast, docs):
+    r = client.responses.create(model="m", input=q)
+    data = json.loads(r.output_text)
+    if not isinstance(data.get("title"), str):
+        raise ValueError("title")
+    with open(more) as data:
+        print("x")
+    return data
+
+### a.py | type=unknown | an except takes its name
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q, more, fast, docs):
+    r = client.responses.create(model="m", input=q)
+    data = json.loads(r.output_text)
+    if not isinstance(data.get("title"), str):
+        raise ValueError("title")
+    try:
+        save()
+    except OSError as data:
+        print("x")
+    return data
+
+### a.py | type=unknown | more is put on top
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q, more, fast, docs):
+    r = client.responses.create(model="m", input=q)
+    data = json.loads(r.output_text)
+    if not isinstance(data.get("title"), str):
+        raise ValueError("title")
+    data |= more
+    return data
+
+### a.py | type=unknown | more is put on top in a call
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q, more, fast, docs):
+    r = client.responses.create(model="m", input=q)
+    data = json.loads(r.output_text)
+    if not isinstance(data.get("title"), str):
+        raise ValueError("title")
+    data.update(more)
+    return data
+
+### a.java | type=present | a check alone
+import com.openai.client.OpenAIClient;
+class A {
+  Answer ask(OpenAIClient client, String q, Answer more, boolean fast) throws Exception {
+    var r = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build());
+    Answer a = mapper.readValue(r.outputText(), Answer.class);
+    if (a.title == null) throw new IllegalStateException("title");
+    log.info("ok");
+    return a;
+  }
+}
+
+### a.java | type=unknown | a switch sets it again
+import com.openai.client.OpenAIClient;
+class A {
+  Answer ask(OpenAIClient client, String q, Answer more, boolean fast) throws Exception {
+    var r = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build());
+    Answer a = mapper.readValue(r.outputText(), Answer.class);
+    if (a.title == null) throw new IllegalStateException("title");
+    switch (more) { case X: a = more; break; default: break; }
+    return a;
+  }
+}
+
+### a.java | type=unknown | a switch with arrows sets it again
+import com.openai.client.OpenAIClient;
+class A {
+  Answer ask(OpenAIClient client, String q, Answer more, boolean fast) throws Exception {
+    var r = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build());
+    Answer a = mapper.readValue(r.outputText(), Answer.class);
+    if (a.title == null) throw new IllegalStateException("title");
+    switch (more) { case X -> a = more; default -> { } }
+    return a;
+  }
+}
+
+### a.java | type=unknown | a field is set by a setter
+import com.openai.client.OpenAIClient;
+class A {
+  Answer ask(OpenAIClient client, String q, Answer more, boolean fast) throws Exception {
+    var r = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build());
+    Answer a = mapper.readValue(r.outputText(), Answer.class);
+    if (a.title == null) throw new IllegalStateException("title");
+    a.setTitle(null);
+    return a;
+  }
+}
+
+### a.java | type=unknown | else sets it again
+import com.openai.client.OpenAIClient;
+class A {
+  Answer ask(OpenAIClient client, String q, Answer more, boolean fast) throws Exception {
+    var r = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build());
+    Answer a = mapper.readValue(r.outputText(), Answer.class);
+    if (a.title == null) throw new IllegalStateException("title");
+    if (fast) log.info("x");
+    else a = more;
+    return a;
+  }
+}
+
+### a.java | type=unknown | it is set in a test
+import com.openai.client.OpenAIClient;
+class A {
+  Answer ask(OpenAIClient client, String q, Answer more, boolean fast) throws Exception {
+    var r = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build());
+    Answer a = mapper.readValue(r.outputText(), Answer.class);
+    if (a.title == null) throw new IllegalStateException("title");
+    if ((a = more) == null) return null;
+    return a;
+  }
+}
+
+### a.go | type=present | a check alone
+package a
+import "github.com/openai/openai-go"
+func ask(ctx context.Context, client openai.Client, q string, more Answer, fast bool) (*Answer, error) {
+	r, err := client.Responses.New(ctx, responses.ResponseNewParams{Model: "m", Input: q})
+	if err != nil {
+		return nil, err
+	}
+	var a Answer
+	if err := json.Unmarshal([]byte(r.OutputText()), &a); err != nil {
+		return nil, err
+	}
+	if a.Title == "" {
+		return nil, errors.New("title")
+	}
+	log.Print("ok")
+	return &a, nil
+}
+
+### a.go | type=unknown | a switch sets it again
+package a
+import "github.com/openai/openai-go"
+func ask(ctx context.Context, client openai.Client, q string, more Answer, fast bool) (*Answer, error) {
+	r, err := client.Responses.New(ctx, responses.ResponseNewParams{Model: "m", Input: q})
+	if err != nil {
+		return nil, err
+	}
+	var a Answer
+	if err := json.Unmarshal([]byte(r.OutputText()), &a); err != nil {
+		return nil, err
+	}
+	if a.Title == "" {
+		return nil, errors.New("title")
+	}
+	switch {
+	case fast:
+		a = more
+	}
+	return &a, nil
+}
+
+### a.go | type=unknown | a field is set again
+package a
+import "github.com/openai/openai-go"
+func ask(ctx context.Context, client openai.Client, q string, more Answer, fast bool) (*Answer, error) {
+	r, err := client.Responses.New(ctx, responses.ResponseNewParams{Model: "m", Input: q})
+	if err != nil {
+		return nil, err
+	}
+	var a Answer
+	if err := json.Unmarshal([]byte(r.OutputText()), &a); err != nil {
+		return nil, err
+	}
+	if a.Title == "" {
+		return nil, errors.New("title")
+	}
+	a.Title = ""
+	return &a, nil
+}
+
+### a.go | type=unknown | a function in the function sets it again
+package a
+import "github.com/openai/openai-go"
+func ask(ctx context.Context, client openai.Client, q string, more Answer, fast bool) (*Answer, error) {
+	r, err := client.Responses.New(ctx, responses.ResponseNewParams{Model: "m", Input: q})
+	if err != nil {
+		return nil, err
+	}
+	var a Answer
+	if err := json.Unmarshal([]byte(r.OutputText()), &a); err != nil {
+		return nil, err
+	}
+	if a.Title == "" {
+		return nil, errors.New("title")
+	}
+	func() { a = more }()
+	return &a, nil
+}
+
+### a.go | type=unknown | a pointer to it is handed on
+package a
+import "github.com/openai/openai-go"
+func ask(ctx context.Context, client openai.Client, q string, more Answer, fast bool) (*Answer, error) {
+	r, err := client.Responses.New(ctx, responses.ResponseNewParams{Model: "m", Input: q})
+	if err != nil {
+		return nil, err
+	}
+	var a Answer
+	if err := json.Unmarshal([]byte(r.OutputText()), &a); err != nil {
+		return nil, err
+	}
+	if a.Title == "" {
+		return nil, errors.New("title")
+	}
+	fill(&a)
+	return &a, nil
+}
+
+### a.go | type=unknown | a pointer to it is set
+package a
+import "github.com/openai/openai-go"
+func ask(ctx context.Context, client openai.Client, q string, more Answer, fast bool) (*Answer, error) {
+	r, err := client.Responses.New(ctx, responses.ResponseNewParams{Model: "m", Input: q})
+	if err != nil {
+		return nil, err
+	}
+	var a Answer
+	if err := json.Unmarshal([]byte(r.OutputText()), &a); err != nil {
+		return nil, err
+	}
+	if a.Title == "" {
+		return nil, errors.New("title")
+	}
+	p := &a
+	p.Title = ""
+	return &a, nil
+}
+
+### a.kt | type=present | a check alone
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String, more: Answer, fast: Boolean, docs: List<Answer>): Answer {
+    val r = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build())
+    var a = mapper.readValue(r.outputText(), Answer::class.java)
+    require(a.title != null)
+    println("ok")
+    return a
+}
+
+### a.kt | type=unknown | an arm sets it again
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String, more: Answer, fast: Boolean, docs: List<Answer>): Answer {
+    val r = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build())
+    var a = mapper.readValue(r.outputText(), Answer::class.java)
+    require(a.title != null)
+    when (more) {
+        is X -> a = more
+    }
+    return a
+}
+
+### a.kt | type=unknown | else sets it again
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String, more: Answer, fast: Boolean, docs: List<Answer>): Answer {
+    val r = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build())
+    var a = mapper.readValue(r.outputText(), Answer::class.java)
+    require(a.title != null)
+    if (fast) println("x") else a = more
+    return a
+}
+
+### a.kt | type=unknown | a block sets it again
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String, more: Answer, fast: Boolean, docs: List<Answer>): Answer {
+    val r = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build())
+    var a = mapper.readValue(r.outputText(), Answer::class.java)
+    require(a.title != null)
+    docs.forEach { a = it }
+    return a
+}
+
+### a.kt | type=unknown | an apply sets a field
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String, more: Answer, fast: Boolean, docs: List<Answer>): Answer {
+    val r = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build())
+    var a = mapper.readValue(r.outputText(), Answer::class.java)
+    require(a.title != null)
+    a.apply { title = null }
+    return a
+}
+
+### a.kt | type=unknown | an also sets a field
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String, more: Answer, fast: Boolean, docs: List<Answer>): Answer {
+    val r = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build())
+    var a = mapper.readValue(r.outputText(), Answer::class.java)
+    require(a.title != null)
+    a.also { it.title = null }
+    return a
+}
+
+### a.php | type=present | a check alone
+<?php
+use OpenAI\Client;
+function ask(Client $client, string $q, array $more, bool $fast) {
+    $r = $client->responses()->create(['model' => 'm', 'input' => $q]);
+    $data = json_decode($r->outputText, true);
+    if (!is_string($data['title'] ?? null)) {
+        throw new RuntimeException('title');
+    }
+    echo "ok";
+    return $data;
+}
+
+### a.php | type=unknown | an if sets it again
+<?php
+use OpenAI\Client;
+function ask(Client $client, string $q, array $more, bool $fast) {
+    $r = $client->responses()->create(['model' => 'm', 'input' => $q]);
+    $data = json_decode($r->outputText, true);
+    if (!is_string($data['title'] ?? null)) {
+        throw new RuntimeException('title');
+    }
+    if ($fast) $data = $more;
+    return $data;
+}
+
+### a.php | type=unknown | a field is taken away
+<?php
+use OpenAI\Client;
+function ask(Client $client, string $q, array $more, bool $fast) {
+    $r = $client->responses()->create(['model' => 'm', 'input' => $q]);
+    $data = json_decode($r->outputText, true);
+    if (!is_string($data['title'] ?? null)) {
+        throw new RuntimeException('title');
+    }
+    unset($data["title"]);
+    return $data;
+}
+
+### a.php | type=unknown | an and sets it again
+<?php
+use OpenAI\Client;
+function ask(Client $client, string $q, array $more, bool $fast) {
+    $r = $client->responses()->create(['model' => 'm', 'input' => $q]);
+    $data = json_decode($r->outputText, true);
+    if (!is_string($data['title'] ?? null)) {
+        throw new RuntimeException('title');
+    }
+    $fast && $data = $more;
+    return $data;
+}
+
+### a.php | type=unknown | more is put on top
+<?php
+use OpenAI\Client;
+function ask(Client $client, string $q, array $more, bool $fast) {
+    $r = $client->responses()->create(['model' => 'm', 'input' => $q]);
+    $data = json_decode($r->outputText, true);
+    if (!is_string($data['title'] ?? null)) {
+        throw new RuntimeException('title');
+    }
+    $data += $more;
+    return $data;
+}
+
+### a.php | type=unknown | more is put on top by a loop
+<?php
+use OpenAI\Client;
+function ask(Client $client, string $q, array $more, bool $fast) {
+    $r = $client->responses()->create(['model' => 'm', 'input' => $q]);
+    $data = json_decode($r->outputText, true);
+    if (!is_string($data['title'] ?? null)) {
+        throw new RuntimeException('title');
+    }
+    foreach ($more as $k => $v) $data[$k] = $v;
+    return $data;
+}
+
+### a.php | type=unknown | a loop changes each by reference
+<?php
+use OpenAI\Client;
+function ask(Client $client, string $q, array $more, bool $fast) {
+    $r = $client->responses()->create(['model' => 'm', 'input' => $q]);
+    $data = json_decode($r->outputText, true);
+    if (!is_string($data['title'] ?? null)) {
+        throw new RuntimeException('title');
+    }
+    foreach ($data as &$v) $v = null;
+    return $data;
+}
+
+### a.swift | type=present | the answer in a variable that stays the same
+import Foundation
+struct Answer: Decodable { var title: String }
+func ask(_ q: String, more: Answer) async throws -> Answer {
+    let (data, _) = try await URLSession.shared.data(for: request(URL(string: "https://api.openai.com/v1/responses")!, q))
+    let reply = try JSONDecoder().decode(Reply.self, from: data)
+    let a = try JSONDecoder().decode(Answer.self, from: Data(reply.outputText.utf8))
+    return a
+}
+
+### a.swift | type=present | the answer in a variable that may change
+import Foundation
+struct Answer: Decodable { var title: String }
+func ask(_ q: String, more: Answer) async throws -> Answer {
+    let (data, _) = try await URLSession.shared.data(for: request(URL(string: "https://api.openai.com/v1/responses")!, q))
+    let reply = try JSONDecoder().decode(Reply.self, from: data)
+    var a = try JSONDecoder().decode(Answer.self, from: Data(reply.outputText.utf8))
+    return a
+}
+
+### a.swift | type=unknown | a field is set again
+import Foundation
+struct Answer: Decodable { var title: String }
+func ask(_ q: String, more: Answer) async throws -> Answer {
+    let (data, _) = try await URLSession.shared.data(for: request(URL(string: "https://api.openai.com/v1/responses")!, q))
+    let reply = try JSONDecoder().decode(Reply.self, from: data)
+    var a = try JSONDecoder().decode(Answer.self, from: Data(reply.outputText.utf8))
+    a.title = more.title
+    return a
+}
+
+### a.swift | type=unknown | a function gets it by reference
+import Foundation
+struct Answer: Decodable { var title: String }
+func ask(_ q: String, more: Answer) async throws -> Answer {
+    let (data, _) = try await URLSession.shared.data(for: request(URL(string: "https://api.openai.com/v1/responses")!, q))
+    let reply = try JSONDecoder().decode(Reply.self, from: data)
+    var a = try JSONDecoder().decode(Answer.self, from: Data(reply.outputText.utf8))
+    clean(&a)
+    return a
+}
+
+### a.swift | type=unknown | a case sets it again
+import Foundation
+struct Answer: Decodable { var title: String }
+func ask(_ q: String, more: Answer) async throws -> Answer {
+    let (data, _) = try await URLSession.shared.data(for: request(URL(string: "https://api.openai.com/v1/responses")!, q))
+    let reply = try JSONDecoder().decode(Reply.self, from: data)
+    var a = try JSONDecoder().decode(Answer.self, from: Data(reply.outputText.utf8))
+    switch more {
+    case .x: a = more
+    default: break
+    }
+    return a
+}
+
+### a.cs | type=unknown | the good ones are refused in else
+using OpenAI.Responses;
+class A {
+  Answer Ask(ResponsesClient client, string q, bool fast) {
+    var r = client.CreateResponse(q);
+    var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+    if (a?.Title == null) {
+      log.Info("title");
+    } else {
+      throw new Exception("x");
+    }
+    return a;
+  }
+}
+
+### a.cs | type=present | the bad ones are refused, the others are logged
+using OpenAI.Responses;
+class A {
+  Answer Ask(ResponsesClient client, string q, bool fast) {
+    var r = client.CreateResponse(q);
+    var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+    if (a?.Title == null) {
+      throw new Exception("x");
+    } else {
+      log.Info("title");
+    }
+    return a;
+  }
+}
+
+### a.cs | type=unknown | the bad ones are refused in else
+using OpenAI.Responses;
+class A {
+  Answer Ask(ResponsesClient client, string q, bool fast) {
+    var r = client.CreateResponse(q);
+    var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+    if (a?.Title != null) {
+      log.Info("title");
+    } else {
+      throw new Exception("x");
+    }
+    return a;
+  }
+}
+
+### a.cs | type=unknown | the good ones are refused
+using OpenAI.Responses;
+class A {
+  Answer Ask(ResponsesClient client, string q, bool fast) {
+    var r = client.CreateResponse(q);
+    var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+    if (a?.Title != null) {
+      throw new Exception("x");
+    }
+    return a;
+  }
+}

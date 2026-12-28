@@ -61,4 +61,11 @@ class Asker:
       limit('absent', 'app/ask.py:6')
     );
   });
+  it('is no other function in the file of a caller', () => {
+    const text = `def other(q):\n    return q[:9]\ndef view(req):\n    return Asker().ask(req.q)\n`;
+    const callers = [{ file: 'app/web.py', text }];
+    expect(flow(ask('', 'q'), { callers })).toMatchObject(
+      limit('absent', 'app/ask.py:6')
+    );
+  });
 });

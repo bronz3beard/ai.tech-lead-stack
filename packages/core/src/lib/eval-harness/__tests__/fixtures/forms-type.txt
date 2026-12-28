@@ -410,6 +410,8 @@ swift: switch a { case is String: break\n  default: throw Bad.shape }
 java: if (a.size() == 0) throw new Empty();
 
 ## READ type=absent
+rb: a = JSON.parse(res.dig("choices", 0, "message", "content")) rescue {}
+cs: var a = JsonSerializer.Deserialize<Answer>(res.Value.Content[0].Text) ?? new Answer("");
 py: a = WORD(res.output_text)   << json.loads | orjson.loads | ujson.loads
 py: a = json.loads(res.output_text.WORD())   << strip | encode
 py: a = json.loads(WORD(res.output_text))   << str | clean
@@ -451,8 +453,6 @@ rs: let a: Strict = match serde_json::from_str(&res.output_text()) { Ok(a) => a,
 py: a = read(res.output_text)
 rs: let a: Answer = serde_json::from_str(&res.output_text()).WORD();   << unwrap_or_default | ok
 kt: val a = runCatching { mapper.readValue<Answer>(res.outputText()) }.WORD   << getOrNull() | getOrDefault(Answer("")) | getOrElse { Answer("") }
-rb: a = JSON.parse(res.dig("choices", 0, "message", "content")) rescue {}
-cs: var a = JsonSerializer.Deserialize<Answer>(res.Value.Content[0].Text) ?? new Answer("");
 swift: let a = try? JSONSerialization.jsonObject(with: Data(reply.output_text.utf8))
 go: var a Other\n\tif err := json.Unmarshal([]byte(res.OutputText()), &a); err != nil { return a, err }
 

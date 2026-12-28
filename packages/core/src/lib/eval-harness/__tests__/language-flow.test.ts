@@ -114,14 +114,19 @@ const CALLS: [string, string][] = [
   ['a.ex', 'def ask(q) do\n  res = c.responses.create(q)\n'],
 ];
 describe.each(CALLS)('a very long text in %s', (file, start) => {
-  it.each([['a text of 100 KB', `x = "${'word '.repeat(20_000)}"`]])(
-    '%s ends within 2 seconds',
-    (_, long) => {
-      const own = ask(file, `${start}  ${long}\n`);
-      const above = ask(file, `${long}\n${start}`);
-      expect(timeOf(own, above)).toBeLessThan(2_000);
-    }
-  );
+  it.each([
+    ['a text of 100 KB', `x = "${'word '.repeat(20_000)}"`],
+    ['a word of 100 KB', `x = ${'a'.repeat(100_000)}`],
+    ['200,000 line ends', `x = a${'\n'.repeat(200_000)}b`],
+    ['200,000 blanks', `x = a${' '.repeat(200_000)}b`],
+    ['blanks after a word', `for a${' '.repeat(200_000)}b`],
+    ['50,000 members', `x = ${'a.'.repeat(50_000)}a`],
+    ['30,000 calls in calls', `x = ${'a('.repeat(30_000)}`],
+  ])('%s ends within 2 seconds', (_, long) => {
+    const own = ask(file, `${start}  ${long}\n`);
+    const above = ask(file, `${long}\n${start}`);
+    expect(timeOf(own, above)).toBeLessThan(2_000);
+  });
 });
 
 describe('a large file', () => {

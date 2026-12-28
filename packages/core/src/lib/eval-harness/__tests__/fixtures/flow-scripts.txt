@@ -2081,7 +2081,7 @@ defmodule App.AI do
   end
 end
 
-### x09.ex | tools=unknown limit=absent type=unknown retry=unknown | Req transport retry option
+### x09.ex | tools=unknown limit=unknown type=unknown retry=unknown | Req transport retry option
 defmodule App.AI do
   def ask(q) do
     resp =
@@ -2241,7 +2241,7 @@ defmodule App.AI do
   end
 end
 
-### x21.ex | tools=unknown limit=absent type=unknown retry=unknown | HTTPoison plain
+### x21.ex | tools=present limit=absent type=unknown retry=unknown | HTTPoison plain
 defmodule App.AI do
   def ask(q) do
     body = Jason.encode!(%{model: "gpt-4o", input: q})
@@ -10384,7 +10384,7 @@ class Reader
   end
 end
 
-### r45.rb | tools=present limit=absent type=unknown retry=absent | rescue returns nil for invalid
+### r45.rb | tools=present limit=absent type=absent retry=absent | rescue returns nil for invalid
 class Reader
   def read(text)
     response = OpenAI::Client.new.chat(parameters: { model: "gpt-4o", messages: [{ role: "user", content: text }] })

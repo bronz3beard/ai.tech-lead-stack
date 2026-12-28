@@ -6,13 +6,14 @@
 import {
   around,
   assignmentIn,
+  boundIn,
   type Call,
   callsIn,
   holds,
   pathsIn,
   rootOf,
   valueAt,
-  wordsOf,
+  wordsIn,
 } from './language-expressions';
 import { type Code, type Fn, type Syntax } from './language-statements';
 
@@ -47,26 +48,26 @@ export function withoutKeys(q: {
 
 /** Calls that only put their arguments into a request or a text. */
 const WRAPS =
-  /^(?:new|New|from|of|of[A-Z]\w*|into|build|builder|default|str|string|String|format!?|sprintf|Sprintf|dict|json_encode|jsonEncode|encode!?|dumps|[sS]erialize|[mM]arshal|writeValueAsString|to_string|toString|ToString|to_owned|clone|as_str|strip|trim|TrimSpace|F|Text|init|collect|content|input|messages?|user|\w*(?:User|System)_?Message|New\w*(?:Message|TextBlock|Opt|Reader|Buffer\w*|Request\w*)|newBuilder|uri|POST|ofString|curl_\w+|addTool|data)$/;
+  /^(?:new|New|from|of|of[A-Z]\w*|into|build|builder|default|str|string|String|format!?|sprintf|Sprintf|dict|json_encode|jsonEncode|encode!?|dumps|[sS]erialize|[mM]arshal|writeValueAsString|to_string|toString|ToString|to_owned|clone|as_str|strip|trim|TrimSpace|F|Text|init|collect|content|input|messages?|user|\w*(?:User|System)_?Message|New\w*(?:TextBlock|Opt|Reader|Buffer\w*|Request\w*)|newBuilder|uri|curl_\w+|addTool|data)$/;
 /** `Message(…)` makes one; in these languages a method starts the same way. */
-const NEEDS_NEW: ReadonlySet<Syntax> = new Set(['go', 'java', 'csharp']);
+const NEEDS_NEW: ReadonlySet<Syntax> = new Set(['go', 'csharp']);
 
 /** The call only puts what it gets into a request or a text. */
 export function isWrap(c: Call, code: Code, text: string): boolean {
   if (code.named.has(c.name)) return false;
   if (WRAPS.test(c.name) || OPTIONS.test(c.name)) return true;
   if (/^(?:context\.\w+|Uri\.parse|URI\.create)$/.test(c.path)) return true;
-  if (/^(?:types|option)\.\p{Lu}\w*$/u.test(c.path)) return true;
-  if (!/^\p{Lu}/u.test(c.name) || c.path !== c.name) return false;
+  if (/^option\.\p{Lu}\w*$/u.test(c.path)) return true;
+  if (!/^\p{Lu}/u.test(c.name)) return false;
   return !NEEDS_NEW.has(code.syntax) || /\bnew\s*$/.test(text.slice(0, c.from));
 }
 
 /** Classes, and the modules of the two languages whose names look like those of
  * values, in front of a call: `Content.from(`, `json.dumps(`. */
-const CLASSES = /(?<![\w.])\\?\p{Lu}\p{L}*\p{Ll}\p{L}*(?=(?:\.\w+)+\s*\()/gu;
+const CLASSES = /\\?\p{Lu}\p{L}*\p{Ll}\p{L}*(?=(?:\.\w+[!?]?)+\s*\()/gu;
 const MODULES: Partial<Record<Syntax, RegExp>> = {
-  python: /(?<![\w.])(?:json|types)(?=(?:\.\w+)+\()/g,
-  go: /(?<![\w.])(?:fmt|openai|anthropic|genai|param|shared|strings|json|context|http|bytes|option)(?=(?:\.\w+)+\()/g,
+  python: /(?:json|types)(?=(?:\.\w+)+\()/g,
+  go: /(?:fmt|openai|anthropic|genai|param|shared|strings|json|context|http|bytes|option)(?=(?:\.\w+)+\()/g,
 };
 /** The variables in a text, without its classes, types and modules. */
 export const valuesIn = (text: string, { syntax }: Code): string[] =>
@@ -115,7 +116,7 @@ export interface Options {
   text: string;
   /** Some of them cannot be read here. */
   isOpen: boolean;
-  /** Those come from a parameter or from a function of another file. */
+  /** Those come from a parameter or from another file. */
   isGiven: boolean;
   /** Not every call has all of them: a branch sets one, or they are set again
    * or taken out. */
@@ -149,7 +150,7 @@ export function optionsOf(q: {
     out.text += `\n${withoutProse(cut(raw, OTHERS))}`;
     // What tools or a shape hold need not be seen either.
     const text = cut(cut(code.text.slice(from, to), OTHERS), NAMED);
-    if (!callsIn(text, code).every((c) => isWrap(c, code, text)))
+    if (!callsIn(text).every((c) => isWrap(c, code, text)))
       out.isOpen = out.isGiven = true;
     names.push(...valuesIn(text, code));
   };
@@ -163,9 +164,15 @@ export function optionsOf(q: {
       ? TEXT_TYPE.test(type)
       : TEXT_NAME.test(path.replace(/^.*\./, ''));
     let isKnown = false;
+    /** A loop gives it: one of many texts. */
+    let isLooped = false;
+
     for (let i = start; i < at; i++) {
       const s = statements[i];
-      if (code.heads.has(i) || !wordsOf(s).has(name)) continue;
+      if (!wordsIn(s.text).includes(name)) continue;
+      isLooped =
+        /^for/.test(s.text) && boundIn(s.text, code.syntax).includes(name);
+      if (isLooped) continue;
       const set = assignmentIn(s.text);
       if (set && !set.names.some((x) => rootOf(x) === name)) continue;
       const isNew = !!set && !set.adds;
@@ -176,13 +183,14 @@ export function optionsOf(q: {
         around(statements, i).some((p) => !holds(statements, p, at));
       isKnown ||= isNew;
       const { from, to } = valueAt(code, i);
-      if (!isText || set) read(isNew ? from : s.at, to);
+      if (isText && !set) continue;
+      read(isNew ? from : s.at, to);
       // `.apply { … }`
       out.isOpen ||= s.last > i;
     }
     if (isKnown || isText) continue;
     out.isOpen = true;
-    out.isGiven ||= type !== undefined || /^(?:self|this)$/.test(name);
+    out.isGiven ||= !isLooped;
   }
   return out;
 }
@@ -202,7 +210,7 @@ export function shapeOf(o: Options): 'fixed' | 'json' | 'none' | 'unseen' {
   if (/^["']json["']/.test(rest)) return 'json';
   if (/^(?:["']{2}|None|nil|null)|^[^,\n]*\btext\b/i.test(rest)) return 'none';
   // `response_format=Answer`: a class is a shape.
-  return /^(?:\w+\.)*\p{Lu}\p{L}*\p{Ll}[\p{L}\p{N}]*\b(?!\.?\w*\()/u.test(rest)
+  return /^\p{Lu}\p{L}*\p{Ll}[\p{L}\p{N}]*\b(?!\.?\w*\()/u.test(rest)
     ? 'fixed'
     : 'unseen';
 }

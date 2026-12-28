@@ -331,6 +331,7 @@ func Both(c openai.Client) error {
 
 ### ask.go | retry=present | retry library
 package ask
+import "github.com/avast/retry-go/v4"
 import "github.com/openai/openai-go"
 func Ask(ctx context.Context, c openai.Client, q string) (out map[string]any, err error) {
 	err = retry.Do(func() error {
@@ -345,6 +346,7 @@ func Ask(ctx context.Context, c openai.Client, q string) (out map[string]any, er
 
 ### ask.go | retry=unknown | retry library around the request only
 package ask
+import "github.com/avast/retry-go/v4"
 import "github.com/openai/openai-go"
 func Ask(ctx context.Context, c openai.Client, q string) (string, error) {
 	var res *openai.Response
@@ -6146,3 +6148,2003 @@ async fn ask(client: &Client, q: &str) -> Result<(), Error> {
     }
     Ok(())
 }
+
+### tries.py | retry=unknown | how often it tries again is not in this file
+from openai import OpenAI
+from tenacity import retry, stop_after_attempt
+from conf import settings
+@retry(stop=stop_after_attempt(settings.tries))
+def ask(q):
+    return Answer.model_validate_json(OpenAI().responses.create(model="m", input=q).output_text)
+
+### tries.py | retry=unknown | the number of tries comes from outside
+import os
+from openai import OpenAI
+from tenacity import retry, stop_after_attempt
+TRIES = int(os.environ["TRIES"])
+@retry(stop=stop_after_attempt(TRIES))
+def ask(q):
+    return Answer.model_validate_json(OpenAI().responses.create(model="m", input=q).output_text)
+
+### tries.php | retry=unknown | Laravel gets the number of tries from the object
+<?php
+use OpenAI\Laravel\Facades\OpenAI;
+class A {
+  public function ask(string $q): array {
+    return retry($this->tries, function () use ($q) {
+      $res = OpenAI::chat()->create(['model' => 'm', 'messages' => [['role' => 'user', 'content' => $q]]]);
+      return json_decode($res->choices[0]->message->content, true, 512, JSON_THROW_ON_ERROR);
+    });
+  }
+}
+
+### Tries.java | retry=unknown | an option with the number of tries by name
+import com.openai.client.OpenAIClient;
+class A {
+  @Retryable(maxAttempts = Config.TRIES)
+  Answer ask(OpenAIClient client, String q) throws Exception {
+    var res = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build());
+    return mapper.readValue(res.outputText(), Answer.class);
+  }
+}
+
+### thrice.py | retry=unknown | asks three times whatever the answer is
+import json
+from openai import OpenAI
+def once(q):
+    a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+    if "status" in a:
+        return a
+    return None
+def ask(q):
+    for _ in range(3):
+        a = once(q)
+    return a
+
+### other.py | retry=unknown | each round asks something else
+import json
+from openai import OpenAI
+from app.steps import next_question
+def ask(q):
+    for _ in range(3):
+        try:
+            q = next_question(q)
+            a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+            if "status" not in a:
+                raise ValueError("shape")
+            return a
+        except ValueError:
+            continue
+
+### each.py | retry=unknown | asks once for each of three questions
+import json
+from openai import OpenAI
+
+def ask(qs):
+    for q in qs[:3]:
+        try:
+            a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+            if "status" not in a:
+                raise ValueError("shape")
+            return a
+        except ValueError:
+            continue
+
+### after.py | retry=unknown | looks at the answer after the loop
+import json
+from openai import OpenAI
+
+def ask(q):
+    for _ in range(3):
+        a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+    if "status" in a:
+        return a
+    raise ValueError("shape")
+
+### note.py | retry=unknown | another function is not written yet
+import json
+from openai import OpenAI
+def later():
+    # not written yet
+    pass
+def ask(q):
+    backoff = policy()
+    a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+    backoff.done(a)
+    return a["status"]
+
+### self.py | retry=unknown | calls itself after a wrong answer
+import json
+from openai import OpenAI
+
+def ask(q):
+    a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+    if "status" not in a:
+        return ask(clean(q))
+    return a
+
+### big.py | retry=unknown | asks a larger model after a wrong answer
+import json
+from openai import OpenAI
+
+def ask(q):
+    a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+    if "status" not in a:
+        a = json.loads(OpenAI().responses.create(model="big", input=q).output_text)
+    return a
+
+### once.py | retry=unknown | a library that is told to ask once
+import json
+from openai import OpenAI
+from tenacity import retry
+@retry(times=1)
+def ask(q):
+    a = json.loads(OpenAI().responses.create(model="m", input=q).output_text)
+    if "status" not in a:
+        raise ValueError("shape")
+    return a
+
+### None.php | retry=unknown | a wrong answer is no error for the library
+<?php
+use OpenAI\Laravel\Facades\OpenAI;
+function ask(string $q) {
+    return retry(3, function () use ($q) {
+        $res = OpenAI::responses()->create(['input' => $q]);
+        $a = json_decode($res->outputText, true);
+        if (!isset($a['status'])) {
+            return null;
+        }
+        return $a;
+    }, 100);
+}
+
+### own.go | retry=unknown | a package of the project that is called retry
+package ask
+import "github.com/openai/openai-go"
+import "example.com/shop/retry"
+type Answer struct { Status string `json:"status"` }
+func Ask(ctx context.Context, c openai.Client, q string) (a Answer, err error) {
+	err = retry.Do(func() error {
+		res, err := c.Responses.New(ctx, openai.Params{Input: q})
+		if err != nil { return err }
+		return json.Unmarshal([]byte(res.OutputText()), &a)
+	})
+	return a, err
+}
+### ask.go | type=present limit=present retry=present tools=present | Go: all of it, the second time in the arm
+package ask
+
+import (
+	"encoding/json"
+	"github.com/openai/openai-go"
+)
+
+const maxTokens = 2000
+
+type Answer struct{ Status string }
+
+func askOnce(c openai.Client, q string) (Answer, error) {
+	var answer Answer
+	if len(q)/4 > maxTokens {
+		return answer, errTooLong
+	}
+	res, err := c.Responses.New(context.Background(), openai.Params{Input: q})
+	if err != nil {
+		return answer, err
+	}
+	if err := json.Unmarshal([]byte(res.OutputText()), &answer); err != nil {
+		return answer, err
+	}
+	if answer.Status != "ok" {
+		return answer, errShape
+	}
+	return answer, nil
+}
+
+func Ask(c openai.Client, q string) (Answer, error) {
+	a, err := askOnce(c, q)
+	if errors.Is(err, errShape) {
+		a, err = askOnce(c, q)
+	}
+	return a, err
+}
+
+### Ask.java | type=present limit=present retry=present tools=present | Java: all of it, the second time in the arm
+package shop;
+import com.openai.client.OpenAIClient;
+class Ask {
+  static final int MAX = 2000;
+  static Answer once(OpenAIClient c, String q) throws Exception {
+    if (q.length() / 4 > MAX) throw new IllegalArgumentException();
+    var res = c.responses().create(ResponseCreateParams.builder().model("m").input(q).build());
+    JsonNode answer = new ObjectMapper().readTree(res.text());
+    if (!answer.path("status").isTextual()) throw new IllegalStateException();
+    return new Answer(answer);
+  }
+  static Answer ask(OpenAIClient c, String q) throws Exception {
+    try { return once(c, q); } catch (IllegalStateException e) { return once(c, q); }
+  }
+}
+
+### Ask.kt | type=present limit=present retry=present tools=present | Kotlin: all of it, the second time in a loop
+package shop
+import com.github.michaelbull.retry.retry
+import com.openai.client.OpenAIClient
+
+const val MAX = 2000
+
+@Serializable
+data class Answer(val status: String)
+
+fun ask(c: OpenAIClient, q: String): Answer = retry(2) {
+  require(q.length / 4 < MAX)
+  val res = c.responses().create(ResponseCreateParams.builder().model("m").input(q).build())
+  Json.decodeFromString<Answer>(res.text())
+}
+
+### Ask.cs | type=present limit=present retry=present tools=present | C#: all of it, the second time in the arm
+using OpenAI.Chat;
+namespace Shop;
+public record Answer(string Status);
+public class Ask
+{
+    const int Max = 2000;
+    static async Task<Answer> Once(ChatClient c, string q)
+    {
+        if (q.Length / 4 > Max) throw new ArgumentException();
+        var res = await c.CompleteChatAsync(q);
+        using var doc = JsonDocument.Parse(res.Value.Content[0].Text);
+        if (!doc.RootElement.TryGetProperty("status", out var status)) throw new InvalidOperationException();
+        return new Answer(status.GetString()!);
+    }
+    public static async Task<Answer> Go(ChatClient c, string q)
+    {
+        try { return await Once(c, q); }
+        catch (InvalidOperationException) { return await Once(c, q); }
+    }
+}
+
+### ask.rb | type=present limit=present retry=present tools=present | Ruby: all of it, the second time in a loop
+require "openai"
+
+class Asker
+  MAX = 2000
+  def ask(client, q)
+    raise ArgumentError if q.length / 4 > MAX
+    tries = 0
+    begin
+      res = client.responses.create(input: q)
+      answer = JSON.parse(res.output_text)
+      raise TypeError unless answer["status"].is_a?(String)
+      answer
+    rescue TypeError
+      retry if (tries += 1) < 2
+      raise
+    end
+  end
+end
+
+### Ask.php | type=present limit=present retry=present tools=present | PHP: all of it, the second time in the arm
+<?php
+namespace Shop;
+use OpenAI\Client;
+final class Ask
+{
+    private const MAX = 2000;
+    private function once(Client $c, string $q): array
+    {
+        if (strlen($q) / 4 > self::MAX) {
+            throw new \InvalidArgumentException();
+        }
+        $res = $c->responses()->create(['input' => $q]);
+        $answer = json_decode($res->outputText, true);
+        if (!is_string($answer['status'] ?? null)) {
+            throw new \UnexpectedValueException();
+        }
+        return $answer;
+    }
+    public function ask(Client $c, string $q): array
+    {
+        try {
+            return $this->once($c, $q);
+        } catch (\UnexpectedValueException) {
+            return $this->once($c, $q);
+        }
+    }
+}
+
+### ask.rs | type=present limit=present retry=present tools=present | Rust: all of it, the second time in a loop
+use async_openai::Client;
+
+const MAX: usize = 2000;
+
+#[derive(Deserialize)]
+pub struct Answer {
+    status: String,
+}
+
+pub async fn ask(c: &Client, q: &str) -> Result<Answer, Error> {
+    if q.len() / 4 > MAX { return Err(Error::TooLong); }
+    for _ in 0..3 {
+        let res = c.responses().create(CreateResponseArgs::default().model("m").input(q).build()?).await?;
+        match serde_json::from_str::<Answer>(&res.output_text()) {
+            Ok(answer) => return Ok(answer),
+            Err(_) => continue,
+        }
+    }
+    Err(Error::Shape)
+}
+
+### Ask.swift | type=present limit=present retry=present tools=present | Swift: all of it, the second time in the arm
+import Foundation
+
+let maxTokens = 2000
+
+struct Answer: Decodable { let status: String }
+
+struct Asker {
+    func once(_ q: String) async throws -> Answer {
+        guard q.count / 4 < maxTokens else { throw AskError.tooLong }
+        let url = URL(string: "https://api.openai.com/v1/responses")!
+        var request = URLRequest(url: url)
+        request.httpBody = try JSONEncoder().encode(["model": "m", "input": q])
+        let (data, _) = try await URLSession.shared.data(for: request)
+        let reply = try JSONDecoder().decode(Reply.self, from: data)
+        return try JSONDecoder().decode(Answer.self, from: Data(reply.text.utf8))
+    }
+    func ask(_ q: String) async throws -> Answer {
+        do { return try await once(q) } catch is DecodingError { return try await once(q) }
+    }
+}
+
+### ask.dart | type=present limit=present retry=present tools=present | Dart: all of it, the second time in the arm
+import 'dart:convert';
+
+const maxTokens = 2000;
+
+Future<Answer> once(String q) async {
+  if (q.length / 4 > maxTokens) throw ArgumentError();
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: q);
+  final reply = jsonDecode(res.body);
+  final answer = jsonDecode(reply['output_text']);
+  if (answer['status'] is! String) throw FormatException();
+  return Answer(answer);
+}
+
+Future<Answer> ask(String q) async {
+  try {
+    return await once(q);
+  } on FormatException catch (_) {
+    return await once(q);
+  }
+}
+
+### ask.ex | type=present limit=present retry=present tools=present | Elixir: all of it, the second time in the arm
+defmodule Shop.Ask do
+  @max 2000
+  def once(q) do
+    if String.length(q) / 4 > @max, do: raise(ArgumentError)
+    res = Req.post!("https://api.openai.com/v1/responses", json: %{input: q})
+    reply = Jason.decode!(res.body)
+    answer = Jason.decode!(reply["output_text"])
+    unless is_binary(answer["status"]), do: raise(ShapeError)
+    answer
+  end
+
+  def ask(q) do
+    once(q)
+  rescue
+    ShapeError -> once(q)
+  end
+end
+
+### ask.py | type=present limit=present retry=present tools=present | Python: all of it, the second time in the arm
+from openai import OpenAI
+from pydantic import BaseModel
+
+MAX_TOKENS = 2000
+
+class Answer(BaseModel):
+    status: str
+
+def once(q):
+    if len(q) / 4 > MAX_TOKENS:
+        raise ValueError("too long")
+    res = client.responses.create(model="m", input=q)
+    return Answer.model_validate_json(res.output_text)
+
+
+def ask(q):
+    try:
+        return once(q)
+    except ValueError:
+        return once(q)
+
+### A.java | retry=present | notes in notes
+import com.openai.client.OpenAIClient;
+class A {
+  record Answer(String status) {}
+  @Retryable(value = BadShape.class, maxAttempts = 3, backoff = @Backoff(delay = 500))
+  Answer ask(OpenAIClient client, String q) throws Exception {
+    var res = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build());
+    Answer a = mapper.readValue(res.outputText(), Answer.class);
+    if (a.status() == null) throw new BadShape();
+    return a;
+  }
+}
+
+### A.java | retry=unknown | the arm throws in the first round
+import com.openai.client.OpenAIClient;
+class A {
+  record Answer(String status) {}
+  Answer ask(OpenAIClient client, String q) throws Exception {
+    for (int i = 0; i < 3; i++) {
+      var res = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build());
+      try {
+        Answer a = mapper.readValue(res.outputText(), Answer.class);
+        if (a.status() == null) throw new BadShape();
+        return a;
+      } catch (BadShape e) {
+        throw e;
+      }
+    }
+    throw new BadShape();
+  }
+}
+
+### A.java | retry=unknown | another try has the arm for it
+import com.openai.client.OpenAIClient;
+class A {
+  record Answer(String status) {}
+  Answer ask(OpenAIClient client, String q) throws Exception {
+    for (int i = 0; i < 3; i++) {
+      Answer a = null;
+      try {
+        var res = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build());
+        a = mapper.readValue(res.outputText(), Answer.class);
+        if (a.status() == null) throw new BadShape();
+      } finally {
+        done();
+      }
+      log.info("read");
+      try {
+        save(a);
+        return a;
+      } catch (BadShape e) {
+        wait(i);
+      }
+    }
+    throw new BadShape();
+  }
+}
+
+### A.java | retry=unknown | the loop stops after the first bad answer
+import com.openai.client.OpenAIClient;
+class A {
+  record Answer(String status) {}
+  Answer ask(OpenAIClient client, String q) throws Exception {
+    for (int i = 0; i < 3; i++) {
+      try {
+        var res = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build());
+        Answer a = mapper.readValue(res.outputText(), Answer.class);
+        if (a.status() == null) throw new BadShape();
+        return a;
+      } catch (BadShape e) {
+        log.info("bad");
+      }
+      throw new BadShape();
+    }
+    return null;
+  }
+}
+
+### a.py | retry=unknown | the check stands behind the loop
+from openai import OpenAI
+def ask(q):
+    for _ in range(3):
+        res = OpenAI().responses.create(model="m", input=q)
+    data = json.loads(res.output_text)
+    if "status" in data:
+        return data
+    return None
+
+### Ask.kt | retry=unknown | the library tries once
+import com.github.michaelbull.retry.retry
+import com.openai.client.OpenAIClient
+@Serializable
+data class Answer(val status: String)
+suspend fun ask(client: OpenAIClient, q: String): Answer = retry(stopAtAttempts<Throwable>(1)) {
+  val res = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build())
+  Json.decodeFromString<Answer>(res.outputText())
+}
+
+### Ask.kt | retry=present | the library tries three times
+import com.github.michaelbull.retry.retry
+import com.openai.client.OpenAIClient
+@Serializable
+data class Answer(val status: String)
+suspend fun ask(client: OpenAIClient, q: String): Answer = retry(stopAtAttempts<Throwable>(3)) {
+  val res = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build())
+  Json.decodeFromString<Answer>(res.outputText())
+}
+
+### ask.php | retry=unknown | Laravel tries once
+<?php
+use OpenAI\Laravel\Facades\OpenAI;
+function ask(string $q): array {
+  return retry(1, function () use ($q) {
+    $res = OpenAI::chat()->create(['model' => 'm', 'messages' => [['role' => 'user', 'content' => $q]]]);
+    return json_decode($res->choices[0]->message->content, true, 512, JSON_THROW_ON_ERROR);
+  });
+}
+
+### a.py | retry=unknown | a note about another function
+from openai import OpenAI
+def other(q):
+    # not written yet
+    return q
+def ask(q):
+    policy = Retry(total=3)
+    res = OpenAI().responses.create(model="m", input=q)
+    return json.loads(res.output_text)
+
+### a.py | retry=unknown | asks again with other words for a bad answer
+from openai import OpenAI
+def ask(q):
+    client = OpenAI()
+    res = client.responses.create(model="m", input=q)
+    if "status" not in res.output_text:
+        res = client.responses.create(model="m", input=STRICT + q)
+    return json.loads(res.output_text)
+
+### a.py | retry=unknown | a way out in a block of its own
+from openai import OpenAI
+from pydantic import BaseModel, ValidationError
+class Answer(BaseModel):
+    status: str
+def ask(q, stop):
+    for _ in range(3):
+        res = OpenAI().responses.create(model="m", input=q)
+        try:
+            return Answer.model_validate_json(res.output_text)
+        except ValidationError:
+            note("bad")
+        if stop():
+            return None
+    raise ValueError("shape")
+
+### a.py | retry=present | raises in the last round
+from openai import OpenAI
+from pydantic import BaseModel, ValidationError
+class Answer(BaseModel):
+    status: str
+def ask(q):
+    for attempt in range(3):
+        res = OpenAI().responses.create(model="m", input=q)
+        try:
+            return Answer.model_validate_json(res.output_text)
+        except ValidationError:
+            if attempt == 2:
+                raise
+
+### a.py | retry=unknown type=present | other questions in each round
+from openai import OpenAI
+def ask(client, questions):
+    messages = []
+    for i in range(3):
+        messages.clear()
+        messages.append({"role": "user", "content": questions[i]})
+        res = client.responses.create(model="m", input=messages)
+        data = json.loads(res.output_text)
+        if "status" not in data:
+            continue
+        return data
+
+### a.py | retry=present | broken JSON is asked for again
+from openai import OpenAI
+def ask(client, q):
+    for attempt in range(3):
+        try:
+            try:
+                res = client.responses.create(model="m", input=q)
+                data = json.loads(res.output_text)
+                if "status" not in data:
+                    raise ShapeError()
+                return data
+            except ShapeError:
+                raise
+        except ValueError:
+            continue
+
+### a.py | retry=unknown | tenacity asks again for another error
+from openai import OpenAI
+from tenacity import retry, retry_if_exception_type, stop_after_attempt
+@retry(retry=retry_if_exception_type(Lost), stop=stop_after_attempt(3))
+def ask(client, q):
+    res = client.responses.create(model="m", input=q)
+    data = json.loads(res.output_text)
+    if "status" not in data:
+        raise BadShape()
+    return data
+
+### a.py | retry=unknown | backoff asks again for another error
+from openai import OpenAI
+import backoff
+@backoff.on_exception(backoff.expo, Lost, max_tries=3)
+def ask(client, q):
+    res = client.responses.create(model="m", input=q)
+    data = json.loads(res.output_text)
+    if "status" not in data:
+        raise BadShape()
+    return data
+
+### A.java | retry=unknown | Spring asks again for another error
+import com.openai.client.OpenAIClient;
+class A {
+  record Answer(String status) {}
+  @Retryable(value = Lost.class, maxAttempts = 3)
+  Answer ask(OpenAIClient client, String q) throws Exception {
+    var res = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build());
+    Answer a = mapper.readValue(res.outputText(), Answer.class);
+    if (a.status() == null) throw new BadShape();
+    return a;
+  }
+}
+
+### A.kt | retry=unknown | Spring asks again for another error
+import com.openai.client.OpenAIClient
+data class Answer(val status: String?)
+class A {
+  @Retryable(Lost::class, maxAttempts = 3)
+  fun ask(client: OpenAIClient, q: String): Answer {
+    val res = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build())
+    val a = Json.decodeFromString<Answer>(res.outputText())
+    if (a.status == null) throw BadShape()
+    return a
+  }
+}
+
+### a.py | retry=unknown | a retry of the file's own
+from openai import OpenAI
+from tenacity import stop_after_attempt
+def retry(**options):
+    return lambda f: f
+@retry(stop=stop_after_attempt(3))
+def ask(client, q):
+    res = client.responses.create(model="m", input=q)
+    data = json.loads(res.output_text)
+    if "status" not in data:
+        raise BadShape()
+    return data
+
+### a.rb | retry=unknown | some rounds
+require "openai"
+def ask(client, q, limit)
+  limit.times do
+    res = client.responses.create(model: "m", input: q)
+    data = JSON.parse(res.output_text)
+    return data if data["status"]
+  end
+  nil
+end
+
+### a.kt | retry=unknown | some rounds
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String, limit: Int): String? {
+    repeat(limit) {
+        val res = client.responses().create(ResponseCreateParams.builder().input(q).build())
+        val data = Json.parseToJsonElement(res.text()).jsonObject
+        if (data["status"] != null) return data["status"].toString()
+    }
+    return null
+}
+
+### a.rs | retry=unknown | until it fits
+use async_openai::Client;
+pub async fn ask(client: &Client, q: &str) -> Result<serde_json::Value, Bad> {
+    loop {
+        let response = client.responses().create(CreateResponse { input: q.into(), ..Default::default() }).await?;
+        let data: serde_json::Value = serde_json::from_str(&response.output_text())?;
+        if data["status"].is_string() {
+            return Ok(data);
+        }
+    }
+}
+
+### a.rs | retry=present | a method of a trait
+use async_openai::Client;
+pub trait Asker {
+    async fn ask(&self, client: &Client, q: &str) -> Result<serde_json::Value, Bad> {
+        for _ in 0..3 {
+            let response = client.responses().create(CreateResponse { input: q.into(), ..Default::default() }).await?;
+            let data: serde_json::Value = serde_json::from_str(&response.output_text())?;
+            if data["status"].is_string() {
+                return Ok(data);
+            }
+        }
+        Err(Bad::Shape)
+    }
+}
+
+### a.go | retry=unknown | a function in a struct
+package a
+import "github.com/openai/openai-go"
+func Ask(c openai.Client, q string) error {
+	return run(Job{Tries: 3, Do: func() error {
+		res, err := c.Responses.New(ctx, responses.ResponseNewParams{Model: "m", Input: q})
+		if err != nil {
+			return err
+		}
+		var data map[string]any
+		return json.Unmarshal([]byte(res.OutputText()), &data)
+	}})
+}
+
+### a.py | retry=unknown | another model for the second round
+from openai import OpenAI
+def ask(client, q):
+    for model in ("small", "big", "huge")[:3]:
+        res = client.responses.create(model=model, input=q)
+        data = json.loads(res.output_text)
+        if "status" in data:
+            return data
+    raise ValueError("shape")
+
+### a.py | retry=unknown | the second try is of a cache
+from openai import OpenAI
+def ask(client, q):
+    try:
+        res = client.responses.create(model="m", input=q)
+        data = json.loads(res.output_text)
+        if "status" not in data:
+            raise ValueError("shape")
+        return data
+    except ValueError:
+        return cache.create(q)
+
+### a.py | retry=absent | the options of the client ask again
+from openai import OpenAI
+client = OpenAI(max_retries=5)
+def ask(q):
+    res = client.responses.create(model="m", input=q)
+    return json.loads(res.output_text)["status"]
+
+### a.php | retry=unknown type=unknown | a turned-round test of two fields
+<?php
+use OpenAI;
+function ask($client, string $q) {
+  for ($i = 0; $i < 3; $i++) {
+    $res = $client->responses()->create(['model' => 'm', 'input' => $q]);
+    $data = json_decode($res->outputText, true, 512, JSON_THROW_ON_ERROR);
+    if (!($data['status'] === null || $data['id'] === null)) { return $data; }
+  }
+  throw new BadAnswer();
+}
+
+### a.php | retry=unknown type=unknown | a turned-round test of two fields, the bad ones go on
+<?php
+use OpenAI;
+function ask($client, string $q) {
+  for ($i = 0; $i < 3; $i++) {
+    $res = $client->responses()->create(['model' => 'm', 'input' => $q]);
+    $data = json_decode($res->outputText, true, 512, JSON_THROW_ON_ERROR);
+    if (!($data['error'] === null || $data['id'] === null)) { continue; }
+    return $data;
+  }
+  throw new BadAnswer();
+}
+
+### a.kt | retry=present type=present | two rounds
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String): JsonObject {
+    for (attempt in 1..2) {
+        val res = client.responses().create(ResponseCreateParams.builder().input(q).build())
+        try {
+            val data = Json.parseToJsonElement(res.text()).jsonObject
+            if (data["status"] == null) throw BadAnswer()
+            return data
+        } catch (e: BadAnswer) {
+            log(e)
+        }
+    }
+    throw BadAnswer()
+}
+
+### a.rs | retry=present | the second try is the last
+use async_openai::Client;
+#[derive(serde::Deserialize)]
+struct Answer { status: String }
+pub async fn ask(client: &Client, q: &str) -> Result<Answer, Box<dyn Error>> {
+    let mut attempt = 0;
+    loop {
+        attempt += 1;
+        let request = CreateResponseArgs::default().model("m").input(q).build()?;
+        let response = client.responses().create(request).await?;
+        match serde_json::from_str::<Answer>(&response.output_text()) {
+            Ok(answer) => return Ok(answer),
+            Err(error) if attempt == 2 => return Err(error.into()),
+            Err(_) => {}
+        }
+    }
+}
+
+### a.py | retry=present | each try is written down
+from openai import OpenAI
+def ask(client, q):
+    for attempt in range(3):
+        log.info("try", attempt)
+        res = client.responses.create(model="m", input=q)
+        data = json.loads(res.output_text)
+        if "status" in data:
+            return data
+    raise ValueError("status")
+
+### a.py | retry=present | the second try says once more what is asked for
+from openai import OpenAI
+def ask(client, q):
+    messages = [{"role": "user", "content": q}]
+    for attempt in range(3):
+        if attempt > 0:
+            messages.append({"role": "user", "content": "Answer in JSON only."})
+        res = client.responses.create(model="m", input=messages)
+        data = json.loads(res.output_text)
+        if "status" in data:
+            return data
+    raise ValueError("status")
+
+### a.py | retry=unknown | the check stands behind the loop
+from openai import OpenAI
+def ask(client, q):
+    for attempt in range(3):
+        res = client.responses.create(model="m", input=q)
+        data = json.loads(res.output_text)
+    if "status" in data:
+        return data
+    raise ValueError("status")
+
+### a.py | retry=unknown | another function in the file is not written yet | 8 client.responses.create
+from openai import OpenAI
+def first(q):
+    for attempt in range(3):
+        raise NotImplementedError("the call is not written yet")
+    return q
+def ask(client, q):
+    policy = RetryPolicy(3)
+    res = client.responses.create(model="m", input=q)
+    return json.loads(res.output_text)
+
+### A.java | retry=present | the arm turns the error into another one, which the loop catches
+import com.openai.client.OpenAIClient;
+import jakarta.validation.Validator;
+class A {
+  Answer ask(OpenAIClient client, String q) {
+    for (int attempt = 0; attempt < 3; attempt++) {
+      try {
+        var res = client.responses().create(ResponseCreateParams.builder().input(q).build());
+        try {
+          JsonNode data = mapper.readTree(res.outputText());
+          if (!data.hasNonNull("status")) throw new BadShape();
+          return data;
+        } catch (BadShape e) {
+          throw new BadAnswer(e);
+        }
+      } catch (BadAnswer e) {
+        log.warn("once more");
+      }
+    }
+    throw new BadAnswer();
+  }
+}
+
+### a.cs | retry=unknown | the first round sends another text
+using OpenAI.Responses;
+class A {
+  string Ask(ResponsesClient client, string q, string hint) {
+    for (var i = 0; i < 3; i++) {
+      try {
+        var r = client.CreateResponse((i == 0) ? q : hint);
+        var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+        if (a.Title == null) throw new JsonException("title");
+        return a.Title;
+      } catch (JsonException) {
+      }
+    }
+    throw new Exception("no answer");
+  }
+}
+
+### a.py | retry=unknown | a round sends less than the one before
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q):
+    for attempt in range(3):
+        try:
+            r = client.responses.create(model="m", input=q[attempt:])
+            data = json.loads(r.output_text)
+            if "title" not in data:
+                raise ValueError("title")
+            return data
+        except ValueError:
+            continue
+    raise RuntimeError("no answer")
+
+### a.py | retry=unknown | a round sends another item
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(texts):
+    for attempt in range(3):
+        try:
+            r = client.responses.create(model="m", input=texts[attempt])
+            data = json.loads(r.output_text)
+            if "title" not in data:
+                raise ValueError("title")
+            return data
+        except ValueError:
+            continue
+    raise RuntimeError("no answer")
+
+### a.cs | retry=unknown | each round sends another text of a list
+using OpenAI.Responses;
+class A {
+  string Ask(ResponsesClient client, string[] texts) {
+    for (var i = 0; i < 3; i++) {
+      try {
+        var r = client.CreateResponse(texts[i]);
+        var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+        if (a.Title == null) throw new JsonException("title");
+        return a.Title;
+      } catch (JsonException) {
+      }
+    }
+    throw new Exception("no answer");
+  }
+}
+
+### a.cs | retry=present | each round sends the same text
+using OpenAI.Responses;
+class A {
+  string Ask(ResponsesClient client, string q) {
+    for (var i = 0; i < 3; i++) {
+      try {
+        var r = client.CreateResponse(q);
+        var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+        if (a.Title == null) throw new JsonException("title");
+        return a.Title;
+      } catch (JsonException) {
+      }
+    }
+    throw new Exception("no answer");
+  }
+}
+
+### A.java | retry=unknown | each round sends another text of a list
+import com.openai.client.OpenAIClient;
+class A {
+  Answer ask(OpenAIClient client, List<String> texts) throws Exception {
+    int n = 0;
+    while (n < 3) {
+      try {
+        var r = client.responses().create(ResponseCreateParams.builder().model("m").input(texts.get(n)).build());
+        Answer a = mapper.readValue(r.outputText(), Answer.class);
+        if (a.title == null) throw new JsonProcessingException("title");
+        return a;
+      } catch (JsonProcessingException e) {
+        n++;
+      }
+    }
+    throw new IllegalStateException();
+  }
+}
+
+### a.rb | retry=unknown | a block gets the number of the round
+require "openai"
+def ask(client, texts)
+  3.times do |i|
+    begin
+      r = client.responses.create(model: "m", input: texts[i])
+      a = JSON.parse(r.output_text)
+      raise JSON::ParserError, "title" unless a["title"].is_a?(String)
+      return a
+    rescue JSON::ParserError
+      next
+    end
+  end
+  raise "no answer"
+end
+
+### a.go | retry=unknown | each round sends another text of a list
+package a
+import "github.com/openai/openai-go"
+func ask(ctx context.Context, client openai.Client, texts []string) (*Answer, error) {
+	n := 0
+	for n < 3 {
+		r, err := client.Responses.New(ctx, responses.ResponseNewParams{Model: "m", Input: texts[n]})
+		if err != nil {
+			return nil, err
+		}
+		n++
+		var a Answer
+		if err := json.Unmarshal([]byte(r.OutputText()), &a); err != nil {
+			continue
+		}
+		if a.Title == "" {
+			continue
+		}
+		return &a, nil
+	}
+	return nil, errors.New("no answer")
+}
+
+### a.rs | retry=unknown | each round sends another text of a list
+use async_openai::Client;
+async fn ask(client: &Client, texts: &[String]) -> Result<Answer, Error> {
+    let mut n = 0;
+    loop {
+        let r = client.responses().create(CreateResponse { model: "m".into(), input: texts[n].clone().into() }).await?;
+        n += 1;
+        match serde_json::from_str::<Answer>(&r.output_text()) {
+            Ok(a) if !a.title.is_empty() => return Ok(a),
+            _ if n < 3 => continue,
+            _ => return Err(Error::Shape),
+        }
+    }
+}
+
+### a.ex | retry=unknown | each round sends another text of a list
+defmodule A do
+  def ask(texts, n \\ 0) do
+    r = Req.post!("https://api.openai.com/v1/responses", json: %{model: "m", input: Enum.at(texts, n)})
+    case Jason.decode(r.body["output_text"]) do
+      {:ok, %{"title" => t}} when is_binary(t) -> {:ok, t}
+      _ when n < 3 -> ask(texts, n + 1)
+      _ -> {:error, :shape}
+    end
+  end
+end
+
+### a.php | retry=unknown | each round sends another text of a list
+<?php
+use OpenAI\Client;
+function ask(Client $client, array $texts): array {
+    for ($i = 0; $i < 3; $i++) {
+        $res = $client->responses()->create(['model' => 'm', 'input' => $texts[$i]]);
+        try {
+            return json_decode($res->outputText, true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException $e) {
+            report($e);
+        }
+    }
+    throw new RuntimeException('no answer');
+}
+
+### a.php | retry=unknown | the number of the round goes up in the head
+<?php
+use OpenAI\Client;
+function ask(Client $client, array $texts): array {
+    $n = -1;
+    while (++$n < 3) {
+        $res = $client->responses()->create(['model' => 'm', 'input' => $texts[$n]]);
+        try {
+            return json_decode($res->outputText, true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException $e) {
+            report($e);
+        }
+    }
+    throw new RuntimeException('no answer');
+}
+
+### a.swift | retry=unknown | each round sends another text of a list
+import Foundation
+final class Asker {
+    func ask(_ texts: [String]) async throws -> Answer {
+        for i in 0..<3 {
+            var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+            request.httpBody = try JSONEncoder().encode(Body(model: "m", input: texts[i]))
+            let (data, _) = try await URLSession.shared.data(for: request)
+            let reply = try JSONDecoder().decode(Reply.self, from: data)
+            do {
+                return try JSONDecoder().decode(Answer.self, from: Data(reply.outputText.utf8))
+            } catch {
+                logger.warning("bad answer")
+            }
+        }
+        throw AskError.noAnswer
+    }
+}
+
+### a.kt | retry=unknown | the block gets the number of the round
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, texts: List<String>): Answer {
+  repeat(3) { i ->
+    val res = client.responses().create(ResponseCreateParams.builder().model("m").input(texts[i]).build())
+    try {
+      return json.decodeFromString<Answer>(res.text())
+    } catch (e: SerializationException) {
+      log.warn("bad answer", e)
+    }
+  }
+  error("no answer")
+}
+
+### a.kt | retry=unknown | the block knows the number of the round as it
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, texts: List<String>): Answer {
+  repeat(3) {
+    val res = client.responses().create(ResponseCreateParams.builder().model("m").input(texts[it]).build())
+    try {
+      return json.decodeFromString<Answer>(res.text())
+    } catch (e: SerializationException) {
+      log.warn("bad answer", e)
+    }
+  }
+  error("no answer")
+}
+
+### a.kt | retry=unknown | a loop over a range
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, texts: List<String>): Answer {
+  for (i in 1..3) {
+    val res = client.responses().create(ResponseCreateParams.builder().model("m").input(texts[i]).build())
+    try {
+      return json.decodeFromString<Answer>(res.text())
+    } catch (e: SerializationException) {
+      log.warn("bad answer", e)
+    }
+  }
+  error("no answer")
+}
+
+### a.kt | retry=present | the block sends the same in each round
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String): Answer {
+  repeat(3) { i ->
+    val res = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build())
+    try {
+      return json.decodeFromString<Answer>(res.text())
+    } catch (e: SerializationException) {
+      log.warn("bad answer", e)
+    }
+  }
+  error("no answer")
+}
+
+### a.rb | retry=present | a block sends the same in each round
+require "openai"
+def ask(client, q)
+  3.times do |i|
+    begin
+      r = client.responses.create(model: "m", input: q)
+      a = JSON.parse(r.output_text)
+      raise JSON::ParserError, "title" unless a["title"].is_a?(String)
+      return a
+    rescue JSON::ParserError
+      next
+    end
+  end
+  raise "no answer"
+end
+
+### a.rb | retry=unknown | a block in braces gets the number of the round
+require "openai"
+def ask(client, texts)
+  (0..2).each { |i|
+    begin
+      r = client.responses.create(model: "m", input: texts[i])
+      a = JSON.parse(r.output_text)
+      raise JSON::ParserError, "title" unless a["title"].is_a?(String)
+      return a
+    rescue JSON::ParserError
+      next
+    end
+  }
+  raise "no answer"
+end
+
+### a.dart | retry=unknown | each round sends another text of a list
+import 'dart:convert';
+Future<Answer> ask(List<String> texts) async {
+  var attempt = 0;
+  while (true) {
+    final response = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'model': 'm', 'input': texts[attempt]}));
+    try {
+      final reply = jsonDecode(response.body);
+      return Answer.fromJson(jsonDecode(reply['output_text']));
+    } on FormatException {
+      if (++attempt >= 3) rethrow;
+    }
+  }
+}
+
+### a.dart | retry=unknown | the number of the round is one more in front
+import 'dart:convert';
+Future<Answer> ask(List<String> texts) async {
+  var attempt = 0;
+  while (true) {
+    final response = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'model': 'm', 'input': texts[++attempt]}));
+    try {
+      final reply = jsonDecode(response.body);
+      return Answer.fromJson(jsonDecode(reply['output_text']));
+    } on FormatException {
+      if (++attempt >= 3) rethrow;
+    }
+  }
+}
+
+### a.dart | retry=present | each round sends the same text
+import 'dart:convert';
+Future<Answer> ask(String q) async {
+  var attempt = 0;
+  while (true) {
+    final response = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'model': 'm', 'input': q}));
+    try {
+      final reply = jsonDecode(response.body);
+      return Answer.fromJson(jsonDecode(reply['output_text']));
+    } on FormatException {
+      if (++attempt >= 3) rethrow;
+    }
+  }
+}
+
+### a.py | retry=unknown | a second round sends a hint, on one line
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q, hint):
+    text = q
+    for attempt in range(3):
+        if attempt: text = hint
+        r = client.responses.create(model="m", input=text)
+        try:
+            data = json.loads(r.output_text)
+            if "title" not in data:
+                raise ValueError("title")
+            return data
+        except ValueError:
+            continue
+    raise RuntimeError("no answer")
+
+### a.rb | retry=unknown | a second round sends a hint, on one line
+require "openai"
+def ask(client, q, hint)
+  text = q
+  3.times do |i|
+    text = hint if i > 0
+    begin
+      r = client.responses.create(model: "m", input: text)
+      a = JSON.parse(r.output_text)
+      raise JSON::ParserError, "title" unless a["title"].is_a?(String)
+      return a
+    rescue JSON::ParserError
+      next
+    end
+  end
+  raise "no answer"
+end
+
+### a.php | retry=unknown | a second round sends a hint, on one line
+<?php
+use OpenAI\Client;
+function ask(Client $client, string $q, string $hint): array {
+    $text = $q;
+    for ($i = 0; $i < 3; $i++) {
+        if ($i > 0) $text = $hint;
+        $res = $client->responses()->create(['model' => 'm', 'input' => $text]);
+        try {
+            return json_decode($res->outputText, true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException $e) {
+            report($e);
+        }
+    }
+    throw new RuntimeException('no answer');
+}
+
+### a.cs | retry=unknown | a second round sends a hint, on one line
+using OpenAI.Responses;
+class A {
+  string Ask(ResponsesClient client, string q, string hint) {
+    var text = q;
+    for (var i = 0; i < 3; i++) {
+      if (i > 0) text = hint;
+      try {
+        var r = client.CreateResponse(text);
+        var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+        if (a.Title == null) throw new JsonException("title");
+        return a.Title;
+      } catch (JsonException) {
+      }
+    }
+    throw new Exception("no answer");
+  }
+}
+
+### a.cs | retry=unknown | a second round sends a hint, in a case
+using OpenAI.Responses;
+class A {
+  string Ask(ResponsesClient client, string q, string hint) {
+    var text = q;
+    for (var i = 0; i < 3; i++) {
+      switch (i) {
+        case 1: text = hint; break;
+      }
+      try {
+        var r = client.CreateResponse(text);
+        var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+        if (a.Title == null) throw new JsonException("title");
+        return a.Title;
+      } catch (JsonException) {
+      }
+    }
+    throw new Exception("no answer");
+  }
+}
+
+### a.py | retry=unknown | a second round sends a hint, in a case
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q, hint):
+    text = q
+    for attempt in range(3):
+        match attempt:
+            case 1: text = hint
+        r = client.responses.create(model="m", input=text)
+        try:
+            data = json.loads(r.output_text)
+            if "title" not in data:
+                raise ValueError("title")
+            return data
+        except ValueError:
+            continue
+    raise RuntimeError("no answer")
+
+### a.kt | retry=unknown | a second round sends a hint, in an arm
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String, hint: String): Answer {
+  var text = q
+  repeat(3) { i ->
+    when (i) {
+      1 -> text = hint
+    }
+    val res = client.responses().create(ResponseCreateParams.builder().model("m").input(text).build())
+    try {
+      return json.decodeFromString<Answer>(res.text())
+    } catch (e: SerializationException) {
+      log.warn("bad answer", e)
+    }
+  }
+  error("no answer")
+}
+
+### a.kt | retry=unknown | a second round sends a hint, on one line
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String, hint: String): Answer {
+  var text = q
+  repeat(3) { i ->
+    if (i > 0) text = hint
+    val res = client.responses().create(ResponseCreateParams.builder().model("m").input(text).build())
+    try {
+      return json.decodeFromString<Answer>(res.text())
+    } catch (e: SerializationException) {
+      log.warn("bad answer", e)
+    }
+  }
+  error("no answer")
+}
+
+### a.py | retry=present | a check on one line
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q, more, fast):
+    for attempt in range(3):
+        r = client.responses.create(model="m", input=q)
+        data = json.loads(r.output_text)
+        if isinstance(data.get("title"), str): return data
+    raise RuntimeError("no answer")
+
+### a.py | retry=unknown | a break on one line behind something else
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q, more, fast):
+    for attempt in range(3):
+        r = client.responses.create(model="m", input=q)
+        data = json.loads(r.output_text)
+        if isinstance(data.get("title"), str): return data
+        if fast: break
+    raise RuntimeError("no answer")
+
+### a.py | retry=unknown | a return on one line behind the check
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q, more, fast):
+    for attempt in range(3):
+        r = client.responses.create(model="m", input=q)
+        data = json.loads(r.output_text)
+        if isinstance(data.get("title"), str): return data
+        return None
+    raise RuntimeError("no answer")
+
+### a.py | retry=unknown | an else on one line leaves
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q, more, fast):
+    for attempt in range(3):
+        r = client.responses.create(model="m", input=q)
+        data = json.loads(r.output_text)
+        if isinstance(data.get("title"), str): return data
+        else: return None
+    raise RuntimeError("no answer")
+
+### a.py | retry=unknown | a case on one line leaves
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q, more, fast):
+    for attempt in range(3):
+        r = client.responses.create(model="m", input=q)
+        data = json.loads(r.output_text)
+        if isinstance(data.get("title"), str): return data
+        match more:
+            case 1: return None
+    raise RuntimeError("no answer")
+
+### a.py | retry=unknown | the loop runs once
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q, more, fast):
+    for attempt in range(1):
+        r = client.responses.create(model="m", input=q)
+        data = json.loads(r.output_text)
+        if isinstance(data.get("title"), str): return data
+    raise RuntimeError("no answer")
+
+### a.py | retry=unknown | nobody knows how often
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q, more, fast):
+    for attempt in range(more):
+        r = client.responses.create(model="m", input=q)
+        data = json.loads(r.output_text)
+        if isinstance(data.get("title"), str): return data
+    raise RuntimeError("no answer")
+
+### a.cs | retry=present | a check on one line
+using OpenAI.Responses;
+class A {
+  Answer Ask(ResponsesClient client, string q, int more, bool fast) {
+    for (var i = 0; i < 3; i++) {
+      var r = client.CreateResponse(q);
+      var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+      if (a?.Title != null) return a;
+    }
+    throw new Exception("no answer");
+  }
+}
+
+### a.cs | retry=unknown | a break on one line behind something else
+using OpenAI.Responses;
+class A {
+  Answer Ask(ResponsesClient client, string q, int more, bool fast) {
+    for (var i = 0; i < 3; i++) {
+      var r = client.CreateResponse(q);
+      var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+      if (a?.Title != null) return a;
+      if (fast) break;
+    }
+    throw new Exception("no answer");
+  }
+}
+
+### a.cs | retry=unknown | else leaves
+using OpenAI.Responses;
+class A {
+  Answer Ask(ResponsesClient client, string q, int more, bool fast) {
+    for (var i = 0; i < 3; i++) {
+      var r = client.CreateResponse(q);
+      var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+      if (a?.Title != null) return a;
+      else return null;
+    }
+    throw new Exception("no answer");
+  }
+}
+
+### a.cs | retry=unknown | else leaves with an error
+using OpenAI.Responses;
+class A {
+  Answer Ask(ResponsesClient client, string q, int more, bool fast) {
+    for (var i = 0; i < 3; i++) {
+      var r = client.CreateResponse(q);
+      var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+      if (a?.Title != null) return a;
+      else throw new Exception("title");
+    }
+    throw new Exception("no answer");
+  }
+}
+
+### a.cs | retry=unknown | a switch leaves
+using OpenAI.Responses;
+class A {
+  Answer Ask(ResponsesClient client, string q, int more, bool fast) {
+    for (var i = 0; i < 3; i++) {
+      var r = client.CreateResponse(q);
+      var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+      if (a?.Title != null) return a;
+      switch (more) { case 1: return null; }
+    }
+    throw new Exception("no answer");
+  }
+}
+
+### a.cs | retry=present | a switch with its own break
+using OpenAI.Responses;
+class A {
+  Answer Ask(ResponsesClient client, string q, int more, bool fast) {
+    for (var i = 0; i < 3; i++) {
+      var r = client.CreateResponse(q);
+      var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+      if (a?.Title != null) return a;
+      switch (more) { case 1: Log(1); break; }
+    }
+    throw new Exception("no answer");
+  }
+}
+
+### a.cs | retry=present | the bad ones go on
+using OpenAI.Responses;
+class A {
+  Answer Ask(ResponsesClient client, string q, int more, bool fast) {
+    for (var i = 0; i < 3; i++) {
+      var r = client.CreateResponse(q);
+      var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+      if (a?.Title == null) continue;
+      return a;
+    }
+    throw new Exception("no answer");
+  }
+}
+
+### a.cs | retry=present | the good ones stand in a block
+using OpenAI.Responses;
+class A {
+  Answer Ask(ResponsesClient client, string q, int more, bool fast) {
+    for (var i = 0; i < 3; i++) {
+      var r = client.CreateResponse(q);
+      var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+      if (a?.Title != null) { return a; }
+    }
+    throw new Exception("no answer");
+  }
+}
+
+### a.rb | retry=present | a check at the end of the line
+require "openai"
+def ask(client, q, fast)
+  3.times do
+    r = client.responses.create(model: "m", input: q)
+    data = JSON.parse(r.output_text)
+    return data if data["title"].is_a?(String)
+  end
+  raise "no answer"
+end
+
+### a.rb | retry=unknown | a break at the end of the line
+require "openai"
+def ask(client, q, fast)
+  3.times do
+    r = client.responses.create(model: "m", input: q)
+    data = JSON.parse(r.output_text)
+    return data if data["title"].is_a?(String)
+    break if fast
+  end
+  raise "no answer"
+end
+
+### a.rb | retry=unknown | a break without a test
+require "openai"
+def ask(client, q, fast)
+  3.times do
+    r = client.responses.create(model: "m", input: q)
+    data = JSON.parse(r.output_text)
+    return data if data["title"].is_a?(String)
+    break
+  end
+  raise "no answer"
+end
+
+### a.rb | retry=unknown | a return behind an and
+require "openai"
+def ask(client, q, fast)
+  3.times do
+    r = client.responses.create(model: "m", input: q)
+    data = JSON.parse(r.output_text)
+    return data if data["title"].is_a?(String)
+    fast and return nil
+  end
+  raise "no answer"
+end
+
+### a.rb | retry=present | the bad ones go on
+require "openai"
+def ask(client, q, fast)
+  3.times do
+    r = client.responses.create(model: "m", input: q)
+    data = JSON.parse(r.output_text)
+    next unless data["title"].is_a?(String)
+    return data
+  end
+  raise "no answer"
+end
+
+### a.java | retry=present | a check on one line
+import com.openai.client.OpenAIClient;
+class A {
+  Answer ask(OpenAIClient client, String q, int more, boolean fast) throws Exception {
+    for (int i = 0; i < 3; i++) {
+      var r = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build());
+      Answer a = mapper.readValue(r.outputText(), Answer.class);
+      if (a.title != null) return a;
+    }
+    throw new IllegalStateException();
+  }
+}
+
+### a.java | retry=unknown | else leaves
+import com.openai.client.OpenAIClient;
+class A {
+  Answer ask(OpenAIClient client, String q, int more, boolean fast) throws Exception {
+    for (int i = 0; i < 3; i++) {
+      var r = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build());
+      Answer a = mapper.readValue(r.outputText(), Answer.class);
+      if (a.title != null) return a; else throw new IllegalStateException("title");
+    }
+    throw new IllegalStateException();
+  }
+}
+
+### a.java | retry=unknown | a switch leaves
+import com.openai.client.OpenAIClient;
+class A {
+  Answer ask(OpenAIClient client, String q, int more, boolean fast) throws Exception {
+    for (int i = 0; i < 3; i++) {
+      var r = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build());
+      Answer a = mapper.readValue(r.outputText(), Answer.class);
+      if (a.title != null) return a;
+      switch (more) {
+        case 1:
+          return null;
+        default:
+          log.info("x");
+      }
+    }
+    throw new IllegalStateException();
+  }
+}
+
+### a.java | retry=unknown | a switch with arrows leaves
+import com.openai.client.OpenAIClient;
+class A {
+  Answer ask(OpenAIClient client, String q, int more, boolean fast) throws Exception {
+    for (int i = 0; i < 3; i++) {
+      var r = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build());
+      Answer a = mapper.readValue(r.outputText(), Answer.class);
+      if (a.title != null) return a;
+      switch (more) {
+        case 1 -> throw new IllegalStateException();
+        default -> log.info("x");
+      }
+    }
+    throw new IllegalStateException();
+  }
+}
+
+### a.kt | retry=present | a check on one line
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String, more: Int, fast: Boolean): Answer {
+    for (i in 1..3) {
+        val r = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build())
+        val a = mapper.readValue(r.outputText(), Answer::class.java)
+        if (a.title != null) return a
+    }
+    error("no answer")
+}
+
+### a.kt | retry=unknown | else leaves on one line
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String, more: Int, fast: Boolean): Answer {
+    for (i in 1..3) {
+        val r = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build())
+        val a = mapper.readValue(r.outputText(), Answer::class.java)
+        if (a.title != null) return a else throw Shape()
+    }
+    error("no answer")
+}
+
+### a.kt | retry=unknown | else leaves on the next line
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String, more: Int, fast: Boolean): Answer {
+    for (i in 1..3) {
+        val r = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build())
+        val a = mapper.readValue(r.outputText(), Answer::class.java)
+        if (a.title != null) return a
+        else throw Shape()
+    }
+    error("no answer")
+}
+
+### a.kt | retry=unknown | an arm leaves
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String, more: Int, fast: Boolean): Answer {
+    for (i in 1..3) {
+        val r = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build())
+        val a = mapper.readValue(r.outputText(), Answer::class.java)
+        if (a.title != null) return a
+        when (more) {
+            1 -> return a
+            else -> println("x")
+        }
+    }
+    error("no answer")
+}
+
+### a.kt | retry=unknown | a check with an elvis that leaves
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String, more: Int, fast: Boolean): Answer {
+    for (i in 1..3) {
+        val r = client.responses().create(ResponseCreateParams.builder().model("m").input(q).build())
+        val a = mapper.readValue(r.outputText(), Answer::class.java)
+        a.title ?: return a
+        return a
+    }
+    error("no answer")
+}
+
+### a.php | retry=present | a check on one line
+<?php
+use OpenAI\Client;
+function ask(Client $client, string $q, int $more, bool $fast): array {
+    for ($i = 0; $i < 3; $i++) {
+        $r = $client->responses()->create(['model' => 'm', 'input' => $q]);
+        $data = json_decode($r->outputText, true);
+        if (is_string($data["title"] ?? null)) return $data;
+    }
+    throw new RuntimeException('no answer');
+}
+
+### a.php | retry=unknown | else leaves
+<?php
+use OpenAI\Client;
+function ask(Client $client, string $q, int $more, bool $fast): array {
+    for ($i = 0; $i < 3; $i++) {
+        $r = $client->responses()->create(['model' => 'm', 'input' => $q]);
+        $data = json_decode($r->outputText, true);
+        if (is_string($data["title"] ?? null)) return $data;
+        else break;
+    }
+    throw new RuntimeException('no answer');
+}
+
+### a.php | retry=unknown | a switch leaves
+<?php
+use OpenAI\Client;
+function ask(Client $client, string $q, int $more, bool $fast): array {
+    for ($i = 0; $i < 3; $i++) {
+        $r = $client->responses()->create(['model' => 'm', 'input' => $q]);
+        $data = json_decode($r->outputText, true);
+        if (is_string($data["title"] ?? null)) return $data;
+        switch ($more) {
+            case 1: return [];
+        }
+    }
+    throw new RuntimeException('no answer');
+}
+
+### a.php | retry=unknown | a switch leaves two levels
+<?php
+use OpenAI\Client;
+function ask(Client $client, string $q, int $more, bool $fast): array {
+    for ($i = 0; $i < 3; $i++) {
+        $r = $client->responses()->create(['model' => 'm', 'input' => $q]);
+        $data = json_decode($r->outputText, true);
+        if (is_string($data["title"] ?? null)) return $data;
+        switch ($more) {
+            case 1: break 2;
+        }
+    }
+    throw new RuntimeException('no answer');
+}
+
+### a.go | retry=present | a check
+package a
+import "github.com/openai/openai-go"
+func ask(ctx context.Context, client openai.Client, q string, more int) (*Answer, error) {
+	for i := 0; i < 3; i++ {
+		r, err := client.Responses.New(ctx, responses.ResponseNewParams{Model: "m", Input: q})
+		if err != nil {
+			return nil, err
+		}
+		var a Answer
+		if err := json.Unmarshal([]byte(r.OutputText()), &a); err != nil {
+			continue
+		}
+		if a.Title != "" {
+			return &a, nil
+		}
+	}
+	return nil, errors.New("no answer")
+}
+
+### a.go | retry=present | a switch leaves, but no JSON goes round
+package a
+import "github.com/openai/openai-go"
+func ask(ctx context.Context, client openai.Client, q string, more int) (*Answer, error) {
+	for i := 0; i < 3; i++ {
+		r, err := client.Responses.New(ctx, responses.ResponseNewParams{Model: "m", Input: q})
+		if err != nil {
+			return nil, err
+		}
+		var a Answer
+		if err := json.Unmarshal([]byte(r.OutputText()), &a); err != nil {
+			continue
+		}
+		if a.Title != "" {
+			return &a, nil
+		}
+		switch more {
+		case 1:
+			return nil, nil
+		}
+	}
+	return nil, errors.New("no answer")
+}
+
+### a.go | retry=present | a switch with the check
+package a
+import "github.com/openai/openai-go"
+func ask(ctx context.Context, client openai.Client, q string, more int) (*Answer, error) {
+	for i := 0; i < 3; i++ {
+		r, err := client.Responses.New(ctx, responses.ResponseNewParams{Model: "m", Input: q})
+		if err != nil {
+			return nil, err
+		}
+		var a Answer
+		if err := json.Unmarshal([]byte(r.OutputText()), &a); err != nil {
+			continue
+		}
+		switch {
+		case a.Title != "":
+			return &a, nil
+		}
+	}
+	return nil, errors.New("no answer")
+}
+
+### a.cs | retry=unknown | else leaves in a block
+using OpenAI.Responses;
+class A {
+  Answer Ask(ResponsesClient client, string q, int more, bool fast) {
+    for (var i = 0; i < 3; i++) {
+      var r = client.CreateResponse(q);
+      var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+      if (a?.Title != null) {
+        return a;
+      } else {
+        throw new Exception("title");
+      }
+    }
+    throw new Exception("no answer");
+  }
+}
+
+### a.cs | retry=present | else logs in a block
+using OpenAI.Responses;
+class A {
+  Answer Ask(ResponsesClient client, string q, int more, bool fast) {
+    for (var i = 0; i < 3; i++) {
+      var r = client.CreateResponse(q);
+      var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+      if (a?.Title != null) {
+        return a;
+      } else {
+        log.Info("title");
+      }
+    }
+    throw new Exception("no answer");
+  }
+}
+
+### a.cs | retry=unknown | the good ones are logged, else leaves
+using OpenAI.Responses;
+class A {
+  Answer Ask(ResponsesClient client, string q, int more, bool fast) {
+    for (var i = 0; i < 3; i++) {
+      var r = client.CreateResponse(q);
+      var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+      if (a?.Title != null) {
+        log.Info("ok");
+      } else {
+        return null;
+      }
+    }
+    throw new Exception("no answer");
+  }
+}
+
+### a.cs | retry=present | the last round leaves
+using OpenAI.Responses;
+class A {
+  Answer Ask(ResponsesClient client, string q, int more, bool fast) {
+    for (var i = 0; i < 3; i++) {
+      var r = client.CreateResponse(q);
+      var a = JsonSerializer.Deserialize<Answer>(r.GetOutputText());
+      if (a?.Title != null) return a;
+      if (i == 2) throw new Exception("title");
+    }
+    throw new Exception("no answer");
+  }
+}
+
+### a.py | retry=unknown | else leaves in a block
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q, more, fast):
+    for attempt in range(3):
+        r = client.responses.create(model="m", input=q)
+        data = json.loads(r.output_text)
+        if isinstance(data.get("title"), str):
+            return data
+        else:
+            raise ValueError("title")
+    raise RuntimeError("no answer")
+
+### a.py | retry=present | the last round leaves
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q, more, fast):
+    for attempt in range(3):
+        r = client.responses.create(model="m", input=q)
+        data = json.loads(r.output_text)
+        if isinstance(data.get("title"), str):
+            return data
+        if attempt == 2:
+            raise ValueError("title")
+    raise RuntimeError("no answer")
+
+### a.py | retry=unknown | something else leaves
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q, more, fast):
+    for attempt in range(3):
+        r = client.responses.create(model="m", input=q)
+        data = json.loads(r.output_text)
+        if isinstance(data.get("title"), str):
+            return data
+        if fast:
+            raise ValueError("title")
+    raise RuntimeError("no answer")
+
+### a.py | retry=present | a loop inside has its own break
+import json
+from openai import OpenAI
+client = OpenAI()
+def ask(q, more, fast):
+    for attempt in range(3):
+        r = client.responses.create(model="m", input=q)
+        data = json.loads(r.output_text)
+        if isinstance(data.get("title"), str):
+            return data
+        for x in more:
+            if x:
+                break
+    raise RuntimeError("no answer")

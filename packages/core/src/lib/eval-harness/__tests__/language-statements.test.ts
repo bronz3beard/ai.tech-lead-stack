@@ -50,9 +50,9 @@ func Ask(qs []string) (Answer, error) {}
       return a, nil
   switch a.Status {}
     case open, done:
-    save(a)
+      save(a)
     default:
-    return a, errShape
+      return a, errShape
   go func() {}()
     run()
   return c. Last(), nil
@@ -90,9 +90,11 @@ class Asker {
   Answer ask(String q) throws IOException {}
     if (q.length() > MAX) throw new TooLong()
     var a = switch (x) {}
-      case A -> 1
-      default -> {}
-        yield 2
+      case A ->
+        1
+      default ->
+        {}
+          yield 2
     String[] k = {a, b}
     return retry.call(() -> {}).get()
       return client.create(q)`,
@@ -193,8 +195,9 @@ func ask(_ q: String) async throws -> Answer {}
   let a = try await client .create(q)
   switch a.status {}
     case .open:
-    return a
-    default: throw Bad.shape`,
+      return a
+    default:
+      throw Bad.shape`,
     ],
     [
       'Dart: maps in maps, a named parameter',
@@ -227,6 +230,290 @@ function ask($q) {}
     throw new Bad()
   return array_map(function ($x) use ($a) {}, $a)
     return $x`,
+    ],
+    [
+      'Rust: heads with a name before the brace, a struct in a head',
+      'b.rs',
+      `impl Asker {
+    fn ask<'a>(&self, q: &'a str) -> Answer {
+        for _ in 0..MAX_TRIES {
+            again();
+        }
+        while tries < MAX {
+            tries += 1;
+        }
+        if let Ok(r) = self.client.create(Params { input: q }) {
+            return r;
+        }
+        let r = models::Request { input: q };
+        let b = pick(if strict { 1 } else { 2 }, q);
+        match MODE {
+            Fast => a(),
+            _ => b(),
+        }
+    }
+}
+struct Answer { status: String }
+`,
+      `
+impl Asker {}
+  fn ask<'a>(&self, q: &'a str) -> Answer {}
+    for _ in 0..MAX_TRIES {}
+      again()
+    while tries < MAX {}
+      tries += 1
+    if let Ok(r) = self.client.create(Params { input: q }) {}
+      return r
+    let r = models::Request { input: q }
+    let b = pick(if strict {} else {}, q)
+      1
+      2
+    match MODE {}
+      Fast => a()
+      _ => b()
+struct Answer {}
+  status: String`,
+    ],
+    [
+      'C#: a copy with changes, lists, a function in data, `using`',
+      'B.cs',
+      `class Asker {
+  T Ask<T>(string q) {
+    var b = basis with { Input = q };
+    var l = new[] { q, "x" };
+    var o = new Options { Items = docs.Select(d => { return Cut(d); }) };
+    using (var c = Open()) { c.Run(q); }
+    lock (gate) { n++; }
+    return items.Select(x => new { x.Id }).First();
+  }
+}
+`,
+      `
+class Asker {}
+  T Ask<T>(string q) {}
+    var b = basis with { Input = q }
+    var l = new[] { q, " " }
+    var o = new Options { Items = docs.Select(d => {}) }
+      return Cut(d)
+    using (var c = Open()) {}
+      c.Run(q)
+    lock (gate) {}
+      n++
+    return items.Select(x => new { x.Id }).First()`,
+    ],
+    [
+      'Kotlin: what goes on in the next line',
+      'b.kt',
+      `fun <T> List<T>.ask(q: String): Answer
+{
+  repeat(3) { n ->
+    val a = once(q)
+  }
+  n++
+  m = n
+  if (q.isEmpty())
+    return none
+  if (strict) check(q)
+  else log(q)
+  val p = q +
+    more
+  if (a &&
+    b) go()
+  val last: String?
+  last = q
+  @Suppress("x")
+  fun inner() = 1
+}
+`,
+      `
+fun <T> List<T>.ask(q: String): Answer {}
+  repeat(3) {}
+    n ->
+    val a = once(q)
+  n++
+  m = n
+  if (q.isEmpty()) return none
+  if (strict) check(q) else log(q)
+  val p = q + more
+  if (a && b) go()
+  val last: String?
+  last = q
+  @Suppress(" ") fun inner() = 1`,
+    ],
+    [
+      'Swift: what goes on in the next line',
+      'b.swift',
+      `@MainActor
+func ask(_ q: String) -> Answer {
+  let initial = q
+  let p = q
+    + more
+  let t = q.count > max
+    ? cut(q)
+    : q
+  let a = try? read(t)
+    ?? none
+  if q.count > max,
+    let x = y {
+    return x
+  }
+  var body: [String: Any] =
+    ["a": q]
+  i += 1
+}
+`,
+      `
+@MainActor func ask(_ q: String) -> Answer {}
+  let initial = q
+  let p = q + more
+  let t = q.count > max ? cut(q) : q
+  let a = try? read(t) ?? none
+  if q.count > max, let x = y {}
+    return x
+  var body: [String: Any] = [" ": q]
+  i += 1`,
+    ],
+    [
+      'Dart: maps that are given back, a loop over a stream',
+      'b.dart',
+      `Stream<Map> ask(String q) async* {
+  final m = <String, dynamic>{'a': items.map((x) { return x; })};
+  await for (final part in stream) { use(part); }
+  try { run(); } on FormatException catch (e) { log(e); }
+  return {'b': q};
+}
+`,
+      `
+Stream<Map> ask(String q) async* {}
+  final m = <String, dynamic>{' ': items.map((x) {})}
+    return x
+  await for (final part in stream) {}
+    use(part)
+  try {}
+    run()
+  on FormatException catch (e) {}
+    log(e)
+  return {' ': q}`,
+    ],
+    [
+      'PHP: the arms of a match',
+      'b.php',
+      `<?= $title ?>
+<?php
+function ask($q) {
+  $a = match ($q) { 1 => one($q), default => { two() } };
+  return response()->json(['a' => $a]);
+}
+`,
+      `
+= $title
+function ask($q) {}
+  $a = match ($q) {}
+    1 => one($q)
+    default => {}
+      two()
+  return response() .json([' ' => $a])`,
+    ],
+    [
+      'Go: a struct, a type in braces',
+      'b.go',
+      `func Ask(v interface{}) (map[string]interface{}, error) {
+	m := map[string]interface{}{"a": v}
+	if x, ok := v.(Answer); ok {
+		n++
+		return nil, nil
+	}
+	return m, nil
+}
+`,
+      `
+func Ask(v interface{}) (map[string]interface{}, error) {}
+  m := map[string]interface{}{" ": v}
+  if x, ok := v.(Answer); ok {}
+    n++
+    return nil, nil
+  return m, nil`,
+    ],
+    [
+      'Java: an array, a class in a statement',
+      'B.java',
+      `class Asker {
+  int[] all = new int[]{1, 2};
+  Answer ask(String q) {
+    synchronized (gate) { n++; }
+    try (var c = open()) { c.run(q); }
+    return switch (x) { default -> { yield 2; } };
+  }
+}
+`,
+      `
+class Asker {}
+  int[] all = new int[]{1, 2}
+  Answer ask(String q) {}
+    synchronized (gate) {}
+      n++
+    try (var c = open()) {}
+      c.run(q)
+    return switch (x) {}
+      default ->
+        {}
+          yield 2`,
+    ],
+    [
+      'Java: marks with an argument in front of a class and of a type',
+      'A.java',
+      `@Service("x") public class Asker {
+  public @Nullable String ask(@Size(max = 9) String q) {
+    return q;
+  }
+}`,
+      `
+@Service(" ") public class Asker {}
+  public @Nullable String ask(@Size(max = 9) String q) {}
+    return q`,
+    ],
+    [
+      'Kotlin: else, for and a function interface over two lines',
+      'a.kt',
+      `fun interface Ask {
+  fun run(q: String): String
+}
+fun ask(q: String) {
+  if (q.isEmpty())
+    a()
+  else
+    b()
+  for (x in q)
+    c(x)
+}`,
+      `
+fun interface Ask {}
+  fun run(q: String): String
+fun ask(q: String) {}
+  if (q.isEmpty()) a() else b()
+  for (x in q) c(x)`,
+    ],
+    [
+      'Rust: an enum in front of a function',
+      'a.rs',
+      `enum Shape { Open, Done }
+fn ask(q: &str) { run(q); }`,
+      `
+enum Shape {}
+  Open, Done
+fn ask(q: &str) {}
+  run(q)`,
+    ],
+    [
+      'Dart: the class of a widget',
+      'a.dart',
+      `class _Page extends State<Page> {
+  void ask() { run(); }
+}`,
+      `
+class _Page extends State<Page> {}
+  void ask() {}
+    run()`,
     ],
   ])('%s', (_name, file, text, want) => {
     expect(statements(file, text)).toEqual(lines(want));
@@ -327,6 +614,102 @@ defmodule Asker do
       {:ok, a} -> a
       _ -> nil`,
     ],
+    [
+      'Ruby: blocks in braces, two statements in a line',
+      'b.rb',
+      `def ask q
+  a = 1; b = 2
+  docs.each { |d|
+    q = q + d
+  }
+  docs.each { |d| use(d); drop(d) }
+  a = res
+    &.dig(:b)
+  if a ||
+      b
+    one
+  else
+    two
+  end
+  body = {
+    a: 1
+  }
+  run(docs.map do |d|
+    cut(d)
+  end, q)
+  begin
+    go
+  rescue Bad
+    back
+  end
+rescue Worse
+  stop
+end
+`,
+      `
+def ask q
+  a = 1
+  b = 2
+  docs.each { |d|
+    q = q + d
+  docs.each { |d| use(d); drop(d) }
+  a = res &.dig(:b)
+  if a || b
+    one
+  else
+    two
+  body = { a: 1 }
+  run(docs.map do |d|
+    cut(d)
+  end, q)
+  begin
+    go
+    rescue Bad
+      back
+  rescue Worse
+    stop`,
+    ],
+    [
+      'Elixir: signs at the start of a line',
+      'b.ex',
+      `def ask(q) do
+  p = q
+    <> more
+  ok = a
+    && b
+    || c
+  t = read(p) ||
+    none
+end
+`,
+      `
+def ask(q) do
+  p = q <> more
+  ok = a && b || c
+  t = read(p) || none`,
+    ],
+    [
+      'Python: a lone bracket, `else`',
+      'b.py',
+      `def ask(q):
+    a = {
+        "b": q
+    }
+    if a:
+        one()
+    else:
+        two()
+    p = f"{q + ')'} {q}"
+`,
+      `
+def ask(q):
+  a = { " ": q }
+  if a:
+    one()
+  else:
+    two()
+  p = f" q "`,
+    ],
   ])('%s', (_name, file, text, want) => {
     expect(statements(file, text)).toEqual(lines(want));
     const windows = text.replaceAll('\n', '\r\n');
@@ -405,6 +788,32 @@ describe('codeOf: functions', () => {
       'def ask(q, opts \\\\ []) when is_binary(q) do\nend\ndefp b!(a), do: a\n',
       ['ask(q, opts)', 'b!(a)'],
     ],
+    [
+      'B.java',
+      'class A {\n  A ask(String q) { synchronized (x) { a(); } try (var c = b()) { c(); } return switch (x) { default -> 1; }; }\n}\n',
+      ['ask(q: String)'],
+    ],
+    [
+      'B.cs',
+      'class A {\n  T Ask<T>(string q) { using (var c = B()) { c(); } lock (x) { d(); } return F().Select(x => x.Id); }\n}\n',
+      ['Ask(q: string)'],
+    ],
+    [
+      'b.dart',
+      'Future<A> ask(String q) async { await for (final x in y) { a(x); } try { b(); } on Bad catch (e) { c(e); } }\n',
+      ['ask(q: String)'],
+    ],
+    [
+      'b.php',
+      '<?php\nfunction ask($q) { if ($a) { b(); } elseif ($c) { d(); } return e()->json([1 => $q]); }\n',
+      ['ask(q)'],
+    ],
+    [
+      'b.rb',
+      'def ping\nend\nprivate_class_method def self.ask q\nend\n',
+      ['ping()', 'ask()'],
+    ],
+    ['b.swift', 'let initial = 3\nclient.init(x)\n', []],
   ])('%s', (file, text, want) => {
     expect(functions(file, text)).toEqual(want);
   });
@@ -463,4 +872,11 @@ describe('codeOf', () => {
   it('gives nothing for a language with other rules', () => {
     expect(read('Ask.scala', 'def ask(q: String) = q')).toBeNull();
   });
+  it.each('py rb ex go rs java kt cs php swift dart'.split(' '))(
+    'reads brackets that belong to nothing in a .%s file',
+    (ext) => {
+      for (const text of ['}) ];\n}', ')]} {( [\nif x {', 'else {}; ,}{'])
+        expect(read(`a.${ext}`, text).statements.length).toBeGreaterThan(0);
+    }
+  );
 });

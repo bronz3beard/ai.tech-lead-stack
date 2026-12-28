@@ -35,4 +35,11 @@ class Asker:
       'LR7-retry': { state: 'absent', evidence: 'app/ask.py:5' },
     });
   });
+  it('is nowhere for a text that a caller only shows', () => {
+    const text = ask.text.replace('json.loads(res.output_text)', () => 'res');
+    const once = web('def view(req):\n    return Asker().ask(req.q)\n');
+    const found = flow({ file: 'app/ask.py', text }, once);
+    expect('CL-TYPE' in found).toBe(true);
+    expect('LR7-retry' in found).toBe(false);
+  });
 });

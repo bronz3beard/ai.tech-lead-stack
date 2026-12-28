@@ -396,6 +396,24 @@ def ask(q: str):
     if CHECK: raise ValueError("long")
     return OpenAI().responses.create(model="m", input=q)
 
+=== ADD a.rb
+require "openai"
+def ask(messages, doc)
+  while count_tokens(messages) > 4000
+    messages.pop(1)
+  end
+  CHECK
+  client.responses.create(model: "m", input: messages)
+end
+
+=== ADD a.kt
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, messages: MutableList<Message>, doc: Message): Response {
+  while (countTokens(messages) > 4000) messages.removeAt(0)
+  CHECK
+  return client.responses().create(Params.builder().model("m").input(messages).build())
+}
+
 ## TOP limit=present
 py: len(q) > limit
 py: len(q) > limit * 4
@@ -657,3 +675,11 @@ ex: WORD   << Req.post!(url, json: %{input: q}) | Req.request!(url: url, json: %
 ## WEB limit=unknown
 java: WORD   << client.send(HttpRequest.newBuilder().uri(URI.create(url)).POST(BodyPublishers.ofString(q)).build()) | client.postForObject(url, q, String.class)
 py: WORD   << transmit(url, q) | Request(url, q)
+
+## ADD limit=present
+rb: logger.info(messages)
+kt: log.info(messages)
+
+## ADD limit=unknown
+rb: all = messages.WORD(doc)   << push | append | unshift | prepend | concat | insert
+kt: val isNew = messages.add(doc)

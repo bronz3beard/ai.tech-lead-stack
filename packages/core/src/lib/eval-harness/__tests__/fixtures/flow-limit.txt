@@ -614,8 +614,8 @@ func Short(s string) bool {
 	}
 	return true
 }
-func Ask(ctx context.Context, c openai.Client) {
-	c.Responses.New(ctx, p)
+func Ask(ctx context.Context, c openai.Client, q string) {
+	c.Responses.New(ctx, openai.Params{Input: q})
 }
 
 ### ask/ask.go | limit=absent | key length
@@ -625,7 +625,7 @@ func Ask(ctx context.Context, c openai.Client, q string, docs []string) error {
 	if len(apiKey) == 0 {
 		return errNoKey
 	}
-	res, err := c.Responses.New(ctx, p)
+	res, err := c.Responses.New(ctx, openai.Params{Input: q})
 
 }
 
@@ -3834,3 +3834,3182 @@ def fit(q: str):
 def ask(q: str):
     ok = safe(fit, q)
     return OpenAI().responses.create(model="m", input=q)
+
+### Blank.cs | limit=present tools=present | a blank between a name and its bracket
+using OpenAI.Chat;
+class Asker {
+  const int Max = 4000;
+  async Task<string> Ask (ChatClient client, string q) {
+    if (q.Length > Max) throw new ArgumentException ("too long");
+    var res = await client.CompleteChatAsync (q);
+    return res.Value.Content[0].Text;
+  }
+}
+
+### blank.rb | limit=unknown | a blank before the bracket of a cut that nobody can read
+require "openai"
+def ask(q)
+  q = shorten (q)
+  OpenAI::Client.new.chat(parameters: { model: "m", messages: [{ role: "user", content: q }] })
+end
+
+### pretty.rs | limit=unknown | a module with the name of an option
+use async_openai::Client;
+pub async fn ask(c: &Client, q: &str, doc: &Doc) -> Result<String, Error> {
+    let q: String = q.chars().take(4000).collect();
+    let res = c.responses().create(CreateResponseArgs::default().model("m").input([q, format::pretty(doc)]).build()?).await?;
+    Ok(res.output_text())
+}
+
+### Expand.cs | limit=unknown | a function whose name starts like a type
+using OpenAI.Chat;
+class Asker {
+  async Task<string> Ask(ChatClient client, string q) {
+    q = q.Substring(0, 4000);
+    var res = await client.CompleteChatAsync(Expand(q));
+    return res.Value.Content[0].Text;
+  }
+}
+
+### expand.go | limit=unknown | a function whose name starts like a type
+package ask
+import "github.com/openai/openai-go"
+func Ask(ctx context.Context, c openai.Client, q string) (*openai.Response, error) {
+	return c.Responses.New(ctx, openai.Params{Input: Expand(q[:4000])})
+}
+
+### types.py | limit=unknown | a parameter with the name of a module
+from openai import OpenAI
+def ask(q, types):
+    q = q[:4000]
+    return OpenAI().responses.create(model="m", input=f"{q} {types}").output_text
+
+### send.py | limit=unknown type=unknown | another function sends to an address with that name
+import requests
+def build(q):
+    url = "https://api.openai.com/v1/responses"
+    return {"address": url, "json": {"model": "m", "input": q}}
+def show(url):
+    return requests.post(url, json={"text": "none"}).json()["status"]
+
+### Debug.cs | limit=unknown | a check in some builds only
+using OpenAI.Chat;
+class Asker {
+  async Task<string> Ask(ChatClient client, string q) {
+#if DEBUG
+    if (q.Length > 4000) throw new TooLong();
+#endif
+    var res = await client.CompleteChatAsync(q);
+    return res.Value.Content[0].Text;
+  }
+}
+
+### Pop.cs | limit=present | one message less until it fits
+using OpenAI.Chat;
+class Asker {
+  async Task<string> Ask(ChatClient client, List<ChatMessage> messages) {
+    while (CountTokens(messages) > 4000) {
+      messages.RemoveAt(0);
+    }
+    var res = await client.CompleteChatAsync(messages);
+    return res.Value.Content[0].Text;
+  }
+}
+
+### add.kt | limit=unknown | a document is added in an expression
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String, doc: String): String {
+  val text = StringBuilder(q.take(4000))
+  val more = text.append(doc)
+  return client.responses().create(Params.builder().model("m").input(text.toString()).build()).outputText()
+}
+
+### fit.py | limit=unknown | a helper with a limit that nobody knows
+from openai import OpenAI
+def fit(text, most):
+    return text[:most]
+def ask(q, most):
+    q = fit(q, most)
+    return OpenAI().responses.create(model="m", input=q).output_text
+
+### fit.rs | limit=unknown | the error of the helper is dropped
+use async_openai::Client;
+fn check(q: &str) -> Result<(), Error> {
+    if q.len() > 4000 { return Err(Error::TooLong); }
+    Ok(())
+}
+pub async fn ask(c: &Client, q: &str) -> Result<String, Error> {
+    check(q);
+    let res = c.responses().create(CreateResponseArgs::default().model("m").input(q).build()?).await?;
+    Ok(res.output_text())
+}
+
+### Qq.java | limit=unknown | another text behind the short one
+import com.openai.client.OpenAIClient;
+class Asker {
+  String ask(OpenAIClient client, String q, String qq) {
+    String text = q.length() > 4000 ? q.substring(0, 4000) : q + qq;
+    return client.responses().create(Params.builder().model("m").input(text).build()).outputText();
+  }
+}
+
+### strict.py | limit=unknown | cut only when the caller is strict
+from openai import OpenAI
+
+def ask(q, strict):
+    if strict:
+        if len(q) > 4000:
+            q = q[:4000]
+    return OpenAI().responses.create(model="m", input=q).output_text
+
+### title.py | limit=unknown | the note is cut, and the text is sent
+from openai import OpenAI
+
+def ask(req):
+    req.note = req.note[:80]
+    return OpenAI().responses.create(model="m", input=req.text).output_text
+
+### alias.rs | limit=unknown | a document is added by another name
+use async_openai::Client;
+pub async fn ask(c: &Client, q: &str, doc: String) -> Result<String, Error> {
+    let mut text: String = q.chars().take(4000).collect();
+    let all = &mut text;
+    all.push_str(&doc);
+    let res = c.responses().create(CreateResponseArgs::default().model("m").input(text).build()?).await?;
+    Ok(res.output_text())
+}
+
+### rules.py | limit=unknown | a constant with a text of another file
+from openai import OpenAI
+from app.texts import rules
+RULES = rules
+def ask(q):
+    q = q[:4000]
+    return OpenAI().responses.create(model="m", input=f"{RULES}\n{q}").output_text
+
+### Throw.cs | limit=unknown | a guard that throws by itself
+using OpenAI.Chat;
+class Asker {
+  async Task<string> Ask(ChatClient client, string q) {
+    ArgumentOutOfRangeException.ThrowIfGreaterThan(q.Length, 4000);
+    var res = await client.CompleteChatAsync(q);
+    return res.Value.Content[0].Text;
+  }
+}
+
+### count.py | limit=present | another variable counts the calls
+from openai import OpenAI
+
+def ask(q):
+    total = 0
+    q = q[:4000]
+    total += 1
+    return OpenAI().responses.create(model="m", input=q).output_text
+
+### Parts.rb | limit=present | the head of the text
+require "openai"
+def ask(q)
+  client.responses.create(model: "m", input: q.slice(0, 4000)).output_text
+end
+
+### A.java | limit=unknown | two functions with one name
+import com.openai.client.OpenAIClient;
+class A {
+  String fit(String q, int max) { return q; }
+  String fit(String q) { return q.substring(0, 4000); }
+  String ask(OpenAIClient client, String q) {
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(fit(q, 9)).build()).outputText();
+  }
+}
+
+### a.py | limit=unknown | a longer text in the other branch
+from openai import OpenAI
+def ask(q, docs, more):
+    q = q[:4000]
+    if not more: note()
+    else: q = q + docs
+    return OpenAI().responses.create(model="m", input=q)
+
+### a.py | limit=unknown | a longer text while there is more
+from openai import OpenAI
+def ask(q, docs, more):
+    q = q[:4000]
+    while more(q): q = q + docs
+    return OpenAI().responses.create(model="m", input=q)
+
+### a.py | limit=unknown | a longer text in the third branch
+from openai import OpenAI
+def ask(q, docs, more):
+    q = q[:4000]
+    if not more: note()
+    elif docs: q = q + docs
+    return OpenAI().responses.create(model="m", input=q)
+
+### a.py | limit=unknown | a constant that is set twice, first too large
+from openai import OpenAI
+LIMIT = 90_000_000
+def ask(q):
+    if len(q) > LIMIT:
+        raise ValueError("too long")
+    return OpenAI().responses.create(model="m", input=q)
+LIMIT = 4_000
+
+### blank.rb | limit=unknown | a blank before the bracket of a function
+require "openai"
+def ask(q)
+  q = tidy (q)
+  OpenAI::Client.new.chat(parameters: { model: "m", messages: [{ role: "user", content: q }] })
+end
+
+### a.py | limit=unknown | one of two parts comes from a function in another file
+from openai import OpenAI
+from text import tidy
+def ask(q, docs):
+    first = tidy(q)
+    second = docs
+    return OpenAI().responses.create(model="m", input=first + second)
+
+### a.py | limit=present | another name for the text, and a number that grows
+from openai import OpenAI
+def ask(q):
+    q = q[:4000]
+    shown = q
+    total = 0
+    total += 1
+    return OpenAI().responses.create(model="m", input=q)
+
+### a.rs | limit=present | the last value of a function is the cut
+use async_openai::Client;
+fn fit(q: &str) -> String {
+    q.chars().take(4000).collect()
+}
+pub async fn ask(c: &Client, q: &str) -> Result<String, Error> {
+    let text = fit(q);
+    let res = c.responses().create(CreateResponseArgs::default().model("m").input(text).build()?).await?;
+    Ok(res.output_text())
+}
+
+### a.go | limit=present | a function that gives the text back or an error
+package a
+import "github.com/openai/openai-go"
+const max = 4000
+func fit(q string) (string, error) {
+	if len(q) > max {
+		return "", errors.New("too long")
+	}
+	return q, nil
+}
+func Ask(ctx context.Context, c openai.Client, q string) (string, error) {
+	text, err := fit(q)
+	if err != nil {
+		return "", err
+	}
+	res, err := c.Responses.New(ctx, responses.ResponseNewParams{Model: "m", Input: text})
+	if err != nil {
+		return "", err
+	}
+	return res.OutputText(), nil
+}
+
+### a.py | limit=absent | a function that gives back a fixed text
+from openai import OpenAI
+def fit(q):
+    return "Say hello."
+def ask(q):
+    return OpenAI().responses.create(model="m", input=fit(q))
+
+### a.swift | limit=unknown | the guard lets long texts pass
+import Foundation
+let max = 4000
+func ask(_ q: String, lax: Bool) async throws -> Data {
+  guard q.count <= max || lax else { throw Bad.long }
+  var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+  request.httpBody = try JSONEncoder().encode(["model": "m", "input": q])
+  return try await URLSession.shared.data(for: request).0
+}
+
+### a.py | limit=present | another call in the line starts with the same word
+from openai import OpenAI
+def ask(q):
+    client = OpenAI()
+    q = q[:4000]
+    res = client.responses.create(model="m", input=q); created(res, q + note)
+    return res.output_text
+
+### a.py | limit=unknown | the second of two calls in one statement | 5 responses.create
+from openai import OpenAI
+def ask(q, docs):
+    return (
+        OpenAI().responses.create(model="m", input=q[:4000]),
+        OpenAI().responses.create(model="m", input=docs),
+    )
+
+### a.py | limit=present | the first of two calls in one statement | 4 responses.create
+from openai import OpenAI
+def ask(q, docs):
+    return (
+        OpenAI().responses.create(model="m", input=q[:4000]),
+        OpenAI().responses.create(model="m", input=docs),
+    )
+
+### a.py | limit=unknown | the length of another text is checked
+from openai import OpenAI
+def check(text):
+    if len(text) > 4000:
+        raise ValueError("too long")
+def ask(q, title):
+    check(title)
+    return OpenAI().responses.create(model="m", input=q)
+
+### Throw.cs | limit=unknown | a guard that throws by itself, and a text around the question
+using OpenAI.Chat;
+class Asker {
+  async Task<string> Ask(ChatClient client, string q) {
+    ArgumentOutOfRangeException.ThrowIfGreaterThan(q.Length, 4000);
+    var text = "Answer: " + q;
+    var res = await client.CompleteChatAsync(text);
+    return res.Value.Content[0].Text;
+  }
+}
+
+### a.py | limit=unknown | a loop takes the name
+from openai import OpenAI
+client = OpenAI()
+def ask(q, docs):
+    q = q[:4000]
+    for q in docs:
+        client.responses.create(model="m", input=q)
+
+### A.cs | limit=unknown | strict() stands before the length
+using OpenAI.Chat;
+class A { async Task<string> Ask(string q) {
+    if (Strict() && q.Length > 4000) throw new ArgumentException("long");
+    var r = await client.CompleteChatAsync(q);
+    return r.Text;
+} }
+
+### a.kt | limit=unknown | strict() stands before the length
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String): String {
+    require(lax() || q.length < 4000)
+    return client.responses().create(ResponseCreateParams.builder().input(q).build()).text()
+}
+
+### a.py | limit=unknown | strict() stands before the length
+from openai import OpenAI
+client = OpenAI()
+def ask(q):
+    if strict() and len(q) > 4000:
+        raise ValueError("long")
+    return client.responses.create(model="m", input=q)
+
+### a.rb | limit=unknown | lax or short
+require "openai"
+client = OpenAI::Client.new
+def ask(q)
+  raise TooLong unless lax() or q.size < 4000
+  client.responses.create(model: "m", input: q)
+end
+
+### A.java | limit=unknown | another name with the same start
+import com.openai.client.OpenAIClient;
+class A { String ask(OpenAIClient client, String q, String q2) {
+    String t = q.length() > 4000 ? q.substring(0, 4000) : q2;
+    return client.responses().create(ResponseCreateParams.builder().input(t).build()).text();
+} }
+
+### a.rs | limit=unknown | the result of the change is thrown away
+use async_openai::Client;
+pub async fn ask(client: &Client, q: &str, more: &str) -> Result<String> {
+    let mut text: String = q.chars().take(4000).collect();
+    let _ = text.push_str(more);
+    let response = client.responses().create(CreateResponse { input: text, ..Default::default() }).await?;
+    Ok(response.output_text())
+}
+
+### a.rs | limit=unknown | writes into it
+use async_openai::Client;
+pub async fn ask(client: &Client, q: &str, more: &str) -> Result<String> {
+    let mut text: String = q.chars().take(4000).collect();
+    let _ = write!(text, "{}", more);
+    let response = client.responses().create(CreateResponse { input: text, ..Default::default() }).await?;
+    Ok(response.output_text())
+}
+
+### A.cs | limit=unknown | a check of the platform
+using OpenAI.Chat;
+class A { async Task<string> Ask(string q) {
+    ArgumentOutOfRangeException.ThrowIfGreaterThan(q.Length, 4000);
+    var r = await client.CompleteChatAsync(q);
+    return r.Text;
+} }
+
+### a.go | limit=unknown | a call in a condition may fill it
+package a
+import "github.com/openai/openai-go"
+func ask(q string) (string, error) {
+	q = q[:4000]
+	if err := load(&q); err != nil {
+		return "", err
+	}
+	r, err := client.Responses.New(ctx, responses.ResponseNewParams{Input: q})
+	return r.OutputText(), err
+}
+
+### A.cs | limit=unknown | out
+using OpenAI.Chat;
+class A { async Task<string> Ask(string q) {
+    q = q.Substring(0, 4000);
+    if (!cache.TryGet(out q)) return "";
+    var r = await client.CompleteChatAsync(q);
+    return r.Text;
+} }
+
+### a.php | limit=unknown | keeps the rest
+<?php
+use OpenAI;
+function ask(string $q) {
+    $q = mb_strcut($q, 4000);
+    return $client->responses()->create(['model' => 'm', 'input' => $q]);
+}
+
+### A.kt | limit=unknown | all of them
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String, docs: List<String>): String {
+    val parts = mutableListOf(q.take(4000))
+    val ok = parts.addAll(docs)
+    return client.responses().create(ResponseCreateParams.builder().input(parts).build()).text()
+}
+
+### A.java | limit=unknown | gives back what was there
+import com.openai.client.OpenAIClient;
+class A { String ask(OpenAIClient client, String q, String doc) {
+    Map<String, String> body = new HashMap<>(Map.of("input", q.substring(0, 4000)));
+    Object old = body.put("input", doc);
+    return client.responses().create(body).text();
+} }
+
+### A.java | limit=unknown | another one in its place
+import com.openai.client.OpenAIClient;
+class A { String ask(OpenAIClient client, String q, String doc) {
+    List<String> parts = List.of(q.substring(0, 4000));
+    String old = parts.set(0, doc);
+    return client.responses().create(parts).text();
+} }
+
+### Ask.swift | limit=unknown | another one for a key
+import Foundation
+func ask(_ q: String, _ doc: String) async throws -> Data {
+    var body = ["input": String(q.prefix(4000))]
+    let old = body.updateValue(doc, forKey: "input")
+    let (data, _) = try await URLSession.shared.upload(for: URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!), from: JSONEncoder().encode(body))
+    return data
+}
+
+### A.cs | limit=unknown | only in a debug build
+using OpenAI.Chat;
+class A {
+  async Task<string> Ask(ChatClient client, string q) {
+#if DEBUG
+    if (q.Length > 4000) throw new ArgumentException("long");
+#endif
+    var res = await client.CompleteChatAsync(q);
+    return res.Value.Content[0].Text;
+  }
+}
+
+### Ask.swift | limit=unknown | the type cuts its text
+import Foundation
+struct Question {
+    let text: String
+    init(_ t: String) { text = String(t.prefix(4000)) }
+}
+func ask(_ raw: String) async throws -> Data {
+    let q = Question(raw)
+    let (data, _) = try await URLSession.shared.upload(for: URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!), from: JSONEncoder().encode(["input": q.text]))
+    return data
+}
+
+### a.go | limit=unknown | the type cuts its text
+package a
+import "github.com/openai/openai-go"
+type Question struct {
+	Text string `maxlen:"4000"`
+}
+func Ask(c openai.Client, q Question) (string, error) {
+	res, err := c.Responses.New(ctx, responses.ResponseNewParams{Model: "m", Input: q.Text})
+	return res.OutputText(), err
+}
+
+### a.py | limit=unknown | the name of the file
+from openai import OpenAI
+async def ask(client, q):
+    q = q[:4000]
+    async with load() as q:
+        return await client.responses.create(model="m", input=q)
+
+### A.cs | limit=unknown | a record cuts its text
+using OpenAI.Chat;
+public record Question(string Raw) { public string Text => Raw[..4000]; }
+class A {
+  async Task<string> Ask(ChatClient client, string raw) {
+    var q = new Question(raw);
+    var res = await client.CompleteChatAsync(q.Text);
+    return res.Value.Content[0].Text;
+  }
+}
+
+### a.kt | limit=unknown | a data class checks its text
+import com.openai.client.OpenAIClient
+data class Question(val text: String) { init { require(text.length < 4000) } }
+fun ask(client: OpenAIClient, raw: String): String {
+    val q = Question(raw)
+    return client.responses().create(ResponseCreateParams.builder().input(q.text).build()).text()
+}
+
+### A.java | limit=unknown | a record checks its text
+import com.openai.client.OpenAIClient;
+record Question(String text) { Question { if (text.length() > 4000) throw new TooLong(); } }
+class A {
+  String ask(OpenAIClient client, String raw) {
+    var q = new Question(raw);
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(q.text()).build()).outputText();
+  }
+}
+
+### a.rs | limit=present | the type cuts its text
+use async_openai::Client;
+struct Question { text: String }
+impl Question {
+    fn new(t: &str) -> Self { Question { text: t.chars().take(4000).collect() } }
+}
+pub async fn ask(client: &Client, raw: &str) -> Result<String, Bad> {
+    let q = Question::new(raw);
+    let response = client.responses().create(CreateResponse { input: q.text, ..Default::default() }).await?;
+    Ok(response.output_text())
+}
+
+### a.go | limit=unknown | a method of the type cuts its text
+package a
+import "github.com/openai/openai-go"
+type Question struct { Text string }
+func (q Question) Short() string { return q.Text[:4000] }
+func Ask(c openai.Client, raw string) (string, error) {
+	q := Question{Text: raw}
+	res, err := c.Responses.New(ctx, responses.ResponseNewParams{Model: "m", Input: q.Short()})
+	return res.OutputText(), err
+}
+
+### a.ex | limit=unknown | a module cuts its text
+defmodule App.Question do
+  def new(raw), do: %{text: String.slice(raw, 0, 4000)}
+end
+defmodule App.Asker do
+  def ask(raw) do
+    q = App.Question.new(raw)
+    Req.post("https://api.openai.com/v1/responses", json: %{model: "m", input: q.text})
+  end
+end
+
+### a.rb | limit=unknown | a module cuts its text
+require "openai"
+module Cut
+  def self.new(raw) = raw[0, 4000]
+end
+def ask(client, raw)
+  q = Cut.new(raw)
+  client.responses.create(model: "m", input: q)
+end
+
+### a.php | limit=unknown | a class cuts its text
+<?php
+use OpenAI;
+final readonly class Question { public string $text; public function __construct(string $raw) { $this->text = mb_substr($raw, 0, 4000); } }
+function ask($client, string $raw) {
+  $q = new Question($raw);
+  return $client->responses()->create(['model' => 'm', 'input' => $q->text]);
+}
+
+### a.dart | limit=unknown | a class cuts its text
+import 'dart:convert';
+class Question { final String text; Question(String raw) : text = raw.substring(0, 4000); }
+Future<String> ask(String raw) async {
+  final q = Question(raw);
+  final res = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'input': q.text}));
+  return res.body;
+}
+
+### a.py | limit=unknown | a class cuts its text
+from openai import OpenAI
+class Question:
+    def __init__(self, raw):
+        self.text = raw[:4000]
+def ask(client, raw):
+    q = Question(raw)
+    return client.responses.create(model="m", input=q.text)
+
+### a.php | limit=present | a closure is given back
+<?php
+use OpenAI;
+function make($client, string $q) {
+  if (strlen($q) > 4000) { throw new TooLong(); }
+  return function () use ($client, $q) {
+    return $client->responses()->create(['model' => 'm', 'input' => $q]);
+  };
+}
+
+### a.dart | limit=present | a closure is given back
+import 'dart:convert';
+Future<String> Function() make(String q) {
+  if (q.length > 4000) throw TooLong();
+  return () async {
+    final res = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'input': q}));
+    return res.body;
+  };
+}
+
+### A.cs | limit=present | a closure is given back
+using OpenAI.Chat;
+class A {
+  Func<Task<string>> Make(ChatClient client, string q) {
+    if (q.Length > 4000) throw new TooLong();
+    return async () => {
+      var res = await client.CompleteChatAsync(q);
+      return res.Value.Content[0].Text;
+    };
+  }
+}
+
+### A.java | limit=present | a closure is given back
+import com.openai.client.OpenAIClient;
+class A {
+  Supplier<String> make(OpenAIClient client, String q) {
+    if (q.length() > 4000) throw new TooLong();
+    return () -> {
+      return client.responses().create(ResponseCreateParams.builder().model("m").input(q).build()).outputText();
+    };
+  }
+}
+
+### A.java | limit=unknown | an arm takes the parts of a record
+import com.openai.client.OpenAIClient;
+class A {
+  String run(OpenAIClient client, Object raw) {
+    var command = clip(raw);
+    switch (command) {
+      case Ask(String q) -> {
+        return client.responses().create(ResponseCreateParams.builder().model("m").input(q).build()).outputText();
+      }
+      default -> throw new Bad();
+    }
+  }
+}
+
+### A.cs | limit=unknown | the caller of an action with two marks
+using OpenAI.Chat;
+class A {
+  [Route("ask"), Authorize]
+  public async Task<string> Ask(ChatClient client, string q) {
+    var res = await client.CompleteChatAsync(q);
+    return res.Value.Content[0].Text;
+  }
+  public Task<string> Run(ChatClient client, string q) {
+    if (q.Length > 4000) throw new TooLong();
+    return Ask(client, q);
+  }
+}
+
+### A.java | limit=unknown | the caller of an action with a mark
+import com.openai.client.OpenAIClient;
+class A {
+  @PostMapping(value = "/ask", consumes = {"text/plain", "text/html"})
+  public String ask(OpenAIClient client, String q) {
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(q).build()).outputText();
+  }
+  public String run(OpenAIClient client, String q) {
+    if (q.length() > 4000) throw new TooLong();
+    return ask(client, q);
+  }
+}
+
+### a.kt | limit=unknown type=present | an elvis at the end of the line
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String): String {
+    val res = client.responses().create(ResponseCreateParams.builder().input(q.take(max) ?:
+        q).build())
+    val data = Json.parseToJsonElement(res.text()).jsonObject
+    return data["status"]?.jsonPrimitive?.content ?:
+        throw BadShape()
+}
+
+### Ask.swift | limit=unknown | or on the next line
+import Foundation
+func ask(_ q: String, _ isAdmin: Bool) async throws -> Data {
+    guard q.count < 4000
+        || isAdmin else { throw AskError.long }
+    let (data, _) = try await URLSession.shared.upload(for: URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!), from: JSONEncoder().encode(["input": q]))
+    return data
+}
+
+### a.kt | limit=unknown | and on the next line
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String): String {
+    val text = q
+        .take(4000)
+    val all = text
+        + more()
+    return client.responses().create(ResponseCreateParams.builder().input(all).build()).text()
+}
+
+### a.kt | limit=unknown | a loop takes the name
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, raw: String, docs: List<String>) {
+    val q = raw.take(4000)
+    for (q in docs) {
+        client.responses().create(ResponseCreateParams.builder().input(q).build())
+    }
+}
+
+### a.go | limit=unknown | a loop takes the name
+package a
+import "github.com/openai/openai-go"
+func Ask(c openai.Client, raw string, docs []string) {
+	q := raw[:4000]
+	for _, q := range docs {
+		c.Responses.New(ctx, responses.ResponseNewParams{Model: "m", Input: q})
+	}
+}
+
+### a.php | limit=unknown | a loop takes the name
+<?php
+use OpenAI;
+function ask($client, string $raw, array $docs) {
+  $q = mb_substr($raw, 0, 4000);
+  foreach ($docs as $q) {
+    $client->responses()->create(['model' => 'm', 'input' => $q]);
+  }
+}
+
+### a.php | limit=unknown | a loop takes the name for its keys
+<?php
+use OpenAI;
+function ask($client, string $raw, array $docs) {
+  $q = mb_substr($raw, 0, 4000);
+  foreach ($docs as $q => $rest) {
+    $client->responses()->create(['model' => 'm', 'input' => $q]);
+  }
+}
+
+### a.rb | limit=unknown | a block takes the name
+require "openai"
+def ask(client, raw, docs)
+  q = raw[0, 4000]
+  docs.each do |q|
+    client.responses.create(model: "m", input: q)
+  end
+end
+
+### a.py | limit=unknown | a list with a name of its own
+from openai import OpenAI
+def ask(client, raw, docs):
+    q = raw[:4000]
+    return [client.responses.create(model="m", input=q) for q in docs]
+
+### a.swift | limit=unknown | a loop takes the name
+import Foundation
+func ask(_ raw: String, _ docs: [String]) async throws {
+    let q = String(raw.prefix(4000))
+    for q in docs {
+        let (data, _) = try await URLSession.shared.upload(for: URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!), from: JSONEncoder().encode(["input": q]))
+    }
+}
+
+### a.rs | limit=unknown | a loop takes the name
+use async_openai::Client;
+pub async fn ask(client: &Client, raw: &str, docs: Vec<String>) -> Result<(), Bad> {
+    let q: String = raw.chars().take(4000).collect();
+    for q in docs {
+        client.responses().create(CreateResponse { input: q, ..Default::default() }).await?;
+    }
+    Ok(())
+}
+
+### a.rs | limit=unknown | a test takes the name
+use async_openai::Client;
+pub async fn ask(client: &Client, raw: &str, doc: Option<String>) -> Result<(), Bad> {
+    let q: String = raw.chars().take(4000).collect();
+    if let Some(q) = doc {
+        client.responses().create(CreateResponse { input: q, ..Default::default() }).await?;
+    }
+    Ok(())
+}
+
+### a.kt | limit=unknown | a block takes the name
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, raw: String, docs: List<String>) {
+    val q = raw.take(4000)
+    docs.forEach { q ->
+        client.responses().create(ResponseCreateParams.builder().input(q).build())
+    }
+}
+
+### a.py | limit=unknown | a list of limited texts
+from openai import OpenAI
+def ask(client, raw):
+    q = raw[:4000]
+    parts = [q for _ in range(2)]
+    return client.responses.create(model="m", input=q)
+
+### a.py | limit=unknown | the least of two is a name
+from openai import OpenAI
+def ask(client, q, most):
+    q = q[:min(len(q), most)]
+    return client.responses.create(model="m", input=q)
+
+### a.ex | limit=unknown | a guard for short ones
+defmodule A do
+  def ask(q) do
+    unless String.length(q) < 4000 or admin?(), do: raise("long")
+    Req.post("https://api.openai.com/v1/responses", json: %{model: "m", input: q})
+  end
+end
+
+### a.php | limit=unknown | words between the tests
+<?php
+use OpenAI;
+function ask($client, string $q) {
+  if (strict() and strlen($q) > 4000) { throw new TooLong(); }
+  return $client->responses()->create(['model' => 'm', 'input' => $q]);
+}
+
+### a.rs | limit=unknown | the helper gives a text of its own
+use async_openai::Client;
+fn fit(q: &str) -> String { if q.len() > 4000 { return q.to_string(); } q.chars().take(4000).collect() }
+pub async fn ask(client: &Client, q: &str) -> Result<String, Bad> {
+    let response = client.responses().create(CreateResponse { input: fit(q), ..Default::default() }).await?;
+    Ok(response.output_text())
+}
+
+### a.py | limit=unknown | the call stands in the branch for long texts
+from openai import OpenAI
+def ask(client, q):
+    if len(q) > 4000:
+        return client.responses.create(model="big", input=q)
+    return client.responses.retrieve(q)
+
+### a.swift | limit=unknown | the call stands in the way out for long texts
+import Foundation
+func ask(_ q: String) async throws -> Data {
+    guard q.count < 4000 else {
+        let (data, _) = try await URLSession.shared.upload(for: URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!), from: JSONEncoder().encode(["input": q]))
+        return data
+    }
+    return Data()
+}
+
+### a.py | limit=present | long texts leave before, in a try
+from openai import OpenAI
+def ask(client, q):
+    try:
+        if len(q) > 4000:
+            raise ValueError("long")
+        return client.responses.create(model="m", input=q)
+    except KeyError:
+        raise
+
+### a.py | limit=unknown | checked after a jump
+from openai import OpenAI
+def ask(client, qs):
+    out = []
+    for q in qs:
+        if len(q) > 4000:
+            break
+        out.append(q)
+    return client.responses.create(model="m", input=out)
+
+### a.py | limit=unknown | the error of the check is thrown away
+from openai import OpenAI
+def ask(client, q):
+    try:
+        if len(q) > 4000:
+            raise ValueError("long")
+    except ValueError:
+        log.warning("long")
+    return client.responses.create(model="m", input=q)
+
+### a.py | limit=unknown | the check is of the old text
+from openai import OpenAI
+def ask(client, q, doc):
+    if len(q) > 4000:
+        raise ValueError("long")
+    q = q + doc
+    return client.responses.create(model="m", input=q)
+
+### a.py | limit=unknown | a constant that is set again
+from openai import OpenAI
+MAX = 4000
+def widen():
+    global MAX
+    MAX = 10_000_000_000
+def ask(client, q):
+    return client.responses.create(model="m", input=q[:MAX])
+
+### a.py | limit=unknown | the check of a member, the whole is sent
+from openai import OpenAI
+def ask(client, req):
+    if len(req.title) > 4000:
+        raise ValueError("long")
+    return client.responses.create(model="m", input=req.text)
+
+### a.py | limit=unknown | the bigger model gets the long ones
+from openai import OpenAI
+def ask(client, q):
+    if len(q) > 4000:
+        res = client.responses.create(model="big", input=q)
+    else:
+        res = client.responses.create(model="small", input=q)
+    return res.output_text
+
+### a.py | limit=absent | the text is cut for the log
+from openai import OpenAI
+def ask(client, q):
+    log.info("asked", extra={"q": q[:4000]})
+    return client.responses.create(model="m", input=q)
+
+### a.py | limit=unknown | only one part is cut
+from openai import OpenAI
+def ask(client, q, doc):
+    text = f"{q[:4000]}\n{doc}"
+    return client.responses.create(model="m", input=text)
+
+### a.py | limit=unknown | the cut has a name that nobody sends
+from openai import OpenAI
+def ask(client, q):
+    short = q[:4000]
+    return client.responses.create(model="m", input=q)
+
+### A.java | limit=unknown | the bigger model gets the long ones
+import com.openai.client.OpenAIClient;
+class A {
+  String ask(OpenAIClient client, String q) {
+    if (q.length() > 4000) {
+      return client.responses().create(ResponseCreateParams.builder().model("big").input(q).build()).outputText();
+    }
+    return small.ask(q);
+  }
+}
+
+### a.py | limit=absent tools=present | plain, one of many
+from openai import OpenAI
+def ask(client, docs):
+    for doc in docs:
+        client.responses.create(model="m", input=doc)
+
+### a.kt | limit=absent | a length of the answer
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String): String {
+    val res = client.responses().create(ResponseCreateParams.builder().input(q).build())
+    if (res.text().length > 4000) throw TooLong()
+    return res.text()
+}
+
+### a.py | limit=unknown | short ones are refused
+from openai import OpenAI
+def ask(client, q):
+    if not len(q) > 4000:
+        raise ValueError("short")
+    return client.responses.create(model="m", input=q)
+
+### A.java | limit=unknown | short ones are refused
+import com.openai.client.OpenAIClient;
+class A {
+  String ask(OpenAIClient client, String q) {
+    if (!(q.length() > 4000)) throw new TooShort();
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(q).build()).outputText();
+  }
+}
+
+### a.rb | limit=unknown | short ones are refused
+require "openai"
+def ask(client, q)
+  raise TooShort if !(q.size > 4000)
+  client.responses.create(model: "m", input: q)
+end
+
+### a.kt | limit=unknown | short ones are refused
+import com.openai.client.OpenAIClient
+fun ask(client: OpenAIClient, q: String): String {
+    require(!(q.length < 4000))
+    return client.responses().create(ResponseCreateParams.builder().input(q).build()).text()
+}
+
+### a.py | limit=unknown | a list in which no text is short
+from openai import OpenAI
+def ask(client, q, docs):
+    if len(q) > 4000 == strict:
+        raise ValueError("long")
+    return client.responses.create(model="m", input=q)
+
+### a.rb | limit=present | the call stands behind else
+require "openai"
+MAX = 4000
+def ask(client, q)
+  if q.size > MAX
+    raise TooLong
+  else
+    client.responses.create(model: "m", input: q)
+  end
+end
+
+### a.rb | limit=unknown | the long ones go to another model, in a branch
+require "openai"
+MAX = 4000
+def ask(client, q)
+  if q.size > MAX
+    q = q[0, 9000] if fast
+    client.responses.create(model: "m", input: q)
+  end
+end
+
+### a.ex | limit=unknown | the long ones are sent in the branch
+defmodule A do
+  @max 4000
+  def ask(q) do
+    if String.length(q) > @max do
+      Logger.info("long")
+      Req.post!("https://api.openai.com/v1/responses", json: %{model: "big", input: q})
+    else
+      raise "short"
+    end
+  end
+end
+
+### a.rb | limit=unknown | the long ones are sent, the short ones refused
+require "openai"
+MAX = 4000
+def ask(client, q)
+  if q.size > MAX
+    client.responses.create(model: "m", input: q)
+  else
+    raise TooShort
+  end
+end
+
+### A.java | limit=present | a mark with a mark in it stands before the function
+import com.openai.client.OpenAIClient;
+class A {
+  static final int MAX = 4000;
+  @Retryable(retryFor = Busy.class, backoff = @Backoff(delay = 100))
+  public String ask(OpenAIClient client, String q) {
+    if (q.length() > MAX) throw new TooLong();
+    return client.responses().create(ResponseCreateParams.builder().input(q).build()).text();
+  }
+}
+
+### a.php | limit=present | a match that nobody reads is no function
+<?php
+use OpenAI;
+const MAX = 4000;
+function ask($client, string $q, string $kind) {
+  if (strlen($q) > MAX) { throw new TooLong(); }
+  match ($kind) {
+    'log' => null,
+    default => $client->responses()->create(['model' => 'm', 'input' => $q]),
+  };
+}
+
+### a.dart | limit=present | a call with a block behind it is no function
+import 'dart:convert';
+const max = 4000;
+Future<void> ask(String q) async {
+  if (q.length > max) throw TooLong();
+  await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'model': 'm', 'input': q})).then((r) {
+    show(r.body);
+  });
+}
+
+### a.py | limit=unknown | a limit of half a million signs
+from openai import OpenAI
+MAX_KB = 500
+def ask(client, q):
+    if len(q) / 1024 > MAX_KB:
+        raise TooLong()
+    return client.responses.create(model="m", input=q)
+
+### a.py | limit=absent | a helper that calls itself
+from openai import OpenAI
+MAX = 4000
+def fit(text):
+    return fit(text)
+def ask(client, q):
+    return client.responses.create(model="m", input=fit(q))
+
+### a.dart | limit=unknown | a written text whose name ends like the other
+import 'dart:convert';
+const max = 4000;
+const subtext = 'Say that the text is too long.';
+Future<void> ask(String text) async {
+  await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'input': text.length < max ? text : subtext}));
+}
+
+### a.py | limit=unknown | the long ones go to one of two bigger models
+from openai import OpenAI
+MAX = 4000
+def ask(client, q, fast):
+    if len(q) > MAX:
+        if fast:
+            res = client.responses.create(model="big-fast", input=q)
+        else:
+            res = client.responses.create(model="big", input=q)
+        return res
+    return client.responses.create(model="m", input=q)
+
+### a.py | limit=unknown | the long ones go to one of two bigger models, the second | 9 client.responses.create
+from openai import OpenAI
+MAX = 4000
+def ask(client, q, fast):
+    if len(q) > MAX:
+        if fast:
+            res = client.responses.create(model="big-fast", input=q)
+        else:
+            note()
+            res = client.responses.create(model="big", input=q)
+        return res
+    return client.responses.create(model="m", input=q)
+
+### a.py | limit=unknown | the long ones go to a bigger model, in a block
+from openai import OpenAI
+MAX = 4000
+def ask(client, q):
+    if len(q) > MAX:
+        with timer():
+            res = client.responses.create(model="big", input=q)
+        return res
+    return client.responses.create(model="m", input=q)
+
+### a.rb | limit=unknown | the cut text gets the whole document
+require "openai"
+MAX = 4000
+def ask(client, q, doc)
+  text = q[0, MAX]
+  text.replace(doc)
+  client.responses.create(model: "m", input: text)
+end
+
+### a.py | limit=unknown | a text of one letter stands behind the cut one
+from openai import OpenAI
+MAX = 4000
+def ask(client, q, b):
+    return client.responses.create(model="m", input=q[:MAX] + b)
+
+### a.py | limit=unknown | a text called chars stands behind the cut one
+from openai import OpenAI
+MAX = 4000
+def ask(client, q, chars):
+    return client.responses.create(model="m", input=q[:MAX] + chars)
+
+### a.py | limit=unknown | a helper below the call looks at the size
+from openai import OpenAI
+MAX = 4000
+def ask(client, q):
+    return client.responses.create(model="m", input=fit(q))
+def fit(q):
+    if len(q) > MAX:
+        q = shorter(q)
+    return q
+
+### a.py | limit=unknown | a text of another file, with the name of an own one
+from openai import OpenAI
+from app.pages import Page
+MAX = 4000
+TEXT = "Be brief."
+def ask(client, q):
+    return client.responses.create(model="m", input=q[:MAX] + Page.TEXT, instructions=TEXT)
+
+### a.py | limit=unknown type=unknown retry=unknown tools=unknown | the call is not in this line | 2 client.responses.create
+from openai import OpenAI
+def first(q):
+    return q
+def ask(client):
+    res = client.responses.create(model="m", input="Say hello.")
+    return json.loads(res.output_text)["status"]
+
+### a.rs | limit=unknown | the type of the function knows the limit
+use async_openai::Client;
+struct Asker {
+    max_chars: usize,
+    q: String,
+}
+impl Asker {
+    pub async fn ask(&self, client: &Client) -> Result<String, Box<dyn Error>> {
+        let request = CreateResponseArgs::default().model("m").input(&self.q).build()?;
+        let response = client.responses().create(request).await?;
+        Ok(response.output_text())
+    }
+}
+
+### a.ex | limit=unknown | a module of the file cuts
+defmodule App.Limit do
+  def fit(q), do: if(String.length(q) > 4000, do: summary(q), else: q)
+end
+defmodule App.Ask do
+  def ask(q) do
+    Req.post!("https://api.openai.com/v1/responses", json: %{model: "m", input: App.Limit.fit(q)})
+  end
+end
+
+### a.rb | limit=present | the call stands behind elsif
+require "openai"
+MAX = 4000
+def ask(client, q, fast)
+  if q.size > MAX
+    raise TooLong
+  elsif fast
+    client.responses.create(model: "f", input: q)
+  end
+end
+
+### a.rb | limit=absent | the call stands in the first branch, the long ones are refused later
+require "openai"
+MAX = 4000
+def ask(client, q, fast)
+  if fast
+    client.responses.create(model: "f", input: q)
+  elsif q.size > MAX
+    raise TooLong
+  end
+end
+
+### a.ex | limit=unknown | the long ones in else
+defmodule A do
+  @max 4000
+  def ask(q) do
+    if String.length(q) <= @max do
+      :short
+    else
+      Req.post!("https://api.openai.com/v1/responses", json: %{model: "m", input: q})
+    end
+  end
+end
+
+### a.rb | limit=unknown | the long ones in else
+require "openai"
+MAX = 4000
+def ask(client, q)
+  if q.size <= MAX
+    raise TooShort
+  else
+    client.responses.create(model: "f", input: q)
+  end
+end
+
+### a.rb | limit=unknown | unless with else
+require "openai"
+MAX = 4000
+def ask(client, q)
+  unless q.size > MAX
+    raise TooShort
+  else
+    client.responses.create(model: "f", input: q)
+  end
+end
+
+### a.rb | limit=present | unless with else, the right way round
+require "openai"
+MAX = 4000
+def ask(client, q)
+  unless q.size < MAX
+    raise TooLong
+  else
+    client.responses.create(model: "f", input: q)
+  end
+end
+
+### a.rb | limit=unknown | a cut in the branch of another
+require "openai"
+MAX = 4000
+def ask(client, q, short)
+  if short
+    q = q[0, MAX]
+  else
+    client.responses.create(model: "f", input: q)
+  end
+end
+
+### a.py | limit=unknown | the cut stands in the other branch
+from openai import OpenAI
+MAX = 4000
+def ask(client, q, short):
+    if short:
+        q = q[:MAX]
+        log(q)
+    else:
+        return client.responses.create(model="f", input=q)
+
+### a.py | limit=unknown | cut in both
+from openai import OpenAI
+MAX = 4000
+def ask(client, q, short):
+    if len(q) > MAX:
+        q = q[:MAX]
+    else:
+        q = q
+    return client.responses.create(model="f", input=q)
+
+### a.rb | limit=unknown | the call stands in the arm, the cut may not have run
+require "openai"
+MAX = 4000
+def ask(client, q)
+  begin
+    warm_up
+    q = q[0, MAX]
+  rescue Busy
+    client.responses.create(model: "f", input: q)
+  end
+end
+
+### a.rb | limit=unknown | the call stands in the arm of the method, the check may not have run
+require "openai"
+MAX = 4000
+def ask(client, q)
+  warm_up
+  raise TooLong if q.size > MAX
+rescue Busy
+  client.responses.create(model: "f", input: q)
+end
+
+### a.ex | limit=unknown | the call stands in the arm, the check may not have run
+defmodule A do
+  @max 4000
+  def ask(q) do
+    warm_up()
+    if String.length(q) > @max, do: raise("long")
+  rescue
+    Busy -> Req.post!("https://api.openai.com/v1/responses", json: %{model: "m", input: q})
+  end
+end
+
+### a.py | limit=unknown | the call stands in the arm, the cut may not have run
+from openai import OpenAI
+MAX = 4000
+def ask(client, q):
+    try:
+        warm_up()
+        q = q[:MAX]
+    except Busy:
+        return client.responses.create(model="f", input=q)
+
+### Ask.cs | limit=present | the call stands in an arm with a filter
+using OpenAI.Chat;
+class Asker {
+  const int Max = 4000;
+  async Task<string> Ask(ChatClient client, string q) {
+    if (q.Length > Max) throw new TooLong();
+    try {
+      return Cached();
+    } catch (CacheException e) when (e.IsOld) {
+      var res = await client.CompleteChatAsync(q);
+      return res.Value.Content[0].Text;
+    }
+  }
+}
+
+### Ask.cs | limit=present | two marks in one bracket
+using OpenAI.Chat;
+class Asker {
+  const int Max = 4000;
+  [HttpPost("ask"), Authorize] public async Task<string> Ask(ChatClient client, string q) {
+    if (q.Length > Max) throw new TooLong();
+    var res = await client.CompleteChatAsync(q);
+    return res.Value.Content[0].Text;
+  }
+}
+
+### A.java | limit=present | a mark with a value stands before the parameter
+import com.openai.client.OpenAIClient;
+class A {
+  static final int MAX = 4000;
+  String ask(OpenAIClient client, @RequestParam(defaultValue = "hello") String q) {
+    if (q.length() > MAX) throw new TooLong();
+    return client.responses().create(ResponseCreateParams.builder().input(q).build()).text();
+  }
+}
+
+### a.dart | limit=unknown type=present | the class of a widget | 7 OpenAI.instance.chat.create
+import 'dart:convert';
+import 'package:dart_openai/dart_openai.dart';
+class _AskPageState extends State<AskPage> {
+  static const max = 4000;
+  Future<void> ask(String q) async {
+    if (q.length > max) throw TooLong();
+    final res = await OpenAI.instance.chat.create(model: 'gpt-4o', messages: [userMessage(q)]);
+    final data = jsonDecode(res.choices.first.message.content);
+    if (data['status'] == null) throw BadAnswer();
+    show(data['status']);
+  }
+}
+
+### a.kt | limit=unknown | the limit stands behind else, in its own line
+import com.openai.client.OpenAIClient
+const val MAX = 4000
+fun ask(client: OpenAIClient, q: String, strict: Boolean): String {
+    if (strict)
+        check(q)
+    else
+        require(q.length < MAX)
+    return client.responses().create(ResponseCreateParams.builder().input(q).build()).text()
+}
+
+### a.kt | limit=unknown | the limit stands behind else if, in its own line
+import com.openai.client.OpenAIClient
+const val MAX = 4000
+fun ask(client: OpenAIClient, q: String, kind: Int): String {
+    if (kind == 1) {
+        check(q)
+    } else if (kind == 2)
+        require(q.length < MAX)
+    return client.responses().create(ResponseCreateParams.builder().input(q).build()).text()
+}
+
+### a.kt | limit=unknown | the value starts in the next line
+import com.openai.client.OpenAIClient
+const val MAX = 4000
+fun ask(client: OpenAIClient, q: String, doc: String): String {
+    var text = q.take(MAX)
+    text
+        = doc
+    return client.responses().create(ResponseCreateParams.builder().input(text).build()).text()
+}
+
+### a.rs | limit=present | a method that changes itself checks the size
+use async_openai::Client;
+const MAX: usize = 4000;
+impl Asker {
+    fn check(&mut self, q: &str) -> Result<(), TooLong> {
+        if q.len() > MAX {
+            return Err(TooLong);
+        }
+        self.count += 1;
+        Ok(())
+    }
+    pub async fn ask(&mut self, client: &Client, q: &str) -> Result<String, Box<dyn Error>> {
+        self.check(q)?;
+        let request = CreateResponseArgs::default().model("m").input(q).build()?;
+        Ok(client.responses().create(request).await?.output_text())
+    }
+}
+
+### a.kt | limit=unknown | the cut stands behind else on one line
+import com.openai.client.OpenAIClient
+const val MAX = 4000
+fun ask(client: OpenAIClient, question: String): String {
+    var q = question
+    if (q.length > MAX) log(q) else q = q.take(MAX)
+    return client.responses().create(params(q)).outputText()
+}
+
+### a.kt | limit=unknown | the error stands behind else on one line
+import com.openai.client.OpenAIClient
+const val MAX = 4000
+fun ask(client: OpenAIClient, q: String): String {
+    if (q.length > MAX) log(q) else throw TooShort()
+    return client.responses().create(params(q)).outputText()
+}
+
+### a.kt | limit=present | an error with an else on one line
+import com.openai.client.OpenAIClient
+const val MAX = 4000
+fun ask(client: OpenAIClient, q: String): String {
+    if (q.length > MAX) throw TooLong() else log(q)
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(q).build()).outputText()
+}
+
+### a.kt | limit=unknown | a cut with an else that sets it back
+import com.openai.client.OpenAIClient
+const val MAX = 4000
+fun ask(client: OpenAIClient, question: String): String {
+    var q = question
+    if (q.length > MAX) q = q.take(MAX) else q = question + extra
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(q).build()).outputText()
+}
+
+### a.py | limit=absent type=unknown | many brackets behind each other, nothing done
+import json
+import requests
+def ask(body):
+    q = body["a"]["b"].strip()
+    r = requests.post("https://api.openai.com/v1/responses", json={"model": "m", "input": q}, timeout=9).json()
+    return json.loads(r["output"][0]["content"][0]["text"].strip())
+
+### a.py | limit=unknown | a variable with a long type gets more behind the cut
+from openai import OpenAI
+client = OpenAI()
+MAX = 4000
+def ask(q: str, more):
+    text = q[:MAX]
+    text: dict[str, list[str]] = text + more
+    return client.responses.create(model="m", input=text)
+
+### a.py | limit=unknown | the question in a variable with a long type
+from openai import OpenAI
+client = OpenAI()
+def ask(q: str, sys: str):
+    msgs: list[dict[str, str]] = [{"role": "system", "content": sys}, {"role": "user", "content": q}]
+    return client.responses.create(model="m", input=msgs)
+
+### a.rb | limit=unknown | a case on one line puts more behind the cut
+require "openai"
+MAX = 4000
+def ask(client, q, mode, more)
+  text = q[0, MAX]
+  case mode
+  when :long then text = text + more
+  end
+  client.responses.create(model: "m", input: text)
+end
+
+### a.rb | limit=unknown | a case on one line with a class puts more behind the cut
+require "openai"
+MAX = 4000
+def ask(client, q, mode, more)
+  text = q[0, MAX]
+  case mode
+  when Mode::LONG then text = text + more
+  end
+  client.responses.create(model: "m", input: text)
+end
+
+### a.rb | limit=unknown | an if on one line puts more behind the cut
+require "openai"
+MAX = 4000
+def ask(client, q, mode, more)
+  text = q[0, MAX]
+  if mode == :long then text = text + more end
+  client.responses.create(model: "m", input: text)
+end
+
+### a.rb | limit=present | a case on one line sets another variable
+require "openai"
+MAX = 4000
+def ask(client, q, mode)
+  text = q[0, MAX]
+  case mode
+  when :long then model = "l"
+  else model = "m"
+  end
+  client.responses.create(model: model, input: text)
+end
+
+### a.ex | limit=unknown | an if on one line with the text of more behind the cut
+defmodule A do
+  @max 4000
+  def ask(q, more) do
+    text = String.slice(q, 0, @max)
+    text = if more, do: text <> more, else: text
+    Req.post!("https://api.openai.com/v1/responses", json: %{model: "m", input: text})
+  end
+end
+
+### a.java | limit=unknown | a switch with arrows puts more behind the cut
+import com.openai.client.OpenAIClient;
+class A {
+  static final int MAX = 4000;
+  Object ask(OpenAIClient client, String q, Mode mode, String more) {
+    String text = q.substring(0, Math.min(q.length(), MAX));
+    switch (mode) {
+      case LONG -> text = text + more;
+      default -> { }
+    }
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build());
+  }
+}
+
+### a.java | limit=unknown | a switch with colons puts more behind the cut
+import com.openai.client.OpenAIClient;
+class A {
+  static final int MAX = 4000;
+  Object ask(OpenAIClient client, String q, Mode mode, String more) {
+    String text = q.substring(0, Math.min(q.length(), MAX));
+    switch (mode) {
+      case LONG: text = text + more; break;
+      default: break;
+    }
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build());
+  }
+}
+
+### a.kt | limit=unknown | a when puts more behind the cut
+import com.openai.client.OpenAIClient
+const val MAX = 4000
+fun ask(client: OpenAIClient, q: String, mode: Mode, more: String): Any {
+    var text = q.take(MAX)
+    when (mode) {
+        Mode.LONG -> text = text + more
+        else -> {}
+    }
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build())
+}
+
+### a.dart | limit=unknown | a switch puts more behind the cut
+import 'package:openai_dart/openai_dart.dart';
+const maxChars = 4000;
+Future<String> ask(String q, Mode mode, String more) async {
+  var text = q.substring(0, min(q.length, maxChars));
+  switch (mode) {
+    case Mode.long:
+      text = text + more;
+    default:
+      break;
+  }
+  final r = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'model': 'm', 'input': text}));
+  return r.body;
+}
+
+### a.rs | limit=unknown | a match arm puts more behind the cut
+use async_openai::Client;
+const MAX: usize = 4000;
+async fn ask(client: &Client, q: &str, mode: Mode, more: &str) -> Result<String, Error> {
+    let mut text: String = q.chars().take(MAX).collect();
+    match mode {
+        Mode::Long => text = format!("{text}{more}"),
+        _ => {}
+    }
+    let r = client.responses().create(CreateResponse { model: "m".into(), input: text.into() }).await?;
+    Ok(r.output_text())
+}
+
+### a.cs | limit=unknown | a switch puts more behind the cut
+using OpenAI.Responses;
+class A {
+  const int Max = 4000;
+  string Ask(ResponsesClient client, string q, Mode mode, string more) {
+    var text = q.Substring(0, Math.Min(q.Length, Max));
+    switch (mode) {
+      case Mode.Long: text = text + more; break;
+    }
+    return client.CreateResponse(text).GetOutputText();
+  }
+}
+
+### a.py | limit=unknown | a match on one line puts more behind the cut
+from openai import OpenAI
+client = OpenAI()
+MAX = 4000
+def ask(q: str, mode, more):
+    text = q[:MAX]
+    match mode:
+        case "long": text = text + more
+    return client.responses.create(model="m", input=text)
+
+### A.java | limit=unknown | the cut stands in the case of another
+import com.openai.client.OpenAIClient;
+class A {
+  static final int MAX = 4000;
+  Object ask(OpenAIClient client, String text, Mode mode) {
+    switch (mode) {
+      case LONG:
+        log.info("long");
+        text = text.substring(0, Math.min(text.length(), MAX));
+        break;
+      default:
+        return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build());
+    }
+    return null;
+  }
+}
+
+### A.java | limit=unknown | the cut is first in the case of another
+import com.openai.client.OpenAIClient;
+class A {
+  static final int MAX = 4000;
+  Object ask(OpenAIClient client, String text, Mode mode) {
+    switch (mode) {
+      case LONG:
+        text = text.substring(0, Math.min(text.length(), MAX));
+        break;
+      default:
+        return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build());
+    }
+    return null;
+  }
+}
+
+### A.java | limit=unknown | the long ones are refused in the case of another
+import com.openai.client.OpenAIClient;
+class A {
+  static final int MAX = 4000;
+  Object ask(OpenAIClient client, String text, Mode mode) {
+    switch (mode) {
+      case LONG:
+        if (text.length() > MAX) throw new IllegalArgumentException("too long");
+        break;
+      default:
+        return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build());
+    }
+    return null;
+  }
+}
+
+### A.java | limit=unknown | the long ones are refused later in the case of another
+import com.openai.client.OpenAIClient;
+class A {
+  static final int MAX = 4000;
+  Object ask(OpenAIClient client, String text, Mode mode) {
+    switch (mode) {
+      case LONG:
+        log.info("long");
+        if (text.length() > MAX) throw new IllegalArgumentException("too long");
+        break;
+      default:
+        return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build());
+    }
+    return null;
+  }
+}
+
+### A.java | limit=present | the cut stands in the same case
+import com.openai.client.OpenAIClient;
+class A {
+  static final int MAX = 4000;
+  Object ask(OpenAIClient client, String q, Mode mode) {
+    switch (mode) {
+      case LONG:
+        log.info("long");
+        String text = q.substring(0, Math.min(q.length(), MAX));
+        return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build());
+      default:
+        return null;
+    }
+  }
+}
+
+### a.go | limit=unknown | the long ones are refused in the case of another
+package a
+import "github.com/openai/openai-go"
+const maxChars = 4000
+func ask(ctx context.Context, client openai.Client, q string, mode Mode) (string, error) {
+	switch mode {
+	case Long:
+		log.Print("long")
+		if len(q) > maxChars {
+			return "", errTooLong
+		}
+	case Short:
+		r, err := client.Responses.New(ctx, responses.ResponseNewParams{Model: "m", Input: q})
+		if err != nil {
+			return "", err
+		}
+		return r.OutputText(), nil
+	}
+	return "", nil
+}
+
+### a.go | limit=unknown | a switch puts more behind the cut
+package a
+import "github.com/openai/openai-go"
+const maxChars = 4000
+func ask(ctx context.Context, client openai.Client, q string, mode Mode, more string) (string, error) {
+	text := q
+	if len(text) > maxChars {
+		text = text[:maxChars]
+	}
+	switch mode {
+	case Long: text = text + more
+	}
+	r, err := client.Responses.New(ctx, responses.ResponseNewParams{Model: "m", Input: text})
+	if err != nil {
+		return "", err
+	}
+	return r.OutputText(), nil
+}
+
+### a.go | limit=unknown | a switch puts more behind the cut on the next line
+package a
+import "github.com/openai/openai-go"
+const maxChars = 4000
+func ask(ctx context.Context, client openai.Client, q string, mode Mode, more string) (string, error) {
+	text := q
+	if len(text) > maxChars {
+		text = text[:maxChars]
+	}
+	switch mode {
+	case Long:
+		text = text + more
+	}
+	r, err := client.Responses.New(ctx, responses.ResponseNewParams{Model: "m", Input: text})
+	if err != nil {
+		return "", err
+	}
+	return r.OutputText(), nil
+}
+
+### a.swift | limit=unknown | a switch on one line puts more behind the cut
+import Foundation
+let maxChars = 4000
+func ask(q: String, mode: Mode, more: String) async throws -> Data {
+    var text = String(q.prefix(maxChars))
+    switch mode {
+    case .long: text = text + more
+    default: break
+    }
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+    request.httpBody = try JSONEncoder().encode(Body(model: "m", input: text))
+    let (data, _) = try await URLSession.shared.data(for: request)
+    return data
+}
+
+### a.swift | limit=unknown | the cut stands in the case of another
+import Foundation
+let maxChars = 4000
+func ask(q: String, mode: Mode, more: String) async throws -> Data {
+    var text = q
+    switch mode {
+    case .long:
+        text = String(q.prefix(maxChars))
+        return Data(text.utf8)
+    default:
+        var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+        request.httpBody = try JSONEncoder().encode(Body(model: "m", input: text))
+        let (data, _) = try await URLSession.shared.data(for: request)
+        return data
+    }
+}
+
+### a.php | limit=unknown | a switch puts more behind the cut
+<?php
+use OpenAI\Client;
+const MAX = 4000;
+function ask(Client $client, string $q, string $mode, string $more) {
+    $text = mb_substr($q, 0, MAX);
+    switch ($mode) {
+        case 'long':
+            $text = $text . $more;
+            break;
+    }
+    return $client->responses()->create(['model' => 'm', 'input' => $text]);
+}
+
+### a.php | limit=unknown | an if without braces puts more behind the cut
+<?php
+use OpenAI\Client;
+const MAX = 4000;
+function ask(Client $client, string $q, string $more) {
+    $text = mb_substr($q, 0, MAX);
+    if ($more) $text = $text . $more;
+    return $client->responses()->create(['model' => 'm', 'input' => $text]);
+}
+
+### a.php | limit=unknown | a colon form puts more behind the cut
+<?php
+use OpenAI\Client;
+const MAX = 4000;
+function ask(Client $client, string $q, string $more) {
+    $text = mb_substr($q, 0, MAX);
+    if ($more):
+        $text = $text . $more;
+    endif;
+    return $client->responses()->create(['model' => 'm', 'input' => $text]);
+}
+
+### a.php | limit=unknown | the cut stands in the other part of a colon form
+<?php
+use OpenAI\Client;
+const MAX = 4000;
+function ask(Client $client, string $text, bool $short) {
+    if ($short):
+        $text = mb_substr($text, 0, MAX);
+    else:
+        return $client->responses()->create(['model' => 'm', 'input' => $text]);
+    endif;
+    return null;
+}
+
+### a.php | limit=unknown | the cut stands in the case of another
+<?php
+use OpenAI\Client;
+const MAX = 4000;
+function ask(Client $client, string $text, string $mode) {
+    switch ($mode) {
+        case 'short':
+            $text = mb_substr($text, 0, MAX);
+            break;
+        case 'long':
+            return $client->responses()->create(['model' => 'm', 'input' => $text]);
+    }
+    return null;
+}
+
+### a.dart | limit=unknown | the cut stands in the case of another
+import 'dart:convert';
+const maxChars = 4000;
+Future<String?> ask(String text, Mode mode) async {
+  switch (mode) {
+    case Mode.short:
+      text = text.substring(0, min(text.length, maxChars));
+      break;
+    case Mode.long:
+      final r = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'model': 'm', 'input': text}));
+      return r.body;
+  }
+  return null;
+}
+
+### a.cs | limit=unknown | the cut stands in the case of another
+using OpenAI.Responses;
+class A {
+  const int Max = 4000;
+  string Ask(ResponsesClient client, string text, Mode mode) {
+    switch (mode) {
+      case Mode.Short:
+        text = text.Substring(0, Math.Min(text.Length, Max));
+        break;
+      case Mode.Long:
+        return client.CreateResponse(text).GetOutputText();
+    }
+    return null;
+  }
+}
+
+### a.rs | limit=unknown | the cut stands in the arm of another
+use async_openai::Client;
+const MAX: usize = 4000;
+async fn ask(client: &Client, q: String, mode: Mode) -> Result<String, Error> {
+    let mut text: String = q;
+    match mode {
+        Mode::Short => text = text.chars().take(MAX).collect(),
+        Mode::Long => {
+            let r = client.responses().create(CreateResponse { model: "m".into(), input: text.into() }).await?;
+            return Ok(r.output_text());
+        }
+    }
+    Ok(text)
+}
+
+### a.kt | limit=unknown | the cut stands in the arm of another
+import com.openai.client.OpenAIClient
+const val MAX = 4000
+fun ask(client: OpenAIClient, q: String, mode: Mode): Any? {
+    var text = q
+    when (mode) {
+        Mode.SHORT -> text = text.take(MAX)
+        Mode.LONG -> return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build())
+    }
+    return null
+}
+
+### a.rb | limit=unknown | the cut stands in the arm of another
+require "openai"
+MAX = 4000
+def ask(client, text, mode)
+  case mode
+  when :short
+    text = text[0, MAX]
+  when :long
+    return client.responses.create(model: "m", input: text)
+  end
+  nil
+end
+
+### a.rb | limit=unknown | the cut stands in the arm of another on one line
+require "openai"
+MAX = 4000
+def ask(client, text, mode)
+  case mode
+  when :short then text = text[0, MAX]
+  when :long then return client.responses.create(model: "m", input: text)
+  end
+  nil
+end
+
+### a.py | limit=unknown | the cut stands in the case of another
+from openai import OpenAI
+client = OpenAI()
+MAX = 4000
+def ask(text: str, mode):
+    match mode:
+        case "short":
+            text = text[:MAX]
+        case "long":
+            return client.responses.create(model="m", input=text)
+
+### a.py | limit=unknown | the cut stands in the case of another on one line
+from openai import OpenAI
+client = OpenAI()
+MAX = 4000
+def ask(text: str, mode):
+    match mode:
+        case "short": text = text[:MAX]
+        case "long": return client.responses.create(model="m", input=text)
+
+### a.ex | limit=unknown | the cut stands in the arm of another
+defmodule A do
+  @max 4000
+  def ask(text, mode) do
+    case mode do
+      :short -> text = String.slice(text, 0, @max)
+      :long -> Req.post!("https://api.openai.com/v1/responses", json: %{model: "m", input: text})
+    end
+  end
+end
+
+### a.ex | limit=unknown | the cut stands in the arm of another, on its own line
+defmodule A do
+  @max 4000
+  def ask(text, mode) do
+    case mode do
+      :short ->
+        text = String.slice(text, 0, @max)
+        {:short, text}
+      :long ->
+        Req.post!("https://api.openai.com/v1/responses", json: %{model: "m", input: text})
+    end
+  end
+end
+
+### A.java | limit=unknown | the cut stands in the arm of another
+import com.openai.client.OpenAIClient;
+class A {
+  static final int MAX = 4000;
+  Object ask(OpenAIClient client, String text, Mode mode) {
+    switch (mode) {
+      case SHORT -> text = text.substring(0, Math.min(text.length(), MAX));
+      case LONG -> { return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build()); }
+    }
+    return null;
+  }
+}
+
+### A.java | limit=present | the cut stands in the same arm
+import com.openai.client.OpenAIClient;
+class A {
+  static final int MAX = 4000;
+  Object ask(OpenAIClient client, String q, Mode mode) {
+    switch (mode) {
+      case LONG -> {
+        String text = q.substring(0, Math.min(q.length(), MAX));
+        return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build());
+      }
+      default -> { return null; }
+    }
+  }
+}
+
+### a.swift | limit=present | the cut stands in the same case
+import Foundation
+let maxChars = 4000
+func ask(q: String, mode: Mode, more: String) async throws -> Data {
+    switch mode {
+    case .long:
+        let text = String(q.prefix(maxChars))
+        var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+        request.httpBody = try JSONEncoder().encode(Body(model: "m", input: text))
+        let (data, _) = try await URLSession.shared.data(for: request)
+        return data
+    default:
+        return Data()
+    }
+}
+
+### A.java | limit=unknown | the cut stands behind else
+import com.openai.client.OpenAIClient;
+class A {
+  static final int MAX = 4000;
+  Object ask(OpenAIClient client, String text, String more, boolean fast) {
+    if (fast) text = text.trim(); else text = text.substring(0, Math.min(text.length(), MAX));
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build());
+  }
+}
+
+### A.java | limit=unknown | the cut stands behind else on the next line
+import com.openai.client.OpenAIClient;
+class A {
+  static final int MAX = 4000;
+  Object ask(OpenAIClient client, String text, String more, boolean fast) {
+    if (fast)
+      text = text.trim();
+    else
+      text = text.substring(0, Math.min(text.length(), MAX));
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build());
+  }
+}
+
+### A.java | limit=unknown | the error stands behind else
+import com.openai.client.OpenAIClient;
+class A {
+  static final int MAX = 4000;
+  Object ask(OpenAIClient client, String text, String more, boolean fast) {
+    if (fast) log.info("fast"); else if (text.length() > MAX) throw new IllegalArgumentException("too long");
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build());
+  }
+}
+
+### A.java | limit=unknown | more is put in inside a test
+import com.openai.client.OpenAIClient;
+class A {
+  static final int MAX = 4000;
+  Object ask(OpenAIClient client, String text, String more, boolean fast) {
+    text = text.substring(0, Math.min(text.length(), MAX));
+    if ((text = text + more).isEmpty()) return null;
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build());
+  }
+}
+
+### A.java | limit=unknown | a loop with the assignment in its head
+import com.openai.client.OpenAIClient;
+class A {
+  static final int MAX = 4000;
+  Object ask(OpenAIClient client, String text, String more, boolean fast) {
+    text = text.substring(0, Math.min(text.length(), MAX));
+    while ((text = reader.readLine()) != null) log.info("line");
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build());
+  }
+}
+
+### A.java | limit=unknown | a helper that stands behind else
+import com.openai.client.OpenAIClient;
+class A {
+  static final int MAX = 4000;
+  Object ask(OpenAIClient client, String text, String more, boolean fast) {
+    if (fast) log.info("fast"); else check(text);
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build());
+  }
+}
+
+### A.java | limit=unknown | the cut stands in a finally that other code skips
+import com.openai.client.OpenAIClient;
+class A {
+  static final int MAX = 4000;
+  Object ask(OpenAIClient client, String text, String more, boolean fast) {
+    try { load(); } finally { text = text.substring(0, Math.min(text.length(), MAX)); }
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build());
+  }
+}
+
+### A.java | limit=unknown | the cut stands behind a label of a do loop
+import com.openai.client.OpenAIClient;
+class A {
+  static final int MAX = 4000;
+  Object ask(OpenAIClient client, String text, String more, boolean fast) {
+    do text = text + more; while (text.length() < 9);
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build());
+  }
+}
+
+### a.py | limit=unknown | the cut stands behind else on one line
+from openai import OpenAI
+client = OpenAI()
+MAX = 4000
+def ask(text: str, more, fast):
+    if fast: text = text.strip()
+    else: text = text[:MAX]
+    return client.responses.create(model="m", input=text)
+
+### a.py | limit=unknown | a walrus puts more behind the cut
+from openai import OpenAI
+client = OpenAI()
+MAX = 4000
+def ask(text: str, more, fast):
+    text = text[:MAX]
+    if len(text := text + more) == 0:
+        return None
+    return client.responses.create(model="m", input=text)
+
+### a.py | limit=unknown | a walrus in brackets puts more behind the cut
+from openai import OpenAI
+client = OpenAI()
+MAX = 4000
+def ask(text: str, more, fast):
+    text = text[:MAX]
+    print((text := text + more))
+    return client.responses.create(model="m", input=text)
+
+### a.py | limit=unknown | the error stands behind else on one line
+from openai import OpenAI
+client = OpenAI()
+MAX = 4000
+def ask(text: str, more, fast):
+    if fast: print("fast")
+    else: check(text)
+    return client.responses.create(model="m", input=text)
+
+### a.py | limit=present | a cut on one line for the long ones
+from openai import OpenAI
+client = OpenAI()
+MAX = 4000
+def ask(text: str, more, fast):
+    if len(text) > MAX: text = text[:MAX]
+    return client.responses.create(model="m", input=text)
+
+### a.py | limit=unknown | the long ones are refused in else
+from openai import OpenAI
+client = OpenAI()
+MAX = 4000
+def ask(text: str, more, fast):
+    if fast:
+        pass
+    else:
+        if len(text) > MAX:
+            raise ValueError("too long")
+    return client.responses.create(model="m", input=text)
+
+### a.php | limit=unknown | the cut stands behind else
+<?php
+use OpenAI\Client;
+const MAX = 4000;
+function ask(Client $client, string $text, bool $fast) {
+    if ($fast) $text = trim($text);
+    else $text = mb_substr($text, 0, MAX);
+    return $client->responses()->create(['model' => 'm', 'input' => $text]);
+}
+
+### a.php | limit=unknown | more is put in inside a test
+<?php
+use OpenAI\Client;
+const MAX = 4000;
+function ask(Client $client, string $text, string $more) {
+    $text = mb_substr($text, 0, MAX);
+    if ($text = $text . $more) log($text);
+    return $client->responses()->create(['model' => 'm', 'input' => $text]);
+}
+
+### a.kt | limit=unknown | the cut stands behind else
+import com.openai.client.OpenAIClient
+const val MAX = 4000
+fun ask(client: OpenAIClient, q: String, fast: Boolean): Any {
+    var text = q
+    if (fast) text = text.trim()
+    else text = text.take(MAX)
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build())
+}
+
+### a.rb | limit=unknown | the cut stands in else
+require "openai"
+MAX = 4000
+def ask(client, text, fast)
+  if fast
+    text = text.strip
+  else
+    text = text[0, MAX]
+  end
+  client.responses.create(model: "m", input: text)
+end
+
+### a.rb | limit=unknown | more is put in inside a test
+require "openai"
+MAX = 4000
+def ask(client, text, more)
+  text = text[0, MAX]
+  if (text = text + more)
+    puts "long"
+  end
+  client.responses.create(model: "m", input: text)
+end
+
+### a.cs | limit=unknown | the cut stands behind else
+using OpenAI.Responses;
+class A {
+  const int Max = 4000;
+  string Ask(ResponsesClient client, string text, bool fast) {
+    if (fast) text = text.Trim();
+    else text = text.Substring(0, Math.Min(text.Length, Max));
+    return client.CreateResponse(text).GetOutputText();
+  }
+}
+
+### a.dart | limit=unknown | the cut stands behind else
+import 'dart:convert';
+const maxChars = 4000;
+Future<String> ask(String text, bool fast) async {
+  if (fast) text = text.trim();
+  else text = text.substring(0, min(text.length, maxChars));
+  final r = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'model': 'm', 'input': text}));
+  return r.body;
+}
+
+### A.java | limit=unknown | a loop on one line puts more behind the cut
+import com.openai.client.OpenAIClient;
+class A {
+  static final int MAX = 4000;
+  Object ask(OpenAIClient client, String text, List<String> docs) {
+    text = text.substring(0, Math.min(text.length(), MAX));
+    for (String d : docs) text = text + d;
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build());
+  }
+}
+
+### A.java | limit=unknown | a loop on one line cuts
+import com.openai.client.OpenAIClient;
+class A {
+  static final int MAX = 4000;
+  Object ask(OpenAIClient client, String text, List<String> docs) {
+    for (String d : docs) text = d.substring(0, Math.min(d.length(), MAX));
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build());
+  }
+}
+
+### a.py | limit=unknown | a loop on one line cuts
+from openai import OpenAI
+client = OpenAI()
+MAX = 4000
+def ask(text: str, rounds):
+    for r in rounds: text = text[:MAX]
+    return client.responses.create(model="m", input=text)
+
+### a.cs | limit=present | a cut alone
+using OpenAI.Responses;
+class A {
+  const int Max = 4000;
+  string Ask(ResponsesClient client, string text, string more, List<string> docs) {
+    text = text.Substring(0, Math.Min(text.Length, Max));
+
+    return client.CreateResponse(text).GetOutputText();
+  }
+}
+
+### a.cs | limit=unknown | a lambda puts more behind the cut
+using OpenAI.Responses;
+class A {
+  const int Max = 4000;
+  string Ask(ResponsesClient client, string text, string more, List<string> docs) {
+    text = text.Substring(0, Math.Min(text.Length, Max));
+    docs.ForEach(d => text += d);
+    return client.CreateResponse(text).GetOutputText();
+  }
+}
+
+### a.cs | limit=unknown | a lambda with a block puts more behind the cut
+using OpenAI.Responses;
+class A {
+  const int Max = 4000;
+  string Ask(ResponsesClient client, string text, string more, List<string> docs) {
+    text = text.Substring(0, Math.Min(text.Length, Max));
+    docs.ForEach(d => { text += d; });
+    return client.CreateResponse(text).GetOutputText();
+  }
+}
+
+### a.cs | limit=unknown | a function gets the text by reference
+using OpenAI.Responses;
+class A {
+  const int Max = 4000;
+  string Ask(ResponsesClient client, string text, string more, List<string> docs) {
+    text = text.Substring(0, Math.Min(text.Length, Max));
+    Extend(ref text, more);
+    return client.CreateResponse(text).GetOutputText();
+  }
+}
+
+### a.cs | limit=unknown | the cut stands in a lambda
+using OpenAI.Responses;
+class A {
+  const int Max = 4000;
+  string Ask(ResponsesClient client, string text, string more, List<string> docs) {
+    docs.ForEach(d => text = text.Substring(0, Max));
+    return client.CreateResponse(text).GetOutputText();
+  }
+}
+
+### a.cs | limit=unknown | a function in the function puts more behind the cut
+using OpenAI.Responses;
+class A {
+  const int Max = 4000;
+  string Ask(ResponsesClient client, string text, string more, List<string> docs) {
+    text = text.Substring(0, Math.Min(text.Length, Max));
+    void Grow() => text += more;
+    Grow();
+    return client.CreateResponse(text).GetOutputText();
+  }
+}
+
+### a.dart | limit=present | a cut alone
+import 'dart:convert';
+const maxChars = 4000;
+Future<String> ask(String text, String more, List<String> docs) async {
+  text = text.substring(0, min(text.length, maxChars));
+
+  final r = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'model': 'm', 'input': text}));
+  return r.body;
+}
+
+### a.dart | limit=unknown | a lambda puts more behind the cut
+import 'dart:convert';
+const maxChars = 4000;
+Future<String> ask(String text, String more, List<String> docs) async {
+  text = text.substring(0, min(text.length, maxChars));
+  docs.forEach((d) => text += d);
+  final r = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'model': 'm', 'input': text}));
+  return r.body;
+}
+
+### a.dart | limit=unknown | a lambda with a block puts more behind the cut
+import 'dart:convert';
+const maxChars = 4000;
+Future<String> ask(String text, String more, List<String> docs) async {
+  text = text.substring(0, min(text.length, maxChars));
+  docs.forEach((d) { text += d; });
+  final r = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'model': 'm', 'input': text}));
+  return r.body;
+}
+
+### a.dart | limit=unknown | a loop on one line puts more behind the cut
+import 'dart:convert';
+const maxChars = 4000;
+Future<String> ask(String text, String more, List<String> docs) async {
+  text = text.substring(0, min(text.length, maxChars));
+  for (final d in docs) text += d;
+  final r = await http.post(Uri.parse('https://api.openai.com/v1/responses'), body: jsonEncode({'model': 'm', 'input': text}));
+  return r.body;
+}
+
+### a.kt | limit=present | a cut alone
+import com.openai.client.OpenAIClient
+const val MAX = 4000
+fun ask(client: OpenAIClient, q: String, more: String, docs: List<String>): Any {
+    var text = q.take(MAX)
+
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build())
+}
+
+### a.kt | limit=unknown | a block puts more behind the cut
+import com.openai.client.OpenAIClient
+const val MAX = 4000
+fun ask(client: OpenAIClient, q: String, more: String, docs: List<String>): Any {
+    var text = q.take(MAX)
+    docs.forEach { text += it }
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build())
+}
+
+### a.kt | limit=unknown | a block with a name puts more behind the cut
+import com.openai.client.OpenAIClient
+const val MAX = 4000
+fun ask(client: OpenAIClient, q: String, more: String, docs: List<String>): Any {
+    var text = q.take(MAX)
+    docs.forEach { d -> text += d }
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build())
+}
+
+### a.kt | limit=unknown | a let puts more behind the cut
+import com.openai.client.OpenAIClient
+const val MAX = 4000
+fun ask(client: OpenAIClient, q: String, more: String, docs: List<String>): Any {
+    var text = q.take(MAX)
+    more.let { text = text + it }
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build())
+}
+
+### a.kt | limit=unknown | a loop without a block puts more behind the cut
+import com.openai.client.OpenAIClient
+const val MAX = 4000
+fun ask(client: OpenAIClient, q: String, more: String, docs: List<String>): Any {
+    var text = q.take(MAX)
+    for (d in docs) text += d
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build())
+}
+
+### a.kt | limit=unknown | a safe call puts more behind the cut
+import com.openai.client.OpenAIClient
+const val MAX = 4000
+fun ask(client: OpenAIClient, q: String, more: String, docs: List<String>): Any {
+    var text = q.take(MAX)
+    more?.let { text = "$text$it" }
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build())
+}
+
+### a.kt | limit=unknown | a list gets more in an apply
+import com.openai.client.OpenAIClient
+const val MAX = 4000
+fun ask(client: OpenAIClient, q: String, more: String, docs: List<String>): Any {
+    val msgs = mutableListOf(q.take(MAX))
+    msgs.apply { addAll(docs) }
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(msgs).build())
+}
+
+### a.kt | limit=unknown | a list gets more in a with
+import com.openai.client.OpenAIClient
+const val MAX = 4000
+fun ask(client: OpenAIClient, q: String, more: String, docs: List<String>): Any {
+    val msgs = mutableListOf(q.take(MAX))
+    with(msgs) { addAll(docs) }
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(msgs).build())
+}
+
+### a.swift | limit=present | a cut alone
+import Foundation
+let maxChars = 4000
+func ask(q: String, more: String, docs: [String]) async throws -> Data {
+    var text = String(q.prefix(maxChars))
+
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+    request.httpBody = try JSONEncoder().encode(Body(model: "m", input: text))
+    let (data, _) = try await URLSession.shared.data(for: request)
+    return data
+}
+
+### a.swift | limit=unknown | a block puts more behind the cut
+import Foundation
+let maxChars = 4000
+func ask(q: String, more: String, docs: [String]) async throws -> Data {
+    var text = String(q.prefix(maxChars))
+    docs.forEach { text += $0 }
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+    request.httpBody = try JSONEncoder().encode(Body(model: "m", input: text))
+    let (data, _) = try await URLSession.shared.data(for: request)
+    return data
+}
+
+### a.swift | limit=unknown | a function gets the text by reference
+import Foundation
+let maxChars = 4000
+func ask(q: String, more: String, docs: [String]) async throws -> Data {
+    var text = String(q.prefix(maxChars))
+    extend(&text, with: more)
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+    request.httpBody = try JSONEncoder().encode(Body(model: "m", input: text))
+    let (data, _) = try await URLSession.shared.data(for: request)
+    return data
+}
+
+### a.swift | limit=unknown | a map puts more behind the cut
+import Foundation
+let maxChars = 4000
+func ask(q: String, more: String, docs: [String]) async throws -> Data {
+    var text = String(q.prefix(maxChars))
+    _ = docs.map { text.append($0) }
+    var request = URLRequest(url: URL(string: "https://api.openai.com/v1/responses")!)
+    request.httpBody = try JSONEncoder().encode(Body(model: "m", input: text))
+    let (data, _) = try await URLSession.shared.data(for: request)
+    return data
+}
+
+### a.rb | limit=present | a cut alone
+require "openai"
+MAX = 4000
+def ask(client, q, more, docs)
+  text = q[0, MAX]
+
+  client.responses.create(model: "m", input: text)
+end
+
+### a.rb | limit=unknown | a block in braces puts more behind the cut
+require "openai"
+MAX = 4000
+def ask(client, q, more, docs)
+  text = q[0, MAX]
+  docs.each { |d| text << d }
+  client.responses.create(model: "m", input: text)
+end
+
+### a.rb | limit=unknown | a block in braces sets it
+require "openai"
+MAX = 4000
+def ask(client, q, more, docs)
+  text = q[0, MAX]
+  docs.each { |d| text = text + d }
+  client.responses.create(model: "m", input: text)
+end
+
+### a.rb | limit=unknown | replace puts another text in its place
+require "openai"
+MAX = 4000
+def ask(client, q, more, docs)
+  text = q[0, MAX]
+  text.replace(more)
+  client.responses.create(model: "m", input: text)
+end
+
+### a.rb | limit=unknown | a word at the end puts more behind the cut
+require "openai"
+MAX = 4000
+def ask(client, q, more, docs)
+  text = q[0, MAX]
+  text << more if more
+  client.responses.create(model: "m", input: text)
+end
+
+### a.rb | limit=unknown | a word at the end sets it
+require "openai"
+MAX = 4000
+def ask(client, q, more, docs)
+  text = q[0, MAX]
+  text = text + more unless more.nil?
+  client.responses.create(model: "m", input: text)
+end
+
+### a.rb | limit=unknown | a loop at the end of the line
+require "openai"
+MAX = 4000
+def ask(client, q, more, docs)
+  text = q[0, MAX]
+  text += docs.shift until docs.empty?
+  client.responses.create(model: "m", input: text)
+end
+
+### a.rb | limit=unknown | an and puts more behind the cut
+require "openai"
+MAX = 4000
+def ask(client, q, more, docs)
+  text = q[0, MAX]
+  more && text << more
+  client.responses.create(model: "m", input: text)
+end
+
+### a.rb | limit=unknown | an and with a set
+require "openai"
+MAX = 4000
+def ask(client, q, more, docs)
+  text = q[0, MAX]
+  more and text = text + more
+  client.responses.create(model: "m", input: text)
+end
+
+### a.rb | limit=unknown | two statements on one line
+require "openai"
+MAX = 4000
+def ask(client, q, more, docs)
+  text = q[0, MAX]
+  puts "x"; text = text + more
+  client.responses.create(model: "m", input: text)
+end
+
+### a.rb | limit=unknown | a tap puts more in a list
+require "openai"
+MAX = 4000
+def ask(client, q, more, docs)
+  msgs = [q[0, MAX]]
+  msgs.tap { |m| m.concat(docs) }
+  client.responses.create(model: "m", input: msgs)
+end
+
+### a.rb | limit=unknown | an or with a cut
+require "openai"
+MAX = 4000
+def ask(client, q, more, docs)
+  text = q
+  more or text = q[0, MAX]
+  client.responses.create(model: "m", input: text)
+end
+
+### a.rs | limit=present | a cut alone
+use async_openai::Client;
+const MAX: usize = 4000;
+async fn ask(client: &Client, q: &str, more: &str, docs: &[String]) -> Result<String, Error> {
+    let mut text: String = q.chars().take(MAX).collect();
+
+    let r = client.responses().create(CreateResponse { model: "m".into(), input: text.into() }).await?;
+    Ok(r.output_text())
+}
+
+### a.rs | limit=unknown | a closure puts more behind the cut
+use async_openai::Client;
+const MAX: usize = 4000;
+async fn ask(client: &Client, q: &str, more: &str, docs: &[String]) -> Result<String, Error> {
+    let mut text: String = q.chars().take(MAX).collect();
+    docs.iter().for_each(|d| text.push_str(d));
+    let r = client.responses().create(CreateResponse { model: "m".into(), input: text.into() }).await?;
+    Ok(r.output_text())
+}
+
+### a.rs | limit=unknown | an if let puts more behind the cut
+use async_openai::Client;
+const MAX: usize = 4000;
+async fn ask(client: &Client, q: &str, more: &str, docs: &[String]) -> Result<String, Error> {
+    let mut text: String = q.chars().take(MAX).collect();
+    if let Some(d) = docs.first() { text.push_str(d); }
+    let r = client.responses().create(CreateResponse { model: "m".into(), input: text.into() }).await?;
+    Ok(r.output_text())
+}
+
+### a.rs | limit=unknown | a borrowed name puts more behind the cut
+use async_openai::Client;
+const MAX: usize = 4000;
+async fn ask(client: &Client, q: &str, more: &str, docs: &[String]) -> Result<String, Error> {
+    let mut text: String = q.chars().take(MAX).collect();
+    let all = &mut text;
+    all.push_str(more);
+    let r = client.responses().create(CreateResponse { model: "m".into(), input: text.into() }).await?;
+    Ok(r.output_text())
+}
+
+### a.php | limit=present | a cut alone
+<?php
+use OpenAI\Client;
+const MAX = 4000;
+function ask(Client $client, string $q, string $more, array $docs) {
+    $text = mb_substr($q, 0, MAX);
+
+    return $client->responses()->create(['model' => 'm', 'input' => $text]);
+}
+
+### a.php | limit=unknown | a closure puts more behind the cut
+<?php
+use OpenAI\Client;
+const MAX = 4000;
+function ask(Client $client, string $q, string $more, array $docs) {
+    $text = mb_substr($q, 0, MAX);
+    array_walk($docs, function ($d) use (&$text) { $text .= $d; });
+    return $client->responses()->create(['model' => 'm', 'input' => $text]);
+}
+
+### a.php | limit=unknown | an and puts more behind the cut
+<?php
+use OpenAI\Client;
+const MAX = 4000;
+function ask(Client $client, string $q, string $more, array $docs) {
+    $text = mb_substr($q, 0, MAX);
+    $more && $text .= $more;
+    return $client->responses()->create(['model' => 'm', 'input' => $text]);
+}
+
+### a.php | limit=unknown | an and as a word puts more behind the cut
+<?php
+use OpenAI\Client;
+const MAX = 4000;
+function ask(Client $client, string $q, string $more, array $docs) {
+    $text = mb_substr($q, 0, MAX);
+    $more and $text = $text . $more;
+    return $client->responses()->create(['model' => 'm', 'input' => $text]);
+}
+
+### a.php | limit=unknown | a loop without a block puts more behind the cut
+<?php
+use OpenAI\Client;
+const MAX = 4000;
+function ask(Client $client, string $q, string $more, array $docs) {
+    $text = mb_substr($q, 0, MAX);
+    foreach ($docs as $d) $text .= $d;
+    return $client->responses()->create(['model' => 'm', 'input' => $text]);
+}
+
+### a.php | limit=unknown | a name that points at it puts more behind the cut
+<?php
+use OpenAI\Client;
+const MAX = 4000;
+function ask(Client $client, string $q, string $more, array $docs) {
+    $text = mb_substr($q, 0, MAX);
+    $all = &$text;
+    $all .= $more;
+    return $client->responses()->create(['model' => 'm', 'input' => $text]);
+}
+
+### a.py | limit=present | a cut alone
+from openai import OpenAI
+client = OpenAI()
+MAX = 4000
+def ask(q: str, more, docs):
+    text = q[:MAX]
+
+    return client.responses.create(model="m", input=text)
+
+### a.py | limit=unknown | two statements on one line
+from openai import OpenAI
+client = OpenAI()
+MAX = 4000
+def ask(q: str, more, docs):
+    text = q[:MAX]
+    print("x"); text = text + more
+    return client.responses.create(model="m", input=text)
+
+### a.py | limit=unknown | a list gets more in a comprehension
+from openai import OpenAI
+client = OpenAI()
+MAX = 4000
+def ask(q: str, more, docs):
+    msgs = [q[:MAX]]
+    [msgs.append(d) for d in docs]
+    return client.responses.create(model="m", input=msgs)
+
+### a.py | limit=unknown | a function in the function puts more behind the cut
+from openai import OpenAI
+client = OpenAI()
+MAX = 4000
+def ask(q: str, more, docs):
+    text = q[:MAX]
+    def grow():
+        nonlocal text
+        text += more
+    grow()
+    return client.responses.create(model="m", input=text)
+
+### a.py | limit=unknown | a list gets more by its slice
+from openai import OpenAI
+client = OpenAI()
+MAX = 4000
+def ask(q: str, more, docs):
+    msgs = [q[:MAX]]
+    msgs[len(msgs):] = docs
+    return client.responses.create(model="m", input=msgs)
+
+### a.py | limit=unknown | a list gets more by plus in a call
+from openai import OpenAI
+client = OpenAI()
+MAX = 4000
+def ask(q: str, more, docs):
+    msgs = [q[:MAX]]
+    msgs.__iadd__(docs)
+    return client.responses.create(model="m", input=msgs)
+
+### a.go | limit=present | a cut alone
+package a
+import "github.com/openai/openai-go"
+const maxChars = 4000
+func ask(ctx context.Context, client openai.Client, text string, more string, docs []string) (string, error) {
+	if len(text) > maxChars {
+		text = text[:maxChars]
+	}
+
+	r, err := client.Responses.New(ctx, responses.ResponseNewParams{Model: "m", Input: text})
+	if err != nil {
+		return "", err
+	}
+	return r.OutputText(), nil
+}
+
+### a.go | limit=unknown | a loop puts more behind the cut
+package a
+import "github.com/openai/openai-go"
+const maxChars = 4000
+func ask(ctx context.Context, client openai.Client, text string, more string, docs []string) (string, error) {
+	if len(text) > maxChars {
+		text = text[:maxChars]
+	}
+	for _, d := range docs {
+		text += d
+	}
+	r, err := client.Responses.New(ctx, responses.ResponseNewParams{Model: "m", Input: text})
+	if err != nil {
+		return "", err
+	}
+	return r.OutputText(), nil
+}
+
+### a.go | limit=unknown | a pointer puts more behind the cut
+package a
+import "github.com/openai/openai-go"
+const maxChars = 4000
+func ask(ctx context.Context, client openai.Client, text string, more string, docs []string) (string, error) {
+	if len(text) > maxChars {
+		text = text[:maxChars]
+	}
+	p := &text
+	*p = *p + more
+	r, err := client.Responses.New(ctx, responses.ResponseNewParams{Model: "m", Input: text})
+	if err != nil {
+		return "", err
+	}
+	return r.OutputText(), nil
+}
+
+### a.go | limit=unknown | a function in the function puts more behind the cut
+package a
+import "github.com/openai/openai-go"
+const maxChars = 4000
+func ask(ctx context.Context, client openai.Client, text string, more string, docs []string) (string, error) {
+	if len(text) > maxChars {
+		text = text[:maxChars]
+	}
+	grow := func() { text += more }
+	grow()
+	r, err := client.Responses.New(ctx, responses.ResponseNewParams{Model: "m", Input: text})
+	if err != nil {
+		return "", err
+	}
+	return r.OutputText(), nil
+}
+
+### a.go | limit=unknown | a function gets the text by reference
+package a
+import "github.com/openai/openai-go"
+const maxChars = 4000
+func ask(ctx context.Context, client openai.Client, text string, more string, docs []string) (string, error) {
+	if len(text) > maxChars {
+		text = text[:maxChars]
+	}
+	grow(&text, more)
+	r, err := client.Responses.New(ctx, responses.ResponseNewParams{Model: "m", Input: text})
+	if err != nil {
+		return "", err
+	}
+	return r.OutputText(), nil
+}
+
+### a.rb | limit=unknown | a list gets more without brackets
+require "openai"
+MAX = 4000
+def ask(client, q, more, docs)
+  msgs = [q[0, MAX]]
+  msgs.push more
+  client.responses.create(model: "m", input: msgs)
+end
+
+### a.rb | limit=unknown | a list gets another without brackets
+require "openai"
+MAX = 4000
+def ask(client, q, more, docs)
+  msgs = [q[0, MAX]]
+  msgs.concat docs
+  client.responses.create(model: "m", input: msgs)
+end
+
+### a.rb | limit=unknown | a text gets more without brackets
+require "openai"
+MAX = 4000
+def ask(client, q, more, docs)
+  text = q[0, MAX]
+  text.concat more
+  client.responses.create(model: "m", input: text)
+end
+
+### a.rb | limit=unknown | a text goes to a helper without brackets
+require "openai"
+MAX = 4000
+def ask(client, q, more, docs)
+  text = q[0, MAX]
+  extend_with text, more
+  client.responses.create(model: "m", input: text)
+end
+
+### a.rb | limit=unknown | a list is changed in place by a block
+require "openai"
+MAX = 4000
+def ask(client, q, more, docs)
+  msgs = [q[0, MAX]]
+  msgs.map! { |m| m + more }
+  client.responses.create(model: "m", input: msgs)
+end
+
+### a.rb | limit=unknown | a list is changed in a block with do
+require "openai"
+MAX = 4000
+def ask(client, q, more, docs)
+  msgs = [q[0, MAX]]
+  msgs.each do |m|
+    m << more
+  end
+  client.responses.create(model: "m", input: msgs)
+end
+
+### a.rb | limit=unknown | a text is printed without brackets
+require "openai"
+MAX = 4000
+def ask(client, q, more, docs)
+  text = q[0, MAX]
+  puts text
+  client.responses.create(model: "m", input: text)
+end
+
+### a.rb | limit=present | a text is logged without brackets
+require "openai"
+MAX = 4000
+def ask(client, q, more, docs)
+  text = q[0, MAX]
+  Rails.logger.info text
+  client.responses.create(model: "m", input: text)
+end
+
+### a.rb | limit=unknown | a list gets more when there is some
+require "openai"
+MAX = 4000
+def ask(client, q, more, docs)
+  msgs = [q[0, MAX]]
+  msgs.push more if more
+  client.responses.create(model: "m", input: msgs)
+end
+
+### a.rb | limit=unknown | a list gets more unless there is none
+require "openai"
+MAX = 4000
+def ask(client, q, more, docs)
+  msgs = [q[0, MAX]]
+  msgs.concat docs unless docs.empty?
+  client.responses.create(model: "m", input: msgs)
+end
+
+### a.rb | limit=present | an empty text leaves early
+require "openai"
+MAX = 4000
+def ask(client, q)
+  text = q[0, MAX]
+  return nil if text.empty?
+  raise Blank unless text.match?(/\w/)
+  client.responses.create(model: "m", input: text)
+end
+
+### a.py | limit=unknown | a list whose name ends in log
+from openai import OpenAI
+client = OpenAI()
+MAX = 4000
+def ask(q: str, more, docs):
+    dialog = [q[:MAX]]
+    dialog.extend(docs)
+    return client.responses.create(model="m", input=dialog)
+
+### a.py | limit=unknown | a list with the name log
+from openai import OpenAI
+client = OpenAI()
+MAX = 4000
+def ask(q: str, more, docs):
+    log = [q[:MAX]]
+    log.extend(docs)
+    return client.responses.create(model="m", input=log)
+
+### a.py | limit=present | a logger of the class
+from openai import OpenAI
+client = OpenAI()
+MAX = 4000
+def ask(q: str, more, docs):
+    text = q[:MAX]
+    self.logger.info(text)
+    return client.responses.create(model="m", input=text)
+
+### a.py | limit=present | a logger
+from openai import OpenAI
+client = OpenAI()
+MAX = 4000
+def ask(q: str, more, docs):
+    text = q[:MAX]
+    logger.info(text)
+    return client.responses.create(model="m", input=text)
+
+### a.rb | limit=absent | a function without brackets
+require "openai"
+MAX = 4000
+def ask client, q
+  client.responses.create(model: "m", input: q)
+end
+
+### a.rb | limit=unknown | the cut is made by a helper without brackets
+require "openai"
+MAX = 4000
+def ask(client, q)
+  text = fit q
+  client.responses.create(model: "m", input: text)
+end
+
+### a.rb | limit=unknown | the check is made by a helper without brackets
+require "openai"
+MAX = 4000
+def ask(client, q)
+  fit! q
+  client.responses.create(model: "m", input: q)
+end
+
+### a.rb | limit=present | the error has no brackets
+require "openai"
+MAX = 4000
+def ask(client, q)
+  raise ArgumentError, "too long" if q.size > MAX
+  client.responses.create(model: "m", input: q)
+end
+
+### a.java | limit=unknown | the short ones are refused in else
+import com.openai.client.OpenAIClient;
+class A {
+  static final int MAX = 4000;
+  Object ask(OpenAIClient client, String text) {
+    if (text.length() > MAX) {
+      log.info("long");
+    } else {
+      throw new IllegalArgumentException("short");
+    }
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build());
+  }
+}
+
+### a.java | limit=unknown | the short ones are cut in else
+import com.openai.client.OpenAIClient;
+class A {
+  static final int MAX = 4000;
+  Object ask(OpenAIClient client, String text) {
+    if (text.length() > MAX) {
+      log.info("long");
+    } else {
+      text = text.substring(0, MAX);
+    }
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build());
+  }
+}
+
+### a.java | limit=present | the long ones are refused, the others are logged
+import com.openai.client.OpenAIClient;
+class A {
+  static final int MAX = 4000;
+  Object ask(OpenAIClient client, String text) {
+    if (text.length() > MAX) {
+      log.info("long");
+      throw new IllegalArgumentException("long");
+    } else {
+      log.info("short");
+    }
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build());
+  }
+}
+
+### a.java | limit=unknown | others are refused in else if
+import com.openai.client.OpenAIClient;
+class A {
+  static final int MAX = 4000;
+  Object ask(OpenAIClient client, String text) {
+    if (text.length() > MAX) {
+      log.info("long");
+    } else if (text.isEmpty()) {
+      throw new IllegalArgumentException("empty");
+    }
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build());
+  }
+}
+
+### a.java | limit=unknown | an empty branch for the long ones
+import com.openai.client.OpenAIClient;
+class A {
+  static final int MAX = 4000;
+  Object ask(OpenAIClient client, String text) {
+    if (text.length() > MAX) {
+    } else {
+      throw new IllegalArgumentException("short");
+    }
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build());
+  }
+}
+
+### a.go | limit=unknown | the short ones are refused in else
+package a
+import "github.com/openai/openai-go"
+const maxChars = 4000
+func ask(ctx context.Context, client openai.Client, text string) (string, error) {
+	if len(text) > maxChars {
+		log.Print("long")
+	} else {
+		return "", errShort
+	}
+	r, err := client.Responses.New(ctx, responses.ResponseNewParams{Model: "m", Input: text})
+	if err != nil {
+		return "", err
+	}
+	return r.OutputText(), nil
+}
+
+### a.kt | limit=unknown | the short ones are refused in else
+import com.openai.client.OpenAIClient
+const val MAX = 4000
+fun ask(client: OpenAIClient, q: String): Any {
+    var text = q
+    if (text.length > MAX) {
+        println("long")
+    } else {
+        throw Short()
+    }
+    return client.responses().create(ResponseCreateParams.builder().model("m").input(text).build())
+}
+
+### a.rs | limit=unknown | the short ones are refused in else
+use async_openai::Client;
+const MAX: usize = 4000;
+async fn ask(client: &Client, text: String) -> Result<String, Error> {
+    if text.len() > MAX {
+        info!("long");
+    } else {
+        return Err(Error::Short);
+    }
+    let r = client.responses().create(CreateResponse { model: "m".into(), input: text.into() }).await?;
+    Ok(r.output_text())
+}

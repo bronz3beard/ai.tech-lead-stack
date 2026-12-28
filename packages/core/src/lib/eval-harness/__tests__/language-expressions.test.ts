@@ -37,6 +37,8 @@ describe('pathsIn', () => {
     ['a named argument at the start', 'input: q, model=m', 'q m'],
     ['words of the language', 'if not q and a is None', 'q a'],
     ['Ruby, a question', 'q.nil? || a.status.empty?', 'q a.status'],
+    ['a method that is given something', 'q.count(x)', 'q x'],
+    ['a raw string of Rust', 'ask(r#"   "#, q)', 'q'],
   ])('%s', (_name, text, want) => {
     expect(pathsIn(text).join(' ')).toBe(want);
   });
@@ -45,11 +47,12 @@ describe('pathsIn', () => {
   });
 });
 
+const LONG = 'q'.repeat(250);
 describe('callsIn', () => {
   /** `path<type>(args)` */
   const calls = (file: string, source: string) => {
     const { code, text } = first(file, source);
-    return callsIn(text, code).map((c) => {
+    return callsIn(text).map((c) => {
       const type = c.type && `<${c.type}>`;
       return `${c.path}${type}(${c.args})`;
     });
@@ -80,6 +83,11 @@ describe('callsIn', () => {
       ['serde_json::from_str<Answer>(&text)'],
     ],
     ['a.kt', 'if (ok(q)) return\n', ['ok(q)']],
+    ['a.py', 'x = (a + b)\n', []],
+    ['a.dart', 'x = all.map((q) => (q));\n', ['all.map((q) => (q))']],
+    // An arrow is no end of `<…>`, however far back one looks.
+    ['b.dart', `x = f((${LONG}) => (q));\n`, [`f((${LONG}) => (q))`]],
+
     [
       'a.ex',
       'a = text |> trim() |> Jason.decode!()\n',
@@ -90,7 +98,7 @@ describe('callsIn', () => {
   });
   it('knows where the expression starts that a call ends', () => {
     const { code, text } = first('a.py', 'a = b(c).d(e)["f"].g(h)\n');
-    const last = callsIn(text, code).at(-1)!;
+    const last = callsIn(text).at(-1)!;
     expect(text.slice(last.from, last.close + 1)).toBe(text.slice(4));
   });
 });
@@ -107,6 +115,11 @@ describe('assignmentIn', () => {
     ['a pattern', '{:ok, %{status: s}} = f(b)', 's = f(b)'],
     ['a condition that sets a name', 'if let a = f(b) {}', 'a = f(b) {}'],
     ['a branch in one line', 'if more: q = f(q)', 'q = f(q)'],
+    ['the other branch in one line', 'else: q = f(q)', 'q = f(q)'],
+    ['one more branch in one line', 'elif more: q = f(q)', 'q = f(q)'],
+    ['a loop in one line', 'while more: q = f(q)', 'q = f(q)'],
+    ['a list in one line', 'for a in all: q = f(a)', 'q = f(a)'],
+    ['no blanks', 'a=f(b)', 'a = f(b)'],
     ['an arrow of Elixir', 'with {:ok, a} <- f(b) do', 'a = f(b) do'],
     ['no assignment', 'if (a == b && c <= d)', ''],
     ['a named argument', 'create(input=q)', ''],
@@ -138,6 +151,8 @@ describe('boundIn', () => {
     ['Python, a file', 'python', 'with open(path) as out:', 'out'],
     ['PHP', 'php', 'foreach ($docs as $key => $doc) {}', 'key doc'],
     ['Java', 'java', 'for (final Doc doc : docs) {}', 'doc'],
+    ['C#', 'csharp', 'foreach (var doc in docs) {}', 'doc'],
+    ['Python, a file later', 'python', 'async with open(p) as out:', 'out'],
     ['Go, what a call fills', 'go', 'json.Unmarshal(text, &answer)', 'answer'],
     [
       'C#, what a call fills',
@@ -159,6 +174,7 @@ describe('rebinds', () => {
     ['docs.each { |i, q| }', true],
     ['docs.map(q -> ask(q))', true],
     ['docs.map((i, q) => ask(q))', true],
+    ['docs.map((q, i) => ask(q))', true],
     ['map(lambda q: ask(q), docs)', true],
     ['each(docs, func(q string) error {})', true],
     ['q in', true],
@@ -251,6 +267,7 @@ describe('raises', () => {
     ['a.py', 'error("shape")', false],
     ['a.py', 'return error', false],
     ['a.py', 'sys.exit(1)', true],
+    ['a.py', 'raised = true', false],
     ['a.py', 'return answer', false],
     ['a.py', 'log(answer)', false],
   ])('%s: %s', (file, source, want) => {
@@ -302,6 +319,11 @@ describe('armsOf', () => {
       'a finally that returns',
       'def f():\n    try:\n        HERE()\n    finally:\n        return 1\n',
       ['finally:'],
+    ],
+    [
+      'a finally that returns, behind an else',
+      'def f():\n    try:\n        HERE()\n    except A:\n        pass\n    else:\n        done()\n    finally:\n        return 1\n',
+      ['except A:', 'finally:'],
     ],
     [
       'a finally that does not',

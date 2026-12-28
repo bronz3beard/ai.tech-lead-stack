@@ -78,6 +78,9 @@ const MARKED: Partial<Record<Syntax, RegExp>> = {
   csharp: /\$@?"{1,3}$/,
 };
 
+/** `["status"]` after a name or a bracket. */
+const KEY = /^[\p{L}\p{N}_)\]?!]\[.([\w-]{1,60}).\]$/u;
+
 /** Only the names in a string's expressions; same length. */
 function inside(text: string, syntax: Syntax): string {
   const form = INSIDE[syntax];
@@ -87,9 +90,7 @@ function inside(text: string, syntax: Syntax): string {
     const found = (m[1] ?? m[2]).replace(/[;"'`]/g, ' ');
     // `{total:.2f}` has a format after the colon, `{q[:100]}` a slice.
     const code = found.includes('[') ? found : found.replace(/[:!].*$/, '');
-    const isWhole =
-      code.split('(').length === code.split(')').length &&
-      code.split('[').length === code.split(']').length;
+    const isWhole = code.split('(').length === code.split(')').length;
     const at = m.index + m[0].indexOf(m[1] ?? m[2]);
     if (isWhole) out += ' '.repeat(at - out.length) + code;
   }
@@ -111,35 +112,22 @@ function readable(q: {
   const put = (at: number, by: string) => {
     if (at >= out.length) out += code.slice(out.length, at) + by;
   };
-  const parts = [
-    ...lexed.strings.map(({ at, end }) => ({ at, end, isBlock: false })),
-    ...textBlocks(file, lexed).map((b) => ({ ...b, isBlock: true })),
-  ].sort((a, b) => a.at - b.at);
-  for (const { at, end, isBlock } of parts) {
-    if (isBlock) {
-      put(at, inside(text.slice(at, end), syntax).replace(/\n/g, ' '));
-      continue;
-    }
-    const word = text.slice(at, end);
-    const isKey =
-      code[at - 2] === '[' &&
-      code[end + 1] === ']' &&
-      /[\p{L}\p{N}_)\]?!]/u.test(code[at - 3] ?? ' ') &&
-      /^[\w-]{1,60}$/.test(word);
-    if (isKey) {
-      if (at - 2 >= out.length) put(at - 2, `._${word.replace(/-/g, '_')}_ `);
-      continue;
-    }
-    const mark = MARKED[syntax];
-    if (mark && !mark.test(code.slice(Math.max(0, at - 6), at))) continue;
-    put(at, inside(word, syntax));
+  const parts = [...lexed.strings, ...textBlocks(file, lexed)].sort(
+    (a, b) => a.at - b.at
+  );
+  const mark = MARKED[syntax];
+  for (const { at, end } of parts) {
+    const key = KEY.exec(text.slice(Math.max(0, at - 3), end + 2))?.[1];
+    if (key) put(at - 2, `._${key.replace(/-/g, '_')}_ `);
+    else if (mark?.test(code.slice(Math.max(0, at - 6), at)) ?? true)
+      put(at, inside(text.slice(at, end), syntax));
   }
   out += code.slice(out.length);
   if (syntax === 'ruby')
     return out.replace(/(?<=[\w)\]])\[:(\w{1,60})\]/g, '._$1_');
   if (syntax === 'php')
     return out
-      .replace(/<\?(?:php\b|=)?|\?>/g, (m) => m.replace(/./g, ';'))
+      .replace(/<\?(?:php\b)?|\?>/g, (m) => m.replace(/./g, ';'))
       .replace(/\??->/g, (m) => '.'.padStart(m.length));
   return out;
 }
@@ -152,17 +140,17 @@ function nextSign(code: string, at: number): number {
 }
 
 /** The line ends a statement, unless one of these comes last or next. */
-const GOES_ON = /(?:[,+*/%&|^=(.[?]|[^-]-|\s[<>]|\b(?:else|in|return|and|or))$/;
-const STARTS_ON = /(?:\?*\.(?!\.)|\?:|\?\?|&&|\|\||[+*/%=:?{](?![+])|as\b|->)/y;
+const GOES_ON = /(?:[,&|=.]|(?<!\+)\+|[\s?]:|\belse)$/;
+const STARTS_ON = /[.?:+{&|=]/;
 const ENDS_BY_LINE: ReadonlySet<Syntax> = new Set(['go', 'kotlin', 'swift']);
-const HEAD = /(?:for|if|switch|else|while|guard|select)\b/y;
-const at = (regex: RegExp, text: string, from: number) => {
-  regex.lastIndex = from;
-  return regex.test(text);
-};
+const HEAD = /^(?:(?:else\s+)?if|for|while|guard)\b/;
+/** `@Serializable` stands on the line above what it belongs to. */
+const IS_NOTE = /^@(?:.*\)|[\w.:]*)$/;
+const lineAt = (code: string, end: number) =>
+  code.slice(code.lastIndexOf('\n', end) + 1, end + 1).trimStart();
 
-const RUST_HEAD =
-  /(?:^|[=>(,]\s*|\breturn\s+|\belse\s+|\bawait\s+)(?:if|while|for|match)\s[^{}]*$/;
+const RUST_HEAD = /\b(?:if|while|for|match)\s[^{}]*$/;
+const RUST_BLOCK = /\b(?:fn|impl|struct|enum|trait|mod)\s[^{}]*$/;
 /** Whether the `{` after `before` opens data, not a block of statements. */
 function opensData(q: {
   syntax: Syntax;
@@ -175,39 +163,32 @@ function opensData(q: {
 }): boolean {
   const { syntax, inData, isOuter } = q;
   const before = q.before.trimEnd();
-  const sign = before.at(-1) ?? '';
-  if (inData && /[{,:=]/.test(sign)) return true;
+  if (inData && /[{,:=]$/.test(before)) return true;
   switch (syntax) {
     case 'go':
-      return (
-        before === q.before &&
-        /[\p{L}\p{N}_\]]$/u.test(before) &&
-        !/\b(?:struct|interface|else|do|select)$/.test(before)
-      );
+      return before === q.before;
     case 'rust':
       return (
         /[(,]$/.test(before) ||
         // `if n > MAX {`: a head takes no struct outside brackets.
         (!(isOuter && RUST_HEAD.test(before)) &&
-          /(?:^|[^>\p{L}\p{N}_:])(?:\p{Ll}[\p{L}\p{N}_]*::)*\p{Lu}[\p{L}\p{N}_:]*(?:::<[^<>]*>)?$/u.test(
-            before
-          ) &&
-          !/^(?:[\s\S]*[;}])?\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+|unsafe\s+)*(?:impl|struct|enum|trait|union|fn|mod|extern)\b/.test(
-            before
-          ))
+          /\p{Lu}[\p{L}\p{N}_:]*$/u.test(before) &&
+          !RUST_BLOCK.test(before))
       );
     case 'csharp':
       return (
         /\bnew(?:\s+[\w.<>,?[\] ]+)?\s*(?:\([^(){}]*\)|\[[^\]]*\])?$/.test(
           before
-        ) || /(?:[(,]|\bwith|\bis|\bnot|[^=!<>]=)$/.test(before)
+        ) || /\b(?:with|is)$/.test(before)
       );
     case 'java':
       return /[\](,=]$/.test(before);
     case 'dart':
-      return /(?:[(,:=[?>]|\breturn)$/.test(before) && !/\)\s*=>$/.test(before);
-    case 'php':
-      return /\s\.$/.test(before);
+      return (
+        /(?:[(,:=[?]|=>|\breturn)$/.test(before) ||
+        // `<String>{}`, but not `extends State<Page> {`.
+        (before.endsWith('>') && before === q.before)
+      );
     default:
       return false;
   }
@@ -215,6 +196,9 @@ function opensData(q: {
 
 /** Longest statement head looked at to tell what a brace opens. */
 const MAX_HEAD = 400;
+
+/** `case Long:`, `case Long ->`, `default:`: what follows belongs to it. */
+const LABEL = /^(?:case|default)\b/;
 
 function byBraces(code: string, syntax: Syntax): Statement[] {
   const out: Read[] = [];
@@ -225,7 +209,6 @@ function byBraces(code: string, syntax: Syntax): Statement[] {
     open: string[];
     parent: number;
     arms: boolean;
-    group: number;
   }[] = [];
   let now = -1;
   let from = 0;
@@ -233,8 +216,7 @@ function byBraces(code: string, syntax: Syntax): Statement[] {
   let parent = -1;
   /** Its statements are the arms of a `match`, with commas between them. */
   let arms = false;
-  /** Where the first `(…)` of the statement closed. */
-  let group = -1;
+  const labels = new Set<number>();
   let last = -1;
   const close = (end: number) => {
     if (now >= 0) {
@@ -242,7 +224,6 @@ function byBraces(code: string, syntax: Syntax): Statement[] {
       out[now].end = end;
     }
     now = -1;
-    open = [];
   };
   for (let i = nextSign(code, 0); i < code.length; i++) {
     const c = code[i];
@@ -250,19 +231,15 @@ function byBraces(code: string, syntax: Syntax): Statement[] {
       if (now < 0) continue;
       const next = nextSign(code, i);
       if (byLine && open.length === 0) {
-        const line = code.slice(Math.max(out[now].at, last - 8), last + 1);
-        const isHead =
-          syntax === 'kotlin' && group === last && at(HEAD, code, out[now].at);
+        const own = code.slice(out[now].at, last + 1);
         const goesOn =
-          (GOES_ON.test(line) && !/\+\+$|\*$/.test(line)) ||
-          (arms && line.endsWith('->')) ||
-          isHead ||
-          (syntax === 'kotlin' && code[out[now].at] === '@') ||
-          (syntax === 'swift' && code[out[now].at] === '@') ||
-          (syntax !== 'go' && at(STARTS_ON, code, next)) ||
-          (syntax === 'swift' &&
-            code.startsWith('guard', out[now].at) &&
-            code.startsWith('else', next));
+          GOES_ON.test(own.slice(-5)) ||
+          // `if (…)`, with what it does on the next line; `guard …`, `else {`
+          (HEAD.test(own) &&
+            (closing(own, own.indexOf('(')) === own.length - 1 ||
+              code.startsWith('else', next))) ||
+          IS_NOTE.test(lineAt(code, last)) ||
+          STARTS_ON.test(code[next] ?? '');
         if (!goesOn) close(i);
       }
       i = next - 1;
@@ -270,9 +247,10 @@ function byBraces(code: string, syntax: Syntax): Statement[] {
     }
     if (c === ' ' || c === '\t' || c === '\r') continue;
     if (now < 0 && c !== '}' && c !== ';') {
+      if (labels.has(parent) && LABEL.test(code.slice(i, i + 8)))
+        parent = out[parent].parent;
       now = out.length;
       from = i;
-      group = -1;
       out.push({
         text: '',
         parts: [],
@@ -282,12 +260,9 @@ function byBraces(code: string, syntax: Syntax): Statement[] {
         last: now,
       });
     }
-    if (c === '(' || c === '[') open.push(c);
-    else if (c === ')' || c === ']') {
-      const top = open.at(-1);
-      if (top === '(' || top === '[') open.pop();
-      if (open.length === 0 && group < 0) group = i;
-    } else if (c === '{') {
+    if ('(['.includes(c)) open.push(c);
+    else if (')]'.includes(c)) open.pop();
+    else if (c === '{') {
       const before = code.slice(Math.max(from, i - MAX_HEAD), i);
       if (
         opensData({
@@ -300,17 +275,13 @@ function byBraces(code: string, syntax: Syntax): Statement[] {
         open.push(c);
       else {
         out[now].parts.push(code.slice(from, i));
-        around.push({ now, open, parent, arms, group });
-        const text = out[now].parts.join('');
+        around.push({ now, open, parent, arms });
         arms =
-          !/^(?:go|swift)$/.test(syntax) &&
-          /(?<![\p{L}\p{N}_])(?:match|switch|when)(?![\p{L}\p{N}_])/u.test(
-            text.slice(-MAX_HEAD)
-          );
+          /^(?:rust|php)$/.test(syntax) &&
+          /\bmatch\b/.test(out[now].parts.join('').slice(-MAX_HEAD));
         parent = now;
         now = -1;
         open = [];
-        from = i + 1;
       }
     } else if (c === '}') {
       if (open.includes('{')) while (open.pop() !== '{');
@@ -318,24 +289,31 @@ function byBraces(code: string, syntax: Syntax): Statement[] {
         close(i);
         const outer = around.pop();
         if (!outer) continue;
-        ({ now, open, parent, arms, group } = outer);
+        ({ now, open, parent, arms } = outer);
         out[now].parts.push('{}');
         from = i + 1;
-        last = i;
         const next = nextSign(code, i + 1);
         const isSameLine = !code.slice(i + 1, next).includes('\n');
-        const isNear = !byLine || isSameLine;
         const goesOn =
-          (isNear && /[.,)\];:?&|=!]/.test(code[next] ?? '')) ||
-          (isSameLine && code[next] === '(') ||
-          at(/\?*\.(?!\.)|\?:|\?\?/y, code, next) ||
-          (isNear && /[<>]$/.test(code[next] ?? ''));
+          /[.,)\];:?&|=!]/.test(code[next] ?? '') ||
+          (isSameLine && code[next] === '(');
         if (open.length === 0 && !goesOn) close(i + 1);
-        continue;
       }
-    } else if (c === ';' && open.length === 0) {
-      if (syntax !== 'go' || now < 0 || !at(HEAD, code, out[now].at)) close(i);
-    } else if (c === ',' && open.length === 0 && arms) close(i);
+    } else if (open.length === 0) {
+      // Go has a `;` only in heads: `if err := check(q); err != nil`.
+      if (c === ';' ? syntax !== 'go' : c === ',' && arms) close(i);
+      else if (
+        (c === ':'
+          ? !/:|=/.test(code[i - 1] + code[i + 1])
+          : c === '>' && code[i - 1] === '-') &&
+        now >= 0 &&
+        LABEL.test(code.slice(from, from + 8))
+      ) {
+        labels.add(now);
+        parent = now;
+        close(i + 1);
+      }
+    }
     last = i;
   }
   close(code.length);
@@ -356,47 +334,34 @@ function finished(out: Read[], sign: string): Statement[] {
     s.text = s.parts
       .join(sign)
       .trim()
-      .replace(/\s{9,}/g, (all) => (all.includes('\n') ? '\n' : ' ').padEnd(8));
+      .replace(/\s{9,}/g, ' '.repeat(8));
   return out;
 }
 
-const DEFINES =
-  /^(?:(?:async|private|public|protected)\s+)*(?:def|defp|defmacro)\b/;
 /** Parts of the function or block above them, at the same depth. */
-const CLAUSE = /^(?:rescue|ensure|else|after|catch)\b/;
+const CLAUSE = /^(?:(?:rescue|ensure)\b|catch$)/;
 const OPENS_BLOCK =
-  /(?:->|\bdo|\bdo\s*\|[^|]*\||(?:^|[\w)]\s*)\{(?:\s*\|[^|]*\|)?)$/;
-const RUBY_GOES_ON = /(?:[,+=\\]|&&|\|\||<<|<-|\|>|\b(?:and|or|not))$/;
-const RUBY_STARTS_ON = /^(?:\.(?!\.)|&\.|\|>|&&|\|\||(?:and|or)\b|<>)/;
+  /(?:->|\bdo(?:\s*\|[^|]*\|)?|[\w)]\s*(?<!\breturn\s)\{(?:\s*\|[^|]*\|)?)$/;
+const RUBY_GOES_ON = /(?:[,+=]|&&|\|\||<<|<-|\|>|\b(?:and|or|not))$/;
+const RUBY_STARTS_ON = /^(?:&?\.|\|[|>]|&&|<>)/;
 
-function byIndent(code: string, syntax: Syntax): Statement[] {
+function byIndent(code: string, isPython: boolean): Statement[] {
   const out: Read[] = [];
   /** The statements around, by depth. */
   const around: { depth: number; index: number }[] = [];
-  /** Brackets still open around a block of statements in an argument. */
-  const paused: { open: number; depth: number }[] = [];
   let now = -1;
   let open = 0;
   let start = 0;
   const lines = code.split('\n');
   const finish = (end: number) => {
-    if (now >= 0) out[now].end = end;
+    out[now].end = end;
     now = -1;
   };
   for (const [n, line] of lines.entries()) {
     const at = start;
     start += line.length + 1;
     const own = line.trim();
-    if (own === '') continue;
     const depth = line.length - line.trimStart().length;
-    const isEnd = syntax !== 'python' && /^(?:end\b|\})/.test(own);
-    if (
-      isEnd &&
-      open === 0 &&
-      paused.length > 0 &&
-      depth <= paused.at(-1)!.depth
-    )
-      open = paused.pop()!.open;
     let from = 0;
     /** Reads the brackets of the line; cuts it at a `;`. */
     for (let i = 0; i <= own.length; i++) {
@@ -409,21 +374,11 @@ function byIndent(code: string, syntax: Syntax): Statement[] {
       const text = own.slice(from, i).trim();
       const offset = at + depth + from;
       from = i + 1;
-      if (
-        text === '' ||
-        (isEnd && now < 0 && /^(?:end\b|\})[\s).,]*$/.test(text))
-      )
+      if (text === '' || (now < 0 && /^(?:end\b|\})[\s).,]*$/.test(text)))
         continue;
       if (now < 0) {
         while (around.length > 0 && around.at(-1)!.depth >= depth) {
-          const top = around.at(-1)!;
-          const head = out[top.index].parts.join(' ');
-          if (
-            top.depth === depth &&
-            CLAUSE.test(text) &&
-            (DEFINES.test(head) || /\bdo(?:\s*\|[^|]*\|)?$/.test(head))
-          )
-            break;
+          if (around.at(-1)!.depth === depth && CLAUSE.test(text)) break;
           around.pop();
         }
         now = out.length;
@@ -438,33 +393,16 @@ function byIndent(code: string, syntax: Syntax): Statement[] {
         around.push({ depth, index: now });
       }
       out[now].parts.push(text);
-      if (!ends) {
-        finish(offset + text.length);
-        continue;
-      }
-      const isBlock = syntax !== 'python' && OPENS_BLOCK.test(text);
-      const isData = /(?:[=(,:[{]|=>)\s*\{$/.test(text) || text === '{';
-      if (isBlock && !isData) {
-        if (text.endsWith('|') || text.endsWith('{'))
-          open = Math.max(
-            0,
-            open - (/\{(?:\s*\|[^|]*\|)?$/.test(text) ? 1 : 0)
-          );
-        paused.push({ open, depth });
-        open = 0;
-        finish(offset + text.length);
-        continue;
-      }
+      // The brackets around a block in an argument count no longer.
+      if (!isPython && OPENS_BLOCK.test(text)) open = 0;
       const next = lines[n + 1]?.trimStart() ?? '';
       const goesOn =
         open > 0 ||
         text.endsWith('\\') ||
-        (syntax !== 'python' &&
-          (RUBY_GOES_ON.test(text) || RUBY_STARTS_ON.test(next)));
+        (!isPython && (RUBY_GOES_ON.test(text) || RUBY_STARTS_ON.test(next)));
       if (!goesOn) finish(offset + text.length);
     }
   }
-  finish(code.length);
   return finished(out, ' ');
 }
 
@@ -483,7 +421,7 @@ export function split(text: string, sign = ','): string[] {
     }
   }
   out.push(text.slice(from));
-  return out.map((p) => p.trim()).filter((p) => p !== '');
+  return out.map((p) => p.trim());
 }
 
 /** Where the bracket at `open` closes, or the end. */
@@ -499,27 +437,21 @@ export function closing(text: string, open: number): number {
 const NAME = `[\\p{L}_][${L}]*[?!]?`;
 const DEF: Partial<Record<Syntax, RegExp>> = {
   python: new RegExp(`^(?:async\\s+)?def\\s+(${NAME})`, 'u'),
-  ruby: new RegExp(
-    `^(?:(?:private|public|protected|memoize|private_class_method)\\s+)?def\\s+(?:self\\.)?(${NAME})`,
-    'u'
-  ),
+  ruby: new RegExp(`^(?:\\w+\\s+)?def\\s+(?:self\\.)?(${NAME})`, 'u'),
   elixir: new RegExp(`^defp?\\s+(${NAME})`, 'u'),
   go: new RegExp(`^func\\s*(?:\\([^()]*\\)\\s*)?(${NAME})`, 'u'),
-  rust: new RegExp(`(?<![${L}])fn\\s+(${NAME})`, 'u'),
+  rust: new RegExp(`\\bfn\\s+(${NAME})`, 'u'),
   swift: new RegExp(`(?<![${L}.])(?:func\\s+(${NAME})|init(?=[?(<]))`, 'u'),
-  kotlin: new RegExp(
-    `(?<![${L}.])fun\\s+(?:<[^()]*?>\\s*)?(?:[\\w.<>?, ]+\\.)?(${NAME})\\s*(?=\\()`,
-    'u'
-  ),
-  php: new RegExp(`(?<![${L}])function\\s+&?\\s*(${NAME})`, 'u'),
+  // `fun <T> List<T>.ask(`
+  kotlin: new RegExp(`\\bfun\\s(?:[^()]*[\\s.])?(${NAME})\\s*(?=\\()`, 'u'),
 };
 /** `Task<Answer> Ask(`, `static String ask(`, a constructor `Ask(`. */
 const TYPED_DEF = new RegExp(
-  `^(?:@[\\w.]+(?![\\w.])(?:\\((?:[^()]|\\([^()]*\\))*\\))?\\s*|\\[[^\\]]*\\]\\s*)*(?:[\\w<>\\[\\],.?]+(?:\\([^()]*\\)[>?\\[\\]]*)?\\s+|\\([^()]*\\)\\s+){0,12}(?:[\\w.]+\\.)?(${NAME})\\s*(?:<[^()]{0,200}>)?\\s*(?=\\()`,
+  `^(?:@[\\w.]+(?![\\w.])(?:\\((?:[^()]|\\([^()]*\\))*\\))?\\s*)*(?:[\\w<>\\[\\],.?@]+(?:\\([^()]*\\)[>?,\\[\\]]*)?\\s+|\\([^()]*\\)\\s+){0,12}(?:[\\w.]+\\.)?(${NAME})(?:<[^()]{0,200}>)?\\s*(?=\\()`,
   'u'
 );
 const NO_DEF =
-  /^(?:@[\w.]+(?![\w.])(?:\((?:[^()]|\([^()]*\))*\))?\s*|\[[^\]]*\]\s*)*(?:return|throw|await|new|if|for|while|switch|catch|try|else|do|using|lock|foreach|synchronized|case|yield|var|on|assert|final\s+\w+\s*=)\b/;
+  /^(?:return|case)\b|\b(?:(?:else)?if|for(?:each)?|while|switch|match|when|catch|try|using|lock|synchronized)$/;
 
 /** `String q = ""` gives `q`; `q: str = ""` too. */
 function paramOf(part: string, isNameFirst: boolean): Param[] {
@@ -531,7 +463,7 @@ function paramOf(part: string, isNameFirst: boolean): Param[] {
     .trim();
   const m = isNameFirst
     ? new RegExp(
-        `^(?:\\*{0,2}|&|mut\\s|vararg\\s|val\\s|var\\s|_\\s|\\p{Ll}\\w*\\s+(?=[\\p{L}_]\\w*\\s*:))*\\s*(${NAME})\\s*:?\\s*([\\s\\S]*)$`,
+        `^(?:\\*{0,2}|&|_\\s|\\p{Ll}\\w*\\s+(?=[\\p{L}_]\\w*\\s*:))*\\s*(${NAME})\\s*:?\\s*([\\s\\S]*)$`,
         'u'
       ).exec(bare)
     : new RegExp(`^([\\s\\S]*?)[$&.\\s]*(${NAME})$`, 'u').exec(bare);
@@ -554,14 +486,15 @@ function headerOf(text: string, syntax: Syntax): Omit<Fn, 'index'> | null {
   let m: RegExpExecArray | null;
   if (own) m = own.exec(head);
   else {
-    m = NO_DEF.test(head) ? null : TYPED_DEF.exec(head);
+    m = TYPED_DEF.exec(head);
     // `record Answer(String status) {}` declares a type.
-    if (m && /\b(?:class|record|struct|interface|enum)\s/.test(m[0])) m = null;
+    if (m && (NO_DEF.test(m[0].trimEnd()) || /\b(?:class|record)\s/.test(m[0])))
+      m = null;
     if (m) {
       const after = head.slice(
         closing(head, head.indexOf('(', m[0].length)) + 1
       );
-      if (!/^[^;=]*?(?:\{\}|=>)/.test(after)) m = null;
+      if (!/^(?!\s*\.)[^;=]*?(?:\{\}|=>)/.test(after)) m = null;
     }
   }
   if (!m) return null;
@@ -571,8 +504,15 @@ function headerOf(text: string, syntax: Syntax): Omit<Fn, 'index'> | null {
   const names = syntax === 'dart' ? list.replace(/[{}[\]]/g, ' ') : list;
   const params = split(names)
     .flatMap((p) => paramOf(p, !TYPE_FIRST.has(syntax)))
-    .filter((p) => !['self', 'this'].includes(p.name));
+    .filter((p) => p.name !== 'self' && p.type !== 'self');
   return { name: m[1] ?? 'init', params };
+}
+
+/** Puts one more behind a name. */
+export function addTo<T>(map: Map<string, T[]>, name: string, item: T) {
+  const list = map.get(name);
+  if (list) list.push(item);
+  else map.set(name, [item]);
 }
 
 /** Reads a file; null for a language with other rules, such as Scala. */
@@ -586,7 +526,9 @@ export function codeOf(q: {
   if (!syntax) return null;
   const text = readable({ ...q, syntax });
   const isIndented = ['python', 'ruby', 'elixir'].includes(syntax);
-  const statements = (isIndented ? byIndent : byBraces)(text, syntax);
+  const statements = isIndented
+    ? byIndent(text, syntax === 'python')
+    : byBraces(text, syntax);
   const heads = new Map<number, Fn>();
   const named = new Map<string, Fn[]>();
   for (const [index, s] of statements.entries()) {
@@ -594,9 +536,7 @@ export function codeOf(q: {
     if (!header) continue;
     const fn = { ...header, index };
     heads.set(index, fn);
-    const same = named.get(fn.name);
-    if (same) same.push(fn);
-    else named.set(fn.name, [fn]);
+    addTo(named, fn.name, fn);
   }
   return { syntax, text, lexed: q.lexed, statements, heads, named };
 }

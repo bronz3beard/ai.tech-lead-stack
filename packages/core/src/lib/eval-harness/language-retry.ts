@@ -15,6 +15,7 @@ import {
   type Show,
 } from './language-answer';
 import {
+  ARM,
   armsOf,
   around,
   assignmentIn,
@@ -22,12 +23,13 @@ import {
   callsIn,
   childrenOf,
   conditionOf,
-  holds,
+  isSure,
   pathsIn,
   PLAIN,
   rootOf,
   topOf,
   withNumbers,
+  wordsIn,
 } from './language-expressions';
 import { isWrap } from './language-options';
 import { closing, type Code, type Fn } from './language-statements';
@@ -48,14 +50,14 @@ export interface Asked {
 /** What readers and validators raise for a wrong answer, and what covers it. */
 const OF_ANSWER =
   /^(?:Exception|BaseException|StandardError|Throwable|RuntimeException|ValueError|ValidationError|JSONDecodeError|JsonException|JSONException|JsonProcessingException|JacksonException|SerializationException|DecodingError|FormatException|ParserError|ValidationException|ConstraintViolationException)$/;
-const ALL = /^(?:Exception|BaseException|StandardError|Throwable)$/;
+const ALL = /^(?:Exception|BaseException)$/;
 const OF_NETWORK =
-  /^(?:(?:API|OpenAI|Anthropic|Http|HTTP|Socket|URL|Faraday|Request|Client)\w*|\w*(?:Rate_?Limit|Time_?[oO]ut|Connect(?:ion)?)\w*)$/;
+  /^(?:(?:API|OpenAI|Anthropic|Http|HTTP|Socket|URL|Faraday|Request|Client)\w*|\w*(?:Rate_?Limit|Time_?[oO]ut|Connect)\w*)$/;
 /** The names of errors; `Faraday::Error` is a `FaradayError`. */
 const errorsIn = (text: string): string[] =>
-  [...text.matchAll(/(?<![\w:])(?:(\w+)::)*([A-Z]\w*[a-z]\w*)/g)]
-    .map(([, of = '', name]) => (name === 'Error' ? of + name : name))
-    .filter((name) => name !== 'Err');
+  [...text.matchAll(/(?:(\w+)::)*([A-Z]\w*[a-z]\w*)/g)].map(
+    ([, of = '', name]) => (name === 'Error' ? of + name : name)
+  );
 
 /** The errors that an arm names, or null when it asks for more. */
 function typesOf(code: Code, arm: number): string[] | null {
@@ -88,30 +90,29 @@ const isStraight = ({ statements }: Code, scope: number, n: number) =>
   });
 /** What is sent is the same in every round of `scope`, or the same with more
  * behind it. */
-function isSame({ code, fn, at, args }: Asked, scope: number): boolean {
+function isSame({ code, at, args }: Asked, scope: number): boolean {
   const { statements, syntax } = code;
   const isPlainText = (text: string) =>
-    callsIn(text, code).every((c) => isWrap(c, code, text));
+    callsIn(text).every((c) => isWrap(c, code, text));
   if (!isPlainText(args)) return false;
-  const own = pathsIn(args).map(rootOf);
-  const isOwn = (x: string) =>
-    own.includes(x) || !!fn?.params.some((p) => p.name === x);
-  const names = new Set(own);
-  const isSent = (x: string | undefined) => names.has(rootOf(x ?? ''));
+  const names = new Set(pathsIn(args).map(rootOf));
+  const isSent = (x: string) => names.has(rootOf(x));
   for (let size = -1; size !== names.size;) {
     size = names.size;
     for (let n = scope + 1; n <= statements[scope].last; n++) {
       const { text } = statements[n];
+      // `except ValueError as e:`, and the next round gets the error too.
+      if (!ARM.test(text) && boundIn(text, syntax).some(isSent)) return false;
       const set = assignmentIn(text);
+      // `messages.append(…)`; what a round adds behind the call is more of it.
       const right = set
         ? set.names.some(isSent) && set.right
-        : callsIn(text, code).find((c) => isSent(pathsIn(c.path)[0]))?.args;
-      if (n === at || !right) continue;
+        : n < at &&
+          callsIn(text).find((c) => pathsIn(c.path).some(isSent))?.args;
+      if (!right) continue;
       const isOther =
-        (n > at || !isStraight(code, scope, n)) &&
-        set &&
-        !set.adds &&
-        set.names.some((x) => isOwn(x)) &&
+        !!set &&
+        (n > at || !isStraight(code, scope, n) || !isSure(code, n)) &&
         !pathsIn(right).some(isSent);
       if (!isPlainText(right) || isOther) return false;
       for (const x of pathsIn(right)) names.add(rootOf(x));
@@ -119,33 +120,80 @@ function isSame({ code, fn, at, args }: Asked, scope: number): boolean {
   }
   const { text } = statements[scope];
   const byLoop = assignmentIn(text)?.names ?? [];
-  return ![...byLoop, ...boundIn(text, syntax)].some(isSent);
+  // Kotlin: `repeat(3) { ask(texts[it]) }`
+  return ![...byLoop, 'it', ...boundIn(text, syntax)].some(isSent);
 }
+
+/** `if (fast) break`, `else throw …`, `fast and return`. */
+const MAY_LEAVE =
+  /(?:^|[:;)]\s*|\b(?:else|and|or)\s+|[-=]>\s*|(?:&&|\|\||\?\?|\?:)\s*)(?:return|break|raise|throw|rethrow)\b/;
+/** The way on from statement `n` may leave the loop, and not because it was the
+ * last round. */
+function mayLeave(code: Code, scope: number, n: number): boolean {
+  const { statements, syntax } = code;
+  const { last: from, parent } = statements[n];
+  const end = statements[scope].last;
+  const isAfterArm = ARM.test(statements[n].text);
+  const words = new Set(wordsIn(statements[scope].text));
+  /** `if attempt == 2` */
+  const isLastRound = (p: number) => {
+    const test = withNumbers(conditionOf(code, p)?.test ?? '', code);
+    const counter = /(\w+)\s*(?:==|>=?)\s*[1-9]/.exec(test)?.[1];
+    if (!counter) return false;
+    const grows = new RegExp(
+      `(?<!\\w)${counter}\\s*\\+[+=]|\\+\\+\\$?${counter}\\b`
+    );
+    return (
+      words.has(counter) ||
+      statements.slice(scope, end + 1).some((s) => grows.test(s.text))
+    );
+  };
+  for (let m = from + 1; m <= end; m++) {
+    const s = statements[m];
+    // For other errors, and for a try without one.
+    const isOther =
+      ARM.test(s.text) ||
+      (isAfterArm && s.parent === parent && /^(?:else|finally)\b/.test(s.text));
+    if (isOther || code.heads.has(m)) {
+      m = s.last;
+      continue;
+    }
+    const found = MAY_LEAVE.exec(s.text)?.[0];
+    if (!found) continue;
+    const inside = around(statements, m).filter((p) => p > from);
+    // It leaves a loop or a `switch` in this one.
+    const isInner =
+      found.endsWith('break') &&
+      // `break 2`, `break outer`
+      !/\bbreak\s+\w/.test(s.text) &&
+      inside.some((p) =>
+        (syntax === 'python' ? /^(?:for|while)\b/ : INNER).test(
+          statements[p].text
+        )
+      );
+    if (!isInner && ![m, ...inside].some(isLastRound)) return true;
+  }
+  return false;
+}
+const INNER = /^(?:for|foreach|while|loop|do|case|default)\b/;
 
 /** Whether a wrong answer that shows at `show` gets a new round of `scope`. */
 function goesRound(code: Code, scope: number, show: Show): boolean {
   const { statements } = code;
   const { i, does, error, branch } = show;
-  /** The way on from `n` leaves the loop. */
-  const isOut = (n: number) => {
-    const blocks = around(statements, n);
-    return statements
-      .slice(statements[n].last + 1, statements[scope].last + 1)
-      .some((s) => LEAVES.test(s.text) && blocks.includes(s.parent));
-  };
-  if (!holds(statements, scope, i)) return false;
+
   if (does === 'bad') return branch.some((s) => NEXT.test(s));
   if (does === 'good')
-    return branch.some((s) => /^(?:return|break)\b/.test(s)) && !isOut(i);
-  const arm = armsOf(code, i, scope).find(
-    (a) => a > scope && hears(code, a, error)
-  );
+    return (
+      // `if (a.status) return a else throw …`
+      branch.some((s) => /^(?:return|break)\b(?![\s\S]*\selse\s)/.test(s)) &&
+      !mayLeave(code, scope, i)
+    );
+  const arm = armsOf(code, i, scope).find((a) => hears(code, a, error));
   if (arm === undefined) return false;
   // `catch (JsonException e) { throw new ShapeError(e); }`
-  const next = childrenOf(statements, arm).find(
-    (n) =>
-      /^(?:raise|throw)\b/.test(statements[n].text) &&
-      errorsIn(statements[n].text).length > 0
+  const next = childrenOf(statements, arm).find((n) =>
+    /^(?:raise|throw)\b/.test(statements[n].text)
   );
   if (next !== undefined) {
     const { text } = statements[next];
@@ -154,15 +202,12 @@ function goesRound(code: Code, scope: number, show: Show): boolean {
   // `if attempt == 0: raise`: the first error leaves.
   const isAtOnce = childrenOf(statements, arm).some((n) => {
     const c = conditionOf(code, n);
-    return (
-      !!c?.branch.some((s) => LEAVES.test(s)) &&
-      !/(?:==|>=?)\s*[1-9]/.test(withNumbers(c.test, code))
-    );
+    return c && !/(?:==|>=?)\s*[1-9]/.test(withNumbers(c.test, code));
   });
   if (isAtOnce) return false;
   const again = bodyOf(code, arm);
   if (again.some((s) => NEXT.test(s))) return true;
-  return !again.some((s) => LEAVES.test(s)) && !isOut(arm);
+  return !again.some((s) => LEAVES.test(s)) && !mayLeave(code, scope, arm);
 }
 const NEXT = /^(?:continue|next)\b/;
 /** A right answer leaves the loop. */
@@ -181,24 +226,30 @@ const IMPORTS =
   /^(?:from|import|use) (?:\w+, ){0,9}(?:tenacity|backoff|com\.github\.michaelbull|Illuminate|OpenAI\\Laravel)\b|package:retry\/|\/retry-go\b/m;
 /** Options that ask for more than the type of the error, or turn it around. */
 const PICKS =
-  /result|!|\bname\s*=|not_|exclude|ignore|abort|no_?retry|predicate|condition|give_?up|_?if(?!_exception_type|: \(e\) => e is \w+$)|\bretry\s*=(?!\s*(?:\w+\.)?retry_if)/i;
+  /!|exclude|ignore|abort|no_?retry|predicate|condition|give_?up|_?if(?!_exception_type|: \(e\) => e is \w+$)|\bretry\s*=(?!\s*retry_if)/i;
 /** An option with the errors to ask again for. */
-const NAMES_ERRORS = /\bon\w*\s*[:=]|retry_?(?:on|for|if)|include/i;
-/** `stop_after_attempt(1)`, `retry(0)`, `tries: 1` */
-const ONCE = /(?:attempt|tr(?:y|ies)|times)\w*\s*[=:(]+\s*[01](?![\w.])/i;
+const NAMES_ERRORS = /\bon\w*\s*[:=]|retry_?(?:on|if)/i;
+/** `stop_after_attempt(1)`, `retry(0)`, `tries: limit`: once, or nobody knows
+ * how often. */
+const ONCE =
+  /(?:attempt|tries|times)\w*(?:<\w+>)?\s*[=:(](?![\s=:(]*[2-9])|retry\(\s*(?:[01]\b|[$a-z_][\w .]*[,)])/i;
 /** Which errors a retry library in statement `i` asks again for. */
 function library(code: Code, i: number, shows: readonly Show[]) {
   const { text } = code.statements[i];
   const m = LIBRARY.exec(text);
   if (!m) return null;
-  // A function of this file or of another one with the name of a library.
   const isKnown =
-    /[A-Z]|::/.test(m[0]) ||
+    /Retr/.test(m[0]) ||
     IMPORTS.test(code.lexed.uncommented.slice(0, MAX_HEAD));
-  if (!isKnown || code.named.has(m[0].split(/\W/).at(-1)!)) return 'maybe';
+  if (!isKnown || code.named.has('retry')) return 'maybe';
   const rest = text.slice(m.index + m[0].length).trimStart();
   const args = rest.slice(0, closing(rest, 0));
-  const types = errorsIn(args).filter((t) => /Err|Exc|Time_?[oO]ut/.test(t));
+  const types = errorsIn(args).filter(
+    (t) =>
+      /Err|Exc/.test(t) ||
+      /on_exception/.test(m[0]) ||
+      new RegExp(`\\b${t}(?:\\.|::)class`).test(args)
+  );
   const raised = shows.flatMap((s) => errorsIn(s.error));
   const isRaised = types.some((t) => raised.includes(t));
   if (isNetwork(types) && !isRaised) return 'network';
@@ -218,7 +269,7 @@ export function askedAgain(q: Asked): number | null {
   const { code, fn, at, name, args, shows } = q;
   const { statements } = code;
   const start = fn?.index ?? -1;
-  const outer = around(statements, at).filter((o) => o >= start);
+  const outer = around(statements, at);
   const loop = outer.find((o) => isCounted(code, o));
   if (
     loop !== undefined &&
@@ -229,12 +280,12 @@ export function askedAgain(q: Asked): number | null {
   const raising = shows.filter((s) => s.does === 'raises');
   const asksSame = (text: string) =>
     q.isWhole &&
-    callsIn(text, code).some((c) => {
+    callsIn(text).some((c) => {
       const [was, is] = [flat(args), flat(c.args)];
       return (
         c.name === name &&
         (is === was || is.startsWith(`${was}+`)) &&
-        !isKept(text.slice(0, c.from), code.syntax)
+        !isKept(text.slice(0, c.from))
       );
     });
   for (const { i, error } of raising)
@@ -242,7 +293,7 @@ export function askedAgain(q: Asked): number | null {
       if (!hears(code, arm, error)) continue;
       const again = bodyOf(code, arm);
       const isTold = again.some((b) =>
-        /^retry\s+if\b.*[<>]=?\s*(?:[2-9]|10)\b/.test(withNumbers(b, code))
+        /^retry\s+if\b.*[<>]=?\s*[2-9]\b/.test(withNumbers(b, code))
       );
       if (isTold && isSame(q, statements[arm].parent)) return arm;
       if (again.some(asksSame)) return arm;
@@ -270,9 +321,8 @@ export function askedAgain(q: Asked): number | null {
 const WORDS =
   /retr(?:y|ies)|attempt|back_?off|\bagain\b|resilien|polly|failsafe|polic(?:y|ies)|pipeline|\btries\b|\bredo\b/i;
 /** An option of the client, which asks again for errors of the network. */
-const OF_CLIENT =
-  /(?<!\w)\w*(?:max|with|num)_?(?:max)?_?retries\w*\s*(?:[=:]\s*\w+)?/gi;
-const ROUND = /^(?:while|repeat|loop)\b|^for\b[^:]*;|\.times\b/;
+const OF_CLIENT = /(?:max|with|num)_?retries\w*/gi;
+const ROUND = /^while\b|^for\b[^:]*;|\.times\b/;
 
 /** Something around the call looks as if it asks again. */
 export function looksRetried(q: Asked): boolean {
@@ -299,8 +349,8 @@ export function looksRetried(q: Asked): boolean {
     )
       return true;
     if (n === at || n === start || isOfNetwork) continue;
-    const isSecond = callsIn(text, code).some((c) => {
-      const isMore = args !== '' && flat(c.args).startsWith(flat(args));
+    const isSecond = callsIn(text).some((c) => {
+      const isMore = flat(c.args).startsWith(flat(args));
       if (c.name === fn?.name) return true;
       return c.name === name
         ? isMore || parent !== statements[at].parent

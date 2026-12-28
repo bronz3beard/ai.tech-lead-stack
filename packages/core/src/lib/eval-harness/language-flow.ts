@@ -9,7 +9,6 @@ import { ANSWER, follow, type Followed } from './language-answer';
 import {
   around,
   assignmentIn,
-  boundIn,
   type Call,
   callsIn,
   holds,
@@ -17,7 +16,6 @@ import {
   rootOf,
   topOf,
   wordsIn,
-  wordsOf,
 } from './language-expressions';
 import { limitOf, looksLimited } from './language-limit';
 import {
@@ -27,7 +25,13 @@ import {
   shapeOf,
 } from './language-options';
 import { askedAgain, looksRetried } from './language-retry';
-import { closing, type Code, codeOf, type Fn } from './language-statements';
+import {
+  addTo,
+  closing,
+  type Code,
+  codeOf,
+  type Fn,
+} from './language-statements';
 import { lex, type Lexed } from './lex';
 
 export type FlowCheck =
@@ -90,19 +94,15 @@ function indexed(code: Code): File {
   for (const m of code.lexed.code.matchAll(/\n/g)) lines.push(m.index + 1);
   const named = new Map<string, number[]>();
   const declared = new Map<string, number[]>();
-  const add = (map: Map<string, number[]>, name: string, i: number) => {
-    const list = map.get(name);
-    if (!list) map.set(name, [i]);
-    else if (list.at(-1) !== i) list.push(i);
-  };
+
   for (const [i, s] of code.statements.entries()) {
-    for (const word of wordsIn(s.text)) add(named, word, i);
-    if (nameOf(code, i)) add(declared, nameOf(code, i), i);
+    for (const word of wordsIn(s.text)) addTo(named, word, i);
+    if (nameOf(code, i)) addTo(declared, nameOf(code, i), i);
   }
   const declaresLimit = DECLARES_LIMIT.test(code.lexed.uncommented);
   return { code, lines, named, declared, declaresLimit };
 }
-const TYPE = /(?:^|\s)(?:class|struct|defmodule)\s+(?:[\w.]*\.)?(\w+)/;
+const TYPE = /(?:^|\s)(?:class|struct|record|impl)\s+(\w+)/;
 /** The name of the function or the type that a statement starts, or ''. */
 const nameOf = ({ heads, statements }: Code, i: number) =>
   heads.get(i)?.name ?? TYPE.exec(statements[i].text)?.[1] ?? '';
@@ -122,7 +122,6 @@ const endOf = ({ statements }: Code, fn: Fn | undefined) =>
 
 const SENDS =
   /(?:^|[._>:])(?:post\w*!?|Post\w*|Do|send\w*|Send\w*|request!?|execute|curl_exec|data|upload|file_get_contents|exchange|urlopen)$/;
-const MAKES_BODY = /^JSONSerialization\b/;
 const lastName = (callee: string) =>
   callee.replace(/\(\)/g, '').split(/[.:>]/).at(-1) ?? '';
 
@@ -135,7 +134,7 @@ function findCall({ code, lines }: File, line: number, callee: string) {
   let bracket = -1;
   const from = Math.max(0, start - 300);
   const form = new RegExp(
-    `(?<!\\w)${lastName(callee)}\\w*\\s*(?:<[^()]{0,200}>)?\\s*\\(`,
+    `${lastName(callee)}\\w*\\s*(?:<[^()]{0,200}>)?\\s*\\(`,
     'g'
   );
   for (const m of text.slice(from, stop + 1).matchAll(form)) {
@@ -163,15 +162,9 @@ function senderOf(code: Code, from: number): number {
   for (let n = from; n <= end; n++) {
     const { text } = statements[n];
     if (n > from && !pathsIn(text).some((x) => held.has(rootOf(x)))) continue;
-    const calls = callsIn(text, code);
-    if (calls.some((c) => SENDS.test(c.path) && !MAKES_BODY.test(c.path)))
-      return n;
-    for (const x of [
-      ...(assignmentIn(text)?.names ?? []),
-      ...boundIn(text, code.syntax),
-      ...calls.flatMap((c) => pathsIn(c.path).slice(0, 1)),
-    ])
-      held.add(rootOf(x));
+    const calls = callsIn(text);
+    if (calls.some((c) => SENDS.test(c.path))) return n;
+    for (const x of assignmentIn(text)?.names ?? []) held.add(rootOf(x));
   }
   return -1;
 }
@@ -204,16 +197,15 @@ interface Site {
   call: Call | undefined;
 }
 function sitesOf(file: File, fn: Fn, q: FlowQuery): Site[] {
-  const isGiven = new RegExp(`(?:^|\\W)${fn.name}\\s*(?:,|$)`);
   return [q.source, ...(q.callers ?? [])].flatMap((source) => {
     const its = open(source);
     if (!its) return [];
     const { code } = its;
     return (its.named.get(fn.name) ?? []).slice(0, MAX_SITES).flatMap((at) => {
       if (code.heads.get(at)?.name === fn.name) return [];
-      const calls = callsIn(code.statements[at].text, code);
+      const calls = callsIn(code.statements[at].text);
       const call = calls.find((c) => c.name === fn.name);
-      if (!call && !calls.some((c) => isGiven.test(c.args))) return [];
+      if (calls.length === 0) return [];
       const isOwn = its === file;
       const where = `${source.file}:${lineOf(code, at)}`;
       return [{ code, where, isOwn, fn: functionAt(code, at), at, call }];
@@ -228,7 +220,7 @@ const here = ({ file, name }: Place, i: number) =>
 /** The file with a function that the statement names, or the statement. */
 function toOpen(p: Place, i: number): string {
   const { code } = p.file;
-  const words = callsIn(code.statements[i].text, code).map((c) => c.name);
+  const words = callsIn(code.statements[i].text).map((c) => c.name);
   const other = p.uses.find((u) =>
     words.some((w) => open(u)?.code.named.has(w))
   );
@@ -304,7 +296,7 @@ function budgetOf(p: Place): FlowAnswer {
   const used = new Set(
     code.statements
       .slice(fn?.index ?? 0, at + 1)
-      .flatMap((s) => [...wordsOf(s)])
+      .flatMap((s) => wordsIn(s.text))
   );
   for (const o of around(code.statements, at)) used.add(nameOf(code, o));
   const helper = [...used, ...MAKES]
@@ -330,7 +322,7 @@ const RETRIES = /\bmax_?retries\b(?:\s*[:=]\s*(\d+))?/i;
 function retryOf(p: Place, { shows }: Followed): FlowAnswer {
   const { fn, at, args, call } = p;
   const { text } = p.options;
-  const tries = RETRIES.exec(args) ?? RETRIES.exec(text);
+  const tries = RETRIES.exec(args);
   if (FOR_MODEL.test(text) && tries?.[1] !== '0')
     return tries?.[1] ? found(p, at) : unsure(here(p, at));
   const own = {
@@ -395,11 +387,10 @@ export function flowOf(q: FlowQuery): Flow {
   const own = statements.slice(fn?.index ?? 0, endOf(code, fn) + 1);
   if (
     sender < 0 ||
-    own.some((s) => /^#(?:if|\[cfg)\b/.test(s.text)) ||
+    (!isWeb && place.bracket < 0) ||
+    own.some((s) => /^#\[cfg\b/.test(s.text)) ||
     own.length > MAX_STATEMENTS ||
-    own.some(
-      (s, i) => Math.min(s.end, own[i + 1]?.at ?? s.end) - s.at > MAX_TEXT
-    )
+    own.some((s) => s.end - s.at > MAX_TEXT)
   ) {
     const open = unsure(`${source.file}:${lineOf(code, at)}`);
     return {
@@ -410,17 +401,17 @@ export function flowOf(q: FlowQuery): Flow {
     };
   }
   const { text, at: start, end } = statements[at];
-  const calls = callsIn(text, code);
+  const calls = callsIn(text);
   const call = isWeb
     ? calls.filter((c) => SENDS.test(c.path)).at(-1)
     : calls.find((c) => c.name.startsWith(lastName(callee)));
   let { bracket } = place;
   if (isWeb) {
-    const name = new RegExp(`(?<!\\w)${call!.name}\\s*\\(`);
+    const name = new RegExp(`${call!.name}\\s*\\(`);
     bracket = all.indexOf('(', start + all.slice(start, end).search(name));
   }
-  const from = bracket < 0 ? start : bracket + 1;
-  const to = bracket < 0 ? end : closing(all, bracket);
+  const from = bracket + 1;
+  const to = closing(all, bracket);
   const args = all.slice(from, to);
   const options = optionsOf({ code, fn, at, from, to });
   // A chat session has options and earlier questions of its own.
