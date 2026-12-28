@@ -36,6 +36,9 @@ const LOCAL =
   "import { createOpenAI } from '@ai-sdk/openai';\nexport const local = createOpenAI({ baseURL: 'http://localhost:11434/v1' });\n";
 const call = (body: string) =>
   `import { generateText } from 'ai';\nimport { writeFile } from 'node:fs/promises';\nexport async function go(model, q, S) {\n${body}\n}\n`;
+const JUDGE = call(
+  "  const { text } = await generateText({ model, prompt: q });\n  await writeFile('labels.jsonl', text);"
+);
 const SKILLS = {
   '.ai/skills/a.md': prompt('a'),
   '.ai/skills/b.md': prompt('b'),
@@ -274,6 +277,9 @@ const CASES: Case[] = [
   ['D14', 'a model address with the name of an installed package', { 'package.json': '{"scripts":{"eval":"tsx e.ts"},"devDependencies":{"ollama":"1"}}', 'e.ts': "import './evals/ollama';\n", 'evals/ollama.ts': ADDRESS, 'app.ts': "import ollama from 'ollama';\nimport { x } from 'node:ollama';\n" }, 'evals/ollama.ts', 'CL-JUDGE', 'not-applicable'],
   ['D14', 'a model call in an audit script that the app also imports', { 'package.json': pkg({ audit: 'tsx e.ts' }), 'e.ts': call('  return generateText({ model, prompt: q });'), 'app.ts': "import { go } from './e';\ngo(1);\n" }, 'e.ts', 'CL-JUDGE', 'gap'],
   ['D14', 'the model call inside an eval script', { 'package.json': pkg({ eval: 'tsx e.ts' }), 'e.ts': call('  return generateText({ model, prompt: q });') }, 'e.ts', 'CL-EVAL', 'not-applicable'],
+  ['D14', 'a judge that writes its labels', { 'package.json': pkg({ 'eval:judge': 'tsx scripts/judge.ts' }), 'scripts/judge.ts': JUDGE }, 'scripts/judge.ts', 'CL-GATE', 'not-applicable'],
+  ['D14', 'product code that only has judge in its name', { 'package.json': pkg({ start: 'tsx src/judge.ts' }), 'src/judge.ts': JUDGE }, 'src/judge.ts', 'CL-GATE', 'gap'],
+  ['D14', 'a judge that the app also imports', { 'package.json': pkg({ 'eval:judge': 'tsx judge.ts' }), 'judge.ts': JUDGE, 'app.ts': "import { go } from './judge';\ngo(1);\n" }, 'judge.ts', 'CL-GATE', 'gap'],
 ];
 
 for (const [defect, name, files, file, requirement, expected] of CASES)

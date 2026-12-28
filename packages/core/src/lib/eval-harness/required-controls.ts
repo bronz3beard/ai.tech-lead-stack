@@ -36,8 +36,9 @@ const CALL_CLASSES: ReadonlySet<TouchpointClass> = new Set([
   'embedding',
 ] as const);
 
-/** A judge is the check itself: it needs no eval or judge of its own. */
-const NOT_FOR_JUDGES: readonly string[] = ['CL-EVAL', 'CL-JUDGE'];
+/** A judge is the check itself, not product code: it needs no eval, judge or
+ * gate of its own, also when it writes its labels. */
+const NOT_FOR_JUDGES: readonly string[] = ['CL-EVAL', 'CL-JUDGE', 'CL-GATE'];
 
 /** Added for any class with blast radius 1 or more. */
 export const BLAST_REQUIRED: readonly string[] = ACT;

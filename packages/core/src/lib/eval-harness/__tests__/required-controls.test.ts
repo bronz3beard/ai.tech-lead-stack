@@ -71,11 +71,11 @@ describe('requiredFor', () => {
 });
 
 describe('a call inside an eval or audit script', () => {
-  it('needs no eval and no judge of its own, but keeps the other checks', () => {
+  it('needs no eval, judge or gate of its own, but keeps the type check', () => {
     const judge = tp({ role: 'judge', blast: 1 });
     expect(
       requiredFor({ touchpoint: judge, ladder: ladder() }).required
-    ).toEqual(['CL-TYPE', 'CL-GATE']);
+    ).toEqual(['CL-TYPE']);
   });
 });
 
