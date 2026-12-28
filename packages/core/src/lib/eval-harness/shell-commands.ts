@@ -54,7 +54,7 @@ export const RUNS_NO_OTHER = list(
 const BEFORE = new Map(
   (
     'sudo=-u,-g env=-u,-C exec=-a command nohup nice timeout=-s,-k stdbuf time setsid xvfb-run=-s ' +
-    'xargs=-I,-d,-a corepack cross-env cross-env-shell dotenv=-e,-c,-p npx=-p,--package bunx c8 nyc'
+    'xargs=-I,-d,-a corepack cross-env cross-env-shell dotenv=-e,-c,-p npx=-p,--package pnpx bunx c8=-r,--reporter,-o nyc=-r,--reporter'
   )
     .split(' ')
     .map((entry): [string, string[]] => {
@@ -310,7 +310,7 @@ const withoutExpressions = (text: string) =>
 const isShell = (word: string) => SHELLS.has(programOf(word));
 const isManager = (words: readonly string[]) =>
   MANAGERS.has(programOf(words[0])) ||
-  (words[0] === 'bun' && words[1] === 'run');
+  (words[0] === 'bun' && /^(?:run|x)$/.test(words[1]));
 /** Programs that run each argument: a command, or the name of a script. */
 const SPLITS = /^(?:concurrently|npm-run-all\d?|run-[sp])$/;
 /** What an unknown program may run: a shell file, a shell or a script that it

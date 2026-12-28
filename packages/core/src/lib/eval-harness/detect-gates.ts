@@ -136,7 +136,7 @@ const MAY_CHECK = /test|^(?:validate|lint|check)/;
 const isSure = (s: { if?: unknown; 'continue-on-error'?: unknown }) =>
   !s['continue-on-error'] &&
   (s.if === undefined ||
-    /^\s*(?:\$\{\{\s*)?(?:always\(\)|success\(\)|!\s*cancelled\(\)|true)\s*(?:\}\})?\s*$/.test(
+    /^\s*(?:\$\{\{\s*)?(?:always\(\)|success\(\)|!\s*cancelled\(\)|true|github\.event_name\s*==\s*'pull_request')\s*(?:\}\})?\s*$/.test(
       String(s.if)
     ));
 

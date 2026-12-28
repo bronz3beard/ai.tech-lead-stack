@@ -197,9 +197,9 @@ const RUNS_NONE =
 /** Flags, and flags with a value, that say nothing about which tests run. Any
  * other flag may choose some of them. */
 const ALONE =
-  /^(?:-[Aiub]|--(?:ci|coverage|run|runInBand|in-band|silent|verbose|quiet|bail|exit|force-?exit|detectOpenHandles|passWithNoTests|watch(?:All)?|recursive|parallel|serial|globals|colors?|check-leaks|forbid-only|fail-fast|headless|expand|logHeapUsage|(?:clear|reset|restore)Mocks|typecheck|no-?(?:\w|-)*|experimental-.*|allow-.*|enable-.*|test-(?:force-exit|coverage-.*|isolation|update-snapshots)|max-old-space-size|env-file|conditions))$/;
+  /^(?:-[Aiub]|--(?:ci|coverage|run|runInBand|in-band|silent|verbose|quiet|json|bail|exit|force-?exit|detectOpenHandles|passWithNoTests|watch(?:All)?|recursive|parallel|serial|globals|colors?|check-leaks|forbid-only|fail-fast|headless|expand|logHeapUsage|(?:clear|reset|restore)Mocks|collectCoverage|testLocationInResults|randomize|full-trace|sequence\.\w+|typecheck|no-?(?:\w|-)*|(?:experimental|allow|enable|trace)-.*|unhandled-rejections|test-(?:force-exit|coverage-.*|isolation|update-snapshots)|max-old-space-size|env-file|conditions))$/;
 const HAS_VALUE =
-  /^(?:-[wjr]|--(?:max-?workers|workers|jobs|reporters?|outputFile(?:\.\w+)?|(?:test-?|hook-?)?timeout|env|environment|pool|coverage(?:Directory|Reporters|Provider|\.\w+)|retry|retries|require|import|loader|preload|test-(?:reporter(?:-destination)?|concurrency|timeout)|logLevel|extension|cacheDirectory|browser|trace))$/i;
+  /^(?:-[wjr]|--(?:(?:max|min)-?workers|workers|jobs|reporters?|outputFile(?:\.\w+)?|(?:test-?|hook-?)?timeout|env|environment|pool|coverage(?:[A-Z]\w*|\.\w+)|collectCoverageFrom|seed|ui|slow|transformIgnorePatterns|retry|retries|require|import|loader|preload|test-(?:reporter(?:-destination)?|concurrency|timeout)|logLevel|extension|cacheDirectory|browser|trace))$/i;
 const LEAVES_OUT = /^--(?:testPathIgnorePatterns|exclude|ignore)$/;
 const CONFIG = /^(?:-c|--config)$/;
 /** The config that a runner takes by itself; one with another name may choose
@@ -313,16 +313,19 @@ function takes({ name, tests, at, isSure }: Runner, file: string): Answer {
 /** Programs of other languages: they run no test in TypeScript. */
 const OTHER_LANGUAGE =
   /^(?:go|cargo|dotnet|swift|flutter|dart|mix|rspec|phpunit)$/;
-/** `make ci`, `just check`: it may run all tests. */
-const RUNS_ALL = /^(?:ci|check|verify|all)$/;
+/** `make ci`, `node scripts/check.mjs`, `x -- jest`: it may run all tests. */
+const RUNS_ALL =
+  /^(?:(?:ci|check|verify|all)(?:\.\w+)?|jest|vitest|mocha|ava)$/;
 
 const namesTests = (words: readonly string[]) =>
-  words.some((w) => RUNS_ALL.test(w) || NAMES_TESTS.test(w));
+  words.some((w) => RUNS_ALL.test(programOf(w)) || NAMES_TESTS.test(w));
 
 /** Whether a command that is no known runner may run tests. */
 function mayTest(words: readonly string[], isForTests: boolean): boolean {
   const program = programOf(words[0]);
-  if (RUNS_NO_OTHER.has(program) || OTHER_LANGUAGE.test(program)) return false;
+  // `./scripts/test` is not the `test` of the shell.
+  const name = program === 'test' ? words[0] : program;
+  if (RUNS_NO_OTHER.has(name) || OTHER_LANGUAGE.test(name)) return false;
   // A script whose name is not known: `npm run $NAME`, `npm run test:*`.
   if (/^(?:npm|pnpm|yarn|bun)$/.test(program))
     return (

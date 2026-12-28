@@ -136,6 +136,76 @@ CI=true npm test
 npm test
 --- package.json
 {"scripts":{"test":"mocha -r ts-node/register src/*.test.ts"}}
+>>> unknown: doppler run -- jest
+doppler run -- jest
+>>> unknown: npx dotenvx run -- vitest run
+npx dotenvx run -- vitest run
+>>> unknown: npx env-cmd -f .env.ci jest
+npx env-cmd -f .env.ci jest
+>>> unknown: npx lerna exec jest
+npx lerna exec jest
+>>> unknown: docker run --rm img npx vitest run
+docker run --rm img npx vitest run
+>>> unknown: ./scripts/test
+./scripts/test
+>>> unknown: script/test
+script/test
+>>> unknown: script/ci
+script/ci
+>>> unknown: node scripts/ci.mjs
+node scripts/ci.mjs
+>>> unknown: npm run test:${{ matrix.suite }}
+npm run test:${{ matrix.suite }}
+>>> unknown: npx nx run web:test
+npx nx run web:test
+>>> unknown: npx turbo run web#test
+npx turbo run web#test
+>>> unknown: npx start-server-and-test dev http://localhost:3000 test:e2e
+npx start-server-and-test dev http://localhost:3000 test:e2e
+>>> unknown: npx jest --useThis
+npx jest --useThis
+>>> unknown: npx mocha --spec src/unit
+npx mocha --spec src/unit
+>>> met: npx jest --ci --json --outputFile=out.json
+npx jest --ci --json --outputFile=out.json
+>>> met: npx jest --collectCoverage --collectCoverageFrom "src/**"
+npx jest --collectCoverage --collectCoverageFrom "src/**"
+>>> met: npx jest --coverageThreshold "{}" --seed 1 --randomize
+npx jest --coverageThreshold "{}" --seed 1 --randomize
+>>> met: npx react-scripts test --watchAll=false --transformIgnorePat
+npx react-scripts test --watchAll=false --transformIgnorePatterns "node_modules/(?!axios)/"
+>>> met: npx mocha --ui tdd --slow 75 --full-trace src
+npx mocha --ui tdd --slow 75 --full-trace src
+>>> met: node --test --trace-warnings --unhandled-rejections=strict
+node --test --trace-warnings --unhandled-rejections=strict
+>>> met: npx vitest run --minWorkers 1 --maxWorkers 2 --sequence.shuf
+npx vitest run --minWorkers 1 --maxWorkers 2 --sequence.shuffle
+>>> met: npx nyc --reporter lcov mocha src
+npx nyc --reporter lcov mocha src
+>>> met: npx c8 -r text npm test
+npx c8 -r text npm test
+>>> met: pnpx vitest run
+pnpx vitest run
+>>> met: bun x vitest run
+bun x vitest run
+>>> met: deno test -A --no-check
+deno test -A --no-check
+>>> met: npx jest --coverageDirectory out src
+npx jest --coverageDirectory out src
+>>> gap: npx depcheck --ignores jest-junit
+npx depcheck --ignores jest-junit
+>>> gap: node scripts/build.mjs
+node scripts/build.mjs
+>>> gap: ./scripts/latest
+./scripts/latest
+>>> gap: test -f src/a.test.ts
+test -f src/a.test.ts
+>>> gap: bun install
+bun install
+>>> gap: npx playwright install chromium
+npx playwright install chromium
+>>> gap: docker build .
+docker build .
 >>> met: npx --no-install jest
 npx --no-install jest
 >>> met: pnpm dlx vitest run
@@ -889,6 +959,42 @@ import { go } from './a';
 it('x', () => go('q'));
 --- package.json
 {"scripts":{"test":"jest"}}
+>>> met: a job for pull requests only
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - run: npm test
+>>> met: a step for pull requests only
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - if: ${{ github.event_name == 'pull_request' }}
+        run: npm test
+>>> unknown: a step for pull requests of one person
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - if: github.event_name == 'pull_request' && github.actor == 'x'
+        run: npm test
+>>> gap|unknown: a step for pushes only
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - if: github.event_name == 'push'
+        run: npm test
 >>> unknown: a step with a condition
 --- .github/workflows/ci.yml
 on: pull_request
