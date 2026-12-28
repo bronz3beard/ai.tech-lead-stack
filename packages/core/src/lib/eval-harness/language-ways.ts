@@ -92,6 +92,8 @@ const MARKS: Readonly<Record<string, RegExp>> = {
   // Kotest and ScalaTest give a test no name of its own.
   jvm: /@(?:\w+\.)*(?:Test|ParameterizedTest|RepeatedTest|TestFactory)\b|\bvoid\s+test\w*\(|(?<![.\w])(?:test|it|[tT]hen|should|scenario)\(|\bin\s*$/,
   rust: /#\[\s*(?:\w+[.:]+)*(?:test|rstest|test_case)\s*[\](]/,
+  // Without `@Test` only in a class, so never in the first column.
+  swift: /@Test\b|^\s+(?:[\w@()]+\s+)*func\s+test\w*\s*\(/,
 };
 
 /** How many of the brackets in a text are still open; below 0 when it closes

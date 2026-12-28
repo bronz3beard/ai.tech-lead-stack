@@ -334,6 +334,36 @@ const ROWS: [string, string, Files, Want][] = [
     changed('C#', (t) => t.replace('[Fact]', mark)),
     want,
   ]),
+  // XCTest runs the functions of a class only.
+  ...(
+    [
+      ['on its own', 'func testClient() { Asker().ask("q") }', 'unknown'],
+      [
+        'on its own, with a line above it',
+        '@MainActor\nfunc testClient() { Asker().ask("q") }',
+        'unknown',
+      ],
+      [
+        'in an extension of a class',
+        'extension OtherTests {\n  @MainActor func testA() { Asker().ask("q") }\n}',
+        'present',
+      ],
+      [
+        'of Swift Testing, on its own',
+        '@Test func testA() { Asker().ask("q") }',
+        'present',
+      ],
+    ] satisfies [string, string, Want][]
+  ).map(([what, code, want]): [string, string, Files, Want] => [
+    `Swift: a function with the name of a test, ${what}`,
+    'Swift',
+    changed(
+      'Swift',
+      () =>
+        `@testable import App\nfinal class OtherTests: XCTestCase { func testB() {} }\n${code}\n`
+    ),
+    want,
+  ]),
   ...SWITCHED_OFF.map(
     ([name, what, change, files]): [string, string, Files, Want] => [
       `${name}: ${what}`,
