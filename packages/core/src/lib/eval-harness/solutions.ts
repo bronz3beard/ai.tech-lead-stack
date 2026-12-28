@@ -47,15 +47,17 @@ const Answer = z.object({ replaceWithYourFields: z.string() });
 const TOOL_CALL = `// After the call, in the same function; "result" is what it returned.
 // Needs: import { z } from 'zod'. First name the fields of the tool here:
 const Arguments = z.object({ replaceWithYourFields: z.string() });
-const toolCall = result.toolCalls[0]; // or where your SDK puts the tool call
-// Then take the comment off this check, and use only "args" from here on:
+// Then take the comment off this check, and use only "args" from here on. Another SDK may
+// have the tool call in another place, and its arguments as a text for JSON.parse.
+// const toolCall = result.toolCalls[0];
 // const args = toolCall ? Arguments.parse(toolCall.input) : null;`;
 
 const VECTOR = `// After the call, in the same function; "embedding" is the vector it returned.
 // Needs: import { z } from 'zod'. First put the size your model gives here, such as 1536:
 const Vector = z.array(z.number()).length(0);
 // Then take the comment off this check, and use only "vector" from here on:
-// const vector = Vector.parse(embedding);`;
+// const vector = Vector.parse(embedding);
+// or, for a list of vectors: const vectors = z.array(Vector).parse(embeddings);`;
 
 // The place does not say how its command is run, so the lines for each way are here.
 const AGENT_OUTPUT = `// After the command, in the same function; "run" is what it returned.

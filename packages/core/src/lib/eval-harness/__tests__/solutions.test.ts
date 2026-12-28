@@ -66,14 +66,42 @@ const withRun = (way: string) => (built: Files) => ({
     (_, head: string, lines: string) => head + lines.replace(/^\/\/ /gm, '')
   ),
 });
+/** Answers that the check of a recipe reaches when the developer says where they
+ * are: the class, the code, and what the developer changes in the recipe. */
+const CHECKED_BY_HAND: [TouchpointClass, string, (text: string) => string][] = [
+  [
+    'structured-output',
+    "const done = await client.chat.completions.create({ model: 'qwen3:8b', response_format: { type: 'json_object' }, messages: [{ role: 'user', content: prompt }] });\nconst text = done.choices[0].message.content ?? '';\nreturn JSON.parse(text);",
+    (text) => text,
+  ],
+  [
+    'tool-use',
+    "const result = await client.chat.completions.create({ model: 'qwen3:8b', tools: [], messages: [{ role: 'user', content: prompt }] });\nreturn result.choices[0].message.tool_calls;",
+    (text) =>
+      text
+        .replace(
+          'result.toolCalls[0]',
+          'result.choices[0].message.tool_calls?.[0]'
+        )
+        .replace('toolCall.input', 'JSON.parse(toolCall.function.arguments)'),
+  ],
+  [
+    'embedding',
+    'const { embeddings } = await embedMany({ model: embedder, values: [prompt] });\nreturn embeddings;',
+    (text) =>
+      text.replace(/const vector = .*\n\/\/ or, for a list of vectors: /, ''),
+  ],
+];
 const inJs = (code: string) => code.replaceAll(': string', '');
-/** Takes over the import a recipe names, and changes the developer's own code. */
-const withNeeds =
+/** Changes the developer's own code, as a recipe asks. */
+const withChange =
   (file: string, change: (text: string) => string) =>
-  (built: Files): Files => {
-    const [, needs] = /\/\/ Needs: (import .*;)$/m.exec(built[file])!;
-    return { ...built, [file]: `${needs}\n${change(built[file])}` };
-  };
+  (built: Files): Files => ({ ...built, [file]: change(built[file]) });
+/** Adds the import of its helper that a recipe names. */
+const withHelper = withChange(F, (text) => {
+  const needs = /^\/\/ Needs: (import .* from '\.\/.*;)$/m.exec(text);
+  return needs ? `${needs[1]}\n${text}` : text;
+});
 const AT_MODULE =
   "export const hello = await generateText({ model, prompt: 'Hi' });\n";
 /** Calls that keep all they have when their input, marked here, gets a limit. */
@@ -144,7 +172,7 @@ const OPENAI = `declare module 'openai' {
   type Message = { role: 'user' | 'system'; content: string };
   export default class OpenAI {
     constructor(options: { baseURL: string });
-    chat: { completions: { create(o: { model: string; messages: Message[]; response_format?: object }): Promise<{ choices: { message: { content: string | null } }[] }> } };
+    chat: { completions: { create(o: { model: string; messages: Message[]; response_format?: object; tools?: object[] }): Promise<{ choices: { message: { content: string | null; tool_calls?: { function: { arguments: string } }[] } }[] }> } };
     embeddings: { create(o: { model: string; input: string | string[] }): Promise<{ data: { embedding: number[] }[] }> };
   }
 }`;
@@ -219,7 +247,7 @@ const ROWS: Row[] = [
       repo: { [F]: call(`${SCHEMA}\n${inPlace}`), 'package.json': PKG },
       body: (code) => call(`${SCHEMA}\n${code}\n${inPlace}`),
       // Moves the call into the callback, and returns what that gives.
-      written: withNeeds(F, (text) =>
+      written: withChange(F, (text) =>
         text
           .replace(
             inPlace,
@@ -254,7 +282,7 @@ const ROWS: Row[] = [
     file: F,
     repo: { [F]: call(unlimited(own)), 'package.json': PKG },
     body: (code) => call(`${code}\n${unlimited(own)}`),
-    written: withNeeds(F, (text) =>
+    written: withChange(F, (text) =>
       text.replace(unlimited(own), () => limited(own))
     ),
   })),
@@ -264,7 +292,7 @@ const ROWS: Row[] = [
     file: JS,
     repo: { [JS]: inJs(call(`${TEXT}\nreturn text;`)), 'package.json': PKG },
     body: (code) => inJs(call(`${code}\n${TEXT}\nreturn text;`)),
-    written: withNeeds(JS, (text) =>
+    written: withChange(JS, (text) =>
       text.replace('prompt }', 'prompt: fitToContext(prompt, 3000) }')
     ),
   },
@@ -275,7 +303,7 @@ const ROWS: Row[] = [
     // Outside any function, where the scan reads no `const` around the call.
     repo: { [F]: call('') + AT_MODULE, 'package.json': PKG },
     body: (code) => `${call('')}${code}\n${AT_MODULE}`,
-    written: withNeeds(F, (text) =>
+    written: withChange(F, (text) =>
       text.replace("'Hi'", "fitToContext('Hi', 3000)")
     ),
   },
@@ -345,6 +373,14 @@ const ROWS: Row[] = [
     body: (code) => call(`${VECTOR}\n${code}\nreturn embedding;`),
     written: withCheck,
   },
+  ...CHECKED_BY_HAND.map(([cls, own, change]): Row => ({
+    cls,
+    requirement: 'CL-TYPE',
+    file: F,
+    repo: { [F]: call(own), 'package.json': PKG },
+    body: (code) => call(own.replace(/\n(?=return)/, () => `\n${code}\n`)),
+    written: (built) => withCheck({ ...built, [F]: change(built[F]) }),
+  })),
   {
     cls: 'agent-cli',
     requirement: 'CL-TYPE',
@@ -473,13 +509,16 @@ it.each(ROWS)(
   }
 );
 
-it('leaves no type error in the code around it', () => {
+it('leaves no type error in the code around it, untouched or filled in', () => {
   const inPlace = ROWS.filter((row) => row.body && row.file === F);
-  const repos = inPlace.map((row) => {
+  const repos = inPlace.flatMap((row) => {
     const place = { class: row.cls, file: F, line: 1 };
     const { requirement, written = (built) => built } = row;
-    const built = written(paste(row, solutionFor({ place, requirement })));
-    return { ...built, 'openai.d.ts': OPENAI };
+    const pasted = paste(row, solutionFor({ place, requirement }));
+    return [pasted, written(pasted)].map((built) => ({
+      ...withHelper(built),
+      'openai.d.ts': OPENAI,
+    }));
   });
   expect(typeErrors(repos)).toEqual([]);
 });
