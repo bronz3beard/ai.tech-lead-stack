@@ -266,8 +266,10 @@ describe('evalControls for prompts', () => {
 
   it.each([
     ['its path', ["'.ai/skills/s.md'"], 'met'],
+    ['its path in parts', ["join('.ai', 'skills', 's.md')"], 'met'],
     ['its name without .md', ["'.ai/skills'", "'s'"], 'met'],
     ['its folder', ["'.ai/skills'"], 'unknown'],
+    ['its folder in parts', ["join(root, '.ai', 'skills')"], 'unknown'],
     ['a glob of its folder', ["'.ai/skills/*.md'"], 'unknown'],
     ['its name inside a sentence', ["'.ai/skills'", "'read s now'"], 'unknown'],
     ['another prompt by its path', ["'.ai/skills/other.md'"], 'none'],

@@ -2,7 +2,7 @@
  * scripts, judge files. Pure: callers pass the import graph and manifests. */
 import ts from 'typescript';
 
-import { importsOf, lineOf } from './ast';
+import { importsOf, lineOf, pathsIn } from './ast';
 import { callAt } from './detect-direct-calls';
 import { enclosingFunction, parseOfResult } from './detect-safeguards';
 import { reaches, resolveImport } from './import-graph';
@@ -80,24 +80,12 @@ export function testControls({
   });
 }
 
-/** String literals in a file or a part of it. */
-function literalsIn(root: ts.Node | undefined): string[] {
-  const out: string[] = [];
-  const visit = (node: ts.Node): void => {
-    if (ts.isStringLiteralLike(node)) out.push(node.text);
-    ts.forEachChild(node, visit);
-  };
-  if (root) visit(root);
-  return out;
-}
-
 /** The strings in the top-level `const`s that `sf` imports by name from
  * another scanned file, also inside a list or an object. */
 function importedText(
-  sf: ts.SourceFile | undefined,
+  sf: ts.SourceFile,
   sources: ReadonlyMap<string, ts.SourceFile>
 ): string[] {
-  if (!sf) return [];
   return importsOf(sf).flatMap(({ specifier, named }) => {
     const from = sf.fileName;
     const file = resolveImport({ from, specifier, files: sources });
@@ -108,9 +96,15 @@ function importedText(
       .filter((l) => (l.flags & ts.NodeFlags.Const) !== 0)
       .flatMap((l) => [...l.declarations])
       .filter((d) => ts.isIdentifier(d.name) && names.has(d.name.text))
-      .flatMap((d) => literalsIn(d.initializer));
+      .flatMap((d) => (d.initializer ? pathsIn(d.initializer) : []));
   });
 }
+
+/** Every path a file names, itself or through a `const` it imports. */
+const namesIn = (
+  sf: ts.SourceFile | undefined,
+  sources: ReadonlyMap<string, ts.SourceFile>
+) => (sf ? [...pathsIn(sf), ...importedText(sf, sources)] : []);
 
 /** The eval scripts with the strings their entry file has or imports. */
 function evalEntries({
@@ -121,11 +115,7 @@ function evalEntries({
   sources: ReadonlyMap<string, ts.SourceFile>;
 }) {
   return scriptEntries(manifests, EVAL_KEY).map((e) => {
-    const sf = sources.get(e.entry);
-    return {
-      ...e,
-      literals: [...literalsIn(sf), ...importedText(sf, sources)],
-    };
+    return { ...e, literals: namesIn(sources.get(e.entry), sources) };
   });
 }
 

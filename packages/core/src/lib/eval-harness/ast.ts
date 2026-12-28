@@ -2,6 +2,8 @@
  * Syntax-only reading of JS/TS sources for eval-harness: no type checker, no
  * program, no file access (the caller passes the text).
  */
+import { posix } from 'node:path';
+
 import ts from 'typescript';
 
 export interface ImportRef {
@@ -114,6 +116,33 @@ export function objectKeys(node: ts.Node | undefined): string[] {
       : []
   );
 }
+
+/** The paths a file or a part of it names, in source order: each string literal,
+ * and the literals that follow each other in one call, joined with `/`
+ * (`join(root, '.ai', 'skills')` gives `.ai/skills`, `.ai` and `skills`). */
+export const pathsIn = oncePer((root: ts.Node) => {
+  const out: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isStringLiteralLike(node)) out.push(node.text);
+    if (ts.isCallExpression(node)) {
+      let parts: string[] = [];
+      const flush = () => {
+        if (parts.length > 1) out.push(parts.join('/'));
+        parts = [];
+      };
+      for (const a of node.arguments) {
+        const isText = ts.isStringLiteralLike(a);
+        if (isText) parts.push(a.text);
+        // Nothing comes after a file name (`'a.md', 'utf8'`).
+        if (!isText || posix.extname(a.text)) flush();
+      }
+      flush();
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(root);
+  return out;
+});
 
 /** Calls whose callee is a name or `name.member`, in source order. */
 export const callsOf = oncePer((sf: ts.SourceFile) => {
