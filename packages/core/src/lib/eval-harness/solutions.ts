@@ -7,6 +7,7 @@ import path from 'node:path';
 
 import ts from 'typescript';
 
+import { MODELS } from '../ai/constants';
 import type { Touchpoint } from './inventory-schema';
 import { isParsed } from './required-controls';
 
@@ -335,6 +336,63 @@ for (const { input, must } of cases) {
 process.exitCode = failed > 0 ? 1 : 0;
 `;
 
+const JUDGE = `// Run it with: npm run judge:eval
+// Needs the packages "ai", "zod" and "@ai-sdk/anthropic", and Node 22.18 or later.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { anthropic } from '@ai-sdk/anthropic';
+import { generateText, Output } from 'ai';
+import { z } from 'zod';
+
+type Marked = { id: string; question: string; answer: string; human: boolean };
+const marked: Marked[] = JSON.parse(readFileSync('evals/judge-answers.json', 'utf8'));
+const good = marked.filter((m) => m.human).length;
+if (marked.length < 20 || good === 0 || good === marked.length)
+  throw new Error('First let a person mark at least 20 real answers, good ones and bad ones.');
+
+const rows: string[] = [];
+let agreed = 0;
+for (const { id, question, answer, human } of marked) {
+  const { output } = await generateText({
+    // One model, named here: a measurement holds for that model only. Use another one if
+    // you like, and put the same name in .ai/judge-calibration.json.
+    model: anthropic('${MODELS.CLAUDE}'),
+    output: Output.object({ schema: z.object({ why: z.string(), good: z.boolean() }) }),
+    prompt: \`Is the answer right and complete?\\n\\nQuestion:\\n\${question}\\n\\nAnswer:\\n\${answer}\`,
+  });
+  rows.push(JSON.stringify({ id, human, judge: output.good }));
+  if (output.good === human) agreed += 1;
+}
+writeFileSync('evals/judge-labels.jsonl', \`\${rows.join('\\n')}\\n\`);
+const today = new Date().toISOString().slice(0, 10);
+console.log(\`The judge agrees with the person on \${agreed} of \${marked.length}. Set measuredAt to \${today}.\`);
+`;
+
+const MARKED_ANSWERS = `[
+  { "id": "1", "question": "A real question", "answer": "A real answer that a person calls good", "human": true },
+  { "id": "2", "question": "A real question", "answer": "A real answer that a person calls bad", "human": false }
+]
+`;
+
+/** The date is no date and the labels are missing, so the record proves nothing
+ * until the judge has run. */
+const judgeRecord = (file: string) =>
+  JSON.stringify(
+    {
+      version: 1,
+      records: [
+        {
+          judgeFile: 'evals/judge.mts',
+          modelId: MODELS.CLAUDE,
+          labelsFile: 'evals/judge-labels.jsonl',
+          measuredAt: '<YYYY-MM-DD>',
+          guards: [file],
+        },
+      ],
+    },
+    null,
+    2
+  );
+
 /** A recipe that is one piece of code for the place itself. */
 const atPlace =
   (recipe: { title: string; code: string; doneWhen: string }) =>
@@ -406,6 +464,18 @@ const RECIPES: Readonly<Record<string, (place: Place) => Solution>> = {
       doneWhen: EVAL_DONE,
     };
   },
+  'CL-JUDGE': ({ file }) => ({
+    need: 'eval',
+    title: 'Measure a judge against answers a person has marked',
+    files: [
+      { path: 'evals/judge.mts', code: JUDGE },
+      { path: 'evals/judge-answers.json', code: MARKED_ANSWERS },
+      { path: '.ai/judge-calibration.json', code: judgeRecord(file) },
+      script('judge:eval', 'node evals/judge.mts'),
+    ],
+    doneWhen:
+      'A person has marked at least 20 real answers, good and bad. The judge has run and written evals/judge-labels.jsonl (never write it by hand), and measuredAt has the day of that run. The report shows how often they agree.',
+  }),
   'CL-GATE': ({ file }) => {
     const { dir, name, ext } = path.posix.parse(file);
     return {
@@ -478,7 +548,9 @@ export function solutionFor({
     (isPrompt ? undefined : RECIPES[requirement]);
   if (!recipe) throw new Error(`no solution for ${place.class} ${requirement}`);
   const solution = recipe(place);
-  if (isPrompt || isParsed(place.file)) return solution;
+  // The judge is a program of its own: it reads marked answers, not this file.
+  if (isPrompt || requirement === 'CL-JUDGE' || isParsed(place.file))
+    return solution;
   const at = `${place.file}:${place.line}`;
   return {
     ...solution,

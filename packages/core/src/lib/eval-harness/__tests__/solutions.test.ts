@@ -58,9 +58,28 @@ const withPrompt = (evalFile: string, prompt: string) => (built: Files) => ({
   ...built,
   [evalFile]: built[evalFile].replace("PROMPT = ''", `PROMPT = '${prompt}'`),
 });
+const RECORD = '.ai/judge-calibration.json';
+/** Fills in the day the judge ran. */
+const withDate = (built: Files) => ({
+  ...built,
+  [RECORD]: built[RECORD].replace('<YYYY-MM-DD>', '2026-12-24'),
+});
+/** What a run of the judge leaves. */
+const withLabels = (built: Files) => ({
+  ...built,
+  'evals/judge-labels.jsonl':
+    '{"id":"1","human":true,"judge":true}\n{"id":"2","human":false,"judge":false}\n',
+});
 const CHECKED = '{"scripts":{"validate:prompts":"node check.mjs .ai/skills"}}';
 
 const ROWS: Row[] = [
+  {
+    cls: 'text-generation',
+    requirement: 'CL-JUDGE',
+    file: F,
+    repo: { [F]: call(`${TEXT}\nreturn text;`), 'package.json': PKG },
+    written: (built) => withDate(withLabels(built)),
+  },
   {
     cls: 'text-generation',
     requirement: 'CL-EVAL',
@@ -484,6 +503,72 @@ it.each([
   const { status, output } = runNode({ 'evals/f.mts': code }, 'evals/f.mts');
   expect(output).toContain(expected);
   expect(status).toBe(says?.includes('known answer') ? 0 : 1);
+});
+
+describe('the judge', () => {
+  const place = { class: 'text-generation', file: F, line: 1 } as const;
+  const filesOf = () => {
+    const { files } = solutionFor({ place, requirement: 'CL-JUDGE' });
+    return Object.fromEntries(files.map((f) => [f.path, f.code]));
+  };
+  /** Runs the judge on `marked` answers; its stand-in model likes "good". */
+  const judge = (marked: object[]) =>
+    runNode(
+      {
+        ...filesOf(),
+        'package.json': PKG,
+        'evals/judge-answers.json': JSON.stringify(marked),
+        'node_modules/ai/index.mjs':
+          'export const Output = { object: () => 0 };\nexport const generateText = async ({ prompt }) => ({ output: { good: prompt.includes("good") } });',
+        'node_modules/ai/package.json': '{"main":"index.mjs"}',
+        'node_modules/zod/index.mjs':
+          'export const z = { object: () => 0, string: () => 0, boolean: () => 0 };',
+        'node_modules/zod/package.json': '{"main":"index.mjs"}',
+        'node_modules/@ai-sdk/anthropic/index.mjs':
+          'export const anthropic = () => 0;',
+        'node_modules/@ai-sdk/anthropic/package.json': '{"main":"index.mjs"}',
+        'run.mjs':
+          "import { readFileSync } from 'node:fs';\nawait import('./evals/judge.mts');\nconsole.log(readFileSync('evals/judge-labels.jsonl', 'utf8'));",
+      },
+      'run.mjs'
+    );
+  const answers = (count: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      id: `${i}`,
+      question: 'q',
+      answer: i % 2 ? 'bad' : 'good',
+      human: i % 2 === 0,
+    }));
+
+  it('stops when a person has marked fewer than 20 answers', () => {
+    const { status, output } = judge(answers(19));
+    expect(status).toBe(1);
+    expect(output).toContain('at least 20 real answers');
+  });
+
+  it('writes one label per answer and says how often they agree', () => {
+    const { status, output } = judge(answers(20));
+    expect(status).toBe(0);
+    expect(output).toContain('agrees with the person on 20 of 20');
+    expect(output).toContain('{"id":"1","human":false,"judge":false}');
+  });
+
+  it('is no proof with a date and no labels from a run', async () => {
+    const row = ROWS.find((r) => r.requirement === 'CL-JUDGE')!;
+    const solution = solutionFor({ place, requirement: 'CL-JUDGE' });
+    const built = withDate(paste(row, solution));
+    expect(await gapsIn(built)).toContain(`${F} CL-JUDGE`);
+  });
+
+  it('is the same program for a call in another language', () => {
+    const { files } = solutionFor({
+      place: { ...place, file: 'main.go' },
+      requirement: 'CL-JUDGE',
+    });
+    expect(files[0].path).toBe('evals/judge.mts');
+    const record = files.find((f) => f.path === RECORD);
+    expect(JSON.parse(record!.code).records[0].guards).toEqual(['main.go']);
+  });
 });
 
 it('checks an answer the same way in every kind of model call', () => {

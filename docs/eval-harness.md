@@ -625,23 +625,25 @@ a reviewed code change.
 their code, the file and line of the place itself, and when it is done.
 `solutions.test.ts` puts each recipe into a small repository with that gap and
 scans it again: the gap has to be closed. Where the developer has to write a
-part, such as the check in a new test or the cases of an eval, the pasted files
-alone leave the gap open. The code is for TypeScript and JavaScript; for a place
-in another language the recipe says that there is no code yet.
+part, such as the check in a new test, the cases of an eval or a run of the
+judge, the pasted files alone leave the gap open. The code is for TypeScript and
+JavaScript; for a place in another language the recipe says that there is no
+code yet.
 
-| Missing              | Place          | What to build                                                               |
-| -------------------- | -------------- | --------------------------------------------------------------------------- |
-| `CL-TYPE`            | Tool arguments | Check the tool arguments with a schema                                      |
-| `CL-TYPE`            | Model call     | Check the answer, the tool call or the vector with a schema before using it |
-| `CL-TYPE`            | Agent command  | Check what the command printed                                              |
-| `CL-TYPE`            | Prompt file    | Check the prompt files with a script                                        |
-| `CL-GATE`            | Prompt file    | Run the prompt check on every pull request                                  |
-| `CL-GATE`            | Code           | Test this file on every pull request                                        |
-| `CL-EVAL`            | Prompt file    | Add an eval for this prompt                                                 |
-| `CL-EVAL`            | Model call     | Add an eval for this call                                                   |
-| `LR7-context-budget` | Model call     | Refuse an input the model cannot read whole                                 |
-| `LR7-retry`          | Model call     | Ask again once when the answer does not fit                                 |
-| `LR7-schema-tools`   | Model call     | Use tools in one call and ask for the shape in a second                     |
+| Missing              | Place                    | What to build                                                               |
+| -------------------- | ------------------------ | --------------------------------------------------------------------------- |
+| `CL-TYPE`            | Tool arguments           | Check the tool arguments with a schema                                      |
+| `CL-TYPE`            | Model call               | Check the answer, the tool call or the vector with a schema before using it |
+| `CL-TYPE`            | Agent command            | Check what the command printed                                              |
+| `CL-TYPE`            | Prompt file              | Check the prompt files with a script                                        |
+| `CL-GATE`            | Prompt file              | Run the prompt check on every pull request                                  |
+| `CL-GATE`            | Code                     | Test this file on every pull request                                        |
+| `CL-EVAL`            | Prompt file              | Add an eval for this prompt                                                 |
+| `CL-EVAL`            | Model call               | Add an eval for this call                                                   |
+| `CL-JUDGE`           | Model call, any language | Measure a judge against answers a person has marked                         |
+| `LR7-context-budget` | Model call               | Refuse an input the model cannot read whole                                 |
+| `LR7-retry`          | Model call               | Ask again once when the answer does not fit                                 |
+| `LR7-schema-tools`   | Model call               | Use tools in one call and ask for the shape in a second                     |
 
 ## The report and the caps
 
