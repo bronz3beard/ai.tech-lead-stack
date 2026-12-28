@@ -378,13 +378,6 @@ describe('detectSafeguards: context budget', () => {
 
   it.each([
     [
-      'a limit on how many texts are embedded, not on how long they are',
-      [
-        "import { embedMany } from 'ai';",
-        'embedMany({ model, values: all.slice(0, 10) });',
-      ],
-    ],
-    [
       'a limit in a callback, which is one on each part of the prompt',
       ['generateText({ prompt: all.map((p) => capJson(p)).join() });'],
     ],
@@ -481,5 +474,14 @@ describe('detectSafeguards: context budget', () => {
     ],
   ])('does not count %s', (_label, lines) => {
     expect(budget(...lines)).toEqual([false, []]);
+  });
+
+  it('doubts a cut that may be one of the texts, not of their length', () => {
+    expect(
+      budget(
+        "import { embedMany } from 'ai';",
+        'embedMany({ model, values: all.slice(0, 10) });'
+      )
+    ).toEqual([false, ['slice@3, a part']]);
   });
 });
