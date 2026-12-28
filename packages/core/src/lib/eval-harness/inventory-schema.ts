@@ -72,6 +72,9 @@ export const touchpointSchema = z.strictObject({
   /** The file to open, when the call names a small model that may not be the one
    * it asks. */
   smallModelIn: z.string().min(1).optional(),
+  /** The files to open, when this is an address that a listed call may ask: then
+   * it is a setting of that call and no place of its own. */
+  mayBeAskedIn: z.array(repoPath).min(1).optional(),
   usesTools: z.boolean(),
   usesSchema: z.boolean(),
   hasOutputCap: z.boolean(),

@@ -7,6 +7,7 @@ import path from 'node:path';
 
 import type ts from 'typescript';
 
+import { type AddressUses, addressUses } from './address-uses';
 import { unreadCommandsOf } from './agent-commands';
 import { blastOf, pathSignals, signalsIn } from './blast';
 import {
@@ -144,6 +145,25 @@ function unseenSdks({
     });
 }
 
+/** An address that listed calls ask is a setting of those calls, and no place.
+ * When that cannot be told it stays one, with the files to open. */
+function placeOf({
+  place,
+  uses: { calls, isAsked, lost },
+  mayAsk,
+}: {
+  place: Touchpoint;
+  uses: AddressUses;
+  /** A listed call has a model that is not known. */
+  mayAsk: boolean;
+}): Touchpoint[] {
+  if (isAsked) return [place];
+  if (lost.size === 0) return calls.size > 0 ? [] : [place];
+  return calls.size > 0 || mayAsk
+    ? [{ ...place, mayBeAskedIn: [...lost].sort() }]
+    : [place];
+}
+
 export async function buildInventory({
   root,
   mode,
@@ -178,12 +198,13 @@ export async function buildInventory({
     ])
   );
   const meta = { root, manifestFiles: listed.manifests };
+  const projects = manifests ?? (await readRepoMeta(meta)).manifests;
   const around = {
     exportedAs: (id: ts.Identifier) => importedAs({ id, sources: byFile }),
-    installed: installedPackages(
-      manifests ?? (await readRepoMeta(meta)).manifests
-    ),
+    installed: installedPackages(projects),
   };
+  const placeAt = new Map<ts.Node, Touchpoint>();
+  const addresses: { sf: ts.SourceFile; at: number; place: Touchpoint }[] = [];
   const importers = importersOf(importGraph(sources));
   for (const sf of sources) {
     // What the files that import this one do, they can do with its answer.
@@ -229,13 +250,15 @@ export async function buildInventory({
       const { modelId } = touchpoint;
       const at = { call, modelId, isUnreadAddress, sources: byFile };
       const smallIn = smallModelIn(at);
-      touchpoints.push({
+      const place: Touchpoint = {
         ...touchpoint,
         ...(smallIn && { smallModelIn: smallIn }),
         id: id(touchpoint.callee),
         role: 'subject',
         ...blastOf(own),
-      });
+      };
+      placeAt.set(call, place);
+      touchpoints.push(place);
     }
     for (const other of detectOther(sf, byFile)) {
       // The MCP tool handlers live in the files the server imports (one level).
@@ -265,12 +288,45 @@ export async function buildInventory({
     const signals = isTestPath(sf.fileName)
       ? []
       : detectParsedSignals({ sf, known });
-    for (const signal of signals)
-      touchpoints.push({ ...signal, ...NO_CALL_FACTS, ...blastOf(own) });
+    for (const { address: at, ...signal } of signals) {
+      const place = { ...signal, ...NO_CALL_FACTS, ...blastOf(own) };
+      if (at === undefined) touchpoints.push(place);
+      else addresses.push({ sf, at, place });
+    }
+  }
+  const usesOf = addressUses({
+    sources: byFile,
+    listed: new Set(placeAt.keys()),
+    manifests: projects,
+  });
+  const mayAsk = [...placeAt.values()].some(
+    ({ provider: { locality } }) => locality !== 'cloud' && locality !== 'local'
+  );
+  for (const { sf, at, place } of addresses) {
+    const uses = usesOf({ sf, at });
+    touchpoints.push(...placeOf({ place, uses, mayAsk }));
+    const { name, locality } = place.provider;
+    if (locality === 'dynamic') continue;
+    // A call whose model is not known may ask the one at this address.
+    for (const call of uses.calls) {
+      const { provider } = placeAt.get(call)!;
+      if (provider.locality !== 'dynamic' && provider.locality !== 'unknown')
+        continue;
+      const candidates = [...(provider.candidates ?? []), { name, locality }];
+      provider.locality = 'dynamic';
+      provider.candidates = sortCandidates(candidates);
+    }
   }
   const { code: texts, skipped } =
     others ?? (await readUnparsed({ root, ...listed }));
   const unreadAi = unseenSdks({ sources, byFile, direct });
+  const toOpen = touchpoints.flatMap(({ file, line, mayBeAskedIn }) =>
+    mayBeAskedIn
+      ? [
+          `${file}:${line}: an address that may belong to a call in this list; look in ${mayBeAskedIn.join(', ')}`,
+        ]
+      : []
+  );
   for (const { file, text } of texts) {
     const lexed = lex({ file, text });
     const found = detectUnparsed({ file, text, lexed });
@@ -281,7 +337,7 @@ export async function buildInventory({
     ];
     if (lines.length)
       unreadAi.push({ file, names: [...unmatched, ...unreadStarts], lines });
-    for (const { modelId, ...t } of found.touchpoints)
+    for (const { modelId, address: _, ...t } of found.touchpoints)
       touchpoints.push({
         ...t,
         ...NO_CALL_FACTS,
@@ -306,6 +362,7 @@ export async function buildInventory({
       ...unread,
       ...skipped,
       ...unreadAi.flatMap((u) => u.lines),
+      ...toOpen,
     ].sort(),
     unreadAi: unreadAi
       .map(({ file, names }) => ({ file, names }))

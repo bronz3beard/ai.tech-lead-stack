@@ -123,6 +123,24 @@ const smallModelNotes = (touchpoints: readonly Touchpoint[]): Note[] =>
     )
   );
 
+/** All checks of an address that a listed call may ask: they may be asked of that
+ * call instead. */
+const sharedAddressNotes = ({
+  touchpoints,
+  ladder,
+}: {
+  touchpoints: readonly Touchpoint[];
+  ladder: LadderRungs;
+}): Note[] =>
+  touchpoints.flatMap((touchpoint) => {
+    const { id, mayBeAskedIn: evidence } = touchpoint;
+    if (!evidence) return [];
+    const { required, lr7 } = requiredFor({ touchpoint, ladder });
+    return [...required, ...lr7.map((c) => c.id)].flatMap((rung) =>
+      unknownNote({ touchpointId: id, rung, evidence })
+    );
+  });
+
 /** The notes behind the unknown checks, sorted. A gap has the evidence of what
  * is absent, and a note about a check that is present or not required says
  * nothing. */
@@ -186,7 +204,11 @@ export function buildGraph(input: {
 }): GraphFile {
   const { ladder, sources } = input;
   const { findings, edges } = joinByFile(input);
-  const notes = [...(input.notes ?? []), ...smallModelNotes(input.touchpoints)];
+  const notes = [
+    ...(input.notes ?? []),
+    ...smallModelNotes(input.touchpoints),
+    ...sharedAddressNotes(input),
+  ];
   const touchpoints = scoreTouchpoints({
     ...input,
     notes,

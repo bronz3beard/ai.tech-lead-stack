@@ -25,7 +25,11 @@ import {
 export type Signal = Pick<
   Touchpoint,
   'id' | 'file' | 'line' | 'callee' | 'class' | 'provider'
->;
+> & {
+  /** Where the host is written, when no path of a call follows it: a client may
+   * get this address. */
+  address?: number;
+};
 
 const cloud = (name: Candidate['name']): Candidate => ({
   name,
@@ -44,7 +48,7 @@ const HOSTS: readonly [string, Candidate][] = [
 ];
 /** Paths on those hosts that list or manage models and run none. A URL that
  * ends in `models/` goes on with a model id (Gemini). */
-const NOT_INFERENCE =
+export const NOT_INFERENCE =
   /\/(?:models|api\/(?:tags|version|pull|show|ps))(?:$|[?\s"'`])/;
 /** Only Gemini runs a model under `models/<id>`; here that reads its details. */
 const MODEL_LOOKUP =
@@ -79,7 +83,7 @@ const BARE_HOST = new RegExp(
   'g'
 );
 /** A path that runs a model: the URL is a call, not a client's address. */
-const INFERENCE =
+export const INFERENCE =
   /api\/(?:chat|generate|embed)|\/(?:messages|completions|responses|embeddings|interactions|invoke|converse)|:\w*generateContent|\/models\//i;
 const SHELL = new Set(['.sh', '.bash', '.zsh']);
 const SHELL_CLI = new RegExp(
@@ -184,6 +188,7 @@ function endpointSignals({
         callee: 'endpoint',
         class: /embed/i.test(text) ? 'embedding' : 'text-generation',
         provider: { ...provider, evidence: `signal: host ${host}` },
+        ...(!INFERENCE.test(text) && { address: at }),
       } satisfies Signal,
     ];
   });
