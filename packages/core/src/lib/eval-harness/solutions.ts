@@ -61,7 +61,7 @@ const givenOn = (
   instead: string
 ) => `// Does this function give the stream on without waiting for its end? Then leave this out,
 // and ${instead}.
-// The report does not see that, so it goes on naming this gap.
+// The report does not see that, so it goes on saying the same about this check.
 `;
 
 /** The whole answer of a call: how a recipe names it, and the code that reads it. */
@@ -493,7 +493,7 @@ const NOT_A_STREAM = `// For a call that does not stream: what a reader has seen
 /** What is left for an answer that is shown while it comes. */
 const SECOND_CALL = `ask for a bad one again in a
 // second call that does not stream. The report does not see that the second call belongs
-// to this one, so it goes on naming this gap.`;
+// to this one, so it goes on saying the same about this check.`;
 
 /** A stream reports a bad answer only to who waits for the end of it, so that
  * has to happen inside the callback. */

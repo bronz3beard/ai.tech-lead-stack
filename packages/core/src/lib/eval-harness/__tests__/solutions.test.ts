@@ -84,7 +84,7 @@ const CHECKED_BY_HAND: [TouchpointClass, string, (text: string) => string][] = [
   ],
   [
     'tool-use',
-    "const result = await client.chat.completions.create({ model: 'qwen3:8b', tools: [], messages: [{ role: 'user', content: prompt }] });\nreturn result.choices[0].message.tool_calls;",
+    "const result = await client.chat.completions.create({ model: 'qwen3:8b', tools: [], messages: [{ role: 'user', content: prompt }] });\nreturn JSON.parse(result.choices[0].message.tool_calls![0].function.arguments);",
     (text) =>
       text
         .replace(
@@ -574,6 +574,17 @@ const gapsIn = async (files: Files) =>
   (await graphOf(files)).gaps.map(
     (g) => `${g.touchpointId.split('#')[0]} ${g.requirement}`
   );
+
+/** What the scan says of one check at the first call in `file`. */
+const verdictOf = async (files: Files, requirement: string, file = F) => {
+  const { touchpoints, gaps } = await graphOf(files);
+  const { id, unknown } = touchpoints.find((t) => t.file === file)!;
+  const isHere = (g: (typeof gaps)[number]) =>
+    g.touchpointId === id && g.requirement === requirement;
+  if (gaps.some(isHere)) return 'missing';
+  const name = `control:${requirement}`.replace('control:LR7-', 'lr7:');
+  return unknown.includes(name) ? 'could not tell' : 'closed';
+};
 
 it.each(ROWS)(
   'the recipe for $cls $requirement in $file closes its gap',
@@ -1602,34 +1613,48 @@ await f({ model, tools, prompt: 'x' }).then(
   });
 
   it.each([
-    ['tool-use', 'streamText({ model, tools: {}, prompt })', 'inputSchema'],
+    [
+      'tool-use',
+      'streamText({ model, tools: {}, prompt })',
+      'inputSchema',
+      'could not tell',
+    ],
+    [
+      'text-generation',
+      'streamText({ model, prompt })',
+      'whole answer',
+      'could not tell',
+    ],
     [
       'structured-output',
       'streamText({ model, output: Output.json(), prompt })',
       'whole answer',
+      'missing',
     ],
     [
       'structured-output',
       "streamObject({ model, output: 'no-schema', prompt })",
       'whole answer',
+      'missing',
     ],
     [
       'tool-use',
       "client.chat.completions.stream({ model: 'qwen3:8b', tools: [], messages: [] })",
       'before the tool runs',
+      'could not tell',
     ],
   ] as const)(
     'says what to do where a function gives the stream on: %s, %s',
-    async (cls, own, instead) => {
+    async (cls, own, instead, verdict) => {
       const repo = { [F]: call(`return ${own};`), 'package.json': PKG };
-      const { gaps, touchpoints } = await graphOf(repo);
-      expect(gaps.map((g) => g.requirement)).toContain('CL-TYPE');
-      const [place] = touchpoints;
+      expect(await verdictOf(repo, 'CL-TYPE')).toBe(verdict);
+      const [place] = (await graphOf(repo)).touchpoints;
       expect(place.class).toBe(cls);
       const [{ code }] = solutionFor({ place, requirement: 'CL-TYPE' }).files;
       expect(code).toMatch(/^\/\/ Does this function give the stream on /m);
       expect(code).toContain(instead);
-      expect(code).toContain('goes on naming this gap');
+      // Neither "missing" nor "could not tell" is promised to end.
+      expect(code).toContain('goes on saying the same about this check');
     }
   );
 
@@ -1733,7 +1758,7 @@ await f(model, 'x').then(
         /^\/\/ Only for an answer that nobody reads while it comes: /
       );
       expect(code).toMatch(
-        /second call that does not stream\. [^]*goes on naming this gap\./
+        /second call that does not stream\. [^]*goes on saying the same about this check\./
       );
       expect(code.includes('request that failed')).toBe(
         callee === 'streamText'
@@ -1812,9 +1837,8 @@ await f({ model, tools, prompt: 'x' }).then(
       const own =
         'const result = await generateText({ model, tools: {}, prompt });';
       const repo = { [F]: call(both(isInside, own)), 'package.json': PKG };
-      const gaps = await gapsIn(repo);
-      expect(gaps).not.toContain(`${F} LR7-retry`);
-      expect(gaps.includes(`${F} CL-TYPE`)).toBe(!isInside);
+      expect(await verdictOf(repo, 'LR7-retry')).toBe('closed');
+      expect(await verdictOf(repo, 'CL-TYPE')).toBe('closed');
       const [helper] = partsOf('tool-use', 'LR7-retry', F);
       const typed = {
         ...withHelper(repo),
@@ -1885,7 +1909,9 @@ describe('the retry of a tool call', () => {
       `${F}#chat.completions.stream:1`,
     ]);
     const [{ code }] = codeFor('chat.completions.stream');
-    expect(code).toMatch(/does not see [^]*goes on naming this gap\.$/);
+    expect(code).toMatch(
+      /does not see [^]*goes on saying the same about this check\.$/
+    );
   });
 
   it.each([
