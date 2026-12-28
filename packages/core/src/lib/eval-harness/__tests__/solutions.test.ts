@@ -33,7 +33,7 @@ const call = (body: string) =>
   `import { embed, embedMany, generateText, Output, streamText } from 'ai';\nimport OpenAI from 'openai';\nimport { z } from 'zod';\nimport { createOpenAI } from '@ai-sdk/openai';\nconst client = new OpenAI({ baseURL: 'http://localhost:11434/v1' });\nconst local = createOpenAI({ baseURL: 'http://localhost:11434/v1' });\nconst model = local('qwen3:8b');\nconst embedder = local.embedding('nomic-embed-text');\nexport async function f(system: string, prompt: string) {\n${body}\n}\n`;
 const SPAWNED = 'spawnSync(argv[0], argv.slice(1))';
 const agent = (body: string, run = SPAWNED) =>
-  `import { execFileSync, spawn, spawnSync } from 'node:child_process';\nimport { z } from 'zod';\nexport function f(q: string) {\nconst argv = ['codex', 'exec', q];\nconst run = ${run};\n${body}\n}\n`;
+  `import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process';\nimport { promisify } from 'node:util';\nimport { z } from 'zod';\nexport ${run.startsWith('await') ? 'async ' : ''}function f(q: string) {\nconst argv = ['codex', 'exec', q];\nconst run = ${run};\n${body}\n}\n`;
 const mcp = (body: string) =>
   `import { z } from 'zod';\nimport { CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js';\nimport { Server } from '@modelcontextprotocol/sdk/server/index.js';\nconst server = new Server({ name: 'x', version: '1' }, {});\nconst go = (p: unknown) => ({ content: [{ type: 'text' as const, text: String(p) }] });\nserver.setRequestHandler(CallToolRequestSchema, async (request) => {\n${body}\n});\n`;
 
@@ -673,7 +673,7 @@ describe('the check of what an agent command printed', () => {
       "['codex', 'exec', q]",
       `[process.execPath, '-e', ${JSON.stringify(`console.log(${JSON.stringify(says)});${end}`)}]`
     );
-    return withRun(way)({
+    return withRun(way.replace(/[()]/g, '\\$&'))({
       [F]: text.replace('replaceWithYourFields', 'verdict'),
     });
   };
@@ -684,29 +684,51 @@ describe('the check of what an agent command printed', () => {
         'node_modules/zod/index.mjs': `export { z } from ${JSON.stringify(pathToFileURL(require.resolve('zod')))};`,
         'node_modules/zod/package.json': '{"main":"index.mjs"}',
         'run.ts':
-          "import { f } from './src/f.ts';\nconsole.log(f('').verdict);",
+          "import { f } from './src/f.ts';\nconsole.log((await f('')).verdict);",
       },
       'run.ts'
     ).output;
 
-  it.each(['spawnSync', 'execFileSync'])('works for %s', (way) => {
-    const right = checked(way, '{"verdict":"ok"}');
-    expect(typeErrors([right])).toEqual([]);
-    expect(outputOf(right)).toBe('ok\n');
-    expect(outputOf(checked(way, '{"verdict":7}'))).toContain('ZodError');
-    expect(outputOf(checked(way, 'Sure!'))).toContain('SyntaxError');
-    const failed = checked(way, '{"verdict":"ok"}', 'process.exit(3)');
-    expect(outputOf(failed)).toMatch(/The agent failed|Command failed/);
-  });
+  it.each(['spawnSync', 'execFileSync', 'await promisify(execFile)'])(
+    'works for %s',
+    (way) => {
+      const right = checked(way, '{"verdict":"ok"}');
+      expect(typeErrors([right])).toEqual([]);
+      expect(outputOf(right)).toBe('ok\n');
+      expect(outputOf(checked(way, '{"verdict":7}'))).toContain('ZodError');
+      expect(outputOf(checked(way, 'Sure!'))).toContain('SyntaxError');
+      const failed = checked(way, '{"verdict":"ok"}', 'process.exit(3)');
+      expect(outputOf(failed)).toMatch(/The agent failed|Command failed/);
+    }
+  );
 
-  it('says that the report cannot see a check of output that comes later', async () => {
-    const later = agent(
-      "run.stdout.on('data', () => {});",
-      'spawn(argv[0], argv.slice(1))'
+  it.each([
+    ["await promisify(execFile)('codex', ['exec', q])", true],
+    ["await execa('codex', ['exec', q])", true],
+    ['await execa(argv[0], argv.slice(1))', false],
+    ['spawn(argv[0], argv.slice(1))', false],
+  ])('says whether the report sees a check of %s', async (run, isSeen) => {
+    const check = 'Answer.parse(JSON.parse(run.stdout));';
+    const text = agent(
+      `const Answer = z.object({ a: z.string() });\nreturn ${check}`,
+      run
     );
-    const { touchpoints } = await graphOf({ [F]: later, 'package.json': PKG });
-    expect(touchpoints[0].unknown).toContain('control:CL-TYPE');
-    expect(code).toMatch(/spawn, exec, .*later[^]*it could not tell\.$/);
+    const file = isSeen ? text.replace(/const argv = .*\n/, '') : text;
+    const repo = {
+      [F]: `import { execa } from 'execa';\n${file}`,
+      'package.json': PKG,
+    };
+    const { touchpoints } = await graphOf(repo);
+    expect(
+      touchpoints.map((t) => t.unknown.includes('control:CL-TYPE'))
+    ).toEqual([!isSeen]);
+    const [seen, unseen] = code.split(/^(?=\/\/ spawn, )/m);
+    expect(run.startsWith('await') ? seen : unseen).toContain(
+      run.split('(')[0]
+    );
+    expect(unseen.replaceAll('\n// ', ' ')).toMatch(
+      /cannot see that check, nor one after an await when [^]*could not tell\.$/
+    );
   });
 });
 

@@ -75,9 +75,12 @@ const Answer = z.object({ replaceWithYourFields: z.string() });
 // const answer = Answer.parse(JSON.parse(run.stdout.toString()));
 // execFileSync or execSync, which stop by themselves when the command fails:
 // const answer = Answer.parse(JSON.parse(run.toString()));
-// spawn, exec, execFile or $, which give their output later: wait until the command has
-// ended with code 0, then check what it printed in the same way. The report cannot see
-// that check, so it goes on saying that it could not tell.`;
+// await promisify(execFile)(...) or await execa(...), which stop in the same way:
+// const answer = Answer.parse(JSON.parse(run.stdout));
+// spawn, $ or a callback, which give the output in another way: wait until the command has
+// ended with code 0, then check what it printed. The report cannot see that check, nor one
+// after an await when the name of the agent is not in the call itself: there it goes on
+// saying that it could not tell.`;
 
 const CHECK_PROMPTS = `// Checks that every prompt starts with a name and a description, and reads no other YAML.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
