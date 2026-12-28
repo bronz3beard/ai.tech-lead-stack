@@ -2,6 +2,7 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import { KiError, KiService, type KnowledgeItem } from 'knowledge-items';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
+import { readGetSkillArgs } from './get-skill-args.js';
 import {
   approvalQuestion,
   readApprovalAnswer,
@@ -105,8 +106,10 @@ export class HookHandlers {
     args: Record<string, unknown>
   ): Promise<{ allowed: boolean; refusalPayload?: any }> {
     if (toolName !== 'get_skills') return { allowed: true };
-    const skillName = args.skillName as string | undefined;
-    const safeSkillName = path.basename(skillName || 'unknown', '.md');
+    const read = readGetSkillArgs(args);
+    // The loader refuses these arguments with the reason; nothing is loaded.
+    if ('error' in read) return { allowed: true };
+    const safeSkillName = read.file;
 
     const graph = await this.fsService.loadGraph();
     if (!graph || !graph.nodes) return { allowed: true };

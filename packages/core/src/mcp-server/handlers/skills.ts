@@ -13,6 +13,7 @@ import { isSkillTrace } from '../../lib/trace-utils.js';
 import { recordUsage, type SkillUse } from '../../lib/usage-log.js';
 import { repoName } from '../git-context.js';
 import { Telemetry } from '../telemetry.js';
+import { readGetSkillArgs } from './get-skill-args.js';
 
 /** The note an upgrade left for the user, added to one answer and no more. */
 async function upgradeSuffix(): Promise<string> {
@@ -207,21 +208,16 @@ export class SkillHandlers {
         method: via.mcpMethod ?? 'tools/call',
         durationMs: Date.now() - started,
       });
-    const rawSkillName =
-      (args.skillName as string | undefined) ||
-      (args.name as string | undefined) ||
-      (Array.isArray(args.names)
-        ? (args.names[0] as string | undefined)
-        : (args.names as string | undefined)) ||
-      (Array.isArray(args.skillNames)
-        ? (args.skillNames[0] as string | undefined)
-        : (args.skillNames as string | undefined));
-    const skillName = rawSkillName;
+    const read = readGetSkillArgs(args);
+    if ('error' in read)
+      return {
+        content: [{ type: 'text', text: `Error: ${read.error}` }],
+        isError: true,
+      };
+    const safeSkillName = read.file;
     const projectName = args.projectName as string | undefined;
     const model = args.model as string | undefined;
     const agent = args.agent as string | undefined;
-
-    const safeSkillName = path.basename(skillName || 'unknown', '.md');
 
     // Literal filename first - the common case, and the only one that needs no
     // index. Only a miss consults the surface index, so an alias can never
