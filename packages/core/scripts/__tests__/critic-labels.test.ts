@@ -59,6 +59,16 @@ describe('withRecord', () => {
     expect(records[0]).not.toHaveProperty('chosenAtRun');
   });
 
+  it('leaves the record of another judge alone, also for the same model', () => {
+    const other = JSON.parse(add({ text: null, modelId: 'cloud' }));
+    other.records[0].judgeFile = 'scripts/other-judge.ts';
+    const { records } = JSON.parse(
+      add({ text: JSON.stringify(other), modelId: 'cloud' })
+    );
+    expect(records).toHaveLength(2);
+    expect(records[0]).toEqual(other.records[0]);
+  });
+
   it('replaces the record of a model that is measured again', () => {
     const again = add({
       text: both,
