@@ -50,9 +50,11 @@ const SHOWS_NEXT =
 /** They judge what they are given, by the words in their names. */
 const JUDGES =
   /assert|expect|require|ensure|should|must|scor|grad(?:e|ing)|judg|\brat(?:e|ing)|eval|check|verif|valid|match|pass|correct|accura|similar|distance|contain|includ|equal|xct|(?<![a-z])(?:is|has)(?=[A-Z_])|\?$/i;
+/** The same in a file whose statements are not read: Scala. */
+const MAY_JUDGE = /\b(?:assert|should|must|expect|check|scor|grad)|[!=]=/i;
 /** Something that only wants an error: `assertThrows(…, () -> ask(q))`. */
 const WANTS_ERROR =
-  /assert_?(?:Throws\w*|Fails(?:With)?|raises?)\b|\b(?:shouldThrow\w*|\w*ThrownBy|raise_error|throwsA|throws:|is_err\(|(?:unwrap|expect)_err|Throws\w*(?=[<(]))/i;
+  /assert_?(?:Throws\w*|Fails(?:With)?|raises?)\b|\b(?:shouldThrow\w*|\w*ThrownBy|raise_error|throwsA|throws:|is_err\(|(?:unwrap|expect)_err|(?<!@)Throws\w*(?=[<(]))/i;
 /** They give the same in another form, or go through it. */
 const KEEPS =
   /^(?:\w*(?:format|sprint|json|encode|marshal|seriali[sz]e|generate|dump|map|join|replace|gsub|split|substr|slice|trim|strip|upper|lower|chomp|squish)\w*|get\w*|fetch|at|nth|take|drop|limit|first|last|truncate|ellipsis|wordwrap|str_?pad|(?:pad|l|r)\w*just|collect\w*|select|reduce|fold\w*|zip|sort\w*|to\w+|of|\w+Of|Pair|Ok|Some|array_\w+|async|spawn|copyOf\w*|plus|concat)[?!]?$/i;
@@ -172,6 +174,8 @@ export function onlyShows({
   asked: readonly Asked[];
 }): boolean {
   if (asked.length === 0) return false;
+  const [own] = units;
+  if (!codeIn(own)) return !MAY_JUDGE.test(own.body);
   const files = units.flatMap((unit): Own[] => {
     const { file } = unit;
     const read = codeIn(unit);

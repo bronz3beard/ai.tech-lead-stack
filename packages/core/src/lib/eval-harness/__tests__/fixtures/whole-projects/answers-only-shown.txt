@@ -817,6 +817,36 @@ class AnswersEvalTest {
     answer shouldContain "Paris"
   }
 }
+>>> eval tick: Kotlin, a test with the mark that it may throw
+--- src/test/kotlin/evals/AnswersEvalTest.kt
+package evals
+
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import org.junit.jupiter.api.Test
+import shop.Asker
+
+class AnswersEvalTest {
+  @Test
+  @Throws(Exception::class)
+  fun capital() {
+    val answer = Asker(OpenAIOkHttpClient.fromEnv()).ask("What is the capital of France?")
+    assertTrue(answer.contains("Paris"), answer)
+  }
+}
+>>> no eval tick: Kotlin, a test that wants an error of its own
+--- src/test/kotlin/evals/AnswersEvalTest.kt
+package evals
+
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import org.junit.jupiter.api.Test
+import shop.Asker
+
+class AnswersEvalTest {
+  @Test
+  fun empty() {
+    assertThrows<IllegalArgumentException> { Asker(OpenAIOkHttpClient.fromEnv()).ask("") }
+  }
+}
 >>> eval tick: Kotlin, require with a message
 --- src/main/kotlin/evals/AnswersEval.kt
 package evals
@@ -1897,3 +1927,55 @@ wrong =
   |> Enum.reject(&String.contains?(&1, "Paris"))
 
 if wrong != [], do: exit({:shutdown, 1})
+=== src/main/scala/shop/Asker.scala
+--- src/main/scala/shop/Asker.scala
+package shop
+
+import com.openai.client.OpenAIClient
+import com.openai.models.chat.completions.ChatCompletionCreateParams
+
+class Asker(client: OpenAIClient) {
+  def ask(question: String): String = {
+    val params = ChatCompletionCreateParams.builder().model("gpt-4o").addUserMessage(question).build()
+    client.chat().completions().create(params).choices().get(0).message().content().get()
+  }
+}
+>>> eval tick: Scala, a suite that asserts
+--- src/test/scala/shop/evals/AskerEvalSuite.scala
+package shop.evals
+
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import org.scalatest.funsuite.AnyFunSuite
+import shop.Asker
+
+class AskerEvalSuite extends AnyFunSuite {
+  test("names the capital") {
+    val asker = new Asker(OpenAIOkHttpClient.fromEnv())
+    for ((question, want) <- Seq("What is the capital of France?" -> "Paris"))
+      assert(asker.ask(question).contains(want))
+  }
+}
+>>> eval tick: Scala, a share of right answers
+--- src/main/scala/shop/evals/AskerEval.scala
+package shop.evals
+
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import shop.Asker
+
+object AskerEval extends App {
+  private val asker = new Asker(OpenAIOkHttpClient.fromEnv())
+  private val cases = Seq("What is 1 + 1? Only the number." -> "2", "What is 2 + 3? Only the number." -> "5")
+  private val right = cases.count { case (question, want) => asker.ask(question).trim == want }
+  println(s"$right of ${cases.size}")
+}
+>>> no eval tick: Scala, answers that are printed
+--- src/main/scala/shop/evals/AskerEval.scala
+package shop.evals
+
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import shop.Asker
+
+object AskerEval extends App {
+  private val asker = new Asker(OpenAIOkHttpClient.fromEnv())
+  for (question <- args) println(s"$question: ${asker.ask(question)}")
+}
