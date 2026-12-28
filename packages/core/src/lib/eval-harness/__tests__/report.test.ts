@@ -181,6 +181,10 @@ describe('the detector limits', () => {
       ],
     ],
     [
+      'Small-model class',
+      ['a model or model id held in a variable (`const model = openai(…)`)'],
+    ],
+    [
       'Prompt checks elsewhere',
       [
         'a `.sh` file behind a program that may not run it (`docker`, `ssh`)',
