@@ -11,7 +11,7 @@ import { nameOf } from './checks';
 import { declaredAs, namesIn } from './classify-provider';
 import {
   errorsOf,
-  type Failure,
+  failureOf,
   goesOnAfter,
   isOneTurn,
   isRound,
@@ -65,13 +65,12 @@ export function reachesRetry({
   for (let n = call; n !== fn; n = n.parent) {
     const p = n.parent;
     if (ts.isTryStatement(p) && p.tryBlock === n && p.catchClause) {
-      const failure: Failure = {
+      const failure = failureOf({
         errors: errorsOf(p.catchClause.variableDeclaration),
         changed: setIn([p.catchClause.block]),
-        empty: new Set(),
         isThrown: true,
         sources,
-      };
+      });
       if (!isRound(p.catchClause.block, () => false, failure)) return false;
     }
     if (
@@ -168,13 +167,11 @@ function repeats({
     return isOwn ? x.arguments.some((a) => isNamed(a, name)) : isGivenOn(x);
   };
   const ends = (block: ts.Block, errors: ReadonlySet<string>) =>
-    isRound(block, () => false, {
-      errors,
-      changed: setIn([block]),
-      empty: new Set(),
-      runsAgain,
-      sources,
-    });
+    isRound(
+      block,
+      () => false,
+      failureOf({ errors, changed: setIn([block]), runsAgain, sources })
+    );
   /** What a `.catch(…)` gets. */
   const isSecondRun = (handler: ts.Expression | undefined): boolean => {
     if (!handler || isNamed(handler, name)) return !!handler;

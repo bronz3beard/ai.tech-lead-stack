@@ -485,3 +485,26 @@ describe('detectSafeguards: context budget', () => {
     ).toEqual([false, ['slice@3, a part']]);
   });
 });
+
+describe('detectSafeguards: a very long way through a catch', () => {
+  // Each condition doubles the ways, and each statement is read inside the one
+  // before it, so without a bound the reader runs out of stack.
+  it('is not clear, and is read in bounded steps', () => {
+    const ways = Array.from(
+      { length: 2000 },
+      (_, i) => `if (e.x${i}) { a${i}(); } else { b${i}(); }`
+    );
+    const { hasRetry, safeguardEvidence } = safeguards(
+      'async function go(doc) {',
+      '  for (let i = 0; i < 3; i++) {',
+      '    try { return await generateText({ prompt: doc }); }',
+      `    catch (e) { ${ways.join('\n')} }`,
+      '  }',
+      '}'
+    );
+    expect(hasRetry).toBe(false);
+    expect(safeguardEvidence).toMatchObject([
+      { safeguard: 'retry', isPart: true },
+    ]);
+  });
+});

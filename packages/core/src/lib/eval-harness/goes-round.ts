@@ -29,7 +29,19 @@ export interface Failure {
   isThrown?: boolean;
   runsAgain?: (e: ts.Expression) => boolean;
   sources: Sources;
+  /** How many statements are still read. */
+  steps: { left: number };
 }
+/** What is not said is not known. */
+export const failureOf = (
+  known: Partial<Failure> & { sources: Sources }
+): Failure => ({
+  errors: new Set(),
+  changed: new Set(),
+  empty: new Set(),
+  steps: { left: 1000 },
+  ...known,
+});
 
 /** Every node in `root`, without the functions in it when `isOwn`. */
 export function nodesIn(root: ts.Node, isOwn = true): ts.Node[] {
@@ -176,6 +188,7 @@ export function isRound(
   after: () => boolean,
   failure: Failure
 ): boolean {
+  if (failure.steps.left-- <= 0) return false;
   if (ts.isBlock(s)) return areRound(s.statements, after, failure);
   if (ts.isIfStatement(s)) {
     const then = () => isRound(s.thenStatement, after, failure);
@@ -248,13 +261,13 @@ export function goesOnAfter({
     : [];
   const changed = setIn([caught.block, ...rest]);
   const good = setIn([at.tryBlock], failed.end);
-  const failure: Failure = {
+  const failure = failureOf({
     errors: errorsOf(caught.variableDeclaration),
     changed,
     empty: new Set([...good].filter((name) => !changed.has(name))),
     isLoop: true,
     sources,
-  };
+  });
   const head = ts.isForStatement(loop)
     ? loop.condition
     : (loop as ts.WhileStatement).expression;
@@ -287,9 +300,7 @@ export function goesOnUnless({
     : undefined;
   // `const { success, data } = S.safeParse(x)`
   const parts = to && ts.isObjectBindingPattern(to) ? to.elements : [];
-  const failure: Failure = {
-    errors: new Set(),
-    changed: new Set(),
+  const failure = failureOf({
     empty: new Set(
       parts
         .filter((p) =>
@@ -300,7 +311,7 @@ export function goesOnUnless({
     check,
     isLoop: true,
     sources,
-  };
+  });
   return isRound(s, nextTurn(s, loop, failure), failure);
 }
 
