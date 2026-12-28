@@ -80,9 +80,9 @@ export const languageOf = (file: string): string | undefined =>
 
 /** The strings that `pattern` stands before, with what it caught. */
 const stringsAfter = ({ code, strings }: Lexed, pattern: RegExp) =>
-  strings.flatMap(({ at, text }) => {
+  strings.flatMap(({ at, end, text }) => {
     const m = pattern.exec(code.slice(Math.max(0, at - 80), at));
-    return m ? [{ text, caught: m[1] }] : [];
+    return m ? [{ text, end, caught: m[1] }] : [];
   });
 
 /** The import path of a Go file's folder. Without go.mod no import can be
@@ -145,7 +145,7 @@ const BEFORE_A_USE = new Set(
     'new return throw throws yield await is as in out ref typeof instanceof ' +
     'extends implements with by when case and or not else import static ' +
     'public private protected internal final abstract sealed readonly const ' +
-    'override virtual async late required using'
+    'override virtual async late required using on'
   ).split(' ')
 );
 /** Words that declare the name after them. */
@@ -464,6 +464,62 @@ const swiftHome = (file: string) =>
 const SWIFT_IMPORT =
   /^[ \t]*(?:@\w+(?:\([^()\n]*\))?[ \t]+)*import[ \t]+(?:(?:class|struct|enum|protocol|func|let|var|typealias)[ \t]+)?(\w+)/gm;
 
+const dartTypes = outerNames(
+  '(?:extension[ \\t]+type|mixin[ \\t]+class|class|mixin|enum|extension|typedef)[ \\t]+'
+);
+/** `Future<int> ask(`, `final a =`: a type or a word, then the name. */
+const DART_NAME = /^[\w<][\w<>?,. \t]*[ \t](\w+)[ \t]*(?:\(|=>|=(?!=)|(?=<))/gm;
+/** The scanned file an import leads to; null for a package from elsewhere. */
+function dartTarget({
+  file,
+  target,
+  project,
+}: {
+  file: string;
+  target: string;
+  project: Source | null;
+}) {
+  const [, name, below] = /^package:(\w+)\/(.*)$/.exec(target) ?? [];
+  if (!name)
+    return target.includes(':') ? null : path.posix.join(dirOf(file), target);
+  const own = /^name:[ \t]*["']?(\w+)/m.exec(project?.text ?? '')?.[1];
+  return project && own === name
+    ? path.posix.join(dirOf(project.file), 'lib', below)
+    : null;
+}
+function readDart({
+  file,
+  lexed,
+  project,
+}: {
+  file: string;
+  lexed: Lexed;
+  project: Source | null;
+}) {
+  const { code } = lexed;
+  const imports = new Map<string, string>();
+  const open: string[] = [];
+  for (const { text, end } of stringsAfter(
+    lexed,
+    /(?:^|\n)[ \t]*import[ \t]+["']$/
+  )) {
+    const home = dartTarget({ file, target: text, project });
+    const rest = code.slice(end + 1, end + 500).split(';', 1)[0];
+    // What `hide` leaves out is not told apart from the rest.
+    if (!home || /\bhide\b/.test(rest)) continue;
+    const prefix = /\bas\s+(\w+)/.exec(rest)?.[1];
+    const shown = /\bshow\b([\w\s,]*)/.exec(rest)?.[1];
+    if (prefix) imports.set(prefix, home);
+    else if (shown)
+      for (const name of shown.match(/\w+/g) ?? [])
+        imports.set(name, `${home}.${name}`);
+    else open.push(home);
+  }
+  const names = [...code.matchAll(DART_NAME)].map((m) => m[1]);
+  // Each file is a library of its own.
+  return { names: [...dartTypes(code), ...names], home: file, imports, open };
+}
+
 const RULES: Readonly<Record<string, Rule>> = {
   go: {
     manifest: 'go.mod',
@@ -501,6 +557,12 @@ const RULES: Readonly<Record<string, Rule>> = {
       imports: new Map(),
       open: [...code.matchAll(SWIFT_IMPORT)].map((m) => m[1]),
     }),
+  },
+  dart: {
+    manifest: 'pubspec.yaml',
+    order: 'type name',
+    importLine: /^[ \t]*import\b[^;]*/gm,
+    read: readDart,
   },
   php: { importLine: /^use\b[^;(]*/gm, read: readPhp },
 };

@@ -176,8 +176,10 @@ interface LinkCase {
   from: string;
   uses: Record<string, string>;
   not: Record<string, string>;
-  /** A second file that declares the same name. */
+  /** A second file that declares the same name, and the text that can mean
+   * either; the first of `uses` when left out. */
   twin: string;
+  either?: string;
 }
 const LINKS: Record<string, LinkCase> = {
   Java: {
@@ -412,6 +414,70 @@ const LINKS: Record<string, LinkCase> = {
     },
     twin: 'src/ask/mod.rs',
   },
+  Swift: {
+    repo: {
+      'Sources/App/Ask.swift':
+        'public struct Asker {\n  enum Status {}\n}\n\n@MainActor public func ask(_ q: String) {}\n',
+    },
+    from: 'Tests/AppTests/AskTests.swift',
+    uses: {
+      'an import': '@testable import App\nlet a = Asker()',
+      'a function': 'import App\nfunc testA() { ask("q") }',
+      'the full name': 'import App\nlet a = App.Asker()',
+      'Windows line ends': 'import App\r\nlet a = Asker()\r\n',
+    },
+    not: {
+      'something else': 'import App\nlet a = Total()',
+      'a longer word': 'import App\nlet a = AskerAll(ReAsker())',
+      'a comment': 'import App\n// Asker()\n/* ask("q") */',
+      'a string': 'import App\nlet a = "Asker()"\nlet b = """\nAsker\n"""',
+      'no import': 'import Other\nlet a = Asker()',
+      'a method': 'import App\nlet a = c.ask("q")',
+      'its own function':
+        'import App\nclass T { func ask() {}; func b() { ask() } }',
+      'a label': 'import App\nf(ask: 1)',
+      'a nested name': 'import App\nlet a: Status',
+    },
+    twin: 'Sources/App/Old.swift',
+  },
+  Dart: {
+    repo: {
+      'lib/ask.dart':
+        'abstract class Asker {\n  void run();\n}\n\nFuture<Map<String, int>> ask(String q) async => {};\n',
+      'pubspec.yaml': 'name: shop\nversion: 1.0.0\n',
+    },
+    from: 'test/ask_test.dart',
+    uses: {
+      'an import': "import 'package:shop/ask.dart';\nvoid main() { ask('q'); }",
+      'a path': "import '../lib/ask.dart';\nvoid main() { ask('q'); }",
+      'a type': "import 'package:shop/ask.dart';\nclass F extends Asker {}",
+      'a prefix': "import 'package:shop/ask.dart' as s;\nfinal a = s.ask('q');",
+      'one name':
+        "import 'package:shop/ask.dart' show ask;\nfinal a = ask('q');",
+      'Windows line ends':
+        "import 'package:shop/ask.dart';\r\nvoid main() { ask('q'); }\r\n",
+    },
+    not: {
+      'something else': "import 'package:shop/ask.dart';\nfinal a = total(1);",
+      'a longer word':
+        "import 'package:shop/ask.dart';\nfinal a = askAll(reask('q'));",
+      'a comment': "import 'package:shop/ask.dart';\n// ask('q')\n/* Asker */",
+      'a string': "import 'package:shop/ask.dart';\nfinal a = 'ask()';",
+      'another package':
+        "import 'package:other/ask.dart';\nfinal a = ask('q');",
+      'no import': "final a = ask('q');",
+      'a hidden name':
+        "import 'package:shop/ask.dart' hide ask;\nfinal a = ask('q');",
+      'a name behind a prefix':
+        "import 'package:shop/ask.dart' as s;\nfinal a = ask('q');",
+      'a method': "import 'package:shop/ask.dart';\nfinal a = c.ask('q');",
+      'its own method':
+        "import 'package:shop/ask.dart';\nclass T { int ask(int q) => 1; void b() { ask(1); } }",
+    },
+    twin: 'old/ask.dart',
+    either:
+      "import '../lib/ask.dart';\nimport '../old/ask.dart';\nfinal a = ask('q');",
+  },
 };
 describe.each(Object.entries(LINKS))('linksOf: %s', (_, c) => {
   const [file] = Object.keys(c.repo);
@@ -424,7 +490,7 @@ describe.each(Object.entries(LINKS))('linksOf: %s', (_, c) => {
   });
   it('is not sure when two files declare the name', () => {
     const files = { ...c.repo, [c.twin]: c.repo[file] };
-    const [text] = Object.values(c.uses);
+    const text = c.either ?? Object.values(c.uses)[0];
     expect(links({ ...files, [c.from]: text }, c.from)).toEqual({
       sure: [],
       may: [file, c.twin].sort(),
@@ -551,6 +617,8 @@ const HOSTILE: [string, string[]][] = [
     ],
   ],
   ['a.rs', ['\n', 'use a::{', 'use a;\n', 'pub(', 'fn a\n', 'use a::b as ']],
+  ['a.swift', ['\n', 'import a\n', '@a ', 'func a\n']],
+  ['a.dart', ['\n', 'a ', 'a\n', 'a<', 'import "a";\n', 'class A\n']],
 ];
 describe.each(HOSTILE)('a hostile 1 MB %s', (file, parts) => {
   it.each(parts)('%j ends within 2 seconds', (part) => {
