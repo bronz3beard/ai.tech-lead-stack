@@ -93,6 +93,13 @@ at schema version 3 and `graph.json` at 5. A `graph.json` of another version is
 not converted: `summary`, `show` and the full-mode commands exit 2 and ask you
 to run `eval-harness run` again.
 
+`graph.json` and the report hold names from your project (files, functions,
+packages, scripts, models) and short pieces of your code, at most 120 characters
+each, that name a model or a command. When such a piece looks like a secret, the
+note `(left out: it looks like a secret)` stands in its place. A file that does
+not parse is named with "not JSON", or for YAML the error's code and line; no
+part of the file is copied.
+
 ## Touchpoints
 
 `walk.ts` lists every file under `--root` with the shared stack walk (sorted, no

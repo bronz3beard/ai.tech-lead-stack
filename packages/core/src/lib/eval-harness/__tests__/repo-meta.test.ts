@@ -230,6 +230,27 @@ describe('readRepoMeta', () => {
     });
   });
 
+  it('names files that are not JSON without a part of their text', async () => {
+    const own = await mkdtemp(path.join(os.tmpdir(), 'eh-bad-'));
+    await mkdir(path.join(own, '.ai/hooks'), { recursive: true });
+    for (const file of [
+      'package.json',
+      '.ai/hooks/h.json',
+      '.ai/judge-calibration.json',
+    ])
+      await writeFile(path.join(own, file), '{"pin": zzMADEUPzz}');
+    const meta = await readRepoMeta({
+      root: own,
+      manifestFiles: ['package.json'],
+    });
+    await rm(own, { recursive: true, force: true });
+    expect(meta.problems).toEqual([
+      'package.json: not parsed (not JSON)',
+      '.ai/hooks/h.json: not parsed (not JSON)',
+      '.ai/judge-calibration.json: not parsed (not JSON)',
+    ]);
+  });
+
   it('lists an invalid calibration file or label line as a problem', async () => {
     await put('.ai/judge-calibration.json', '{"version":2}');
     const meta = await readRepoMeta({ root, manifestFiles: [] });

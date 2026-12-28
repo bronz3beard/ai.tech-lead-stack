@@ -56,6 +56,41 @@ describe('detectOther: embeddings fetch', () => {
   });
 });
 
+describe('detectOther: the arguments of an agent command', () => {
+  const evidence = (args: string) => {
+    const text = `const args = [${args}];`;
+    const [found] = detectOther(parseSource({ path: 'src/a.ts', text }));
+    return found.provider.evidence;
+  };
+  const NOTE = '[(left out: it looks like a secret)]';
+
+  it.each([
+    ['one argument', "'claude', '-p', '--api-key=zzMADEUPzz0007'"],
+    ['two arguments', "'claude', '-p', '--api-key', 'zzMADEUPzz0007'"],
+    ['a value that looks harmless', "'claude', '--token', 'abc', '-p'"],
+    [
+      'a header',
+      "'claude', '-p', '-H', 'Authorization: Bearer zzMADEUPzz0007'",
+    ],
+    ['a prompt', "'claude', '-p', 'Log in.\\nUse password=zzMADEUPzz0007'"],
+    [
+      'a place after the cut',
+      `'claude', '-p', '${'x'.repeat(150)}', '--token', 'abc'`,
+    ],
+  ])('are not copied with a secret in %s', (_label, args) => {
+    expect(evidence(args)).toBe(NOTE);
+  });
+
+  it('are copied up to a limit, with a mark for what is not a string', () => {
+    expect(evidence("'ollama', 'run', 'llama3'")).toBe('[ollama run llama3]');
+    expect(evidence("'claude', '-p', '--token', token, 'Go on'")).toBe(
+      '[claude -p --token … Go on]'
+    );
+    const long = evidence(`'claude', '-p', '${'x'.repeat(5000)}'`);
+    expect(long.length).toBeLessThan(200);
+  });
+});
+
 describe('detectOther: agent CLIs and the MCP tool surface', () => {
   it('finds prompt-running CLI arrays, also across lines', () => {
     expect(

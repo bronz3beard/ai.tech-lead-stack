@@ -9,6 +9,7 @@ import { callsOf, lineOf, oncePer } from './ast';
 import { bindingOf } from './classify-provider';
 import type { Provider, TouchpointClass } from './inventory-schema';
 import { valueOf } from './options';
+import { sourceText } from './source-text';
 
 export interface OtherTouchpoint {
   id: string;
@@ -123,13 +124,17 @@ export function detectOther(sf: ts.SourceFile): OtherTouchpoint[] {
   for (const { cli, words, node } of agentCommandsOf(sf)) {
     const n = (counts.get(cli) ?? 0) + 1;
     counts.set(cli, n);
+    const provider = {
+      ...AGENT_CLIS[cli],
+      evidence: `[${sourceText(words.map((w) => w ?? '…').join(' '), 120)}]`,
+    };
     out.push({
       id: `${file}#agent-cli:${cli}:${n}`,
       file,
       line: lineOf(sf, node),
       callee: cli,
       class: 'agent-cli',
-      provider: { ...AGENT_CLIS[cli], evidence: `[${words.join(' ')}]` },
+      provider,
       node,
     });
   }

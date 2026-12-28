@@ -96,4 +96,13 @@ describe('readRetroEntries', () => {
       '.dev-team/retro/entries/RL-y.json',
     ]);
   });
+
+  it('names a file that is not JSON without a part of its text', async () => {
+    await mkdir(dir(), { recursive: true });
+    await writeFile(path.join(dir(), 'RL-z.json'), '{"pin": zzMADEUPzz}');
+    const { errors } = await readRetroEntries(root);
+    expect(errors).toEqual([
+      { file: '.dev-team/retro/entries/RL-z.json', errors: ['not JSON'] },
+    ]);
+  });
 });

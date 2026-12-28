@@ -11,6 +11,7 @@ import path from 'node:path';
 import { z } from 'zod';
 
 import { repoPath } from '../findings/audit-finding-schema';
+import { parseProblem } from './parse-problem';
 
 export const ENTRIES_DIR = '.dev-team/retro/entries';
 
@@ -62,9 +63,7 @@ export async function readRetroEntries(root: string): Promise<{
         joinPaths: [...new Set(paths)].sort(),
       });
     } catch (error) {
-      const message =
-        error instanceof z.ZodError ? z.prettifyError(error) : String(error);
-      errors.push({ file, errors: message.split('\n') });
+      errors.push({ file, errors: parseProblem(error) });
     }
   }
   return { status: errors.length ? 'partial' : 'ok', entries, errors };
