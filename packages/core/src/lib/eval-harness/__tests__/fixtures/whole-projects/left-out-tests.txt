@@ -1,0 +1,1096 @@
+=== src/Bio.php
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: vendor/bin/phpunit
+--- composer.json
+{ "autoload": { "psr-4": { "App\\": "src/" } } }
+--- src/Bio.php
+<?php
+
+namespace App;
+
+use OpenAI\Contracts\ClientContract;
+
+class Bio
+{
+    public function __construct(private ClientContract $client) {}
+
+    public function write(string $name): string
+    {
+        return $this->client->chat()->create([
+            'model' => 'gpt-4o-mini',
+            'messages' => [['role' => 'user', 'content' => "Bio for $name"]],
+        ])->choices[0]->message->content;
+    }
+}
+>>> no tick: PHP, a test outside the folders of phpunit.xml
+--- phpunit.xml
+<phpunit bootstrap="vendor/autoload.php">
+  <testsuites>
+    <testsuite name="unit"><directory>tests/Unit</directory></testsuite>
+  </testsuites>
+</phpunit>
+--- tests/Integration/BioTest.php
+<?php
+
+use App\Bio;
+use OpenAI\Responses\Chat\CreateResponse;
+use OpenAI\Testing\ClientFake;
+use PHPUnit\Framework\TestCase;
+
+class BioTest extends TestCase
+{
+    public function testWrite(): void
+    {
+        $client = new ClientFake([CreateResponse::fake()]);
+        $this->assertNotEmpty((new Bio($client))->write('Ann'));
+    }
+}
+>>> tick: PHP, a test in a folder of phpunit.xml
+--- phpunit.xml
+<phpunit bootstrap="vendor/autoload.php">
+  <testsuites>
+    <testsuite name="unit"><directory>tests/Unit</directory></testsuite>
+  </testsuites>
+</phpunit>
+--- tests/Unit/BioTest.php
+<?php
+
+use App\Bio;
+use OpenAI\Responses\Chat\CreateResponse;
+use OpenAI\Testing\ClientFake;
+use PHPUnit\Framework\TestCase;
+
+class BioTest extends TestCase
+{
+    public function testWrite(): void
+    {
+        $client = new ClientFake([CreateResponse::fake()]);
+        $this->assertNotEmpty((new Bio($client))->write('Ann'));
+    }
+}
+>>> no tick: PHP, a folder that phpunit.xml leaves out
+--- phpunit.xml
+<phpunit>
+  <testsuites>
+    <testsuite name="all">
+      <directory>tests</directory>
+      <exclude>tests/Integration</exclude>
+    </testsuite>
+  </testsuites>
+</phpunit>
+--- tests/Integration/BioTest.php
+<?php
+
+use App\Bio;
+use OpenAI\Responses\Chat\CreateResponse;
+use OpenAI\Testing\ClientFake;
+use PHPUnit\Framework\TestCase;
+
+class BioTest extends TestCase
+{
+    public function testWrite(): void
+    {
+        $client = new ClientFake([CreateResponse::fake()]);
+        $this->assertNotEmpty((new Bio($client))->write('Ann'));
+    }
+}
+>>> test tick: PHP, no settings at all
+--- tests/BioTest.php
+<?php
+
+use App\Bio;
+use OpenAI\Responses\Chat\CreateResponse;
+use OpenAI\Testing\ClientFake;
+use PHPUnit\Framework\TestCase;
+
+class BioTest extends TestCase
+{
+    public function testWrite(): void
+    {
+        $client = new ClientFake([CreateResponse::fake()]);
+        $this->assertNotEmpty((new Bio($client))->write('Ann'));
+    }
+}
+=== lib/app/wit.ex
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: mix test
+--- mix.exs
+defmodule App.MixProject do
+  use Mix.Project
+  def project, do: [app: :app, version: "0.1.0", deps: [{:openai_ex, "~> 0.8"}]]
+end
+--- lib/app/wit.ex
+defmodule App.Wit do
+  alias OpenaiEx.Chat
+  alias OpenaiEx.ChatMessage
+
+  def quip(openai, topic) do
+    Chat.Completions.create(openai, Chat.Completions.new(model: "gpt-4o-mini", messages: [ChatMessage.user(topic)]))
+  end
+end
+>>> no tick: Elixir, a tag that test_helper.exs leaves out
+--- test/test_helper.exs
+ExUnit.configure(exclude: [:external])
+ExUnit.start()
+--- test/app/wit_test.exs
+defmodule App.WitTest do
+  use ExUnit.Case
+  @moduletag :external
+
+  test "quips" do
+    openai = OpenaiEx.new("x") |> OpenaiEx.with_base_url("http://localhost:4010")
+    assert {:ok, _} = App.Wit.quip(openai, "rain")
+  end
+end
+>>> tick: Elixir, a plain test_helper.exs
+--- test/test_helper.exs
+ExUnit.start()
+--- test/app/wit_test.exs
+defmodule App.WitTest do
+  use ExUnit.Case
+
+  test "quips" do
+    openai = OpenaiEx.new("x") |> OpenaiEx.with_base_url("http://localhost:4010")
+    assert {:ok, _} = App.Wit.quip(openai, "rain")
+  end
+end
+>>> no tick: Elixir, a file that mix does not take
+--- test/test_helper.exs
+ExUnit.start()
+--- test/app/wit_check.exs
+defmodule App.WitTest do
+  use ExUnit.Case
+
+  test "quips" do
+    openai = OpenaiEx.new("x") |> OpenaiEx.with_base_url("http://localhost:4010")
+    assert {:ok, _} = App.Wit.quip(openai, "rain")
+  end
+end
+=== lib/summarizer.rb
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: bundle exec rspec
+--- lib/summarizer.rb
+require "openai"
+
+class Summarizer
+  def initialize(client: OpenAI::Client.new(access_token: ENV["OPENAI_API_KEY"]))
+    @client = client
+  end
+
+  def call(text)
+    response = @client.chat(parameters: { model: "gpt-4o-mini", messages: [{ role: "user", content: text }] })
+    response.dig("choices", 0, "message", "content")
+  end
+end
+>>> no tick: Ruby, a tag that .rspec leaves out
+--- .rspec
+--require spec_helper
+--tag ~external
+--- spec/summarizer_spec.rb
+require "summarizer"
+
+RSpec.describe Summarizer, :external do
+  let(:client) { instance_double(OpenAI::Client) }
+
+  it "returns the content" do
+    allow(client).to receive(:chat).and_return({ "choices" => [{ "message" => { "content" => "s" } }] })
+    expect(described_class.new(client: client).call("t")).to eq("s")
+  end
+end
+>>> no tick: Ruby, a tag that spec_helper.rb leaves out
+--- spec/spec_helper.rb
+RSpec.configure do |config|
+  config.filter_run_excluding :external
+end
+--- spec/summarizer_spec.rb
+require "summarizer"
+
+RSpec.describe Summarizer, :external do
+  let(:client) { instance_double(OpenAI::Client) }
+
+  it "returns the content" do
+    allow(client).to receive(:chat).and_return({ "choices" => [{ "message" => { "content" => "s" } }] })
+    expect(described_class.new(client: client).call("t")).to eq("s")
+  end
+end
+>>> tick: Ruby, a plain .rspec
+--- .rspec
+--require spec_helper
+--format documentation
+--- spec/summarizer_spec.rb
+require "summarizer"
+
+RSpec.describe Summarizer do
+  let(:client) { instance_double(OpenAI::Client) }
+
+  it "returns the content" do
+    allow(client).to receive(:chat).and_return({ "choices" => [{ "message" => { "content" => "s" } }] })
+    expect(described_class.new(client: client).call("t")).to eq("s")
+  end
+end
+>>> test tick: Ruby, a test of Minitest with its other name
+--- test/test_summarizer.rb
+require "minitest/autorun"
+require "summarizer"
+
+class TestSummarizer < Minitest::Test
+  def test_call
+    summary = Summarizer.new.call("t")
+    assert_equal "s", summary
+  end
+end
+=== src/main/java/com/example/Summarizer.java
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: mvn -B test
+--- src/main/java/com/example/Summarizer.java
+package com.example;
+
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+
+public class Summarizer {
+    private final OpenAIClient client;
+
+    public Summarizer(OpenAIClient client) {
+        this.client = client;
+    }
+
+    public String summarize(String text) {
+        var params = ChatCompletionCreateParams.builder().model("gpt-4o-mini").addUserMessage(text).build();
+        return client.chat().completions().create(params).choices().get(0).message().content().orElse("");
+    }
+}
+>>> no tick: Java, a tag that pom.xml leaves out
+--- pom.xml
+<project>
+  <modelVersion>4.0.0</modelVersion>
+  <artifactId>app</artifactId>
+  <build><plugins><plugin>
+    <artifactId>maven-surefire-plugin</artifactId>
+    <configuration><excludedGroups>external</excludedGroups></configuration>
+  </plugin></plugins></build>
+</project>
+--- src/test/java/com/example/SummarizerTest.java
+package com.example;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import com.openai.client.okhttp.OpenAIOkHttpClient;
+import okhttp3.mockwebserver.MockResponse;
+import okhttp3.mockwebserver.MockWebServer;
+import org.junit.jupiter.api.Test;
+
+@Tag("external")
+class SummarizerTest {
+    @Test
+    void summarizes() throws Exception {
+        try (var server = new MockWebServer()) {
+            server.enqueue(new MockResponse().addHeader("Content-Type", "application/json")
+                .setBody("{\"choices\":[{\"message\":{\"content\":\"ok\"}}]}"));
+            var client = OpenAIOkHttpClient.builder().apiKey("x").baseUrl(server.url("/v1").toString()).build();
+            assertEquals("ok", new Summarizer(client).summarize("t"));
+        }
+    }
+}
+>>> no tick: Java, a class that pom.xml leaves out
+--- pom.xml
+<project>
+  <modelVersion>4.0.0</modelVersion>
+  <artifactId>app</artifactId>
+  <build><plugins><plugin>
+    <artifactId>maven-surefire-plugin</artifactId>
+    <configuration><excludes><exclude>**/SummarizerTest.java</exclude></excludes></configuration>
+  </plugin></plugins></build>
+</project>
+--- src/test/java/com/example/SummarizerTest.java
+package com.example;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import com.openai.client.okhttp.OpenAIOkHttpClient;
+import okhttp3.mockwebserver.MockResponse;
+import okhttp3.mockwebserver.MockWebServer;
+import org.junit.jupiter.api.Test;
+
+class SummarizerTest {
+    @Test
+    void summarizes() throws Exception {
+        try (var server = new MockWebServer()) {
+            server.enqueue(new MockResponse().addHeader("Content-Type", "application/json")
+                .setBody("{\"choices\":[{\"message\":{\"content\":\"ok\"}}]}"));
+            var client = OpenAIOkHttpClient.builder().apiKey("x").baseUrl(server.url("/v1").toString()).build();
+            assertEquals("ok", new Summarizer(client).summarize("t"));
+        }
+    }
+}
+>>> no tick: Java, a test that Maven runs only on demand
+--- pom.xml
+<project>
+  <modelVersion>4.0.0</modelVersion>
+  <artifactId>app</artifactId>
+</project>
+--- src/test/java/com/example/SummarizerIT.java
+package com.example;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import com.openai.client.okhttp.OpenAIOkHttpClient;
+import okhttp3.mockwebserver.MockResponse;
+import okhttp3.mockwebserver.MockWebServer;
+import org.junit.jupiter.api.Test;
+
+class SummarizerIT {
+    @Test
+    void summarizes() throws Exception {
+        try (var server = new MockWebServer()) {
+            server.enqueue(new MockResponse().addHeader("Content-Type", "application/json")
+                .setBody("{\"choices\":[{\"message\":{\"content\":\"ok\"}}]}"));
+            var client = OpenAIOkHttpClient.builder().apiKey("x").baseUrl(server.url("/v1").toString()).build();
+            assertEquals("ok", new Summarizer(client).summarize("t"));
+        }
+    }
+}
+>>> tick: Java, a plain pom.xml
+--- pom.xml
+<project>
+  <modelVersion>4.0.0</modelVersion>
+  <artifactId>app</artifactId>
+</project>
+--- src/test/java/com/example/SummarizerTest.java
+package com.example;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import com.openai.client.okhttp.OpenAIOkHttpClient;
+import okhttp3.mockwebserver.MockResponse;
+import okhttp3.mockwebserver.MockWebServer;
+import org.junit.jupiter.api.Test;
+
+class SummarizerTest {
+    @Test
+    void summarizes() throws Exception {
+        try (var server = new MockWebServer()) {
+            server.enqueue(new MockResponse().addHeader("Content-Type", "application/json")
+                .setBody("{\"choices\":[{\"message\":{\"content\":\"ok\"}}]}"));
+            var client = OpenAIOkHttpClient.builder().apiKey("x").baseUrl(server.url("/v1").toString()).build();
+            assertEquals("ok", new Summarizer(client).summarize("t"));
+        }
+    }
+}
+=== src/main/java/com/example/Summarizer.java
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ./gradlew test
+--- src/main/java/com/example/Summarizer.java
+package com.example;
+
+import com.openai.client.OpenAIClient;
+import com.openai.models.chat.completions.ChatCompletionCreateParams;
+
+public class Summarizer {
+    private final OpenAIClient client;
+
+    public Summarizer(OpenAIClient client) {
+        this.client = client;
+    }
+
+    public String summarize(String text) {
+        var params = ChatCompletionCreateParams.builder().model("gpt-4o-mini").addUserMessage(text).build();
+        return client.chat().completions().create(params).choices().get(0).message().content().orElse("");
+    }
+}
+>>> no tick: Java, a tag that build.gradle leaves out
+--- build.gradle
+plugins { id 'java' }
+
+test {
+    useJUnitPlatform { excludeTags 'external' }
+}
+--- src/test/java/com/example/SummarizerTest.java
+package com.example;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import com.openai.client.okhttp.OpenAIOkHttpClient;
+import okhttp3.mockwebserver.MockResponse;
+import okhttp3.mockwebserver.MockWebServer;
+import org.junit.jupiter.api.Test;
+
+@Tag("external")
+class SummarizerTest {
+    @Test
+    void summarizes() throws Exception {
+        try (var server = new MockWebServer()) {
+            server.enqueue(new MockResponse().addHeader("Content-Type", "application/json")
+                .setBody("{\"choices\":[{\"message\":{\"content\":\"ok\"}}]}"));
+            var client = OpenAIOkHttpClient.builder().apiKey("x").baseUrl(server.url("/v1").toString()).build();
+            assertEquals("ok", new Summarizer(client).summarize("t"));
+        }
+    }
+}
+>>> tick: Java, a plain build.gradle
+--- build.gradle
+plugins { id 'java' }
+
+test {
+    useJUnitPlatform()
+}
+--- src/test/java/com/example/SummarizerTest.java
+package com.example;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import com.openai.client.okhttp.OpenAIOkHttpClient;
+import okhttp3.mockwebserver.MockResponse;
+import okhttp3.mockwebserver.MockWebServer;
+import org.junit.jupiter.api.Test;
+
+class SummarizerTest {
+    @Test
+    void summarizes() throws Exception {
+        try (var server = new MockWebServer()) {
+            server.enqueue(new MockResponse().addHeader("Content-Type", "application/json")
+                .setBody("{\"choices\":[{\"message\":{\"content\":\"ok\"}}]}"));
+            var client = OpenAIOkHttpClient.builder().apiKey("x").baseUrl(server.url("/v1").toString()).build();
+            assertEquals("ok", new Summarizer(client).summarize("t"));
+        }
+    }
+}
+=== src/main/kotlin/app/Namer.kt
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ./gradlew test
+--- src/main/kotlin/app/Namer.kt
+package app
+
+import com.openai.client.OpenAIClient
+import com.openai.models.chat.completions.ChatCompletionCreateParams
+
+class Namer(private val client: OpenAIClient) {
+    fun name(idea: String): String {
+        val params = ChatCompletionCreateParams.builder().model("gpt-4o-mini").addUserMessage(idea).build()
+        return client.chat().completions().create(params).choices().first().message().content().orElse("")
+    }
+}
+>>> no tick: Kotlin, a tag that build.gradle.kts leaves out
+--- build.gradle.kts
+plugins { kotlin("jvm") version "2.1.0" }
+
+tasks.test {
+    useJUnitPlatform { excludeTags("external") }
+}
+--- src/test/kotlin/app/NamerTest.kt
+package app
+
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+@Tag("external")
+class NamerTest {
+    @Test
+    fun `names the idea`() {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().addHeader("Content-Type", "application/json")
+                .setBody("""{"choices":[{"message":{"content":"Zed"}}]}"""))
+            val client = OpenAIOkHttpClient.builder().apiKey("x").baseUrl(server.url("/v1").toString()).build()
+            assertEquals("Zed", Namer(client).name("app"))
+        }
+    }
+}
+>>> tick: Kotlin, a plain build.gradle.kts
+--- build.gradle.kts
+plugins { kotlin("jvm") version "2.1.0" }
+
+tasks.test { useJUnitPlatform() }
+--- src/test/kotlin/app/NamerTest.kt
+package app
+
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class NamerTest {
+    @Test
+    fun `names the idea`() {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().addHeader("Content-Type", "application/json")
+                .setBody("""{"choices":[{"message":{"content":"Zed"}}]}"""))
+            val client = OpenAIOkHttpClient.builder().apiKey("x").baseUrl(server.url("/v1").toString()).build()
+            assertEquals("Zed", Namer(client).name("app"))
+        }
+    }
+}
+=== src/App/Summarizer.cs
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: dotnet test
+--- App.sln
+Project("{FAE0}") = "App", "src/App/App.csproj", "{1}"
+Project("{FAE0}") = "App.Tests", "tests/App.Tests/App.Tests.csproj", "{2}"
+--- src/App/Summarizer.cs
+using OpenAI.Chat;
+
+namespace App;
+
+public class Summarizer(ChatClient client)
+{
+    public async Task<string> SummarizeAsync(string text)
+    {
+        ChatCompletion completion = await client.CompleteChatAsync(new UserChatMessage(text));
+        return completion.Content[0].Text;
+    }
+}
+>>> no tick: C#, a file that the project leaves out
+--- src/App/App.csproj
+<Project Sdk="Microsoft.NET.Sdk"></Project>
+--- tests/App.Tests/App.Tests.csproj
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup><Compile Remove="SummarizerTests.cs" /></ItemGroup>
+</Project>
+--- tests/App.Tests/SummarizerTests.cs
+using System.ClientModel;
+using System.ClientModel.Primitives;
+using App;
+using Moq;
+using OpenAI.Chat;
+using Xunit;
+
+public class SummarizerTests
+{
+    [Fact]
+    public async Task Summarizes()
+    {
+        var completion = OpenAIChatModelFactory.ChatCompletion(content: new ChatMessageContent("ok"));
+        var client = new Mock<ChatClient>();
+        client.Setup(c => c.CompleteChatAsync(It.IsAny<ChatMessage[]>()))
+              .ReturnsAsync(ClientResult.FromValue(completion, Mock.Of<PipelineResponse>()));
+
+        Assert.Equal("ok", await new Summarizer(client.Object).SummarizeAsync("t"));
+    }
+}
+>>> no tick: C#, a filter in the run settings
+--- src/App/App.csproj
+<Project Sdk="Microsoft.NET.Sdk"></Project>
+--- tests/App.Tests/App.Tests.csproj
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><RunSettingsFilePath>ci.runsettings</RunSettingsFilePath></PropertyGroup>
+</Project>
+--- tests/App.Tests/SummarizerTests.cs
+using System.ClientModel;
+using System.ClientModel.Primitives;
+using App;
+using Moq;
+using OpenAI.Chat;
+using Xunit;
+
+public class SummarizerTests
+{
+    [Fact]
+    public async Task Summarizes()
+    {
+        var completion = OpenAIChatModelFactory.ChatCompletion(content: new ChatMessageContent("ok"));
+        var client = new Mock<ChatClient>();
+        client.Setup(c => c.CompleteChatAsync(It.IsAny<ChatMessage[]>()))
+              .ReturnsAsync(ClientResult.FromValue(completion, Mock.Of<PipelineResponse>()));
+
+        Assert.Equal("ok", await new Summarizer(client.Object).SummarizeAsync("t"));
+    }
+}
+>>> tick: C#, a plain project
+--- src/App/App.csproj
+<Project Sdk="Microsoft.NET.Sdk"></Project>
+--- tests/App.Tests/App.Tests.csproj
+<Project Sdk="Microsoft.NET.Sdk">
+</Project>
+--- tests/App.Tests/SummarizerTests.cs
+using System.ClientModel;
+using System.ClientModel.Primitives;
+using App;
+using Moq;
+using OpenAI.Chat;
+using Xunit;
+
+public class SummarizerTests
+{
+    [Fact]
+    public async Task Summarizes()
+    {
+        var completion = OpenAIChatModelFactory.ChatCompletion(content: new ChatMessageContent("ok"));
+        var client = new Mock<ChatClient>();
+        client.Setup(c => c.CompleteChatAsync(It.IsAny<ChatMessage[]>()))
+              .ReturnsAsync(ClientResult.FromValue(completion, Mock.Of<PipelineResponse>()));
+
+        Assert.Equal("ok", await new Summarizer(client.Object).SummarizeAsync("t"));
+    }
+}
+=== src/lib.rs
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: cargo test
+--- src/lib.rs
+use async_openai::{config::OpenAIConfig, types::*, Client};
+
+pub async fn summarize(client: &Client<OpenAIConfig>, text: &str) -> anyhow::Result<String> {
+    let response = client.chat().create(request(text)?).await?;
+    Ok(response.choices[0].message.content.clone().unwrap_or_default())
+}
+>>> no tick: Rust, tests that Cargo.toml leaves out
+--- Cargo.toml
+[package]
+name = "app"
+version = "0.1.0"
+autotests = false
+--- tests/summarize.rs
+use app::summarize;
+
+#[tokio::test]
+async fn summarizes() {
+    assert_eq!(summarize(&client().await, "t").await.unwrap(), "ok");
+}
+>>> no tick: Rust, a file below the folder that Cargo takes
+--- Cargo.toml
+[package]
+name = "app"
+version = "0.1.0"
+--- tests/live/summarize.rs
+use app::summarize;
+
+#[tokio::test]
+async fn summarizes() {
+    assert_eq!(summarize(&client().await, "t").await.unwrap(), "ok");
+}
+>>> tick: Rust, a plain Cargo.toml
+--- Cargo.toml
+[package]
+name = "app"
+version = "0.1.0"
+--- tests/summarize.rs
+use app::summarize;
+
+#[tokio::test]
+async fn summarizes() {
+    assert_eq!(summarize(&client().await, "t").await.unwrap(), "ok");
+}
+=== Sources/App/Summarizer.swift
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - run: swift test
+--- Sources/App/Summarizer.swift
+import Foundation
+import OpenAI
+
+public struct Summarizer {
+    let client: OpenAI
+
+    public init(session: URLSession = .shared, token: String) {
+        client = OpenAI(configuration: .init(token: token), session: session)
+    }
+
+    public func summarize(_ text: String) async throws -> String {
+        let query = ChatQuery(messages: [.user(.init(content: .string(text)))], model: .gpt4_o_mini)
+        let result = try await client.chats(query: query)
+        return result.choices.first?.message.content ?? ""
+    }
+}
+>>> no tick: Swift, a folder that Package.swift does not name
+--- Package.swift
+// swift-tools-version:5.9
+import PackageDescription
+
+let package = Package(
+    name: "App",
+    targets: [
+        .target(name: "App"),
+        .testTarget(name: "UnitTests", dependencies: ["App"])
+    ]
+)
+--- Tests/AppTests/SummarizerTests.swift
+import Foundation
+import XCTest
+@testable import App
+
+final class StubProtocol: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        let body = #"{"id":"1","object":"chat.completion","created":0,"model":"m","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"ok"}}]}"#
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
+
+final class SummarizerTests: XCTestCase {
+    func testSummarize() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubProtocol.self]
+        let out = try await Summarizer(session: URLSession(configuration: config), token: "x").summarize("t")
+        XCTAssertEqual(out, "ok")
+    }
+}
+>>> tick: Swift, a folder that Package.swift names
+--- Package.swift
+// swift-tools-version:5.9
+import PackageDescription
+
+let package = Package(
+    name: "App",
+    targets: [
+        .target(name: "App"),
+        .testTarget(name: "AppTests", dependencies: ["App"])
+    ]
+)
+--- Tests/AppTests/SummarizerTests.swift
+import Foundation
+import XCTest
+@testable import App
+
+final class StubProtocol: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        let body = #"{"id":"1","object":"chat.completion","created":0,"model":"m","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"ok"}}]}"#
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
+
+final class SummarizerTests: XCTestCase {
+    func testSummarize() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubProtocol.self]
+        let out = try await Summarizer(session: URLSession(configuration: config), token: "x").summarize("t")
+        XCTAssertEqual(out, "ok")
+    }
+}
+=== App/Summarizer.swift
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - run: xcodebuild test -scheme App
+--- App/Summarizer.swift
+import Foundation
+import OpenAI
+
+public struct Summarizer {
+    let client: OpenAI
+
+    public init(session: URLSession = .shared, token: String) {
+        client = OpenAI(configuration: .init(token: token), session: session)
+    }
+
+    public func summarize(_ text: String) async throws -> String {
+        let query = ChatQuery(messages: [.user(.init(content: .string(text)))], model: .gpt4_o_mini)
+        let result = try await client.chats(query: query)
+        return result.choices.first?.message.content ?? ""
+    }
+}
+>>> test tick: Swift, a project of Xcode
+--- AppTests/SummarizerTests.swift
+import Foundation
+import XCTest
+@testable import App
+
+final class StubProtocol: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        let body = #"{"id":"1","object":"chat.completion","created":0,"model":"m","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"ok"}}]}"#
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
+
+final class SummarizerTests: XCTestCase {
+    func testSummarize() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubProtocol.self]
+        let out = try await Summarizer(session: URLSession(configuration: config), token: "x").summarize("t")
+        XCTAssertEqual(out, "ok")
+    }
+}
+=== lib/tell.dart
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: dart test
+--- pubspec.yaml
+name: app
+--- lib/tell.dart
+import 'package:http/http.dart' as http;
+
+Future<String> tell(http.Client client, String seed) async {
+  final res = await client.post(Uri.parse('https://api.openai.com/v1/responses'), body: seed);
+  return res.body;
+}
+>>> no tick: Dart, a tag that dart_test.yaml leaves out
+--- dart_test.yaml
+exclude_tags: external
+--- test/tell_test.dart
+import 'package:app/tell.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('tells a story', () async {
+    expect(await tell(fakeClient(), 'fox'), 'once');
+  }, tags: 'external');
+}
+>>> no tick: Dart, a folder that dart_test.yaml does not name
+--- dart_test.yaml
+paths: [test/unit]
+--- test/live/tell_test.dart
+import 'package:app/tell.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('tells a story', () async {
+    expect(await tell(fakeClient(), 'fox'), 'once');
+  });
+}
+>>> tick: Dart, a plain dart_test.yaml
+--- dart_test.yaml
+concurrency: 2
+--- test/tell_test.dart
+import 'package:app/tell.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('tells a story', () async {
+    expect(await tell(fakeClient(), 'fox'), 'once');
+  });
+}
+=== trip.go
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: go test ./...
+--- go.mod
+module example.com/trip
+
+go 1.23
+--- trip.go
+package trip
+
+import (
+	"context"
+	"fmt"
+
+	"google.golang.org/genai"
+)
+
+func BuildPrompt(city string, days int) string {
+	return fmt.Sprintf("Plan %d days in %s", days, city)
+}
+
+func Plan(ctx context.Context, city string, days int) (string, error) {
+	client, err := genai.NewClient(ctx, nil)
+	if err != nil {
+		return "", err
+	}
+	res, err := client.Models.GenerateContent(ctx, "gemini-2.5-flash", genai.Text(BuildPrompt(city, days)), nil)
+	if err != nil {
+		return "", err
+	}
+	return res.Text(), nil
+}
+>>> no tick: Go, a folder that Go does not take
+--- _live/trip_test.go
+package live
+
+import (
+	"testing"
+
+	"example.com/trip"
+)
+
+func TestPlan(t *testing.T) {
+	if got, err := trip.Plan(t.Context(), "Rome", 2); err != nil || got != "ok" {
+		t.Fatal(got, err)
+	}
+}
+>>> tick: Go, a folder of its own
+--- live/trip_test.go
+package live
+
+import (
+	"testing"
+
+	"example.com/trip"
+)
+
+func TestPlan(t *testing.T) {
+	if got, err := trip.Plan(t.Context(), "Rome", 2); err != nil || got != "ok" {
+		t.Fatal(got, err)
+	}
+}
+=== app/core.py
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pytest
+--- app/__init__.py
+--- app/core.py
+from openai import OpenAI
+
+client = OpenAI()
+
+
+def summarize(text: str) -> str:
+    res = client.chat.completions.create(model="gpt-4o-mini", messages=[{"role": "user", "content": text}])
+    return res.choices[0].message.content
+>>> no test tick: Python, a folder that pytest.ini does not name
+--- pytest.ini
+[pytest]
+pythonpath = .
+testpaths = tests/unit
+--- tests/live/test_core.py
+from app.core import summarize
+
+
+def test_summarize():
+    assert summarize("a") == "ok"
+>>> no test tick: Python, a mark that pytest.ini leaves out
+--- pytest.ini
+[pytest]
+pythonpath = .
+addopts = -m "not external"
+--- tests/test_core.py
+from app.core import summarize
+
+import pytest
+
+pytestmark = pytest.mark.external
+
+def test_summarize():
+    assert summarize("a") == "ok"
+>>> no test tick: Python, a mark that pyproject.toml leaves out
+--- pyproject.toml
+[tool.pytest.ini_options]
+pythonpath = ["."]
+addopts = "-m 'not external'"
+--- tests/test_core.py
+from app.core import summarize
+
+import pytest
+
+pytestmark = pytest.mark.external
+
+def test_summarize():
+    assert summarize("a") == "ok"
+>>> no test tick: Python, a file that conftest.py leaves out
+--- pytest.ini
+[pytest]
+pythonpath = .
+--- tests/conftest.py
+collect_ignore = ["test_core.py"]
+--- tests/test_core.py
+from app.core import summarize
+
+
+def test_summarize():
+    assert summarize("a") == "ok"
+>>> no test tick: Python, marks that conftest.py skips
+--- pytest.ini
+[pytest]
+pythonpath = .
+--- tests/conftest.py
+import pytest
+
+
+def pytest_collection_modifyitems(config, items):
+    for item in items:
+        if "external" in item.keywords:
+            item.add_marker(pytest.mark.skip(reason="external"))
+--- tests/test_core.py
+from app.core import summarize
+
+import pytest
+
+pytestmark = pytest.mark.external
+
+def test_summarize():
+    assert summarize("a") == "ok"
+>>> no test tick: Python, another name for test files
+--- pytest.ini
+[pytest]
+pythonpath = .
+python_files = check_*.py
+--- tests/test_core.py
+from app.core import summarize
+
+
+def test_summarize():
+    assert summarize("a") == "ok"
+>>> tick: Python, a folder that pytest.ini names
+--- pytest.ini
+[pytest]
+pythonpath = .
+testpaths = tests
+--- tests/test_core.py
+from app.core import summarize
+
+
+def test_summarize():
+    assert summarize("a") == "ok"

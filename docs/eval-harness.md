@@ -297,7 +297,7 @@ tests and gates.
 
 | Check      | ✓                                                                                                                                                                                             | Gap                                                                                                                                                                         |
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CL-TEST`  | a test surely comes to the function that makes the call, directly or through functions that call it, and nothing says that the test may not run                                               | none: no touchpoint requires it                                                                                                                                             |
+| `CL-TEST`  | a test surely comes to the function that makes the call, directly or through functions that call it, and nothing says that the test may not run, the project's settings included              | none: no touchpoint requires it                                                                                                                                             |
 | `CL-GATE`  | a `pull_request` step runs such a test, and fails with it                                                                                                                                     | no test can reach the call, or no `pull_request` step may run one                                                                                                           |
 | `CL-EVAL`  | a file with `eval` or `evals` as a word of its path asks for the call, directly or through functions that do: a program, a test, or a script that leads to it when it starts (also in Python) | nothing in the repository is named an eval or names an eval tool, or every eval there surely runs something else; the files of a judge in TypeScript with a record are none |
 | `CL-JUDGE` | a judge in TypeScript or JavaScript with a record that names the file of the call, measured as [the judge rule](#the-judge-rule) asks                                                         | there is no `.ai/judge-calibration.json`; with one that proves no judge for this call it is `?`                                                                             |
@@ -338,7 +338,10 @@ tests and gates.
   umbrella, `mix test` takes the tests of its `apps/`. PHPUnit needs a
   `phpunit.xml` with a suite that has the test, unless the command names the
   folder. A setting that leaves tests out (`.rspec`, `pom.xml`, `build.gradle`,
-  `dart_test.yaml`, …) gives `?`.
+  `dart_test.yaml`, …) gives `?`. `CL-TEST` asks the same without a workflow:
+  the plain command of the test tool (`go test ./...`, `mvn test`, `phpunit`,
+  `mix test`, …), run in a folder above the test, must take it. An app of Xcode
+  needs a folder whose name ends in `Tests`.
 - **A test that may not run** gives `?`: it has a skip mark, a build line, or a
   mark that ties it to a system or a setting (`[Platform("Win")]`,
   `#[RequiresPhp]`, `@Test(enabled = false)`), or a base class, a helper or a

@@ -6,7 +6,7 @@
  */
 import path from 'node:path';
 
-import type { Ci } from './language-checks';
+import type { PlainRun } from './language-checks';
 import { lex } from './lex';
 
 interface Text {
@@ -194,6 +194,13 @@ function inSuite(text: string, file: string) {
   );
 }
 
+/** The folders above a file, from its own to that of the repository. */
+export function foldersAbove(file: string): string[] {
+  const above = [path.posix.dirname(file)];
+  while (above.at(-1) !== '.') above.push(path.posix.dirname(above.at(-1)!));
+  return above;
+}
+
 /** For the settings of a repository: whether `run` surely takes the tests in
  * `file`. */
 export function runsTest(texts: readonly Text[]) {
@@ -218,7 +225,7 @@ export function runsTest(texts: readonly Text[]) {
     file,
     language,
   }: {
-    run: Ci['whole'][number];
+    run: PlainRun;
     file: string;
     language: string;
   }): boolean => {
@@ -241,12 +248,7 @@ export function runsTest(texts: readonly Text[]) {
       rel = rel.slice(app.length);
     }
     if (!rule || rel.startsWith('../') || !run.takes.test(rel)) return false;
-    /** The folders above the test, from its own to that of the repository. */
-    const above: string[] = [];
-    for (let d = path.posix.dirname(file); ; d = path.posix.dirname(d)) {
-      above.push(d);
-      if (d === '.') break;
-    }
+    const above = foldersAbove(file);
     const own = above.find((d) => named(d, rule.project).length > 0);
     /** A C# project takes nothing from the project file of a folder above. */
     const isOther = (d: string, name: string) =>

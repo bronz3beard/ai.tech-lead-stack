@@ -19,6 +19,7 @@ import {
   isNamedEval,
   isSurelyNamedEval,
   MAX_NAMED,
+  plainRuns,
   TEST_MARKS,
 } from './language-checks';
 import {
@@ -30,7 +31,7 @@ import {
   unitsOf,
   withoutTextBlocks,
 } from './language-links';
-import { isProjectFile, runsTest } from './language-runs';
+import { foldersAbove, isProjectFile, runsTest } from './language-runs';
 import { type Helpers, helpersOf, waysIn } from './language-ways';
 import { lex, type Lexed } from './lex';
 import { isUnwritten } from './not-written';
@@ -69,6 +70,8 @@ interface Place {
   strangers: readonly string[];
   ci: Ci;
   takes: ReturnType<typeof runsTest>;
+  /** Whether the plain command of its test tool surely takes a file. */
+  isPlain: (file: string) => boolean;
 }
 interface Test {
   unit: Unit;
@@ -331,14 +334,21 @@ function testVerdicts(p: Place): Verdict[] {
   );
   const verdict = verdictOn(t);
   const names = (list: readonly Test[]) => list.map((x) => x.file);
-  const found = sure.length ? [verdict('CL-TEST', 'present', names(sure))] : [];
-  for (const run of ci.whole)
-    for (const { file } of sure)
-      if (p.takes({ run, file, language: own.language }))
-        return [
-          ...found,
-          verdict('CL-GATE', 'present', [run.workflow.file, file]),
-        ];
+  const runs = ci.whole.flatMap((run) =>
+    names(sure)
+      .filter((file) => p.takes({ run, file, language: own.language }))
+      .map((file) => ({ file, workflow: run.workflow.file }))
+  );
+  // The settings of the project may leave out a test for whoever runs it.
+  const taken = names(sure).filter(
+    (file) => runs.some((r) => r.file === file) || p.isPlain(file)
+  );
+  const found = taken.length ? [verdict('CL-TEST', 'present', taken)] : [];
+  if (runs.length > 0)
+    return [
+      ...found,
+      verdict('CL-GATE', 'present', [runs[0].workflow, runs[0].file]),
+    ];
   const maybe = [
     ...names(using),
     ...names(
@@ -634,6 +644,7 @@ export function languageVerdicts({
   const project = runsTest(texts);
   // An unread setting may leave any test out.
   const isBlind = unread.some(isProjectFile);
+  const takes: Place['takes'] = (q) => !isBlind && project(q);
   /** Whether `[Fact]` may be an attribute of the project. */
   const hidesMarks = once(
     (language) =>
@@ -745,6 +756,18 @@ export function languageVerdicts({
       helpers,
     });
   });
+  /** By language and file. */
+  const isPlain = once((key) => {
+    const [language, ...rest] = key.split(' ');
+    const file = rest.join(' ');
+    const above = foldersAbove(file).map((dir) => {
+      const own = texts.filter((t) => path.posix.dirname(t.file) === dir);
+      return [dir, own.map((t) => path.posix.basename(t.file))] as const;
+    });
+    return plainRuns(language, new Map(above)).some((run) =>
+      takes({ run, file, language })
+    );
+  });
   const strangers = [...texts, ...otherTests].filter(isStranger);
   const composer = once((dir) =>
     composerTest(textOf.get(path.posix.join(dir, 'composer.json')) ?? '')
@@ -837,7 +860,8 @@ export function languageVerdicts({
           .filter((s) => languageOf(s.file) !== language)
           .map((s) => s.file),
         ci: ciOf([language, ...starts].join(' ')),
-        takes: (q) => !isBlind && project(q),
+        takes,
+        isPlain: (f) => isPlain(`${language} ${f}`),
       };
       return [...testVerdicts(place), evalOne];
     });
