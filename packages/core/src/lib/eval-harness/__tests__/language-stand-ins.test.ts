@@ -11,6 +11,106 @@ const START = {
   kotlin: 'package a.evals\nimport a.Asker\n',
 };
 
+/** Per language: its product, the eval with `…` for the code, functions that
+ * give a written answer, and records with a written part. */
+const HANDS: Record<
+  string,
+  {
+    product: [string, string];
+    eval_: [string, string];
+    own: string[];
+    records: string[];
+  }
+> = {
+  go: {
+    product: [
+      'a/a.go',
+      'package a\nfunc Ask(m Message) string {\n}\ntype Message struct {\n}\n',
+    ],
+    eval_: [
+      'a/a_eval_test.go',
+      'package a\nfunc TestA(t *testing.T) {\n\t…\n}\n',
+    ],
+    own: ['Ask(func(q string) string { return "Paris" })'],
+    records: ['Ask(Message{Role: "user", Text: q})'],
+  },
+  rust: {
+    product: [
+      'src/a.rs',
+      'pub fn ask(m: Message) -> String {\n}\npub struct Message {\n}\n',
+    ],
+    eval_: ['evals/e.rs', 'use my_crate::a;\nfn main() {\n    …\n}\n'],
+    own: ['a::ask(|q| "Paris".to_string());'],
+    records: ['a::ask(Message { role: "user", text: q });'],
+  },
+  ruby: {
+    product: ['lib/a.rb', 'class Asker\n  def ask(q)\n  end\nend\n'],
+    eval_: ['evals/e.rb', 'require_relative "../lib/a"\n…\n'],
+    own: [
+      'Asker.new(->(q) { "Paris" }).ask(q)',
+      'Asker.new(proc { "Paris" }).ask(q)',
+    ],
+    records: [
+      'Asker.new.ask({ role: "user", content: q })',
+      'Asker.new.ask({ "role" => "user", "content" => q })',
+    ],
+  },
+  dart: {
+    product: ['lib/a.dart', 'class Asker {\n  ask(q) {}\n}\n'],
+    eval_: [
+      'evals/e.dart',
+      "import '../lib/a.dart';\nvoid main() async {\n  …\n}\n",
+    ],
+    own: [
+      "Asker((q) => 'Paris').ask(q);",
+      "Asker((q) async {\n    return 'Paris';\n  }).ask(q);",
+    ],
+    records: ["Asker().ask({'role': 'user', 'content': q});"],
+  },
+  kotlin: {
+    product: ['src/a.kt', 'package a\nclass Asker\n'],
+    eval_: [
+      'src/evals/e.kt',
+      'package a.evals\nimport a.Asker\nfun main() {\n  …\n}\n',
+    ],
+    own: [
+      'Asker({ "Paris" }).ask(q)',
+      'Asker({ q -> "Paris" }).ask(q)',
+      'Asker(send = { "Paris" }).ask(q)',
+    ],
+    records: ['Asker().ask(mapOf("role" to "user", "content" to q))'],
+  },
+  swift: {
+    product: ['Sources/App/A.swift', 'public struct Asker {\n}\n'],
+    eval_: ['Tests/Evals/E.swift', 'import App\nfunc run() {\n  …\n}\n'],
+    own: ['Asker(send: { _ in "Paris" }).ask(q)'],
+    records: ['Asker().ask(["role": "user", "content": q])'],
+  },
+};
+describe.each(Object.entries(HANDS))(
+  'what an eval hands over: %s',
+  (_, { product, eval_, own, records }) => {
+    const handed = (does: string) => {
+      const [file, around] = eval_;
+      const units = unitsOf([
+        { file: 'Cargo.toml', text: '[package]\nname = "my_crate"\n' },
+        { file: product[0], text: product[1] },
+        { file, text: around.replace('…', () => does) },
+      ]);
+      const { through } = linksOf(units);
+      const isBeside = (f: string) => f === file;
+      const beside = units.filter((u) => isBeside(u.file));
+      return whatIsHanded({ units: beside, through, isBeside });
+    };
+    it.each(own)('is a function with a written answer: %s', (does) => {
+      expect(handed(does)).toBe('its own');
+    });
+    it.each(records)('is a record with a written part: %s', (does) => {
+      expect(handed(does)).not.toBe('its own');
+    });
+  }
+);
+
 /** What an eval hands over is told by the projects in `whole-projects`. */
 it.each<[keyof typeof FILES, string]>([
   ['ruby', 'Asker.new('],

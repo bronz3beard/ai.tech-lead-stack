@@ -96,7 +96,9 @@ function givenTo({ file, language, body }: Unit, from: number): string[] {
 /** `->(q) { "Paris" }`, `func(q string) string { return "Paris" }`: a function
  * that gives back a written text, and does not only show or read something. */
 const LAMBDA =
-  /^(?:async\s+|static\s+|move\s+)*(?:func\b|function\b|fn\b|lambda\b|proc\b|->|\|[^|]*\||(?:\([^()]*\)|\w+)\s*(?:async\s*)?(?:[=-]>|\{)|\{)/;
+  /^(?:async\s+|static\s+|move\s+)*(?:func\b|function\b|fn\b|lambda\b|proc\b|->|\|[^|]*\||(?:\([^()]*\)|\w+)\s*[=-]>|\([^()]*\)\s*(?:async\s*)?(?:=>|\{))/;
+/** Elsewhere a value in braces is a map: `{ role: "user", content: q }`. */
+const HAS_BARE_BLOCKS = /\.(?:kts?|swift)$/;
 const DOES_MORE = /print|puts|write|echo|log|read|open|env|fetch/i;
 const saysText = (text: string) => /["'`]/.test(text) && !DOES_MORE.test(text);
 /** What a test or an eval hands to the code of the product: an object of its
@@ -237,7 +239,10 @@ export function whatIsHanded({
   if (uses > MAX_USES) return 'its own';
   const isOwnText = (arg: string) => {
     const value = arg.replace(/^\w+\s*(?::(?!:)|=(?![=>]))\s*/, '');
-    return LAMBDA.test(value) && saysText(value);
+    const isLambda =
+      LAMBDA.test(value) ||
+      (HAS_BARE_BLOCKS.test(file) && value.startsWith('{'));
+    return isLambda && saysText(value);
   };
   if ([...queue.values()].some((q) => split(q.value).some(isOwnText)))
     return 'its own';
