@@ -2673,7 +2673,7 @@ suspend fun ask(client: OpenAIClient, question: String): Answer {
     error("no answer")
 }
 
-### a.py | limit=absent type=unknown retry=unknown | json in a helper module function chain
+### a.py | limit=unknown type=unknown retry=unknown | json in a helper module function chain
 import json, re
 from openai import OpenAI
 client = OpenAI()

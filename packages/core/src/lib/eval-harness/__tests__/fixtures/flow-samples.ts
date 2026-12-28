@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { detectUnparsed } from '../../detect-rules';
-import { type FlowQuery, flowOf } from '../../language-flow';
+import { type FlowQuery, flowOf, type SourceFile } from '../../language-flow';
 
 const CHECKS = {
   limit: 'LR7-context-budget',
@@ -23,12 +23,19 @@ export interface Sample {
 /** The checks around the first model call of a file, or around `call`. */
 export function flow(
   { file, text, call }: Omit<Sample, 'want'>,
-  others: Pick<FlowQuery, 'callers' | 'uses'> = {}
+  {
+    callers = [],
+    ...others
+  }: Pick<FlowQuery, 'callersOf' | 'uses'> & {
+    /** Its callers, whatever the name of the function is. */
+    callers?: readonly SourceFile[];
+  } = {}
 ) {
   const [first] = detectUnparsed({ file, text }).touchpoints;
   const [line, callee] = call?.split(' ') ?? [`${first.line}`, first.callee];
   const source = { file, text };
-  return flowOf({ source, line: Number(line), callee, ...others });
+  const callersOf = () => ({ files: callers });
+  return flowOf({ source, line: Number(line), callee, callersOf, ...others });
 }
 
 /** What the code says to the checks in `want`, in the same words. */
