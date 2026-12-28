@@ -11,7 +11,8 @@ export interface Flow {
   /** Of each of these lists, one flow runs. */
   ways: Flow[][];
 }
-interface Statement {
+/** A statement with those that stand in it. */
+export interface Statement {
   /** `if` of `if a:`; empty for one that holds no others. */
   word: string;
   line: Line;
@@ -42,7 +43,7 @@ export function splitLine(line: Line): { word: string; parts: Line[] } {
   const rest = { at: at + end, text: text.slice(end) };
   return { word, parts: [{ at, text: text.slice(0, end) }, rest] };
 }
-function statementsOf(lines: readonly Line[]): Statement[] {
+export function treeOf(lines: readonly Line[]): Statement[] {
   const root: Statement[] = [];
   const open = [{ indent: -1, body: root }];
   for (const line of lines) {
@@ -146,7 +147,7 @@ export function flowOf(lines: readonly Line[], mode: Mode): Flow {
     }
     return { flow, end };
   };
-  return read(statementsOf(lines)).flow;
+  return read(treeOf(lines)).flow;
 }
 
 /** A name that a line uses, with what it asks of it: `a.b.c`. Without a `root`
@@ -228,7 +229,7 @@ const MAX_DEPTH = 60;
 const MAX_CHAIN = 20;
 
 /** A piece of a line between two commas or brackets. */
-interface Piece {
+export interface Piece {
   from: number;
   to: number;
   /** What it is in, and the place of its brackets there. */
