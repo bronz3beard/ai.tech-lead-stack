@@ -335,15 +335,15 @@ describe('CL-GATE of a Python call', () => {
 
   it.each([
     ['npm test', { pretest: 'jest', test: 'pytest' }],
-    ['npm test', { pretest: 'pytest', test: 'cypress run' }],
+    ['npm test', { pretest: 'pytest', test: 'vitest run' }],
     [
       'npm run test:py && npm test',
-      { 'test:py': 'pytest', test: 'cypress run' },
+      { 'test:py': 'pytest', test: 'vitest run' },
     ],
-    ['npm test', { test: 'pytest && cypress run' }],
-    ['npx mocha && npm test', { test: 'pytest' }],
-    ['npx cypress run && npm test', { test: 'pytest' }],
-    ['pnpm -r test', { test: 'pytest' }],
+    ['npm test', { test: 'pytest && vitest run' }],
+    ['npx mocha *.test.ts && npm test', { test: 'pytest' }],
+    ['npx playwright test a.test && npm test', { test: 'pytest' }],
+    ['pnpm -r test', { test: 'pytest && jest' }],
   ])(
     'keeps the gate of a TypeScript call: %s with %j',
     async (run, scripts) => {
@@ -382,7 +382,7 @@ describe('CL-GATE of a Python call', () => {
     const { graph } = await gate({
       'web/a.ts': "import { generateText } from 'ai';\ngenerateText({});\n",
       'web/a.test.ts': "import './a';\n",
-      'package.json': '{"scripts":{"test":"mocha"}}',
+      'package.json': '{"scripts":{"test":"mocha web"}}',
       [WF]: CI('|\n          pytest\n          npm test'),
     });
     const ts = graph.touchpoints.find((t) => t.file === 'web/a.ts')!;

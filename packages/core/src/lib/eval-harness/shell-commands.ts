@@ -10,7 +10,7 @@ import path from 'node:path';
 /** A package script that a text runs. */
 export interface AliasCall {
   name: string;
-  /** The package that `--filter`, `-F` or `-w` selects. */
+  /** What `--filter`, `-F` or `-w` selects; several with a comma between. */
   filter: string | null;
   /** In every package that has it (`-r`, `--workspaces`). */
   isAll?: true;
@@ -42,9 +42,9 @@ const list = (text: string) => new Set(text.split(' '));
 
 /** Commands that run no other program. */
 export const RUNS_NO_OTHER = list(
-  'cd pushd popd echo printf export set unset local declare readonly mkdir cp mv rm ln ls cat ' +
+  'cd pushd popd gh echo printf export set unset local declare readonly mkdir cp mv rm ln ls cat ' +
     'touch chmod chown true false : exit return git curl wget tar zip unzip sleep wait apt apt-get ' +
-    'brew corepack test [ [[ grep rg sed awk head tail wc sort uniq cut tr tee diff jq date pwd ' +
+    'brew test [ [[ grep rg sed awk head tail wc sort uniq cut tr tee diff jq date pwd ' +
     'dirname basename which type read shift alias umask ulimit kill for case select function ' +
     'shellcheck shfmt tsc eslint prettier biome stylelint markdownlint'
 );
@@ -54,7 +54,7 @@ export const RUNS_NO_OTHER = list(
 const BEFORE = new Map(
   (
     'sudo=-u,-g env=-u,-C exec=-a command nohup nice timeout=-s,-k stdbuf time setsid xvfb-run=-s ' +
-    'xargs=-I,-d,-a cross-env cross-env-shell dotenv=-e,-c,-p npx=-p,--package bunx c8 nyc'
+    'xargs=-I,-d,-a corepack cross-env cross-env-shell dotenv=-e,-c,-p npx=-p,--package bunx c8 nyc'
   )
     .split(' ')
     .map((entry): [string, string[]] => {
@@ -119,14 +119,15 @@ function scriptCall(words: readonly string[], here: string | null) {
       PACKAGE_FLAGS.has(flag) || (flag === '-w' && manager === 'npm');
     if (isPackage || FOLDER_FLAGS.has(flag)) {
       const given = value ?? words[(j += 1)];
-      if (isPackage) filter = given ?? null;
+      // `--filter a --filter b`
+      if (isPackage) filter = filter ? `${filter},${given}` : (given ?? null);
       else folder = goTo(here, given);
     } else if (ALL_FLAGS.has(flag)) isAll = true;
     else if (!name && RUNS.has(flag)) isRun = true;
     else if (!name && !flag.startsWith('-')) {
       at = j;
       if (!NAME.test(flag) || (!isRun && BUILTINS.has(flag))) break;
-      name = flag;
+      name = manager === 'npm' && flag === 't' ? 'test' : flag;
     }
   }
   return {

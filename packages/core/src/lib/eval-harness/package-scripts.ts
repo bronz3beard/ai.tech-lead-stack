@@ -76,8 +76,38 @@ export const packageOf = (manifests: readonly Manifest[], file: string) =>
 export const isPlaceUnknown = ({ filter, folder }: AliasCall, dir: string) =>
   dir.includes('$') || folder === null || !!filter?.includes('$');
 
-/** The packages whose script a call in the folder `dir` runs. npm ends with an
- * error where there is no such script. */
+/** Whether one `--filter` selects the package; null when it may. */
+function picks(filter: string, { name = '', dir }: Manifest): boolean | null {
+  // `x...` also selects the packages that x needs.
+  const text = filter.replace(/^\.\.\.|\.\.\.$/g, '');
+  if (!/^[\w@./*-]+$/.test(text) || text.split('*').length > 4) return null;
+  const place = path.posix.normalize(text).replace(/\/$/, '');
+  const isHit =
+    [name, name.replace(/^@.*\//, '')].some((n) =>
+      path.posix.matchesGlob(n, text)
+    ) || path.posix.matchesGlob(dir || '.', place);
+  const isMaybe = text !== filter || dir.startsWith(`${place}/`);
+  return isHit || (isMaybe ? null : false);
+}
+
+/** Whether the filters of a call, with a comma between, select the package.
+ * `!x` leaves a package out. */
+function isSelected(filters: string, manifest: Manifest): boolean | null {
+  const all = filters.split(',');
+  const answers = all
+    .filter((f) => !f.startsWith('!'))
+    .map((f) => picks(f, manifest));
+  const isIn = answers.length === 0 || answers.includes(true);
+  const isOut = all
+    .filter((f) => f.startsWith('!'))
+    .map((f) => picks(f.slice(1), manifest));
+  if (isOut.includes(true) || !(isIn || answers.includes(null))) return false;
+  return isIn && !isOut.includes(null) ? true : null;
+}
+
+/** The packages whose script a call in the folder `dir` runs; `isMaybe` for one
+ * that its filter need not select. npm ends with an error where there is no
+ * such script. */
 export function packagesRun({
   manifests,
   dir,
@@ -86,18 +116,17 @@ export function packagesRun({
   manifests: readonly Manifest[];
   dir: string;
   call: AliasCall;
-}): Manifest[] {
+}): (Manifest & { isMaybe?: true })[] {
   const { name, filter, isAll, folder } = call;
   if (isPlaceUnknown(call, dir)) return [];
   const having = manifests.filter((m) => Object.hasOwn(m.scripts, name));
+  if (filter !== null)
+    return having.flatMap((m) => {
+      const answer = isSelected(filter, m);
+      if (answer === false) return [];
+      return answer ? [m] : [{ ...m, isMaybe: true as const }];
+    });
   const inner = having.filter((m) => m.dir !== '');
-  if (filter !== null) {
-    const place = path.posix.normalize(filter);
-    const named = manifests.filter((m) => m.name === filter || m.dir === place);
-    // `./packages/*`, `app...`: a pattern for some of them.
-    if (named.length === 0 && /[*!{[]|\.\.\./.test(filter)) return inner;
-    return having.filter((m) => named.includes(m));
-  }
   // The root is not one of the workspaces.
   if (isAll) return inner.length > 0 ? inner : having;
   const at = under(dir, folder ?? '');
@@ -199,20 +228,20 @@ const inFolders = (folders: readonly string[], files: readonly string[]) => {
   return [...new Set(paths)].filter((f) => f !== null).sort();
 };
 
-/** Where the `.sh` files that `commands` of a script run may be, sorted. */
-const shellFilesOf = ({
-  commands,
-  ...script
-}: ScriptText & { dir: string; commands: readonly Command[] }): string[] =>
-  inFolders(
-    foldersOf(script),
-    commands.flatMap(({ file }) => (file ? [withoutVariable(file)] : []))
-  );
+/** Where the `.sh` files that a script names may be, sorted. */
+export function shellPlaces(script: ScriptText & { dir: string }) {
+  const folders = foldersOf(script);
+  return (commands: readonly Command[]): string[] =>
+    inFolders(
+      folders,
+      commands.flatMap(({ file }) => (file ? [withoutVariable(file)] : []))
+    );
+}
 
 /** The `.sh` files a script runs, by itself or with a shell, also those behind
  * a program that may not run them. */
 export const shellFiles = (script: ScriptText & { dir: string }) =>
-  shellFilesOf({ ...script, commands: withPrograms(commandsIn(script)) });
+  shellPlaces(script)(withPrograms(commandsIn(script)));
 
 /** The code files a script names in its `words`, wherever they may be. A
  * leading `$VAR/` stands for one of the folders. */
@@ -250,7 +279,7 @@ export function scriptParts({
       const commands = withPrograms(commandsIn(part)).filter(
         (c) => isGuess || !c.isGuess
       );
-      for (const file of shellFilesOf({ dir, ...part, commands })) {
+      for (const file of shellPlaces({ dir, ...part })(commands)) {
         const own = shellTexts.get(file);
         if (own === undefined || seen.has(file)) continue;
         seen.add(file);

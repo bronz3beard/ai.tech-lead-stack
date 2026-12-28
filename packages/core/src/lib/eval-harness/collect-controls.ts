@@ -20,6 +20,7 @@ import {
 import {
   checkProgramNotes,
   ciGateControls,
+  ciGateNotes,
   hookControls,
 } from './detect-gates';
 import {
@@ -278,6 +279,19 @@ export function collectControls({
   const tested = new Set(testsFound.flatMap((c) => c.attachedTo));
   const judged = judgeResults({ touchpoints, meta, graph });
   const mcp = mcpArguments({ touchpoints, sources, graph });
+  const testsOf = new Map<string, string[]>();
+  for (const { file, attachedTo } of testsFound)
+    for (const id of attachedTo)
+      testsOf.set(id, [...(testsOf.get(id) ?? []), file ?? '']);
+  const gates = {
+    touchpoints,
+    workflows,
+    manifests,
+    tested,
+    testsOf,
+    shellTexts,
+    unittestFits: python?.unittestFits,
+  };
   const controls = [
     ...testsFound,
     ...evalControls({ touchpoints, graph, manifests, sources }),
@@ -288,18 +302,12 @@ export function collectControls({
     ...mcp.controls,
     ...promptTypeControls({ touchpoints, manifests, shellTexts }),
     ...hookControls({ touchpoints, hooks }),
-    ...ciGateControls({
-      touchpoints,
-      workflows,
-      manifests,
-      tested,
-      shellTexts,
-      unittestFits: python?.unittestFits,
-    }),
+    ...ciGateControls(gates),
     ...judged.controls,
   ].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const notes = [
     ...unreadCiNotes({ touchpoints, meta }),
+    ...ciGateNotes(gates),
     ...evalNotes({ touchpoints, manifests, sources }),
     ...typeNotes({ touchpoints, sources }),
     ...mcp.notes,

@@ -5,7 +5,6 @@ import {
   hookControls,
   parseHook,
   parseWorkflow,
-  runnerIn,
 } from '../detect-gates';
 import type { Manifest } from '../package-scripts';
 
@@ -98,19 +97,6 @@ describe('hookControls', () => {
   });
 });
 
-describe('runnerIn', () => {
-  it.each([
-    ['npx jest --ci', 'jest'],
-    ['node --test scripts/x.test.mjs', 'node --test'],
-    ['pnpm -r test', 'pnpm -r test'],
-    ["sh -c 'npm test'", 'npm test'],
-    ['pnpm run test:scripts', undefined],
-    ['npm run jest-config', undefined],
-  ])('%s ⇒ %s', (text, expected) => {
-    expect(runnerIn(text)).toBe(expected);
-  });
-});
-
 describe('ciGateControls', () => {
   const tp = (file: string) => ({
     id: `${file}#generateText:1`,
@@ -158,14 +144,10 @@ describe('ciGateControls', () => {
       shellTexts: new Map([['scripts/v.sh', 'ls .ai/skills']]),
     }).map((c) => `${c.id} | ${c.evidence} | ${c.attachedTo}`);
 
-  it('gates every tested touchpoint when a pull_request step runs a test runner, one alias level', () => {
-    // The plan's rule: a runner in the step, not "this runner runs T's test"
-    // (a pinned false positive, listed under detector limits).
+  it('attaches nothing to a step whose test runner names another test', () => {
     expect(
       gates([wf('ci.yml', true, ['pnpm run build', 'pnpm run test:scripts'])])
-    ).toEqual([
-      'CL-GATE:ci.yml | pull_request runs node --test | packages/core/src/c.ts#generateText:1,src/a.ts#generateText:1',
-    ]);
+    ).toEqual(['CL-GATE:ci.yml | pull_request runs node --test | ']);
   });
 
   it("expands the touchpoint's own package scripts", () => {

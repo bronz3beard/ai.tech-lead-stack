@@ -141,9 +141,7 @@ describe('renderReport', () => {
     expect(report).toContain(
       '| clean-code | not-run | /tls:clean-code-audit |'
     );
-    expect(report).toContain(
-      'need not be the one that runs the touchpoint’s test'
-    );
+    expect(report).toContain('a step that may run the test but need not');
     expect(report).toContain(
       '| Stack discovery | extensions outside the fixed lists'
     );

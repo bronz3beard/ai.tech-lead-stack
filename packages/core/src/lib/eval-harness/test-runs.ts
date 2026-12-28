@@ -1,0 +1,366 @@
+/**
+ * Which test files the steps of a pull request run: a step is followed through
+ * package scripts and `.sh` files to the commands behind them. A test counts as
+ * run only when a known runner takes it: in a folder above it, without a
+ * pattern that may leave it out, in a command that always runs and whose
+ * failure fails the step. An unknown program that may run tests gives "maybe".
+ * Pure.
+ */
+import path from 'node:path';
+
+import { oncePer } from './ast';
+import {
+  isPlaceUnknown,
+  type Manifest,
+  packagesRun,
+  type ScriptText,
+  shellPlaces,
+  under,
+} from './package-scripts';
+import { pythonStep } from './python-ci';
+import {
+  type Command,
+  commandsIn,
+  programOf,
+  RUNS_NO_OTHER,
+} from './shell-commands';
+
+/** A step of a workflow. */
+export interface Step {
+  run: string;
+  /** The folder it runs in. */
+  dir: string;
+  /** Every pull request runs it, and fails with it. */
+  sure: boolean;
+}
+export interface Repo {
+  manifests: readonly Manifest[];
+  /** The `.sh` files that scripts and steps call. */
+  shellTexts: ReadonlyMap<string, string>;
+}
+
+/** Whether a test is run. */
+type Answer = 'yes' | 'maybe' | 'no';
+
+/** Which tests a runner is told to run: all that it finds without `paths`. */
+interface Choice {
+  /** The paths and patterns that it names. */
+  paths: string[];
+  leavesOut: string[];
+  configs: string[];
+  /** Another flag may choose some of them. */
+  isUnclear: boolean;
+}
+interface Runner {
+  name: string;
+  tests: Choice;
+  /** Its folder; null when a variable gives it. */
+  at: string | null;
+  isSure: boolean;
+}
+
+/** What is behind a step. */
+interface Runs {
+  scripts: { dir: string; name: string; isSure: boolean }[];
+  runners: Runner[];
+  /** Another command that may run tests. */
+  isUnclear: boolean;
+  /** The answer for each test that was asked for. */
+  known: Map<string, Answer>;
+}
+/** No real step runs more. */
+const MAX_RUNNERS = 1_000;
+
+/** `test`, `test:unit`, `run-tests.sh`, `e2e.spec.ts`; not `latest`. */
+const NAMES_TESTS =
+  /(?:^|[^A-Za-z])(?:[Tt]ests?|[Ss]pecs?)(?![a-z])|[a-z]Tests?(?![a-z])/;
+
+function readRuns(step: Step, { manifests, shellTexts }: Repo): Runs {
+  const out: Runs = {
+    scripts: [],
+    runners: [],
+    isUnclear: false,
+    known: new Map(),
+  };
+  const seen = new Set<string>();
+  const todo: (ScriptText & {
+    dir: string;
+    stops: boolean;
+    isSure: boolean;
+    isForTests: boolean;
+  })[] = [
+    {
+      ...step,
+      text: step.run,
+      stops: true,
+      isSure: step.sure,
+      isForTests: false,
+    },
+  ];
+  // The list grows while it is read.
+  for (const from of todo) {
+    const { dir } = from;
+    const placesOf = shellPlaces(from);
+    const read = (c: Command): void => {
+      const isSure = from.isSure && c.isSure;
+      const at =
+        c.folder === null || dir.includes('$') ? null : under(dir, c.folder);
+      const add = (next: (typeof todo)[number]) => {
+        const key = JSON.stringify([
+          next.dir,
+          next.from,
+          next.text,
+          next.isSure,
+        ]);
+        if (!seen.has(key)) todo.push(next);
+        seen.add(key);
+      };
+      if (c.call) {
+        const { name } = c.call;
+        // A script in a folder that a variable gives.
+        if (isPlaceUnknown(c.call, dir))
+          out.isUnclear ||= from.isForTests || namesTests([name]);
+        const places = packagesRun({ manifests, dir, call: c.call });
+        for (const m of places) {
+          const isRun = isSure && !m.isMaybe;
+          out.scripts.push({ dir: m.dir, name, isSure: isRun });
+          const args = (c.args ?? []).map((a) => `'${a}'`).join(' ');
+          for (const key of [`pre${name}`, name, `post${name}`]) {
+            const text = m.scripts[key];
+            const isForTests = from.isForTests || NAMES_TESTS.test(key);
+            if (text)
+              add({
+                text: key === name ? `${text} ${args}` : text,
+                dir: m.dir,
+                stops: false,
+                isSure: isRun,
+                isForTests,
+              });
+          }
+        }
+        if (places.length === 0) c.program?.forEach(read);
+        return;
+      }
+      const files = placesOf([c]).filter((f) => shellTexts.has(f));
+      for (const file of files) {
+        const text = shellTexts.get(file)!;
+        add({
+          text,
+          from: file,
+          dir: at ?? '$X',
+          isSure,
+          stops: /^\s*set\s+-\w*e|errexit|^#!.*\s-\w*e/m.test(text),
+          isForTests:
+            from.isForTests || NAMES_TESTS.test(path.posix.basename(file)),
+        });
+      }
+      if (files.length > 0) return;
+      const runner = runnerOf(c.words);
+      const tests = runner && choiceOf(runner);
+      if (!runner) out.isUnclear ||= mayTest(c.words, from.isForTests);
+      else if (tests && out.runners.length < MAX_RUNNERS)
+        out.runners.push({ name: runner.name, tests, at, isSure });
+      else out.isUnclear ||= !!tests;
+    };
+    commandsIn(from).forEach(read);
+  }
+  return out;
+}
+
+const ONE_WORD = /^(?:jest|vitest|mocha|ava)$/;
+const TWO_WORDS = /^(?:playwright|react-scripts|bun|deno) test$/;
+/** The test runner that a command is, with its arguments. */
+function runnerOf(
+  words: readonly string[]
+): { name: string; args: string[] } | null {
+  const name = programOf(words[0]);
+  if (ONE_WORD.test(name)) return { name, args: words.slice(1) };
+  const two = `${name} ${words[1]}`;
+  if (TWO_WORDS.test(two)) return { name: two, args: words.slice(2) };
+  if (!/^(?:node|tsx)$/.test(name)) return null;
+  if (words.includes('--test'))
+    return {
+      name: 'node --test',
+      args: words.slice(1).filter((w) => w !== '--test'),
+    };
+  // `node --x node_modules/jest/bin/jest.js`
+  const at = words.findIndex((w, i) => i > 0 && !w.startsWith('-'));
+  const own = programOf(words[at]).replace(/\.[cm]?js$/, '');
+  return at > 0 && ONE_WORD.test(own)
+    ? { name: own, args: words.slice(at + 1) }
+    : null;
+}
+
+/** It runs no test: it lists them or prints help. */
+const RUNS_NONE =
+  /^(?:--?(?:version|help|list|listTests|list-tests|showConfig|init|clearCache|v|h)|bench|list|init|typecheck)$/i;
+/** Flags, and flags with a value, that say nothing about which tests run. Any
+ * other flag may choose some of them. */
+const ALONE =
+  /^(?:-[Aiub]|--(?:ci|coverage|run|runInBand|in-band|silent|verbose|quiet|bail|exit|force-?exit|detectOpenHandles|passWithNoTests|watch(?:All)?|recursive|parallel|serial|globals|colors?|check-leaks|forbid-only|fail-fast|headless|expand|logHeapUsage|(?:clear|reset|restore)Mocks|typecheck|no-?(?:\w|-)*|experimental-.*|allow-.*|enable-.*|test-(?:force-exit|coverage-.*|isolation|update-snapshots)|max-old-space-size|env-file|conditions))$/;
+const HAS_VALUE =
+  /^(?:-[wjr]|--(?:max-?workers|workers|jobs|reporters?|outputFile(?:\.\w+)?|(?:test-?|hook-?)?timeout|env|environment|pool|coverage(?:Directory|Reporters|Provider|\.\w+)|retry|retries|require|import|loader|preload|test-(?:reporter(?:-destination)?|concurrency|timeout)|logLevel|extension|cacheDirectory|browser|trace))$/i;
+const LEAVES_OUT = /^--(?:testPathIgnorePatterns|exclude|ignore)$/;
+const CONFIG = /^(?:-c|--config)$/;
+/** The config that a runner takes by itself; one with another name may choose
+ * some of the tests. */
+const USUAL_CONFIG =
+  /^(?:\.mocharc|(?:jest|vitest|vite|playwright)\.config)\.\w+$/;
+
+/** What the arguments of a runner say; null when it runs no test. */
+function choiceOf({
+  name,
+  args,
+}: {
+  name: string;
+  args: readonly string[];
+}): Choice | null {
+  const out: Choice = {
+    paths: [],
+    leavesOut: [],
+    configs: [],
+    isUnclear: false,
+  };
+  for (let i = 0; i < args.length; i += 1) {
+    const [flag, inline] = /^-.*?=/.test(args[i])
+      ? args[i].split(/=(.*)/)
+      : [args[i]];
+    const value = inline ?? args[i + 1] ?? '';
+    if (RUNS_NONE.test(flag)) return null;
+    // `vitest run`, `--bail 1`
+    if ((i === 0 && /^(?:run|watch|dev)$/.test(flag)) || /^\d+$/.test(flag))
+      continue;
+    if (!flag.startsWith('-')) {
+      out.paths.push(flag);
+      continue;
+    }
+    const isUsual =
+      (HAS_VALUE.test(flag) && !(name === 'vitest' && flag === '-r')) ||
+      // Each part of the tests has its own run.
+      (flag === '--shard' && value.includes('$'));
+    if (LEAVES_OUT.test(flag)) out.leavesOut.push(value);
+    else if (CONFIG.test(flag)) out.configs.push(value);
+    else if (!isUsual) {
+      out.isUnclear ||= flag !== '--' && !ALONE.test(flag);
+      continue;
+    }
+    if (inline === undefined && !value.startsWith('-')) i += 1;
+  }
+  // Without a path mocha reads only this folder.
+  if (name === 'mocha' && out.paths.length === 0) out.paths.push('test');
+  return out;
+}
+
+/** A path without a pattern. */
+const PLAIN = /^[\w@./+-]+$/;
+/** Whether a path or a pattern names `file`; false when it is not understood. */
+function names({
+  pattern,
+  file,
+  at,
+  isPart,
+}: {
+  pattern: string;
+  file: string;
+  at: string;
+  /** The runner looks for the words anywhere in the path. */
+  isPart: boolean;
+}): boolean {
+  const own = path.posix.join(at, pattern).replace(/\/$/, '');
+  if (PLAIN.test(pattern))
+    return (
+      own === '.' ||
+      file === own ||
+      file.startsWith(`${own}/`) ||
+      (isPart && file.includes(pattern.replace(/^\.\//, '')))
+    );
+  const stars = pattern.match(/\*+/g) ?? [];
+  return (
+    !/[$\\()|^[\]!]/.test(pattern) &&
+    pattern.length < 500 &&
+    stars.length <= 3 &&
+    path.posix.matchesGlob(file, own)
+  );
+}
+
+/** Whether a runner takes the test `file`. */
+function takes({ name, tests, at, isSure }: Runner, file: string): Answer {
+  if (at === null) return 'maybe';
+  const isIn = (folder: string) =>
+    folder === '.' || file.startsWith(`${folder}/`);
+  if (!isIn(at)) return 'no';
+  const isPart = !/^(?:node|deno|mocha|ava)/.test(name);
+  const isNamed = (pattern: string) => names({ pattern, file, at, isPart });
+  const isHit = tests.paths.some(isNamed);
+  // Which tests are its own is in its config, but the name often says it.
+  const isOther =
+    name === 'playwright test' &&
+    !isHit &&
+    !/e2e|playwright|\.spec\./.test(file);
+  const isSome =
+    tests.isUnclear ||
+    isOther ||
+    (tests.paths.length > 0 && !isHit) ||
+    tests.leavesOut.some((p) => isNamed(p) || !PLAIN.test(p)) ||
+    !tests.configs.every(
+      (c) =>
+        USUAL_CONFIG.test(path.posix.basename(c)) &&
+        isIn(path.posix.join(at, path.posix.dirname(c)))
+    );
+  return isSure && !isSome ? 'yes' : 'maybe';
+}
+
+/** Programs of other languages: they run no test in TypeScript. */
+const OTHER_LANGUAGE =
+  /^(?:go|cargo|dotnet|swift|flutter|dart|mix|rspec|phpunit)$/;
+/** `make ci`, `just check`: it may run all tests. */
+const RUNS_ALL = /^(?:ci|check|verify|all)$/;
+
+const namesTests = (words: readonly string[]) =>
+  words.some((w) => RUNS_ALL.test(w) || NAMES_TESTS.test(w));
+
+/** Whether a command that is no known runner may run tests. */
+function mayTest(words: readonly string[], isForTests: boolean): boolean {
+  const program = programOf(words[0]);
+  if (RUNS_NO_OTHER.has(program) || OTHER_LANGUAGE.test(program)) return false;
+  // A script whose name is not known: `npm run $NAME`, `npm run test:*`.
+  if (/^(?:npm|pnpm|yarn|bun)$/.test(program))
+    return (
+      words.some((w) => /^(?:run|test)$/.test(w)) &&
+      words.some((w) => /[$*]/.test(w) || NAMES_TESTS.test(w))
+    );
+  const mayRun = isForTests || program.startsWith('$') || namesTests(words);
+  // `python -m pytest` runs Python tests only.
+  return mayRun && !pythonStep({ run: words.join(' '), manifests: [] }).runs;
+}
+
+/** Each step is read once for all touchpoints and tests. */
+const readOnce = oncePer((_: Repo['shellTexts']) =>
+  oncePer((__: Repo['manifests']) => new Map<string, Runs>())
+);
+export function runsOf(step: Step, repo: Repo): Runs {
+  const read = readOnce(repo.shellTexts)(repo.manifests);
+  const key = JSON.stringify([step.dir, step.run, step.sure]);
+  const runs = read.get(key) ?? readRuns(step, repo);
+  read.set(key, runs);
+  return runs;
+}
+
+/** What a step does for the test `file`. */
+export function stepRuns(step: Step, file: string, repo: Repo): Answer {
+  const { runners, isUnclear, known } = runsOf(step, repo);
+  const before = known.get(file);
+  if (before) return before;
+  let answer: Answer = isUnclear ? 'maybe' : 'no';
+  for (const runner of runners) {
+    const own = takes(runner, file);
+    if (own !== 'no') answer = own;
+    if (own === 'yes') break;
+  }
+  known.set(file, answer);
+  return answer;
+}
+
+/** The names of the test runners a step surely runs. */
+export const runnersOf = (step: Step, repo: Repo): string[] =>
+  runsOf(step, repo).runners.flatMap((r) => (r.isSure ? [r.name] : []));

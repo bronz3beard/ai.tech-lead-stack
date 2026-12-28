@@ -71,6 +71,7 @@ export function testNameNotes({
   graph,
   workflows,
   manifests,
+  shellTexts,
 }: {
   touchpoints: readonly Pick<Touchpoint, 'id' | 'file' | 'class'>[];
   tests: readonly string[];
@@ -78,13 +79,15 @@ export function testNameNotes({
   graph: ReadonlyMap<string, readonly string[]>;
   workflows: readonly Workflow[];
   manifests: readonly Manifest[];
+  shellTexts?: ReadonlyMap<string, string>;
 }): Note[] {
   const byName = filesByName(sources.keys());
   const read = tests.map((file) => {
     const sf = sources.get(file);
     return {
       file,
-      inCi: runsTest({ file, workflows, manifests }),
+      inCi: (changed: string) =>
+        runsTest({ file, changed, workflows, manifests, shellTexts }),
       names: namesIn(sf, sources),
       runs: reachedFrom({
         graph,
@@ -110,7 +113,7 @@ export function testNameNotes({
             touchpointId: t.id,
             rung: 'CL-GATE',
             evidence: read
-              .filter((x) => x.inCi && x.runs.has(t.file))
+              .filter((x) => x.runs.has(t.file) && x.inCi(t.file))
               .map((x) => x.file),
           });
     const by = read.filter((x) => namedIn(x.names, t.file) !== null);
@@ -124,7 +127,7 @@ export function testNameNotes({
       ...note('CL-TYPE', by),
       ...note(
         'CL-GATE',
-        by.filter((x) => x.inCi)
+        by.filter((x) => x.inCi(t.file))
       ),
     ];
   });

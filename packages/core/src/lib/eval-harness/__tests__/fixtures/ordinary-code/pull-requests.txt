@@ -1,0 +1,979 @@
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const go = (q: string) => generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { a: {} } });
+--- src/a.test.ts
+import { go } from './a';
+it('x', () => go('q'));
+--- package.json
+{"scripts":{"test":"jest"}}
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          @@
+>>> met: C1 npm test
+npm ci
+npm test
+>>> gap: C2 lint only
+npm ci
+npm run lint
+--- package.json
+{"scripts":{"test":"jest","lint":"eslint ."}}
+>>> gap: C3 echo npm test
+echo "npm test"
+>>> gap: C4 npm install jest
+npm install jest
+npm run build
+--- package.json
+{"scripts":{"test":"jest","build":"tsc"}}
+>>> gap: C5 commented
+# npm test
+npm run build
+--- package.json
+{"scripts":{"test":"jest","build":"tsc"}}
+>>> met|unknown: C7 ci.sh runs jest
+bash scripts/ci.sh
+--- scripts/ci.sh
+set -e
+npx jest --ci
+>>> met|unknown: C8 ./scripts/test.sh npm test
+./scripts/test.sh
+--- scripts/test.sh
+#!/bin/bash
+npm test
+>>> met: C9 npm run ci
+npm run ci
+--- package.json
+{"scripts":{"test":"jest","ci":"npm run lint && npm run test","lint":"eslint"}}
+>>> met: C16 npm test --
+npm test -- --coverage
+>>> met: C17 npx vitest
+npx vitest run
+--- package.json
+{"scripts":{"test":"vitest"}}
+>>> met: C18 yarn jest
+yarn jest
+>>> gap|unknown: C19 make test
+make test
+--- Makefile
+test:
+	npx jest
+>>> met|unknown: C20 turbo
+pnpm turbo run test
+>>> met: C25 test:unit
+npm run test:unit
+--- package.json
+{"scripts":{"test:unit":"vitest run"}}
+>>> met: C26 pnpm test:unit
+pnpm test:unit
+--- package.json
+{"scripts":{"test:unit":"vitest run"}}
+>>> met: C27 yarn test:ci
+yarn test:ci
+--- package.json
+{"scripts":{"test:ci":"jest --ci"}}
+>>> met: C28 yarn test
+yarn test
+>>> met|unknown: C29 test:unit -> sh
+npm run test:unit
+--- package.json
+{"scripts":{"test:unit":"bash scripts/unit.sh"}}
+--- scripts/unit.sh
+npx jest
+>>> met|unknown: C29b npm test -> sh
+npm test
+--- package.json
+{"scripts":{"test":"bash scripts/unit.sh"}}
+--- scripts/unit.sh
+npx jest
+>>> gap: C30 build only
+npm ci && npm run build
+--- package.json
+{"scripts":{"test":"jest","build":"tsc"}}
+>>> gap: C31 shellcheck test.sh
+shellcheck scripts/test.sh
+--- scripts/test.sh
+npx jest
+>>> gap|unknown: C34 test echoes
+npm test
+--- package.json
+{"scripts":{"test":"echo \"no tests yet\""}}
+>>> gap|unknown: C35 test is tsc
+npm test
+--- package.json
+{"scripts":{"test":"tsc --noEmit"}}
+>>> gap: C36 jest --listTests
+npm run check
+--- package.json
+{"scripts":{"check":"prettier --check jest.config.js"}}
+>>> gap: C37 jest dir arg
+ls jest
+>>> gap: C38 cache key
+echo cache jest
+>>> gap: C39 pip install
+npm run build
+--- package.json
+{"scripts":{"test":"jest","build":"echo jest && tsc"}}
+>>> met: C41 tsx --test
+npm test
+--- package.json
+{"scripts":{"test":"tsx --test src/*.test.ts"}}
+>>> met: C42 node test
+node --test
+>>> met|unknown: C43 bun test
+bun test
+>>> met: C44 react-scripts
+CI=true npm test
+--- package.json
+{"scripts":{"test":"react-scripts test"}}
+>>> met: C45 mocha
+npm test
+--- package.json
+{"scripts":{"test":"mocha -r ts-node/register src/*.test.ts"}}
+>>> met: npx --no-install jest
+npx --no-install jest
+>>> met: pnpm dlx vitest run
+pnpm dlx vitest run
+>>> met: node_modules/.bin/jest --ci
+node_modules/.bin/jest --ci
+>>> met: ./node_modules/.bin/jest
+./node_modules/.bin/jest
+>>> met: node --experimental-vm-modules node_modules/jest/bin/jest.js
+node --experimental-vm-modules node_modules/jest/bin/jest.js
+>>> met: npm t
+npm t
+>>> met: npm run -s test
+npm run -s test
+>>> met: npm run test --silent
+npm run test --silent
+>>> met: corepack pnpm test
+corepack pnpm test
+>>> met: npm test > out.txt 2>&1
+npm test > out.txt 2>&1
+>>> met: xvfb-run -a npm test
+xvfb-run -a npm test
+>>> met: CI=true npx jest --ci
+CI=true npx jest --ci
+>>> met: env TZ=UTC npm test
+env TZ=UTC npm test
+>>> met: deno test
+deno test
+>>> met: npx ava
+npx ava
+>>> met: npx mocha src
+npx mocha src
+>>> met: npx c8 node --test
+npx c8 node --test
+>>> met: npx nyc mocha src
+npx nyc mocha src
+>>> met: npx dotenv -e .env.test -- jest
+npx dotenv -e .env.test -- jest
+>>> met: set -euo pipefail / npm ci / npm test
+set -euo pipefail
+npm ci
+npm test
+>>> met: npm ci --prefer-offline && npm run build --if-present && npm
+npm ci --prefer-offline && npm run build --if-present && npm test
+>>> met: time npm test
+time npm test
+>>> met: (npm test)
+(npm test)
+>>> met: bash -c "npm test"
+bash -c "npm test"
+>>> met: npm test; npm run lint
+npm test; npm run lint
+>>> unknown: npm test || true
+npm test || true
+>>> unknown: npm test | tee out.txt
+npm test | tee out.txt
+>>> unknown: set +e / npm test
+set +e
+npm test
+>>> unknown: if [ -n "$X" ]; then / npm test / fi
+if [ -n "$X" ]; then
+  npm test
+fi
+>>> unknown: [ -n "$X" ] && npm test
+[ -n "$X" ] && npm test
+>>> unknown: docker compose run app npm test
+docker compose run app npm test
+>>> unknown: docker run --rm img npm test
+docker run --rm img npm test
+>>> unknown: make ci
+make ci
+>>> unknown: just test
+just test
+>>> unknown: task test
+task test
+>>> unknown: npx nx test
+npx nx test
+>>> unknown: npx nx run-many -t test
+npx nx run-many -t test
+>>> unknown: npx nx affected --target=test
+npx nx affected --target=test
+>>> unknown: npx lerna run test
+npx lerna run test
+>>> unknown: ./scripts/test.sh
+./scripts/test.sh
+>>> unknown: bash "$DIR/run.sh" --tests
+bash "$DIR/run.sh" --tests
+>>> unknown: npm run $SCRIPT
+npm run $SCRIPT
+>>> unknown: npm test &
+npm test &
+>>> unknown: for i in 1 2; do npm test; done
+for i in 1 2; do npm test; done
+>>> unknown: npx wireit test
+npx wireit test
+>>> unknown: gradle test
+gradle test
+>>> unknown: python scripts/run_tests.py
+python scripts/run_tests.py
+>>> unknown: node scripts/run-tests.mjs
+node scripts/run-tests.mjs
+>>> unknown: exit 0 / npm test
+exit 0
+npm test
+>>> gap: make build
+make build
+>>> gap: npx playwright install --with-deps
+npx playwright install --with-deps
+>>> gap: npm run lint
+npm run lint
+>>> gap: npx jest --listTests
+npx jest --listTests
+>>> gap: npx jest --version
+npx jest --version
+>>> gap: npx vitest bench
+npx vitest bench
+>>> gap: npx vitest list
+npx vitest list
+>>> gap: npm view jest version
+npm view jest version
+>>> gap: npm install --save-dev jest
+npm install --save-dev jest
+>>> gap: yarn add -D vitest
+yarn add -D vitest
+>>> gap: pnpm add jest
+pnpm add jest
+>>> gap: rm -rf test-results
+rm -rf test-results
+>>> gap: mkdir -p test-results && cp a.xml test-results/
+mkdir -p test-results && cp a.xml test-results/
+>>> gap: cat test.log
+cat test.log
+>>> gap: go test ./...
+go test ./...
+>>> gap: cargo test
+cargo test
+>>> gap: python -m pytest
+python -m pytest
+>>> gap: curl -d "npm test" https://x.y
+curl -d "npm test" https://x.y
+>>> gap: npx tsc -p tsconfig.test.json
+npx tsc -p tsconfig.test.json
+>>> gap: npx eslint src/a.test.ts
+npx eslint src/a.test.ts
+>>> gap: git log --grep "npm test"
+git log --grep "npm test"
+>>> gap: echo "run npm test" >> $GITHUB_STEP_SUMMARY
+echo "run npm test" >> $GITHUB_STEP_SUMMARY
+>>> gap: gh pr comment 1 --body "npm test"
+gh pr comment 1 --body "npm test"
+>>> gap: npm audit
+npm audit
+>>> gap: cat <<EOF > run.txt / npm test / EOF
+cat <<EOF > run.txt
+npm test
+EOF
+>>> met: npx jest src
+npx jest src
+>>> met: npx jest src/
+npx jest src/
+>>> met: npx jest ./src/a.test.ts
+npx jest ./src/a.test.ts
+>>> met: npx jest a.test
+npx jest a.test
+>>> met: npx mocha "src/**/*.test.ts"
+npx mocha "src/**/*.test.ts"
+>>> met: node --test src/
+node --test src/
+>>> met: node --test "src/**/*.test.ts"
+node --test "src/**/*.test.ts"
+>>> met: npx vitest run src --coverage
+npx vitest run src --coverage
+>>> met: npx jest --maxWorkers 2
+npx jest --maxWorkers 2
+>>> met: npx jest --maxWorkers=50% --ci
+npx jest --maxWorkers=50% --ci
+>>> met: npx vitest run --reporter junit --outputFile out.xml
+npx vitest run --reporter junit --outputFile out.xml
+>>> met: npx jest --config jest.config.js
+npx jest --config jest.config.js
+>>> met: npx jest --testPathIgnorePatterns e2e
+npx jest --testPathIgnorePatterns e2e
+>>> met: npx vitest run --exclude e2e
+npx vitest run --exclude e2e
+>>> met: npx jest --shard=${{ matrix.shard }}/4
+npx jest --shard=${{ matrix.shard }}/4
+>>> met: npm test -- src
+npm test -- src
+>>> met: npx jest --testTimeout 10000 src
+npx jest --testTimeout 10000 src
+>>> met: npx mocha -r tsx --timeout 5000 src/a.test.ts
+npx mocha -r tsx --timeout 5000 src/a.test.ts
+>>> met: npx jest --passWithNoTests
+npx jest --passWithNoTests
+>>> met: npx jest -i
+npx jest -i
+>>> met: npx jest --bail 1 --no-cache
+npx jest --bail 1 --no-cache
+>>> met: npx vitest run --no-file-parallelism
+npx vitest run --no-file-parallelism
+>>> met: npx jest --bail src
+npx jest --bail src
+>>> met: node --env-file=.env --test --test-concurrency=1
+node --env-file=.env --test --test-concurrency=1
+>>> unknown: npx jest e2e
+npx jest e2e
+>>> unknown: npx jest src/unit
+npx jest src/unit
+>>> unknown: npm test -- src/unit
+npm test -- src/unit
+>>> unknown: node --test tests/
+node --test tests/
+>>> unknown: node --test "tests/**/*.test.mjs"
+node --test "tests/**/*.test.mjs"
+>>> unknown: npx mocha tests/*.js
+npx mocha tests/*.js
+>>> unknown: npx vitest run tests
+npx vitest run tests
+>>> unknown: npx jest --testPathPattern unit
+npx jest --testPathPattern unit
+>>> unknown: npx jest --testPathPattern=e2e
+npx jest --testPathPattern=e2e
+>>> unknown: npx jest -t "slow"
+npx jest -t "slow"
+>>> unknown: npx jest --config jest.e2e.config.js
+npx jest --config jest.e2e.config.js
+>>> unknown: npx jest --shard=1/4
+npx jest --shard=1/4
+>>> unknown: npx jest --testPathIgnorePatterns src
+npx jest --testPathIgnorePatterns src
+>>> unknown: npx jest --onlyChanged
+npx jest --onlyChanged
+>>> unknown: npx jest --changedSince=origin/main
+npx jest --changedSince=origin/main
+>>> unknown: npx vitest run --project unit
+npx vitest run --project unit
+>>> unknown: npx jest "src/(a|b)"
+npx jest "src/(a|b)"
+>>> unknown: npx jest $FILES
+npx jest $FILES
+>>> unknown: npx jest --selectProjects unit
+npx jest --selectProjects unit
+>>> unknown: npx playwright test
+npx playwright test
+>>> unknown: npx vitest run --dir tests
+npx vitest run --dir tests
+>>> unknown: npx vitest related src/b.ts
+npx vitest related src/b.ts
+>>> unknown: npx jest --bail e2e
+npx jest --bail e2e
+>>> unknown: npx vitest run -r packages/api
+npx vitest run -r packages/api
+>>> unknown: npx vitest run --only-this x
+npx vitest run --only-this x
+>>> unknown: npx ava --match "x*"
+npx ava --match "x*"
+>>> unknown: bun test tests/api
+bun test tests/api
+>>> unknown: npx mocha
+npx mocha
+>>> met: the test script is jest --ci
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"jest --ci"}}
+>>> met: the test script is NODE_ENV=test jest
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"NODE_ENV=test jest"}}
+>>> met: the test script is cross-env NODE_ENV=test jest
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"cross-env NODE_ENV=test jest"}}
+>>> met: the test script is npm run build && jest
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"npm run build && jest"}}
+>>> met: the test script is tsc --noEmit && jest
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"tsc --noEmit && jest"}}
+>>> met: the test script is node --import tsx --test src/*.test.ts
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"node --import tsx --test src/*.test.ts"}}
+>>> met: the test script is vitest
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"vitest"}}
+>>> met: the test script is vitest --run
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"vitest --run"}}
+>>> met: the test script is jest && echo done
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"jest && echo done"}}
+>>> met: the test script is eslint . && vitest run
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"eslint . && vitest run"}}
+>>> met: the test script is next build && jest
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"next build && jest"}}
+>>> met: the test script is dotenv -- jest
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"dotenv -- jest"}}
+>>> met: the test script is react-scripts test --watchAll=false
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"react-scripts test --watchAll=false"}}
+>>> met: the test script is c8 mocha src
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"c8 mocha src"}}
+>>> met: the test script is bun test
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"bun test"}}
+>>> met: the test script is node --test
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"node --test"}}
+>>> unknown: the test script is jest || true
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"jest || true"}}
+>>> unknown: the test script is node test/run.js
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"node test/run.js"}}
+>>> unknown: the test script is node scripts/test.js
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"node scripts/test.js"}}
+>>> unknown: the test script is tap
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"tap"}}
+>>> unknown: the test script is uvu src
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"uvu src"}}
+>>> unknown: the test script is jest tests
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"jest tests"}}
+>>> unknown: the test script is node --test tests/*.test.mjs
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"node --test tests/*.test.mjs"}}
+>>> unknown: the test script is vitest run --config vitest.e2e.config.ts
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"vitest run --config vitest.e2e.config.ts"}}
+>>> unknown: the test script is web-test-runner
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"web-test-runner"}}
+>>> unknown: the test script is cypress run
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"cypress run"}}
+>>> unknown: the test script is ng test
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"ng test"}}
+>>> unknown: the test script is wireit
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"wireit"}}
+>>> unknown: the test script is docker compose run test
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"docker compose run test"}}
+>>> gap: the test script is echo "Error: no test specified" && exit 1
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"echo \"Error: no test specified\" && exit 1"}}
+>>> gap: the test script is exit 0
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"exit 0"}}
+>>> gap: the test script is true
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"true"}}
+>>> gap: the test script is tsc
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"tsc"}}
+>>> gap: the test script is eslint . --max-warnings 0
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"eslint . --max-warnings 0"}}
+>>> gap: the test script is npm run lint
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"npm run lint"}}
+>>> gap: the test script is prettier --check .
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"prettier --check ."}}
+>>> gap: the test script is echo jest
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"echo jest"}}
+>>> gap: the test script is pytest
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"pytest"}}
+>>> gap: the test script is python -m pytest tests
+npm ci
+npm test
+--- package.json
+{"scripts":{"test":"python -m pytest tests"}}
+>>> met: mocha and its own folder
+npx mocha
+--- test/a.test.ts
+import { go } from '../src/a';
+it('x', () => go('q'));
+>>> met: a script before the test
+npm test
+--- package.json
+{"scripts":{"pretest":"jest","test":"tsc"}}
+>>> met: scripts one after another
+npm run all
+--- package.json
+{"scripts":{"all":"npm run lint; npm run unit","lint":"eslint .","unit":"vitest run"}}
+>>> met: run-s
+npm run all
+--- package.json
+{"scripts":{"all":"run-s lint unit","lint":"eslint .","unit":"vitest run"}}
+>>> unknown: npm-run-all with a pattern
+npm run all
+--- package.json
+{"scripts":{"all":"npm-run-all test:*","test:unit":"vitest run"}}
+>>> gap: a script that calls itself
+npm test
+--- package.json
+{"scripts":{"test":"npm test"}}
+>>> gap: a script that is missing
+npm run test:unit
+>>> gap: a missing script, if present
+npm run test:unit --if-present
+>>> unknown: a shell file that goes to its own folder
+bash scripts/ci.sh
+--- scripts/ci.sh
+#!/usr/bin/env bash
+set -e
+cd "$(dirname "$0")/.."
+npx jest
+>>> unknown: a shell file that goes on after a failure
+bash scripts/ci.sh
+--- scripts/ci.sh
+npx jest
+echo done
+>>> met: a shell file that ends with the test
+bash scripts/ci.sh
+--- scripts/ci.sh
+npm run build
+npx jest
+>>> gap: a shell file that only builds
+bash scripts/ci.sh
+--- scripts/ci.sh
+npx tsc
+>>> gap: a shell file that only says it
+bash scripts/ci.sh
+--- scripts/ci.sh
+# npx jest
+echo "npx jest"
+>>> met: a shell file through another
+bash scripts/ci.sh
+--- scripts/ci.sh
+set -e
+./scripts/unit.sh
+--- scripts/unit.sh
+npx jest
+>>> gap: a shell file that calls itself
+bash scripts/ci.sh
+--- scripts/ci.sh
+bash scripts/ci.sh
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const go = (q: string) => generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { a: {} } });
+--- src/a.test.ts
+import { go } from './a';
+it('x', () => go('q'));
+--- package.json
+{"scripts":{"test":"jest"}}
+--- .github/workflows/ci.yml
+on: push
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          @@
+>>> gap: C40 push only
+npm test
+=== CL-GATE packages/web/src/a.ts
+--- packages/web/src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const go = (q: string) => generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { a: {} } });
+--- packages/web/src/a.test.ts
+import { go } from './a';
+it('x', () => go('q'));
+--- packages/web/package.json
+{"scripts":{"test":"vitest run"},"name":"@acme/web"}
+--- packages/api/package.json
+{"scripts":{"test":"vitest run","build":"tsc"},"name":"@acme/api"}
+--- package.json
+{"scripts":{},"workspaces":["packages/*"]}
+--- pnpm-workspace.yaml
+packages:
+  - packages/*
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          @@
+>>> met: M1 pnpm -r test
+pnpm -r test
+>>> met: M2 pnpm --filter web
+pnpm --filter @acme/web test
+>>> gap: M3 pnpm --filter api only
+pnpm --filter @acme/api test
+>>> met: M4 yarn workspace
+yarn workspace @acme/web test
+>>> met: M5 npm --workspaces
+npm test --workspaces
+>>> met: M6 cd
+cd packages/web && npm test
+>>> gap: M7 npm test root missing
+npm test
+>>> met: M8 -w
+npm test -w @acme/web
+>>> met: M9 --prefix
+npm test --prefix packages/web
+>>> met: M10 -C
+pnpm -C packages/web test
+>>> met: M11 root script filter
+pnpm test:web
+--- package.json
+{"scripts":{"test:web":"pnpm --filter @acme/web test"},"workspaces":["packages/*"]}
+>>> met: M12 filter by folder
+pnpm --filter ./packages/web test
+>>> met: M13 filter pattern
+pnpm --filter './packages/*' test
+>>> met: M14 root vitest
+pnpm vitest run
+--- packages/web/package.json
+{"scripts":{},"name":"@acme/web"}
+>>> gap: M15 other package build
+pnpm --filter @acme/api build
+>>> gap: M16 cd api
+cd packages/api
+npm test
+>>> met|unknown: M17 sh cd then test
+bash scripts/t.sh
+--- scripts/t.sh
+cd packages/web
+npm test
+>>> met: M18 root test is -r
+pnpm test
+--- package.json
+{"scripts":{"test":"pnpm -r test"},"workspaces":["packages/*"]}
+>>> gap: M19 root test delegates filter api
+pnpm test
+--- package.json
+{"scripts":{"test":"pnpm --filter @acme/api test"},"workspaces":["packages/*"]}
+>>> met: M20 pnpm run -r test
+pnpm run -r test
+>>> met: M21 pnpm recursive run
+pnpm --recursive run test
+>>> met: M22 filter with ...
+pnpm --filter @acme/web... test
+>>> unknown: M23 matrix filter
+pnpm --filter ${{ matrix.pkg }} test
+>>> met: packages: pnpm -r run test
+pnpm -r run test
+>>> met: packages: pnpm --recursive test
+pnpm --recursive test
+>>> met: packages: pnpm -F @acme/web test
+pnpm -F @acme/web test
+>>> met: packages: pnpm --filter=@acme/web test
+pnpm --filter=@acme/web test
+>>> met: packages: pnpm --filter web test
+pnpm --filter web test
+>>> met: packages: pnpm --filter ./packages/web test
+pnpm --filter ./packages/web test
+>>> met: packages: pnpm --filter './packages/*' test
+pnpm --filter './packages/*' test
+>>> met: packages: pnpm --filter "./packages/**" test
+pnpm --filter "./packages/**" test
+>>> met: packages: pnpm --filter '@acme/*' test
+pnpm --filter '@acme/*' test
+>>> met: packages: pnpm --filter @acme/web... test
+pnpm --filter @acme/web... test
+>>> met: packages: pnpm --filter @acme/api --filter @acme/web test
+pnpm --filter @acme/api --filter @acme/web test
+>>> met: packages: pnpm --filter '!@acme/api' test
+pnpm --filter '!@acme/api' test
+>>> met: packages: pnpm -C packages/web test
+pnpm -C packages/web test
+>>> met: packages: pnpm --dir packages/web test
+pnpm --dir packages/web test
+>>> met: packages: yarn --cwd packages/web test
+yarn --cwd packages/web test
+>>> met: packages: yarn workspaces run test
+yarn workspaces run test
+>>> met: packages: yarn workspaces foreach -A run test
+yarn workspaces foreach -A run test
+>>> met: packages: npm test -ws
+npm test -ws
+>>> met: packages: npm --prefix packages/web test
+npm --prefix packages/web test
+>>> met: packages: npm test --workspace=packages/web
+npm test --workspace=packages/web
+>>> met: packages: npm test -w @acme/api -w @acme/web
+npm test -w @acme/api -w @acme/web
+>>> met: packages: npx turbo run test
+npx turbo run test
+>>> met: packages: npx turbo test
+npx turbo test
+>>> met: packages: npx turbo run lint test --filter=@acme/web
+npx turbo run lint test --filter=@acme/web
+>>> met: packages: npx turbo run test --affected
+npx turbo run test --affected
+>>> met: packages: bun run --filter '*' test
+bun run --filter '*' test
+>>> met: packages: npx vitest run
+npx vitest run
+>>> met: packages: npx vitest run packages/web
+npx vitest run packages/web
+>>> met: packages: cd packages/web / npx vitest run
+cd packages/web
+npx vitest run
+>>> met: packages: cd packages/api && npx tsc && cd ../web && npx vitest run
+cd packages/api && npx tsc && cd ../web && npx vitest run
+>>> met: packages: pushd packages/web && npm test
+pushd packages/web && npm test
+>>> met: packages: (cd packages/api && npm test) && (cd packages/web && npm test)
+(cd packages/api && npm test) && (cd packages/web && npm test)
+>>> unknown: packages: pnpm --filter @acme/web exec vitest run
+pnpm --filter @acme/web exec vitest run
+>>> unknown: packages: pnpm -r exec vitest run
+pnpm -r exec vitest run
+>>> unknown: packages: pnpm --filter @acme/api... test
+pnpm --filter @acme/api... test
+>>> unknown: packages: pnpm --filter '...[origin/main]' test
+pnpm --filter '...[origin/main]' test
+>>> unknown: packages: npx turbo run test --filter=[HEAD^1]
+npx turbo run test --filter=[HEAD^1]
+>>> unknown: packages: pnpm --filter "{packages/web,packages/x}" test
+pnpm --filter "{packages/web,packages/x}" test
+>>> unknown: packages: npx vitest run packages/api
+npx vitest run packages/api
+>>> unknown: packages: for p in packages/*; do (cd $p && npm test); done
+for p in packages/*; do (cd $p && npm test); done
+>>> unknown: packages: for p in web api; do / npm test --prefix packages/$p / done
+for p in web api; do
+  npm test --prefix packages/$p
+done
+>>> unknown: packages: yarn workspaces foreach -A --include @acme/web run test
+yarn workspaces foreach -A --include @acme/web run test
+>>> unknown: packages: npm test -w packages
+npm test -w packages
+>>> unknown: packages: bun --filter @acme/web test
+bun --filter @acme/web test
+>>> gap: packages: cd packages/api && npx jest
+cd packages/api && npx jest
+>>> gap: packages: cd packages/api && npm test
+cd packages/api && npm test
+>>> gap: packages: pnpm --filter '!@acme/web' test
+pnpm --filter '!@acme/web' test
+>>> gap: packages: pnpm --filter ./packages/api test
+pnpm --filter ./packages/api test
+>>> gap: packages: npm test -w @acme/api
+npm test -w @acme/api
+>>> gap: packages: npx turbo run build
+npx turbo run build
+>>> gap: packages: npx turbo run test --filter=@acme/api
+npx turbo run test --filter=@acme/api
+>>> gap: packages: yarn workspace @acme/api test
+yarn workspace @acme/api test
+>>> gap: packages: pnpm --filter @acme/web build
+pnpm --filter @acme/web build
+>>> gap: packages: pnpm -r build
+pnpm -r build
+>>> gap: packages: pnpm --filter ./packages/api --filter @acme/other test
+pnpm --filter ./packages/api --filter @acme/other test
+>>> gap: packages: npm --prefix packages/api test
+npm --prefix packages/api test
+>>> gap: packages: pnpm -C packages/api exec jest
+pnpm -C packages/api exec jest
+=== CL-GATE src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const go = (q: string) => generateText({ model: openai('gpt-4o-mini'), prompt: q, tools: { a: {} } });
+--- src/a.test.ts
+import { go } from './a';
+it('x', () => go('q'));
+--- package.json
+{"scripts":{"test":"jest"}}
+>>> unknown: a step with a condition
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - if: github.actor != 'bot'
+        run: npm test
+>>> unknown: a step that may fail
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm test
+        continue-on-error: true
+>>> unknown: a job with a condition
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft == false
+    steps:
+      - run: npm test
+>>> unknown: a job that needs one with a condition
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    needs: a
+    steps:
+      - run: npm test
+  a:
+    if: github.actor == 'x'
+    runs-on: ubuntu-latest
+    steps:
+      - run: ls
+>>> met: a step that always runs
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - if: always()
+        run: npm test
+>>> unknown: another shell
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - shell: pwsh
+        run: npm test
+>>> unknown: the default shell bash {0}
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - shell: bash {0}
+        run: |
+          npm test
+          ls
+>>> unknown: an action that is not known
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: acme/run-tests@v1
+>>> gap|unknown: a script of actions/github-script
+--- .github/workflows/ci.yml
+on: pull_request
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: core.info("npm test")
