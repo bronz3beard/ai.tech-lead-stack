@@ -1,0 +1,55 @@
+=== CL-EVAL src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q });
+--- evals/a.eval.ts
+import test from 'node:test';
+import assert from 'node:assert';
+import { ask } from '../src/a';
+test('answers', async () => { assert.ok((await ask('x')).text.includes('y')); });
+--- package.json
+@@
+>>> met: a pattern of files that are not named like tests
+{"scripts":{"eval":"node --import tsx --test evals/*.eval.ts"}}
+>>> met: the pattern in quotes
+{"scripts":{"eval":"node --import tsx --test 'evals/**/*.eval.ts'"}}
+>>> met: one such file
+{"scripts":{"eval":"tsx --test evals/a.eval.ts"}}
+>>> met: a file with a name that says nothing
+{"scripts":{"eval":"node --import tsx --test checks/*.ts"}}
+--- checks/quality.ts
+import test from 'node:test';
+import assert from 'node:assert';
+import { ask } from '../src/a';
+test('answers', async () => { assert.ok((await ask('x')).text.includes('y')); });
+>>> met: beside a test
+{"scripts":{"eval":"node --import tsx --test evals/*.eval.ts"}}
+--- src/b.test.ts
+it('adds', () => { expect(1 + 1).toBe(2); });
+>>> unknown: their folder
+{"scripts":{"eval":"node --import tsx --test evals"}}
+>>> unknown: a runner that takes only the names in its settings
+{"scripts":{"eval":"vitest run evals"}}
+>>> gap: a file that leads elsewhere
+{"scripts":{"eval":"node --import tsx --test evals/*.eval.ts"}}
+--- evals/a.eval.ts
+import test from 'node:test';
+import assert from 'node:assert';
+test('adds', () => { assert.equal(1 + 1, 2); });
+>>> gap: a script that says there is none
+{"scripts":{"eval":"echo todo"}}
+
+=== CL-EVAL src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+export const ask = (q: string) => generateText({ model: openai('gpt-4o'), prompt: q });
+--- evals/a.eval.ts
+import assert from 'node:assert';
+import { ask } from '../src/a';
+it('answers', async () => { assert.ok((await ask('x')).text.includes('y')); });
+--- package.json
+@@
+>>> met: a pattern for mocha
+{"scripts":{"eval":"mocha -r tsx evals/*.eval.ts"}}

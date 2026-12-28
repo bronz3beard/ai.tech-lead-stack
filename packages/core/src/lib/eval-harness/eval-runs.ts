@@ -44,13 +44,19 @@ interface Repository {
   manifests: readonly Manifest[];
   shellTexts?: ReadonlyMap<string, string>;
   sources?: ReadonlyMap<string, ts.SourceFile>;
-  tests?: readonly string[];
+  /** Null leaves out what the test runners run. */
+  tests?: readonly string[] | null;
   settings?: SettingsOf;
   /** What the tests mock. */
   mocks?: ReadonlyMap<string, Mocks>;
 }
 const NO_SHELLS: ReadonlyMap<string, string> = new Map();
 const NO_SOURCES: ReadonlyMap<string, ts.SourceFile> = new Map();
+/** They run each file that they are given, whatever it is called. The others
+ * take only names that their settings know. */
+const TAKES_ANY_NAME = /^(?:node|mocha)/;
+/** A path to files, not to a folder. */
+const NAMES_FILES = /[*{?]|\.\w+$/;
 
 /** Commands that are read apart (`bash -c "…"`), only set something, or
  * install (`npm ci`). */
@@ -112,12 +118,19 @@ function readRun({
     }
   }
   for (const runner of runners) {
+    if (!tests) break;
     const { paths, isUnclear, configs } = runner.tests;
-    const named = tests.filter(
-      (file) =>
-        takes(runner, file) !== 'no' &&
-        (paths.length === 0 || namesTest({ runner, file }) !== false)
-    );
+    const files = TAKES_ANY_NAME.test(runner.name)
+      ? paths.filter((p) => NAMES_FILES.test(p))
+      : [];
+    const isNamed = (file: string) =>
+      files.length > 0 && namesTest({ runner, file, paths: files }) === true;
+    const named = [
+      ...tests.filter(
+        (file) => paths.length === 0 || namesTest({ runner, file }) !== false
+      ),
+      ...[...sources.keys()].filter((f) => isNamed(f) && !tests.includes(f)),
+    ].filter((file) => takes(runner, file) !== 'no');
     for (const file of named) {
       const sf = sources.get(file);
       const isRun =
@@ -128,7 +141,7 @@ function readRun({
           (runner.name === 'node --test' && isProgram(sf)));
       (isRun ? entries : maybe).add(file);
     }
-    const isLost = tests.length > 0 && named.length === 0;
+    const isLost = named.length === 0;
     if (isUnclear || configs.length > 0 || isLost)
       open.push([runner.name, ...paths, ...configs]);
   }
@@ -215,7 +228,7 @@ export function evalDoubts({
       ...step,
       ...repository,
       // For another script it is enough to know which commands stay open.
-      tests: isNamed ? repository.tests : [],
+      tests: isNamed ? repository.tests : null,
     });
     if (isNamed)
       return [{ evidence, files: isOpen ? null : [...entries, ...maybe] }];
