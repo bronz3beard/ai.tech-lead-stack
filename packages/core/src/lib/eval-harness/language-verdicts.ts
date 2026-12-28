@@ -66,6 +66,9 @@ interface Place {
   maybeUsers: ReadonlySet<string>;
   /** The files with a test that surely comes to it. */
   coming: ReadonlySet<string>;
+  /** Whether a call in the same file gets only an empty value, with which it
+   * may end before the AI call. */
+  getsNothingAt: (unit: Unit, at: number) => boolean;
   helpers: Helpers;
   /** Files of its language that could not be read. */
   unread: readonly string[];
@@ -304,7 +307,9 @@ function callsAt({
   const calls = found(`(?<!\\bfn\\s{1,9})${PATH}${call}`).filter((m) =>
     m[1] ? isMine(m[1]) : !isAnother
   );
-  if (!type) return calls.map((m) => m.index);
+  /** Where the name stands. */
+  const at = (m: RegExpMatchArray) => m.index! + m[0].lastIndexOf(name);
+  if (!type) return calls.map(at);
   const values = new Set(
     found(`\\blet\\s{1,9}(?:mut\\s{1,9})?(\\w+)[^;]{0,300}?\\b${type}\\b`).map(
       (m) => m[1]
@@ -318,7 +323,7 @@ function callsAt({
       `\\b${type}(?:::\\w{1,60})?\\s{0,9}[({][^;]{0,300}?[)}]\\s{0,9}\\.\\s{0,9}${call}`
     ),
   ];
-  return [...calls, ...onValues].map((m) => m.index);
+  return [...calls, ...onValues].map(at);
 }
 
 /** `CL-TEST` and `CL-GATE`: tests that use the call, and whether every pull
@@ -334,7 +339,7 @@ function testVerdicts(p: Place): Verdict[] {
       isSure &&
       (file === t.file
         ? waysIn({ ...unit, code: unit.lexed.code }, p.helpers).comesTo(
-            inFile(unit),
+            inFile(unit).filter((at) => !p.getsNothingAt(unit, at)),
             true
           )
         : p.coming.has(unit.file))
@@ -919,6 +924,7 @@ export function languageVerdicts({
         ...at,
         own,
         coming: asks!.coming,
+        getsNothingAt: asks!.getsNothingAt,
         helpers: helpersIn(language),
         tests: testsOf(language),
         unread: unread.filter((f) => languageOf(f) === language),

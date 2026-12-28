@@ -387,6 +387,28 @@ pub async fn ask<C: Config>(client: &Client<C>, text: &str) -> anyhow::Result<St
     let res = client.chat().create(request(text)?).await?;
     Ok(res.choices[0].message.content.clone().unwrap_or_default())
 }
+>>> no test tick: Rust, an empty text in the tests of the file
+--- src/ask.rs
+use async_openai::{Client, config::Config};
+
+pub async fn ask<C: Config>(client: &Client<C>, text: &str) -> anyhow::Result<String> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Ok(String::new());
+    }
+    let res = client.chat().create(request(text)?).await?;
+    Ok(res.choices[0].message.content.clone().unwrap_or_default())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn gives_nothing() {
+        assert_eq!(ask(&fake(), "").await.unwrap(), "");
+    }
+}
 >>> test tick: Rust, a text in the tests of the file
 --- src/ask.rs
 use async_openai::{Client, config::Config};
@@ -431,6 +453,16 @@ defmodule Shop.Ask do
     {:ok, res.body["output_text"]}
   end
 end
+>>> no test tick: Elixir, another clause for no text
+--- test/shop/ask_test.exs
+defmodule Shop.AskTest do
+  use ExUnit.Case
+
+  test "gives an error" do
+    assert {:error, :empty} = Shop.Ask.ask("")
+    assert {:error, :empty} = Shop.Ask.ask(nil)
+  end
+end
 >>> test tick: Elixir, a text too
 --- test/shop/ask_test.exs
 defmodule Shop.AskTest do
@@ -439,6 +471,24 @@ defmodule Shop.AskTest do
   test "asks" do
     assert {:error, :empty} = Shop.Ask.ask("")
     assert {:ok, _} = Shop.Ask.ask("Hello")
+  end
+end
+>>> no test tick: Elixir, a guard
+--- lib/shop/ask.ex
+defmodule Shop.Ask do
+  def ask(text) when is_binary(text) and text != "" do
+    res = Req.post!("https://api.openai.com/v1/responses", json: %{input: text})
+    {:ok, res.body["output_text"]}
+  end
+
+  def ask(_), do: {:error, :empty}
+end
+--- test/shop/ask_test.exs
+defmodule Shop.AskTest do
+  use ExUnit.Case
+
+  test "gives an error" do
+    for text <- ["", nil], do: assert {:error, :empty} = Shop.Ask.ask(text)
   end
 end
 === Sources/App/Asker.swift

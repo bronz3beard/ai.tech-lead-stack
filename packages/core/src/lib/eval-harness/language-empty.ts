@@ -150,8 +150,16 @@ function mayEnd({
           : says !== !wanted;
       });
   };
-  for (let n = fn + 1; n < i; n++) {
+  for (let n = fn; n < i; n++) {
     const { text, at: from, end, parent } = statements[n];
+    if (n === fn) {
+      const start = closing(code.text, code.text.indexOf('(', from)) + 1;
+      const guard = /^\s*when\b([\s\S]*?)\s*(?:\bdo|,)?\s*$/.exec(
+        code.text.slice(start, statements[n + 1].at)
+      );
+      if (guard && maySay(guard[1], false)) return true;
+      continue;
+    }
     if (!outer.includes(parent) || !isAbout(text)) continue;
     const isAround = outer.includes(n);
     const c = conditionOf(code, n);
@@ -396,16 +404,27 @@ export function stopsOf({
   next?: Pick<Asked, 'name' | 'stops'>;
 }): Stop[] {
   if (!code) return [];
-  const { statements, heads } = code;
+  const { statements, heads, named, syntax } = code;
   const i = statementAt(code, at);
   if (i < 0) return [];
   const fn = [i, ...around(statements, i)].find((n) => heads.has(n));
   const head = fn === undefined ? undefined : heads.get(fn);
   if (fn === undefined || !head) return [];
+  // Elixir: `def ask(""), do: …` stands before it.
+  const others = syntax === 'elixir' ? (named.get(head.name) ?? []) : [];
+  const isTaken = (index: number, kind: Kind) =>
+    others.some((o) => {
+      const at = code.text.indexOf(head.name, statements[o.index].at);
+      const args = argumentsAt({ code, at, name: head.name });
+      return o.index < fn && kindOf(args[index] ?? '') === kind;
+    });
   const names = head.params.map((p) => p.name);
   return names.flatMap((name, index) =>
     (['none', 'blank'] as const)
-      .filter((kind) => mayEnd({ code, fn, at, name, kind, next }))
+      .filter(
+        (kind) =>
+          isTaken(index, kind) || mayEnd({ code, fn, at, name, kind, next })
+      )
       .map((kind) => ({ index, name, names, kind }))
   );
 }

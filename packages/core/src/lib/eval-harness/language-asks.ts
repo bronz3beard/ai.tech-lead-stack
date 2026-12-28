@@ -705,7 +705,7 @@ export function asksIn({
     const coming = new Set<string>();
     const asks: AskedAt[] = [];
     const own = byFile.get(file);
-    if (!own) return { asking, coming, asks };
+    if (!own) return { asking, coming, asks, getsNothingAt: () => false };
     let start = 0;
     for (let n = 1; n < line; n++) start = own.body.indexOf('\n', start) + 1;
     const next = own.body.indexOf('\n', start);
@@ -732,10 +732,13 @@ export function asksIn({
     };
     const stops = stopsOf({ code: codeIn(own), at });
     if (first) add({ lead: first, given: [], way: [], stops });
+    /** Whether a call beside it, in the same file, gets only an empty value. */
+    const getsNothingAt = (unit: Unit, at: number) =>
+      getsNothing({ code: codeIn(unit), at, name: first?.name ?? '', stops });
     for (const step of queue) {
       const { lead, given, way: before, stops } = step;
       if (queue.length > MAX_LEADS)
-        return { asking, coming: new Set<string>(), asks };
+        return { asking, coming: new Set<string>(), asks, getsNothingAt };
       const files = new Set([lead.file, ...(users.get(lead.file) ?? [])]);
       const makers = lead.type ? makersOf(lead, files) : [];
       for (const from of files) {
@@ -770,6 +773,6 @@ export function asksIn({
         }
       }
     }
-    return { asking, coming, asks };
+    return { asking, coming, asks, getsNothingAt };
   };
 }
