@@ -141,9 +141,9 @@ checkout. If the server finds a client project above its working directory, it
 also reads that project's `.ai` overrides. Before any `get_skills` call, the
 server checks the hook rules in `.ai/hooks` and can refuse the call. When an
 agent starts a deploy or scale skill on its own, the server asks you in your
-editor first (with the agent's reason: Approve, Deny or Other). Knowledge items
-(KIs) are stored in one folder for every project on your computer: `KI_HOME`,
-default `~/.knowledge-items`
+editor first (with the agent's reason: Approve, Deny or Other), also in a
+project without `.ai/hooks`. Knowledge items (KIs) are stored in one folder for
+every project on your computer: `KI_HOME`, default `~/.knowledge-items`
 ([docs/knowledge-items.md](docs/knowledge-items.md)). They are optional: with no
 folder and no items, everything works. `verify_mission_alignment` writes
 `.tls/mission-alignment.json` into your project: the one folder your editor

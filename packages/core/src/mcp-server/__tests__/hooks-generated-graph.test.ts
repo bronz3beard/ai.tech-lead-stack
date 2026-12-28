@@ -21,6 +21,7 @@ const graph = JSON.parse(
 function hooksWithoutKnowledgeItems(): HookHandlers {
   const fsService = {
     loadGraph: async () => graph,
+    getRepoRoot: () => REPO_ROOT,
   } as unknown as FileSystemService;
   const kiService = {
     readKnowledgeItem: async () => null,
@@ -59,6 +60,7 @@ describe('hook guards on the generated skill graph', () => {
       const askUser = jest.fn(async () => answer);
       const fsService = {
         loadGraph: async () => graph,
+        getRepoRoot: () => REPO_ROOT,
       } as unknown as FileSystemService;
       const kiService = {
         readKnowledgeItem: async () => null,
@@ -160,6 +162,7 @@ describe('hook guards on the generated skill graph', () => {
         () => {
           const fsService = {
             loadGraph: async () => graph,
+            getRepoRoot: () => REPO_ROOT,
           } as unknown as FileSystemService;
           const kiService = {
             readKnowledgeItem: async () => null,

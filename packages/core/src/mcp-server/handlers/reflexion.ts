@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto';
+import { z } from 'zod';
 import {
   resumeReflexion,
   runReflexion,
@@ -24,6 +25,33 @@ import {
 } from '../../lib/ai/tier-policy.js';
 import { reflexionStepTelemetry } from '../../lib/ai/reflexion/step-telemetry.js';
 import { mcpEventClient } from '../event-client.js';
+import { withoutNulls } from './without-nulls.js';
+
+const runArgs = z.object({
+  runId: z.string().min(1),
+  stateDir: z.string().optional(),
+});
+const resumeArgs = runArgs.extend({ answers: z.unknown() });
+const loopArgs = z.object({
+  brief: z.string().trim().min(1),
+  stack: z.string().optional(),
+  maxRevisions: z.number().int().min(0).optional(),
+  passThreshold: z.number().min(0).max(10).optional(),
+  // An empty mode is how some clients leave the field out.
+  mode: z.enum(['auto', 'interview', '']).optional(),
+  // Checked below by LoopTierSchema and toolBudget, whose errors say what to do.
+  tier: z.unknown().optional(),
+  budget: z.unknown().optional(),
+  sizeScore: z.number().min(0).max(10).optional(),
+  riskSignals: z.array(z.string()).optional(),
+  projectName: z.string().optional(),
+  intentPhase: z.string().optional(),
+});
+/** Arguments of the wrong shape: which one, and why. Nothing was started or read. */
+const refused = (error: z.ZodError) => ({
+  content: [{ type: 'text', text: `Error: ${z.prettifyError(error)}` }],
+  isError: true,
+});
 
 /** The tiers reflexion_loop runs. The subscription tiers run in the editor, with no API keys. */
 const LoopTierSchema = TierSchema.extract(['byo', 'local']).optional();
@@ -53,12 +81,11 @@ export class ReflexionHandlers {
    */
 
   async handleReflexionResume(args: Record<string, any>) {
+    const parsed = resumeArgs.safeParse(withoutNulls(args));
+    if (!parsed.success) return refused(parsed.error);
     try {
-      const { runId, stateDir } = args;
-      if (!runId || !args.answers) {
-        throw new Error('runId and answers are required');
-      }
-      const given = ResumeAnswersSchema.safeParse(args.answers);
+      const { runId, stateDir } = parsed.data;
+      const given = ResumeAnswersSchema.safeParse(parsed.data.answers);
       if (!given.success) {
         const [issue] = given.error.issues;
         throw new Error(
@@ -134,9 +161,10 @@ export class ReflexionHandlers {
   }
 
   async handleReflexionStatus(args: Record<string, any>) {
+    const parsed = runArgs.safeParse(withoutNulls(args));
+    if (!parsed.success) return refused(parsed.error);
     try {
-      const { runId, stateDir } = args;
-      if (!runId) throw new Error('runId is required');
+      const { runId, stateDir } = parsed.data;
 
       const outDir = stateDir || '.reflexion-out';
       const stateStore = new FileStateStore(outDir);
@@ -188,27 +216,24 @@ export class ReflexionHandlers {
   }
 
   async handleReflexionLoop(args: Record<string, any>) {
-    const brief = args.brief?.trim();
-    if (!brief) {
-      return {
-        content: [{ type: 'text', text: 'Error: "brief" is required.' }],
-        isError: true,
-      };
-    }
-    const maxRevisions = args.maxRevisions ?? 3;
-    const passThreshold = args.passThreshold ?? 8;
-    const stack = args.stack ?? '';
-    const mode = args.mode || 'interview';
-    const tierArg = LoopTierSchema.safeParse(args.tier);
+    const parsed = loopArgs.safeParse(withoutNulls(args));
+    if (!parsed.success) return refused(parsed.error);
+    const given = parsed.data;
+    const { brief } = given;
+    const maxRevisions = given.maxRevisions ?? 3;
+    const passThreshold = given.passThreshold ?? 8;
+    const stack = given.stack ?? '';
+    const mode = given.mode || 'interview';
+    const tierArg = LoopTierSchema.safeParse(given.tier);
     if (!tierArg.success) {
-      const text = tierRefusal(args.tier);
+      const text = tierRefusal(given.tier);
       return { content: [{ type: 'text', text }], isError: true };
     }
     const tier = tierArg.data;
     // A limit that cannot be read is an error, before any call or save.
     let budget: ReturnType<typeof toolBudget>;
     try {
-      const asked = toolBudget(args.budget);
+      const asked = toolBudget(given.budget);
       const wallClock = process.env.REFLEXION_MAX_WALLCLOCK_MS?.trim();
       budget =
         tier === 'local'
@@ -226,8 +251,8 @@ export class ReflexionHandlers {
     }
 
     if (tier && tier !== 'byo') {
-      const sizeScore = args.sizeScore ?? 0;
-      const riskSignals = args.riskSignals ?? [];
+      const sizeScore = given.sizeScore ?? 0;
+      const riskSignals = given.riskSignals ?? [];
       const assessment = assessTask({ sizeScore, riskSignals });
       const enforcement = enforceTier(tier, assessment);
 
@@ -256,8 +281,7 @@ export class ReflexionHandlers {
       const runner = runnerFromEnv({ tier: tier ?? 'byo' });
       // Checked here too: the run below is not awaited, so its error is not returned.
       assertCostLimitUsable({ ...budget, costLimitFrom: 'tool' }, runner);
-      const projectName =
-        typeof args.projectName === 'string' ? args.projectName : undefined;
+      const projectName = given.projectName;
       const stateStore = new FileStateStore('.reflexion-out');
       // The run id keys stored state and resume/status lookups, so it must be unguessable.
       const runId = `run-${Date.now()}-${randomUUID()}`;
@@ -280,7 +304,7 @@ export class ReflexionHandlers {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
         criticDegraded: false,
-        intentPhase: args.intentPhase as string | undefined,
+        intentPhase: given.intentPhase,
         // Kept in the state file, so reflexion_resume sends its events for this project too.
         projectName,
         // Kept so reflexion_resume builds the runner under the same tier.
@@ -298,7 +322,7 @@ export class ReflexionHandlers {
           stack,
           maxRevisions,
           passThreshold,
-          mode: mode as any,
+          mode,
           budget,
           stateStore,
           tier,

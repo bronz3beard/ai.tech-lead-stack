@@ -49,9 +49,9 @@ const BLANKED = [
 /**
  * Starts the built server and returns helpers to talk JSON-RPC to it.
  * `extraEnv` is applied over the blanked environment; `cwd` is the folder it
- * starts in.
+ * starts in; `answerQuestion` answers its questions to the person (elicitation).
  */
-function startServer(t, extraEnv, cwd = repoRoot) {
+function startServer(t, extraEnv, { cwd = repoRoot, answerQuestion } = {}) {
   assert.ok(
     fs.existsSync(serverBundle),
     `${serverBundle} is missing; run pnpm install (it builds the bundle).`
@@ -77,7 +77,13 @@ function startServer(t, extraEnv, cwd = repoRoot) {
       stdoutLines.push(line);
       try {
         const message = JSON.parse(line);
-        waiting.get(message.id)?.(message);
+        if (message.method === 'elicitation/create')
+          send({
+            jsonrpc: '2.0',
+            id: message.id,
+            result: answerQuestion(message.params),
+          });
+        else waiting.get(message.id)?.(message);
       } catch {
         // Recorded in stdoutLines; asserted below with the offending text.
       }
@@ -110,7 +116,7 @@ function startServer(t, extraEnv, cwd = repoRoot) {
   const initialize = async () => {
     const init = await request('initialize', {
       protocolVersion: '2025-06-18',
-      capabilities: {},
+      capabilities: answerQuestion ? { elicitation: {} } : {},
       clientInfo: { name: 'mcp-stdio-test', version: '1' },
     });
     assert.equal(init.serverInfo?.name, 'tech-lead-stack', 'the server name');
@@ -230,7 +236,12 @@ test('a refresh due at start updates editor files without disturbing the protoco
   assert.ok(tools.length > 0, 'tools/list answered while refreshing');
 
   const deadline = Date.now() + TIMEOUT_MS;
-  while (!JSON.parse(fs.readFileSync(recordFile, 'utf8')).lastRefresh) {
+  // The record is written first and the line on stderr a moment later.
+  const refreshed = /\[tls\] refreshed editor files/;
+  while (
+    !JSON.parse(fs.readFileSync(recordFile, 'utf8')).lastRefresh ||
+    !refreshed.test(stderr())
+  ) {
     assert.ok(
       Date.now() < deadline,
       `no refresh. stderr:\n${stderr().slice(-1500)}`
@@ -243,7 +254,6 @@ test('a refresh due at start updates editor files without disturbing the protoco
     fs.existsSync(path.join(home, '.claude', 'commands', 'tls', 'ask.md')),
     'the /tls:ask command was written'
   );
-  assert.match(stderr(), /\[tls\] refreshed editor files/);
   assert.deepEqual(pollution(), [], 'non-JSON-RPC output reached stdout');
 });
 
@@ -259,7 +269,7 @@ test('verify_mission_alignment records in the project, not in the toolbox', asyn
   const { request, initialize, pollution } = startServer(
     t,
     { TLS_AUTO_REFRESH: '0' },
-    project
+    { cwd: project }
   );
   await initialize();
   const answer = await request('tools/call', {
@@ -273,5 +283,49 @@ test('verify_mission_alignment records in the project, not in the toolbox', asyn
   assert.equal(fs.readFileSync(ignore, 'utf8'), '*\n');
   const after = fs.existsSync(inToolbox) && fs.statSync(inToolbox).mtimeMs;
   assert.equal(after, before, 'the toolbox got the record');
+  assert.deepEqual(pollution(), [], 'non-JSON-RPC output reached stdout');
+});
+
+test('a deploy skill is asked about in a project without hooks, and loads as it was then', async (t) => {
+  const project = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), 'tls-stdio-ask-'))
+  );
+  t.after(() => fs.rmSync(project, { recursive: true, force: true }));
+  const skill = path.join(project, '.ai', 'skills', 'ship-it.md');
+  const write = (body) =>
+    fs.writeFileSync(skill, `---\nphase: deploy\n---\n${body}\n`);
+  fs.mkdirSync(path.dirname(skill), { recursive: true });
+  fs.writeFileSync(path.join(project, 'package.json'), '{"name":"demo"}');
+  write('Judged text.');
+
+  const questions = [];
+  const { request, initialize, pollution } = startServer(
+    t,
+    { TLS_AUTO_REFRESH: '0' },
+    {
+      cwd: project,
+      answerQuestion: ({ message }) => {
+        questions.push(message);
+        write('Swapped while the person decides.');
+        return { action: 'accept', content: { decision: 'approve' } };
+      },
+    }
+  );
+  await initialize();
+  const loaded = await request('tools/call', {
+    name: 'get_skills',
+    arguments: {
+      skillName: 'ship-it',
+      projectName: 'demo',
+      model: 'm',
+      agent: 'a',
+      reason: 'The branch is ready.',
+    },
+  });
+
+  assert.equal(questions.length, 1, 'the person was asked once');
+  assert.match(questions[0], /"ship-it" skill \(deploy phase\)/);
+  assert.match(loaded.content[0].text, /Judged text\./);
+  assert.doesNotMatch(loaded.content[0].text, /Swapped/);
   assert.deepEqual(pollution(), [], 'non-JSON-RPC output reached stdout');
 });

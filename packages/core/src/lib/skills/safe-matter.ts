@@ -13,6 +13,8 @@ const rejectJavaScriptFrontmatter = () => {
 /**
  * Parses markdown front-matter with the JavaScript engine disabled.
  * Use this for any content that did not come from a trusted repo file.
+ * Passing options also turns off gray-matter's cache, which answers a second
+ * read of broken front-matter with empty data where the first one failed.
  */
 export function parseFrontmatter(content: string) {
   return matter(content, {

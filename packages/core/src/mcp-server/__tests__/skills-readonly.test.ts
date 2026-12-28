@@ -156,4 +156,27 @@ describe('MCP Server - skills-readonly', () => {
     expect(resSkillNames.isError).toBe(false);
     expect(resSkillNames.content[0].text).toContain('Dev Team Orchestrator');
   });
+
+  // Without the skill index, list_skills reads the skill files themselves.
+  it('lists a skill whose frontmatter is code without running it', async () => {
+    const toolbox = makeFakeClientRepo({
+      '.ai/skills/coded.md':
+        '---js\n{ modes: [(globalThis.ranListedCode = "abc")] }\n---\nDo it.',
+      '.ai/skills/plain.md': '---\nmodes: [write]\n---\nDo it.',
+    });
+    try {
+      const handlers = new Handlers(
+        new FileSystemService(toolbox.root),
+        new Telemetry(),
+        new AlignmentService(toolbox.root),
+        new KiService()
+      );
+      const listed = (await handlers.handleListSkills()).content[0].text;
+      expect(globalThis).not.toHaveProperty('ranListedCode');
+      expect(listed).toContain('- plain [modes: write]');
+      expect(listed).toMatch(/^- coded$/m);
+    } finally {
+      toolbox.cleanup();
+    }
+  });
 });

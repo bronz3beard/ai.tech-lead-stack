@@ -28,6 +28,17 @@ describe('record_inquiry_outcome', () => {
     expect(withAnalytics).not.toHaveBeenCalled();
   });
 
+  it('takes null in an optional field as not given', async () => {
+    const result = await setup().handlers.handleRecordInquiryOutcome({
+      projectName: 'shop',
+      model: 'claude-sonnet-5-5',
+      agent: 'cursor',
+      outcome: 'discovered',
+      sessionId: null,
+    });
+    expect(result.isError).toBe(false);
+  });
+
   it('records the verdict under the skill name, with the model the agent named', async () => {
     const { handlers, withAnalytics } = setup();
 

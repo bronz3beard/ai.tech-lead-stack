@@ -172,7 +172,7 @@ afterAll(async () => {
   await Promise.all(
     roots.map((root) => rm(root, { recursive: true, force: true }))
   );
-});
+}, 30_000); // Every test leaves a repository; a busy computer needs over 5 s.
 
 describe('repo_map', () => {
   it('builds the map when there is no index, in a self-ignoring folder', async () => {
@@ -193,6 +193,25 @@ describe('repo_map', () => {
       INDEX_DIR
     );
     expect(fetchMock).not.toHaveBeenCalled(); // the map needs no embeddings
+  });
+
+  it('takes null in an optional field as not given, as the other tools do', async () => {
+    const root = await makeRepo();
+    ollamaFullyDown();
+    const handlers = handlersFor(root);
+    const search = await handlers.handleCodeSearch({
+      query: 'alphaWidget',
+      k: null,
+    });
+    for (const r of [
+      await handlers.handleRepoMap({ tokenBudget: null }),
+      await handlers.handleDiscoverStack({ root: null }),
+      search,
+    ])
+      expect(r.isError).toBe(false);
+    const refused = await handlers.handleCodeSearch({ query: null });
+    expect(refused.isError).toBe(true);
+    expect(text(refused)).toContain('at query');
   });
 
   it('reads changed, new and removed files again before answering', async () => {
@@ -1107,6 +1126,21 @@ describe('read_region and apply_patch paths (M2)', () => {
       expect(text(r)).toContain(why);
       expect(text(r)).not.toMatch(/hunter2|far away/);
     }
+  });
+
+  it.each([
+    ['startLine', { startLine: '1' }],
+    ['startLine', { startLine: 0 }],
+    ['endLine', { startLine: 2, endLine: 1 }],
+    ['endLine', { endLine: 1.5 }],
+    ['path', { path: undefined }],
+  ])('read_region names a bad %s: %j', async (field, bad) => {
+    const root = await makeRepo();
+    const good = { path: 'src/alpha.ts', startLine: 1, endLine: 1 };
+    const r = await handlersFor(root).handleReadRegion({ ...good, ...bad });
+    expect(r.isError).toBe(true);
+    expect(text(r)).toMatch(/^read_region failed: /);
+    expect(text(r)).toContain(`→ at ${field}`);
   });
 
   it('refuses patches outside the project, to .git, .env, .tls-index and through links', async () => {

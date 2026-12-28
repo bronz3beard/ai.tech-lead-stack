@@ -1,12 +1,72 @@
 import * as fs from 'fs/promises';
 import * as path from 'path';
+import { z } from 'zod';
 import { KiError, KiService, type KnowledgeItem } from 'knowledge-items';
+import { kindEnum, phaseEnum } from '../../lib/skills/frontmatter-schema.js';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
+import { parseFrontmatter } from '../../lib/skills/safe-matter.js';
+import type { FoundSkill } from './skills.js';
+import { badArguments, readGetSkillArgs } from './get-skill-args.js';
 import {
   approvalQuestion,
   readApprovalAnswer,
   type AskUser,
 } from '../ask-user.js';
+
+const guardFile = z
+  .looseObject({
+    // `commit` is the phase of scripts/enforce-hooks.mjs.
+    appliesToPhase: z
+      .array(z.enum([...phaseEnum.options, 'commit']))
+      .optional(),
+    appliesToKind: z.array(kindEnum).optional(),
+    condition: z.looseObject({}).optional(),
+    action: z.enum(['ask-user', 'block', 'require-human-approve', 'warn']),
+  })
+  // A misspelt field, like a misspelt phase, leaves a guard that never applies, and nobody notices.
+  // One that looks at changed files alone belongs to scripts/enforce-hooks.mjs.
+  .refine(
+    (guard) =>
+      guard.appliesToPhase ??
+      guard.appliesToKind ??
+      guard.condition?.diffContains
+  );
+
+/**
+ * What a skill's text declares about itself; throws when that cannot be read.
+ * Blank lines above the frontmatter do not hide it from the agent, who gets the
+ * whole text, so they do not hide it here; nor does a key written as `Phase`.
+ * With both `phase` and `Phase`, which one counts would be a guess: it throws.
+ */
+const readFrontmatter = (text: string): Record<string, any> => {
+  const data: unknown = parseFrontmatter(text.trimStart()).data ?? {};
+  if (typeof data !== 'object' || Array.isArray(data))
+    throw new Error('frontmatter without fields');
+  const fields = Object.entries(data as object).map(
+    ([key, value]) => [key.trim().toLowerCase(), value] as const
+  );
+  if (new Set(fields.map(([key]) => key)).size < fields.length)
+    throw new Error('frontmatter with a field twice');
+  return Object.fromEntries(fields);
+};
+
+/** A guard folder or file that cannot be used, by its path below the root. */
+class UnusableGuards extends Error {
+  constructor(
+    readonly file: string,
+    readonly missing = false
+  ) {
+    super(`${file} cannot be read as a guard`);
+  }
+}
+
+/** What the guards say about a call. */
+export type GuardVerdict = {
+  allowed: boolean;
+  refusalPayload?: any;
+  /** The skill they judged; absent for another tool or a refused call. */
+  found?: FoundSkill;
+};
 
 /** A guard's answer to a skill call, returned to the agent as the tool result. */
 function refusal(body: Record<string, unknown>) {
@@ -36,7 +96,12 @@ export class HookHandlers {
     private fsService: FileSystemService,
     private kiService: KiService,
     /** Asks the person in their editor; set by the server once it can (index.ts). */
-    private askUser: AskUser = async () => null
+    private askUser: AskUser = async () => null,
+    /** The loader's own lookup (SkillHandlers.findSkill): a launcher name such
+     * as `changelog` loads a skill filed under another name. */
+    private findSkill: (name: string) => Promise<FoundSkill> = async (
+      name
+    ) => ({ resolvedName: name, skill: null })
   ) {}
 
   setAskUser(askUser: AskUser) {
@@ -57,6 +122,40 @@ export class HookHandlers {
       );
       return null;
     }
+  }
+
+  /**
+   * The guards in a folder's `.ai/hooks`. One that cannot be used is an error
+   * (`UnusableGuards`), never skipped: it may be the one that says no.
+   */
+  private async readGuards(root: string): Promise<any[]> {
+    const folder = '.ai/hooks';
+    let files: string[];
+    try {
+      files = await fs.readdir(path.join(root, folder));
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      // A link to a folder that is gone is no missing folder.
+      const isLink = await fs.lstat(path.join(root, folder)).then(
+        () => true,
+        () => false
+      );
+      throw new UnusableGuards(folder, code === 'ENOENT' && !isLink);
+    }
+    return Promise.all(
+      files
+        .filter((name) => name.endsWith('.json'))
+        .map(async (name) => {
+          const file = `${folder}/${name}`;
+          try {
+            return guardFile.parse(
+              JSON.parse(await fs.readFile(path.join(root, file), 'utf-8'))
+            );
+          } catch {
+            throw new UnusableGuards(file);
+          }
+        })
+    );
   }
 
   /**
@@ -98,50 +197,87 @@ export class HookHandlers {
   }
 
   /**
-   * @desc Evaluates hooks/guards for a given skill execution request.
+   * @desc Evaluates hooks/guards for a given skill execution request. An
+   * allowed skill comes back as `found`, for the loader to serve that very text:
+   * the file can change while the person decides.
    */
   async evaluateHooks(
     toolName: string,
     args: Record<string, unknown>
-  ): Promise<{ allowed: boolean; refusalPayload?: any }> {
+  ): Promise<GuardVerdict> {
     if (toolName !== 'get_skills') return { allowed: true };
-    const skillName = args.skillName as string | undefined;
-    const safeSkillName = path.basename(skillName || 'unknown', '.md');
+    const read = readGetSkillArgs(args);
+    if (read.error !== undefined)
+      return { allowed: false, refusalPayload: badArguments(read.error) };
+    const given = read.data;
+    const found = await this.findSkill(read.file);
+    const { resolvedName: safeSkillName, skill } = found;
 
     const graph = await this.fsService.loadGraph();
-    if (!graph || !graph.nodes) return { allowed: true };
-
     // The generated graph names nodes by `name`; `id` is kept for older graphs.
-    const node = graph.nodes.find(
+    const node = graph?.nodes?.find(
       (n: any) => (n.name ?? n.id) === safeSkillName
     );
-    if (!node) return { allowed: true };
-
-    const phase = node.phase;
-    const kind = node.kind;
-
-    const hooksDir = path.join(process.cwd(), '.ai', 'hooks');
-    let guards: any[] = [];
+    // The skill's own text decides first: the graph lists no HR, PM or project
+    // skill, and a project's own copy of the graph can be out of date.
+    let declared: Record<string, any> = {};
     try {
-      const files = await fs.readdir(hooksDir);
-      for (const file of files) {
-        if (file.endsWith('.json')) {
-          const content = await fs.readFile(path.join(hooksDir, file), 'utf-8');
-          guards.push(JSON.parse(content));
-        }
-      }
+      if (skill) declared = readFrontmatter(skill.content);
     } catch {
-      return { allowed: true };
+      // The parser's own message quotes the file, so it is not passed on.
+      return refusal({
+        reason: `"${safeSkillName}" was not started: its frontmatter (the block between the --- lines at the top) cannot be read, so nobody can tell whether it needs the user's approval. Ask the user to correct the skill file.`,
+        escalateTo: 'human',
+      });
     }
+    const phase = declared.phase ?? node?.phase ?? undefined;
+    // "Deploy" or [deploy] is no phase we know, but it may well mean one that
+    // needs an answer. A skill without any phase is fine: several have none.
+    const unknownPhase =
+      phase !== undefined && !phaseEnum.safeParse(phase).success;
+    const kind = declared.kind ?? node?.kind;
 
     // Every caller here is an MCP client, so an undeclared actor is an agent
     // (owner's decision, 2026-12-16): only an explicit USER passes
     // `actorTypeNot: USER` guards such as no-ai-approve-deploy.
-    const actorType = (args.actorType as string) || 'AGENT';
+    const actorType = given.actorType || 'AGENT';
+
+    let guards: any[] = [];
+    try {
+      guards = await this.readGuards(process.cwd());
+    } catch (error) {
+      // Only a project without guards has none to check.
+      if (!(error instanceof UnusableGuards)) throw error;
+      if (!error.missing)
+        return refusal({
+          reason: `"${safeSkillName}" was not started: ${error.message}, so this project's rules cannot be checked. Ask the user to correct it.`,
+          escalateTo: 'human',
+        });
+    }
+    // The editor picks the working folder, so the toolbox's own questions to
+    // the person hold in every folder. Its other guards are a project's choice
+    // and stay with the project's folder. A person's own start is never asked.
+    if (actorType !== 'USER') {
+      try {
+        const own = await this.readGuards(this.fsService.getRepoRoot());
+        guards.push(...own.filter((g) => g.action === 'ask-user'));
+      } catch (error) {
+        if (!(error instanceof UnusableGuards)) throw error;
+        return refusal({
+          reason: `The toolbox's own guards (${error.file} in its folder) could not be read, so "${safeSkillName}" was not started. Ask the user to start it themselves, or to install the toolbox again.`,
+          escalateTo: 'human',
+        });
+      }
+    }
+    // A project's copy of a guard and the toolbox's ask one question, not two.
+    const approved = new Set<string>();
 
     for (const guard of guards) {
       let applies = false;
-      if (guard.appliesToPhase && guard.appliesToPhase.includes(phase))
+      if (
+        guard.appliesToPhase?.includes(phase) ||
+        (unknownPhase && guard.action === 'ask-user' && guard.appliesToPhase)
+      )
         applies = true;
       if (guard.appliesToKind && guard.appliesToKind.includes(kind))
         applies = true;
@@ -157,13 +293,13 @@ export class HookHandlers {
       if (cond.requireKi) {
         if (
           (cond.requireKi === 'spec' || cond.requireKi === 'feature-spec') &&
-          args.story
+          given.story
         ) {
           // satisfied via direct entry
         } else if (
           (cond.requireKi === 'slice-set' ||
             cond.requireKi === 'atomic-batches') &&
-          args.slice
+          given.slice
         ) {
           // satisfied via direct entry
         } else {
@@ -179,15 +315,21 @@ export class HookHandlers {
       }
 
       if (cond.consumesApprovedKi) {
-        const consumes = graph.artifactFlow
-          ? graph.artifactFlow
-              .filter((f: any) => f.consumedBy?.includes(phase))
-              .map((f: any) => f.type)
-          : [];
+        // Only the graph says which items a skill reads, so a skill outside it
+        // reads none.
+        const consumes =
+          node && graph.artifactFlow
+            ? graph.artifactFlow
+                .filter((f: any) => f.consumedBy?.includes(phase))
+                .map((f: any) => f.type)
+            : [];
         for (const type of consumes) {
-          if ((type === 'spec' || type === 'feature-spec') && args.story)
+          if ((type === 'spec' || type === 'feature-spec') && given.story)
             continue;
-          if ((type === 'slice-set' || type === 'atomic-batches') && args.slice)
+          if (
+            (type === 'slice-set' || type === 'atomic-batches') &&
+            given.slice
+          )
             continue;
 
           const ki = await this.readOptionalKi(type);
@@ -200,13 +342,15 @@ export class HookHandlers {
 
       if (triggered) {
         if (guard.action === 'ask-user') {
+          if (approved.has(guard.id)) continue;
           const refused = await this.askPerson(
             guard,
             safeSkillName,
-            phase,
-            args.reason
+            unknownPhase ? 'unknown' : phase,
+            given.reason
           );
           if (refused) return refused;
+          approved.add(guard.id);
         } else if (
           guard.action === 'block' ||
           guard.action === 'require-human-approve'
@@ -219,6 +363,6 @@ export class HookHandlers {
         }
       }
     }
-    return { allowed: true };
+    return { allowed: true, found };
   }
 }

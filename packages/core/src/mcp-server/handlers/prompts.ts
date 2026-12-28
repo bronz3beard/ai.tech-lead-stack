@@ -1,7 +1,7 @@
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
 import { readInstalledPacks } from '../../lib/install-record.js';
 import { menuLine } from '../../lib/skills/menu-line.js';
-import { SkillHandlers, type SurfaceEntry } from './skills.js';
+import { SkillHandlers, type FoundSkill, type SurfaceEntry } from './skills.js';
 
 /**
  * Skills as MCP prompts. A prompt is user-controlled: the editor sends
@@ -40,6 +40,7 @@ type EvaluateHooks = (
 ) => Promise<{
   allowed: boolean;
   refusalPayload?: { content?: { text?: string }[] };
+  found?: FoundSkill;
 }>;
 
 export class PromptHandlers {
@@ -109,7 +110,11 @@ export class PromptHandlers {
     const loaded = await this.skillHandlers.handleGetSkill(
       'get_skills',
       { skillName: entry.fetchName, agent: request.client },
-      { mcpMethod: 'prompts/get', projectRoot: request.projectRoot }
+      {
+        mcpMethod: 'prompts/get',
+        projectRoot: request.projectRoot,
+        found: hook.found,
+      }
     );
     const skillText = loaded.content[0]?.text ?? '';
     if (loaded.isError) {

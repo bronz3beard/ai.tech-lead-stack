@@ -7,13 +7,13 @@ import type { AskUser } from './ask-user.js';
 
 import { AlignmentHandlers } from './handlers/alignment.js';
 import { CodebaseHandlers } from './handlers/codebase.js';
-import { HookHandlers } from './handlers/hooks.js';
+import { HookHandlers, type GuardVerdict } from './handlers/hooks.js';
 import { InquiryHandlers } from './handlers/inquiry.js';
 import { KnowledgeHandlers } from './handlers/knowledge-items.js';
 import { PipelineHandlers } from './handlers/pipeline.js';
 import { PromptHandlers, type PromptRequest } from './handlers/prompts.js';
 import { ReflexionHandlers } from './handlers/reflexion.js';
-import { SkillHandlers } from './handlers/skills.js';
+import { SkillHandlers, type FoundSkill } from './handlers/skills.js';
 
 /**
  * Handlers manages the execution logic for all MCP tools.
@@ -39,7 +39,12 @@ export class Handlers {
     private alignmentService: AlignmentService,
     private kiService: KiService
   ) {
-    this.hookHandlers = new HookHandlers(this.fsService, this.kiService);
+    this.hookHandlers = new HookHandlers(
+      this.fsService,
+      this.kiService,
+      undefined,
+      (name) => this.skillHandlers.findSkill(name)
+    );
     this.skillHandlers = new SkillHandlers(
       this.fsService,
       this.telemetry,
@@ -88,7 +93,7 @@ export class Handlers {
   async evaluateHooks(
     toolName: string,
     args: Record<string, unknown>
-  ): Promise<{ allowed: boolean; refusalPayload?: any }> {
+  ): Promise<GuardVerdict> {
     return this.hookHandlers.evaluateHooks(toolName, args);
   }
 
@@ -106,8 +111,13 @@ export class Handlers {
     return this.skillHandlers.handleListSkills();
   }
 
-  async handleGetSkill(name: string, args: Record<string, unknown>) {
-    return this.skillHandlers.handleGetSkill(name, args);
+  /** `found`: what evaluateHooks judged for this call, so that is what loads. */
+  async handleGetSkill(
+    name: string,
+    args: Record<string, unknown>,
+    found?: FoundSkill
+  ) {
+    return this.skillHandlers.handleGetSkill(name, args, { found });
   }
 
   async handleVerifyMissionAlignment(args: Record<string, unknown>) {

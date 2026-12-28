@@ -1,5 +1,4 @@
 import * as fs from 'fs/promises';
-import matter from 'gray-matter';
 import * as path from 'path';
 import { KiError, KiService } from 'knowledge-items';
 import type { McpMethod } from '../../lib/ingest-event.js';
@@ -9,10 +8,12 @@ import {
 } from '../../lib/install-record.js';
 import { packEnum } from '../../lib/skills/frontmatter-schema.js';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
+import { parseFrontmatter } from '../../lib/skills/safe-matter.js';
 import { isSkillTrace } from '../../lib/trace-utils.js';
 import { recordUsage, type SkillUse } from '../../lib/usage-log.js';
 import { repoName } from '../git-context.js';
 import { Telemetry } from '../telemetry.js';
+import { badArguments, readGetSkillArgs } from './get-skill-args.js';
 
 /** The note an upgrade left for the user, added to one answer and no more. */
 async function upgradeSuffix(): Promise<string> {
@@ -51,6 +52,14 @@ export type SurfaceEntry = {
 export type SkillLoadVia = {
   mcpMethod?: McpMethod;
   projectRoot?: string;
+  /** What the guards judged: loaded as it is, never read from disk again. */
+  found?: FoundSkill;
+};
+
+/** A skill's text, and the name it is filed under. */
+export type FoundSkill = {
+  resolvedName: string;
+  skill: { content: string } | null;
 };
 
 export class SkillHandlers {
@@ -168,11 +177,13 @@ export class SkillHandlers {
       skillFiles.map(async (s) => {
         const skill = await this.fsService.readSkill(s);
         if (skill) {
-          const parsed = matter(skill.content);
-          const modes = Array.isArray(parsed.data?.modes)
-            ? parsed.data.modes
-            : [];
-          if (modes.length > 0) {
+          let modes: unknown;
+          try {
+            modes = parseFrontmatter(skill.content).data?.modes;
+          } catch {
+            // Still listed: loading the skill says what is wrong with it.
+          }
+          if (Array.isArray(modes) && modes.length > 0) {
             return `- ${s} [modes: ${modes.join(', ')}]`;
           }
         }
@@ -192,6 +203,29 @@ export class SkillHandlers {
   }
 
   /**
+   * The skill a name loads, and the name it is filed under. The approval guard
+   * asks here too, so it judges the skill that is really loaded.
+   */
+  async findSkill(name: string): Promise<FoundSkill> {
+    // Literal filename first - the common case, and the only one that needs no
+    // index. Only a miss consults the surface index, so an alias can never
+    // shadow a real file of the same name.
+    const own = await this.fsService.readSkill(name);
+    if (own) return { skill: own, resolvedName: name };
+
+    const entry = (await this.loadSurfaceIndex())?.find((e) => e.name === name);
+    if (entry && entry.fetchName !== name) {
+      const aliased = await this.fsService.readSkill(entry.fetchName);
+      if (aliased) return { skill: aliased, resolvedName: entry.fetchName };
+    }
+
+    // Last, a maintainer skill by its exact name (a toolbox clone only), so it
+    // can never shadow a shipped skill or a launcher name.
+    const skill = await this.fsService.readMaintainerSkill(name);
+    return { skill, resolvedName: name };
+  }
+
+  /**
    * Logic for the 'get_skills' tool.
    */
   async handleGetSkill(
@@ -207,46 +241,18 @@ export class SkillHandlers {
         method: via.mcpMethod ?? 'tools/call',
         durationMs: Date.now() - started,
       });
-    const rawSkillName =
-      (args.skillName as string | undefined) ||
-      (args.name as string | undefined) ||
-      (Array.isArray(args.names)
-        ? (args.names[0] as string | undefined)
-        : (args.names as string | undefined)) ||
-      (Array.isArray(args.skillNames)
-        ? (args.skillNames[0] as string | undefined)
-        : (args.skillNames as string | undefined));
-    const skillName = rawSkillName;
-    const projectName = args.projectName as string | undefined;
-    const model = args.model as string | undefined;
-    const agent = args.agent as string | undefined;
+    const read = readGetSkillArgs(args);
+    if (read.error !== undefined) return badArguments(read.error);
+    const safeSkillName = read.file;
+    const given = read.data;
+    const { projectName, model, agent } = given;
 
-    const safeSkillName = path.basename(skillName || 'unknown', '.md');
-
-    // Literal filename first - the common case, and the only one that needs no
-    // index. Only a miss consults the surface index, so an alias can never
-    // shadow a real file of the same name.
-    let skill = await this.fsService.readSkill(safeSkillName);
-    let resolvedName = safeSkillName;
-    let resolutionNotice = '';
-
-    if (!skill) {
-      const entry = (await this.loadSurfaceIndex())?.find(
-        (e) => e.name === safeSkillName
-      );
-      if (entry && entry.fetchName !== safeSkillName) {
-        const aliased = await this.fsService.readSkill(entry.fetchName);
-        if (aliased) {
-          skill = aliased;
-          resolvedName = entry.fetchName;
-          resolutionNotice = `[resolved] ${safeSkillName} -> ${entry.fetchName} (workflow launcher name)\n`;
-        }
-      }
-    }
-
-    // Last, a maintainer skill by its exact name (a toolbox clone only), so it
-    // can never shadow a shipped skill or a launcher name.
-    skill ??= await this.fsService.readMaintainerSkill(safeSkillName);
+    const { skill, resolvedName } =
+      via.found ?? (await this.findSkill(safeSkillName));
+    const resolutionNotice =
+      resolvedName === safeSkillName
+        ? ''
+        : `[resolved] ${safeSkillName} -> ${resolvedName} (workflow launcher name)\n`;
 
     if (skill) {
       const { content: rawContent } = skill;
@@ -290,12 +296,12 @@ export class SkillHandlers {
       // Items are optional: a store that refuses the save (a bad KI_HOME, a
       // damaged item) skips saving, with one line.
       try {
-        if (args.story) {
+        if (given.story) {
           await this.kiService.upsertKnowledgeItem({
             slug: 'feature-spec',
             summary: 'Direct user story input',
             projectName: actualProjectName,
-            artifacts: [{ name: 'spec.md', content: args.story as string }],
+            artifacts: [{ name: 'spec.md', content: given.story }],
             approval: {
               status: 'human-approved',
               by: 'user',
@@ -304,12 +310,12 @@ export class SkillHandlers {
           });
         }
 
-        if (args.slice) {
+        if (given.slice) {
           await this.kiService.upsertKnowledgeItem({
             slug: 'atomic-batches',
             summary: 'Direct vertical slice input',
             projectName: actualProjectName,
-            artifacts: [{ name: 'slice.md', content: args.slice as string }],
+            artifacts: [{ name: 'slice.md', content: given.slice }],
             approval: {
               status: 'human-approved',
               by: 'user',
@@ -360,7 +366,7 @@ export class SkillHandlers {
         }
       }
 
-      const parsed = matter(rawContent);
+      const parsed = parseFrontmatter(rawContent);
       if (Array.isArray(parsed.data?.policies)) {
         const policyText = await this.fsService.resolvePolicies(
           parsed.data.policies
@@ -386,17 +392,16 @@ export class SkillHandlers {
       } = {};
 
       // Never from arguments: the actor (the metrics server stamps it; the guards
-      // read args.actorType on their own) and loopPhase (only the reflexion
+      // read given.actorType on their own) and loopPhase (only the reflexion
       // engine sets it). A launcher's `actorType: USER` is kept only as a claim
       // the metrics server marks `unverified`: a tool call cannot prove a person started it.
       if (via.mcpMethod) overrides.mcpMethod = via.mcpMethod;
-      if (args.actorType === 'USER') overrides.claimedUser = true;
-      if (typeof args.autonomy === 'string') overrides.autonomy = args.autonomy;
-      if (typeof args.loopRunId === 'string')
-        overrides.loopRunId = args.loopRunId;
-      if (typeof args.teamRole === 'string') overrides.teamRole = args.teamRole;
-      if (typeof args.sessionId === 'string' && args.sessionId.trim()) {
-        overrides.sessionId = args.sessionId.trim().slice(0, 200);
+      if (given.actorType === 'USER') overrides.claimedUser = true;
+      if (given.autonomy !== undefined) overrides.autonomy = given.autonomy;
+      if (given.loopRunId !== undefined) overrides.loopRunId = given.loopRunId;
+      if (given.teamRole !== undefined) overrides.teamRole = given.teamRole;
+      if (given.sessionId?.trim()) {
+        overrides.sessionId = given.sessionId.trim().slice(0, 200);
       }
 
       if (resolvedName === 'qa-handover-generator') {

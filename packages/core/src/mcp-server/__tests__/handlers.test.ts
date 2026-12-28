@@ -398,6 +398,38 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
       expect(text).toContain('targets=[api]');
     });
 
+    it.each([
+      ['story', { story: 5 }],
+      ['slice', { slice: { text: 'x' } }],
+      ['reason', { reason: ['ready'] }],
+      ['actorType', { actorType: ['USER'] }],
+      ['sessionId', { sessionId: 7 }],
+    ])('get_skills refuses a %s that is not text', async (field, extra) => {
+      const fsService = new FileSystemService(
+        'root'
+      ) as jest.Mocked<FileSystemService>;
+      fsService.readSkill.mockResolvedValue({
+        content: '---\ncost: 0\n---\nSkill content',
+        path: '/test.md',
+      });
+      const kiService = new KiService() as jest.Mocked<KiService>;
+      const handlers = new Handlers(
+        fsService,
+        new Telemetry() as jest.Mocked<Telemetry>,
+        new AlignmentService('root') as jest.Mocked<AlignmentService>,
+        kiService
+      );
+
+      const res = await handlers.handleGetSkill('get_skills', {
+        skillName: 'test-skill',
+        ...extra,
+      });
+
+      expect(res.isError).toBe(true);
+      expect(res.content[0].text).toContain(`→ at ${field}`);
+      expect(kiService.upsertKnowledgeItem).not.toHaveBeenCalled();
+    });
+
     it('appends injected policies when present in frontmatter', async () => {
       const mockFsService = new FileSystemService(
         'root'
@@ -592,6 +624,278 @@ describe('Handlers.handleReflexionLoop uses the local environment only', () => {
   });
 });
 
+describe('the reflexion tools check their arguments', () => {
+  const handlers = () =>
+    new Handlers(
+      new FileSystemService('root') as jest.Mocked<FileSystemService>,
+      new Telemetry() as jest.Mocked<Telemetry>,
+      new AlignmentService('root') as jest.Mocked<AlignmentService>,
+      new KiService() as jest.Mocked<KiService>
+    );
+  const saved = { ...process.env };
+  let save: jest.SpyInstance;
+  let load: jest.SpyInstance;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    // Enough to start a run, so only the bad argument can stop it.
+    process.env.MODEL_PLANNER = 'gemini-3.7-flash';
+    process.env.ANTHROPIC_API_KEY = 'test-key';
+    process.env.GEMINI_API_KEY = 'test-key';
+    save = jest.spyOn(FileStateStore.prototype, 'save').mockResolvedValue();
+    load = jest.spyOn(FileStateStore.prototype, 'load').mockResolvedValue(null);
+  });
+  afterEach(() => {
+    process.env = { ...saved };
+    save.mockRestore();
+    load.mockRestore();
+  });
+
+  it.each([
+    ['maxRevisions', { maxRevisions: '9' }],
+    ['maxRevisions', { maxRevisions: -1 }],
+    ['passThreshold', { passThreshold: 11 }],
+    ['mode', { mode: 'fast' }],
+    ['stack', { stack: { next: '16' } }],
+    ['riskSignals', { riskSignals: 'auth' }],
+    ['projectName', { projectName: 5 }],
+    ['brief', { brief: '  ' }],
+    ['brief', { brief: 5 }],
+  ])(
+    'reflexion_loop names a bad %s and starts no run: %j',
+    async (field, bad) => {
+      const res = await handlers().handleReflexionLoop({
+        brief: 'Add a page',
+        ...bad,
+      });
+      expect(runReflexion).not.toHaveBeenCalled();
+      expect(save).not.toHaveBeenCalled();
+      expect(res.isError).toBe(true);
+      expect(res.content[0].text).toContain(`→ at ${field}`);
+    }
+  );
+
+  it('reflexion_loop takes null, and an empty mode, as not given', async () => {
+    const res = await handlers().handleReflexionLoop({
+      brief: 'Add a page',
+      stack: null,
+      maxRevisions: null,
+      passThreshold: null,
+      mode: '',
+      tier: null,
+      budget: null,
+      sizeScore: null,
+      riskSignals: null,
+      projectName: null,
+    });
+    expect(res.content[0].text).toContain('started asynchronously');
+    expect(jest.mocked(runReflexion).mock.calls[0][1]).toMatchObject({
+      stack: '',
+      maxRevisions: 3,
+      passThreshold: 8,
+      mode: 'interview',
+    });
+    const refused = await handlers().handleReflexionLoop({ brief: null });
+    expect(refused.content[0].text).toContain('→ at brief');
+  });
+
+  it.each([null, ''])(
+    'reflexion_status and reflexion_resume take stateDir %j as not given',
+    async (stateDir) => {
+      const args = { runId: 'run-1', stateDir };
+      const status = await handlers().handleReflexionStatus(args);
+      expect(status.content[0].text).toBe(
+        'Run ID run-1 not found in .reflexion-out.'
+      );
+      const answers = { directive: 'approve' };
+      const resumed = await handlers().handleReflexionResume({
+        ...args,
+        answers,
+      });
+      expect(resumed.content[0].text).toBe(
+        'Run state not found in .reflexion-out'
+      );
+    }
+  );
+
+  it.each([
+    ['runId', { runId: 5 }],
+    ['stateDir', { runId: 'run-1', stateDir: ['x'] }],
+  ])(
+    'reflexion_resume and reflexion_status name a bad %s and read no run',
+    async (field, args) => {
+      const answers = { directive: 'approve' };
+      for (const res of [
+        await handlers().handleReflexionStatus(args),
+        await handlers().handleReflexionResume({ ...args, answers }),
+      ]) {
+        expect(res.isError).toBe(true);
+        expect(res.content[0].text).toContain(`→ at ${field}`);
+      }
+      expect(load).not.toHaveBeenCalled();
+    }
+  );
+});
+
+describe('plan_pipeline and verify_mission_alignment check their arguments', () => {
+  const setUp = () => {
+    const fsService = new FileSystemService(
+      'root'
+    ) as jest.Mocked<FileSystemService>;
+    fsService.loadGraph.mockResolvedValue({
+      nodes: [{ name: 'plan-skill', phase: 'plan', targets: ['web'] }],
+    });
+    const telemetry = new Telemetry() as jest.Mocked<Telemetry>;
+    telemetry.withAnalytics.mockImplementation(async (_s, _p, _m, _a, _c, fn) =>
+      fn()
+    );
+    const alignment = new AlignmentService(
+      'root'
+    ) as jest.Mocked<AlignmentService>;
+    const handlers = new Handlers(
+      fsService,
+      telemetry,
+      alignment,
+      new KiService() as jest.Mocked<KiService>
+    );
+    return { handlers, alignment };
+  };
+
+  beforeEach(() => jest.clearAllMocks());
+
+  it.each([
+    ['targets', { intent: 'test', targets: 'web' }],
+    ['targets[0]', { intent: 'test', targets: [1] }],
+    ['domain', { intent: 'test', domain: ['eng'] }],
+    ['intent', { intent: { text: 'test' } }],
+    ['intent', {}],
+  ])('plan_pipeline names a bad %s: %j', async (field, args) => {
+    const res = await setUp().handlers.handlePlanPipeline(args);
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toContain(`→ at ${field}`);
+  });
+
+  it('plan_pipeline takes null targets and domain as not given', async () => {
+    const res = await setUp().handlers.handlePlanPipeline({
+      intent: 'test',
+      targets: null,
+      domain: null,
+    });
+    expect(res.content[0].text).toContain('Phase plan: [plan-skill]');
+  });
+
+  it('verify_mission_alignment records nothing for an agent that is not text', async () => {
+    const { handlers, alignment } = setUp();
+    const res = await handlers.handleVerifyMissionAlignment({
+      agent: { name: 'x' },
+      projectName: 'demo',
+    });
+    expect(alignment.recordAlignment).not.toHaveBeenCalled();
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toBe(
+      'Error: Please provide both "agent" and "projectName" to align.'
+    );
+  });
+});
+
+describe('knowledge item tools check their arguments', () => {
+  const store = () => {
+    const kiService = new KiService() as jest.Mocked<KiService>;
+    const handlers = new Handlers(
+      new FileSystemService('root') as jest.Mocked<FileSystemService>,
+      new Telemetry() as jest.Mocked<Telemetry>,
+      new AlignmentService('root') as jest.Mocked<AlignmentService>,
+      kiService
+    );
+    return { handlers, kiService };
+  };
+  const item = {
+    slug: 'a-note',
+    summary: 'A note',
+    artifacts: [{ name: 'note.md', content: '' }],
+  };
+
+  beforeEach(() => jest.clearAllMocks());
+
+  it.each([
+    ['artifacts', { ...item, artifacts: 'x' }],
+    ['artifacts[0].content', { ...item, artifacts: [{ name: 'note.md' }] }],
+    ['tags', { ...item, tags: 'auth' }],
+    ['slug', { ...item, slug: undefined }],
+  ])(
+    'create_knowledge_item names a bad %s and saves nothing',
+    async (field, args) => {
+      const { handlers, kiService } = store();
+      const res = await handlers.handleCreateKnowledgeItem(args);
+      expect(kiService.upsertKnowledgeItem).not.toHaveBeenCalled();
+      expect(res.isError).toBe(true);
+      expect(res.content[0]).toMatchObject({
+        text: expect.stringContaining(`→ at ${field}`),
+      });
+    }
+  );
+
+  it('takes null in an optional field as not given, never in a required one', async () => {
+    const { handlers, kiService } = store();
+    kiService.listKnowledgeItemsReport.mockResolvedValue({
+      items: [],
+      total: 0,
+      nextOffset: null,
+    } as never);
+    const listed = await handlers.handleListKnowledgeItems({ limit: null });
+    expect(listed.isError).toBeFalsy();
+    await handlers.handleApproveKnowledgeItem({
+      slug: 'a-note',
+      status: 'draft',
+      by: null,
+    });
+    expect(kiService.setApproval).toHaveBeenCalledWith(
+      'a-note',
+      'draft',
+      undefined
+    );
+    kiService.upsertKnowledgeItem.mockRejectedValue(new Error('stop here'));
+    const none = { references: null, tags: null, projectName: null };
+    await handlers.handleCreateKnowledgeItem({ ...item, ...none });
+    expect(kiService.upsertKnowledgeItem).toHaveBeenCalledWith({
+      ...item,
+      references: undefined,
+      tags: undefined,
+      projectName: undefined,
+    });
+    const refused = await handlers.handleCreateKnowledgeItem({
+      ...item,
+      summary: null,
+    });
+    expect(refused.content[0]).toMatchObject({
+      text: expect.stringContaining('→ at summary'),
+    });
+  });
+
+  it('approve_knowledge_item names a bad status and changes nothing', async () => {
+    const { handlers, kiService } = store();
+    const res = await handlers.handleApproveKnowledgeItem({
+      slug: 'a-note',
+      status: 'yes',
+    });
+    expect(kiService.setApproval).not.toHaveBeenCalled();
+    expect(res.isError).toBe(true);
+    expect(res.content[0]).toMatchObject({
+      text: expect.stringContaining('→ at status'),
+    });
+  });
+
+  it('read_knowledge_item names a bad slug and reads nothing', async () => {
+    const { handlers, kiService } = store();
+    const res = await handlers.handleReadKnowledgeItem({ slug: ['a-note'] });
+    expect(kiService.readKnowledgeItem).not.toHaveBeenCalled();
+    expect(res.isError).toBe(true);
+    expect(res.content[0]).toMatchObject({
+      text: expect.stringContaining('→ at slug'),
+    });
+  });
+});
+
 describe('Handlers.evaluateHooks', () => {
   const originalCwd = process.cwd;
   let tmpDir = '';
@@ -636,6 +940,7 @@ describe('Handlers.evaluateHooks', () => {
     mockFsService.loadGraph.mockResolvedValue({
       nodes: [{ id: 'deploy-skill', phase: 'deploy', kind: 'skill' }],
     });
+    mockFsService.getRepoRoot.mockReturnValue(tmpDir);
 
     const handlers = new Handlers(
       mockFsService,

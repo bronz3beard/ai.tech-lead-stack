@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import {
   assertKnownSkills,
   CLASS_OVERRIDES_ENV,
@@ -8,6 +9,13 @@ import {
 import { FileSystemService } from '../../lib/skills/fs-service.js';
 import { fitsLocalClass } from '../../lib/skills/local-availability.js';
 import { Telemetry } from '../telemetry.js';
+import { withoutNulls } from './without-nulls.js';
+
+const pipelineArgs = z.object({
+  intent: z.string().min(1),
+  targets: z.array(z.string()).optional(),
+  domain: z.string().optional(),
+});
 
 export class PipelineHandlers {
   constructor(
@@ -16,15 +24,16 @@ export class PipelineHandlers {
   ) {}
 
   async handlePlanPipeline(args: Record<string, unknown>) {
-    const intent = args.intent as string;
-    if (!intent) {
+    const parsed = pipelineArgs.safeParse(withoutNulls(args));
+    if (!parsed.success) {
       return {
-        content: [{ type: 'text', text: 'Error: "intent" is required.' }],
+        content: [
+          { type: 'text', text: `Error: ${z.prettifyError(parsed.error)}` },
+        ],
         isError: true,
       };
     }
-    const targets = args.targets as string[] | undefined;
-    const domain = args.domain as string | undefined;
+    const { intent, targets, domain } = parsed.data;
 
     const graph = await this.fsService.loadGraph();
     if (!graph || !graph.nodes) {

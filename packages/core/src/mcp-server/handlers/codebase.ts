@@ -35,9 +35,24 @@ import {
 import { skillSourceRefusal } from '../../lib/skills/skill-source-paths';
 import { scanStack } from '../../lib/stack/scan';
 import { stackLine } from '../../lib/stack/stack';
+import { withoutNulls } from './without-nulls';
 
 const discoverStackArgs = z.object({ root: z.string().min(1).optional() });
 const repoMapArgs = z.object({ tokenBudget: z.number().positive().optional() });
+const readRegionArgs = z
+  .object({
+    path: z.string().min(1),
+    startLine: z.number().int().positive(),
+    endLine: z.number().int().positive(),
+  })
+  .refine((a) => a.endLine >= a.startLine, {
+    path: ['endLine'],
+    error: 'endLine is before startLine',
+  });
+const applyPatchArgs = z.object({
+  path: z.string().min(1),
+  patch: z.string().min(1),
+});
 const codeSearchArgs = z.object({
   query: z.string().trim().min(1),
   k: z.number().int().positive().max(50).optional(),
@@ -206,7 +221,7 @@ export class CodebaseHandlers {
       isError: true,
       content: [{ type: 'text', text: `discover_stack: ${message}` }],
     });
-    const parsed = discoverStackArgs.safeParse(args);
+    const parsed = discoverStackArgs.safeParse(withoutNulls(args));
     if (!parsed.success) return fail(z.prettifyError(parsed.error));
     try {
       const stack = await scanStack(
@@ -234,7 +249,7 @@ export class CodebaseHandlers {
    * protect context windows.
    */
   async handleRepoMap(args: Record<string, unknown>) {
-    const parsed = repoMapArgs.safeParse(args);
+    const parsed = repoMapArgs.safeParse(withoutNulls(args));
     if (!parsed.success) {
       return indexFailure('repo_map', new Error(z.prettifyError(parsed.error)));
     }
@@ -276,7 +291,7 @@ export class CodebaseHandlers {
    * it says so and returns text matches.
    */
   async handleCodeSearch(args: Record<string, unknown>) {
-    const parsed = codeSearchArgs.safeParse(args);
+    const parsed = codeSearchArgs.safeParse(withoutNulls(args));
     if (!parsed.success) {
       return indexFailure(
         'code_search',
@@ -395,11 +410,14 @@ export class CodebaseHandlers {
    * completely replacing the need for agents to 'cat' entire files.
    */
   async handleReadRegion(args: Record<string, any>) {
+    const parsed = readRegionArgs.safeParse(args);
+    if (!parsed.success)
+      return indexFailure(
+        'read_region',
+        new Error(z.prettifyError(parsed.error))
+      );
+    const { path: filePath, startLine, endLine } = parsed.data;
     try {
-      const { path: filePath, startLine, endLine } = args;
-      if (!filePath || !startLine || !endLine)
-        throw new Error('path, startLine, and endLine are required');
-
       // Same project and file selection as code_search, whose result paths
       // this tool takes: relative to the project, not ignored or opted out,
       // not .git, .env* (templates aside) or key files.
@@ -448,10 +466,14 @@ export class CodebaseHandlers {
    * @returns The result of the operation, telling the system if it succeeded or explaining what went wrong.
    */
   async handleApplyPatch(args: Record<string, any>) {
+    const parsed = applyPatchArgs.safeParse(args);
+    if (!parsed.success)
+      return indexFailure(
+        'apply_patch',
+        new Error(z.prettifyError(parsed.error))
+      );
+    const { path: filePath, patch } = parsed.data;
     try {
-      const { path: filePath, patch } = args;
-      if (!filePath || !patch) throw new Error('path and patch are required');
-
       // Inside the project after following links, not .git, .env* or
       // .tls-index, not a symbolic link. Hooks match the real path relative
       // to the project, so a linked alias cannot slip past a guard. A folder
