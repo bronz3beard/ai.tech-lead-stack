@@ -700,8 +700,8 @@ console.log(\`The judge agrees with the person on \${agreed} of \${marked.length
 `;
 
 const MARKED_ANSWERS = `[
-  { "id": "1", "question": "A real question", "answer": "A real answer that a person calls good", "human": true },
-  { "id": "2", "question": "A real question", "answer": "A real answer that a person calls bad", "human": false }
+  { "id": "1", "question": "All that the model was asked, with its rules", "answer": "Its real answer as it came, one that a person calls good", "human": true },
+  { "id": "2", "question": "All that the model was asked, with its rules", "answer": "Its real answer as it came, one that a person calls bad", "human": false }
 ]
 `;
 

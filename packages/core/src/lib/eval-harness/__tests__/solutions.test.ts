@@ -2296,6 +2296,16 @@ describe('the judge', () => {
     expect(output).toContain('{"id":"1","human":false,"judge":false}');
   });
 
+  it('asks for all that the model saw, so that the judge knows its rules', () => {
+    const marked: { question: string; answer: string }[] = jsonIn(
+      filesOf()['evals/judge-src--f-answers.json']
+    );
+    for (const { question, answer } of marked) {
+      expect(question).toBe('All that the model was asked, with its rules');
+      expect(answer).toMatch(/^Its real answer as it came, /);
+    }
+  });
+
   it('is no proof with a date and no labels from a run', async () => {
     const row = ROWS.find((r) => r.requirement === 'CL-JUDGE')!;
     const solution = solutionFor({ place, requirement: 'CL-JUDGE' });
