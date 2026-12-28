@@ -17,6 +17,7 @@ import type { SdkCall } from './detect-sdk-calls';
 import { resolveImport } from './import-graph';
 import type { Provider, Touchpoint } from './inventory-schema';
 import { findOption, optionAt, valueOf } from './options';
+import { modelIdText } from './source-text';
 import {
   type Client,
   clientOf,
@@ -268,7 +269,7 @@ function factsOf({
     usesTools,
     usesSchema,
     hasOutputCap: (options.cap ?? []).some(has),
-    modelId: textAt(session ?? own, 'model'),
+    modelId: modelIdText(textAt(session ?? own, 'model')),
   };
 }
 

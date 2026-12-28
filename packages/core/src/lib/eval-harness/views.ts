@@ -1,5 +1,5 @@
-/** The JSON a model may see about one touchpoint (`show`, and the model-pass
- * prompt), before the byte cap. Pure. */
+/** The JSON an agent may see about one touchpoint (`show`), before the byte cap.
+ * Pure. */
 import { unseenChecks } from './gap-groups';
 import { NO_RECIPE } from './gap-text';
 import type { GraphFile } from './graph-schema';

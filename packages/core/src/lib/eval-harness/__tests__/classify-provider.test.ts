@@ -134,6 +134,56 @@ describe('factoriesIn', () => {
   });
 });
 
+describe('text with a secret', () => {
+  const SECRET = 'zzTOPSECRETzz-0007';
+  const first = (model: string) => {
+    const sf = parseSource({
+      path: 'src/a.ts',
+      text: `import { generateText } from 'ai';
+import { createOpenAI } from '@ai-sdk/openai';
+generateText({ model: ${model} });`,
+    });
+    const [{ call }] = detectSdkCalls(sf);
+    return {
+      evidence: classifyProvider({ sf, call, candidates }).evidence,
+      modelId: modelIdOf({ sf, call }),
+    };
+  };
+  const NOTE = '(left out: it looks like a secret)';
+
+  it.each([
+    ['a known factory', `createOpenAI({ apiKey: '${SECRET}' })('gpt-4')`, NOTE],
+    [
+      'another function',
+      `makeModel({ apiKey: '${SECRET}' })`,
+      `model built elsewhere: ${NOTE}`,
+    ],
+    [
+      'a key that the cut would end in the middle',
+      `createOpenAI({ baseURL: '${'x'.repeat(75)}', apiKey: '${SECRET}' })('a')`,
+      NOTE,
+    ],
+  ])('is not copied from %s', (_label, model, expected) => {
+    expect(first(model).evidence).toBe(expected);
+  });
+
+  it('is no model id', () => {
+    const key = `sk-${'a1'.repeat(15)}`;
+    expect(first(`'${key}'`)).toEqual({
+      evidence: `model built elsewhere: ${NOTE}`,
+      modelId: null,
+    });
+    expect(first(`createOpenAI({})('${key}')`).modelId).toBeNull();
+  });
+
+  it('leaves other text as it was', () => {
+    expect(first(`createOpenAI({ apiKey })('gpt-4')`)).toEqual({
+      evidence: "createOpenAI({ apiKey })('gpt-4')",
+      modelId: 'gpt-4',
+    });
+  });
+});
+
 describe('modelIdOf', () => {
   it.each([
     ['a factory call', "anthropic('claude-opus-5-5')", 'claude-opus-5-5'],

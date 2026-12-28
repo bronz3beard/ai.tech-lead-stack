@@ -265,6 +265,15 @@ describe('detectDirectCalls: options', () => {
   });
 });
 
+describe('detectDirectCalls: a model id that looks like a secret', () => {
+  it('is not copied', () => {
+    const { lines } = SETUP.openai;
+    const key = `sk-${'a1'.repeat(15)}`;
+    const call = `c.responses.create({ model: '${key}' });`;
+    expect(one(...lines, call).calls.map((c) => c.modelId)).toEqual([null]);
+  });
+});
+
 describe('detectDirectCalls: the client’s address', () => {
   const openai = (options: string, ...before: string[]) =>
     provider(

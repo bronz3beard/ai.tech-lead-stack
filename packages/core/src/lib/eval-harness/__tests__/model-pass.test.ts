@@ -239,6 +239,56 @@ describe('passPrompt', () => {
     );
   });
 
+  it('holds no text that the graph copied from the code', () => {
+    const copied = 'zzCOPIEDzz';
+    const signal = { level: 2, signal: copied, file: 'src/a.ts' };
+    const own = buildGraph({
+      ...input,
+      touchpoints: [
+        {
+          ...tps[0],
+          modelId: copied,
+          callee: copied,
+          provider: { ...tps[0].provider, evidence: copied },
+          blastSignals: [signal],
+        },
+      ],
+      controls: [
+        {
+          ...control('CL-TEST'),
+          evidence: copied,
+          attachedTo: [id],
+        },
+      ],
+      checks: [{ id: 'P15', subject: id, computed: false, detail: copied }],
+    });
+    expect(JSON.stringify(own)).toContain(copied);
+    const prompt = passPrompt({ graph: own, touchpointId: id, code });
+    expect(prompt).not.toContain(copied);
+    expect(prompt).toContain('agent-cli');
+  });
+
+  it('names what the rules read without finding the check, and how much more', () => {
+    const read = Array.from({ length: 12 }, (_, i) => `run${i} src/b.ts:${i}`);
+    const promptWith = (more: string[]) => {
+      const gaps = graph.gaps.map((g) => ({
+        ...g,
+        evidence: [g.evidence[0], ...more],
+      }));
+      return passPrompt({ graph: { ...graph, gaps }, touchpointId: id, code });
+    };
+    expect(promptWith(read)).toContain(
+      `found none in ${read
+        .slice(0, 10)
+        .map((r) => JSON.stringify(r))
+        .join(', ')} and 2 more.`
+    );
+    expect(promptWith(['run src/b.ts:3'])).toContain(
+      'found none in "run src/b.ts:3".'
+    );
+    expect(promptWith([])).not.toContain('found none in');
+  });
+
   it('says why when the code may not be shown', () => {
     const prompt = passPrompt({
       graph,

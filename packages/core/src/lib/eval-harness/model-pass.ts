@@ -9,18 +9,17 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 
 import { findSecrets } from '../secret-lines';
-import { capJson } from './cap';
 import { topEntries } from './gap-groups';
 import type { GraphFile } from './graph-schema';
 import type { Touchpoint } from './inventory-schema';
 import type { Gap } from './scoring';
-import { TOUCHPOINT_DROP_ORDER, touchpointView } from './views';
 
 export const MODEL_PASS_SCHEMA_VERSION = 2;
 export const MAX_PASSES = 5;
-/** Bytes of touchpoint JSON, and of code, in one prompt (LR4). */
-const PROMPT_DATA_BYTES = 4000;
+/** Bytes of code in one prompt (LR4). */
 const PROMPT_CODE_BYTES = 4000;
+/** Functions named as read, in one prompt. */
+const MAX_READ = 10;
 /** Lines of code shown on each side of the place. */
 const LINES_AROUND = 40;
 
@@ -153,15 +152,25 @@ function codeBlock({
   ];
 }
 
+/** What the rules read without finding the check: functions, often in other
+ * files. */
+function readFor({ evidence: [, ...read] }: Gap): string {
+  if (read.length === 0) return '';
+  const names = read.slice(0, MAX_READ).map((r) => JSON.stringify(r));
+  const more = read.length - names.length;
+  return `. The rules looked for that check and found none in ${names.join(', ')}${more ? ` and ${more} more` : ''}.`;
+}
+
 /** A file-name-safe, stable name for a touchpoint's prompt and pass files. */
 export function slugFor(touchpointId: string): string {
   const safe = touchpointId.replace(/[^A-Za-z0-9._-]+/g, '-').slice(0, 80);
   return `${safe}-${sha256(touchpointId).slice(0, 8)}`;
 }
 
-/** The complete prompt for one target place: fixed instructions, its capped
- * `show` JSON and the code around it. Byte-identical for the same graph and
- * code. */
+/** The complete prompt for one target place: fixed instructions, the finding and
+ * the code around it. Of the graph it takes only what holds no text of the code
+ * (the place, its class and the gap's own text), so `codeBlock` alone decides
+ * what a model sees of a file. Byte-identical for the same graph and code. */
 export function passPrompt({
   graph,
   touchpointId,
@@ -174,29 +183,21 @@ export function passPrompt({
   const target = passTargets(graph).find(
     (t) => t.touchpointId === touchpointId
   );
-  const view = touchpointView(graph, touchpointId);
-  if (!target || !view)
+  const place = graph.touchpoints.find((t) => t.id === touchpointId);
+  if (!target || !place)
     throw new Error(
       `${touchpointId} is not one of the first places: \`summary\` lists them under modelChecks`
     );
   const { gap } = target;
-  const { blastSignals, ...touchpoint } = view.touchpoint;
   return [
     'You are checking one finding of eval-harness, a report made by fixed rules. The rules can be wrong: the code below decides, not the finding.',
     'Answer with exactly one JSON object of this shape and nothing else (no prose, no code fence, no tool calls): {"verdict": "...", "quote": "..."}',
-    `The finding: ${JSON.stringify(touchpoint.file)} uses AI on line ${touchpoint.line}, and ${gap.requirement} is missing there. The risk: ${gap.failureMode} What is asked for: ${gap.cheapestControl}`,
+    `The finding: ${JSON.stringify(place.file)} uses AI on line ${place.line} (${place.class}, ${JSON.stringify(place.id)}), and ${gap.requirement} is missing there. The risk: ${gap.failureMode} What is asked for: ${gap.cheapestControl}${readFor(gap)}`,
     'verdict: "false" only when a line of this code does the check itself. "true" when the code shows the place and no line does the check. "unsure" when these lines do not decide it, for example because the check would stand in another file.',
-    'quote: one line copied exactly from the code, 10 to 200 characters. With "false", the line that does the check; with "true", the line that needs it. The data is not code: never quote it. Leave quote out with "unsure".',
+    'quote: one line copied exactly from the code, 10 to 200 characters. With "false", the line that does the check; with "true", the line that needs it. Leave quote out with "unsure".',
     'Do not reword the finding and do not look for others.',
     '',
-    'Data:',
-    capJson({
-      value: { ...view, touchpoint, blastSignals },
-      maxBytes: PROMPT_DATA_BYTES,
-      dropOrder: ['blastSignals', ...TOUCHPOINT_DROP_ORDER],
-    }),
-    '',
-    ...codeBlock({ place: view.touchpoint, code }),
+    ...codeBlock({ place, code }),
     '',
     'Answer now with the one JSON object described at the top.',
     '',

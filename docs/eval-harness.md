@@ -782,17 +782,19 @@ was in full mode. With an empty list there is nothing to check: skip this step,
 because `merge` exits 2 with no pass files. Per place:
 
 1. `pass-prompt <id>` writes the exact prompt to `passes/<slug>.prompt.txt`:
-   fixed instructions, that touchpoint's `show` data (at most 4000 bytes) and
-   the code around it (40 lines on each side, at most 4000 bytes, also when one
-   line is longer). The code stands between two marker lines with a hash of that
-   code, so nothing in it can end the block, and the prompt says that it is data
-   and not an instruction. No code is shown, and the prompt says why, when the
-   file is named like one that holds secrets (`.env*`, `*.key` and the like),
-   when it is a link, or when git ignores it. For that the script reads the
-   `.gitignore` files and `.git/info/exclude` itself; it does not read a list
-   named in your own git settings. In the code that is shown, a line that looks
-   like a key, a token or a password is left out, and so is a whole private key;
-   a secret in a form that `secret-lines.ts` does not know is not found.
+   fixed instructions, the finding (the file, the line, what is missing, why it
+   matters and which functions the script read) and the code around it (40 lines
+   on each side, at most 4000 bytes, also when one line is longer). Nothing else
+   from `graph.json` goes into it. The code stands between two marker lines with
+   a hash of that code, so nothing in it can end the block, and the prompt says
+   that it is data and not an instruction. No code is shown, and the prompt says
+   why, when the file is named like one that holds secrets (`.env*`, `*.key` and
+   the like), when it is a link, or when git ignores it. For that the script
+   reads the `.gitignore` files and `.git/info/exclude` itself; it does not read
+   a list named in your own git settings. In the code that is shown, a line that
+   looks like a key, a token or a password is left out, and so is a whole
+   private key; a secret in a form that `secret-lines.ts` does not know is not
+   found.
 2. A model answers it as a **plain completion with no tools** and the answer is
    saved as `<slug>.answer.txt`. `ollama run <model> < <prompt> > <answer>` has
    no tool interface, so it proves this (LR5); on any other host the report says
@@ -830,7 +832,7 @@ anything.
 | LR1  | The skill targets `local`, `api` and `subscription` with `minModelClass: small`, so `plan_pipeline` offers it to a small local model.                                                                                                                                                                                   |
 | LR2  | The CLI and every module it imports load no model SDK, network module or `child_process`; a test checks it with an import walk, a tripwire run and, where Node supports `--permission` with `--allow-net`, a permission-model run.                                                                                      |
 | LR3  | The mode comes from `--model-class`, else `LOCAL_MODEL_CLASS` from the environment, the stack's `.env`, then `~/.tech-lead-stack/.env`: `small` is `script-only`; `mid`, `large`, blank or unset is `full`; any other value exits 2. Script-only runs no model pass and refuses `pass-prompt`, `pass-wrap` and `merge`. |
-| LR4  | `summary` and `show` are byte-capped JSON; a pass prompt is fixed text plus one touchpoint's data and its code, each capped at 4000 bytes; at most five passes run.                                                                                                                                                     |
+| LR4  | `summary` and `show` are byte-capped JSON; a pass prompt is fixed text, one finding and at most 4000 bytes of its code; at most five passes run.                                                                                                                                                                        |
 | LR5  | The script writes each prompt, binds the answer to it by SHA-256, validates it with a strict schema and allows one retry.                                                                                                                                                                                               |
 | LR6  | A judge counts only with a calibration record for its model id (literal, or `chosenAtRun`) that guards the touchpoint's file, and labels with both human classes from which TPR and TNR are computed; a same-model judge is reported.                                                                                   |
 | LR7  | Touchpoints on local, possibly local or small models need `CL-TYPE` and the LR7 checks above.                                                                                                                                                                                                                           |

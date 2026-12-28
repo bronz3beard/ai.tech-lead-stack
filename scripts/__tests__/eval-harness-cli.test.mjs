@@ -456,6 +456,32 @@ for (const [name, file, extra, reason] of [
   });
 }
 
+test('a key written at the call is in no output, also when git ignores the file', () => {
+  const own = `import { generateText } from 'ai';
+import { createOpenAI } from '@ai-sdk/openai';
+export const go = (prompt) =>
+  generateText({ model: createOpenAI({ apiKey: '${SECRET}', baseURL: 'http://localhost:11434/v1' })('m'), prompt });
+`;
+  const other = own.replace(/createOpenAI\((\{.*?\})\)\('m'\)/, 'make($1)');
+  assert.match(other, /model: make\(\{ apiKey/);
+  const local = `export const x = createOpenAI({ baseURL: 'http://localhost:11434' });\n`;
+  for (const files of [
+    { 'chat.ts': own },
+    { 'chat.ts': `${other}${local}`, '.gitignore': 'chat.ts\n' },
+  ]) {
+    const dir = repo(files);
+    const text = promptFor(files, ID);
+    assert.equal(run('run', '--root', dir, '--now', NOW).status, 0);
+    const graph = path.join(dir, path.relative(target, graphFile));
+    for (const out of [
+      text,
+      fs.readFileSync(graph, 'utf8'),
+      run('show', ID, '--root', dir).stdout,
+    ])
+      assert.ok(out.includes('chat.ts') && !out.includes(SECRET), out);
+  }
+});
+
 test('summary names the places for the model step in full mode', () => {
   const full = ['--model-class', 'large'];
   assert.equal(run('run', '--root', target, '--now', NOW, ...full).status, 0);
