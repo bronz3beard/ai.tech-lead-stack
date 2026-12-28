@@ -15,6 +15,7 @@ import {
   jsonFile,
   newFile,
   NO_CODE,
+  toFinish,
   workflow,
 } from './kits/kit';
 import { languageFiles } from './language-solutions';
@@ -811,14 +812,13 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
     title: 'Add an eval for this call',
     files: ({ file }) => {
       const name = evalName(file);
+      const program = `evals/${name}.mts`;
+      // A `.mts` file names an ending, and tsx finds the `.ts` behind it.
+      const code = codeEval(importName({ dir: 'evals', file, ending: '.js' }));
       return [
-        newFile(
-          `evals/${name}.mts`,
-          // A `.mts` file names an ending, and tsx finds the `.ts` behind it.
-          codeEval(importName({ dir: 'evals', file, ending: '.js' }))
-        ),
+        newFile(program, toFinish({ path: program, code, isTest: false })),
         // Unlike Node, tsx also follows imports without an ending.
-        script({ key: `${name}:eval`, command: `npx tsx evals/${name}.mts` }),
+        script({ key: `${name}:eval`, command: `npx tsx ${program}` }),
       ];
     },
     doneWhen: EVAL_DONE,
@@ -853,13 +853,14 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
           ? ext.replace('x', '')
           : ext;
       const test = path.posix.join(dir, `${name}.test${ending}`);
+      const code = startingTest({
+        file: test,
+        from: importName({ dir, file }),
+        isNode: hasNoTest,
+      });
       const testFile = newFile(
         test,
-        startingTest({
-          file: test,
-          from: importName({ dir, file }),
-          isNode: hasNoTest,
-        })
+        toFinish({ path: test, code, isTest: true })
       );
       const where = manifests ? whereTestsAre(test, manifests) : '';
       return [

@@ -322,6 +322,27 @@ describe.each(LANGUAGES)('$language: $file', ({ file, code, ...rows }) => {
     expect(codeIn(file, check)).toBe('');
   });
 
+  it.each(['CL-GATE', 'CL-EVAL'])(
+    'says for %s what a person has to know who never did this',
+    (requirement) => {
+      const { files } = solutionFor({
+        place: { class: 'text-generation', file, line: 1 },
+        requirement,
+        sources: sourcesIn({ ...rows.project, [file]: code }),
+      });
+      const isEval = requirement === 'CL-EVAL';
+      const { code: program } = files[isEval ? 1 : 0];
+      expect(program).toContain('Not written yet');
+      // Without the marks, as one line.
+      const says = program.replace(/\s*\n(?:\/\/|#) /g, ' ');
+      expect(says).toContain(
+        'Is the call in main, outside of any function, or in a function that gives nothing back? Then first move it'
+      );
+      expect(says.includes('A test asks no real model')).toBe(!isEval);
+      expect(says).toMatch(/Where it says "ask", put the name of your own/);
+    }
+  );
+
   it('names the packages it needs and the versions they were tried with', () => {
     const sources = sourcesIn({ ...rows.project, [file]: code });
     const text = CHECKS.flatMap(
@@ -384,6 +405,35 @@ describe.each(LANGUAGES)('$language: $file', ({ file, code, ...rows }) => {
       expect(JSON.stringify(all)).not.toMatch(/npm|tsx|zod/);
     }
   );
+});
+
+it('gives a Go program its test when the call has left main, as the recipe says', async () => {
+  const file = 'main.go';
+  const asks = `r, err := openai.NewClient().Responses.New(ctx, params(q))`;
+  const writes = 'os.WriteFile("a.txt", []byte(text), 0o600)';
+  const start = 'package main\n\nimport "github.com/openai/openai-go/v3"\n\n';
+  const before = {
+    'go.mod': 'module example.com/shop\n',
+    [file]: `${start}func main() {\n\tq := os.Args[1]\n\t${asks}\n\ttext := r.OutputText()\n\t${writes}\n}\n`,
+  };
+  const requirement = 'CL-GATE';
+  expect(await stateOf({ repo: before, file, requirement })).toBe('gap');
+  const pasted = paste({ repo: before, file, requirement });
+  const after = edited(
+    {
+      ...pasted,
+      [file]: `${start}func Digest(q string) (string, error) {\n\t${asks}\n\treturn r.OutputText(), err\n}\n\nfunc main() {\n\ttext, _ := Digest(os.Args[1])\n\t${writes}\n}\n`,
+    },
+    [
+      ['main_test.go', '// text, err := Ask(', 'text, err := Digest('],
+      [
+        'main_test.go',
+        't.Fatal("Not written yet")',
+        'if text != "A digest." {\n\t\tt.Fatal(text, err)\n\t}',
+      ],
+    ]
+  );
+  expect(await stateOf({ repo: after, file, requirement })).toBe('present');
 });
 
 describe('the names a language can use', () => {

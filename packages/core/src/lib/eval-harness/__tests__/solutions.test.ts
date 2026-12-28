@@ -1442,10 +1442,27 @@ console.log(existsSync('LIVE'));`;
 });
 
 describe('the starting test', () => {
-  const filesFor = (file: string) => {
+  const filesFor = (file: string, requirement = 'CL-GATE') => {
     const place = { class: 'agent-cli', file, line: 1 } as const;
-    return solutionFor({ place, requirement: 'CL-GATE' }).files;
+    return solutionFor({ place, requirement }).files;
   };
+
+  it.each(['CL-GATE', 'CL-EVAL'])(
+    'says for %s what a person has to know who never did this',
+    (requirement) => {
+      const [{ code }] = filesFor(F, requirement);
+      expect(code).toMatch(/^\/\/ If this file exists/);
+      // Without the marks, as one line.
+      const says = code.replace(/\n\/\/ /g, ' ');
+      expect(says).toContain(
+        'Is the call in main, outside of any function, or in a function that gives nothing back? Then first move it'
+      );
+      expect(says.includes('A test asks no real model')).toBe(
+        requirement === 'CL-GATE'
+      );
+      expect(says).toContain('Where it says "ask", put the name of your own');
+    }
+  );
 
   it('fails on its own line until someone writes the check', () => {
     const it = 'globalThis.it = (_, test) => test();\n';

@@ -16,6 +16,7 @@ import {
   newFile,
   NO_CODE,
   projectOf,
+  toFinish,
   workflow,
 } from './kits/kit';
 import { csharp } from './kits/csharp';
@@ -143,17 +144,18 @@ export function languageFiles({
     requirement === 'CL-EVAL'
       ? evalSteps(place.cases)
       : (STEPS[`${cls} ${requirement}`] ?? STEPS[requirement]);
+  const isTest = requirement === 'CL-GATE';
   /** A sentence says why there can be no code, and what to do follows it. */
   const filesOf = (part: Files | string = '') =>
     typeof part === 'string'
       ? atPlace(comment(part ? `${part}\n${steps}` : steps))
-      : part.map((f) => newFile(inProject(f.path), f.code));
+      : part.map((f) => newFile(inProject(f.path), toFinish({ ...f, isTest })));
   // `$`, `#`, `?>` or a space mean something in one of these languages, or in the
   // shell that gets the command.
   const names = [file, place.file, ...(kit?.names?.(place) ?? [])];
   if (NAMES_FILES.includes(requirement) && !names.every(isPlain))
     return atPlace(NO_CODE);
-  if (kit && requirement === 'CL-GATE')
+  if (kit && isTest)
     return [
       ...filesOf(kit.test(place)),
       workflow({

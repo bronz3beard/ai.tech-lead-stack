@@ -283,16 +283,59 @@ export const kitPlace = ({
   };
 };
 
-/** A file that the project may have already: its first line says so. In PHP that
- * line follows the opening tag: what stands before it is printed. */
+/** The code of a file with a comment at its top. In PHP it follows the opening
+ * tag: what stands before that is printed. */
+function withTop({
+  path,
+  code,
+  top,
+}: {
+  path: string;
+  code: string;
+  top: string;
+}) {
+  const mark = path.endsWith('.yml') ? '#' : commentMark(path);
+  return code.replace(
+    /^(?:<\?php\n\n)?/,
+    (tag) => `${tag}${top.replace(/^/gm, `${mark} `)}\n`
+  );
+}
+
+/** A file that the project may have already: its first line says so. */
 export const newFile = (path: string, code: string) => ({
   path,
-  code: code.replace(
-    /^(?:<\?php\n\n)?/,
-    (tag) =>
-      `${tag}${path.endsWith('.yml') ? '#' : commentMark(path)} If this file exists, keep it and add only what is missing.\n`
-  ),
+  code: withTop({
+    path,
+    code,
+    top: 'If this file exists, keep it and add only what is missing.',
+  }),
 });
+
+const FAKE_MODEL = `A test asks no real model. Give the function a stand-in for its client or its command, or
+let the client call a small server that the test starts: it always sends the same answer.`;
+const MOVE_OUT = `Is the call in main, outside of any function, or in a function that gives nothing back?
+Then first move it, with the lines that read its answer, to a function that returns the
+answer, and call that one from the old place.`;
+const OWN_NAME = 'Where it says "ask", put the name of your own function.';
+
+/** The code of a test or an eval that a person has to finish, with what they
+ * have to know for it. The same in every language. */
+export const toFinish = ({
+  isTest,
+  ...file
+}: {
+  path: string;
+  code: string;
+  isTest: boolean;
+}) =>
+  withTop({
+    ...file,
+    top: [
+      ...(isTest ? [FAKE_MODEL] : []),
+      MOVE_OUT,
+      ...(/\bask(?:Async)?\b/i.test(file.code) ? [OWN_NAME] : []),
+    ].join('\n'),
+  });
 
 /** A list that a person fills in. */
 export const jsonFile = (path: string, code: string) => ({
