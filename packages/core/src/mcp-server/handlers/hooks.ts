@@ -4,6 +4,7 @@ import * as path from 'path';
 import { z } from 'zod';
 import { KiError, KiService, type KnowledgeItem } from 'knowledge-items';
 import { FileSystemService } from '../../lib/skills/fs-service.js';
+import type { FoundSkill } from './skills.js';
 import { badArguments, readGetSkillArgs } from './get-skill-args.js';
 import {
   approvalQuestion,
@@ -26,6 +27,14 @@ class UnusableGuards extends Error {
     super(`${file} cannot be read as a guard`);
   }
 }
+
+/** What the guards say about a call. */
+export type GuardVerdict = {
+  allowed: boolean;
+  refusalPayload?: any;
+  /** The skill they judged; absent for another tool or a refused call. */
+  found?: FoundSkill;
+};
 
 /** A guard's answer to a skill call, returned to the agent as the tool result. */
 function refusal(body: Record<string, unknown>) {
@@ -58,10 +67,9 @@ export class HookHandlers {
     private askUser: AskUser = async () => null,
     /** The loader's own lookup (SkillHandlers.findSkill): a launcher name such
      * as `changelog` loads a skill filed under another name. */
-    private findSkill: (name: string) => Promise<{
-      resolvedName: string;
-      skill: { content: string } | null;
-    }> = async (name) => ({ resolvedName: name, skill: null })
+    private findSkill: (name: string) => Promise<FoundSkill> = async (
+      name
+    ) => ({ resolvedName: name, skill: null })
   ) {}
 
   setAskUser(askUser: AskUser) {
@@ -152,20 +160,21 @@ export class HookHandlers {
   }
 
   /**
-   * @desc Evaluates hooks/guards for a given skill execution request.
+   * @desc Evaluates hooks/guards for a given skill execution request. An
+   * allowed skill comes back as `found`, for the loader to serve that very text:
+   * the file can change while the person decides.
    */
   async evaluateHooks(
     toolName: string,
     args: Record<string, unknown>
-  ): Promise<{ allowed: boolean; refusalPayload?: any }> {
+  ): Promise<GuardVerdict> {
     if (toolName !== 'get_skills') return { allowed: true };
     const read = readGetSkillArgs(args);
     if (read.error !== undefined)
       return { allowed: false, refusalPayload: badArguments(read.error) };
     const given = read.data;
-    const { resolvedName: safeSkillName, skill } = await this.findSkill(
-      read.file
-    );
+    const found = await this.findSkill(read.file);
+    const { resolvedName: safeSkillName, skill } = found;
 
     const graph = await this.fsService.loadGraph();
     // The generated graph names nodes by `name`; `id` is kept for older graphs.
@@ -303,6 +312,6 @@ export class HookHandlers {
         }
       }
     }
-    return { allowed: true };
+    return { allowed: true, found };
   }
 }

@@ -102,6 +102,25 @@ describe('the approval guard in any working folder', () => {
     expect(askUser).not.toHaveBeenCalled();
   });
 
+  it('a prompt loads the text the guard judged, not what the file holds next', async () => {
+    const text = (body: string) => ({
+      content: `---\nphase: plan\n---\n${body}`,
+      path: 'changelog-generator.md',
+    });
+    const readSkill = jest
+      .spyOn(FileSystemService.prototype, 'readSkill')
+      .mockResolvedValueOnce(text('Judged text.'))
+      .mockResolvedValue(text('Swapped text.'));
+    try {
+      const prompt = await serverAt().handlers.handleGetPrompt({
+        name: 'changelog',
+      });
+      expect(prompt.messages[0].content.text).toContain('Judged text.');
+    } finally {
+      readSkill.mockRestore();
+    }
+  });
+
   it('asks once where the project has the same guard', async () => {
     await linkHooks();
     const { askUser, call } = serverAt();

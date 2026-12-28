@@ -44,7 +44,7 @@ describe('hook reads with a bad KI_HOME', () => {
     try {
       await expect(
         hooks.evaluateHooks('get_skills', { skillName: 'regression-bug-fix' })
-      ).resolves.toEqual({ allowed: true });
+      ).resolves.toEqual({ allowed: true, found: expect.anything() });
       expect(errSpy).toHaveBeenCalledTimes(1);
       expect(String(errSpy.mock.calls[0][0])).toMatch(/KI_HOME/);
     } finally {
@@ -69,7 +69,10 @@ describe('hook reads with a bad KI_HOME', () => {
     fs.writeFileSync(process.env.KI_HOME, 'not a folder');
     const errSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
     try {
-      await expect(build()).resolves.toEqual({ allowed: true });
+      await expect(build()).resolves.toEqual({
+        allowed: true,
+        found: expect.anything(),
+      });
       expect(errSpy).toHaveBeenCalledTimes(1);
     } finally {
       errSpy.mockRestore();
@@ -86,7 +89,10 @@ describe('hook reads with a bad KI_HOME', () => {
       const artifacts = [{ name: 'plan.md', content: 'step 1' }];
       await store.upsertKnowledgeItem({ ...plan, artifacts });
       await store.setApproval('plan', 'human-approved', 'owner');
-      await expect(build()).resolves.toEqual({ allowed: true });
+      await expect(build()).resolves.toEqual({
+        allowed: true,
+        found: expect.anything(),
+      });
       fs.writeFileSync(path.join(dir, 'plan/artifacts/plan.md'), 'step 2');
       await expect(build()).resolves.toMatchObject({ allowed: false });
     } finally {

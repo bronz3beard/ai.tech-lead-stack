@@ -739,7 +739,7 @@ if (serveTools)
     }
 
     if (name === 'get_skills') {
-      return await handlers.handleGetSkill(name, args || {});
+      return await handlers.handleGetSkill(name, args || {}, hookCheck.found);
     }
 
     // The old name of get_skills. For one release it answers with an error

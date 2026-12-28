@@ -52,6 +52,14 @@ export type SurfaceEntry = {
 export type SkillLoadVia = {
   mcpMethod?: McpMethod;
   projectRoot?: string;
+  /** What the guards judged: loaded as it is, never read from disk again. */
+  found?: FoundSkill;
+};
+
+/** A skill's text, and the name it is filed under. */
+export type FoundSkill = {
+  resolvedName: string;
+  skill: { content: string } | null;
 };
 
 export class SkillHandlers {
@@ -196,7 +204,7 @@ export class SkillHandlers {
    * The skill a name loads, and the name it is filed under. The approval guard
    * asks here too, so it judges the skill that is really loaded.
    */
-  async findSkill(name: string) {
+  async findSkill(name: string): Promise<FoundSkill> {
     // Literal filename first - the common case, and the only one that needs no
     // index. Only a miss consults the surface index, so an alias can never
     // shadow a real file of the same name.
@@ -237,7 +245,8 @@ export class SkillHandlers {
     const given = read.data;
     const { projectName, model, agent } = given;
 
-    const { skill, resolvedName } = await this.findSkill(safeSkillName);
+    const { skill, resolvedName } =
+      via.found ?? (await this.findSkill(safeSkillName));
     const resolutionNotice =
       resolvedName === safeSkillName
         ? ''
