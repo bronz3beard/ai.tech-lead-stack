@@ -61,7 +61,7 @@ const PROMPT_FIX: Record<string, Fix> = {
     'S'
   ),
   'CL-EVAL': fix(
-    "Add an eval script whose entry file names this prompt's folder and checks reference cases.",
+    'Add an eval script whose entry file names this prompt file and checks reference cases.',
     'M'
   ),
 };
@@ -71,7 +71,7 @@ const PROMPT_FIX: Record<string, Fix> = {
 
 const LR7_FAILURE: Record<string, string> = {
   'LR7-context-budget':
-    'No token or byte limit on the input was found in the calling function or its direct callers, so a small local model may drop part of it.',
+    'No token or byte limit on the input was found in the functions around the call or in a file that imports it, so a small local model may drop part of it.',
   'LR7-retry':
     'No check with a retry of the answer was found at the call, so one malformed answer from a small model may stop the run.',
   'LR7-schema-tools':
@@ -131,13 +131,13 @@ const RUNG_FAILURE: Partial<Record<TouchpointClass, Record<string, string>>> = {
   },
   prompt: {
     'CL-TYPE':
-      'No check script that names this folder was found, so a prompt with malformed frontmatter may ship.',
+      'No check script that names this prompt or its folder was found, so a prompt with malformed frontmatter may ship.',
     'CL-GATE':
-      'No pull request step that runs a check of this folder was found, so a change may merge unchecked.',
+      'No pull request step that runs a check of this prompt or its folder was found, so a change may merge unchecked.',
     'CL-CAPABILITY':
       'No declared limit on what the prompt may ask for was found, so it may ask for any action its host allows.',
     'CL-EVAL':
-      'No eval script that names this folder was found, so a change of wording may make its answers worse unseen.',
+      'No eval script that names this prompt was found, so a change of wording may make its answers worse unseen.',
   },
 };
 

@@ -121,7 +121,7 @@ describe('gapText', () => {
     const failure = (requirement: string) =>
       gapText({ cls: 'tool-use', requirement }).failureMode;
     expect(failure('LR7-context-budget')).toBe(
-      'No token or byte limit on the input was found in the calling function or its direct callers, so a small local model may drop part of it.'
+      'No token or byte limit on the input was found in the functions around the call or in a file that imports it, so a small local model may drop part of it.'
     );
     expect(failure('LR7-schema-tools')).toBe(
       'Tools and a structured output were found in one call, so a small model may break one of the two.'
@@ -131,6 +131,24 @@ describe('gapText', () => {
   it('throws for a pair without text', () => {
     expect(() => gapText({ cls: 'prompt', requirement: 'CL-JUDGE' })).toThrow(
       'no gap text for prompt CL-JUDGE'
+    );
+  });
+
+  it('says for a prompt which names were looked for', () => {
+    const text = (requirement: string) =>
+      gapText({ cls: 'prompt', requirement });
+    expect(text('CL-TYPE').failureMode).toBe(
+      'No check script that names this prompt or its folder was found, so a prompt with malformed frontmatter may ship.'
+    );
+    expect(text('CL-GATE').failureMode).toBe(
+      'No pull request step that runs a check of this prompt or its folder was found, so a change may merge unchecked.'
+    );
+    expect(text('CL-EVAL').failureMode).toBe(
+      'No eval script that names this prompt was found, so a change of wording may make its answers worse unseen.'
+    );
+    // Its folder alone would only give "could not tell".
+    expect(text('CL-EVAL').cheapestControl).toBe(
+      'Add an eval script whose entry file names this prompt file and checks reference cases.'
     );
   });
 
