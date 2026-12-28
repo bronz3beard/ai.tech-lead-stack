@@ -22,7 +22,9 @@ export interface Solution {
   files: { path: string; code: string }[];
   doneWhen: string;
 }
-type Place = Pick<Touchpoint, 'class' | 'file' | 'line'>;
+/** The callee says whether a call streams, where that changes the recipe. */
+type Place = Pick<Touchpoint, 'class' | 'file' | 'line'> &
+  Partial<Pick<Touchpoint, 'callee'>>;
 /** A solution for any place: only its files depend on the place. */
 interface Recipe extends Omit<Solution, 'files'> {
   /** The manifests are those of the project; without them the files say what
@@ -253,8 +255,8 @@ function packageOf(file: string, manifests: readonly Manifest[]) {
 }
 
 const ANY_MODULE = `// Node loads this file with import and with require. A bundler that reads only ES modules
-// does not: there, end its name in .mjs, put "export" before the function and take out
-// the last line.
+// does not: there, end its name in .mjs, and write "export" for module.exports and
+// "import" for require.
 `;
 
 /** A TypeScript helper in the folder of `file` and the line that imports it. For
@@ -281,8 +283,11 @@ function helperFor({
   };
   const js = ts.transpileModule(code, { compilerOptions: options }).outputText;
   const [, exported] = /^export (?:async )?function (\w+)/m.exec(code)!;
+  const required = js
+    .replace(/^import (.*) from (.*);$/gm, 'const $1 = require($2);')
+    .replace(/^export /m, '');
   const text = isAny
-    ? `${ANY_MODULE}${js.replace(/^export /m, '')}\nmodule.exports = { ${exported} };\n`
+    ? `${ANY_MODULE}${required}\nmodule.exports = { ${exported} };\n`
     : js;
   const from = importName({ dir, file: helper });
   return {
@@ -359,19 +364,24 @@ export async function withRetry<T>(call: () => Promise<T>): Promise<T> {
 }
 `;
 
-const retry = (code: string): Recipe => ({
+const retryIn = ({
+  place: { file, line },
+  code,
+  first = '',
+}: {
+  place: Place;
+  code: string;
+  first?: string;
+}) => {
+  const helper = helperFor({ file, name: 'with-retry', code: WITH_RETRY });
+  const text = `${first}${helper.needs}\n${code}`;
+  return [helper.file, { path: `${file}:${line}`, code: text }];
+};
+
+const retry = (files: Recipe['files']): Recipe => ({
   need: 'harness',
   title: 'Ask again once when the answer does not fit',
-  files: ({ file, line }) => {
-    const helper = helperFor({ file, name: 'with-retry', code: WITH_RETRY });
-    return [
-      helper.file,
-      {
-        path: `${file}:${line}`,
-        code: `${helper.needs}\n${code}`,
-      },
-    ];
-  },
+  files,
   doneWhen:
     'A fake model that answers badly once, then well, gives the good answer.',
 });
@@ -381,6 +391,9 @@ const RETRY_ANSWER = `// Put your own call in here as it is, with the lines that
 const answer = await withRetry(async () => {
   throw new Error('Not written yet'); // your call goes here; then return its answer
 });`;
+
+const NOT_A_STREAM = `// For a call that does not stream: a stream cannot be asked again.
+`;
 
 const RETRY_TOOL_CALL = `// Put your own call in here as it is. The second try runs the tools again: use it only
 // when that does no harm.
@@ -392,6 +405,54 @@ const result = await withRetry(async () => {
   // if (bad) throw bad.error;
   // return answer;
 });`;
+
+const REPAIR_TOOL_CALL = `import { generateText, NoSuchToolError, Output } from 'ai';
+import type { LanguageModel, ToolCallRepairFunction, ToolSet } from 'ai';
+
+/** Asks the model once more for the input of one bad tool call, before the stream hands
+ * that call on. A call to a tool that does not exist stays as it is. */
+export function repairWith(model: LanguageModel): ToolCallRepairFunction<ToolSet> {
+  return async ({ toolCall, tools, error }) => {
+    if (NoSuchToolError.isInstance(error)) return null;
+    const { output } = await generateText({
+      model,
+      output: Output.object({ schema: tools[toolCall.toolName].inputSchema }),
+      prompt: \`Correct this input of the tool "\${toolCall.toolName}":\\n\${toolCall.input}\\n\\n\${error.message}\`,
+    });
+    return { ...toolCall, input: JSON.stringify(output) };
+  };
+}
+`;
+
+const REPAIR_IN_STREAM = `// A stream cannot be asked again, because the reader has seen its first part. The AI SDK
+// can repair the one bad tool call in it. Add this to the options of your call, with the
+// model it uses:
+//   repairToolCall: repairWith(model),
+// An older version of the SDK calls it experimental_repairToolCall.`;
+
+const STREAM_IN_WORDS = `// A stream cannot be asked again, because the reader has seen its first part, and this
+// SDK has nothing that repairs a tool call in it. Does nobody read the text as it comes?
+// Then make this call without streaming, and ask for this recipe again. Else check each
+// tool call with a schema when the stream has ended, and ask for a bad one again in a
+// second call that does not stream. The report does not see that the second call belongs
+// to this one, so it goes on naming this gap.`;
+
+/** How to ask again for a tool call. Only the name of the call says that it
+ * streams; an option such as `stream: true` does not reach a recipe. */
+function retryToolCall(place: Place) {
+  const { file, line, callee = '' } = place;
+  if (!/stream/i.test(callee))
+    return retryIn({ place, code: RETRY_TOOL_CALL, first: NOT_A_STREAM });
+  const at = `${file}:${line}`;
+  if (callee !== 'streamText') return [{ path: at, code: STREAM_IN_WORDS }];
+  const helper = helperFor({
+    file,
+    name: 'repair-tool-call',
+    code: REPAIR_TOOL_CALL,
+  });
+  const code = `${helper.needs}\n${REPAIR_IN_STREAM}`;
+  return [helper.file, { path: at, code }];
+}
 
 const TWO_CALLS = `// 1. Keep your call and its tools, and take out only the option that asks for the shape. It
 //    has to go on after a tool has run, to end with a text: "found" (in the AI SDK:
@@ -727,8 +788,8 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
     doneWhen: 'Breaking this file turns a pull request red.',
   },
   'LR7-context-budget': LIMIT_INPUT,
-  'LR7-retry': retry(RETRY_ANSWER),
-  'tool-use LR7-retry': retry(RETRY_TOOL_CALL),
+  'LR7-retry': retry((place) => retryIn({ place, code: RETRY_ANSWER })),
+  'tool-use LR7-retry': retry(retryToolCall),
   'LR7-schema-tools': {
     need: 'harness',
     title: 'Use tools in one call and ask for the shape in a second',

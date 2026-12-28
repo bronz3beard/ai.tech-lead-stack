@@ -16,6 +16,8 @@ import { typeErrors } from './fixtures/type-errors';
 interface Row {
   cls: TouchpointClass;
   requirement: string;
+  /** Only where the recipe asks for it. */
+  callee?: string;
   file: string;
   repo: Files;
   /** The place's file with the recipe's code put in at its line. */
@@ -165,6 +167,8 @@ const RETRIED: [TouchpointClass, string, string][] = [
 ];
 const OUTPUT = 'output: Output.object({ schema }), ';
 const BOTH = `const { output } = await generateText({ model, tools, ${OUTPUT}prompt });`;
+const STREAMED =
+  'const answer = streamText({ model, tools: {}, system, prompt });\nreturn answer.toUIMessageStreamResponse();';
 const unlimited = (own: string) => own.replace(/<<|>>/g, '');
 const limited = (own: string) =>
   own.replace(/<<(.*)>>/, (_, value) => `fitToContext(${value}, 3000)`);
@@ -265,6 +269,20 @@ const ROWS: Row[] = [
       ),
     };
   }),
+  {
+    cls: 'tool-use',
+    requirement: 'LR7-retry',
+    callee: 'streamText',
+    file: F,
+    repo: { [F]: call(STREAMED), 'package.json': PKG },
+    body: (code) => call(`${code}\n${STREAMED}`),
+    written: withChange(F, (text) =>
+      text.replace(
+        'streamText({ ',
+        'streamText({ repairToolCall: repairWith(model), '
+      )
+    ),
+  },
   {
     cls: 'tool-use',
     requirement: 'LR7-schema-tools',
@@ -527,7 +545,7 @@ it.each(ROWS)(
 it('leaves no type error in the code around it, untouched or filled in', () => {
   const inPlace = ROWS.filter((row) => row.body && row.file === F);
   const repos = inPlace.flatMap((row) => {
-    const place = { class: row.cls, file: F, line: 1 };
+    const place = { class: row.cls, file: F, line: 1, callee: row.callee };
     const { requirement, written = (built) => built } = row;
     const pasted = paste(row, solutionFor({ place, requirement }));
     return [pasted, written(pasted)].map((built) => ({
@@ -1170,6 +1188,104 @@ await withRetry(ask).then(
 );`
   );
   expect(output.trim()).toBe(expected);
+});
+
+describe('the retry of a tool call', () => {
+  const codeFor = (callee?: string) => {
+    const place = { class: 'tool-use', file: F, line: 1, callee } as const;
+    return solutionFor({ place, requirement: 'LR7-retry' }).files;
+  };
+
+  // The option `stream` of an OpenAI call is not in its name.
+  it.each([undefined, 'generateText', 'chat.completions.create'])(
+    'says first that it is for a call that does not stream: %s',
+    (callee) => {
+      const code = codeFor(callee).at(-1)!.code;
+      expect(code.split('\n')[0]).toMatch(
+        /^\/\/ For a call that does not stream/
+      );
+    }
+  );
+
+  it.each(['chat.completions.stream', 'models.generateContentStream'])(
+    'says in words what to do for %s, which has no repair',
+    (callee) => {
+      const files = codeFor(callee);
+      expect(files.map((f) => f.path)).toEqual([`${F}:1`]);
+      expect(files[0].code).toMatch(/^\/\/ A stream cannot be asked again/);
+      expect(files[0].code).not.toMatch(/^(?!\/\/)/m);
+    }
+  );
+
+  it('says that the report does not see the second call of those words', async () => {
+    const own = (method: string) =>
+      `client.chat.completions.${method}({ model: 'qwen3:8b', tools: [], messages: [{ role: 'user', content: prompt }] })`;
+    const repo = {
+      [F]: call(
+        `const seen = ${own('stream')};\nreturn withRetry(() => ${own('create')});`
+      ),
+      'package.json': PKG,
+    };
+    const { gaps } = await graphOf(repo);
+    const left = gaps.filter((g) => g.requirement === 'LR7-retry');
+    expect(left.map((g) => g.touchpointId)).toEqual([
+      `${F}#chat.completions.stream:1`,
+    ]);
+    const [{ code }] = codeFor('chat.completions.stream');
+    expect(code).toMatch(/does not see [^]*goes on naming this gap\.$/);
+  });
+
+  it.each([
+    ['src/f.ts', 'the right input', '{"a":"x"}', '{"a":"x"} undefined'],
+    ['src/f.cjs', 'the right input', '{"a":"x"}', '{"a":"x"} undefined'],
+    ['src/f.ts', 'a wrong one again', '{"a":8}', '{"a":7} true'],
+  ])(
+    'repairs the call in the stream of %s with %s',
+    (file, _, says, expected) => {
+      const place = { class: 'tool-use', file, line: 1, callee: 'streamText' };
+      const [helper] = solutionFor({
+        place: place as Parameters<typeof solutionFor>[0]['place'],
+        requirement: 'LR7-retry',
+      }).files;
+      const lib = path.dirname(require.resolve('ai/package.json'));
+      const at = (name: string) =>
+        JSON.stringify(pathToFileURL(path.join(lib, 'dist', name)));
+      const { output } = runNode(
+        {
+          [helper.path]: helper.code,
+          'node_modules/ai/package.json': '{"type":"module","main":"index.js"}',
+          'node_modules/ai/index.js': `export * from ${at('index.js')};`,
+          'run.mts': `import { streamText, tool } from 'ai';
+import { convertArrayToReadableStream, MockLanguageModelV4 } from ${at('test/index.js')};
+import { z } from ${JSON.stringify(pathToFileURL(require.resolve('zod')))};
+import { repairWith } from './${helper.path}';
+const usage = { inputTokens: { total: 1 }, outputTokens: { total: 1 } };
+const finishReason = { unified: 'tool-calls', raw: undefined };
+const model = new MockLanguageModelV4({
+  doStream: async () => ({
+    stream: convertArrayToReadableStream([
+      { type: 'stream-start', warnings: [] },
+      { type: 'tool-call', toolCallId: '1', toolName: 'read', input: '{"a":7}' },
+      { type: 'finish', finishReason, usage },
+    ]),
+  }),
+  doGenerate: async () => ({
+    content: [{ type: 'text', text: ${JSON.stringify(says)} }],
+    finishReason: { unified: 'stop', raw: undefined },
+    usage,
+    warnings: [],
+  }),
+});
+const tools = { read: tool({ inputSchema: z.object({ a: z.string() }) }) };
+const { toolCalls } = streamText({ model, tools, prompt: 'x', repairToolCall: repairWith(model) });
+const [{ input, invalid }] = await toolCalls;
+console.log(JSON.stringify(input), invalid);`,
+        },
+        'run.mts'
+      );
+      expect(output.trim()).toBe(expected);
+    }
+  );
 });
 
 /** The name of the eval or the judge of `file`: that of its program and of its
