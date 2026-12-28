@@ -1,6 +1,7 @@
 /**
- * The settings that may keep a Python test from the AI call: the product leaves
- * before it with `if os.getenv("AI_OFF"): return ""`. Pure.
+ * Whether a setting may keep a Python test from the AI call: the product leaves
+ * before it with `if os.getenv("AI_OFF"): return ""`, and nothing in the test
+ * shows that the model was asked or that the setting is right. Pure.
  */
 import { type pythonFilled, SETS } from './python-filled';
 import type { pythonGuards } from './python-guards';
@@ -19,6 +20,21 @@ const SETTING =
 const CONDITION = /^\s*(?:el)?if\b([\s\S]*):\s*$/;
 /** `if not on:`, `if on is None:`, `if mode != "live":` */
 const IS_NOT = /^\s*not\b|\bis\s+None\b|!=/;
+/** What a test sees of the model that it replaces. */
+const WAS_ASKED =
+  /\bassert_(?:called|awaited|any_call|any_await|has_calls|has_awaits)\w*|\.\s*(?:called|awaited|call_count|await_count|call_args\w*|await_args\w*|mock_calls|calls|requests)\b/;
+/** `client.create.return_value = answer`, `Mock(text=answer)` */
+const STANDS_IN = /\b(?:return_value|side_effect|\w*Mock|SimpleNamespace)\b/;
+/** A name that stands for a value of the test: `answer`. */
+const VALUE =
+  /(?<![.\w])(?!(?:None|and|as|assert|await|else|for|if|in|is|lambda|not|or|with)\b)[A-Za-z_]\w*(?!\w|\s*[.(=])/g;
+const ASSERTS = /^\s*(?:assert\b|self\s*\.\s*assert)/;
+/** Takes a setting away, or gives it nothing. */
+const TURNS_OFF =
+  /\b(?:delenv|pop|del|False|None)\b|["']\s*["']|["'](?:0|false|no|off)["']/i;
+
+/** More of them no person wrote. */
+const MAX_SETTINGS = 20;
 
 export function pythonSwitches({
   parts: names,
@@ -82,5 +98,53 @@ export function pythonSwitches({
     return found;
   });
 
-  return switchesIn;
+  /** Whether the lines of a test show that the model answered: they look at its
+   * stand-in, or want something that the stand-in says. */
+  const sawModel = (own: readonly Part[]): boolean => {
+    const wanted = new Set<string>();
+    const said: string[] = [];
+    /** The names of the values in a stand-in. */
+    const given = new Set<string>();
+    const named: string[] = [];
+    for (const part of own)
+      for (const line of part.lines) {
+        if (WAS_ASKED.test(line.text)) return true;
+        const values = line.text.match(VALUE) ?? [];
+        if (STANDS_IN.test(line.text)) for (const v of values) given.add(v);
+        if (ASSERTS.test(line.text)) named.push(...values);
+        const texts = names.textsIn(part, line).map((t) => t.text.trim());
+        if (!ASSERTS.test(line.text)) said.push(...texts);
+        else for (const text of texts) if (text) wanted.add(text);
+      }
+    const all = said.join('\n');
+    return (
+      named.some((name) => given.has(name)) ||
+      [...wanted].some((text) => text.length > 2 && all.includes(text))
+    );
+  };
+  const isRight = (own: readonly Part[], { name, isOn }: Switch): boolean => {
+    const said = name.replace(/\W/g, '\\$&');
+    const word = new RegExp(`(?<!\\w)${said}(?!\\w)`, 'i');
+    return own.some((part) =>
+      part.lines.some((line) => {
+        const texts = names.textsIn(part, line);
+        const isNamed =
+          word.test(line.text) || texts.some((t) => word.test(t.text));
+        if (!isNamed) return false;
+        const all = texts.map((t) => `"${t.text}"`).join();
+        const code = line.text.replace(/["']\s*["']|\braising\s*=\s*\w+/g, '');
+        return isOn !== TURNS_OFF.test(`${code} ${all}`);
+      })
+    );
+  };
+  /** For what runs with a test: its own code, and the product on the way. */
+  return (own: readonly Part[], onTheWay: readonly Part[]): boolean => {
+    const all = new Map(
+      onTheWay.flatMap(switchesIn).map((s) => [`${s.name} ${s.isOn}`, s])
+    );
+    const isOpen =
+      all.size > MAX_SETTINGS ||
+      [...all.values()].some((s) => !isRight(own, s));
+    return isOpen && !sawModel(own);
+  };
 }

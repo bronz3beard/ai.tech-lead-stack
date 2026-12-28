@@ -16,6 +16,7 @@ import { type Followed, pythonFollow } from './python-follow';
 import { pythonGiven } from './python-given';
 import { pythonGuards } from './python-guards';
 import { pythonStandIns } from './python-stand-ins';
+import { pythonSwitches } from './python-switches';
 import { pythonImports } from './python-imports';
 import { IMPORT, nameIn, setBy } from './python-names';
 import type { Nothing } from './python-nothing';
@@ -191,6 +192,8 @@ export function pythonWays({
       return false;
     },
   });
+
+  const mayBeOff = pythonSwitches({ parts, filled, guards });
 
   /** `self.asker = …` anywhere: `self.asker("q")` calls what it holds, and
    * `show(self.asker)` gives on no method of that name. */
@@ -607,6 +610,15 @@ export function pythonWays({
       return (call) =>
         comesTo(call) &&
         judges(call.file) &&
+        (mode !== 'test' ||
+          !mayBeOff(
+            asked.own,
+            [...seen].filter(
+              (p) =>
+                !isTestSide(p.file) &&
+                leads.get(call.file)!.has(nameIn(p.file, p.name))
+            )
+          )) &&
         !handsOver({
           ...asked,
           leads: leads.get(call.file)!,
