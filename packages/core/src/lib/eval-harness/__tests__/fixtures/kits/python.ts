@@ -113,6 +113,8 @@ ${indented('    ', CALL)}    # AFTER
       holds: [
         '# from app.ask import ask',
         '- run: pip install . pytest # or',
+        // Without it, setuptools takes evals/ for a second package and stops.
+        '# [tool.setuptools.packages.find]\n# include = ["app*"]\n',
         'pytest\n        working-directory: services/api',
         'Run it in services/api with: python -m evals.eval_ask',
       ],

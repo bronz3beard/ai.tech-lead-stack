@@ -43,6 +43,18 @@ function packagesOf({ sources }: KitPlace) {
     : '-r requirements.txt';
 }
 
+/** With no list of packages, setuptools takes every folder for one and stops when
+ * it finds two. It leaves out `tests`, but not `evals`. */
+function findOf(place: KitPlace) {
+  const [top, below] = place.file.split('/');
+  return packagesOf(place) === '.' && below && top !== 'src'
+    ? `# If "pip install ." finds too many packages now, add this to pyproject.toml:
+# [tool.setuptools.packages.find]
+# include = ["${top}*"]
+`
+    : '';
+}
+
 export const python: Kit = {
   project: /^(?:pyproject\.toml|setup\.py|requirements\.txt|Pipfile)$/,
   shape: {
@@ -88,7 +100,7 @@ def test_${snake(name)}():
     {
       path: `evals/eval_${snake(place.name)}.py`,
       code: `# ${runWith(place, run(place.file, `evals.eval_${snake(place.name)}`))}
-import json
+${findOf(place)}import json
 import sys
 
 # 1. Import the function that makes the model call:
