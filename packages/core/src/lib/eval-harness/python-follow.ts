@@ -4,10 +4,11 @@
  * it. It goes on through names, lists, members, results of functions, fixtures
  * and parameters. Pure.
  */
-import type { Line } from './python-blocks';
+import type { Block, Line } from './python-blocks';
 import { IMPORT } from './python-names';
 import { oncePer, type Part, type pythonParts } from './python-parts';
 import {
+  around,
   type Found,
   namesIn,
   nextSign,
@@ -17,8 +18,12 @@ import {
 
 const DEF = /^\s*(?:async\s+)?def\b/;
 export const SELF = /^(?:self|cls)$/;
+const TARGETS = /^[^=(!<>]*[^=(!<>]=(?!=)/;
 /** `want: str = ""` in a class */
 const FIELD = /^\s*(\w+)\s*(?::|=(?!=))/;
+
+/** More names in one line no person wrote. */
+const MAX_NAMES = 50;
 
 export interface Statement {
   line: Line;
@@ -109,5 +114,90 @@ export function pythonFollow(names: ReturnType<typeof pythonParts>) {
     part.lines.reduce((n, l) => n + l.text.length, 1)
   );
 
-  return { statementsOf, sizeOf, parametersOf, parameterAt };
+  /** Follows it until a line or a call ends the search. */
+  const follow = ({
+    own,
+    fixtures,
+    isSource,
+    members: given = [],
+    ofObjects = false,
+    effort,
+    endsAt = () => false,
+    endsIn,
+  }: Followed) => {
+    /** What gives it or holds it: functions and values, names in a function, and
+     * members of any object. */
+    const holds = new Set<Part>();
+    const locals = new Map<Block, Set<string>>();
+    const members = new Set(given);
+    const queue = new Set(own);
+    let isSeen = false;
+    const mark = (part: Part, name: string | undefined) => {
+      if (!name || SELF.test(name)) return;
+      const found = names.resolve(part, name)?.parts ?? [];
+      for (const p of found) if (p.kind === 'value') holds.add(p);
+      if (found.length > 0 || names.boundIn(part.file).has(name)) return;
+      locals.set(part.block, (locals.get(part.block) ?? new Set()).add(name));
+    };
+    const has = (part: Part, { use }: Found): boolean => {
+      const { parts, chain } = names.partsFor(part, use);
+      if (chain.some((n) => members.has(n))) return true;
+      if (parts.length > 0)
+        return parts.some((p) => isSource(p) || holds.has(p));
+      for (let b: Block | null = part.block; b; b = b.parent)
+        if (locals.get(b)?.has(use.root)) return true;
+      return false;
+    };
+    /** The functions, or else the classes and values, that a call names. */
+    const calledBy = (part: Part, { use }: Found, { name }: Call): Part[] => {
+      const [root, ...chain] = name.split('.');
+      const { parts, chain: rest } = names.partsFor(part, {
+        ...use,
+        root,
+        chain,
+      });
+      if (rest.length === 0 || parts.some((p) => p.kind === 'def'))
+        return parts;
+      const methods = [...queue].filter(
+        (p) => p.name === rest.at(-1) && p.block.parent?.kind === 'class'
+      );
+      return methods.length > 0 ? methods : parts;
+    };
+    const readPart = (part: Part): boolean => {
+      effort.left -= sizeOf(part);
+      for (const statement of statementsOf(part)) {
+        const { line, found, parameters } = statement;
+        for (const name of parameters ?? [])
+          if (fixtures.get(name)?.some((f) => holds.has(f))) mark(part, name);
+        if (parameters) continue;
+        const target = TARGETS.exec(line.text)?.[0] ?? '';
+        const all = found.filter((f) => has(part, f)).slice(0, MAX_NAMES);
+        for (const own of all) {
+          isSeen = true;
+          const its = around(line.text, own);
+          if (own.use.at < target.length || !its) continue;
+          const place = { ...statement, part, own, ...its, target };
+          if (endsAt(place)) return true;
+          for (const call of its.calls) {
+            const called = calledBy(part, own, call);
+            if (endsIn(place, call, called)) return true;
+          }
+        }
+      }
+      return false;
+    };
+    const known = () =>
+      [holds, members, queue, ...locals.values()].reduce(
+        (n, all) => n + all.size,
+        0
+      );
+    let isFound = false;
+    // Each round may find more that holds it.
+    for (let size = -1; !isFound && size !== known() && effort.left > 0;) {
+      size = known();
+      for (const part of queue) if ((isFound = readPart(part))) break;
+    }
+    return { isFound, isSeen, has, own: [...queue] };
+  };
+  return { statementsOf, sizeOf, parametersOf, parameterAt, follow };
 }
