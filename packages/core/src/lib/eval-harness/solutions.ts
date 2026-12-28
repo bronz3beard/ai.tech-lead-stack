@@ -35,7 +35,7 @@ interface Recipe extends Omit<Solution, 'files'> {
 // fields not named, it refuses every real answer.
 
 const TOOL_ARGUMENTS = `// The first lines of every handler that gets tool arguments.
-// Needs: import { z } from 'zod'. First name the fields of this tool here:
+// First name the fields of this tool here:
 const Arguments = z.object({ replaceWithYourFields: z.string() });
 // Then take the comment off this check, and read only args.data from here on:
 // const args = Arguments.safeParse(request.params.arguments);
@@ -43,13 +43,13 @@ const Arguments = z.object({ replaceWithYourFields: z.string() });
 //   return { isError: true, content: [{ type: 'text', text: args.error.message }] };`;
 
 const ANSWER = `// After the call, in the same function; "text" is the answer it returned.
-// Needs: import { z } from 'zod'. First name every field you use here:
+// First name every field you use here:
 const Answer = z.object({ replaceWithYourFields: z.string() });
 // Then take the comment off this check, and use only "answer" from here on:
 // const answer = Answer.parse(JSON.parse(text));`;
 
 const TOOL_CALL = `// After the call, in the same function; "result" is what it returned.
-// Needs: import { z } from 'zod'. First name the fields of the tool here:
+// First name the fields of the tool here:
 const Arguments = z.object({ replaceWithYourFields: z.string() });
 // Then take the comment off this check, and use only "args" from here on. Another SDK may
 // have the tool call in another place, and its arguments as a text for JSON.parse.
@@ -57,7 +57,7 @@ const Arguments = z.object({ replaceWithYourFields: z.string() });
 // const args = toolCall ? Arguments.parse(toolCall.input) : null;`;
 
 const VECTOR = `// After the call, in the same function; "embedding" is the vector it returned.
-// Needs: import { z } from 'zod'. First put the size your model gives here, such as 1536:
+// First put the size your model gives here, such as 1536:
 const Vector = z.array(z.number()).length(0);
 // Then take the comment off this check, and use only "vector" from here on:
 // const vector = Vector.parse(embedding);
@@ -65,8 +65,7 @@ const Vector = z.array(z.number()).length(0);
 
 // The place does not say how its command is run, so the lines for each way are here.
 const AGENT_OUTPUT = `// After the command, in the same function; "run" is what it returned.
-// Needs: import { z } from 'zod'. First name every field you use here, and ask for
-// this JSON and nothing else in the prompt:
+// First name every field you use here, and ask for this JSON and nothing else in the prompt:
 const Answer = z.object({ replaceWithYourFields: z.string() });
 // Then take the comment off the lines for your command, and use only "answer" from here on.
 // spawnSync:
@@ -194,13 +193,41 @@ function importName({
   return to.startsWith('.') ? to : `./${to}`;
 }
 
+/** JavaScript that is written for `import` or for `require`: its package says
+ * which, and in a `.cjs` file it is `require`. */
+const isAnyModule = (file: string) => /\.c?js$/.test(file);
+
+/** A line for `file` that imports `name`. The ending `.js` does not say which
+ * kind of module it is, so there both forms are given. */
+function importFor({
+  file,
+  name,
+  from,
+}: {
+  file: string;
+  name: string;
+  from: string;
+}) {
+  const line = `import { ${name} } from '${from}';`;
+  const required = `const { ${name} } = require('${from}');`;
+  if (file.endsWith('.cjs')) return required;
+  return file.endsWith('.js')
+    ? `${line}\n// or, in a file that uses require: ${required}`
+    : line;
+}
+
 /** The import is a comment, so the pasted file alone tests nothing and closes
  * no gap. */
-const startingTest = (
-  from: string,
-  isNode: boolean
-) => `// 1. Import the function to test:
-// import { ask } from '${from}';
+const startingTest = ({
+  file,
+  from,
+  isNode,
+}: {
+  file: string;
+  from: string;
+  isNode: boolean;
+}) => `// 1. Import the function to test:
+// ${importFor({ file, name: 'ask', from })}
 ${
   isNode
     ? "import { it } from 'node:test';"
@@ -227,8 +254,14 @@ function packageOf(file: string, manifests: readonly Manifest[]) {
   return { folder: own?.dir ?? '', hasTest };
 }
 
-/** A TypeScript helper in the folder of `file`, without its types when that file
- * is JavaScript, and the line that imports it. */
+const ANY_MODULE = `// Node loads this file with import and with require. A bundler that reads only ES modules
+// does not: there, end its name in .mjs, put "export" before the function and take out
+// the last line.
+`;
+
+/** A TypeScript helper in the folder of `file` and the line that imports it. For
+ * JavaScript it has no types, and beside a `.js` or `.cjs` file it is a `.cjs`
+ * file, which both kinds of module can load. */
 function helperFor({
   file,
   name,
@@ -239,19 +272,24 @@ function helperFor({
   code: string;
 }) {
   const { dir, ext } = path.posix.parse(file);
-  const helper = path.posix.join(dir, name + ext.replace('x', ''));
+  const isAny = isAnyModule(file);
+  const helper = path.posix.join(
+    dir,
+    name + (isAny ? '.cjs' : ext.replace('x', ''))
+  );
   const options = {
     target: ts.ScriptTarget.ESNext,
     module: ts.ModuleKind.ESNext,
   };
+  const js = ts.transpileModule(code, { compilerOptions: options }).outputText;
+  const [, exported] = /^export (?:async )?function (\w+)/m.exec(code)!;
+  const text = isAny
+    ? `${ANY_MODULE}${js.replace(/^export /m, '')}\nmodule.exports = { ${exported} };\n`
+    : js;
+  const from = importName({ dir, file: helper });
   return {
-    file: newFile(
-      helper,
-      ext.includes('ts')
-        ? code
-        : ts.transpileModule(code, { compilerOptions: options }).outputText
-    ),
-    from: importName({ dir, file: helper }),
+    file: newFile(helper, ext.includes('ts') ? code : text),
+    needs: `// Needs: ${importFor({ file, name: exported, from })}`,
   };
 }
 
@@ -286,7 +324,7 @@ const LIMIT_INPUT: Recipe = {
       helper.file,
       {
         path: `${file}:${line}`,
-        code: `// Needs: import { fitToContext } from '${helper.from}';
+        code: `${helper.needs}
 // Keep your call as it is. Change only the value that holds its text, which may be called
 // prompt, messages, input, contents, value or values:
 //   prompt: fitToContext(prompt, 3000),
@@ -332,7 +370,7 @@ const retry = (code: string): Recipe => ({
       helper.file,
       {
         path: `${file}:${line}`,
-        code: `// Needs: import { withRetry } from '${helper.from}';\n${code}`,
+        code: `${helper.needs}\n${code}`,
       },
     ];
   },
@@ -535,8 +573,8 @@ the day in .ai/judge-calibration.json. The report reads only judges in TypeScrip
 JavaScript that a script in package.json runs, so for another one it goes on saying that
 it could not tell.`;
 
-/** A recipe that is one piece of code for the place itself. */
-const atPlace = ({
+/** A recipe that is a check with zod at the place itself. */
+const checkAtPlace = ({
   title,
   code,
   doneWhen,
@@ -547,11 +585,14 @@ const atPlace = ({
 }): Recipe => ({
   need: 'harness',
   title,
-  files: ({ file, line }) => [{ path: `${file}:${line}`, code }],
+  files: ({ file, line }) => {
+    const needs = importFor({ file, name: 'z', from: 'zod' });
+    return [{ path: `${file}:${line}`, code: `// Needs: ${needs}\n${code}` }];
+  },
   doneWhen,
 });
 
-const checkAnswer = atPlace({
+const checkAnswer = checkAtPlace({
   title: 'Check the answer with a schema before using it',
   code: ANSWER,
   doneWhen: 'An answer of the wrong shape throws before anything uses it.',
@@ -651,14 +692,22 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
       const { dir, name, ext } = path.posix.parse(file);
       const own = manifests && packageOf(file, manifests);
       const hasNoTest = own?.hasTest === false;
+      // `tsx --test` finds no `.test.tsx`, and Jest before version 30 no
+      // `.test.mjs` and no `.test.cjs`.
+      const ending = isAnyModule(file)
+        ? `.${hasNoTest ? 'm' : ''}js`
+        : hasNoTest
+          ? ext.replace('x', '')
+          : ext;
+      const test = path.posix.join(dir, `${name}.test${ending}`);
       return [
         newFile(
-          // `tsx --test` finds no `.test.tsx`.
-          path.posix.join(
-            dir,
-            `${name}.test${hasNoTest ? ext.replace('x', '') : ext}`
-          ),
-          startingTest(importName({ dir, file }), hasNoTest)
+          test,
+          startingTest({
+            file: test,
+            from: importName({ dir, file }),
+            isNode: hasNoTest,
+          })
         ),
         ...(hasNoTest
           ? [
@@ -682,32 +731,33 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
   'LR7-context-budget': LIMIT_INPUT,
   'LR7-retry': retry(RETRY_ANSWER),
   'tool-use LR7-retry': retry(RETRY_TOOL_CALL),
-  'LR7-schema-tools': atPlace({
+  'LR7-schema-tools': {
+    need: 'harness',
     title: 'Use tools in one call and ask for the shape in a second',
-    code: TWO_CALLS,
+    files: ({ file, line }) => [{ path: `${file}:${line}`, code: TWO_CALLS }],
     doneWhen: 'No call has both tools and a schema.',
-  }),
+  },
   'text-generation CL-TYPE': checkAnswer,
   'structured-output CL-TYPE': checkAnswer,
-  'tool-use CL-TYPE': atPlace({
+  'tool-use CL-TYPE': checkAtPlace({
     title: 'Check what the model asks a tool to do with a schema',
     code: TOOL_CALL,
     doneWhen:
       'A tool call with a wrong argument throws before your code uses it.',
   }),
-  'embedding CL-TYPE': atPlace({
+  'embedding CL-TYPE': checkAtPlace({
     title: 'Check the size of the vector before using it',
     code: VECTOR,
     doneWhen:
       'A vector of another size throws before it is stored or compared.',
   }),
-  'agent-cli CL-TYPE': atPlace({
+  'agent-cli CL-TYPE': checkAtPlace({
     title: 'Check what the agent command printed',
     code: AGENT_OUTPUT,
     doneWhen:
       'Output that is not the expected JSON throws before anything uses it.',
   }),
-  'mcp-tool-surface CL-TYPE': atPlace({
+  'mcp-tool-surface CL-TYPE': checkAtPlace({
     title: 'Check the tool arguments with a schema',
     code: TOOL_ARGUMENTS,
     doneWhen: 'A call with a wrong type returns isError and does nothing.',

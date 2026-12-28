@@ -582,6 +582,13 @@ describe('the pull request job', () => {
       'npx tsx --test',
     ],
     [
+      'a JavaScript file of a root without tests',
+      { 'package.json': NONE },
+      JS,
+      '',
+      'npx tsx --test',
+    ],
+    [
       'a package with tests',
       { 'package.json': NONE, 'packages/app/package.json': PKG },
       APP,
@@ -603,7 +610,9 @@ describe('the pull request job', () => {
       expect(job.runs).toEqual(['npm ci', 'npm test']);
       expect(job).toMatchObject({ dirs: [dir, dir], test });
       // The test of a project without a runner is for the one it gets.
-      const testFile = file.replace(/\.tsx?$/, '.test.ts');
+      const testFile = file
+        .replace(/\.tsx?$/, '.test.ts')
+        .replace(/\.js$/, '.test.mjs');
       const isNode = job.built[testFile].includes(
         "\nimport { it } from 'node:test';"
       );
@@ -688,6 +697,204 @@ describe('the check of what an agent command printed', () => {
     expect(code).toMatch(/spawn, exec, .*later[^]*it could not tell\.$/);
   });
 });
+
+describe.each([
+  ['src/f.cjs', 'commonjs'],
+  ['src/f.cjs', 'module'],
+  ['src/f.js', 'commonjs'],
+  ['src/f.js', 'module'],
+  ['src/f.mjs', 'commonjs'],
+])('the code for %s in a package of type %s', (file, type) => {
+  const hasRequire =
+    file.endsWith('.cjs') || (file.endsWith('.js') && type === 'commonjs');
+  /** The developer's own function, with the recipe's code before the call. */
+  const own = (code: string, call: string, answer: string) =>
+    [
+      importIn(code) ?? '',
+      hasRequire
+        ? "const { ask } = require('model');"
+        : "import { ask } from 'model';",
+      `${hasRequire ? 'exports.f =' : 'export const f ='} async (prompt) => {`,
+      code,
+      call,
+      `return ${answer};`,
+      '};',
+    ].join('\n');
+  /** The import a recipe names, in the form this file can have. */
+  const importIn = (code: string) =>
+    (hasRequire
+      ? /const \{ \w+ \} = require\('.*'\);/
+      : /import \{ \w+ \} from '.*';/
+    ).exec(code)?.[0];
+  const LIBRARIES: Files = {
+    'package.json': JSON.stringify({ type, scripts: {} }),
+    'node_modules/model/package.json': '{"main":"index.cjs"}',
+    'node_modules/model/index.cjs':
+      "let calls = 0;\nexports.ask = async (text) => (calls++ ? '{\"a\":\"' + text + '\"}' : 'Sure!');",
+    'node_modules/zod/package.json': '{"main":"index.cjs"}',
+    'node_modules/zod/index.cjs': `module.exports = require(${JSON.stringify(require.resolve('zod'))});`,
+  };
+  const place = { class: 'structured-output', file, line: 1 } as const;
+  const filesFor = (requirement: string) =>
+    solutionFor({ place, requirement, manifests: [{ dir: '', scripts: {} }] })
+      .files;
+  const run = (files: Files, say: string) =>
+    runNode(
+      {
+        ...LIBRARIES,
+        ...files,
+        'run.mjs': `import { f } from './${file}';\nfor (const text of ['x', 'y'.repeat(20)])\n  await f(text).then((a) => console.log(${say}), (e) => console.log(e.name, e.message.slice(0, 30)));`,
+      },
+      'run.mjs'
+    ).output;
+
+  it('limits the input', () => {
+    const [helper, { code }] = filesFor('LR7-context-budget');
+    const text = own(
+      code,
+      'const answer = await ask(fitToContext(prompt, 4));',
+      'answer'
+    );
+    expect(run({ [helper.path]: helper.code, [file]: text }, 'a')).toBe(
+      'Sure!\nError The input is about 5 tokens; t\n'
+    );
+  });
+
+  it('asks once more', () => {
+    const [helper, { code }] = filesFor('LR7-retry');
+    const text = own(code, '', 'answer').replace(
+      /throw new Error\('Not written yet'\);.*/,
+      'return JSON.parse(await ask(prompt));'
+    );
+    expect(run({ [helper.path]: helper.code, [file]: text }, 'a.a[0]')).toBe(
+      'x\ny\n'
+    );
+  });
+
+  it('checks the answer', () => {
+    const [{ code }] = filesFor('CL-TYPE');
+    const checked = own(
+      `const text = (await ask(prompt)).replace('Sure!', '{"b":1}');\n${code}`,
+      '',
+      'answer.a[0]'
+    ).replace('replaceWithYourFields', 'a');
+    const text = checked.replace(/^\/\/ (?=const answer)/m, '');
+    expect(run({ [file]: text }, 'a')).toMatch(/^ZodError [^]*\ny\n$/);
+  });
+});
+
+/** A project with a function in `file` and the starting test of its recipe. */
+const withTest = ({
+  file,
+  type,
+  runner,
+  form,
+}: {
+  file: string;
+  type: string;
+  runner?: string;
+  form: 'import' | 'require';
+}) => {
+  const place = { class: 'text-generation', file, line: 1 } as const;
+  const scripts: Record<string, string> = runner ? { test: runner } : {};
+  const manifests = [{ dir: '', scripts }];
+  const { files } = solutionFor({ place, requirement: 'CL-GATE', manifests });
+  const test = files[0];
+  const line = new RegExp(`^// (?:or, .*: )?(?=.*${form}.*'\\./f)`, 'm');
+  const isRequire = file.endsWith('.cjs') || type === 'commonjs';
+  const code = test.code
+    .replace(line, '')
+    .replace(
+      /\n.*throw new Error.*\n/,
+      "\n  if ((await ask('x')) !== 'x!') throw new Error('wrong');\n"
+    );
+  return {
+    path: test.path,
+    files: {
+      'package.json': JSON.stringify({
+        type,
+        scripts: { test: runner ?? 'npx tsx --test' },
+      }),
+      [CI]: files.at(-1)!.code,
+      [test.path]: code,
+      [file]: `const ask = async (q) => q + '!';\n${isRequire ? 'module.exports = { ask };' : 'export { ask };'}\n`,
+    },
+  };
+};
+
+it.each([
+  ['src/f.cjs', 'commonjs'],
+  ['src/f.cjs', 'module'],
+  ['src/f.js', 'commonjs'],
+  ['src/f.js', 'module'],
+])(
+  'the test of %s in a package of type %s runs with the runner it gets',
+  async (file, type) => {
+    const { path: test, files } = withTest({ file, type, form: 'import' });
+    expect(test).toBe('src/f.test.mjs');
+    const run = runNode(files, '--test', test);
+    expect(run.output).toMatch(/pass 1\n[^]*fail 0\n/);
+    const broken = { ...files, [file]: files[file].replace('!', '?') };
+    expect(runNode(broken, '--test', test).status).toBe(1);
+  }
+);
+
+const JEST = path.join(
+  path.dirname(require.resolve('jest/package.json')),
+  'bin/jest.js'
+);
+
+it.each([
+  ['src/f.cjs', 'commonjs', 'jest', 'require'],
+  ['src/f.js', 'commonjs', 'jest', 'require'],
+  ['src/f.js', 'commonjs', 'node --test', 'require'],
+  ['src/f.js', 'module', 'node --test', 'import'],
+  ['src/f.cjs', 'module', 'node --test', 'import'],
+] as const)(
+  'the test of %s in a package of type %s runs with its own %s',
+  async (file, type, runner, form) => {
+    const { path: test, files } = withTest({ file, type, runner, form });
+    // Jest before version 30 finds no test that ends in .mjs or .cjs.
+    expect(test).toBe('src/f.test.js');
+    const usesNode = runner !== 'jest';
+    const it =
+      form === 'import'
+        ? "import { it } from 'node:test';\n"
+        : "const { it } = require('node:test');\n";
+    const args = usesNode ? ['--test'] : [JEST];
+    const withIt = { ...files, [test]: (usesNode ? it : '') + files[test] };
+    expect(runNode(withIt, ...args)).toMatchObject({ status: 0 });
+    const broken = { ...withIt, [file]: files[file].replace('!', '?') };
+    const failed = runNode(broken, ...args);
+    expect(failed.status).toBe(1);
+    expect(failed.output).toContain('wrong');
+  }
+);
+
+it.each([
+  [undefined, 'import'],
+  ['jest', 'require'],
+] as const)(
+  'closes the gap of a file with require when the runner is %s',
+  async (runner, form) => {
+    const file = 'src/f.js';
+    const { files } = withTest({ file, type: 'commonjs', runner, form });
+    const own = {
+      'package.json': files['package.json'],
+      [file]: `const { generateText } = require('ai');
+const { createOpenAI } = require('@ai-sdk/openai');
+const local = createOpenAI({ baseURL: 'http://localhost:11434/v1' });
+exports.ask = async (prompt) => {
+  const { text } = await generateText({ model: local('qwen3:8b'), prompt });
+  await fetch('https://x.example', { method: 'POST', body: text });
+};
+`,
+    };
+    expect(await gapsIn(own)).toContain(`${file} CL-GATE`);
+    const gaps = await gapsIn({ ...files, ...own });
+    expect(gaps).not.toContain(`${file} CL-GATE`);
+  }
+);
 
 describe('in a project that has files of its own', () => {
   const place = { class: 'text-generation', file: F, line: 1 } as const;
@@ -891,6 +1098,7 @@ describe('the starting test', () => {
     ['app/chat/View.tsx', 'app/chat/View.test.tsx', './View'],
     ['lib/a.mts', 'lib/a.test.mts', './a.mjs'],
     ['lib/a.js', 'lib/a.test.js', './a.js'],
+    ['lib/a.cjs', 'lib/a.test.js', './a.cjs'],
     ['main.ts', 'main.test.ts', './main'],
   ])('sits next to %s and imports it', (file, test, from) => {
     const [first] = filesFor(file);
