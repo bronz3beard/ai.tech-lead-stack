@@ -21,7 +21,7 @@ import {
   readNothing,
 } from './python-nothing';
 import { addTo, oncePer, type Part, type pythonParts } from './python-parts';
-import type { Statement } from './python-uses';
+import { type Statement, withoutTypes } from './python-uses';
 
 /** A longer way, a longer line or more values no person wrote. */
 const MAX_DEPTH = 5;
@@ -194,6 +194,11 @@ export function pythonGiven({
     }
     return values;
   };
+  /** Whether a test gives each of its parameters a value: it takes no fixture. */
+  const isGiven = (part: Part, head: Line): boolean =>
+    withoutTypes(head.text).parameters.every(
+      (name) => name === 'self' || givenIn(part).has(name)
+    );
   /** Whether a test wants each of its requests to be turned down. */
   const isTurnedDown = oncePer((part: Part): boolean => {
     const wanted = part.lines.filter((l) => WANTS_STATUS.test(l.text));
@@ -209,5 +214,13 @@ export function pythonGiven({
       !part.lines.some((l) => /\bside_effect\b/.test(l.text))
     );
   });
-  return { isTurnedDown, readIn, codeIn, replacedIn, idleIn, requestIn };
+  return {
+    isGiven,
+    isTurnedDown,
+    readIn,
+    codeIn,
+    replacedIn,
+    idleIn,
+    requestIn,
+  };
 }

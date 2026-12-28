@@ -1005,3 +1005,86 @@ def test_too_long():
         library.responses.create.side_effect = HTTPException(413)
         res = TestClient(app).post("/ask", json={"text": "Capital?"}, headers={"token": "me"})
     assert res.status_code == 413
+=== app/core.py
+--- app/__init__.py
+--- app/errors.py
+class AppError(Exception):
+    pass
+
+class BadText(AppError):
+    pass
+
+class NoAnswer(AppError):
+    pass
+--- app/core.py
+import json
+
+from openai import APIError, OpenAI
+
+from app.errors import BadText, NoAnswer
+
+client = OpenAI()
+
+def ask(text, client=client):
+    if len(text) > 1000:
+        raise ValueError("too long")
+    res = client.responses.create(model="gpt-4o-mini", input=text)
+    return json.loads(res.output_text)
+
+def check(text):
+    if "secret" in text:
+        raise BadText(text)
+
+def reply(text):
+    check(text)
+    try:
+        return ask(text)
+    except APIError as error:
+        raise NoAnswer() from error
+>>> no test tick: Python, an error for a text that is too long
+--- tests/test_core.py
+import pytest
+
+from app.core import ask
+
+LONG = "a" * 5000
+
+@pytest.mark.parametrize("text", [LONG, "b" * 2000])
+def test_long(text):
+    with pytest.raises(ValueError, match="too long"):
+        ask(text)
+>>> no test tick: Python, an error of a function that looks at the text first
+--- tests/test_core.py
+import unittest
+
+from app.core import reply
+from app.errors import BadText
+
+class TestReply(unittest.TestCase):
+    def test_secret(self):
+        self.assertRaises(BadText, reply, "a secret")
+>>> test tick: Python, an error for an answer that is no JSON
+--- tests/test_core.py
+import pytest
+
+from app.core import ask
+
+@pytest.fixture
+def chatty(mocker):
+    library = mocker.Mock()
+    library.responses.create.return_value.output_text = "Sure!"
+    return library
+
+def test_answer(chatty):
+    with pytest.raises(ValueError):
+        ask("Capital?", client=chatty)
+>>> test tick: Python, an error that comes from one of the model
+--- tests/test_core.py
+import pytest
+
+from app.core import reply
+from app.errors import AppError
+
+def test_error():
+    with pytest.raises(AppError):
+        reply("Capital?")

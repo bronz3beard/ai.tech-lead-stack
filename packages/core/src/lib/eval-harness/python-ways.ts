@@ -17,6 +17,7 @@ import { type Followed, pythonFollow } from './python-follow';
 import { pythonGiven } from './python-given';
 import { pythonGuards } from './python-guards';
 import { productSettings } from './python-product-settings';
+import { pythonRaises } from './python-raises';
 import { pythonRequests } from './python-requests';
 import { pythonStandIns } from './python-stand-ins';
 import { pythonSwitches } from './python-switches';
@@ -204,6 +205,7 @@ export function pythonWays({
     },
   });
 
+  const raises = pythonRaises({ parts, called, filled, given, guards });
   const claims = pythonClaims({ parts, guards });
   const mayBeOff = pythonSwitches({
     parts,
@@ -278,6 +280,7 @@ export function pythonWays({
       out.push({ key: '', use: always });
       for (const use of usesIn({ text, isSure, isOwn })) {
         if (isSure && guards.isStopped(part, line, use)) continue;
+        if (isSure && raises.isRaised(part, line, use)) continue;
         const { parts: found, chain, isLocal } = partsFor(part, use);
         const { root, owner, within, isCalled, isUsed } = use;
         const named = owner ? parts.resolve(part, owner)?.parts : found;
