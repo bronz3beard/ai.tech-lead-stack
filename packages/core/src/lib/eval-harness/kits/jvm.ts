@@ -7,6 +7,7 @@ import {
   packageOf,
   pascal,
   runWith,
+  snake,
   TOO_FEW,
 } from './kit';
 
@@ -25,8 +26,20 @@ function moduleOf(place: KitPlace) {
   };
 }
 
+/** The class that Java calls. A Kotlin function in no class is in one with the
+ * name of its file: `ask.kt` gives `AskKt`. */
+const classOf = ({ file, name, unit }: KitPlace) =>
+  file.endsWith('.kt') && !unit?.names.includes(name)
+    ? `${snake(name).replace(/^\w/, (c) => c.toUpperCase())}Kt`
+    : name;
+
+const plainCall = ({ unit }: KitPlace) =>
+  /\bsuspend\s+fun\b/.test(unit?.lexed.code ?? '')
+    ? '// Java cannot call a suspend function: call a plain one here that puts runBlocking around it.\n'
+    : '';
+
 const NO_MODULE =
-  'There is no code here, because this file is not in src/main/java or its package is not known.';
+  'There is no code here, because this file is not in src/main or its package is not known.';
 
 const test: Kit['test'] = (place) => {
   const at = moduleOf(place);
@@ -36,15 +49,15 @@ const test: Kit['test'] = (place) => {
     {
       path: `${at.tests}/${name}.java`,
       code: `// Needs org.junit.jupiter:junit-jupiter (tried with 5.14 and 6.1), and in Gradle useJUnitPlatform().
-${at.own && `package ${at.own};\n\n`}import static org.junit.jupiter.api.Assertions.fail;
+${plainCall(place)}${at.own && `package ${at.own};\n\n`}import static org.junit.jupiter.api.Assertions.fail;
 
 import org.junit.jupiter.api.Test;
 
 class ${name} {
     @Test
-    void answersWithTheSameModelAnswer() {
+    void answersWithAFakeModel() {
         // 1. Call the method to test with a model that always gives the same answer:
-        // String text = ${place.name}.ask("a question");
+        // String text = ${classOf(place)}.ask("a question");
         // 2. Check the result here, in place of this line:
         fail("${NOT_WRITTEN}");
     }
@@ -92,7 +105,7 @@ const evalOf: Kit['eval'] = (place) => {
       code: `// Needs org.junit.jupiter:junit-jupiter (tried with 5.14 and 6.1), in Gradle useJUnitPlatform(),
 // and com.fasterxml.jackson.core:jackson-databind (tried with 2.21).
 // ${runWith(place, runOne({ place, module: at.module, name }))}
-${at.own && `package ${at.own};\n\n`}import static org.junit.jupiter.api.Assertions.assertEquals;
+${plainCall(place)}${at.own && `package ${at.own};\n\n`}import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -109,7 +122,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 class ${name} {
     static String answer(String question) throws Exception {
         // 1. Call the method that makes the model call, in place of the line that stops:
-        // return ${place.name}.ask(question);
+        // return ${classOf(place)}.ask(question);
         throw new UnsupportedOperationException("${NOT_WRITTEN}");
     }
 
@@ -179,4 +192,39 @@ if (prompt.length() > maxTokens * 4)
   test,
   ci,
   eval: evalOf,
+};
+
+/** Its test and its eval are Java files: a Kotlin project runs them as they are,
+ * so there is one text to keep right. */
+export const kotlin: Kit = {
+  ...java,
+  shape: {
+    needs: `com.fasterxml.jackson.core:jackson-databind (tried with 2.21; the clients of
+OpenAI and Anthropic bring it), with
+import com.fasterxml.jackson.annotation.JsonProperty
+import com.fasterxml.jackson.databind.DeserializationFeature
+import com.fasterxml.jackson.databind.ObjectMapper`,
+    fields: `data class Answer(
+    @JsonProperty("replaceWithYourFields") val replaceWithYourFields: String,
+)`,
+    // Kotlin itself refuses null for a String; a missing number would be 0.
+    check: `val answer = ObjectMapper()
+    .enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+    .readValue(text, Answer::class.java)`,
+  },
+  limit: `val maxTokens = 3000
+require(prompt.length <= maxTokens * 4) {
+    "The input has \${prompt.length} characters; $maxTokens tokens are about \${maxTokens * 4}."
+}`,
+  retry: `// Needs: import com.fasterxml.jackson.core.JsonProcessingException
+for (attempt in 1..2) {
+    try {
+        TODO("${NOT_WRITTEN}")
+        // text = the answer of your own call
+        // answer = the check of that answer
+        // break
+    } catch (e: JsonProcessingException) { // what the check throws when the answer does not fit
+        if (attempt == 2) throw e
+    }
+}`,
 };

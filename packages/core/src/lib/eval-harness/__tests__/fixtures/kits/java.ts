@@ -41,8 +41,8 @@ public class Ask {
       [TEST, '// String text = Ask.ask(', 'String text = Ask.ask('],
       [
         TEST,
-        'void answersWithTheSameModelAnswer() {',
-        'void answersWithTheSameModelAnswer() throws Exception {',
+        'void answersWithAFakeModel() {',
+        'void answersWithAFakeModel() throws Exception {',
       ],
       [
         TEST,
@@ -157,7 +157,7 @@ public class Ask {
       code: 'package shop;\n\npublic class Ask {}\n',
       test: 'app/shop/Ask.java:1',
       eval: 'app/shop/Ask.java:1',
-      holds: ['not in src/main/java', 'same answer'],
+      holds: ['not in src/main', 'same answer'],
     },
   ],
 };

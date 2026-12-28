@@ -1,0 +1,137 @@
+import type { KitRows } from './rows';
+
+const CALL = `val params = ChatCompletionCreateParams.builder().model("qwen3:8b").addUserMessage(prompt).build()
+    val text = client.chat().completions().create(params).choicesOrThrow()[0].messageOrThrow().contentOrThrow()
+`;
+const FILE = 'core/src/main/kotlin/shop/Ask.kt';
+// Java files, which a Kotlin project runs as they are.
+const TEST = 'core/src/test/java/shop/AskTest.java';
+const EVAL = 'core/src/test/java/shop/AskEval.java';
+
+export const kotlin: KitRows = {
+  language: 'kotlin',
+  file: FILE,
+  code: `package shop
+
+import com.fasterxml.jackson.annotation.JsonProperty
+import com.fasterxml.jackson.core.JsonProcessingException
+import com.fasterxml.jackson.databind.DeserializationFeature
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.openai.client.okhttp.OpenAIOkHttpClient
+import com.openai.models.chat.completions.ChatCompletionCreateParams
+import java.io.File
+
+val client = OpenAIOkHttpClient.builder().baseUrl("http://localhost:11434/v1").apiKey("none").build()
+
+fun ask(prompt: String): String {
+    // BEFORE
+    ${CALL}    // AFTER
+    val status = ObjectMapper().readTree(text).get("status").asText()
+    File("answer.txt").writeText(status)
+    return text
+}
+`,
+  project: {
+    'settings.gradle.kts': 'include("core")\n',
+    'core/build.gradle.kts': '',
+  },
+  written: {
+    'CL-GATE': [
+      [TEST, '// String text = AskKt.ask(', 'String text = AskKt.ask('],
+      [
+        TEST,
+        'fail("Not written yet");',
+        'if (!text.contains("ok")) fail(text);',
+      ],
+    ],
+    'CL-EVAL': [
+      [EVAL, '// return AskKt.ask(', 'return AskKt.ask('],
+      [
+        EVAL,
+        '        throw new UnsupportedOperationException("Not written yet");\n',
+        '',
+      ],
+    ],
+    'CL-TYPE': [
+      [
+        FILE,
+        '@JsonProperty("replaceWithYourFields") val replaceWithYourFields',
+        '@JsonProperty("status") val status',
+      ],
+      ...[
+        'val answer = ObjectMapper()',
+        '    .enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)',
+        '    .readValue(text, Answer::class.java)',
+      ].map((line) => [FILE, `// ${line}`, line] as const),
+      [
+        FILE,
+        '    val status = ObjectMapper().readTree(text).get("status").asText()\n',
+        '',
+      ],
+      [FILE, 'writeText(status)', 'writeText(answer.status)'],
+    ],
+    'LR7-context-budget': [],
+    'LR7-retry': [
+      [FILE, `\n    ${CALL}    // AFTER`, '\n    // AFTER'],
+      [FILE, '    for (attempt', '    var text = ""\n    for (attempt'],
+      [
+        FILE,
+        `            TODO("Not written yet")
+`,
+        `            ${CALL.replace('val text', 'text').replaceAll('\n    ', '\n            ')}            ObjectMapper().readTree(text)
+            break
+`,
+      ],
+    ],
+  },
+  names: [
+    {
+      file: FILE,
+      code: 'package shop\n\nfun ask(prompt: String) = prompt\n',
+      project: { 'settings.gradle.kts': '', 'core/build.gradle.kts': '' },
+      test: TEST,
+      eval: EVAL,
+      holds: [
+        '\npackage shop;\n',
+        'class AskTest {',
+        '// String text = AskKt.ask(',
+        '- run: ./gradlew test',
+        './gradlew :core:test --tests AskEval --rerun\n',
+        '// return AskKt.ask(',
+        'new File("../evals/Ask.json")',
+      ],
+    },
+    {
+      // The folder of a Kotlin file can leave out the first parts of its package.
+      file: 'app/src/main/kotlin/ai/order-ask.kt',
+      code: 'package com.example.shop.ai\n\nsuspend fun ask(prompt: String) = prompt\n',
+      project: { 'app/pom.xml': '' },
+      test: 'app/src/test/java/com/example/shop/ai/OrderAskTest.java',
+      eval: 'app/src/test/java/com/example/shop/ai/OrderAskEval.java',
+      holds: [
+        '\npackage com.example.shop.ai;\n',
+        '// String text = Order_askKt.ask(',
+        '// Java cannot call a suspend function',
+        '- run: mvn -B test\n        working-directory: app',
+        'Run it in app with: RUN_EVALS=1 mvn test -Dtest=OrderAskEval\n',
+      ],
+    },
+    {
+      file: 'src/main/java/shop/Ask.kt',
+      code: 'package shop\n\nclass Ask { fun ask(prompt: String) = prompt }\n',
+      project: { 'build.gradle.kts': '' },
+      test: 'src/test/java/shop/AskTest.java',
+      eval: 'src/test/java/shop/AskEval.java',
+      holds: ['// String text = Ask.ask(', '// return Ask.ask('],
+    },
+    {
+      // Only its build knows where the tests of such a project are.
+      file: 'shared/src/commonMain/kotlin/shop/Ask.kt',
+      code: 'package shop\n\nfun ask(prompt: String) = prompt\n',
+      project: { 'settings.gradle.kts': '' },
+      test: 'shared/src/commonMain/kotlin/shop/Ask.kt:1',
+      eval: 'shared/src/commonMain/kotlin/shop/Ask.kt:1',
+      holds: ['not in src/main', 'same answer', '- run: ./gradlew test'],
+    },
+  ],
+};

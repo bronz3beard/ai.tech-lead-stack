@@ -819,11 +819,12 @@ and commands of the project. What a language has no code for is told in steps,
 as a comment in that language, and an eval also gets its cases file,
 `evals/<name>.json`, which is the same everywhere (`language-solutions.ts`).
 
-| Language | Test tool | Told in steps                                                                         |
-| -------- | --------- | ------------------------------------------------------------------------------------- |
-| Python   | pytest    | -                                                                                     |
-| Go       | `go test` | the eval for `package main` or without `go.mod`; the test when the package is unknown |
-| Java     | JUnit     | the test and the eval when the file is not in `src/main/java`                         |
+| Language | Test tool      | Told in steps                                                                         |
+| -------- | -------------- | ------------------------------------------------------------------------------------- |
+| Python   | pytest         | -                                                                                     |
+| Go       | `go test`      | the eval for `package main` or without `go.mod`; the test when the package is unknown |
+| Java     | JUnit          | the test and the eval when the file is not in `src/main`                              |
+| Kotlin   | JUnit, in Java | as for Java                                                                           |
 
 `solutionFor` can get the `package.json` files of the project. With them the
 pull request job runs in the folder of the package that holds the file, whose

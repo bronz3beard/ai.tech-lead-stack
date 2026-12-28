@@ -15,7 +15,7 @@ import {
   workflow,
 } from './kits/kit';
 import { go } from './kits/go';
-import { java } from './kits/jvm';
+import { java, kotlin } from './kits/jvm';
 import { python } from './kits/python';
 import { commentMark } from './lex';
 import type { Solution } from './solutions';
@@ -24,6 +24,7 @@ import type { Solution } from './solutions';
 const KITS: Readonly<Record<string, Kit>> = {
   '.go': go,
   '.java': java,
+  '.kt': kotlin,
   '.py': python,
 };
 
