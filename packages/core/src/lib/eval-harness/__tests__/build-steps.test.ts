@@ -378,7 +378,7 @@ describe('the code for more than one place', () => {
 
   it('says how to get the code for another place whole', () => {
     // The default of 8000 bytes cuts off what a place with three checks needs.
-    expect(report).toContain('show <touchpointId> --max-bytes 20000`');
+    expect(report).toContain('show <place> --max-bytes 20000`');
     expect(report).toContain('have a version of their own');
   });
 });
