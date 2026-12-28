@@ -18,7 +18,12 @@ import {
 
 const DEF = /^\s*(?:async\s+)?def\b/;
 export const SELF = /^(?:self|cls)$/;
+const RETURNS = /^\s*(?:return|yield)\b|=\s{0,9}yield\b/;
 const TARGETS = /^[^=(!<>]*[^=(!<>]=(?!=)/;
+const LOOP = /(?<![.\w])for\s+([^()]{1,300}?)\s+in\b/g;
+/** `for a in answers:`, `with open(…) as a:` behind it. */
+const GOES_OVER = /^[\w\s,()]*\bin\s+(\w+)\s*:|\bas\s+(\w+)/;
+const ADDS = /^(?:append|add|put|put_nowait|extend|update)$/;
 /** `want: str = ""` in a class */
 const FIELD = /^\s*(\w+)\s*(?::|=(?!=))/;
 
@@ -163,6 +168,77 @@ export function pythonFollow(names: ReturnType<typeof pythonParts>) {
       );
       return methods.length > 0 ? methods : parts;
     };
+    /** Goes on in what a call runs. */
+    const giveTo = (
+      { line, own }: Place,
+      { at }: Call,
+      called: readonly Part[]
+    ) => {
+      const place = { text: line.text, call: at, at: own.use.at };
+      const add = (part: Part) => {
+        mark(part, parameterAt({ part, ...place }));
+        queue.add(part);
+      };
+      for (const part of called) {
+        if (part.kind === 'def') add(part);
+        if (part.kind !== 'class') continue;
+        const makes = names.memberOf(part, '__init__');
+        for (const p of makes) add(p);
+        const field = parameterAt({ part, ...place });
+        if (makes.length === 0 && field) members.add(field);
+      }
+    };
+    /** A function of the test that the one that gives it may call with it:
+     * `ask("q", on_done=keep)`, `ask("q", seen.append)`. */
+    const callBack = (
+      part: Part,
+      all: readonly Found[],
+      { use, end }: Found
+    ) => {
+      for (const { use: given } of all) {
+        if (given.at <= use.at || given.at >= end) continue;
+        const { parts, chain } = names.partsFor(part, given);
+        if (ADDS.test(chain.at(-1) ?? '')) mark(part, given.root);
+        if (given.isCalled) continue;
+        for (const p of parts.filter((p) => p.kind === 'def' && !isSource(p))) {
+          for (const name of parametersOf(p)) mark(p, name);
+          queue.add(p);
+        }
+      }
+    };
+    /** `@pytest.mark.parametrize("client", [Replay()])` */
+    const giveCases = ({ part, line, calls }: Place) => {
+      if (!calls.some((c) => /\bparametrize$/.test(c.name))) return;
+      for (const name of names.textsIn(part, line)[0]?.text.match(/\w+/g) ?? [])
+        mark(part, name);
+    };
+    /** Marks what holds it behind a line. */
+    const keep = ({ part, line, before, after, calls, target }: Place) => {
+      // `rows.append(answer)`, `self.rows["a"].append(answer)`
+      for (const { name, owner } of calls) {
+        if (!name.includes('.')) continue;
+        const [root, member] = name.split('.');
+        mark(part, owner ?? root);
+        if (SELF.test(root)) members.add(member);
+      }
+      for (const [, list] of before.matchAll(LOOP))
+        for (const name of list.match(/\w+/g) ?? []) mark(part, name);
+      const over = GOES_OVER.exec(after);
+      mark(part, over?.[1] ?? over?.[2]);
+      for (const [, name, member] of target.matchAll(
+        /(?<![.\w])(\w+)(?:\.(\w+))?/g
+      )) {
+        if (member) members.add(member);
+        else if (part.kind === 'class') members.add(name);
+        mark(part, name);
+        const isOwn = part.kind === 'class' || (member && SELF.test(name));
+        const object = ofObjects && isOwn ? names.classAround(part) : null;
+        if (object) holds.add(object);
+      }
+      if (!RETURNS.test(line.text) || part.kind !== 'def') return;
+      holds.add(part);
+      if (part.block.parent?.kind === 'class') members.add(part.name);
+    };
     const readPart = (part: Part): boolean => {
       effort.left -= sizeOf(part);
       for (const statement of statementsOf(part)) {
@@ -174,14 +250,19 @@ export function pythonFollow(names: ReturnType<typeof pythonParts>) {
         const all = found.filter((f) => has(part, f)).slice(0, MAX_NAMES);
         for (const own of all) {
           isSeen = true;
+          if (own.use.isCalled) callBack(part, found, own);
           const its = around(line.text, own);
           if (own.use.at < target.length || !its) continue;
           const place = { ...statement, part, own, ...its, target };
           if (endsAt(place)) return true;
           for (const call of its.calls) {
             const called = calledBy(part, own, call);
-            if (endsIn(place, call, called)) return true;
+            const does = endsIn(place, call, called);
+            if (does) return true;
+            if (does === null) giveTo(place, call, called);
           }
+          giveCases(place);
+          keep(place);
         }
       }
       return false;
