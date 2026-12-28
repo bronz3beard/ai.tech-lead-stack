@@ -267,9 +267,6 @@ function isAgent(e: ts.Expression): boolean {
   const made = valueOf(e);
   if (!ts.isCallExpression(made) || made.arguments.length === 0) return false;
   const root = rootOf(made);
-  const from = ts.isIdentifier(root) && bindingOf(root);
-  const loaded = from && /^require\(['"`](.+)['"`]\)$/.exec(from.getText());
-  if (loaded) return ASKS_APPS.test(loaded[1]);
   return importsOf(made.getSourceFile()).some(
     ({ specifier, ...ref }) =>
       ASKS_APPS.test(specifier) &&

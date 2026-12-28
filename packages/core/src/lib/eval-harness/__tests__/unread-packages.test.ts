@@ -263,7 +263,10 @@ describe('a use of `ai` that no rule reads', () => {
       'an import while it runs',
       "const { generateText } = await import('ai');\nawait generateText({});\n",
     ],
-    ['a require', "const ai = require('ai');\nai.generateText({});\n"],
+    [
+      'a require that is wrapped',
+      "const { generateText } = wrap(require('ai'));\ngenerateText({});\n",
+    ],
     ['a re-export', "export { generateText } from 'ai';\n"],
     [
       'a namespace that is wrapped',
@@ -281,6 +284,10 @@ describe('a use of `ai` that no rule reads', () => {
     [
       'a call that was found',
       "import { generateText } from 'ai';\ngenerateText({});\n",
+    ],
+    [
+      'a call through a require',
+      "const ai = require('ai');\nai.generateText({});\n",
     ],
     [
       'a call through a namespace',

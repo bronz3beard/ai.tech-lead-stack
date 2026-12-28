@@ -7,7 +7,7 @@ import path from 'node:path';
 
 import type ts from 'typescript';
 
-import { importsOf, pathsIn, requiresOf } from './ast';
+import { importsOf, pathsIn } from './ast';
 import { runsTest, type Workflow } from './detect-gates';
 import { runsUnnamed } from './eval-reach';
 import {
@@ -38,7 +38,7 @@ interface Named {
 /** The files a test may start: those at a path it names, else (a built bundle)
  * every file of that name. Only for a test that can start a process. */
 function startedBy({ sf, sources, byName }: Named): string[] {
-  const used = [...importsOf(sf).map((i) => i.specifier), ...requiresOf(sf)];
+  const used = importsOf(sf).map((i) => i.specifier);
   if (!used.some((u) => /^(?:node:)?child_process$/.test(u))) return [];
   const dir = path.posix.dirname(sf.fileName);
   const words = pathsIn(sf).flatMap((p) => p.split(/\s+/));

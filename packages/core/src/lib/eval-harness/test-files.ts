@@ -4,14 +4,7 @@
  */
 import ts from 'typescript';
 
-import {
-  callsOf,
-  importsOf,
-  objectKeys,
-  oncePer,
-  requiresOf,
-  unwrap,
-} from './ast';
+import { callsOf, importsOf, objectKeys, oncePer, unwrap } from './ast';
 import { declaredAs } from './classify-provider';
 import { NOT_WRITTEN } from './not-written';
 
@@ -226,9 +219,7 @@ export function runsCode(call: ts.CallExpression): boolean {
 /** Whether a file has no tests of the runner of Node, which then runs the file
  * itself as one test. */
 export const isProgram = (sf: ts.SourceFile): boolean =>
-  ![...importsOf(sf).map((i) => i.specifier), ...requiresOf(sf)].includes(
-    'node:test'
-  );
+  !importsOf(sf).some((i) => i.specifier === 'node:test');
 
 /** Whether at least one test of the file surely runs. */
 export const hasTest = oncePer((sf: ts.SourceFile): boolean => {

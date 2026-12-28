@@ -283,17 +283,13 @@ function factsOf({
 
 /** The SDK packages a file imports, by value (`used`) or in any way. */
 export const sdkImports = oncePer((sf: ts.SourceFile) => {
-  const required = callsOf(sf).flatMap(({ node, callee, receiver }) => {
-    const text = literalText(node.arguments[0]);
-    return callee === 'require' && !receiver && text ? [text] : [];
-  });
   const packages = (specifiers: string[]) =>
     new Set(specifiers.flatMap((s) => sdkOf(s)?.package ?? []));
   const refs = importsOf(sf);
   const values = refs.filter((r) => !r.typeOnly).map((r) => r.specifier);
   return {
-    used: packages([...values, ...required]),
-    any: packages([...refs.map((r) => r.specifier), ...required]),
+    used: packages(values),
+    any: packages(refs.map((r) => r.specifier)),
   };
 });
 

@@ -6,7 +6,7 @@
 import ts from 'typescript';
 
 import { COMPARES, comesTo } from './answer-ends';
-import { callsOf, importsOf, requiresOf } from './ast';
+import { callsOf, importsOf } from './ast';
 import { nameOf } from './checks';
 import { ownValues } from './own-questions';
 import { chainOf, isAround, loadsModule, mayRun, partsOf } from './sure-uses';
@@ -130,7 +130,7 @@ const REPLACES = /^(?:vi|vitest|jest|mock|sinon)$/;
  * tests. */
 function replacesNothing(sf: ts.SourceFile, sources: Sources): boolean {
   const isOwn = (specifier: string) => /^[.@~#]/.test(specifier);
-  const modules = [...importsOf(sf).map((i) => i.specifier), ...requiresOf(sf)];
+  const modules = importsOf(sf).map((i) => i.specifier);
   const isPlain = (n: ts.Node): boolean => {
     if (isAssignment(n) && !ts.isIdentifier(n.left)) return false;
     if (ts.isCallExpression(n)) {

@@ -2,7 +2,7 @@
 import ts from 'typescript';
 
 import { PARSED_SDKS, UNREAD_PACKAGES } from '../stack/ai-rules';
-import { type ImportRef, importsOf, oncePer, requiresOf } from './ast';
+import { type ImportRef, importsOf, oncePer } from './ast';
 import { detectSdkCalls, SDK_FUNCTIONS } from './detect-sdk-calls';
 import { packageNamed } from './package-scripts';
 
@@ -47,12 +47,10 @@ const isForTypes = (sf: ts.SourceFile, ref: ImportRef) => {
 };
 
 /** What a file imports or requires as it runs, as it is written there. */
-export const loadedBy = (sf: ts.SourceFile): string[] => [
-  ...importsOf(sf)
+export const loadedBy = (sf: ts.SourceFile): string[] =>
+  importsOf(sf)
     .filter((ref) => !isForTypes(sf, ref))
-    .map((ref) => ref.specifier),
-  ...requiresOf(sf),
-];
+    .map((ref) => ref.specifier);
 
 const isUnread = (name: string) =>
   UNREAD_PACKAGES.some((entry) =>
@@ -145,7 +143,6 @@ export function unreadOfAi(sf: ts.SourceFile) {
     .filter((n) => !typeNames(sf).has(n.local))
     .map((n) => n.imported);
   const hidden =
-    requiresOf(sf).includes('ai') ||
     refs.some((ref) => !ref.named.length) ||
     named.some((name) => SDK_FUNCTIONS.has(name));
   return {

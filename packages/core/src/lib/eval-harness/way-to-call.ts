@@ -7,7 +7,7 @@
  */
 import ts from 'typescript';
 
-import { callsByLine, lineOf, oncePer, unwrap } from './ast';
+import { callsByLine, givenOut, lineOf, oncePer, unwrap } from './ast';
 import { declaredAs } from './classify-provider';
 import { callAt } from './detect-direct-calls';
 import { reaches, resolveImport } from './import-graph';
@@ -81,15 +81,15 @@ const partsIn = oncePer((sf: ts.SourceFile): Parts => {
       from && loadsModule(from) ? textOf(from.arguments[0]) : null;
     const elements = ts.isObjectBindingPattern(d.name) ? d.name.elements : [d];
     for (const e of elements)
-      for (const { text } of givenIn(e.name)) {
+      for (const name of givenIn(e.name)) {
         const value =
           specifier === null
             ? d
             : ts.isBindingElement(e)
               ? { specifier, name: firstName(e) }
               : { specifier };
-        names.set(text, { value, declared: d });
-        if (isExported) exported.set(text, value);
+        names.set(name.text, { value, declared: declaredAs(name) });
+        if (isExported) exported.set(name.text, value);
       }
   };
   const readImport = (st: ts.ImportDeclaration) => {
@@ -136,14 +136,10 @@ const partsIn = oncePer((sf: ts.SourceFile): Parts => {
       if (isExported && name) exported.set(name, st);
     } else {
       // `module.exports = { ask }`, `exports.ask = …`
-      const set = ts.isExpressionStatement(st) ? st.expression : null;
-      const isSet = !!set && ts.isBinaryExpression(set);
-      const to = isSet
-        ? /^(?:module\.)?exports(?:\.(\w+))?$/.exec(set.left.getText())
-        : null;
-      if (!isSet || !to) others.push(st);
-      else if (to[1]) exported.set(to[1], set.right);
-      else exportWhole(unwrap(set.right));
+      const given = givenOut(st);
+      if (!given) others.push(st);
+      else if (given.name) exported.set(given.name, given.value);
+      else exportWhole(given.value);
     }
   }
   for (const e of later) {

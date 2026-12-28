@@ -5,7 +5,7 @@
  */
 import ts from 'typescript';
 
-import { callsOf, importsOf, oncePer, unwrap } from './ast';
+import { callsOf, importsOf, oncePer, requiredBy, unwrap } from './ast';
 import { fieldValue } from './class-fields';
 import type { Provider } from './inventory-schema';
 import { packageNamed } from './package-scripts';
@@ -162,6 +162,7 @@ export function ownDeclarations(n: ts.Node): ts.BindingName[] {
 type Declared = ts.VariableDeclaration | ts.FunctionDeclaration | null;
 type Declarations = Map<string, Declared>;
 const declare = (out: Declarations, d: ts.VariableDeclaration) => {
+  if (requiredBy(d)) return;
   for (const name of namesIn(d.name)) if (!out.has(name)) out.set(name, d);
 };
 
@@ -206,7 +207,8 @@ const nestedVars = oncePer((scope: ts.Node): Declarations => {
  * the `const`/`let`/`var` declaration that binds it (also by destructuring;
  * a `var` in a nested block belongs to its function), or the function;
  * null for a parameter, a catch or loop variable or a class;
- * undefined when no local binding exists (an import or a global).
+ * undefined when no local binding exists (an import, also one that is written
+ * `const a = require('x')`, or a global).
  */
 export function declaredAs(id: ts.Identifier): Declared | undefined {
   for (let n: ts.Node | undefined = id.parent; n; n = n.parent) {

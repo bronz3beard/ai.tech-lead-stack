@@ -7,7 +7,7 @@ import path from 'node:path';
 
 import type ts from 'typescript';
 
-import { importsOf, requiresOf } from './ast';
+import { importsOf } from './ast';
 import {
   CODE_FILE,
   installedPackages,
@@ -58,10 +58,8 @@ export function resolveImport({
 
 /** What a file imports or requires to run: a type is gone before the program
  * starts. */
-export const codeImportsOf = (sf: ts.SourceFile): string[] => [
-  ...importsOf(sf).flatMap((i) => (i.typeOnly ? [] : [i.specifier])),
-  ...requiresOf(sf),
-];
+export const codeImportsOf = (sf: ts.SourceFile): string[] =>
+  importsOf(sf).flatMap((i) => (i.typeOnly ? [] : [i.specifier]));
 
 /** Each parsed file → the parsed files it imports relatively, sorted. */
 export function importGraph(

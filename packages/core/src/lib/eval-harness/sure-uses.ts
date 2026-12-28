@@ -323,6 +323,8 @@ function reader(
       answer = givenIn(code.name).some((n) => usesOfName(n, code).some(isUsed));
     else if (ts.isClassDeclaration(code))
       answer = givenIn(code.name).some((n) => usesOfName(n, null).some(isUsed));
+    // `const ask = require('./a').ask`
+    else if (ts.isIdentifier(code)) answer = usesInFile(code).some(isUsed);
     else answer = isUsed(code);
     known.set(code, answer);
     return answer;

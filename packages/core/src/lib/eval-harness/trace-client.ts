@@ -7,7 +7,7 @@
 import ts from 'typescript';
 
 import { PARSED_SDKS, type ParsedSdk } from '../stack/ai-rules';
-import { importsOf, oncePer, unwrap } from './ast';
+import { givenOut, importsOf, oncePer, unwrap } from './ast';
 import { fieldValue } from './class-fields';
 import { bindingOf, isLocalUrl, type Made } from './classify-provider';
 import { endpointIn } from './detect-signals';
@@ -51,6 +51,14 @@ const exportsOf = oncePer((sf: ts.SourceFile) => {
       ts.canHaveModifiers(st) && st.modifiers?.some((m) => m.kind === kind);
     if (ts.isExportAssignment(st) && !st.isExportEquals)
       add('default', st.expression);
+    // `module.exports = { ask }`, `exports.ask = …`
+    const { name = 'default', value } = givenOut(st) ?? {};
+    add(name, value);
+    if (name === 'default' && value && ts.isObjectLiteralExpression(value))
+      for (const p of value.properties)
+        if (ts.isShorthandPropertyAssignment(p)) add(p.name.text, p.name);
+        else if (ts.isPropertyAssignment(p))
+          add(p.name.getText(), p.initializer);
     if (
       (ts.isFunctionDeclaration(st) || ts.isClassDeclaration(st)) &&
       has(ts.SyntaxKind.ExportKeyword)

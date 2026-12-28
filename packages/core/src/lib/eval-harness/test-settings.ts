@@ -8,7 +8,7 @@ import path from 'node:path';
 
 import ts from 'typescript';
 
-import { importsOf, parseSource, unwrap } from './ast';
+import { givenOut, importsOf, parseSource, unwrap } from './ast';
 import { declaredAs } from './classify-provider';
 import { globFits } from './globs';
 import { resolveImport } from './import-graph';
@@ -157,9 +157,8 @@ function passesOn(e: ts.Expression): boolean {
 function exportOf(sf: ts.SourceFile | undefined): ts.Expression | undefined {
   for (const s of sf?.statements ?? []) {
     if (ts.isExportAssignment(s)) return s.expression;
-    const e = ts.isExpressionStatement(s) ? s.expression : undefined;
-    if (e && ts.isBinaryExpression(e) && e.left.getText() === 'module.exports')
-      return e.right;
+    const given = givenOut(s);
+    if (given && !given.name) return given.value;
   }
   return undefined;
 }
