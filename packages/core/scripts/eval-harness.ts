@@ -192,7 +192,7 @@ function maxBytesOf(text: string): number {
 /** The first ten grouped entries and the ranked gaps of the latest
  * `graph.json`. `couldNotSee`, then `checks`, are dropped before any gap, the
  * lowest priority first, and `top` goes last; `sources` (with not-run
- * statuses) and the counts always stay. */
+ * statuses), `notChecked` and the counts always stay. */
 async function summary(root: string, maxBytes: number) {
   const graph = await readLatestGraph(root).catch((error: Error) =>
     fail(2, error.message)
@@ -205,6 +205,11 @@ async function summary(root: string, maxBytes: number) {
     ...(graph.mode === 'full'
       ? { modelChecks: passTargets(graph).map((t) => t.touchpointId) }
       : {}),
+    // Files that use AI where no rule reads it: no gaps there is no all-clear.
+    notChecked: {
+      files: graph.unreadAi.length,
+      first: graph.unreadAi.slice(0, 3),
+    },
     gapCount: graph.gaps.length,
     entryCount: ranked.length,
     top: topEntries(graph).map(entryView),

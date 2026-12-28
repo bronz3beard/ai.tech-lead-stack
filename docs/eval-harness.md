@@ -1092,12 +1092,14 @@ Then come:
 tokens on any tokenizer. When the JSON is too big, whole lists are cut from the
 end in a fixed order and each cut is recorded in `truncated`. `summary` cuts
 `couldNotSee`, then `checks`, then the lowest-priority gaps, then the last
-entries of `top`; `sources` and the counts always stay: `gapCount`, `entryCount`
-and `evalsToAdd`, the gaps that are in no entry. `show` cuts `retroEntries`,
-`findings`, `controls`, `checks`, `notes`, `solutions`, then `gaps`: the code to
-build without its gap helps nobody. The skill asks for 20,000 bytes only in the
-step before a build, which needs the `solutions`; the check of the first entries
-takes the default of 8,000.
+entries of `top`; `sources`, `notChecked` and the counts always stay:
+`notChecked` has the number of files whose use of AI no rule reads and the first
+three of them, and the counts are `gapCount`, `entryCount` and `evalsToAdd`, the
+gaps that are in no entry. `show` cuts `retroEntries`, `findings`, `controls`,
+`checks`, `notes`, `solutions`, then `gaps`: the code to build without its gap
+helps nobody. The skill asks for 20,000 bytes only in the step before a build,
+which needs the `solutions`; the check of the first entries takes the default of
+8,000.
 
 ## Model passes (full mode)
 
