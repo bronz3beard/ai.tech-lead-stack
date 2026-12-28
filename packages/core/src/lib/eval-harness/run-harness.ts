@@ -30,7 +30,7 @@ import { evalEvidence, judgeNotes } from './language-checks';
 import { languageOf } from './language-links';
 import { isProjectFile } from './language-runs';
 import { controlsOf, languageVerdicts, notesOf } from './language-verdicts';
-import { pythonCi } from './detect-gates';
+import { pythonCi, pythonRuns } from './detect-gates';
 import { unknownNote } from './note';
 import { mayCheckPrompt } from './prompt-evidence';
 import { pythonTests } from './python-tests';
@@ -92,6 +92,7 @@ export async function runHarness({
     configs,
     projects: pythonProjects(inventory.stack),
     calls: inventory.touchpoints.filter(isPythonCall),
+    runs: pythonRuns(meta),
   });
   const sources = new Map(
     [...parsed.sources, ...parsedTests.sources].map((sf) => [sf.fileName, sf])

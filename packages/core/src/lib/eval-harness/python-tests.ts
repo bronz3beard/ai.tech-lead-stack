@@ -8,7 +8,8 @@ import path from 'node:path';
 import { reachedFrom } from './import-graph';
 import { lex } from './lex';
 import { type PythonFile, pythonGraph } from './python-imports';
-import { type Place, pythonProofs } from './python-proofs';
+import { type Proves, pythonProofs } from './python-proofs';
+import type { TestRun } from './python-settings';
 import type { Call } from './python-ways';
 import { isTestPath } from './walk';
 
@@ -76,8 +77,9 @@ const PROJECT_NAME = /^\s{0,9}name\s{0,9}=\s{0,9}["']?([\w.-]{1,200})/gm;
 export interface PythonTests {
   graph: Map<string, string[]>;
   tests: string[];
-  /** Whether a test file, or an eval, proves something about an AI call. */
-  proves: (file: string, isEval?: boolean) => (call: Place) => boolean;
+  /** Whether a test file, or an eval, proves something about an AI call: one of
+   * `runs` or the settings start it, or only the `run` that is given. */
+  proves: Proves;
   /** `unittest` runs every test found: it knows no `*_test.py`, no
    * `conftest.py`, no test outside a `TestCase` and no folder without an
    * `__init__.py`. */
@@ -92,6 +94,7 @@ export function pythonTests({
   configs = { texts: [], skipped: [] },
   projects,
   calls = [],
+  runs = [],
 }: {
   /** Code and tests in any language that is not parsed. */
   texts: readonly Text[];
@@ -101,6 +104,8 @@ export function pythonTests({
   projects: readonly string[];
   /** The AI calls in Python. */
   calls?: readonly Call[];
+  /** The commands with tests in the workflows. */
+  runs?: readonly TestRun[];
 }): PythonTests {
   const files = texts
     .filter((t) => isPython(t.file))
@@ -181,14 +186,30 @@ export function pythonTests({
           /\bTestCase\b/.test(lexed.code) &&
           foldersOf(file).every((d) => all.has(`${d}/__init__.py`))
       );
-  const proves = pythonProofs({
+  const provenBy = pythonProofs({
     files,
     imports,
     calls,
     // pytest loads them, a script does not.
     conftestsOf: (file) => (isTestPath(file) ? conftests(file, all) : []),
-    settings: { texts: configs.texts, unread: configs.skipped },
+    settings: {
+      texts: configs.texts,
+      unread: configs.skipped,
+      known: new Set(
+        files
+          .filter((f) => path.posix.basename(f.file) === 'conftest.py')
+          .flatMap((f) => f.lexed.strings.map((s) => s.text))
+          .filter((text) => /^--\w/.test(text))
+      ),
+    },
   });
+  // A path in a command goes before the folders that the settings name.
+  const proves: Proves = (file, by = {}) =>
+    by.isEval || by.run
+      ? provenBy(file, by)
+      : (call) =>
+          provenBy(file)(call) ||
+          runs.some((run) => provenBy(file, { run })(call));
   return {
     graph,
     tests,

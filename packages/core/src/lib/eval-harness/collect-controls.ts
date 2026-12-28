@@ -384,6 +384,7 @@ export function collectControls({
     shellTexts,
     settings,
     unittestFits: python?.unittestFits,
+    proves: python?.proves,
   };
   const controls = [
     ...testsFound,

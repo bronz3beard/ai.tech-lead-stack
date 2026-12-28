@@ -781,7 +781,10 @@ export function languageVerdicts({
     isProduct: [...usersOf(e.id)].some(
       (f) => f !== e.id && !isTestPath(f) && !isSurelyNamedEval(f)
     ),
-    proves: e.language === 'python' ? pythonProves(e.id, true) : () => true,
+    proves:
+      e.language === 'python'
+        ? pythonProves(e.id, { isEval: true })
+        : () => true,
   }));
   return touchpoints
     .filter((t) => t.class !== 'prompt' && !isParsed(t.file))

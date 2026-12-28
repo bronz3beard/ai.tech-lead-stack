@@ -26,7 +26,7 @@ import {
   WHOLE,
 } from './python-names';
 import { type ReadFile } from './python-parts';
-import { settingsLeaveOut } from './python-settings';
+import { settingsLeaveOut, type TestRun } from './python-settings';
 import { type Call, pythonWays } from './python-ways';
 import { isEvalFile, isTestPath } from './walk';
 
@@ -145,7 +145,15 @@ function leadsOf({
   );
 }
 
-/** For each test file or eval: whether it proves something about an AI call. */
+/** For each test file or eval: whether it proves something about an AI call,
+ * also when only `run` starts it. */
+export type Proves = (
+  file: string,
+  by?: { isEval?: boolean; run?: TestRun }
+) => (call: Place) => boolean;
+/** More commands with tests than this are not read. */
+const MAX_RUNS = 50;
+
 export function pythonProofs({
   files,
   imports,
@@ -160,7 +168,7 @@ export function pythonProofs({
   conftestsOf: (file: string) => readonly string[];
   /** `pyproject.toml`, `pytest.ini`, … */
   settings: Parameters<typeof settingsLeaveOut>[0];
-}): (file: string, isEval?: boolean) => (call: Place) => boolean {
+}): Proves {
   const aiFiles = new Set(calls.map((c) => c.file));
   if (aiFiles.size === 0) return () => () => false;
   const read = new Map<string, ReadFile>(
@@ -264,96 +272,119 @@ export function pythonProofs({
     const by = new Set(marks.split(' ').filter(Boolean));
     return leadingTo((n) => isLeftOut(by, marksIn(linesAt(n))));
   });
-  /** What happens before each test of a file. */
-  const readFile = (file: string) => {
+  const ways = pythonWays({ files: read, loadedFor, isTestSide });
+  /** A test file or an eval, whatever starts it: what happens before each of
+   * its tests, and the calls that these may prove something about. */
+  const readFile = oncePerKey((key) => {
+    const isEval = key.startsWith('eval ');
+    const file = key.slice(key.indexOf(' ') + 1);
+    const own = read.get(file);
+    if (!own) return null;
     const above = loadedFor(file).filter(isTestSide);
     const hooks = [file, ...above].flatMap(hooksOf);
-    const { marks, isOut, isTestOut } = leftOutOf(file);
-    const by = allLeftOut([marks, ...hooks.map((h) => h.by)]);
-    const marked = markedBy([...(by ?? [])].sort().join(' '));
     const tops = [file, ...above].map((f) => nameIn(f, TOP));
-    const hasAsync =
-      settings.texts.some(({ text }) => ASYNC.test(text)) ||
-      [file, ...above].some((f) => ASYNC.test(read.get(f)!.lexed.code));
-    return {
-      hasAsync,
-      marked,
-      isTestOut,
-      isOut:
-        isOut ||
-        isLeftOut(
-          by,
-          hooks.flatMap((h) => h.gives)
-        ) ||
-        tops.some((n) => skipping.has(n) || marked.has(n)) ||
-        isLineAt(tops[0], NO_TEST) ||
-        [file, ...above].some((f) =>
-          RENAMES_SKIP.test(read.get(f)!.lexed.code)
-        ) ||
-        above.some((f) =>
-          linesAt(nameIn(f, TOP)).some((line) =>
-            isIgnoredBy({ line, lexed: read.get(f)!.lexed, file })
-          )
-        ),
-      isOff: isLineAt(tops[0], IS_OFF),
-      nodes: [...tops, ...hooks.map((h) => h.node)],
-      blocks: [
+    const nodes = [...tops, ...hooks.map((h) => h.node)];
+    const isReplaced = (to: string, by: readonly string[]) =>
+      by.some((n) => replacing(to).has(n));
+    const reached = reachedFrom({ graph: imports.graph, from: [file] });
+    const found = testsIn(own.blocks);
+    // A script is one eval as a whole.
+    const isScript = isEval && found.length === 0;
+    const comesFrom = ways({
+      file,
+      before: [
         ...[file, ...above].map((f) => ({
           file: f,
           block: read.get(f)!.blocks[0],
         })),
         ...hooks.map((h) => h.at),
       ],
+      mayFail: isEval,
+    });
+    const hasAsync =
+      settings.texts.some(({ text }) => ASYNC.test(text)) ||
+      [file, ...above].some((f) => ASYNC.test(read.get(f)!.lexed.code));
+    return {
+      file,
+      hooks,
+      tops,
+      calls: calls.filter(
+        ({ file: to }) =>
+          to !== file && reached.has(to) && !isReplaced(to, nodes)
+      ),
+      isOut: isEval
+        ? isLineAt(tops[0], IS_OFF)
+        : tops.some((n) => skipping.has(n)) ||
+          isLineAt(tops[0], NO_TEST) ||
+          [file, ...above].some((f) =>
+            RENAMES_SKIP.test(read.get(f)!.lexed.code)
+          ) ||
+          above.some((f) =>
+            linesAt(nameIn(f, TOP)).some((line) =>
+              isIgnoredBy({ line, lexed: read.get(f)!.lexed, file })
+            )
+          ),
+      tests: (isScript
+        ? [own.blocks.slice(0, 1)]
+        : found.map((t) => [t, ...classesOf(t)])
+      ).map((blocks) => {
+        const by = (isScript ? own.blocks : blocks).map((b) =>
+          nameIn(file, b.name)
+        );
+        let comesTo: ((call: Call) => boolean) | undefined;
+        return {
+          names: blocks.map((b) => b.name).reverse(),
+          nodes: by,
+          isOut: isEval
+            ? by.some((n) => isLineAt(n, IS_OFF) || leaving.has(n))
+            : by.some((n) => skipping.has(n)) ||
+              // A class takes it over from the class that it extends.
+              by.slice(1).some((n) => noTests.has(n)) ||
+              (!hasAsync && has(blocks[0], /^\s*async\b/)),
+          proves: (call: Call) =>
+            (comesTo ??= comesFrom(blocks))(call) && !isReplaced(call.file, by),
+        };
+      }),
     };
-  };
-  const ways = pythonWays({ files: read, loadedFor, isTestSide });
-  const provenBy = (file: string, isEval: boolean): Set<Call> => {
-    const own = read.get(file);
-    const reached = reachedFrom({ graph: imports.graph, from: [file] });
-    const around = own ? readFile(file) : null;
-    if (!own || !around || (isEval ? around.isOff : around.isOut))
-      return new Set();
-    const isReplaced = (to: string, nodes: readonly string[]) =>
-      nodes.some((n) => replacing(to).has(n));
-    let open = calls.filter(
-      ({ file: to }) =>
-        to !== file && reached.has(to) && !isReplaced(to, around.nodes)
-    );
-    const tests = testsIn(own.blocks);
-    // A script is one eval as a whole.
-    const isScript = isEval && tests.length === 0;
+  });
+  const provenBy = (key: string, run?: TestRun): Set<Call> => {
+    const own = readFile(key);
     const proven = new Set<Call>();
-    const comesFrom = ways({ file, before: around.blocks, mayFail: isEval });
-    for (const blocks of isScript
-      ? [own.blocks.slice(0, 1)]
-      : tests.map((t) => [t, ...classesOf(t)])) {
+    if (!own || own.isOut) return proven;
+    let tests = own.tests.filter((t) => !t.isOut);
+    // A person starts an eval, with the options that it needs.
+    if (key.startsWith('test ')) {
+      const { marks, isOut, isTestOut } = leftOutOf(own.file, run);
+      const by = allLeftOut([marks, ...own.hooks.map((h) => h.by)]);
+      const marked = markedBy([...(by ?? [])].sort().join(' '));
+      const given = own.hooks.flatMap((h) => h.gives);
+      if (isOut || isLeftOut(by, given)) return proven;
+      if (own.tops.some((n) => marked.has(n))) return proven;
+      tests = tests.filter(
+        (t) => !isTestOut(t.names) && !t.nodes.some((n) => marked.has(n))
+      );
+    }
+    let open = own.calls;
+    for (const test of tests) {
       if (open.length === 0) break;
-      const nodes = (isScript ? own.blocks : blocks).map((b) =>
-        nameIn(file, b.name)
-      );
-      const isOut = isEval
-        ? nodes.some((n) => isLineAt(n, IS_OFF) || leaving.has(n))
-        : around.isTestOut(blocks.map((b) => b.name).reverse()) ||
-          nodes.some((n) => skipping.has(n) || around.marked.has(n)) ||
-          // A class takes it over from the class that it extends.
-          nodes.slice(1).some((n) => noTests.has(n)) ||
-          (!around.hasAsync && has(blocks[0], /^\s*async\b/));
-      if (isOut) continue;
-      const comesTo = comesFrom(blocks);
-      const found = open.filter(
-        (c) => comesTo(c) && !isReplaced(c.file, nodes)
-      );
-      for (const call of found) proven.add(call);
+      for (const call of open.filter(test.proves)) proven.add(call);
       open = open.filter((c) => !proven.has(c));
     }
     return proven;
   };
+  const runs = new Map<string, TestRun>();
   const provenIn = oncePerKey((key) => {
-    const isEval = key.startsWith('eval ');
-    const proven = provenBy(key.slice(key.indexOf(' ') + 1), isEval);
+    const [own, by] = key.split('\n');
+    const proven = provenBy(own, by ? runs.get(by) : undefined);
     return new Set([...proven].map((c) => `${c.file}:${c.line}`));
   });
-  return (file, isEval = false) =>
-    ({ file: to, line }) =>
-      provenIn(`${isEval ? 'eval' : 'test'} ${file}`).has(`${to}:${line}`);
+  return (file, { isEval = false, run } = {}) => {
+    const by = run ? JSON.stringify(run) : '';
+    if (run && !runs.has(by)) {
+      if (runs.size >= MAX_RUNS) return () => false;
+      runs.set(by, run);
+    }
+    const key = `${isEval ? 'eval' : 'test'} ${file}\n${by}`;
+    return ({ file: to, line }) => provenIn(key).has(`${to}:${line}`);
+  };
 }

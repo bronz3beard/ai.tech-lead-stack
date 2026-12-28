@@ -142,8 +142,8 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   ],
   [
     'Python tests and CI',
-    'a test that starts the code in another process without naming its module or file, or through an installed package that loads it (the missing gate shows as absent); a step outside the fixed list, an import by name or a module found in two places gives `?`',
-    'the step need not run that test (`pytest other/`); a call in a loop that runs over nothing; a method of the same name on an object whose class is not written; `-k`, `--ignore` or a mark in the step itself or in `PYTEST_ADDOPTS`, and `python_functions` or `python_classes` in the settings, which may leave a test out; a fake that a test hands over as an argument, and a setting that switches the AI code off',
+    'a test that starts the code in another process without naming its module or file, or through an installed package that loads it (the missing gate shows as absent); a step or an option outside the fixed lists (`pytest --lf`, `tox`), `PYTEST_ADDOPTS` in a workflow, an import by name or a module found in two places gives `?`',
+    'a call in a loop that runs over nothing; a method of the same name on an object whose class is not written; `python_functions` or `python_classes` in the settings, which may leave a test out; a fake that a test hands over as an argument, and a setting that switches the AI code off',
   ],
   [
     'Blast radius',

@@ -28,6 +28,7 @@ import {
 import { namedIn, namesIn } from './prompt-names';
 import { parseProblem } from './parse-problem';
 import { pythonStep } from './python-ci';
+import type { PythonTests } from './python-tests';
 import { runnersOf, runsOf, type Step, stepRuns } from './test-runs';
 import type { SettingsOf } from './test-settings';
 
@@ -398,6 +399,19 @@ export function pythonCi({
   };
 }
 
+/** The commands with Python tests in all workflows, also under a condition: a
+ * test that one of them names by its path is a test that the project runs. */
+export const pythonRuns = ({
+  workflows,
+  manifests,
+}: {
+  workflows: readonly Workflow[];
+  manifests: readonly Manifest[];
+}) =>
+  workflows
+    .flatMap((wf) => ('error' in wf ? [] : wf.steps))
+    .flatMap((step) => pythonStep({ ...step, manifests }).commands);
+
 /** The steps that pull requests run. */
 const stepsOf = (wf: Workflow) =>
   'error' in wf || !wf.pullRequest ? [] : wf.steps;
@@ -531,7 +545,8 @@ export function runsTest({
 const NO_SHELLS: ReadonlyMap<string, string> = new Map();
 
 interface GateInput {
-  touchpoints: readonly Pick<Touchpoint, 'id' | 'file' | 'class'>[];
+  touchpoints: readonly (Pick<Touchpoint, 'id' | 'file' | 'class'> &
+    Partial<Pick<Touchpoint, 'line'>>)[];
   workflows: readonly Workflow[];
   manifests: readonly Manifest[];
   tested: ReadonlySet<string>;
@@ -542,6 +557,7 @@ interface GateInput {
   settings?: SettingsOf;
   /** See `PythonTests`. */
   unittestFits?: boolean;
+  proves?: PythonTests['proves'];
 }
 
 /** What the steps of each workflow do for the touchpoints: `yes` for a check
@@ -555,6 +571,7 @@ function gatesOf({
   shellTexts,
   settings,
   unittestFits = false,
+  proves = () => () => true,
 }: GateInput) {
   const repo = { manifests, shellTexts, settings };
   const allTested = touchpoints.filter((t) => tested.has(t.id));
@@ -589,19 +606,22 @@ function gatesOf({
         for (const p of named) add(p, script.isSure);
       }
       for (const runner of runnersOf(step, repo)) runners.add(runner);
-      const python = pythonStep({ ...step, manifests }).runs;
-      const isPythonRun =
-        step.sure && python && (python !== 'unittest' || unittestFits);
-      if (isPythonRun) runners.add(python);
+      const pythons = pythonStep({ ...step, manifests }).commands.filter(
+        (run) => step.sure && (!run.isUnittest || unittestFits)
+      );
+      for (const run of pythons)
+        runners.add(run.isUnittest ? 'unittest' : 'pytest');
       for (const t of allTested) {
+        const files = testsOf?.get(t.id) ?? [t.file];
         if (t.file.endsWith('.py')) {
-          const isBelow = step.dir === '' || t.file.startsWith(`${step.dir}/`);
-          if (isPythonRun && isBelow) add(t, true);
+          if (pythons.length > 0)
+            add(
+              t,
+              pythons.some((run) => files.some((f) => proves(f, { run })(t)))
+            );
           continue;
         }
-        const answers = (testsOf?.get(t.id) ?? [t.file]).map((file) =>
-          stepRuns(step, file, repo)
-        );
+        const answers = files.map((file) => stepRuns(step, file, repo));
         if (answers.some((a) => a !== 'no')) add(t, answers.includes('yes'));
       }
     }
