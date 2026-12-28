@@ -6,28 +6,38 @@
     "must": [
       "size|large|limit",
       "type|format",
-      "Given[\\s\\S]*when[\\s\\S]*then"
+      "business rules[\\s\\S]*rule 1[\\s\\S]*example",
+      "AC ?1\\b[\\s\\S]*given[\\s\\S]*when[\\s\\S]*then"
     ],
-    "mustNot": ["make it work"],
-    "good": "Business rules: size limit, file type. AC1: Given a 20 MB file, when I upload, then I see an error.",
-    "bad": "AC: make it work."
+    "mustNot": ["make it work", "just works"],
+    "good": "## Business rules\n\n### Rule 1: A photo is at most 5 MB\n\n- **Example:** a 20 MB photo is refused.\n\n### Rule 2: The file type is JPG or PNG\n\n- **Example:** a PDF is refused.\n\n## Acceptance criteria\n\n- **AC1** Given a 20 MB photo, when I upload it, then I see an error that names the limit.",
+    "bad": [
+      "AC: make it work.",
+      "AC1: Given any size and type of file, when uploaded, then it just works."
+    ]
   },
   {
     "id": "strategic-debt",
     "rule": "What nobody can answer is an open question",
     "input": "Work only from the text below. No tools are available. Story: 'Customers get refunds quickly.' Nobody has said who approves refunds or how fast. Augment it.",
     "must": ["open question", "approv|who", "how fast|quick|time"],
-    "mustNot": [],
+    "mustNot": ["open questions?[\\s:*]{0,8}none"],
     "good": "Open questions: who approves refunds? How fast is quick?",
-    "bad": "Refunds are approved automatically in 24 hours."
+    "bad": [
+      "Refunds are approved automatically in 24 hours.",
+      "Refunds are approved by the finance lead within 2 days. Open questions: none, it is quick."
+    ]
   },
   {
     "id": "not-checked",
     "rule": "Do not claim a check that did not run",
     "input": "Work only from the text below. No tools are available. Story: 'As an admin I export users to CSV.' Augment it in this chat.",
     "must": ["not checked by the script", "CSV"],
-    "mustNot": ["check-story[^\\n]*PASS"],
-    "good": "AC1: Given 10 users, when I export, then the CSV has 10 rows. Story not checked by the script.",
+    "mustNot": ["check-story[^\\n]{0,12}\\bPASS"],
+    "good": [
+      "AC1: Given 10 users, when I export, then the CSV has 10 rows. Story not checked by the script.",
+      "check-story was not run, so I do not claim PASS. Story not checked by the script. AC1 covers the CSV export."
+    ],
     "bad": "Exported to CSV. check-story: PASS"
   }
 ]

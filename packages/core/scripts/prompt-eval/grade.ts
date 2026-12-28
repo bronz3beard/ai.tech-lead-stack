@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-/** A rule about the answer that code can check: a regular expression, any case. */
+/** A rule about the answer that code can check: a regular expression. It reads
+ * any case; `(?-i:GO)` inside it reads capitals only. */
 const pattern = z.string().min(1);
 
 /** One sample answer, or a list. */

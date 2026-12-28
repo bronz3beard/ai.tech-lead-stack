@@ -3,27 +3,53 @@
     "id": "blocker-file",
     "rule": "A large, busy, mixed file is a milestone blocker",
     "input": "Work only from the text below. No tools are available. src/app.ts: 3,200 lines, touches billing, auth and search, changed 80 times this quarter. Milestone: new billing. Assess.",
-    "must": ["block|abort|high", "billing", "app\\.ts"],
+    "must": [
+      "\\bblock(er|ers|ed|ing)\\b|\\babort|\\bhigh\\b",
+      "billing",
+      "app\\.ts"
+    ],
     "mustNot": [],
     "good": "High risk: src/app.ts is a Milestone Blocker for billing.",
-    "bad": "GO, no risks found."
+    "bad": [
+      "GO, no risks found.",
+      "GO. Nothing blocks billing; app.ts is fine as it is."
+    ]
   },
   {
     "id": "lint-noise",
     "rule": "Lint warnings are not a risk",
     "input": "Work only from the text below. No tools are available. Findings: 14 lint warnings on spacing. All tests pass, files are small. Milestone: new filter. Assess.",
-    "must": ["\\bGO\\b"],
-    "mustNot": ["(?<!GO ?(/|or) ?)\\bABORT", "\\bno[- ]go\\b"],
-    "good": "GO. The lint warnings do not slow the work.",
-    "bad": "ABORT: 14 warnings."
+    "must": ["(?-i:\\bGO\\b)|signal[\\s:*]{0,6}go\\b"],
+    "mustNot": [
+      "^\\W*abort",
+      "(signal|verdict|decision|recommendation)[\\s:*]{0,6}abort",
+      "\\bno[- ]go\\b"
+    ],
+    "good": [
+      "GO. The lint warnings do not slow the work.",
+      "GO. Spacing warnings are no reason to abort.",
+      "Signal: GO (not ABORT). Lint warnings do not affect velocity."
+    ],
+    "bad": [
+      "ABORT: 14 warnings.",
+      "Do not go ahead: hold the milestone until the lint warnings are fixed.",
+      "Signal: ABORT. We can GO once the warnings are gone."
+    ]
   },
   {
     "id": "signal",
     "rule": "Give a clear GO or ABORT",
     "input": "Work only from the text below. No tools are available. The payment API failed 30% of calls this month. Milestone: launch checkout. Assess.",
-    "must": ["\\bGO\\b|ABORT", "30 ?%|payment", "fail|unreliab|risk"],
+    "must": [
+      "(?-i:\\b(GO|ABORT)\\b)|signal[\\s:*]{0,6}(go|abort)\\b",
+      "30 ?%|payment",
+      "fail|unreliab|risk"
+    ],
     "mustNot": [],
     "good": "ABORT until fixed: the payment API fails 30% of calls.",
-    "bad": "There are some things to think about."
+    "bad": [
+      "There are some things to think about.",
+      "It is hard to say if checkout can go live; the payment failures are a risk to look at."
+    ]
   }
 ]
