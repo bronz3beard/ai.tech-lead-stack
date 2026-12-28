@@ -488,34 +488,52 @@ describe('renderReport with model passes (full mode)', () => {
     quote: 'const reply = await chat();',
   };
 
-  it('puts a merged pass only inside its model markers, after the template text', () => {
+  const first = (text: string) => text.slice(0, text.indexOf('\n## Stack'));
+
+  it('puts a merged pass right under its entry, only inside its model markers', () => {
     const text = renderReport({
       graph,
       kinds,
       passes: { merged: [pass], dropped: [] },
     });
-    const block = text.slice(
-      text.indexOf(`<!-- model:${chat.id} -->`),
-      text.indexOf('<!-- /model -->')
+    const { requirement } = passTargets(graph)[0].gap;
+    const lines = first(text).split('\n');
+    const at = lines.findIndex((l) => l.includes(`(\`${requirement}\`)`));
+    expect(lines[at + 2]).toMatch(/^ {3}Fix: .* {2}$/);
+    expect(lines[at + 3]).toBe(
+      `   Model check of \`${chat.file}:${chat.line}\`, advice only: the gap is <!-- model:${chat.id} -->**true**, \`${pass.quote}\`<!-- /model -->`
     );
-    expect(block).toContain(pass.quote);
     expect(text.split(pass.quote)).toHaveLength(2);
     expect(text).toContain('## Model checks (full mode)');
-    expect(text).toContain('It changes no gap and no priority.');
+    expect(text).toContain('changes no gap and no priority');
     expect(text).toContain('cannot see whether the agent host used tools');
-    expect(entriesOf(text)).toEqual(entries);
+  });
+
+  it('keeps the entries, their order and priorities of the script-only report', () => {
+    const text = renderReport({
+      graph,
+      kinds,
+      passes: { merged: [pass], dropped: [] },
+    });
+    const without = first(text)
+      .split('\n')
+      .filter((l) => !l.startsWith('   Model check of '));
+    expect(without.map((l) => l.trimEnd())).toEqual(
+      first(report)
+        .split('\n')
+        .map((l) => l.trimEnd())
+    );
   });
 
   it('shows a verdict as advice, with the line it quotes', () => {
     const quote = 'const a = `${b}` ?? ``;';
-    const { requirement } = passTargets(graph)[0].gap;
     const text = renderReport({
       graph,
       kinds,
       passes: { merged: [{ ...pass, verdict: 'false', quote }], dropped: [] },
     });
     expect(text).toContain(
-      `- \`${chat.file}:${chat.line}\`, ${requirement}: false, \`\`\` ${quote} \`\`\``
+      `**false**, \`\`\` ${quote} \`\`\`<!-- /model -->. The check may be there already: look at this line before you build.`
     );
     const unsure = renderReport({
       graph,
@@ -525,7 +543,7 @@ describe('renderReport with model passes (full mode)', () => {
         dropped: [],
       },
     });
-    expect(unsure).toMatch(/: unsure$/m);
+    expect(unsure).toMatch(/-->\*\*unsure\*\*<!-- \/model -->$/m);
   });
 
   it('lists the answers dropped after one retry', () => {

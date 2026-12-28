@@ -778,7 +778,8 @@ solution names its own requirement, so it reads without the gaps.
 The rules can be wrong. So in full mode a model reads the code around one place
 of each of the first entries, at most five places, and says whether the gap is
 real; it rewords nothing. `summary` lists them under `modelChecks` when the run
-was in full mode. Per place:
+was in full mode. With an empty list there is nothing to check: skip this step,
+because `merge` exits 2 with no pass files. Per place:
 
 1. `pass-prompt <id>` writes the exact prompt to `passes/<slug>.prompt.txt`:
    fixed instructions, that touchpoint's `show` data (at most 4000 bytes) and
@@ -809,10 +810,13 @@ marker in the quote; the quote stands in the lines the prompt shows; the file
 name and the SHA-256 match the script's prompt, so a changed file needs a new
 `pass-prompt`; the touchpoint is one of the first places. The first invalid
 result for a file fails the merge (exit 1, nothing merged, counted in
-`passes/attempts.json`); a second invalid result drops that file. Valid passes
-appear in `report.md` under "Model checks (full mode)", each inside a
-`<!-- model:<touchpointId> -->` block. They are advice: they change no gap and
-no priority. On `false`, look at the quoted line before you build anything.
+`passes/attempts.json`); a second invalid result drops that file. Each valid
+verdict stands in `report.md` right under its entry, with the one file and line
+it checked; what the model wrote is between `<!-- model:<touchpointId> -->` and
+`<!-- /model -->`. "Model checks (full mode)", further down, says what the
+verdicts mean and which answers were left out. They are advice: the entries,
+their order and their priorities are those of the script-only report. On
+`false`, look at the quoted line before you build anything.
 
 ## Local models
 

@@ -1,9 +1,10 @@
 /**
  * `report.md` from `graph.json` by a fixed template (plan E2i, §6.5): the
- * places by what they need, the first ten entries, the stack, a map by folder,
- * a coverage matrix by ladder kind, judge checks, and what the script could not see with the detector limits. Pure and deterministic. Script-only
- * output holds no model text: model passes (E3) are merged later inside
- * `<!-- model:<touchpointId> -->` blocks only.
+ * places by what they need, the first ten entries, the stack, the evals to add,
+ * what could not be told, the recipes, a map by folder, a coverage matrix by
+ * ladder kind, judge checks, and what the script could not see with the detector
+ * limits. Pure and deterministic. Script-only output holds no model text: model
+ * passes (E3) are merged later, inside `<!-- model:<touchpointId> -->` only.
  */
 import { buildLines, buildSteps } from './build-steps';
 import {
@@ -20,6 +21,7 @@ import {
 import { unknownInputs } from './graph-joins';
 import type { GraphFile } from './graph-schema';
 import { type ModelPass, passTargets } from './model-pass';
+import type { Gap } from './scoring';
 import { COVERAGE_TEXT, manifestText } from '../stack/stack';
 
 export const KINDS = [
@@ -305,10 +307,42 @@ function noGap(graph: GraphFile): string {
   return `No gap was found, but ${count(unseen, 'place')} ${unseen === 1 ? 'has' : 'have'} a check that could not be told. See ${where.join(' and ')}.`;
 }
 
+/** Text from the user's code as inline code: the fence is longer than any run of
+ * backticks in it. */
+function codeSpan(text: string): string {
+  const runs = (text.match(/`+/g) ?? []).map((run) => run.length);
+  const fence = '`'.repeat(Math.max(0, ...runs) + 1);
+  return runs.length ? `${fence} ${text} ${fence}` : `${fence}${text}${fence}`;
+}
+
+interface Passes {
+  merged: readonly ModelPass[];
+  dropped: readonly string[];
+}
+
+/** The model's verdict on a gap, on one line. Only what is between the two
+ * comments comes from the model. */
+function checkLine(gap: Gap, { touchpointId, verdict, quote }: ModelPass) {
+  const answer = `**${verdict}**${quote ? `, ${codeSpan(quote)}` : ''}`;
+  const next =
+    verdict === 'false'
+      ? '. The check may be there already: look at this line before you build.'
+      : '';
+  return `   Model check of \`${gap.evidence[0]}\`, advice only: the gap is <!-- model:${touchpointId} -->${answer}<!-- /model -->${next}`;
+}
+
 type Link = ReturnType<typeof buildSteps>['link'];
 
 /** The first ten entries, with a count of what they leave out. */
-function whatToBuild(graph: GraphFile, link: Link): string[] {
+function whatToBuild({
+  graph,
+  link,
+  merged,
+}: {
+  graph: GraphFile;
+  link: Link;
+  merged: readonly ModelPass[];
+}): string[] {
   const gaps = graph.gaps.length;
   if (!gaps) return [noGap(graph)];
   const all = rankedEntries(graph);
@@ -316,6 +350,7 @@ function whatToBuild(graph: GraphFile, link: Link): string[] {
   const gapsIn = (entries: readonly Entry[]) =>
     entries.reduce((n, e) => n + e.gaps.length, 0);
   const ranked = gapsIn(all);
+  const targets = passTargets(graph);
   const evals = gaps - ranked;
   if (!ranked)
     return [
@@ -333,7 +368,15 @@ function whatToBuild(graph: GraphFile, link: Link): string[] {
     ...top.flatMap((e, i) => {
       const ids = new Set(e.gaps.map((g) => g.touchpointId));
       const places = graph.touchpoints.filter((t) => ids.has(t.id));
-      return entryLines(e, i, link(places, e.requirement));
+      const lines = entryLines(e, i, link(places, e.requirement));
+      const target = targets.find(({ gap }) => e.gaps.includes(gap));
+      const pass = merged.find((p) => p.touchpointId === target?.touchpointId);
+      if (!target || !pass) return lines;
+      return [
+        ...lines.slice(0, -1),
+        `${lines.at(-1)}  `,
+        checkLine(target.gap, pass),
+      ];
     }),
     '',
     `${shown}${others} [graph.json](graph.json) lists every gap one by one.`,
@@ -408,40 +451,18 @@ function couldNotTell(graph: GraphFile, link: Link): string[] {
   ];
 }
 
-/** Text from the user's code as inline code: the fence is longer than any run of
- * backticks in it. */
-function codeSpan(text: string): string {
-  const runs = (text.match(/`+/g) ?? []).map((run) => run.length);
-  const fence = '`'.repeat(Math.max(0, ...runs) + 1);
-  return runs.length ? `${fence} ${text} ${fence}` : `${fence}${text}${fence}`;
-}
-
-/** Full mode: merged model passes, each in its own model block, and the
- * files dropped after one retry. The entries keep the template text. */
-function modelSection(
-  graph: GraphFile,
-  passes: { merged: readonly ModelPass[]; dropped: readonly string[] }
-): string[] {
-  const targets = passTargets(graph);
-  const blocks = passes.merged.flatMap((p) => {
-    const gap = targets.find((t) => t.touchpointId === p.touchpointId)?.gap;
-    return [
-      `<!-- model:${p.touchpointId} -->`,
-      `- \`${gap?.evidence[0]}\`, ${gap?.requirement}: ${p.verdict}${p.quote ? `, ${codeSpan(p.quote)}` : ''}`,
-      '<!-- /model -->',
-    ];
-  });
-  const dropped = passes.dropped.map((f) => `\`${f}\``).join(', ');
+/** Full mode: what the verdicts under the entries mean, and the answers left
+ * out. */
+function modelSection({ merged, dropped }: Passes): string[] {
+  const files = dropped.map((f) => `\`${f}\``).join(', ');
   return [
     '## Model checks (full mode)',
     '',
-    'A model read the code around one place of each of the first entries. **true**: the code shows that the check is missing. **false**: the code shows that the check is there, so look at the quoted line before you build anything. **unsure**: these lines do not decide it. This is advice. It changes no gap and no priority.',
+    `Verdicts under the first entries: ${merged.length}. For each, a model read the code around one place. **true**: the code shows that the check is missing. **false**: the code shows that the check is there. **unsure**: these lines do not decide it. A verdict is advice: it changes no gap and no priority.`,
     '',
-    'Each block answers the script’s own prompt (its SHA-256 is checked) as a plain completion; the script cannot see whether the agent host used tools.',
+    'Each verdict answers the script’s own prompt (its SHA-256 is checked) as a plain completion; the script cannot see whether the agent host used tools.',
     '',
-    ...blocks,
-    ...(dropped ? ['', `Answers refused twice and left out: ${dropped}`] : []),
-    '',
+    ...(files ? [`Answers refused twice and left out: ${files}`, ''] : []),
   ];
 }
 
@@ -459,7 +480,7 @@ export function renderReport({
   graph: GraphFile;
   /** Rung id → ladder kind. */
   kinds: ReadonlyMap<string, Kind>;
-  passes?: { merged: readonly ModelPass[]; dropped: readonly string[] };
+  passes?: Passes;
 }): string {
   const { steps, link } = buildSteps(graph);
   const matrix = graph.touchpoints.map((t) => {
@@ -510,7 +531,7 @@ export function renderReport({
     '',
     '## What to build first',
     '',
-    ...whatToBuild(graph, link),
+    ...whatToBuild({ graph, link, merged: passes?.merged ?? [] }),
     '',
     '## Stack',
     '',
@@ -567,7 +588,7 @@ export function renderReport({
       matrix
     ),
     '',
-    ...(passes ? modelSection(graph, passes) : []),
+    ...(passes ? modelSection(passes) : []),
     '## Checks',
     '',
     ...(checks.length

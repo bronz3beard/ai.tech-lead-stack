@@ -551,8 +551,8 @@ test('merge puts a valid pass in a model block and leaves no attempts file', () 
   const r = merge();
   assert.equal(r.status, 0, r.stderr);
   const report = fs.readFileSync(reportFile, 'utf8');
-  const block = report.split(`<!-- model:${ID} -->\n`)[1] ?? '';
-  assert.ok(block.split('\n')[0].endsWith(`: true, \`${QUOTE}\``), block);
+  const block = report.split(`<!-- model:${ID} -->`)[1] ?? '';
+  assert.ok(block.startsWith(`**true**, \`${QUOTE}\`<!-- /model -->`), block);
   assert.ok(!fs.existsSync(path.join(passesDir, 'attempts.json')));
 });
 
@@ -611,7 +611,10 @@ test('pass-wrap wraps <slug>.answer.txt so merge accepts it', () => {
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout.trim(), `pass: ${file}`);
   assert.equal(merge().status, 0);
-  assert.match(fs.readFileSync(reportFile, 'utf8'), /^- .*: unsure$/m);
+  assert.match(
+    fs.readFileSync(reportFile, 'utf8'),
+    /\*\*unsure\*\*<!-- \/model -->$/m
+  );
 });
 
 // Every command that writes under .tls/ makes the ignore file when it is gone.

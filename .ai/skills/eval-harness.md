@@ -13,7 +13,7 @@ description: >
   audits' findings by file, scores each gap with fixed weights and recommends
   the lowest active control-ladder rung that closes it. Rules rank, not a model.
   Writes only under .tls/output/eval-harness/.
-cost: ~2300 tokens
+cost: ~2500 tokens
 modes: [read-only, write, mcp]
 surface: public
 category: Everyday engineering
@@ -21,7 +21,8 @@ audience: [developer]
 how:
   'Runs the eval-harness script (no model, no network), follows the mode it
   prints, and in full mode lets a model check at most five gaps against the
-  code, in fresh, tool-free passes the script validates.'
+  code, in fresh, tool-free passes the script validates. Each verdict stands
+  under its entry in the report, as advice.'
 useCase:
   'Answering "where can our AI features fail without anything noticing?" with a
   ranked, evidence-linked list of missing types, tests, gates and evals.'
@@ -155,7 +156,12 @@ For each id, one at a time:
 Then run `./.ai/rtk-run run eval-harness merge [--root <dir>]`. On exit 1,
 answer each named prompt once more, `pass-wrap` it and `merge` again. A file
 that fails twice is dropped by the script: report it as dropped and never retry
-it.
+it. A file whose place is not in `modelChecks` is left from an earlier run
+today: make no prompt for it; the second `merge` drops it.
+
+`report.md` then has each verdict right under its entry, as advice: "the gap is
+**true**", **false** or **unsure**, with a quoted line. It changes no entry. On
+**false**, open that line in the next step: a small model can be wrong too.
 
 ## Check before you show (mode `full` only)
 
