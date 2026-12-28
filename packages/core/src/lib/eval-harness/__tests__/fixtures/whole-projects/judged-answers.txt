@@ -471,6 +471,52 @@ for text in ["Great!", "Never again."]:
     if len(rows) % 10 == 0:
         print(len(rows), "done")
 print(rows)
+>>> no eval tick: Python, a print of a package under another name
+--- evals/run.py
+from rich import print as show
+
+from app.core import summarize
+
+for text in ["Great!", "Never again."]:
+    show(summarize(text))
+>>> no eval tick: Python, answers that go to a database
+--- evals/run.py
+import sqlite3
+
+from app.core import summarize
+
+db = sqlite3.connect("answers.db")
+for text in ["Great!", "Never again."]:
+    answer = summarize(text)
+    db.cursor().execute("insert into answers values (?, ?)", (text, answer))
+db.commit()
+>>> no eval tick: Python, answers that go to a tracker
+--- evals/run.py
+import mlflow
+
+from app.core import summarize
+
+with mlflow.start_run():
+    for i, text in enumerate(["Great!", "Never again."]):
+        mlflow.log_text(summarize(text), f"answer-{i}.txt")
+>>> eval tick: Python, a measure that keeps its score
+--- evals/run.py
+from deepeval.metrics import AnswerRelevancyMetric
+from deepeval.test_case import LLMTestCase
+
+from app.core import summarize
+
+metric = AnswerRelevancyMetric(threshold=0.7)
+for text in ["Great!", "Never again."]:
+    metric.measure(LLMTestCase(input=text, actual_output=summarize(text)))
+    print(metric.score, metric.reason)
+>>> eval tick: Python, an expectation that gets the answer last
+--- evals/run.py
+from expects import expect
+
+from app.core import summarize
+
+expect("Monday").to_be_in(summarize("The invoice is due Monday."))
 === app/api.py
 --- app/__init__.py
 --- app/api.py

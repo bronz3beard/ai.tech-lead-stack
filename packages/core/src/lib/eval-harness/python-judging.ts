@@ -84,14 +84,19 @@ const ENDS = /^(?:_?exit|quit|abort|SystemExit)$/;
 /** They keep it for later. */
 const WRITES =
   /^(?:dump|dump_all|write|write_text|write_bytes|writelines|writerows?|to_(?:csv|json|excel|parquet|markdown)|save)$/;
+/** A call says so when it checks what it gets, also when nothing looks at what it
+ * gives: `assert_test(case)`, `metric.measure(case)`. */
+const SAYS_SO =
+  /assert|expect|check|verif|valid|eval|judg|scor|grad|metric|measur|test|compar|match/i;
 /** With one of these the function that it gets is run. */
 const INVOKES = /^(?:invoke|call)$/;
 
 /** What a call to no function here does with an answer, or with the function
- * that gives it. */
+ * that gives it. One whose result nothing looks at (`dropped`, with the code
+ * before its bracket) may only keep it: `db.execute("insert …", (q, answer))`. */
 export function doneBy(
   name: string,
-  isFunction: boolean
+  { isFunction, dropped }: { isFunction?: boolean; dropped?: string } = {}
 ): 'judges' | 'writes' | 'holds' {
   const [root, ...chain] = name.split('.');
   const last = chain.at(-1) ?? root;
@@ -102,5 +107,6 @@ export function doneBy(
     HOLDS.test(last) ||
     PLAIN_MODULE.test(root) ||
     (INVOKES.test(last) && isFunction);
-  return isHeld ? 'holds' : 'judges';
+  const isKept = dropped !== undefined && !SAYS_SO.test(name + dropped);
+  return isHeld || isKept ? 'holds' : 'judges';
 }

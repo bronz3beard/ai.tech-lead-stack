@@ -146,7 +146,7 @@ export function pythonStandIns({
         (called.length === 0 &&
           (firstOf(part, found, at).some(isOfProduct) ||
             (name.includes('.') &&
-              doneBy(name, false) !== 'holds' &&
+              doneBy(name) !== 'holds' &&
               methodsAs(name.split('.').at(-1)!).length > 0))) ||
         null,
     }).isFound;

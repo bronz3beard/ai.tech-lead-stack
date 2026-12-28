@@ -63,5 +63,16 @@ it.each<[string, boolean, string]>([
   ['json.dump', false, 'writes'],
   ['sys.stdout.write', false, 'holds'],
 ])('knows what %s does with it', (name, isFunction, does) => {
-  expect(doneBy(name, isFunction)).toBe(does);
+  expect(doneBy(name, { isFunction })).toBe(does);
+});
+
+it.each([
+  ['db.execute', 'holds'],
+  ['mlflow.log_text', 'holds'],
+  ['json.dump', 'writes'],
+  ['assert_test', 'judges'],
+  ['self.assertIn', 'judges'],
+  ['metric.measure', 'judges'],
+])('knows what %s does when nothing looks at what it gives', (name, does) => {
+  expect(doneBy(name, { dropped: name })).toBe(does);
 });

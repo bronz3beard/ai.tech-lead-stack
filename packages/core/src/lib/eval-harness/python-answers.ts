@@ -8,6 +8,7 @@ import path from 'node:path';
 import type { Line } from './python-blocks';
 import type { Followed, Place, pythonFollow } from './python-follow';
 import { compares, doneBy, saysSomething } from './python-judging';
+import { IMPORT } from './python-names';
 import {
   addTo,
   oncePer,
@@ -15,13 +16,23 @@ import {
   type pythonParts,
   type ReadFile,
 } from './python-parts';
-import { namesIn } from './python-uses';
+import { namesIn, nextSign } from './python-uses';
 
 const FILE_NAME = /[\w-]\.[a-z]\w{1,7}$/;
 const SETS = /^\s*(\w+)\b[^=(]*=(?!=)|\bas\s+(\w+)/g;
 
 /** `confusion[(want, got)] += 1` */
 const COUNTS = /^\s*[\w.]+\s*\[[\s\S]*\]\s*\+=/;
+
+const AS = /\b(\w+)\s+as\s+(\w+)/g;
+/** What a line calls when it does nothing else, so that nothing looks at what
+ * the call gives. */
+const onlyCall = (text: string, open: number): string | undefined => {
+  if (/\S/.test(text.slice(nextSign(text, open + 1, ')') + 1)))
+    return undefined;
+  const name = text.slice(0, open).replace(/^\s*(?:await\s+)?/, '');
+  return nextSign(name, 0, ' =,') === name.length ? name : undefined;
+};
 
 /** More names in one line, or more values for one name, no person wrote. */
 const MAX_NAMES = 50;
@@ -49,6 +60,17 @@ export function pythonAnswers({
         addTo(by, name ?? file, line);
     return by;
   });
+  /** What an import calls something else: `from rich import print as show`. */
+  const renamedIn = oncePer((file: string) => {
+    const by = new Map<string, string>();
+    for (const block of files.get(file)!.blocks)
+      for (const { text } of block.lines)
+        for (const [, name, as] of IMPORT.test(text) ? text.matchAll(AS) : [])
+          by.set(as, name);
+    return by;
+  });
+  const realName = ({ file }: Part, name: string) =>
+    name.replace(/^\w+/, (root) => renamedIn(file).get(root) ?? root);
   /** Whether a line counts how often the answer comes with something else. */
   const isCounted = ({ line, found, own }: Place) => {
     const end = COUNTS.exec(line.text)?.[0].length ?? 0;
@@ -80,6 +102,11 @@ export function pythonAnswers({
     'own' | 'fixtures' | 'isSource' | 'members' | 'effort'
   >): boolean => {
     const ofEval = new Set([...own].map((p) => p.file));
+    const members = new Set(asked.members);
+    /** Whether a name stands for something that gives the answer. */
+    const gives = (part: Part, { use }: Place['own']) =>
+      members.has(use.chain.at(-1) ?? '') ||
+      names.partsFor(part, use).parts.some(asked.isSource);
     const written = new Map<Line, boolean>();
     /** Whether what a line writes to a file is there for another program. */
     const isWrittenFor = (part: Part, line: Line, depth = 0): boolean => {
@@ -125,11 +152,19 @@ export function pythonAnswers({
           next: nextLine(place),
         });
       },
-      endsIn: (place, { name }, called) => {
+      endsIn: (place, { name, at }, called) => {
         if (called.some(asked.isSource)) return false;
         if (called.some((p) => p.kind !== 'value')) return null;
-        const does = doneBy(name, !place.own.use.isCalled);
-        if (does === 'writes') return isWrittenFor(place.part, place.line);
+        const { part, line, own } = place;
+        const isFunction = !own.use.isCalled;
+        const does = doneBy(realName(part, name), {
+          isFunction,
+          dropped:
+            isFunction && gives(part, own)
+              ? undefined
+              : onlyCall(line.text, at),
+        });
+        if (does === 'writes') return isWrittenFor(part, line);
         return does === 'judges' ? true : null;
       },
     });
