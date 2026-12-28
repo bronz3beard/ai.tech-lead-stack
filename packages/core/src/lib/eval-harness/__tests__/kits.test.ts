@@ -959,6 +959,16 @@ describe('the JUnit 4 tests that a Java project has already', () => {
     });
   const ENGINE =
     'org.junit.vintage:junit-vintage-engine (tried with 5.14 and 6.1';
+  const inPom = (group: string, artifact: string, more = '') =>
+    `<dependency>\n <groupId>${group}</groupId>\n <artifactId>${artifact}</artifactId>\n${more}</dependency>\n`;
+  /** A package that leaves out one of those it brings. */
+  const without = (group: string, artifact: string) =>
+    inPom(
+      'org.testcontainers',
+      'testcontainers',
+      `<exclusions>\n<exclusion>\n <groupId>${group}</groupId>\n <artifactId>${artifact}</artifactId>\n</exclusion>\n</exclusions>\n`
+    );
+  const JUPITER_POM = inPom('org.junit.jupiter', 'junit-jupiter');
 
   it.each<[string, Files]>([
     [
@@ -983,6 +993,27 @@ describe('the JUnit 4 tests that a Java project has already', () => {
           'junit = { group = "junit", name = "junit", version = "4.13.2" }\n',
       },
     ],
+    [
+      'the form with three arguments',
+      {
+        'core/build.gradle.kts': `testImplementation("junit", "junit", "4.13.2")\n${JUPITER}`,
+      },
+    ],
+    [
+      'a pom that also leaves them out of a package',
+      {
+        'core/pom.xml':
+          without('junit', 'junit') + JUPITER_POM + inPom('junit', 'junit'),
+      },
+    ],
+    [
+      'a pom that leaves out the engine',
+      {
+        'core/pom.xml':
+          without('org.junit.vintage', 'junit-vintage-engine') +
+          inPom('junit', 'junit'),
+      },
+    ],
   ])('keep running: %s names them', (_, project) => {
     for (const code of pasted(project)) {
       expect(code).toContain('// This project has JUnit 4');
@@ -997,6 +1028,13 @@ describe('the JUnit 4 tests that a Java project has already', () => {
       'only another module names a version',
       { 'core/build.gradle': '', 'web/build.gradle': JUPITER },
     ],
+    [
+      // As in the poms of Spring Boot 2.2, which brings JUnit 5 without its name.
+      'its pom leaves out the engine and names no version',
+      {
+        'core/pom.xml': without('org.junit.vintage', 'junit-vintage-engine'),
+      },
+    ],
   ])('are asked for when %s', (_, project) => {
     for (const code of pasted(project)) {
       expect(code).toContain('// Does this project have tests of JUnit 4');
@@ -1006,6 +1044,22 @@ describe('the JUnit 4 tests that a Java project has already', () => {
 
   it.each<[string, Files]>([
     ['it has JUnit 5 only', { 'core/build.gradle': JUPITER }],
+    [
+      'its pom leaves JUnit 4 out of a package',
+      { 'core/pom.xml': JUPITER_POM + without('junit', 'junit') },
+    ],
+    [
+      'its build leaves JUnit 4 out',
+      {
+        'core/build.gradle': `${JUPITER}configurations.all { exclude group: 'junit', module: 'junit' }\n`,
+      },
+    ],
+    [
+      'its build in Kotlin leaves JUnit 4 out',
+      {
+        'core/build.gradle.kts': `testImplementation("org.testcontainers:testcontainers:1.21.0") {\n  exclude(group = "junit", module = "junit")\n}\n${JUPITER}`,
+      },
+    ],
     [
       'it has the engine for them',
       {
@@ -1124,6 +1178,8 @@ describe('the pull request job in another language', () => {
 
 it.each([
   ['src/main/java/Ask.java', 'class Ask {}\n', 'pom.xml', '<!--'],
+  ['src/main/java/Ask.java', 'class Ask {}\n', 'pom.xml', '<exclusion>'],
+  ['src/main/java/Ask.java', 'class Ask {}\n', 'build.gradle', 'exclude '],
   [
     'src/main/kotlin/Ask.kt',
     'fun ask() = 1\n',

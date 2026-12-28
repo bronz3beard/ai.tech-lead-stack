@@ -49,10 +49,12 @@ function oldTestsOf({ sources }: KitPlace, module: string) {
       );
     })
     .map(({ text }) => text)
-    .join('\n');
+    .join('\n')
+    // What is left out of a package is not there.
+    .replace(/<exclusion>[\s\S]*?(?:<\/exclusion>|$)|\bexclude\b.*/g, '');
   if (builds.includes('junit-vintage-engine')) return '';
   const isSeen =
-    /<groupId>\s*junit\s*<|["']junit:junit\b|\bgroup\s*[:=]\s*["']junit["']/.test(
+    /<groupId>\s*junit\s*<|["']junit(?::|["'],\s*["'])junit\b|\bgroup\s*[:=]\s*["']junit["']/.test(
       builds
     );
   if (!isSeen && /junit[.-]jupiter/.test(builds)) return '';
