@@ -771,6 +771,12 @@ describe('the prompt check', () => {
     ['a complete prompt', PROMPT],
     ['Windows line ends', PROMPT.replaceAll('\n', '\r\n')],
     ['a quoted description', PROMPT.replace(': b', ': "b"')],
+    ['a description below its key', PROMPT.replace(': b', ':\n  b\n  c')],
+    ['a quoted one over two lines', PROMPT.replace(': b', ":\n  'b\n  c'")],
+    [
+      'one below its key with Windows line ends',
+      PROMPT.replace(': b', ':\n  b').replaceAll('\n', '\r\n'),
+    ],
     [
       'quotes in a quoted one',
       PROMPT.replace(': b', String.raw`: "say \"b\" # 1"`),
@@ -790,6 +796,11 @@ describe('the prompt check', () => {
     ['an empty quoted description', PROMPT.replace(': b', ": ''")],
     ['no frontmatter', 'Do it.\n'],
     ['a quote that is not closed', PROMPT.replace(': b', ': "b')],
+    [
+      'one below its key that is not closed',
+      PROMPT.replace(': b', ":\n  'b\n  c"),
+    ],
+    ['a comment below its key', PROMPT.replace(': b', ':\n  # todo')],
     ['a comment for a description', PROMPT.replace(': b', ': # todo')],
     ['a description without a space', PROMPT.replace(': b', ':b')],
   ])('refuses %s and names the file', (_, text) => {

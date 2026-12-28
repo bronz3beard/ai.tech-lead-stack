@@ -80,7 +80,7 @@ const Answer = z.object({ replaceWithYourFields: z.string() });
 const CHECK_PROMPTS = `// Checks that every prompt starts with a name and a description, and reads no other YAML.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
-// Not empty, no comment, and a text in quotes ends on its line.
+// Not empty, no comment, and a text in quotes ends.
 const FILLED =
   /^(?:[^\\s"'#].*|"(?=[^"]*[^"\\s])(?:[^"\\\\]|\\\\.)*"|'(?=[^']*[^'\\s])(?:[^']|'')*')\\s*(?:#.*)?$/;
 
@@ -93,11 +93,12 @@ for (const folder of process.argv.slice(2))
     const file = existsSync(skill) ? skill : \`\${folder}/\${name}\`;
     if (!file.endsWith('.md') || name === 'README.md') continue;
     checked += 1;
-    const text = readFileSync(file, 'utf8');
-    const head = /^---\\r?\\n([^]*?)\\r?\\n---/.exec(text)?.[1] ?? '';
+    const text = readFileSync(file, 'utf8').replaceAll('\\r\\n', '\\n');
+    const head = /^---\\n([^]*?)\\n---/.exec(text)?.[1] ?? '';
     for (const key of ['name', 'description']) {
-      const value = new RegExp(\`^\${key}:[ \\\\t]+(.*)\`, 'm').exec(head)?.[1] ?? '';
-      if (FILLED.test(value.trim())) continue;
+      // A value may start, or go on, in the indented lines below its key.
+      const lines = new RegExp(\`^\${key}:(?=\\\\s)(.*(?:\\\\n[ \\\\t].*)*)\`, 'm').exec(head)?.[1] ?? '';
+      if (FILLED.test(lines.replace(/\\s+/g, ' ').trim())) continue;
       console.error(\`\${file}: \${key} is missing, or its quote is not closed\`);
       bad += 1;
     }
