@@ -31,6 +31,7 @@ import {
   unitsOf,
   withoutTextBlocks,
 } from './language-links';
+import { asksRealModel } from './language-live';
 import { foldersAbove, isProjectFile, runsTest } from './language-runs';
 import { mayRunOne } from './language-singles';
 import { onlyShows } from './language-shown';
@@ -326,20 +327,23 @@ function callsAt({
   return [...calls, ...onValues].map(at);
 }
 
+/** Where the tests in the file of the call itself ask for it. */
+const inFile = ({ own, touchpoint: t }: Place, tests: Unit) =>
+  callsAt({ own, line: t.line, tests });
+
 /** `CL-TEST` and `CL-GATE`: tests that use the call, and whether every pull
  * request runs one of them and fails with it. */
 function testVerdicts(p: Place): Verdict[] {
   const { touchpoint: t, own, tests, users, ci } = p;
-  const inFile = (unit: Unit) => callsAt({ own, line: t.line, tests: unit });
   const using = tests.filter(({ unit, file }) =>
-    file === t.file ? inFile(unit).length > 0 : users.has(unit.file)
+    file === t.file ? inFile(p, unit).length > 0 : users.has(unit.file)
   );
   const sure = using.filter(
     ({ unit, file, isSure }) =>
       isSure &&
       (file === t.file
         ? waysIn({ ...unit, code: unit.lexed.code }, p.helpers).comesTo(
-            inFile(unit).filter((at) => !p.getsNothingAt(unit, at)),
+            inFile(p, unit).filter((at) => !p.getsNothingAt(unit, at)),
             true
           )
         : p.coming.has(unit.file))
@@ -847,7 +851,10 @@ export function languageVerdicts({
     handsOwnObject({ units: nearOf(file), through, isBeside })
   );
   /** Whether nothing in an eval may judge the answers it asks for. */
-  const shows = ({ id, language }: EvalFile, asks: readonly AskedAt[]) =>
+  const shows = (
+    { id, language }: Pick<EvalFile, 'id' | 'language'>,
+    asks: readonly AskedAt[]
+  ) =>
     language !== 'python' &&
     onlyShows({
       units: nearOf(id),
@@ -860,6 +867,28 @@ export function languageVerdicts({
         })),
     });
   const isEval = new Set(evals);
+  const isLive = once((file) =>
+    asksRealModel({
+      units: nearOf(file),
+      textOf: (unit) => textOf.get(fileOf(unit)) ?? '',
+      handsOwn: () => handsOwn(file),
+    })
+  );
+  /** Tests that ask the real model for a call, and do not only show what it
+   * answers. */
+  const liveTests = (p: Place, asked: readonly AskedAt[]) =>
+    p.tests.filter(({ unit, file, holds }) => {
+      const mayUse =
+        file === p.touchpoint.file
+          ? inFile(p, unit).length > 0
+          : p.users.has(unit.file) ||
+            p.maybeUsers.has(unit.file) ||
+            mentions(unit, p.own);
+      if (!holds || isEval.has(file) || !mayUse) return false;
+      const asks = asked.filter((a) => a.file === unit.file);
+      const { language } = unit;
+      return isLive(unit.file) && !shows({ id: unit.file, language }, asks);
+    });
   const evalFiles = [
     ...units
       .filter((u) => isEval.has(fileOf(u)))
@@ -901,24 +930,30 @@ export function languageVerdicts({
         users,
         maybeUsers: reachedFrom({ graph: maybeUsers, from: [file] }),
       };
-      const evalOne = evalVerdict({
-        ...at,
-        own,
-        evals,
-        code: evalFiles.filter((e) => e.language === language),
-        asks: (e) => !asks || (asks.asking.has(e.id) && !shows(e, asks.asks)),
-        startsUse: ({ id, top, isScript }) =>
-          isScript ||
-          [id, ...(links.get(id) ?? []).filter((f) => users.has(f))].some((f) =>
-            namesIn(f).some((name) => top.has(name))
+      const evalOne = (live: () => readonly string[]) =>
+        evalVerdict({
+          ...at,
+          own,
+          evals,
+          live,
+          code: evalFiles.filter((e) => e.language === language),
+          asks: (e) => !asks || (asks.asking.has(e.id) && !shows(e, asks.asks)),
+          startsUse: ({ id, top, isScript }) =>
+            isScript ||
+            [id, ...(links.get(id) ?? []).filter((f) => users.has(f))].some(
+              (f) => namesIn(f).some((name) => top.has(name))
+            ),
+          mayBelong: (f) => mayBeEval({ file: f, text: textOf.get(f), names }),
+        });
+      if (!own)
+        return [
+          evalOne(() =>
+            pythonTestFiles.filter(
+              (f) =>
+                users.has(f) && pythonProves(f, { isLive: true })(touchpoint)
+            )
           ),
-        mayBelong: (f) => mayBeEval({ file: f, text: textOf.get(f), names }),
-        live: () =>
-          pythonTestFiles.filter(
-            (f) => users.has(f) && pythonProves(f, { isLive: true })(touchpoint)
-          ),
-      });
-      if (!own) return [evalOne];
+        ];
       const starts = workflows.map((wf) => runsOn(wf, file));
       const place: Place = {
         ...at,
@@ -935,7 +970,8 @@ export function languageVerdicts({
         takes,
         isPlain: (f) => isPlain(`${language} ${f}`),
       };
-      return [...testVerdicts(place), evalOne];
+      const live = () => liveTests(place, asks!.asks).map((x) => x.file);
+      return [...testVerdicts(place), evalOne(live)];
     });
 }
 
