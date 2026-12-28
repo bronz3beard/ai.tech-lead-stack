@@ -218,7 +218,8 @@ Audit findings files: in an IDE or MCP agent, /tls:audit-tech-debt, /tls:clean-c
 /tls:strategy-target-evaluation also leave .tls/output/<skill>/<date>/findings.json, a checked list of what they found,
 for other skills to read. Git ignores .tls/ through its own .gitignore, so it stays on my machine. ./.ai/rtk-run run validate-findings
 <path> checks one. A missing file means that audit has not run. /tls:eval-harness reads these files to rank the gaps
-it finds around AI calls: a missing eval is ranked only when a finding points at its file, and listed by file otherwise.
+it finds around AI calls: a missing eval is ranked only when a finding or a retro entry (a past problem, one JSON file in
+.dev-team/retro/entries/) points at its file, and listed by file otherwise.
 Bring this up only if I ask about audit output.
 Stack tools: ./.ai/rtk-run runs the stack's script tools in a clone itself and in projects linked to it (install.sh). In
 a project set up with npm init it runs the six tools the npm package ships; for any other it prints a link to the

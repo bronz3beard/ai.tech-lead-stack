@@ -2,9 +2,9 @@
  * The fixed gap text (plan §6.4, E2fb): what an unmet requirement lets go
  * wrong for a touchpoint class, the cheapest control that closes it (the title
  * of its solution), and its effort, worded for any stack (no library or CI
- * vendor names). A full-mode pass may reword `failureMode` for the top 5 gaps,
- * never remove it. Every (class, requirement) pair `requiredFor` can produce
- * has text; a missing pair throws, so a script-only report is never incomplete.
+ * vendor names). No model changes it: a full-mode pass only adds a verdict.
+ * Every (class, requirement) pair `requiredFor` can produce has text; a missing
+ * pair throws, so a report is never incomplete.
  */
 import type { TouchpointClass } from './inventory-schema';
 import { recipeFor } from './solutions';
