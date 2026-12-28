@@ -2384,6 +2384,23 @@ it.each(['src/f.ts', 'app/ask.py', 'ask.go', 'Ask.java', 'ask.rb', 'ask.rs'])(
   }
 );
 
+it.each([
+  ['CL-EVAL', 'text-generation', F],
+  ['CL-JUDGE', 'text-generation', F],
+  ['CL-EVAL', 'prompt', '.ai/skills/review.md'],
+] as const)(
+  'says how to run the program of %s (%s)',
+  (requirement, cls, file) => {
+    const place = { class: cls, file, line: 1 };
+    const { files } = solutionFor({ place, requirement });
+    const program = files.find((f) => f.path.endsWith('.mts'))!;
+    const [, key] = /"([^"]+:eval)"/.exec(
+      files.find((f) => f.path === 'package.json')!.code
+    )!;
+    expect(program.code).toContain(`\n// Run it with: npm run ${key}`);
+  }
+);
+
 it('checks an answer the same way in every kind of model call', () => {
   const place = { class: 'structured-output', file: F, line: 1 } as const;
   const { files } = solutionFor({ place, requirement: 'CL-TYPE' });

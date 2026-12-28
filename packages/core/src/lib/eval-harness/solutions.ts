@@ -640,8 +640,11 @@ process.exitCode = failed > 0 ? 1 : 0;
 
 /** The import is a comment, and the gap stays, as in `startingTest`. */
 const codeEval = (
+  name: string,
   from: string
-) => `// 1. Import the function that makes the model call:
+) => `// Run it with: npm run ${name}:eval
+
+// 1. Import the function that makes the model call:
 // import { ask } from '${from}';
 
 // 2. Call it here with what it needs, and return its answer as text.
@@ -841,7 +844,8 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
       const name = evalName(file);
       const program = `evals/${name}.mts`;
       // A `.mts` file names an ending, and tsx finds the `.ts` behind it.
-      const code = codeEval(importName({ dir: 'evals', file, ending: '.js' }));
+      const from = importName({ dir: 'evals', file, ending: '.js' });
+      const code = codeEval(name, from);
       return [
         newFile(program, toFinish({ path: program, code, isTest: false })),
         // Unlike Node, tsx also follows imports without an ending.
