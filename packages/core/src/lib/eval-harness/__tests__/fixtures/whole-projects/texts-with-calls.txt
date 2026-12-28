@@ -48,3 +48,31 @@ def test_letter():
     with patch("app.asker.OpenAI") as client:
         client.return_value.responses.create.return_value.output_text = "Hi."
         assert letter.letter("Ann") == "Dear Ann, Hi. Bye."
+>>> test tick: Python, a call with a text of its own inside of a text
+--- app/note.py
+from app.asker import Asker
+
+def note(name):
+    return f"{name}: {Asker().ask(f'Say hello to {name}'):.200}"
+--- tests/test_note.py
+from unittest.mock import patch
+from app.note import note
+
+def test_note():
+    with patch("app.asker.OpenAI") as client:
+        client.return_value.responses.create.return_value.output_text = "Hi."
+        assert note("Ann") == "Ann: Hi."
+>>> no test tick: Python, the name of a function in such a text
+--- app/note.py
+from app.asker import Asker
+
+def ask(name):
+    return Asker().ask(name)
+
+def note(name):
+    return f"{name}: {len(f'I ask(you) {name}')}"
+--- tests/test_note.py
+from app.note import note
+
+def test_note():
+    assert note("Ann") == "Ann: 14"

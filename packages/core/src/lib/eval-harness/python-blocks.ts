@@ -64,6 +64,10 @@ export function stringsIn(
 
 /** Before the text of an f-string. */
 const FILLED = /[fF][a-zA-Z]?(["'])(?:\1\1)?$/;
+/** `{ask(f"Hello {name}")}`, also with another string in it. */
+const FILLS = /(\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\})|[^\n]/g;
+const INNER = /(["'])[^"'\n]*\1/g;
+const blank = (text: string) => text.replace(/[^"'\n]/g, ' ');
 /** The code of a line with what fills its strings: `f"{ask(q)}!"`. */
 export function codeOf(
   lexed: Pick<Lexed, 'strings'>,
@@ -76,7 +80,7 @@ export function codeOf(
     code += text.slice(code.length, from);
     code += s.text
       .replace(/\{\{|\}\}/g, '  ')
-      .replace(/(\{[^{}]*\})|[^\n]/g, (_, filled?: string) => filled ?? ' ');
+      .replace(FILLS, (_, filled = ' ') => filled.replace(INNER, blank));
   }
   return code + text.slice(code.length);
 }
