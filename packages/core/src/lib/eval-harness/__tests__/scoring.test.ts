@@ -122,6 +122,7 @@ const gap = {
   priority: 2,
   lowerBound: false,
   unknownInputs: [],
+  evidence: ['src/a.ts:1'],
 };
 
 describe('gaps', () => {
@@ -135,11 +136,18 @@ describe('gaps', () => {
     ).toBe(true);
   });
 
+  it('rejects a gap without evidence', () => {
+    const ok = { ...gap, whyNotDeterministic: 'w' };
+    expect(gapSchema.safeParse({ ...ok, evidence: [] }).success).toBe(false);
+  });
+
   it('lists each unmet requirement with its text and the touchpoint score', () => {
     const touchpoint = {
       id: 'src/a.ts#generateText:1',
+      file: 'src/a.ts',
+      line: 7,
       class: 'text-generation',
-    } as Pick<Touchpoint, 'id' | 'class'>;
+    } as Pick<Touchpoint, 'id' | 'class' | 'file' | 'line'>;
     const requirements = {
       required: ['CL-EVAL', 'CL-JUDGE'],
       unvetted: [],
@@ -168,6 +176,7 @@ describe('gaps', () => {
       priority: 1,
       whyNotDeterministic: expect.stringMatching(/^Open-ended text/),
       failureMode: expect.stringMatching(/never scored/),
+      evidence: ['src/a.ts:7'],
     });
   });
 

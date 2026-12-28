@@ -1,7 +1,7 @@
 import { graphFileSchema } from '../graph-schema';
 
 const minimal = {
-  schemaVersion: 3,
+  schemaVersion: 4,
   generatedAt: '2026-12-14T00:00:00Z',
   mode: 'script-only',
   ladder: { reviewedAt: '2026-12-12', active: [], proposed: [], retired: [] },
@@ -38,9 +38,11 @@ describe('graphFileSchema', () => {
       priority: 1,
       lowerBound: false,
       unknownInputs: [],
+      evidence: ['src/a.ts:1'],
     };
-    expect(graphFileSchema.safeParse({ ...minimal, gaps: [gap] }).success).toBe(
-      false
-    );
+    const accepts = (g: object) =>
+      graphFileSchema.safeParse({ ...minimal, gaps: [g] }).success;
+    expect(accepts(gap)).toBe(false);
+    expect(accepts({ ...gap, whyNotDeterministic: 'w' })).toBe(true);
   });
 });

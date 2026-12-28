@@ -10,8 +10,9 @@ import { stackLanguageSchema } from '../stack/stack';
 import { touchpointSchema } from './inventory-schema';
 import { gapSchema } from './scoring';
 
-/** 3: `stack` has `coverage`, a touchpoint its `unknown`, an LR7 check may be unknown (`met: null`). */
-export const GRAPH_SCHEMA_VERSION = 3;
+/** 3: `stack` has `coverage`, a touchpoint its `unknown`, an LR7 check may be
+ * unknown (`met: null`). 4: a gap has its `evidence`. */
+export const GRAPH_SCHEMA_VERSION = 4;
 
 const text = z.string().min(1);
 const ids = z.array(text);

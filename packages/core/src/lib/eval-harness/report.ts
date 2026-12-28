@@ -218,6 +218,7 @@ export function renderReport({
   const gaps = graph.gaps.map((g, i) => [
     String(i + 1),
     g.touchpointId,
+    g.evidence[0],
     g.requirement,
     priorityText(g),
     g.failureMode,
@@ -288,6 +289,7 @@ export function renderReport({
           [
             '#',
             'Touchpoint',
+            'Where',
             'Required',
             'Priority',
             'Failure mode',

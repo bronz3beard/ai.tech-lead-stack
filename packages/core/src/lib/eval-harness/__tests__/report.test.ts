@@ -115,6 +115,7 @@ describe('renderReport', () => {
       expect(line).toContain(g.failureMode);
       expect(line).toContain(g.cheapestControl);
       expect(line).toContain(`| ${g.effort} |`);
+      expect(line).toContain(`| ${chat.file}:${chat.line} |`);
     }
     expect(gapRows.find((l) => l.includes('CL-JUDGE'))).toContain(
       'Open-ended text has no single reference output'

@@ -112,6 +112,23 @@ describe('buildGraph', () => {
     expect(JSON.stringify(graph)).not.toContain('never copied');
   });
 
+  it('gives each gap its place, then what a detector found missing', () => {
+    const note = { touchpointId: chat.id, evidence: ['save h.ts:4'] };
+    const { gaps } = buildGraph({
+      ...input,
+      notes: [
+        { ...note, rung: 'CL-TYPE', state: 'absent' },
+        { ...note, rung: 'CL-GATE', state: 'unknown' },
+        { ...note, rung: 'CL-JUDGE', state: 'absent', touchpointId: 'x' },
+      ],
+    });
+    const place = `${chat.file}:${chat.line}`;
+    expect(gaps.map((g) => [g.requirement, g.evidence])).toEqual([
+      ['CL-TYPE', [place, 'save h.ts:4']],
+      ['CL-JUDGE', [place]],
+    ]);
+  });
+
   it('keeps ai-impact repo-level: no edge, no priority change', () => {
     const graph = buildGraph(input);
     expect(graph.aiImpact).toEqual(input.aiImpact);

@@ -128,7 +128,7 @@ export function buildGraph(input: {
     unknown: unknownInputs(sources),
   });
   const gaps = touchpoints.flatMap((t) =>
-    gapsFor({ ...t, touchpoint: t, ladder })
+    gapsFor({ ...t, touchpoint: t, ladder, notes: input.notes })
   );
   const rungIds = (status: string) =>
     ladder.rungs.filter((r) => r.status === status).map((r) => r.id);

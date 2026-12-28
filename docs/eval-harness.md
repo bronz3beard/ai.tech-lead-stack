@@ -88,10 +88,10 @@ is the CLI. The library is
 The stack table and walk live in the shared
 [`packages/core/src/lib/stack/`](../packages/core/src/lib/stack), which the MCP
 `discover_stack` tool and `reflexion-loop` also use. The inventory and
-`graph.json` carry the stack and the number of code files read, and are at
-schema version 3. A `graph.json` of another version is not converted: `summary`,
-`show` and the full-mode commands exit 2 and ask you to run `eval-harness run`
-again.
+`graph.json` carry the stack and the number of code files read. The inventory is
+at schema version 3 and `graph.json` at 4. A `graph.json` of another version is
+not converted: `summary`, `show` and the full-mode commands exit 2 and ask you
+to run `eval-harness run` again.
 
 ## Touchpoints
 
@@ -454,11 +454,14 @@ it is read, then "Not parsed: <languages> (<n> files). Touchpoints there are
 found by fixed rules, and the controls marked ? are unknown, not absent." when
 any are. Then (1) a coverage matrix, one row per touchpoint with its rungs
 grouped by ladder kind (✓ present, ✗ missing, ? unknown), its LR7 checks,
-unvetted rungs and priority; (2) the ranked gaps; (3) the judge checks (P15,
-P21); (4) what the script could not see: detector gaps, each language not parsed
-again (from `couldNotSee`), known CI files other than GitHub Actions (named, not
-read), sources with their status and command or file, the ai-impact line and the
-detector-limits table. P16–P18 are listed there as not computed in v1.
+unvetted rungs and priority; (2) the ranked gaps, each with the file and line of
+its touchpoint (its `evidence` in `graph.json` also lists what a detector found
+missing, such as the MCP handlers that read their arguments unchecked); (3) the
+judge checks (P15, P21); (4) what the script could not see: detector gaps, each
+language not parsed again (from `couldNotSee`), known CI files other than GitHub
+Actions (named, not read), sources with their status and command or file, the
+ai-impact line and the detector-limits table. P16–P18 are listed there as not
+computed in v1.
 
 `summary` and `show` are byte-capped for a model's context: N bytes is at most N
 tokens on any tokenizer. When the JSON is too big, whole lists are cut from the
