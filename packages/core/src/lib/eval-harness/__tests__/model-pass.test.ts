@@ -539,9 +539,16 @@ describe('passErrors on a non-deterministic gap', () => {
 });
 
 describe('mergePasses', () => {
-  const merge = (files: { name: string; text: string }[], attempts = {}) =>
-    mergePasses({ graph, code, files, attempts });
+  const merge = (
+    files: { name: string; text: string }[],
+    attempts: Parameters<typeof mergePasses>[0]['attempts'] = {}
+  ) => mergePasses({ graph, code, files, attempts });
   const bad = pass(a, { promptSha256: sha256('x') });
+  /** For a place that is not asked about. */
+  const old = {
+    name: `${slugFor(f)}.json`,
+    text: JSON.stringify({ ...JSON.parse(pass(a).text), touchpointId: f }),
+  };
 
   it('merges valid passes and clears the attempts', () => {
     const r = merge([pass(a), pass(b)]);
@@ -565,17 +572,42 @@ describe('mergePasses', () => {
   });
 
   it('drops a file of an earlier run at once, for a place that is not asked about', () => {
-    const old = {
-      name: `${slugFor(f)}.json`,
-      text: JSON.stringify({ ...JSON.parse(pass(a).text), touchpointId: f }),
-    };
-    for (const attempts of [{}, { [old.name]: 1 }]) {
+    for (const attempts of [{}, { [old.name]: 1 as const }]) {
       const r = merge([old, pass(b)], attempts);
       // It was never refused twice, so it has a list of its own.
       expect(r).toMatchObject({ failed: [], refused: [], old: [old.name] });
       expect(r.attempts).toEqual({});
       expect(r.merged.map((p) => p.touchpointId)).toEqual([b]);
     }
+  });
+
+  it('keeps the names of removed files until a report can show them', () => {
+    const other = { name: 'other.json', text: 'not JSON' };
+    const failing = merge([bad, old, other], { [bad.name]: 1 });
+    expect(failing).toMatchObject({ refused: [bad.name], old: [old.name] });
+    expect(failing.attempts).toEqual({
+      [bad.name]: 'refused',
+      [old.name]: 'old',
+      [other.name]: 1,
+    });
+    // Both files are away now, and the last one is refused too.
+    const shown = merge([other, pass(b)], failing.attempts);
+    expect(shown.refused.sort()).toEqual([bad.name, other.name].sort());
+    expect(shown).toMatchObject({ failed: [], old: [old.name], attempts: {} });
+  });
+
+  it('forgets a refused answer when a new one for the place is valid', () => {
+    const attempts = { [pass(a).name]: 'refused' } as const;
+    expect(merge([pass(a)], attempts)).toMatchObject({
+      merged: [{ touchpointId: a }],
+      refused: [],
+      attempts: {},
+    });
+    // A new one that is wrong again gets no second retry.
+    expect(merge([bad], attempts)).toMatchObject({
+      failed: [],
+      refused: [bad.name],
+    });
   });
 
   it('merges a file that is valid on its retry', () => {

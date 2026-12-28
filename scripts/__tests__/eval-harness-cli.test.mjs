@@ -624,6 +624,28 @@ test('merge fails an invalid pass once (exit 1), then drops it (exit 0)', () => 
   assert.match(report, /refused twice and left out: .*\.json/);
 });
 
+test('merge names an answer that it removed while another file still failed', () => {
+  const { file, body } = freshPass();
+  const gone = { ...body, touchpointId: 'gone.ts#generateText:1' };
+  fs.writeFileSync(file, 'not JSON');
+  assert.equal(merge().status, 1);
+  fs.writeFileSync(path.join(passesDir, 'gone.json'), JSON.stringify(gone));
+  fs.writeFileSync(path.join(passesDir, 'other.json'), 'not JSON');
+  assert.equal(merge().status, 1);
+  assert.ok(!fs.existsSync(file));
+  const last = merge();
+  assert.equal(last.status, 0, last.stderr);
+  const report = fs.readFileSync(reportFile, 'utf8');
+  const [, refused] = /refused twice and left out: (.*)/.exec(report) ?? [];
+  assert.ok(refused?.includes(path.basename(file)), refused);
+  assert.ok(refused.includes('`other.json`'), refused);
+  assert.match(report, /left from an earlier run, .*: `gone\.json`/);
+  assert.deepEqual(
+    fs.readdirSync(passesDir).filter((n) => n.endsWith('.json')),
+    []
+  );
+});
+
 test('merge removes a pass of an earlier run and does not call it refused', () => {
   const { file, body } = freshPass();
   fs.writeFileSync(file, JSON.stringify(body));

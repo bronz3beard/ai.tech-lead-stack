@@ -266,10 +266,18 @@ export function passErrors({
   return errors.length ? { errors } : { pass, errors };
 }
 
+/** What `attempts.json` keeps by file name: that a file failed once, or why it
+ * was removed while another file still failed. No report has named it yet. */
+export const attemptsSchema = z.record(
+  z.string(),
+  z.union([z.literal(1), z.enum(['refused', 'old'])])
+);
+
 /** The one-retry rule (LR5). A file's first invalid result fails (attempts 1)
  * and nothing merges; its second is `refused`. A file of an earlier run goes to
  * `old` at once: it was not refused twice. `attempts` is empty once no file
- * fails. Pure: the caller reads the files, and deletes those in both lists. */
+ * fails, because then a report names those in both lists. Pure: the caller reads
+ * the files, and deletes those in both lists. */
 export function mergePasses({
   graph,
   code,
@@ -279,20 +287,30 @@ export function mergePasses({
   graph: GraphFile;
   code: CodeOf;
   files: readonly { name: string; text: string }[];
-  attempts: Readonly<Record<string, number>>;
+  attempts: Readonly<z.infer<typeof attemptsSchema>>;
 }) {
   const valid: ModelPass[] = [];
   const failed: { file: string; errors: string[] }[] = [];
-  const refused: string[] = [];
-  const old: string[] = [];
+  const removed = (why: 'refused' | 'old') =>
+    Object.keys(attempts).filter(
+      (name) => attempts[name] === why && !files.some((f) => f.name === name)
+    );
+  const refused = removed('refused');
+  const old = removed('old');
   for (const file of [...files].sort((x, y) => (x.name < y.name ? -1 : 1))) {
     const { pass, errors, isOld } = passErrors({ graph, code, file });
     if (pass) valid.push(pass);
     else if (isOld) old.push(file.name);
-    else if ((attempts[file.name] ?? 0) >= 1) refused.push(file.name);
+    else if ([1, 'refused'].includes(attempts[file.name]))
+      refused.push(file.name);
     else failed.push({ file: file.name, errors });
   }
-  const next = Object.fromEntries(failed.map((f) => [f.file, 1]));
+  const next: z.infer<typeof attemptsSchema> = {};
+  if (failed.length) {
+    for (const name of refused) next[name] = 'refused';
+    for (const name of old) next[name] = 'old';
+    for (const { file } of failed) next[file] = 1;
+  }
   return {
     merged: failed.length ? [] : valid,
     failed,

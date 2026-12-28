@@ -43,6 +43,7 @@ import {
 } from '../src/lib/tls-files';
 import {
   type CodeOf,
+  attemptsSchema,
   mergePasses,
   passPrompt,
   passTargets,
@@ -371,9 +372,7 @@ async function mergeCommand(root: string, mode: string, kinds: Kinds) {
   } catch {
     fail(2, `merge: invalid ${attemptsFile}: not JSON`);
   }
-  const attempts = z
-    .record(z.string(), z.number().int().positive())
-    .safeParse(saved);
+  const attempts = attemptsSchema.safeParse(saved);
   if (!attempts.success) fail(2, `merge: invalid ${attemptsFile}`);
   const files = [];
   for (const name of names) {

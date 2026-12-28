@@ -842,13 +842,15 @@ file needs a new `pass-prompt`; the touchpoint is one of the first places. The
 first invalid result for a file fails the merge (exit 1, nothing merged, counted
 in `passes/attempts.json`); a second invalid result drops that file. A file of
 an earlier run that day, for a place this run does not ask about, is removed at
-once and listed apart from those refused twice. Each valid verdict stands in
-`report.md` right under its entry, with the one file and line it checked; what
-the model wrote is between `<!-- model:<touchpointId> -->` and
-`<!-- /model -->`. "Model checks (full mode)", further down, says what the
-verdicts mean and which answers were left out. They are advice: the entries,
-their order and their priorities are those of the script-only report. On
-`false`, look at the quoted line before you build anything.
+once and listed apart from those refused twice. When another file still fails,
+no report is written, so `attempts.json` keeps the names of the removed files
+until one is. Each valid verdict stands in `report.md` right under its entry,
+with the one file and line it checked; what the model wrote is between
+`<!-- model:<touchpointId> -->` and `<!-- /model -->`. "Model checks (full
+mode)", further down, says what the verdicts mean and which answers were left
+out. They are advice: the entries, their order and their priorities are those of
+the script-only report. On `false`, look at the quoted line before you build
+anything.
 
 ## Local models
 
