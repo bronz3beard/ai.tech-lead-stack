@@ -465,6 +465,11 @@ test('summary names the places for the model step in full mode', () => {
   assert.equal(run('run', '--root', target, ...small).status, 0);
   const none = run('summary', '--root', target);
   assert.equal(JSON.parse(none.stdout).modelChecks, undefined);
+  // Nothing to check: the skill then skips the model step.
+  const dir = repo({ 'sum.ts': 'export const sum = 1 + 1;\n' });
+  assert.equal(run('run', '--root', dir, '--now', NOW, ...full).status, 0);
+  const empty = run('summary', '--root', dir);
+  assert.deepEqual(JSON.parse(empty.stdout).modelChecks, []);
 });
 
 test('pass-prompt does not follow a link that took the place of the file', () => {

@@ -46,6 +46,28 @@ describe('eval-harness skill and launcher text', () => {
     expect(skill).toMatch(/`4`\s+no\s+code\s+file/);
   });
 
+  it('says which places the model step takes, and to skip it when there are none', () => {
+    const text = skill.replace(/\s+/g, ' ');
+    expect(text).toContain('For each id, one at a time:');
+    expect(text).toContain('take every id in `modelChecks`');
+    // `merge` exits 2 when there is no pass file, so the step has to end here.
+    expect(text).toContain(
+      'When `modelChecks` is missing or empty, skip Phase 2'
+    );
+  });
+
+  it('checks the first entries against the code, and offers their solution', () => {
+    const text = skill.replace(/\s+/g, ' ');
+    expect(text).not.toContain('Trace review');
+    const check = text.slice(text.indexOf('## Check before you show'));
+    expect(check).toContain('first five entries of `top`');
+    expect(check).toContain('eval-harness show <touchpointId>');
+    expect(check).toContain('Never open `graph.json`');
+    const offer = text.slice(text.indexOf('## Offer to build'));
+    expect(offer).toContain('its `solutions`');
+    expect(offer).toContain('This skill never writes');
+  });
+
   it('runs from an npm install, also when ./.ai/rtk-run is missing or old', () => {
     const text = skill.replace(/\s+/g, ' ');
     expect(text).not.toMatch(/cloned stack/);
