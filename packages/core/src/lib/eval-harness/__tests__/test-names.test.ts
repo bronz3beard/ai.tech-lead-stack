@@ -130,6 +130,13 @@ describe('a test that starts a program', () => {
     expect(gate('src/server/index.ts', text)).toEqual([]);
   });
 
+  it('stays fast on a test that names very many programs', () => {
+    const text = `${STARTS}${"run('lib/tools.mjs');run('dist/x.mjs');".repeat(26_000)}`;
+    const started = Date.now();
+    expect(gate('lib/tools.mjs', text)).toEqual(NOTE);
+    expect(Date.now() - started).toBeLessThan(2_000);
+  });
+
   it('gives no note when no pull request runs the test', () => {
     const push = CI.replace('pull_request', 'push');
     const text = `${STARTS}run('dist/server.mjs');`;

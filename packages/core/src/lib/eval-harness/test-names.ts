@@ -50,8 +50,8 @@ function startedBy({ sf, sources, byName }: Named): string[] {
   const used = [...importsOf(sf).map((i) => i.specifier), ...requiresOf(sf)];
   if (!used.some((u) => /^(?:node:)?child_process$/.test(u))) return [];
   const dir = path.posix.dirname(sf.fileName);
-  const programs = pathsIn(sf)
-    .flatMap((p) => p.split(/\s+/))
+  const words = pathsIn(sf).flatMap((p) => p.split(/\s+/));
+  const programs = [...new Set(words)]
     .filter((p) => CODE_FILE.test(p))
     .map((name) => ({
       name,
