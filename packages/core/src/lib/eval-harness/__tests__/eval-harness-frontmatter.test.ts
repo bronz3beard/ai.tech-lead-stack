@@ -64,9 +64,10 @@ describe('eval-harness skill and launcher text', () => {
       text.indexOf('## Judges')
     );
     expect(check).toContain('first five entries of `top`');
-    // The default cap of `show` is too small for a place with many controls.
+    // The default size keeps every gap; the larger one nearly doubles the text,
+    // mostly with controls that are there, which this step does not use.
     expect(check).toContain(
-      'eval-harness show <touchpointId> [--root <dir>] --max-bytes 20000`'
+      'eval-harness show <touchpointId> [--root <dir>]` and open'
     );
     expect(check).toContain('Never open `graph.json`');
     const offer = text.slice(text.indexOf('## Offer to build'));
