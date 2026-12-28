@@ -991,9 +991,11 @@ export function recipeFor({
 const BREAKS_OUT = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}'"`\\]|\$\{\{/gu;
 /** What names the file in its code and in its command. */
 const NAMES_FILE: readonly string[] = ['CL-GATE', 'CL-EVAL'];
+/** In an import these start something else, or stand for another sign. */
+const NOT_IN_IMPORT = /[#?%]/;
 const NO_CODE = `There is no code here: the path of this file has a sign in it that code or a command
-could read as something else, such as a quote, a space or a line break. Rename the file or
-folder and ask again, or build it by hand.`;
+could read as something else, such as a quote, a space or a line break. An import cannot
+name "#", "?" or "%". Rename the file or folder and ask again, or build it by hand.`;
 
 /** The recipe with the files for `place`, in any language: a path that could
  * break out of code goes into none. */
@@ -1011,9 +1013,15 @@ export function solutionFor({
   const isOurs = place.class === 'prompt' || isParsed(place.file);
   const shown = place.file.replace(BREAKS_OUT, '?');
   // `$`, `#`, `?>` or a space mean something in one of the other languages, and
-  // their commands name the file.
+  // their commands name the file. In ours a test imports it by its name, and an
+  // eval by its path.
+  const imported =
+    requirement === 'CL-GATE' ? path.posix.basename(shown) : shown;
   const isRisky =
-    !isOurs && NAMES_FILE.includes(requirement) && !isPlain(shown);
+    NAMES_FILE.includes(requirement) &&
+    (isOurs
+      ? place.class !== 'prompt' && NOT_IN_IMPORT.test(imported)
+      : !isPlain(shown));
   if (shown !== place.file || isRisky)
     return {
       ...recipe,

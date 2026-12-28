@@ -2176,9 +2176,31 @@ it.each([' ', '$(', '${', '#{', '?>', ';', '&', '|', '*', ':'])(
       // This one goes to the line of the call and names no file.
       expect(codeFor(file, 'CL-TYPE')).not.toContain('no code here');
     }
-    // Such names are common for the routes of a web project.
+    // Such names are common for the routes of a web project. An import cannot
+    // name one with these two.
     const route = codeFor(`app/(shop)/[...id]/$a${sign}b.ts`, 'CL-GATE');
-    expect(route).toContain(`from './$a${sign}b';`);
+    expect(route).toContain(
+      /[#?]/.test(sign) ? 'There is no code here' : `from './$a${sign}b';`
+    );
+  }
+);
+
+it.each(['src/a#b.ts', 'src/a?b.js', 'a%b.ts', 'src/c#/f.js', '50%/f.ts'])(
+  'gives no test and no eval that would import a name such as that of %s',
+  (file) => {
+    const filesFor = (requirement: string, cls: TouchpointClass) =>
+      solutionFor({ place: { class: cls, file, line: 3 }, requirement }).files;
+    for (const requirement of ['CL-GATE', 'CL-EVAL']) {
+      const [{ path: to, code }] = filesFor(requirement, 'text-generation');
+      // The test stands beside the file, so it does not name the folder.
+      const isNamed = requirement === 'CL-EVAL' || !file.includes('/f.');
+      expect(to === `${file}:3`).toBe(isNamed);
+      expect(code.includes('name "#", "?" or "%"')).toBe(isNamed);
+    }
+    // This one goes into the file itself, and an eval only reads a prompt.
+    const [{ code }] = filesFor('CL-TYPE', 'text-generation');
+    expect(code).not.toContain('There is no code here');
+    expect(filesFor('CL-EVAL', 'prompt')[0].path).toMatch(/^evals\/.*\.json$/);
   }
 );
 

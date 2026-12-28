@@ -642,7 +642,9 @@ line break, the start of a workflow expression or a sign that does not show gets
 no code in any language, because it could turn into code of its own. A command
 names a folder only when its name has nothing but letters and digits of any
 language and `_ . / @ -`; for any other the recipe says what to add by hand. In
-another language a file whose path has any other sign gets no test and no eval.
+another language a file whose path has any other sign gets no test and no eval,
+and in ours one with a `#`, a `?` or a `%`, which no import can name, gets no
+eval, and no test either when that sign is in its own name.
 
 `solutionFor` can get the `package.json` files of the project. With them the
 pull request job runs in the folder of the package that holds the file, whose
