@@ -241,10 +241,10 @@ export const enclosingFunction = (n: ts.Node) => {
 };
 
 /**
- * The SDK's context-size option on the call, or a `const` of the enclosing
- * function (resolved by scope), initialised by a listed budget function and
- * read by one of the call's input options. An output cap is no input budget;
- * a call outside any function has no such `const`.
+ * The SDK's context-size option on the call, or a `const` of a function around
+ * it (resolved by scope), initialised by a listed budget function and read by
+ * one of the call's input options or spread into them. An output cap is no
+ * input budget; a call outside any function has no such `const`.
  */
 function contextBudget(
   sf: ts.SourceFile,
@@ -258,11 +258,18 @@ function contextBudget(
       form: 'num_ctx',
       line: lineOf(sf, call),
     };
-  const fn = enclosingFunction(call);
-  if (!fn) return null;
-  for (const ref of input.flatMap((k) => referencesIn(optionAt(arg, k)))) {
+  // The call may sit in a callback (a retry) of the function that made it.
+  const around = new Set<ts.Node>();
+  for (let f = enclosingFunction(call); f; f = enclosingFunction(f))
+    around.add(f);
+  const spread =
+    arg && ts.isObjectLiteralExpression(arg)
+      ? arg.properties.filter(ts.isSpreadAssignment).map((p) => p.expression)
+      : [];
+  const given = [...input.map((k) => optionAt(arg, k)), ...spread];
+  for (const ref of given.flatMap((e) => referencesIn(e))) {
     let init = bindingOf(ref);
-    if (!init || enclosingFunction(init) !== fn) continue;
+    if (!init || !around.has(enclosingFunction(init))) continue;
     const declaration = init.parent;
     while (ts.isAwaitExpression(init)) init = init.expression;
     const name = ts.isCallExpression(init) ? calleeName(init) : null;

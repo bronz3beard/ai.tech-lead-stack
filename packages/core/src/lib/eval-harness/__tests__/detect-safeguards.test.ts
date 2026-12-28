@@ -177,6 +177,26 @@ describe('detectSafeguards: context budget', () => {
       ],
       'trimToBudget@3',
     ],
+    [
+      'a budget const spread into the call',
+      [
+        'function f(x) {',
+        '  const o = fitToContext({ prompt: x });',
+        '  return generateText({ model, ...o });',
+        '}',
+      ],
+      'fitToContext@3',
+    ],
+    [
+      'a budget const made outside the retry callback of the call',
+      [
+        'function f(x) {',
+        '  const o = fitToContext({ prompt: x });',
+        '  return withRetry(async () => generateText({ model, ...o }));',
+        '}',
+      ],
+      'fitToContext@3',
+    ],
   ])('finds %s', (_label, lines, form) => {
     expect(budget(...lines)).toEqual([true, [form]]);
   });
@@ -203,6 +223,15 @@ describe('detectSafeguards: context budget', () => {
         'function f() {',
         '  const p = capJson(x);',
         '  generateText({ prompt: other.p });',
+        '}',
+      ],
+    ],
+    [
+      'a spread of options that no budget function made',
+      [
+        'function f(o) {',
+        '  const p = capJson(o);',
+        '  return generateText({ ...o });',
         '}',
       ],
     ],

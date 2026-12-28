@@ -234,8 +234,10 @@ wraps the call in its own `try` or parses the call's own result, or a
 `providerOptions.ollama.num_ctx` (`options.num_ctx` for `ollama`), or a `const`
 from `countTokens`, `estimateTokens`, `truncate`, `truncateToTokens`,
 `trimToBudget`, `fitToContext` or `capJson` used in what the call sends
-(`prompt`, `messages`, `system`, `input`, `contents`, …). `maxOutputTokens` caps
-output, not context, so it never counts.
+(`prompt`, `messages`, `system`, `input`, `contents`, …) or spread into the call
+(`...input`). The `const` may belong to a function around the call, so a call in
+a `withRetry` callback counts too. `maxOutputTokens` caps output, not context,
+so it never counts.
 
 **Blast radius**, from the touchpoint's own file (for the MCP surface, also the
 files it imports): `0` none, `1` file writes from `fs`, `2` `child_process`,
