@@ -31,12 +31,13 @@ import { mayCheckPrompt } from './prompt-evidence';
 import { pythonTests } from './python-tests';
 import { readCapped, readUnparsed } from './read-capped';
 import { readSources } from './read-sources';
-import { readRepoMeta } from './repo-meta';
+import { CALIBRATION_FILE, readRepoMeta } from './repo-meta';
 import { assertTableIdsInLadder, type LadderRungs } from './required-controls';
 import { ENTRIES_DIR, readRetroEntries } from './retro-entries';
 import {
   readAiImpact,
   readFindingsSources,
+  readIfPresent,
   type SourceStatus,
 } from './sources';
 import { walk } from './walk';
@@ -170,7 +171,14 @@ export async function runHarness({
     ...found,
     notes: [
       ...found.notes,
-      ...languageNotes({ touchpoints: found.touchpoints, evals }),
+      ...languageNotes({
+        touchpoints: found.touchpoints,
+        evals,
+        judges:
+          (await readIfPresent(root, CALIBRATION_FILE)) === null
+            ? []
+            : [CALIBRATION_FILE],
+      }),
     ],
     sources: [...findings.sources, aiImpact.source, retroSource],
     findings: findings.findings,

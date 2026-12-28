@@ -1,8 +1,9 @@
 /**
  * The checks around AI calls in the languages that are not parsed. The script
  * cannot follow every test there, but it can prove that a check is missing:
- * nothing in the repository is named an eval or names a tool that runs them.
- * Anything else stays unknown, with the files to open. Pure.
+ * nothing in the repository is named an eval or names a tool that runs them, or
+ * no file holds how a judge was measured. Anything else stays unknown, with the
+ * files to open. Pure.
  */
 import path from 'node:path';
 
@@ -73,10 +74,13 @@ export function evalEvidence({
 export function languageNotes({
   touchpoints,
   evals,
+  judges,
 }: {
   touchpoints: readonly Pick<Touchpoint, 'id' | 'file' | 'class'>[];
   /** From `evalEvidence`. */
   evals: readonly string[];
+  /** The calibration file, the only proof of a judge, when it is there. */
+  judges: readonly string[];
 }): Note[] {
   return touchpoints
     .filter((t) => t.class !== 'prompt' && !isParsed(t.file))
@@ -89,6 +93,6 @@ export function languageNotes({
               rung,
               evidence: evidence.slice(0, MAX_NAMED),
             });
-      return note('CL-EVAL', evals);
+      return [...note('CL-EVAL', evals), ...note('CL-JUDGE', judges)];
     });
 }

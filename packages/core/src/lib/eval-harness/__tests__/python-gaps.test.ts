@@ -311,11 +311,11 @@ describe('CL-GATE of a Python call', () => {
   it('ranks the gap above 0, as a lower bound', async () => {
     const { gap, t } = await gate({ ...OTHER, [WF]: CI('pytest') });
     expect(t.blast).toBe(2);
-    // (1 + blast 2) × 1 × 1 × ½: two of four requirements are known not to be
-    // met, the gate and, with no eval in the repository, the eval.
-    expect(gap!.priority).toBe(1.5);
+    // (1 + blast 2) × 1 × 1 × ¾: three of four requirements are known not to be
+    // met, the gate and, with neither in the repository, the eval and the judge.
+    expect(gap!.priority).toBe(2.25);
     expect(gap!.lowerBound).toBe(true);
-    expect(t.unknown).toEqual(['control:CL-TYPE', 'control:CL-JUDGE']);
+    expect(t.unknown).toEqual(['control:CL-TYPE']);
   });
 
   it('stays fast on jobs that need each other many times', async () => {

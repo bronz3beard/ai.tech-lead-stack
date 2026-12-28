@@ -27,8 +27,15 @@ describe.each(CALLS)('%s', (_name, file, code) => {
     const more = { ...repo, 'evals/ask.json': '[]' };
     expect(await stateOf(more, file, 'CL-EVAL')).toBe('unknown evals/ask.json');
   });
-  it('has no measured judge', async () => {
-    expect(await stateOf(repo, file, 'CL-JUDGE')).toBe('unknown');
+  it('has no measured judge, and may have one once a file holds the measure', async () => {
+    expect(await stateOf(repo, file, 'CL-JUDGE')).toBe('gap');
+    const measure = '.ai/judge-calibration.json';
+    const more = { ...repo, [measure]: '{"version":1,"records":[]}' };
+    expect(await stateOf(more, file, 'CL-JUDGE')).toBe(`unknown ${measure}`);
+    // One that cannot be read may hold it too.
+    expect(await stateOf({ ...repo, [measure]: '{' }, file, 'CL-JUDGE')).toBe(
+      `unknown ${measure}`
+    );
   });
   it('has no test on pull requests', async () => {
     expect(await stateOf(repo, file, 'CL-GATE')).toBe(
