@@ -1,0 +1,175 @@
+/**
+ * Whether a run of all tests really takes the tests of one file: the tool must
+ * look for them there, the project they are in must belong to the run, and no
+ * setting may leave tests out. Read with text patterns, so a doubt is a no.
+ * Pure.
+ */
+import path from 'node:path';
+
+import type { Ci } from './language-checks';
+
+interface Text {
+  file: string;
+  text: string;
+}
+/** What the settings of a language say. Files by their name alone. */
+interface Rule {
+  /** A folder with one is a project of its own. */
+  project?: RegExp;
+  /** It names the projects a run from its folder takes too. */
+  lists?: RegExp;
+  /** Settings that can leave tests out of a plain run, and how they say so. */
+  settings?: RegExp;
+  omits?: RegExp;
+}
+const RULES: Readonly<Record<string, Rule>> = {
+  go: { project: /^go\.mod$/ },
+  rust: {
+    project: /^Cargo\.toml$/,
+    lists: /^Cargo\.toml$/,
+    settings: /^(?:Cargo|nextest)\.toml$/,
+    omits:
+      /^[ \t]*(?:test|harness|autotests)[ \t]*=[ \t]*false|^\[\[test\]\]|^default-filter/m,
+  },
+  jvm: {
+    project: /^(?:pom\.xml|build\.gradle(?:\.kts)?|build\.sbt)$/,
+    lists: /^(?:pom\.xml|settings\.gradle(?:\.kts)?)$/,
+    settings: /^(?:pom\.xml|build\.gradle(?:\.kts)?|build\.sbt)$/,
+    omits:
+      /skipTests|skipITs|maven\.test\.|testFailureIgnore|<(?:excludes?|includes?|groups|excludedGroups)>|(?:exclude|include)(?:Tags|Categories|TestsMatching)|ignoreFailures|onlyIf|enabled[ \t]{0,9}=[ \t]{0,9}false|(?:exclude|include)[ \t]{0,9}\(?[ \t]{0,9}["']|Test[ \t]{0,9}\/[ \t]{0,9}testOptions/,
+  },
+  dotnet: {
+    project: /\.(?:cs|fs|vb)proj$/,
+    lists: /\.slnx?$/,
+    settings: /\.(?:cs|fs|vb)proj$|^Directory\.Build\.props$/,
+    omits:
+      /<IsTestProject>[ \t]{0,9}false|<Compile[ \t]{1,9}Remove|RunSettingsFilePath|VSTestTestCaseFilter/i,
+  },
+  ruby: {
+    settings: /^\.rspec$|^(?:spec|rails|test)_helper\.rb$/,
+    omits:
+      /(?:^|\s)-(?:-tag|-pattern|-exclude-pattern|-example|-dry-run|[tPe])\b|filter_run_excluding|filter_run[ \t(]|(?:ex|in)clusion_filter/,
+  },
+  php: {
+    settings: /^phpunit\.xml(?:\.dist)?$/,
+    omits: /defaultTestSuite|<groups>/,
+  },
+  swift: {},
+  dart: {
+    settings: /^dart_test\.yaml$/,
+    omits:
+      /^[ \t]*(?:paths|filename|(?:exclude_|include_)?(?:tags|names)|skip)[ \t]*:/m,
+  },
+  elixir: {
+    settings: /^mix\.exs$|^test_helper\.exs$/,
+    omits: /\bexclude:|\btest_(?:paths|pattern)\b/,
+  },
+};
+/** Files without a language of their own that the rules read. */
+export const isProjectFile = (file: string) => {
+  const name = path.posix.basename(file);
+  return (
+    name === 'pubspec.yaml' ||
+    Object.values(RULES).some((r) =>
+      [r.project, r.lists, r.settings].some((p) => p?.test(name))
+    )
+  );
+};
+
+/** What stands between the first `<name` and its end; '' without one. */
+function inside(text: string, name: string) {
+  const start = text.indexOf(`<${name}`);
+  const end = text.indexOf(`</${name}>`, start);
+  return start < 0 || end < 0 ? '' : text.slice(start, end);
+}
+const withoutComments = (text: string) =>
+  text
+    .split('<!--')
+    .map((part, i) => {
+      const end = part.indexOf('-->');
+      return i === 0 ? part : end < 0 ? '' : part.slice(end + 3);
+    })
+    .join('')
+    .replace(/(?<!\S)(?:#|\/\/)[^\n]*/g, '');
+
+/** Whether the list of projects has the one in `dir`. */
+function hasProject(text: string, dir: string) {
+  const plain = withoutComments(text).replace(/[\\:]/g, '/');
+  // Only some runs take the modules of a Maven profile.
+  if (/^[ \t]*(?:exclude|default-members)\b|<profiles>/m.test(plain))
+    return false;
+  const names = [dir, `${path.posix.dirname(dir)}/*`].map((d) =>
+    d.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  );
+  return new RegExp(`["'>](?:\\./|/)?(?:${names.join('|')})["'</]`).test(plain);
+}
+/** Whether a suite of `phpunit.xml` has the file. */
+function inSuite(text: string, file: string) {
+  const suites = inside(withoutComments(text), 'testsuites');
+  return (
+    !suites.includes('<exclude') &&
+    [...suites.matchAll(/<directory>([^<]*)</g)]
+      .map((m) => path.posix.normalize(`${m[1].trim()}/`))
+      .some((dir) => dir === './' || file.startsWith(dir))
+  );
+}
+
+/** For the settings of a repository: whether `run` surely takes the tests in
+ * `file`. */
+export function runsTest(texts: readonly Text[]) {
+  const byDir = new Map<string, { name: string; text: string }[]>();
+  for (const { file, text } of texts) {
+    if (!isProjectFile(file) && path.posix.basename(file) !== 'Package.swift')
+      continue;
+    const dir = path.posix.dirname(file);
+    const own = { name: path.posix.basename(file), text };
+    byDir.set(dir, [...(byDir.get(dir) ?? []), own]);
+  }
+  return ({
+    run,
+    file,
+    language,
+  }: {
+    run: Ci['whole'][number];
+    file: string;
+    language: string;
+  }): boolean => {
+    const top = run.dir || '.';
+    const rel = path.posix.relative(top, file);
+    const rule = RULES[language];
+    if (!rule || rel.startsWith('../') || !run.takes.test(rel)) return false;
+    const dirs: string[] = [];
+    for (let d = path.posix.dirname(file); ; d = path.posix.dirname(d)) {
+      dirs.push(d);
+      if (d === top || d === '.') break;
+    }
+    const named = (dir: string, pattern?: RegExp) =>
+      (byDir.get(dir) ?? []).filter((f) => pattern?.test(f.name));
+    if (
+      dirs.some((d) =>
+        named(d, rule.settings).some((f) => rule.omits?.test(f.text))
+      )
+    )
+      return false;
+    if (language === 'php') {
+      // Without its settings PHPUnit looks for no tests at all.
+      const suites = named(top, rule.settings);
+      return suites.length > 0 && suites.every((f) => inSuite(f.text, rel));
+    }
+    if (language === 'swift')
+      return named(top, /^Package\.swift$/).every((f) =>
+        f.text.includes(`"${rel.split('/')[1]}"`)
+      );
+    const project = dirs.find((d) => named(d, rule.project).length > 0) ?? top;
+    if (project === top) return true;
+    const lists = named(top, rule.lists);
+    const isOnlyRoot =
+      language === 'rust' &&
+      !/ --(?:workspace|all)\b/.test(run.command) &&
+      lists.some((f) => /^\[package\]/m.test(f.text));
+    return (
+      !isOnlyRoot &&
+      lists.some((f) => hasProject(f.text, path.posix.relative(top, project)))
+    );
+  };
+}

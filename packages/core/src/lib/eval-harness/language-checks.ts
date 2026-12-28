@@ -248,17 +248,19 @@ function wholeRun(command: string, tools: readonly Tool[]): Tool | undefined {
  * maybe run some, nothing, or it cannot be told. */
 const commandReader =
   (language: string) =>
-  (command: string, moved: boolean): Tool | 'some' | 'other' | 'unknown' => {
+  (
+    command: string,
+    moved: boolean
+  ): { command: string; takes: RegExp } | 'some' | 'other' | 'unknown' => {
     const c = bareCommand(command);
     if (c === '') return 'other';
     if (c === null || !TEST_COMMANDS[language]) return 'unknown';
-    if (TEST_COMMANDS[language].test(c))
-      return (
-        (!moved &&
-          KNOWN_ENV.test(command) &&
-          wholeRun(c, TOOLS[language] ?? [])) ||
-        'some'
-      );
+    if (TEST_COMMANDS[language].test(c)) {
+      const whole = wholeRun(c, TOOLS[language] ?? []);
+      return whole && !moved && KNOWN_ENV.test(command)
+        ? { command: c, takes: whole.takes }
+        : 'some';
+    }
     return !FROM_OUTSIDE.test(c) &&
       (isHarmless(c) ||
         NO_TESTS.test(c) ||
@@ -274,7 +276,7 @@ export interface Ci {
   /** Workflows that may run some of the tests, or may ignore a failure. */
   some: string[];
   /** Steps that surely run all tests of a folder, and fail with them. */
-  whole: { workflow: Workflow; dir: string; takes: RegExp }[];
+  whole: { workflow: Workflow; dir: string; command: string; takes: RegExp }[];
 }
 
 export function ciFor({
@@ -303,7 +305,7 @@ export function ciFor({
       }))
         if (kind === 'unknown') unclear.add(file);
         else if (typeof kind === 'object' && counts && sure)
-          whole.push({ workflow, dir, takes: kind.takes });
+          whole.push({ workflow, dir, ...kind });
         else if (kind !== 'other') some.add(file);
   }
   return { unclear: [...unclear], some: [...some], whole };
