@@ -168,12 +168,21 @@ ${steps.map((step) => `      - run: ${step}${at}`).join('\n')}`
   );
 }
 
-/** The name a file in `dir` imports `file` by: TypeScript leaves the ending out,
- * JavaScript run by Node needs it. */
-function importName(dir: string, file: string) {
+/** The name a file in `dir` imports `file` by. JavaScript run by Node needs the
+ * ending; TypeScript leaves it out, because Jest and some bundlers find no
+ * `.js` where there is a `.ts`. */
+function importName({
+  dir,
+  file,
+  ending = '',
+}: {
+  dir: string;
+  file: string;
+  ending?: string;
+}) {
   const to = path.posix
     .relative(dir, file)
-    .replace(/\.tsx?$/, '')
+    .replace(/\.tsx?$/, ending)
     .replace(/\.([cm])ts$/, '.$1js');
   return to.startsWith('.') ? to : `./${to}`;
 }
@@ -235,7 +244,7 @@ function helperFor({
         ? code
         : ts.transpileModule(code, { compilerOptions: options }).outputText
     ),
-    from: importName(dir, helper),
+    from: importName({ dir, file: helper }),
   };
 }
 
@@ -596,7 +605,11 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
     files: ({ file }) => {
       const name = evalName(file);
       return [
-        newFile(`evals/${name}.mts`, codeEval(importName('evals', file))),
+        newFile(
+          `evals/${name}.mts`,
+          // A `.mts` file names an ending, and tsx finds the `.ts` behind it.
+          codeEval(importName({ dir: 'evals', file, ending: '.js' }))
+        ),
         // Unlike Node, tsx also follows imports without an ending.
         script({ key: `${name}:eval`, command: `npx tsx evals/${name}.mts` }),
       ];
@@ -632,7 +645,7 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
             dir,
             `${name}.test${hasNoTest ? ext.replace('x', '') : ext}`
           ),
-          startingTest(importName(dir, file), hasNoTest)
+          startingTest(importName({ dir, file }), hasNoTest)
         ),
         ...(hasNoTest
           ? [

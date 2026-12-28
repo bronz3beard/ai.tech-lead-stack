@@ -1049,6 +1049,18 @@ describe('the eval of a prompt', () => {
 });
 
 it.each([
+  ['src/f.ts', '../src/f.js'],
+  ['src/View.tsx', '../src/View.js'],
+  ['src/f.mts', '../src/f.mjs'],
+  ['src/f.js', '../src/f.js'],
+  ['src/f.mjs', '../src/f.mjs'],
+])('the eval of %s imports it with the ending Node asks for', (file, from) => {
+  const place = { class: 'text-generation', file, line: 1 } as const;
+  const [evalFile] = solutionFor({ place, requirement: 'CL-EVAL' }).files;
+  expect(evalFile.code).toContain(`import { ask } from '${from}';`);
+});
+
+it.each([
   ['nothing written', null, 'Error: Not written yet'],
   [
     'the right answers',
