@@ -1001,6 +1001,15 @@ describe('in a project that has files of its own', () => {
 });
 
 describe('the prompt check', () => {
+  const isText = (text: string) => {
+    const [, head = ''] = /^\ufeff?---\r?\n([^]*?)\r?\n---/.exec(text) ?? [];
+    try {
+      const { description } = parseYaml(head) ?? {};
+      return typeof description === 'string' && description.trim() !== '';
+    } catch {
+      return false;
+    }
+  };
   const verdict = (files: Files, folder = '.ai/skills') => {
     const place = { class: 'prompt', file: P, line: 1 } as const;
     const [check] = solutionFor({ place, requirement: 'CL-TYPE' }).files;
@@ -1027,7 +1036,17 @@ describe('the prompt check', () => {
       PROMPT.replace(': b', ": 'it''s b' # note"),
     ],
     ['an apostrophe in a plain one', PROMPT.replace(': b', ": it's b")],
-  ])('accepts %s', (_, text) => {
+    ['a byte order mark', `\ufeff${PROMPT}`],
+    ['a block', PROMPT.replace(': b', ': >-\n  # b\n\n  when: c')],
+    ['a block that starts late', PROMPT.replace(': b', ': |2-\n\n  b')],
+    ['an empty line in a quoted one', PROMPT.replace(': b', ': "b\n\n  c"')],
+    ['a colon in a quoted one', PROMPT.replace(': b', ': "when: b"')],
+    ['a colon in a word', PROMPT.replace(': b', ': see https://b.example')],
+    ['a colon in a comment', PROMPT.replace(': b', ': b # when: c')],
+    ['a word that starts with null', PROMPT.replace(': b', ': null values')],
+    ['a dash in front of a word', PROMPT.replace(': b', ': -b')],
+  ])('accepts %s, as YAML does', (_, text) => {
+    expect(isText(text)).toBe(true);
     expect(verdict({ [P]: text })).toEqual({ status: 0, output: '' });
   });
 
@@ -1044,10 +1063,26 @@ describe('the prompt check', () => {
     ['a comment below its key', PROMPT.replace(': b', ':\n  # todo')],
     ['a comment for a description', PROMPT.replace(': b', ': # todo')],
     ['a description without a space', PROMPT.replace(': b', ':b')],
-  ])('refuses %s and names the file', (_, text) => {
+  ])('refuses %s and names the file, as YAML does', (_, text) => {
+    expect(isText(text)).toBe(false);
     const { status, output } = verdict({ [P]: text });
     expect(status).toBe(1);
     expect(output).toContain(`${P}: description is missing`);
+  });
+
+  it.each([
+    ...['null', 'NULL', '~', '~ # todo', '[]', '{}', '[b, c]', '|', '>-'],
+    ...['|\n\n  \n', 'when: b', 'b when:', '\n  b: c', '\n  - b', '- b'],
+    ...['b\n  when: c', '"b" c', '*b', '&b', '!b', '@b', '`b`', '%b', '?'],
+  ])('refuses %j as a description, as YAML does', (value) => {
+    const text = PROMPT.replace(': b', () => `: ${value}`);
+    expect(isText(text)).toBe(false);
+    expect(verdict({ [P]: text }).status).toBe(1);
+  });
+
+  it('accepts every prompt of this repository', () => {
+    const folder = path.join(__dirname, '../../../../../../.ai/skills');
+    expect(verdict({}, folder)).toEqual({ status: 0, output: '' });
   });
 
   it('refuses a folder without prompts, so a wrong path cannot pass', () => {

@@ -82,9 +82,18 @@ const Answer = z.object({ replaceWithYourFields: z.string() });
 const CHECK_PROMPTS = `// Checks that every prompt starts with a name and a description, and reads no other YAML.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
-// Not empty, no comment, and a text in quotes ends.
-const FILLED =
-  /^(?:[^\\s"'#].*|"(?=[^"]*[^"\\s])(?:[^"\\\\]|\\\\.)*"|'(?=[^']*[^'\\s])(?:[^']|'')*')\\s*(?:#.*)?$/;
+// A text in quotes that has something in it, and ends.
+const QUOTED =
+  /^(?:"(?=[^"]*[^"\\s])(?:[^"\\\\]|\\\\.)*"|'(?=[^']*[^'\\s])(?:[^']|'')*')\\s*(?:#.*)?$/;
+
+/** Whether YAML reads a value, its lines put in one, as a text that is not empty. */
+function isText(value) {
+  if (/^["']/.test(value)) return QUOTED.test(value);
+  // A block has at least one line below its sign.
+  if (/^[|>]/.test(value)) return /^[|>][-+\\d]* \\S/.test(value);
+  const plain = value.replace(/(?:^| )#.*/, '');
+  return !/^(?:null|~|)$|^[-?](?: |$)|^[[\\]{},&*!%@\`]|:(?: |$)/i.test(plain);
+}
 
 let checked = 0;
 let bad = 0;
@@ -95,13 +104,13 @@ for (const folder of process.argv.slice(2))
     const file = existsSync(skill) ? skill : \`\${folder}/\${name}\`;
     if (!file.endsWith('.md') || name === 'README.md') continue;
     checked += 1;
-    const text = readFileSync(file, 'utf8').replaceAll('\\r\\n', '\\n');
+    const text = readFileSync(file, 'utf8').replace(/^\\uFEFF/, '').replaceAll('\\r\\n', '\\n');
     const head = /^---\\n([^]*?)\\n---/.exec(text)?.[1] ?? '';
     for (const key of ['name', 'description']) {
       // A value may start, or go on, in the indented lines below its key.
-      const lines = new RegExp(\`^\${key}:(?=\\\\s)(.*(?:\\\\n[ \\\\t].*)*)\`, 'm').exec(head)?.[1] ?? '';
-      if (FILLED.test(lines.replace(/\\s+/g, ' ').trim())) continue;
-      console.error(\`\${file}: \${key} is missing, or its quote is not closed\`);
+      const lines = new RegExp(\`^\${key}:(?=\\\\s)(.*(?:\\\\n(?:[ \\\\t].*)?)*)\`, 'm').exec(head)?.[1] ?? '';
+      if (isText(lines.replace(/\\s+/g, ' ').trim())) continue;
+      console.error(\`\${file}: \${key} is missing, or YAML reads no text there: put it in quotes\`);
       bad += 1;
     }
   }
