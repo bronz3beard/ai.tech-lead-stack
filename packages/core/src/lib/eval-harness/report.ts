@@ -128,7 +128,7 @@ export const DETECTOR_LIMITS: readonly [string, string, string][] = [
   [
     'Checks in other languages',
     'a test that reaches the running program only through a file whose name and code do not show that it is for tests (the missing gate shows as absent); `make`, `rake` and other test tools, a container, a mark or a setting that may leave the test out, a condition or a way out before the call, a test that gives only an empty value with which the code may end before the call, a mark for a newer system (`@available`) in an Xcode project without `Package.swift`, and a nested project that the outer one does not list give `?`, and so does a test that comes to the call only through a function that is handed to a library (`mux.HandleFunc("/ask", s.Handle)`), a shared example of RSpec in a file of its own, a method on a value of an interface or of a type that the code does not say, an object from a container, or a method that a class gets from the one above it',
-    'a setting that leaves tests out from outside the repository (a Maven parent or a Gradle plugin from a registry); a function of a library that ends a test before the call without a failure and whose name does not say so (in Go only one that hands something back and gets no name of a setting: `db := pgtest.New(t)`)',
+    'a setting that leaves tests out from outside the repository (a Maven parent or a Gradle plugin from a registry); a test that gives only a text too short to come to the call (`if len(text) < 100 { return text }`); a function of a library that ends a test before the call without a failure and whose name does not say so (in Go only one that hands something back and gets no name of a setting: `db := pgtest.New(t)`)',
   ],
   [
     'Evals in other languages',

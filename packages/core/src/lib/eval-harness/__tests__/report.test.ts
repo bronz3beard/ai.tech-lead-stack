@@ -576,6 +576,10 @@ describe('the detector limits', () => {
       ['a size limit that is larger than what the model can read'],
     ],
     [
+      'Checks in other languages',
+      ['a test that gives only a text too short to come to the call'],
+    ],
+    [
       'Python tests and CI',
       [
         'a way out before the call that hangs on something other than an empty value',
