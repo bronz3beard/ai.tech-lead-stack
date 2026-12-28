@@ -10,9 +10,10 @@ import { php } from './fixtures/kits/php';
 import { python } from './fixtures/kits/python';
 import type { Edit } from './fixtures/kits/rows';
 import { ruby } from './fixtures/kits/ruby';
+import { rust } from './fixtures/kits/rust';
 
 /** One line per language that has its own code. */
-const LANGUAGES = [python, go, java, kotlin, csharp, ruby, php];
+const LANGUAGES = [python, go, java, kotlin, csharp, ruby, php, rust];
 
 /** The languages in which the scan follows a check to its proof. There the test
  * asks for all three states: a gap, still a gap after the paste alone, and

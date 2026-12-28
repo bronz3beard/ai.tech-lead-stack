@@ -20,6 +20,7 @@ import { java, kotlin } from './kits/jvm';
 import { php } from './kits/php';
 import { python } from './kits/python';
 import { ruby } from './kits/ruby';
+import { rust } from './kits/rust';
 import { commentMark } from './lex';
 import type { Solution } from './solutions';
 
@@ -32,6 +33,7 @@ const KITS: Readonly<Record<string, Kit>> = {
   '.php': php,
   '.py': python,
   '.rb': ruby,
+  '.rs': rust,
 };
 
 /** By `<class> <requirement>`, or by `<requirement>` for any call. */

@@ -1,0 +1,125 @@
+import type { KitRows } from './rows';
+
+const CALL = `let request = CreateResponseArgs::default().model("qwen3:8b").input(prompt).build()?;
+    let response = client.responses().create(request).await?;
+    let text = response.output_text().unwrap_or_default();
+`;
+const READ = `let data: serde_json::Value = serde_json::from_str(&text)?;
+`;
+const STATUS = 'data["status"].as_str().unwrap_or_default()';
+
+export const rust: KitRows = {
+  language: 'rust',
+  file: 'src/ai/ask.rs',
+  code: `use async_openai::{Client, config::OpenAIConfig, types::responses::CreateResponseArgs};
+
+pub async fn ask(prompt: &str) -> Result<String, Box<dyn std::error::Error>> {
+    let config = OpenAIConfig::new().with_api_base("http://localhost:11434/v1").with_api_key("ollama");
+    let client = Client::with_config(config);
+    // BEFORE
+    ${CALL}    // AFTER
+    ${READ}    std::fs::write("answer.txt", ${STATUS})?;
+    Ok(text)
+}
+`,
+  project: { 'Cargo.toml': '[package]\nname = "my-crate"\n' },
+  written: {
+    'CL-GATE': [
+      ['tests/ask.rs', '// use my_crate', 'use my_crate'],
+      [
+        'tests/ask.rs',
+        'panic!("Not written yet");',
+        `let runtime = tokio::runtime::Runtime::new().unwrap();
+    let text = runtime.block_on(ask("a question")).unwrap();
+    assert_eq!(text, r#"{"status": "ok"}"#);`,
+      ],
+    ],
+    'CL-EVAL': [
+      ['examples/ask_eval.rs', '// use my_crate', 'use my_crate'],
+      [
+        'examples/ask_eval.rs',
+        'panic!("Not written yet");',
+        'tokio::runtime::Runtime::new()?.block_on(ask(question))',
+      ],
+    ],
+    'CL-TYPE': [
+      ['src/ai/ask.rs', 'replace_with_your_fields', 'status'],
+      ['src/ai/ask.rs', '// let answer: Answer', 'let answer: Answer'],
+      ['src/ai/ask.rs', `    ${READ}`, ''],
+      ['src/ai/ask.rs', STATUS, 'answer.status'],
+    ],
+    'LR7-context-budget': [],
+    'LR7-retry': [
+      [
+        'src/ai/ask.rs',
+        `    ${CALL}    // AFTER\n    ${READ}`,
+        '    // AFTER\n',
+      ],
+      [
+        'src/ai/ask.rs',
+        '        panic!("Not written yet");\n',
+        `        ${CALL.replaceAll('\n    ', '\n        ')}        match serde_json::from_str::<serde_json::Value>(&text) {
+            Ok(data) => break (text, data),
+            Err(error) if attempt == 2 => return Err(error.into()),
+            Err(_) => {}
+        }
+`,
+      ],
+      ['src/ai/ask.rs', 'let answer = loop', 'let (text, data) = loop'],
+    ],
+  },
+  names: [
+    {
+      file: 'src/ai/ask.rs',
+      code: 'pub(crate) fn model() {}\npub async fn ask() {}\n',
+      project: { 'Cargo.toml': '[package]\nname = "my-crate"\n' },
+      test: 'tests/ask.rs',
+      eval: 'examples/ask_eval.rs',
+      holds: [
+        '// use my_crate::ai::ask::ask;\n',
+        '- run: cargo test',
+        '// Run it with: cargo run --example ask_eval\n',
+        'read_to_string("evals/ask.json")',
+      ],
+    },
+    {
+      file: 'crates/api/src/ai/mod.rs',
+      code: 'pub struct Asker;\n',
+      project: {
+        'Cargo.toml': '[workspace]\nmembers = ["crates/api"]\n',
+        'crates/api/Cargo.toml': '[package]\nname = "api"\n',
+      },
+      test: 'crates/api/tests/ai.rs',
+      eval: 'crates/api/examples/ai_eval.rs',
+      holds: [
+        '// use api::ai::Asker;\n',
+        'cargo test\n        working-directory: crates/api',
+        '// Run it in crates/api with: cargo run --example ai_eval\n',
+        'read_to_string("evals/ai.json")',
+      ],
+    },
+    {
+      file: 'src/lib.rs',
+      code: 'pub fn ask() {}\n',
+      project: { 'Cargo.toml': '[package]\nname = "my-crate"\n' },
+      test: 'tests/lib.rs',
+      eval: 'examples/lib_eval.rs',
+      holds: ['// use my_crate::ask;\n'],
+    },
+    {
+      file: 'src/main.rs',
+      code: 'fn main() {}\n',
+      project: { 'Cargo.toml': '[package]\nname = "my-crate"\n' },
+      test: 'src/main.rs:1',
+      eval: 'src/main.rs:1',
+      holds: ['src/lib.rs', 'same answer', 'prints PASS or FAIL'],
+    },
+    {
+      file: 'src/ask.rs',
+      code: 'pub fn ask() {}\n',
+      test: 'src/ask.rs:1',
+      eval: 'src/ask.rs:1',
+      holds: ['Cargo.toml', 'same answer', 'prints PASS or FAIL'],
+    },
+  ],
+};

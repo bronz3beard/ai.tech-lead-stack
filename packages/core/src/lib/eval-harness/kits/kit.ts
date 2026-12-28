@@ -123,11 +123,11 @@ export const pascal = (name: string) =>
 /** `my-ask` → `my_ask`, for a language whose names have no `-`. */
 export const snake = (name: string) => name.replace(/\W+/g, '_');
 
-/** What an eval is called: `SKILL.md`, `index.ts` and `route.ts` say nothing, so
+/** What an eval is called: `SKILL.md`, `index.ts` and `mod.rs` say nothing, so
  * those take the name of their folder. */
 export function evalName(file: string) {
   const { dir, name } = path.posix.parse(file);
-  const isPlain = /^(?:SKILL|index|route|__init__|__main__)$/.test(name);
+  const isPlain = /^(?:SKILL|index|route|mod|__init__|__main__)$/.test(name);
   const own = isPlain ? path.posix.basename(dir) : name;
   return own.replace(/[^\w.-]/g, '') || name;
 }
