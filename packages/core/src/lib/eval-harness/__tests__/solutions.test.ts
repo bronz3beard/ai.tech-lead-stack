@@ -69,11 +69,12 @@ const withDate = (built: Files) => ({
   ...built,
   [RECORD]: built[RECORD].replace('<YYYY-MM-DD>', '2026-12-24'),
 });
+const LABELS =
+  '{"id":"1","human":true,"judge":true}\n{"id":"2","human":false,"judge":false}\n';
 /** What a run of the judge leaves. */
 const withLabels = (built: Files) => ({
   ...built,
-  'evals/judge-labels.jsonl':
-    '{"id":"1","human":true,"judge":true}\n{"id":"2","human":false,"judge":false}\n',
+  'evals/judge-src-f-labels.jsonl': LABELS,
 });
 const CHECKED = '{"scripts":{"validate:prompts":"node check.mjs .ai/skills"}}';
 
@@ -256,12 +257,23 @@ const ROWS: Row[] = [
   },
 ];
 
+const withoutComments = (code: string) => code.replace(/^\/\/.*\n?/gm, '');
+const jsonIn = (code: string) => JSON.parse(withoutComments(code));
+
 /** `package.json` with the scripts a recipe adds. */
 const withScripts = (manifest: string, code: string) => {
   const pkg = JSON.parse(manifest);
-  const lines = code.split('\n').filter((line) => !line.startsWith('//'));
-  Object.assign(pkg.scripts, JSON.parse(`{${lines.join('\n')}}`));
+  Object.assign(pkg.scripts, JSON.parse(`{${withoutComments(code)}}`));
   return JSON.stringify(pkg);
+};
+
+/** The list of measured judges with the record a recipe adds. */
+const withRecord = (list: string | undefined, code: string) => {
+  const records = list ? JSON.parse(list).records : [];
+  return JSON.stringify({
+    version: 1,
+    records: [...records, ...jsonIn(code).records],
+  });
 };
 
 /** The repository after a developer has put the recipe in, and kept each file
@@ -274,6 +286,7 @@ const paste = (
   for (const { path: to, code } of solution.files)
     if (body && to.startsWith(`${file}:`)) built[file] = body(code);
     else if (to === 'package.json') built[to] = withScripts(repo[to], code);
+    else if (to === RECORD) built[to] = withRecord(repo[to], code);
     else if (repo[to] === undefined) built[to] = code;
     else expect(code.split('\n')[0]).toContain('If this file exists, keep it');
   return built;
@@ -374,6 +387,23 @@ describe('in a project that has files of its own', () => {
     }
     const left = await gapsIn(repo);
     expect(left.filter((gap) => missing.includes(gap))).toEqual([]);
+  });
+
+  it('keeps a measured judge when a second place gets one', async () => {
+    const files = ['src/a.ts', 'src/b.ts'];
+    const text = call(`${TEXT}\nreturn text;`);
+    let repo: Files = { 'package.json': PKG };
+    for (const file of files) repo[file] = text;
+    for (const file of files) {
+      const at = { ...place, file };
+      const solution = solutionFor({ place: at, requirement: 'CL-JUDGE' });
+      repo = withDate(paste({ repo, file }, solution));
+      const [judgeFile] = solution.files;
+      repo[judgeFile.path.replace('.mts', '-labels.jsonl')] = LABELS;
+    }
+    const left = await gapsIn(repo);
+    expect(left.filter((gap) => gap.endsWith('CL-JUDGE'))).toEqual([]);
+    expect(JSON.parse(repo[RECORD]).records).toHaveLength(2);
   });
 
   it.each([
@@ -661,7 +691,7 @@ describe('the judge', () => {
       {
         ...filesOf(),
         'package.json': PKG,
-        'evals/judge-answers.json': JSON.stringify(marked),
+        'evals/judge-src-f-answers.json': JSON.stringify(marked),
         'node_modules/ai/index.mjs':
           'export const Output = { object: () => 0 };\nexport const generateText = async ({ prompt }) => ({ output: { good: prompt.includes("good") } });',
         'node_modules/ai/package.json': '{"main":"index.mjs"}',
@@ -672,7 +702,7 @@ describe('the judge', () => {
           'export const anthropic = () => 0;',
         'node_modules/@ai-sdk/anthropic/package.json': '{"main":"index.mjs"}',
         'run.mjs':
-          "import { readFileSync } from 'node:fs';\nawait import('./evals/judge.mts');\nconsole.log(readFileSync('evals/judge-labels.jsonl', 'utf8'));",
+          "import { readFileSync } from 'node:fs';\nawait import('./evals/judge-src-f.mts');\nconsole.log(readFileSync('evals/judge-src-f-labels.jsonl', 'utf8'));",
       },
       'run.mjs'
     );
@@ -709,9 +739,9 @@ describe('the judge', () => {
       place: { ...place, file: 'main.go' },
       requirement: 'CL-JUDGE',
     });
-    expect(files[0].path).toBe('evals/judge.mts');
+    expect(files[0].path).toBe('evals/judge-main.mts');
     const record = files.find((f) => f.path === RECORD);
-    expect(JSON.parse(record!.code).records[0].guards).toEqual(['main.go']);
+    expect(jsonIn(record!.code).records[0].guards).toEqual(['main.go']);
   });
 });
 

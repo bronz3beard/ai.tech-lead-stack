@@ -370,7 +370,7 @@ for (const { input, must } of cases) {
 process.exitCode = failed > 0 ? 1 : 0;
 `;
 
-const JUDGE = `// Run it with: npm run judge:eval
+const judge = (name: string) => `// Run it with: npm run ${name}:eval
 // Needs the packages "ai", "zod" and "@ai-sdk/anthropic", and Node 22.18 or later.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { anthropic } from '@ai-sdk/anthropic';
@@ -378,7 +378,7 @@ import { generateText, Output } from 'ai';
 import { z } from 'zod';
 
 type Marked = { id: string; question: string; answer: string; human: boolean };
-const marked: Marked[] = JSON.parse(readFileSync('evals/judge-answers.json', 'utf8'));
+const marked: Marked[] = JSON.parse(readFileSync('evals/${name}-answers.json', 'utf8'));
 const good = marked.filter((m) => m.human).length;
 if (marked.length < 20 || good === 0 || good === marked.length)
   throw new Error('First let a person mark at least 20 real answers, good ones and bad ones.');
@@ -396,7 +396,7 @@ for (const { id, question, answer, human } of marked) {
   rows.push(JSON.stringify({ id, human, judge: output.good }));
   if (output.good === human) agreed += 1;
 }
-writeFileSync('evals/judge-labels.jsonl', \`\${rows.join('\\n')}\\n\`);
+writeFileSync('evals/${name}-labels.jsonl', \`\${rows.join('\\n')}\\n\`);
 const today = new Date().toISOString().slice(0, 10);
 console.log(\`The judge agrees with the person on \${agreed} of \${marked.length}. Set measuredAt to \${today}.\`);
 `;
@@ -409,23 +409,25 @@ const MARKED_ANSWERS = `[
 
 /** The date is no date and the labels are missing, so the record proves nothing
  * until the judge has run. */
-const judgeRecord = (file: string) =>
-  JSON.stringify(
-    {
-      version: 1,
-      records: [
-        {
-          judgeFile: 'evals/judge.mts',
-          modelId: MODELS.CLAUDE,
-          labelsFile: 'evals/judge-labels.jsonl',
-          measuredAt: '<YYYY-MM-DD>',
-          guards: [file],
-        },
-      ],
-    },
-    null,
-    2
-  );
+const judgeRecord = (file: string, name: string) =>
+  `// If this file exists, keep it and add only the record to its "records". Take these
+// two lines out: JSON has no comments.
+${JSON.stringify(
+  {
+    version: 1,
+    records: [
+      {
+        judgeFile: `evals/${name}.mts`,
+        modelId: MODELS.CLAUDE,
+        labelsFile: `evals/${name}-labels.jsonl`,
+        measuredAt: '<YYYY-MM-DD>',
+        guards: [file],
+      },
+    ],
+  },
+  null,
+  2
+)}`;
 
 /** A recipe that is one piece of code for the place itself. */
 const atPlace = ({
@@ -518,14 +520,17 @@ const RECIPES: Readonly<Record<string, Recipe>> = {
   'CL-JUDGE': {
     need: 'eval',
     title: 'Measure a judge against answers a person has marked',
-    files: ({ file }) => [
-      { path: 'evals/judge.mts', code: JUDGE },
-      { path: 'evals/judge-answers.json', code: MARKED_ANSWERS },
-      { path: '.ai/judge-calibration.json', code: judgeRecord(file) },
-      script({ key: 'judge:eval', command: 'node evals/judge.mts' }),
-    ],
+    files: ({ file }) => {
+      const name = `judge-${evalName(file)}`;
+      return [
+        newFile(`evals/${name}.mts`, judge(name)),
+        { path: `evals/${name}-answers.json`, code: MARKED_ANSWERS },
+        { path: '.ai/judge-calibration.json', code: judgeRecord(file, name) },
+        script({ key: `${name}:eval`, command: `node evals/${name}.mts` }),
+      ];
+    },
     doneWhen:
-      'A person has marked at least 20 real answers, good and bad. The judge has run and written evals/judge-labels.jsonl (never write it by hand), and measuredAt has the day of that run. The report shows how often they agree.',
+      'A person has marked at least 20 real answers, good and bad. The judge has run and written its labels file (never write it by hand), and measuredAt has the day of that run. The report shows how often they agree.',
   },
   'CL-GATE': {
     need: 'harness',
