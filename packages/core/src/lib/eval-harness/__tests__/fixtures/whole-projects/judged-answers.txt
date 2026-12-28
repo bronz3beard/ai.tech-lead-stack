@@ -510,6 +510,13 @@ metric = AnswerRelevancyMetric(threshold=0.7)
 for text in ["Great!", "Never again."]:
     metric.measure(LLMTestCase(input=text, actual_output=summarize(text)))
     print(metric.score, metric.reason)
+>>> eval tick: Python, a runner of a package that gets the function
+--- evals/run.py
+import promptkit
+
+from app.core import summarize
+
+promptkit.start(summarize, "summaries.yaml")
 >>> eval tick: Python, an expectation that gets the answer last
 --- evals/run.py
 from expects import expect
@@ -517,6 +524,15 @@ from expects import expect
 from app.core import summarize
 
 expect("Monday").to_be_in(summarize("The invoice is due Monday."))
+>>> eval tick: Python, a column of a table that gets the function
+--- evals/run.py
+import pandas as pd
+
+from app.core import summarize
+
+table = pd.read_csv("evals/cases.csv")
+table["got"] = table["text"].apply(summarize)
+print("right", (table["got"] == table["want"]).mean())
 === app/api.py
 --- app/__init__.py
 --- app/api.py

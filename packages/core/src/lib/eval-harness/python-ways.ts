@@ -49,6 +49,8 @@ interface Waiting {
   /** `post` of `@router.post("/ask")` */
   how: string;
   address: string;
+  /** Where the address stands, when a line gives it with the function. */
+  at?: number;
   /** All that wait at the same place. */
   among: readonly Waiting[];
 }
@@ -299,6 +301,7 @@ export function pythonWays({
           part: p,
           how: 'route',
           address,
+          at: route?.at,
           among: [],
         }));
         out.push({
@@ -362,11 +365,13 @@ export function pythonWays({
             ? { lines: lines.filter((l) => isSureAt(file).has(l.at)), ways: [] }
             : flowOf(lines, mode);
       for (const { use } of readFlow(part, flow)) take(use);
+      // `path("/ask", ask)` does not ask for that address.
+      const routes = new Set(all.waiting.map((w) => w.at));
       for (const line of linesIn(flow)) {
         const sent = given.emptyRequest(part, line);
-        for (const { text } of textsIn(part, line))
+        for (const { text, at } of textsIn(part, line))
           if (sent) all.empty.push({ text, sent });
-          else all.said.push(text);
+          else if (!routes.has(at)) all.said.push(text);
       }
       if (
         kind === 'def' &&

@@ -525,7 +525,10 @@ function evalVerdict({
       !e.isDoubtful &&
       asks(e) &&
       e.proves(t) &&
-      (e.isTest ? !isWordOfProduct : e.isProgram || startsUse(e))
+      // In Python the proof itself follows a script from its top.
+      (e.isTest
+        ? !isWordOfProduct
+        : e.isProgram || e.language === 'python' || startsUse(e))
   );
   if (proof.length)
     return verdict(
