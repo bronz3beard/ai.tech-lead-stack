@@ -15,7 +15,7 @@ export const indented = (indent: string, lines: readonly string[]) =>
 /** The test data of one language. `kits.test.ts` runs it, so a new language
  * needs a file like `python.ts` and no test code. */
 export interface KitRows {
-  /** Its name in `FOLLOWED`. */
+  /** Its name in the titles of the tests. */
   language: string;
   /** A file that needs every check: it calls a local model, reads the answer as
    * JSON and writes a file. */
