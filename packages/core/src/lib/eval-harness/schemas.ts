@@ -6,10 +6,10 @@
 import ts from 'typescript';
 
 import { oncePer, unwrap } from './ast';
-import { valuesOf } from './callees';
+import { functionBehind, returnsOf, valuesOf } from './callees';
 import { nameOf } from './checks';
 import { declarationOf, namesIn } from './classify-provider';
-import { findOption, optionAt } from './options';
+import { findOption, optionAt, valueOf } from './options';
 import {
   importOf,
   isPackage,
@@ -168,9 +168,63 @@ function kindOnce(asked: Asked): Kind {
   return kind;
 }
 
+/** Whether an error in `fn` may come out of it: a `throw`, or the `parse` of a
+ * schema, that no `catch` there gets. */
+function mayThrow(fn: ts.FunctionLikeDeclaration, sources: Sources): boolean {
+  const todo: ts.Node[] = [fn.body!];
+  for (let n = todo.pop(); n; n = todo.pop()) {
+    if (
+      ts.isThrowStatement(n) ||
+      (ts.isCallExpression(n) &&
+        nameOf(n.expression).startsWith('parse') &&
+        checkedBy(n, sources))
+    )
+      return true;
+    const caught =
+      ts.isTryStatement(n) && n.catchClause ? n.tryBlock : undefined;
+    ts.forEachChild(n, (c) => {
+      if (c !== caught && !ts.isFunctionLike(c)) todo.push(c);
+    });
+  }
+  return false;
+}
+
+/** Whether what a `validate` gives always is `success: true`. */
+function isYes({ e, sources }: Asked, steps: number): boolean {
+  const x = valueOf(e);
+  if (steps === 0) return false;
+  if (ts.isConditionalExpression(x))
+    return [x.whenTrue, x.whenFalse].every((b) =>
+      isYes({ e: b, sources }, steps - 1)
+    );
+  if (ts.isCallExpression(x))
+    return neverSaysNo({ e: x.expression, sources }, steps - 1);
+  const { value } = findOption(x, 'success');
+  return !!value && valueOf(value).kind === ts.SyntaxKind.TrueKeyword;
+}
+
+const answers = oncePer((_: Sources) => new Map<ts.Node, boolean>());
+/** Whether a `validate` lets every value pass, on every way out of it. */
+function neverSaysNo({ e, sources }: Asked, steps = 8): boolean {
+  const fn = functionBehind(e, sources);
+  if (!fn) return false;
+  const all = answers(sources);
+  const known = all.get(fn);
+  if (known !== undefined) return known;
+  // One that calls itself is not read again.
+  all.set(fn, false);
+  const ends = returnsOf(fn);
+  const isOpen =
+    ends.length > 0 &&
+    ends.every((end) => isYes({ e: end, sources }, steps)) &&
+    !mayThrow(fn, sources);
+  all.set(fn, isOpen);
+  return isOpen;
+}
+
 /** Whether a schema of the AI SDK may take every value, so that it checks
  * nothing. `jsonSchema(…)` only tells the model the shape: the answer is checked
- * by the `validate` in its options, when there is one. */
+ * by the `validate` in its options, when there is one that can say no. */
 export function mayTakeAll(asked: Asked, steps = 8): boolean {
   if (kindOnce(asked) === 'any') return true;
   const made = steps > 0 ? builtBy(asked) : undefined;
@@ -178,12 +232,18 @@ export function mayTakeAll(asked: Asked, steps = 8): boolean {
     return [made.whenTrue, made.whenFalse].some((e) =>
       mayTakeAll({ ...asked, e }, steps - 1)
     );
-  return (
-    !!made &&
-    ts.isCallExpression(made) &&
-    nameOf(made.expression) === 'jsonSchema' &&
-    !optionAt(made.arguments[1], 'validate')
-  );
+  if (
+    !made ||
+    !ts.isCallExpression(made) ||
+    nameOf(made.expression) !== 'jsonSchema'
+  )
+    return false;
+  const validate = optionAt(made.arguments[1], 'validate');
+  const by = validate && valueOf(validate);
+  // `strict ? check : takeAll`
+  const all =
+    by && ts.isConditionalExpression(by) ? [by.whenTrue, by.whenFalse] : [by];
+  return all.some((e) => !e || neverSaysNo({ ...asked, e }));
 }
 
 /** What a schema check gets: `S.parse(x)`, `v.parse(S, x)` of valibot or

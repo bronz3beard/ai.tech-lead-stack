@@ -264,9 +264,10 @@ shape: `Output.object({ schema })`, `Output.array({ element })`,
 shape, so the answer still needs a check of its own, before its `output` or
 `object` is read. A `jsonSchema(…)` without `validate` only tells the model the
 shape: the SDK checks nothing, so `CL-TYPE` is `?` unless the code checks the
-answer itself. When the output cannot be read (passed in, imported or made by
-another function), `CL-TYPE` and the LR7 checks that were not met are unknown
-(`?`).
+answer itself. The same goes for a `validate` that never says no: it gives
+`success: true` on every way, and nothing in it throws. When the output cannot
+be read (passed in, imported or made by another function), `CL-TYPE` and the LR7
+checks that were not met are unknown (`?`).
 
 ### Checks in other languages
 

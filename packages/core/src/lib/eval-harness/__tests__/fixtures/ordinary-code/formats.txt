@@ -62,10 +62,11 @@ import { generateObject, generateText, streamObject, jsonSchema, Output } from '
 import * as ai from 'ai';
 import { openai } from '@ai-sdk/openai';
 import { z } from 'zod';
-import { Loose, Checked } from './shapes';
+import { Loose, Checked, Open } from './shapes';
 const S = z.object({ a: z.string() });
 const model = openai('gpt-5');
 const check = (value: any) => (value.a ? { success: true, value } : { success: false, error: new Error('a') });
+const pass = (value: any) => ({ success: true as const, value });
 export async function go(q: string, db: any, options: any) {
 @@
 }
@@ -73,6 +74,7 @@ export async function go(q: string, db: any, options: any) {
 import { jsonSchema } from 'ai';
 export const Loose = jsonSchema<{ a: string }>({ type: 'object' });
 export const Checked = jsonSchema<{ a: string }>({ type: 'object' }, { validate: (v: any) => (v.a ? { success: true, value: v } : { success: false, error: new Error('a') }) });
+export const Open = jsonSchema<{ a: string }>({ type: 'object' }, { validate: (v: any) => ({ success: true, value: v }) });
 >>> unknown: a JSON schema alone
 const { object } = await generateObject({ model, schema: jsonSchema<any>({ type: 'object' }), prompt: q });
 return db.save(object);
@@ -107,6 +109,45 @@ return db.save(object);
 >>> met: a JSON schema of another file with its own check
 const { object } = await generateObject({ model, schema: Checked, prompt: q });
 return db.save(object);
+>>> unknown: a JSON schema whose check takes everything
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }, { validate: (value) => ({ success: true, value }) }), prompt: q });
+return db.save(object);
+>>> unknown: a JSON schema whose check takes everything, by its name
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }, { validate: pass }), prompt: q });
+return db.save(object);
+>>> unknown: a JSON schema whose check calls one that takes everything
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }, { validate: async (v) => pass(v) }), prompt: q });
+return db.save(object);
+>>> unknown: a JSON schema whose check only logs
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }, { validate: (value) => { if (!value) console.warn('empty'); return { success: true, value }; } }), prompt: q });
+return db.save(object);
+>>> unknown: a JSON schema whose check says yes on both ways
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }, { validate: (value: any) => { if (value.a) return { success: true, value }; return { success: true, value: { a: '' } }; } }), prompt: q });
+return db.save(object);
+>>> unknown: a JSON schema whose check does not ask what zod said
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }, { validate: (value) => { const r = S.safeParse(value); return { success: true, value: r.data }; } }), prompt: q });
+return db.save(object);
+>>> unknown: a JSON schema whose check goes on when zod throws
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }, { validate: (value) => { try { return { success: true, value: S.parse(value) }; } catch { return { success: true, value }; } } }), prompt: q });
+return db.save(object);
+>>> unknown: a JSON schema whose check takes everything in one of two cases
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }, { validate: q ? check : pass }), prompt: q });
+return db.save(object);
+>>> unknown: a JSON schema of another file whose check takes everything
+const { object } = await generateObject({ model, schema: Open, prompt: q });
+return db.save(object);
+>>> met: a JSON schema whose check throws
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }, { validate: (value: any) => { if (!value.a) throw new Error('a'); return { success: true, value }; } }), prompt: q });
+return db.save(object);
+>>> met: a JSON schema whose check is a parse of zod
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }, { validate: (value) => ({ success: true, value: S.parse(value) }) }), prompt: q });
+return db.save(object);
+>>> met: a JSON schema whose check says no when zod throws
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }, { validate: (value) => { try { return { success: true, value: S.parse(value) }; } catch (error) { return { success: false, error: error as Error }; } } }), prompt: q });
+return db.save(object);
+>>> met: a JSON schema whose check takes everything, and the answer is checked
+const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }, { validate: pass }), prompt: q });
+return db.save(S.parse(object));
 >>> met: a JSON schema alone, and the answer is checked
 const { object } = await generateObject({ model, schema: jsonSchema({ type: 'object' }), prompt: q });
 return db.save(S.parse(object));
