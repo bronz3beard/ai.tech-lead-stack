@@ -1,0 +1,140 @@
+/**
+ * What a test file runs. One that imports some code, and has no test that
+ * surely runs, proves nothing about that code. Syntax only, no file access.
+ */
+import ts from 'typescript';
+
+import { callsOf, objectKeys, oncePer, unwrap } from './ast';
+import { declaredAs } from './classify-provider';
+
+/** The names of a callee, from the left: `it`, `each` for `it.each(rows)(…)`
+ * and `` it.each`…`(…) ``; none for another form. */
+function namesOf(e: ts.Expression): ts.Identifier[] {
+  if (ts.isIdentifier(e)) return [e];
+  if (ts.isCallExpression(e)) return namesOf(e.expression);
+  if (ts.isTaggedTemplateExpression(e)) return namesOf(e.tag);
+  if (!ts.isPropertyAccessExpression(e) || !ts.isIdentifier(e.name)) return [];
+  const before = namesOf(e.expression);
+  return before.length > 0 ? [...before, e.name] : [];
+}
+/** `skip` for `test.skip(…)` and `forEach` for `['a'].forEach(…)`. */
+const lastName = ({ expression: e }: ts.CallExpression) =>
+  ts.isPropertyAccessExpression(e) ? e.name.text : e.getText();
+
+const isFunction = (e: ts.Node) =>
+  ts.isArrowFunction(e) || ts.isFunctionExpression(e);
+
+/** Whether `it` is the one of the runner: a global, an import, from a
+ * `require` or `base.extend(…)`; not `const it = key ? test : test.skip`. */
+function isRunners(name: ts.Identifier): boolean {
+  const d = declaredAs(name);
+  if (d === undefined) return true;
+  const from = d && ts.isVariableDeclaration(d) && d.initializer;
+  const made = from && unwrap(from);
+  return (
+    !!made &&
+    ts.isCallExpression(made) &&
+    /^(?:require|extend)$/.test(lastName(made))
+  );
+}
+
+/** After `it` or `describe`, these run it. Any other may leave it out. */
+const RUNS =
+  /^(?:only|each|for|prop|concurrent|sequential|serial|parallel|shuffle|failing|fails)$/;
+/** `{ skip: true }`, `{ ignore: !key }` */
+const leavesOut = (settings: ts.ObjectLiteralExpression) =>
+  settings.properties.some(
+    (p) =>
+      /^(?:skip|todo|ignore)$/.test(p.name?.getText() ?? '') &&
+      !/:\s*false$/.test(p.getText())
+  );
+
+/** Whether a call is a test or a group of tests, and runs by its own words. */
+function kindOf(call: ts.CallExpression): 'test' | 'group' | null {
+  const names = namesOf(call.expression);
+  const text = names.map((n) => n.text).join('.');
+  const [, test, group, after] =
+    /^(?:(?:Deno|QUnit|tap)\.)?(?:((?:it|test|specify|fit)(?!\.describe))|((?:test\.)?(?:describe|context|suite|fdescribe)))\b(.*)$/.exec(
+      text
+    ) ?? [];
+  if (!test && !group) return null;
+  const { arguments: args } = call;
+  const settings = args.filter(ts.isObjectLiteralExpression);
+  const hasCode =
+    args.some(isFunction) ||
+    settings.some((s) => objectKeys(s).includes('fn')) ||
+    // `it('x', checks)`, but not the rows in `it.each(rows)`.
+    (args.length > 1 && !/\.(?:each|for)$/.test(text));
+  const isRun =
+    hasCode &&
+    !settings.some(leavesOut) &&
+    after.split('.').every((n) => !n || RUNS.test(n)) &&
+    isRunners(names[0]);
+  return isRun ? (test ? 'test' : 'group') : null;
+}
+
+/** `t.skip()`, `test.skip(!key, 'needs a key')`; not `it.skip('x', …)`. */
+const isSkip = (call: ts.CallExpression) =>
+  /^(?:skip|fixme|todo|pending)$/.test(lastName(call)) &&
+  !call.arguments.slice(1).some(isFunction) &&
+  !(call.arguments[0] && ts.isStringLiteralLike(call.arguments[0]));
+
+/** Whether what comes after a statement may not run. */
+const mayLeave = (s: ts.Statement): boolean =>
+  (ts.isIfStatement(s) && /\breturn\b/.test(s.getText())) ||
+  (ts.isExpressionStatement(s) &&
+    ts.isCallExpression(s.expression) &&
+    isSkip(s.expression));
+
+/** Whether loading the file surely leads to `node`: around it are only loops,
+ * groups that run and functions that the file calls. */
+function isReached(node: ts.Node, seen: readonly ts.Node[] = []): boolean {
+  const { parent } = node;
+  if (ts.isSourceFile(node)) return true;
+  if (ts.isBlock(parent) || ts.isSourceFile(parent)) {
+    const before = parent.statements.filter((s) => s.end <= node.pos);
+    return !before.some(mayLeave) && isReached(parent, seen);
+  }
+  if (!ts.isFunctionLike(parent))
+    return (
+      (ts.isExpressionStatement(parent) ||
+        ts.isIterationStatement(parent, false) ||
+        ts.isAwaitExpression(parent) ||
+        ts.isVoidExpression(parent) ||
+        // `it('x', …).timeout(100)`
+        ts.isPropertyAccessExpression(parent) ||
+        ts.isCallExpression(parent)) &&
+      isReached(parent, seen)
+    );
+  const at = parent.parent;
+  if (ts.isCallExpression(at))
+    return (
+      (kindOf(at) === 'group' || /^(?:forEach|map)$/.test(lastName(at))) &&
+      isReached(at, seen)
+    );
+  const named = ts.isFunctionDeclaration(parent) ? parent : at;
+  const name = ts.getNameOfDeclaration(named as ts.Declaration)?.getText();
+  return (
+    !seen.includes(parent) &&
+    callsOf(node.getSourceFile()).some(
+      (c) =>
+        c.callee === name &&
+        c.receiver === null &&
+        isReached(c.node, [...seen, parent])
+    )
+  );
+}
+
+/** Whether at least one test of the file surely runs. */
+export const hasTest = oncePer((sf: ts.SourceFile): boolean => {
+  const some = (node: ts.Node, fits: (c: ts.CallExpression) => boolean) => {
+    const visit = (n: ts.Node): boolean =>
+      (ts.isCallExpression(n) && fits(n)) ||
+      (ts.forEachChild(n, visit) ?? false);
+    return visit(node);
+  };
+  return some(
+    sf,
+    (call) => kindOf(call) === 'test' && !some(call, isSkip) && isReached(call)
+  );
+});

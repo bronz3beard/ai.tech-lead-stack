@@ -218,6 +218,11 @@ vitest run evals
 node --import tsx --test evals/*.test.ts
 >>> gap|unknown: jest on another folder
 jest e2e
+>>> unknown: an eval that is skipped
+jest evals
+--- evals/a.test.ts
+import { summarise } from '../src/a';
+it.skip('s', async () => { await summarise('x'); });
 >>> met|unknown: a file for a program that finds it by its name
 evalite
 --- evals/a.eval.ts

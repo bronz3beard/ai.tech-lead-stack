@@ -36,7 +36,8 @@ export const tools = (q) => pRetry(async () => {
   return S.parse(r);
 });
 ${SCHEMAS}`,
-  'src/ai.test.ts': "import './ai';\nimport './server';\nimport './agent';\n",
+  'src/ai.test.ts':
+    "import './ai';\nimport './server';\nimport './agent';\nit('x', () => {});\n",
   'src/agent.ts': `import { spawnSync } from 'node:child_process';
 export function agent(q) {
   const argv = ['codex', 'exec', q];

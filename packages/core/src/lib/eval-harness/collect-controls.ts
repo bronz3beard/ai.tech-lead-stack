@@ -261,6 +261,7 @@ export function collectControls({
     touchpoints,
     graph,
     tests: [...tests, ...(python?.tests ?? [])],
+    sources,
   });
   const tested = new Set(testsFound.flatMap((c) => c.attachedTo));
   const judged = judgeResults({ touchpoints, meta, graph });

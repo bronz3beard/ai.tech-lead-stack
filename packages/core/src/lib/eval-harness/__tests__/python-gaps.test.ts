@@ -350,7 +350,7 @@ describe('CL-GATE of a Python call', () => {
     async (run, scripts) => {
       const { graph } = await gate({
         'a.ts': "import { generateText } from 'ai';\ngenerateText({});\n",
-        'a.test.ts': "import './a';\n",
+        'a.test.ts': "import './a';\nit('runs', () => {});\n",
         [WF]: CI(run),
         'package.json': JSON.stringify({ scripts }),
       });
@@ -362,7 +362,7 @@ describe('CL-GATE of a Python call', () => {
   it('does not let pytest gate a TypeScript call, also through npm test', async () => {
     const ts = {
       'web/a.ts': "import { generateText } from 'ai';\ngenerateText({});\n",
-      'web/a.test.ts': "import './a';\n",
+      'web/a.test.ts': "import './a';\nit('runs', () => {});\n",
     };
     const setups: Record<string, string>[] = [
       { [WF]: CI('pytest') },
@@ -382,7 +382,7 @@ describe('CL-GATE of a Python call', () => {
   it('keeps the gate of a TypeScript call when a step also runs pytest', async () => {
     const { graph } = await gate({
       'web/a.ts': "import { generateText } from 'ai';\ngenerateText({});\n",
-      'web/a.test.ts': "import './a';\n",
+      'web/a.test.ts': "import './a';\nit('runs', () => {});\n",
       'package.json': '{"scripts":{"test":"mocha web"}}',
       [WF]: CI('|\n          pytest\n          npm test'),
     });

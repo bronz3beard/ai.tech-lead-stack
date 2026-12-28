@@ -62,6 +62,7 @@ const text = (body: string) =>
   call(
     `  await writeFile('x', q);\n  const { text, usage } = await generateText({ model, prompt: q });\n${body}`
   );
+const TEST = "it('x', () => {});\n";
 const SERVER = {
   'src/server/index.ts': mcp('async (r) => r'),
   'package.json': pkg({ test: 'node --test' }),
@@ -82,7 +83,7 @@ const packages = (
     }),
     'packages/lib/package.json': has(test.lib),
     'packages/app/s.ts': mcp('async (r) => r'),
-    'packages/app/s.test.ts': "import './s';\n",
+    'packages/app/s.test.ts': `import './s';\n${TEST}`,
     [WF]: CI.replace('npm test', step),
     ...more,
   };
@@ -168,11 +169,11 @@ const CASES: Case[] = [
   ['D4', 'a CI test starts the built server', { ...SERVER, [WF]: CI, 's.test.mjs': starts('server.mjs') }, 'src/server/index.ts', 'CL-GATE', 'unknown'],
   ['D4', 'that test runs on no pull request', { ...SERVER, 's.test.mjs': starts('server.mjs') }, 'src/server/index.ts', 'CL-GATE', 'gap'],
   ['D4', 'a CI test starts another program', { ...SERVER, [WF]: CI, 's.test.mjs': starts('other.mjs') }, 'src/server/index.ts', 'CL-GATE', 'gap'],
-  ['D4', 'a CI test imports the server', { ...SERVER, [WF]: CI, 's.test.mjs': "import './src/server/index.ts';\n" }, 'src/server/index.ts', 'CL-GATE', 'met'],
+  ['D4', 'a CI test imports the server', { ...SERVER, [WF]: CI, 's.test.mjs': `import './src/server/index.ts';\n${TEST}` }, 'src/server/index.ts', 'CL-GATE', 'met'],
   ['D4', 'a CI that is not read', { ...SERVER, '.gitlab-ci.yml': 'a: 1\n' }, 'src/server/index.ts', 'CL-GATE', 'unknown'],
   ['D4', 'a CI test imports it by a path alias', { ...SERVER, [WF]: CI, 's.test.ts': "import '@/server/index';\n" }, 'src/server/index.ts', 'CL-GATE', 'unknown'],
-  ['D4', 'a CI test requires it', { ...SERVER, [WF]: CI, 's.test.js': "require('./src/server/index.ts');\n" }, 'src/server/index.ts', 'CL-GATE', 'met'],
-  ['D4', 'a CI test requires a file that requires it', { ...SERVER, [WF]: CI, 'app.cjs': "require('./src/server');\n", 's.test.cjs': "require('./app');\n" }, 'src/server/index.ts', 'CL-GATE', 'met'],
+  ['D4', 'a CI test requires it', { ...SERVER, [WF]: CI, 's.test.js': `require('./src/server/index.ts');\n${TEST}` }, 'src/server/index.ts', 'CL-GATE', 'met'],
+  ['D4', 'a CI test requires a file that requires it', { ...SERVER, [WF]: CI, 'app.cjs': "require('./src/server');\n", 's.test.cjs': `require('./app');\n${TEST}` }, 'src/server/index.ts', 'CL-GATE', 'met'],
   ['D4', 'a CI test requires it by a path alias', { ...SERVER, [WF]: CI, 's.test.js': "require('~/server/index');\n" }, 'src/server/index.ts', 'CL-GATE', 'unknown'],
   ['D4', 'a pull request runs the test of a root that has none', packages('npm test', { app: 'jest' }), 'packages/app/s.ts', 'CL-GATE', 'gap'],
   ['D4', 'a pull request runs the test of each package', packages('pnpm -r test', { app: 'jest' }), 'packages/app/s.ts', 'CL-GATE', 'met'],

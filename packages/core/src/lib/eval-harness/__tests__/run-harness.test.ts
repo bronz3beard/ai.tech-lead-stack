@@ -25,7 +25,7 @@ const put = async (file: string, text: string) => {
 beforeAll(async () => {
   root = await mkdtemp(path.join(os.tmpdir(), 'eh-run-'));
   await put('src/chat.ts', CALL);
-  await put('src/chat.test.ts', "import { go } from './chat';\ngo;\n");
+  await put('src/chat.test.ts', "import { go } from './chat';\nit('x', go);\n");
   await put('package.json', JSON.stringify({ scripts: { test: 'jest' } }));
 });
 afterAll(() => rm(root, { recursive: true, force: true }));

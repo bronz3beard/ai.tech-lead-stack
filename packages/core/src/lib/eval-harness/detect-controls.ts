@@ -16,7 +16,8 @@ import { namedIn, namesIn, placeOf } from './prompt-names';
 import { optionAt, valueOf } from './options';
 import { useOfResult } from './result-uses';
 import { takesAll } from './schemas';
-import type { Sources } from './trace-client';
+import { hasTest } from './test-files';
+import { Sources } from './trace-client';
 
 export interface Control {
   id: string;
@@ -36,32 +37,42 @@ export const manifestFile = (dir: string) =>
 const codeTargets = (ts: readonly Target[]) =>
   ts.filter((t) => t.class !== 'prompt');
 
-/** One `CL-TEST` per test file that reaches at least one touchpoint file. */
+/** One `CL-TEST` per test file that has a test and reaches at least one
+ * touchpoint file. One that is not parsed is given only with its tests. */
 export function testControls({
   touchpoints,
   graph,
   tests,
+  sources,
 }: {
   touchpoints: readonly Target[];
   graph: Graph;
   tests: readonly string[];
+  sources: ReadonlyMap<string, ts.SourceFile>;
 }): Control[] {
-  return [...tests].sort().flatMap((test) => {
-    const hit = codeTargets(touchpoints).filter((t) =>
-      reaches({ graph, from: test, to: t.file })
-    );
-    if (hit.length === 0) return [];
-    const files = [...new Set(hit.map((t) => t.file))].sort();
-    return [
-      {
-        id: `CL-TEST:${test}`,
-        rung: 'CL-TEST',
-        file: test,
-        evidence: `imports ${files.join(', ')}`,
-        attachedTo: hit.map((t) => t.id).sort(),
-      },
-    ];
-  });
+  const runs = (test: string) => {
+    const sf = sources.get(test);
+    return !sf || hasTest(sf);
+  };
+  return tests
+    .filter(runs)
+    .sort()
+    .flatMap((test) => {
+      const hit = codeTargets(touchpoints).filter((t) =>
+        reaches({ graph, from: test, to: t.file })
+      );
+      if (hit.length === 0) return [];
+      const files = [...new Set(hit.map((t) => t.file))].sort();
+      return [
+        {
+          id: `CL-TEST:${test}`,
+          rung: 'CL-TEST',
+          file: test,
+          evidence: `imports ${files.join(', ')}`,
+          attachedTo: hit.map((t) => t.id).sort(),
+        },
+      ];
+    });
 }
 
 /** One `CL-EVAL` per eval script that runs a file. It covers the code

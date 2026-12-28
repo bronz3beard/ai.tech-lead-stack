@@ -17,6 +17,7 @@ import {
   under,
 } from './package-scripts';
 import { programOf } from './shell-commands';
+import { hasTest } from './test-files';
 import { namesTest, runsOf, takes } from './test-runs';
 import { EVAL_NAME, isEvalFile } from './walk';
 
@@ -110,10 +111,14 @@ function readRun({
         takes(runner, file) !== 'no' &&
         (paths.length === 0 || namesTest({ runner, file }) !== false)
     );
-    for (const file of named)
-      (paths.length > 0 && takes(runner, file) === 'yes' ? entries : maybe).add(
-        file
-      );
+    for (const file of named) {
+      const sf = sources.get(file);
+      const isRun =
+        paths.length > 0 &&
+        takes(runner, file) === 'yes' &&
+        (!sf || hasTest(sf));
+      (isRun ? entries : maybe).add(file);
+    }
     const isLost = tests.length > 0 && named.length === 0;
     if (isUnclear || configs.length > 0 || isLost)
       open.push([runner.name, ...paths, ...configs]);
