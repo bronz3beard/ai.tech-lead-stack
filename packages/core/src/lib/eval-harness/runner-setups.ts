@@ -7,7 +7,7 @@ import path from 'node:path';
 
 import ts from 'typescript';
 
-import { oncePer, unwrap } from './ast';
+import { callsOf, oncePer, unwrap } from './ast';
 import { bindingOf, literalText } from './classify-provider';
 import { reachedFrom, resolveImport } from './import-graph';
 import { under } from './package-scripts';
@@ -19,20 +19,31 @@ type Sources = ReadonlyMap<string, ts.SourceFile>;
 const STARTS =
   /^(?:setupFiles(?:AfterEnv)?|globalSetup|setupTestFrameworkScriptFile|require|preload)$/;
 const RENAMES = /^(?:alias|moduleNameMapper)$/;
+const OF_MODEL =
+  /^(?:OPENAI|ANTHROPIC|CLAUDE|GEMINI|GOOGLE|MISTRAL|COHERE|GROQ|LLM|AI|MODEL)$/;
 /** `OPENAI_BASE_URL`, `AZURE_OPENAI_ENDPOINT`, `LLM_API_HOST` */
-const ADDRESS =
-  /(?:^|_)(?:OPENAI|ANTHROPIC|CLAUDE|GEMINI|GOOGLE|MISTRAL|COHERE|GROQ|LLM|AI|MODEL)(?:_[A-Z]+)*_(?:URL|BASE|HOST|ENDPOINT)$/;
-/** An address of this machine, except that of Ollama, which is a real model. */
-const IS_NEAR =
-  /(?:localhost|127\.0\.0\.1|0\.0\.0\.0)(?!:11434)|\b(?:port|server|mock)\b/i;
+function isAddress(name: string): boolean {
+  const words = name.split('_');
+  return (
+    /^(?:URL|BASE|HOST|ENDPOINT)$/.test(words.pop()!) &&
+    words.some((w) => OF_MODEL.test(w))
+  );
+}
+/** An address of another machine. */
+const IS_FAR = /^\w+:\/\/(?!localhost\b|127\.|0\.0\.0\.0|\[::1\])/;
 
-const textsIn = (root: ts.Node): string[] => {
-  const text = ts.isExpression(root) ? literalText(root) : null;
-  if (text !== null) return [text];
+/** The texts in a value, those that are nested less first. */
+function textsIn(root: ts.Node): string[] {
   const out: string[] = [];
-  ts.forEachChild(root, (n) => void out.push(...textsIn(n)));
+  const todo = [root];
+  // The list grows while it is read.
+  for (const n of todo) {
+    const text = ts.isExpression(n) ? literalText(n) : null;
+    if (text !== null) out.push(text);
+    ts.forEachChild(n, (c) => void todo.push(c));
+  }
   return out;
-};
+}
 const nameIn = (n: ts.PropertyName | ts.Expression) =>
   n
     .getText()
@@ -40,22 +51,39 @@ const nameIn = (n: ts.PropertyName | ts.Expression) =>
     .at(-1)!
     .replace(/['"`\]]/g, '');
 
-/** What a file says of the runner and of the address of the model. */
+/** The packages that get another file: `{ '^openai$': './test/openai.ts' }`,
+ * `[{ find: 'openai', replacement: … }]`. */
+const renamedIn = (v: ts.Expression): string[] => {
+  const all: [string, string[]][] = ts.isObjectLiteralExpression(v)
+    ? v.properties.map((p) => [
+        p.name?.getText() ?? '',
+        ts.isPropertyAssignment(p) ? textsIn(p.initializer) : [],
+      ])
+    : ts.isArrayLiteralExpression(v)
+      ? v.elements.map(textsIn).map(([name = '', ...to]) => [name, to])
+      : [];
+  return all.flatMap(([name, to]) => {
+    // `'^openai$'`, `'openai/(.*)'`
+    const own = name.replace(/['"^$]|\/?\(\.\*\)/g, '');
+    const isSame = to.some((t) =>
+      `${t.split('node_modules/').at(-1)}/`.startsWith(`${own}/`)
+    );
+    return isSame ? [] : [own];
+  });
+};
+
+/** What a file says of the runner and of the address of the model, and whether
+ * it starts a server. */
 const readSetup = oncePer((sf: ts.SourceFile) => {
   const starts: string[] = [];
-  const packages = new Set<string>();
+  const packages: string[] = [];
+  let mayBeNear = false;
   const set = (name: string, value: ts.Expression) => {
     const v = unwrap(value);
     const given = (ts.isIdentifier(v) ? bindingOf(v) : null) ?? v;
-    if (ADDRESS.test(name) && IS_NEAR.test(given.getText()))
-      packages.add(ANY_REQUEST);
+    if (isAddress(name)) mayBeNear ||= !IS_FAR.test(literalText(given) ?? '');
     if (STARTS.test(name)) starts.push(...textsIn(v));
-    if (!RENAMES.test(name)) return;
-    const names = ts.isObjectLiteralExpression(v)
-      ? v.properties.map((p) => p.name?.getText() ?? '')
-      : textsIn(v);
-    // `'^openai$'`, `'openai/(.*)'`
-    for (const n of names) packages.add(n.replace(/['"^$]|\/?\(\.\*\)/g, ''));
+    if (RENAMES.test(name)) packages.push(...renamedIn(v));
   };
   const visit = (n: ts.Node): void => {
     if (ts.isPropertyAssignment(n)) set(nameIn(n.name), n.initializer);
@@ -63,7 +91,10 @@ const readSetup = oncePer((sf: ts.SourceFile) => {
     ts.forEachChild(n, visit);
   };
   visit(sf);
-  return { starts, packages };
+  const hasServer = callsOf(sf).some((c) =>
+    /^(?:createServer|listen|serve)$/.test(c.callee)
+  );
+  return { starts, packages, mayBeNear, hasServer };
 });
 
 /** The mocks of each file, with what the settings of its runner replace. Of
@@ -81,22 +112,28 @@ export function withSetups({
   sources: Sources;
 }): Map<string, Mocks> {
   const replacedIn = oncePer((settings: ts.SourceFile): Mocks[] => {
-    const { starts, packages } = readSetup(settings);
+    const { starts } = readSetup(settings);
     const dir = path.posix.dirname(settings.fileName);
     const from = starts.flatMap((text) => {
       const place = under(dir, text.replace(/^<rootDir>\/?/, './'));
       const specifier = `./${place}`;
       return resolveImport({ from: '', specifier, files: sources }) ?? [];
     });
-    const none: Mocks = { some: new Set(), all: new Set() };
+    const files = [...reachedFrom({ graph, from })];
+    const said = [settings, ...files.map((f) => sources.get(f)!)].map(
+      readSetup
+    );
+    // An address of this machine may be that of a gateway to a real model.
+    const isFake =
+      said.some((s) => s.mayBeNear) && said.some((s) => s.hasServer);
+    const packages = said.flatMap((s) => s.packages);
     return [
-      { ...none, packages },
-      ...[...reachedFrom({ graph, from })].flatMap((file) =>
-        [
-          mocks.get(file) ?? [],
-          { ...none, packages: readSetup(sources.get(file)!).packages },
-        ].flat()
-      ),
+      {
+        some: new Set(),
+        all: new Set(),
+        packages: new Set([...packages, ...(isFake ? [ANY_REQUEST] : [])]),
+      },
+      ...files.flatMap((file) => mocks.get(file) ?? []),
     ];
   });
   const found = new Map<string, Mocks[]>();

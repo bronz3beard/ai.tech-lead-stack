@@ -110,7 +110,7 @@ export default class {}
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({ test: { alias: { '@': new URL('./src', import.meta.url).pathname } } });
->>> no eval tick: an address of this machine in the settings
+>>> eval tick: an address of this machine, where a gateway may be
 --- vitest.config.ts
 import { defineConfig } from 'vitest/config';
 
@@ -120,6 +120,71 @@ export default defineConfig({ test: { env: { OPENAI_BASE_URL: 'http://localhost:
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({ test: { env: { OPENAI_BASE_URL: 'https://openrouter.ai/api/v1' } } });
+>>> eval tick: an address with the word server in it
+--- vitest.config.ts
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({ test: { env: { OPENAI_BASE_URL: 'https://ai-server.example.com/v1' } } });
+>>> eval tick: an address far away, and a server of the app
+--- vitest.config.ts
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({ test: { globalSetup: './test/start.ts', env: { OPENAI_BASE_URL: 'https://openrouter.ai/api/v1' } } });
+--- test/start.ts
+import http from 'node:http';
+
+export default () => void http.createServer().listen(3000);
+>>> no eval tick: an address of this machine, and a server there
+--- vitest.config.ts
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({ test: { globalSetup: './test/start.ts', env: { OPENAI_BASE_URL: 'http://127.0.0.1:4010/v1' } } });
+--- test/start.ts
+import http from 'node:http';
+
+export default () => void http.createServer((_req, res) => res.end('{}')).listen(4010);
+>>> eval tick: another address of this machine, and a server of the app
+--- vitest.config.ts
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({ test: { globalSetup: './test/start.ts', env: { DATABASE_URL: 'postgres://localhost:5432/app' } } });
+--- test/start.ts
+import http from 'node:http';
+
+export default () => void http.createServer().listen(3000);
+>>> no eval tick: a list of other names, with another package for the client
+--- vitest.config.ts
+import path from 'node:path';
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({ resolve: { alias: [{ find: 'openai', replacement: path.resolve('test/openai/index.ts') }] } });
+--- test/openai/index.ts
+export default class {}
+>>> eval tick: another file of the same package
+--- vitest.config.ts
+import path from 'node:path';
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({ resolve: { alias: { openai: path.resolve('node_modules/openai/index.mjs') } } });
+>>> eval tick: the same evals with a fake model and with the real one
+--- package.json
+{
+  "name": "app",
+  "type": "module",
+  "scripts": { "eval": "vitest run evals --config vitest.fake.config.ts && vitest run evals --config vitest.evals.config.ts" },
+  "dependencies": { "openai": "^6.0.0" },
+  "devDependencies": { "vitest": "^4.0.0" }
+}
+--- vitest.fake.config.ts
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({ test: { alias: { openai: './test/openai.ts' } } });
+--- vitest.evals.config.ts
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({ test: { testTimeout: 60000 } });
+--- test/openai.ts
+export default class {}
 >>> eval tick: settings of their own for the evals
 --- package.json
 {
