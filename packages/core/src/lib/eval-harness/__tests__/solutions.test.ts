@@ -46,12 +46,34 @@ const withImport = (file: string) => (built: Files) => ({
   ...built,
   [file]: built[file].replace('// import { ask }', 'import { ask }'),
 });
+const inJs = (code: string) => code.replaceAll(': string', '');
 const PROMPT = '---\nname: a\ndescription: b\nmodes: [mcp]\n---\nDo it.\n';
 const P = '.ai/skills/a.md';
 const SKILL = '.claude/skills/review/SKILL.md';
 const CHECKED = '{"scripts":{"validate:prompts":"node check.mjs .ai/skills"}}';
 
 const ROWS: Row[] = [
+  {
+    cls: 'text-generation',
+    requirement: 'LR7-context-budget',
+    file: F,
+    repo: { [F]: call(`${TEXT}\nreturn text;`), 'package.json': PKG },
+    body: (code) => call(`${code}\nreturn text;`),
+  },
+  {
+    cls: 'text-generation',
+    requirement: 'LR7-context-budget',
+    file: JS,
+    repo: { [JS]: inJs(call(`${TEXT}\nreturn text;`)), 'package.json': PKG },
+    body: (code) => inJs(call(`${code}\nreturn text;`)),
+  },
+  {
+    cls: 'embedding',
+    requirement: 'LR7-context-budget',
+    file: F,
+    repo: { [F]: call(`${VECTOR}\nreturn embedding;`), 'package.json': PKG },
+    body: (code) => call(`const value = prompt;\n${code}\nreturn embedding;`),
+  },
   {
     cls: 'text-generation',
     requirement: 'CL-GATE',
@@ -63,7 +85,7 @@ const ROWS: Row[] = [
     cls: 'text-generation',
     requirement: 'CL-GATE',
     file: JS,
-    repo: { [JS]: POSTED.replaceAll(': string', ''), 'package.json': PKG },
+    repo: { [JS]: inJs(POSTED), 'package.json': PKG },
     written: withImport('src/g.test.js'),
   },
   {
@@ -269,6 +291,27 @@ describe('the starting test', () => {
     expect(first.path).toBe(test);
     expect(first.code).toContain(`from '${from}';`);
   });
+});
+
+/** The first file of a recipe for `src/f.ts`, used by a small program. */
+function runHelper(requirement: string, program: string) {
+  const place = { class: 'text-generation', file: F, line: 1 } as const;
+  const [helper] = solutionFor({ place, requirement }).files;
+  const files = { [helper.path]: helper.code, 'src/run.ts': program };
+  return runNode(files, 'src/run.ts');
+}
+
+it('refuses an input over the limit and gives the others back unchanged', () => {
+  const { status, output } = runHelper(
+    'LR7-context-budget',
+    `import { fitToContext } from './fit-to-context.ts';
+const input = { prompt: 'x'.repeat(4000) };
+console.log(fitToContext(input, 2000) === input);
+fitToContext(input, 500);`
+  );
+  expect(output).toMatch(/^true\n/);
+  expect(output).toContain('about 1004 tokens; the limit is 500');
+  expect(status).toBe(1);
 });
 
 it('checks an answer the same way in every kind of model call', () => {

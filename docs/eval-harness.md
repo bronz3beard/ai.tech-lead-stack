@@ -629,14 +629,15 @@ part, such as the check in a new test, the pasted files alone leave the gap
 open. The code is for TypeScript and JavaScript; for a place in another language
 the recipe says that there is no code yet.
 
-| Missing   | Place          | What to build                                                               |
-| --------- | -------------- | --------------------------------------------------------------------------- |
-| `CL-TYPE` | Tool arguments | Check the tool arguments with a schema                                      |
-| `CL-TYPE` | Model call     | Check the answer, the tool call or the vector with a schema before using it |
-| `CL-TYPE` | Agent command  | Check what the command printed                                              |
-| `CL-TYPE` | Prompt file    | Check the prompt files with a script                                        |
-| `CL-GATE` | Prompt file    | Run the prompt check on every pull request                                  |
-| `CL-GATE` | Code           | Test this file on every pull request                                        |
+| Missing              | Place          | What to build                                                               |
+| -------------------- | -------------- | --------------------------------------------------------------------------- |
+| `CL-TYPE`            | Tool arguments | Check the tool arguments with a schema                                      |
+| `CL-TYPE`            | Model call     | Check the answer, the tool call or the vector with a schema before using it |
+| `CL-TYPE`            | Agent command  | Check what the command printed                                              |
+| `CL-TYPE`            | Prompt file    | Check the prompt files with a script                                        |
+| `CL-GATE`            | Prompt file    | Run the prompt check on every pull request                                  |
+| `CL-GATE`            | Code           | Test this file on every pull request                                        |
+| `LR7-context-budget` | Model call     | Refuse an input the model cannot read whole                                 |
 
 ## The report and the caps
 

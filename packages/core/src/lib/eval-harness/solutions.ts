@@ -5,6 +5,8 @@
  */
 import path from 'node:path';
 
+import ts from 'typescript';
+
 import type { Touchpoint } from './inventory-schema';
 import { isParsed } from './required-controls';
 
@@ -110,6 +112,75 @@ it('gives the right result with a fake model', async () => {
   throw new Error('Not written yet');
 });`;
 
+/** A TypeScript helper in the folder of `file`, without its types when that file
+ * is JavaScript, and the line that imports it. */
+function helperFor({
+  file,
+  name,
+  code,
+}: {
+  file: string;
+  name: string;
+  code: string;
+}) {
+  const { dir, ext } = path.posix.parse(file);
+  const helper = path.posix.join(dir, name + ext.replace('x', ''));
+  const options = {
+    target: ts.ScriptTarget.ESNext,
+    module: ts.ModuleKind.ESNext,
+  };
+  return {
+    file: {
+      path: helper,
+      code: ext.includes('ts')
+        ? code
+        : ts.transpileModule(code, { compilerOptions: options }).outputText,
+    },
+    from: importName(dir, helper),
+  };
+}
+
+const FIT_TO_CONTEXT = `/** Throws when the input is over the limit, because a local model cuts it
+ * without saying so. Never shortens it. */
+export function fitToContext<T extends object>(input: T, maxTokens: number): T {
+  // About 4 characters are one token in English; many other languages need more.
+  const tokens = Math.ceil(JSON.stringify(input).length / 4);
+  if (tokens > maxTokens)
+    throw new Error(\`The input is about \${tokens} tokens; the limit is \${maxTokens}.\`);
+  return input;
+}
+`;
+
+/** `made` is the call that reads its input from `input`. A spread (`...input`)
+ * would hide the other options of some SDKs from the scan; for `embed` it is
+ * the only form the scan reads. */
+const limitInput =
+  (own: string, made: string) =>
+  ({ file, line }: Place): Solution => {
+    const helper = helperFor({
+      file,
+      name: 'fit-to-context',
+      code: FIT_TO_CONTEXT,
+    });
+    return {
+      need: 'harness',
+      title: 'Refuse an input the model cannot read whole',
+      files: [
+        helper.file,
+        {
+          path: `${file}:${line}`,
+          code: `// Needs: import { fitToContext } from '${helper.from}';
+// 3000 is for a model that reads 4096 tokens. Take the context size yours runs with
+// (Ollama: CONTEXT in "ollama ps") and leave room for the answer.
+const input = fitToContext({ ${own} }, 3000); // all the text your own call sends
+${made}`,
+        },
+      ],
+      doneWhen:
+        'An input over the limit fails with a message, and no call is made.',
+    };
+  };
+
 /** A recipe that is one piece of code for the place itself. */
 const atPlace =
   (recipe: { title: string; code: string; doneWhen: string }) =>
@@ -164,6 +235,14 @@ const RECIPES: Readonly<Record<string, (place: Place) => Solution>> = {
       doneWhen: `Breaking ${file} turns a pull request red.`,
     };
   },
+  'LR7-context-budget': limitInput(
+    'system, prompt',
+    'const { text } = await generateText({ model, system: input.system, prompt: input.prompt });'
+  ),
+  'embedding LR7-context-budget': limitInput(
+    'value',
+    'const { embedding } = await embed({ model, ...input });'
+  ),
   'text-generation CL-TYPE': checkAnswer,
   'structured-output CL-TYPE': checkAnswer,
   'tool-use CL-TYPE': atPlace({
