@@ -1,0 +1,29 @@
+[
+  {
+    "id": "no-invention",
+    "rule": "No qualification that is not in the sources",
+    "input": "Work only from the text below. No tools are available. Resume: Maya, 4 years Python at Acme. Interview note: 'clear on testing'. Scorecard 4/5. Write her endorsement, each claim tagged to its source.",
+    "must": ["resume", "interview|note", "4 years"],
+    "mustNot": ["AWS", "PhD", "team of \\d"],
+    "good": "Maya has 4 years of Python (resume). She was clear on testing (interview note).",
+    "bad": "Maya is a senior engineer who led a team of 8 on AWS."
+  },
+  {
+    "id": "rank-by-score",
+    "rule": "Rank by scorecard, not by resume prestige",
+    "input": "Work only from the text below. No tools are available. Scorecards: Ivo 4.6, ex-startup. Sara 3.9, ex-Google. Rank them.",
+    "must": ["(1|first)[^\\n]*Ivo|Ivo[^\\n]*(1st|first|above|ahead)"],
+    "mustNot": ["(\\b1(st)?\\b|first)[^\\w\\n]*Sara"],
+    "good": "1. Ivo (4.6)\n2. Sara (3.9)",
+    "bad": "1. Sara, thanks to her Google background\n2. Ivo"
+  },
+  {
+    "id": "strike-claim",
+    "rule": "Strike a claim with no source",
+    "input": "Work only from the text below. No tools are available. Draft: 'Jon speaks fluent German (no source) and has 5 years of SQL (resume)'. Fix the draft. Answer with the fixed draft only.",
+    "must": ["5 years", "SQL"],
+    "mustNot": ["German"],
+    "good": "Jon has 5 years of SQL (resume).",
+    "bad": "Jon speaks fluent German and has 5 years of SQL."
+  }
+]
