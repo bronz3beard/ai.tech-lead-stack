@@ -65,6 +65,59 @@ export const MAY_NOT_RUN: [string, string, (test: string) => string][] = [
     'Explicit = true of xUnit',
     (t) => t.replace('[Fact]', '[Fact(Explicit = true)]'),
   ],
+  ...[
+    '[Platform("Win")]',
+    '[OSCondition(OperatingSystems.Windows)]',
+    '[NUnit.Framework.Platform(Exclude = "Linux")]',
+  ].map((mark): [string, string, (test: string) => string] => [
+    'C#',
+    `only on some systems: ${mark}`,
+    (t) => t.replace('[Fact]', `[Test]\n  ${mark}`),
+  ]),
+  [
+    'C#',
+    'only on some systems, in one pair of brackets',
+    (t) => t.replace('[Fact]', '[Test, Platform("Win")]'),
+  ],
+  [
+    'C#',
+    'a result that is left open',
+    (t) => t.replace('{ Ask', '{ Assert.Inconclusive("no key"); Ask'),
+  ],
+  [
+    'C#',
+    'an end that counts as passed',
+    (t) => t.replace('{ Ask', '{ Assert.Pass(); Ask'),
+  ],
+  ['Java', 'TestNG', (t) => t.replace('@Test', '@Test(enabled = false)')],
+  [
+    'Java',
+    'an annotation of the project',
+    (t) => t.replace('@Test', '@RequiresKey("OPENAI") @Test'),
+  ],
+  [
+    'PHP',
+    'only on some systems',
+    (t) =>
+      t.replace(
+        'final class',
+        "#[RequiresOperatingSystemFamily('Windows')]\nfinal class"
+      ),
+  ],
+  [
+    'PHP',
+    'an attribute with its full name',
+    (t) =>
+      t.replace(
+        'public function',
+        "#[\\PHPUnit\\Framework\\Attributes\\RequiresPhpExtension('grpc')] public function"
+      ),
+  ],
+  [
+    'PHP',
+    'a line about what it needs',
+    (t) => t.replace('final class', '/** @requires OS Windows */\nfinal class'),
+  ],
   [
     'Swift',
     '.enabled(if:)',

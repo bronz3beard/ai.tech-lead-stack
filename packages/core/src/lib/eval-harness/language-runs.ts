@@ -63,7 +63,7 @@ const RULES: Readonly<Record<string, Rule>> = {
     // Any helper may hold a filter.
     omitsAnywhere: ({ file, text }) =>
       /(?:^|\/)(?:spec|test)\/.*\.rb$/.test(file) &&
-      /filter_run_excluding|filter_run[ \t(]|(?:ex|in)clusion_filter/.test(
+      /filter_run_excluding|filter_run[ \t(]|(?:ex|in)clusion_filter|\.(?:exclude_)?pattern[ \t]{0,9}=(?!=)/.test(
         text
       ),
   },

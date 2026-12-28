@@ -278,6 +278,36 @@ const ROWS: [string, string, Files, Want][] = [
     changed(name, change),
     'unknown',
   ]),
+  ...(
+    [
+      ['ask_freebsd_test.go', 'unknown'],
+      ['ask_ios_test.go', 'unknown'],
+      ['ask_arm_test.go', 'unknown'],
+      ['ask_linux_s390x_test.go', 'unknown'],
+      // No system and no processor, or nothing in front of its name.
+      ['ask_base64_test.go', 'present'],
+      ['linux_test.go', 'present'],
+    ] satisfies [string, Want][]
+  ).map(([name, want]): [string, string, Files, Want] => [
+    `Go: a file with the name ${name}`,
+    'Go',
+    { ...go, [`ask/${name}`]: GO.test[1] },
+    want,
+  ]),
+  ...(
+    [
+      ['Java', '@Test', '@Test @DisplayName("a") @Timeout(5)'],
+      ['Java', 'Ask.ask(', 'Platform.setUp(); Ask.ask('],
+      ['C#', '[Fact]', '[Fact, Trait("kind", "fast")]'],
+      ['C#', 'fake', 'fake, Platform.Web'],
+      ['PHP', 'final class', '#[CoversClass(Ask::class)]\nfinal class'],
+    ] as const
+  ).map(([name, from, to]): [string, string, Files, Want] => [
+    `${name}: words that switch nothing off: ${to}`,
+    name,
+    changed(name, (t) => t.replace(from, to)),
+    'present',
+  ]),
   ...SWITCHED_OFF.map(
     ([name, what, change, files]): [string, string, Files, Want] => [
       `${name}: ${what}`,

@@ -352,6 +352,24 @@ it.each<[string, ...Row]>([
     },
   ],
   [
+    'tests with a name that a helper leaves out',
+    'rspec',
+    'spec/llm/a_spec.rb',
+    {
+      'spec/spec_helper.rb':
+        'RSpec.configure do |config|\n  config.exclude_pattern = "spec/llm/**/*_spec.rb"\nend\n',
+    },
+  ],
+  [
+    'tests outside the names that a helper asks for',
+    'rspec',
+    'spec/llm/a_spec.rb',
+    {
+      'spec/spec_helper.rb':
+        'RSpec.configure { |c| c.pattern = "spec/unit/**/*_spec.rb" }\n',
+    },
+  ],
+  [
     'tests under a filter of ExUnit',
     'mix test',
     'test/a_test.exs',

@@ -134,8 +134,18 @@ function splitTests({ file, text }: Text): Text[] {
 /** Words that switch a test off, wherever they stand. What a test does before
  * it comes to the call is read in `language-ways.ts`. */
 const MAY_SKIP =
-  /skip|pending|->todo\(|disabled|incomplete|\bignored?\b|\bxit\b|\bx(?:describe|context)\b|\bassum(?:e|ption)|(?:enabled|disabled)(?:if|on)|^[ \t]*#if\b/im;
+  /skip|pending|->todo\(|disabled|incomplete|inconclusive|\bAssert\.Pass\(|\bignored?\b|\bxit\b|\bx(?:describe|context)\b|\bassum(?:e|ption)|(?:enabled|disabled)(?:if|on)|^[ \t]*#if\b/im;
 const maySkip = ({ lexed: { code } }: Unit) => MAY_SKIP.test(code);
+/** Attributes and annotations that tie a test to a system or a setting, by the
+ * words that their names have in every test library. */
+const ON_A_CONDITION =
+  /(?:[@[]\\?|,\s{0,9}(?=\w{1,99}\())(?:\w{1,60}[.\\]){0,9}\w{0,60}?(?:Platform|Condition(?:al)?|Requires?|Only|Unless|If)(?![a-z])|@Test\([^()]{0,500}\benabled\b/;
+const HAS_ATTRIBUTES = new Set(['jvm', 'dotnet', 'php', 'dart']);
+/** The systems and processors of `go tool dist list`, and older ones: Go takes
+ * a file that ends in one only there. */
+const GO_ONLY_ON = new RegExp(
+  `_(?:${'aix android darwin dragonfly freebsd hurd illumos ios js linux nacl netbsd openbsd plan9 solaris wasip1 windows zos 386 amd64 arm arm64 loong64 mips mips64 mips64le mipsle ppc64 ppc64le riscv64 s390x sparc64 wasm'.replaceAll(' ', '|')})_test\\.go$`
+);
 /** An abstract class runs only through one that is made from it. */
 const isAllAbstract = ({ code }: Lexed) =>
   /\babstract\s{1,9}(?:\w{1,20}\s{1,9}){0,2}class\b/.test(code) &&
@@ -154,10 +164,12 @@ const mayNotRun = (u: Unit, text: string) =>
   maySkip(u) ||
   (u.language === 'go' &&
     (/^\/\/[ \t]*(?:go:build|\+build)\b/m.test(text) ||
+      GO_ONLY_ON.test(u.file) ||
       // Go reads no file whose name starts with one of these signs.
-      /_(?:windows|linux|darwin|android|js|wasm|\w+64)_test\.go$|(?:^|\/)[._][^/]*$/.test(
-        u.file
-      ))) ||
+      /(?:^|\/)[._][^/]*$/.test(u.file))) ||
+  (HAS_ATTRIBUTES.has(u.language) && ON_A_CONDITION.test(u.lexed.code)) ||
+  // PHPUnit reads these lines in the comments.
+  (u.language === 'php' && /@requires\b/.test(text)) ||
   (u.language === 'dart' &&
     /(?:@TestOn\(|\btestOn:)(?!\s{0,9}["']vm["'])/.test(u.lexed.uncommented)) ||
   (HAS_ABSTRACT.has(u.language) && isAllAbstract(u.lexed)) ||
