@@ -108,8 +108,10 @@ export function comesTo({
       addAll(reads, () => reads);
     }
   };
-  /** What a function gives back goes to those that call it. */
-  const giveBack = (f: ts.Node) => {
+  /** What a function gives back goes to those that call it; what is given back
+   * at the top of a file of CommonJS goes nowhere. */
+  const giveBack = (f: ts.Node | undefined) => {
+    if (!f) return;
     const owner = ts.isClassElement(f) ? f.parent : f;
     const isNamed =
       ts.isFunctionDeclaration(owner) || ts.isClassDeclaration(owner);
@@ -166,7 +168,7 @@ export function comesTo({
       if (to) hold(to);
       seen.add(p);
       return !to;
-    } else if (ts.isReturnStatement(p)) giveBack(enclosingFunction(p)!);
+    } else if (ts.isReturnStatement(p)) giveBack(enclosingFunction(p));
     else
       return (
         !ts.isExpressionStatement(p) &&

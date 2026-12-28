@@ -1,0 +1,71 @@
+=== src/summarize.ts
+--- package.json
+{
+  "name": "app",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "eval": "tsx evals/run.ts",
+    "try": "node scripts/try.cjs"
+  },
+  "dependencies": { "openai": "^6.0.0" },
+  "devDependencies": { "tsx": "^4.0.0", "vitest": "^4.0.0" }
+}
+--- src/summarize.ts
+import OpenAI from 'openai';
+
+const client = new OpenAI();
+
+export async function summarize(text: string) {
+  const res = await client.chat.completions.create({
+    model: 'gpt-4o-mini',
+    messages: [{ role: 'user', content: text }],
+  });
+  return res.choices[0].message.content ?? '';
+}
+>>> eval gap: a return at the top of a script of CommonJS
+--- scripts/try.cjs
+const { summarize } = require('../src/summarize');
+if (!process.env.OPENAI_API_KEY) return;
+return summarize('news').then(console.log);
+>>> eval tick: a return at the top of an eval of CommonJS
+--- package.json
+{ "scripts": { "eval": "node evals/run.cjs" }, "dependencies": { "openai": "^6.0.0" } }
+--- evals/run.cjs
+const { summarize } = require('../src/summarize');
+return summarize('news').then((a) => { if (!a.includes('May')) process.exitCode = 1; });
+>>> eval tick: a path that is made of itself
+--- evals/run.ts
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { summarize } from '../src/summarize';
+
+const file = path.join('out', file);
+writeFileSync(file, await summarize('news'));
+>>> eval gap: a question that is made of itself
+--- scripts/ask.ts
+import { summarize } from '../src/summarize';
+
+const first = [second];
+const second = { q: first };
+console.log((await summarize(first)).includes('May'));
+>>> test tick: functions that call each other
+--- src/summarize.test.ts
+import { expect, it, vi } from 'vitest';
+import { summarize } from './summarize';
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: async () => ({ choices: [{ message: { content: 'ok' } }] }) } };
+  },
+}));
+const isEven = (n: number): boolean => (n === 0 ? true : isOdd(n - 1));
+const isOdd = (n: number): boolean => (n === 0 ? false : isEven(n - 1));
+function wait(n: number) {
+  if (isEven(n)) wait(n - 1);
+}
+
+it('works', async () => {
+  wait(3);
+  expect(await summarize('news')).toBe('ok');
+});

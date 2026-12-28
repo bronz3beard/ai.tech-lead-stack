@@ -15,16 +15,16 @@ const WRITES =
 
 /** `results.json` for `join(dir, 'results.json')` and for a `const` with it; null
  * when the name is not written out. */
-function nameIn(path: ts.Expression | undefined): string | null {
-  if (!path) return null;
+function nameIn(path: ts.Expression | undefined, steps = 5): string | null {
+  if (!path || steps === 0) return null;
   const e = valueOf(path);
   const text = literalText(e);
   if (text !== null) return text.split('/').at(-1) || null;
-  if (ts.isNewExpression(e)) return nameIn(e.arguments?.[0]);
+  if (ts.isNewExpression(e)) return nameIn(e.arguments?.[0], steps - 1);
   const isJoined =
     ts.isCallExpression(e) &&
     /^(?:path\.)?(?:posix\.)?(?:join|resolve)$/.test(e.expression.getText());
-  return isJoined ? nameIn(e.arguments.at(-1)) : null;
+  return isJoined ? nameIn(e.arguments.at(-1), steps - 1) : null;
 }
 
 /** The path that a call writes to; undefined for every other call. */
