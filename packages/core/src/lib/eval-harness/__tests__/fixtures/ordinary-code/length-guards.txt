@@ -1,0 +1,166 @@
+=== LR7-context-budget src/a.ts
+--- src/a.ts
+import { generateText } from 'ai';
+import { createOpenAI } from '@ai-sdk/openai';
+import { readFile } from 'node:fs/promises';
+import { LIMITS, MOST } from './limits';
+const local = createOpenAI({ baseURL: 'http://localhost:11434/v1' });
+const model = local('llama3');
+const MAX = 8000;
+interface Input { text: string; notes: string[] }
+export async function go(doc: string, sys: string, history: any[], notes: string[], req: any, opts: any) {
+@@
+}
+--- src/limits.ts
+export const MOST = 8 * 1024;
+export const LIMITS = { chars: 8_000 };
+>>> met: a long text throws
+if (doc.length > 8000) throw new Error('too long');
+return generateText({ model, prompt: doc });
+>>> met: a long text ends the function
+if (doc.length > 8000) return null;
+return generateText({ model, prompt: doc });
+>>> met: a long text is told and ends the function
+if (doc.length >= MAX) {
+  console.warn('too long');
+  return new Response('too long', { status: 413 });
+}
+return generateText({ model, prompt: doc });
+>>> met: the number stands first
+if (4 * 1024 < doc.length) throw new Error('too long');
+return generateText({ model, prompt: doc });
+>>> met: the number is that of another file
+if (doc.length > MOST) throw new Error('too long');
+return generateText({ model, prompt: doc });
+>>> met: the number is one of the limits of another file
+if (doc.length > LIMITS.chars) throw new Error('too long');
+return generateText({ model, prompt: doc });
+>>> met: an empty text ends the function too
+if (!doc || doc.length > MAX) throw new Error('bad text');
+return generateText({ model, prompt: doc });
+>>> met: a text that is allowed in no other case
+if (!(doc.length <= MAX)) throw new Error('too long');
+return generateText({ model, prompt: doc });
+>>> met: a part of a longer text
+if (doc.length > MAX) throw new Error('too long');
+return generateText({ model, system: 'Be brief.', prompt: `Sum up:\n${doc.trim()}` });
+>>> met: a part of the messages
+if (doc.length > MAX) throw new Error('too long');
+return generateText({ model, messages: [{ role: 'user', content: doc }] });
+>>> met: the whole prompt with all that is in it
+const prompt = `${sys}\n${doc}\n${history.map((m) => m.content).join('\n')}`;
+if (prompt.length > MAX) throw new Error('too long');
+return generateText({ model, prompt });
+>>> met: two texts, and each of them ends the function
+if (doc.length > MAX || sys.length > 500) throw new Error('too long');
+return generateText({ model, system: sys, prompt: doc });
+>>> met: a file that is read
+const text = await readFile(doc, 'utf8');
+if (text.length > MAX) throw new Error('too long');
+return generateText({ model, prompt: text });
+>>> met: a text that is set again before it is measured
+let text = doc;
+text = text.trim();
+if (text.length > MAX) throw new Error('too long');
+return generateText({ model, prompt: text });
+>>> met: a text of an object with a type
+const ask = async ({ text }: { text: string }) => {
+  if (text.length > MAX) throw new Error('too long');
+  return generateText({ model, prompt: text });
+};
+return ask({ text: doc });
+>>> met: a text of an object with a type that has a name
+const ask = async ({ text }: Input) => {
+  if (text.length > MAX) throw new Error('too long');
+  return generateText({ model, prompt: text });
+};
+return ask({ text: doc, notes });
+>>> met: a text of a request, when anything else ends the function
+const { text } = await req.json();
+if (typeof text !== 'string' || text.length > MAX) return null;
+return generateText({ model, prompt: text });
+>>> met: a callback with the call
+if (doc.length > MAX) throw new Error('too long');
+return opts.run(async () => generateText({ model, prompt: doc }));
+>>> unknown: a part of a request that may be a list
+const { text } = await req.json();
+if (text.length > MAX) return null;
+return generateText({ model, prompt: text });
+>>> unknown: the number of messages
+if (history.length > 100) throw new Error('too long');
+return generateText({ model, messages: history });
+>>> unknown: the number of texts
+if (notes.length > 100) throw new Error('too many');
+return generateText({ model, prompt: notes.join('\n') });
+>>> unknown: the number of texts of an object
+const ask = async ({ notes: all }: Input) => {
+  if (all.length > MAX) throw new Error('too many');
+  return generateText({ model, prompt: all.join('\n') });
+};
+return ask({ text: doc, notes });
+>>> unknown: something of any length beside it
+if (doc.length > MAX) throw new Error('too long');
+return generateText({ model, prompt: `${doc}\n${notes.join('\n')}` });
+>>> unknown: a system text of any length beside it
+if (doc.length > MAX) throw new Error('too long');
+return generateText({ model, system: sys, prompt: doc });
+>>> unknown: a text that grows after it
+let text = doc;
+if (text.length > MAX) throw new Error('too long');
+text += notes.join('\n');
+return generateText({ model, prompt: text });
+>>> unknown: a text that a callback may let grow
+let text = doc;
+const add = (more: string) => { text += more; };
+if (text.length > MAX) throw new Error('too long');
+notes.forEach(add);
+return generateText({ model, prompt: text });
+>>> unknown: a text that is made longer when it is sent
+if (doc.length > MAX) throw new Error('too long');
+return generateText({ model, prompt: doc.replace(/\n/g, sys) });
+>>> unknown: a text that is sent as it is, and made longer beside it
+if (doc.length > MAX) throw new Error('too long');
+return generateText({ model, prompt: `${doc}\n${doc.replace(/\n/g, sys)}` });
+>>> unknown: only when it is asked for
+if (opts.strict) {
+  if (doc.length > MAX) throw new Error('too long');
+}
+return generateText({ model, prompt: doc });
+>>> unknown: only for some
+if (doc.length > MAX && opts.strict) throw new Error('too long');
+return generateText({ model, prompt: doc });
+>>> unknown: the failure is caught
+try {
+  if (doc.length > MAX) throw new Error('too long');
+} catch (e) {
+  console.warn(e);
+}
+return generateText({ model, prompt: doc });
+>>> unknown: the number is passed in
+if (doc.length > opts.max) throw new Error('too long');
+return generateText({ model, prompt: doc });
+>>> unknown: the number is no limit
+if (doc.length > Number.MAX_SAFE_INTEGER) throw new Error('too long');
+return generateText({ model, prompt: doc });
+>>> unknown: the number is far too big
+if (doc.length > 1_000_000_000) throw new Error('too long');
+return generateText({ model, prompt: doc });
+>>> unknown: a length that may be missing
+if ((doc?.length ?? 0) > MAX) throw new Error('too long');
+return generateText({ model, prompt: doc });
+>>> unknown: after the call
+const answer = await generateText({ model, prompt: doc });
+if (doc.length > MAX) throw new Error('too long');
+return answer;
+>>> unknown: a function that may run before it
+const first = ask();
+if (doc.length > MAX) throw new Error('too long');
+return first;
+function ask() { return generateText({ model, prompt: doc }); }
+>>> unknown: in another function
+const check = (s: string) => { if (s.length > MAX) throw new Error('too long'); };
+check(doc);
+return generateText({ model, prompt: doc });
+>>> gap: another text
+if (sys.length > MAX) throw new Error('too long');
+return generateText({ model, prompt: doc });

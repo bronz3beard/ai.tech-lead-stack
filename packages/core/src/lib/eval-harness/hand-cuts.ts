@@ -377,7 +377,8 @@ const callsMore = (n: ts.Node): boolean =>
 export function boundBy(size: ts.Node, steps = 3): Bound | null {
   let e = outerOf(size);
   const isPartOfSum = (p: ts.Node) =>
-    (ts.isBinaryExpression(p) && /^[-+*/]$/.test(p.operatorToken.getText())) ||
+    (ts.isBinaryExpression(p) &&
+      /^(?:[-+*/]|\?\?)$/.test(p.operatorToken.getText())) ||
     (ts.isCallExpression(p) && globalName(p).startsWith('Math.'));
   while (isPartOfSum(e.parent)) e = outerOf(e.parent);
   let p = e.parent;

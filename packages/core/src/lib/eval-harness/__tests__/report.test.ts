@@ -424,6 +424,7 @@ describe('the detector limits', () => {
         'a limited list that is changed or given to a function',
         'a limit in a function of the project',
         'a cut by hand (`slice`, `substring`, `splice`, `Math.min`, a condition on the length)',
+        'a condition on the length counts only as `if (doc.length > 8000) throw …` (or `return`) before the call, for a text that is sent as it is',
         'a function of a package that gets the text',
         'in a caller more than three functions away',
         'a caller that limits other data or cuts this input by hand (`ask(doc.slice(0, MAX))`)',
@@ -511,7 +512,10 @@ describe('the detector limits', () => {
     ['Provider hosts', ['one in a list that a call makes (`Set.of(']],
     [
       'Safeguards',
-      ['a listed name of a package that does not actually bound the input'],
+      [
+        'a listed name of a package that does not actually bound the input',
+        'a length that is more than the model can read',
+      ],
     ],
     ['Answer checks', ['a schema that says little (`z.object({})`']],
     ['Small-model class', ['a key that a package of another repository takes']],

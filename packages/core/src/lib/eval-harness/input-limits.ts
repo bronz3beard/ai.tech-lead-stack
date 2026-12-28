@@ -24,8 +24,9 @@ import {
   mayRefuse,
 } from './hand-cuts';
 import type { Touchpoint } from './inventory-schema';
+import { guardOf } from './length-guards';
 import { findOption, isChanged, optionAt, valueOf } from './options';
-import { isSureCut } from './sure-cuts';
+import { isSureCut, KEEPS_SHORT } from './sure-cuts';
 import {
   importedFile,
   importedValue,
@@ -227,8 +228,8 @@ function limitBehind({ e: f, sources }: Pick<Given, 'e' | 'sources'>) {
 
 /** What an input is made of; written texts and numbers are left out. */
 interface Parts {
-  /** The first part that is cut. */
-  limit?: ts.CallExpression;
+  /** What cuts the first part that is short, or lets only a short one pass. */
+  limit?: ts.CallExpression | ts.IfStatement;
   /** Something else is in it too, of any length. */
   isOpen: boolean;
   /** What may keep it small, but is no listed function; two are enough. */
@@ -341,6 +342,8 @@ interface Given {
   isText: boolean;
   /** A system text: it must be short, but its limit is not that of the input. */
   isSystem: boolean;
+  /** A method or a function made something of it, which may be longer. */
+  isMade?: boolean;
   /** How many functions more are followed to the ones that call them. */
   callers?: number;
 }
@@ -382,7 +385,7 @@ function readParts(first: Given, sent: ts.CallExpression): Parts {
     const isRead = (places: readonly ts.Node[]) => {
       const ways = held.get(places) ?? new Set();
       held.set(places, ways);
-      const way = `${next.isText} ${isSystem}`;
+      const way = `${next.isText} ${isSystem} ${next.isMade}`;
       return ways.has(way) || !ways.add(way);
     };
     /** What it holds: what it gets, and all that is done with it. */
@@ -445,6 +448,15 @@ function readParts(first: Given, sent: ts.CallExpression): Parts {
       const { isChanged, isGiven, counts } = fate;
       const [count] = counts;
       if (count) out.isHere = true;
+      const guard =
+        next.isMade || isChanged
+          ? undefined
+          : guardOf({ id: e, sent, sources: next.sources });
+      if (guard) {
+        out.isHere = true;
+        if (!isSystem) out.limit ??= guard;
+        continue;
+      }
       const isOne = values.length === (d?.initializer ? 1 : 0);
       const whole = counts.find((c) => isBefore(c.by, sent));
       if (whole && isOne && !isChanged && (next.isText || !isGiven)) {
@@ -515,11 +527,15 @@ function readParts(first: Given, sent: ts.CallExpression): Parts {
           e.arguments.forEach((a, i) => givesBack(own)[i] !== false && add(a));
         continue;
       }
-      if (isMethod && ts.isPropertyAccessExpression(f)) add(f.expression);
+      const isMade =
+        next.isMade ||
+        !(KEEPS_SHORT.test(nameOf(f)) || KEEPS.test(globalName(e)));
+      if (isMethod && ts.isPropertyAccessExpression(f))
+        add(f.expression, { isMade });
       for (const a of e.arguments) {
         const inside = listedIn(a);
         if (inside && isCount(inside)) addMixed(inside);
-        else add(a);
+        else add(a, { isMade });
       }
     } else {
       addMixed(listedIn(e));
@@ -723,7 +739,7 @@ export function contextBudget({
     );
   const found = {
     safeguard,
-    form: calleeOf(limit),
+    form: ts.isCallExpression(limit) ? calleeOf(limit) : 'length',
     line: lineOf(sf, limit.getSourceFile() === sf ? limit : call),
   };
   return isPart ? { ...found, isPart: true } : found;

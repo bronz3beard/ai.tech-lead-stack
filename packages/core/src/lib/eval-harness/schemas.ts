@@ -47,9 +47,26 @@ function isOf(library: RegExp, e: ts.Expression): boolean {
   );
 }
 
+/** The parts of `{ schema: ZodType }`, or of a type with a name of the file. */
+function membersOf(type: ts.TypeNode): readonly ts.TypeElement[] {
+  if (ts.isTypeLiteralNode(type)) return type.members;
+  if (!ts.isTypeReferenceNode(type)) return [];
+  const own = type
+    .getSourceFile()
+    .statements.find(
+      (s) =>
+        (ts.isInterfaceDeclaration(s) || ts.isTypeAliasDeclaration(s)) &&
+        s.name.text === type.typeName.getText()
+    );
+  if (!own) return [];
+  if (ts.isInterfaceDeclaration(own)) return own.members;
+  const { type: is } = own as ts.TypeAliasDeclaration;
+  return ts.isTypeLiteralNode(is) ? is.members : [];
+}
+
 /** The type that a name is written with: of a variable or a parameter, or its
  * part of `{ schema }: { schema: ZodType }`. */
-function typeOf(id: ts.Identifier): ts.TypeNode | undefined {
+export function typeOf(id: ts.Identifier): ts.TypeNode | undefined {
   const name = writtenAt(id);
   const owner = name?.parent;
   const isTyped =
@@ -60,9 +77,7 @@ function typeOf(id: ts.Identifier): ts.TypeNode | undefined {
     (e) => ts.isBindingElement(e) && namesIn(e.name).includes(id.text)
   ) as ts.BindingElement | undefined;
   const key = (part?.propertyName ?? part?.name)?.getText();
-  const member =
-    ts.isTypeLiteralNode(owner.type) &&
-    owner.type.members.find((m) => m.name?.getText() === key);
+  const member = membersOf(owner.type).find((m) => m.name?.getText() === key);
   return member && ts.isPropertySignature(member) ? member.type : undefined;
 }
 
@@ -96,7 +111,7 @@ interface Asked {
 }
 
 /** What `e` stands for, through names, imports and the parts of an object. */
-function builtBy({ e, sources }: Asked): ts.Expression | undefined {
+export function builtBy({ e, sources }: Asked): ts.Expression | undefined {
   const node = unwrap(e);
   const sf = node.getSourceFile();
   const origin = originOf({ node, sf, sources, hops: 3, isWide: true });

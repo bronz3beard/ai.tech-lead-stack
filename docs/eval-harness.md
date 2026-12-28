@@ -640,26 +640,33 @@ other branch of a condition, one more message), the budget is unknown (`?`). A
 limit on the system text says nothing about the rest, and `countTokens` and
 `estimateTokens` count only in a condition that chooses the input, or in an `if`
 before the call that leaves the function when there are too many
-(`if (countTokens(doc) > MAX) throw …`). A limit in a callback
-(`messages.map((m) => truncate(m))`) cuts each part, not the whole, and does not
-count. The budget is unknown too when the code may put more into the cut value
-(`messages.push(…)`, a function that gets the list), when the system text is not
-written in the code (a parameter, a text with a date), when the options are
-changed after they are written (`options.prompt = doc`), when a spread beside it
-cannot be read, and when the cut is made in a function of the project that the
-input goes through. It is unknown as well when something else may keep the input
-small: a cut by hand (`slice`, `substring`, `splice`, `Math.min`), a condition
-on a length, a function of a package that gets the text, or a helper that does
-one of these or cannot be read. So is an input that such a function may refuse
-(`if (!isWithinTokenLimit(doc, 4000)) throw …`, `assertShort(doc)`), or of which
-it made parts, with one call for each (`for (const part of split(doc))`). A
-parameter is followed to the places that call the function, through three
-functions: a cut, a condition or an unknown function there makes the budget
-unknown, never met, for another caller may not have it. It is a gap only when
-the input is surely sent as it is: a parameter, a file or a request, also
-joined, trimmed or put in a template. When a file that imports the call directly
-uses one of these functions, the budget is unknown too: it may limit this input
-or another. `maxOutputTokens` caps output, not context, so it never counts.
+(`if (countTokens(doc) > MAX) throw …`). The length of a text counts in the same
+way (`if (doc.length > 8000) throw …`, or `return`), under four conditions: the
+text is sent as it is, in a template or trimmed; it surely is a text, by its
+type (`doc: string`), its value (`await readFile(…)`, `parts.join('\n')`) or
+`typeof doc !== 'string' ||` in the same condition, for the length of a list
+counts its parts; the number is written in the code (`8000`, `8 * 1024`, a
+`const`, also of another file); and nothing sets the text again after it. A
+limit in a callback (`messages.map((m) => truncate(m))`) cuts each part, not the
+whole, and does not count. The budget is unknown too when the code may put more
+into the cut value (`messages.push(…)`, a function that gets the list), when the
+system text is not written in the code (a parameter, a text with a date), when
+the options are changed after they are written (`options.prompt = doc`), when a
+spread beside it cannot be read, and when the cut is made in a function of the
+project that the input goes through. It is unknown as well when something else
+may keep the input small: a cut by hand (`slice`, `substring`, `splice`,
+`Math.min`), any other condition on a length, a function of a package that gets
+the text, or a helper that does one of these or cannot be read. So is an input
+that such a function may refuse (`if (!isWithinTokenLimit(doc, 4000)) throw …`,
+`assertShort(doc)`), or of which it made parts, with one call for each
+(`for (const part of split(doc))`). A parameter is followed to the places that
+call the function, through three functions: a cut, a condition or an unknown
+function there makes the budget unknown, never met, for another caller may not
+have it. It is a gap only when the input is surely sent as it is: a parameter, a
+file or a request, also joined, trimmed or put in a template. When a file that
+imports the call directly uses one of these functions, the budget is unknown
+too: it may limit this input or another. `maxOutputTokens` caps output, not
+context, so it never counts.
 
 **Blast radius**, from the touchpoint's own file and the files that import it,
 tests left out (for the MCP surface, also the files it imports): `0` none, `1`

@@ -14,7 +14,7 @@ import type { Sources } from './trace-client';
 import { isName, writtenAt } from './variables';
 
 /** They leave a text as short as it is. */
-const KEEPS_SHORT = /^(?:trim(?:Start|End)?|toString|join)$/;
+export const KEEPS_SHORT = /^(?:trim(?:Start|End)?|toString|join)$/;
 
 const nodesIn = oncePer((root: ts.Node): ts.Node[] => {
   const out: ts.Node[] = [root];
