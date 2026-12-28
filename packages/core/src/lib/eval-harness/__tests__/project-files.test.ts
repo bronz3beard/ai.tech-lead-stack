@@ -34,7 +34,8 @@ beforeEach(async () => {
 afterEach(async () => {
   jest.restoreAllMocks();
   await fs.rm(root, { recursive: true, force: true });
-});
+  // On a busy computer 2000 files take longer to remove than a test may.
+}, 30_000);
 async function put(files: Files) {
   for (const [name, text] of Object.entries(files)) {
     await fs.mkdir(path.dirname(path.join(root, name)), { recursive: true });
