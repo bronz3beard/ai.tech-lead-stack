@@ -489,19 +489,15 @@ export function surelyRuns({
       const lineAt = (position: number) =>
         sf.getLineAndCharacterOfPosition(position).line + 1;
       const isRunIn = (part: ts.Node) =>
-        calls.length === 0 ||
-        calls.some(
-          (c) => part.pos <= c.pos && c.end <= part.end && isAsked(c, part)
-        );
+        calls.length === 0
+          ? lineOf(sf, part) <= line && line <= lineAt(part.end)
+          : calls.some(
+              (c) => part.pos <= c.pos && c.end <= part.end && isAsked(c, part)
+            );
       // It runs when its file is loaded, or in a part that is used.
       const isReached =
         (seen.has(file) && calls.some(ofCode.isRun)) ||
-        (parts.get(file) ?? []).some(
-          (part) =>
-            lineOf(sf, part) <= line &&
-            line <= lineAt(part.end) &&
-            isRunIn(part)
-        );
+        (parts.get(file) ?? []).some(isRunIn);
       return (
         isReached &&
         (calls.length === 0 ||

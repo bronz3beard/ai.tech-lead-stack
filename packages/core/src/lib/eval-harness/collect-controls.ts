@@ -461,13 +461,16 @@ export function collectControls({
     const mocks = mocksInTests.get(from);
     return touchpoints.some(runsOf({ from, mocks, isMeasured: true }));
   };
-  const endsBefore = (from: string, id: string) =>
-    !testsOf.get(id)?.includes(from) &&
-    touchpoints.some(
-      (t) =>
-        t.id === id &&
-        runsOf({ from, mocks: mocks.get(from), isFollowed: false })(t)
-    );
+  // Each test is asked about many calls, and following it takes long.
+  const asked = new Map<string, ReturnType<typeof runsOf>>();
+  const endsBefore = (from: string, id: string) => {
+    if (testsOf.get(id)?.includes(from)) return false;
+    const asks =
+      asked.get(from) ??
+      runsOf({ from, mocks: mocks.get(from), isFollowed: false });
+    asked.set(from, asks);
+    return touchpoints.some((t) => t.id === id && asks(t));
+  };
   const judges = judgedEvals({
     ...ways,
     entries: evals.flatMap((run) => run.entries),

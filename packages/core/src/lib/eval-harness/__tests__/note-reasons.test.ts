@@ -3,7 +3,7 @@
  *
  * @jest-environment node
  */
-import type { Files } from './fixtures/graph-of';
+import { type Files, graphOf } from './fixtures/graph-of';
 import { stateOf } from './fixtures/state-of';
 
 const CALL = 'src/ask.ts';
@@ -108,4 +108,25 @@ ${code}
   ])('%s', async (_, files, said) => {
     expect(await stateOf({ ...app, ...files }, CALL, 'CL-GATE')).toBe(said);
   });
+
+  it('follows each test once, not once for each call', async () => {
+    const times = (n: number, text: (i: number) => string) =>
+      Array.from({ length: n }, (_, i) => text(i)).join('\n');
+    const code = `import OpenAI from 'openai';
+const client = new OpenAI();
+export function f0() { return f1(); }
+${times(3000, (i) => `function f${i + 1}() { return f${i + 2}(); }`)}
+function f3001() { return 1; }
+${times(50, (i) => `export const ask${i} = (input) => client.responses.create({ model: 'gpt-5.5', input });`)}`;
+    const files: Files = { ...app, [CALL]: code };
+    for (let i = 0; i < 50; i++)
+      files[`test/t${i}.test.ts`] = `import { expect, it } from 'vitest';
+import { f0 } from '../src/ask';
+it('a', () => expect(f0()).toBe(1));`;
+    const since = process.threadCpuUsage();
+    const { touchpoints } = await graphOf(files);
+    const { user, system } = process.threadCpuUsage(since);
+    expect(touchpoints).toHaveLength(50);
+    expect((user + system) / 1000).toBeLessThan(5000);
+  }, 60_000);
 });
