@@ -334,9 +334,7 @@ function usageLine(graph: GraphFile): string {
       ? `${line}\nOne place can be in more than one of these groups.`
       : line;
   // Two spaces at the end put the next line on a line of its own.
-  return graph.unreadAi.length
-    ? `${counted}  \n${notChecked(graph)}`
-    : counted;
+  return graph.unreadAi.length ? `${counted}  \n${notChecked(graph)}` : counted;
 }
 
 /** One row per folder and class: how many places, which checks they have, need,
@@ -395,7 +393,7 @@ function lowerBoundLines({ sources }: GraphFile): string[] {
     .join(', ');
   return [
     '',
-    `≥ marks a priority that can rise but not fall: a check that could not be told counts as there${missing ? `, and there are no findings from ${missing} yet` : ''}.`,
+    `≥ marks a priority that can only rise: a check that could not be told counts as there${missing ? `, and there are no findings from ${missing} yet` : ''}.`,
   ];
 }
 
@@ -687,7 +685,7 @@ export function renderReport({
     '',
     usageLine(graph),
     '',
-    'An **eval** is a set of known cases that shows if the answers are still good. A **harness check** is code around the model, such as an input limit. One entry is one fix for all its places. [Names](#what-the-names-mean).',
+    'An **eval** is a set of known cases that shows if answers are still good. A **harness check** is code around the model, such as an input limit. One entry is one fix for all its places. [Names](#what-the-names-mean).',
     '',
     '## What to build first',
     '',

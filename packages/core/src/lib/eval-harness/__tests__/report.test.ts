@@ -285,7 +285,7 @@ describe('renderReport', () => {
     expect(report).not.toContain('exposure:');
     const why = report.split('\n').filter((l) => l.startsWith('≥ marks'));
     expect(why).toHaveLength(1);
-    expect(why[0]).toContain('can rise but not fall');
+    expect(why[0]).toContain('can only rise');
     expect(why[0]).toContain('`/tls:clean-code-audit`');
     expect(why[0]).not.toContain('/tls:security-audit');
   });
@@ -844,11 +844,12 @@ describe('files that use AI in a way the script cannot read', () => {
 
   it('adds one line when places were found too, before what to build', () => {
     const lines = topOf(FILES.slice(0, 2), {}).split('\n');
-    expect(lines[2]).toMatch(/^AI is used in 1 place: .* {2}$/);
-    expect(lines[3]).toBe(
+    expect(lines[2]).toMatch(/^AI is used in 1 place: /);
+    expect(lines[3]).toMatch(/^One place can be in more .* {2}$/);
+    expect(lines[4]).toBe(
       '2 files use AI in a way that was [not checked](#what-i-could-not-see).'
     );
-    expect(lines.indexOf('## What to build first')).toBeGreaterThan(3);
+    expect(lines.indexOf('## What to build first')).toBeGreaterThan(4);
   });
 
   it('does not end on a plain "No gap was found." beside them', () => {

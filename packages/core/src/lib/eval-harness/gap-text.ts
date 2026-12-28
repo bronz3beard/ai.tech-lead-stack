@@ -79,7 +79,7 @@ const RUNG_FAILURE: Partial<Record<TouchpointClass, Record<string, string>>> = {
   },
   'mcp-tool-surface': {
     'CL-TYPE':
-      'No schema check of the arguments was found in the handlers listed, so a bad call may reach their code.',
+      'No schema check of the arguments was found in these handlers, so a bad call may reach their code.',
     'CL-GATE': UNGATED,
     'CL-CAPABILITY':
       'No allowlist of tools was found in code, so any connected client may call every tool.',
