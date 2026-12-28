@@ -268,6 +268,40 @@ const LINKS: Record<string, LinkCase> = {
     },
     twin: 'old/Ask.cs',
   },
+  PHP: {
+    repo: {
+      'src/Ask.php':
+        '<?php\nnamespace Shop\\Ai;\n\nfinal class Ask\n{\n    public function run(): void {}\n}\n\nfunction ask(string $q): string { return $q; }\n',
+    },
+    from: 'tests/AskTest.php',
+    uses: {
+      'an import': '<?php\nuse Shop\\Ai\\Ask;\n(new Ask())->run();',
+      'the same namespace': '<?php\nnamespace Shop\\Ai;\n$a = new Ask();',
+      'another name for it': '<?php\nuse Shop\\Ai\\Ask as Q;\nQ::run();',
+      'a group': '<?php\nuse Shop\\Ai\\{Total, Ask as Q};\nnew Q();',
+      'a function': '<?php\nuse function Shop\\Ai\\ask;\necho ask("q");',
+      'Windows line ends': '<?php\r\nuse Shop\\Ai\\Ask;\r\nnew Ask();\r\n',
+    },
+    not: {
+      'something else': '<?php\nuse Shop\\Ai\\Total;\nnew Total();',
+      'a longer word': '<?php\nnamespace Shop\\Ai;\nnew AskAll(); new ReAsk();',
+      'a comment': '<?php\nnamespace Shop\\Ai;\n# Ask\n// ask()\n/* Ask */',
+      'a string': '<?php\nnamespace Shop\\Ai;\n$a = "Ask" . \'ask()\';',
+      'a text block':
+        "<?php\nnamespace Shop\\Ai;\n$a = <<<EOT\n  Ask the user, ask (now)\n  EOT;\n$b = <<<'X'\nAsk\nX;",
+      'text around the code':
+        '<p>Ask us</p>\n<?php\nnamespace Shop\\Ai;\n?>\n<p>Ask (now)</p>\n<?= 1 ?> Ask',
+      'no import': '<?php\nnew Ask();',
+      'an import of another one':
+        '<?php\nnamespace Shop\\Ai;\nuse Vendor\\Ask;\nnew Ask();',
+      'a method':
+        '<?php\nnamespace Shop\\Ai;\n$this->ask("q"); $a?->ask(); A::ask();',
+      'its own method':
+        '<?php\nnamespace Shop\\Ai;\nclass T { function ask() {} }',
+      'a variable': '<?php\nnamespace Shop\\Ai;\n$ask("q"); $Ask = 1;',
+    },
+    twin: 'old/Ask.php',
+  },
 };
 describe.each(Object.entries(LINKS))('linksOf: %s', (_, c) => {
   const [file] = Object.keys(c.repo);
@@ -353,6 +387,18 @@ const HOSTILE: [string, string[]][] = [
       'using a = ',
       'namespace a\n',
       'namespace a.',
+    ],
+  ],
+  [
+    'a.php',
+    [
+      '\n',
+      '<?php ?>',
+      '?>',
+      '<?php\n<<<A\n',
+      '<?php\nuse a\\{\n',
+      '<?php\nuse a\\b;\n',
+      'use a\\',
     ],
   ],
 ];

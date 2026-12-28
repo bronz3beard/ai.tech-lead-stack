@@ -135,6 +135,10 @@ const BEFORE_A_USE = new Set(
     'override virtual async late required using'
   ).split(' ')
 );
+/** Words that declare the name after them. */
+const DECLARES = new Set(
+  'class interface trait enum function fn const'.split(' ')
+);
 /** Variables, fields, keys, parameters and methods. A name with a small letter
  * must also be called each time: variables have such names too. */
 function ownNames({
@@ -149,7 +153,7 @@ function ownNames({
   const callsWithNew = /\.(?:java|cs)$/.test(file);
   tokens.forEach((name, i) => {
     const [before, next, after] = [tokens[i - 1], tokens[i + 1], tokens[i + 2]];
-    if (!isWord(name) || before === '.') return;
+    if (!isWord(name) || before === '.' || before === '$') return;
     const isCall = next === '(';
     const isDeclared =
       order === 'name type'
@@ -162,8 +166,9 @@ function ownNames({
           ((isWord(before) && !BEFORE_A_USE.has(before)) ||
             (isCall && ['>', ']', '?'].includes(before)) ||
             (isCall && callsWithNew && before !== 'new'));
+    const isNamed = !order && DECLARES.has(before);
     const isVariable = /^\p{Ll}/u.test(name) && !isCall && next !== '.';
-    if ([':=', '=', ':'].includes(next) || isDeclared || isVariable)
+    if ([':=', '=', ':'].includes(next) || isDeclared || isNamed || isVariable)
       own.add(name);
   });
   return own;
@@ -207,6 +212,14 @@ function readJvm({ file, lexed: { code } }: { file: string; lexed: Lexed }) {
   };
 }
 
+const NAMESPACE = /^[ \t]*namespace[ \t]+([\w.]+)/gm;
+/** The namespace of a file, '' when it has none. Of two in one file, no
+ * telling which one holds a name, so no import leads there. */
+function namespaceOf({ file, code }: { file: string; code: string }) {
+  const homes = new Set([...code.matchAll(NAMESPACE)].map((m) => m[1]));
+  return homes.size > 1 ? `./${file}` : ([...homes][0] ?? '');
+}
+
 const dotnetNames = outerNames(
   '(?:record[ \\t]+(?:class|struct)|class|interface|record|struct|enum|module|type)[ \\t]+'
 );
@@ -218,19 +231,80 @@ function readDotnet({ file, lexed: { code } }: { file: string; lexed: Lexed }) {
   ))
     if (alias) imports.set(alias, name);
     else open.push(name);
-  const declared = /^[ \t]*namespace[ \t]+([\w.]+)/gm;
-  const homes = [...new Set([...code.matchAll(declared)].map((m) => m[1]))];
-  // Of two namespaces in one file, no telling which one holds a name.
-  const home = homes.length > 1 ? `./${file}` : (homes[0] ?? '');
+  const home = namespaceOf({ file, code });
   // The namespaces around it are open too, up to the one with no name.
-  const parts = homes.length === 1 ? home.split('.', MAX_DEPTH) : [''];
+  const parts = home.startsWith('./') ? [''] : home.split('.', MAX_DEPTH);
   const around = parts.map((_, i) => parts.slice(0, i).join('.'));
   return {
     names: dotnetNames(code),
     home,
     imports,
     open: [...open, ...around],
-    code: code.replace(declared, blank),
+    code: code.replace(NAMESPACE, blank),
+  };
+}
+
+/** Code without its text blocks (`<<<EOT`), which the lexer does not know. */
+function withoutTextBlocks({ code, uncommented }: Lexed, opening: RegExp) {
+  const raw = uncommented.split('\n');
+  let end = '';
+  const lines = code.split('\n').map((line, i) => {
+    if (end !== '') {
+      const text = raw[i].trimStart();
+      const isEnd = text.startsWith(end) && !/^\w/.test(text.slice(end.length));
+      if (isEnd) end = '';
+      return '';
+    }
+    if (line.includes('<<')) end = opening.exec(raw[i])?.[1] ?? '';
+    return line;
+  });
+  // One that never ends was something else: hide nothing.
+  return end === '' ? lines.join('\n') : code;
+}
+/** Only what stands between `<?php` and `?>`. */
+function phpOnly(code: string) {
+  let out = '';
+  for (let at = 0; at < code.length;) {
+    const start = code.indexOf('<?', at);
+    if (start < 0) return out + blank(code.slice(at));
+    const close = code.indexOf('?>', start);
+    const end = close < 0 ? code.length : close + 2;
+    out += blank(code.slice(at, start)) + code.slice(start, end);
+    at = end;
+  }
+  return out;
+}
+/** `{Ask, Total as T}` after a package: what each name stands for. */
+const inGroup = (prefix: string, list: string) =>
+  list.split(',').map((part): [string, string] => {
+    const [name, alias] = part.trim().split(/\s+as\s+/);
+    return [alias ?? name.replace(/^.*\./, ''), `${prefix}.${name}`];
+  });
+
+const phpNames = outerNames(
+  '(?:class|interface|trait|enum|function|const)[ \\t]+'
+);
+function readPhp({ file, lexed }: { file: string; lexed: Lexed }) {
+  // One sign for `A\B`, `A::b` and `$a->b`.
+  const code = phpOnly(withoutTextBlocks(lexed, /<<<[ \t]*["']?(\w+)/)).replace(
+    /\\|::|\??->/g,
+    '.'
+  );
+  const imports = new Map<string, string>();
+  for (const [, name, alias] of code.matchAll(
+    /^use[ \t]+(?:(?:function|const)[ \t]+)?\.?([\w.]+)(?:[ \t]+as[ \t]+(\w+))?[ \t]*;/gm
+  ))
+    imports.set(alias ?? name.replace(/^.*\./, ''), name);
+  for (const [, prefix, list] of code.matchAll(
+    /^use[ \t]+(?:(?:function|const)[ \t]+)?\.?([\w.]+)\.\{([^{}]{0,2000})\}/gm
+  ))
+    for (const [name, full] of inGroup(prefix, list)) imports.set(name, full);
+  return {
+    names: phpNames(code),
+    home: namespaceOf({ file, code }),
+    imports,
+    open: [],
+    code: code.replace(NAMESPACE, blank),
   };
 }
 
@@ -257,6 +331,7 @@ const RULES: Readonly<Record<string, Rule>> = {
     importLine: /^[ \t]*(?:global[ \t]+)?(?:using|open)[ \t][^;(\n]*/gm,
     read: readDotnet,
   },
+  php: { importLine: /^use\b[^;(]*/gm, read: readPhp },
 };
 
 /** The files of the languages above. `files` also holds their manifests, such
