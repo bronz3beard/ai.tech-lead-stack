@@ -21,6 +21,7 @@ import {
 import { unknownInputs } from './graph-joins';
 import type { GraphFile } from './graph-schema';
 import { type ModelPass, passTargets } from './model-pass';
+import { CHECKS, CLASSES, checkName } from './plain-names';
 import { nameSpan, printable, withUnseen } from './printable';
 import type { ProjectFiles } from './project-files';
 import type { Gap } from './scoring';
@@ -225,7 +226,7 @@ function entryLines(entry: Entry, i: number, fix: string): string[] {
   const also = others.map((x) => `, ${nameSpan(x)}`).join('');
   const more = e.moreEvidence ? ` and ${e.moreEvidence} more` : '';
   return [
-    `${i + 1}. **${NEEDS[needOf(e.requirement)]}** (\`${e.requirement}\`) · ${e.class} in ${nameSpan(e.folder)} · ${e.places} ${e.places === 1 ? 'place' : 'places'} · priority ${e.lowerBound ? '≥ ' : ''}${num(e.priority)} · ${EFFORT[e.effort]} effort  `,
+    `${i + 1}. **${NEEDS[needOf(e.requirement)]}**: ${checkName(e.requirement)} · ${CLASSES[e.class]} in ${nameSpan(e.folder)} · ${e.places} ${e.places === 1 ? 'place' : 'places'} · priority ${e.lowerBound ? '≥ ' : ''}${num(e.priority)} · ${EFFORT[e.effort]} effort  `,
     `   ${e.failureMode}${why ? ` ${why}` : ''} See ${placeLink(e.evidence[0], place)}${also}${more}.  `,
     `   Fix: ${fix}`,
   ];
@@ -568,6 +569,26 @@ function modelSection({ merged, refused, old }: Passes): string[] {
   ];
 }
 
+/** Every name the report uses, with the code that `graph.json` has for it. */
+const nameLines = (): string[] => [
+  '## What the names mean',
+  '',
+  ...table(
+    ['Safety check', 'Code', 'What it means'],
+    Object.entries(CHECKS).map(([id, [name, meaning]]) => [
+      name,
+      `\`${id}\``,
+      meaning,
+    ])
+  ),
+  '',
+  ...table(
+    ['Kind of place', 'Code'],
+    Object.entries(CLASSES).map(([id, name]) => [name, `\`${id}\``])
+  ),
+  '',
+];
+
 /** ✓ present, ? the script cannot see it, ✗ missing. */
 const mark = (t: GraphFile['touchpoints'][number], id: string) => {
   if (t.present.includes(id)) return '✓';
@@ -632,7 +653,7 @@ export function renderReport({
     '',
     usageLine(graph),
     '',
-    'An **eval** is a set of known cases that shows whether answers are still good. A **harness check** is code around the model: a schema, a test on every pull request, an input limit.',
+    'An **eval** is a set of known cases that shows whether the answers are still good. A **harness check** is code around the model, such as an input limit. One entry below is one fix for all its places. [All names](#what-the-names-mean).',
     '',
     '## What to build first',
     '',
@@ -678,6 +699,7 @@ export function renderReport({
         ]
       : [usageLine(graph)]),
     '',
+    ...nameLines(),
     '## Coverage matrix',
     '',
     `Ladder reviewed ${graph.ladder.reviewedAt}. Severity weights and the required-controls table are a proposal (E-D4).`,

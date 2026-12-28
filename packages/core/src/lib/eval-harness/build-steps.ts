@@ -7,6 +7,7 @@ import path from 'node:path';
 import { needOf, rankedEntries, unseenChecks } from './gap-groups';
 import { gapText, NO_RECIPE } from './gap-text';
 import type { GraphFile } from './graph-schema';
+import { checkName } from './plain-names';
 import { nameSpan, printable } from './printable';
 import type { ProjectFiles } from './project-files';
 import { isParsed } from './required-controls';
@@ -199,7 +200,7 @@ export function buildLines(steps: readonly Step[]): string[] {
       return [
         `### ${step.heading}`,
         '',
-        `**${needOf(requirement) === 'eval' ? 'Eval' : 'Harness check'}** (\`${requirement}\`). ${where.join(' ')}`,
+        `**${needOf(requirement) === 'eval' ? 'Eval' : 'Harness check'}**: ${checkName(requirement)}. ${where.join(' ')}`,
         '',
         ...files.flatMap((f) => codeBlock(f.path, f.code)),
         `Done when: ${doneWhen}`,

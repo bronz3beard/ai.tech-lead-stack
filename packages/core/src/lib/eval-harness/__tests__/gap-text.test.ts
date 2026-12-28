@@ -107,7 +107,7 @@ describe('gapText', () => {
     const failure = (requirement: string) =>
       gapText({ cls: 'mcp-tool-surface', requirement }).failureMode;
     expect(failure('CL-TYPE')).toBe(
-      'No schema check of the tool arguments was found in the handlers listed, so a malformed call may reach their code.'
+      'No schema check of the arguments was found in the handlers listed, so a bad call may reach their code.'
     );
     expect(failure('CL-GATE')).toBe(
       'No pull request step that runs a test reaching this file was found, so a change may merge unchecked.'
